@@ -50,7 +50,7 @@ The terminal prints the recorder window's address, such as `Recorder UI: http://
 - `--start-recording`: starts recording before the page loads, so the recording and its trace include the first page load and its network requests. The page opens blank and then goes to `<url>`. Wait for it to open before you do anything: what you do on the blank page is not recorded. After **Clear**, the next recording starts from the page as it is then.
 - `--load-storage <file>`: opens the page with the cookies and local storage from `<file>`, a Playwright storage state file. You get such a file from `--save-storage` here, from `npx playwright codegen --save-storage`, or from your project's own login setup (`context.storageState()`). If the file cannot be read or holds no storage state, the recorder does not start.
 - `--save-storage <file>`: when the recorder ends, saves the browser's cookies and local storage to `<file>`, as `npx playwright codegen --save-storage` does.
-  - It saves when you press **Finish**, close the last recorded page, or press Ctrl+C. It saves even if nothing was recorded, or if the recording itself could not be saved.
+  - It saves at each [end of a recording](#end-a-recording). It saves even if nothing was recorded, or if the recording itself could not be saved.
   - It cannot save if you quit the whole browser.
   - To save a login without recording anything: log in, then close the page or press Ctrl+C. **Finish** is offered only after **Record**.
   - If the file cannot be saved, the recorder prints [a warning](#warnings).
@@ -67,7 +67,7 @@ npx ayme-recorder codegen --cdp-endpoint http://127.0.0.1:9222
 - The browser must have exactly one page open. The recorder records that page and does not navigate it.
 - The recorder window does not open by itself. Open the printed `Recorder UI` address in any browser.
 - What a script does in that browser is recorded like your own clicks and typing.
-- To end, press **Finish**, close the page, or press Ctrl+C. Each saves the recording. The recorder removes its toolbar from the page and leaves the browser open.
+- The recorder ends and saves as [any recording does](#end-a-recording), then removes its toolbar from the page and leaves the browser open.
 - `--headless`, `--start-recording`, `--load-storage` and `--save-storage` do not apply here, and you cannot pass a URL as well.
 
 ### `trace`
@@ -155,7 +155,10 @@ Each of these ends the recorder and saves what was recorded:
 
 - press **Finish**,
 - close the last recorded page,
-- press Ctrl+C in the terminal.
+- press Ctrl+C in the terminal,
+- close the terminal, or lose the SSH session it runs in.
+
+After an error that nothing in the recorder caught while a recording runs, the recorder tries to save what it has, prints the error and exits with code 1.
 
 If you never pressed **Record**, there is nothing to save.
 
@@ -191,11 +194,26 @@ The first save creates `ayme/.gitignore`, which lists `recordings/` and itself. 
 
 ## Warnings
 
-A warning is a line in the terminal that starts with `Warning:`. The recording goes on. Most warnings come while the recorder runs; the last two come as it ends.
+A warning is a line in the terminal that starts with `Warning:`. The recording goes on. Most warnings come while the recorder runs; some come as it ends.
+
+A warning about one step names it by its id in the recording, such as `interaction_4`, because the recording does not mark the step. A warning about a change the page made by itself names it by its time and the step before it. If you ran `codegen` yourself, pass such a warning on to your agent with the recording, so that it checks that part against the trace.
 
 - **Playwright is newer than the recorder is verified on.** It may miss or misread an input. See [Supported Playwright versions](#supported-playwright-versions).
 - **A step is recorded, but its list of changes may be incomplete.** Playwright reported the input in a form the recorder does not read, or the page could not be read at that moment.
+- **The page could not be read before or after a step.** The step is recorded with what Playwright reported of it. With no read after it, it lists no changes; typing lists those up to its last read that worked. With no read before it, it also names its element by its selector only. No other step lists what the missing read would have shown.
+- **The page could not be read where a step picked its element.** An assertion then names its element by its selector only.
+- **The page a step led to could not be read at first.** The step is recorded as ever. What that page showed right then is not in the recording.
+- **A read of the page could not be kept.** No step starts or ends at that read. If the page changed by itself around it, the recording does not list that change. The warning gives the time of the read, and its position in the trace when the recording has position numbers. When recording resumed at that read after a pause, the page may have loaded again, so the recording names its elements anew from the next read on.
+- **The page could not be read where a Visit starts in the recording.** The Visit's first picture, its `baselineTree`, is empty.
+- **A step's changes could not be fully worked out.** The step is recorded with its changes, but an element the page re-created may be under another ref in them, or listed as removed and added. The same can happen to a change the page made by itself, and to a Visit's `baselineTree`.
+- **A step's changes cannot be listed in the recorder window.** The window shows the step without them. The recording has them.
+- **A step has no list of changes.** The recorder could not work out what the step changed. The step is recorded with its type, its selector and what you entered. If the recording has a trace and position numbers for the step, the trace holds the page before and after it.
+- **Whether the page changed by itself could not be worked out.** The recording lists no such change at the time the warning gives.
 - **A step is not recorded.** Its page could not be read. This can happen to typing, a dropdown choice, an upload or an assertion.
+- **Inputs on a page are not recorded.** The page replaced `JSON.stringify`, or changed how it writes an object, as Prototype.js 1.6 does for arrays, and Playwright reports every input through it. The warning names the page or frame, and comes with the first input the recorder leaves to it. Your clicks and keys still reach it, but those given while its calls are lost are not recorded. The toolbar may not answer on that page: stop and finish in the recorder window, at the address the recorder printed.
+- **A step, or something else, is missing from the recording.** The recorder itself failed to keep it. The warning names the step when a step is missing, and ends with the recorder's own error. The trace still holds what happened on the page.
+- **A step is in the recording without its element, or only as Playwright reported it.** The recorder could not read Playwright's report of the step in full. Without its element, the step has its type, what Playwright said of the input, such as a click's button, and the page's changes. As Playwright reported it, the step names the element Playwright named, which can be one inside the element it acted on, and an upload is typing of the path the browser shows for it, `C:\fakepath\` and the first file's name. The warning ends with the recorder's own error.
+- **Typing may be missing its latest keys.** The recorder could not read Playwright's revision of the typing. The trace still holds the keys.
 - **An upload is recorded with its first file name only.** The file input was gone, or held other files than Playwright reported, by the time the recorder read it.
 - **Some or all of the trace's snapshots could not be numbered.** The recording has its trace, but lacks the position numbers that open those steps' snapshots.
 - **The storage state could not be saved.** `--save-storage` could not write its file, the browser was quit or did not answer within half a minute, or the recorder broke down while saving. The recording ends as it would have without the save.
@@ -215,6 +233,6 @@ If the recorder cannot start, it prints the reason in one sentence and exits wit
 - **A double click can reach the page as a single click.** It depends on timing, and a slow page or a busy machine makes it more likely.
 - **Pasted text, and text from an input method that composes it, may not reach the page exactly as you gave it.** This affects the first thing you type after **Record**, and what you type while an earlier step is still being recorded. The recorder holds those keys back for a moment and sends them again.
 - **In a form that moves the focus by itself, a change can be listed under the step before.** In a verification code with one box per character, for example, typing into the next box before the page is quiet can list that change under the box before. The same can happen when you type right after a dropdown choice or an upload.
-- **The toolbar on the page does not work with the browser's own popover or modal dialog.** Pressing **Assert visibility** on the toolbar closes an element shown with the `popover` attribute, and the toolbar cannot be pressed at all while a `<dialog>` is open as a modal. Press **Assert visibility** in the recorder window instead: the popover or dialog stays open, and you can pick an element inside it. Dialogs, popovers and menus that a UI library draws from ordinary elements are not affected.
+- **The toolbar on the page cannot be pressed while a `<dialog>` is open as a modal.** The dialog makes the rest of the page inert, the toolbar included, and a press there can close the dialog. Pressing **Assert visibility** on the toolbar also closes a `popover="auto"` that is inside a shadow root, and, on a browser the recorder attached to, a nested popover that was already open when it attached and comes earlier in the page than the popover it opened from. Press **Assert visibility** in the recorder window instead: the dialog or popover stays open, and you can pick an element inside it. A popover in the page's own document stays open, and dialogs, popovers and menus that a UI library draws from ordinary elements are not affected.
 - **Cross-origin iframes and transformed iframes were not tested.** Same-origin iframes and open shadow roots are.
 - **Very large pages make the recorder lag.** It reads the page at each click and at the first key you type after **Record** or on a new page. That takes 10 to 40 ms on an ordinary page, and about a second on a page with tens of thousands of elements, such as the Wikipedia article "World War II". The recorder window lags with it.

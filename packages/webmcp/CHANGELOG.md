@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.3.3](https://github.com/ayme-labs/ayme/compare/webmcp-v0.3.2...webmcp-v0.3.3) (2026-11-28)
+
+
+### Miscellaneous Chores
+
+* **webmcp:** Synchronize ayme versions
+
+## [0.3.2](https://github.com/ayme-labs/ayme/compare/webmcp-v0.3.1...webmcp-v0.3.2) (2026-11-27)
+
+
+### Miscellaneous Chores
+
+* **webmcp:** Synchronize ayme versions
+
+## [0.3.1](https://github.com/ayme-labs/ayme/compare/webmcp-v0.3.0...webmcp-v0.3.1) (2026-11-27)
+
+
+### Miscellaneous Chores
+
+* **webmcp:** Synchronize ayme versions
+
 ## [0.3.0](https://github.com/ayme-labs/ayme/compare/webmcp-v0.2.0...webmcp-v0.3.0) (2026-11-26)
 
 
