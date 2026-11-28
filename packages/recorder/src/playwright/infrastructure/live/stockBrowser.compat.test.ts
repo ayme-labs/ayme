@@ -2349,7 +2349,11 @@ it("lets a click the browser gave to another element than the one under the poin
         cities.style.top = top + scrollY + "px";
         cities.hidden = false;
       });
-      cities.addEventListener("click", () => (cities.hidden = true));
+      // Only Porto closes the list: Faro's link is named through its
+      // selector on 1.62, which a hidden list leaves nothing to find.
+      document
+        .getElementById("porto")
+        .addEventListener("click", () => (cities.hidden = true));
     </script>`);
   const clicks = () => browser.page.evaluate("window.clicks");
   const listUp = () => browser.page.locator("#cities").isVisible();
