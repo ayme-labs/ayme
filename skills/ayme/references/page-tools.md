@@ -87,6 +87,8 @@ ayme call ProjectRow.rename --params '{"id": "po1", "args": {"name": "Launch pla
   is shown in full, with its children and its id; one that went away is
   marked removed; a value that changed reads old → new.
 
+Read the answer before you wait: put no sleep or wait in the command that
+runs `ayme call`, since the answer usually shows the next screen already.
 Read `url` and `changes` first. When they show the effect you expected, move
 on, whatever `settled` says. When they do not, or `changes` is missing after
 a load, wait with your browser automation, then run `ayme page-objects`.
