@@ -1006,14 +1006,13 @@ KeepAll(s, S) ==
 LiveKeep(s, S) == KeepAll(s, S)
 
 \* L giveUp: the wrap-up's time limit passed.
-\* A held click that reached its page, or an input known from its report
-\* that had a start, and still waits for its "after" ends at a read the
-\* timeline is told was lost (stamp lost), and is written; what is behind it
-\* is written after it.
+\* L giveUp, endAtLostReads: one rule for every entry still under way. One
+\* with its report and a "before" ends at a read the timeline is told was
+\* lost (stamp lost) and is written, in order; one with no report or no
+\* "before" is left out, and holds nothing behind it back.
 GiveUp(s, lost) ==
-  LET kept0 == {f \in Elems(s.lst) : s.rep[f]}
-      open == {f \in kept0 : s.ent[f] \in {"click", "rep"} /\ s.bsnap[f] # 0
-                             /\ s.stage[f] \in {"settling", "takingAfter"}}
+  LET kept0 == {f \in Elems(s.lst) : s.rep[f] /\ s.bsnap[f] # 0}
+      open == {f \in kept0 : s.stage[f] # "settled"}
       s0 == [s EXCEPT !.lst = SelectSeq(@, LAMBDA x : x \in kept0),
                       !.stage = [f \in Ids |-> IF f \in open THEN "settled" ELSE @[f]],
                       !.asnap = [f \in Ids |-> IF f \in open THEN lost ELSE @[f]]]
@@ -1993,6 +1992,11 @@ R01_HeldClickReachesThePageOnce ==
 \*    a read the timeline is told was lost (L withoutItsSnapshot).
 R02_OneBeforeOneAfter ==
   \A e \in tl \cup pkgHas : bsnap[e] # 0 /\ (asnap[e] # 0 \/ page = "closed")
+
+\* 2, at the wrap-up's time limit (L giveUp): no entry that has its report
+\* and a "before" is left out; it ends at a lost read and is written.
+G1_GiveUpKeepsWhatStarted ==
+  \A e \in Ids : stage[e] = "out" => (bsnap[e] = 0 \/ ~rep[e])
 
 \* 3. While stopped, nothing is added to the timeline and input reaches the
 \*    page untouched. Tracing keeps running.
