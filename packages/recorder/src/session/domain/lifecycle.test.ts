@@ -135,6 +135,15 @@ const hurry = (id: SnapshotId): ToDo => ({
   ask: { kind: "takeSnapshot", snapshot: id, page: page1 },
   within: HELD_READ_LIMIT_MS,
 });
+/** The give-up leaves out a click or a key press it cannot write. */
+const gaveUpOnInput: ToDo = {
+  kind: "warn",
+  warning: {
+    kind: "notRecorded",
+    message:
+      "A click or a key press made as the recording ended is not recorded: the recorder stopped waiting for it.",
+  },
+};
 /** An Interaction whose "before" is its page's last read, as its own read
  * could not be had: taken before its press, it shows no focus the press
  * moved. */
@@ -895,7 +904,7 @@ describe("the lifecycle", () => {
         taken(snapshot3),
         { kind: "timeLimitPassed" },
       ],
-      todo: [[keep(snapshot3)], [stopTrace]],
+      todo: [[keep(snapshot3)], [gaveUpOnInput, stopTrace]],
       state: { phase: "saving" },
     },
     {
@@ -1493,7 +1502,7 @@ describe("the lifecycle", () => {
         taken(snapshot3),
         { kind: "timeLimitPassed" },
       ],
-      todo: [[keep(snapshot3)], [stopReporting]],
+      todo: [[keep(snapshot3)], [gaveUpOnInput, stopReporting]],
       state: { phase: "paused" },
     },
     {
@@ -1506,7 +1515,16 @@ describe("the lifecycle", () => {
         stop,
         { kind: "timeLimitPassed" },
       ],
-      todo: [[holdNoMore, passOn(input1), passOn(input2), stopReporting]],
+      todo: [
+        [
+          gaveUpOnInput,
+          gaveUpOnInput,
+          holdNoMore,
+          passOn(input1),
+          passOn(input2),
+          stopReporting,
+        ],
+      ],
       state: { phase: "paused" },
     },
     {
@@ -1518,7 +1536,7 @@ describe("the lifecycle", () => {
         finish,
         { kind: "timeLimitPassed" },
       ],
-      todo: [[holdNoMore, passOn(input1), stopTrace]],
+      todo: [[gaveUpOnInput, holdNoMore, passOn(input1), stopTrace]],
       state: { phase: "saving" },
     },
     {
@@ -1673,7 +1691,7 @@ describe("the lifecycle", () => {
         reported,
       ],
       todo: [
-        [stopReporting, discardTrace],
+        [gaveUpOnInput, stopReporting, discardTrace],
         [],
         [{ kind: "clear" }],
         [startVisit, startTrace, { kind: "deferReply" }],
@@ -5946,7 +5964,13 @@ describe("the lifecycle, for what is told twice or out of turn", () => {
       todo: [
         [takeSnapshot(snapshot2)],
         [startTimeLimit, reply("applied")],
-        [holdNoMore, passOn(input2), stopReporting],
+        [
+          gaveUpOnInput,
+          gaveUpOnInput,
+          holdNoMore,
+          passOn(input2),
+          stopReporting,
+        ],
       ],
       state: { phase: "paused" },
     },
@@ -6884,7 +6908,13 @@ describe("the lifecycle, for rules no row reached", () => {
         stop,
         timeLimit,
       ],
-      todo: [[written(visible, snapshot3, snapshot3, 10), stopReporting]],
+      todo: [
+        [
+          gaveUpOnInput,
+          written(visible, snapshot3, snapshot3, 10),
+          stopReporting,
+        ],
+      ],
       state: { phase: "paused" },
     },
 
@@ -7364,13 +7394,29 @@ describe("the lifecycle, for a snapshot that cannot be taken for an input no pag
     {
       name: "when the time limit passes while a choice waits for its first snapshot, nothing is asked to be passed on: no page held it",
       happened: [opened, ...started, reportedAs(choice), stop, timeLimit],
-      todo: [[holdNoMore, stopReporting]],
+      todo: [
+        [
+          notRecorded(
+            "Typing, a choice or an upload is not recorded: its page could not be read."
+          ),
+          holdNoMore,
+          stopReporting,
+        ],
+      ],
       state: { phase: "paused" },
     },
     {
       name: "when the time limit passes while an assertion waits for its snapshot, nothing is asked to be passed on",
       happened: [opened, ...started, reportedAs(visible), stop, timeLimit],
-      todo: [[holdNoMore, stopReporting]],
+      todo: [
+        [
+          notRecorded(
+            `An assertion of ${visible.selector} is not recorded: its page could not be read.`
+          ),
+          holdNoMore,
+          stopReporting,
+        ],
+      ],
       state: { phase: "paused" },
     },
   ])("$name", ({ happened, todo, state }) => {
@@ -8803,7 +8849,7 @@ describe("the lifecycle, for a click that reached its page untouched", () => {
       { kind: "timeLimitPassed" },
     ]);
 
-    expect(todo.at(-1)).toEqual([holdNoMore, stopReporting]);
+    expect(todo.at(-1)).toEqual([gaveUpOnInput, holdNoMore, stopReporting]);
   });
 
   // In another document of its page, as a frame, it can reach the page
@@ -9051,6 +9097,90 @@ describe("the lifecycle, for reads asked across a Clear", () => {
 });
 
 // Review of #1540, second round.
+// Review of #1540, the give-up as one rule: at the deadline, every input
+// still under way with a "before" ends at a lost read and is written, in
+// order; one with no "before" is left out with its warning, and blocks
+// nothing.
+describe("the lifecycle, for every input under way when the wrap-up gives up", () => {
+  const url2 = "http://shop.test/help";
+  const choiceOn2: Happening = {
+    kind: "interactionReported",
+    page: page2,
+    report: {
+      type: "select",
+      selector: "internal:role=combobox",
+      target: null,
+      values: { options: ["eggs"] },
+    },
+  };
+  const notRecorded = (message: string): ToDo => ({
+    kind: "warn",
+    warning: { kind: "notRecorded", message },
+  });
+
+  it("writes each one with a 'before', in order, on either page, and leaves out each one without, with its warning", () => {
+    const ran = run([
+      opened,
+      { kind: "pageOpened", page: page2, url: url2 },
+      ...started,
+      clickHeld(input1),
+      takenOf(snapshot1, page1),
+      passedOn(input1, 20),
+      reported,
+      typedIn(fillReport),
+      clickHeld(input2),
+      choiceOn2,
+      { kind: "inputHeld", input: input3, page: page2 },
+      takenOf(snapshot4, page2),
+      passedOn(input3, 30),
+      { kind: "interactionReported", page: page2, report: click },
+      finish,
+      { kind: "timeLimitPassed" },
+    ]);
+    const last = ran.todo.at(-1)!;
+    const steps = last.flatMap((item) =>
+      item.kind === "timeline" && item.add.kind === "interaction"
+        ? [item.add.interaction]
+        : []
+    );
+    expect(steps).toEqual([
+      expect.objectContaining({ page: page1, before: snapshot1 }),
+      expect.objectContaining({ page: page2, before: snapshot4 }),
+    ]);
+    expect(steps.every((step) => step.after !== null)).toBe(true);
+    expect(last).toEqual(
+      expect.arrayContaining([
+        notRecorded(
+          "Typing, a choice or an upload is not recorded: its page could not be read."
+        ),
+        notRecorded(
+          "A click or a key press made as the recording ended is not recorded: the recorder stopped waiting for it."
+        ),
+      ])
+    );
+    expect(ran.state.phase).toBe("saving");
+  });
+
+  it("carries the reads it asked on: Continue after it names its read anew", () => {
+    const { todo } = run([
+      opened,
+      ...started,
+      clickHeld(input1),
+      taken(snapshot1),
+      passedOn(input1),
+      reported,
+      stop,
+      { kind: "timeLimitPassed" },
+      reportingOff,
+      resume,
+      reporting,
+      holding,
+    ]);
+    // snapshot_2 is the lost read the click ends at.
+    expect(todo.at(-1)).toContainEqual(readAfter(snapshot3));
+  });
+});
+
 describe("the lifecycle, for a wrap-up that gives up on a read", () => {
   it("ends a click that reached its page at a lost read when the time limit passes before its 'after': it is recorded with a warning, not dropped (point 4)", () => {
     const ran = run([
@@ -9108,20 +9238,26 @@ describe("the lifecycle, for a wrap-up that gives up on a read", () => {
         { kind: "timeLimitPassed" },
       ])
     ).at(-1)!;
-    expect(written).toEqual(
-      expect.arrayContaining([
-        lostRead(snapshot5),
-        interaction(snapshot4, snapshot5, 22),
-      ])
+    const steps = written.flatMap((item) =>
+      item.kind === "timeline" && item.add.kind === "interaction"
+        ? [item.add.interaction]
+        : []
     );
-    expect(written).toContainEqual(
+    expect(written).toContainEqual(lostRead(snapshot5));
+    // The fill first, then the click, each ending at the one lost read.
+    expect(steps).toEqual([
       expect.objectContaining({
-        add: expect.objectContaining({
-          kind: "interaction",
-          interaction: expect.objectContaining({ report: fillReport }),
-        }),
-      })
-    );
+        report: fillReport,
+        before: snapshot2,
+        after: snapshot5,
+      }),
+      expect.objectContaining({
+        report: click,
+        before: snapshot4,
+        after: snapshot5,
+        at: 22,
+      }),
+    ]);
   });
 
   it("leaves out typing that never had a start: no lost read is told for it", () => {

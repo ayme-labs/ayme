@@ -2636,13 +2636,11 @@ function wrappedUp(
  * for any more.
  */
 /**
- * A held input that reached its page and still waits for its "after" ends
- * at a read the timeline is told was lost: it is recorded, and warned of,
- * as when that read runs out. So does typing, a choice or an upload that
- * had a start: what is behind it is written after it. One that never had a
- * start is left out. Every input with a "before" that is settling or taking
- * its "after" reached its page or had its start. The inputs of a page end
- * at one lost read.
+ * The give-up's one rule, for every input still under way, in order: one
+ * with a "before" ends at a read the timeline is told was lost, and is
+ * written, warned of as when that read runs out; one with no "before" is
+ * left out, with a warning that it is not recorded, and holds nothing
+ * behind it back. The inputs of a page end at one lost read.
  */
 function endAtLostReads(
   state: Extract<LifecycleState, { phase: "wrappingUp" }>,
@@ -2650,8 +2648,11 @@ function endAtLostReads(
 ) {
   const lost = new Map<PageId, LostRead>();
   for (const input of draft.inputs) {
-    if (!input.before) continue;
-    if (input.stage !== "settling" && input.stage !== "takingAfter") continue;
+    if (input.stage === "settled") continue;
+    if (!input.before) {
+      leaveOut(draft, input);
+      continue;
+    }
     const read = lost.get(input.page) ?? {
       page: input.page,
       url: state.pages.find((page) => page.id === input.page)?.url,
@@ -2675,14 +2676,26 @@ function giveUp(state: Extract<LifecycleState, { phase: "wrappingUp" }>): Step {
   // What has all it needs is written all the same; what is owed something
   // is in nobody's way any more.
   const draft: Draft = {
-    // An input that still waits for its report is in nobody's way any
-    // more; one that is not settled is not written.
+    // An input that still waits for its report cannot be written: it is in
+    // nobody's way any more.
     inputs: state.inputs.filter((input) => input.report !== null),
     snapshotsAsked: state.snapshotsAsked,
     gates: state.gates,
     reportedOnly: state.reportedOnly,
     todo: [],
   };
+  // A click or a key press left out so is warned of. Typing has no step of
+  // its own, a click another one's report covers goes with that one, and
+  // one whose report is not coming was left out already.
+  for (const input of state.inputs)
+    if (
+      input.report === null &&
+      heldByItsPage(input) &&
+      input.held.kind !== "typing" &&
+      !input.joins &&
+      !input.unreported
+    )
+      leaveOut(draft, input);
   endAtLostReads(state, draft);
   writeDown(draft, true);
   const todo = [
@@ -2696,7 +2709,8 @@ function giveUp(state: Extract<LifecycleState, { phase: "wrappingUp" }>): Step {
       kind: "browser",
       ask: { kind: "reportInteractions", on: false },
     });
-  return wrappedUp(state, todo);
+  // The lost reads it told are named: what follows names its reads after.
+  return wrappedUp({ ...state, snapshotsAsked: draft.snapshotsAsked }, todo);
 }
 
 /** Whether a page held the input back: only such an input can be passed on.
@@ -2992,7 +3006,9 @@ function leaveOut(draft: Draft, input: Input) {
         input.held.kind === "asserted"
           ? // Stryker disable next-line OptionalChaining: an assertion has its report; the check is for the type
             `An assertion of ${input.report?.selector} is not recorded: its page could not be read.`
-          : "Typing, a choice or an upload is not recorded: its page could not be read.",
+          : input.held.kind === "reported"
+            ? "Typing, a choice or an upload is not recorded: its page could not be read."
+            : "A click or a key press made as the recording ended is not recorded: the recorder stopped waiting for it.",
     },
   });
 }
