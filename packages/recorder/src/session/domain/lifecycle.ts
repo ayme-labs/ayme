@@ -2650,25 +2650,20 @@ function giveUp(state: Extract<LifecycleState, { phase: "wrappingUp" }>): Step {
   // A held input that reached its page and still waits for its "after"
   // ends at a read the timeline is told was lost: it is recorded, and
   // warned of, as when that read runs out.
-  const lost = new Map<PageId, LostRead>();
   for (const input of draft.inputs) {
     if (!heldByItsPage(input) || input.passedOnAt === null || !input.before)
       continue;
     if (input.stage !== "settling" && input.stage !== "takingAfter") continue;
-    const read = lost.get(input.page) ?? {
+    // One input of a page at a time is under way: the lost read is its own.
+    const after = lostId(draft, {
       page: input.page,
       url: state.pages.find((page) => page.id === input.page)?.url,
       at: input.passedOnAt,
       // It stands for a read asked now, after all others.
       asked: draft.snapshotsAsked,
       id: null,
-    };
-    lost.set(input.page, read);
-    change(draft, input.id, {
-      stage: "settled",
-      asked: null,
-      after: lostId(draft, read),
     });
+    change(draft, input.id, { stage: "settled", asked: null, after });
   }
   writeDown(draft, true);
   const todo = [

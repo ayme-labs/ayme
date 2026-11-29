@@ -8997,4 +8997,63 @@ describe("the lifecycle, for a wrap-up that gives up on a read", () => {
       ])
     );
   });
+
+  it("ends a click whose 'after' is being read when the time limit passes at a lost read", () => {
+    const { todo } = run([
+      opened,
+      ...started,
+      clickHeld(input1),
+      taken(snapshot1),
+      passedOn(input1),
+      finish,
+      settled(input1),
+      reported,
+      { kind: "timeLimitPassed" },
+    ]);
+    expect(todo.at(-1)).toEqual(
+      expect.arrayContaining([
+        lostRead(snapshot3),
+        interaction(snapshot1, snapshot3),
+      ])
+    );
+  });
+
+  it("ends no typing still settling at a lost read: what showed of it stays as it showed", () => {
+    const { todo } = run([
+      opened,
+      ...started,
+      ...oneClick,
+      reported,
+      typedIn(fillReport),
+      finish,
+      { kind: "timeLimitPassed" },
+    ]);
+    expect(todo.at(-1)).not.toContainEqual(
+      expect.objectContaining({
+        add: expect.objectContaining({ kind: "unread" }),
+      })
+    );
+  });
+
+  it("tells the lost read a click of another page ends at in that page's document", () => {
+    const url2 = "http://shop.test/help";
+    const { todo } = run([
+      opened,
+      { kind: "pageOpened", page: page2, url: url2 },
+      ...started,
+      { kind: "inputHeld", input: input2, page: page2 },
+      takenOf(snapshot1, page2),
+      passedOn(input2),
+      finish,
+      { kind: "interactionReported", page: page2, report: click },
+      { kind: "timeLimitPassed" },
+    ]);
+    expect(todo.at(-1)).toContainEqual({
+      kind: "timeline",
+      add: {
+        kind: "unread",
+        snapshot: { id: snapshot2, page: page2, url: url2 },
+      },
+    });
+  });
 });
