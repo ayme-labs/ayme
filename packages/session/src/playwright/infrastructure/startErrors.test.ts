@@ -16,7 +16,7 @@ it.each([
       "unsupported Playwright version",
       "/app has Playwright 1.50.0."
     ),
-    '/app has Playwright 1.50.0. ayme needs Playwright 1.62 or newer: update the project\'s Playwright, for example with "npm install -D @playwright/test@latest".',
+    '/app has Playwright 1.50.0. ayme needs Playwright 1.62 or newer: update the project\'s Playwright, for example with: npm install -D "@playwright/test@>=1.62 <1.65"',
   ],
   [
     new BrowserError(
