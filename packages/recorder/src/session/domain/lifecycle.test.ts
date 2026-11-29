@@ -141,7 +141,7 @@ const gaveUpOnInput: ToDo = {
   warning: {
     kind: "notRecorded",
     message:
-      "A click or a key press made as the recording ended is not recorded: the recorder stopped waiting for it.",
+      "A click or a key press is not recorded: the recorder stopped waiting for it when the recording ended.",
   },
 };
 /** An Interaction whose "before" is its page's last read, as its own read
@@ -3988,6 +3988,29 @@ describe("the lifecycle, for Assert visibility", () => {
       },
       { type: "fill", before: snapshot2, after: null },
     ]);
+  });
+
+  it("keeps an assertion placed at the page's latest read there when the wrap-up gives up on its own read: it carries no changes (rule 7)", () => {
+    const { todo } = run([
+      ...recording,
+      clickHeld(input1),
+      taken(snapshot1),
+      passedOn(input1),
+      settled(input1),
+      taken(snapshot2),
+      reported,
+      ...pickedThenTyped,
+      finish,
+      { kind: "timeLimitPassed" },
+    ]);
+
+    expect(told(todo)).toContainEqual(
+      expect.objectContaining({
+        type: "assertVisible",
+        before: snapshot2,
+        after: snapshot2,
+      })
+    );
   });
 
   it("places no assertion at the page's earlier read when typing is reported while a click ahead of it still waits for that read: the click ends there, and the assertion and the typing start there", () => {
@@ -9147,14 +9170,22 @@ describe("the lifecycle, for every input under way when the wrap-up gives up", (
       expect.objectContaining({ page: page1, before: snapshot1 }),
       expect.objectContaining({ page: page2, before: snapshot4 }),
     ]);
-    expect(steps.every((step) => step.after !== null)).toBe(true);
+    // Each ends at the lost read told for its own page.
+    const lostOn = new Map(
+      last.flatMap((item) =>
+        item.kind === "timeline" && item.add.kind === "unread"
+          ? [[item.add.snapshot.page, item.add.snapshot.id] as const]
+          : []
+      )
+    );
+    for (const step of steps) expect(step.after).toBe(lostOn.get(step.page));
     expect(last).toEqual(
       expect.arrayContaining([
         notRecorded(
           "Typing, a choice or an upload is not recorded: its page could not be read."
         ),
         notRecorded(
-          "A click or a key press made as the recording ended is not recorded: the recorder stopped waiting for it."
+          "A click or a key press is not recorded: the recorder stopped waiting for it when the recording ended."
         ),
       ])
     );
@@ -9192,7 +9223,15 @@ describe("the lifecycle, for every input under way when the wrap-up gives up", (
       expect.objectContaining({ page: page2, before: snapshot3 }),
       expect.objectContaining({ page: page1, report: fillReport }),
     ]);
-    expect(steps.every((step) => step.after !== null)).toBe(true);
+    // Each ends at the lost read told for its own page.
+    const lostOn = new Map(
+      last.flatMap((item) =>
+        item.kind === "timeline" && item.add.kind === "unread"
+          ? [[item.add.snapshot.page, item.add.snapshot.id] as const]
+          : []
+      )
+    );
+    for (const step of steps) expect(step.after).toBe(lostOn.get(step.page));
     expect(last.some((item) => item.kind === "warn")).toBe(false);
   });
 

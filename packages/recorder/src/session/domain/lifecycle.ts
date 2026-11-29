@@ -2653,6 +2653,12 @@ function endAtLostReads(
       leaveOut(draft, input);
       continue;
     }
+    // An assertion placed at the page's latest read stands there: its read
+    // carries no changes.
+    if (input.after) {
+      change(draft, input.id, { stage: "settled", asked: null });
+      continue;
+    }
     const read = lost.get(input.page) ?? {
       page: input.page,
       url: state.pages.find((page) => page.id === input.page)?.url,
@@ -3008,7 +3014,7 @@ function leaveOut(draft: Draft, input: Input) {
             `An assertion of ${input.report?.selector} is not recorded: its page could not be read.`
           : input.held.kind === "reported"
             ? "Typing, a choice or an upload is not recorded: its page could not be read."
-            : "A click or a key press made as the recording ended is not recorded: the recorder stopped waiting for it.",
+            : "A click or a key press is not recorded: the recorder stopped waiting for it when the recording ended.",
     },
   });
 }
