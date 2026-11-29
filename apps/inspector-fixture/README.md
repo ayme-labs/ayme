@@ -59,7 +59,7 @@ port (`AYME_E2E_PORT_INSPECTOR` overrides it), and drives the panel through
 the Inspector's page objects from `@ayme-dev/inspector/testing`. `pnpm e2e`
 runs its port to [e2e](https://e2e.com), the `*.e2e.ts` files, which serve
 the pages on a port e2e picks and drive the panel through the copies of
-those page objects in `tests/e2e/pom/`. Turbo's `test:e2e` task runs both. A
+those page objects in `tests/e2e/pom/`. CI runs the Playwright suite only. A
 test that calls Page Object Tools as a coding agent (`connected`) starts an
 `ayme mcp` server and opens the page through its connect link. The Browser
 Tools, which the server doesn't list, run on the page's own runtime, as the
