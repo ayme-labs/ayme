@@ -16,10 +16,10 @@ The agent's browser automation keeps doing everything else: snapshots, clicks ou
 
 ## Set up your project
 
-1. Install the `ayme` command, `@ayme-dev/cli`, and Playwright as dev dependencies. The command supports Playwright 1.62 to 1.64, and the quotes keep npm to that range:
+1. Install the `ayme` command, `@ayme-dev/cli`, and Playwright as dev dependencies. The command supports Playwright 1.62 to 1.65, and the quotes keep npm to that range:
 
    ```sh
-   npm install -D @ayme-dev/cli "@playwright/test@>=1.62 <1.65"
+   npm install -D @ayme-dev/cli "@playwright/test@>=1.62 <1.66"
    ```
 
    The command runs your Page Objects with your project's own `@ayme-dev/ayme` and Playwright, and needs `@ayme-dev/ayme` at exactly its own version. When a version does not fit, it does not start, and says which version to install. `<version>` below is the version of `@ayme-dev/cli`, which `npm ls @ayme-dev/cli` prints.

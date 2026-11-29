@@ -85,7 +85,7 @@ jobs:
     if: needs.scope.outputs.analyze == 'true'
     runs-on: ubuntu-latest
     container:
-      image: mcr.microsoft.com/playwright:v1.64.0-noble
+      image: mcr.microsoft.com/playwright:v1.65.1-noble
     timeout-minutes: 90
     env:
       PLAYWRIGHT_BROWSERS_PATH: /ms-playwright

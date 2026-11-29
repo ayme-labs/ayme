@@ -12,7 +12,7 @@ The [ayme documentation](https://github.com/ayme-labs/ayme/blob/main/docs/guide/
 From your project's folder:
 
 ```sh
-npm install -D @ayme-dev/cli "@playwright/test@>=1.62 <1.65"
+npm install -D @ayme-dev/cli "@playwright/test@>=1.62 <1.66"
 npx playwright install chromium
 ```
 
