@@ -5,16 +5,18 @@ import { describe, expect, it } from "vitest";
 
 // @boundaries-ignore The supported Playwright range is repo-wide data (playwright-range.json).
 import playwrightRange from "../../../playwright-range.json";
-// @boundaries-ignore The Session's start error uses the browser package's Playwright floor.
-import browserPlaywrightRange from "../../browser/playwright-range.json";
 
 // The repo root's playwright-range.json is the one source of the supported
 // @playwright/test range for the types and config loader. This test checks
 // the places that spell out its bounds because they can drift from the data.
 const { typesFloor, configLoaderFloor, lastSupported } = playwrightRange;
-const { floor: sessionFloor } = browserPlaywrightRange;
 const repoRoot = fileURLToPath(new URL("../../../", import.meta.url));
 const read = (file: string) => readFileSync(repoRoot + file, "utf8");
+// Read through the repo root, not imported: Stryker's sandbox resolves a path
+// that climbs to the root, but not one into a sibling package.
+const { floor: sessionFloor } = JSON.parse(
+  read("packages/browser/playwright-range.json")
+) as { floor: string };
 const minorOf = (version: string) => Number(version.split(".")[1]);
 const upperBound = `1.${minorOf(lastSupported) + 1}`;
 const peerRange = `>=${typesFloor} <${upperBound}`;
