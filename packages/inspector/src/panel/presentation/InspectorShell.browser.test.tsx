@@ -824,7 +824,7 @@ describe("motion", () => {
       )
       .toBeGreaterThan(0);
 
-    // The Page Object's click needs a stable logo, so let it finish growing.
+    // The page object's click needs a stable logo, so let it finish growing.
     await logoButton.locator("..").evaluate(async (frame) => {
       await Promise.all(frame.getAnimations().map(({ finished }) => finished));
     });
