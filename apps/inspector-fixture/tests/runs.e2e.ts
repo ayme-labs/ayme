@@ -293,9 +293,10 @@ for (const placement of placements) {
       expect(submitted.input).toEqual({
         groups: groups.map((targets) => ({ targets })),
       });
-      const expected = (await appView.run("generate_locator", {
-        groups: groups.map((targets) => ({ targets })),
-      })) as { groups: { locators: { target: string; locator: string }[] }[] };
+      // The result of the panel's own run: a second run would replace what the card shows.
+      const expected = submitted.result as {
+        groups: { locators: { target: string; locator: string }[] }[];
+      };
       for (const [index, group] of expected.groups.entries())
         for (const { target, locator } of group.locators)
           await expect(
