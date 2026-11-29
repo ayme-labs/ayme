@@ -556,6 +556,7 @@ it("keeps no screenshot in the trace, while its DOM snapshots and network log ar
 
 it.runIf(!attaching)(
   "opens a blank page to start recording, and goes to the URL only once Record holds inputs back, so that the trace holds the first page load",
+  { meta: { compatProjects: ["launch"] } },
   async () => {
     const browser = await onStockPlaywright(BUTTONS, { startRecording: true });
     await browser.ask({ kind: "startTrace" });
@@ -635,6 +636,7 @@ it("tells of a trace that is kept, and of none that is thrown away, and starts a
 // of its own, which it tells of to no listener: no page is told opened.
 it.skipIf(attaching)(
   "loads the storage state file into the recorded context, and saves the context's to the file asked for, with the local storage of an origin no page is at, telling of no page",
+  { meta: { compatProjects: ["launch"] } },
   async () => {
     const folder = await mkdtemp(join(tmpdir(), "ayme-recorder-storage-"));
     ends.push(() => rm(folder, { recursive: true, force: true }));
@@ -714,6 +716,7 @@ it.skipIf(attaching)(
 
 it.skipIf(attaching)(
   "tells that the storage state could not be saved, naming its file, when the file cannot be written",
+  { meta: { compatProjects: ["launch"] } },
   async () => {
     const folder = await mkdtemp(join(tmpdir(), "ayme-recorder-storage-"));
     ends.push(() => rm(folder, { recursive: true, force: true }));
@@ -895,6 +898,7 @@ it("holds a middle click on a checkbox and on a radio, and sends it on without c
 
 it.runIf(attaching)(
   "lets go of a browser it attached to as it found it: open, its page where it was, and Playwright's recorder no longer acting on it",
+  { meta: { compatProjects: ["attach"] } },
   async () => {
     const browser = await onStockPlaywright(`${BUTTONS}
       <script>
@@ -931,6 +935,7 @@ it.runIf(attaching)(
 
 it.runIf(attaching)(
   "reports a click another automation client gives in the browser, held back and passed on like a person's",
+  { meta: { compatProjects: ["attach"] } },
   async () => {
     const browser = await onStockPlaywright(BUTTONS);
     await reporting(browser);
@@ -953,6 +958,7 @@ it.runIf(attaching)(
 
 it.runIf(attaching)(
   "names a click's target by a ref of the recorder's own connection, not of another client's",
+  { meta: { compatProjects: ["attach"] } },
   async () => {
     const browser = await onStockPlaywright(BUTTONS);
     // The other client reads the page, the page changes, and it reads it
@@ -989,6 +995,7 @@ it.runIf(attaching)(
 
 it.runIf(attaching)(
   "does not attach to a browser with more than one page open, and leaves its pages as they are",
+  { meta: { compatProjects: ["attach"] } },
   async () => {
     const debugPort = await freePort();
     const running = await projectChromium.launchPersistentContext("", {
@@ -1018,6 +1025,7 @@ it.runIf(attaching)(
 
 it.runIf(attaching)(
   "attaches to a browser whose one page sits beside an empty context, as a browser a Playwright test started has",
+  { meta: { compatProjects: ["attach"] } },
   async () => {
     const debugPort = await freePort();
     // A launched browser keeps a default context with no page; the test's
@@ -1045,6 +1053,7 @@ it.runIf(attaching)(
 
 it.runIf(attaching)(
   "does not attach to a browser with no page open, and says what it found",
+  { meta: { compatProjects: ["attach"] } },
   async () => {
     const debugPort = await freePort();
     const running = await projectChromium.launch({
@@ -1515,6 +1524,7 @@ it("leaves the click to Playwright's picking in a frame whose document loads whi
 
 it.runIf(!attaching)(
   "starts a document's gate leaving the click to picking whichever runs first, the gate's script or the start of picking",
+  { meta: { compatProjects: ["launch"] } },
   async () => {
     const running = await projectChromium.launch({ headless: true });
     ends.push(() => running.close());
@@ -2049,6 +2059,7 @@ it("keeps the highlight out of the page's structure and out of the trace's numbe
 
 it.runIf(attaching)(
   "leaves no highlight behind when it lets go of a browser it attached to",
+  { meta: { compatProjects: ["attach"] } },
   async () => {
     const browser = await onStockPlaywright(PLACES);
     const { ref } = await refOf(browser, "snapshot_1", "Main");
