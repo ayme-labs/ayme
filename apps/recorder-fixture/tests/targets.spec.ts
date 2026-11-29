@@ -45,7 +45,9 @@ test.describe("the element a step acted on", () => {
     await person.click(nested.codeText);
     await expect(nested.said).toHaveText("Code opened");
     await person.pause();
-    await person.doubleClick(nested.codeText);
+    await nested.withClickObserver(nested.codeText, (reached) =>
+      person.doubleClick(nested.codeText, reached)
+    );
     await expect(nested.said).toHaveText("Code opened twice");
     await person.pause();
     const at = await person.middleOf(nested.codeText);

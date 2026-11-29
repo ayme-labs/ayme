@@ -35,6 +35,10 @@ export type PageSnapshot = {
   readonly tree: string;
 };
 
+export type ClickDocumentId = string & {
+  readonly __clickDocumentId: unique symbol;
+};
+
 /** What Playwright reported about one Interaction. */
 export type InteractionReport = {
   /** Playwright's name for it: "click", "check" and so on. */
@@ -63,9 +67,9 @@ export type InteractionReport = {
    * writes them, as `getByText('Saved')`: for whoever shows a step whose
    * element is not known. */
   readonly locator?: string;
-  /** The original click's identity and count, so a split double click keeps one entry. */
+  /** The original click's identity and count, so a split gesture keeps one entry. */
   readonly heldClick?: {
-    readonly document: string;
+    readonly document: ClickDocumentId;
     readonly seq: number;
     readonly count: number;
   };
@@ -86,6 +90,8 @@ export type ElementLookup =
 export type RecordedInteraction = {
   readonly page: PageId;
   readonly report: InteractionReport;
+  /** Earlier clicks whose reports Playwright folded into this one, so a late report can join an already written prefix. */
+  readonly coveredClicks?: number;
   /** The snapshot just before the input reached the page. */
   readonly before: SnapshotId;
   /** The snapshot of the Settled Page after it; null when the page was gone

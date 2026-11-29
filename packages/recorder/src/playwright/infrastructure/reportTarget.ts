@@ -1,4 +1,8 @@
-import { pictureRef, type InteractionReport } from "../../timeline/domain";
+import {
+  pictureRef,
+  type ClickDocumentId,
+  type InteractionReport,
+} from "../../timeline/domain";
 import type { InputId } from "../../session/domain";
 import type { HeldClick } from "./pageRules";
 import type { InputNote } from "./pageValues";
@@ -13,6 +17,19 @@ export type AwaitedClick = HeldClick & {
   readonly button: "left" | "right" | "middle";
   readonly untouched?: InputId;
 };
+
+/** Only left clicks carry a gesture count because the gate gives context menus and auxiliary clicks count one. */
+export function heldClickOf(
+  action: { readonly name: string },
+  click: AwaitedClick | null
+): InteractionReport["heldClick"] {
+  if (action.name !== "click" || click?.button !== "left") return undefined;
+  return {
+    document: click.document as ClickDocumentId,
+    seq: click.seq,
+    count: click.count,
+  };
+}
 
 /** The reports of an input of the mouse: the element under the pointer can
  * be inside the one it acted on. */

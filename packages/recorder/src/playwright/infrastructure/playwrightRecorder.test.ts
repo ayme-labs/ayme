@@ -96,24 +96,28 @@ it("unwraps an action that 1.62 reports inside an outer object", async () => {
   expect(updated).toEqual([{ ...click, name: "fill" }]);
 });
 
-it("hands over a double click's second action when 1.62 reports it as a revision", async () => {
-  const { context, started } = contextWith("_enableRecorder");
-  const { added, updated } = await start(context);
-  const first = { ...click, clickCount: 1 };
-  const second = { ...click, clickCount: 2 };
+it.each([2, 3])(
+  "hands over click %i when 1.62 reports it as a revision",
+  async (count) => {
+    const { context, started } = contextWith("_enableRecorder");
+    const { added, updated } = await start(context);
+    const first = { ...click, clickCount: 1 };
+    const second = { ...click, clickCount: count };
 
-  started[0]!.sink.actionAdded(page, { action: first });
-  started[0]!.sink.actionUpdated(page, { action: second });
+    started[0]!.sink.actionAdded(page, { action: first });
+    started[0]!.sink.actionUpdated(page, { action: second });
 
-  expect(added).toEqual([first, second]);
-  expect(updated).toEqual([]);
-});
+    expect(added).toEqual([first, second]);
+    expect(updated).toEqual([]);
+  }
+);
 
-it("leaves revisions outside the second click of a double click on the revision path", async () => {
+it("leaves revisions without a continuation count on the revision path", async () => {
   const { context, started } = contextWith("_enableRecorder");
   const { added, updated } = await start(context);
   const revisions = [
-    { ...click, clickCount: 3 },
+    { ...click, clickCount: 1 },
+    { ...click, clickCount: undefined },
     { name: "fill", text: "tea", clickCount: 2 },
   ];
 

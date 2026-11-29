@@ -94,6 +94,7 @@ import { heldByPageIn, inputNoteIn, type InputNote } from "../pageValues";
 import { storageStateIn } from "../storageFile";
 import { snapshotPositions } from "../traceTool";
 import {
+  heldClickOf,
   namedIn,
   reportedClick,
   reportTarget,
@@ -537,19 +538,12 @@ async function openPage(
       chains.get(page) ?? [],
       of
     );
+    const heldClick = heldClickOf(action, of);
     return {
       report: {
         ...report,
         ...(target === undefined ? {} : { target }),
-        ...(of?.button === "left" && action.name === "click"
-          ? {
-              heldClick: {
-                document: of.document,
-                seq: of.seq,
-                count: of.count,
-              },
-            }
-          : {}),
+        ...(heldClick ? { heldClick } : {}),
       },
       fromSelector,
     };
