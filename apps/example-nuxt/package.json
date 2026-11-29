@@ -29,10 +29,10 @@
     "@ayme-dev/example-certification": "workspace:*",
     "@ayme-dev/typescript-config": "workspace:*",
     "@ayme-dev/unplugin-ayme": "workspace:*",
-    "@playwright/test": "~1.65.1",
+    "@playwright/test": "~1.65.0",
     "@types/node": "^24.0.0",
     "eslint": "^10.9.1",
-    "playwright": "~1.65.1",
+    "playwright": "~1.65.0",
     "typescript": "^6.0.3",
     "vue-tsc": "^3.3.11"
   }
