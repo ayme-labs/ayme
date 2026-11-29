@@ -1,7 +1,7 @@
 import { defineFastLaneConfig } from "@ayme-dev/test-config/vitest";
 import { defineConfig } from "vitest/config";
 
-import { compatProjects } from "./vitest.compat.config";
+import { compatProjectConfigs } from "./vitest.compat.config";
 import unitConfig from "./vitest.config";
 
 // The coverage behind the CRAP score: the unit tests and the compatibility suite,
@@ -14,7 +14,7 @@ export default defineFastLaneConfig(
     test: {
       projects: [
         { test: { ...unitConfig.test, name: "unit" } },
-        ...compatProjects,
+        ...compatProjectConfigs,
       ],
     },
   })

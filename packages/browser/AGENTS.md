@@ -28,5 +28,5 @@ To verify a new Playwright minor, run this package's compatibility suite, the re
 
 How to run tests here, and what each lane measures: [docs/testing.md](../../docs/testing.md#local-runs-and-ci).
 
-- Unit tests drive the front door on a stand-in for the project's Playwright: a folder with its own `node_modules`, as in the recorder's start tests.
+- Unit tests for the front door use a stand-in for the project's Playwright: a folder with its own `node_modules`, as in the recorder's start tests. [The reporter's unit tests](src/compatRunCheck.test.ts) exercise the compatibility verdict in Node.
 - [The compatibility suite](src/infrastructure/live/browser.compat.test.ts) runs real Chromium, with `pnpm test:compat` ([`vitest.compat.config.ts`](vitest.compat.config.ts)), not `pnpm test`, on the Playwright in the folder `AYME_PLAYWRIGHT_PROJECT` names, else this package's own. A run counts only with the verdict line [`compatRunCheck.js`](../test-config/compatRunCheck.js) prints: a reporter cannot fail a run whose tests were skipped.

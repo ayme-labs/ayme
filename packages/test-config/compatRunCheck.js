@@ -1,4 +1,6 @@
-// CI also requires this line because a reporter cannot change Vitest's exit code.
+// Vitest's summary cannot distinguish a declared skip from an accidental one, so check each test against its declared projects, or every configured project by default.
+// A reporter cannot change Vitest's exit code, so CI also requires the verdict line, which prints only when every check holds.
+// A run that never reaches this check has no verdict line, so CI cannot count it as complete.
 const VERDICT = "Compatibility run: every test ran and passed where it belongs";
 
 /** @implements {import("vitest/node").Reporter} */
@@ -35,8 +37,8 @@ export class CompatRunCheck {
       const results = [...byProject.values()];
       if (results.some((state) => state !== "passed" && state !== "skipped"))
         problems.push(`Did not pass: ${name}`);
-      else if (results.includes("skipped") && !results.includes("passed"))
-        problems.push(`Skipped in every project it ran in: ${name}`);
+      if (expectedProjects.length === 0)
+        problems.push(`No projects declared: ${name}`);
       for (const project of expectedProjects) {
         const state = byProject.get(project);
         if (state === "skipped")

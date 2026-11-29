@@ -13,8 +13,8 @@ const projects = ["browser"];
 
 /** The suite's project, whole, so that the coverage behind the CRAP score
  * can run it too (vitest.crap.config.ts). */
-export const compatProjects: TestProjectInlineConfiguration[] = projects.map(
-  (name) => ({
+export const compatProjectConfigs: TestProjectInlineConfiguration[] =
+  projects.map((name) => ({
     test: {
       name,
       include: [compatTests],
@@ -22,14 +22,13 @@ export const compatProjects: TestProjectInlineConfiguration[] = projects.map(
       maxWorkers: 1,
       testTimeout: 30_000,
     },
-  })
-);
+  }));
 
 export default defineConfig({
   test: {
     // Says whether every project ran and every skip is one the suite
     // declares; CI looks for its verdict.
     reporters: ["default", new CompatRunCheck(projects)],
-    projects: compatProjects,
+    projects: compatProjectConfigs,
   },
 });

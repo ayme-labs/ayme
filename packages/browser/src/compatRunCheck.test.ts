@@ -1,3 +1,4 @@
+// test-config has no test lane, and the browser package depends on it and runs its unit tests in Node.
 import { CompatRunCheck } from "@ayme-dev/test-config/compat-run-check";
 import { afterEach, expect, it, type TaskMeta, vi } from "vitest";
 import type { TestModule } from "vitest/node";
@@ -116,6 +117,14 @@ it("reports a test skipped in every project", () => {
   ]);
   expect(log).not.toHaveBeenCalled();
   expect(error).toHaveBeenCalledWith(
-    expect.stringContaining(`Skipped in every project it ran in: ${name}`)
+    `\nCompatibility run incomplete:\n- Skipped in "attach": ${name}\n`
+  );
+});
+
+it("reports an empty list of declared projects even when the test passed", () => {
+  const { log, error } = report({ launch: "passed", attach: "passed" }, []);
+  expect(log).not.toHaveBeenCalled();
+  expect(error).toHaveBeenCalledWith(
+    expect.stringContaining(`No projects declared: ${name}`)
   );
 });
