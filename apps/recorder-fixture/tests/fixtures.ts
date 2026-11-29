@@ -184,12 +184,23 @@ export function personAt(session: CDPSession): Person {
     pause: () => wait(1_000),
     async doubleClick(target) {
       const at = await person.middleOf(target);
-      await mouse("mouseMoved", at);
-      for (const clickCount of [1, 2]) {
-        await mouse("mousePressed", at, { ...held, clickCount });
+      // Observe the page's click because replay can still be in flight after the first release.
+      const first = await target.evaluateHandle((element) => ({
+        reached: new Promise<void>((resolve) => {
+          element.addEventListener("click", () => resolve(), { once: true });
+        }),
+      }));
+      try {
+        await mouse("mouseMoved", at);
+        await mouse("mousePressed", at, held);
         await wait(40);
-        await mouse("mouseReleased", at, { ...released, clickCount });
+        await mouse("mouseReleased", at, released);
+        await first.evaluate(({ reached }) => reached);
+        await mouse("mousePressed", at, { ...held, clickCount: 2 });
         await wait(40);
+        await mouse("mouseReleased", at, { ...released, clickCount: 2 });
+      } finally {
+        await first.dispose();
       }
     },
     async type(text) {

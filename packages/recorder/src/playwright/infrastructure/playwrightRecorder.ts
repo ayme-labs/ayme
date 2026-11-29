@@ -91,7 +91,9 @@ function handOver(
   let action: PlaywrightAction | undefined;
   try {
     action = actionOf(reported);
-    if (revision) sink.actionUpdated(page, action);
+    // Playwright 1.62 sends the second click as a revision, but the gate still has a separate input to match.
+    if (revision && !(action.name === "click" && action.clickCount === 2))
+      sink.actionUpdated(page, action);
     else sink.actionAdded(page, action);
   } catch (cause) {
     try {

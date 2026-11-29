@@ -63,6 +63,12 @@ export type InteractionReport = {
    * writes them, as `getByText('Saved')`: for whoever shows a step whose
    * element is not known. */
   readonly locator?: string;
+  /** The original click's identity and count, so a split double click keeps one entry. */
+  readonly heldClick?: {
+    readonly document: string;
+    readonly seq: number;
+    readonly count: number;
+  };
   /** Everything else Playwright said: the button, the modifiers and so on. */
   readonly values: Readonly<Record<string, unknown>>;
 };

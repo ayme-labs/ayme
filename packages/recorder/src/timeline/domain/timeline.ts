@@ -161,6 +161,8 @@ type Visit = {
   readonly waiting: Waiting[];
   /** The entries produced so far, in order. */
   readonly entries: Entry[];
+  /** The last written single click can still acquire a second click from the same gesture. */
+  lastClick?: Written;
   /** The place in `snapshots` up to which entries are produced: what
    * changed from this snapshot on is not told yet. */
   through: number;
@@ -176,6 +178,20 @@ type Visit = {
  * itself. */
 const changedSomething = (change: StructuralTree) =>
   change.getRootNodes().some(leadsToChange);
+
+/** Playwright can report both halves separately when replay takes longer than its buffer. */
+function continuesClick(
+  first: InteractionReport,
+  second: InteractionReport
+): boolean {
+  const one = first.heldClick;
+  const two = second.heldClick;
+  if (one?.count !== 1 || two?.count !== 2) return false;
+  if (one.document !== two.document || one.seq + 1 !== two.seq) return false;
+  if (first.target?.ref && second.target?.ref)
+    return first.target.ref === second.target.ref;
+  return first.selector !== null && first.selector === second.selector;
+}
 
 /** An entry as the timeline keeps it, with the element each row of its
  * changes names: the one a highlight of the row looks for. */
@@ -454,6 +470,7 @@ export class Timeline {
     );
     if (!visit) return;
     const resumes = addition.resumes === true;
+    if (resumes) delete visit.lastClick;
     // Recording resumed at a read that could not be kept, and no read was
     // kept since: whether the page is still at the document it was at
     // before the pause is not known, as when it loaded again while paused.
@@ -494,6 +511,14 @@ export class Timeline {
       started.snapshots.some((kept) => kept.snapshot.id === interaction.before)
     );
     if (!visit) return;
+    const previous = visit.lastClick;
+    delete visit.lastClick;
+    if (previous && continuesClick(previous.first.report, interaction.report))
+      return this.replace(previous, {
+        ...previous.first,
+        report: interaction.report,
+        after: interaction.after,
+      });
     const start = placeIn(visit, interaction.before);
     if (visit.start === null) {
       visit.start = start;
@@ -1367,6 +1392,7 @@ export class Timeline {
       report: interaction.report,
     };
     visit.entries.push(this.entryOf(written, interaction, measured));
+    if (interaction.report.heldClick?.count === 1) visit.lastClick = written;
     // The entries never go back: an Interaction with no "after" here, or
     // one written late, leaves them where they stand.
     visit.through = Math.max(visit.through, end);

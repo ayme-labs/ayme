@@ -96,6 +96,19 @@ it("unwraps an action that 1.62 reports inside an outer object", async () => {
   expect(updated).toEqual([{ ...click, name: "fill" }]);
 });
 
+it("hands over a double click's second action when 1.62 reports it as a revision", async () => {
+  const { context, started } = contextWith("_enableRecorder");
+  const { added, updated } = await start(context);
+  const first = { ...click, clickCount: 1 };
+  const second = { ...click, clickCount: 2 };
+
+  started[0]!.sink.actionAdded(page, { action: first });
+  started[0]!.sink.actionUpdated(page, { action: second });
+
+  expect(added).toEqual([first, second]);
+  expect(updated).toEqual([]);
+});
+
 it("finds no recorder on a context that has neither call", () => {
   expect(playwrightRecorderOf({} as BrowserContext)).toBeUndefined();
 });

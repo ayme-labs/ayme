@@ -66,6 +66,138 @@ const savedPage = [
 ].join("\n");
 
 describe("the timeline", () => {
+  it.each([
+    {
+      label: "one double click reported separately",
+      secondCount: 2,
+      document: "document",
+      seq: 2,
+      target: "e2",
+      expected: [2],
+    },
+    {
+      label: "two separate clicks on the same target",
+      secondCount: 1,
+      document: "document",
+      seq: 2,
+      target: "e2",
+      expected: [1, 1],
+    },
+    {
+      label: "clicks from different documents",
+      secondCount: 2,
+      document: "other",
+      seq: 2,
+      target: "e2",
+      expected: [1, 2],
+    },
+    {
+      label: "clicks with a held input between them",
+      secondCount: 2,
+      document: "document",
+      seq: 3,
+      target: "e2",
+      expected: [1, 2],
+    },
+    {
+      label: "clicks on different targets",
+      secondCount: 2,
+      document: "document",
+      seq: 2,
+      target: "e4",
+      expected: [1, 2],
+    },
+  ])(
+    "keeps $label as the Interactions they were",
+    async ({ secondCount, document, seq, target, expected }) => {
+      const first = snapshotId("snapshot_1");
+      const between = snapshotId("snapshot_2");
+      const last = snapshotId("snapshot_3");
+      const withButtons = (tree: string) =>
+        tree + '\n  - button "Cancel" [ref=e4]';
+      const clickReport = (
+        before: SnapshotId,
+        after: SnapshotId,
+        at: number,
+        heldClick: { document: string; seq: number; count: number },
+        ref: string,
+        tree: string
+      ) => ({
+        kind: "interaction" as const,
+        interaction: {
+          page: pageId("page_1"),
+          report: {
+            type: "click",
+            selector: ref === "e2" ? "#save" : "#cancel",
+            target: { ref: pictureRef(ref), tree },
+            values: { button: "left", clickCount: heldClick.count },
+            heldClick,
+          },
+          before,
+          after,
+          at,
+        },
+      });
+      const timeline = await timelineOf([
+        visit,
+        snapshot(first, 10, withButtons(idle)),
+        snapshot(between, 30, withButtons(idle)),
+        clickReport(
+          first,
+          between,
+          20,
+          { document: "document", seq: 1, count: 1 },
+          "e2",
+          withButtons(idle)
+        ),
+      ]);
+      const counts = () =>
+        timeline
+          .visits()[0]!
+          .entries.flatMap((entry) =>
+            entry.kind === "interaction" ? [entry.interaction.clickCount] : []
+          );
+      expect(counts()).toEqual([1]);
+      await timeline.add({ kind: "discard", entry: entryId("interaction_1") });
+      await timeline.add(snapshot(last, 1_010, withButtons(savedPage)));
+      await timeline.add(
+        clickReport(
+          between,
+          last,
+          1_000,
+          { document, seq, count: secondCount },
+          target,
+          withButtons(idle)
+        )
+      );
+
+      expect(counts()).toEqual(expected);
+      expect(timeline.visits()[0]!.entries[0]).toMatchObject({
+        id: "interaction_1",
+        discarded: true,
+      });
+      if (expected.length === 1) {
+        expect(timeline.visits()[0]!.entries[0]).toMatchObject({
+          changes: [
+            { element: 'paragraph "Saved"', changed: [{ property: "text" }] },
+          ],
+        });
+        await timeline.add({
+          kind: "restore",
+          entry: entryId("interaction_1"),
+        });
+        const text = await timeline.package(
+          header,
+          tracePositions({ snapshot_1: "11", snapshot_3: "19" })
+        );
+        expect(text).toContain(
+          'beforeSnapshotId: "11"\n    afterSnapshotId: "19"'
+        );
+        expect(text).toContain("clickCount: 2");
+      }
+    }
+  );
+
   it("writes three clicks as the released Recording Package", async () => {
     const recording = JSON.parse(fixture("cart-flow.recording.json")) as {
       header: PackageHeader;
