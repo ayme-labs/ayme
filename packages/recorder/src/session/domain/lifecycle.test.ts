@@ -55,6 +55,7 @@ const snapshot4 = snapshotId("snapshot_4");
 const snapshot5 = snapshotId("snapshot_5");
 const snapshot6 = snapshotId("snapshot_6");
 const snapshot7 = snapshotId("snapshot_7");
+const snapshot8 = snapshotId("snapshot_8");
 const snapshot9 = snapshotId("snapshot_9");
 
 // The lifecycle as a table: things that happened, in order, must give this
@@ -8914,6 +8915,66 @@ describe("the lifecycle, for what moves a page before its read runs out", () => 
       failed(takeSnapshot(snapshot3)),
     ]);
     expect(todo.at(-1)).toEqual([lostRead(snapshot4), passOn(input2)]);
+  });
+});
+
+describe("the lifecycle, for a read heard after what moved the page", () => {
+  const typedIn = (text: string, revised = false): Happening => ({
+    kind: revised ? "interactionRevised" : "interactionReported",
+    page: page1,
+    report: {
+      type: "fill",
+      selector: "internal:role=textbox",
+      target: null,
+      values: { text },
+    },
+  });
+
+  it("is no start for a click when it was asked before the typing revised after it: the click starts at a lost read", () => {
+    const { todo } = run([
+      opened,
+      ...started,
+      ...oneClick,
+      reported,
+      typedIn("a"),
+      settled(reported1),
+      typedIn("ab", true),
+      taken(snapshot3),
+      clickHeld(input2),
+      failed(takeSnapshot(snapshot4)),
+    ]);
+    expect(todo.at(-1)).toEqual(
+      expect.arrayContaining([lostRead(snapshot5), passOn(input2)])
+    );
+  });
+
+  it("keeps a newer good read as the page's latest when an older one runs out: the next click whose read runs out starts there", () => {
+    const writes2 = writes(
+      run([
+        opened,
+        ...started,
+        ...oneClick,
+        reported,
+        typedIn("a"),
+        settled(reported1),
+        clickHeld(input2),
+        taken(snapshot4),
+        passedOn(input2, 22),
+        settled(input2),
+        taken(snapshot5),
+        reported,
+        failed(readAfter(snapshot3)),
+        clickHeld(input3),
+        failed(takeSnapshot(snapshot7)),
+        passedOn(input3, 30),
+        settled(input3),
+        taken(snapshot8),
+        reported,
+      ])
+    ).flat();
+    expect(writes2).toContainEqual(
+      fromLastRead(interaction(snapshot5, snapshot8, 30))
+    );
   });
 });
 

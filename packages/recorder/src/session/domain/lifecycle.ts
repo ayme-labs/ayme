@@ -485,12 +485,15 @@ type PageGate = {
   readonly holding: boolean;
   /** The last input the page held. */
   readonly upTo: InputId | null;
-  /** The latest snapshot of the page. `lost`: a read the timeline was told
-   * was lost, whose `at` is the latest moment known of the page before it,
-   * until the input that starts there reaches the page. */
+  /** The latest snapshot of the page, by when it was asked (`asked`, its
+   * place among the reads asked). `lost`: a read the timeline was told was
+   * lost, which stands for the read that ran out, and whose `at` is the
+   * latest moment known of the page before it, until the input that starts
+   * there reaches the page. */
   readonly latest: {
     readonly id: SnapshotId;
     readonly at: number;
+    readonly asked: number;
     readonly lost?: boolean;
   } | null;
   /** An input reached the page, or was reported on it, since its latest
@@ -1518,6 +1521,10 @@ const heldWaits = (draft: Draft, page: PageId, except?: Input) =>
 const waitsOnReads = (input: Input) =>
   heldByItsPage(input) && reachedAt(input) === null;
 
+/** A read's place among the reads asked, from the name `nextSnapshotId`
+ * gives it. */
+const askedAs = (id: SnapshotId) => Number(id.slice("snapshot_".length));
+
 const nextSnapshotId = (draft: Draft) =>
   `snapshot_${++draft.snapshotsAsked}` as SnapshotId;
 
@@ -1752,14 +1759,18 @@ function keepRead(
   const stale = state.pages.some(
     (page) => page.id === snapshot.page && !sameDocument(page.url, snapshot.url)
   );
-  // A read taken before the page's latest, answered after it, is given to
+  // A read asked before the page's latest, answered after it, is given to
   // whoever waited for it, but is no newer picture of the page.
   const latest = gateOf(draft, snapshot.page)?.latest;
-  const older = latest ? snapshot.at < latest.at : false;
+  const asked = askedAs(snapshot.id);
+  const older = latest ? asked < latest.asked : false;
   changeGate(draft, snapshot.page, {
     ...(stale || older
       ? {}
-      : { latest: { id: snapshot.id, at: snapshot.at }, moved: false }),
+      : {
+          latest: { id: snapshot.id, at: snapshot.at, asked },
+          moved: false,
+        }),
     ...(resumes ? { resumes: false } : {}),
   });
 }
@@ -2648,6 +2659,8 @@ function giveUp(state: Extract<LifecycleState, { phase: "wrappingUp" }>): Step {
       page: input.page,
       url: state.pages.find((page) => page.id === input.page)?.url,
       at: input.passedOnAt,
+      // It stands for a read asked now, after all others.
+      asked: draft.snapshotsAsked,
       id: null,
     };
     lost.set(input.page, read);
@@ -2834,6 +2847,8 @@ type LostRead = {
   readonly url: string | undefined;
   /** The latest moment known of the page: no later than the read. */
   readonly at: number;
+  /** The place of the read that ran out among the reads asked. */
+  readonly asked: number;
   id: SnapshotId | null;
 };
 
@@ -2842,7 +2857,8 @@ type LostRead = {
  * in the Visit of the document the page is at: so it holds its place before
  * any step that ends or starts at it is told. It has no moment of its own.
  * It is the page's latest, as a read the timeline could not keep is, and
- * typing after it starts there; it is no newer than the one it replaces.
+ * typing after it starts there, unless a read asked after the one that ran
+ * out is in: that one shows the page as it stands.
  */
 function lostId(draft: Draft, lost: LostRead): SnapshotId {
   if (lost.id) return lost.id;
@@ -2853,10 +2869,12 @@ function lostId(draft: Draft, lost: LostRead): SnapshotId {
       kind: "timeline",
       add: { kind: "unread", snapshot: { id, page: lost.page, url: lost.url } },
     });
-  changeGate(draft, lost.page, {
-    latest: { id, at: lost.at, lost: true },
-    moved: false,
-  });
+  const latest = gateOf(draft, lost.page)?.latest;
+  if (!latest || lost.asked >= latest.asked)
+    changeGate(draft, lost.page, {
+      latest: { id, at: lost.at, asked: lost.asked, lost: true },
+      moved: false,
+    });
   return id;
 }
 
@@ -2996,6 +3014,7 @@ function unanswered(
         gateOf(draft, request.page)?.latest?.at ?? 0,
         ...owners.map((owner) => owner.passedOnAt ?? 0)
       ),
+      asked: askedAs(request.snapshot),
       id: null,
     };
     for (const owner of owners) withoutItsSnapshot(draft, owner, lost);
