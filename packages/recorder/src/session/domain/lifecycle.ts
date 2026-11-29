@@ -2654,8 +2654,9 @@ function endAtLostReads(
       continue;
     }
     // An assertion placed at the page's latest read stands there: its read
-    // carries no changes.
-    if (input.after) {
+    // carries no changes. Typing with an "after" from before a revision has
+    // no end yet, and ends at the lost read as any other.
+    if (input.held.kind === "asserted" && input.after) {
       change(draft, input.id, { stage: "settled", asked: null });
       continue;
     }

@@ -1013,10 +1013,12 @@ LiveKeep(s, S) == KeepAll(s, S)
 GiveUp(s, lost) ==
   LET kept0 == {f \in Elems(s.lst) : s.rep[f] /\ s.bsnap[f] # 0}
       open == {f \in kept0 : s.stage[f] # "settled"}
-      \* an assertion placed at the page's latest read (StartRep) stands there
+      \* an assertion placed at the page's latest read (StartRep) stands
+      \* there; typing with an "after" from before a revision has no end yet
+      placed == {f \in open : s.ent[f] = "assert" /\ s.asnap[f] # 0}
       s0 == [s EXCEPT !.lst = SelectSeq(@, LAMBDA x : x \in kept0),
                       !.stage = [f \in Ids |-> IF f \in open THEN "settled" ELSE @[f]],
-                      !.asnap = [f \in Ids |-> IF f \in open /\ @[f] = 0 THEN lost ELSE @[f]]]
+                      !.asnap = [f \in Ids |-> IF f \in open \ placed THEN lost ELSE @[f]]]
       s1 == WriteDown(s0, TRUE)
       rel == {f \in Elems(s.lst) : s.ent[f] \in {"click", "key"} /\ s.unt[f] = "no"
                                    /\ s.stage[f] \in {"waiting", "takingBefore"}}

@@ -9235,6 +9235,52 @@ describe("the lifecycle, for every input under way when the wrap-up gives up", (
     expect(last.some((item) => item.kind === "warn")).toBe(false);
   });
 
+  const revisedTo = (text: string): Happening => ({
+    kind: "interactionRevised",
+    page: page1,
+    report: { ...fillReport, values: { text } },
+  });
+  const fillEnd = (last: readonly ToDo[]) =>
+    last.flatMap((item) =>
+      item.kind === "timeline" && item.add.kind === "interaction"
+        ? [item.add.interaction.after]
+        : []
+    );
+
+  it("ends typing revised while its 'after' was read at a lost read, not at that read from before the revision", () => {
+    const { todo } = run([
+      opened,
+      ...started,
+      ...oneClick,
+      reported,
+      typedIn(fillReport),
+      settled(reported1),
+      revisedTo("ab"),
+      taken(snapshot3),
+      finish,
+      { kind: "timeLimitPassed" },
+    ]);
+    expect(todo.at(-1)).toContainEqual(lostRead(snapshot4));
+    expect(fillEnd(todo.at(-1)!)).toEqual([snapshot4]);
+  });
+
+  it("ends typing revised after it settled at a lost read, not at its 'after' from before the revision", () => {
+    const { todo } = run([
+      opened,
+      ...started,
+      ...oneClick,
+      reported,
+      typedIn(fillReport),
+      settled(reported1),
+      taken(snapshot3),
+      revisedTo("ab"),
+      finish,
+      { kind: "timeLimitPassed" },
+    ]);
+    expect(todo.at(-1)).toContainEqual(lostRead(snapshot4));
+    expect(fillEnd(todo.at(-1)!)).toEqual([snapshot4]);
+  });
+
   it("carries the reads it asked on: Continue after it names its read anew", () => {
     const { todo } = run([
       opened,
