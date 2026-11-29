@@ -66,72 +66,104 @@ const savedPage = [
 ].join("\n");
 
 describe("the timeline", () => {
-  it.each([
+  type ClickEvidence = {
+    count: number;
+    document: string;
+    seq: number;
+    ref: string | null;
+    selector: string | null;
+    held: boolean;
+  };
+  const single: ClickEvidence = {
+    count: 1,
+    document: "document",
+    seq: 1,
+    ref: "e2",
+    selector: "#save",
+    held: true,
+  };
+
+  it.each<{
+    label: string;
+    first?: Partial<ClickEvidence>;
+    second?: Partial<ClickEvidence>;
+    resumes?: boolean;
+    expected: number[];
+  }>([
+    { label: "a late report of the same gesture", expected: [2] },
+    { label: "two single clicks", second: { count: 1 }, expected: [1, 1] },
     {
-      label: "one double click reported separately",
-      secondCount: 2,
-      document: "document",
-      seq: 2,
-      target: "e2",
+      label: "a different document",
+      second: { document: "other" },
+      expected: [1, 2],
+    },
+    {
+      label: "an intervening held input",
+      second: { seq: 3 },
+      expected: [1, 2],
+    },
+    {
+      label: "a different ref under the same selector",
+      second: { ref: "e4" },
+      expected: [1, 2],
+    },
+    {
+      label: "the same ref after its selector changes",
+      second: { selector: "#save-as" },
       expected: [2],
     },
     {
-      label: "two separate clicks on the same target",
-      secondCount: 1,
-      document: "document",
-      seq: 2,
-      target: "e2",
-      expected: [1, 1],
+      label: "the same selector with the first ref missing",
+      first: { ref: null },
+      expected: [2],
     },
     {
-      label: "clicks from different documents",
-      secondCount: 2,
-      document: "other",
-      seq: 2,
-      target: "e2",
+      label: "the same selector with the second ref missing",
+      second: { ref: null },
+      expected: [2],
+    },
+    {
+      label: "different selectors with no second ref",
+      second: { ref: null, selector: "#cancel" },
       expected: [1, 2],
     },
     {
-      label: "clicks with a held input between them",
-      secondCount: 2,
-      document: "document",
-      seq: 3,
-      target: "e2",
+      label: "no ref or selector for either click",
+      first: { ref: null, selector: null },
+      second: { ref: null, selector: null },
       expected: [1, 2],
     },
     {
-      label: "clicks on different targets",
-      secondCount: 2,
-      document: "document",
-      seq: 2,
-      target: "e4",
+      label: "no gesture evidence for the second click",
+      second: { held: false },
       expected: [1, 2],
     },
+    { label: "a pause between the clicks", resumes: true, expected: [1, 2] },
   ])(
-    "keeps $label as the Interactions they were",
-    async ({ secondCount, document, seq, target, expected }) => {
-      const first = snapshotId("snapshot_1");
+    "records the right click counts for $label",
+    async ({ first, second, resumes, expected }) => {
+      const before = snapshotId("snapshot_1");
       const between = snapshotId("snapshot_2");
-      const last = snapshotId("snapshot_3");
+      const after = snapshotId("snapshot_3");
       const withButtons = (tree: string) =>
         tree + '\n  - button "Cancel" [ref=e4]';
       const clickReport = (
         before: SnapshotId,
         after: SnapshotId,
         at: number,
-        heldClick: { document: string; seq: number; count: number },
-        ref: string,
-        tree: string
-      ) => ({
-        kind: "interaction" as const,
+        { count, document, seq, ref, selector, held }: ClickEvidence
+      ): TimelineAddition => ({
+        kind: "interaction",
         interaction: {
           page: pageId("page_1"),
           report: {
             type: "click",
-            selector: ref === "e2" ? "#save" : "#cancel",
-            target: { ref: pictureRef(ref), tree },
-            values: { button: "left", clickCount: heldClick.count },
-            heldClick,
+            selector,
+            target: ref
+              ? { ref: pictureRef(ref), tree: withButtons(idle) }
+              : null,
+            values: { button: "left", clickCount: count },
+            ...(held ? { heldClick: { document, seq, count } } : {}),
           },
           before,
           after,
@@ -140,44 +172,44 @@ describe("the timeline", () => {
       });
       const timeline = await timelineOf([
         visit,
-        snapshot(first, 10, withButtons(idle)),
+        snapshot(before, 10, withButtons(idle)),
         snapshot(between, 30, withButtons(idle)),
-        clickReport(
-          first,
-          between,
-          20,
-          { document: "document", seq: 1, count: 1 },
-          "e2",
-          withButtons(idle)
-        ),
+        clickReport(before, between, 20, { ...single, ...first }),
       ]);
-      const counts = () =>
+      const entries = () =>
         timeline
           .visits()[0]!
-          .entries.flatMap((entry) =>
-            entry.kind === "interaction" ? [entry.interaction.clickCount] : []
-          );
-      expect(counts()).toEqual([1]);
+          .entries.filter((entry) => entry.kind === "interaction");
+      expect(
+        entries().map(({ interaction }) => interaction.clickCount)
+      ).toEqual([1]);
       await timeline.add({ kind: "discard", entry: entryId("interaction_1") });
-      await timeline.add(snapshot(last, 1_010, withButtons(savedPage)));
+      const secondBefore = resumes ? snapshotId("snapshot_resumed") : between;
+      if (resumes) {
+        await timeline.add({
+          ...snapshot(secondBefore, 900, withButtons(idle)),
+          resumes: true,
+        });
+      }
+      await timeline.add(snapshot(after, 1_010, withButtons(savedPage)));
       await timeline.add(
-        clickReport(
-          between,
-          last,
-          1_000,
-          { document, seq, count: secondCount },
-          target,
-          withButtons(idle)
-        )
+        clickReport(secondBefore, after, 1_000, {
+          ...single,
+          count: 2,
+          seq: 2,
+          ...second,
+        })
       );
 
-      expect(counts()).toEqual(expected);
-      expect(timeline.visits()[0]!.entries[0]).toMatchObject({
+      expect(
+        entries().map(({ interaction }) => interaction.clickCount)
+      ).toEqual(expected);
+      expect(entries()[0]).toMatchObject({
         id: "interaction_1",
         discarded: true,
       });
       if (expected.length === 1) {
-        expect(timeline.visits()[0]!.entries[0]).toMatchObject({
+        expect(entries()[0]).toMatchObject({
           changes: [
             { element: 'paragraph "Saved"', changed: [{ property: "text" }] },
           ],

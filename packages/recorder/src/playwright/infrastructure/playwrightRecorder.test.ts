@@ -109,6 +109,21 @@ it("hands over a double click's second action when 1.62 reports it as a revision
   expect(updated).toEqual([]);
 });
 
+it("leaves revisions outside the second click of a double click on the revision path", async () => {
+  const { context, started } = contextWith("_enableRecorder");
+  const { added, updated } = await start(context);
+  const revisions = [
+    { ...click, clickCount: 3 },
+    { name: "fill", text: "tea", clickCount: 2 },
+  ];
+
+  for (const action of revisions)
+    started[0]!.sink.actionUpdated(page, { action });
+
+  expect(added).toEqual([]);
+  expect(updated).toEqual(revisions);
+});
+
 it("finds no recorder on a context that has neither call", () => {
   expect(playwrightRecorderOf({} as BrowserContext)).toBeUndefined();
 });
