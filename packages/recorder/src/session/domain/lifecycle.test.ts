@@ -1690,7 +1690,7 @@ describe("the lifecycle", () => {
       state: { phase: "notRecording" },
     },
     {
-      name: "after Clear, Record starts a recording of its own: a new Visit, and the first snapshot",
+      name: "after Clear, Record starts a recording of its own: a new Visit, and a first snapshot named anew, as no read asked before is answered for it",
       happened: [
         ...stopped,
         clear,
@@ -1703,7 +1703,7 @@ describe("the lifecycle", () => {
         [reportInteractions],
         [holdInputs],
         [recordApplied],
-        [takeSnapshot(snapshot1)],
+        [takeSnapshot(snapshot2)],
       ],
       state: { phase: "recording" },
     },
@@ -8914,6 +8914,28 @@ describe("the lifecycle, for what moves a page before its read runs out", () => 
       failed(takeSnapshot(snapshot3)),
     ]);
     expect(todo.at(-1)).toEqual([lostRead(snapshot4), passOn(input2)]);
+  });
+});
+
+describe("the lifecycle, for reads asked across a Clear", () => {
+  it("names a read asked after Clear and Record anew: the late answer of one that ran out before is no one's", () => {
+    const { todo, state } = run([
+      opened,
+      ...started,
+      clickHeld(input1),
+      failed(takeSnapshot(snapshot1)),
+      clear,
+      { kind: "timeLimitPassed" },
+      gateOff,
+      reportingOff,
+      { kind: "traceDiscarded" },
+      ...started,
+      clickHeld(input2),
+      taken(snapshot1),
+    ]);
+    expect(todo.at(-2)).not.toContainEqual(takeSnapshot(snapshot1));
+    expect(todo.at(-1)).toEqual([]);
+    expect(state.phase).toBe("recording");
   });
 });
 

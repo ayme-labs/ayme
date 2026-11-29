@@ -520,6 +520,10 @@ export type LifecycleState = {
    * (`--save-storage`). Without it, the recorder ends with no such step. It
    * goes from one phase to the next. */
   readonly savesStorage?: boolean;
+  /** How many reads were asked since the recorder started: a read asked
+   * after Clear and Record has a name of its own, so the late answer of one
+   * asked before is no one's. It goes from one phase to the next. */
+  readonly readsAsked?: number;
 } & (
   | { readonly phase: "notRecording" }
   | ({
@@ -692,11 +696,13 @@ export function step(state: LifecycleState, happening: Happening): Step {
     reviewable(state) &&
     !reviewable(next.state) &&
     next.state.phase !== "ended";
+  const asked = "snapshotsAsked" in next.state ? next.state.snapshotsAsked : 0;
   return {
     state: {
       ...next.state,
       highlights: leaves ? highlights + 1 : highlights,
       savesStorage: state.savesStorage,
+      readsAsked: Math.max(state.readsAsked ?? 0, asked),
     },
     todo: leaves
       ? [...next.todo, drawHighlight(highlights + 1, null)]
@@ -1004,7 +1010,7 @@ function commandIn(state: LifecycleState, asked: RecorderCommand): Step | null {
   switch (state.phase) {
     case "notRecording":
       return asked.type === "record" && state.pages.length > 0
-        ? record(state.pages)
+        ? record(state.pages, state.readsAsked ?? 0)
         : null;
     case "recording":
       return whileRecording(state, asked);
@@ -1016,7 +1022,7 @@ function commandIn(state: LifecycleState, asked: RecorderCommand): Step | null {
 }
 
 /** Record: a recording starts, with a Visit for each page at an address. */
-function record(pages: readonly Page[]): Step {
+function record(pages: readonly Page[], readsAsked: number): Step {
   return {
     state: {
       phase: "recording",
@@ -1026,7 +1032,7 @@ function record(pages: readonly Page[]): Step {
       traceStarting: true,
       pages: atRecord(pages).pages,
       inputs: [],
-      snapshotsAsked: 0,
+      snapshotsAsked: readsAsked,
       // A page holds what follows from Record on, until its first input has
       // a "before".
       gates: freshGates(pages),
