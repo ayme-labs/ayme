@@ -3,7 +3,7 @@
 # Constants, in order:
 #   N MaxDoc MaxGen MaxRounds MaxKeys MaxStops Closes Surfaces TimeLimit FinishTwice Quick
 #   LateRevisions LeaveOutB2 LateTypingReport, then after what to check, when
-#   not the defaults: SlowFlush SlowPickEnd Buttons SlowHeldMessage StartBlank ActOnBlank ContinueOnBlank PageNavigates NavAfterReports TypeAfterStopOnNewPage ReadHeardLate SameFieldElsewhere AddressChanges StartFails ReadsTimeOut
+#   not the defaults: SlowFlush SlowPickEnd Buttons SlowHeldMessage StartBlank ActOnBlank ContinueOnBlank PageNavigates NavAfterReports TypeAfterStopOnNewPage ReadHeardLate SameFieldElsewhere AddressChanges StartFails ReadsTimeOut ReadsOutOfOrder
 # LeaveOutB2 leaves a known limit out, to check every other path of the same
 # rule; it is not a fix. LateRevisions, LateTypingReport, SlowFlush,
 # SlowPickEnd and SlowHeldMessage allow five races. Buttons is what the person
@@ -35,10 +35,10 @@ WPROBES="P15_NeverTextAheadOfRows P16_NeverStopsWithTextAhead P17_NeverFinishesW
 # those in which the package cannot be written (WriteFails).
 SAVES=" Rules-Ends Rules-StartRecording Surfaces TimeLimit-Holds Races Probes-Storage "
 WRITEFAILS=" Rules-Ends Probes-Storage "
-mk() { # name "INIT/NEXT or SPECIFICATION" N MaxDoc MaxGen MaxRounds MaxKeys MaxStops Closes Surfaces TimeLimit FinishTwice Quick LateRevisions LeaveOutB2 LateTypingReport "what to check" [SlowFlush SlowPickEnd Buttons SlowHeldMessage StartBlank ActOnBlank ContinueOnBlank PageNavigates NavAfterReports TypeAfterStopOnNewPage ReadHeardLate SameFieldElsewhere AddressChanges StartFails ReadsTimeOut]
+mk() { # name "INIT/NEXT or SPECIFICATION" N MaxDoc MaxGen MaxRounds MaxKeys MaxStops Closes Surfaces TimeLimit FinishTwice Quick LateRevisions LeaveOutB2 LateTypingReport "what to check" [SlowFlush SlowPickEnd Buttons SlowHeldMessage StartBlank ActOnBlank ContinueOnBlank PageNavigates NavAfterReports TypeAfterStopOnNewPage ReadHeardLate SameFieldElsewhere AddressChanges StartFails ReadsTimeOut ReadsOutOfOrder]
   name=$1; head=$2; shift 2
   laterev=${12}; lob2=${13}; latetype=${14}; what=${15}
-  slowflush=${16:-FALSE}; slowpick=${17:-FALSE}; buttons=${18:-$LR}; slowheld=${19:-FALSE}; startblank=${20:-FALSE}; actonblank=${21:-FALSE}; continueonblank=${22:-FALSE}; pagenavigates=${23:-FALSE}; navafterreports=${24:-TRUE}; typeafterstop=${25:-TRUE}; readlate=${26:-FALSE}; samefield=${27:-FALSE}; addrchanges=${28:-FALSE}; startfails=${29:-FALSE}; readstimeout=${30:-FALSE}
+  slowflush=${16:-FALSE}; slowpick=${17:-FALSE}; buttons=${18:-$LR}; slowheld=${19:-FALSE}; startblank=${20:-FALSE}; actonblank=${21:-FALSE}; continueonblank=${22:-FALSE}; pagenavigates=${23:-FALSE}; navafterreports=${24:-TRUE}; typeafterstop=${25:-TRUE}; readlate=${26:-FALSE}; samefield=${27:-FALSE}; addrchanges=${28:-FALSE}; startfails=${29:-FALSE}; readstimeout=${30:-FALSE}; readsoutoforder=${31:-FALSE}
   case $SAVES in *" $name "*) savestorage=TRUE ;; *) savestorage=FALSE ;; esac
   case $WRITEFAILS in *" $name "*) writefails=TRUE ;; *) writefails=FALSE ;; esac
   {
@@ -73,6 +73,7 @@ CONSTANTS
   AddressChanges = $addrchanges
   StartFails = $startfails
   ReadsTimeOut = $readstimeout
+  ReadsOutOfOrder = $readsoutoforder
   SaveStorage = $savestorage
   WriteFails = $writefails
   Buttons = $buttons
@@ -157,6 +158,9 @@ $PROPS" $F $F "$LR" $F $F $F $F $F $T $T $F $F $F $F $T
 mk Rules-Pages-ReadsTimeOut "$IN" 2 2 1 1  1    0     $F     $F   $F   $F    $T    $F      $F $F "INVARIANTS $HOLD $FILLS X5_StopWindowIsRecorded
 $PROPS" $F $F "$LR" $F $F $F $F $F $T $T $F $F $F $F $T
 mk Rules-WithoutB2-ReadsTimeOut "$IN" 2 1 1 1 1  0     $F     $F   $F   $F    $T    $F      $T $F "INVARIANTS F7s_MeasuredStrictly X2_SnapshotsInTimeOrder X8_StartsNoLaterThanTheInput X4_WrapUpNeverGetsStuck X5_StopWindowIsRecorded" $F $F "$LR" $F $F $F $F $F $T $T $F $F $F $F $T
+# Continue, and a read heard after the next one or after its time ran out:
+# an older read is no start for a later click (rule 12).
+mk Rules-ReadsTimeOut-Late "$IN" 2 1 1 2  0    0     $F     $F   $F   $F    $T    $F      $T $F "INVARIANTS R01_HeldClickReachesThePageOnce R02_OneBeforeOneAfter X1_NothingOvertakesAHeldClick X2_SnapshotsInTimeOrder X3_NothingYouDidIsDropped X4_WrapUpNeverGetsStuck X5_StopWindowIsRecorded X7_EntryHasItsOwnReport" $F $F "$LR" $F $F $F $F $F $T $T $T $F $F $F $T $T
 # Known limits: each its own path.
 mk Limit-TypingThenTyping "$IN" 2 1 1 1  0    0     $F     $F   $F   $F    $T    $F      $F $F "INVARIANTS N3_TypingThenTypingInTimeOrder N5_RecordingInTimeOrder N6_RecordingStartsInTime"
 mk Limit-ClosedPageWaits "$IN" 1 1 1 1   0    0     $T     $F   $F   $F    $T    $F      $F $F "INVARIANT X4_WrapUpNeverGetsStuck"
