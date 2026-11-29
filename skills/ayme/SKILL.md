@@ -23,9 +23,10 @@ Page Object is a Page Object Tool you can call.
   read [Browser automation tools](references/browser-automation-tools.md).
 - When the project is not set up for the command yet, or a Session does not
   start, read [Browser setup](references/browser-setup.md).
-- While a Session is open, run `ayme page-objects` on each new screen,
-  starting with the first, before you take a snapshot: a Page Object Tool
-  does in one call what several clicks and keystrokes would. Call one when it
+- While a Session is open, run `ayme page-objects; ayme tools` as one
+  command on each new screen, starting with the first, before you take a
+  snapshot: a Page Object Tool does in one call what several clicks and
+  keystrokes would, and one command reads both lists in one turn. Call one when it
   does the next step, and take a snapshot only when none does. Before your
   first call, read [Page tools](references/page-tools.md).
 
