@@ -2828,6 +2828,46 @@ function lostId(draft: Draft, lost: LostRead): SnapshotId {
   return id;
 }
 
+/** A held input whose own read ran out: it is the page's, and is passed on
+ * all the same. */
+function passOnWithoutItsRead(draft: Draft, owner: Input, lost: LostRead) {
+  // It is the page's: it is passed on, and goes its way like any other,
+  // so that the inputs behind it keep their order. A click or a press
+  // starts from the page's last read while that shows the page as it
+  // stands, as the page's next document forgets it (`leftDocument`) and
+  // an input since makes it older than the page (`moved`); otherwise from
+  // a read the timeline is told was lost, and is recorded with no element
+  // and no changes. Typing needs no "before" of its own once its page has
+  // one to start from; without one, the lost read is the start of what
+  // it types.
+  const gate = gateOf(draft, owner.page);
+  const latest = gate?.latest;
+  const start: Partial<Input> =
+    owner.held.kind === "typing"
+      ? latest
+        ? {}
+        : { before: lostId(draft, lost) }
+      : latest && !gate.moved
+        ? { before: latest.id, startsBeforeItsPress: true as const }
+        : { before: lostId(draft, lost) };
+  // A read under way for what came before it on the page would show the
+  // page after this input too: what came before ends where it starts.
+  const { before } = start;
+  if (before)
+    for (const ended of draft.inputs.filter(
+      (input) => input.page === owner.page && input.stage === "takingAfter"
+    ))
+      change(draft, ended.id, {
+        stage: "settled",
+        after: before,
+        asked: null,
+        ...startAt(ended, before, null),
+      });
+  if (start.startsBeforeItsPress)
+    change(draft, owner.id, { startsBeforeItsPress: true });
+  passOn(draft, owner, before ?? undefined);
+}
+
 function withoutItsSnapshot(draft: Draft, owner: Input, lost: LostRead) {
   if (owner.stage === "takingAfter") {
     // One that was to start where it ends has neither now.
@@ -2841,44 +2881,7 @@ function withoutItsSnapshot(draft: Draft, owner: Input, lost: LostRead) {
     });
     return;
   }
-  if (heldByItsPage(owner)) {
-    // It is the page's: it is passed on, and goes its way like any other,
-    // so that the inputs behind it keep their order. A click or a press
-    // starts from the page's last read while that shows the page as it
-    // stands, as the page's next document forgets it (`leftDocument`) and
-    // an input since makes it older than the page (`moved`); otherwise from
-    // a read the timeline is told was lost, and is recorded with no element
-    // and no changes. Typing needs no "before" of its own once its page has
-    // one to start from; without one, the lost read is the start of what
-    // it types.
-    const gate = gateOf(draft, owner.page);
-    const latest = gate?.latest;
-    const start: Partial<Input> =
-      owner.held.kind === "typing"
-        ? latest
-          ? {}
-          : { before: lostId(draft, lost) }
-        : latest && !gate.moved
-          ? { before: latest.id, startsBeforeItsPress: true as const }
-          : { before: lostId(draft, lost) };
-    // A read under way for what came before it on the page would show the
-    // page after this input too: what came before ends where it starts.
-    const { before } = start;
-    if (before)
-      for (const ended of draft.inputs.filter(
-        (input) => input.page === owner.page && input.stage === "takingAfter"
-      ))
-        change(draft, ended.id, {
-          stage: "settled",
-          after: before,
-          asked: null,
-          ...startAt(ended, before, null),
-        });
-    if (start.startsBeforeItsPress)
-      change(draft, owner.id, { startsBeforeItsPress: true });
-    passOn(draft, owner, before ?? undefined);
-    return;
-  }
+  if (heldByItsPage(owner)) return passOnWithoutItsRead(draft, owner, lost);
   // No page held it: there is nothing to pass on, and nothing behind it is
   // kept waiting on its account.
   const latest = gateOf(draft, owner.page)?.latest;
