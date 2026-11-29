@@ -884,7 +884,9 @@ WithoutSnap(s, o, lost, older) ==
   ELSE IF s.stage[e] # "takingBefore" THEN s
   ELSE LET b == IF s.ent[e] = "key"
                 THEN (IF s.pgLatest # 0 THEN 0 ELSE lost)
-                ELSE IF s.pgLatest # 0 /\ ~s.pgMoved THEN s.pgLatest ELSE lost
+                \* a click that reached its page untouched takes a read of its own
+                \* only when no read before it can start it
+                ELSE IF s.pgLatest # 0 /\ ~s.pgMoved /\ s.unt[e] = "no" THEN s.pgLatest ELSE lost
            open == {f \in Elems(s.lst) : f # e /\ s.stage[f] = "takingAfter"}
            s1 == IF b = 0 THEN s
                  ELSE [s EXCEPT !.stage = [f \in Ids |-> IF f \in open THEN "settled" ELSE @[f]],
@@ -1004,11 +1006,13 @@ KeepAll(s, S) ==
 LiveKeep(s, S) == KeepAll(s, S)
 
 \* L giveUp: the wrap-up's time limit passed.
-\* A held click that reached its page and still waits for its "after" ends
-\* at a read the timeline is told was lost (stamp lost), and is written.
+\* A held click that reached its page, or an input known from its report
+\* that had a start, and still waits for its "after" ends at a read the
+\* timeline is told was lost (stamp lost), and is written; what is behind it
+\* is written after it.
 GiveUp(s, lost) ==
   LET kept0 == {f \in Elems(s.lst) : s.rep[f]}
-      open == {f \in kept0 : s.ent[f] = "click" /\ s.bsnap[f] # 0
+      open == {f \in kept0 : s.ent[f] \in {"click", "rep"} /\ s.bsnap[f] # 0
                              /\ s.stage[f] \in {"settling", "takingAfter"}}
       s0 == [s EXCEPT !.lst = SelectSeq(@, LAMBDA x : x \in kept0),
                       !.stage = [f \in Ids |-> IF f \in open THEN "settled" ELSE @[f]],
