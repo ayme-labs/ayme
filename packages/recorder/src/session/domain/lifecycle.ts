@@ -2896,7 +2896,9 @@ function passOnWithoutItsRead(draft: Draft, owner: Input, lost: LostRead) {
   // a read the timeline is told was lost, and is recorded with no element
   // and no changes. Typing needs no "before" of its own once its page has
   // one to start from; without one, the lost read is the start of what
-  // it types.
+  // it types. A click that reached its page untouched takes a read of its
+  // own only when no read before it can start it, and a read heard since
+  // can show it already: it starts at the lost read.
   const gate = gateOf(draft, owner.page);
   const latest = gate?.latest;
   const start: Partial<Input> =
@@ -2904,7 +2906,7 @@ function passOnWithoutItsRead(draft: Draft, owner: Input, lost: LostRead) {
       ? latest
         ? {}
         : { before: lostId(draft, lost) }
-      : latest && !gate.moved
+      : latest && !gate.moved && reachedAt(owner) === null
         ? { before: latest.id, startsBeforeItsPress: true as const }
         : { before: lostId(draft, lost) };
   // A read under way for what came before it on the page would show the

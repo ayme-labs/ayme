@@ -9008,6 +9008,26 @@ describe("the lifecycle, for the moment of a lost read", () => {
   });
 });
 
+describe("the lifecycle, for a click that reached its page untouched and whose read runs out", () => {
+  it("starts it at a lost read, not at a read heard after it reached the page, as Continue's read is", () => {
+    const { todo } = run([
+      ...stopped,
+      resume,
+      reporting,
+      holding,
+      {
+        kind: "inputHeld",
+        input: input1,
+        page: page1,
+        held: { kind: "click", count: 1, reachedAt: 25 },
+      },
+      taken(snapshot2),
+      failed(readAfter(snapshot3)),
+    ]);
+    expect(todo.at(-1)).toEqual(expect.arrayContaining([lostRead(snapshot4)]));
+  });
+});
+
 describe("the lifecycle, for reads asked across a Clear", () => {
   it("names a read asked after Clear and Record anew: the late answer of one that ran out before is no one's", () => {
     const { todo, state } = run([
