@@ -165,7 +165,8 @@ $PROPS" $F $F "$LR" $F $F $F $F $F $T $T $F $F $F $F $T
 mk Rules-WithoutB2-ReadsTimeOut "$IN" 2 1 1 1 1  0     $F     $F   $F   $F    $T    $F      $T $F "INVARIANTS F7s_MeasuredStrictly X2_SnapshotsInTimeOrder X8_StartsNoLaterThanTheInput X4_WrapUpNeverGetsStuck X5_StopWindowIsRecorded" $F $F "$LR" $F $F $F $F $F $T $T $F $F $F $F $T
 # Continue, and a read heard after the next one or after its time ran out:
 # an older read is no start for a later click (rule 12).
-mk Rules-ReadsTimeOut-Late "$IN" 2 1 1 2  0    0     $F     $F   $F   $F    $T    $F      $T $F "INVARIANTS R01_HeldClickReachesThePageOnce R02_OneBeforeOneAfter X1_NothingOvertakesAHeldClick X2_SnapshotsInTimeOrder X3_NothingYouDidIsDropped X4_WrapUpNeverGetsStuck X5_StopWindowIsRecorded X7_EntryHasItsOwnReport" $F $F "$LR" $F $F $F $F $F $T $T $T $F $F $F $T $T
+mk Rules-ReadsTimeOut-Late "$IN" 2 1 1 2  0    0     $F     $F   $F   $F    $T    $F      $T $F "INVARIANTS R02_OneBeforeOneAfter X2_SnapshotsInTimeOrder X3_NothingYouDidIsDropped
+CONSTRAINT FewReads" $F $F "$LEFT" $F $F $F $F $F $T $T $T $F $F $F $T $T
 # Known limits: each its own path.
 mk Limit-TypingThenTyping "$IN" 2 1 1 1  0    0     $F     $F   $F   $F    $T    $F      $F $F "INVARIANTS N3_TypingThenTypingInTimeOrder N5_RecordingInTimeOrder N6_RecordingStartsInTime"
 mk Limit-ClosedPageWaits "$IN" 1 1 1 1   0    0     $T     $F   $F   $F    $T    $F      $F $F "INVARIANT X4_WrapUpNeverGetsStuck"

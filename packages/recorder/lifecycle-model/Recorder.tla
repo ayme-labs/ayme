@@ -1924,6 +1924,11 @@ PageGoesElsewhere ==
                  docOf, readFly, seen, personVars, surfVars, miscVars>>
   /\ Publish
 
+\* A bound on the reads of a run, for a config whose switches make the state
+\* space too large to check in full: a path of a few clicks reads the page
+\* about seven times (config Rules-ReadsTimeOut-Late).
+FewReads == clock <= 8
+
 Next == EngineNext \/ NavCommits \/ PageCloses \/ PageGoesElsewhere \/ AddressChangesInDocument
         \/ ReadHeard \/ SurfaceNext \/ Ended
 
