@@ -1843,7 +1843,9 @@ function inputPassedOn(
   // The lost read it starts at is no later than this.
   const latest = gateOf(draft, input.page)?.latest;
   if (latest?.lost && latest.id === input.before)
-    changeGate(draft, input.page, { latest: { ...latest, at } });
+    changeGate(draft, input.page, {
+      latest: { ...latest, at: Math.max(latest.at, at) },
+    });
   moved(draft, input.page);
   // Typing has no "after": what it changed is the typing's report's. In a
   // wrap-up it stays under way until its page is settled, which gives its

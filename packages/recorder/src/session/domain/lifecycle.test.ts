@@ -8976,6 +8976,38 @@ describe("the lifecycle, for a read heard after what moved the page", () => {
   });
 });
 
+describe("the lifecycle, for the moment of a lost read", () => {
+  it("keeps the later moment when a click that reached the page earlier starts at the lost read", () => {
+    const { todo } = run([
+      opened,
+      ...started,
+      clickHeld(input1),
+      taken(snapshot1),
+      passedOn(input1, 30),
+      settled(input1),
+      {
+        kind: "inputHeld",
+        input: input2,
+        page: page1,
+        held: { kind: "click", count: 1, reachedAt: 15 },
+      },
+      reported,
+      failed(readAfter(snapshot2)),
+      typedIn(fillReport),
+    ]);
+    expect(todo.at(-1)).toContainEqual(
+      expect.objectContaining({
+        add: expect.objectContaining({
+          interaction: expect.objectContaining({
+            report: fillReport,
+            at: 30,
+          }),
+        }),
+      })
+    );
+  });
+});
+
 describe("the lifecycle, for reads asked across a Clear", () => {
   it("names a read asked after Clear and Record anew: the late answer of one that ran out before is no one's", () => {
     const { todo, state } = run([
