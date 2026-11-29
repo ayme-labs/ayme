@@ -8895,3 +8895,25 @@ describe("the lifecycle, for a click that reached its page untouched", () => {
     ]);
   });
 });
+
+// Review of #1540, second round.
+describe("the lifecycle, for a wrap-up that gives up on a read", () => {
+  it("ends a click that reached its page at a lost read when the time limit passes before its 'after': it is recorded with a warning, not dropped (point 4)", () => {
+    const ran = run([
+      opened,
+      ...started,
+      clickHeld(input1),
+      finish,
+      failed(takeSnapshot(snapshot1)),
+      passedOn(input1),
+      reported,
+      { kind: "timeLimitPassed" },
+    ]);
+    expect(ran.todo.at(-1)).toEqual(
+      expect.arrayContaining([
+        lostRead(snapshot3),
+        interaction(snapshot2, snapshot3),
+      ])
+    );
+  });
+});

@@ -690,6 +690,37 @@ describe("a recording on a page that is slow to read", () => {
     });
   });
 
+  it("saves a click made just before Finish on a page never read, without changes and with the warning, when the wrap-up's time runs out first", async () => {
+    const { recorder, browser } = await start();
+    const updates: RecorderUpdate[] = [];
+    recorder.subscribe((update) => updates.push(update));
+    browser.showPage(idle);
+    await recorder.send({ type: "record" });
+    browser.holdSnapshots();
+    browser.holdClick();
+    await browser.asks(read("snapshot_1"));
+    await expect(recorder.send({ type: "finish" })).resolves.toBe("applied");
+
+    await browser.advanceTime(750);
+    await expect.poll(() => browser.passedOn).toEqual(["input_1"]);
+    browser.report(click);
+    await browser.advanceTime(5_000);
+
+    const outcome = await recorder.done;
+    expect(outcome.kind).toBe("saved");
+    const text = await readFile(
+      join((outcome as { folder: string }).folder, "package.yaml"),
+      "utf8"
+    );
+    expect(text).toContain("id: interaction_1");
+    expect(text).not.toContain("changeTree:");
+    expect(updates.at(-1)!.state.warnings).toContainEqual({
+      kind: "pageNotRead",
+      message:
+        "The page could not be read before interaction_1 or after it, so its target is known by its selector only and it has no change list.",
+    });
+  });
+
   it("gives the read after a click only the short time once a second click waits on it", async () => {
     const { recorder, browser, endWithin } = await start();
     browser.showPage(idle);
