@@ -94,11 +94,13 @@ export type RecordedInteraction = {
    */
   readonly beforeFromReport?: boolean;
   /**
-   * Its `before` was read before its press, so it shows no focus the press
-   * moved: for a click that reached its page untouched while nothing of its
-   * page was under way, the page's latest snapshot then; for a held input
-   * whose own read could not be had in time, its page's last read. A held
-   * click's is otherwise read after its press.
+   * Its `before` is no read taken after its press, so the timeline gives it
+   * no focus change against the read before (`pressedAfter`): that change
+   * is the step before's. It is the page's latest snapshot when a click
+   * reached its page untouched while nothing of its page was under way, or
+   * when a held input's own read could not be had in time; that snapshot
+   * can be a read the timeline was told was lost. A held click's `before`
+   * is otherwise read after its press.
    */
   readonly startsBeforeItsPress?: true;
   /**
