@@ -2057,6 +2057,12 @@ R07_AssertionCarriesNoChanges ==
     /\ bsnap[e] = asnap[e]
     /\ \A f \in tl : (In(f) < In(e) /\ asnap[f] # 0 /\ DocAt(asnap[f]) = DocAt(bsnap[e]))
                        => asnap[f] <= bsnap[e]
+\* 7, its first half alone: an assertion's one read is its "before" and its
+\* "after", also when the wrap-up's time limit passes while its own read is
+\* under way (L giveUp). The second half, the order against the inputs before
+\* it, gives way at the time limit, which sends held clicks on together (X1).
+R07a_AssertionStaysAtItsRead ==
+  \A e \in tl : ent[e] = "assert" => bsnap[e] = asnap[e]
 
 \* 8. The window, the toolbar and the engine end up showing the same state,
 \*    also after the window reloads.

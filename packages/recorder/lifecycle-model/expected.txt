@@ -28,6 +28,7 @@ Rule7-Strict: F7s_MeasuredStrictly
 Rule7-Navigation:
 Rule7-StartRecording:
 Rule7-AssertThenType:
+Rule7-AssertThenType-TimeLimit:
 Rule7-TypeAfterStopOnNewPage: F7_MeasuredFromFirstKey
 Fold-AfterStep:
 Rules-WithoutB2:

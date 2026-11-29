@@ -131,6 +131,9 @@ mk Path-StartRecording-Continue "$IN" 2 2 1 2 1 0    $F     $F   $F   $F    $T  
 # Rule 7 and 12 after Continue: typing right after picking an element, before
 # the recorder has read the page for it (12c8bf83).
 mk Rule7-AssertThenType "$IN" 2 1 1  2   1    0     $F     $F   $F   $F    $T    $F      $F $F "INVARIANTS F7_MeasuredFromFirstKey X12a_AssertionReadsInTimeOrder"
+# Rule 7 when the wrap-up's time limit passes while that assertion's own
+# read is still under way: it stays at the read it was placed at (L giveUp).
+mk Rule7-AssertThenType-TimeLimit "$IN" 2 1 1 2 1 0   $F     $F   $T   $F    $T    $F      $F $F "INVARIANT R07a_AssertionStaysAtItsRead"
 # A navigation no held input made (the browser's Back button, a redirect),
 # then typing in the new document; B2 left out.
 mk Path-NavigationThenType "$IN" 2 2 1 1 1  0     $F     $F   $F   $F    $T    $F      $T $F "INVARIANTS X10_FillStartsInItsDocument F1_ShowsOnceItHasItsPlace F6_WindowIsWhatIsSaved" $F $F "$LR" $F $F $F $F $T $T
