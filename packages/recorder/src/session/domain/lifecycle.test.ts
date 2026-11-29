@@ -9161,6 +9161,41 @@ describe("the lifecycle, for every input under way when the wrap-up gives up", (
     expect(ran.state.phase).toBe("saving");
   });
 
+  it("writes a click of one page and typing with a start on another, in the order they came, and leaves a held key with no step of its own unwarned", () => {
+    const ran = run([
+      opened,
+      { kind: "pageOpened", page: page2, url: url2 },
+      ...started,
+      ...oneClick,
+      reported,
+      { kind: "inputHeld", input: input2, page: page2 },
+      takenOf(snapshot3, page2),
+      passedOn(input2, 25),
+      { kind: "interactionReported", page: page2, report: click },
+      typedIn(fillReport),
+      {
+        kind: "inputHeld",
+        input: input3,
+        page: page2,
+        held: { kind: "typing" },
+      },
+      finish,
+      { kind: "timeLimitPassed" },
+    ]);
+    const last = ran.todo.at(-1)!;
+    const steps = last.flatMap((item) =>
+      item.kind === "timeline" && item.add.kind === "interaction"
+        ? [item.add.interaction]
+        : []
+    );
+    expect(steps).toEqual([
+      expect.objectContaining({ page: page2, before: snapshot3 }),
+      expect.objectContaining({ page: page1, report: fillReport }),
+    ]);
+    expect(steps.every((step) => step.after !== null)).toBe(true);
+    expect(last.some((item) => item.kind === "warn")).toBe(false);
+  });
+
   it("carries the reads it asked on: Continue after it names its read anew", () => {
     const { todo } = run([
       opened,
