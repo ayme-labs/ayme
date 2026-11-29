@@ -94,11 +94,13 @@ export type RecordedInteraction = {
    */
   readonly beforeFromReport?: boolean;
   /**
-   * For a held input whose own read could not be had in time: `before` is
-   * its page's last read, taken before its press, so it shows no focus the
-   * press moved, and what that read shows is the input before's.
+   * Its `before` was read before its press, so it shows no focus the press
+   * moved: for a click that reached its page untouched while nothing of its
+   * page was under way, the page's latest snapshot then; for a held input
+   * whose own read could not be had in time, its page's last read. A held
+   * click's is otherwise read after its press.
    */
-  readonly beforeEarlier?: boolean;
+  readonly startsBeforeItsPress?: true;
   /**
    * The read its target is found in, when that is not its "before": an
    * assertion placed at the page's read before typing that followed it,
