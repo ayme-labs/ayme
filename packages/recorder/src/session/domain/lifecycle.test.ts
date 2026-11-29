@@ -7715,9 +7715,30 @@ describe("the lifecycle, for a fill while it is typed", () => {
       state: { phase: "paused" },
     },
     {
-      name: "a fill that showed is kept when the wrap-up's time limit passes before its read (rule 7)",
+      name: "a fill that showed ends at a lost read when the wrap-up's time limit passes before its read: it is kept, and warned of (rule 7)",
       happened: [...clicked, reportedAs(fill("m")), stop, timeLimit],
-      todo: [[holdNoMore, stopReporting]],
+      todo: [
+        [
+          lostRead(snapshot3),
+          {
+            kind: "timeline",
+            add: {
+              kind: "interaction",
+              key: "snapshot_2:reported_1",
+              interaction: {
+                page: page1,
+                report: fill("m"),
+                before: snapshot2,
+                after: snapshot3,
+                at: 10,
+                beforeFromReport: true,
+              },
+            },
+          },
+          holdNoMore,
+          stopReporting,
+        ],
+      ],
       state: { phase: "paused" },
     },
     {
@@ -9018,12 +9039,43 @@ describe("the lifecycle, for a wrap-up that gives up on a read", () => {
     );
   });
 
-  it("ends no typing still settling at a lost read: what showed of it stays as it showed", () => {
+  it("ends typing that had a start and still waits for its 'after' at a lost read, so the click behind it is written too", () => {
+    const written = writes(
+      run([
+        opened,
+        ...started,
+        ...oneClick,
+        reported,
+        typedIn(fillReport),
+        settled(reported1),
+        clickHeld(input2),
+        taken(snapshot4),
+        passedOn(input2, 22),
+        finish,
+        reported,
+        { kind: "timeLimitPassed" },
+      ])
+    ).at(-1)!;
+    expect(written).toEqual(
+      expect.arrayContaining([
+        lostRead(snapshot5),
+        interaction(snapshot4, snapshot5, 22),
+      ])
+    );
+    expect(written).toContainEqual(
+      expect.objectContaining({
+        add: expect.objectContaining({
+          kind: "interaction",
+          interaction: expect.objectContaining({ report: fillReport }),
+        }),
+      })
+    );
+  });
+
+  it("leaves out typing that never had a start: no lost read is told for it", () => {
     const { todo } = run([
       opened,
       ...started,
-      ...oneClick,
-      reported,
       typedIn(fillReport),
       finish,
       { kind: "timeLimitPassed" },
