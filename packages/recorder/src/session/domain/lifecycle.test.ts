@@ -8525,6 +8525,24 @@ describe("the lifecycle, for what a read that runs out decides", () => {
     });
   });
 
+  it("keeps the last read of a page that opened while recording, which had no gate yet", () => {
+    const { todo } = run([
+      opened,
+      ...started,
+      opened2,
+      finish,
+      gateOff,
+      takenOn(snapshot2, page2),
+    ]);
+    expect(todo.at(-1)).toContainEqual({
+      kind: "timeline",
+      add: {
+        kind: "snapshot",
+        snapshot: { ...snapshot(snapshot2), page: page2, url: url2 },
+      },
+    });
+  });
+
   it("goes on wrapping up when the last read of a page that opened while recording runs out", () => {
     const ran = run([
       opened,
