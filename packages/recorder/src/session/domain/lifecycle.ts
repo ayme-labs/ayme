@@ -2635,32 +2635,22 @@ function wrappedUp(
  * held back is the page's all the same, and is passed on. Nothing is waited
  * for any more.
  */
-function giveUp(state: Extract<LifecycleState, { phase: "wrappingUp" }>): Step {
-  // What is owed is only the trace, and it has its own answer.
-  if (state.discardingTrace) return stay(state);
-  // What has all it needs is written all the same; what is owed something
-  // is in nobody's way any more.
-  const draft: Draft = {
-    // An input that still waits for its report is in nobody's way any
-    // more; one that is not settled is not written.
-    inputs: state.inputs.filter((input) => input.report !== null),
-    snapshotsAsked: state.snapshotsAsked,
-    gates: state.gates,
-    reportedOnly: state.reportedOnly,
-    todo: [],
-  };
-  // A held input that reached its page and still waits for its "after"
-  // ends at a read the timeline is told was lost: it is recorded, and
-  // warned of, as when that read runs out.
-  // So does typing, a choice or an upload that had a start: what is behind
-  // it is written after it. One that never had a start is left out. The
-  // inputs of a page end at one lost read.
+/**
+ * A held input that reached its page and still waits for its "after" ends
+ * at a read the timeline is told was lost: it is recorded, and warned of,
+ * as when that read runs out. So does typing, a choice or an upload that
+ * had a start: what is behind it is written after it. One that never had a
+ * start is left out. Every input with a "before" that is settling or taking
+ * its "after" reached its page or had its start. The inputs of a page end
+ * at one lost read.
+ */
+function endAtLostReads(
+  state: Extract<LifecycleState, { phase: "wrappingUp" }>,
+  draft: Draft
+) {
   const lost = new Map<PageId, LostRead>();
   for (const input of draft.inputs) {
-    const started =
-      input.held.kind === "reported" ||
-      (heldByItsPage(input) && input.passedOnAt !== null);
-    if (!started || !input.before) continue;
+    if (!input.before) continue;
     if (input.stage !== "settling" && input.stage !== "takingAfter") continue;
     const read = lost.get(input.page) ?? {
       page: input.page,
@@ -2677,6 +2667,23 @@ function giveUp(state: Extract<LifecycleState, { phase: "wrappingUp" }>): Step {
       after: lostId(draft, read),
     });
   }
+}
+
+function giveUp(state: Extract<LifecycleState, { phase: "wrappingUp" }>): Step {
+  // What is owed is only the trace, and it has its own answer.
+  if (state.discardingTrace) return stay(state);
+  // What has all it needs is written all the same; what is owed something
+  // is in nobody's way any more.
+  const draft: Draft = {
+    // An input that still waits for its report is in nobody's way any
+    // more; one that is not settled is not written.
+    inputs: state.inputs.filter((input) => input.report !== null),
+    snapshotsAsked: state.snapshotsAsked,
+    gates: state.gates,
+    reportedOnly: state.reportedOnly,
+    todo: [],
+  };
+  endAtLostReads(state, draft);
   writeDown(draft, true);
   const todo = [
     ...draft.todo,
