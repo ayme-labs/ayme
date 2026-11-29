@@ -12,7 +12,7 @@ export function sessionStartError(error: BrowserError): SessionStartError {
       );
     case "unsupported Playwright version":
       return new SessionStartError(
-        // playwrightRange.test.ts checks the upper bound so this command installs a version accepted by ayme's peer range.
+        // <1.66 is the top of @ayme-dev/ayme's peer range, written here until #1504 gives ayme's tools one range; playwrightRange.test.ts checks it.
         `${error.message} ayme needs Playwright ${SUPPORTED_PLAYWRIGHT.floor} or newer: update the project's Playwright, for example with: npm install -D "@playwright/test@>=${SUPPORTED_PLAYWRIGHT.floor} <1.66"`
       );
     case "browser did not start":
