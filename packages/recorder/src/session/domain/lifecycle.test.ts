@@ -8897,6 +8897,27 @@ describe("the lifecycle, for a click that reached its page untouched", () => {
 });
 
 // Review of #1540, second round.
+describe("the lifecycle, for what moves a page before its read runs out", () => {
+  it("starts a held click at a lost read when a click reached the page untouched while it waited: the page moved", () => {
+    const { todo } = run([
+      opened,
+      ...started,
+      ...oneClick,
+      reported,
+      clickHeld(input2),
+      {
+        kind: "inputHeld",
+        input: input3,
+        page: page1,
+        held: { kind: "click", count: 1, reachedAt: 25 },
+      },
+      failed(takeSnapshot(snapshot3)),
+    ]);
+    expect(todo.at(-1)).toEqual([lostRead(snapshot4), passOn(input2)]);
+  });
+});
+
+// Review of #1540, second round.
 describe("the lifecycle, for a wrap-up that gives up on a read", () => {
   it("ends a click that reached its page at a lost read when the time limit passes before its 'after': it is recorded with a warning, not dropped (point 4)", () => {
     const ran = run([

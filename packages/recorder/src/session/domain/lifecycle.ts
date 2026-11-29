@@ -1671,8 +1671,13 @@ function inputHeld(
     ...(beforeItsPress ? { startsBeforeItsPress: true } : {}),
   };
   draft.inputs = [...draft.inputs, held];
-  // The page holds everything after it now, by itself.
-  changeGate(draft, page, { holding: true, upTo: held.id });
+  // The page holds everything after it now, by itself. A click that reached
+  // it untouched has moved it already, whatever waits ahead of it.
+  changeGate(draft, page, {
+    holding: true,
+    upTo: held.id,
+    ...(reached === null ? {} : { moved: true }),
+  });
   // A newer snapshot closes the previous Interaction.
   if (earlier?.stage === "settling") askSharedSnapshot(draft, earlier, held);
   else if (earlier) hurryFor(draft, earlier, held);
