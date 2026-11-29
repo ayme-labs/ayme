@@ -154,15 +154,15 @@ const notReadWhereItLed = (id: string, visitId: string) =>
 // timeline of the read a click waited on and could not have, so the click
 // is recorded at it.
 describe("a read of the page that could not be taken", () => {
-  const unread = (id: SnapshotId, at: number): TimelineAddition => ({
+  const unread = (id: SnapshotId): TimelineAddition => ({
     kind: "unread",
-    snapshot: { id, page: pageId("page_1"), url: "http://shop.test/", at },
+    snapshot: { id, page: pageId("page_1"), url: "http://shop.test/" },
   });
 
   it("holds its place as a read that could not be kept: the step that starts at it has no element and no Change Tree, and is warned of", async () => {
     const timeline = await timelineOf([
       visit,
-      unread(s(1), 15),
+      unread(s(1)),
       snapshot(s(2), 20, counter(1)),
       click(s(1), s(2), 15),
       snapshot(s(3), 30, counter(2)),
@@ -190,8 +190,56 @@ describe("a read of the page that could not be taken", () => {
     );
     expect(messages(timeline)).toEqual([
       notReadBefore("interaction_1"),
-      lostStart("visit_1", "at 15"),
+      // A read that was never taken has no moment to name.
+      "pageNotRead: The page could not be read where visit_1 starts in the recording: its baselineTree is empty.",
     ]);
+  });
+
+  it("ends a step whose 'after' could not be had: it has no Change Tree and is warned of, and what it changed is no change of the page's own at the next read", async () => {
+    const timeline = await timelineOf([
+      visit,
+      snapshot(s(1), 10, counter(0)),
+      unread(s(2)),
+      click(s(1), s(2), 15),
+      snapshot(s(3), 30, counter(1)),
+      snapshot(s(4), 40, counter(2)),
+      click(s(3), s(4), 35),
+    ]);
+
+    const text = (await timeline.package(header))!;
+
+    expect(changeTreesOf(text)).toEqual([
+      { kind: "interaction", changeTree: null },
+      {
+        kind: "interaction",
+        changeTree: changed(`[ref=e3] paragraph: Count 2`),
+      },
+    ]);
+    expect(messages(timeline)).toEqual([notReadAfter("interaction_1")]);
+  });
+
+  it("keeps the first ref of an element the page re-created across it: recording does not resume there", async () => {
+    const recording = cart();
+    // The read after the second click, the first to show "Add item"
+    // re-created under e7, could not be taken.
+    const timeline = await timelineOf(
+      recording.additions.map((addition): TimelineAddition =>
+        addition.kind === "snapshot" && addition.snapshot.id === s(4)
+          ? {
+              kind: "unread",
+              snapshot: {
+                id: s(4),
+                page: addition.snapshot.page,
+                url: addition.snapshot.url,
+              },
+            }
+          : addition
+      )
+    );
+
+    const text = (await timeline.package(recording.header))!;
+    const third = text.split("id: interaction_3")[1]!;
+    expect(third).toContain("targetRef: e5");
   });
 
   it("is kept in no Visit when its page has none at its address", async () => {
@@ -203,7 +251,6 @@ describe("a read of the page that could not be taken", () => {
           id: s(1),
           page: pageId("page_1"),
           url: "http://shop.test/elsewhere",
-          at: 15,
         },
       },
       snapshot(s(2), 20, counter(1)),

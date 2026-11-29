@@ -53,8 +53,9 @@ export type { PackageHeader } from "./packageText";
 
 /** A read of a page, in its place among its Visit's. */
 type Read = {
-  /** Its id, and when it was read. */
-  readonly snapshot: Pick<PageSnapshot, "id" | "at">;
+  /** Its id, and when it was read: a read that was never taken has no
+   * moment. */
+  readonly snapshot: { readonly id: SnapshotId; readonly at?: number };
   /** Recording resumes here after a pause: what changed from the snapshot
    * before it is not the recording's. */
   readonly resumes: boolean;
@@ -385,16 +386,13 @@ export class Timeline {
         return this.startVisit(addition);
       case "snapshot":
         return this.keepRead(addition);
-      case "unread": {
-        const { id, at } = addition.snapshot;
-        this.readAt.set(id, at);
+      case "unread":
         this.visitOf(addition.snapshot)?.snapshots.push({
-          snapshot: { id, at },
+          snapshot: { id: addition.snapshot.id },
           resumes: false,
           lost: true,
         });
         return;
-      }
       case "interaction":
         return this.addInteraction(addition);
       case "elsewhere": {
@@ -768,18 +766,21 @@ export class Timeline {
     visit.snapshots.forEach((read, place) => {
       if (!read.lost) return;
       const position = positions[read.snapshot.id];
+      const at = read.snapshot.at;
       const where =
-        `at ${read.snapshot.at}` +
-        (position === undefined ? "" : ` (trace position ${position})`);
+        at === undefined
+          ? ""
+          : `, at ${at}` +
+            (position === undefined ? "" : ` (trace position ${position})`);
       if (place === start)
         this.warn(
           "pageNotRead",
-          `The page could not be read where ${visit.id} starts in the recording, ${where}: its baselineTree is empty.`
+          `The page could not be read where ${visit.id} starts in the recording${where}: its baselineTree is empty.`
         );
       else if (!ends.has(read.snapshot.id))
         this.warn(
           "pageNotRead",
-          `A read of the page in ${visit.id}, ${where}, could not be kept: whether the page changed by itself around it is not known.`
+          `A read of the page in ${visit.id}${where}, could not be kept: whether the page changed by itself around it is not known.`
         );
     });
   }

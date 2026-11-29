@@ -127,13 +127,13 @@ export type TimelineAddition =
        */
       readonly resumes?: boolean;
     }
-  /** A read a held input waited on that could not be taken, as when the
-   * page did not answer in time, on a page that had no read to start from:
-   * the input starts at it. It holds its place as a read that could not be
-   * kept, at `at`, the moment the input reached the page. */
+  /** A read that could not be taken, as when the page did not answer in
+   * time: a step starts or ends at it. It holds its place as a read that
+   * could not be kept, in the Visit of the document at `url`, and has no
+   * moment. */
   | {
       readonly kind: "unread";
-      readonly snapshot: Omit<PageSnapshot, "tree">;
+      readonly snapshot: Omit<PageSnapshot, "tree" | "at">;
     }
   | {
       readonly kind: "interaction";

@@ -686,7 +686,7 @@ describe("a recording on a page that is slow to read", () => {
     expect(updates.at(-1)!.state.warnings).toContainEqual({
       kind: "pageNotRead",
       message:
-        "The page could not be read before interaction_1, so its target is known by its selector only and it has no change list.",
+        "The page could not be read before interaction_1 or after it, so its target is known by its selector only and it has no change list.",
     });
   });
 
@@ -705,7 +705,8 @@ describe("a recording on a page that is slow to read", () => {
     // The clock moves in small steps, since the time is given as the worker
     // takes the click in, which a test cannot see.
     let moved = 0;
-    const asked = JSON.stringify(read("snapshot_3"));
+    // snapshot_3 is the lost read the first click ends at.
+    const asked = JSON.stringify(read("snapshot_4"));
     while (
       !browser.asked.some((request) => JSON.stringify(request) === asked) &&
       moved < 4_000
@@ -717,7 +718,6 @@ describe("a recording on a page that is slow to read", () => {
     // seconds: the second click's own read is asked, with the short time.
     expect(moved).toBeGreaterThanOrEqual(750);
     expect(moved).toBeLessThan(4_000);
-    await browser.asks(read("snapshot_3"));
     await browser.advanceTime(750);
     await expect.poll(() => browser.passedOn).toEqual(["input_1", "input_2"]);
     await endWithin(65_000);
