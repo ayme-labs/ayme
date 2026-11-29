@@ -79,8 +79,10 @@ export class AppView {
    */
   async id(className: string): Promise<string> {
     const structure = await this.structure();
+    // The class name is text, not a pattern: it may hold "$".
+    const literal = className.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     const id =
-      structure.match(new RegExp(`e\\d+ ${className} (po\\d+)`))?.[1] ??
+      structure.match(new RegExp(`e\\d+ ${literal} (po\\d+)`))?.[1] ??
       // On a root of several classes, `id` lists the ids in the order `pom`
       // lists the classes.
       [...structure.matchAll(/\/pom: (\[[^\]]*\])\s+- \/id: (\[[^\]]*\])/g)]
