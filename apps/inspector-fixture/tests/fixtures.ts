@@ -18,7 +18,10 @@ import {
 
 import { ListPage } from "#pom/ListPage";
 
+import { toolAnswer, type Agent } from "./agent";
+
 export { expect } from "@playwright/test";
+export { callAsAgent, INSPECTOR, type Agent } from "./agent";
 
 /**
  * Playwright draws the Inspector's highlights in an overlay under `<html>`
@@ -72,9 +75,6 @@ export function outline(element: Locator) {
   return async () => (await read()).style;
 }
 
-/** The Caller mark of a run made from the panel, as Runs shows it. */
-export const INSPECTOR = { icon: "Run by you from the Inspector" } as const;
-
 /**
  * A fixture page: the list app with its Page Object, the runtime and the
  * Inspector. "/models.html" has other Page Objects; "/unpublished.html" is
@@ -93,42 +93,13 @@ export type FixturePage =
   | "/session.html?demo"
   | "/dogfood.html";
 
-/**
- * An agent in the browser, which calls the page's tools through WebMCP: the
- * recording driver stands in for the browser's own.
- */
-export type Agent = {
-  /** The names of the tools the page publishes now. */
-  toolNames(): Promise<string[]>;
-  /** A published tool as the agent reads it; `null` while it is not published. */
-  tool(name: string): ReturnType<typeof publishedToolSchema>;
-  /**
-   * Calls a published tool: its answer as text, JSON unless it is a string,
-   * or its error text with `isError`.
-   */
-  call(
-    name: string,
-    input?: Record<string, unknown>
-  ): Promise<{ text: string; isError: boolean }>;
-};
-
 /** An agent that calls the tools `page` publishes through WebMCP. */
 export function webMcpAgent(page: Page): Agent {
   return {
     toolNames: () => publishedToolNames(page),
     tool: (name) => publishedToolSchema(page, name),
     async call(name, input = {}) {
-      const result = await executePublishedTool(page, name, input);
-      const failure = result as {
-        isError?: boolean;
-        content?: { text: string }[];
-      } | null;
-      if (failure?.isError)
-        return { text: failure.content?.[0]?.text ?? "", isError: true };
-      return {
-        text: typeof result === "string" ? result : JSON.stringify(result),
-        isError: false,
-      };
+      return toolAnswer(await executePublishedTool(page, name, input));
     },
   };
 }
@@ -179,21 +150,6 @@ export async function openFixture(
 
   page.off("pageerror", onPageError);
   return { inspector: new Inspector(page), listPage: new ListPage(page) };
-}
-
-/**
- * What a Page Object Tool's call over `agent` answers: its JSON, or its
- * error text with `isError`.
- */
-export async function callAsAgent(
-  agent: Agent,
-  name: string,
-  input: Record<string, unknown> = {}
-) {
-  const { text, isError } = await agent.call(name, input);
-  return isError
-    ? { isError, text }
-    : (JSON.parse(text) as Record<string, unknown>);
 }
 
 export const test = base.extend<
