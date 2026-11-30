@@ -53,8 +53,9 @@ export type { PackageHeader } from "./packageText";
 
 /** A read of a page, in its place among its Visit's. */
 type Read = {
-  /** Its id, and when it was read. */
-  readonly snapshot: Pick<PageSnapshot, "id" | "at">;
+  /** Its id, and when it was read: a read that was never taken has no
+   * moment. */
+  readonly snapshot: { readonly id: SnapshotId; readonly at?: number };
   /** Recording resumes here after a pause: what changed from the snapshot
    * before it is not the recording's. */
   readonly resumes: boolean;
@@ -392,6 +393,13 @@ export class Timeline {
         return this.startVisit(addition);
       case "snapshot":
         return this.keepRead(addition);
+      case "unread":
+        this.visitOf(addition.snapshot)?.snapshots.push({
+          snapshot: { id: addition.snapshot.id },
+          resumes: false,
+          lost: true,
+        });
+        return;
       case "interaction":
         return this.addInteraction(addition);
       case "elsewhere": {
@@ -437,21 +445,25 @@ export class Timeline {
     this.tell();
   }
 
-  /** A read of a page, kept in the Visit of the document it is of: the
-   * latest Visit of its page at the address it was read at. */
+  /** The Visit of the document a read is of: the latest Visit of its page
+   * at the address it was read at. */
+  private visitOf({ page, url }: { page: PageId; url: string }) {
+    return this.all.findLast(
+      (started) => started.page === page && sameDocument(started.url, url)
+    );
+  }
+
+  /** A read of a page, kept in the Visit of the document it is of. */
   private async keepRead(
     addition: Extract<TimelineAddition, { kind: "snapshot" }>
   ) {
     this.readAt.set(addition.snapshot.id, addition.snapshot.at);
-    const { page, url } = addition.snapshot;
     // A read of a document the page has left, as one a navigation overtook,
     // is of the Visit it left, never of where the page went, so that what
     // starts from it is kept there; one of the blank page is of no Visit.
     // A document is known by its address alone: a read the page left, came
     // back to its address and left again during is taken for the later Visit.
-    const visit = this.all.findLast(
-      (started) => started.page === page && sameDocument(started.url, url)
-    );
+    const visit = this.visitOf(addition.snapshot);
     if (!visit) return;
     const resumes = addition.resumes === true;
     // Recording resumed at a read that could not be kept, and no read was
@@ -761,18 +773,21 @@ export class Timeline {
     visit.snapshots.forEach((read, place) => {
       if (!read.lost) return;
       const position = positions[read.snapshot.id];
+      const at = read.snapshot.at;
       const where =
-        `at ${read.snapshot.at}` +
-        (position === undefined ? "" : ` (trace position ${position})`);
+        at === undefined
+          ? ""
+          : `, at ${at}` +
+            (position === undefined ? "" : ` (trace position ${position})`);
       if (place === start)
         this.warn(
           "pageNotRead",
-          `The page could not be read where ${visit.id} starts in the recording, ${where}: its baselineTree is empty.`
+          `The page could not be read where ${visit.id} starts in the recording${where}: its baselineTree is empty.`
         );
       else if (!ends.has(read.snapshot.id))
         this.warn(
           "pageNotRead",
-          `A read of the page in ${visit.id}, ${where}, could not be kept: whether the page changed by itself around it is not known.`
+          `A read of the page in ${visit.id}${where}, could not be kept: whether the page changed by itself around it is not known.`
         );
     });
   }
