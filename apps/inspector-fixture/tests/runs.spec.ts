@@ -163,6 +163,7 @@ test.describe("connected to an agent", () => {
     await addItem.run({ text: "Milk" });
 
     const run = inspector.runs.latest("ListPage.addItem");
+    // The newest run of the tool is the agent's until the panel's arrives.
     await expect.poll(() => run.caller()).toEqual(INSPECTOR);
     await expect.poll(() => run.earlierPage.count()).toBe(0);
     await expect.poll(() => run.status()).toBe("Failed");
@@ -204,6 +205,7 @@ test("a collection action runs on the item and choice picked with the mouse", as
   await mark.pickItem("Eggs");
   await mark.jsonSwitch.click();
   await mark.formSwitch.click();
+  // "done" is the field's first choice, which it shows before any pick.
   await mark.field("state").selectOption({ label: "todo" });
   await mark.runButton.click();
 

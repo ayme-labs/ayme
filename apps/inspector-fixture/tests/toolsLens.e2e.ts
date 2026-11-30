@@ -4,8 +4,8 @@ import { expect } from "e2e";
 import { callAsAgent, INSPECTOR, testIn } from "./e2e/fixtures";
 
 // E2E: the panel shows the page's live tools as the runtime lists them, and a
-// Page Object Tool as an agent gets it through WebMCP. The expected values come from the page's runtime and the
-// agent.
+// Page Object Tool as an agent gets it through WebMCP. The expected values
+// come from the page's runtime and the agent, never from the panel.
 
 const test = testIn();
 const connected = testIn("/", { connected: true });

@@ -3,8 +3,8 @@ import { expect } from "e2e";
 import { INSPECTOR, testIn } from "./e2e/fixtures";
 
 // E2E: the lenses, the run card, Runs and What the model sees working
-// together on the fixture page with its runtime. Expected values come from the page and its runtime, never
-// from the panel.
+// together on the fixture page with its runtime. Expected values come from
+// the page and its runtime, never from the panel.
 
 const test = testIn();
 

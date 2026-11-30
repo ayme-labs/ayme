@@ -5,8 +5,8 @@ import type { Agent } from "./e2e/fixtures";
 import { INSPECTOR, outline, reloadFixture, testIn } from "./e2e/fixtures";
 
 // E2E: running tools from the panel, on the fixture page with the real
-// ListPage Page Object and the ayme runtime. The app runs Browser Tools through its runtime, and an agent
-// calls Page Object Tools through WebMCP.
+// ListPage Page Object and the ayme runtime. The app runs Browser Tools
+// through its runtime, and an agent calls Page Object Tools through WebMCP.
 
 /** The failure text an agent gets calling a tool through WebMCP. */
 async function agentFailure(agent: Agent, name: string, input: object) {
