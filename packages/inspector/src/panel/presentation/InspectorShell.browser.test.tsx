@@ -804,24 +804,32 @@ describe("motion", () => {
     expect(await shell.box()).toEqual(floating);
   });
 
-  // On its way into the logo, the panel is out of the accessibility tree, so
-  // the page object finds only the logo. Only the panel's shrinking slows:
-  // the page object's click waits for the growing logo to hold still.
   it("is opened by the page object while still on its way into the logo", async () => {
     await emulateMotion("no-preference");
     renderShell({ layout: "float", float: floating });
     await aside.evaluate((panel) => Object.assign(panel, { same: true }));
     await inspector.collapse();
+
+    // Hold the panel mid-collapse so it stays mounted while the logo settles.
     await expect
       .poll(() =>
         aside.evaluate((panel) => {
           const shrinking = panel.getAnimations();
-          for (const animation of shrinking) animation.playbackRate = 0.1;
+          for (const animation of shrinking) {
+            animation.pause();
+            animation.currentTime = spring.duration / 2;
+          }
           return shrinking.length;
         })
       )
       .toBeGreaterThan(0);
 
+    // The page object's click needs a stable logo, so let it finish growing.
+    await logoButton.locator("..").evaluate(async (frame) => {
+      await Promise.all(frame.getAnimations().map(({ finished }) => finished));
+    });
+    expect(await inspector.panel.count()).toBe(0);
+    expect(await logo.root.count()).toBe(1);
     await inspector.open();
 
     await expect.poll(() => look(inspector.panel)).toEqual(whole);
