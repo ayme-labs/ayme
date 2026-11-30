@@ -9,7 +9,7 @@ The common reasons an ayme setup fails, by what you see.
 - **`<file>: Could not find a tsconfig.json for this module.`**: the Page Object Model is outside every tsconfig. Add one, or pass `tsconfigPath` to the [build plugin](reference/build-plugin.md).
 - **Angular's `maximumError` budget fails**, or **Vite warns about a chunk over 500 kB**: ayme adds about 290 kB transferred to the initial chunk. Raise the `initial` budget; see [Angular](frameworks/angular.md#bundle-size). A build includes ayme only with the plugin's `include: true`; see [Include ayme in a build](reference/build-plugin.md#include-ayme-in-a-build).
 - **`ayme was removed from this build. <Model>.<action> is not in it.`**: the app called a Page Object in a build without ayme, one without the plugin's `include: true`. Set it for builds whose own code drives Page Objects; see [Include ayme in a build](reference/build-plugin.md#include-ayme-in-a-build).
-- **`Unsupported Playwright config loader version …`**: loading a Playwright config through `playwright.config` needs `@playwright/test` 1.62 to 1.64. Remove `config` and pass `use` values directly, or upgrade.
+- **`Unsupported Playwright config loader version …`**: loading a Playwright config through `playwright.config` needs `@playwright/test` 1.62 to 1.65. Remove `config` and pass `use` values directly, or upgrade.
 
 ## A Page Object has no tools
 
