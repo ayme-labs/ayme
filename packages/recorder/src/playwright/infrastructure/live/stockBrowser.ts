@@ -69,12 +69,7 @@ import {
 } from "../in-page/drawing";
 import { startGate } from "../in-page/gate";
 import { installActivityWatch } from "../in-page/watches";
-import {
-  letThroughUpTo,
-  ownRefOf,
-  type HeldByPage,
-  type HeldClick,
-} from "../pageRules";
+import { letThroughUpTo, ownRefOf, type HeldByPage } from "../pageRules";
 import {
   ancestorRefs,
   followPickingIn,
@@ -99,6 +94,7 @@ import { heldByPageIn, inputNoteIn, type InputNote } from "../pageValues";
 import { storageStateIn } from "../storageFile";
 import { snapshotPositions } from "../traceTool";
 import {
+  heldClickOf,
   namedIn,
   reportedClick,
   reportTarget,
@@ -534,7 +530,7 @@ async function openPage(
   const reportFrom = (
     page: Page,
     action: PlaywrightAction,
-    of: HeldClick | null
+    of: AwaitedClick | null
   ): { report: InteractionReport; fromSelector: boolean } => {
     const report = withLocator(reportOf(action), page);
     const { target, fromSelector } = reportTarget(
@@ -542,8 +538,13 @@ async function openPage(
       chains.get(page) ?? [],
       of
     );
+    const heldClick = heldClickOf(action, of);
     return {
-      report: target === undefined ? report : { ...report, target },
+      report: {
+        ...report,
+        ...(target === undefined ? {} : { target }),
+        ...(heldClick ? { heldClick } : {}),
+      },
       fromSelector,
     };
   };

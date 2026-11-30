@@ -1,5 +1,5 @@
 import { ayme } from "@ayme-dev/ayme";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 const onPage = (self: FixturePage) =>
   new URL(self.page.url()).pathname === self.path;
@@ -12,6 +12,24 @@ export type Box = { x: number; y: number; width: number; height: number };
 export abstract class FixturePage {
   abstract readonly path: string;
   constructor(readonly page: Page) {}
+
+  /** Observes the first click the page receives while the person gives a gesture. */
+  async withClickObserver(
+    target: Locator,
+    gesture: (firstClickReached: () => Promise<void>) => Promise<void>
+  ): Promise<void> {
+    // A handle to an object lets Playwright return before the promise resolves.
+    const first = await target.evaluateHandle((element) => ({
+      reached: new Promise<void>((resolve) => {
+        element.addEventListener("click", () => resolve(), { once: true });
+      }),
+    }));
+    try {
+      await gesture(() => first.evaluate(({ reached }) => reached));
+    } finally {
+      await first.dispose();
+    }
+  }
 
   /** Where the recorder draws its highlight on this page: each box, in the
    * page's coordinates. Read in one step, which never waits: the highlight

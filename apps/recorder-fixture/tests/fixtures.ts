@@ -102,7 +102,10 @@ export type Person = {
    */
   pause(): Promise<void>;
   /** Clicks twice on the middle of an element, as a double click. */
-  doubleClick(target: Locator): Promise<void>;
+  doubleClick(
+    target: Locator,
+    firstClickReached: () => Promise<void>
+  ): Promise<void>;
   /** Types text key by key, with a short gap between keys. */
   type(text: string): Promise<void>;
   /** Presses and releases one named key, such as "Enter". */
@@ -182,15 +185,16 @@ export function personAt(session: CDPSession): Person {
       await mouse("mouseReleased", to, released);
     },
     pause: () => wait(1_000),
-    async doubleClick(target) {
+    async doubleClick(target, firstClickReached) {
       const at = await person.middleOf(target);
       await mouse("mouseMoved", at);
-      for (const clickCount of [1, 2]) {
-        await mouse("mousePressed", at, { ...held, clickCount });
-        await wait(40);
-        await mouse("mouseReleased", at, { ...released, clickCount });
-        await wait(40);
-      }
+      await mouse("mousePressed", at, held);
+      await wait(40);
+      await mouse("mouseReleased", at, released);
+      await firstClickReached();
+      await mouse("mousePressed", at, { ...held, clickCount: 2 });
+      await wait(40);
+      await mouse("mouseReleased", at, { ...released, clickCount: 2 });
     },
     async type(text) {
       for (const character of text) {

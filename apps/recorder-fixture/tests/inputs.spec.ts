@@ -96,7 +96,9 @@ test.describe("every kind of input", () => {
     await person.click(inputs.star);
     await expect(inputs.starred).toHaveText("Starred");
     await person.pause();
-    await person.doubleClick(inputs.openTwiceButton);
+    await inputs.withClickObserver(inputs.openTwiceButton, (reached) =>
+      person.doubleClick(inputs.openTwiceButton, reached)
+    );
     await expect(inputs.opened).toHaveText("Opened 1 times");
     await person.pause();
     await person.click(inputs.innerButton);

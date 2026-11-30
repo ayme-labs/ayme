@@ -2150,7 +2150,7 @@ it(`names a click inside a link by the link ${holdsClickReports ? "from the page
 // second click. The second click is sent on while the first one's report may
 // still be held back. 1.62 reports the first click, and revises that report
 // with the second.
-it(`names a double click by the link ${holdsClickReports ? "from the page's note of its second click, which Playwright reports it by" : "in the report of its first click, which Playwright revises with the second"} (Playwright ${underTest.version})`, async () => {
+it(`reports click count 2 for a double click even when Playwright sends the second click as a revision (Playwright ${underTest.version})`, async () => {
   const browser = await onStockPlaywright(linkRemovedOn("event.detail === 2"));
   await reporting(browser);
   await browser.ask({ kind: "holdInputs", on: true });
@@ -2167,13 +2167,22 @@ it(`names a double click by the link ${holdsClickReports ? "from the page's note
   ) as Extract<BrowserSignal, { kind: "inputHeld" }>[];
   await browser.ask({ kind: "passOn", input: first!.input });
   await browser.toldOf("inputPassedOn", (told) => told.input === first!.input);
+  if (!holdsClickReports) {
+    const { report } = await browser.toldOf(
+      "interactionReported",
+      (told) => told.report.values["clickCount"] === 1
+    );
+    expect(namedLine(report)).toMatch(/link "Pull requests"/);
+  }
   await browser.ask({ kind: "passOn", input: second!.input });
 
   const { report } = await browser.toldOf(
     "interactionReported",
-    (told) => told.report.values["clickCount"] === (holdsClickReports ? 2 : 1)
+    (told) => told.report.values["clickCount"] === 2
   );
-  expect(namedLine(report)).toMatch(/link "Pull requests"/);
+  expect(report.heldClick).toMatchObject({ count: 2 });
+  if (holdsClickReports)
+    expect(namedLine(report)).toMatch(/link "Pull requests"/);
 });
 
 // Playwright reports a right-click and a middle click before the page's

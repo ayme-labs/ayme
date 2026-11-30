@@ -26,6 +26,7 @@ import {
   type ToDo,
 } from "./lifecycle";
 import {
+  clickDocumentId,
   entryId,
   inputId,
   pageId,
@@ -2544,6 +2545,47 @@ describe("the lifecycle, for every kind of input", () => {
     settled(input2),
     taken(snapshot3),
   ];
+
+  it("sends the covered click count when Playwright reports only the last two clicks of a triple click together", () => {
+    const report = {
+      ...clickOf(3),
+      heldClick: { document: clickDocumentId("doc"), seq: 3, count: 3 },
+    };
+    const state = [
+      opened,
+      ...started,
+      held(input1, { kind: "click", count: 1 }),
+      held(input2, { kind: "click", count: 2 }),
+      held(input3, { kind: "click", count: 3 }),
+      taken(snapshot1),
+      passedOn(input1, 21),
+      taken(snapshot2),
+      reportedAs(clickOf(1)),
+      passedOn(input2, 22),
+      taken(snapshot3),
+      passedOn(input3, 23),
+      settled(input3),
+      taken(snapshot4),
+    ].reduce<LifecycleState>(
+      (state, event) => step(state, event).state,
+      initialState
+    );
+
+    expect(step(state, reportedAs(report)).todo).toContainEqual({
+      kind: "timeline",
+      add: {
+        kind: "interaction",
+        interaction: {
+          page: page1,
+          report,
+          coveredClicks: 1,
+          before: snapshot2,
+          after: snapshot4,
+          at: 22,
+        },
+      },
+    });
+  });
 
   it.each<{
     name: string;
