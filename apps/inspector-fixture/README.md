@@ -11,7 +11,7 @@ Vite plugin, the way an app's are. The tests live here rather than in
 ```
 app/         the fixture pages, their startup code and the Vite config
 ayme/pom/    the fixture app's Page Objects
-tests/       Playwright fixtures (fixtures.ts) and the specs
+tests/       Playwright specs and fixtures, plus *.e2e.ts and their tests/e2e/ support
 ```
 
 The pages:
@@ -48,3 +48,9 @@ fixture page that fails to start or a runtime that never lists its tools fails
 before any test assertion, with its own message. Only the tests that call tools
 as an agent, and the test of the Connections popover's WebMCP state, install
 that driver.
+
+`pnpm e2e` runs the [e2e](https://e2e.com) port locally, using the same fixture
+pages on a port e2e picks. Its tests drive the in-page Inspector through the
+Page Objects in [`tests/e2e/pom/`](tests/e2e/pom/) and call published tools
+through the e2e adapter of the recording WebMCP driver. CI runs the Playwright
+suite through `pnpm test:e2e`.
