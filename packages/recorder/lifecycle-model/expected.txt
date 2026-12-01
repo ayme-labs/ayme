@@ -72,6 +72,11 @@ Clicks-Mixed:
 Clicks-Untouched:
 Clicks-Untouched-Order:
 Limit-UntouchedClickRead: X13_UntouchedClickStartsBeforeIt
+# A click released on another element than its press.
+Clicks-Stray:
+Clicks-Stray-Order:
+Clicks-Stray-Behind:
+Limit-PressAheadOfHeldInput: X2_SnapshotsInTimeOrder X8_StartsNoLaterThanTheInput F2_StaysInPlace F7_MeasuredFromFirstKey
 Limit-UntouchedClickAfterTyping: F7s_MeasuredStrictly
 # Probes: every probe breaks, which shows the model reaches that situation.
 Probes: P1_NeverSavesTwoEntries P3_NeverRecordsAnAssertionAfterAClick P4_NeverRecordsANavigation P5_NeverCutsASettleShort P7_NeverHoldsAClickDuringWrapUp P9_NeverSavesWithPageClosed P10_NeverHoldsTyping P11_NeverWritesRevisedTyping P12_NeverWritesTypingWhileRecording P13_NeverEndsTypingAtAClick P14_NeverPausesWithTypingWritten
@@ -83,3 +88,4 @@ Probes-Continue: P22_NeverStartsAFillFromARevision
 Probes-LateRevision: P23_NeverSetsAFinalFillsText
 Probes-Storage: P26_NeverSavesStorageWithNothingRecorded P27_NeverSavesStorageWithAPackage P28_NeverWarnsOfTheStorage P29_NeverSavesStorageAfterTheTraceFailedToStart P30_NeverSavesStorageAfterAFailedStartsTraceIsGone P31_NeverSavesStorageAfterAFailedWrite
 Probes-Untouched: P32_NeverRecordsAnUntouchedClickFromAnEarlierRead P33_NeverRecordsAnUntouchedClickFromALaterRead
+Probes-Stray: P34_NeverSwallowsAStrayClick P33_NeverRecordsAnUntouchedClickFromALaterRead

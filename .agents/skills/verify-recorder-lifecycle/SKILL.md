@@ -67,11 +67,12 @@ each function named in a comment beside the operator that models it (search
   the order of reports (`inReportOrder`, `reportFrom`, `withAncestors`,
   `withPickedRef`, `actionAdded`, `actionUpdated`, `clickReported`).
 - `packages/recorder/src/playwright/infrastructure/in-page/gate.ts` (`gateIn`,
-  `startGate`, and the gate's `set`, `open`, `arrived`, `passUntouched`, its picking start and `endPicking`),
+  `startGate`, and the gate's `set`, `open`, `arrived`, `passUntouched`, `stray`, its picking start and `endPicking`),
   `drawing.ts` (`startPicking`), and `pageRules.ts` (`mouseRoute`,
-  `keyRoute`, `keyHeld`, `clickHeld`, `clickUntouched`, `heldButton`,
-  `arrivingEvent`): which buttons the gate holds, which clicks it lets reach
-  the page untouched, and which clicks picking leaves to Playwright.
+  `keyRoute`, `keyHeld`, `clickHeld`, `clickUntouched`, `clickOnPressed`,
+  `strayClickUntouched`, `heldButton`, `arrivingEvent`): which buttons the
+  gate holds, which clicks it lets reach the page untouched, which it tells
+  of as their press, and which clicks picking leaves to Playwright.
 - `packages/recorder/src/timeline/domain/timeline.ts` (`add`, `keepRead`,
   `replace`, `retext`, `produce`, `writeInteraction`, `pressedAfter`, `beforeItsPress`, `readAfterItsPress`, `measure`,
   `changedBefore`, `tell`, `package`) and
@@ -84,12 +85,12 @@ each function named in a comment beside the operator that models it (search
   `packages/recorder/src/server/infrastructure/toolbarBridge.ts`,
   `packages/recorder/src/server/infrastructure/windowChannelRouter.ts`.
 
-**Sync commit: `158b7f17`** (`main`, #1540). To see what changed in
+**Sync commit: `dc7ddbfa`** (#1552, on #1555; a press no click followed, #1529, is the step `StrayClick` too). To see what changed in
 covered code since, from any folder of the repository (the procedure below
 runs in the model's):
 
 ```sh
-git log --oneline 158b7f17..HEAD -- ':(top)packages/recorder/src'
+git log --oneline dc7ddbfa..HEAD -- ':(top)packages/recorder/src'
 ```
 
 A change touches the model when it adds, removes or reorders a step of the

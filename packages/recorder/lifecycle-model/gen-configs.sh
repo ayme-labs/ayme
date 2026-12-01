@@ -32,6 +32,13 @@ MIX='{"left", "right", "middle", "leftOnCheckbox", "middleOnCheckbox"}'
 UNT='{"left", "leftNotUnderPointer"}'
 # Only clicks that reach the page untouched.
 UNTONLY='{"leftNotUnderPointer"}'
+# A left click, and one the browser gave to an element above the one
+# pressed, whose press is recorded in its place (#1552): while no input the
+# gate held waits, when it reaches the page untouched, or behind one, when it
+# is swallowed.
+STRAY='{"left", "leftStray"}'
+STRAYBEHIND='{"left", "leftStrayBehind"}'
+STRAYBOTH='{"left", "leftStray", "leftStrayBehind"}'
 RULES="$HOLD X2_SnapshotsInTimeOrder X8_StartsNoLaterThanTheInput X4_WrapUpNeverGetsStuck X5_StopWindowIsRecorded"
 PROBES="P1_NeverSavesTwoEntries P3_NeverRecordsAnAssertionAfterAClick P4_NeverRecordsANavigation P5_NeverCutsASettleShort P7_NeverHoldsAClickDuringWrapUp P9_NeverSavesWithPageClosed P10_NeverHoldsTyping P11_NeverWritesRevisedTyping P12_NeverWritesTypingWhileRecording P13_NeverEndsTypingAtAClick P14_NeverPausesWithTypingWritten"
 WPROBES="P15_NeverTextAheadOfRows P16_NeverStopsWithTextAhead P17_NeverFinishesWithTextAhead P18_NeverClearsALiveFill P20_NeverShowsTextOnly P21_NeverWaitsToShow"
@@ -208,6 +215,20 @@ mk Clicks-Mixed     "$IN" 2 1   1   1   0    1     $F     $F   $F   $F    $T    
 mk Clicks-Untouched "$IN" 2 1   1   1   1    0     $F     $F   $F   $F    $T    $F      $F $F "INVARIANTS $HOLD $FILLS F7_MeasuredFromFirstKey X5_StopWindowIsRecorded
 $PROPS" $F $F "$UNT"
 mk Clicks-Untouched-Order "$IN" 2 1 1 1  0    1     $F     $F   $F   $F    $T    $F      $T $F "INVARIANTS $RULES X13e_WithNothingUnderWayStartsBeforeIt" $F $F "$UNT"
+# A click released on another element than its press (#1552): the rules
+# hold with it, with typing shown while it is typed and measured from its
+# first key, and in the order of the reads; B2 left out of the second.
+mk Clicks-Stray     "$IN" 2 1   1   1   1    0     $F     $F   $F   $F    $T    $F      $F $F "INVARIANTS $HOLD $FILLS F7_MeasuredFromFirstKey X5_StopWindowIsRecorded
+$PROPS" $F $F "$STRAY"
+mk Clicks-Stray-Order "$IN" 2 1 1 1  0    1     $F     $F   $F   $F    $T    $F      $T $F "INVARIANTS $RULES X13e_WithNothingUnderWayStartsBeforeIt" $F $F "$STRAY"
+# Behind an input the gate held, where it is swallowed: it overtakes
+# nothing, and the rules hold but those of the known limit below.
+mk Clicks-Stray-Behind "$IN" 2 1 1 1 1   1     $F     $F   $F   $F    $T    $F      $T $F "INVARIANTS $HOLD X4_WrapUpNeverGetsStuck X5_StopWindowIsRecorded F1_ShowsOnceItHasItsPlace F3_NextActionMakesItFinal F4_StopAndFinishKeepLastText F5_ClearRemovesForGood F6_WindowIsWhatIsSaved
+$PROPS" $F $F "$STRAYBEHIND"
+# Known limit: its press is never held, so it reaches the page ahead of the
+# input the gate still holds, and the page acts on the two in another order
+# than they were given. B2 left out, so that the press is the only path.
+mk Limit-PressAheadOfHeldInput "$IN" 2 1 1 1 1 1 $F $F   $F   $F    $T    $F      $T $F "INVARIANTS X2_SnapshotsInTimeOrder X8_StartsNoLaterThanTheInput F2_StaysInPlace F7_MeasuredFromFirstKey" $F $F "$STRAYBEHIND"
 # Known limit: such a click starts from a read taken after it when its page
 # has none yet or an earlier input is still under way.
 mk Limit-UntouchedClickRead "$IN" 2 1 1 1 0   0     $F     $F   $F   $F    $T    $F      $F $F "INVARIANT X13_UntouchedClickStartsBeforeIt" $F $F "$UNT"
@@ -231,6 +252,9 @@ mk Probes-LateRevision "$IN" 2 1 1   1   1    0     $F     $F   $F   $F    $T   
 mk Probes-Storage   "$IN" 1 1   1   1   0    1     $T     $F   $F   $F    $T    $F      $F $F "INVARIANTS P26_NeverSavesStorageWithNothingRecorded P27_NeverSavesStorageWithAPackage P28_NeverWarnsOfTheStorage P29_NeverSavesStorageAfterTheTraceFailedToStart P30_NeverSavesStorageAfterAFailedStartsTraceIsGone P31_NeverSavesStorageAfterAFailedWrite" $F $F "$LR" $F $F $F $F $F $T $T $F $F $F $T
 # A click that reached its page untouched is recorded both ways.
 mk Probes-Untouched "$IN" 2 1   1   1   0    0     $F     $F   $F   $F    $T    $F      $F $F "INVARIANTS P32_NeverRecordsAnUntouchedClickFromAnEarlierRead P33_NeverRecordsAnUntouchedClickFromALaterRead" $F $F "$UNT"
+# A click released on another element than its press is swallowed behind a
+# held click, and recorded.
+mk Probes-Stray     "$IN" 2 1   1   1   0    0     $F     $F   $F   $F    $T    $F      $F $F "INVARIANTS P34_NeverSwallowsAStrayClick P33_NeverRecordsAnUntouchedClickFromALaterRead" $F $F "$STRAYBOTH"
 # The three charts.
 mk Chart-Lifecycle  "INIT Init
 NEXT LifeNext" 0 1 1 2 0 1 $T $F $F $F $T $F $F $F "INVARIANTS $HOLD" $F $F "$LEFT"
