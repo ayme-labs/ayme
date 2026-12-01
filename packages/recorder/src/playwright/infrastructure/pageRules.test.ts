@@ -5,6 +5,7 @@ import {
   ancestorChain,
   arrivingEvent,
   clickHeld,
+  clickOnPressed,
   clickUntouched,
   elementName,
   heldButton,
@@ -1111,5 +1112,48 @@ describe("the element an input acted on, as Playwright's selector names it", () 
 
   it("is none for no element", () => {
     expect(actedOnIndex([])).toBe(0);
+  });
+});
+
+// Issue #1552: the browser gives a click to the nearest element that holds
+// both the pressed element and the one released on. When they differ, as when
+// text is selected from one paragraph into the next, or a press is moved off
+// its button before the release, the click goes to an element the person
+// never pressed, and the page did nothing with it.
+describe("whether a click is one on the element pressed", () => {
+  const plain = { field: false, interactive: false, visible: true };
+  const button = { field: false, interactive: true, visible: true };
+  const field = { field: true, interactive: true, visible: true };
+
+  it("is when it went to the pressed element itself", () => {
+    expect(clickOnPressed([button, plain, plain], 0)).toBe(true);
+    expect(clickOnPressed([plain, plain], 0)).toBe(true);
+  });
+
+  it("is when it went to the control the pressed element is in, as from one word of a button's label to another", () => {
+    expect(clickOnPressed([plain, button, plain], 1)).toBe(true);
+  });
+
+  it("is not when text was selected from one paragraph into the next, so it went to the section holding both", () => {
+    // p#para1, section, main, body, html
+    expect(clickOnPressed([plain, plain, plain, plain, plain], 1)).toBe(false);
+  });
+
+  it("is not when a press on a button was released away from it, so it went to the html", () => {
+    // button "Save", section, main, body, html
+    expect(clickOnPressed([button, plain, plain, plain, plain], 4)).toBe(false);
+  });
+
+  it("is not when a press on a field was released outside it, as when its text was selected past its edge", () => {
+    expect(clickOnPressed([field, plain, plain], 1)).toBe(false);
+  });
+
+  it("is not when a list came up under the pointer on the press, so it went to the body holding the trigger and the list", () => {
+    // button "Menu", div, body: the list is in the body, not in the button.
+    expect(clickOnPressed([button, plain, plain], 2)).toBe(false);
+  });
+
+  it("is not when it went to no element above the pressed one, as when the page took the pressed element away", () => {
+    expect(clickOnPressed([button, plain], -1)).toBe(false);
   });
 });
