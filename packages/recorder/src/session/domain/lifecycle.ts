@@ -25,6 +25,10 @@ import { sameDocument } from "../../timeline/domain";
  * it, such as "input_3", when it tells of it. */
 export type InputId = string & { readonly __brand: "InputId" };
 
+/** The wait for a page to settle as it arrives at a document, before it is
+ * read (`arrive`): "arrival_1" and on, by page. */
+export type ArrivalId = string & { readonly __brand: "ArrivalId" };
+
 // The lifecycle of one recorder, as one pure function: the current state and
 // one thing that happened in, the new state and a list of things to do out.
 // It decides; the queue's worker and the browser adapter only carry out.
@@ -73,7 +77,8 @@ export type BrowserSignal =
   | {
       readonly kind: "pageSettled";
       readonly page: PageId;
-      readonly input: InputId;
+      /** The input the wait was after, or the page's arrival (`arrive`). */
+      readonly input: InputId | ArrivalId;
     }
   /** Playwright reported an Interaction, some time after the input. */
   | {
@@ -190,7 +195,8 @@ export type BrowserRequest =
   | {
       readonly kind: "waitForSettled";
       readonly page: PageId;
-      readonly input: InputId;
+      /** The input it is after, or the page's arrival (`arrive`). */
+      readonly input: InputId | ArrivalId;
     }
   /**
    * A page that held an input holds everything after it, typing included,
@@ -522,7 +528,7 @@ type PageGate = {
    * when it went to another document while recording: the wait for the
    * page to settle (`settle`), then the read (`read`). */
   readonly arriving?:
-    { readonly settle: InputId } | { readonly read: SnapshotId } | null;
+    { readonly settle: ArrivalId } | { readonly read: SnapshotId } | null;
   /** That read, kept while the page has no other read of its document: a
    * press no click followed starts from it, as the first input on a page
    * has no read before it otherwise (#1529). No other input does: each
@@ -805,8 +811,17 @@ function browserTold(state: LifecycleState, happening: BrowserSignal): Step {
  * an address; otherwise when it is at one while recording. */
 function pageOpened(state: LifecycleState, page: Page): Step {
   const opened = { ...state, pages: [...state.pages, page] };
-  if (isActive(opened) && page.url !== BLANK)
-    return proceed(opened, [visitOf(page.id, page.url, "openPage")]);
+  if (isActive(opened) && page.url !== BLANK) {
+    // Read once it is settled, as a page that arrives anywhere else.
+    const arrival =
+      opened.phase === "recording" && !opened.starting
+        ? arrive(opened.gates, page.id)
+        : null;
+    return proceed(arrival ? { ...opened, gates: arrival.gates } : opened, [
+      visitOf(page.id, page.url, "openPage"),
+      ...(arrival ? [arrival.ask] : []),
+    ]);
+  }
   // It has no Visit: one starts when it is at an address while recording.
   // Record itself says which Visit its pages start, so the mark is read
   // only for a page that opened blank while recording, or while paused.
@@ -1721,7 +1736,7 @@ function arrive(
 ): { gates: readonly PageGate[]; ask: ToDo } {
   const gate = gates.find((one) => one.page === page);
   const arrivals = (gate?.arrivals ?? 0) + 1;
-  const settle = `arrival_${arrivals}` as InputId;
+  const settle = `arrival_${arrivals}` as ArrivalId;
   // A page opened while recording has no gate until now, as with changeGate.
   const draft = { gates };
   changeGate(draft, page, { arrivals, arriving: { settle }, arrival: null });
@@ -2010,7 +2025,12 @@ function inputPassedOn(
 }
 
 /** The wait asked for after an input is over. */
-function pageSettled(state: Active, draft: Draft, page: PageId, id: InputId) {
+function pageSettled(
+  state: Active,
+  draft: Draft,
+  page: PageId,
+  id: InputId | ArrivalId
+) {
   const input = draft.inputs.find(
     (held) => held.id === id && held.stage === "settling"
   );

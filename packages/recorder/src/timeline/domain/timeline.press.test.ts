@@ -156,6 +156,23 @@ describe("a press no click followed", () => {
     expect(interactionsOf(timeline)[0]?.interaction.targetRef).toBe("e4");
   });
 
+  it("passes over a pressed element whose role the page could not tell, though a node of another kind has its name", async () => {
+    const timeline = await pressed({
+      before: lines(
+        `- button "Tip" [ref=e2]`,
+        `- group "Hints" [ref=e3]:`,
+        `  - paragraph [ref=e4]: More`
+      ),
+      after: lines(`- button "Tip" [ref=e2]`),
+      report: press([
+        { role: null, name: "Tip" },
+        { role: "group", name: "Hints" },
+      ]),
+    });
+
+    expect(interactionsOf(timeline)[0]?.interaction.targetRef).toBe("e3");
+  });
+
   it("names nothing when the read lists nothing pressed once, and is recorded all the same", async () => {
     const timeline = await pressed({
       before: listOpen,

@@ -82,6 +82,9 @@ const PressByPageSchema = z.union([
     z.object({
       kind: z.literal("pressOnly"),
       press: SeqSchema,
+      /** The number the gate gave it among the inputs it told of: it holds
+       * what follows it from now on. */
+      seq: SeqSchema,
       document: DocumentSchema,
     })
   ),

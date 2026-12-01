@@ -352,7 +352,8 @@ export function gateIn(held: string, rules: GateWith): void {
     role: element.getAttribute("role"),
     type: element instanceof HTMLInputElement ? element.type : "",
     href: element.hasAttribute("href"),
-    label: element.getAttribute("aria-label") ?? labelledBy(element),
+    labelledBy: labelledBy(element),
+    ariaLabel: element.getAttribute("aria-label"),
     title: element.getAttribute("title"),
     alt: element.getAttribute("alt"),
     value: element instanceof HTMLInputElement ? element.value : null,
@@ -393,7 +394,11 @@ export function gateIn(held: string, rules: GateWith): void {
     setTimeout(() => {
       if (pressing !== press) return;
       pressing = undefined;
-      tell({ kind: "pressOnly", press, document: thisDocument });
+      // What follows is held as after a click that reached the page
+      // untouched: typing right after it is no change of the press's.
+      holding = true;
+      seq += 1;
+      tell({ kind: "pressOnly", press, seq, document: thisDocument });
     });
   };
   const holdClick = (event: MouseEvent) => {

@@ -132,28 +132,24 @@ function namedInPicture(
   return undefined;
 }
 
-/** Every node of a tree, frames' included, top first. */
-function everyNode(roots: readonly StructuralNode[]): StructuralNode[] {
-  return roots.flatMap((node) => [node, ...everyNode(nodes(node))]);
-}
-
 /**
  * The ref of a pressed element in the read before its press, from what the
  * page named of it and of the elements above it, nearest first (#1529): the
- * first of them that one node of the read has the role and name of. An
- * element named by neither tells nothing; two nodes that fit it alike are
- * passed over, so that no other element is written in its place.
+ * first of them that one node of the read has the role and name of. One
+ * with no role the page could tell is passed over, since a name alone can
+ * fit another kind of element, and so is one two nodes fit alike: no other
+ * element is written in its place.
  */
 function pressedIn(
   before: StructuralTree,
   pressed: readonly PressedElement[]
 ): SnapshotRef | undefined {
-  const all = everyNode(before.getRootNodes());
+  const all: StructuralNode[] = [];
+  before.walk((node) => all.push(node));
   for (const { role, name } of pressed) {
-    if (role === null && name === "") continue;
+    if (role === null) continue;
     const fits = all.filter(
-      (node) =>
-        (role === null || node.role === role) && (node.name ?? "") === name
+      (node) => node.role === role && (node.name ?? "") === name
     );
     if (fits.length === 1) return snapshotRef(fits[0]!.ref);
   }

@@ -3007,11 +3007,15 @@ it("tells of a press the page acted on with no click after it, with what it pres
     <ul role="listbox" aria-label="Cities" style="margin:0;padding:0;list-style:none">
       <li id="paris" role="option" style="height:40px;width:200px">Paris</li>
     </ul>
-    <button id="plain" style="height:40px">Plain</button>
+    <input id="city" aria-label="City" style="height:40px" />
     <button id="go" style="height:40px">Go</button>
     <script>
-      document.getElementById("paris").addEventListener("mousedown", (event) =>
-        event.currentTarget.remove());
+      // Picked on the press, as an autocomplete does: the focus stays in
+      // the field.
+      document.getElementById("paris").addEventListener("mousedown", (event) => {
+        event.preventDefault();
+        event.currentTarget.remove();
+      });
       document.getElementById("go").addEventListener("mousedown", () => {
         if (location.pathname === "/") location.href = "/next";
       });
@@ -3025,12 +3029,15 @@ it("tells of a press the page acted on with no click after it, with what it pres
   await browser.ask({ kind: "holdInputs", on: true });
   await browser.toldOf("inputsHeld");
 
-  // A click is held as ever, and its press is told of no further.
-  await browser.click(browser.page.locator("#plain"));
-  const plain = await browser.toldOf("inputHeld");
-  expect(plain.held).toEqual({ kind: "click", count: 1 });
-  await browser.ask({ kind: "passOn", input: plain.input });
-  await browser.toldOf("inputPassedOn", ({ input }) => input === plain.input);
+  // A click is held as ever, and its press is told of no further. Once it
+  // is through, the page holds nothing: typing reaches it untouched.
+  const { page } = await browser.toldOf("pageOpened");
+  await browser.click(browser.page.locator("#city"));
+  const city = await browser.toldOf("inputHeld");
+  expect(city.held).toEqual({ kind: "click", count: 1 });
+  await browser.ask({ kind: "passOn", input: city.input });
+  await browser.toldOf("inputPassedOn", ({ input }) => input === city.input);
+  await browser.ask({ kind: "letInputsThrough", page, upTo: city.input });
 
   // The option goes on the press: the release reaches the page, no click.
   await browser.click(browser.page.locator("#paris"));
@@ -3047,6 +3054,17 @@ it("tells of a press the page acted on with no click after it, with what it pres
       modifiers: 0,
     },
   });
+  // What follows it is held, as after a click that reached the page
+  // untouched: a key typed into the field now is no change of the press's.
+  expect(await browser.page.evaluate("document.activeElement.id")).toBe("city");
+  await browser.page.keyboard.press("a");
+  await expect.poll(() => held().length).toBe(3);
+  expect(held()[2]!.held).toEqual({ kind: "typing" });
+  await browser.ask({ kind: "passOn", input: held()[2]!.input });
+  await browser.toldOf(
+    "inputPassedOn",
+    ({ input }) => input === held()[2]!.input
+  );
 
   // The page leaves on the press, and the release reaches the next page:
   // the press is told of before the page is told to be there.
@@ -3058,7 +3076,7 @@ it("tells of a press the page acted on with no click after it, with what it pres
   const arrived = await browser.toldOf("pageNavigated", ({ url }) =>
     url.endsWith("/next")
   );
-  const left = held()[2]!;
+  const left = held()[3]!;
   expect(left.held).toMatchObject({
     pressed: { elements: [{ role: "button", name: "Go" }] },
   });
@@ -3066,12 +3084,12 @@ it("tells of a press the page acted on with no click after it, with what it pres
     browser.told.indexOf(arrived)
   );
 
-  // Playwright reports the click alone.
+  // Playwright reports the click and the typing alone.
   await new Promise((resolve) => setTimeout(resolve, 1_000));
-  expect(held()).toHaveLength(3);
+  expect(held()).toHaveLength(4);
   expect(
     browser.told.flatMap((signal) =>
       signal.kind === "interactionReported" ? [signal.report.type] : []
     )
-  ).toEqual(["click"]);
+  ).toEqual(["click", "fill"]);
 });

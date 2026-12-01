@@ -419,8 +419,9 @@ export type ElementFacts = {
   readonly type: string;
   /** It has an href. */
   readonly href: boolean;
-  /** Its aria-label, or the text of what aria-labelledby names. */
-  readonly label: string | null;
+  /** The text of the elements its aria-labelledby names, joined. */
+  readonly labelledBy: string | null;
+  readonly ariaLabel: string | null;
   readonly title: string | null;
   readonly alt: string | null;
   /** An input's value. */
@@ -490,8 +491,11 @@ export function elementName(facts: ElementFacts): PressedElement | null {
   const role = facts.role?.trim().split(/\s+/)[0] || impliedRole(facts);
   const fromContent = role !== null && namedByContent(role);
   const button = facts.tag === "input" && role === "button";
+  // aria-labelledby comes before aria-label, and one that names no text
+  // names nothing (the accessible name's computation, steps 2B and 2C).
   const name =
-    facts.label ??
+    (facts.labelledBy?.trim() || null) ??
+    facts.ariaLabel ??
     (fromContent && !button ? facts.text() : null) ??
     (button ? facts.value : null) ??
     (facts.tag === "img" ? facts.alt : null) ??

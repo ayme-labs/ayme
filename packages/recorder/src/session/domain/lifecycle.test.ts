@@ -22,12 +22,14 @@ import {
   WRAP_UP_LIMIT_MS,
   type Happening,
   type LifecycleState,
+  type ArrivalId,
   type HeldInput,
   type HighlightTarget,
   type InputId,
   type ToDo,
 } from "./lifecycle";
 import {
+  arrivalId,
   entryId,
   inputId,
   pageId,
@@ -285,7 +287,7 @@ const letThrough = (upTo: InputId | null): ToDo => ({
  * is read (#1529): the `n`th of the page. */
 const arrivalWait = (page: PageId, n: number): ToDo => ({
   kind: "browser",
-  ask: { kind: "waitForSettled", page, input: inputId(`arrival_${n}`) },
+  ask: { kind: "waitForSettled", page, input: arrivalId(`arrival_${n}`) },
 });
 
 /** One click from held to settled, with nothing else going on. */
@@ -1264,7 +1266,12 @@ describe("the lifecycle", () => {
           url: "http://shop.test/help",
         },
       ],
-      todo: [[visitAt("http://shop.test/help", "openPage", page2)]],
+      todo: [
+        [
+          visitAt("http://shop.test/help", "openPage", page2),
+          arrivalWait(page2, 1),
+        ],
+      ],
       state: { phase: "recording" },
     },
     {
@@ -5460,7 +5467,7 @@ describe("the lifecycle, with more than one page", () => {
         takenOf(snapshot2, page2),
       ],
       todo: [
-        [visitAt(url2, "openPage", page2)],
+        [visitAt(url2, "openPage", page2), arrivalWait(page2, 1)],
         [snap(snapshot1, page2)],
         [kept(snapshot1, page2), passOn(input1)],
         [waitOn(page2, input1)],
@@ -9591,9 +9598,9 @@ describe("the lifecycle, for a press no click followed", () => {
 // recording. Only such a press starts from that read; every other input still
 // takes its own.
 describe("the lifecycle, for the read of a page as it arrives", () => {
-  const arrival1 = inputId("arrival_1");
-  const arrival2 = inputId("arrival_2");
-  const arrivalSettled = (input: InputId): Happening => ({
+  const arrival1 = arrivalId("arrival_1");
+  const arrival2 = arrivalId("arrival_2");
+  const arrivalSettled = (input: ArrivalId): Happening => ({
     kind: "pageSettled",
     page: page1,
     input,
@@ -9634,7 +9641,7 @@ describe("the lifecycle, for the read of a page as it arrives", () => {
     const { todo } = run(arrived);
 
     expect(todo.slice(-3)).toEqual([
-      [{ kind: "replyDeferred", result: "applied" }, waitForSettled(arrival1)],
+      [{ kind: "replyDeferred", result: "applied" }, arrivalWait(page1, 1)],
       [readAfter(snapshot1)],
       [keep(snapshot1)],
     ]);
@@ -9694,7 +9701,7 @@ describe("the lifecycle, for the read of a page as it arrives", () => {
       { kind: "snapshotTaken", snapshot: { ...arrivedThere, id: snapshot3 } },
     ]);
 
-    expect(todo[arrived.length]).toContainEqual(waitForSettled(arrival2));
+    expect(todo[arrived.length]).toContainEqual(arrivalWait(page1, 2));
     expect(written(todo)).toEqual([
       { type: "click", pressed: true, before: snapshot2, after: snapshot3 },
     ]);

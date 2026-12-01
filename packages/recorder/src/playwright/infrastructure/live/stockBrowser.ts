@@ -484,11 +484,12 @@ async function openPage(
       const press = pressed.get(page);
       if (input.kind === "pressOnly") {
         if (press?.document === input.document && press.press === input.press)
-          pressOnly(page);
+          pressOnly(page, input.seq);
         return;
       }
       // A click of the document the press was made in came of that press.
-      if (press?.document === input.document) pressed.delete(page);
+      if (input.kind === "click" && press?.document === input.document)
+        pressed.delete(page);
       const id = `input_${++inputs}` as InputId;
       // A click that reached its page untouched is not passed on: its
       // report can come from now on.
@@ -520,11 +521,12 @@ async function openPage(
   /**
    * Tells of the page's latest press as one no click came of: an input that
    * reached the page untouched when it was pressed, recorded from what the
-   * page named of it, since Playwright reports nothing of it (#1529). It is
-   * held in no document: what its document holds after it is let through
-   * with what that document held before it.
+   * page named of it, since Playwright reports nothing of it (#1529). Its
+   * document holds what follows it as after a click that reached the page
+   * untouched, under the number it gave it (`seq`); a document a page load
+   * ended gives none, and holds nothing more.
    */
-  function pressOnly(page: Page) {
+  function pressOnly(page: Page, seq = 0) {
     const press = pressed.get(page);
     const pageId = idOf.get(page);
     pressed.delete(page);
@@ -532,7 +534,7 @@ async function openPage(
     const id = `input_${++inputs}` as InputId;
     heldBy.set(pageId, [
       ...(heldBy.get(pageId) ?? []),
-      { id, frame: press.frame, seq: 0 },
+      { id, frame: press.frame, seq },
     ]);
     tell({
       kind: "inputHeld",

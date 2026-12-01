@@ -673,7 +673,8 @@ describe("how the gate names a pressed element", () => {
     role: null,
     type: "",
     href: false,
-    label: null,
+    labelledBy: null,
+    ariaLabel: null,
     title: null,
     alt: null,
     value: null,
@@ -699,11 +700,23 @@ describe("how the gate names a pressed element", () => {
 
   it("takes a label before the text, and the first role of several", () => {
     expect(
-      elementName(facts({ tag: "button", label: "Close", text: () => "x" }))
+      elementName(facts({ tag: "button", ariaLabel: "Close", text: () => "x" }))
     ).toEqual({ role: "button", name: "Close" });
     expect(
       elementName(facts({ role: "menuitem button", text: () => "Copy" }))
     ).toEqual({ role: "menuitem", name: "Copy" });
+  });
+
+  it("takes what aria-labelledby names before aria-label, and passes over one that names no text", () => {
+    const labelled = { tag: "button", ariaLabel: "Delete", text: () => "x" };
+    expect(elementName(facts({ ...labelled, labelledBy: "Archive" }))).toEqual({
+      role: "button",
+      name: "Archive",
+    });
+    expect(elementName(facts({ ...labelled, labelledBy: " " }))).toEqual({
+      role: "button",
+      name: "Delete",
+    });
   });
 
   it("names an input button by its value, an image by its alternative text, and anything by its title last", () => {
@@ -732,7 +745,7 @@ describe("how the gate names a pressed element", () => {
       elementName(facts({ tag: "input", type: "text", text: unread }))
     ).toEqual({ role: "textbox", name: "" });
     expect(
-      elementName(facts({ tag: "ul", label: "Cities", text: unread }))
+      elementName(facts({ tag: "ul", ariaLabel: "Cities", text: unread }))
     ).toEqual({ role: "list", name: "Cities" });
   });
 
@@ -748,7 +761,7 @@ describe("how the gate names a pressed element", () => {
     type Node = { facts: ElementFacts; up: Node | null };
     const body: Node = { facts: facts({ tag: "body" }), up: null };
     const list: Node = {
-      facts: facts({ tag: "ul", role: "listbox", label: "Cities" }),
+      facts: facts({ tag: "ul", role: "listbox", ariaLabel: "Cities" }),
       up: body,
     };
     const option: Node = {
