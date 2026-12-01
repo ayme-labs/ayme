@@ -106,10 +106,13 @@ export type RecordedInteraction = {
    */
   readonly beforeFromReport?: boolean;
   /**
-   * For a click that reached its page untouched while nothing of its page
-   * was under way: `before`, the page's latest snapshot then, was read
-   * before its press, so it shows no focus the press moved. A held click's
-   * is read after its press.
+   * Its `before` is no read taken after its press, so the timeline gives it
+   * no focus change against the read before (`pressedAfter`): that change
+   * is the step before's. It is the page's latest snapshot when a click
+   * reached its page untouched while nothing of its page was under way, or
+   * when a held input's own read could not be had in time; that snapshot
+   * can be a read the timeline was told was lost. A held click's `before`
+   * is otherwise read after its press.
    */
   readonly startsBeforeItsPress?: true;
   /**
@@ -139,6 +142,14 @@ export type TimelineAddition =
        * the new point to compare from.
        */
       readonly resumes?: boolean;
+    }
+  /** A read that could not be taken, as when the page did not answer in
+   * time: a step starts or ends at it. It holds its place as a read that
+   * could not be kept, in the Visit of the document at `url`, and has no
+   * moment. */
+  | {
+      readonly kind: "unread";
+      readonly snapshot: Omit<PageSnapshot, "tree" | "at">;
     }
   | {
       readonly kind: "interaction";

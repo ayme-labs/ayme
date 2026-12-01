@@ -84,6 +84,15 @@ CONSTANTS
   StartFails, \* a request Record waits for may fail: the trace's start,
               \* switching Playwright's reports on, or the pages' gate (L
               \* cannotStart, after Record, not after Continue)
+  ReadsTimeOut,\* a read of the open page that held inputs, the wrap-up or a
+              \* Continue wait for may not be answered in its time (L
+              \* HELD_READ_LIMIT_MS, READ_LIMIT_MS; RS limit), as on a page
+              \* that is never read (#1525). No clock: any such read still
+              \* awaited may run out, whichever limit it has
+  ReadsOutOfOrder,\* with ReadHeardLate: while a read the page took is on its
+              \* way, the next read asked may reach the engine first (SB reads
+              \* side by side; L keepRead keeps the older one from being the
+              \* page's latest)
   Buttons     \* what the person clicks with: a subset of {"left", "right",
               \* "middle", "leftOnCheckbox", "middleOnCheckbox",
               \* "leftNotUnderPointer"}; Playwright
@@ -125,6 +134,8 @@ VARIABLES
   gen,            \* how many times the recording was thrown away
   pgHold, pgLatest,  \* L PageGate: the engine's note that the page holds what
                      \* follows; the page's latest snapshot (0 = none)
+  pgMoved,        \* L PageGate.moved: an input reached the page, or was reported
+                  \* on it, since its latest snapshot
   pgReported,     \* L PageGate.reported: Playwright reported on the page since
                   \* Record or Continue
   pgLastFill,     \* L PageGate.lastFill: the fill written last while nothing
@@ -192,7 +203,7 @@ VARIABLES
   stops, rounds, finishAgain, asserts
 
 engVars == <<phase, boot, resumed, picking, goal, gateOffAsked, gateOff, finals, switchingOff,
-             traceStarting, discarding, stopping, savedTold, storage, gen, pgHold, pgLatest,
+             traceStarting, discarding, stopping, savedTold, storage, gen, pgHold, pgLatest, pgMoved,
              pgReported, pgLastFill, els, pic,
              lst, ent, stage, rep, repOf, unrep, revised, unt, bsnap, asnap, pend,
              passReq, gateQ, modeQ, traceQ, tl, tlAtPause, dis, kept, revLost,
@@ -216,7 +227,7 @@ Eng == [phase |-> phase, boot |-> boot, resumed |-> resumed, picking |-> picking
         switchingOff |-> switchingOff, traceStarting |-> traceStarting,
         discarding |-> discarding, stopping |-> stopping, savedTold |-> savedTold,
         storage |-> storage,
-        gen |-> gen, pgHold |-> pgHold, pgLatest |-> pgLatest, lst |-> lst,
+        gen |-> gen, pgHold |-> pgHold, pgLatest |-> pgLatest, pgMoved |-> pgMoved, lst |-> lst,
         pgReported |-> pgReported, pgLastFill |-> pgLastFill, els |-> els, pic |-> pic,
         ent |-> ent, stage |-> stage, rep |-> rep, repOf |-> repOf,
         unrep |-> unrep, revised |-> revised, unt |-> unt, bsnap |-> bsnap, asnap |-> asnap,
@@ -237,7 +248,7 @@ Commit(t) ==   \* t is computed once (TLC passes arguments unevaluated)
     /\ traceStarting' = s.traceStarting /\ discarding' = s.discarding
     /\ stopping' = s.stopping /\ savedTold' = s.savedTold /\ gen' = s.gen
     /\ storage' = s.storage
-    /\ pgHold' = s.pgHold /\ pgLatest' = s.pgLatest /\ lst' = s.lst
+    /\ pgHold' = s.pgHold /\ pgLatest' = s.pgLatest /\ pgMoved' = s.pgMoved /\ lst' = s.lst
     /\ pgReported' = s.pgReported /\ pgLastFill' = s.pgLastFill /\ els' = s.els /\ pic' = s.pic
     /\ ent' = s.ent /\ stage' = s.stage /\ rep' = s.rep /\ repOf' = s.repOf
     /\ unrep' = s.unrep /\ revised' = s.revised /\ unt' = s.unt /\ bsnap' = s.bsnap
@@ -397,8 +408,9 @@ AnyHeldE(s) ==
 PassOnNow(s0, e) ==
   LET s == [s0 EXCEPT !.stage[e] = "passingOn"] IN
   IF s.unt[e] = "no" THEN [s EXCEPT !.passReq[In(e)] = TRUE]
-  ELSE LET later == First(s, {f \in Elems(s.lst) : s.stage[f] = "waiting"}) IN
-       IF later # 0 THEN AskShared(s, e, later) ELSE [s EXCEPT !.stage[e] = "settling"]
+  ELSE LET s1 == [s EXCEPT !.pgMoved = TRUE]
+           later == First(s1, {f \in Elems(s1.lst) : s1.stage[f] = "waiting"}) IN
+       IF later # 0 THEN AskShared(s1, e, later) ELSE [s1 EXCEPT !.stage[e] = "settling"]
 
 \* L giveSnapshot
 GiveSnap(s, o, t) ==
@@ -430,9 +442,16 @@ GiveAll(s, os, t) ==
 \* the page left, so that the input that waited for it is kept there with it
 \* (TL keepRead, #1365); in the model a document is a Visit, and DocAt says
 \* whose a kept read is.
-SnapIn(s, r, t) ==
-  LET stale == DocAt(t) # doc
-      s1 == [s EXCEPT !.pend = Tail(@), !.pgLatest = IF stale THEN @ ELSE t,
+\* A read taken before the page's latest one, heard after it
+\* (ReadsOutOfOrder), is given to whoever asked for it but is not the page's
+\* latest either (L keepRead, older).
+Without(sq, k) == SubSeq(sq, 1, k - 1) \o SubSeq(sq, k + 1, Len(sq))
+SnapInAt(s, k, t) ==
+  LET r == s.pend[k]
+      stale == DocAt(t) # doc
+      older == s.pgLatest # 0 /\ t < s.pgLatest
+      s1 == [s EXCEPT !.pend = Without(@, k), !.pgLatest = IF stale \/ older THEN @ ELSE t,
+                      !.pgMoved = IF stale \/ older THEN @ ELSE FALSE,
                       !.keptSn = @ \cup {t}]
       s2 == GiveAll(s1, {o \in r : o[1] # 0}, t)
   IN IF <<0, "final">> \in r THEN [s2 EXCEPT !.finals = "in"] ELSE s2
@@ -476,7 +495,12 @@ StartRep(s0, e) ==
            ELSE [s0 EXCEPT !.bsnap = [f \in DOMAIN s0.bsnap |-> IF f \in reading THEN s0.pgLatest ELSE s0.bsnap[f]],
                            !.asnap = [f \in DOMAIN s0.asnap |-> IF f \in reading THEN s0.pgLatest ELSE s0.asnap[f]]]
       ahead == IF fold THEN ahead0 \ reading ELSE ahead0 IN
-  IF \E f \in ahead : s.ent[f] # "rep" THEN <<FALSE, s>>
+  \* a held key whose read ran out starts the typing at a lost read: the
+  \* typing waits for that key to reach the page (L startReported)
+  IF \E f \in Elems(s.lst) : s.ent[f] = "key" /\ s.stage[f] = "passingOn"
+                             /\ s.pgLatest # 0 /\ s.bsnap[f] = s.pgLatest
+                             /\ s.pgLatest \notin s.keptSn THEN <<FALSE, s>>
+  ELSE IF \E f \in ahead : s.ent[f] # "rep" THEN <<FALSE, s>>
   ELSE IF ahead # {} THEN <<FALSE, ShareWithOpen(s, Last(s, ahead), e)>>
   ELSE IF s.pgLatest = 0 THEN <<FALSE, TakeFor(s, e, "b")>>
   ELSE <<TRUE, [s EXCEPT !.bsnap[e] = s.pgLatest]>>
@@ -741,6 +765,7 @@ KnownFromReport(s, e, i, pc) ==
       k == IF hw = {} THEN Len(s.lst) + 1 ELSE Pos(s, First(s, hw))
       s1 == GiveUpEarlier(s, k)
   IN [s1 EXCEPT !.lst = InsertAt(@, k, e), !.ent[e] = "rep", !.stage[e] = "waiting",
+                !.pgMoved = TRUE,
                 !.rep[e] = TRUE, !.repOf[e] = i, !.bsnap[e] = 0, !.asnap[e] = 0,
                 !.unrep[e] = FALSE, !.revised[e] = FALSE, !.txt[e] = 1,
                 !.shown[e] = FALSE, !.fin[e] = FALSE, !.pos[e] = 0, !.pic[e] = pc]
@@ -806,11 +831,13 @@ OnInputHeld(s, e, k) ==
        IN Proceed(IF early # 0 /\ s.stage[early] = "settling"
                   THEN AskShared(s1, early, e) ELSE s1, FALSE)
 
-\* L inputPassedOn
-OnPassedOn(s, e) ==
-  IF ~During(s) THEN s
-  ELSE IF ~InL(s, e) \/ s.stage[e] # "passingOn" THEN Proceed(s, FALSE)
-  ELSE IF s.ent[e] = "key"
+\* L inputPassedOn: the page has moved since its latest read.
+OnPassedOn(s0, e) ==
+  IF ~During(s0) THEN s0
+  ELSE IF ~InL(s0, e) \/ s0.stage[e] # "passingOn" THEN Proceed(s0, FALSE)
+  ELSE
+  LET s == [s0 EXCEPT !.pgMoved = TRUE] IN
+  IF s.ent[e] = "key"
        THEN Proceed([s EXCEPT !.stage[e] = IF s.phase = "wrap" THEN "settling" ELSE "settled"], FALSE)
   ELSE LET later == First(s, {f \in Elems(s.lst) : s.stage[f] = "waiting"}) IN
        Proceed(IF later # 0 THEN AskShared(s, e, later)
@@ -829,8 +856,63 @@ OnSettled(s, e) ==
                ELSE TakeFor(s, e, "a"), FALSE)
 
 \* A snapshot nobody waits for any more is ignored.
-OnSnapshot(s, r, t) ==
-  IF ~During(s) THEN [s EXCEPT !.pend = Tail(@)] ELSE Proceed(SnapIn(s, r, t), FALSE)
+OnSnapshotAt(s, k, t) ==
+  IF ~During(s) THEN [s EXCEPT !.pend = Without(@, k)] ELSE Proceed(SnapInAt(s, k, t), FALSE)
+
+\* L withoutItsSnapshot, for one who waited for a read that was not answered
+\* in time. Whoever ends or starts at it does so at a read the timeline is
+\* told was lost (L lostId), which holds its place at lost (a stamp no read
+\* keeps) and is the page's latest from then on. An "after" ends there. A
+\* held click starts from the page's latest read while nothing moved the
+\* page since (L PageGate.moved), or else at the lost read; neither is
+\* marked as showing the focus its press moved (TL pressedAfter, skipped for
+\* beforeEarlier; Press is not applied). A held key needs no "before" once
+\* the page has a read; without one, the lost read is where its typing
+\* starts. What came before, with a read under way for its "after", ends
+\* where the held input starts; that read's answer is no one's.
+\* The lost read is the page's latest, unless the read that ran out was
+\* taken before the page's latest one (older; it can be, with
+\* ReadsOutOfOrder): that one shows the page as it stands (L lostId).
+LostAt(s, lost, older) ==
+  IF older THEN s ELSE [s EXCEPT !.pgLatest = lost, !.pgMoved = FALSE]
+WithoutSnap(s, o, lost, older) ==
+  LET e == o[1] IN
+  IF e = 0 THEN s
+  ELSE IF o[2] = "a"
+       THEN IF s.stage[e] # "takingAfter" THEN s
+            ELSE LostAt([s EXCEPT !.stage[e] = "settled", !.asnap[e] = lost], lost, older)
+  ELSE IF s.stage[e] # "takingBefore" THEN s
+  ELSE LET b == IF s.ent[e] = "key"
+                THEN (IF s.pgLatest # 0 THEN 0 ELSE lost)
+                \* a click that reached its page untouched takes a read of its own
+                \* only when no read before it can start it
+                ELSE IF s.pgLatest # 0 /\ ~s.pgMoved /\ s.unt[e] = "no" THEN s.pgLatest ELSE lost
+           open == {f \in Elems(s.lst) : f # e /\ s.stage[f] = "takingAfter"}
+           s1 == IF b = 0 THEN s
+                 ELSE [s EXCEPT !.stage = [f \in Ids |-> IF f \in open THEN "settled" ELSE @[f]],
+                                !.asnap = [f \in Ids |-> IF f \in open THEN b ELSE @[f]],
+                                !.pend = SelectSeq(@, LAMBDA r : ~\E o2 \in r : o2[1] \in open)]
+           s2 == IF b = lost THEN LostAt(s1, lost, older) ELSE s1
+       IN PassOnNow([s2 EXCEPT !.bsnap[e] = IF b = 0 THEN @ ELSE b], e)
+
+RECURSIVE WithoutAll(_, _, _, _)
+WithoutAll(s, os, lost, older) ==
+  IF os = {} THEN s
+  ELSE LET o == CHOOSE x \in os : TRUE
+       IN WithoutAll(WithoutSnap(s, o, lost, older), os \ {o}, lost, older)
+
+\* L unanswered: the k-th read asked is not answered in its time. Its late
+\* answer is no one's (L snapshotTaken: nobody waits for it); a Continue's
+\* read is given up, and the page's next read is where recording resumes;
+\* the wrap-up waits for its last read no more.
+\* taken: when the page took the read that ran out, if it did (0: not yet).
+OnReadFailed(s, k, lost, taken) ==
+  LET r == s.pend[k]
+      s1 == [s EXCEPT !.pend = Without(@, k)]
+      older == taken # 0 /\ taken < s.pgLatest
+  IN IF ~During(s) THEN s1
+     ELSE LET s2 == WithoutAll(s1, r, lost, older)
+          IN Proceed(IF <<0, "final">> \in r THEN [s2 EXCEPT !.finals = "in"] ELSE s2, FALSE)
 
 \* L traceStarted
 OnTraceStarted(s) ==
@@ -871,9 +953,10 @@ OnPicking(s, on) ==
 \* settles again. With none, the page's last fill takes the text alone; with
 \* no report on the page since Record or Continue, the revision is of a fill
 \* from before, and starts a fill of its own (bug B6, fixed). Else it is lost.
-OnRevised(s, i) ==
-  IF ~During(s) THEN [s EXCEPT !.revLost[i] = TRUE]
-  ELSE LET o == Last(s, {f \in Elems(s.lst) : s.ent[f] = "rep" /\ f \notin s.els}) IN
+OnRevised(s0, i) ==
+  IF ~During(s0) THEN [s0 EXCEPT !.revLost[i] = TRUE]
+  ELSE LET s == [s0 EXCEPT !.pgMoved = TRUE]
+           o == Last(s, {f \in Elems(s.lst) : s.ent[f] = "rep" /\ f \notin s.els}) IN
        IF o = 0 THEN
          IF s.pgLastFill # 0
          THEN IF kind[In(s.pgLastFill)] = "type"
@@ -923,9 +1006,20 @@ KeepAll(s, S) ==
 LiveKeep(s, S) == KeepAll(s, S)
 
 \* L giveUp: the wrap-up's time limit passed.
-GiveUp(s) ==
-  LET kept0 == {f \in Elems(s.lst) : s.rep[f]}
-      s1 == WriteDown([s EXCEPT !.lst = SelectSeq(@, LAMBDA x : x \in kept0)], TRUE)
+\* L giveUp, endAtLostReads: one rule for every entry still under way. One
+\* with its report and a "before" ends at a read the timeline is told was
+\* lost (stamp lost) and is written, in order; one with no report or no
+\* "before" is left out, and holds nothing behind it back.
+GiveUp(s, lost) ==
+  LET kept0 == {f \in Elems(s.lst) : s.rep[f] /\ s.bsnap[f] # 0}
+      open == {f \in kept0 : s.stage[f] # "settled"}
+      \* an assertion placed at the page's latest read (StartRep) stands
+      \* there; typing with an "after" from before a revision has no end yet
+      placed == {f \in open : s.ent[f] = "assert" /\ s.asnap[f] # 0}
+      s0 == [s EXCEPT !.lst = SelectSeq(@, LAMBDA x : x \in kept0),
+                      !.stage = [f \in Ids |-> IF f \in open THEN "settled" ELSE @[f]],
+                      !.asnap = [f \in Ids |-> IF f \in open \ placed THEN lost ELSE @[f]]]
+      s1 == WriteDown(s0, TRUE)
       rel == {f \in Elems(s.lst) : s.ent[f] \in {"click", "key"} /\ s.unt[f] = "no"
                                    /\ s.stage[f] \in {"waiting", "takingBefore"}}
       \* The pages are asked to hold no more, then the held inputs are sent on
@@ -1070,7 +1164,7 @@ Init ==
   /\ phase = "off" /\ boot = "none" /\ resumed = FALSE /\ picking = "off"
   /\ goal = "none" /\ gateOffAsked = FALSE /\ gateOff = FALSE /\ finals = "no" /\ switchingOff = FALSE
   /\ traceStarting = FALSE /\ discarding = FALSE /\ stopping = FALSE
-  /\ savedTold = FALSE /\ storage = "none" /\ gen = 0 /\ pgHold = FALSE /\ pgLatest = 0 /\ lst = <<>>
+  /\ savedTold = FALSE /\ storage = "none" /\ gen = 0 /\ pgHold = FALSE /\ pgLatest = 0 /\ pgMoved = FALSE /\ lst = <<>>
   /\ ent = [e \in Ids |-> "none"] /\ stage = [e \in Ids |-> "none"]
   /\ rep = [e \in Ids |-> FALSE] /\ repOf = [e \in Ids |-> 0]
   /\ unrep = [e \in Ids |-> FALSE] /\ revised = [e \in Ids |-> FALSE]
@@ -1175,7 +1269,7 @@ YouDiscard(e) ==
   /\ PersonMayAct /\ Reviewable /\ Pressable("discard") /\ e \in Listed \ dis
   /\ dis' = dis \cup {e}
   /\ UNCHANGED <<phase, boot, resumed, picking, goal, gateOffAsked, gateOff, finals, switchingOff,
-                 traceStarting, discarding, stopping, savedTold, storage, gen, pgHold, pgLatest,
+                 traceStarting, discarding, stopping, savedTold, storage, gen, pgHold, pgLatest, pgMoved,
                  lst, ent, stage, rep, repOf, unrep, revised, unt, bsnap, asnap, pend,
                  passReq, gateQ, modeQ, traceQ, tl, tlAtPause, kept, revLost,
                  pkg, saves, pkgHas, pkgDis, holdPg, keptSn, newT, pkgNew,
@@ -1188,7 +1282,7 @@ YouRestore(e) ==
   /\ PersonMayAct /\ Reviewable /\ Pressable("discard") /\ e \in dis
   /\ dis' = dis \ {e}
   /\ UNCHANGED <<phase, boot, resumed, picking, goal, gateOffAsked, gateOff, finals, switchingOff,
-                 traceStarting, discarding, stopping, savedTold, storage, gen, pgHold, pgLatest,
+                 traceStarting, discarding, stopping, savedTold, storage, gen, pgHold, pgLatest, pgMoved,
                  lst, ent, stage, rep, repOf, unrep, revised, unt, bsnap, asnap, pend,
                  passReq, gateQ, modeQ, traceQ, tl, tlAtPause, kept, revLost,
                  pkg, saves, pkgHas, pkgDis, holdPg, keptSn, newT, pkgNew,
@@ -1306,7 +1400,8 @@ ClickUntouched(i) ==
   /\ hits' = [hits EXCEPT ![i] = 1]
   /\ ev' = [ev EXCEPT ![i] = IF mode = "none" THEN "none" ELSE "flying"]
   /\ ord' = [ord EXCEPT ![i] = seen] /\ seen' = seen + 1
-  /\ Commit(OnInputHeld([Eng EXCEPT !.holdPg = TRUE, !.unt[i] = "yes"], i, "click"))
+  \* L inputHeld: the page has moved already (PageGate.moved)
+  /\ Commit(OnInputHeld([Eng EXCEPT !.holdPg = TRUE, !.unt[i] = "yes", !.pgMoved = TRUE], i, "click"))
   /\ UNCHANGED <<page, doc, navFlying, gateOn, gateStart, pickPg, unpick, mode,
                  tracing, clock, docOf, readFly, keys, revFly, revOrd, revMade, revAt,
                  touched, heldEver, navs, wrong, overtook, surfVars, miscVars>>
@@ -1449,7 +1544,7 @@ PassOn(i) ==
 \* navigation.
 SnapshotTaken ==
   /\ Alive /\ page = "open" /\ ~FastFlying /\ pend # <<>> /\ readFly.t = 0
-  /\ \/ /\ Commit(OnSnapshot(Eng, Head(pend), clock + 1))
+  /\ \/ /\ Commit(OnSnapshotAt(Eng, 1, clock + 1))
         /\ UNCHANGED readFly
      \/ /\ ReadHeardLate
         /\ readFly' = [t |-> clock + 1, r |-> Head(pend), round |-> rounds, gen |-> gen]
@@ -1459,13 +1554,26 @@ SnapshotTaken ==
                  tracing, seen, personVars, surfVars, miscVars>>
   /\ Publish
 
+\* SB reads side by side: while the read the page took first is still on its
+\* way to the engine (ReadHeardLate), the next one asked is heard before it
+\* (ReadsOutOfOrder). The one on its way is heard later, older (ReadHeard).
+NextReadFirst ==
+  /\ ReadsOutOfOrder /\ Alive /\ page = "open" /\ ~FastFlying
+  /\ readFly.t # 0 /\ Len(pend) >= 2 /\ Head(pend) = readFly.r
+  /\ rounds = readFly.round /\ gen = readFly.gen
+  /\ Commit(OnSnapshotAt(Eng, 2, clock + 1))
+  /\ clock' = clock + 1 /\ docOf' = Append(docOf, doc)
+  /\ UNCHANGED <<page, doc, navFlying, gateOn, gateStart, pickPg, unpick, mode,
+                 tracing, readFly, seen, personVars, surfVars, miscVars>>
+  /\ Publish
+
 \* The engine hears a read the page took earlier. One whose request was
 \* dropped meanwhile, as at Stop, Clear, Record or Continue, belongs to nothing
 \* and changes nothing (L snapshotTaken: nobody waits for it).
 ReadHeard ==
   /\ Alive /\ readFly.t # 0 /\ ~FastFlying
   /\ IF pend # <<>> /\ Head(pend) = readFly.r /\ rounds = readFly.round /\ gen = readFly.gen
-     THEN Commit(OnSnapshot(Eng, Head(pend), readFly.t))
+     THEN Commit(OnSnapshotAt(Eng, 1, readFly.t))
      ELSE UNCHANGED engVars
   /\ readFly' = NoRead
   /\ UNCHANGED <<page, doc, navFlying, gateOn, gateStart, pickPg, unpick, mode,
@@ -1479,6 +1587,23 @@ SnapshotFails ==
   /\ Commit(IF During(Eng) THEN Proceed([Eng EXCEPT !.pend = Tail(@)], FALSE)
             ELSE [Eng EXCEPT !.pend = Tail(@)])
   /\ UNCHANGED <<pageVars, personVars, surfVars, miscVars>>
+  /\ Publish
+
+\* RS: the time a read was given passes before the page answers it, as on a
+\* page that is never read (#1525). Only a read that held inputs, the
+\* wrap-up or a Continue wait for: a read an assertion or an input known
+\* from its report waits for is left out (README). A read in flight may run
+\* out too: its answer then belongs to nothing (ReadHeard). The clock moves,
+\* as the lost read's stamp, in the document the page is at.
+ReadTimesOut ==
+  /\ ReadsTimeOut /\ Alive /\ page = "open" /\ ~FastFlying
+  /\ \E k \in 1..Len(pend) :
+       /\ \A o \in pend[k] : IF o[1] = 0 THEN TRUE ELSE ent[o[1]] \in {"click", "key"}
+       /\ Commit(OnReadFailed(Eng, k, clock + 1,
+                               IF readFly.t # 0 /\ readFly.r = pend[k] THEN readFly.t ELSE 0))
+  /\ clock' = clock + 1 /\ docOf' = Append(docOf, doc)
+  /\ UNCHANGED <<page, doc, navFlying, gateOn, gateStart, pickPg, unpick, mode,
+                 tracing, readFly, seen, personVars, surfVars, miscVars>>
   /\ Publish
 
 \* SB settle: the page is a Settled Page, or the deadline passed. Told also
@@ -1600,7 +1725,7 @@ SavedArrives ==
   /\ savedTold' = FALSE
   /\ storage' = Asked
   /\ UNCHANGED <<boot, resumed, picking, goal, gateOffAsked, gateOff, finals, switchingOff,
-                 traceStarting, discarding, stopping, gen, pgHold, pgLatest, lst, ent,
+                 traceStarting, discarding, stopping, gen, pgHold, pgLatest, pgMoved, lst, ent,
                  stage, rep, repOf, unrep, revised, unt, bsnap, asnap, pend, passReq, gateQ,
                  modeQ, traceQ, tl, tlAtPause, dis, kept, revLost, pkg, saves, pkgHas,
                  pkgDis, holdPg, keptSn, newT, pkgNew, shown, txt, fin, pos,
@@ -1629,7 +1754,7 @@ PackageWriteFails ==
   /\ phase' = "failed" /\ savedTold' = FALSE /\ storage' = Asked
   /\ pkg' = "none" /\ pkgHas' = {} /\ pkgDis' = {} /\ pkgNew' = <<>>
   /\ UNCHANGED <<boot, resumed, picking, goal, gateOffAsked, gateOff, finals, switchingOff,
-                 traceStarting, discarding, stopping, gen, pgHold, pgLatest, lst, ent,
+                 traceStarting, discarding, stopping, gen, pgHold, pgLatest, pgMoved, lst, ent,
                  stage, rep, repOf, unrep, revised, unt, bsnap, asnap, pend, passReq, gateQ,
                  modeQ, traceQ, tl, tlAtPause, dis, kept, revLost, saves,
                  holdPg, keptSn, newT, shown, txt, fin, pos,
@@ -1663,7 +1788,7 @@ StorageLands ==
   /\ storage = "asked"
   /\ storage' \in {"saved", "failed"}
   /\ UNCHANGED <<phase, boot, resumed, picking, goal, gateOffAsked, gateOff, finals, switchingOff,
-                 traceStarting, discarding, stopping, savedTold, gen, pgHold, pgLatest, lst, ent,
+                 traceStarting, discarding, stopping, savedTold, gen, pgHold, pgLatest, pgMoved, lst, ent,
                  stage, rep, repOf, unrep, revised, unt, bsnap, asnap, pend, passReq, gateQ,
                  modeQ, traceQ, tl, tlAtPause, dis, kept, revLost, pkg, saves, pkgHas,
                  pkgDis, holdPg, keptSn, newT, pkgNew, shown, txt, fin, pos,
@@ -1674,8 +1799,10 @@ StorageLands ==
 \* The wrap-up's time limit passed (only when TimeLimit).
 TimeLimitPasses ==
   /\ TimeLimit /\ phase = "wrap" /\ ~discarding
-  /\ Commit(GiveUp(Eng))
-  /\ UNCHANGED <<pageVars, personVars, surfVars, miscVars>>
+  /\ Commit(GiveUp(Eng, clock + 1))
+  /\ clock' = clock + 1 /\ docOf' = Append(docOf, doc)
+  /\ UNCHANGED <<page, doc, navFlying, gateOn, gateStart, pickPg, unpick, mode,
+                 tracing, readFly, seen, personVars, surfVars, miscVars>>
   /\ Publish
 
 -----------------------------------------------------------------------------
@@ -1801,7 +1928,7 @@ EngineNext ==
   \/ \E i \in Inputs : TypeHeld(i) \/ TypeReaches(i) \/ TypeMore(i)
   \/ GatesUnpick \/ \E i \in Inputs : HeldMessageArrives(i)
   \/ \E i \in Inputs : PassGone(i) \/ PassOn(i)
-  \/ SnapshotTaken \/ SnapshotFails
+  \/ SnapshotTaken \/ SnapshotFails \/ ReadTimesOut \/ NextReadFirst
   \/ \E e \in Ids : PageSettles(e)
   \/ \E i \in Inputs : ReportArrives(i) \/ RevisionArrives(i) \/ ReportArrivesAsRevision(i)
   \/ GateSwitchLands \/ ModeLands \/ TraceLands \/ SavedArrives \/ StorageLands
@@ -1817,6 +1944,11 @@ PageGoesElsewhere ==
   /\ UNCHANGED <<engVars, page, doc, gateOn, gateStart, pickPg, unpick, mode, tracing, clock,
                  docOf, readFly, seen, personVars, surfVars, miscVars>>
   /\ Publish
+
+\* A bound on the reads of a run, for a config whose switches make the state
+\* space too large to check in full: a path of a few clicks reads the page
+\* about seven times (config Rules-ReadsTimeOut-Late).
+FewReads == clock <= 8
 
 Next == EngineNext \/ NavCommits \/ PageCloses \/ PageGoesElsewhere \/ AddressChangesInDocument
         \/ ReadHeard \/ SurfaceNext \/ Ended
@@ -1859,9 +1991,15 @@ R01_HeldClickReachesThePageOnce ==
   /\ ~Alive => \A i \in Inputs : HeldHere(i) /\ page = "open" => passReq[i]
 
 \* 2. Every recorded Interaction gets one "before" and one "after"; one whose
-\*    page closed keeps its "before" only.
+\*    page closed keeps its "before" only. A read that runs out is one too:
+\*    a read the timeline is told was lost (L withoutItsSnapshot).
 R02_OneBeforeOneAfter ==
   \A e \in tl \cup pkgHas : bsnap[e] # 0 /\ (asnap[e] # 0 \/ page = "closed")
+
+\* 2, at the wrap-up's time limit (L giveUp): no entry that has its report
+\* and a "before" is left out; it ends at a lost read and is written.
+G1_GiveUpKeepsWhatStarted ==
+  \A e \in Ids : stage[e] = "out" => (bsnap[e] = 0 \/ ~rep[e])
 
 \* 3. While stopped, nothing is added to the timeline and input reaches the
 \*    page untouched. Tracing keeps running.
@@ -1921,6 +2059,12 @@ R07_AssertionCarriesNoChanges ==
     /\ bsnap[e] = asnap[e]
     /\ \A f \in tl : (In(f) < In(e) /\ asnap[f] # 0 /\ DocAt(asnap[f]) = DocAt(bsnap[e]))
                        => asnap[f] <= bsnap[e]
+\* 7, its first half alone: an assertion's one read is its "before" and its
+\* "after", also when the wrap-up's time limit passes while its own read is
+\* under way (L giveUp). The second half, the order against the inputs before
+\* it, gives way at the time limit, which sends held clicks on together (X1).
+R07a_AssertionStaysAtItsRead ==
+  \A e \in tl : ent[e] = "assert" => bsnap[e] = asnap[e]
 
 \* 8. The window, the toolbar and the engine end up showing the same state,
 \*    also after the window reloads.
@@ -2404,7 +2548,7 @@ StartedRecording ==
   /\ phase = "recording" /\ boot = "none" /\ resumed = FALSE /\ picking = "off"
   /\ goal = "none" /\ gateOffAsked = FALSE /\ gateOff = FALSE /\ finals = "no" /\ switchingOff = FALSE
   /\ traceStarting = FALSE /\ discarding = FALSE /\ stopping = FALSE
-  /\ savedTold = FALSE /\ storage = "none" /\ gen = 0 /\ pgHold = TRUE /\ pgLatest = 0 /\ lst = <<>>
+  /\ savedTold = FALSE /\ storage = "none" /\ gen = 0 /\ pgHold = TRUE /\ pgLatest = 0 /\ pgMoved = FALSE /\ lst = <<>>
   /\ ent = [e \in Ids |-> "none"] /\ stage = [e \in Ids |-> "none"]
   /\ rep = [e \in Ids |-> FALSE] /\ repOf = [e \in Ids |-> 0]
   /\ unrep = [e \in Ids |-> FALSE] /\ revised = [e \in Ids |-> FALSE]
