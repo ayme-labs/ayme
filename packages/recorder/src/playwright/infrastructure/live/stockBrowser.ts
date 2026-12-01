@@ -126,6 +126,10 @@ type Launch = {
   readonly loadStorage?: string;
   /** Where "saveStorage" writes the recorded context's storage state. */
   readonly saveStorage?: string;
+  /** Runs as a held click is sent on, after its gate opened and before
+   * its press: the compatibility suite slows the re-send with it, so that
+   * a press of the person's comes in between, as on a loaded runner. */
+  readonly beforeResentPress?: () => Promise<void>;
 };
 
 /** A storage state, as a storage state file holds it. */
@@ -158,6 +162,10 @@ type Attach = {
   readonly projectDir: string;
   readonly cdpEndpoint: string;
   readonly toolbar?: Toolbar;
+  /** Runs as a held click is sent on, after its gate opened and before
+   * its press: the compatibility suite slows the re-send with it, so that
+   * a press of the person's comes in between, as on a loaded runner. */
+  readonly beforeResentPress?: () => Promise<void>;
 };
 
 /**
@@ -234,7 +242,8 @@ export const stockBrowser = (
                 },
             options.projectDir,
             (signal) => Queue.offerUnsafe(signals, signal),
-            options.toolbar
+            options.toolbar,
+            options.beforeResentPress
           ),
         catch: (cause) =>
           cause instanceof NoPlaywrightRecorder
@@ -405,7 +414,8 @@ async function openPage(
     | { readonly attached: true },
   projectDir: string,
   tell: (signal: BrowserSignal) => void,
-  toolbar: Toolbar | undefined
+  toolbar: Toolbar | undefined,
+  beforeResentPress: (() => Promise<void>) | undefined
 ) {
   browser.on("disconnected", () => tell({ kind: "browserGone" }));
   const context =
@@ -980,7 +990,7 @@ async function openPage(
     if (!input) return;
     const page = input.frame.page();
     const click = awaitReport(page, input.input);
-    if (!(await passOn(input.frame, input.input))) {
+    if (!(await passOn(input.frame, input.input, beforeResentPress))) {
       reportNotAwaited(page, click);
       return tell({ kind: "inputGone", input: id });
     }
@@ -1512,7 +1522,11 @@ const LET_GO_LIMIT_MS = 5_000;
 /** Sends a held input on to its page, as the press of the mouse or the
  * key it was. Returns false when the document it was held in is gone: it
  * is sent to no other. */
-async function passOn(frame: Frame, input: HeldByPage): Promise<boolean> {
+async function passOn(
+  frame: Frame,
+  input: HeldByPage,
+  beforePress?: () => Promise<void>
+): Promise<boolean> {
   const page = frame.page();
   const open = await frame
     .evaluate(openGate, {
@@ -1543,6 +1557,7 @@ async function passOn(frame: Frame, input: HeldByPage): Promise<boolean> {
     const clickCount = Math.max(1, input.detail);
     const at = await placeInPage(frame, input);
     for (const modifier of input.modifiers) await page.keyboard.down(modifier);
+    await beforePress?.();
     await page.mouse.move(at.x, at.y);
     const button = input.button ?? "left";
     await page.mouse.down({ clickCount, button });

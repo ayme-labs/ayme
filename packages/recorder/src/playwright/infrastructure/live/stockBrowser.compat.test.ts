@@ -120,11 +120,13 @@ async function onStockPlaywright(
   {
     startRecording = false,
     storage,
+    beforeResentPress,
   }: {
     startRecording?: boolean;
     storage?: (
       url: string
     ) => Promise<{ loadStorage?: string; saveStorage?: string }>;
+    beforeResentPress?: () => Promise<void>;
   } = {}
 ): Promise<Harness> {
   const server = createServer((_, response) => {
@@ -159,6 +161,7 @@ async function onStockPlaywright(
       ? stockBrowser({
           projectDir,
           cdpEndpoint: `http://127.0.0.1:${debugPort}`,
+          ...(beforeResentPress ? { beforeResentPress } : {}),
         })
       : stockBrowser({
           projectDir,
@@ -166,6 +169,7 @@ async function onStockPlaywright(
           headless: true,
           debugPort,
           ...(startRecording ? { startRecording } : {}),
+          ...(beforeResentPress ? { beforeResentPress } : {}),
           ...storageFiles,
         })
   );
@@ -3123,4 +3127,71 @@ it("tells of a press the page acted on with no click after it, with what it pres
       signal.kind === "interactionReported" ? [signal.report.type] : []
     )
   ).toEqual(["click", "fill"]);
+});
+
+// Issue #1535: the person's second press of a double click can come while
+// the first click is sent on. Were the click's press sent then, its release
+// would end the person's press: the page would get one click, no second
+// and no double click.
+it("sends a held click's press on only once the person holds no button down: a second press that comes while the click is on its way makes a double click, as without the gate", async () => {
+  let secondPress = async () => {};
+  const browser = await onStockPlaywright(
+    `<button id="open">Open</button>
+    <script>
+      window.seen = [];
+      for (const type of ["click", "dblclick"])
+        document.getElementById("open").addEventListener(type, (event) => {
+          seen.push(type + " " + event.detail);
+        });
+    </script>`,
+    { beforeResentPress: () => secondPress() }
+  );
+  const held = () =>
+    browser.told.filter(
+      (signal): signal is Extract<BrowserSignal, { kind: "inputHeld" }> =>
+        signal.kind === "inputHeld"
+    );
+  await reporting(browser);
+  await browser.ask({ kind: "holdInputs", on: true });
+  await browser.toldOf("inputsHeld");
+
+  const box = (await browser.page.locator("#open").boundingBox())!;
+  const { mouse } = browser.page;
+  await mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await mouse.down();
+  await mouse.up();
+  const first = await browser.toldOf("inputHeld");
+  // As on a loaded runner: the second press comes once the first click is
+  // on its way and before its press is sent, and ends 40 ms later, as the
+  // recorder fixture's double click does.
+  secondPress = async () => {
+    secondPress = async () => {};
+    await mouse.down({ clickCount: 2 });
+    setTimeout(() => void mouse.up({ clickCount: 2 }), 40);
+  };
+  await browser.ask({ kind: "passOn", input: first.input });
+  await browser.toldOf("inputPassedOn", ({ input }) => input === first.input);
+
+  // The second click is held, as any click is, and sent on after it.
+  await expect.poll(() => held().length).toBe(2);
+  const second = held()[1]!;
+  expect(second.held).toEqual({ kind: "click", count: 2 });
+  await browser.ask({ kind: "passOn", input: second.input });
+  await browser.toldOf("inputPassedOn", ({ input }) => input === second.input);
+
+  await expect
+    .poll(() => browser.page.evaluate("seen"))
+    .toEqual(["click 1", "click 2", "dblclick 2"]);
+  // Playwright tells of one double click: one report of count 2, or, on
+  // 1.62, its first click's report revised to count 2.
+  const reported = () =>
+    browser.told.flatMap((signal) =>
+      signal.kind === "interactionReported" ||
+      signal.kind === "interactionRevised"
+        ? [[signal.report.type, signal.report.values["clickCount"]]]
+        : []
+    );
+  await expect.poll(() => reported().at(-1)).toEqual(["click", 2]);
+  await new Promise((resolve) => setTimeout(resolve, 1_000));
+  if (holdsClickReports) expect(reported()).toHaveLength(1);
 });
