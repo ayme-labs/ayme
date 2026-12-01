@@ -3093,3 +3093,64 @@ it("tells of a press the page acted on with no click after it, with what it pres
     )
   ).toEqual(["click", "fill"]);
 });
+
+// Issue #1552: the browser gives a click to the nearest element that holds
+// both the pressed element and the one released on. A selection from one
+// paragraph into the next, and a press moved off its button before the
+// release, end in a click on an element the person never pressed, which
+// Playwright reports as a click there.
+it("tells of no click where a press released on another element landed, neither for a selection across two paragraphs nor for a press moved off its button", async () => {
+  const browser = await onStockPlaywright(`
+    <section>
+      <p id="one">The quick brown fox jumps over the lazy dog.</p>
+      <p id="two">A second paragraph with other words in it.</p>
+    </section>
+    <button id="save" style="height:40px">Save</button>`);
+  const held = () =>
+    browser.told.filter(
+      (signal): signal is Extract<BrowserSignal, { kind: "inputHeld" }> =>
+        signal.kind === "inputHeld"
+    );
+  await reporting(browser);
+  await browser.ask({ kind: "holdInputs", on: true });
+  await browser.toldOf("inputsHeld");
+
+  // A click on the button is told as a click, so the gate hears the page.
+  await browser.click(browser.page.locator("#save"));
+  const save = await browser.toldOf("inputHeld");
+  expect(save.held).toEqual({ kind: "click", count: 1 });
+  await browser.ask({ kind: "passOn", input: save.input });
+  await browser.toldOf("inputPassedOn", ({ input }) => input === save.input);
+
+  // Text selected from the first paragraph into the second: the click goes
+  // to the section.
+  const { mouse } = browser.page;
+  const one = (await browser.page.locator("#one").boundingBox())!;
+  const two = (await browser.page.locator("#two").boundingBox())!;
+  await mouse.move(one.x + 2, one.y + one.height / 2);
+  await mouse.down();
+  await mouse.move(two.x + 60, two.y + two.height / 2, { steps: 5 });
+  await mouse.up();
+
+  // Save pressed, moved away below everything and released: the click goes
+  // to the html.
+  const button = (await browser.page.locator("#save").boundingBox())!;
+  const bottom = await browser.page.evaluate(() => window.innerHeight - 5);
+  await mouse.move(button.x + 10, button.y + 10);
+  await mouse.down();
+  await mouse.move(button.x + 10, bottom, { steps: 5 });
+  await mouse.up();
+
+  // A click held of them is passed on, as the engine passes one on.
+  await new Promise((resolve) => setTimeout(resolve, 1_000));
+  for (const { input, held: what } of held().slice(1))
+    if (what.kind === "click" && !("reachedAt" in what))
+      await browser.ask({ kind: "passOn", input });
+  await new Promise((resolve) => setTimeout(resolve, 1_000));
+
+  expect(
+    held()
+      .slice(1)
+      .filter(({ held: what }) => what.kind === "click" && !what.pressed)
+  ).toEqual([]);
+});
