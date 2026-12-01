@@ -52,6 +52,12 @@ export function openGate(input: {
   return window.__aymeRecorderGate?.open(input.at, input.document) ?? false;
 }
 
+/** Resolves once the click the document's gate opened for may be pressed
+ * (`Gate["press"]`). */
+export function pressGate(): Promise<void> | undefined {
+  return window.__aymeRecorderGate?.press();
+}
+
 /** Closes the document's gate after an input that never arrived. */
 export function closeGate(): void {
   window.__aymeRecorderGate?.close();

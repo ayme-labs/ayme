@@ -47,6 +47,7 @@ import {
   markCall,
   noLongerRecording,
   openGate,
+  pressGate,
   pickedAmong,
   boxesIn,
   pickWithGate,
@@ -1558,6 +1559,9 @@ async function passOn(
     const at = await placeInPage(frame, input);
     for (const modifier of input.modifiers) await page.keyboard.down(modifier);
     await beforePress?.();
+    // As late as can be: a press of the person's that comes after it is
+    // ended by this click's release (`press` in in-page/gate.ts).
+    await frame.evaluate(pressGate).catch(() => {});
     await page.mouse.move(at.x, at.y);
     const button = input.button ?? "left";
     await page.mouse.down({ clickCount, button });
