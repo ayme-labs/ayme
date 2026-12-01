@@ -13,12 +13,14 @@ import {
   ancestorRefsIn,
   ariaRefOf,
   elementAbove,
+  pathFacts,
   targetWatchIn,
 } from "../in-page/watches";
 import {
   actedOnIndex,
   ancestorChain,
   clickHeld,
+  clickOnPressed,
   clickUntouched,
   controlsSelector,
   elementName,
@@ -36,6 +38,7 @@ import {
   reachesPlaywright,
   recordersOwn,
   sameJson,
+  strayClickUntouched,
   recordedAsPress,
   replayed,
   replayedEffect,
@@ -56,6 +59,10 @@ export const installGate: (held: string) => void = withRules(
     keyTarget,
     clickHeld,
     clickUntouched,
+    clickOnPressed,
+    strayClickUntouched,
+    controlsSelector,
+    pathFacts,
     innermost,
     modifiersOf,
     pressedElements,
@@ -70,14 +77,22 @@ export const installGate: (held: string) => void = withRules(
     keyHeld,
     reachesPlaywright,
   },
-  [leftAlone, typingKey, sameJson, elementName, impliedRole, namedByContent]
+  [
+    leftAlone,
+    typingKey,
+    sameJson,
+    elementName,
+    impliedRole,
+    namedByContent,
+    actedOnIndex,
+  ]
 );
 
 const ancestorRules = { ancestorChain, elementAbove, ariaRefOf };
 
 export const installTargetWatch: (tell: string) => void = withRules(
   targetWatchIn,
-  { ...ancestorRules, actedOnIndex, controlsSelector, actedOn }
+  { ...ancestorRules, actedOnIndex, controlsSelector, pathFacts, actedOn }
 );
 
 export const ancestorRefs: (element: Element) => (string | null)[] = withRules(

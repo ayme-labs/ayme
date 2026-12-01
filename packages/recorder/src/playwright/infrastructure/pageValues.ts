@@ -76,8 +76,9 @@ const PressByPageSchema = z.union([
       document: DocumentSchema,
     })
   ),
-  // The press of this number ended with no click: its release came, or the
-  // browser cancelled it.
+  // The press of this number ended with no click on the element pressed:
+  // its release came with none, the browser cancelled it, or the click went
+  // to an element above it.
   z.readonly(
     z.object({
       kind: z.literal("pressOnly"),
@@ -86,6 +87,10 @@ const PressByPageSchema = z.union([
        * what follows it from now on. */
       seq: SeqSchema,
       document: DocumentSchema,
+      /** A click the browser gave to an element above the one pressed
+       * reached the page untouched, with this count (#1552): Playwright
+       * reports it, and its report is of no input. */
+      click: z.optional(z.readonly(z.object({ detail: z.number() }))),
     })
   ),
 ]);

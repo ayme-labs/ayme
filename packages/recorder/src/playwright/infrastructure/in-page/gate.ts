@@ -9,11 +9,13 @@ import type {
   MouseRoute,
   PressByPage,
 } from "../pageRules";
-import type { elementAbove } from "./watches";
+import type { elementAbove, pathFacts } from "./watches";
 
-/** The rules the gate is sent with, and how it goes up from an element. */
+/** The rules the gate is sent with, how it goes up from an element, and
+ * what it reads off an element and those above it. */
 export type GateWith = GateRules & {
   readonly elementAbove: typeof elementAbove;
+  readonly pathFacts: typeof pathFacts;
 };
 
 // The gate, as it runs inside a recorded page. Each function is sent to the
@@ -112,7 +114,12 @@ export function startGate(start: GateStart): void {
  * pressed, and, once its release came with no click, that none came: a page
  * that acts on the press can take the pressed element away or leave, so
  * that the browser fires no click and Playwright reports nothing (#1529).
- * The press itself is never held.
+ * The press itself is never held. A click the browser gave to an element
+ * above the one pressed, as after a selection from one paragraph into the
+ * next or a press moved off its button, is no click on it either
+ * (`clickOnPressed`, #1552): the gate tells of its press the same way, and
+ * lets the click reach the page untouched (`strayClickUntouched`), saying so,
+ * so that the adapter drops Playwright's report of it.
  *
  * A click sent on goes to the element under the pointer. One the browser
  * gave to another element, as to the body when a list came up under the
@@ -171,6 +178,8 @@ export function gateIn(held: string, rules: GateWith): void {
    * the one no click came of yet. */
   let presses = 0;
   let pressing: number | undefined;
+  /** The element that press was made on. */
+  let pressedOn: Element | null = null;
   /** The codes of held keys whose release is the gate's too. */
   const swallowKeyUp = new Set<string>();
   /** The events of the clicks told of that reached the page, with the
@@ -372,6 +381,7 @@ export function gateIn(held: string, rules: GateWith): void {
       return;
     if (!heard()) return unheard();
     pressing = presses += 1;
+    pressedOn = elementOf(event);
     tell({
       kind: "press",
       press: pressing,
@@ -401,6 +411,38 @@ export function gateIn(held: string, rules: GateWith): void {
       tell({ kind: "pressOnly", press, seq, document: thisDocument });
     });
   };
+  /** Whether a click went to the element its press was made on
+   * (`clickOnPressed`). */
+  const onPressed = (event: MouseEvent) => {
+    const target = elementOf(event);
+    if (!pressedOn || !target) return rules.clickOnPressed([], -1);
+    const { path, facts } = rules.pathFacts(pressedOn, rules);
+    return rules.clickOnPressed(facts, path.indexOf(target));
+  };
+  /** The press a click came of, when the click went to no element pressed:
+   * only a press of the left button is noted, and only its click ends it. */
+  const strayFrom = (event: MouseEvent, press: number | undefined) =>
+    press !== undefined && event.type === "click" && !onPressed(event)
+      ? press
+      : undefined;
+  /** A click that went to no element pressed: its press is told of as one
+   * no click on it followed, and what follows is held as after it. */
+  const stray = (event: MouseEvent, press: number) => {
+    const untouched = rules.strayClickUntouched({ waiting });
+    if (!untouched) swallow(event);
+    holding = true;
+    seq += 1;
+    // The target watch notes which click it is: Playwright's report of it
+    // is dropped by that.
+    if (untouched) arrivals.set(event, seq);
+    tell({
+      kind: "pressOnly",
+      press,
+      seq,
+      document: thisDocument,
+      ...(untouched ? { click: { detail: event.detail } } : {}),
+    });
+  };
   const holdClick = (event: MouseEvent) => {
     hold(event);
     swallowDoubleClick = event.type === "click" && event.detail >= 2;
@@ -408,7 +450,8 @@ export function gateIn(held: string, rules: GateWith): void {
   };
   const onClick = (event: MouseEvent) => {
     notePress(event);
-    // The press it ends came to a click.
+    // The press it ends came to a click, if on the element pressed.
+    const press = pressing;
     pressing = undefined;
     const click = {
       type: event.type,
@@ -418,6 +461,13 @@ export function gateIn(held: string, rules: GateWith): void {
     };
     if (!rules.clickHeld(click)) return;
     if (!heard()) return unheard();
+    takeClick(event, strayFrom(event, press));
+  };
+  /** A click the gate would hold: told of as its press when it went to no
+   * element pressed, let through when sent on it would reach another
+   * element, held otherwise. */
+  const takeClick = (event: MouseEvent, strayed: number | undefined) => {
+    if (strayed !== undefined) return stray(event, strayed);
     if (rules.clickUntouched({ underPointer: underPointer(event), waiting }))
       return passUntouched(event);
     holdClick(event);
