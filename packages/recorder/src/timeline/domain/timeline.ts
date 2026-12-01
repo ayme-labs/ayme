@@ -506,6 +506,8 @@ export class Timeline {
       started.snapshots.some((kept) => kept.snapshot.id === interaction.before)
     );
     if (!visit) return;
+    if (interaction.report.pressed && !(await this.acted(visit, interaction)))
+      return;
     const start = placeIn(visit, interaction.before);
     if (visit.start === null) {
       visit.start = start;
@@ -526,6 +528,33 @@ export class Timeline {
     // Everything up to it is settled now: what changed before it, and what
     // it changed.
     await this.produce(visit, start);
+  }
+
+  /**
+   * Whether the page acted on a press no click followed (#1529), which is
+   * recorded only then: it went to another document, or more changed from
+   * the read before the press to the one after it than where the focus is.
+   * What changed then, if anything, is a change of its own, as with no
+   * press. A press it cannot be told of is kept.
+   */
+  private async acted(
+    visit: Visit,
+    press: RecordedInteraction
+  ): Promise<boolean> {
+    const end = placeIn(visit, press.after);
+    const from = comparable(visit.snapshots[placeIn(visit, press.before)]);
+    const to = comparable(visit.snapshots[end]);
+    if (end < 0 || !from || !to) return true;
+    const change = await this.change(from, to).catch(() => null);
+    if (!change) return true;
+    if (!changedSomething(change)) return false;
+    const rows = this.named.get(change);
+    if (!rows || rows.unlisted) return true;
+    return !rows.changes.every(
+      (row) =>
+        row.kind === "changed" &&
+        (row.changed ?? []).every((one) => one.property === "active")
+    );
   }
 
   /** An entry added under a key, measured again up to its new "after", with

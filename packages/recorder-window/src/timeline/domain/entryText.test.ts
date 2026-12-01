@@ -16,6 +16,13 @@ describe("how an Interaction reads in the window", () => {
     expect(interactionTitle(interaction({ button: "left" }))).toBe("Click");
   });
 
+  // Issue #1529: the page acted on the press, and no click followed it.
+  it("names a press no click followed a press", () => {
+    expect(
+      interactionTitle(interaction({ button: "left", pressOnly: true }))
+    ).toBe("Pressed");
+  });
+
   it("names a click of the middle button a middle click", () => {
     expect(interactionTitle(interaction({ button: "middle" }))).toBe(
       "Middle-click"

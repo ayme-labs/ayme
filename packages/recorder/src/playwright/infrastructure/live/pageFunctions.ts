@@ -21,7 +21,9 @@ import {
   clickHeld,
   clickUntouched,
   controlsSelector,
+  elementName,
   gateStartsOn,
+  impliedRole,
   innermost,
   keyHeld,
   keyRoute,
@@ -29,6 +31,8 @@ import {
   leftAlone,
   modifiersOf,
   mouseRoute,
+  namedByContent,
+  pressedElements,
   reachesPlaywright,
   recordersOwn,
   sameJson,
@@ -54,6 +58,8 @@ export const installGate: (held: string) => void = withRules(
     clickUntouched,
     innermost,
     modifiersOf,
+    pressedElements,
+    elementAbove,
     replayed,
     replayedEffect,
     arrivingEvent,
@@ -64,7 +70,7 @@ export const installGate: (held: string) => void = withRules(
     keyHeld,
     reachesPlaywright,
   },
-  [leftAlone, typingKey, sameJson]
+  [leftAlone, typingKey, sameJson, elementName, impliedRole, namedByContent]
 );
 
 const ancestorRules = { ancestorChain, elementAbove, ariaRefOf };

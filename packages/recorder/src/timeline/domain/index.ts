@@ -1,6 +1,7 @@
 export type {
   ElementLookup,
   InteractionReport,
+  PressedElement,
   PageId,
   PageSnapshot,
   RecordedInteraction,

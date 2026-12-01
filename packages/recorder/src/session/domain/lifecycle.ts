@@ -10,6 +10,7 @@ import type {
 import type {
   ElementLookup,
   InteractionReport,
+  PressedElement,
   RecordedInteraction,
   PageId,
   PageSnapshot,
@@ -146,6 +147,15 @@ export type HeldInput =
        * tells of it like a held click, so that it keeps its place among
        * the inputs and its report is its own. */
       readonly reachedAt?: number;
+      /** A press of the left button that no click followed, as when the
+       * page took the pressed element away on the press, or left (#1529).
+       * Playwright reports nothing of it: it is recorded from what the page
+       * named of it, with these modifiers as Playwright's reports number
+       * them. It reached the page untouched (`reachedAt`). */
+      readonly pressed?: {
+        readonly elements: readonly PressedElement[];
+        readonly modifiers: number;
+      };
     }
   /** A key press that Playwright records as a press, not as typing.
    * `nothingFocused`: it went to the page itself, as no element had focus. */
@@ -374,7 +384,9 @@ function awaitsRead(state: LifecycleState, read: SnapshotId): boolean {
   if (!isActive(state)) return false;
   return (
     state.inputs.some((input) => input.asked === read) ||
-    state.gates.some((gate) => gate.resuming === read) ||
+    state.gates.some(
+      (gate) => gate.resuming === read || arrivingRead(gate) === read
+    ) ||
     (wrappingUpOf(state)?.finals?.some((final) => final.snapshot === read) ??
       false)
   );
@@ -506,6 +518,18 @@ type PageGate = {
   /** The snapshot asked for at Continue to be that one, while it is under
    * way. */
   readonly resuming?: SnapshotId | null;
+  /** The read of the page as it arrived at its document, asked at Record or
+   * when it went to another document while recording: the wait for the
+   * page to settle (`settle`), then the read (`read`). */
+  readonly arriving?:
+    { readonly settle: InputId } | { readonly read: SnapshotId } | null;
+  /** That read, kept while the page has no other read of its document: a
+   * press no click followed starts from it, as the first input on a page
+   * has no read before it otherwise (#1529). No other input does: each
+   * takes a read of its own, as before. */
+  readonly arrival?: { readonly id: SnapshotId } | null;
+  /** How many such reads were asked of the page: names the next wait. */
+  readonly arrivals?: number;
   /** Playwright reported an Interaction on the page since Record or
    * Continue. */
   readonly reported?: boolean;
@@ -814,10 +838,21 @@ function pageNavigated(state: LifecycleState, id: PageId, url: string): Step {
       : state;
   const pagesWith = (next: Page) =>
     left.pages.map((open) => (open === page ? next : open));
-  if (isActive(left) && at.url !== BLANK)
-    return proceed({ ...left, pages: pagesWith(visited(at)) }, [
-      visitOf(at.id, at.url, causeOf(at)),
-    ]);
+  if (isActive(left) && at.url !== BLANK) {
+    // A new document is read once it is settled, as at Record.
+    const arrival =
+      left.phase === "recording" && !left.starting && left !== state
+        ? arrive(left.gates, id)
+        : null;
+    return proceed(
+      {
+        ...left,
+        pages: pagesWith(visited(at)),
+        ...(arrival ? { gates: arrival.gates } : {}),
+      },
+      [visitOf(at.id, at.url, causeOf(at)), ...(arrival ? [arrival.ask] : [])]
+    );
+  }
   // It is elsewhere with no Visit there yet. Continue starts one for it;
   // Record says which Visit its pages start, whatever became of them.
   // Stryker disable next-line StringLiteral: every mark but "opened" and "blankAtRecord" starts a Visit by navigation
@@ -842,7 +877,14 @@ function pageNavigated(state: LifecycleState, id: PageId, url: string): Step {
 const leftDocument = (gates: readonly PageGate[], page: PageId): PageGate[] =>
   gates.map((gate) =>
     gate.page === page
-      ? { ...gate, latest: null, lastFill: null, reported: false }
+      ? {
+          ...gate,
+          latest: null,
+          lastFill: null,
+          reported: false,
+          arriving: null,
+          arrival: null,
+        }
       : gate
   );
 
@@ -1437,7 +1479,11 @@ type Draft = {
   readonly todo: ToDo[];
 };
 
-function changeGate(draft: Draft, page: PageId, patch: Partial<PageGate>) {
+function changeGate(
+  draft: Pick<Draft, "gates">,
+  page: PageId,
+  patch: Partial<PageGate>
+) {
   const known = draft.gates.some((gate) => gate.page === page);
   draft.gates = known
     ? draft.gates.map((gate) =>
@@ -1601,7 +1647,7 @@ function heard(state: Active, draft: Draft, happening: BrowserSignal): Active {
       );
       return state;
     case "pageSettled":
-      pageSettled(draft, happening.input);
+      pageSettled(state, draft, happening.page, happening.input);
       return state;
     case "interactionRevised":
       interactionRevised(state, draft, happening.page, happening.report);
@@ -1655,7 +1701,49 @@ function inputsHeld(state: Active, draft: Draft, on: boolean): Active {
       changeGate(draft, page.id, {
         resuming: askSnapshot(draft, page.id, false),
       });
+  // At Record, every page at an address is read once it is settled, for a
+  // press made before anything else there (`arrival`).
+  else
+    for (const page of state.pages)
+      if (page.url !== BLANK) {
+        const { gates, ask } = arrive(draft.gates, page.id);
+        draft.gates = gates;
+        draft.todo.push(ask);
+      }
   return { ...state, starting: false };
+}
+
+/** Asks for the read of a page as it arrives at a document (`arriving`):
+ * first the wait for it to settle, named by the count of such reads. */
+function arrive(
+  gates: readonly PageGate[],
+  page: PageId
+): { gates: readonly PageGate[]; ask: ToDo } {
+  const gate = gates.find((one) => one.page === page);
+  const arrivals = (gate?.arrivals ?? 0) + 1;
+  const settle = `arrival_${arrivals}` as InputId;
+  // A page opened while recording has no gate until now, as with changeGate.
+  const draft = { gates };
+  changeGate(draft, page, { arrivals, arriving: { settle }, arrival: null });
+  return {
+    gates: draft.gates,
+    ask: {
+      kind: "browser",
+      ask: { kind: "waitForSettled", page, input: settle },
+    },
+  };
+}
+
+/** Whether an input is a press no click followed. */
+const isPress = (input: Input) =>
+  input.held.kind === "click" && input.held.pressed !== undefined;
+
+/** The read a held input that reached its page untouched starts from: the
+ * page's latest, or, for a press no click followed, the read of the page as
+ * it arrived when it has none. */
+function startOf(draft: Draft, input: Input) {
+  const gate = gateOf(draft, input.page);
+  return gate?.latest ?? (isPress(input) ? gate?.arrival : null) ?? null;
 }
 
 function inputHeld(
@@ -1665,7 +1753,12 @@ function inputHeld(
   what: HeldInput | undefined
 ) {
   const earlier = underWay(draft, page);
-  const made = newInput(input, page, what ?? { kind: "click", count: 1 });
+  const made = newInput(
+    input,
+    page,
+    what ?? { kind: "click", count: 1 },
+    what?.kind === "click" && what.pressed ? pressReport(what.pressed) : null
+  );
   // A click that reached its page untouched is there from the start. With
   // nothing of its page under way, no read of the page is being taken, and
   // the page's latest snapshot is taken for one read before the click's
@@ -1677,7 +1770,7 @@ function inputHeld(
     reached !== null &&
     !earlier &&
     !openReported(draft, page) &&
-    Boolean(gateOf(draft, page)?.latest);
+    startOf(draft, made) !== null;
   const held: Input = {
     ...made,
     passedOnAt: reached,
@@ -1696,6 +1789,20 @@ function inputHeld(
   else if (earlier) hurryFor(draft, earlier, held);
 }
 
+/** The report a press no click followed is recorded with, as Playwright
+ * would report a click of the left button: Playwright reports nothing of
+ * it, so no later report of Playwright's is taken for its own, nor gives
+ * up an input before it. */
+const pressReport = (
+  pressed: NonNullable<Extract<HeldInput, { kind: "click" }>["pressed"]>
+): InteractionReport => ({
+  type: "click",
+  selector: null,
+  target: null,
+  pressed: pressed.elements,
+  values: { button: "left", modifiers: pressed.modifiers, clickCount: 1 },
+});
+
 /** A held input waits behind the read of an earlier input under way: from
  * now on that read has the time of a read a held input waits on, as the
  * input reaches the page only after it. The first input to wait gives it
@@ -1711,6 +1818,30 @@ function hurryFor(draft: Draft, earlier: Input, held: Input) {
   });
 }
 
+/** The read of a page as it arrives, while it is under way. */
+const arrivingRead = (gate: PageGate) =>
+  gate.arriving && "read" in gate.arriving ? gate.arriving.read : null;
+
+/** The read of a page as it arrived is in. It is kept only while nothing
+ * else of the page's document was read or started: an input that started
+ * since takes a read of its own, and one of a document the page has left
+ * is no read of the page. */
+function arrived(state: Active, draft: Draft, snapshot: PageSnapshot) {
+  const page = state.pages.find((open) => open.id === snapshot.page);
+  const gate = gateOf(draft, snapshot.page);
+  const unused =
+    page !== undefined &&
+    sameDocument(page.url, snapshot.url) &&
+    !gate?.latest &&
+    !draft.inputs.some((input) => input.page === snapshot.page);
+  changeGate(draft, snapshot.page, {
+    arriving: null,
+    ...(unused ? { arrival: { id: snapshot.id } } : {}),
+  });
+  if (unused)
+    draft.todo.push({ kind: "timeline", add: { kind: "snapshot", snapshot } });
+}
+
 /** A snapshot is in: it is kept when an input, a wrap-up or a Continue
  * waited for it, and given to each input that did. */
 function snapshotTaken(
@@ -1724,6 +1855,10 @@ function snapshotTaken(
   const isFinal = finals?.some((final) => final.snapshot === snapshot.id);
   const gate = gateOf(draft, snapshot.page);
   const resuming = gate?.resuming === snapshot.id;
+  if (gate && arrivingRead(gate) === snapshot.id) {
+    arrived(state, draft, snapshot);
+    return state;
+  }
   // A snapshot nobody waits for is of a page or an input that is gone.
   if (owners.length === 0 && !isFinal && !resuming) return state;
   keepRead(state, draft, snapshot, gate?.resumes === true);
@@ -1875,10 +2010,21 @@ function inputPassedOn(
 }
 
 /** The wait asked for after an input is over. */
-function pageSettled(draft: Draft, id: InputId) {
+function pageSettled(state: Active, draft: Draft, page: PageId, id: InputId) {
   const input = draft.inputs.find(
     (held) => held.id === id && held.stage === "settling"
   );
+  const arriving = gateOf(draft, page)?.arriving;
+  // A page that arrived is read once it is settled, while recording.
+  if (!input && arriving && "settle" in arriving && arriving.settle === id) {
+    changeGate(draft, page, {
+      arriving:
+        state.phase === "recording"
+          ? { read: askSnapshot(draft, page, false) }
+          : null,
+    });
+    return;
+  }
   // A wait that was cut short ends too: nothing waits for it any more.
   if (!input) return;
   // Typing needs no read of its own: what it changed is its report's.
@@ -2363,8 +2509,12 @@ function startNext(draft: Draft) {
     // Not while an input known from its report is still open, as typing
     // just before it: that one ends at a snapshot taken now, with all it
     // did.
-    else if (reachedAt(next) !== null && latest && !openReported(draft, page))
-      passOn(draft, next, latest.id);
+    else if (
+      reachedAt(next) !== null &&
+      startOf(draft, next) &&
+      !openReported(draft, page)
+    )
+      passOn(draft, next, startOf(draft, next)!.id);
     else
       change(draft, next.id, {
         stage: "takingBefore",
@@ -3062,6 +3212,8 @@ function unanswered(
     const gate = gateOf(draft, request.page);
     if (gate?.resuming === request.snapshot)
       changeGate(draft, request.page, { resuming: null });
+    if (gate && arrivingRead(gate) === request.snapshot)
+      changeGate(draft, request.page, { arriving: null });
     const wrapping = wrappingUpOf(state);
     if (wrapping?.finals)
       next = {
