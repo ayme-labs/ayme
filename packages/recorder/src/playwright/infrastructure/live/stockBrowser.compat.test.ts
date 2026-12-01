@@ -2998,3 +2998,80 @@ it("records a click on a page after Stop and Continue while another tab's calls 
 
   await recordClick(browser, browser.page, "page_1");
 });
+
+// Issue #1529: a page that acts on the press can take the pressed element
+// away, or leave, before the release, so that the browser fires no click
+// and Playwright reports nothing. The gate tells of the press itself.
+it("tells of a press the page acted on with no click after it, with what it pressed, also when the page left on the press; Playwright reports neither", async () => {
+  const browser = await onStockPlaywright(`
+    <ul role="listbox" aria-label="Cities" style="margin:0;padding:0;list-style:none">
+      <li id="paris" role="option" style="height:40px;width:200px">Paris</li>
+    </ul>
+    <button id="plain" style="height:40px">Plain</button>
+    <button id="go" style="height:40px">Go</button>
+    <script>
+      document.getElementById("paris").addEventListener("mousedown", (event) =>
+        event.currentTarget.remove());
+      document.getElementById("go").addEventListener("mousedown", () => {
+        if (location.pathname === "/") location.href = "/next";
+      });
+    </script>`);
+  const held = () =>
+    browser.told.filter(
+      (signal): signal is Extract<BrowserSignal, { kind: "inputHeld" }> =>
+        signal.kind === "inputHeld"
+    );
+  await reporting(browser);
+  await browser.ask({ kind: "holdInputs", on: true });
+  await browser.toldOf("inputsHeld");
+
+  // A click is held as ever, and its press is told of no further.
+  await browser.click(browser.page.locator("#plain"));
+  const plain = await browser.toldOf("inputHeld");
+  expect(plain.held).toEqual({ kind: "click", count: 1 });
+  await browser.ask({ kind: "passOn", input: plain.input });
+  await browser.toldOf("inputPassedOn", ({ input }) => input === plain.input);
+
+  // The option goes on the press: the release reaches the page, no click.
+  await browser.click(browser.page.locator("#paris"));
+  await expect.poll(() => held().length).toBe(2);
+  expect(held()[1]!.held).toEqual({
+    kind: "click",
+    count: 1,
+    reachedAt: expect.any(Number),
+    pressed: {
+      elements: [
+        { role: "option", name: "Paris" },
+        { role: "listbox", name: "Cities" },
+      ],
+      modifiers: 0,
+    },
+  });
+
+  // The page leaves on the press, and the release reaches the next page:
+  // the press is told of before the page is told to be there.
+  const go = await browser.page.locator("#go").boundingBox();
+  await browser.page.mouse.move(go!.x + 10, go!.y + 10);
+  await browser.page.mouse.down();
+  await browser.page.waitForURL(/\/next$/);
+  await browser.page.mouse.up();
+  const arrived = await browser.toldOf("pageNavigated", ({ url }) =>
+    url.endsWith("/next")
+  );
+  const left = held()[2]!;
+  expect(left.held).toMatchObject({
+    pressed: { elements: [{ role: "button", name: "Go" }] },
+  });
+  expect(browser.told.indexOf(left)).toBeLessThan(
+    browser.told.indexOf(arrived)
+  );
+
+  // Playwright reports the click alone.
+  await new Promise((resolve) => setTimeout(resolve, 1_000));
+  expect(held()).toHaveLength(3);
+  expect(
+    browser.told.flatMap((signal) =>
+      signal.kind === "interactionReported" ? [signal.report.type] : []
+    )
+  ).toEqual(["click"]);
+});
