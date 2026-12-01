@@ -271,6 +271,13 @@ export type ToDo =
        */
       readonly within?: number;
     }
+  /** Give a request under way a time for its answer from now on, beside
+   * any it has, as `within` gives one when it is asked. */
+  | {
+      readonly kind: "limitAnswer";
+      readonly ask: BrowserRequest;
+      readonly within: number;
+    }
   | { readonly kind: "timeline"; readonly add: TimelineAddition }
   /** Tell the lifecycle "timeLimitPassed" after this long. */
   | { readonly kind: "startTimeLimit"; readonly ms: number }
@@ -326,6 +333,24 @@ export const TRACE_STOP_LIMIT_MS = 60_000;
 export const STORAGE_SAVE_LIMIT_MS = 30_000;
 
 /**
+ * How long a read of the page may take that a held click or key waits on:
+ * the input reaches the page once it has passed. On the largest pages
+ * measured, Wikipedia's "United States" and the HTML standard's parsing
+ * chapter, a read takes 0.3 to 0.66 seconds, and holds the page's own
+ * thread meanwhile, so a shorter limit would make no click faster there; a
+ * page of 60 nested named regions is never read (issue #1525).
+ */
+export const HELD_READ_LIMIT_MS = 750;
+
+/**
+ * How long any other read of the page may take, as the one after a click
+ * that holds nothing back: it is the next click's start when that click's
+ * own read fails, so it is given longer. A 4 times slower processor takes
+ * up to 2.3 seconds for the largest page measured.
+ */
+export const READ_LIMIT_MS = 5_000;
+
+/**
  * Whether the state still waits for the answer to a request that was given
  * a time for it (`within`). The worker ends the time of a request that is no
  * longer waited for, so that it cannot pass for a later one of its kind.
@@ -336,9 +361,22 @@ export function awaitsAnswer(
 ): boolean {
   if (request.kind === "saveStorage")
     return endingOf(state)?.discardingTrace === false;
+  if (request.kind === "takeSnapshot")
+    return awaitsRead(state, request.snapshot);
   if (request.kind !== "stopTrace") return false;
   return Boolean(
     request.keep ? savingOf(state)?.stoppingTrace : discarding(state)
+  );
+}
+
+/** Whether an input, the wrap-up or a Continue waits for this read. */
+function awaitsRead(state: LifecycleState, read: SnapshotId): boolean {
+  if (!isActive(state)) return false;
+  return (
+    state.inputs.some((input) => input.asked === read) ||
+    state.gates.some((gate) => gate.resuming === read) ||
+    (wrappingUpOf(state)?.finals?.some((final) => final.snapshot === read) ??
+      false)
   );
 }
 
@@ -409,9 +447,10 @@ type Input = {
   /** For an assertion placed at an earlier read: the read its element is
    * found in (`targetRead`). */
   readonly targetRead?: SnapshotId;
-  /** A click that reached its page untouched while nothing of its page was
-   * under way: the snapshot it starts from was read before its press
-   * (`startsBeforeItsPress` of `RecordedInteraction`). */
+  /** The snapshot it starts from was read before its press
+   * (`startsBeforeItsPress` of `RecordedInteraction`): it is a click that
+   * reached its page untouched while nothing of its page was under way, or
+   * a held input whose own read could not be had in time. */
   readonly startsBeforeItsPress?: true;
   /** An input known from its report whose page could not be read when it
    * was reported, and had no snapshot yet: its "after" is its "before" too,
@@ -446,8 +485,21 @@ type PageGate = {
   readonly holding: boolean;
   /** The last input the page held. */
   readonly upTo: InputId | null;
-  /** The latest snapshot of the page. */
-  readonly latest: { readonly id: SnapshotId; readonly at: number } | null;
+  /** The latest snapshot of the page, by when it was asked (`asked`, its
+   * place among the reads asked). `lost`: a read the timeline was told was
+   * lost, which stands for the read that ran out, and whose `at` is the
+   * latest moment known of the page before it, until the input that starts
+   * there reaches the page. */
+  readonly latest: {
+    readonly id: SnapshotId;
+    readonly at: number;
+    readonly asked: number;
+    readonly lost?: boolean;
+  } | null;
+  /** An input reached the page, or was reported on it, since its latest
+   * snapshot: that snapshot shows the page as it was before the input, and
+   * is no start for a held input whose own read could not be had. */
+  readonly moved?: boolean;
   /** The page's next snapshot is its first since a pause: it is where
    * recording resumes, the new point to compare from. */
   readonly resumes?: boolean;
@@ -471,6 +523,10 @@ export type LifecycleState = {
    * (`--save-storage`). Without it, the recorder ends with no such step. It
    * goes from one phase to the next. */
   readonly savesStorage?: boolean;
+  /** How many reads were asked since the recorder started: a read asked
+   * after Clear and Record has a name of its own, so the late answer of one
+   * asked before is no one's. It goes from one phase to the next. */
+  readonly readsAsked?: number;
 } & (
   | { readonly phase: "notRecording" }
   | ({
@@ -643,11 +699,13 @@ export function step(state: LifecycleState, happening: Happening): Step {
     reviewable(state) &&
     !reviewable(next.state) &&
     next.state.phase !== "ended";
+  const asked = "snapshotsAsked" in next.state ? next.state.snapshotsAsked : 0;
   return {
     state: {
       ...next.state,
       highlights: leaves ? highlights + 1 : highlights,
       savesStorage: state.savesStorage,
+      readsAsked: Math.max(state.readsAsked ?? 0, asked),
     },
     todo: leaves
       ? [...next.todo, drawHighlight(highlights + 1, null)]
@@ -955,7 +1013,7 @@ function commandIn(state: LifecycleState, asked: RecorderCommand): Step | null {
   switch (state.phase) {
     case "notRecording":
       return asked.type === "record" && state.pages.length > 0
-        ? record(state.pages)
+        ? record(state.pages, state.readsAsked ?? 0)
         : null;
     case "recording":
       return whileRecording(state, asked);
@@ -967,7 +1025,7 @@ function commandIn(state: LifecycleState, asked: RecorderCommand): Step | null {
 }
 
 /** Record: a recording starts, with a Visit for each page at an address. */
-function record(pages: readonly Page[]): Step {
+function record(pages: readonly Page[], readsAsked: number): Step {
   return {
     state: {
       phase: "recording",
@@ -977,7 +1035,7 @@ function record(pages: readonly Page[]): Step {
       traceStarting: true,
       pages: atRecord(pages).pages,
       inputs: [],
-      snapshotsAsked: 0,
+      snapshotsAsked: readsAsked,
       // A page holds what follows from Record on, until its first input has
       // a "before".
       gates: freshGates(pages),
@@ -1394,6 +1452,11 @@ function changeGate(draft: Draft, page: PageId, patch: Partial<PageGate>) {
 const gateOf = (draft: Draft, page: PageId) =>
   draft.gates.find((gate) => gate.page === page);
 
+/** An input reached the page, or was reported on it. */
+function moved(draft: Draft, page: PageId) {
+  changeGate(draft, page, { moved: true });
+}
+
 function change(draft: Draft, id: InputId, patch: Partial<Input>) {
   draft.inputs = draft.inputs.map((input) =>
     input.id === id ? { ...input, ...patch } : input
@@ -1426,20 +1489,53 @@ function passOn(draft: Draft, input: Input, before?: SnapshotId) {
   });
 }
 
-/** Asks for a snapshot of a page and says which one it will be. */
-function askSnapshot(draft: Draft, page: PageId): SnapshotId {
-  const snapshot = `snapshot_${++draft.snapshotsAsked}` as SnapshotId;
+/** Asks for a snapshot of a page and says which one it will be. A read a
+ * held input waits on has the short time. */
+function askSnapshot(
+  draft: Draft,
+  page: PageId,
+  waitedOn: boolean
+): SnapshotId {
+  const snapshot = nextSnapshotId(draft);
   draft.todo.push({
     kind: "browser",
     ask: { kind: "takeSnapshot", snapshot, page },
+    within: waitedOn ? HELD_READ_LIMIT_MS : READ_LIMIT_MS,
   });
   return snapshot;
 }
 
+/** Whether a held input of the page, other than `except`, waits its turn:
+ * it reaches the page only after the read under way. */
+const heldWaits = (draft: Draft, page: PageId, except?: Input) =>
+  draft.inputs.some(
+    (input) =>
+      input !== except &&
+      input.page === page &&
+      input.stage === "waiting" &&
+      waitsOnReads(input)
+  );
+
+/** Whether an input reaches its page only once the reads before it are in:
+ * one its page held back. A click that reached it untouched is there. */
+const waitsOnReads = (input: Input) =>
+  heldByItsPage(input) && reachedAt(input) === null;
+
+/** A read's place among the reads asked, from the name `nextSnapshotId`
+ * gives it. */
+const askedAs = (id: SnapshotId) => Number(id.slice("snapshot_".length));
+
+const nextSnapshotId = (draft: Draft) =>
+  `snapshot_${++draft.snapshotsAsked}` as SnapshotId;
+
 /** One snapshot between two inputs of a page: the earlier one's "after" and
  * the later one's "before". The earlier input gets no further wait. */
 function askSharedSnapshot(draft: Draft, earlier: Input, later: Input) {
-  const asked = askSnapshot(draft, earlier.page);
+  const asked = askSnapshot(
+    draft,
+    earlier.page,
+    waitsOnReads(later) || heldWaits(draft, earlier.page)
+  );
   change(draft, earlier.id, { stage: "takingAfter", asked });
   change(draft, later.id, { stage: "takingBefore", asked });
 }
@@ -1556,7 +1652,9 @@ function inputsHeld(state: Active, draft: Draft, on: boolean): Active {
   // held back: from here on, what changes is recorded.
   if (state.resumed)
     for (const page of state.pages)
-      changeGate(draft, page.id, { resuming: askSnapshot(draft, page.id) });
+      changeGate(draft, page.id, {
+        resuming: askSnapshot(draft, page.id, false),
+      });
   return { ...state, starting: false };
 }
 
@@ -1586,10 +1684,31 @@ function inputHeld(
     ...(beforeItsPress ? { startsBeforeItsPress: true } : {}),
   };
   draft.inputs = [...draft.inputs, held];
-  // The page holds everything after it now, by itself.
-  changeGate(draft, page, { holding: true, upTo: held.id });
+  // The page holds everything after it now, by itself. A click that reached
+  // it untouched has moved it already, whatever waits ahead of it.
+  changeGate(draft, page, {
+    holding: true,
+    upTo: held.id,
+    ...(reached === null ? {} : { moved: true }),
+  });
   // A newer snapshot closes the previous Interaction.
   if (earlier?.stage === "settling") askSharedSnapshot(draft, earlier, held);
+  else if (earlier) hurryFor(draft, earlier, held);
+}
+
+/** A held input waits behind the read of an earlier input under way: from
+ * now on that read has the time of a read a held input waits on, as the
+ * input reaches the page only after it. The first input to wait gives it
+ * that time; a read for a held input has it already. */
+function hurryFor(draft: Draft, earlier: Input, held: Input) {
+  if (!earlier.asked || !waitsOnReads(held)) return;
+  if (earlier.stage === "takingBefore" && waitsOnReads(earlier)) return;
+  if (heldWaits(draft, held.page, held)) return;
+  draft.todo.push({
+    kind: "limitAnswer",
+    ask: { kind: "takeSnapshot", snapshot: earlier.asked, page: held.page },
+    within: HELD_READ_LIMIT_MS,
+  });
 }
 
 /** A snapshot is in: it is kept when an input, a wrap-up or a Continue
@@ -1608,6 +1727,8 @@ function snapshotTaken(
   // A snapshot nobody waits for is of a page or an input that is gone.
   if (owners.length === 0 && !isFinal && !resuming) return state;
   keepRead(state, draft, snapshot, gate?.resumes === true);
+  // Continue waits for it no more.
+  if (resuming) changeGate(draft, snapshot.page, { resuming: null });
   for (const owner of owners) giveSnapshot(draft, owner, snapshot);
   if (!wrapping || !finals) return state;
   // The wrap-up waits for it no more.
@@ -1638,8 +1759,18 @@ function keepRead(
   const stale = state.pages.some(
     (page) => page.id === snapshot.page && !sameDocument(page.url, snapshot.url)
   );
+  // A read asked before the page's latest, answered after it, is given to
+  // whoever waited for it, but is no newer picture of the page.
+  const latest = gateOf(draft, snapshot.page)?.latest;
+  const asked = askedAs(snapshot.id);
+  const older = latest ? asked < latest.asked : false;
   changeGate(draft, snapshot.page, {
-    ...(stale ? {} : { latest: { id: snapshot.id, at: snapshot.at } }),
+    ...(stale || older
+      ? {}
+      : {
+          latest: { id: snapshot.id, at: snapshot.at, asked },
+          moved: false,
+        }),
     ...(resumes ? { resumes: false } : {}),
   });
 }
@@ -1709,6 +1840,13 @@ function inputPassedOn(
   );
   if (!input) return;
   change(draft, input.id, { passedOnAt: at });
+  // The lost read it starts at is no later than this.
+  const latest = gateOf(draft, input.page)?.latest;
+  if (latest?.lost && latest.id === input.before)
+    changeGate(draft, input.page, {
+      latest: { ...latest, at: Math.max(latest.at, at) },
+    });
+  moved(draft, input.page);
   // Typing has no "after": what it changed is the typing's report's. In a
   // wrap-up it stays under way until its page is settled, which gives its
   // report time to arrive, since nothing guarantees that the report comes
@@ -1748,7 +1886,7 @@ function pageSettled(draft: Draft, id: InputId) {
     return change(draft, input.id, { stage: "settled" });
   change(draft, input.id, {
     stage: "takingAfter",
-    asked: askSnapshot(draft, input.page),
+    asked: askSnapshot(draft, input.page, heldWaits(draft, input.page)),
   });
 }
 
@@ -1767,6 +1905,7 @@ function interactionRevised(
   page: PageId,
   report: InteractionReport
 ) {
+  moved(draft, page);
   const open = draft.inputs.findLast(
     (input) =>
       input.page === page && input.held.kind === "reported" && !input.elsewhere
@@ -1929,6 +2068,16 @@ function startReported(draft: Draft, index: number): boolean {
   const earlier = draft.inputs
     .slice(0, index)
     .filter((before) => before.page === input.page);
+  // A key the page held whose read ran out starts the typing at a lost
+  // read; this waits for the key to reach the page, which is its moment.
+  const lostStart = gateOf(draft, input.page)?.latest;
+  if (
+    lostStart?.lost &&
+    earlier.some(
+      (key) => key.stage === "passingOn" && key.before === lostStart.id
+    )
+  )
+    return false;
   // The inputs of its page ahead of it that have no "after" yet. A key the
   // page held gives none: it is the typing's.
   let ahead = earlier.filter(
@@ -1977,7 +2126,7 @@ function startReported(draft: Draft, index: number): boolean {
     change(draft, input.id, {
       // Stryker disable next-line StringLiteral: no rule reads this stage of an input no page held; it is only no longer "waiting", as with any other name
       stage: "takingBefore",
-      asked: askSnapshot(draft, input.page),
+      asked: askSnapshot(draft, input.page, false),
     });
     return false;
   }
@@ -2034,6 +2183,7 @@ function knownFromReport(
   page: PageId,
   report: InteractionReport
 ) {
+  moved(draft, page);
   let place = draft.inputs.findIndex(
     (input) =>
       input.page === page &&
@@ -2164,9 +2314,9 @@ function proceed(
   reportsOff = false
 ): Step {
   const draft: Draft = {
-    // An input whose "before" could not be taken is not recorded. It was
-    // kept until its report came, so that no later input took the report
-    // for its own: now it is let go.
+    // An input with no "before", as one whose page went away before it was
+    // read, is not recorded. It was kept until its report came, so that no
+    // later input took the report for its own: now it is let go.
     inputs: state.inputs.filter(
       (input) => input.stage !== "settled" || !input.report || input.before
     ),
@@ -2216,7 +2366,7 @@ function startNext(draft: Draft) {
     else
       change(draft, next.id, {
         stage: "takingBefore",
-        asked: askSnapshot(draft, page),
+        asked: askSnapshot(draft, page, heldWaits(draft, page)),
       });
   }
 }
@@ -2285,7 +2435,7 @@ function finalReads(
   if (!ready) return state.finals;
   return state.pages.map((page) => ({
     page: page.id,
-    snapshot: askSnapshot(draft, page.id),
+    snapshot: askSnapshot(draft, page.id, false),
   }));
 }
 
@@ -2486,20 +2636,75 @@ function wrappedUp(
  * held back is the page's all the same, and is passed on. Nothing is waited
  * for any more.
  */
+/**
+ * The give-up's one rule, for every input still under way, in order: one
+ * with a "before" ends at a read the timeline is told was lost, and is
+ * written, warned of as when that read runs out; one with no "before" is
+ * left out, with a warning that it is not recorded, and holds nothing
+ * behind it back. The inputs of a page end at one lost read.
+ */
+function endAtLostReads(
+  state: Extract<LifecycleState, { phase: "wrappingUp" }>,
+  draft: Draft
+) {
+  const lost = new Map<PageId, LostRead>();
+  for (const input of draft.inputs) {
+    if (input.stage === "settled") continue;
+    if (!input.before) {
+      leaveOut(draft, input);
+      continue;
+    }
+    // An assertion placed at the page's latest read stands there: its read
+    // carries no changes. Typing with an "after" from before a revision has
+    // no end yet, and ends at the lost read as any other.
+    if (input.held.kind === "asserted" && input.after) {
+      change(draft, input.id, { stage: "settled", asked: null });
+      continue;
+    }
+    const read = lost.get(input.page) ?? {
+      page: input.page,
+      url: state.pages.find((page) => page.id === input.page)?.url,
+      at: input.passedOnAt ?? 0,
+      // It stands for a read asked now, after all others.
+      asked: draft.snapshotsAsked,
+      id: null,
+    };
+    lost.set(input.page, read);
+    change(draft, input.id, {
+      stage: "settled",
+      asked: null,
+      after: lostId(draft, read),
+    });
+  }
+}
+
 function giveUp(state: Extract<LifecycleState, { phase: "wrappingUp" }>): Step {
   // What is owed is only the trace, and it has its own answer.
   if (state.discardingTrace) return stay(state);
   // What has all it needs is written all the same; what is owed something
   // is in nobody's way any more.
   const draft: Draft = {
-    // An input that still waits for its report is in nobody's way any
-    // more; one that is not settled is not written.
+    // An input that still waits for its report cannot be written: it is in
+    // nobody's way any more.
     inputs: state.inputs.filter((input) => input.report !== null),
     snapshotsAsked: state.snapshotsAsked,
     gates: state.gates,
     reportedOnly: state.reportedOnly,
     todo: [],
   };
+  // A click or a key press left out so is warned of. Typing has no step of
+  // its own, a click another one's report covers goes with that one, and
+  // one whose report is not coming was left out already.
+  for (const input of state.inputs)
+    if (
+      input.report === null &&
+      heldByItsPage(input) &&
+      input.held.kind !== "typing" &&
+      !input.joins &&
+      !input.unreported
+    )
+      leaveOut(draft, input);
+  endAtLostReads(state, draft);
   writeDown(draft, true);
   const todo = [
     ...draft.todo,
@@ -2512,7 +2717,8 @@ function giveUp(state: Extract<LifecycleState, { phase: "wrappingUp" }>): Step {
       kind: "browser",
       ask: { kind: "reportInteractions", on: false },
     });
-  return wrappedUp(state, todo);
+  // The lost reads it told are named: what follows names its reads after.
+  return wrappedUp({ ...state, snapshotsAsked: draft.snapshotsAsked }, todo);
 }
 
 /** Whether a page held the input back: only such an input can be passed on.
@@ -2670,21 +2876,100 @@ function cannotStart(
   };
 }
 
-function withoutItsSnapshot(draft: Draft, owner: Input) {
+/** The read that ran out, as those who waited for it end or start at it. */
+type LostRead = {
+  readonly page: PageId;
+  /** The address the page is at as the read is given up. */
+  readonly url: string | undefined;
+  /** The latest moment known of the page: no later than the read. */
+  readonly at: number;
+  /** The place of the read that ran out among the reads asked. */
+  readonly asked: number;
+  id: SnapshotId | null;
+};
+
+/**
+ * The read that ran out as a read the timeline is told was lost, at once,
+ * in the Visit of the document the page is at: so it holds its place before
+ * any step that ends or starts at it is told. It has no moment of its own.
+ * It is the page's latest, as a read the timeline could not keep is, and
+ * typing after it starts there, unless a read asked after the one that ran
+ * out is in: that one shows the page as it stands.
+ */
+function lostId(draft: Draft, lost: LostRead): SnapshotId {
+  if (lost.id) return lost.id;
+  const id = nextSnapshotId(draft);
+  lost.id = id;
+  if (lost.url !== undefined)
+    draft.todo.push({
+      kind: "timeline",
+      add: { kind: "unread", snapshot: { id, page: lost.page, url: lost.url } },
+    });
+  const latest = gateOf(draft, lost.page)?.latest;
+  if (!latest || lost.asked >= latest.asked)
+    changeGate(draft, lost.page, {
+      latest: { id, at: lost.at, asked: lost.asked, lost: true },
+      moved: false,
+    });
+  return id;
+}
+
+/** A held input whose own read ran out: it is the page's, and is passed on
+ * all the same. */
+function passOnWithoutItsRead(draft: Draft, owner: Input, lost: LostRead) {
+  // It is the page's: it is passed on, and goes its way like any other,
+  // so that the inputs behind it keep their order. A click or a press
+  // starts from the page's last read while that shows the page as it
+  // stands, as the page's next document forgets it (`leftDocument`) and
+  // an input since makes it older than the page (`moved`); otherwise from
+  // a read the timeline is told was lost, and is recorded with no element
+  // and no changes. Typing needs no "before" of its own once its page has
+  // one to start from; without one, the lost read is the start of what
+  // it types. A click that reached its page untouched takes a read of its
+  // own only when no read before it can start it, and a read heard since
+  // can show it already: it starts at the lost read.
+  const gate = gateOf(draft, owner.page);
+  const latest = gate?.latest;
+  const start: Partial<Input> =
+    owner.held.kind === "typing"
+      ? latest
+        ? {}
+        : { before: lostId(draft, lost) }
+      : latest && !gate.moved && reachedAt(owner) === null
+        ? { before: latest.id, startsBeforeItsPress: true as const }
+        : { before: lostId(draft, lost) };
+  // A read under way for what came before it on the page would show the
+  // page after this input too: what came before ends where it starts.
+  const { before } = start;
+  if (before)
+    for (const ended of draft.inputs.filter(
+      (input) => input.page === owner.page && input.stage === "takingAfter"
+    ))
+      change(draft, ended.id, {
+        stage: "settled",
+        after: before,
+        asked: null,
+        ...startAt(ended, before, null),
+      });
+  if (start.startsBeforeItsPress)
+    change(draft, owner.id, { startsBeforeItsPress: true });
+  passOn(draft, owner, before ?? undefined);
+}
+
+function withoutItsSnapshot(draft: Draft, owner: Input, lost: LostRead) {
   if (owner.stage === "takingAfter") {
-    // It keeps its "before" only, as when its page is gone. One that was to
-    // start where it ends has neither now.
-    if (owner.unread) leaveOut(draft, owner);
-    else change(draft, owner.id, { stage: "settled", asked: null });
+    // One that was to start where it ends has neither now.
+    if (owner.unread) return leaveOut(draft, owner);
+    // It ends at a read the timeline is told was lost, so that it is warned
+    // of and nothing is compared across it.
+    change(draft, owner.id, {
+      stage: "settled",
+      asked: null,
+      after: lostId(draft, lost),
+    });
     return;
   }
-  if (heldByItsPage(owner)) {
-    // Without a "before" it cannot be recorded. It is the page's all the
-    // same: it is passed on, and goes its way like any other, so that the
-    // inputs behind it keep their order.
-    passOn(draft, owner);
-    return;
-  }
+  if (heldByItsPage(owner)) return passOnWithoutItsRead(draft, owner, lost);
   // No page held it: there is nothing to pass on, and nothing behind it is
   // kept waiting on its account.
   const latest = gateOf(draft, owner.page)?.latest;
@@ -2729,7 +3014,9 @@ function leaveOut(draft: Draft, input: Input) {
         input.held.kind === "asserted"
           ? // Stryker disable next-line OptionalChaining: an assertion has its report; the check is for the type
             `An assertion of ${input.report?.selector} is not recorded: its page could not be read.`
-          : "Typing, a choice or an upload is not recorded: its page could not be read.",
+          : input.held.kind === "reported"
+            ? "Typing, a choice or an upload is not recorded: its page could not be read."
+            : "A click or a key press is not recorded: the recorder stopped waiting for it when the recording ended.",
     },
   });
 }
@@ -2756,10 +3043,26 @@ function unanswered(
       (input) => input.id !== request.input || input.stage !== "passingOn"
     );
   } else {
-    for (const owner of draft.inputs.filter(
+    const page = state.pages.find((open) => open.id === request.page);
+    const owners = draft.inputs.filter(
       (input) => input.asked === request.snapshot
-    ))
-      withoutItsSnapshot(draft, owner);
+    );
+    const lost: LostRead = {
+      page: request.page,
+      url: page?.url,
+      at: Math.max(
+        gateOf(draft, request.page)?.latest?.at ?? 0,
+        ...owners.map((owner) => owner.passedOnAt ?? 0)
+      ),
+      asked: askedAs(request.snapshot),
+      id: null,
+    };
+    for (const owner of owners) withoutItsSnapshot(draft, owner, lost);
+    // A read Continue asked for is given up: its late answer is no one's,
+    // and the page's next read is where recording resumes.
+    const gate = gateOf(draft, request.page);
+    if (gate?.resuming === request.snapshot)
+      changeGate(draft, request.page, { resuming: null });
     const wrapping = wrappingUpOf(state);
     if (wrapping?.finals)
       next = {

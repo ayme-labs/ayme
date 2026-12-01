@@ -59,19 +59,12 @@ test.describe("on a page whose session has the Inspector on", () => {
     agent,
     inspector,
   }) => {
-    await page.evaluate(() => {
-      window.fixtureAyme!.peek(
-        () => ({ items: document.querySelectorAll("li").length }),
-        "list"
-      );
-    });
-
     await (await inspector.tool("peek.list")).run();
     const run = inspector.runs.latest("peek.list");
     await expect.poll(() => run.status()).toBe("Succeeded");
     expect(JSON.parse((await run.resultText())!)).toEqual({
       name: "list",
-      instances: [{ values: { items: 0 } }],
+      instances: [{ values: { items: [] } }],
     });
 
     // The runtime lists the Peek beside the tools the page publishes.

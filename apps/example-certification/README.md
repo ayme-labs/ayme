@@ -26,6 +26,27 @@ From `@ayme-dev/example-certification/tests`, each builder defines plain Playwri
 
 Tools are called through the recording WebMCP driver from `@ayme-dev/webmcp/testing`. An app that ships ayme is reached through WebMCP publication only, so that is the one channel the certification checks.
 
+## e2e
+
+The React example runs the certification through [e2e](https://e2e.com)
+beside Playwright. Its `e2e.config.ts` and `tests/*.e2e.ts` use these entries:
+
+- `@ayme-dev/example-certification/e2e/config` provides
+  `certificationConfig({ command, counterPath? })`. The command serves the app
+  on `{port}`, a free port the runner picks. Dev-server tests allow more time
+  for publication because the first page triggers the compile.
+- `@ayme-dev/example-certification/e2e/tests` provides `counterTests`,
+  `devRebuildTests`, `exampleTest` and `test`. It uses the same WebMCP recording
+  driver. An init script records the page's console calls and uncaught errors
+  in session storage, so its checks see reports the page itself makes while
+  that storage survives on the app's origin. Browser diagnostics such as
+  a failed request are checked by Playwright. The cases that execute the
+  app's Page Object on a Playwright `Page` or test server rendering also
+  stay with Playwright.
+- `@ayme-dev/example-certification/e2e/inspector` drives the example's
+  Inspector smoke test through e2e's `screen`, which reaches the Inspector's
+  closed shadow root.
+
 ## Counter contract
 
 The builders drive this DOM, which each example renders on `/`, or the app's `counterPath`, beneath its runtime owner, with publication enabled:
