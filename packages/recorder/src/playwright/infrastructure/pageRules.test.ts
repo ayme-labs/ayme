@@ -29,6 +29,7 @@ import {
   replayed,
   replayedEffect,
   sameJson,
+  strayClickUntouched,
   withRules,
   type ElementFacts,
   type KeyFacts,
@@ -1155,5 +1156,15 @@ describe("whether a click is one on the element pressed", () => {
 
   it("is not when it went to no element above the pressed one, as when the page took the pressed element away", () => {
     expect(clickOnPressed([button, plain], -1)).toBe(false);
+  });
+});
+
+describe("what the gate does with a click that went to no element pressed", () => {
+  it("lets it reach the page untouched, as the browser gave it, so that the page's own listeners above the pressed element hear it", () => {
+    expect(strayClickUntouched({ waiting: 0 })).toBe(true);
+  });
+
+  it("swallows it while an input it held still waits, which it would overtake", () => {
+    expect(strayClickUntouched({ waiting: 1 })).toBe(false);
   });
 });

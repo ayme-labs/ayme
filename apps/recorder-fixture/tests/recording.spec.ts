@@ -209,25 +209,30 @@ test.describe("recording", () => {
 
     // The page got the very presses, releases and clicks it gets unrecorded.
     expect(await pageNow()).toEqual(unrecorded);
-    // Each press and each pick is an Interaction, in the order given. A
-    // press names the body the browser gave its click to, by the page's
-    // text as Playwright's own recorder does, and a pick names its option.
+    // Each pick is an Interaction, and so is the second press, in the order
+    // given. A press is recorded as the press on the field (#1552), not as
+    // the click the browser gave the body, which the person never pressed;
+    // a pick names its option. The first press of a Visit comes before the
+    // page's first read, so it is no step, and its list is in the Visit's
+    // first snapshot (the Recorder guide's Limits).
     const { text } = await finish(recording);
-    const [, openedFirst, pickedPorto, opened, pickedFaro, ...more] =
-      text.split("- kind: interaction");
+    const [, pickedPorto, opened, pickedFaro, ...more] = text.split(
+      "- kind: interaction"
+    );
     expect(more).toEqual([]);
     expect(text).not.toContain("kind: change");
-    for (const press of [openedFirst, opened])
-      expect(press).toContain('targetSelector: internal:text="Press opens');
+    expect(text.split("timelineEntries:")[0]).toContain('listbox "Cities"');
+    const city = /\[ref=(\w+)\] combobox "City"/.exec(text)?.[1];
+    expect(opened).toContain("pressOnly: true");
+    expect(opened).toContain(`targetRef: ${city}\n`);
+    expect(opened).not.toContain("targetSelector");
     expect(pickedPorto).toContain(
       'targetSelector: internal:role=option[name="Porto"i]'
     );
     expect(pickedFaro).toContain(
       'targetSelector: internal:role=option[name="Faro"i]'
     );
-    // The list is what the press changed. The first press of a Visit has no
-    // read of the page before it, so there the list is in the Visit's first
-    // snapshot instead.
+    // The list is what the press changed.
     expect(opened).toContain("type: click");
     expect(opened).toContain('listbox "Cities"');
   });

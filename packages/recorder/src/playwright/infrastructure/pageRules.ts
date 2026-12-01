@@ -131,11 +131,13 @@ export function clickHeld(click: {
 /**
  * Whether the gate lets a click it would hold reach the page untouched, and
  * only tells of it. The browser gives a click to the element that holds both
- * the one pressed and the one released on: when a list comes up under the
- * pointer on the press, that is the body. Sent on again, the click would
- * reach the element under the pointer instead, the list. Not while an input
- * the gate held still waits to be passed on: input reaches the page in the
- * order it was given, so the click is held behind it like any other.
+ * the one pressed and the one released on, which need not be the element
+ * under the pointer, as when the release is on an element inside the one
+ * pressed. Sent on again, the click would reach the element under the
+ * pointer instead. Not while an input the gate held still waits to be passed
+ * on: input reaches the page in the order it was given, so the click is held
+ * behind it like any other. A click that went to an element above the one
+ * pressed is no click on it, and is told apart (`clickOnPressed`).
  */
 export function clickUntouched(click: {
   /** It went to the element under the pointer. */
@@ -144,6 +146,40 @@ export function clickUntouched(click: {
   readonly waiting: number;
 }): boolean {
   return !click.underPointer && click.waiting === 0;
+}
+
+/**
+ * Whether a click went to the element pressed: to that element, or to the
+ * control it is in, as Playwright's selector names it (`actedOnIndex`).
+ * `pressed` is the pressed element and each element above it, nearest first;
+ * `at` the click's target's place in it, -1 when it is not there. The browser
+ * gives a click to the nearest element that holds both the one pressed and
+ * the one released on, so a selection from one paragraph into the next, a
+ * press moved off its button, or a list that came up under the pointer on
+ * the press, sends it to an element above, which the person never pressed
+ * (#1552).
+ */
+export function clickOnPressed(
+  pressed: readonly ActedOnFacts[],
+  at: number
+): boolean {
+  return at >= 0 && at <= actedOnIndex(pressed);
+}
+
+/**
+ * Whether the gate lets a click that went to no element pressed
+ * (`clickOnPressed`) reach the page untouched, as the browser gave it: the
+ * page's own listeners above the pressed element then hear it. While an
+ * input the gate held still waits to be passed on, it is swallowed instead:
+ * input reaches the page in the order it was given, and sent on later it
+ * would reach the element under the pointer, which the browser did not give
+ * it to. The press is told of either way, as one no click on it followed.
+ */
+export function strayClickUntouched(stray: {
+  /** How many inputs the gate held still wait to be passed on. */
+  readonly waiting: number;
+}): boolean {
+  return stray.waiting === 0;
 }
 
 /**
@@ -684,6 +720,9 @@ export type GateRules = {
   readonly keyTarget: typeof keyTarget;
   readonly clickHeld: typeof clickHeld;
   readonly clickUntouched: typeof clickUntouched;
+  readonly clickOnPressed: typeof clickOnPressed;
+  readonly strayClickUntouched: typeof strayClickUntouched;
+  readonly controlsSelector: typeof controlsSelector;
   readonly innermost: typeof innermost;
   readonly modifiersOf: typeof modifiersOf;
   readonly pressedElements: typeof pressedElements;

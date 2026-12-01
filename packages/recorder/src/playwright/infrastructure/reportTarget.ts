@@ -6,12 +6,15 @@ import type { InputNote } from "./pageValues";
 export type { InputNote };
 
 /** A click a page told of that reached it, sent on or untouched, whose
- * report has not come: which it is, its count and its button, and for one
- * that reached it untouched, the input it is to the lifecycle. */
+ * report has not come: which it is, its count and its button, for one that
+ * reached it untouched, the input it is to the lifecycle, and whether it
+ * went to an element above the one pressed, whose press is recorded in its
+ * place (#1552). */
 export type AwaitedClick = HeldClick & {
   readonly count: number;
   readonly button: "left" | "right" | "middle";
   readonly untouched?: InputId;
+  readonly stray?: true;
 };
 
 /** The reports of an input of the mouse: the element under the pointer can

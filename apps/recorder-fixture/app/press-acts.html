@@ -26,6 +26,31 @@
         margin-top: 40px;
         border: 1px dashed #888;
       }
+      /* The menu comes up right under its button, so that a press on the
+         button and a release on its first item are a fixed distance apart. */
+      .menu {
+        position: relative;
+        display: inline-block;
+      }
+      #actions,
+      #menu li {
+        box-sizing: border-box;
+        height: 32px;
+      }
+      #menu {
+        position: absolute;
+        top: 100%;
+        left: 0;
+        width: 120px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        background: #fff;
+      }
+      #menu li {
+        padding: 0 8px;
+        line-height: 32px;
+      }
     </style>
   </head>
   <body>
@@ -41,6 +66,24 @@
     </p>
     <p id="status" role="status"></p>
     <div id="drag" draggable="true">Drag me</div>
+    <!-- Issue #1552: a press released on another element than it was made
+         on. The browser gives the click to the element that holds both:
+         the section for text selected across its paragraphs, the paragraph
+         around Save for a press let go beside it, and the element around
+         the menu's button and its items for a menu chosen from by press,
+         drag and release. -->
+    <section>
+      <p id="first-paragraph">The quick brown fox jumps over the lazy dog.</p>
+      <p id="second-paragraph">A second paragraph with other words in it.</p>
+    </section>
+    <p><button id="save">Save</button></p>
+    <div class="menu">
+      <button id="actions" aria-haspopup="menu">Actions</button>
+      <ul id="menu" role="menu" aria-label="Actions menu" hidden>
+        <li role="menuitem">Copy</li>
+        <li role="menuitem">Delete</li>
+      </ul>
+    </div>
     <script>
       const city = document.getElementById("city");
       const cities = document.getElementById("cities");
@@ -72,6 +115,19 @@
       document.getElementById("go").addEventListener("mousedown", () => {
         location.href = "/arrival.html";
       });
+      document.getElementById("save").addEventListener("click", () => {
+        status.textContent = "Saved";
+      });
+      // Opens on the press; an item is chosen where the button is let go.
+      const menu = document.getElementById("menu");
+      document.getElementById("actions").addEventListener("mousedown", () => {
+        menu.hidden = false;
+      });
+      for (const item of menu.children)
+        item.addEventListener("mouseup", () => {
+          status.textContent = `Chose ${item.textContent}`;
+          menu.hidden = true;
+        });
       // Takes itself away on the press.
       document
         .getElementById("dismiss")

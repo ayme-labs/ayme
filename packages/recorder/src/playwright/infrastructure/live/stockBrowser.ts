@@ -499,6 +499,9 @@ async function openPage(
         return void pressed.set(page, { ...input, frame, at: now() });
       const press = pressed.get(page);
       if (input.kind === "pressOnly") {
+        // A click that went to an element above the one pressed reached the
+        // page (#1552): Playwright's report of it is of no input.
+        if (input.click) awaitStray(page, input, input.click.detail);
         if (press?.document === input.document && press.press === input.press)
           pressOnly(page, input.seq);
         return;
@@ -589,6 +592,20 @@ async function openPage(
     };
     awaited.set(page, sentOn(awaited.get(page) ?? [], click));
     return click;
+  };
+  /** Awaits the report of a click the browser gave to an element above the
+   * one pressed, so as to drop it: the press is recorded in its place
+   * (#1552). */
+  const awaitStray = (page: Page, sent: HeldClick, detail: number) => {
+    if (recorderMode?.mode() !== "recording") return;
+    const click: AwaitedClick = {
+      document: sent.document,
+      seq: sent.seq,
+      count: Math.max(1, detail),
+      button: "left",
+      stray: true,
+    };
+    awaited.set(page, sentOn(awaited.get(page) ?? [], click));
   };
   /** A click that never reached its page: no report of it will come. */
   const reportNotAwaited = (page: Page, click: AwaitedClick | undefined) =>
@@ -1209,6 +1226,8 @@ async function openPage(
         if (!pageId) return;
         // What it names is read now, before anything else happens.
         const of = clickReported(reported, action);
+        // Its press is recorded in its place.
+        if (of?.stray) return;
         const { report, fromSelector } = reportFrom(reported, action, of);
         inReportOrder(async () => {
           const told = (read: InteractionReport): BrowserSignal => ({

@@ -1,6 +1,7 @@
 /// <reference lib="dom" />
 
 import type {
+  ActedOnFacts,
   actedOnIndex,
   ancestorChain,
   controlsSelector,
@@ -41,12 +42,20 @@ export type AncestorRules = {
 export type TargetRules = AncestorRules & {
   readonly actedOnIndex: typeof actedOnIndex;
   readonly controlsSelector: typeof controlsSelector;
+  readonly pathFacts: typeof pathFacts;
   readonly actedOn: typeof actedOn;
 };
 
-/** The element an input given to `element` acted on, as Playwright's
- * selector names it: the nearest visible control around it, or itself. */
-export function actedOn(element: Element, rules: TargetRules): Element {
+/** An element and each element above it, through open shadow roots,
+ * nearest first, with what is read off each to tell which of them an input
+ * acted on (`actedOnIndex`). */
+export function pathFacts(
+  element: Element,
+  rules: {
+    readonly elementAbove: typeof elementAbove;
+    readonly controlsSelector: typeof controlsSelector;
+  }
+): { path: Element[]; facts: ActedOnFacts[] } {
   const path: Element[] = [];
   for (let at: Element | null = element; at; at = rules.elementAbove(at))
     path.push(at);
@@ -57,16 +66,23 @@ export function actedOn(element: Element, rules: TargetRules): Element {
     const box = at.getBoundingClientRect();
     return box.width > 0 && box.height > 0;
   };
-  const index = rules.actedOnIndex(
-    path.map((at) => ({
+  return {
+    path,
+    facts: path.map((at) => ({
       field:
         at.matches("input, textarea, select") ||
         (at instanceof HTMLElement && at.isContentEditable),
       interactive: at.matches(rules.controlsSelector()),
       visible: visible(at),
-    }))
-  );
-  return path[index]!;
+    })),
+  };
+}
+
+/** The element an input given to `element` acted on, as Playwright's
+ * selector names it: the nearest visible control around it, or itself. */
+export function actedOn(element: Element, rules: TargetRules): Element {
+  const { path, facts } = rules.pathFacts(element, rules);
+  return path[rules.actedOnIndex(facts)]!;
 }
 
 /** The target watch of one document, as the adapter reaches it. */

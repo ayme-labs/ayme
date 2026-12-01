@@ -2326,8 +2326,10 @@ it("holds a click behind an input that still waits to be passed on, also once th
 });
 
 // Issue #1533: a list that comes up under the pointer on the press makes the
-// browser give the click to the body. Sent on again, it would reach the list.
-it("lets a click the browser gave to another element than the one under the pointer reach the page untouched, and tells of it as there already; behind an input that still waits, it holds it like any other", async () => {
+// browser give the click to the element holding the select and its list.
+// Sent on again, it would reach the list. It is no click on the select
+// either (#1552): its press is told of instead.
+it("lets a click the browser gave to an element above the one pressed, as when a list came up under the pointer, reach the page untouched and tells of its press; behind an input that still waits, it swallows it", async () => {
   const browser = await onStockPlaywright(`
     <button id="other">Other</button>
     <h1>Cities</h1>
@@ -2364,62 +2366,72 @@ it("lets a click the browser gave to another element than the one under the poin
   await browser.ask({ kind: "holdInputs", on: true });
   await browser.toldOf("inputsHeld");
 
-  // Behind a click that still waits, it is held too: neither reaches the
-  // page, and it is sent on at its place, to the list.
+  const pressedCity = {
+    elements: [
+      { role: "button", name: "Lisbon" },
+      { role: "group", name: "City picker" },
+    ],
+    modifiers: 0,
+  };
+
+  // Behind a click that still waits, it is swallowed: sent on, it would
+  // reach the list, and it would overtake that click. Its press is told of.
   await browser.click(browser.page.locator("#other"));
   const other = await browser.toldOf("inputHeld");
   await browser.click(browser.page.locator("#city"));
   await expect.poll(() => heldSoFar().length).toBe(2);
-  const behind = heldSoFar()[1]!;
-  expect(behind.held).toEqual({ kind: "click", count: 1 });
+  expect(heldSoFar()[1]!.held).toEqual({
+    kind: "click",
+    count: 1,
+    reachedAt: expect.any(Number),
+    pressed: pressedCity,
+  });
   expect(await clicks()).toEqual([]);
   await browser.ask({ kind: "passOn", input: other.input });
   await browser.toldOf("inputPassedOn", ({ input }) => input === other.input);
-  await browser.ask({ kind: "passOn", input: behind.input });
-  await browser.toldOf("inputPassedOn", ({ input }) => input === behind.input);
+  await expect.poll(clicks).toEqual(["other"]);
+  expect(await listUp()).toBe(true);
+  // Porto, a click of its own, closes the list.
+  await browser.click(browser.page.locator("#porto"));
+  await expect.poll(() => heldSoFar().length).toBe(3);
+  const porto = heldSoFar()[2]!;
+  await browser.ask({ kind: "passOn", input: porto.input });
+  await browser.toldOf("inputPassedOn", ({ input }) => input === porto.input);
   await expect.poll(clicks).toEqual(["other", "porto"]);
   expect(await listUp()).toBe(false);
 
   // With nothing waiting, it reaches the page as it came: the group that
   // holds the select and its list gets it, and the list stays up.
   await browser.click(browser.page.locator("#city"));
-  await expect.poll(() => heldSoFar().length).toBe(3);
-  const untouched = heldSoFar()[2]!;
+  await expect.poll(() => heldSoFar().length).toBe(4);
+  const untouched = heldSoFar()[3]!;
   expect(untouched.held).toEqual({
     kind: "click",
     count: 1,
     reachedAt: expect.any(Number),
+    pressed: pressedCity,
   });
   expect(await clicks()).toEqual(["other", "porto", "picker"]);
   expect(await listUp()).toBe(true);
 
-  // A pick sent on right away, while Playwright still holds the click's
-  // report, half a second for a double click (1.63 and later): each report
-  // still names its own click's element, the group and the link the pick
-  // removed, which only the pick's own note names (`linkRemovedOn`). On a
-  // run slower than that half second the click's report comes first, and
-  // the test checks only that.
+  // A pick sent on right away, while Playwright still holds the report of
+  // the click on the group, half a second for a double click (1.63 and
+  // later): that report is dropped, and the pick's names the link the pick
+  // removed, which only the pick's own note names (`linkRemovedOn`).
   const reports = () =>
     browser.told.filter((signal) => signal.kind === "interactionReported");
   await browser.click(browser.page.locator("#faro"));
-  await expect.poll(() => heldSoFar().length).toBe(4);
-  const pick = heldSoFar()[3]!;
+  await expect.poll(() => heldSoFar().length).toBe(5);
+  const pick = heldSoFar()[4]!;
   await browser.ask({ kind: "passOn", input: pick.input });
   await browser.toldOf("inputPassedOn", ({ input }) => input === pick.input);
-  await expect.poll(() => reports().length, { timeout: 10_000 }).toBe(4);
-  expect(
-    reports()
-      .slice(2)
-      .map(({ report }) => namedLine(report))
-  ).toEqual([
-    expect.stringContaining('group "City picker"'),
+  await expect.poll(() => reports().length, { timeout: 10_000 }).toBe(3);
+  await new Promise((resolve) => setTimeout(resolve, 1_000));
+  expect(reports().map(({ report }) => namedLine(report))).toEqual([
+    expect.stringContaining('button "Other"'),
+    expect.stringContaining("Porto"),
     expect.stringContaining('link "Faro"'),
   ]);
-
-  // There is nothing to pass on for the click: asked to, the browser sends
-  // the page no click.
-  await browser.ask({ kind: "passOn", input: untouched.input });
-  await new Promise((resolve) => setTimeout(resolve, 500));
   expect(await clicks()).toEqual(["other", "porto", "picker", "faro"]);
 });
 
@@ -2430,21 +2442,8 @@ const PICKER_IN_FRAME = `
     <iframe id="picker" title="Picker" style="width:300px;height:160px"></iframe>
     <template id="picker-page">
       <div role="group" aria-label="City picker">
-        <button id="city" style="display:block;width:200px;height:40px">Lisbon</button>
-        <ul id="cities" hidden style="position:absolute;margin:0;padding:0;list-style:none;width:200px;background:#fff">
-          <li style="height:40px">Porto</li>
-        </ul>
+        <button id="city" style="display:block;width:200px;height:40px;padding:0 0 0 100px;text-align:left"><span id="name">Lisbon</span></button>
       </div>
-      <script>
-        const city = document.getElementById("city");
-        const cities = document.getElementById("cities");
-        city.addEventListener("mousedown", () => {
-          const { left, top } = city.getBoundingClientRect();
-          cities.style.left = left + "px";
-          cities.style.top = top + "px";
-          cities.hidden = false;
-        });
-      </script>
     </template>
     <script>
       document.getElementById("picker").srcdoc =
@@ -2465,14 +2464,23 @@ it("names the click a report is of when one that reached a frame untouched overt
 
   await browser.click(browser.page.getByRole("button", { name: "Top" }));
   const top = await browser.toldOf("inputHeld");
-  await browser.click(city);
+  // Pressed on the button's padding and released on its label: the button,
+  // the element pressed, gets the click, while the label is under the
+  // pointer.
+  const { mouse } = browser.page;
+  const button = (await city.boundingBox())!;
+  const label = (await frame.locator("#name").boundingBox())!;
+  await mouse.move(button.x + 20, button.y + button.height / 2);
+  await mouse.down();
+  await mouse.move(label.x + 10, label.y + label.height / 2, { steps: 3 });
+  await mouse.up();
   const untouched = await browser.toldOf(
     "inputHeld",
     ({ held }) => held?.kind === "click" && held.reachedAt !== undefined
   );
   const first = await browser.toldOf("interactionReported");
   expect(first.of).toBe(untouched.input);
-  expect(namedLine(first.report)).toContain('group "City picker"');
+  expect(namedLine(first.report)).toContain('button "Lisbon"');
 
   await browser.ask({ kind: "passOn", input: top.input });
   const second = await browser.toldOf(
@@ -3130,18 +3138,40 @@ it("tells of a press the page acted on with no click after it, with what it pres
 // paragraph into the next, and a press moved off its button before the
 // release, end in a click on an element the person never pressed, which
 // Playwright reports as a click there.
-it("tells of no click where a press released on another element landed, neither for a selection across two paragraphs nor for a press moved off its button", async () => {
-  const browser = await onStockPlaywright(`
-    <section>
-      <p id="one">The quick brown fox jumps over the lazy dog.</p>
-      <p id="two">A second paragraph with other words in it.</p>
-    </section>
-    <button id="save" style="height:40px">Save</button>`);
-  const held = () =>
-    browser.told.filter(
-      (signal): signal is Extract<BrowserSignal, { kind: "inputHeld" }> =>
-        signal.kind === "inputHeld"
-    );
+const STRAY = `
+  <section id="text">
+    <p id="one">The quick brown fox jumps over the lazy dog.</p>
+    <p id="two">A second paragraph with other words in it.</p>
+  </section>
+  <button id="save" style="height:40px">Save</button>
+  <script>
+    window.sectionClicks = 0;
+    document.getElementById("text").addEventListener("click", () => {
+      window.sectionClicks += 1;
+    });
+  </script>`;
+
+/** Selects text from the first paragraph into the second: the click goes
+ * to the section. */
+async function selectAcross(browser: Harness) {
+  const { mouse } = browser.page;
+  const one = (await browser.page.locator("#one").boundingBox())!;
+  const two = (await browser.page.locator("#two").boundingBox())!;
+  await mouse.move(one.x + 2, one.y + one.height / 2);
+  await mouse.down();
+  await mouse.move(two.x + 60, two.y + two.height / 2, { steps: 5 });
+  await mouse.up();
+}
+
+const heldOf = (browser: Harness) =>
+  browser.told.filter(
+    (signal): signal is Extract<BrowserSignal, { kind: "inputHeld" }> =>
+      signal.kind === "inputHeld"
+  );
+
+it("tells of a press released on another element than it was made on as a press no click on it followed, lets its click reach the page, and drops Playwright's report of it", async () => {
+  const browser = await onStockPlaywright(STRAY);
+  const held = () => heldOf(browser);
   await reporting(browser);
   await browser.ask({ kind: "holdInputs", on: true });
   await browser.toldOf("inputsHeld");
@@ -3153,18 +3183,11 @@ it("tells of no click where a press released on another element landed, neither 
   await browser.ask({ kind: "passOn", input: save.input });
   await browser.toldOf("inputPassedOn", ({ input }) => input === save.input);
 
-  // Text selected from the first paragraph into the second: the click goes
-  // to the section.
-  const { mouse } = browser.page;
-  const one = (await browser.page.locator("#one").boundingBox())!;
-  const two = (await browser.page.locator("#two").boundingBox())!;
-  await mouse.move(one.x + 2, one.y + one.height / 2);
-  await mouse.down();
-  await mouse.move(two.x + 60, two.y + two.height / 2, { steps: 5 });
-  await mouse.up();
+  await selectAcross(browser);
 
   // Save pressed, moved away below everything and released: the click goes
   // to the html.
+  const { mouse } = browser.page;
   const button = (await browser.page.locator("#save").boundingBox())!;
   const bottom = await browser.page.evaluate(() => window.innerHeight - 5);
   await mouse.move(button.x + 10, button.y + 10);
@@ -3172,16 +3195,61 @@ it("tells of no click where a press released on another element landed, neither 
   await mouse.move(button.x + 10, bottom, { steps: 5 });
   await mouse.up();
 
-  // A click held of them is passed on, as the engine passes one on.
-  await new Promise((resolve) => setTimeout(resolve, 1_000));
-  for (const { input, held: what } of held().slice(1))
-    if (what.kind === "click" && !("reachedAt" in what))
-      await browser.ask({ kind: "passOn", input });
-  await new Promise((resolve) => setTimeout(resolve, 1_000));
+  await expect.poll(() => held().length).toBe(3);
+  // Neither paragraph nor the section has a role or a name to tell them by.
+  expect(held()[1]!.held).toEqual({
+    kind: "click",
+    count: 1,
+    reachedAt: expect.any(Number),
+    pressed: { elements: [], modifiers: 0 },
+  });
+  expect(held()[2]!.held).toEqual({
+    kind: "click",
+    count: 1,
+    reachedAt: expect.any(Number),
+    pressed: { elements: [{ role: "button", name: "Save" }], modifiers: 0 },
+  });
+  // The section's own listener heard its click.
+  expect(await browser.page.evaluate("window.sectionClicks")).toBe(1);
 
+  // Playwright holds a click's report back for half a second: neither comes.
+  await new Promise((resolve) => setTimeout(resolve, 1_000));
+  expect(held()).toHaveLength(3);
   expect(
-    held()
-      .slice(1)
-      .filter(({ held: what }) => what.kind === "click" && !what.pressed)
-  ).toEqual([]);
+    browser.told.flatMap((signal) =>
+      signal.kind === "interactionReported" ? [signal.report.selector] : []
+    )
+  ).toEqual(['internal:role=button[name="Save"i]']);
+});
+
+it("swallows the click of a press released on another element while a click it held still waits, and tells of the press all the same", async () => {
+  const browser = await onStockPlaywright(STRAY);
+  const held = () => heldOf(browser);
+  await reporting(browser);
+  await browser.ask({ kind: "holdInputs", on: true });
+  await browser.toldOf("inputsHeld");
+
+  // Held, and not passed on yet.
+  await browser.click(browser.page.locator("#save"));
+  const save = await browser.toldOf("inputHeld");
+
+  await selectAcross(browser);
+  await expect.poll(() => held().length).toBe(2);
+  expect(held()[1]!.held).toMatchObject({
+    reachedAt: expect.any(Number),
+    pressed: { elements: [] },
+  });
+  // Sent on later, it would reach the paragraph under the pointer, which
+  // the browser did not give it to; it would also overtake the held click.
+  expect(await browser.page.evaluate("window.sectionClicks")).toBe(0);
+
+  await browser.ask({ kind: "passOn", input: save.input });
+  await browser.toldOf("inputPassedOn", ({ input }) => input === save.input);
+  await new Promise((resolve) => setTimeout(resolve, 1_000));
+  expect(await browser.page.evaluate("window.sectionClicks")).toBe(0);
+  expect(
+    browser.told.flatMap((signal) =>
+      signal.kind === "interactionReported" ? [signal.report.selector] : []
+    )
+  ).toEqual(['internal:role=button[name="Save"i]']);
 });
