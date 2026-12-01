@@ -12,7 +12,7 @@ import {
 } from "@ayme-dev/core/structural-observation";
 
 import type { EntryId, RecordedVisit, RecorderWarning } from "../../contract";
-import { foundRows, type FoundRow } from "./changeRows";
+import { focusOnly, foundRows, type FoundRow } from "./changeRows";
 import {
   labelNear,
   selectorWords,
@@ -547,14 +547,7 @@ export class Timeline {
     if (end < 0 || !from || !to) return true;
     const change = await this.change(from, to).catch(() => null);
     if (!change) return true;
-    if (!changedSomething(change)) return false;
-    const rows = this.named.get(change);
-    if (!rows || rows.unlisted) return true;
-    return !rows.changes.every(
-      (row) =>
-        row.kind === "changed" &&
-        (row.changed ?? []).every((one) => one.property === "active")
-    );
+    return changedSomething(change) && !focusOnly(change);
   }
 
   /** An entry added under a key, measured again up to its new "after", with

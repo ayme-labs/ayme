@@ -101,6 +101,25 @@ export function foundRows(
   return rows;
 }
 
+/**
+ * Whether a Change Tree changed nothing but where the focus is: no element
+ * appeared or was removed, and each that changed itself changed its `active`
+ * state alone. Every element is looked at, since a changed element's row
+ * stands for what changed inside it too (`foundRows`): the focus moving off
+ * the page's root would hide everything else (#1552).
+ */
+export function focusOnly(change: StructuralTree): boolean {
+  let only = true;
+  change.walk((node) => {
+    if (!changedItself(node)) return;
+    const before = change.getBeforeNode(node.ref) ?? node;
+    only &&=
+      node.status!.kind === "updated" &&
+      changedProperties(before, node).every((one) => one.property === "active");
+  });
+  return only;
+}
+
 type Part =
   | { readonly went: StructuralNode; readonly moved?: undefined }
   | { readonly went?: undefined; readonly moved: StructuralNode };

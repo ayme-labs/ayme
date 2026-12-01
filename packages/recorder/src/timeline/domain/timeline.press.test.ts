@@ -203,6 +203,49 @@ describe("a press no click followed", () => {
     expect(await timeline.package(header)).toBeNull();
   });
 
+  // Issue #1552: a press on a button moves the focus off the page's root.
+  // The rows of a Change Tree list a changed element alone, not what
+  // changed inside it, so the root's row alone tells only of the focus.
+  it("is a step when it moved the focus off the page's root and changed more inside it", async () => {
+    const timeline = await pressed({
+      before: lines(
+        `- generic [active] [ref=e1]:`,
+        `  - status [ref=e2]`,
+        `  - button "Actions" [ref=e3]`
+      ),
+      after: lines(
+        `- generic [ref=e1]:`,
+        `  - status [ref=e2]: Chose Copy`,
+        `  - button "Actions" [active] [ref=e3]`
+      ),
+      report: press([{ role: "button", name: "Actions" }]),
+    });
+
+    const [step] = interactionsOf(timeline);
+    expect(step?.interaction).toMatchObject({
+      targetRef: "e3",
+      pressOnly: true,
+    });
+  });
+
+  it("is no step when it only moved the focus off the page's root", async () => {
+    const timeline = await pressed({
+      before: lines(
+        `- generic [active] [ref=e1]:`,
+        `  - status [ref=e2]`,
+        `  - button "Actions" [ref=e3]`
+      ),
+      after: lines(
+        `- generic [ref=e1]:`,
+        `  - status [ref=e2]`,
+        `  - button "Actions" [active] [ref=e3]`
+      ),
+      report: press([{ role: "button", name: "Actions" }]),
+    });
+
+    expect(interactionsOf(timeline)).toEqual([]);
+  });
+
   it("is a step in the Visit it was pressed in when its page went to another document, whatever the new one shows", async () => {
     const timeline = await pressed({
       before: lines(`- button "Go" [ref=e2]`),
