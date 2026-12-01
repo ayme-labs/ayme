@@ -1,16 +1,16 @@
 # Releasing
 
-Maintainer instructions for releasing the packages under `packages/` that are not private. [`release-please-config.json`](../release-please-config.json) sets how they are versioned; the [Release Please docs](https://github.com/googleapis/release-please#readme) explain its options.
+Maintainer instructions for releasing ayme. [`release-please-config.json`](../release-please-config.json) sets how the packages are versioned. The [Release Please docs](https://github.com/googleapis/release-please#readme) explain its options.
 
 ## Release
 
-Release Please keeps a release pull request open on `main`.
+Release Please opens or updates the release pull request when `main` has changes to release.
 
 1. Review the version and the changelogs in the release pull request.
 2. Approve the CI run GitHub holds on the release pull request, with **Approve and run** on its checks or on the run in the Actions tab. If no run appears, close the pull request and reopen it to create one.
 3. Merge it.
 
-Merging runs [`.github/workflows/release.yml`](../.github/workflows/release.yml) again. Release Please tags the release and creates a GitHub release per package. The workflow then builds that commit and runs the packed-consumer check (`pnpm --filter @ayme-dev/ayme test:package`), which packs each package and keeps the tarballs. It uploads exactly those tarballs as the `packages` artifact, and the publish job hands them to [`scripts/publish-packages.mjs`](../scripts/publish-packages.mjs), which publishes them through npm trusted publishing, with no npm token. A failing check stops the run before anything is published.
+Merging runs [`.github/workflows/release.yml`](../.github/workflows/release.yml) again. Release Please creates a tag and a GitHub release for every component in the linked group. The workflow then builds that commit and runs the packed-consumer check (`pnpm --filter @ayme-dev/ayme test:package`), which keeps the public tarballs. It uploads exactly those tarballs as the `packages` artifact, and the publish job hands them to [`scripts/publish-packages.mjs`](../scripts/publish-packages.mjs), which publishes them through npm trusted publishing, with no npm token. A failing check stops the run before anything is published.
 
 ## Dry run
 
@@ -33,11 +33,9 @@ The tarballs stay in `AYME_PACKED_DIR`, which must name an empty or absent direc
 
 ## First publish
 
-This section is a one-time bootstrap. Trusted publishing cannot create a package, so the first version of each package goes to npm by hand. The same steps apply to a package added later.
+This section is a one-time bootstrap for each public package. Trusted publishing cannot create a package, so its first version goes to npm by hand.
 
 Before the first release, turn on **Allow GitHub Actions to create and approve pull requests** in the repository's Actions settings; without it the workflow token cannot open the release pull request.
-
-The first release starts its history at `bootstrap-sha` in [`release-please-config.json`](../release-please-config.json), and the key can be dropped after the first release.
 
 1. Merge the first release pull request. The publish job of the run that follows fails, because npm does not know the packages yet.
 2. Download the tarballs that run verified, and publish each by hand in the order the publish job would use, `@ayme-dev/ayme` first and the rest by name:
@@ -61,11 +59,15 @@ If the fix changes repository code, merge it and release the next version instea
 
 ## Adding a package
 
-A new package that is not private joins the release in [`release-please-config.json`](../release-please-config.json), under `packages` and in the linked group's `components`, and in [`.release-please-manifest.json`](../.release-please-manifest.json) at the current version. [`scripts/release-config.test.mjs`](../scripts/release-config.test.mjs) fails until it does. Its first version needs the [first publish](#first-publish) steps.
+Add a release component under `packages` and in the linked group's `components` in [`release-please-config.json`](../release-please-config.json), and seed it at the group's current version in [`.release-please-manifest.json`](../.release-please-manifest.json). [`scripts/release-config.test.mjs`](../scripts/release-config.test.mjs) checks which packages join the group.
+
+A public package needs the [first publish](#first-publish) steps. A bundled private package joins so a fix or feature in its code can ship in the public packages that bundle it. It keeps `"private": true` and gets its own GitHub release notes.
+
+Remove the current top-level `bootstrap-sha` once the first release has created the six bundled components' tags and GitHub releases, because it exists to start their initial changelogs after 0.3.3.
 
 ## A package that is built but held back
 
-A package can be built, packed and checked before it is released: `"private": true` in its `package.json`, and absent from `release-please-config.json` and `.release-please-manifest.json`, so Release Please neither tags nor publishes it. The packed-consumer check still packs it, installs it in a clean project and checks it, and keeps its tarball out of `AYME_PACKED_DIR`, so the release never publishes it. [`scripts/release-config.test.mjs`](../scripts/release-config.test.mjs) keeps it that way: it fails if a package on its `HELD_BACK` list stops being private or turns up in the release configuration. No package is held back now. `@ayme-dev/cli`, the Recorder's command line, was until its first release from this repository, and the steps below are the ones that released it.
+A package planned for its own npm release can be built, packed and checked while it is held back. [`HELD_BACK` in the release configuration test](../scripts/release-config.test.mjs) keeps it private and outside the linked group, so Release Please creates no tag or GitHub release for it. The packed-consumer check still packs it, installs it in a clean project and checks it, and keeps its tarball out of `AYME_PACKED_DIR`, so the release never publishes it. No package is held back now. The steps below released `@ayme-dev/cli`, the Recorder's command line, for the first time from this repository.
 
 To release a held-back package, change each of these in one pull request:
 
