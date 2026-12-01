@@ -4,7 +4,7 @@ Maintainer instructions for releasing ayme. [`release-please-config.json`](../re
 
 ## Release
 
-Release Please keeps a release pull request open on `main`.
+Release Please opens or updates the release pull request when `main` has changes to release.
 
 1. Review the version and the changelogs in the release pull request.
 2. Approve the CI run GitHub holds on the release pull request, with **Approve and run** on its checks or on the run in the Actions tab. If no run appears, close the pull request and reopen it to create one.
@@ -33,7 +33,7 @@ The tarballs stay in `AYME_PACKED_DIR`, which must name an empty or absent direc
 
 ## First publish
 
-This section is a one-time bootstrap. Trusted publishing cannot create a package, so the first version of each package goes to npm by hand. The same steps apply to a package added later.
+This section is a one-time bootstrap for each public package. Trusted publishing cannot create a package, so its first version goes to npm by hand.
 
 Before the first release, turn on **Allow GitHub Actions to create and approve pull requests** in the repository's Actions settings; without it the workflow token cannot open the release pull request.
 
