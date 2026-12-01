@@ -11,7 +11,7 @@ The commands are written `npx ayme-recorder`, for a project that has `@ayme-dev/
 ## Before you start
 
 - Run every command in your project's folder. The recorder uses that project's Playwright and saves recordings there.
-- The project needs `@playwright/test` (or `playwright`) installed, in a [supported version](#supported-playwright-versions). The recorder brings no Playwright and no browser of its own.
+- The project needs `@playwright/test` installed, in a [supported version](#supported-playwright-versions): the recorder runs on it, and the test your agent writes runs with it. The recorder brings no Playwright and no browser of its own.
 - Install Chromium once with `npx ayme-recorder install`. The recorder records in Chromium only.
 
 ### Supported Playwright versions

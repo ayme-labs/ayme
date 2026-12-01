@@ -8,7 +8,7 @@ The [Recorder guide](https://github.com/ayme-labs/ayme/blob/main/docs/guide/guid
 
 ## Install
 
-The recorder runs on the Playwright your project already has. It brings no Playwright and no browser of its own, so your project needs `@playwright/test` (or `playwright`) installed, in [the supported range](https://github.com/ayme-labs/ayme/blob/main/docs/guide/guides/recorder.md#supported-playwright-versions). If it has neither, install Playwright first:
+The recorder runs on the Playwright your project already has. It brings no Playwright and no browser of its own, so your project needs `@playwright/test` installed, in [the supported range](https://github.com/ayme-labs/ayme/blob/main/docs/guide/guides/recorder.md#supported-playwright-versions): the recorder runs on it, and the test your agent writes runs with it. If your project does not have it yet, install it first:
 
 ```sh
 npm install -D @playwright/test
