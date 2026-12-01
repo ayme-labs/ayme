@@ -214,15 +214,18 @@ export async function startScriptedRecorder(
         const address = url;
         const take = () => {
           taken.push(request.snapshot);
+          const at = ++now;
           tell({
             kind: "snapshotTaken",
             snapshot: {
               id: request.snapshot,
               page: request.page,
               url: address,
-              at: ++now,
+              at,
               tree,
             },
+            // A stand-in reads in no time.
+            endedAt: at,
           });
         };
         if (snapshotsHeld) snapshotsHeld.push(take);

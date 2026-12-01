@@ -283,6 +283,13 @@ const PRESSED = new Set(["click", "check", "uncheck"]);
 const readAfterItsPress = (interaction: RecordedInteraction) =>
   !interaction.beforeFromReport && !interaction.startsBeforeItsPress;
 
+/** Whether an Interaction is a press no click followed whose "before" is
+ * not known to be read before the press: it may show what the press did, so
+ * what the press changed cannot be told, and that it changed nothing is no
+ * reason to leave it out (#1537). */
+const unmeasuredPress = (interaction: RecordedInteraction) =>
+  interaction.report.pressed !== undefined && readAfterItsPress(interaction);
+
 const sameReport = (one: InteractionReport, other: InteractionReport) =>
   one === other || JSON.stringify(one) === JSON.stringify(other);
 
@@ -506,7 +513,11 @@ export class Timeline {
       started.snapshots.some((kept) => kept.snapshot.id === interaction.before)
     );
     if (!visit) return;
-    if (interaction.report.pressed && !(await this.acted(visit, interaction)))
+    if (
+      interaction.report.pressed &&
+      !unmeasuredPress(interaction) &&
+      !(await this.acted(visit, interaction))
+    )
       return;
     const start = placeIn(visit, interaction.before);
     if (visit.start === null) {
@@ -1409,7 +1420,8 @@ export class Timeline {
     // one written late, leaves them where they stand.
     visit.through = Math.max(visit.through, end);
     if (interaction.key !== undefined) this.byKey.set(interaction.key, written);
-    if (interaction.after)
+    // A press measured to nothing is not measured again to the read after it.
+    if (interaction.after && !unmeasuredPress(interaction))
       this.endingAt.set(interaction.after, { written, interaction });
   }
 
@@ -1423,9 +1435,12 @@ export class Timeline {
     // The page was not read before it: the warning of that read says so.
     if (!measurable(held)) return [held, NOT_MEASURED];
     const { visit, from } = held;
-    // A read after it that could not be kept is no "after" either.
-    const to = comparable(visit.snapshots[end]);
-    if (readAfterItsPress(interaction))
+    // A read after it that could not be kept is no "after" either, nor is
+    // one of a press that may be in its "before" already: it is named, and
+    // listed with no change. A focus it moved stays with the step before.
+    const unmeasured = unmeasuredPress(interaction);
+    const to = unmeasured ? undefined : comparable(visit.snapshots[end]);
+    if (readAfterItsPress(interaction) && !unmeasured)
       await this.pressedAfter(visit, from, interaction);
     const written = interaction.beforeFromReport
       ? { ...held, ...(await this.pictured(visit, interaction, from, to)) }

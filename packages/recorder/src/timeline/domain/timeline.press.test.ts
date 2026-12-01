@@ -6,6 +6,7 @@ import type {
   PressedElement,
   TimelineAddition,
 } from "./recorded";
+import { pictureRef } from "./refs";
 import { Timeline } from "./timeline";
 import { pageId, snapshotId } from "../../../testing/ids";
 
@@ -52,6 +53,8 @@ async function pressed(options: {
   after: string;
   report?: InteractionReport;
   afterUrl?: string;
+  /** False: the read before it is not known to be from before the press. */
+  readBeforeThePress?: boolean;
 }) {
   const timeline = new Timeline();
   const additions: TimelineAddition[] = [
@@ -94,7 +97,9 @@ async function pressed(options: {
         before: snapshotId("snapshot_1"),
         after: snapshotId("snapshot_2"),
         at: 15,
-        startsBeforeItsPress: true,
+        ...(options.readBeforeThePress === false
+          ? {}
+          : { startsBeforeItsPress: true as const }),
       },
     },
   ];
@@ -215,6 +220,74 @@ describe("a press no click followed", () => {
 
     expect(interactionsOf(timeline)).toEqual([]);
     expect(await timeline.package(header)).toBeNull();
+  });
+
+  // Issue #1537: that read may show what the press did already, so its
+  // change cannot be told from it.
+  it("is a step that names the pressed element and lists no change when the read before it is not known to be from before the press", async () => {
+    const timeline = await pressed({
+      before: listOpen,
+      after: listOpen,
+      readBeforeThePress: false,
+    });
+
+    const [step] = interactionsOf(timeline);
+    expect(step?.interaction).toMatchObject({
+      targetRef: "e4",
+      pressOnly: true,
+    });
+    expect(step?.changes).toBeNull();
+  });
+
+  it("lists no change of it either when a click after it shows the focus that click's press moved at the read the press ends at", async () => {
+    const help = `- link "Help" [ref=e6]`;
+    const before = lines(listOpen, help);
+    const after = lines(picked, `- link "Help" [active] [ref=e6]`);
+    const timeline = new Timeline();
+    const additions: TimelineAddition[] = [
+      { kind: "visit", page, url, cause: "initial" },
+      ...[before, after, after].map((tree, index): TimelineAddition => ({
+        kind: "snapshot",
+        snapshot: {
+          id: snapshotId(`snapshot_${index + 1}`),
+          page,
+          url,
+          at: 10 * (index + 1),
+          tree,
+        },
+      })),
+      {
+        kind: "interaction",
+        interaction: {
+          page,
+          report: press(paris),
+          before: snapshotId("snapshot_1"),
+          after: snapshotId("snapshot_2"),
+          at: 15,
+        },
+      },
+      {
+        kind: "interaction",
+        interaction: {
+          page,
+          report: {
+            type: "click",
+            selector: 'internal:role=link[name="Help"s]',
+            target: { ref: pictureRef("e6"), tree: after },
+            values: { button: "left", clickCount: 1 },
+          },
+          before: snapshotId("snapshot_2"),
+          after: snapshotId("snapshot_3"),
+          at: 25,
+        },
+      },
+    ];
+    for (const addition of additions) await timeline.add(addition);
+
+    const [pressStep, click] = interactionsOf(timeline);
+    expect(pressStep?.interaction).toMatchObject({ pressOnly: true });
+    expect(pressStep?.changes).toBeNull();
+    expect(click?.changes).not.toBeNull();
   });
 
   it("is no step when the page only moved the focus after it", async () => {
