@@ -249,6 +249,7 @@ describe("a press no click followed", () => {
     const [step] = interactionsOf(timeline);
     expect(step?.interaction.targetRef).toBeNull();
     expect(step?.targetElement).toBe('option "Paris"');
+    expect(step?.interaction["pressedElement"]).toBe('option "Paris"');
   });
 
   it("leaves what changed from the read before it to the read after it to a change of the page's own, as a sync that ended then", async () => {

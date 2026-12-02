@@ -15,13 +15,13 @@ import type { EntryId, RecordedVisit, RecorderWarning } from "../../contract";
 import { focusOnly, foundRows, type FoundRow } from "./changeRows";
 import {
   labelNear,
-  roleWords,
   selectorWords,
   wordsOf,
   type NamedElement,
 } from "./elementNames";
 import {
   interactionDetails,
+  pressedWords,
   leadsToChange,
   renderPackage,
   wholeTreeText,
@@ -206,12 +206,6 @@ function targetWords(
     : (selectorWords(report.selector, report.locator) ??
       pressedWords(report.pressed));
   return words ? { targetElement: words } : {};
-}
-
-function pressedWords(pressed: InteractionReport["pressed"] = []) {
-  for (const { role, name } of pressed)
-    if (role !== null) return roleWords(role, name);
-  return undefined;
 }
 
 /** The rows of a Change Tree as an entry tells them, and their elements. */
