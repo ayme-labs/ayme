@@ -1520,12 +1520,15 @@ export class Timeline {
     // What changed while the recorder was paused is left out: the
     // snapshot where recording resumes is compared with nothing before it,
     // and a focus it shows may have moved while paused. Elsewhere, a focus a
-    // click's press moved is the click's own change.
+    // click's press moved is the click's own change, but for a press
+    // measured to nothing, which would list it nowhere.
     const click = next.resumes
       ? undefined
       : visit.waiting.find(
           (waiting) =>
-            waiting.before === next.snapshot.id && readAfterItsPress(waiting)
+            waiting.before === next.snapshot.id &&
+            readAfterItsPress(waiting) &&
+            !unmeasuredPress(waiting)
         );
     const pressed = click && this.beforeItsPress(through, next, click.report);
     if (pressed) this.beforePress.set(next.snapshot.id, pressed);

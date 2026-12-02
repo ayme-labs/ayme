@@ -256,6 +256,65 @@ describe("a press no click followed", () => {
     expect(JSON.stringify(entries[1]?.changes)).toContain("Synced");
   });
 
+  it("leaves a focus moved just before it to a change of the page's own, when a press before it that only moved that focus is no step", async () => {
+    const open = `- button "Open" [ref=e7]`;
+    const trees = [
+      lines(`- textbox "City" [ref=e2]: P`, open),
+      lines(listOpen, open),
+      lines(
+        listOpen.replace(`textbox "City"`, `textbox "City" [active]`),
+        open
+      ),
+      lines(picked, open),
+    ];
+    const pressOf = (
+      pressed: readonly PressedElement[],
+      from: number,
+      readBeforeThePress: boolean
+    ): TimelineAddition => ({
+      kind: "interaction",
+      interaction: {
+        page,
+        report: press(pressed),
+        before: snapshotId(`snapshot_${from}`),
+        after: snapshotId(`snapshot_${from + 1}`),
+        at: 10 * from + 5,
+        ...(readBeforeThePress ? { startsBeforeItsPress: true as const } : {}),
+      },
+    });
+    const timeline = new Timeline();
+    const additions: TimelineAddition[] = [
+      { kind: "visit", page, url, cause: "initial" },
+      ...trees.map((tree, index): TimelineAddition => ({
+        kind: "snapshot",
+        snapshot: {
+          id: snapshotId(`snapshot_${index + 1}`),
+          page,
+          url,
+          at: 10 * (index + 1),
+          tree,
+        },
+      })),
+      pressOf([{ role: "button", name: "Open" }], 1, true),
+      // It moved only the focus: no step.
+      pressOf(paris, 2, true),
+      // Its read is not known to be from before it.
+      pressOf([{ role: "textbox", name: "City" }], 3, false),
+    ];
+    for (const addition of additions) await timeline.add(addition);
+    await timeline.package(header);
+
+    const entries = timeline.visits().flatMap((visit) => visit.entries);
+    expect(entries.map((entry) => entry.kind)).toEqual([
+      "interaction",
+      "change",
+      "interaction",
+      "change",
+    ]);
+    expect(JSON.stringify(entries[1]?.changes)).toContain("City");
+    expect(entries[2]?.changes).toBeNull();
+  });
+
   it("lists no change of it either when a click after it shows the focus that click's press moved at the read the press ends at", async () => {
     const help = `- link "Help" [ref=e6]`;
     const before = lines(listOpen, help);
