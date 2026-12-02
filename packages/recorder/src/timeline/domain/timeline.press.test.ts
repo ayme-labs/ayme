@@ -252,6 +252,47 @@ describe("a press no click followed", () => {
     });
   });
 
+  it("names no element when two of the read fit the pressed one alike and nothing above it tells them apart", async () => {
+    const timeline = await pressed({
+      before: lines(
+        `- button "Delete" [ref=e2]`,
+        `- button "Delete" [ref=e3]`,
+        `- status [ref=e4]`
+      ),
+      after: lines(
+        `- button "Delete" [ref=e2]`,
+        `- button "Delete" [ref=e3]`,
+        `- status [ref=e4]: Deleted`
+      ),
+      report: press([{ role: "button", name: "Delete" }]),
+    });
+
+    const [step] = interactionsOf(timeline);
+    expect(step?.interaction.targetRef).toBeNull();
+  });
+
+  it("names no element of the read that sits outside an element above the pressed one, as one the page added after the read", async () => {
+    const timeline = await pressed({
+      before: lines(
+        `- group "Alice" [ref=e2]:`,
+        `  - button "Delete" [ref=e3]`,
+        `- group "Bob" [ref=e4]`
+      ),
+      after: lines(
+        `- group "Alice" [ref=e2]:`,
+        `  - button "Delete" [ref=e3]`,
+        `- group "Bob" [ref=e4]: Deleted`
+      ),
+      report: press([
+        { role: "button", name: "Delete" },
+        { role: "group", name: "Bob" },
+      ]),
+    });
+
+    const [step] = interactionsOf(timeline);
+    expect(step?.interaction.targetRef).toBe("e4");
+  });
+
   it("is no step when it only moved the focus off the page's root", async () => {
     const timeline = await pressed({
       before: lines(
