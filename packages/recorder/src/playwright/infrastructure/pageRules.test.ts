@@ -654,6 +654,15 @@ describe("what the gate does with a mouse event", () => {
     ).toBe("release");
   });
 
+  // A page that cancels the pointerdown gets no mouseup: its pointerup is
+  // the release. Another button's pointerup does not end the left press.
+  it("takes the left button's pointerup for a release too", () => {
+    expect(mouseRoute({ ...trusted, type: "pointerup" }, gate)).toBe("release");
+    expect(mouseRoute({ ...trusted, type: "pointerup", button: 2 }, gate)).toBe(
+      "noteOnly"
+    );
+  });
+
   it("only notes the button for another button's press, or when it is off and holds nothing", () => {
     expect(
       mouseRoute({ ...trusted, type: "pointerdown", button: 2 }, gate)

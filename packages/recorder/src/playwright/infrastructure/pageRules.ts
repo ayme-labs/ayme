@@ -402,6 +402,9 @@ export function mouseRoute(
   // says whether one came of it, and so does a press the browser cancels,
   // as when a drag starts.
   if (event.type === "pointerdown" && event.button === 0) return "press";
+  // A page that cancels the pointerdown gets no mouseup: its pointerup ends
+  // the press. Another button's would end the left one's early.
+  if (event.type === "pointerup" && event.button === 0) return "release";
   return ["mouseup", "pointercancel"].includes(event.type)
     ? "release"
     : "noteOnly";

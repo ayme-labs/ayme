@@ -3003,6 +3003,36 @@ it("records a click on a page after Stop and Continue while another tab's calls 
 // Issue #1529: a page that acts on the press can take the pressed element
 // away, or leave, before the release, so that the browser fires no click
 // and Playwright reports nothing. The gate tells of the press itself.
+it("tells of a press the page acted on when the page cancelled its pointerdown, which then gives no mouseup", async () => {
+  const browser = await onStockPlaywright(`
+    <ul role="listbox" aria-label="Cities" style="margin:0;padding:0;list-style:none">
+      <li id="paris" role="option" style="height:40px;width:200px">Paris</li>
+    </ul>
+    <script>
+      // Picked on the pointerdown, as some menu libraries do: cancelling it
+      // stops the mousedown and the mouseup.
+      document.getElementById("paris").addEventListener("pointerdown", (event) => {
+        event.preventDefault();
+        event.currentTarget.remove();
+      });
+    </script>`);
+  await reporting(browser);
+  await browser.ask({ kind: "holdInputs", on: true });
+  await browser.toldOf("inputsHeld");
+
+  await browser.click(browser.page.locator("#paris"));
+  const press = await browser.toldOf("inputHeld");
+  expect(press.held).toMatchObject({
+    kind: "click",
+    pressed: {
+      elements: [
+        { role: "option", name: "Paris" },
+        { role: "listbox", name: "Cities" },
+      ],
+    },
+  });
+});
+
 it("tells of a press the page acted on with no click after it, with what it pressed, also when the page left on the press; Playwright reports neither", async () => {
   const browser = await onStockPlaywright(`
     <ul role="listbox" aria-label="Cities" style="margin:0;padding:0;list-style:none">
