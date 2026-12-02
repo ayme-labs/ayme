@@ -49,8 +49,9 @@ export type Gate = {
   ): Promise<boolean>;
   /** The click the gate opened for is pressed now: resolves once the
    * person holds no mouse button down, and lets the click through from
-   * then on. */
-  press(): Promise<void>;
+   * then on. Resolves to false, letting nothing through, when the click
+   * was held in another document. */
+  press(document: string): Promise<boolean>;
   /** Closes the gate after an input that never arrived. */
   close(): void;
   /** Lets what follows through, unless the document held an input after
@@ -184,6 +185,21 @@ export function gateIn(held: string, rules: GateWith): void {
   /** Playwright's recorder picks an element: inputs are left to it. */
   // Picking started before this script ran, if the start did.
   let picking = rules.gateStartsOn(window.__aymeRecorderPickingStart);
+  /** Resolves once the person holds no mouse button down, or after a
+   * second. */
+  const untilReleased = async () => {
+    const until = Date.now() + 1_000;
+    while (pressed && Date.now() < until) {
+      await new Promise<void>((resolve) => {
+        released = resolve;
+        setTimeout(resolve, until - Date.now());
+      });
+      // The release's click and `dblclick` come in the task of its
+      // `pointerup`, after this resumes: they are the person's.
+      await new Promise((resolve) => setTimeout(resolve));
+    }
+    released = undefined;
+  };
   const arrived = () => {
     waiting = Math.max(0, waiting - 1);
     if (!on && waiting === 0) holding = false;
@@ -223,19 +239,12 @@ export function gateIn(held: string, rules: GateWith): void {
     // milliseconds between this answer and the click's press reaching the
     // page can still be ended by it: the page's check and the browser's
     // input are two processes, and no call makes them one.
-    press: async () => {
-      const until = Date.now() + 1_000;
-      while (pressed && Date.now() < until) {
-        await new Promise<void>((resolve) => {
-          released = resolve;
-          setTimeout(resolve, until - Date.now());
-        });
-        // The release's click and `dblclick` come in the task of its
-        // `pointerup`, after this resumes: they are the person's.
-        await new Promise((resolve) => setTimeout(resolve));
-      }
-      released = undefined;
-      if (passingOn) passingOn.sent = true;
+    press: async (heldIn) => {
+      if (heldIn !== thisDocument || !passingOn) return false;
+      await untilReleased();
+      if (!passingOn) return false;
+      passingOn.sent = true;
+      return true;
     },
     close: () => {
       if ((passingOn && !passingOn.done) || passingKey) arrived();

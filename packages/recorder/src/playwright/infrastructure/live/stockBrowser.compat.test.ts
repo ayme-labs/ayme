@@ -3206,3 +3206,75 @@ it("sends a held click's press on only once the person holds no button down: a s
   await new Promise((resolve) => setTimeout(resolve, 1_000));
   if (holdsClickReports) expect(reported()).toHaveLength(1);
 });
+
+// A held click waits for the person's release before its press is sent. A
+// page that goes elsewhere meanwhile has another document under the click's
+// place: the click goes to no other document (`PassGone` in
+// lifecycle-model/Recorder.tla), and the keys held for it are let go.
+it("sends a held click to no other document: one whose page goes elsewhere while it waits for the person's release is gone, and its modifiers are let go", async () => {
+  const browser = await onStockPlaywright(
+    `<button id="open">Open</button>
+    <script>
+      window.seen = [];
+      document.getElementById("open").addEventListener("click", (event) => {
+        seen.push("click " + event.shiftKey);
+      });
+    </script>`
+  );
+  await reporting(browser);
+  await browser.ask({ kind: "holdInputs", on: true });
+  await browser.toldOf("inputsHeld");
+  const held = () =>
+    browser.told.filter(
+      (signal): signal is Extract<BrowserSignal, { kind: "inputHeld" }> =>
+        signal.kind === "inputHeld"
+    );
+
+  const box = (await browser.page.locator("#open").boundingBox())!;
+  const { mouse, keyboard } = browser.page;
+  await mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await keyboard.down("Shift");
+  await mouse.down();
+  await mouse.up();
+  await keyboard.up("Shift");
+  const first = await browser.toldOf("inputHeld");
+  // The person presses again, below the button, and holds it.
+  await mouse.move(box.x + box.width / 2, box.y + box.height + 40);
+  await mouse.down();
+  type Waiting = {
+    __aymeRecorderGate: { press: (...args: unknown[]) => Promise<unknown> };
+    waiting?: boolean;
+  };
+  await browser.page.evaluate(() => {
+    const page = window as unknown as Waiting;
+    const gate = page.__aymeRecorderGate;
+    const press = gate.press;
+    gate.press = (...args) => {
+      page.waiting = true;
+      return press(...args);
+    };
+  });
+  await browser.ask({ kind: "passOn", input: first.input });
+  await expect
+    .poll(() => browser.page.evaluate(() => "waiting" in window))
+    .toBe(true);
+  await browser.page.reload();
+  await mouse.up();
+
+  await browser.toldOf("inputGone", ({ input }) => input === first.input);
+  expect(browser.told).not.toContainEqual(
+    expect.objectContaining({ kind: "inputPassedOn", input: first.input })
+  );
+  // The new document got no click, and its next click carries no Shift.
+  const clicks = held().length;
+  await mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await mouse.down();
+  await mouse.up();
+  await expect.poll(() => held().length).toBe(clicks + 1);
+  const next = held().at(-1)!;
+  await browser.ask({ kind: "passOn", input: next.input });
+  await browser.toldOf("inputPassedOn", ({ input }) => input === next.input);
+  await expect
+    .poll(() => browser.page.evaluate("seen"))
+    .toEqual(["click false"]);
+});
