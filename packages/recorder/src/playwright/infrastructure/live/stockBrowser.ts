@@ -327,7 +327,8 @@ function heldInput(
     kind: "click",
     count: Math.max(1, input.detail),
     ...(input.button ? { button: input.button } : {}),
-    ...(untouched ? { reachedAt: pressedAt ?? now() } : {}),
+    ...(untouched ? { reachedAt: now() } : {}),
+    ...(untouched && pressedAt !== undefined ? { pressedAt } : {}),
   };
 }
 
@@ -525,8 +526,7 @@ async function openPage(
         kind: "inputHeld",
         input: id,
         page: pageId,
-        // It reached the page when it was pressed: what is read before
-        // that is read before it (#1537).
+        // What is read before its press is read before it (#1537).
         held: heldInput(input, untouched, ofPress ? press?.at : undefined),
       });
     }
@@ -557,6 +557,7 @@ async function openPage(
         kind: "click",
         count: 1,
         reachedAt: press.at,
+        pressedAt: press.at,
         pressed: {
           elements: press.elements,
           modifiers: modifierMask(press.modifiers),

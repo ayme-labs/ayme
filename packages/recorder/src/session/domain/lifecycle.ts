@@ -158,11 +158,17 @@ export type HeldInput =
        * tells of it like a held click, so that it keeps its place among
        * the inputs and its report is its own. */
       readonly reachedAt?: number;
+      /** When the page heard the press it came of, on the clock of
+       * snapshots: a read that ended before it was taken before the press
+       * (#1537). Absent when the press was not heard, as the press of a
+       * held click needs not be. */
+      readonly pressedAt?: number;
       /** A press of the left button that no click followed, as when the
        * page took the pressed element away on the press, or left (#1529).
        * Playwright reports nothing of it: it is recorded from what the page
        * named of it, with these modifiers as Playwright's reports number
-       * them. It reached the page untouched (`reachedAt`). */
+       * them. It reached the page untouched when it was pressed
+       * (`reachedAt`, `pressedAt`). */
       readonly pressed?: {
         readonly elements: readonly PressedElement[];
         readonly modifiers: number;
@@ -1541,6 +1547,12 @@ function change(draft: Draft, id: InputId, patch: Partial<Input>) {
 const reachedAt = (input: Input) =>
   input.held.kind === "click" ? (input.held.reachedAt ?? null) : null;
 
+/** When the press of a click that reached its page untouched was heard
+ * (`pressedAt` of `HeldInput`); null when it was not, and for any other
+ * input. */
+const pressedAt = (input: Input) =>
+  input.held.kind === "click" ? (input.held.pressedAt ?? null) : null;
+
 /** Whether an input has not reached its page yet: its page holds it back. */
 const heldBack = (input: Input) =>
   (input.stage === "waiting" || input.stage === "takingBefore") &&
@@ -2533,6 +2545,8 @@ function startNext(draft: Draft) {
     if (next?.stage !== "waiting") continue;
     // Stryker disable next-line OptionalChaining: a page that held an input has a gate; the check is for the type
     const latest = gateOf(draft, page)?.latest;
+    const start = reachedAt(next) === null ? null : startOf(draft, next);
+    const pressed = pressedAt(next);
     // Typing needs no "before" once the page has a snapshot to start from.
     if (next.held.kind === "typing" && latest) passOn(draft, next);
     // A click that reached its page untouched starts from the page's
@@ -2541,18 +2555,12 @@ function startNext(draft: Draft) {
     // Not while an input known from its report is still open, as typing
     // just before it: that one ends at a snapshot taken now, with all it
     // did.
-    else if (
-      reachedAt(next) !== null &&
-      startOf(draft, next) &&
-      !openReported(draft, page)
-    ) {
-      const start = startOf(draft, next)!;
+    else if (start && !openReported(draft, page)) {
       // That read was taken before the press only if it ended before the
-      // press was heard: a read that ended while the button was down may
-      // show what the press did (#1537). Its press, as the click's
-      // `reachedAt`, and its end are times on one clock, unlike the order
-      // in which their messages come.
-      if (start.endedAt < reachedAt(next)!)
+      // press was heard, two times on one clock, unlike the order in which
+      // their messages come: a read that ended while the button was down,
+      // or with no press heard, may show what the press did (#1537).
+      if (pressed !== null && start.endedAt < pressed)
         change(draft, next.id, { startsBeforeItsPress: true });
       passOn(draft, next, start.id);
     } else

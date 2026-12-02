@@ -8689,11 +8689,22 @@ describe("the lifecycle, for what a read that runs out decides", () => {
 // one. The page tells of it like a held click, with the time it reached the
 // page.
 describe("the lifecycle, for a click that reached its page untouched", () => {
-  const untouched = (input: InputId, reachedAt = 15): Happening => ({
+  /** Pressed at `pressedAt`, when the press was heard, and released at
+   * `reachedAt`. */
+  const untouched = (
+    input: InputId,
+    reachedAt = 15,
+    pressedAt: number | null = reachedAt
+  ): Happening => ({
     kind: "inputHeld",
     input,
     page: page1,
-    held: { kind: "click", count: 1, reachedAt },
+    held: {
+      kind: "click",
+      count: 1,
+      reachedAt,
+      ...(pressedAt === null ? {} : { pressedAt }),
+    },
   });
   const reportOf = (selector: string, of?: InputId): Happening => ({
     kind: "interactionReported",
@@ -8802,6 +8813,57 @@ describe("the lifecycle, for a click that reached its page untouched", () => {
       after: snapshot3,
       at: 15,
       startsBeforeItsPress: true,
+    });
+  });
+
+  it("is ordered by when it reached the page, and its start by when it was pressed: a click held before it that reached the page in between gets no report", () => {
+    const { todo, state } = run([
+      ...afterOneClick,
+      clickHeld(input2),
+      taken(snapshot3),
+      passedOn(input2, 20),
+      settled(input2),
+      // Ended after the press was heard: no read from before it.
+      taken(snapshot4, 22),
+      // Pressed at 15, in another document, as that click was held;
+      // released at 25.
+      untouched(input3, 25, 15),
+      reportOf("body", input3),
+      settled(input3),
+      taken(snapshot5),
+    ]);
+
+    // That click reached the page before this one, at 20, and its report
+    // would have come first: it has none, and holds nothing back.
+    expect(written(todo).map(({ selector }) => selector)).toEqual([
+      click.selector,
+      "body",
+    ]);
+    expect(lastWritten(todo)).toEqual({
+      page: page1,
+      report: { ...click, selector: "body" },
+      before: snapshot4,
+      after: snapshot5,
+      at: 25,
+    });
+    expect(state).toMatchObject({ phase: "recording" });
+  });
+
+  it("takes no read for one before its press when its press was not heard, though the read ended before the click came", () => {
+    const { todo } = run([
+      ...afterOneClick,
+      untouched(input2, 15, null),
+      settled(input2),
+      taken(snapshot3),
+      reportOf("body"),
+    ]);
+
+    expect(lastWritten(todo)).toEqual({
+      page: page1,
+      report: { ...click, selector: "body" },
+      before: snapshot2,
+      after: snapshot3,
+      at: 15,
     });
   });
 
@@ -9536,6 +9598,7 @@ describe("the lifecycle, for a press no click followed", () => {
       kind: "click",
       count: 1,
       reachedAt,
+      pressedAt: reachedAt,
       pressed: { elements: paris, modifiers: 0 },
     },
   });
@@ -9712,6 +9775,7 @@ describe("the lifecycle, for the read of a page as it arrives", () => {
       kind: "click",
       count: 1,
       reachedAt: 15,
+      pressedAt: 15,
       pressed: { elements: [{ role: "button", name: "Go" }], modifiers: 0 },
     },
   });
