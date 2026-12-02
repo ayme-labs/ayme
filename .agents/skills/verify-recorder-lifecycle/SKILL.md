@@ -86,12 +86,12 @@ each function named in a comment beside the operator that models it (search
   `packages/recorder/src/server/infrastructure/toolbarBridge.ts`,
   `packages/recorder/src/server/infrastructure/windowChannelRouter.ts`.
 
-**Sync commit: `751ef4de`** (#1552, on #1555; a press no click followed, #1529, is the step `StrayClick` too). To see what changed in
+**Sync commit: `8e9e4585`** (#1552, on #1555; a press no click followed, #1529, is the step `StrayClick` too). To see what changed in
 covered code since, from any folder of the repository (the procedure below
 runs in the model's):
 
 ```sh
-git log --oneline 751ef4de..HEAD -- ':(top)packages/recorder/src'
+git log --oneline 8e9e4585..HEAD -- ':(top)packages/recorder/src'
 ```
 
 A change touches the model when it adds, removes or reorders a step of the
