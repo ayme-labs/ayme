@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Press acts</title>
+    <style>
+      /* Clear of the recorder's toolbar at the top of the page. */
+      body {
+        font: 16px/1.5 sans-serif;
+        padding: 90px 20px 20px;
+      }
+      #cities {
+        width: 216px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        border: 1px solid #333;
+      }
+      #cities li,
+      #drag {
+        padding: 8px;
+        cursor: pointer;
+      }
+      #drag {
+        width: 120px;
+        margin-top: 40px;
+        border: 1px dashed #888;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Press acts</h1>
+    <!-- Issue #1529: a page that acts on the press, as many autocompletes,
+         selects and menus do, so that the pressed element is gone, or the
+         page is, before the release, and the browser fires no click. -->
+    <input id="city" aria-label="City" autocomplete="off" />
+    <ul id="cities" role="listbox" aria-label="Cities" hidden></ul>
+    <p>
+      <button id="go">Go</button>
+      <button id="dismiss">Dismiss</button>
+    </p>
+    <p id="status" role="status"></p>
+    <div id="drag" draggable="true">Drag me</div>
+    <script>
+      const city = document.getElementById("city");
+      const cities = document.getElementById("cities");
+      const status = document.getElementById("status");
+      // The list shows the cities that start with what is typed; an option
+      // is picked on the press, which keeps the focus in the field, and the
+      // list is emptied before the release.
+      city.addEventListener("input", () => {
+        cities.replaceChildren(
+          ...["Paris", "Prague", "Lisbon"]
+            .filter((name) => city.value && name.startsWith(city.value))
+            .map((name) => {
+              const option = document.createElement("li");
+              option.setAttribute("role", "option");
+              option.textContent = name;
+              option.addEventListener("mousedown", (event) => {
+                event.preventDefault();
+                city.value = name;
+                cities.replaceChildren();
+                cities.hidden = true;
+                status.textContent = `Picked ${name}`;
+              });
+              return option;
+            })
+        );
+        cities.hidden = cities.children.length === 0;
+      });
+      // Leaves on the press.
+      document.getElementById("go").addEventListener("mousedown", () => {
+        location.href = "/arrival.html";
+      });
+      // Takes itself away on the press.
+      document
+        .getElementById("dismiss")
+        .addEventListener("mousedown", (event) => {
+          event.currentTarget.remove();
+          status.textContent = "Dismissed";
+        });
+    </script>
+  </body>
+</html>

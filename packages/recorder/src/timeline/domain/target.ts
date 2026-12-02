@@ -6,7 +6,7 @@ import {
   type StructuralNode,
 } from "@ayme-dev/core/structural-observation";
 
-import type { InteractionReport } from "./recorded";
+import type { InteractionReport, PressedElement } from "./recorded";
 import { snapshotRef, type SnapshotRef } from "./refs";
 
 const nodes = (node: StructuralNode) =>
@@ -133,6 +133,48 @@ function namedInPicture(
 }
 
 /**
+ * The ref of a pressed element in the read before its press, from what the
+ * page named of it and of the elements above it, nearest first (#1529): the
+ * first of them that one node of the read has the role and name of, inside
+ * each element above it that the read lists once. One with no role the page
+ * could tell is passed over, since a name alone can fit another kind of
+ * element, and so is one two nodes fit alike: no other element is written
+ * in its place.
+ */
+function pressedIn(
+  before: StructuralTree,
+  pressed: readonly PressedElement[]
+): SnapshotRef | undefined {
+  // Stryker disable next-line ArrayDeclaration: equivalent, since a text in the list has no role, so it fits no pressed element
+  const all: StructuralNode[] = [];
+  before.walk((node) => all.push(node));
+  /** The one node of the read that has a pressed element's role and name. */
+  const only = ({ role, name }: PressedElement) => {
+    const fits = all.filter((node) => node.role === role && node.name === name);
+    return fits.length === 1 ? fits[0] : undefined;
+  };
+  for (const [index, element] of pressed.entries()) {
+    // Stryker disable next-line ConditionalExpression: every node of a read has a role, so one with none fits no node either way
+    if (element.role === null) continue;
+    const node = only(element);
+    if (!node) continue;
+    // A look-alike the read had before the page added the pressed element
+    // sits outside an element above it that the read lists once.
+    const above = new Set(
+      before.getAncestorsOf(node.ref).map(({ ref }) => ref)
+    );
+    const inPlace = pressed.slice(index + 1).every((outer) => {
+      const found =
+        // Stryker disable next-line ConditionalExpression: every node of a read has a role, so one with none fits no node either way
+        outer.role === null ? undefined : only(outer);
+      return !found || above.has(found.ref);
+    });
+    if (inPlace) return snapshotRef(node.ref);
+  }
+  return undefined;
+}
+
+/**
  * The ref, in a snapshot's tree, of the element a report names; undefined
  * when it is not known for certain.
  *
@@ -152,7 +194,8 @@ export function locateTarget(
   before: StructuralTree,
   report: InteractionReport
 ): SnapshotRef | undefined {
-  const { target, snapshotTarget } = report;
+  const { target, snapshotTarget, pressed } = report;
+  if (pressed) return pressedIn(before, pressed);
   // The recorder's own ref needs no matching: it names the element in
   // every snapshot of the page that lists it.
   if (snapshotTarget)

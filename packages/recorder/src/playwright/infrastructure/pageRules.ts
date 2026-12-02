@@ -5,13 +5,15 @@
 // (docs/testing.md#code-a-real-browser-runs). Each uses nothing from outside
 // itself but the rules and helpers sent with it.
 
+import type { PressedElement } from "../../timeline/domain";
+
 export type Modifier = "Alt" | "Control" | "Meta" | "Shift";
 
 /** Which click a document told of an event is: the document, and the
  * click's number there (`seq` of `HeldByPage`). */
 export type HeldClick = { readonly document: string; readonly seq: number };
 
-export type { HeldByPage } from "./pageValues";
+export type { HeldByPage, PressByPage } from "./pageValues";
 
 // The rules the gate decides by. They need no page: Node tests them, and
 // `withRules` sends them into the page with the gate. Each uses nothing
@@ -353,9 +355,17 @@ export function gateStartsOn(
 
 /** What the gate does with a mouse event: leaves it alone, ends a pick,
  * lets the click it sends on through, only notes whether a button is held,
- * or handles a double click or a click. */
+ * notes a press of the left button or what ends one, or handles a double
+ * click or a click. */
 export type MouseRoute =
-  "ignore" | "endPicking" | "passOn" | "noteOnly" | "doubleClick" | "click";
+  | "ignore"
+  | "endPicking"
+  | "passOn"
+  | "noteOnly"
+  | "press"
+  | "release"
+  | "doubleClick"
+  | "click";
 
 /**
  * The route of a mouse event. While Playwright's recorder picks an element,
@@ -387,9 +397,175 @@ export function mouseRoute(
   if (event.type === "dblclick") return "doubleClick";
   // A right-click is held by its context menu event, a middle click by its
   // auxclick.
-  return ["click", "contextmenu", "auxclick"].includes(event.type)
-    ? "click"
+  if (["click", "contextmenu", "auxclick"].includes(event.type)) return "click";
+  // A press the page acts on can end with no click (#1529): its release
+  // says whether one came of it, and so does a press the browser cancels,
+  // as when a drag starts.
+  if (event.type === "pointerdown" && event.button === 0) return "press";
+  // A page that cancels the pointerdown gets no mouseup: its pointerup ends
+  // the press. Another button's would end the left one's early.
+  if (event.type === "pointerup" && event.button === 0) return "release";
+  return ["mouseup", "pointercancel"].includes(event.type)
+    ? "release"
     : "noteOnly";
+}
+
+/** What the gate reads off an element to name it (`elementName`). The text
+ * is read only for a role that takes its name from its content, since the
+ * text of a large element is the whole page's. */
+export type ElementFacts = {
+  /** Its local name, as "button". */
+  readonly tag: string;
+  /** Its role attribute. */
+  readonly role: string | null;
+  /** An input's type; empty for another element. */
+  readonly type: string;
+  /** It has an href. */
+  readonly href: boolean;
+  /** The text of the elements its aria-labelledby names, joined. */
+  readonly labelledBy: string | null;
+  readonly ariaLabel: string | null;
+  readonly title: string | null;
+  readonly alt: string | null;
+  /** An input's value. */
+  readonly value: string | null;
+  readonly text: () => string;
+};
+
+/** The roles a page's markup implies, as Playwright's snapshot names them,
+ * for the elements a person presses most; others are named by their role
+ * attribute only. */
+export function impliedRole(facts: ElementFacts): string | null {
+  const { tag, type } = facts;
+  if (tag === "a" || tag === "area") return facts.href ? "link" : null;
+  if (tag === "input") {
+    if (["button", "submit", "reset", "image"].includes(type)) return "button";
+    if (["checkbox", "radio"].includes(type)) return type;
+    return type === "range" ? "slider" : "textbox";
+  }
+  if (/^h[1-6]$/.test(tag)) return "heading";
+  const roles: Record<string, string> = {
+    button: "button",
+    select: "combobox",
+    option: "option",
+    textarea: "textbox",
+    li: "listitem",
+    ul: "list",
+    ol: "list",
+    img: "img",
+    summary: "button",
+  };
+  return roles[tag] ?? null;
+}
+
+/** Whether a role's accessible name is its content's text when nothing
+ * labels it (WAI-ARIA, "name from content"). */
+export function namedByContent(role: string): boolean {
+  return [
+    "button",
+    "cell",
+    "checkbox",
+    "columnheader",
+    "gridcell",
+    "heading",
+    "link",
+    "menuitem",
+    "menuitemcheckbox",
+    "menuitemradio",
+    "option",
+    "radio",
+    "row",
+    "rowheader",
+    "switch",
+    "tab",
+    "tooltip",
+    "treeitem",
+  ].includes(role);
+}
+
+/**
+ * An element's role and name, as the gate names a pressed element; null for
+ * one with neither, which nothing in a read could be told by. It follows the
+ * accessible name's order for the common cases: a label first, then the
+ * content's text for a role named by it, an input button's value, an
+ * image's alternative text, and the title last.
+ */
+export function elementName(facts: ElementFacts): PressedElement | null {
+  const role = roleOf(facts);
+  const name = labelOf(facts) ?? ownNameOf(facts, role) ?? facts.title ?? "";
+  const named = name.replace(/\s+/g, " ").trim();
+  return role === null && named === "" ? null : { role, name: named };
+}
+
+/** The first of an element's roles, or the one its markup implies. */
+export function roleOf(facts: ElementFacts): string | null {
+  // Stryker disable next-line Regex: the roles are trimmed, so splitting at each space or at each run of them gives the same first one
+  const spaces = /\s+/;
+  return facts.role?.trim().split(spaces)[0] || impliedRole(facts);
+}
+
+/** What labels an element: aria-labelledby comes before aria-label, and
+ * one that names no text names nothing (the accessible name's computation,
+ * steps 2B and 2C). */
+export function labelOf(facts: ElementFacts): string | null {
+  return facts.labelledBy?.trim() || facts.ariaLabel?.trim() || null;
+}
+
+/** An element's name from itself when nothing labels it: an input button's
+ * value, the content's text for a role named by it, an image's alternative
+ * text. */
+export function ownNameOf(
+  facts: ElementFacts,
+  role: string | null
+): string | null {
+  // A submit or reset button with no value has the label the browser
+  // gives it, as Chromium and Playwright's snapshot name it. Kept inside:
+  // the gate gets this function as text, with nothing from around it.
+  if (facts.tag === "input" && role === "button")
+    return (
+      facts.value ||
+      ({ submit: "Submit", reset: "Reset" } as Record<string, string>)[
+        facts.type
+      ] ||
+      null
+    );
+  if (
+    // Stryker disable next-line ConditionalExpression: namedByContent says no of a missing role too; the check is for the type
+    role !== null &&
+    namedByContent(role)
+  )
+    return facts.text();
+  return facts.tag === "img" ? facts.alt : null;
+}
+
+/** The pressed element and each element above it up to the body, named,
+ * nearest first; those that cannot be named are left out. `up` names the
+ * element above, `factsOf` what is read off one. */
+export function pressedElements<N>(
+  from: N | null,
+  up: (node: N) => N | null,
+  factsOf: (node: N) => ElementFacts
+): PressedElement[] {
+  const named: PressedElement[] = [];
+  for (let node = from; node !== null; node = up(node)) {
+    const facts = factsOf(node);
+    if (facts.tag === "body" || facts.tag === "html") break;
+    const element = elementName(facts);
+    if (element) named.push(element);
+  }
+  return named;
+}
+
+/** The modifiers held with an input as the number Playwright's click
+ * reports give: Alt 1, Control 2, Meta 4 and Shift 8, added up. */
+export function modifierMask(modifiers: readonly Modifier[]): number {
+  const bits: Record<Modifier, number> = {
+    Alt: 1,
+    Control: 2,
+    Meta: 4,
+    Shift: 8,
+  };
+  return modifiers.reduce((mask, modifier) => mask + bits[modifier], 0);
 }
 
 /** What the gate does with a key event: leaves it alone, takes its release,
@@ -510,6 +686,7 @@ export type GateRules = {
   readonly clickUntouched: typeof clickUntouched;
   readonly innermost: typeof innermost;
   readonly modifiersOf: typeof modifiersOf;
+  readonly pressedElements: typeof pressedElements;
   readonly replayed: typeof replayed;
   readonly replayedEffect: typeof replayedEffect;
   readonly arrivingEvent: typeof arrivingEvent;

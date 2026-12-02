@@ -15,6 +15,7 @@ import { LeavingPage } from "./pom/LeavingPage";
 import { LoginPage } from "./pom/LoginPage";
 import { NestedPage } from "./pom/NestedPage";
 import { OutsideClickPage } from "./pom/OutsideClickPage";
+import { PressActsPage } from "./pom/PressActsPage";
 import { PressOpensPage } from "./pom/PressOpensPage";
 import { SettlingPage } from "./pom/SettlingPage";
 import { ShopPage } from "./pom/ShopPage";
@@ -37,6 +38,7 @@ export default [
   LoginPage,
   NestedPage,
   OutsideClickPage,
+  PressActsPage,
   PressOpensPage,
   SettlingPage,
   ShopPage,
