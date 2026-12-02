@@ -1529,12 +1529,13 @@ it.runIf(!attaching)(
     const running = await projectChromium.launch({ headless: true });
     ends.push(() => running.close());
     /** A page whose scripts run the other way round from the adapter's:
-     * the starts first, then the gate. How many clicks it held. */
+     * the starts first, then the gate. How many clicks it held: the gate
+     * tells of the press too, before the click. */
     const reversed = async (picking: boolean) => {
       const page = await running.newPage();
       const held = { count: 0 };
-      await page.exposeBinding("held", () => {
-        held.count += 1;
+      await page.exposeBinding("held", (_source, told: { kind: string }) => {
+        if (told.kind === "click") held.count += 1;
       });
       const run = (fn: { toString(): string }, arg: unknown) =>
         page.addInitScript({
@@ -3014,4 +3015,129 @@ it("records a click on a page after Stop and Continue while another tab's calls 
   await stopAndContinue(browser, async () => {});
 
   await recordClick(browser, browser.page, "page_1");
+});
+
+// Issue #1529: a page that acts on the press can take the pressed element
+// away, or leave, before the release, so that the browser fires no click
+// and Playwright reports nothing. The gate tells of the press itself.
+it("tells of a press the page acted on when the page cancelled its pointerdown, which then gives no mouseup", async () => {
+  const browser = await onStockPlaywright(`
+    <ul role="listbox" aria-label="Cities" style="margin:0;padding:0;list-style:none">
+      <li id="paris" role="option" style="height:40px;width:200px">Paris</li>
+    </ul>
+    <script>
+      // Picked on the pointerdown, as some menu libraries do: cancelling it
+      // stops the mousedown and the mouseup.
+      document.getElementById("paris").addEventListener("pointerdown", (event) => {
+        event.preventDefault();
+        event.currentTarget.remove();
+      });
+    </script>`);
+  await reporting(browser);
+  await browser.ask({ kind: "holdInputs", on: true });
+  await browser.toldOf("inputsHeld");
+
+  await browser.click(browser.page.locator("#paris"));
+  const press = await browser.toldOf("inputHeld");
+  expect(press.held).toMatchObject({
+    kind: "click",
+    pressed: {
+      elements: [
+        { role: "option", name: "Paris" },
+        { role: "listbox", name: "Cities" },
+      ],
+    },
+  });
+});
+
+it("tells of a press the page acted on with no click after it, with what it pressed, also when the page left on the press; Playwright reports neither", async () => {
+  const browser = await onStockPlaywright(`
+    <ul role="listbox" aria-label="Cities" style="margin:0;padding:0;list-style:none">
+      <li id="paris" role="option" style="height:40px;width:200px">Paris</li>
+    </ul>
+    <input id="city" aria-label="City" style="height:40px" />
+    <button id="go" style="height:40px">Go</button>
+    <script>
+      // Picked on the press, as an autocomplete does: the focus stays in
+      // the field.
+      document.getElementById("paris").addEventListener("mousedown", (event) => {
+        event.preventDefault();
+        event.currentTarget.remove();
+      });
+      document.getElementById("go").addEventListener("mousedown", () => {
+        if (location.pathname === "/") location.href = "/next";
+      });
+    </script>`);
+  const held = () =>
+    browser.told.filter(
+      (signal): signal is Extract<BrowserSignal, { kind: "inputHeld" }> =>
+        signal.kind === "inputHeld"
+    );
+  await reporting(browser);
+  await browser.ask({ kind: "holdInputs", on: true });
+  await browser.toldOf("inputsHeld");
+
+  // A click is held as ever, and its press is told of no further. Once it
+  // is through, the page holds nothing: typing reaches it untouched.
+  const { page } = await browser.toldOf("pageOpened");
+  await browser.click(browser.page.locator("#city"));
+  const city = await browser.toldOf("inputHeld");
+  expect(city.held).toEqual({ kind: "click", count: 1 });
+  await browser.ask({ kind: "passOn", input: city.input });
+  await browser.toldOf("inputPassedOn", ({ input }) => input === city.input);
+  await browser.ask({ kind: "letInputsThrough", page, upTo: city.input });
+
+  // The option goes on the press: the release reaches the page, no click.
+  await browser.click(browser.page.locator("#paris"));
+  await expect.poll(() => held().length).toBe(2);
+  expect(held()[1]!.held).toEqual({
+    kind: "click",
+    count: 1,
+    reachedAt: expect.any(Number),
+    pressed: {
+      elements: [
+        { role: "option", name: "Paris" },
+        { role: "listbox", name: "Cities" },
+      ],
+      modifiers: 0,
+    },
+  });
+  // What follows it is held, as after a click that reached the page
+  // untouched: a key typed into the field now is no change of the press's.
+  expect(await browser.page.evaluate("document.activeElement.id")).toBe("city");
+  await browser.page.keyboard.press("a");
+  await expect.poll(() => held().length).toBe(3);
+  expect(held()[2]!.held).toEqual({ kind: "typing" });
+  await browser.ask({ kind: "passOn", input: held()[2]!.input });
+  await browser.toldOf(
+    "inputPassedOn",
+    ({ input }) => input === held()[2]!.input
+  );
+
+  // The page leaves on the press, and the release reaches the next page:
+  // the press is told of before the page is told to be there.
+  const go = await browser.page.locator("#go").boundingBox();
+  await browser.page.mouse.move(go!.x + 10, go!.y + 10);
+  await browser.page.mouse.down();
+  await browser.page.waitForURL(/\/next$/);
+  await browser.page.mouse.up();
+  const arrived = await browser.toldOf("pageNavigated", ({ url }) =>
+    url.endsWith("/next")
+  );
+  const left = held()[3]!;
+  expect(left.held).toMatchObject({
+    pressed: { elements: [{ role: "button", name: "Go" }] },
+  });
+  expect(browser.told.indexOf(left)).toBeLessThan(
+    browser.told.indexOf(arrived)
+  );
+
+  // Playwright reports the click and the typing alone.
+  await new Promise((resolve) => setTimeout(resolve, 1_000));
+  expect(held()).toHaveLength(4);
+  expect(
+    browser.told.flatMap((signal) =>
+      signal.kind === "interactionReported" ? [signal.report.type] : []
+    )
+  ).toEqual(["click", "fill"]);
 });

@@ -237,6 +237,9 @@ async function installPlaywrightWithUnreadablePage(
 const emitter = (target) => {
   const listeners = {};
   target.on = (event, listener) => void (listeners[event] ??= []).push(listener);
+  target.off = (event, listener) => {
+    listeners[event] = (listeners[event] ?? []).filter((one) => one !== listener);
+  };
   target.emit = (event, value) => (listeners[event] ?? []).forEach((listener) => listener(value));
   return target;
 };

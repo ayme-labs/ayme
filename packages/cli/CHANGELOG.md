@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.4](https://github.com/ayme-labs/ayme/compare/cli-v0.3.3...cli-v0.3.4) (2026-12-02)
+
+
+### Miscellaneous Chores
+
+* **cli:** Synchronize ayme versions
+
 ## [0.3.3](https://github.com/ayme-labs/ayme/compare/cli-v0.3.2...cli-v0.3.3) (2026-11-28)
 
 

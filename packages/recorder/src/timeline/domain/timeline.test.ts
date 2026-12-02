@@ -166,6 +166,19 @@ describe("the timeline", () => {
       expected: [1, 2],
     },
     {
+      // As the lifecycle reports a press no click followed: no selector,
+      // target or gesture of Playwright's.
+      label: "a press no click followed after it",
+      second: {
+        values: { clickCount: 1, button: "left" },
+        heldClick: undefined,
+        selector: null,
+        target: null,
+        pressed: [{ role: "button", name: "Save" }],
+      },
+      expected: [1, 1],
+    },
+    {
       label: "a pause between the clicks",
       second: {},
       resumes: true,
