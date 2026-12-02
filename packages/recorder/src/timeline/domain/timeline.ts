@@ -15,6 +15,7 @@ import type { EntryId, RecordedVisit, RecorderWarning } from "../../contract";
 import { focusOnly, foundRows, type FoundRow } from "./changeRows";
 import {
   labelNear,
+  roleWords,
   selectorWords,
   wordsOf,
   type NamedElement,
@@ -193,15 +194,24 @@ const namedTarget = (tree: StructuralTree, ref: AriaRef | undefined) => {
   return node ? labelNear(tree, node) : null;
 };
 
-/** An entry's target in words: its label, or else its selector's words. */
+/** An entry's target in words: its label, or else its selector's words,
+ * or else, for a press no click followed, the words of the nearest pressed
+ * element the page gave a role. */
 function targetWords(
   named: NamedElement | null,
   report: InteractionReport
 ): { targetElement?: string } {
   const words = named
     ? wordsOf(named)
-    : selectorWords(report.selector, report.locator);
+    : (selectorWords(report.selector, report.locator) ??
+      pressedWords(report.pressed));
   return words ? { targetElement: words } : {};
+}
+
+function pressedWords(pressed: InteractionReport["pressed"] = []) {
+  for (const { role, name } of pressed)
+    if (role !== null) return roleWords(role, name);
+  return undefined;
 }
 
 /** The rows of a Change Tree as an entry tells them, and their elements. */

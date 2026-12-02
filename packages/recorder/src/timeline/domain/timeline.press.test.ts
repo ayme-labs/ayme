@@ -239,6 +239,18 @@ describe("a press no click followed", () => {
     expect(step?.changes).toBeNull();
   });
 
+  it("is named by the role and name the page gave the pressed element when the read before it no longer lists it or anything above it", async () => {
+    const timeline = await pressed({
+      before: picked,
+      after: picked,
+      readBeforeThePress: false,
+    });
+
+    const [step] = interactionsOf(timeline);
+    expect(step?.interaction.targetRef).toBeNull();
+    expect(step?.targetElement).toBe('option "Paris"');
+  });
+
   it("leaves what changed from the read before it to the read after it to a change of the page's own, as a sync that ended then", async () => {
     const timeline = await pressed({
       before: listOpen,
