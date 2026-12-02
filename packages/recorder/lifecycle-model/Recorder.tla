@@ -782,10 +782,13 @@ KnownFromReport(s, e, i, pc) ==
 \* auxclick. Playwright reports a left or a middle click on a checkbox as a
 \* check, which names no button.
 StrayButtons == {"leftStray", "leftStrayBehind"}
-ClickKind(b) == CASE b \in {"left", "leftNotUnderPointer"} \cup StrayButtons -> "click" [] b = "right" -> "rclick"
+ClickKind(b) == CASE b \in {"left", "leftNotUnderPointer"} -> "click" [] b = "right" -> "rclick"
                   [] b = "middle" -> "mclick" [] b = "leftOnCheckbox" -> "lbox"
                   [] OTHER -> "mbox"
 ClickKinds == {"click", "rclick", "mclick", "lbox", "mbox"}
+\* A left click's report, which Playwright holds back: of a click, and of a
+\* click released on another element than its press ("stray", StrayClick).
+LeftClicks == {"click", "stray"}
 HeldButton(j) == CASE kind[j] = "rclick" -> "right" [] kind[j] \in {"mclick", "mbox"} -> "middle"
                    [] OTHER -> "left"
 ReportIsCheck(j) == kind[j] \in {"lbox", "mbox"}
@@ -1121,7 +1124,7 @@ PageGone ==
 \* 1.64 RecorderSignalProcessor.addAction flushes the pending click): it is
 \* quick from then on.
 Flushed(k) ==
-  ev[k] = "flying" /\ kind[k] = "click"
+  ev[k] = "flying" /\ kind[k] \in LeftClicks
   /\ \/ \E j \in Inputs : ord[j] > ord[k] /\ ev[j] \in {"flying", "in", "lost"}
      \/ \E j \in Inputs : revOrd[j] > ord[k]
 \* With StartBlank, the recorder is handed out once Record is answered: Record
@@ -1137,7 +1140,7 @@ PersonMayAct ==
           ELSE Head(modeQ) = "off" /\ \E k \in Inputs : ev[k] = "flying"
        \* Playwright holds back only a left click's report: an assertion's,
        \* typing's, a right-click's and a middle click's come at once
-       /\ \A k \in Inputs : ~(ev[k] = "flying" /\ (at[k] = "picked" \/ kind[k] # "click"))
+       /\ \A k \in Inputs : ~(ev[k] = "flying" /\ (at[k] = "picked" \/ kind[k] \notin LeftClicks))
        /\ (LateRevisions \/ \A k \in Inputs : ~revFly[k])
        /\ (SlowFlush \/ \A k \in Inputs : ~Flushed(k))
        \* the page stops leaving clicks to picking right after Playwright does
@@ -1430,7 +1433,12 @@ ClickUntouched(i) ==
 \* swallowed (PR strayClickUntouched): sent on later, it would reach the
 \* element under the pointer, and it would overtake that input. Playwright's
 \* report of it, if any, is of no input: the adapter drops it (SB
-\* clickReported, `stray`), so it never reaches the engine. The engine keeps
+\* clickReported, `stray`), so it never reaches the engine (ReportArrives).
+\* A listener of the page can stop the click before Playwright's recorder
+\* sees it, and Playwright then reports nothing of it (G tellIfUnreported,
+\* SB strayUnreported); a report Playwright replaced with its report is
+\* the click's before it (SB reportedClick): either way none of its own
+\* comes. The engine keeps
 \* the press among the inputs with its report at once, from what the page
 \* named of it (L inputHeld, pressReport), never passes it on (L reachedAt),
 \* and starts it as a click that reached its page untouched (L startNext).
@@ -1442,12 +1450,14 @@ StrayClick(i) ==
   /\ mode # "pick"
   /\ \/ "leftStray" \in Buttons /\ WaitingPg = 0
      \/ "leftStrayBehind" \in Buttons /\ WaitingPg > 0
-  /\ kind' = [kind EXCEPT ![i] = "click"]
+  /\ kind' = [kind EXCEPT ![i] = "stray"]
   /\ made' = [made EXCEPT ![i] = MadeNow]
   /\ evStamp' = [evStamp EXCEPT ![i] = clock]   \* when its press reached the page
   /\ at' = [at EXCEPT ![i] = "page"]
   /\ hits' = [hits EXCEPT ![i] = IF WaitingPg = 0 THEN 1 ELSE 0]
-  /\ ev' = [ev EXCEPT ![i] = "none"]
+  \* a swallowed click reaches neither the page nor Playwright
+  /\ \E r \in IF WaitingPg = 0 /\ mode # "none" THEN {"flying", "none"} ELSE {"none"} :
+       ev' = [ev EXCEPT ![i] = r]
   /\ ord' = [ord EXCEPT ![i] = seen] /\ seen' = seen + 1
   \* L inputHeld: the press moved the page already (PageGate.moved)
   /\ Commit(OnInputHeldWith([Eng EXCEPT !.holdPg = TRUE, !.unt[i] = "yes", !.pgMoved = TRUE],
@@ -1671,10 +1681,12 @@ InOrder(o) ==
   /\ \A k \in Inputs : ev[k] = "flying" => ord[k] >= o
   /\ \A k \in Inputs : revFly[k] => revOrd[k] >= o
 
+\* The report of a click released on another element than its press is
+\* dropped before the engine hears of it (SB clickReported, `stray`).
 ReportArrives(i) ==
   /\ Alive /\ ev[i] = "flying" /\ InOrder(ord[i])
   /\ ev' = [ev EXCEPT ![i] = "in"]
-  /\ Commit(IF ~During(Eng) THEN Eng
+  /\ Commit(IF ~During(Eng) \/ kind[i] = "stray" THEN Eng
             ELSE LET s == [Eng EXCEPT !.pgReported = TRUE, !.pgLastFill = 0] IN
                  Proceed((CASE at[i] = "picked" -> Asserted(s, AssertId(i), i)
                             [] kind[i] \in ClickKinds -> ReportOfHeld(s, i)
