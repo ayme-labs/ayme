@@ -1241,7 +1241,15 @@ async function openPage(
         const of = clickReported(reported, action);
         // Its press is recorded in its place.
         if (of?.stray) return;
-        const { report, fromSelector } = reportFrom(reported, action, of);
+        // A report that replaced the one of the click it is of has the
+        // other click's count (`reportedClick`).
+        const { report, fromSelector } = reportFrom(
+          reported,
+          of && action.name === "click" && action.clickCount !== of.count
+            ? { ...action, clickCount: of.count }
+            : action,
+          of
+        );
         inReportOrder(async () => {
           const told = (read: InteractionReport): BrowserSignal => ({
             kind: "interactionReported",

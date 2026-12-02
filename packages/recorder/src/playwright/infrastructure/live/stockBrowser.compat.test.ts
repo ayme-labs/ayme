@@ -3297,3 +3297,49 @@ it("takes no later click's report for the report of a click released on another 
     'internal:role=button[name="Save"i]',
   ]);
 });
+
+// Playwright holds a left click's report back for half a second, and a
+// click of the same element with a higher count takes its place: then the
+// browser numbers a press made right after a click, near it, as a second
+// click, though the browser gave its click to an element above the one
+// pressed.
+it("keeps a click's report that Playwright replaced with the report of a click released on another element right after it", async () => {
+  const browser = await onStockPlaywright(
+    STRAY.replace(
+      '<section id="text">',
+      '<section id="text" style="padding:20px">'
+    )
+  );
+  const held = () => heldOf(browser);
+  await reporting(browser);
+  await browser.ask({ kind: "holdInputs", on: true });
+  await browser.toldOf("inputsHeld");
+
+  // On the section itself, in its padding.
+  const { mouse } = browser.page;
+  const section = (await browser.page.locator("#text").boundingBox())!;
+  await mouse.click(section.x + 5, section.y + 5);
+  const click = await browser.toldOf("inputHeld");
+  await browser.ask({ kind: "passOn", input: click.input });
+  await browser.toldOf("inputPassedOn", ({ input }) => input === click.input);
+
+  // Pressed near it on the first paragraph, as the second click, and
+  // released on the second: the section gets it.
+  const one = (await browser.page.locator("#one").boundingBox())!;
+  const two = (await browser.page.locator("#two").boundingBox())!;
+  await mouse.move(one.x + 2, one.y + 2);
+  await mouse.down({ clickCount: 2 });
+  await mouse.move(two.x + 60, two.y + two.height / 2, { steps: 2 });
+  await mouse.up({ clickCount: 2 });
+  await expect.poll(() => held().length).toBe(2);
+  expect(await browser.page.evaluate("window.sectionClicks")).toBe(2);
+
+  await browser.ask({ kind: "reportInteractions", on: false });
+  await browser.toldOf("reportingInteractions", ({ on }) => !on);
+  const reports = browser.told.flatMap((signal) =>
+    signal.kind === "interactionReported" ? [signal.report] : []
+  );
+  expect(reports).toHaveLength(1);
+  expect(reports[0]!.selector).toContain("text");
+  expect(reports[0]!.values).toMatchObject({ clickCount: 1 });
+});
