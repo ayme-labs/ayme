@@ -215,7 +215,7 @@ mk Limit-UntouchedClickRead "$IN" 2 1 1 1 0   0     $F     $F   $F   $F    $T   
 # at that click's own read, and is listed with what the click changed. B2
 # left out, so that the click is the only path.
 mk Limit-UntouchedClickAfterTyping "$IN" 2 1 1 1 1 0 $F   $F   $F   $F    $T    $F      $T $F "INVARIANT F7s_MeasuredStrictly" $F $F "$UNT"
-# Progress with fairness: blocked, TLC checks it too slowly (see README).
+# Progress with fairness: L1 and L2 (README, "The model leaves out", Liveness).
 mk Progress         "SPECIFICATION LiveSpec" 1 1 1 1 0 0 $T $F $T $F $T $F $F $F "PROPERTIES L1_HeldClickIsPassedOn L2_WrapUpEnds"
 # Probes: each must break, which shows the model reaches that situation.
 mk Probes           "$IN" 2 2   1   1   1    0     $T     $F   $F   $F    $T    $F      $F $F "INVARIANTS $PROBES"

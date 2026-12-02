@@ -2,7 +2,7 @@
 # Recorder.tla, and nothing else. A line is `Config: Rule Rule ...`; a config
 # with no rule after the colon must hold every rule it checks. `run.sh` fails
 # a config whose broken rules are not exactly these, and `run-all.sh` runs the
-# configs in this order. Progress.cfg is not run (README, "Running it").
+# configs in this order.
 # gen-configs.sh says what each config is for.
 #
 # The charts: their rules hold.
@@ -83,3 +83,5 @@ Probes-Continue: P22_NeverStartsAFillFromARevision
 Probes-LateRevision: P23_NeverSetsAFinalFillsText
 Probes-Storage: P26_NeverSavesStorageWithNothingRecorded P27_NeverSavesStorageWithAPackage P28_NeverWarnsOfTheStorage P29_NeverSavesStorageAfterTheTraceFailedToStart P30_NeverSavesStorageAfterAFailedStartsTraceIsGone P31_NeverSavesStorageAfterAFailedWrite
 Probes-Untouched: P32_NeverRecordsAnUntouchedClickFromAnEarlierRead P33_NeverRecordsAnUntouchedClickFromALaterRead
+# Progress with fairness: L1 and L2 hold (README, "The model leaves out", Liveness).
+Progress:
