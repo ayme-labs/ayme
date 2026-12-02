@@ -203,9 +203,6 @@ describe("a press no click followed", () => {
     expect(await timeline.package(header)).toBeNull();
   });
 
-  // Issue #1552: a press on a button moves the focus off the page's root.
-  // The rows of a Change Tree list a changed element alone, not what
-  // changed inside it, so the root's row alone tells only of the focus.
   it("is a step when it moved the focus off the page's root and changed more inside it", async () => {
     const timeline = await pressed({
       before: lines(

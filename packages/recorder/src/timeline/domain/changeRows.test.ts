@@ -636,6 +636,41 @@ describe("the change rows of a Change Tree", () => {
     ]);
   });
 
+  it("list what changed inside an element whose only change of its own is the focus, after its row", () => {
+    const rows = changeRows(
+      changeFrom(
+        [
+          `- generic [active] [ref=e1]:`,
+          `  - status [ref=e2]`,
+          `  - button "Actions" [ref=e3]`,
+        ].join("\n"),
+        [
+          `- generic [ref=e1]:`,
+          `  - status [ref=e2]: Chose Copy`,
+          `  - button "Actions" [active] [ref=e3]`,
+        ].join("\n")
+      )
+    );
+
+    expect(rows).toEqual([
+      {
+        kind: "changed",
+        element: "element",
+        changed: [{ property: "active", from: "true" }],
+      },
+      {
+        kind: "changed",
+        element: 'status "Chose Copy"',
+        changed: [{ property: "text", to: "Chose Copy" }],
+      },
+      {
+        kind: "changed",
+        element: 'button "Actions"',
+        changed: [{ property: "active", to: "true" }],
+      },
+    ]);
+  });
+
   it("list nothing inside an element that changed itself in another way too, its cursor or not", () => {
     const rows = changeRows(
       changeFrom(

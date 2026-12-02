@@ -547,7 +547,7 @@ export class Timeline {
     if (end < 0 || !from || !to) return true;
     const change = await this.change(from, to).catch(() => null);
     if (!change) return true;
-    return changedSomething(change) && !focusOnly(change);
+    return !focusOnly(change);
   }
 
   /** An entry added under a key, measured again up to its new "after", with

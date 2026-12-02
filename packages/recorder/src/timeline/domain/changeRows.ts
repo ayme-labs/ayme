@@ -44,8 +44,8 @@ export type FoundRow = {
  * otherwise, as one that changed, by its nearest named ancestor. A changed
  * element says how each of its own properties stood before and after: the
  * tree keeps how each node stood before. One whose only change of its own
- * is the cursor, which whoever shows a recorder may leave out, has what
- * changed inside it listed after it. One that appeared or was removed says
+ * is the cursor or the focus has what changed inside it listed after it
+ * (`incidental`). One that appeared or was removed says
  * its own role and the named ancestor it went in or out of (`placeOf`),
  * even when it is named by an ancestor.
  */
@@ -95,7 +95,7 @@ export function foundRows(
       row: { kind: "changed", element: wordsOf(element), changed },
       element,
     });
-    return !cursorOnly(changed);
+    return !incidental(changed);
   };
   for (const root of change.getRootNodes()) visit(root);
   return rows;
@@ -104,9 +104,7 @@ export function foundRows(
 /**
  * Whether a Change Tree changed nothing but where the focus is: no element
  * appeared or was removed, and each that changed itself changed its `active`
- * state alone. Every element is looked at, since a changed element's row
- * stands for what changed inside it too (`foundRows`): the focus moving off
- * the page's root would hide everything else (#1552).
+ * state alone.
  */
 export function focusOnly(change: StructuralTree): boolean {
   let only = true;
@@ -146,8 +144,15 @@ function inside(node: StructuralNode, kind: string): Part[] {
   return parts;
 }
 
-const cursorOnly = (changed: readonly PropertyChange[]) =>
-  changed.length > 0 && changed.every((one) => one.property === "cursor");
+/** Whether an element's own change is only its cursor, which whoever shows
+ * a recorder may leave out, or whether it holds the focus: a press or a
+ * click on a button moves the focus off the element around it, whose row
+ * alone would hide what the page did (#1529). */
+const incidental = (changed: readonly PropertyChange[]) =>
+  changed.length > 0 &&
+  changed.every(
+    (one) => one.property === "cursor" || one.property === "active"
+  );
 
 /** An element's own role, and its nearest ancestor that has a name on the
  * page it is labelled on, by its ref and that name: whoever shows a
