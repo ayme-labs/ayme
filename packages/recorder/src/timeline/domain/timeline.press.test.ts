@@ -120,7 +120,7 @@ describe("a press no click followed", () => {
     });
     expect(step?.interaction).not.toHaveProperty("targetSelector");
     expect(step?.targetElement).toBe('option "Paris"');
-    expect(step?.changes).not.toBeNull();
+    expect(step?.changes?.length).toBeGreaterThan(0);
   });
 
   it("is written in the package as a click with no selector, marked pressOnly", async () => {
