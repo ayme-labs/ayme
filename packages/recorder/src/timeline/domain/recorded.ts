@@ -40,6 +40,8 @@ export type PageSnapshot = {
 export type PressedElement = {
   readonly role: string | null;
   readonly name: string;
+  /** A paragraph's own text: it has no name to tell it by. */
+  readonly text?: string;
 };
 
 /** What Playwright reported about one Interaction. */

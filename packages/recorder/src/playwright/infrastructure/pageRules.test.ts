@@ -751,6 +751,15 @@ describe("how the gate names a pressed element", () => {
     ).toEqual({ role: "list", name: "Cities" });
   });
 
+  it("names a paragraph by its role and carries its own text, with its spaces as a read has them, since it has no name to tell it by", () => {
+    expect(
+      elementName(facts({ tag: "p", text: () => " The quick\n brown fox. " }))
+    ).toEqual({ role: "paragraph", name: "", text: "The quick brown fox." });
+    expect(
+      elementName(facts({ tag: "div", role: "paragraph", text: () => "Hi" }))
+    ).toEqual({ role: "paragraph", name: "", text: "Hi" });
+  });
+
   it("names nothing that has neither a role nor a name, as a link with no address", () => {
     const unread = () => {
       throw new Error("The text was read.");

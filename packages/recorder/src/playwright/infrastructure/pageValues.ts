@@ -22,7 +22,11 @@ const HeldClickSchema = z.readonly(
 
 /** An element as the gate names a pressed one (`elementName`). */
 const PressedElementSchema = z.readonly(
-  z.object({ role: z.nullable(z.string()), name: z.string() })
+  z.object({
+    role: z.nullable(z.string()),
+    name: z.string(),
+    text: z.optional(z.string()),
+  })
 );
 
 const HeldByPageSchema = z.union([
