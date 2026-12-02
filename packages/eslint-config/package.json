@@ -6,6 +6,7 @@
   "exports": {
     "./base": "./base.js",
     "./horizontal-boundaries": "./horizontal-boundaries.js",
+    "./react": "./react.js",
     "./testing-entries": "./testing-entries.js"
   },
   "scripts": {
@@ -15,6 +16,7 @@
     "@eslint/js": "^10.0.1",
     "eslint-import-resolver-typescript": "^4.4.5",
     "eslint-plugin-boundaries": "^7.2.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
     "typescript-eslint": "^8.68.0"
   },
   "peerDependencies": {

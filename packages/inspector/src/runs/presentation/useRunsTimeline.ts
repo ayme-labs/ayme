@@ -43,7 +43,7 @@ export function useRunsTimeline(
     );
     row?.scrollIntoView({ block: "nearest" });
     onFocusShown?.();
-  }, [focus]);
+  }, [focus, onFocusShown]);
 
   useEffect(() => {
     if (!flashing) return;

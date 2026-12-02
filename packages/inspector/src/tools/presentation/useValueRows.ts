@@ -52,7 +52,7 @@ export function useValueRows({
   const given = JSON.stringify(rowsOf(value, valueTypes).length ? value : {});
   useEffect(() => {
     if (given !== made) setRows(rowsOf(value, valueTypes));
-    // Only a change of the given map, not of the rows, resets them.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- rows as typed, half-filled ones included, must survive until the given map itself changes.
   }, [given]);
 
   const valid = read.problems.every((problem) => problem === undefined);
