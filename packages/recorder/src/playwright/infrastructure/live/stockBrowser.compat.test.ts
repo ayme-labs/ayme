@@ -1522,12 +1522,13 @@ it.runIf(!attaching)(
     const running = await projectChromium.launch({ headless: true });
     ends.push(() => running.close());
     /** A page whose scripts run the other way round from the adapter's:
-     * the starts first, then the gate. How many clicks it held. */
+     * the starts first, then the gate. How many clicks it held: the gate
+     * tells of the press too, before the click. */
     const reversed = async (picking: boolean) => {
       const page = await running.newPage();
       const held = { count: 0 };
-      await page.exposeBinding("held", () => {
-        held.count += 1;
+      await page.exposeBinding("held", (_source, told: { kind: string }) => {
+        if (told.kind === "click") held.count += 1;
       });
       const run = (fn: { toString(): string }, arg: unknown) =>
         page.addInitScript({
