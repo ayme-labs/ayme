@@ -120,13 +120,11 @@ async function onStockPlaywright(
   {
     startRecording = false,
     storage,
-    beforeResentPress,
   }: {
     startRecording?: boolean;
     storage?: (
       url: string
     ) => Promise<{ loadStorage?: string; saveStorage?: string }>;
-    beforeResentPress?: () => Promise<void>;
   } = {}
 ): Promise<Harness> {
   const server = createServer((_, response) => {
@@ -161,7 +159,6 @@ async function onStockPlaywright(
       ? stockBrowser({
           projectDir,
           cdpEndpoint: `http://127.0.0.1:${debugPort}`,
-          ...(beforeResentPress ? { beforeResentPress } : {}),
         })
       : stockBrowser({
           projectDir,
@@ -169,7 +166,6 @@ async function onStockPlaywright(
           headless: true,
           debugPort,
           ...(startRecording ? { startRecording } : {}),
-          ...(beforeResentPress ? { beforeResentPress } : {}),
           ...storageFiles,
         })
   );
@@ -3134,7 +3130,6 @@ it("tells of a press the page acted on with no click after it, with what it pres
 // would end the person's press: the page would get one click, no second
 // and no double click.
 it("sends a held click's press on only once the person holds no button down: a second press that comes while the click is on its way makes a double click, as without the gate", async () => {
-  let secondPress = async () => {};
   const browser = await onStockPlaywright(
     `<button id="open">Open</button>
     <script>
@@ -3143,8 +3138,7 @@ it("sends a held click's press on only once the person holds no button down: a s
         document.getElementById("open").addEventListener(type, (event) => {
           seen.push(type + " " + event.detail);
         });
-    </script>`,
-    { beforeResentPress: () => secondPress() }
+    </script>`
   );
   const held = () =>
     browser.told.filter(
@@ -3161,15 +3155,32 @@ it("sends a held click's press on only once the person holds no button down: a s
   await mouse.down();
   await mouse.up();
   const first = await browser.toldOf("inputHeld");
-  // As on a loaded runner: the second press comes once the first click is
-  // on its way and before its press is sent, and ends 40 ms later, as the
-  // recorder fixture's double click does.
-  secondPress = async () => {
-    secondPress = async () => {};
-    await mouse.down({ clickCount: 2 });
-    setTimeout(() => void mouse.up({ clickCount: 2 }), 40);
+  // As on a loaded runner: the second press comes once the gate has opened
+  // for the first click, before its press is sent, and ends 40 ms later, as
+  // the recorder fixture's double click does. The page holds the gate's
+  // answer back until the test has pressed.
+  type Paused = {
+    __aymeRecorderGate: { open: (...args: unknown[]) => Promise<boolean> };
+    resume?: () => void;
   };
+  await browser.page.evaluate(() => {
+    const page = window as unknown as Paused;
+    const gate = page.__aymeRecorderGate;
+    const open = gate.open;
+    gate.open = async (...args) => {
+      const answer = await open(...args);
+      gate.open = open;
+      await new Promise<void>((resolve) => (page.resume = resolve));
+      return answer;
+    };
+  });
   await browser.ask({ kind: "passOn", input: first.input });
+  await expect
+    .poll(() => browser.page.evaluate(() => "resume" in window))
+    .toBe(true);
+  await mouse.down({ clickCount: 2 });
+  setTimeout(() => void mouse.up({ clickCount: 2 }), 40);
+  await browser.page.evaluate(() => (window as unknown as Paused).resume!());
   await browser.toldOf("inputPassedOn", ({ input }) => input === first.input);
 
   // The second click is held, as any click is, and sent on after it.
