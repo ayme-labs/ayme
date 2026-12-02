@@ -246,12 +246,12 @@ $PROPS" $F $F "$PRESSUNT"
 # Known limit: a press is never held, so it reaches the page ahead of a
 # click the page still holds (owner's decision, #1529).
 mk Limit-PressOvertakesHeldClick "$IN" 2 1 1 1 0 0  $F     $F   $F   $F    $T    $F      $F $F "INVARIANT X1_NothingOvertakesAHeldClick" $F $F "$PRESS"
-# Known limits (owner's decision): a press with no read of its page from
-# before it; a press that only moved the focus, recorded as the page goes
+# Known limits (owner's decision): a press released once Playwright has
+# started picking; a press that only moved the focus, recorded as the page goes
 # elsewhere before its "after"; a press after Stop released once the pages
 # no longer hold inputs; and a press whose click comes once they no longer
 # hold clicks, told as the page leaves its document.
-mk Limit-PressWithoutARead "$IN" 2 2 1 1 0 0        $F     $F   $F   $F    $T    $F      $F $F "INVARIANT X14_PressActedIsOneStep" $F $F "$PRESS"
+mk Limit-PressReleasedWhilePicking "$IN" 2 2 1 1 0 0 $F     $F   $F   $F    $T    $F      $F $F "INVARIANT X14_PressActedIsOneStep" $F $F "$PRESS"
 mk Limit-FocusOnlyPressAtANavigation "$IN" 2 2 1 1 0 0 $F  $F   $F   $F    $T    $F      $F $F "INVARIANT X17_FocusOnlyPressIsNoStep" $F $F "$PRESS"
 mk Limit-PressAfterStop "$IN" 2 1 1 1 0 0           $F     $F   $F   $F    $T    $F      $F $F "INVARIANT X15_EndsKeepAPendingPress" $F $F "$PRESS"
 mk Limit-PressAndItsClick "$IN" 2 2 1 1 0 0         $F     $F   $F   $F    $T    $F      $F $F "INVARIANT X16_PressWithAClickIsNoSecondStep" $F $F "$PRESS"
