@@ -1,6 +1,6 @@
 {
   "name": "@ayme-dev/recorder-window",
-  "version": "0.0.0",
+  "version": "0.3.4",
   "private": true,
   "description": "The ayme Recorder's window and in-page toolbar",
   "license": "MIT",

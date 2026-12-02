@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.4](https://github.com/ayme-labs/ayme/compare/inspector-v0.3.3...inspector-v0.3.4) (2026-12-02)
+
+
+### Bug Fixes
+
+* **inspector:** stop rewriting tab storage on every render, and look up present paths in a set ([#1564](https://github.com/ayme-labs/ayme/issues/1564)) ([ce015a5](https://github.com/ayme-labs/ayme/commit/ce015a5bb66816471594a4aa4cefe1171765dcb1))
+
 ## [0.3.3](https://github.com/ayme-labs/ayme/compare/inspector-v0.3.2...inspector-v0.3.3) (2026-11-28)
 
 

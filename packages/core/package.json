@@ -1,6 +1,6 @@
 {
   "name": "@ayme-dev/core",
-  "version": "0.0.0",
+  "version": "0.3.4",
   "private": true,
   "type": "module",
   "exports": {
