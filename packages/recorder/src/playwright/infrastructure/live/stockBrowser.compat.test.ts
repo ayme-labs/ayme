@@ -2425,8 +2425,8 @@ it("lets a click the browser gave to an element above the one pressed, as when a
   const pick = heldSoFar()[4]!;
   await browser.ask({ kind: "passOn", input: pick.input });
   await browser.toldOf("inputPassedOn", ({ input }) => input === pick.input);
-  await expect.poll(() => reports().length, { timeout: 10_000 }).toBe(3);
-  await new Promise((resolve) => setTimeout(resolve, 1_000));
+  await browser.ask({ kind: "reportInteractions", on: false });
+  await browser.toldOf("reportingInteractions", ({ on }) => !on);
   expect(reports().map(({ report }) => namedLine(report))).toEqual([
     expect.stringContaining('button "Other"'),
     expect.stringContaining("Porto"),
@@ -2435,8 +2435,6 @@ it("lets a click the browser gave to an element above the one pressed, as when a
   expect(await clicks()).toEqual(["other", "porto", "picker", "faro"]);
 });
 
-/** A page with a button, and a frame whose select opens its list on the
- * press, under the pointer. */
 const PICKER_IN_FRAME = `
     <button>Top</button>
     <iframe id="picker" title="Picker" style="width:300px;height:160px"></iframe>
@@ -3212,8 +3210,9 @@ it("tells of a press released on another element than it was made on as a press 
   // The section's own listener heard its click.
   expect(await browser.page.evaluate("window.sectionClicks")).toBe(1);
 
-  // Playwright holds a click's report back for half a second: neither comes.
-  await new Promise((resolve) => setTimeout(resolve, 1_000));
+  // Switched off once every report it held back is in: neither comes.
+  await browser.ask({ kind: "reportInteractions", on: false });
+  await browser.toldOf("reportingInteractions", ({ on }) => !on);
   expect(held()).toHaveLength(3);
   expect(
     browser.told.flatMap((signal) =>
@@ -3245,7 +3244,8 @@ it("swallows the click of a press released on another element while a click it h
 
   await browser.ask({ kind: "passOn", input: save.input });
   await browser.toldOf("inputPassedOn", ({ input }) => input === save.input);
-  await new Promise((resolve) => setTimeout(resolve, 1_000));
+  await browser.ask({ kind: "reportInteractions", on: false });
+  await browser.toldOf("reportingInteractions", ({ on }) => !on);
   expect(await browser.page.evaluate("window.sectionClicks")).toBe(0);
   expect(
     browser.told.flatMap((signal) =>
