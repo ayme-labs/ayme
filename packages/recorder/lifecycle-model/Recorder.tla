@@ -97,9 +97,9 @@ CONSTANTS
               \* the state space of the configs with no press (README)
   PressOnRead,\* not a fix: a press comes only while its page has a read to
               \* start it from that was taken before it (the latest, or the
-              \* read as it arrived) and nothing of the page is under way: the
-              \* guarantee a fix would have to give, to check every other path
-              \* of a press (README, "Findings not decided yet")
+              \* read as it arrived) and nothing of the page is under way: it
+              \* leaves the known limit X14 out, to check every other path of
+              \* a press (README, "Known limits")
   ReadsOutOfOrder,\* with ReadHeardLate: while a read the page took is on its
               \* way, the next read asked may reach the engine first (SB reads
               \* side by side; L keepRead keeps the older one from being the
@@ -934,8 +934,9 @@ OnInputHeld(s, e, k) ==
 \* SB pressOnly, then L inputHeld for a press no click followed (#1529): the
 \* adapter tells of input j's press as a click that reached the page
 \* untouched when it was pressed (reachedAt), with a report of its own (L
-\* pressReport). It is held in no document: the page holds nothing more
-\* because of it (holdPg stays).
+\* pressReport). What its document holds after it is the gate's
+\* (PressReleased); one told as its document is left holds nothing in the
+\* new one (SB framenavigated: pressOnly with no seq; NavCommits).
 PressTold(s, j) ==
   LET e == PressId(j) IN
   OnInputHeld([s EXCEPT !.unt[e] = "yes", !.pgMoved = TRUE, !.prs = @ \cup {e},
@@ -1612,23 +1613,27 @@ PressActs(i) ==
   /\ Publish
 
 \* The press ends with no click (G onRelease, PR mouseRoute "release": its
-\* release, or a pointercancel): the gate tells, in the next task, that none
+\* mouseup, the left button's pointerup for a page that cancels its
+\* pointerdown, or a pointercancel): the gate tells, in the next task, that none
 \* came, and the adapter tells the engine of the press it keeps (SB
 \* pressOnly). The engine hears it in the same step, or, with
-\* SlowHeldMessage, later (PressHeard). Only while the document holds clicks
-\* and does not leave them to picking: otherwise the release is only noted,
-\* nothing is told, and the adapter keeps the press (untold) until a click
-\* comes, or its document is left (NavCommits).
+\* SlowHeldMessage, later (PressHeard). As it tells, the document holds what
+\* follows, typing included, as after a click that reached the page
+\* untouched, so that typing right after the press is no change of its (G
+\* onRelease: holding, seq; SB pressOnly(seq); 6bbae746). Only while the
+\* document holds clicks and does not leave them to picking: otherwise the
+\* release is only noted, nothing is told, and the adapter keeps the press
+\* (untold) until a click comes, or its document is left (NavCommits).
 PressReleased(i) ==
   /\ at[i] = "pressing" /\ ReleaseMayCome /\ Alive /\ page = "open"
   /\ made' = [made EXCEPT ![i].released = View]
   /\ IF (gateOn \/ holdPg) /\ ~pickPg
      THEN \/ /\ \A k \in Inputs : at[k] \notin {"holding", "pressed"}
              /\ at' = [at EXCEPT ![i] = "page"]
-             /\ Commit(PressTold(Eng, i))
+             /\ Commit(PressTold([Eng EXCEPT !.holdPg = TRUE], i))
           \/ /\ SlowHeldMessage
              /\ at' = [at EXCEPT ![i] = "pressed"]
-             /\ UNCHANGED engVars
+             /\ Commit([Eng EXCEPT !.holdPg = TRUE])
      ELSE /\ at' = [at EXCEPT ![i] = "untold"]
           /\ UNCHANGED engVars
   /\ UNCHANGED <<pageVars, kind, hits, ev, ord, evStamp, keys, revFly, revOrd, revMade, revAt,

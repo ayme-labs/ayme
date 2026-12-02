@@ -84,17 +84,17 @@ Probes-LateRevision: P23_NeverSetsAFinalFillsText
 Probes-Storage: P26_NeverSavesStorageWithNothingRecorded P27_NeverSavesStorageWithAPackage P28_NeverWarnsOfTheStorage P29_NeverSavesStorageAfterTheTraceFailedToStart P30_NeverSavesStorageAfterAFailedStartsTraceIsGone P31_NeverSavesStorageAfterAFailedWrite
 Probes-Untouched: P32_NeverRecordsAnUntouchedClickFromAnEarlierRead P33_NeverRecordsAnUntouchedClickFromALaterRead
 # A press no click followed (#1529): the rules hold with a read of its page
-# from before it (PressOnRead); a known limit, a race and the findings each
-# break their own rule (README).
+# from before it (PressOnRead); the known limits and a race each break their
+# own rule (README), and typing right after a press holds.
 Presses:
 Presses-Untouched:
 Limit-PressOvertakesHeldClick: X1_NothingOvertakesAHeldClick
 Race-PressAtAnEnd: X16_PressWithAClickIsNoSecondStep
 Probes-Presses: P34_NeverRecordsAPress P35_NeverLeavesOutAPressItWrote P36_NeverStartsAPressFromTheArrivalRead P37_NeverRecordsAPressAcrossANavigation P38_NeverEndsWhileAPageArrives
-# Findings not decided yet (README): each breaks its rule at a person's speed.
-Finding-PressWithoutARead: X14_PressActedIsOneStep
-Finding-FocusOnlyPressAtANavigation: X17_FocusOnlyPressIsNoStep
-Finding-PressAfterStop: X15_EndsKeepAPendingPress
-Finding-PressAndItsClick: X16_PressWithAClickIsNoSecondStep
+Limit-PressWithoutARead: X14_PressActedIsOneStep
+Limit-FocusOnlyPressAtANavigation: X17_FocusOnlyPressIsNoStep
+Limit-PressAfterStop: X15_EndsKeepAPendingPress
+Limit-PressAndItsClick: X16_PressWithAClickIsNoSecondStep
+Path-TypingAfterPress:
 # Progress with fairness: L1 and L2 hold (README, "The model leaves out", Liveness).
 Progress:

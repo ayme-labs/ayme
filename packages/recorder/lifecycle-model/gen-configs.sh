@@ -51,7 +51,7 @@ ARRIVES=" Rules Rules-Pages Rules-ReadsTimeOut Rules-Ends "
 # The configs in which a press comes only while its page has a read from
 # before it and nothing of the page is under way (PressOnRead): not a fix,
 # it leaves the known limit out to check every other path of a press.
-ONREAD=" Presses Presses-Untouched "
+ONREAD=" Presses Presses-Untouched Path-TypingAfterPress "
 mk() { # name "INIT/NEXT or SPECIFICATION" N MaxDoc MaxGen MaxRounds MaxKeys MaxStops Closes Surfaces TimeLimit FinishTwice Quick LateRevisions LeaveOutB2 LateTypingReport "what to check" [SlowFlush SlowPickEnd Buttons SlowHeldMessage StartBlank ActOnBlank ContinueOnBlank PageNavigates NavAfterReports TypeAfterStopOnNewPage ReadHeardLate SameFieldElsewhere AddressChanges StartFails ReadsTimeOut ReadsOutOfOrder]
   name=$1; head=$2; shift 2
   laterev=${12}; lob2=${13}; latetype=${14}; what=${15}
@@ -234,8 +234,7 @@ mk Limit-UntouchedClickAfterTyping "$IN" 2 1 1 1 1 0 $F   $F   $F   $F    $T    
 # A press of the left button no click followed (#1529), and the click that
 # comes of a press. The rules hold when a press has a read of its page from
 # before it, with nothing of the page under way (PressOnRead, not a fix);
-# without that, each config of the known limits and findings below gives its
-# own path.
+# without that, each config of the known limits below gives its own path.
 PRESS='{"left", "press"}'
 PRESSUNT='{"left", "leftNotUnderPointer", "press"}'
 mk Presses          "$IN" 2 2   1   1   0    0     $F     $F   $F   $F    $T    $F      $F $F "INVARIANTS $HOLD X4_WrapUpNeverGetsStuck X5_StopWindowIsRecorded X14_PressActedIsOneStep X15_EndsKeepAPendingPress X16_PressWithAClickIsNoSecondStep
@@ -247,15 +246,22 @@ $PROPS" $F $F "$PRESSUNT"
 # Known limit: a press is never held, so it reaches the page ahead of a
 # click the page still holds (owner's decision, #1529).
 mk Limit-PressOvertakesHeldClick "$IN" 2 1 1 1 0 0  $F     $F   $F   $F    $T    $F      $F $F "INVARIANT X1_NothingOvertakesAHeldClick" $F $F "$PRESS"
-# Findings: a press with no read of its page from before it; a press that
-# only moved the focus, recorded as the page goes elsewhere before its
-# "after"; a press after Stop released once the pages no longer hold
-# inputs; and a press whose click comes once they no longer hold clicks,
-# told as the page leaves its document.
-mk Finding-PressWithoutARead "$IN" 2 2 1 1 0 0      $F     $F   $F   $F    $T    $F      $F $F "INVARIANT X14_PressActedIsOneStep" $F $F "$PRESS"
-mk Finding-FocusOnlyPressAtANavigation "$IN" 2 2 1 1 0 0 $F $F $F  $F    $T    $F      $F $F "INVARIANT X17_FocusOnlyPressIsNoStep" $F $F "$PRESS"
-mk Finding-PressAfterStop "$IN" 2 1 1 1 0 0         $F     $F   $F   $F    $T    $F      $F $F "INVARIANT X15_EndsKeepAPendingPress" $F $F "$PRESS"
-mk Finding-PressAndItsClick "$IN" 2 2 1 1 0 0       $F     $F   $F   $F    $T    $F      $F $F "INVARIANT X16_PressWithAClickIsNoSecondStep" $F $F "$PRESS"
+# Known limits (owner's decision): a press with no read of its page from
+# before it; a press that only moved the focus, recorded as the page goes
+# elsewhere before its "after"; a press after Stop released once the pages
+# no longer hold inputs; and a press whose click comes once they no longer
+# hold clicks, told as the page leaves its document.
+mk Limit-PressWithoutARead "$IN" 2 2 1 1 0 0        $F     $F   $F   $F    $T    $F      $F $F "INVARIANT X14_PressActedIsOneStep" $F $F "$PRESS"
+mk Limit-FocusOnlyPressAtANavigation "$IN" 2 2 1 1 0 0 $F  $F   $F   $F    $T    $F      $F $F "INVARIANT X17_FocusOnlyPressIsNoStep" $F $F "$PRESS"
+mk Limit-PressAfterStop "$IN" 2 1 1 1 0 0           $F     $F   $F   $F    $T    $F      $F $F "INVARIANT X15_EndsKeepAPendingPress" $F $F "$PRESS"
+mk Limit-PressAndItsClick "$IN" 2 2 1 1 0 0         $F     $F   $F   $F    $T    $F      $F $F "INVARIANT X16_PressWithAClickIsNoSecondStep" $F $F "$PRESS"
+# Typing right after a press that only moved the focus, on one document: the
+# page holds it until the press's "after" is read, so the press is credited
+# with no change of the typing's (6bbae746). Three inputs, as the page holds
+# what follows from Record until its first input is read; with PressOnRead,
+# as a second press while the first is under way breaks X17 too (a press is
+# never held).
+mk Path-TypingAfterPress "$IN" 3 1 1 1 0 0          $F     $F   $F   $F    $T    $F      $F $F "INVARIANT X17_FocusOnlyPressIsNoStep" $F $F "$PRESS"
 # Race: Stop, Finish or Ctrl+C while the button is down, which only a
 # program or a key can give.
 mk Race-PressAtAnEnd "$IN" 1 2  1   1   0    1     $F     $F   $F   $F    $F    $F      $F $F "INVARIANT X16_PressWithAClickIsNoSecondStep" $F $F "$PRESS"

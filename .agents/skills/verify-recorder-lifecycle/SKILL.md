@@ -49,7 +49,7 @@ each function named in a comment beside the operator that models it (search
   `brokeDown` (while the storage state is saved), `saveFailed`, `ending` and `ended` (the storage
   save, with `storageNotSaved`), through `proceed`, `startNext` (with
   `reachedAt`),
-  `inputHeld` (with `startOf`, `isPress` and `pressReport`), `inputPassedOn`,
+  `inputHeld` (with `startOf`, `pressedOf` and `pressReport`), `inputPassedOn`,
   `pageSettled`, `snapshotTaken` (with `arrived` and `arrivingRead`), `arrive`,
   `askSnapshot`, `giveSnapshot`, `interactionReported`, `reportOfHeld` (with `buttonOf`,
   `reportsClickOf`, `asHeld`), `knownFromReport`,
@@ -65,7 +65,7 @@ each function named in a comment beside the operator that models it (search
   for a read that runs out of its time (`ReadsTimeOut`; `moved` on the
   page's gate), to `shown` and `offered`.
 - `packages/recorder/src/playwright/infrastructure/live/stockBrowser.ts`:
-  `passOnHeld`, `passOn`, `holdInputs`, `letInputsThrough`, `reportInteractions`,
+  `passOnHeld`, `heldInput`, `passOn`, `holdInputs`, `letInputsThrough`, `reportInteractions`,
   `pressOnly` and the `pressed` press it keeps, the `request` and
   `framenavigated` handlers (`leaving`),
   `everyReportDelivered`, `saveStorage`, `pick` (Playwright's mode first,
@@ -96,12 +96,12 @@ each function named in a comment beside the operator that models it (search
   `packages/recorder/src/server/infrastructure/toolbarBridge.ts`,
   `packages/recorder/src/server/infrastructure/windowChannelRouter.ts`.
 
-**Sync commit: `158b7f17`** (`main`, #1540). To see what changed in
+**Sync commit: `4a310aae`** (`main`, #1555). To see what changed in
 covered code since, from any folder of the repository (the procedure below
 runs in the model's):
 
 ```sh
-git log --oneline 158b7f17..HEAD -- ':(top)packages/recorder/src'
+git log --oneline 4a310aae..HEAD -- ':(top)packages/recorder/src'
 ```
 
 A change touches the model when it adds, removes or reorders a step of the
