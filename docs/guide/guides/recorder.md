@@ -217,3 +217,30 @@ If the Recorder cannot start, it prints the reason in one sentence and exits wit
 - **Very large pages make the Recorder lag.** It reads the page at each click and at the first key you type after **Record** or on a new page. That takes 10 to 40 ms on an ordinary page, and up to about two thirds of a second on a page with tens of thousands of elements, such as the Wikipedia article "United States". The Recorder window lags with it.
 - **A click or key waits up to three quarters of a second for each read it needs.** It needs its own, and also, while the read after the click before it is still under way, that one, and any read queued ahead of it. This is how long the Recorder waits for each read, not when the page gets the click: a read holds the page's own work while it runs. Then the click reaches the page. Its step starts from the page's last read when nothing happened on the page since, and has no warning: a change the page made by itself just before the click is listed with the click, and an element that appeared since that read is named by its selector only. Otherwise the step has no list of changes, and a warning says the page could not be read before it. After a read that ran out, keys you type reach the page without waiting, as they do on any page once it has been read. A read after a step may take five seconds; past that, the step has no list of changes either, and a warning says the page could not be read after it.
 - **A page the Recorder can never read is recorded without changes.** A page with 60 or more nested elements that each have a role and a name is one. The Recorder waits three quarters of a second for each read of it before it sends a click on: one wait for the click's own read, and one more while the read after the click before it is still under way. On such a page nothing holds its own work, so the click reaches it soon after. Every click is recorded with the warning that the page could not be read before or after it. Typing is recorded the same way, even the first thing you type there, since the read its first key waits for gives it a start once that read runs out. A dropdown choice or an upload made after a click is recorded the same way too; one made before anything else on the page is left out, with a warning that it is not recorded, once its reads fail.
+
+## Compared with Playwright MCP
+
+A coding agent wrote Playwright page objects and a passing test for the same flow in two ways:
+
+- **ayme capture:** the flow was recorded once, and the agent worked from the recording with the Recorder's skill. The recording was made by a script that gave the steps as input events, not by a person.
+- **Playwright MCP:** the agent got the flow as written steps and explored the pages itself.
+
+|                | Time to a passing test | Mean | Runs with a failed test run | Cost                  |
+| -------------- | ---------------------- | ---- | --------------------------- | --------------------- |
+| ayme capture   | 47 s (44 – 56)         | 49 s | 0 of 5                      | $0.39 ($0.35 – $0.43) |
+| Playwright MCP | 91 s (52 – 147)        | 91 s | 2 of 5                      | $0.41 ($0.33 – $0.46) |
+
+Time and cost show the median of five runs, with the lowest and highest in parentheses. Every run ended with a passing test. The time ranges overlap by one run.
+
+A failed test run is a run of the test that failed before its first pass; a command that started no test does not count. In one Recorder run, the test failed twice after that first pass, on a locator that matched two links, and the agent fixed it before the run ended. When each of the ten tests was run three more times afterwards, all ten passed 3 of 3.
+
+The flow has nine steps on a GitHub repository page: through its pull requests, its releases and the Code menu.
+
+**How it was measured**
+
+- **When and where:** once, on 2026-11-23, on a Mac against live github.com. The runs went one at a time, the two sides alternating.
+- **Agent:** Claude Code on Sonnet 5.5 (`claude-sonnet-5-5`) at medium effort.
+- **Recorder:** `@ayme-dev/cli` built from commit [`acaa6d1f3`](https://github.com/ayme-labs/ayme/commit/acaa6d1f39d51686ca9269f9fd5b788b3ec5e400), with the `ayme-recorder` skill of the same commit, since renamed `ayme-capture`.
+- **Time:** the agent's working time from the prompt to the first passing run of the test it wrote, without the wait for the one reply each run got to its plan.
+
+The [measurement's write-up](https://github.com/ayme-labs/ayme/issues/1358#issuecomment-7098192006) has each run and the full method.
