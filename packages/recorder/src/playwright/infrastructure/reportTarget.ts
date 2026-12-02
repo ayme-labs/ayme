@@ -66,8 +66,12 @@ const reportsClick = (
  * Reports come in the order of the inputs: a report of the mouse is of the
  * oldest awaited click it can be of. A double click is reported once, in
  * place of its first click, which Playwright held back: the report is of
- * its second click, and the first is reported by it. A report of no awaited
- * click, as of a click no page held, or of the keyboard, is of none.
+ * its second click, and the first is reported by it. A click released on
+ * another element than its press (`stray`) can be numbered the second click
+ * of one before it, and Playwright then reports it in place of that one
+ * too, when both went to the same element: that report is of the click
+ * before, whose own report is gone (#1552). A report of no awaited click,
+ * as of a click no page held, or of the keyboard, is of none.
  */
 export function reportedClick(
   awaited: readonly AwaitedClick[],
@@ -80,7 +84,13 @@ export function reportedClick(
   if (!MOUSE_REPORTS.has(action.name)) return { of: null, awaited };
   const at = awaited.findIndex((click) => reportsClick(action, click));
   if (at === -1) return { of: null, awaited };
-  const { document, seq } = awaited[at]!;
+  const found = awaited[at]!;
+  const replaced = found.stray
+    ? awaited
+        .slice(0, at)
+        .findLast((click) => !click.stray && click.count < found.count)
+    : undefined;
+  const { document, seq } = replaced ?? found;
   return { of: { document, seq }, awaited: awaited.slice(at + 1) };
 }
 
