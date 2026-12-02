@@ -15,7 +15,8 @@ if (plan.kind === "print") {
   const { serveMcp } = await import("./mcp");
   await serveMcp(
     { projectDir: process.cwd(), name: plan.session },
-    inspectorScript(import.meta.url)
+    inspectorScript(import.meta.url),
+    new URL("skills", import.meta.url)
   );
   // Once the Agent App closed the connection, nothing may keep it alive.
   process.exit(0);
