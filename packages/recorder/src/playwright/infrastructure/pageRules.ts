@@ -488,21 +488,41 @@ export function namedByContent(role: string): boolean {
  * image's alternative text, and the title last.
  */
 export function elementName(facts: ElementFacts): PressedElement | null {
-  const role = facts.role?.trim().split(/\s+/)[0] || impliedRole(facts);
-  const fromContent = role !== null && namedByContent(role);
-  const button = facts.tag === "input" && role === "button";
-  // aria-labelledby comes before aria-label, and one that names no text
-  // names nothing (the accessible name's computation, steps 2B and 2C).
-  const name =
-    (facts.labelledBy?.trim() || null) ??
-    facts.ariaLabel ??
-    (fromContent && !button ? facts.text() : null) ??
-    (button ? facts.value : null) ??
-    (facts.tag === "img" ? facts.alt : null) ??
-    facts.title ??
-    "";
+  const role = roleOf(facts);
+  const name = labelOf(facts) ?? ownNameOf(facts, role) ?? facts.title ?? "";
   const named = name.replace(/\s+/g, " ").trim();
   return role === null && named === "" ? null : { role, name: named };
+}
+
+/** The first of an element's roles, or the one its markup implies. */
+export function roleOf(facts: ElementFacts): string | null {
+  // Stryker disable next-line Regex: the roles are trimmed, so splitting at each space or at each run of them gives the same first one
+  const spaces = /\s+/;
+  return facts.role?.trim().split(spaces)[0] || impliedRole(facts);
+}
+
+/** What labels an element: aria-labelledby comes before aria-label, and
+ * one that names no text names nothing (the accessible name's computation,
+ * steps 2B and 2C). */
+export function labelOf(facts: ElementFacts): string | null {
+  return (facts.labelledBy?.trim() || null) ?? facts.ariaLabel;
+}
+
+/** An element's name from itself when nothing labels it: an input button's
+ * value, the content's text for a role named by it, an image's alternative
+ * text. */
+export function ownNameOf(
+  facts: ElementFacts,
+  role: string | null
+): string | null {
+  if (facts.tag === "input" && role === "button") return facts.value;
+  if (
+    // Stryker disable next-line ConditionalExpression: namedByContent says no of a missing role too; the check is for the type
+    role !== null &&
+    namedByContent(role)
+  )
+    return facts.text();
+  return facts.tag === "img" ? facts.alt : null;
 }
 
 /** The pressed element and each element above it up to the body, named,

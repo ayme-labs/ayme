@@ -27,6 +27,7 @@ import {
   RecorderStartError,
   type BrowserRequest,
   type BrowserSignal,
+  type HeldInput,
   type InputId,
 } from "../../../session/domain";
 import {
@@ -311,6 +312,21 @@ function openWindow(browser: Browser, url: string): void {
 /** Milliseconds on the clock Playwright's own times are on. */
 const now = () => Math.floor(performance.now() * 1e3) / 1e3;
 
+/** What a page held, as the lifecycle is told of it; a click that reached
+ * its page untouched (`untouched`) did so now. */
+function heldInput(input: HeldByPage, untouched: boolean): HeldInput {
+  if (input.kind !== "click")
+    return input.typing
+      ? { kind: "typing" }
+      : { kind: "press", nothingFocused: input.nothingFocused };
+  return {
+    kind: "click",
+    count: Math.max(1, input.detail),
+    ...(input.button ? { button: input.button } : {}),
+    ...(untouched ? { reachedAt: now() } : {}),
+  };
+}
+
 class NoPlaywrightRecorder extends Error {}
 
 class NotOnePage extends Error {}
@@ -504,17 +520,7 @@ async function openPage(
         kind: "inputHeld",
         input: id,
         page: pageId,
-        held:
-          input.kind === "click"
-            ? {
-                kind: "click",
-                count: Math.max(1, input.detail),
-                ...(input.button ? { button: input.button } : {}),
-                ...(untouched ? { reachedAt: now() } : {}),
-              }
-            : input.typing
-              ? { kind: "typing" }
-              : { kind: "press", nothingFocused: input.nothingFocused },
+        held: heldInput(input, untouched),
       });
     }
   );

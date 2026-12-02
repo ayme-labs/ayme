@@ -28,10 +28,12 @@ import {
   keyHeld,
   keyRoute,
   keyTarget,
+  labelOf,
   leftAlone,
   modifiersOf,
   mouseRoute,
   namedByContent,
+  ownNameOf,
   pressedElements,
   reachesPlaywright,
   recordersOwn,
@@ -39,6 +41,7 @@ import {
   recordedAsPress,
   replayed,
   replayedEffect,
+  roleOf,
   arrivingEvent,
   heldButton,
   typingKey,
@@ -70,7 +73,17 @@ export const installGate: (held: string) => void = withRules(
     keyHeld,
     reachesPlaywright,
   },
-  [leftAlone, typingKey, sameJson, elementName, impliedRole, namedByContent]
+  [
+    leftAlone,
+    typingKey,
+    sameJson,
+    elementName,
+    roleOf,
+    labelOf,
+    ownNameOf,
+    impliedRole,
+    namedByContent,
+  ]
 );
 
 const ancestorRules = { ancestorChain, elementAbove, ariaRefOf };
