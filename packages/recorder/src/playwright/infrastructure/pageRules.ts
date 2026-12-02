@@ -505,7 +505,7 @@ export function roleOf(facts: ElementFacts): string | null {
  * one that names no text names nothing (the accessible name's computation,
  * steps 2B and 2C). */
 export function labelOf(facts: ElementFacts): string | null {
-  return (facts.labelledBy?.trim() || null) ?? facts.ariaLabel;
+  return facts.labelledBy?.trim() || facts.ariaLabel?.trim() || null;
 }
 
 /** An element's name from itself when nothing labels it: an input button's
@@ -515,7 +515,7 @@ export function ownNameOf(
   facts: ElementFacts,
   role: string | null
 ): string | null {
-  if (facts.tag === "input" && role === "button") return facts.value;
+  if (facts.tag === "input" && role === "button") return facts.value || null;
   if (
     // Stryker disable next-line ConditionalExpression: namedByContent says no of a missing role too; the check is for the type
     role !== null &&

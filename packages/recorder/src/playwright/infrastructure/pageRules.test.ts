@@ -721,6 +721,20 @@ describe("how the gate names a pressed element", () => {
     });
   });
 
+  it("passes over an aria-label or an input button's value that holds no text", () => {
+    expect(
+      elementName(facts({ tag: "button", ariaLabel: "", text: () => "Go" }))
+    ).toEqual({ role: "button", name: "Go" });
+    expect(
+      elementName(facts({ tag: "button", ariaLabel: " ", text: () => "Go" }))
+    ).toEqual({ role: "button", name: "Go" });
+    expect(
+      elementName(
+        facts({ tag: "input", type: "submit", value: "", title: "Send" })
+      )
+    ).toEqual({ role: "button", name: "Send" });
+  });
+
   it("names an input button by its value, an image by its alternative text, and anything by its title last", () => {
     expect(
       elementName(facts({ tag: "input", type: "submit", value: "Save" }))
