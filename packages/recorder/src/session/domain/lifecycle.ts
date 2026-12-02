@@ -1749,16 +1749,18 @@ function arrive(
   };
 }
 
-/** Whether an input is a press no click followed. */
-const isPress = (input: Input) =>
-  input.held.kind === "click" && input.held.pressed !== undefined;
+/** What the page named of a press no click followed; undefined for any
+ * other input. */
+const pressedOf = (input: Input) =>
+  // Stryker disable next-line ConditionalExpression: only a click says what was pressed; the check is for the type
+  input.held.kind === "click" ? input.held.pressed : undefined;
 
 /** The read a held input that reached its page untouched starts from: the
  * page's latest, or, for a press no click followed, the read of the page as
  * it arrived when it has none. */
 function startOf(draft: Draft, input: Input) {
   const gate = gateOf(draft, input.page);
-  return gate?.latest ?? (isPress(input) ? gate?.arrival : null) ?? null;
+  return gate?.latest ?? (pressedOf(input) ? gate?.arrival : null) ?? null;
 }
 
 function inputHeld(
@@ -1841,14 +1843,19 @@ const arrivingRead = (gate: PageGate) =>
  * else of the page's document was read or started: an input that started
  * since takes a read of its own, and one of a document the page has left
  * is no read of the page. */
-function arrived(state: Active, draft: Draft, snapshot: PageSnapshot) {
+function arrived(
+  state: Active,
+  draft: Draft,
+  snapshot: PageSnapshot,
+  gate: PageGate
+) {
   const page = state.pages.find((open) => open.id === snapshot.page);
-  const gate = gateOf(draft, snapshot.page);
   const unused =
+    !gate.latest &&
+    !draft.inputs.some((input) => input.page === snapshot.page) &&
+    // Stryker disable next-line ConditionalExpression: a page's gate goes when the page closes, so the page of an arriving read is open; the check is for the type
     page !== undefined &&
-    sameDocument(page.url, snapshot.url) &&
-    !gate?.latest &&
-    !draft.inputs.some((input) => input.page === snapshot.page);
+    sameDocument(page.url, snapshot.url);
   changeGate(draft, snapshot.page, {
     arriving: null,
     ...(unused ? { arrival: { id: snapshot.id } } : {}),
@@ -1871,7 +1878,7 @@ function snapshotTaken(
   const gate = gateOf(draft, snapshot.page);
   const resuming = gate?.resuming === snapshot.id;
   if (gate && arrivingRead(gate) === snapshot.id) {
-    arrived(state, draft, snapshot);
+    arrived(state, draft, snapshot, gate);
     return state;
   }
   // A snapshot nobody waits for is of a page or an input that is gone.
@@ -2031,12 +2038,9 @@ function pageSettled(
   page: PageId,
   id: InputId | ArrivalId
 ) {
-  const input = draft.inputs.find(
-    (held) => held.id === id && held.stage === "settling"
-  );
   const arriving = gateOf(draft, page)?.arriving;
   // A page that arrived is read once it is settled, while recording.
-  if (!input && arriving && "settle" in arriving && arriving.settle === id) {
+  if (arriving && "settle" in arriving && arriving.settle === id) {
     changeGate(draft, page, {
       arriving:
         state.phase === "recording"
@@ -2045,6 +2049,9 @@ function pageSettled(
     });
     return;
   }
+  const input = draft.inputs.find(
+    (held) => held.id === id && held.stage === "settling"
+  );
   // A wait that was cut short ends too: nothing waits for it any more.
   if (!input) return;
   // Typing needs no read of its own: what it changed is its report's.
