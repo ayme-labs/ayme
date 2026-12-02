@@ -9,6 +9,7 @@ import {
   elementName,
   heldButton,
   gateStartsOn,
+  impliedRole,
   innermost,
   keyHeld,
   keyRoute,
@@ -18,6 +19,7 @@ import {
   leftAlone,
   modifierMask,
   modifiersOf,
+  namedByContent,
   ownRefOf,
   pressedElements,
   reachesPlaywright,
@@ -749,6 +751,80 @@ describe("how the gate names a pressed element", () => {
     ).toEqual({ role: "list", name: "Cities" });
   });
 
+  it("gives an input's value as the name of an input button only, and an alternative text as the name of an image only", () => {
+    expect(
+      elementName(facts({ tag: "input", type: "text", value: "Paris" }))
+    ).toEqual({ role: "textbox", name: "" });
+    expect(
+      elementName(facts({ tag: "span", alt: "Logo", title: "Tip" }))
+    ).toEqual({ role: null, name: "Tip" });
+  });
+
+  // The roles of HTML-AAM's mapping of these elements, as Playwright's
+  // snapshot names them.
+  it.each([
+    [{ tag: "a", href: true }, "link"],
+    [{ tag: "area", href: true }, "link"],
+    [{ tag: "a" }, null],
+    [{ tag: "area" }, null],
+    [{ tag: "input", type: "button" }, "button"],
+    [{ tag: "input", type: "submit" }, "button"],
+    [{ tag: "input", type: "reset" }, "button"],
+    [{ tag: "input", type: "image" }, "button"],
+    [{ tag: "input", type: "checkbox" }, "checkbox"],
+    [{ tag: "input", type: "radio" }, "radio"],
+    [{ tag: "input", type: "range" }, "slider"],
+    [{ tag: "input", type: "email" }, "textbox"],
+    [{ tag: "h1" }, "heading"],
+    [{ tag: "h6" }, "heading"],
+    [{ tag: "x-h1" }, null],
+    [{ tag: "h1-title" }, null],
+    [{ tag: "button" }, "button"],
+    [{ tag: "select" }, "combobox"],
+    [{ tag: "option" }, "option"],
+    [{ tag: "textarea" }, "textbox"],
+    [{ tag: "li" }, "listitem"],
+    [{ tag: "ul" }, "list"],
+    [{ tag: "ol" }, "list"],
+    [{ tag: "img" }, "img"],
+    [{ tag: "summary" }, "button"],
+    [{ tag: "div" }, null],
+  ] as const)("gives %o the role %s from its markup", (given, role) => {
+    expect(impliedRole(facts(given))).toBe(role);
+  });
+
+  // WAI-ARIA's roles that take their name from their content, of those a
+  // person presses.
+  it.each([
+    ["button", true],
+    ["cell", true],
+    ["checkbox", true],
+    ["columnheader", true],
+    ["gridcell", true],
+    ["heading", true],
+    ["link", true],
+    ["menuitem", true],
+    ["menuitemcheckbox", true],
+    ["menuitemradio", true],
+    ["option", true],
+    ["radio", true],
+    ["row", true],
+    ["rowheader", true],
+    ["switch", true],
+    ["tab", true],
+    ["tooltip", true],
+    ["treeitem", true],
+    ["listitem", false],
+    ["list", false],
+    ["listbox", false],
+    ["textbox", false],
+    ["combobox", false],
+    ["img", false],
+    ["slider", false],
+  ] as const)("names the role %s by its content: %s", (role, byContent) => {
+    expect(namedByContent(role)).toBe(byContent);
+  });
+
   it("names nothing that has neither a role nor a name, as a link with no address", () => {
     const unread = () => {
       throw new Error("The text was read.");
@@ -787,6 +863,31 @@ describe("how the gate names a pressed element", () => {
         (node) => node.facts
       )
     ).toEqual([]);
+  });
+
+  it("names neither the body nor the document's root, nor anything above them, even when they could be named", () => {
+    type Node = { facts: ElementFacts; up: Node | null };
+    const above: Node = {
+      facts: facts({ tag: "div", role: "application" }),
+      up: null,
+    };
+    const root: Node = {
+      facts: facts({ tag: "html", ariaLabel: "Shop" }),
+      up: above,
+    };
+    const body: Node = {
+      facts: facts({ tag: "body", role: "application" }),
+      up: root,
+    };
+    const named = (from: Node) =>
+      pressedElements(
+        from,
+        (node) => node.up,
+        (node) => node.facts
+      );
+
+    expect(named(body)).toEqual([]);
+    expect(named(root)).toEqual([]);
   });
 });
 
