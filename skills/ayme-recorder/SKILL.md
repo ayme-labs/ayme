@@ -162,8 +162,14 @@ pressed element or left on the press itself, so the browser fired no click.
 Replay it as a click on its target, which includes the press. It has no
 `targetSelector`: find its element by the role and name of its `targetRef`
 in the tree. It can name the nearest ancestor that tells the element apart,
-when two elements share its role and name, or be `null`; then read its
-`changeTree` and ask the user which element it was. When its `changeTree`
+when two elements share its role and name, or be `null`. With `targetRef`
+`null`, its `pressedElement` names the element by its role and name, such as
+`option "Paris"`, when the page gave it a role: the press took it away, so
+find it as the page stood before the press. With neither, read its
+`changeTree` and ask the user which element it was. One with no
+`changeTree` was pressed while the page was being read for the step before:
+what it changed is listed under that step or in a `kind: change` entry
+after it. When its `changeTree`
 shows something moved, such as an item at another place in a list, the user
 dragged it: ask the user rather than replay it as a click.
 
@@ -397,7 +403,8 @@ The trace does not carry the package's refs. Find an element by what the
 package says of it:
 
 - An interaction's target: its `targetSelector`, or, for a `pressOnly`
-  click, which has none, its target's role and name in the tree. A CSS
+  click, which has none, its target's role and name in the tree, or its
+  `pressedElement`. A CSS
   selector, such as `[data-test="username"]`, goes into `querySelector` as
   it is. A Playwright selector does not. `internal:role=button[name="Add item"i]`,
   `internal:text="Items:"i`, `internal:label=…` and `internal:testid=…` are
