@@ -9736,4 +9736,195 @@ describe("the lifecycle, for the read of a page as it arrives", () => {
       })
     );
   });
+
+  const url2 = "http://shop.test/help";
+  const openedThere: Happening = { kind: "pageOpened", page: page2, url: url2 };
+  const closedThere: Happening = {
+    kind: "pageClosed",
+    page: page2,
+    pagesLeft: 1,
+  };
+  const settledThere: Happening = {
+    kind: "pageSettled",
+    page: page2,
+    input: arrival1,
+  };
+  const readOf = (id: SnapshotId, page = page1) =>
+    ({ kind: "takeSnapshot", snapshot: id, page }) as const;
+  const readFailed = (id: SnapshotId, page = page1): Happening => ({
+    kind: "requestFailed",
+    request: readOf(id, page),
+    reason: "It broke.",
+  });
+  const after = (happened: readonly Happening[]) =>
+    happened.reduce(
+      (state, happening) => step(state, happening).state,
+      initialState
+    );
+  const asking = [opened, ...started, arrivalSettled(arrival1)];
+
+  it("waits for that read until it is taken or fails, also when another read of the page fails", () => {
+    expect(awaitsAnswer(after(asking), readOf(snapshot1))).toBe(true);
+    expect(
+      awaitsAnswer(after([...asking, readFailed(snapshot1)]), readOf(snapshot1))
+    ).toBe(false);
+    expect(
+      awaitsAnswer(
+        after([...asking, clickHeld(input1), readFailed(snapshot2)]),
+        readOf(snapshot1)
+      )
+    ).toBe(true);
+  });
+
+  it("is not asked of a page that opens while Record starts: it is asked once, as the pages hold inputs back", () => {
+    const { todo } = run([
+      opened,
+      record,
+      traceStarted,
+      reporting,
+      openedThere,
+      holding,
+    ]);
+
+    expect(todo.at(-2)).toEqual([visitAt(url2, "openPage", page2)]);
+    expect(todo.at(-1)).toEqual([
+      recordApplied,
+      arrivalWait(page1, 1),
+      arrivalWait(page2, 1),
+    ]);
+  });
+
+  it.each([
+    {
+      name: "goes to another document while Record starts",
+      happened: [opened, record, traceStarted, reporting, navigated(url2)],
+    },
+    {
+      name: "opens during a wrap-up",
+      happened: [opened, ...started, clickHeld(input1), finish, openedThere],
+    },
+    {
+      name: "goes to another document during a wrap-up",
+      happened: [
+        opened,
+        ...started,
+        clickHeld(input1),
+        finish,
+        navigated(url2),
+      ],
+    },
+    {
+      name: "moves within its document",
+      happened: [opened, ...started, navigated(`${url}#reviews`)],
+    },
+  ])("is not asked of a page that $name", ({ happened }) => {
+    const { todo } = run(happened);
+
+    expect(todo.at(-1)).not.toContainEqual(
+      expect.objectContaining({
+        ask: expect.objectContaining({ kind: "waitForSettled" }),
+      })
+    );
+  });
+
+  it("is not taken of a page that settles as it arrives once a wrap-up started", () => {
+    const { todo } = run([
+      opened,
+      ...started,
+      clickHeld(input1),
+      finish,
+      arrivalSettled(arrival1),
+    ]);
+
+    expect(todo.at(-1)).toEqual([]);
+  });
+
+  it("is kept for a page while an input of another page is under way", () => {
+    const arrivedThere: PageSnapshot = {
+      ...snapshot(snapshot2),
+      page: page2,
+      url: url2,
+    };
+    const { todo } = run([
+      opened,
+      ...started,
+      openedThere,
+      clickHeld(input1),
+      settledThere,
+      { kind: "snapshotTaken", snapshot: arrivedThere },
+    ]);
+
+    expect(todo.at(-1)).toEqual([
+      { kind: "timeline", add: { kind: "snapshot", snapshot: arrivedThere } },
+    ]);
+  });
+
+  it("is not kept when it was taken of another document than the page is at", () => {
+    const { todo } = run([
+      ...asking,
+      {
+        kind: "snapshotTaken",
+        snapshot: { ...snapshot(snapshot1), url: "http://shop.test/cart" },
+      },
+    ]);
+
+    expect(todo.at(-1)).toEqual([]);
+  });
+
+  it("is no one's once its page closed: neither the end of its wait nor its failure asks for anything", () => {
+    expect(
+      run([opened, ...started, openedThere, closedThere, settledThere]).todo.at(
+        -1
+      )
+    ).toEqual([]);
+    expect(
+      run([
+        opened,
+        ...started,
+        openedThere,
+        settledThere,
+        closedThere,
+        readFailed(snapshot1, page2),
+      ]).todo.at(-1)
+    ).toEqual([]);
+  });
+
+  it("leaves that read to presses: a click that reached the page untouched still starts from a read of its own", () => {
+    const { todo } = run([
+      ...arrived,
+      {
+        kind: "inputHeld",
+        input: input1,
+        page: page1,
+        held: { kind: "click", count: 1, reachedAt: 15 },
+      },
+    ]);
+
+    expect(todo.at(-1)).toContainEqual(
+      expect.objectContaining({ ask: readOf(snapshot2) })
+    );
+  });
+
+  it("starts a press on a page that opened blank, which has no read as it arrived, from a read of its own", () => {
+    const { todo } = run([
+      opened,
+      ...started,
+      { kind: "pageOpened", page: page2, url: "about:blank" },
+      {
+        kind: "inputHeld",
+        input: input1,
+        page: page2,
+        held: {
+          kind: "click",
+          count: 1,
+          reachedAt: 15,
+          pressed: { elements: [{ role: "button", name: "Go" }], modifiers: 0 },
+        },
+      },
+    ]);
+
+    expect(todo.at(-1)).toContainEqual(
+      expect.objectContaining({ ask: readOf(snapshot1, page2) })
+    );
+  });
 });
