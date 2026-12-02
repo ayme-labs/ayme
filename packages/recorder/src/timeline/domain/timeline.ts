@@ -541,13 +541,14 @@ export class Timeline {
     visit: Visit,
     press: RecordedInteraction
   ): Promise<boolean> {
-    const end = placeIn(visit, press.after);
     const from = comparable(visit.snapshots[placeIn(visit, press.before)]);
-    const to = comparable(visit.snapshots[end]);
-    if (end < 0 || !from || !to) return true;
-    const change = await this.change(from, to).catch(() => null);
-    if (!change) return true;
-    return !focusOnly(change);
+    // An "after" in the next Visit is none of this one's.
+    const to = comparable(visit.snapshots[placeIn(visit, press.after)]);
+    if (!from || !to) return true;
+    return this.change(from, to).then(
+      (change) => !focusOnly(change),
+      () => true
+    );
   }
 
   /** An entry added under a key, measured again up to its new "after", with

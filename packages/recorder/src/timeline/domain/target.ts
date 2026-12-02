@@ -144,13 +144,13 @@ function pressedIn(
   before: StructuralTree,
   pressed: readonly PressedElement[]
 ): SnapshotRef | undefined {
+  // Stryker disable next-line ArrayDeclaration: equivalent, since a text in the list has no role, so it fits no pressed element
   const all: StructuralNode[] = [];
   before.walk((node) => all.push(node));
   for (const { role, name } of pressed) {
+    // Stryker disable next-line ConditionalExpression: every node of a read has a role, so one with none fits no node either way
     if (role === null) continue;
-    const fits = all.filter(
-      (node) => node.role === role && (node.name ?? "") === name
-    );
+    const fits = all.filter((node) => node.role === role && node.name === name);
     if (fits.length === 1) return snapshotRef(fits[0]!.ref);
   }
   return undefined;
