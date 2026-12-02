@@ -188,12 +188,19 @@ export function gateIn(held: string, rules: GateWith): void {
   /** Resolves once the person holds no mouse button down, or after a
    * second. */
   const untilReleased = async () => {
-    const until = Date.now() + 1_000;
-    while (pressed && Date.now() < until) {
-      await new Promise<void>((resolve) => {
-        released = resolve;
-        setTimeout(resolve, until - Date.now());
-      });
+    if (!pressed) return;
+    // One timer, not a deadline on the wall clock, which can go back.
+    let over = false;
+    const second = new Promise<void>((resolve) =>
+      setTimeout(resolve, 1_000)
+    ).then(() => {
+      over = true;
+    });
+    while (pressed && !over) {
+      await Promise.race([
+        new Promise<void>((resolve) => (released = resolve)),
+        second,
+      ]);
       // The release's click and `dblclick` come in the task of its
       // `pointerup`, after this resumes: they are the person's.
       await new Promise((resolve) => setTimeout(resolve));

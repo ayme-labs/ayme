@@ -3323,3 +3323,40 @@ it("sends a held click in a frame to where the frame is once the person's releas
   await browser.toldOf("inputPassedOn", ({ input }) => input === first.input);
   await expect.poll(() => frame.evaluate("window.clicks")).toBe(1);
 });
+
+// A held click waits for the person's release a second at most. The wall
+// clock can go back meanwhile, as when the system's time is set.
+it("sends a held click on a second after the person pressed and held, also when the page's clock goes back meanwhile", async () => {
+  const browser = await onStockPlaywright(`<button id="open">Open</button>`);
+  await reporting(browser);
+  await browser.ask({ kind: "holdInputs", on: true });
+  await browser.toldOf("inputsHeld");
+  const box = (await browser.page.locator("#open").boundingBox())!;
+  const { mouse } = browser.page;
+  await mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await mouse.down();
+  await mouse.up();
+  const first = await browser.toldOf("inputHeld");
+  // The person presses again, below the button, and holds it.
+  await mouse.move(box.x + box.width / 2, box.y + box.height + 40);
+  await mouse.down();
+  // Each reading of the clock is an hour before the last.
+  await browser.page.evaluate(() => {
+    const now = Date.now;
+    let back = 0;
+    Date.now = () => now() - (back += 3_600_000);
+  });
+  await browser.ask({ kind: "passOn", input: first.input });
+
+  await expect
+    .poll(
+      () =>
+        browser.told.some(
+          (signal) =>
+            signal.kind === "inputPassedOn" && signal.input === first.input
+        ),
+      { timeout: 5_000 }
+    )
+    .toBe(true);
+  await mouse.up();
+});
