@@ -5,6 +5,7 @@ import {
   ancestorChain,
   arrivingEvent,
   clickHeld,
+  clickOnPressed,
   clickUntouched,
   elementName,
   heldButton,
@@ -28,6 +29,7 @@ import {
   replayed,
   replayedEffect,
   sameJson,
+  strayClickUntouched,
   withRules,
   type ElementFacts,
   type KeyFacts,
@@ -823,6 +825,7 @@ describe("how the gate names a pressed element", () => {
     [{ tag: "ol" }, "list"],
     [{ tag: "img" }, "img"],
     [{ tag: "summary" }, "button"],
+    [{ tag: "p" }, "paragraph"],
     [{ tag: "div" }, null],
   ] as const)("gives %o the role %s from its markup", (given, role) => {
     expect(impliedRole(facts(given))).toBe(role);
@@ -858,6 +861,15 @@ describe("how the gate names a pressed element", () => {
     ["slider", false],
   ] as const)("names the role %s by its content: %s", (role, byContent) => {
     expect(namedByContent(role)).toBe(byContent);
+  });
+
+  it("names a paragraph by its role and carries its own text, with its spaces as a read has them, since it has no name to tell it by", () => {
+    expect(
+      elementName(facts({ tag: "p", text: () => " The quick\n brown fox. " }))
+    ).toEqual({ role: "paragraph", name: "", text: "The quick brown fox." });
+    expect(
+      elementName(facts({ tag: "div", role: "paragraph", text: () => "Hi" }))
+    ).toEqual({ role: "paragraph", name: "", text: "Hi" });
   });
 
   it("names nothing that has neither a role nor a name, as a link with no address", () => {
@@ -1111,5 +1123,58 @@ describe("the element an input acted on, as Playwright's selector names it", () 
 
   it("is none for no element", () => {
     expect(actedOnIndex([])).toBe(0);
+  });
+});
+
+// Issue #1552: the browser gives a click to the nearest element that holds
+// both the pressed element and the one released on. When they differ, as when
+// text is selected from one paragraph into the next, or a press is moved off
+// its button before the release, the click goes to an element the person
+// never pressed, and the page did nothing with it.
+describe("whether a click is one on the element pressed", () => {
+  const plain = { field: false, interactive: false, visible: true };
+  const button = { field: false, interactive: true, visible: true };
+  const field = { field: true, interactive: true, visible: true };
+
+  it("is when it went to the pressed element itself", () => {
+    expect(clickOnPressed([button, plain, plain], 0)).toBe(true);
+    expect(clickOnPressed([plain, plain], 0)).toBe(true);
+  });
+
+  it("is when it went to the control the pressed element is in, as from one word of a button's label to another", () => {
+    expect(clickOnPressed([plain, button, plain], 1)).toBe(true);
+  });
+
+  it("is not when text was selected from one paragraph into the next, so it went to the section holding both", () => {
+    // p#para1, section, main, body, html
+    expect(clickOnPressed([plain, plain, plain, plain, plain], 1)).toBe(false);
+  });
+
+  it("is not when a press on a button was released away from it, so it went to the html", () => {
+    // button "Save", section, main, body, html
+    expect(clickOnPressed([button, plain, plain, plain, plain], 4)).toBe(false);
+  });
+
+  it("is not when a press on a field was released outside it, as when its text was selected past its edge", () => {
+    expect(clickOnPressed([field, plain, plain], 1)).toBe(false);
+  });
+
+  it("is not when a list came up under the pointer on the press, so it went to the body holding the trigger and the list", () => {
+    // button "Menu", div, body: the list is in the body, not in the button.
+    expect(clickOnPressed([button, plain, plain], 2)).toBe(false);
+  });
+
+  it("is not when it went to no element above the pressed one, as when the page took the pressed element away", () => {
+    expect(clickOnPressed([button, plain], -1)).toBe(false);
+  });
+});
+
+describe("what the gate does with a click that went to no element pressed", () => {
+  it("lets it reach the page untouched, as the browser gave it, so that the page's own listeners above the pressed element hear it", () => {
+    expect(strayClickUntouched({ waiting: 0 })).toBe(true);
+  });
+
+  it("swallows it while an input it held still waits, which it would overtake", () => {
+    expect(strayClickUntouched({ waiting: 1 })).toBe(false);
   });
 });

@@ -95,13 +95,19 @@ CONSTANTS
               \* page's latest)
   Buttons     \* what the person clicks with: a subset of {"left", "right",
               \* "middle", "leftOnCheckbox", "middleOnCheckbox",
-              \* "leftNotUnderPointer"}; Playwright
+              \* "leftNotUnderPointer", "leftStray", "leftStrayBehind"}; Playwright
               \* reports a click on a checkbox as a check, which names no button.
               \* Left only where a path or chart is clearer without right-clicks.
               \* "leftNotUnderPointer" is a left click the browser gave to
-              \* another element than the one under the pointer, as to the
-              \* body when a list came up under the pointer on the press:
-              \* the gate lets it reach the page untouched (ClickUntouched)
+              \* the element pressed, but not the one under the pointer, as
+              \* when released on an element inside it: the gate lets it
+              \* reach the page untouched (ClickUntouched). "leftStray" is a
+              \* left click the browser gave to an element above the one
+              \* pressed, as to the body when a list came up under the
+              \* pointer on the press: the gate tells of its press instead
+              \* (StrayClick). "leftStray" comes while no input the gate
+              \* held waits, and reaches the page untouched;
+              \* "leftStrayBehind" comes behind one, and is swallowed
 
 Inputs == 1..N
 \* The engine's entries. Entry i is input i's: a held click, or the input
@@ -775,10 +781,14 @@ KnownFromReport(s, e, i, pc) ==
 \* right-click is held by its context menu event, a middle click by its
 \* auxclick. Playwright reports a left or a middle click on a checkbox as a
 \* check, which names no button.
+StrayButtons == {"leftStray", "leftStrayBehind"}
 ClickKind(b) == CASE b \in {"left", "leftNotUnderPointer"} -> "click" [] b = "right" -> "rclick"
                   [] b = "middle" -> "mclick" [] b = "leftOnCheckbox" -> "lbox"
                   [] OTHER -> "mbox"
 ClickKinds == {"click", "rclick", "mclick", "lbox", "mbox"}
+\* A left click's report, which Playwright holds back: of a click, and of a
+\* click released on another element than its press ("stray", StrayClick).
+LeftClicks == {"click", "stray"}
 HeldButton(j) == CASE kind[j] = "rclick" -> "right" [] kind[j] \in {"mclick", "mbox"} -> "middle"
                    [] OTHER -> "left"
 ReportIsCheck(j) == kind[j] \in {"lbox", "mbox"}
@@ -815,8 +825,9 @@ Asserted(s, e, i) ==
 \* L inputHeld; while no recording is under way, L aside
 \* passes it on at once. For a click that reached its page untouched the
 \* adapter has nothing to pass on (SB passOnHeld knows no input by its id),
-\* so no request is kept for it here.
-OnInputHeld(s, e, k) ==
+\* so no request is kept for it here. `r`: it comes with its report, as a
+\* press no click on the pressed element followed (L pressReport).
+OnInputHeldWith(s, e, k, r) ==
   IF ~During(s) THEN [s EXCEPT !.passReq[In(e)] = (s.phase \notin {"saved", "empty", "failed"}
                                                     /\ s.unt[e] = "no")]
   ELSE LET early == UnderWay(s)
@@ -826,10 +837,13 @@ OnInputHeld(s, e, k) ==
            before == s.unt[e] # "no" /\ early = 0 /\ ~OpenRep(s) /\ s.pgLatest # 0
            s1 == [s EXCEPT !.lst = Append(@, e), !.ent[e] = k, !.stage[e] = "waiting",
                            !.pgHold = TRUE, !.bsnap[e] = 0, !.asnap[e] = 0,
-                           !.rep[e] = FALSE, !.unrep[e] = FALSE,
+                           !.rep[e] = r, !.repOf[e] = IF r THEN In(e) ELSE @,
+                           !.unrep[e] = FALSE,
                            !.unt[e] = IF before THEN "early" ELSE @]
        IN Proceed(IF early # 0 /\ s.stage[early] = "settling"
                   THEN AskShared(s1, early, e) ELSE s1, FALSE)
+
+OnInputHeld(s, e, k) == OnInputHeldWith(s, e, k, FALSE)
 
 \* L inputPassedOn: the page has moved since its latest read.
 OnPassedOn(s0, e) ==
@@ -1110,7 +1124,7 @@ PageGone ==
 \* 1.64 RecorderSignalProcessor.addAction flushes the pending click): it is
 \* quick from then on.
 Flushed(k) ==
-  ev[k] = "flying" /\ kind[k] = "click"
+  ev[k] = "flying" /\ kind[k] \in LeftClicks
   /\ \/ \E j \in Inputs : ord[j] > ord[k] /\ ev[j] \in {"flying", "in", "lost"}
      \/ \E j \in Inputs : revOrd[j] > ord[k]
 \* With StartBlank, the recorder is handed out once Record is answered: Record
@@ -1126,7 +1140,7 @@ PersonMayAct ==
           ELSE Head(modeQ) = "off" /\ \E k \in Inputs : ev[k] = "flying"
        \* Playwright holds back only a left click's report: an assertion's,
        \* typing's, a right-click's and a middle click's come at once
-       /\ \A k \in Inputs : ~(ev[k] = "flying" /\ (at[k] = "picked" \/ kind[k] # "click"))
+       /\ \A k \in Inputs : ~(ev[k] = "flying" /\ (at[k] = "picked" \/ kind[k] \notin LeftClicks))
        /\ (LateRevisions \/ \A k \in Inputs : ~revFly[k])
        /\ (SlowFlush \/ \A k \in Inputs : ~Flushed(k))
        \* the page stops leaving clicks to picking right after Playwright does
@@ -1356,8 +1370,10 @@ ClickHeld(i) ==
   /\ \E b \in Buttons :
        \* a click the browser gave to another element than the one under the
        \* pointer is held only while an input the gate held still waits to be
-       \* passed on (PR clickUntouched); otherwise ClickUntouched
+       \* passed on (PR clickUntouched); otherwise ClickUntouched. One it
+       \* gave to an element above the one pressed is never held (StrayClick).
        /\ b = "leftNotUnderPointer" => WaitingPg > 0
+       /\ b \notin StrayButtons
        /\ kind' = [kind EXCEPT ![i] = ClickKind(b)]
        \* (only a left click leads elsewhere in the model)
        /\ \E n \in IF b = "left" /\ ~BlankHere THEN NavOptions ELSE {FALSE} : navs' = [navs EXCEPT ![i] = n]
@@ -1379,9 +1395,9 @@ ClickHeld(i) ==
                  revMade, revAt, wrong, overtook, surfVars, miscVars>>
   /\ Publish
 
-\* The browser gave the click to another element than the one under the
-\* pointer, as to the body when a list came up under the pointer on the
-\* press: sent on again, it would reach that one. The gate lets it reach the
+\* The browser gave the click to the element pressed, but not to the one
+\* under the pointer, as when released on an element inside it: sent on
+\* again, it would reach that one. The gate lets it reach the
 \* page as it came and tells the engine of it like a held click, with a
 \* number of its own (G passUntouched; PR clickUntouched), and the document
 \* holds what follows it. Only while no input the gate held waits to be
@@ -1402,6 +1418,50 @@ ClickUntouched(i) ==
   /\ ord' = [ord EXCEPT ![i] = seen] /\ seen' = seen + 1
   \* L inputHeld: the page has moved already (PageGate.moved)
   /\ Commit(OnInputHeld([Eng EXCEPT !.holdPg = TRUE, !.unt[i] = "yes", !.pgMoved = TRUE], i, "click"))
+  /\ UNCHANGED <<page, doc, navFlying, gateOn, gateStart, pickPg, unpick, mode,
+                 tracing, clock, docOf, readFly, keys, revFly, revOrd, revMade, revAt,
+                 touched, heldEver, navs, wrong, overtook, surfVars, miscVars>>
+  /\ Publish
+
+\* The browser gave the click to an element above the one pressed (PR
+\* clickOnPressed), as to the body when a list came up under the pointer on
+\* the press, or to the section holding two paragraphs text was selected
+\* across (#1552): no click on the element pressed followed its press. The
+\* gate tells of the press as such, with a number of its own (G stray), and
+\* the document holds what follows it. The click reaches the page untouched
+\* while no input the gate held waits to be passed on; otherwise it is
+\* swallowed (PR strayClickUntouched): sent on later, it would reach the
+\* element under the pointer, and it would overtake that input. Playwright's
+\* report of it, if any, is of no input: the adapter drops it (SB
+\* clickReported, `stray`), so it never reaches the engine (ReportArrives).
+\* A listener of the page can stop the click before Playwright's recorder
+\* sees it, and Playwright then reports nothing of it (G tellIfUnreported,
+\* SB strayUnreported); a report Playwright replaced with its report is
+\* the click's before it (SB reportedClick): either way none of its own
+\* comes. The engine keeps
+\* the press among the inputs with its report at once, from what the page
+\* named of it (L inputHeld, pressReport), never passes it on (L reachedAt),
+\* and starts it as a click that reached its page untouched (L startNext).
+\* Whether the page acted on it, which the timeline keeps it by, is a Change
+\* Tree's, which the model has not: it is kept. Its message coming late,
+\* and a press that leads elsewhere, are not modelled.
+StrayClick(i) ==
+  /\ PersonMayAct /\ Alive /\ page = "open" /\ IsNext(i) /\ ~pickPg /\ (gateOn \/ holdPg) /\ MayClickHere
+  /\ mode # "pick"
+  /\ \/ "leftStray" \in Buttons /\ WaitingPg = 0
+     \/ "leftStrayBehind" \in Buttons /\ WaitingPg > 0
+  /\ kind' = [kind EXCEPT ![i] = "stray"]
+  /\ made' = [made EXCEPT ![i] = MadeNow]
+  /\ evStamp' = [evStamp EXCEPT ![i] = clock]   \* when its press reached the page
+  /\ at' = [at EXCEPT ![i] = "page"]
+  /\ hits' = [hits EXCEPT ![i] = IF WaitingPg = 0 THEN 1 ELSE 0]
+  \* a swallowed click reaches neither the page nor Playwright
+  /\ \E r \in IF WaitingPg = 0 /\ mode # "none" THEN {"flying", "none"} ELSE {"none"} :
+       ev' = [ev EXCEPT ![i] = r]
+  /\ ord' = [ord EXCEPT ![i] = seen] /\ seen' = seen + 1
+  \* L inputHeld: the press moved the page already (PageGate.moved)
+  /\ Commit(OnInputHeldWith([Eng EXCEPT !.holdPg = TRUE, !.unt[i] = "yes", !.pgMoved = TRUE],
+                            i, "click", TRUE))
   /\ UNCHANGED <<page, doc, navFlying, gateOn, gateStart, pickPg, unpick, mode,
                  tracing, clock, docOf, readFly, keys, revFly, revOrd, revMade, revAt,
                  touched, heldEver, navs, wrong, overtook, surfVars, miscVars>>
@@ -1621,10 +1681,12 @@ InOrder(o) ==
   /\ \A k \in Inputs : ev[k] = "flying" => ord[k] >= o
   /\ \A k \in Inputs : revFly[k] => revOrd[k] >= o
 
+\* The report of a click released on another element than its press is
+\* dropped before the engine hears of it (SB clickReported, `stray`).
 ReportArrives(i) ==
   /\ Alive /\ ev[i] = "flying" /\ InOrder(ord[i])
   /\ ev' = [ev EXCEPT ![i] = "in"]
-  /\ Commit(IF ~During(Eng) THEN Eng
+  /\ Commit(IF ~During(Eng) \/ kind[i] = "stray" THEN Eng
             ELSE LET s == [Eng EXCEPT !.pgReported = TRUE, !.pgLastFill = 0] IN
                  Proceed((CASE at[i] = "picked" -> Asserted(s, AssertId(i), i)
                             [] kind[i] \in ClickKinds -> ReportOfHeld(s, i)
@@ -1925,6 +1987,7 @@ EngineNext ==
   \/ \E e \in Ids : YouDiscard(e) \/ YouRestore(e)
   \/ \E i \in Inputs : ClickPicked(i) \/ ClickHeld(i) \/ ClickReaches(i) \/ ClickAfterPicking(i)
   \/ \E i \in Inputs : ClickUntouched(i)
+  \/ \E i \in Inputs : StrayClick(i)
   \/ \E i \in Inputs : TypeHeld(i) \/ TypeReaches(i) \/ TypeMore(i)
   \/ GatesUnpick \/ \E i \in Inputs : HeldMessageArrives(i)
   \/ \E i \in Inputs : PassGone(i) \/ PassOn(i)
@@ -1968,7 +2031,7 @@ OnItsOwn ==
 \* X3 and X5 are rule 13a, and R03b is 13b. S1 to S4 are the storage save's
 \* (--save-storage). F1 to F7 are the rules of typed text in the window. N1
 \* to N6 are narrower versions of rule 12, each for its own shortest path.
-\* P1 to P33 are probes: each must break, which shows the model reaches that
+\* P1 to P34 are probes: each must break, which shows the model reaches that
 \* situation. L1 and L2 are progress, checked with fairness (Progress.cfg).
 \* Also checked: X4, X6, X7, X10, X11, X12a, X13, X13e and D1, and the variants R03a to
 \* R03c, R04v, R06_DecisionsChangeOnlyByAPress, X3v, F1v, F3_FinalKeepsItsChanges,
@@ -2426,6 +2489,9 @@ P22_NeverStartsAFillFromARevision == ~\E i \in Inputs : IsFillEntry(N + i)
 P23_NeverSetsAFinalFillsText == ~\E e \in Ids : stage[e] = "textSet"
 \* A click that reached its page untouched is recorded: from a read taken
 \* before it, and from one taken after it.
+\* A click released on another element than its press, behind an input the
+\* gate held, is swallowed (StrayClick).
+P34_NeverSwallowsAStrayClick == ~\E i \in Inputs : at[i] = "page" /\ hits[i] = 0
 P32_NeverRecordsAnUntouchedClickFromAnEarlierRead == ~\E e \in tl : unt[e] = "early"
 P33_NeverRecordsAnUntouchedClickFromALaterRead == ~\E e \in tl : unt[e] = "yes"
 \* --save-storage: the save is reached with nothing recorded, with a package,

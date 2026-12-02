@@ -40,6 +40,8 @@ export type PageSnapshot = {
 export type PressedElement = {
   readonly role: string | null;
   readonly name: string;
+  /** A paragraph's own text: it has no name to tell it by. */
+  readonly text?: string;
 };
 
 /** What Playwright reported about one Interaction. */
@@ -67,8 +69,8 @@ export type InteractionReport = {
    */
   readonly snapshotTarget?: SnapshotRef;
   /**
-   * For a press no click followed, which Playwright never reports
-   * (`pressOnly`): the pressed element and each element above it that the
+   * For a press no click on the pressed element followed, which Playwright
+   * never reports as one (`pressOnly`): the pressed element and each element above it that the
    * page could name, nearest first, read off the page at the press. Its
    * target is the nearest of them that the read before it lists once.
    */

@@ -497,8 +497,12 @@ async function openPage(
       if (!pageId || !input) return;
       if (input.kind === "press")
         return void pressed.set(page, { ...input, frame, at: now() });
+      if (input.kind === "strayUnreported") return strayUnreported(page, input);
       const press = pressed.get(page);
       if (input.kind === "pressOnly") {
+        // A click that went to an element above the one pressed reached the
+        // page (#1552): Playwright's report of it is of no input.
+        if (input.click) awaitStray(page, input, input.click.detail);
         if (press?.document === input.document && press.press === input.press)
           pressOnly(page, input.seq);
         return;
@@ -590,6 +594,32 @@ async function openPage(
     awaited.set(page, sentOn(awaited.get(page) ?? [], click));
     return click;
   };
+  /** Awaits the report of a click the browser gave to an element above the
+   * one pressed, so as to drop it: the press is recorded in its place
+   * (#1552). */
+  const awaitStray = (page: Page, sent: HeldClick, detail: number) => {
+    if (recorderMode?.mode() !== "recording") return;
+    const click: AwaitedClick = {
+      document: sent.document,
+      seq: sent.seq,
+      count: Math.max(1, detail),
+      button: "left",
+      stray: true,
+    };
+    awaited.set(page, sentOn(awaited.get(page) ?? [], click));
+  };
+  /** A click released on another element than its press that never
+   * reached Playwright's recorder: no report of it will come. */
+  const strayUnreported = (page: Page, click: HeldClick) =>
+    reportNotAwaited(
+      page,
+      awaited
+        .get(page)
+        ?.find(
+          (at) =>
+            at.stray && at.document === click.document && at.seq === click.seq
+        )
+    );
   /** A click that never reached its page: no report of it will come. */
   const reportNotAwaited = (page: Page, click: AwaitedClick | undefined) =>
     awaited.set(
@@ -1209,7 +1239,17 @@ async function openPage(
         if (!pageId) return;
         // What it names is read now, before anything else happens.
         const of = clickReported(reported, action);
-        const { report, fromSelector } = reportFrom(reported, action, of);
+        // Its press is recorded in its place.
+        if (of?.stray) return;
+        // A report that replaced the one of the click it is of has the
+        // other click's count (`reportedClick`).
+        const { report, fromSelector } = reportFrom(
+          reported,
+          of && action.name === "click" && action.clickCount !== of.count
+            ? { ...action, clickCount: of.count }
+            : action,
+          of
+        );
         inReportOrder(async () => {
           const told = (read: InteractionReport): BrowserSignal => ({
             kind: "interactionReported",

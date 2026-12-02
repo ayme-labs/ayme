@@ -115,6 +115,60 @@ for (const mode of ["launch", "attach"] as const)
       );
       expect(dismissed).toContain("Dismissed");
     });
+
+    // Issue #1552: a press let go on another element than it was made on
+    // gets a click on the element that holds both, which the person never
+    // pressed. It is recorded as its press, and only when the page acted.
+    test("text selected across two paragraphs and a press let go beside its button are no step: a recording of them alone is empty", async ({
+      startRecording,
+    }) => {
+      const { recorder, page, person } =
+        await startRecording("/press-acts.html");
+      const pressActs = new PressActsPage(page);
+      expect(await recorder.send({ type: "record" })).toBe("applied");
+      await person.pause();
+
+      await person.drag(
+        await person.middleOf(pressActs.firstParagraph),
+        await person.middleOf(pressActs.secondParagraph)
+      );
+      await person.pause();
+      const save = await person.middleOf(pressActs.saveButton);
+      await person.drag(save, { x: save.x + 300, y: save.y });
+      await person.pause();
+      await expect(pressActs.status).toHaveText("");
+
+      expect(await recorder.send({ type: "finish" })).toBe("applied");
+      expect(await recorder.done).toEqual({ kind: "empty" });
+    });
+
+    test("a menu chosen from by press, drag and release is a step that names the menu's button, with what the choice changed", async ({
+      startRecording,
+    }) => {
+      const recording = await startRecording("/press-acts.html");
+      const { recorder, page, person } = recording;
+      const pressActs = new PressActsPage(page);
+      expect(await recorder.send({ type: "record" })).toBe("applied");
+      await person.pause();
+
+      // The menu's first item comes up right under the button, both 32
+      // pixels high: let go 32 pixels below the button's middle.
+      const actions = await person.middleOf(pressActs.actionsButton);
+      await person.drag(actions, { x: actions.x, y: actions.y + 32 });
+      await expect(pressActs.status).toHaveText("Chose Copy");
+      await person.pause();
+
+      const text = await finish(recording);
+      const [chosen, ...more] = interactionsIn(text);
+      expect(more).toEqual([]);
+      expect(chosen).toContain("type: click");
+      expect(chosen).toContain("pressOnly: true");
+      expect(chosen).not.toContain("targetSelector");
+      expect(chosen).toContain(
+        `targetRef: ${refOf(text, 'button "Actions"')}\n`
+      );
+      expect(chosen).toContain("Chose Copy");
+    });
   });
 
 test("a drag that changes nothing on the page is no step: a recording of it alone is empty", async ({
