@@ -239,6 +239,23 @@ describe("a press no click followed", () => {
     expect(step?.changes).toBeNull();
   });
 
+  it("leaves what changed from the read before it to the read after it to a change of the page's own, as a sync that ended then", async () => {
+    const timeline = await pressed({
+      before: listOpen,
+      after: lines(listOpen, `- status [ref=e6]: Synced`),
+      readBeforeThePress: false,
+    });
+    await timeline.package(header);
+
+    const entries = timeline.visits().flatMap((visit) => visit.entries);
+    expect(entries.map((entry) => entry.kind)).toEqual([
+      "interaction",
+      "change",
+    ]);
+    expect(entries[0]?.changes).toBeNull();
+    expect(JSON.stringify(entries[1]?.changes)).toContain("Synced");
+  });
+
   it("lists no change of it either when a click after it shows the focus that click's press moved at the read the press ends at", async () => {
     const help = `- link "Help" [ref=e6]`;
     const before = lines(listOpen, help);

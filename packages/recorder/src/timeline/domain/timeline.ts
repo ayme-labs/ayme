@@ -1416,12 +1416,15 @@ export class Timeline {
       report: interaction.report,
     };
     visit.entries.push(this.entryOf(written, interaction, measured));
+    if (interaction.key !== undefined) this.byKey.set(interaction.key, written);
+    // What changed up to the "after" of a press measured to nothing is a
+    // change of the page's own, since no part of it can be told the
+    // press's; nor is the press measured again to the read after it.
+    if (unmeasuredPress(interaction)) return;
     // The entries never go back: an Interaction with no "after" here, or
     // one written late, leaves them where they stand.
     visit.through = Math.max(visit.through, end);
-    if (interaction.key !== undefined) this.byKey.set(interaction.key, written);
-    // A press measured to nothing is not measured again to the read after it.
-    if (interaction.after && !unmeasuredPress(interaction))
+    if (interaction.after)
       this.endingAt.set(interaction.after, { written, interaction });
   }
 
