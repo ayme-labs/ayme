@@ -12,7 +12,7 @@ import {
 } from "@ayme-dev/core/structural-observation";
 
 import type { EntryId, RecordedVisit, RecorderWarning } from "../../contract";
-import { foundRows, type FoundRow } from "./changeRows";
+import { focusOnly, foundRows, type FoundRow } from "./changeRows";
 import {
   labelNear,
   selectorWords,
@@ -536,6 +536,8 @@ export class Timeline {
         after: interaction.after,
       });
     }
+    if (interaction.report.pressed && !(await this.acted(visit, interaction)))
+      return;
     const start = placeIn(visit, interaction.before);
     if (visit.start === null) {
       visit.start = start;
@@ -556,6 +558,27 @@ export class Timeline {
     // Everything up to it is settled now: what changed before it, and what
     // it changed.
     await this.produce(visit, start);
+  }
+
+  /**
+   * Whether the page acted on a press no click followed (#1529), which is
+   * recorded only then: it went to another document, or more changed from
+   * the read before the press to the one after it than where the focus is.
+   * What changed then, if anything, is a change of its own, as with no
+   * press. A press it cannot be told of is kept.
+   */
+  private async acted(
+    visit: Visit,
+    press: RecordedInteraction
+  ): Promise<boolean> {
+    const from = comparable(visit.snapshots[placeIn(visit, press.before)]);
+    // An "after" in the next Visit is none of this one's.
+    const to = comparable(visit.snapshots[placeIn(visit, press.after)]);
+    if (!from || !to) return true;
+    return this.change(from, to).then(
+      (change) => !focusOnly(change),
+      () => true
+    );
   }
 
   /** A keyed update or click continuation keeps its entry and is measured

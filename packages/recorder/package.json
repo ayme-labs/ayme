@@ -1,6 +1,6 @@
 {
   "name": "@ayme-dev/recorder",
-  "version": "0.0.0",
+  "version": "0.3.4",
   "private": true,
   "description": "The engine of the ayme Recorder: starts a recorder on the project's own Playwright and ends it with an outcome",
   "license": "MIT",

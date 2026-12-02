@@ -6,8 +6,10 @@ import {
   arrivingEvent,
   clickHeld,
   clickUntouched,
+  elementName,
   heldButton,
   gateStartsOn,
+  impliedRole,
   innermost,
   keyHeld,
   keyRoute,
@@ -15,8 +17,11 @@ import {
   mouseRoute,
   keyTarget,
   leftAlone,
+  modifierMask,
   modifiersOf,
+  namedByContent,
   ownRefOf,
+  pressedElements,
   reachesPlaywright,
   recordedAsPress,
   recordersOwn,
@@ -24,6 +29,7 @@ import {
   replayedEffect,
   sameJson,
   withRules,
+  type ElementFacts,
   type KeyFacts,
 } from "./pageRules";
 
@@ -632,9 +638,299 @@ describe("what the gate does with a mouse event", () => {
     expect(mouseRoute({ ...trusted, type: "dblclick" }, gate)).toBe(
       "doubleClick"
     );
-    expect(mouseRoute({ ...trusted, type: "pointerdown" }, gate)).toBe(
+  });
+
+  // Issue #1529: a page can act on the press and take its element away, so
+  // that no click follows. The gate notes each press of the left button, and
+  // looks at the release for whether a click came of it.
+  it("notes a press of the left button, and the release or cancel that ends it, while it is on or still holds", () => {
+    expect(mouseRoute({ ...trusted, type: "pointerdown" }, gate)).toBe("press");
+    expect(
+      mouseRoute({ ...trusted, type: "pointerdown" }, { ...gate, on: false })
+    ).toBe("press");
+    expect(mouseRoute({ ...trusted, type: "mouseup" }, gate)).toBe("release");
+    expect(
+      mouseRoute({ ...trusted, type: "pointercancel", button: -1 }, gate)
+    ).toBe("release");
+  });
+
+  // A page that cancels the pointerdown gets no mouseup: its pointerup is
+  // the release. Another button's pointerup does not end the left press.
+  it("takes the left button's pointerup for a release too", () => {
+    expect(mouseRoute({ ...trusted, type: "pointerup" }, gate)).toBe("release");
+    expect(mouseRoute({ ...trusted, type: "pointerup", button: 2 }, gate)).toBe(
       "noteOnly"
     );
+  });
+
+  it("only notes the button for another button's press, or when it is off and holds nothing", () => {
+    expect(
+      mouseRoute({ ...trusted, type: "pointerdown", button: 2 }, gate)
+    ).toBe("noteOnly");
+    expect(mouseRoute({ ...trusted, type: "mousedown" }, gate)).toBe(
+      "noteOnly"
+    );
+    const off = { ...gate, on: false, holding: false };
+    expect(mouseRoute({ ...trusted, type: "pointerdown" }, off)).toBe(
+      "noteOnly"
+    );
+    expect(mouseRoute({ ...trusted, type: "mouseup" }, off)).toBe("noteOnly");
+  });
+});
+
+describe("how the gate names a pressed element", () => {
+  const facts = (given: Partial<ElementFacts>): ElementFacts => ({
+    tag: "div",
+    role: null,
+    type: "",
+    href: false,
+    labelledBy: null,
+    ariaLabel: null,
+    title: null,
+    alt: null,
+    value: null,
+    text: () => "",
+    ...given,
+  });
+
+  it("names an element whose role takes its name from its content by its text, with its spaces as an accessible name has them", () => {
+    expect(
+      elementName(facts({ tag: "li", role: "option", text: () => " Paris\n " }))
+    ).toEqual({ role: "option", name: "Paris" });
+    expect(
+      elementName(facts({ tag: "button", text: () => "Go   on" }))
+    ).toEqual({ role: "button", name: "Go on" });
+    expect(
+      elementName(facts({ tag: "a", href: true, text: () => "Help" }))
+    ).toEqual({ role: "link", name: "Help" });
+    expect(elementName(facts({ tag: "h2", text: () => "Cart" }))).toEqual({
+      role: "heading",
+      name: "Cart",
+    });
+  });
+
+  it("takes a label before the text, and the first role of several", () => {
+    expect(
+      elementName(facts({ tag: "button", ariaLabel: "Close", text: () => "x" }))
+    ).toEqual({ role: "button", name: "Close" });
+    expect(
+      elementName(facts({ role: "menuitem button", text: () => "Copy" }))
+    ).toEqual({ role: "menuitem", name: "Copy" });
+  });
+
+  it("takes what aria-labelledby names before aria-label, and passes over one that names no text", () => {
+    const labelled = { tag: "button", ariaLabel: "Delete", text: () => "x" };
+    expect(elementName(facts({ ...labelled, labelledBy: "Archive" }))).toEqual({
+      role: "button",
+      name: "Archive",
+    });
+    expect(elementName(facts({ ...labelled, labelledBy: " " }))).toEqual({
+      role: "button",
+      name: "Delete",
+    });
+  });
+
+  it("passes over an aria-label or an input button's value that holds no text", () => {
+    expect(
+      elementName(facts({ tag: "button", ariaLabel: "", text: () => "Go" }))
+    ).toEqual({ role: "button", name: "Go" });
+    expect(
+      elementName(facts({ tag: "button", ariaLabel: " ", text: () => "Go" }))
+    ).toEqual({ role: "button", name: "Go" });
+    // As Chromium names them: a submit or reset button by its default label,
+    // a plain button by what comes next.
+    expect(
+      elementName(
+        facts({ tag: "input", type: "submit", value: "", title: "Send" })
+      )
+    ).toEqual({ role: "button", name: "Submit" });
+    expect(
+      elementName(
+        facts({ tag: "input", type: "reset", value: "", title: "Clear" })
+      )
+    ).toEqual({ role: "button", name: "Reset" });
+    expect(
+      elementName(
+        facts({ tag: "input", type: "button", value: "", title: "Go" })
+      )
+    ).toEqual({ role: "button", name: "Go" });
+  });
+
+  it("names an input button by its value, an image by its alternative text, and anything by its title last", () => {
+    expect(
+      elementName(facts({ tag: "input", type: "submit", value: "Save" }))
+    ).toEqual({ role: "button", name: "Save" });
+    expect(elementName(facts({ tag: "img", alt: "Logo" }))).toEqual({
+      role: "img",
+      name: "Logo",
+    });
+    expect(elementName(facts({ tag: "span", title: "Tip" }))).toEqual({
+      role: null,
+      name: "Tip",
+    });
+  });
+
+  it("gives a role that takes no name from its content only its label, and reads no text for it", () => {
+    const unread = () => {
+      throw new Error("The text was read.");
+    };
+    expect(elementName(facts({ tag: "li", text: unread }))).toEqual({
+      role: "listitem",
+      name: "",
+    });
+    expect(
+      elementName(facts({ tag: "input", type: "text", text: unread }))
+    ).toEqual({ role: "textbox", name: "" });
+    expect(
+      elementName(facts({ tag: "ul", ariaLabel: "Cities", text: unread }))
+    ).toEqual({ role: "list", name: "Cities" });
+  });
+
+  it("gives an input's value as the name of an input button only, and an alternative text as the name of an image only", () => {
+    expect(
+      elementName(facts({ tag: "input", type: "text", value: "Paris" }))
+    ).toEqual({ role: "textbox", name: "" });
+    expect(
+      elementName(facts({ tag: "span", alt: "Logo", title: "Tip" }))
+    ).toEqual({ role: null, name: "Tip" });
+  });
+
+  // The roles of HTML-AAM's mapping of these elements, as Playwright's
+  // snapshot names them.
+  it.each([
+    [{ tag: "a", href: true }, "link"],
+    [{ tag: "area", href: true }, "link"],
+    [{ tag: "a" }, null],
+    [{ tag: "area" }, null],
+    [{ tag: "input", type: "button" }, "button"],
+    [{ tag: "input", type: "submit" }, "button"],
+    [{ tag: "input", type: "reset" }, "button"],
+    [{ tag: "input", type: "image" }, "button"],
+    [{ tag: "input", type: "checkbox" }, "checkbox"],
+    [{ tag: "input", type: "radio" }, "radio"],
+    [{ tag: "input", type: "range" }, "slider"],
+    [{ tag: "input", type: "email" }, "textbox"],
+    [{ tag: "h1" }, "heading"],
+    [{ tag: "h6" }, "heading"],
+    [{ tag: "x-h1" }, null],
+    [{ tag: "h1-title" }, null],
+    [{ tag: "button" }, "button"],
+    [{ tag: "select" }, "combobox"],
+    [{ tag: "option" }, "option"],
+    [{ tag: "textarea" }, "textbox"],
+    [{ tag: "li" }, "listitem"],
+    [{ tag: "ul" }, "list"],
+    [{ tag: "ol" }, "list"],
+    [{ tag: "img" }, "img"],
+    [{ tag: "summary" }, "button"],
+    [{ tag: "div" }, null],
+  ] as const)("gives %o the role %s from its markup", (given, role) => {
+    expect(impliedRole(facts(given))).toBe(role);
+  });
+
+  // WAI-ARIA's roles that take their name from their content, of those a
+  // person presses.
+  it.each([
+    ["button", true],
+    ["cell", true],
+    ["checkbox", true],
+    ["columnheader", true],
+    ["gridcell", true],
+    ["heading", true],
+    ["link", true],
+    ["menuitem", true],
+    ["menuitemcheckbox", true],
+    ["menuitemradio", true],
+    ["option", true],
+    ["radio", true],
+    ["row", true],
+    ["rowheader", true],
+    ["switch", true],
+    ["tab", true],
+    ["tooltip", true],
+    ["treeitem", true],
+    ["listitem", false],
+    ["list", false],
+    ["listbox", false],
+    ["textbox", false],
+    ["combobox", false],
+    ["img", false],
+    ["slider", false],
+  ] as const)("names the role %s by its content: %s", (role, byContent) => {
+    expect(namedByContent(role)).toBe(byContent);
+  });
+
+  it("names nothing that has neither a role nor a name, as a link with no address", () => {
+    const unread = () => {
+      throw new Error("The text was read.");
+    };
+    expect(elementName(facts({ text: unread }))).toBeNull();
+    expect(elementName(facts({ tag: "a", text: unread }))).toBeNull();
+  });
+
+  it("names the pressed element and those above it, nearest first, leaving out what it cannot name, and stops at the body", () => {
+    type Node = { facts: ElementFacts; up: Node | null };
+    const body: Node = { facts: facts({ tag: "body" }), up: null };
+    const list: Node = {
+      facts: facts({ tag: "ul", role: "listbox", ariaLabel: "Cities" }),
+      up: body,
+    };
+    const option: Node = {
+      facts: facts({ tag: "li", role: "option", text: () => "Paris" }),
+      up: list,
+    };
+    const span: Node = { facts: facts({ tag: "span" }), up: option };
+
+    expect(
+      pressedElements(
+        span,
+        (node) => node.up,
+        (node) => node.facts
+      )
+    ).toEqual([
+      { role: "option", name: "Paris" },
+      { role: "listbox", name: "Cities" },
+    ]);
+    expect(
+      pressedElements<Node>(
+        null,
+        (node) => node.up,
+        (node) => node.facts
+      )
+    ).toEqual([]);
+  });
+
+  it("names neither the body nor the document's root, nor anything above them, even when they could be named", () => {
+    type Node = { facts: ElementFacts; up: Node | null };
+    const above: Node = {
+      facts: facts({ tag: "div", role: "application" }),
+      up: null,
+    };
+    const root: Node = {
+      facts: facts({ tag: "html", ariaLabel: "Shop" }),
+      up: above,
+    };
+    const body: Node = {
+      facts: facts({ tag: "body", role: "application" }),
+      up: root,
+    };
+    const named = (from: Node) =>
+      pressedElements(
+        from,
+        (node) => node.up,
+        (node) => node.facts
+      );
+
+    expect(named(body)).toEqual([]);
+    expect(named(root)).toEqual([]);
+  });
+});
+
+describe("the modifiers of a press, as Playwright's reports give them", () => {
+  it("adds Alt as 1, Control as 2, Meta as 4 and Shift as 8", () => {
+    expect(modifierMask([])).toBe(0);
+    expect(modifierMask(["Alt", "Control", "Meta", "Shift"])).toBe(15);
+    expect(modifierMask(["Shift"])).toBe(8);
   });
 });
 
