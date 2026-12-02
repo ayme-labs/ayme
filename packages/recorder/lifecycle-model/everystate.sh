@@ -1,19 +1,21 @@
 #!/bin/sh
 # Stands in for java under the statechart tool: run.sh sets JAVA to this file
 # (README, "Running it"). It runs the pinned everystate, which takes java's
-# command line when it is called `java`, on EVERYSTATE_WORKERS workers
-# (default 4) in place of the tool's pinned one.
+# command line when it is called `java`, on EVERYSTATE_WORKERS workers in
+# place of the tool's pinned one.
 # It is fetched on first use into the user's cache and checked against the
 # pinned integrity, so a plain `pnpm install` does not download it for
 # everyone who never runs the model. To move the version, change both lines
 # and compare a few configs with TLC (README, "Running it").
 version=0.4.6
 integrity=sha512-F3hYKL4Bwme4twBvSo5rJQMqZGMjXxG8Ov7jO9Qhirvgi8qJ6Ugp3cGcG4oTlRqR1qr3EQZU0XMMq8OIVVQlqw==
-cache=${XDG_CACHE_HOME:-$HOME/.cache}/ayme/everystate-$version
+# The npm package's folder name for this machine's binary, as its own launcher
+# finds it; in the cache key too, so Node under Rosetta and native Node do not
+# share a binary.
+platform=$(node -p 'process.platform + "-" + process.arch') || exit 2
+cache=${XDG_CACHE_HOME:-$HOME/.cache}/ayme/everystate-$version-$platform
 java=$cache/java
 if [ ! -x "$java" ]; then
-  # The npm package's folder name for this machine's binary, as its own launcher finds it.
-  platform=$(node -p 'process.platform + "-" + process.arch') || exit 2
   tmp=$(mktemp -d) || exit 2
   echo "Fetching everystate $version for $platform into $cache ..." >&2
   if ! (cd "$tmp" && npm pack --silent "everystate@$version" > /dev/null); then
@@ -32,8 +34,8 @@ if [ ! -x "$java" ]; then
     echo "everystate $version has no binary for $platform." >&2
     exit 2
   fi
-  mkdir -p "$cache" && mv "$tmp/package/native/$platform/everystate" "$cache/everystate" \
-    && chmod +x "$cache/everystate" && ln -sf everystate "$java"
+  mkdir -p "$cache" && chmod +x "$tmp/package/native/$platform/everystate" \
+    && mv "$tmp/package/native/$platform/everystate" "$java"
   code=$?
   rm -rf "$tmp"
   [ "$code" -eq 0 ] || exit 2

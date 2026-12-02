@@ -100,9 +100,9 @@ as left out does not.
 ## Procedure
 
 Run every command inside the repository's Devbox shell, from
-`packages/recorder/lifecycle-model/`. Each check runs the model checker on
-several workers (the model's README, "Running it"); on a shared machine run
-one at a time.
+`packages/recorder/lifecycle-model/`. Each check takes several of the
+machine's cores (workers: the model's README, "Running it"), so on a shared
+machine run one at a time.
 
 1. **Run the model as it is**, before you change it:
 

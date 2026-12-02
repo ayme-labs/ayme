@@ -111,15 +111,15 @@ The model leaves out:
 
 `run.sh` uses the tool of the `statechart` skill installed in `.agents/skills/statechart`, or the one `STATECHART` names. `out/` is generated and not kept: the charts of the recording's lifecycle, of one click through the gate and of a fill in the window are `out/Chart-Lifecycle/chart.mmd`, `out/Chart-Gate/chart.mmd` and `out/Chart-Fill/chart.mmd`.
 
-The model checker is [everystate](https://github.com/mattzcarey/everystate), a TLA+ model checker that needs no Java, at the version [`everystate.sh`](everystate.sh) pins. `everystate.sh` fetches it with npm on first use into your cache and checks it against the pinned integrity. `EVERYSTATE_WORKERS` sets how many workers it runs on, as in `EVERYSTATE_WORKERS=1 ./run.sh Rules` (`everystate.sh` has the default); the states, the rules that break and the paths are the same on any number. On this model it gives TLC's states, reports and charts on every config, so when you move the pinned version, run a few configs, one that breaks a rule among them, with TLC too and compare `out/`.
+The model checker is [everystate](https://github.com/mattzcarey/everystate), a TLA+ model checker that needs no Java, at the version [`everystate.sh`](everystate.sh) pins. `everystate.sh` fetches it with npm on first use into your cache and checks it against the pinned integrity. `EVERYSTATE_WORKERS` sets how many workers it runs on, as in `EVERYSTATE_WORKERS=1 ./run.sh Rules` (`everystate.sh` has the default); the states, the rules that break and the paths are the same on any number. On the 56 configs compared at `e63ffe286`, every one but `Progress`, it gave TLC's states, reports and charts. When you move the pinned version, run a few configs, one that breaks a rule among them, with both and compare their `out/<config>/`: copy the first run's aside, as each run empties it.
 
-**With TLC.** `Recorder.tla` and every `.cfg` are plain TLA+ and TLC. Set `TLA2TOOLS` to `tla2tools.jar` 1.7.4 or later, from the [TLA+ releases](https://github.com/tlaplus/tlaplus/releases), and `JAVA` to Java 11 or later (default: `java` on the PATH). `run.sh` and `run-all.sh` then run TLC with one worker, and
+**With TLC.** `Recorder.tla` and every `.cfg` are plain TLA+ and TLC. Set `TLA2TOOLS` to `tla2tools.jar` 1.7.4 or later, from the [TLA+ releases](https://github.com/tlaplus/tlaplus/releases), and `JAVA` to Java 11 or later (default: `java` on the PATH). `run.sh` and `run-all.sh` then run TLC with one worker; `run-all.sh` then also runs `Progress`, which TLC checks too slowly to finish ("The model leaves out", Liveness). `tlc.sh` runs TLC alone:
 
 ```sh
 TLA2TOOLS=/path/to/tla2tools.jar ./tlc.sh Rules
 ```
 
-runs TLC alone: `java -cp "$TLA2TOOLS" tlc2.TLC -workers 1 -config Rules.cfg Recorder.tla`. TLC stops at the first rule that breaks and prints the path to it; add `-continue` to go on. TLC on more workers finds the same rules and paths of the same length, but may take another path of that length from one run to the next.
+which runs `java -cp "$TLA2TOOLS" tlc2.TLC -workers 1 -config Rules.cfg Recorder.tla`. TLC stops at the first rule that breaks and prints the path to it; add `-continue` to go on. TLC on more workers finds the same rules and paths of the same length, but may take another path of that length from one run to the next.
 
 `gen-configs.sh` writes every `.cfg` from one table, with what each config is for; change the table, not the files. `run.sh` and `run-all.sh` fail a config whose broken rules are not the ones `expected.txt` lists for it.
 
