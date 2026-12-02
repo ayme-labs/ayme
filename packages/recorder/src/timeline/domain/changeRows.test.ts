@@ -5,7 +5,7 @@ import {
 import { describe, expect, it } from "vitest";
 
 import type { ChangeRow } from "../../contract";
-import { foundRows } from "./changeRows";
+import { focusOnly, foundRows } from "./changeRows";
 
 type Change = {
   readonly change: StructuralTree;
@@ -735,5 +735,39 @@ describe("the change rows of a Change Tree", () => {
       element: 'checkbox "Terms"',
       changed: [{ property: "checked", from: "true" }],
     });
+  });
+});
+
+describe("whether a Change Tree changed nothing but where the focus is", () => {
+  const before = [
+    `- button "Save" [active] [ref=e1]`,
+    `- button "Cancel" [ref=e2]`,
+  ].join("\n");
+  const focusOnlyTo = (after: string[]) =>
+    focusOnly(changeFrom(before, after.join("\n")).change);
+
+  it("is so when the focus alone moved", () => {
+    expect(
+      focusOnlyTo([
+        `- button "Save" [ref=e1]`,
+        `- button "Cancel" [active] [ref=e2]`,
+      ])
+    ).toBe(true);
+  });
+
+  it("is not when an element that lost or took the focus changed in another way too, or one appeared", () => {
+    expect(
+      focusOnlyTo([
+        `- button "Saved" [ref=e1]`,
+        `- button "Cancel" [active] [ref=e2]`,
+      ])
+    ).toBe(false);
+    expect(
+      focusOnlyTo([
+        `- button "Save" [ref=e1]`,
+        `- button "Cancel" [active] [ref=e2]`,
+        `- status [ref=e3]: Saved`,
+      ])
+    ).toBe(false);
   });
 });

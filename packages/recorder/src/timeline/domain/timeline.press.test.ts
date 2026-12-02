@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { StructuralTree } from "@ayme-dev/core/structural-observation";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type {
   InteractionReport,
@@ -173,6 +174,32 @@ describe("a press no click followed", () => {
     expect(interactionsOf(timeline)[0]?.interaction.targetRef).toBe("e3");
   });
 
+  it("names a pressed element with no name by the one node of its role that has none", async () => {
+    const timeline = await pressed({
+      before: lines(
+        `- list "Cities" [ref=e2]:`,
+        `  - listitem [ref=e3]: Paris`
+      ),
+      after: lines(`- list "Cities" [ref=e2]`),
+      report: press([{ role: "listitem", name: "" }]),
+    });
+
+    expect(interactionsOf(timeline)[0]?.interaction.targetRef).toBe("e3");
+  });
+
+  it("names no node of another role that has the pressed element's name", async () => {
+    const timeline = await pressed({
+      before: lines(`- group "Trips" [ref=e2]:`, `  - option "Paris" [ref=e3]`),
+      after: lines(`- group "Trips" [ref=e2]`),
+      report: press([
+        { role: "button", name: "Paris" },
+        { role: "group", name: "Trips" },
+      ]),
+    });
+
+    expect(interactionsOf(timeline)[0]?.interaction.targetRef).toBe("e2");
+  });
+
   it("names nothing when the read lists nothing pressed once, and is recorded all the same", async () => {
     const timeline = await pressed({
       before: listOpen,
@@ -262,5 +289,56 @@ describe("a press no click followed", () => {
       }),
     ]);
     expect(second?.cause).toBe("navigate");
+  });
+});
+
+// What the page changed after a press cannot always be told: the press is
+// kept then, as one the page may have acted on.
+describe("a press no click followed, when what the page changed cannot be told", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  /**
+   * A read core's parser refuses, as Playwright 1.64 returned it: the
+   * placeholder holds a line separator (U+2028), which the parser's pattern
+   * for a property line does not match (timeline.degraded.test.ts).
+   */
+  const unreadable = lines(
+    `- main [ref=e2]:`,
+    `  - textbox "Note" [ref=e3]:`,
+    `    - /placeholder: First line\u2028second line`,
+    `  - button "Save" [ref=e4]`
+  );
+
+  it.each([
+    { name: "the read before it", before: unreadable, after: picked },
+    { name: "the read after it", before: listOpen, after: unreadable },
+  ])("is kept when $name could not be kept", async ({ before, after }) => {
+    const timeline = await pressed({ before, after });
+
+    expect(interactionsOf(timeline)).toEqual([
+      expect.objectContaining({
+        interaction: expect.objectContaining({ pressOnly: true }),
+      }),
+    ]);
+  });
+
+  it("is kept when core cannot compare the reads before and after it", async () => {
+    const reconcile = StructuralTree.reconcile.bind(StructuralTree);
+    vi.spyOn(StructuralTree, "reconcile").mockImplementation(
+      (before, after, options) => {
+        // Told of no identities: core's own record of the elements, which
+        // keeps each read.
+        if (!options) return reconcile(before, after);
+        throw new Error("no comparison");
+      }
+    );
+
+    const timeline = await pressed({ before: listOpen, after: listOpen });
+
+    expect(interactionsOf(timeline)).toEqual([
+      expect.objectContaining({
+        interaction: expect.objectContaining({ pressOnly: true }),
+      }),
+    ]);
   });
 });
