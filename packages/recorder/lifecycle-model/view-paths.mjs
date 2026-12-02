@@ -36,6 +36,7 @@ const CLICK = {
   mclick: { verb: "middle-click", name: "middle click" },
   lbox: { verb: "click a checkbox", name: "click" },
   mbox: { verb: "middle-click a checkbox", name: "middle click" },
+  stray: { verb: "press and let go on another element", name: "press" },
 };
 const clicked = (to, i) =>
   `you ${CLICK[to.kind[i]].verb} (${CLICK[to.kind[i]].name} ${i})`;
@@ -181,6 +182,10 @@ export const step = (action, from, to) => {
     }
     case "ClickUntouched":
       return `${clicked(to, changed(from, to, "at"))}, on an element the page put under the pointer on the press: the gate lets it reach the page untouched, and tells the recorder`;
+    case "StrayClick": {
+      const i = changed(from, to, "at");
+      return `${clicked(to, i)}: the browser gives the click to an element around both, ${to.hits[i] ? "and it reaches the page untouched" : "and the gate swallows it"}; the gate tells the recorder of the press`;
+    }
     case "TypeHeld":
       return `you type (typing ${changed(from, to, "at")}): the gate holds the key back`;
     case "TypeReaches":

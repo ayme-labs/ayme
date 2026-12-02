@@ -65,9 +65,10 @@ each function named in a comment beside the operator that models it (search
   `inModeOrder`, `takeSnapshot`, `settle`, `letGo`, the page opened blank to
   start recording (`opening`, which goes to its address in `holdInputs`), and
   the order of reports (`inReportOrder`, `reportFrom`, `withAncestors`,
-  `withPickedRef`, `actionAdded`, `actionUpdated`, `clickReported`).
+  `withPickedRef`, `actionAdded`, `actionUpdated`, `clickReported` with
+  `reportedClick`, `strayUnreported`).
 - `packages/recorder/src/playwright/infrastructure/in-page/gate.ts` (`gateIn`,
-  `startGate`, and the gate's `set`, `open`, `arrived`, `passUntouched`, `stray`, its picking start and `endPicking`),
+  `startGate`, and the gate's `set`, `open`, `arrived`, `passUntouched`, `stray`, `tellIfUnreported`, its picking start and `endPicking`),
   `drawing.ts` (`startPicking`), and `pageRules.ts` (`mouseRoute`,
   `keyRoute`, `keyHeld`, `clickHeld`, `clickUntouched`, `clickOnPressed`,
   `strayClickUntouched`, `heldButton`, `arrivingEvent`): which buttons the
@@ -85,12 +86,12 @@ each function named in a comment beside the operator that models it (search
   `packages/recorder/src/server/infrastructure/toolbarBridge.ts`,
   `packages/recorder/src/server/infrastructure/windowChannelRouter.ts`.
 
-**Sync commit: `dc7ddbfa`** (#1552, on #1555; a press no click followed, #1529, is the step `StrayClick` too). To see what changed in
+**Sync commit: `751ef4de`** (#1552, on #1555; a press no click followed, #1529, is the step `StrayClick` too). To see what changed in
 covered code since, from any folder of the repository (the procedure below
 runs in the model's):
 
 ```sh
-git log --oneline dc7ddbfa..HEAD -- ':(top)packages/recorder/src'
+git log --oneline 751ef4de..HEAD -- ':(top)packages/recorder/src'
 ```
 
 A change touches the model when it adds, removes or reorders a step of the
