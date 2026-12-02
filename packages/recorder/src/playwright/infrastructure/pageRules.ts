@@ -518,7 +518,17 @@ export function ownNameOf(
   facts: ElementFacts,
   role: string | null
 ): string | null {
-  if (facts.tag === "input" && role === "button") return facts.value || null;
+  // A submit or reset button with no value has the label the browser
+  // gives it, as Chromium and Playwright's snapshot name it. Kept inside:
+  // the gate gets this function as text, with nothing from around it.
+  if (facts.tag === "input" && role === "button")
+    return (
+      facts.value ||
+      ({ submit: "Submit", reset: "Reset" } as Record<string, string>)[
+        facts.type
+      ] ||
+      null
+    );
   if (
     // Stryker disable next-line ConditionalExpression: namedByContent says no of a missing role too; the check is for the type
     role !== null &&

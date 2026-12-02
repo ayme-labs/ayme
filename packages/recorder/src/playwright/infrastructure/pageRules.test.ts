@@ -737,11 +737,23 @@ describe("how the gate names a pressed element", () => {
     expect(
       elementName(facts({ tag: "button", ariaLabel: " ", text: () => "Go" }))
     ).toEqual({ role: "button", name: "Go" });
+    // As Chromium names them: a submit or reset button by its default label,
+    // a plain button by what comes next.
     expect(
       elementName(
         facts({ tag: "input", type: "submit", value: "", title: "Send" })
       )
-    ).toEqual({ role: "button", name: "Send" });
+    ).toEqual({ role: "button", name: "Submit" });
+    expect(
+      elementName(
+        facts({ tag: "input", type: "reset", value: "", title: "Clear" })
+      )
+    ).toEqual({ role: "button", name: "Reset" });
+    expect(
+      elementName(
+        facts({ tag: "input", type: "button", value: "", title: "Go" })
+      )
+    ).toEqual({ role: "button", name: "Go" });
   });
 
   it("names an input button by its value, an image by its alternative text, and anything by its title last", () => {
