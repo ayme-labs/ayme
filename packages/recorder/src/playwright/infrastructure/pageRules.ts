@@ -447,8 +447,8 @@ export function mouseRoute(
 }
 
 /** What the gate reads off an element to name it (`elementName`). The text
- * is read only for a role that takes its name from its content, since the
- * text of a large element is the whole page's. */
+ * is read only for a role that takes its name from its content, and for a
+ * paragraph, since the text of a large element is the whole page's. */
 export type ElementFacts = {
   /** Its local name, as "button". */
   readonly tag: string;
@@ -489,6 +489,7 @@ export function impliedRole(facts: ElementFacts): string | null {
     ul: "list",
     ol: "list",
     img: "img",
+    p: "paragraph",
     summary: "button",
   };
   return roles[tag] ?? null;
@@ -524,12 +525,17 @@ export function namedByContent(role: string): boolean {
  * one with neither, which nothing in a read could be told by. It follows the
  * accessible name's order for the common cases: a label first, then the
  * content's text for a role named by it, an input button's value, an
- * image's alternative text, and the title last.
+ * image's alternative text, and the title last. A paragraph also carries
+ * its own text, which a read shows it by, since it has no name.
  */
 export function elementName(facts: ElementFacts): PressedElement | null {
   const role = roleOf(facts);
   const name = labelOf(facts) ?? ownNameOf(facts, role) ?? facts.title ?? "";
-  const named = name.replace(/\s+/g, " ").trim();
+  const normal = (text: string) => text.replace(/\s+/g, " ").trim();
+  const named = normal(name);
+  // A paragraph has no name: its own text tells it apart (#1552).
+  if (role === "paragraph")
+    return { role, name: named, text: normal(facts.text()) };
   return role === null && named === "" ? null : { role, name: named };
 }
 

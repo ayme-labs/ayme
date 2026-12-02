@@ -3161,6 +3161,16 @@ async function selectAcross(browser: Harness) {
   await mouse.up();
 }
 
+/** The first paragraph, as the gate names it when a selection starts in
+ * it; the section around it has no role or name to tell it by. */
+const FIRST_PARAGRAPH = [
+  {
+    role: "paragraph",
+    name: "",
+    text: "The quick brown fox jumps over the lazy dog.",
+  },
+];
+
 const heldOf = (browser: Harness) =>
   browser.told.filter(
     (signal): signal is Extract<BrowserSignal, { kind: "inputHeld" }> =>
@@ -3194,12 +3204,11 @@ it("tells of a press released on another element than it was made on as a press 
   await mouse.up();
 
   await expect.poll(() => held().length).toBe(3);
-  // Neither paragraph nor the section has a role or a name to tell them by.
   expect(held()[1]!.held).toEqual({
     kind: "click",
     count: 1,
     reachedAt: expect.any(Number),
-    pressed: { elements: [], modifiers: 0 },
+    pressed: { elements: FIRST_PARAGRAPH, modifiers: 0 },
   });
   expect(held()[2]!.held).toEqual({
     kind: "click",
@@ -3236,7 +3245,7 @@ it("swallows the click of a press released on another element while a click it h
   await expect.poll(() => held().length).toBe(2);
   expect(held()[1]!.held).toMatchObject({
     reachedAt: expect.any(Number),
-    pressed: { elements: [] },
+    pressed: { elements: FIRST_PARAGRAPH },
   });
   // Sent on later, it would reach the paragraph under the pointer, which
   // the browser did not give it to; it would also overtake the held click.
@@ -3280,7 +3289,9 @@ it("takes no later click's report for the report of a click released on another 
 
   await selectAcross(browser);
   await expect.poll(() => held().length).toBe(2);
-  expect(held()[1]!.held).toMatchObject({ pressed: { elements: [] } });
+  expect(held()[1]!.held).toMatchObject({
+    pressed: { elements: FIRST_PARAGRAPH },
+  });
 
   await browser.click(browser.page.locator("#save"));
   await expect.poll(() => held().length).toBe(3);

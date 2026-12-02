@@ -825,6 +825,7 @@ describe("how the gate names a pressed element", () => {
     [{ tag: "ol" }, "list"],
     [{ tag: "img" }, "img"],
     [{ tag: "summary" }, "button"],
+    [{ tag: "p" }, "paragraph"],
     [{ tag: "div" }, null],
   ] as const)("gives %o the role %s from its markup", (given, role) => {
     expect(impliedRole(facts(given))).toBe(role);
@@ -860,6 +861,15 @@ describe("how the gate names a pressed element", () => {
     ["slider", false],
   ] as const)("names the role %s by its content: %s", (role, byContent) => {
     expect(namedByContent(role)).toBe(byContent);
+  });
+
+  it("names a paragraph by its role and carries its own text, with its spaces as a read has them, since it has no name to tell it by", () => {
+    expect(
+      elementName(facts({ tag: "p", text: () => " The quick\n brown fox. " }))
+    ).toEqual({ role: "paragraph", name: "", text: "The quick brown fox." });
+    expect(
+      elementName(facts({ tag: "div", role: "paragraph", text: () => "Hi" }))
+    ).toEqual({ role: "paragraph", name: "", text: "Hi" });
   });
 
   it("names nothing that has neither a role nor a name, as a link with no address", () => {

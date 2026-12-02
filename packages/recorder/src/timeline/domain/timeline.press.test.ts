@@ -200,6 +200,50 @@ describe("a press no click followed", () => {
     expect(interactionsOf(timeline)[0]?.interaction.targetRef).toBe("e2");
   });
 
+  it("names a pressed paragraph by its role and its own text, as the window labels it", async () => {
+    const timeline = await pressed({
+      before: lines(
+        `- generic [active] [ref=e1]:`,
+        `  - generic [ref=e2]:`,
+        `    - paragraph [ref=e3]: The quick brown fox.`,
+        `    - paragraph [ref=e4]: A second paragraph.`
+      ),
+      after: lines(
+        `- generic [active] [ref=e1]:`,
+        `  - generic [ref=e2]:`,
+        `    - paragraph [ref=e3]: The quick brown fox.`,
+        `    - paragraph [ref=e4]: A second paragraph.`,
+        `  - status [ref=e5]: Copied`
+      ),
+      report: press([
+        { role: "paragraph", name: "", text: "The quick brown fox." },
+      ]),
+    });
+
+    const [step] = interactionsOf(timeline);
+    expect(step?.interaction.targetRef).toBe("e3");
+    expect(step?.targetElement).toBe('paragraph "The quick brown fox."');
+  });
+
+  it("names the nearest element above a pressed paragraph that the read lists once, when another paragraph has its text", async () => {
+    const twice = lines(
+      `- region "Intro" [ref=e2]:`,
+      `  - paragraph [ref=e3]: Same words.`,
+      `- region "Outro" [ref=e4]:`,
+      `  - paragraph [ref=e5]: Same words.`
+    );
+    const timeline = await pressed({
+      before: twice,
+      after: lines(twice, `- status [ref=e6]: Copied`),
+      report: press([
+        { role: "paragraph", name: "", text: "Same words." },
+        { role: "region", name: "Outro" },
+      ]),
+    });
+
+    expect(interactionsOf(timeline)[0]?.interaction.targetRef).toBe("e4");
+  });
+
   it("names nothing when the read lists nothing pressed once, and is recorded all the same", async () => {
     const timeline = await pressed({
       before: listOpen,
