@@ -497,6 +497,7 @@ async function openPage(
       if (!pageId || !input) return;
       if (input.kind === "press")
         return void pressed.set(page, { ...input, frame, at: now() });
+      if (input.kind === "strayUnreported") return strayUnreported(page, input);
       const press = pressed.get(page);
       if (input.kind === "pressOnly") {
         // A click that went to an element above the one pressed reached the
@@ -607,6 +608,18 @@ async function openPage(
     };
     awaited.set(page, sentOn(awaited.get(page) ?? [], click));
   };
+  /** A click released on another element than its press that never
+   * reached Playwright's recorder: no report of it will come. */
+  const strayUnreported = (page: Page, click: HeldClick) =>
+    reportNotAwaited(
+      page,
+      awaited
+        .get(page)
+        ?.find(
+          (at) =>
+            at.stray && at.document === click.document && at.seq === click.seq
+        )
+    );
   /** A click that never reached its page: no report of it will come. */
   const reportNotAwaited = (page: Page, click: AwaitedClick | undefined) =>
     awaited.set(

@@ -3253,3 +3253,47 @@ it("swallows the click of a press released on another element while a click it h
     )
   ).toEqual(['internal:role=button[name="Save"i]']);
 });
+
+// A page's own listener on the window runs after the gate's and before
+// Playwright's recorder, which listens on the document: a click it stops
+// there reaches the gate, which tells of its press, and Playwright reports
+// nothing of it.
+it("takes no later click's report for the report of a click released on another element that Playwright never saw", async () => {
+  const browser = await onStockPlaywright(`${STRAY}
+    <script>
+      window.addEventListener("click", (event) => {
+        if (event.target.id === "text") event.stopPropagation();
+      }, true);
+    </script>`);
+  const held = () => heldOf(browser);
+  await reporting(browser);
+  await browser.ask({ kind: "holdInputs", on: true });
+  await browser.toldOf("inputsHeld");
+  const passOn = async (input: string) => {
+    await browser.ask({ kind: "passOn", input });
+    await browser.toldOf("inputPassedOn", (signal) => signal.input === input);
+  };
+
+  await browser.click(browser.page.locator("#save"));
+  await passOn((await browser.toldOf("inputHeld")).input);
+  await browser.toldOf("interactionReported");
+
+  await selectAcross(browser);
+  await expect.poll(() => held().length).toBe(2);
+  expect(held()[1]!.held).toMatchObject({ pressed: { elements: [] } });
+
+  await browser.click(browser.page.locator("#save"));
+  await expect.poll(() => held().length).toBe(3);
+  await passOn(held()[2]!.input);
+
+  await browser.ask({ kind: "reportInteractions", on: false });
+  await browser.toldOf("reportingInteractions", ({ on }) => !on);
+  expect(
+    browser.told.flatMap((signal) =>
+      signal.kind === "interactionReported" ? [signal.report.selector] : []
+    )
+  ).toEqual([
+    'internal:role=button[name="Save"i]',
+    'internal:role=button[name="Save"i]',
+  ]);
+});

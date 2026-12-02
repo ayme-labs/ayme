@@ -93,6 +93,16 @@ const PressByPageSchema = z.union([
       click: z.optional(z.readonly(z.object({ detail: z.number() }))),
     })
   ),
+  // That click, told of under this number, never reached Playwright's
+  // recorder: a listener of the page stopped it first, so no report of it
+  // comes.
+  z.readonly(
+    z.object({
+      kind: z.literal("strayUnreported"),
+      seq: SeqSchema,
+      document: DocumentSchema,
+    })
+  ),
 ]);
 
 const InputNoteSchema = z.readonly(
