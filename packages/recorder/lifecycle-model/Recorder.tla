@@ -634,10 +634,13 @@ LiveStep(s, e) ==
 \* kept (it cannot be told of), or more than the focus changed between its
 \* "before" and its "after". In the model what changes the page is an input
 \* that reached it: a press only when the page acted on it (made[j].acts),
-\* any other input always; a read shows what came before it (stamp k: after
-\* read k). The model has no Change Tree, so this is what the reads say.
+\* from the moment it was pressed, as the page acts on mouse-down, its
+\* button still down or not; any other input always; a read shows what came
+\* before it (stamp k: after read k). The model has no Change Tree, so this
+\* is what the reads say.
 ChangedBetween(b, a) ==
-  \/ \E j \in Inputs : /\ at[j] = "page" /\ (kind[j] # "press" \/ made[j].acts)
+  \/ \E j \in Inputs : /\ \/ at[j] = "page" /\ kind[j] # "press"
+                          \/ kind[j] = "press" /\ made[j].acts
                        /\ b <= evStamp[j] /\ evStamp[j] < a
   \/ \E j \in Inputs : keys[j] > 0 /\ b <= revAt[j] /\ revAt[j] < a
 TLActed(s, e) ==
@@ -803,10 +806,13 @@ TraceGone(s) ==
 \* written under a temporary name and renamed, then "saved" is told.
 \* What the timeline holds of what was written: all of it, but for what
 \* starts on a page with no Visit. With nothing, there is no package (TL
-\* package: no Interaction), and a press the page did not act on (TL acted).
+\* package: no Interaction), and a press the page did not act on (TL acted):
+\* the one WriteFinal gave no row, as the timeline decides it once, as it
+\* adds the press, from reads that do not change after.
+NoRow(s, e) == e \in s.prs /\ EntryIx(s.newT, e) = 0
 TLDrops(s, e) ==
   \/ s.bsnap[e] # 0 /\ NoVisit(DocAt(s.bsnap[e]))
-  \/ e \in s.prs /\ ~TLActed(s, e)
+  \/ NoRow(s, e)
 TLHas(s) == {e \in s.tl : ~TLDrops(s, e)}
 WritePackage(s) ==
   IF ~(s.phase = "saving" /\ s.stopping) THEN s
@@ -1399,8 +1405,9 @@ Reviewable == phase \in {"recording", "paused"} \/ (phase = "wrap" /\ goal = "pa
 
 \* What the window lists: the entries written, a fill that shows while it
 \* can still change, and one a wrap-up that gave up kept as it showed (TL
-\* decide finds each by its id).
-Listed == tl \cup {f \in Ids : shown[f] \/ fin[f]}
+\* decide finds each by its id); not a press the timeline left out, which
+\* has no row to show (TL acted).
+Listed == {f \in tl \cup {g \in Ids : shown[g] \/ fin[g]} : ~NoRow(Eng, f)}
 
 YouDiscard(e) ==
   /\ PersonMayAct /\ Reviewable /\ Pressable("discard") /\ e \in Listed \ dis

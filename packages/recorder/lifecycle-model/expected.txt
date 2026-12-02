@@ -83,9 +83,12 @@ Probes-Continue: P22_NeverStartsAFillFromARevision
 Probes-LateRevision: P23_NeverSetsAFinalFillsText
 Probes-Storage: P26_NeverSavesStorageWithNothingRecorded P27_NeverSavesStorageWithAPackage P28_NeverWarnsOfTheStorage P29_NeverSavesStorageAfterTheTraceFailedToStart P30_NeverSavesStorageAfterAFailedStartsTraceIsGone P31_NeverSavesStorageAfterAFailedWrite
 Probes-Untouched: P32_NeverRecordsAnUntouchedClickFromAnEarlierRead P33_NeverRecordsAnUntouchedClickFromALaterRead
-# A press no click followed (#1529): the rules hold with a read of its page
-# from before it (PressOnRead); the known limits and a race each break their
-# own rule (README), and typing right after a press holds.
+# A press no click followed (#1529): the rules hold when a press comes only
+# while its page has a read from before it, every entry of the page has
+# settled, and no input of the page is held or its message on its way
+# (PressOnRead, not a fix; Recorder.tla says it in full). The known limits
+# and a race each break their own rule (README), and typing right after a
+# press holds.
 Presses:
 Presses-Untouched:
 Limit-PressOvertakesHeldClick: X1_NothingOvertakesAHeldClick
