@@ -117,14 +117,13 @@ export function startGate(start: GateStart): void {
  * The press itself is never held. A click the browser gave to an element
  * above the one pressed, as after a selection from one paragraph into the
  * next or a press moved off its button, is no click on it either
- * (`clickOnPressed`, #1552): the gate tells of its press the same way, and
- * lets the click reach the page untouched (`strayClickUntouched`), saying so,
- * so that the adapter drops Playwright's report of it.
+ * (`clickOnPressed`, #1552): the gate tells of its press the same way
+ * (`stray`).
  *
  * A click sent on goes to the element under the pointer. One the browser
- * gave to another element, as to the body when a list came up under the
- * pointer on the press, is therefore not held: it reaches the page as it
- * came, and the adapter is only told of it (`clickUntouched`).
+ * gave to another element, as to the button pressed when released on its
+ * label, is therefore not held: it reaches the page as it came, and the
+ * adapter is only told of it (`clickUntouched`).
  *
  * It listens on `window`, before anything of the page and before
  * Playwright's recorder, which listens on `document`: neither sees a held
@@ -432,15 +431,45 @@ export function gateIn(held: string, rules: GateWith): void {
     if (!untouched) swallow(event);
     holding = true;
     seq += 1;
-    // The target watch notes which click it is: Playwright's report of it
-    // is dropped by that.
-    if (untouched) arrivals.set(event, seq);
+    if (untouched) return letStrayThrough(event, press);
+    tell({ kind: "pressOnly", press, seq, document: thisDocument });
+  };
+  /** Tells of the press of a click that went to no element pressed and
+   * reaches the page untouched, with the click, whose report the adapter
+   * drops. */
+  const letStrayThrough = (event: MouseEvent, press: number) => {
+    // The target watch notes it as this click, so that its note is taken
+    // for no other report.
+    arrivals.set(event, seq);
     tell({
       kind: "pressOnly",
       press,
       seq,
       document: thisDocument,
-      ...(untouched ? { click: { detail: event.detail } } : {}),
+      click: { detail: event.detail },
+    });
+    tellIfUnreported(event, seq);
+  };
+  /** Tells of a click let through untouched that never reached Playwright's
+   * recorder, which listens on the document as the event goes down: a
+   * listener of the page on the window, which runs after the gate's, can
+   * stop it first, and then no report of it comes, which the adapter would
+   * otherwise await. A listener on the root element runs right after
+   * Playwright's; one of the page's on the document after Playwright's that
+   * stops the click hides it from both, and the click is then taken for
+   * unreported though Playwright reports it. */
+  const tellIfUnreported = (event: MouseEvent, at: number) => {
+    const root = document.documentElement;
+    let reached = false;
+    const passing = (seen: Event) => {
+      if (seen === event) reached = true;
+    };
+    root.addEventListener("click", passing, true);
+    // The click has gone its way by the next task.
+    setTimeout(() => {
+      root.removeEventListener("click", passing, true);
+      if (!reached)
+        tell({ kind: "strayUnreported", seq: at, document: thisDocument });
     });
   };
   const holdClick = (event: MouseEvent) => {
