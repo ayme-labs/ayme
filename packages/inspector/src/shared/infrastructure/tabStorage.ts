@@ -35,6 +35,10 @@ function writeStored(
   }
 }
 
+// The default encoding, made once: a new function each render would rerun
+// the write effect, and write the same value again, on every render.
+const asIs = (value: unknown) => value;
+
 /**
  * State that survives a reload in this tab: read from the tab's storage once,
  * through `decode`, and written back, through `encode`, on every change.
@@ -42,7 +46,7 @@ function writeStored(
 export function useTabState<T>(
   key: string,
   decode: (stored: unknown) => T,
-  encode: (value: T) => unknown = (value) => value
+  encode: (value: T) => unknown = asIs
 ) {
   const [storage] = useState(tabStorage);
   const [value, setValue] = useState(() => decode(readStored(storage, key)));
