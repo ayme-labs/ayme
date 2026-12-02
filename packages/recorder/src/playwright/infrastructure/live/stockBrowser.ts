@@ -1542,7 +1542,6 @@ async function passOn(frame: Frame, input: HeldByPage): Promise<boolean> {
       return true;
     }
     const clickCount = Math.max(1, input.detail);
-    const at = await placeInPage(frame, input);
     for (const modifier of input.modifiers) await page.keyboard.down(modifier);
     // As late as can be: a press of the person's that comes after it is
     // ended by this click's release (`press` in in-page/gate.ts). The page
@@ -1554,6 +1553,8 @@ async function passOn(frame: Frame, input: HeldByPage): Promise<boolean> {
       for (const modifier of input.modifiers) await page.keyboard.up(modifier);
       return false;
     }
+    // Read after the wait: the page may have moved the frame meanwhile.
+    const at = await placeInPage(frame, input);
     await page.mouse.move(at.x, at.y);
     const button = input.button ?? "left";
     await page.mouse.down({ clickCount, button });

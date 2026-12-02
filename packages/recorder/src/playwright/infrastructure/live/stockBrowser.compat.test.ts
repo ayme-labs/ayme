@@ -3278,3 +3278,48 @@ it("sends a held click to no other document: one whose page goes elsewhere while
     .poll(() => browser.page.evaluate("seen"))
     .toEqual(["click false"]);
 });
+
+// A click in a frame is sent at its place in the page, which the frame's
+// place gives. The page can move the frame while the click waits for the
+// person's release, as a banner that comes in above it does.
+it("sends a held click in a frame to where the frame is once the person's release came: a frame the page moved while the click waited gets it all the same", async () => {
+  const browser = await onStockPlaywright(
+    `<div id="banner"></div>
+    <iframe style="height: 120px" srcdoc="<button onclick='window.clicks = (window.clicks || 0) + 1'>In frame</button>"></iframe>`
+  );
+  await reporting(browser);
+  await browser.ask({ kind: "holdInputs", on: true });
+  await browser.toldOf("inputsHeld");
+  const frame = browser.page.frames()[1]!;
+  const box = (await frame.getByRole("button").boundingBox())!;
+  const { mouse } = browser.page;
+  await mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await mouse.down();
+  await mouse.up();
+  const first = await browser.toldOf("inputHeld");
+  // The person presses again, below the button in the frame, and holds it.
+  await mouse.move(box.x + box.width / 2, box.y + box.height + 30);
+  await mouse.down();
+  type Waiting = {
+    __aymeRecorderGate: { press: (...args: unknown[]) => Promise<unknown> };
+    waiting?: boolean;
+  };
+  await frame.evaluate(() => {
+    const page = window as unknown as Waiting;
+    const gate = page.__aymeRecorderGate;
+    const press = gate.press;
+    gate.press = (...args) => {
+      page.waiting = true;
+      return press(...args);
+    };
+  });
+  await browser.ask({ kind: "passOn", input: first.input });
+  await expect.poll(() => frame.evaluate(() => "waiting" in window)).toBe(true);
+  await browser.page.evaluate(() => {
+    document.getElementById("banner")!.style.height = "100px";
+  });
+  await mouse.up();
+
+  await browser.toldOf("inputPassedOn", ({ input }) => input === first.input);
+  await expect.poll(() => frame.evaluate("window.clicks")).toBe(1);
+});
