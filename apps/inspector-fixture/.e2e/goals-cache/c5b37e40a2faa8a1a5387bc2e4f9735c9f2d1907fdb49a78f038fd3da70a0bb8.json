@@ -1,15 +1,15 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T17:09:31.315Z",
+  "createdAt": "2026-12-03T19:59:52.952Z",
   "payload": {
     "actions": [
       {
         "name": "tap",
-        "summary": "tap button \"Run\" in \"ListPage.clear\"",
+        "summary": "tap button \"Run\" in \"ListPage\"",
         "target": {
           "role": "button",
           "name": "Run",
-          "within": "ListPage.clear"
+          "within": "ListPage"
         }
       }
     ],
@@ -25,7 +25,7 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Pressed Run once for ListPage.clear. The run was recorded (Runs · 2, \"Run by you from the Inspector\"); Last result shows \"Failed · 1 ms\" with \"RuntimeStateError: ListPage.clear is unavailable: Nothing to clear.\"",
+    "summary": "Pressed Run once on ListPage.clear. The run executed and was refused: Last result shows \"Failed · 0 ms\" with \"RuntimeStateError: ListPage.clear is unavailable: Nothing to clear.\" Runs now reads \"Runs · 2\", with a new failed entry \"Run by you from the Inspector\" at 08:59:49 PM.",
     "startPath": "/",
     "endPath": "/",
     "endAnchors": [
@@ -57,7 +57,7 @@
         ]
       }
     ],
-    "endWaitMs": 13746,
+    "endWaitMs": 13912,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

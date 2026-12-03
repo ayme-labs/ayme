@@ -1,15 +1,15 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T16:59:27.925Z",
+  "createdAt": "2026-12-03T19:46:08.843Z",
   "payload": {
     "actions": [
       {
         "name": "tap",
-        "summary": "tap button \"newItemInput\" in \"Members · 4\"",
+        "summary": "tap button \"newItemInput\" in \"Children · 4\"",
         "target": {
           "role": "button",
           "name": "newItemInput",
-          "within": "Members · 4"
+          "within": "Children · 4"
         }
       }
     ],
@@ -25,7 +25,7 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Selected the newItemInput member of TodoPage. The Selected region now shows TodoPage.newItemInput (Locator · locator, Live, owner TodoPage, 1 match), and a highlight box labelled locator('ayme-ref=e5') appeared.",
+    "summary": "Tapped the newItemInput child of TodoPage. The Selected region now shows \"TodoPage.newItemInput\" (Locator, owner TodoPage, declared as newItemInput, 1 match on the page).",
     "startPath": "/models.html",
     "endPath": "/models.html",
     "endAnchors": [
@@ -34,7 +34,7 @@
         "name": "TodoPage.newItemInput"
       },
       {
-        "name": "Locator · locator"
+        "name": "Locator"
       },
       {
         "text": "Owner"
@@ -62,13 +62,6 @@
     "goneAnchors": [
       {
         "role": "heading",
-        "name": "TodoPage"
-      },
-      {
-        "name": "page object"
-      },
-      {
-        "role": "heading",
         "name": "Actions · 1"
       },
       {
@@ -83,14 +76,21 @@
       },
       {
         "role": "heading",
-        "name": "Members · 4"
+        "name": "Children · 4"
       },
       {
         "role": "image",
         "name": "Page object"
+      },
+      {
+        "role": "image",
+        "name": "Locator"
+      },
+      {
+        "name": "newItemInput"
       }
     ],
-    "endWaitMs": 12946,
+    "endWaitMs": 12536,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

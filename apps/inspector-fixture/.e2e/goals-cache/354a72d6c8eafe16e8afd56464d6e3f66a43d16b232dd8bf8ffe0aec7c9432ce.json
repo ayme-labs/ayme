@@ -1,15 +1,15 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T17:02:28.450Z",
+  "createdAt": "2026-12-03T19:51:58.914Z",
   "payload": {
     "actions": [
       {
         "name": "tap",
-        "summary": "tap button \"Run\" in \"ListPage.countItems\"",
+        "summary": "tap button \"Run\" in \"ListPage\"",
         "target": {
           "role": "button",
           "name": "Run",
-          "within": "ListPage.countItems"
+          "within": "ListPage"
         }
       }
     ],
@@ -25,7 +25,7 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Ran ListPage.countItems from the Inspector. Last result reads \"Succeeded · 272 ms · 0 interactions\", and Runs shows 1 entry for it with a Result section and a Copy button.",
+    "summary": "Pressed Run once for ListPage.countItems. Last result shows \"Succeeded · 270 ms · 0 interactions\", and Runs now reads \"Runs · 1\" with a succeeded entry run from the Inspector.",
     "startPath": "/",
     "endPath": "/",
     "endAnchors": [
@@ -77,7 +77,7 @@
         "text": "No runs for this selection yet. Switch to All to see every run."
       }
     ],
-    "endWaitMs": 14849,
+    "endWaitMs": 13614,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

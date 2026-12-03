@@ -1,25 +1,25 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T16:59:45.417Z",
+  "createdAt": "2026-12-03T19:46:51.356Z",
   "payload": {
     "actions": [
       {
         "name": "type",
-        "summary": "type \"Milk\" into textbox \"text\" in \"ListPage.addItem\"",
+        "summary": "type \"Milk\" into textbox \"text\" in \"ListPage\"",
         "target": {
           "role": "textbox",
           "name": "text",
-          "within": "ListPage.addItem"
+          "within": "ListPage"
         },
         "value": "Milk"
       },
       {
         "name": "tap",
-        "summary": "tap button \"Run\" in \"ListPage.addItem\"",
+        "summary": "tap button \"Run\" in \"ListPage\"",
         "target": {
           "role": "button",
           "name": "Run",
-          "within": "ListPage.addItem"
+          "within": "ListPage"
         }
       }
     ],
@@ -35,7 +35,7 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Ran ListPage.addItem with text \"Milk\" from the panel. The last result reads \"Succeeded · 1.5 s · 2 interactions\" (fill newItemInput, click addItemButton), Runs shows 1, and the page now lists an item \"Milk\".",
+    "summary": "Ran ListPage.addItem with text \"Milk\" from the Inspector. Last result: \"Succeeded · 1.5 s · 2 interactions\" (fill newItemInput, click addItemButton). The page now lists \"Milk\" under Items, Runs shows 1, and a ListItem.mark tool appeared (Page Object Tools · 5).",
     "startPath": "/late.html",
     "endPath": "/late.html",
     "endAnchors": [
@@ -52,7 +52,7 @@
       },
       {
         "role": "heading",
-        "name": "Page object tools · 4"
+        "name": "Page Object Tools · 5"
       },
       {
         "text": "ListItem"
@@ -76,7 +76,7 @@
       },
       {
         "role": "heading",
-        "name": "Page object tools · 3"
+        "name": "Page Object Tools · 4"
       },
       {
         "role": "textbox",
@@ -94,10 +94,10 @@
       },
       {
         "role": "region",
-        "name": "Page object tools · 3"
+        "name": "Page Object Tools · 4"
       }
     ],
-    "endWaitMs": 15204,
+    "endWaitMs": 15416,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

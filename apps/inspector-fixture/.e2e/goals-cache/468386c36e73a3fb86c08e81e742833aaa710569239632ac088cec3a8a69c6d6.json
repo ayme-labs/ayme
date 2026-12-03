@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T17:05:18.041Z",
+  "createdAt": "2026-12-03T19:55:25.920Z",
   "payload": {
     "actions": [
       {
@@ -33,7 +33,7 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Switched to the Tools lens and opened the \"snapshot\" agent tool. The Selected pane now shows the snapshot article with its arguments form (names: string[], optional) and a Run button; nothing was run.",
+    "summary": "The Tools lens is active and the snapshot tool is open in the Selected panel, showing its \"Browser Tool\" description, an Arguments form (optional \"names\") and a Run button. No runs yet.",
     "startPath": "/unpublished.html",
     "endPath": "/unpublished.html",
     "endAnchors": [
@@ -50,7 +50,7 @@
       },
       {
         "role": "heading",
-        "name": "Page object tools · 3"
+        "name": "Page Object Tools · 4"
       },
       {
         "text": "ListPage"
@@ -62,10 +62,11 @@
         "text": ".countItems"
       },
       {
-        "name": "Destructive"
+        "text": ".clear"
       },
       {
-        "text": ".clear"
+        "role": "heading",
+        "name": "Custom Tools · 1"
       }
     ],
     "goneAnchors": [
@@ -91,7 +92,7 @@
         "name": "/"
       },
       {
-        "text": "127.0.0.1:52921"
+        "text": "127.0.0.1:54455"
       },
       {
         "name": "ListPage"
@@ -103,7 +104,7 @@
         "name": "entries"
       }
     ],
-    "endWaitMs": 12705,
+    "endWaitMs": 10113,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",
