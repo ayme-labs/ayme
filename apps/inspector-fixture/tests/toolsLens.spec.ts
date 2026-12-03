@@ -36,6 +36,9 @@ test.describe("connected to an agent", () => {
     const pageObjectTools = liveTools.filter(({ name }) =>
       name.startsWith("ListPage.")
     );
+    expect(
+      (await agent!.toolNames()).filter((name) => name.startsWith("ListPage."))
+    ).toEqual(pageObjectTools.map(({ name }) => name));
     for (const {
       name,
       agentDescription,
@@ -95,6 +98,8 @@ test.describe("connected to an agent", () => {
     });
     const result = await callAsAgent(agent!, "ListPage.countItems");
 
+    // A rejected call has no `changes` either: it must succeed first.
+    expect(result).not.toHaveProperty("isError");
     expect(result).not.toHaveProperty("changes");
   });
 });

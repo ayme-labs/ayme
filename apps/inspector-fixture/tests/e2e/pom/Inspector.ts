@@ -1201,9 +1201,16 @@ export class RunEntry {
   constructor(
     private readonly tab: Tab,
     private readonly steps: readonly RunStep[],
-    /** The run's element, for pressing or hovering something in it. */
-    private readonly root: On
+    /**
+     * CSS for the run's element, for pressing or hovering something in it:
+     * the same run `steps` reads, as one selector.
+     */
+    private readonly css: string
   ) {}
+
+  private get root(): On {
+    return this.tab.css(this.css);
+  }
 
   /** What its card shows now, or null while it is not in the timeline. */
   read(): Promise<RunSnapshot | null> {
@@ -1273,13 +1280,9 @@ export class RunEntry {
           pick: "last",
         },
       ],
-      this.root.within((run) =>
-        run
-          .getByRole("list", "Child runs")
-          .first()
-          .getByRole("listitem", toolName)
-          .last()
-      )
+      // Its own Child runs list sits in the run's content (`li > div > ol`),
+      // so a grandchild of the same name is not matched, as `readRun` skips it.
+      `${this.css} > * > ol[aria-label="Child runs"] > li:nth-last-child(1 of [aria-label=${JSON.stringify(toolName)}])`
     );
   }
 }
@@ -1293,11 +1296,16 @@ export class RunsView extends Part {
 
   /** The newest top-level run of one tool. */
   latest(toolName: string): RunEntry {
-    const selector = `[aria-label="Runs timeline"] > li[aria-label=${JSON.stringify(toolName)}]`;
+    const label = `[aria-label=${JSON.stringify(toolName)}]`;
     return new RunEntry(
       this.tab,
-      [{ selector, pick: "first" }],
-      this.tab.css(selector).within((runs) => runs.first())
+      [
+        {
+          selector: `[aria-label="Runs timeline"] > li${label}`,
+          pick: "first",
+        },
+      ],
+      `[aria-label="Runs timeline"] > li:nth-child(1 of ${label})`
     );
   }
 

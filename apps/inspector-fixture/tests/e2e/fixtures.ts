@@ -209,13 +209,16 @@ export function testIn(path: FixturePage = "/", { connected = false } = {}) {
 /**
  * How the page outlines `element` now, by the highlight Playwright draws over
  * it: "dashed" hovered, "solid" selected, else "none". The page's own
- * elements carry no mark for it.
+ * elements carry no mark for it. e2e's locators run no code on their element,
+ * so its box is read before and after the overlay; a box that moved in
+ * between gives "moving", which no check expects, and a poll reads again.
  */
 export function outline(element: On, browser: Browser) {
+  const boxOf = async () => (await element.front()).boundingBox();
   return async () => {
-    const box = await (await element.front()).boundingBox();
+    const box = await boxOf();
     if (!box) return "none";
-    return browser.evaluate((rect) => {
+    const seen = await browser.evaluate((rect) => {
       const boxes = [...document.querySelectorAll("x-pw-glass")].flatMap(
         (glass) => [
           ...(glass.shadowRoot?.querySelectorAll("x-pw-highlight") ?? []),
@@ -234,5 +237,12 @@ export function outline(element: On, browser: Browser) {
       });
       return hit ? hit.style.outlineStyle : "none";
     }, box);
+    const after = await boxOf();
+    const held =
+      after !== null &&
+      (["x", "y", "width", "height"] as const).every(
+        (side) => Math.abs(after[side] - box[side]) < 1
+      );
+    return held ? seen : "moving";
   };
 }
