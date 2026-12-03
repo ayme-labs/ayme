@@ -6,7 +6,6 @@ import {
   LoaderCircleIcon,
   PlayIcon,
   XIcon,
-  ZapIcon,
 } from "lucide-react";
 
 import type { SchemaViolation } from "@ayme-dev/ayme/inspector";
@@ -109,13 +108,10 @@ export function RunCardView({
     </Button>
   );
   const name = (
-    <>
-      <ZapIcon className="size-3.5 flex-none text-primary" aria-hidden />
-      <QualifiedName
-        name={tool.action}
-        className="font-mono text-xs font-semibold"
-      />
-    </>
+    <QualifiedName
+      name={tool.action}
+      className="font-mono text-xs font-semibold"
+    />
   );
   const reasonLine = <ReasonLine reason={reason} />;
 
@@ -211,12 +207,7 @@ export function RunCardView({
 
           {picking && (
             <div className="flex flex-col gap-1">
-              <span className="flex items-baseline gap-1.5 text-xs font-semibold">
-                Instance
-                <span className="font-mono text-xs font-medium text-muted-foreground">
-                  ref
-                </span>
-              </span>
+              <span className="text-xs font-semibold">Instance</span>
               {items.length ? (
                 <div
                   role="radiogroup"

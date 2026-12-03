@@ -301,12 +301,12 @@ it("links every member to something the panel can show", async () => {
   }
 });
 
-it("says a node without a member can still be acted on by ref", async () => {
+it("says a node without a Page Object Child can still be acted on by ref", async () => {
   renderLens({ initialSelection: { kind: "node", ref: "e2" } });
 
   await expect
     .poll(() => node.root.textContent())
-    .toContain("No page object member maps to this node.");
+    .toContain("No page object child maps to this node.");
   expect(await node.memberLinks.count()).toBe(0);
 });
 

@@ -5,7 +5,7 @@ import { ChevronDownIcon, CrosshairIcon } from "lucide-react";
 import { usePortalContainer } from "@ayme-dev/design-system/lib/portal-container";
 import { cn } from "@ayme-dev/design-system/lib/utils";
 
-import { NodeDetail, pressable } from "../../shared/view";
+import { NodeDetail, pressable, Tip } from "../../shared/view";
 
 import type { RefNode, RefTreeRow } from "../domain/refTree";
 import { refText, RefTreeView } from "./RefTreeView";
@@ -107,16 +107,17 @@ export function RefFieldView({
           />
         </button>
         {canPick && (
-          <button
-            type="button"
-            aria-label="Pick an element on the page"
-            title="Pick an element on the page"
-            aria-pressed={picking}
-            className="grid w-8.5 flex-none place-items-center rounded-md border border-input bg-background text-muted-foreground hover:border-ring hover:text-foreground aria-pressed:border-ring aria-pressed:bg-primary/10 aria-pressed:text-primary"
-            onClick={togglePicking}
-          >
-            <CrosshairIcon className="size-3.5" aria-hidden />
-          </button>
+          <Tip label="Pick an element on the page">
+            <button
+              type="button"
+              aria-label="Pick an element on the page"
+              aria-pressed={picking}
+              className="grid w-8.5 flex-none place-items-center rounded-md border border-input bg-background text-muted-foreground hover:border-ring hover:text-foreground aria-pressed:border-ring aria-pressed:bg-primary/10 aria-pressed:text-primary"
+              onClick={togglePicking}
+            >
+              <CrosshairIcon className="size-3.5" aria-hidden />
+            </button>
+          </Tip>
         )}
       </div>
 

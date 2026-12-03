@@ -16,16 +16,3 @@ export function DestructiveMark() {
     </span>
   );
 }
-
-/**
- * A destructive tool's icon in a list row, in place of the tool icon, so
- * the row keeps its width. Hovering it says "Destructive"; the row says so
- * to assistive technology itself, since its name is the tool's.
- */
-export function DestructiveIcon() {
-  return (
-    <span data-destructive-icon title="Destructive" className="flex flex-none">
-      <TriangleAlertIcon className="size-3.5 text-destructive" aria-hidden />
-    </span>
-  );
-}

@@ -105,7 +105,7 @@ test("the window shows the Page Object Tree and the tools of the Session's Tab, 
   await expect
     .poll(() => inspector.navigator.tools.listed())
     .toEqual({
-      "Page object tools": expect.arrayContaining([
+      "Page Object Tools": expect.arrayContaining([
         "Basket.add",
         "Basket.clear",
         "ShopPage.readHeading",
@@ -155,7 +155,7 @@ test("when the last Tab closes, the window clears what it showed and says the Se
   await inspector.navigator.showLens("Tools");
   await expect
     .poll(() => inspector.navigator.tools.listed())
-    .toEqual({ "Page object tools": expect.arrayContaining(["Basket.add"]) });
+    .toEqual({ "Page Object Tools": expect.arrayContaining(["Basket.add"]) });
   const noTab = inspector.container.getByText(
     "This Session has no Tab open. Once a tab is open in its browser, the Inspector shows it."
   );
@@ -171,7 +171,7 @@ test("when the last Tab closes, the window clears what it showed and says the Se
   await inspector.navigator.showLens("Tools");
   await expect
     .poll(() => inspector.navigator.tools.listed())
-    .toEqual({ "Page object tools": expect.arrayContaining(["Basket.add"]) });
+    .toEqual({ "Page Object Tools": expect.arrayContaining(["Basket.add"]) });
   await expect(noTab).toHaveCount(0);
 });
 
@@ -257,9 +257,10 @@ test("hovering a Page Object in the window highlights it on the Session's page",
   expect(await highlights()).toBe(0);
   // A row takes hovers once the window knows it is on the page, from the
   // Tab's look: a hover before then highlights nothing, and is not
-  // repeated when the look comes.
+  // repeated when the look comes. Until then it is marked not present.
   const basket = inspector.navigator.model.object("Basket");
-  await expect(basket).toHaveAttribute("aria-description", "On this page");
+  await expect(basket).toBeVisible();
+  await expect(basket).not.toHaveAttribute("aria-description", "Not present");
 
   await basket.hover();
 
@@ -348,7 +349,7 @@ test("an open window shows the Page Objects a Swap brings in, without being open
   );
   await inspector.navigator.showLens("Tools");
   const tools = async () =>
-    (await inspector.navigator.tools.listed())["Page object tools"];
+    (await inspector.navigator.tools.listed())["Page Object Tools"];
   await expect.poll(tools).toContain("ShopPage.readHeading");
 
   const shopPage = join(project, "ayme", "pom", "ShopPage.ts");

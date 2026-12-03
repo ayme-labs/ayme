@@ -33,7 +33,7 @@ import {
 } from "../../panel/domain";
 import type { OnHover, Selection } from "../../navigation/domain";
 import { hoverHandlers } from "../view/hover";
-import { LiveMark } from "../view/LiveMark";
+import { Missing } from "../view/Missing";
 
 const splitStep = 0.05;
 
@@ -48,7 +48,8 @@ const kindIcon: Record<PageObjectNode["kind"], LucideIcon> = {
  * The Model lens's tree: the Page Objects on this page, and the Page Object
  * Models the page knows. Each pane collapses to its header; when both are
  * open, a divider between them shares the height out. An object not on the
- * page starts closed, so what isn't there takes one row.
+ * page starts closed, so what isn't there takes one row. Only what is not on
+ * the page is marked: muted, and saying so when hovered.
  */
 export function ModelTree({
   host,
@@ -173,29 +174,35 @@ export function ModelTree({
             const live = model.instancePaths.length > 0;
             return (
               <li key={model.className}>
-                <button
-                  type="button"
-                  aria-label={model.className}
-                  aria-description={live ? "On this page" : "Not on page"}
-                  aria-current={model.className === selectedModel || undefined}
-                  className={rowClass(model.className === selectedModel)}
-                  onClick={() => onPickModel(model.className)}
-                >
-                  <BracesIcon
-                    className="size-3.5 flex-none text-muted-foreground"
-                    aria-hidden
-                  />
-                  <QualifiedName
-                    name={model.className}
-                    className={cn(
-                      // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
-                      "font-mono text-xs",
-                      !live && "text-muted-foreground"
-                    )}
-                  />
-                  <span className="flex-1" />
-                  <LiveMark live={live} />
-                </button>
+                <Missing live={live}>
+                  <button
+                    type="button"
+                    aria-label={model.className}
+                    aria-description={live ? undefined : "Not present"}
+                    aria-current={
+                      model.className === selectedModel || undefined
+                    }
+                    className={rowClass(model.className === selectedModel)}
+                    onClick={() => onPickModel(model.className)}
+                  >
+                    <BracesIcon
+                      className={cn(
+                        // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
+                        "size-3.5 flex-none text-muted-foreground",
+                        !live && "text-muted-foreground/60"
+                      )}
+                      aria-hidden
+                    />
+                    <QualifiedName
+                      name={model.className}
+                      className={cn(
+                        // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
+                        "font-mono text-xs",
+                        !live && "text-muted-foreground"
+                      )}
+                    />
+                  </button>
+                </Missing>
               </li>
             );
           })}
@@ -276,60 +283,71 @@ function TreeRow({
     onOpenChange?.(next);
   };
   return (
-    <button
-      type="button"
-      role="treeitem"
-      aria-level={depth + 1}
-      aria-expanded={open}
-      aria-selected={selected}
-      aria-label={label}
-      aria-description={
-        live === undefined ? undefined : live ? "On this page" : "Not on page"
-      }
-      className={rowClass(selected)}
-      // Stryker disable next-line ObjectLiteral,ArithmeticOperator: the indent is styling, which no test reads.
-      style={{ paddingLeft: 8 + depth * 16 }}
-      onClick={onClick}
-      onKeyDown={onKeyDown}
-      onMouseEnter={onMouseEnter}
-      onMouseLeave={onMouseLeave}
-    >
-      {open === undefined ? (
-        <span className="size-3 flex-none" />
-      ) : (
-        <span
-          aria-hidden
-          data-toggle
-          className="-mr-0.5 flex size-3 flex-none items-center justify-center text-muted-foreground hover:text-foreground"
-          onClick={(event) => {
-            event.stopPropagation();
-            onOpenChange?.(!open);
-          }}
-        >
-          <ChevronRightIcon
-            // Stryker disable next-line StringLiteral,ConditionalExpression,LogicalOperator: Tailwind classes are styling, which no test reads.
-            className={cn("size-3", open && "rotate-90")}
-          />
-        </span>
-      )}
-      <Icon className="size-3.5 flex-none text-muted-foreground" aria-hidden />
-      <span
-        className={cn(
-          // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
-          "min-w-0 truncate font-mono text-xs",
-          live === false && "text-muted-foreground"
-        )}
-        title={name}
+    <Missing live={live}>
+      <button
+        type="button"
+        role="treeitem"
+        aria-level={depth + 1}
+        aria-expanded={open}
+        aria-selected={selected}
+        aria-label={label}
+        aria-description={live === false ? "Not present" : undefined}
+        className={rowClass(selected)}
+        // Stryker disable next-line ObjectLiteral,ArithmeticOperator: the indent is styling, which no test reads.
+        style={{ paddingLeft: 8 + depth * 16 }}
+        onClick={onClick}
+        onKeyDown={onKeyDown}
+        onMouseEnter={onMouseEnter}
+        onMouseLeave={onMouseLeave}
       >
-        {name}
-      </span>
-      {/* The type gives way first. */}
-      <span className="min-w-0 shrink-[1000] truncate text-xs text-muted-foreground">
-        {type}
-      </span>
-      <span className="flex-1" />
-      {live !== undefined && <LiveMark live={live} />}
-    </button>
+        {open === undefined ? (
+          <span className="size-3 flex-none" />
+        ) : (
+          <span
+            aria-hidden
+            data-toggle
+            className="-mr-0.5 flex size-3 flex-none items-center justify-center text-muted-foreground hover:text-foreground"
+            onClick={(event) => {
+              event.stopPropagation();
+              onOpenChange?.(!open);
+            }}
+          >
+            <ChevronRightIcon
+              // Stryker disable next-line StringLiteral,ConditionalExpression,LogicalOperator: Tailwind classes are styling, which no test reads.
+              className={cn("size-3", open && "rotate-90")}
+            />
+          </span>
+        )}
+        <Icon
+          className={cn(
+            // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
+            "size-3.5 flex-none text-muted-foreground",
+            live === false && "text-muted-foreground/60"
+          )}
+          aria-hidden
+        />
+        <span
+          className={cn(
+            // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
+            "min-w-0 truncate font-mono text-xs",
+            live === false && "text-muted-foreground"
+          )}
+          title={name}
+        >
+          {name}
+        </span>
+        {/* The type gives way first. */}
+        <span
+          className={cn(
+            // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
+            "min-w-0 shrink-[1000] truncate text-xs text-muted-foreground",
+            live === false && "text-muted-foreground/60"
+          )}
+        >
+          {type}
+        </span>
+      </button>
+    </Missing>
   );
 }
 

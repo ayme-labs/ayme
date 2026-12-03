@@ -155,7 +155,7 @@ afterEach(() => {
 });
 
 describe("the Inspector", () => {
-  it("shows a Page Object's members as the page probe found them", async () => {
+  it("shows a Page Object's children as the page probe found them", async () => {
     const tool = saveTool("editor");
     mockRegistry([editor("editor", tool)], [tool]);
     renderApp();
@@ -429,7 +429,7 @@ describe("the Inspector", () => {
     await inspector.navigator.showLens("Tools");
     await expect
       .poll(() => inspector.navigator.tools.listed())
-      .toMatchObject({ "Peek tools": ["peek.cart"] });
+      .toMatchObject({ "Peek Tools": ["peek.cart"] });
 
     await (await inspector.tool("peek.cart")).run();
 
@@ -451,7 +451,7 @@ describe("the Inspector", () => {
 
     await expect
       .poll(() => inspector.navigator.tools.listed())
-      .toEqual({ "Page object tools": ["Editor.save"] });
+      .toEqual({ "Page Object Tools": ["Editor.save"] });
   });
 
   it("drops an open tool that stops being live and shows the page", async () => {
@@ -637,21 +637,30 @@ describe("the Inspector", () => {
     renderApp();
     const { connections } = inspector.header;
     await connections.open();
+    const { webMCP } = connections;
+    // What the copy button says when pointed at again.
+    const tooltip = page
+      .locator("[data-ayme-inspector-root]")
+      .getByRole("tooltip");
+    const copyLabel = async () => {
+      await webMCP.dot.hover();
+      await webMCP.copyButton.hover();
+      // The tooltip opens after half a second, which a loaded CI runner
+      // can stretch past the poll's default second.
+      await expect.poll(() => tooltip.count(), { timeout: 5_000 }).toBe(1);
+      return tooltip.textContent();
+    };
 
-    await connections.webMCP.copyButton.click();
-    expect(await connections.webMCP.copyButton.getAttribute("title")).toBe(
-      "Copy"
-    );
-    expect(await connections.webMCP.checkIcon.count()).toBe(0);
-    await connections.webMCP.copyButton.click();
+    await webMCP.copyButton.click();
+    expect(await webMCP.checkIcon.count()).toBe(0);
+    expect(await copyLabel()).toBe("Copy");
+    await webMCP.copyButton.click();
 
     expect(writeText).toHaveBeenCalledTimes(2);
     expect(writeText).toHaveBeenLastCalledWith("webMCP: { enabled: true }");
     // Only a copy that went through says so.
-    await expect
-      .poll(() => connections.webMCP.copyButton.getAttribute("title"))
-      .toBe("Copied");
-    await expect.poll(() => connections.webMCP.checkIcon.count()).toBe(1);
+    await expect.poll(() => webMCP.checkIcon.count()).toBe(1);
+    expect(await copyLabel()).toBe("Copied");
     writeText.mockRestore();
   });
 

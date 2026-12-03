@@ -14,7 +14,8 @@ import { Inspector } from "../../testing";
 // Component tests through the whole panel and its runtime wiring: whether a Model
 // lens action runs from the panel follows the live tools, not WebMCP
 // publication. The runtime is mocked with an editor page whose toolbar has a
-// "save" action, and publication is off.
+// "save" action, and publication is off. As the runtime does, the mock lists
+// a tool only while its Page Object is on the page, available or not.
 
 const noArguments = {
   type: "object" as const,
@@ -87,6 +88,7 @@ const saveTool = (available: boolean): ToolInfo[] => [
     inputSchema: noArguments,
     group: "pageObject",
     available,
+    ...(available ? {} : { reason: "Nothing to save." }),
   },
 ];
 
@@ -141,15 +143,45 @@ it("runs a live action from the panel while WebMCP publication is off", async ()
   expect(await inspector.detail.model.offPageAction("save").count()).toBe(0);
 });
 
-it("dims an action as not on page when its Page Object isn't on the page", async () => {
-  renderApp({ toolbarOnPage: false, live: saveTool(false) });
+it("shows an unavailable action of a Page Object on the page with its reason, as the Tools lens does", async () => {
+  renderApp({ toolbarOnPage: true, live: saveTool(false) });
+
+  await inspector.navigator.model.object("Editor.toolbar").click();
+
+  await expect
+    .poll(() => inspector.detail.runCard("save").reason.textContent())
+    .toBe("Nothing to save.");
+  expect(await inspector.detail.model.offPageAction("save").count()).toBe(0);
+  expect(await inspector.detail.model.notPresentMark.count()).toBe(0);
+});
+
+it("dims an action when its Page Object isn't on the page, which the head says once", async () => {
+  renderApp({ toolbarOnPage: false, live: [] });
 
   await inspector.navigator.model.object("Editor.toolbar").click();
   const action = inspector.detail.model.offPageAction("save");
 
-  await expect.poll(() => action.textContent()).toContain("Not on page");
-  expect(await action.getAttribute("aria-disabled")).toBe("true");
+  await expect.poll(() => action.getAttribute("aria-disabled")).toBe("true");
+  expect(await inspector.detail.model.notPresentMark.count()).toBe(1);
   expect(await inspector.detail.runCard("save").root.count()).toBe(0);
+});
+
+it("keeps a child that is not on the page selected once the page has been read", async () => {
+  renderApp({ toolbarOnPage: false, live: [] });
+  const detail = inspector.detail.model;
+
+  await inspector.navigator.model.object("Editor.toolbar").click();
+  await detail.member("root").click();
+  await expect
+    .poll(() => detail.title.textContent())
+    .toBe("Editor.toolbar.root");
+  // The app sends a stale selection back to the page right after it
+  // renders: give it the time to, and read the page again.
+  startedAyme.announce();
+  await new Promise((resolve) => setTimeout(resolve, 300));
+
+  expect(await detail.title.textContent()).toBe("Editor.toolbar.root");
+  expect(await detail.notPresentMark.count()).toBe(1);
 });
 
 it.each([true, false])(
@@ -234,10 +266,13 @@ it.each([true, false])(
     await inspector.navigator.model
       .object("Tree.node.child.child.child")
       .click();
+    // Not on the page at its own path: its action shows, but not runnable,
+    // though the Node above it keeps the class's tool listed.
     await expect
-      .poll(() => inspector.detail.runCard("open").root.count())
+      .poll(() => inspector.detail.model.offPageAction("open").count())
       .toBe(1);
-    expect(await inspector.detail.model.section("Members").count()).toBe(0);
+    expect(await inspector.detail.runCard("open").root.count()).toBe(0);
+    expect(await inspector.detail.model.section("Children").count()).toBe(0);
     expect(
       await inspector.navigator.model
         .object("Tree.node.child.child.child.child")
@@ -276,7 +311,7 @@ it.each([true, false])(
     const opener = { ...save, ...shown };
     renderApp({
       toolbarOnPage,
-      live: [{ ...saveTool(toolbarOnPage)[0]!, ...shown }],
+      live: toolbarOnPage ? [{ ...saveTool(true)[0]!, ...shown }] : [],
       registrations: [{ ...editor(toolbarOnPage), tools: [opener] }],
     });
     await inspector.navigator.model.object("Editor.toolbar").click();
