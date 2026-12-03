@@ -14,7 +14,7 @@ import {
 
 const test = testIn();
 
-test("selecting a structure node highlights it solid on the page", async ({
+test("hovering a structure node highlights it on the page, and selecting it keeps it highlighted", async ({
   agent,
   browser,
   inspector,
@@ -23,6 +23,11 @@ test("selecting a structure node highlights it solid on the page", async ({
   await agent.act("show the {lens} lens", {
     params: { lens: "Structure" },
   });
+
+  await agent.act("hover the node tagged {tag} in the Structure lens", {
+    params: { tag: ".newItemInput" },
+  });
+  await expect.poll(outline(listPage.newItemInput, browser)).toBe("dashed");
 
   await agent.act("select the node tagged {tag} in the Structure lens", {
     params: { tag: ".newItemInput" },
@@ -54,23 +59,6 @@ test("a text field's node offers fill, and a button's does not", async ({
     1
   );
   await expect(await inspector.detail.node.tool("fill").front()).toHaveCount(0);
-
-  await confirmGoalRecordings(browser);
-});
-
-test("hovering a structure node highlights it dashed on the page", async ({
-  agent,
-  browser,
-  listPage,
-}) => {
-  await agent.act("show the {lens} lens", {
-    params: { lens: "Structure" },
-  });
-
-  await agent.act("hover the node tagged {tag} in the Structure lens", {
-    params: { tag: ".newItemInput" },
-  });
-  await expect.poll(outline(listPage.newItemInput, browser)).toBe("dashed");
 
   await confirmGoalRecordings(browser);
 });

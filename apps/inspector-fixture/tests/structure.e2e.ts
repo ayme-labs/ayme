@@ -11,12 +11,15 @@ import {
 
 const test = testIn();
 
-test("selecting a structure node highlights it solid on the page", async ({
+test("hovering a structure node highlights it on the page, and selecting it keeps it highlighted", async ({
   browser,
   inspector,
   listPage,
 }) => {
   await inspector.navigator.showLens("Structure");
+
+  await inspector.structure.nodeOf("ListPage.newItemInput").hover();
+  await expect.poll(outline(listPage.newItemInput, browser)).toBe("dashed");
 
   await inspector.structure.nodeOf("ListPage.newItemInput").click();
   await movePointerTo(inspector.navigator.searchBox);
@@ -39,19 +42,6 @@ test("a text field's node offers fill, and a button's does not", async ({
     1
   );
   await expect(await inspector.detail.node.tool("fill").front()).toHaveCount(0);
-
-  await confirmGoalRecordings(browser);
-});
-
-test("hovering a structure node highlights it dashed on the page", async ({
-  browser,
-  inspector,
-  listPage,
-}) => {
-  await inspector.navigator.showLens("Structure");
-
-  await inspector.structure.nodeOf("ListPage.newItemInput").hover();
-  await expect.poll(outline(listPage.newItemInput, browser)).toBe("dashed");
 
   await confirmGoalRecordings(browser);
 });

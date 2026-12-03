@@ -149,13 +149,15 @@ test("a tool that can't run now shows dimmed with its reason, and Run gives the 
 
 test.describe("with the inspector option on", () => {
   // The session's inspector option turns the page's Peeks on; the other
-  // fixture pages mount the panel themselves.
-  test.use({ fixturePath: "/session.html" });
+  // fixture pages mount the panel themselves. An agent in the browser reads
+  // what the page publishes.
+  test.use({ fixturePath: "/session.html", connected: true });
 
   test("the page's own Peek lists under Peek tools, and its tool page reads it", async ({
     page,
     inspector,
     listPage,
+    agent,
   }) => {
     const app = new AppView(page);
     const peeks = (await app.tools())
@@ -178,5 +180,11 @@ test.describe("with the inspector option on", () => {
     expect(JSON.parse((await run.resultText()) ?? "")).toEqual(
       await app.run("peek.list")
     );
+    // The runtime lists the Peek beside the tools the page publishes, and
+    // WebMCP never publishes it.
+    const listed = (await app.tools()).map(({ name }) => name);
+    await expect
+      .poll(async () => (await agent!.toolNames()).sort())
+      .toEqual(listed.filter((name) => name !== "peek.list").sort());
   });
 });
