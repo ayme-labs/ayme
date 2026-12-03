@@ -58,7 +58,7 @@ describe("connected to an agent", () => {
           name.startsWith("ListPage.")
         )
       ).toEqual(pageObjectTools.map(({ name }) => name));
-      // WebMCP publishes every tool the runtime lists but its Peeks.
+      // WebMCP publishes every tool the runtime lists; this page has no Peek.
       await expect
         .poll(async () => (await webMcp!.toolNames()).sort())
         .toEqual(
