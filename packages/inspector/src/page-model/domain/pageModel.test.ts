@@ -462,6 +462,21 @@ describe("the page model", () => {
     ).toEqual([{ toolName: "ArchiveDialog.confirm", live: false }]);
   });
 
+  it("keeps an absent Page Object's action not live, though another of its model keeps the tool listed", () => {
+    const { objects } = buildPageModel(
+      [registration()],
+      new Set([...live, "ArchiveDialog.confirm"]),
+      definitions,
+      actionSignature
+    );
+
+    expect(
+      objectAt(objects, "TodoPage.archiveDialog").actions.map(
+        ({ toolName, live }) => ({ toolName, live })
+      )
+    ).toEqual([{ toolName: "ArchiveDialog.confirm", live: false }]);
+  });
+
   it("gives a collection inside a collection's items the actions that run on its items", () => {
     // Each to-do item holds a collection of tags with a remove action.
     const tagged: PomManifest = {

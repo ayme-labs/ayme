@@ -399,6 +399,61 @@ it("keeps focus on a row as its object comes onto the page", async () => {
   expect(await lens.hasFocus("InboxPage.taskDialog")).toBe(true);
 });
 
+it("shows no tooltip for a row that goes missing after focus has left it", async () => {
+  const { changePage } = renderLens({ pageModel: withDialog(true) });
+  await lens.object("InboxPage.taskDialog").focus();
+  await lens.object("Page /").focus();
+
+  changePage(withDialog(false));
+
+  await expect
+    .poll(() => lens.isNotOnPage(lens.object("InboxPage.taskDialog")))
+    .toBe(true);
+  // Long enough for the tooltip's delay.
+  await new Promise((resolve) => setTimeout(resolve, 700));
+  expect(await page.locator('[data-slot="tooltip-content"]').count()).toBe(0);
+});
+
+it("keeps focus on a model's child as the model's first Page Object comes", async () => {
+  const editorModel = (onPage: boolean): PageModel => ({
+    objects: onPage
+      ? [pageObject("Editor", { children: [component("toolbar", "Toolbar")] })]
+      : [],
+    models: [
+      {
+        className: "Editor",
+        members: [
+          {
+            name: "toolbar",
+            kind: "component",
+            className: "Toolbar",
+            path: "Editor.toolbar",
+          },
+        ],
+        actions: [],
+        instancePaths: onPage ? ["Editor"] : [],
+      },
+    ],
+  });
+  const { changePage } = renderLens({
+    selection: { kind: "model", className: "Editor" },
+    pageModel: editorModel(false),
+  });
+  const toolbar = detail.member("toolbar");
+  await toolbar.focus();
+
+  changePage(editorModel(true));
+
+  await expect
+    .poll(() => toolbar.getAttribute("aria-description"))
+    .toBe("Toolbar");
+  expect(
+    await toolbar.evaluate(
+      (row) => (row.getRootNode() as Document).activeElement === row
+    )
+  ).toBe(true);
+});
+
 it("moves focus to the closest row left when the focused object is gone from the page model", async () => {
   const withItems = (count: number): PageModel => ({
     objects: [

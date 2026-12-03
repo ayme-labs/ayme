@@ -87,8 +87,9 @@ export type ObjectAction = {
   /** Its author marked it destructive: a call cannot be undone. */
   destructive?: true;
   /**
-   * Whether the tool is live: the panel can run it now because its Page
-   * Object is on the page. Publication to WebMCP doesn't matter here.
+   * Whether it is live: its Page Object is on the page and the session
+   * lists its tool, available or not. Its run card says why an unavailable
+   * one would not run. Publication to WebMCP doesn't matter here.
    */
   live: boolean;
 };
@@ -123,7 +124,7 @@ export type Signature = (parameters: readonly ToolParameter[]) => string;
 
 /**
  * Builds the page model from the registered Page Objects, the live tools
- * (the ones the panel can run now), the Page Object Model definitions
+ * (the ones the session lists, available or not), the Page Object Model definitions
  * snapshot returns, and how to write an action's signature. An action's
  * description is its registered tool's, which the registrations carry as
  * agents read it, on the page or off it.
@@ -308,7 +309,9 @@ function objectParts(
         ? objectParts(context, component, childPath, nested)
         : {
             members: [],
-            actions: component ? actionsAt(context, component.tools) : [],
+            actions: component
+              ? actionsAt(context, component.tools, childPath)
+              : [],
             children: [],
           };
 
@@ -340,7 +343,10 @@ function objectParts(
           path: item.path,
           objectPath: item.path,
         })),
-        actions: component ? actionsAt(context, component.tools) : [],
+        // A collection's actions run on one of its items: live while one is.
+        actions: component
+          ? actionsAt(context, component.tools, count > 0)
+          : [],
         children: items,
       };
       children.push(collection);
@@ -381,23 +387,29 @@ function objectParts(
 
   return {
     members,
-    actions: actionsAt(context, model.tools),
+    actions: actionsAt(context, model.tools, path),
     children,
   };
 }
 
-/** The actions of a model at one place on the page, with their tools. */
+/**
+ * The actions of a model at one place on the page, the object's path there,
+ * with their tools. They are live only while that object is on the page: a
+ * Page Object of the same model elsewhere keeps the tool listed.
+ */
 function actionsAt(
   context: Context,
-  tools: readonly ToolManifest[]
+  tools: readonly ToolManifest[],
+  at: string | boolean
 ): ObjectAction[] {
+  const present = typeof at === "boolean" ? at : context.presentPaths.has(at);
   return tools.map((action) => ({
     name: action.methodName,
     ...context.describe(action.toolName, action.description),
     signature: context.signature(action.parameters),
     toolName: action.toolName,
     ...(action.destructive ? { destructive: true as const } : {}),
-    live: context.liveToolNames.has(action.toolName),
+    live: present && context.liveToolNames.has(action.toolName),
   }));
 }
 

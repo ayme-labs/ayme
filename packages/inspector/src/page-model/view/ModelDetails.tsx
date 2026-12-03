@@ -244,36 +244,30 @@ export function ModelDetail({
           count={model.members.length}
           icon={ListTreeIcon}
         >
-          {model.members.map((member) =>
-            // Off the page, a child Page Object still leads to its model.
-            !onPage && member.className ? (
-              <LinkRow
-                key={member.name}
-                name={member.name}
-                kind={memberKind(member)}
-                live={false}
-                icon={BoxIcon}
-                onClick={() => onOpenModel(member.className!)}
-              />
-            ) : (
-              <MemberRow
-                key={member.name}
-                name={member.name}
-                kind={memberKind(member)}
-                locator={member.kind === "locator"}
-                // There when it is there on one of the model's Page Objects.
-                live={instances.some((instance) =>
-                  instance.members.some(
-                    (candidate) =>
-                      candidate.name === member.name && candidate.live
-                  )
-                )}
-                path={member.path}
-                onHover={onHover}
-                onSelect={onSelectMember}
-              />
-            )
-          )}
+          {model.members.map((member) => (
+            // One row whether the model is on the page or not, so it keeps
+            // its focus as the model's first Page Object comes.
+            <MemberRow
+              key={member.name}
+              name={member.name}
+              kind={memberKind(member)}
+              locator={member.kind === "locator"}
+              // There when it is there on one of the model's Page Objects.
+              live={instances.some((instance) =>
+                instance.members.some(
+                  (candidate) =>
+                    candidate.name === member.name && candidate.live
+                )
+              )}
+              path={member.path}
+              onHover={onHover}
+              onSelect={onSelectMember}
+              // Off the page, a child Page Object leads to its model.
+              {...(!onPage && member.className
+                ? { onOpen: () => onOpenModel(member.className!) }
+                : {})}
+            />
+          ))}
         </DetailSection>
       )}
     </div>
@@ -618,7 +612,8 @@ function LinkRow({
 
 /**
  * A child of a Page Object or model: hovering it highlights it on the page
- * (dashed) while it is there, and clicking selects it (solid), there or not.
+ * (dashed) while it is there, and clicking selects it (solid), there or not,
+ * or with `onOpen`, goes where that leads.
  */
 function MemberRow({
   name,
@@ -629,6 +624,7 @@ function MemberRow({
   path,
   onHover,
   onSelect,
+  onOpen,
 }: {
   name: string;
   kind?: string;
@@ -640,6 +636,8 @@ function MemberRow({
   path: string;
   onHover: OnHover;
   onSelect: (path: string) => void;
+  /** Where it leads in place of selecting it, e.g. a child's model. */
+  onOpen?: () => void;
 }) {
   // Its icon shows a plain locator is one; assistive technology hears it.
   const description = describe(
@@ -654,7 +652,7 @@ function MemberRow({
         aria-label={name}
         aria-description={description}
         className={rowClass}
-        onClick={() => onSelect(path)}
+        onClick={() => (onOpen ? onOpen() : onSelect(path))}
         {...hoverHandlers(onHover, live === false ? undefined : { path })}
       >
         <MemberName
@@ -664,6 +662,12 @@ function MemberRow({
           live={live}
           icon={locator ? CrosshairIcon : BoxIcon}
         />
+        {onOpen && (
+          <ChevronRightIcon
+            className="size-3.5 flex-none text-muted-foreground"
+            aria-hidden
+          />
+        )}
       </button>
     </Missing>
   );

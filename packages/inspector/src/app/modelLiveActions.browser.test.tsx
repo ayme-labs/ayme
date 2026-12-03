@@ -266,9 +266,12 @@ it.each([true, false])(
     await inspector.navigator.model
       .object("Tree.node.child.child.child")
       .click();
+    // Not on the page at its own path: its action shows, but not runnable,
+    // though the Node above it keeps the class's tool listed.
     await expect
-      .poll(() => inspector.detail.runCard("open").root.count())
+      .poll(() => inspector.detail.model.offPageAction("open").count())
       .toBe(1);
+    expect(await inspector.detail.runCard("open").root.count()).toBe(0);
     expect(await inspector.detail.model.section("Children").count()).toBe(0);
     expect(
       await inspector.navigator.model
