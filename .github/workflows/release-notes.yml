@@ -1,0 +1,32 @@
+name: Release notes
+
+# A dev → main pull request is squashed into one commit, so Release Please
+# takes its changelog entries and the version bump from a block in the pull
+# request's description. See .agents/skills/branching/SKILL.md#release-dev.
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, edited, synchronize, reopened]
+
+permissions: {}
+
+jobs:
+  check:
+    name: Release notes
+    if: github.head_ref == 'dev'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the description lists the changes
+        env:
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          # Passes when at least one line stands between the two markers.
+          if ! printf '%s\n' "$BODY" | tr -d '\r' | awk '
+            /END_COMMIT_OVERRIDE/ { closed = 1 }
+            open && !closed && NF { entries++ }
+            /BEGIN_COMMIT_OVERRIDE/ { open = 1 }
+            END { exit !(closed && entries) }
+          '; then
+            echo "::error::List this release's changes between BEGIN_COMMIT_OVERRIDE and END_COMMIT_OVERRIDE in the pull request's description, one Conventional Commit title per line: Release Please reads the changelog and the version bump from it. .agents/skills/branching/SKILL.md#release-dev has the command that lists them."
+            exit 1
+          fi
