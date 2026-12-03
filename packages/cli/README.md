@@ -31,7 +31,7 @@ npx ayme-recorder install
 To let your coding agent turn recordings into page objects, install the `ayme-recorder` skill in your project with the `skills` CLI, as [Coding agent skills](https://github.com/ayme-labs/ayme/blob/main/docs/guide/guides/coding-agent-skill.md) describes:
 
 ```sh
-npx skills add ayme-labs/ayme --skill ayme-recorder
+npx skills add "ayme-labs/ayme#main" --skill ayme-recorder
 ```
 
 ### Updating
@@ -39,7 +39,7 @@ npx skills add ayme-labs/ayme --skill ayme-recorder
 - **Project dependency:** `npm install -D @ayme-dev/cli@latest`. `npx ayme-recorder` runs the version your project pins, so it stays on that version until you update it.
 - **Global install:** `npm install -g @ayme-dev/cli@latest`.
 - **Without installing:** `npx @ayme-dev/cli@latest codegen <url>`. Plain `npx @ayme-dev/cli` can reuse a copy it downloaded earlier.
-- **The skill:** run `npx skills add ayme-labs/ayme --skill ayme-recorder` again.
+- **The skill:** run `npx skills add "ayme-labs/ayme#main" --skill ayme-recorder` again.
 
 To see which version you have, run `npx ayme-recorder --version`.
 
