@@ -32,13 +32,17 @@ export class ToolsLens extends PanelPart {
     });
   }
 
-  /** The listed tools' names, by group, for the groups that list any. */
+  /**
+   * The listed tools' names, by group, for the groups that list any, in the
+   * order the lens lists the groups.
+   */
   async listed(): Promise<Partial<Record<ToolGroupLabel, string[]>>> {
     const listed: Partial<Record<ToolGroupLabel, string[]>> = {};
-    for (const label of groupLabels) {
-      const names = await this.group(label)
-        .getByRole("button")
-        .allTextContents();
+    for (const list of await this.root.getByRole("list").all()) {
+      const name = await list.getAttribute("aria-label");
+      const label = groupLabels.find((candidate) => candidate === name);
+      if (!label) continue;
+      const names = await list.getByRole("button").allTextContents();
       if (names.length > 0) listed[label] = names;
     }
     return listed;

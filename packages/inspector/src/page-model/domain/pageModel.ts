@@ -475,3 +475,16 @@ function locatorState(observation: PomMemberObservation | undefined): {
 function plural(count: number, singular: string, pluralForm: string) {
   return `${count} ${count === 1 ? singular : pluralForm}`;
 }
+
+/**
+ * Whether the page model knows a Page Object Child by its path, on the page
+ * or not: one of a Page Object's, or one of a model's, e.g.
+ * "ListItem.nameButton".
+ */
+export function knowsMember(pageModel: PageModel, path: string): boolean {
+  for (const node of walk(pageModel.objects))
+    if (node.members.some((member) => member.path === path)) return true;
+  return pageModel.models.some((model) =>
+    model.members.some((member) => member.path === path)
+  );
+}

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import { createPage } from "@ayme-dev/playwright-lite";
 
-import type { PageModel } from "../domain/pageModel";
+import type { PageModel, PageObjectNode } from "../domain/pageModel";
 import { defaultPreferences } from "../../panel/domain";
 import { DetailPane } from "../../panel/view";
 import {
@@ -387,6 +387,18 @@ it("moves focus to the object that closes as it leaves the page, from a row unde
   await expect.poll(() => lens.hasFocus("InboxPage.taskDialog")).toBe(true);
 });
 
+it("keeps focus on a row as its object comes onto the page", async () => {
+  const { changePage } = renderLens({ pageModel: withDialog(false) });
+  await lens.object("InboxPage.taskDialog").focus();
+
+  changePage(withDialog(true));
+
+  await expect
+    .poll(() => lens.isNotOnPage(lens.object("InboxPage.taskDialog")))
+    .toBe(false);
+  expect(await lens.hasFocus("InboxPage.taskDialog")).toBe(true);
+});
+
 it("moves focus to the closest row left when the focused object is gone from the page model", async () => {
   const withItems = (count: number): PageModel => ({
     objects: [
@@ -547,7 +559,7 @@ it("shows an object's children as the page probe found them, marking only the on
 
   await expect
     .poll(() => detail.memberDescription("newItemInput"))
-    .toBe("1 match");
+    .toBe("locator · 1 match");
   expect(await detail.memberDescription("items")).toBe("TodoItem[] · 2 items");
   expect(await detail.memberDescription("archiveDialog")).toBe(
     "ArchiveDialog · Not present"
@@ -614,9 +626,34 @@ it("lists a model's instances on this page, its actions and its children", async
   expect(await detail.section("Actions").textContent()).toContain(
     "Run TodoItem.archive"
   );
-  // A plain locator says nothing more: its icon says it is one.
-  expect(await detail.memberDescription("archiveButton")).toBeNull();
+  // Its icon shows it is a locator; assistive technology hears it.
+  expect(await detail.memberDescription("archiveButton")).toBe("locator");
   expect(await detail.memberIcon("archiveButton")).toBe("Locator");
+});
+
+it("marks a model's child missing when it is on none of the model's Page Objects", async () => {
+  const withoutButton = (node: PageObjectNode): PageObjectNode => ({
+    ...node,
+    members: node.members.map((member) =>
+      member.name === "archiveButton"
+        ? {
+            name: member.name,
+            kind: member.kind,
+            live: false,
+            path: member.path,
+          }
+        : member
+    ),
+    children: node.children.map(withoutButton),
+  });
+  renderLens({
+    selection: { kind: "model", className: "TodoItem" },
+    pageModel: { ...pageModel, objects: pageModel.objects.map(withoutButton) },
+  });
+
+  await expect
+    .poll(() => detail.memberDescription("archiveButton"))
+    .toBe("locator · Not present");
 });
 
 it("goes from a model's instance to that Page Object", async () => {
@@ -859,9 +896,16 @@ it("selects a child that is not on the page, which says so when hovered", async 
   const confirmButton = detail.member("confirmButton");
 
   await confirmButton.hover();
+  // It shows "Not present"; assistive technology hears what the row is too.
   await expect
-    .poll(() => page.getByRole("tooltip").textContent())
-    .toBe("Not present");
+    .poll(() => page.locator('[data-slot="tooltip-content"]').count())
+    .toBe(1);
+  expect(
+    await page.locator('[data-slot="tooltip-content"]').textContent()
+  ).toMatch(/^Not present/);
+  expect(await page.getByRole("tooltip").textContent()).toBe(
+    "locator · Not present"
+  );
   await confirmButton.click();
   expect(onSelect).toHaveBeenCalledWith({
     kind: "member",

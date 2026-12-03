@@ -166,7 +166,7 @@ describe("the Inspector", () => {
     await inspector.navigator.model.object("Editor").click({ timeout: 5_000 });
     await expect
       .poll(() => detail.memberDescription("saveButton"))
-      .toBe("1 match");
+      .toBe("locator · 1 match");
   });
 
   it("runs a tool with typed arguments and lists the run", async () => {
@@ -637,15 +637,28 @@ describe("the Inspector", () => {
     renderApp();
     const { connections } = inspector.header;
     await connections.open();
+    const { webMCP } = connections;
+    // What the copy button says when pointed at again.
+    const tooltip = page
+      .locator("[data-ayme-inspector-root]")
+      .getByRole("tooltip");
+    const copyLabel = async () => {
+      await webMCP.dot.hover();
+      await webMCP.copyButton.hover();
+      await expect.poll(() => tooltip.count()).toBe(1);
+      return tooltip.textContent();
+    };
 
-    await connections.webMCP.copyButton.click();
-    expect(await connections.webMCP.checkIcon.count()).toBe(0);
-    await connections.webMCP.copyButton.click();
+    await webMCP.copyButton.click();
+    expect(await webMCP.checkIcon.count()).toBe(0);
+    expect(await copyLabel()).toBe("Copy");
+    await webMCP.copyButton.click();
 
     expect(writeText).toHaveBeenCalledTimes(2);
     expect(writeText).toHaveBeenLastCalledWith("webMCP: { enabled: true }");
     // Only a copy that went through says so.
-    await expect.poll(() => connections.webMCP.checkIcon.count()).toBe(1);
+    await expect.poll(() => webMCP.checkIcon.count()).toBe(1);
+    expect(await copyLabel()).toBe("Copied");
     writeText.mockRestore();
   });
 

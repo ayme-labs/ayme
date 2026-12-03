@@ -77,6 +77,10 @@ export function toolsLens({
                     <NavItem
                       // Named by the name whole: its two parts would read apart.
                       aria-label={tool.name}
+                      // Shown on its page only; assistive technology hears it in the list too.
+                      aria-description={
+                        tool.destructive ? "Destructive" : undefined
+                      }
                       selected={tool.name === selectedTool}
                       onClick={() =>
                         onSelect({ kind: "tool", name: tool.name })

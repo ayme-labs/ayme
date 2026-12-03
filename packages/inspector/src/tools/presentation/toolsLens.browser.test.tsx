@@ -168,11 +168,15 @@ it("marks a destructive tool on its page only, with the destructive mark beside 
   await expect
     .poll(() => navigator.tools.row("ListItem.remove").textContent())
     .toBe("ListItem.remove");
+  // No warning sign on the row; assistive technology still hears it.
+  expect(
+    await navigator.tools.row("ListItem.remove").locator("svg").count()
+  ).toBe(0);
   expect(
     await navigator.tools
       .tool("ListItem.remove")
       .getAttribute("aria-description")
-  ).toBeNull();
+  ).toBe("Destructive");
 
   await navigator.tools.tool("ListItem.remove").click();
   await expect

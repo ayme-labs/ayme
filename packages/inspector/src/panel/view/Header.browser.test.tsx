@@ -109,6 +109,28 @@ it("says what its icon-only buttons do in a tooltip, inside the panel", async ()
   expect(await header.themeSwitch.button.getAttribute("title")).toBeNull();
 });
 
+it("leaves an Escape pressed in the page to the page while one of its tooltips shows", async () => {
+  renderHeader();
+  const pageInput = document.createElement("input");
+  pageInput.setAttribute("aria-label", "Page search");
+  document.body.append(pageInput);
+  unmounts.push(() => pageInput.remove());
+  let cancelled: boolean | undefined;
+  pageInput.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") cancelled = event.defaultPrevented;
+  });
+  await header.themeSwitch.button.hover();
+  await expect
+    .poll(() =>
+      page.locator("[data-ayme-inspector-root]").getByRole("tooltip").count()
+    )
+    .toBe(1);
+
+  await page.getByLabel("Page search").press("Escape");
+
+  expect(cancelled).toBe(false);
+});
+
 it("shows the layout the panel is in", async () => {
   renderHeader({ layout: "bottom" });
 

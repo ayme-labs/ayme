@@ -261,7 +261,13 @@ export function ModelDetail({
                 name={member.name}
                 kind={memberKind(member)}
                 locator={member.kind === "locator"}
-                live={onPage}
+                // There when it is there on one of the model's Page Objects.
+                live={instances.some((instance) =>
+                  instance.members.some(
+                    (candidate) =>
+                      candidate.name === member.name && candidate.live
+                  )
+                )}
                 path={member.path}
                 onHover={onHover}
                 onSelect={onSelectMember}
@@ -582,12 +588,13 @@ function LinkRow({
   onMouseEnter?: () => void;
   onMouseLeave?: () => void;
 }) {
+  const description = describe(kind, state, live);
   return (
-    <Missing live={live}>
+    <Missing live={live} description={description}>
       <button
         type="button"
         aria-label={name}
-        aria-description={describe(kind, state, live)}
+        aria-description={description}
         className={rowClass}
         onClick={onClick}
         onMouseEnter={onMouseEnter}
@@ -634,12 +641,18 @@ function MemberRow({
   onHover: OnHover;
   onSelect: (path: string) => void;
 }) {
+  // Its icon shows a plain locator is one; assistive technology hears it.
+  const description = describe(
+    kind ?? (locator ? "locator" : undefined),
+    state,
+    live
+  );
   return (
-    <Missing live={live}>
+    <Missing live={live} description={description}>
       <button
         type="button"
         aria-label={name}
-        aria-description={describe(kind, state, live)}
+        aria-description={description}
         className={rowClass}
         onClick={() => onSelect(path)}
         {...hoverHandlers(onHover, live === false ? undefined : { path })}
