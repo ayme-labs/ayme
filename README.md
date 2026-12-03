@@ -2,7 +2,7 @@
 
 ayme turns the Page Object Models from your Playwright tests into tools that coding agents and your own app can call in the running page.
 
-![The ayme playground with the Inspector open on its Model lens](docs/guide/images/inspector-model.png)
+![The ayme playground with the Inspector open on its Page lens](docs/guide/images/inspector-page.png)
 
 <!--
 Reserved for the Goal Loop clip, added once it is recorded.
