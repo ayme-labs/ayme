@@ -4,18 +4,13 @@ import { PanelPart } from "./PanelPart";
 
 /** How the Tools lens labels its groups. */
 export type ToolGroupLabel =
-  | "Page object tools"
-  | "Custom tools"
-  | "Browser tools"
-  | "Peek tools"
-  | "Agent tools";
+  "Page Object Tools" | "Peek Tools" | "Custom Tools" | "Browser Tools";
 
 const groupLabels: readonly ToolGroupLabel[] = [
-  "Page object tools",
-  "Custom tools",
-  "Browser tools",
-  "Peek tools",
-  "Agent tools",
+  "Page Object Tools",
+  "Peek Tools",
+  "Custom Tools",
+  "Browser Tools",
 ];
 
 /** The Tools lens's tree: the live tools, grouped. */
@@ -35,13 +30,6 @@ export class ToolsLens extends PanelPart {
     return this.root.getByRole("listitem").filter({
       has: this.root.page().getByRole("button", { name, exact: true }),
     });
-  }
-
-  /** Whether a tool's row shows the destructive icon in place of the tool icon. */
-  async markedDestructive(name: string): Promise<boolean> {
-    return (
-      (await this.row(name).locator("[data-destructive-icon]").count()) > 0
-    );
   }
 
   /** The listed tools' names, by group, for the groups that list any. */

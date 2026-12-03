@@ -429,7 +429,7 @@ describe("the Inspector", () => {
     await inspector.navigator.showLens("Tools");
     await expect
       .poll(() => inspector.navigator.tools.listed())
-      .toMatchObject({ "Peek tools": ["peek.cart"] });
+      .toMatchObject({ "Peek Tools": ["peek.cart"] });
 
     await (await inspector.tool("peek.cart")).run();
 
@@ -451,7 +451,7 @@ describe("the Inspector", () => {
 
     await expect
       .poll(() => inspector.navigator.tools.listed())
-      .toEqual({ "Page object tools": ["Editor.save"] });
+      .toEqual({ "Page Object Tools": ["Editor.save"] });
   });
 
   it("drops an open tool that stops being live and shows the page", async () => {

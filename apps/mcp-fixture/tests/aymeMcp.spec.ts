@@ -356,10 +356,10 @@ for (const [named, args, env] of [
     await expect
       .poll(() => inspector.navigator.tools.listed())
       .toEqual({
-        "Page object tools": expect.arrayContaining(["Basket.add"]),
+        "Page Object Tools": expect.arrayContaining(["Basket.add"]),
       });
     expect(
-      (await inspector.navigator.tools.listed())["Page object tools"]
+      (await inspector.navigator.tools.listed())["Page Object Tools"]
     ).not.toContain("SignInPage.signIn");
   });
 

@@ -1,6 +1,6 @@
 export { NodeDetail } from "./NodeDetail";
 export { AymeMark } from "./AymeMark";
-export { DestructiveIcon, DestructiveMark } from "./DestructiveMark";
+export { DestructiveMark } from "./DestructiveMark";
 export { Empty } from "./common";
 export {
   chip,
@@ -10,5 +10,6 @@ export {
   rowFocusRing,
   rowPress,
 } from "./controls";
+export { ModelLink } from "./ModelLink";
 export { QualifiedName } from "./QualifiedName";
 export { Tip } from "./Tip";

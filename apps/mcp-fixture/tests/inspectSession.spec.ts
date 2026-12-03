@@ -105,7 +105,7 @@ test("the window shows the Page Object Tree and the tools of the Session's Tab, 
   await expect
     .poll(() => inspector.navigator.tools.listed())
     .toEqual({
-      "Page object tools": expect.arrayContaining([
+      "Page Object Tools": expect.arrayContaining([
         "Basket.add",
         "Basket.clear",
         "ShopPage.readHeading",
@@ -155,7 +155,7 @@ test("when the last Tab closes, the window clears what it showed and says the Se
   await inspector.navigator.showLens("Tools");
   await expect
     .poll(() => inspector.navigator.tools.listed())
-    .toEqual({ "Page object tools": expect.arrayContaining(["Basket.add"]) });
+    .toEqual({ "Page Object Tools": expect.arrayContaining(["Basket.add"]) });
   const noTab = inspector.container.getByText(
     "This Session has no Tab open. Once a tab is open in its browser, the Inspector shows it."
   );
@@ -171,7 +171,7 @@ test("when the last Tab closes, the window clears what it showed and says the Se
   await inspector.navigator.showLens("Tools");
   await expect
     .poll(() => inspector.navigator.tools.listed())
-    .toEqual({ "Page object tools": expect.arrayContaining(["Basket.add"]) });
+    .toEqual({ "Page Object Tools": expect.arrayContaining(["Basket.add"]) });
   await expect(noTab).toHaveCount(0);
 });
 
@@ -348,7 +348,7 @@ test("an open window shows the Page Objects a Swap brings in, without being open
   );
   await inspector.navigator.showLens("Tools");
   const tools = async () =>
-    (await inspector.navigator.tools.listed())["Page object tools"];
+    (await inspector.navigator.tools.listed())["Page Object Tools"];
   await expect.poll(tools).toContain("ShopPage.readHeading");
 
   const shopPage = join(project, "ayme", "pom", "ShopPage.ts");
