@@ -16,6 +16,11 @@ async function call(agent: Agent, name: string, input: object) {
 // TypeScript Program per class, which takes the dev server a while.
 test.setTimeout(90_000);
 
+test.skip(
+  true,
+  "Set aside in stage 1 of the Page Object study: these tests drive the panel through the Inspector's own Page Objects (packages/inspector/testing), which the study's broken branch leaves stale on purpose."
+);
+
 test("an agent drives the panel through the Inspector's Page Object Tools", async ({
   page,
   agent,
