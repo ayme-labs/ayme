@@ -645,7 +645,9 @@ describe("the Inspector", () => {
     const copyLabel = async () => {
       await webMCP.dot.hover();
       await webMCP.copyButton.hover();
-      await expect.poll(() => tooltip.count()).toBe(1);
+      // The tooltip opens after half a second, which a loaded CI runner
+      // can stretch past the poll's default second.
+      await expect.poll(() => tooltip.count(), { timeout: 5_000 }).toBe(1);
       return tooltip.textContent();
     };
 
