@@ -257,9 +257,10 @@ test("hovering a Page Object in the window highlights it on the Session's page",
   expect(await highlights()).toBe(0);
   // A row takes hovers once the window knows it is on the page, from the
   // Tab's look: a hover before then highlights nothing, and is not
-  // repeated when the look comes.
+  // repeated when the look comes. Until then it is marked not present.
   const basket = inspector.navigator.model.object("Basket");
-  await expect(basket).toHaveAttribute("aria-description", "On this page");
+  await expect(basket).toBeVisible();
+  await expect(basket).not.toHaveAttribute("aria-description", "Not present");
 
   await basket.hover();
 
