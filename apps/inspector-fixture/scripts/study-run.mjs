@@ -1,0 +1,80 @@
+// pnpm study:run <arm1|arm2|arm3> [e2e run options and files]: runs the
+// arm's own pnpm script as it is, then appends that run's totals, read as
+// the baselines read them (study-report.mjs), to the stage's append-only log,
+// so every run and every model call made during a repair is counted.
+import { spawnSync } from "node:child_process";
+import console from "node:console";
+import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { performance } from "node:perf_hooks";
+import process from "node:process";
+import { fileURLToPath, URL } from "node:url";
+
+import { runTotals } from "./study-report.mjs";
+
+const here = fileURLToPath(new URL("..", import.meta.url));
+/** The stage this log belongs to: one file per stage, never rewritten. */
+const LOG = join(here, "study/stage-1/runs.jsonl");
+const SCRIPTS = { arm1: "test:goals", arm2: "e2e", arm3: "test:goals:tools" };
+
+const [arm, ...args] = process.argv.slice(2);
+if (!SCRIPTS[arm]) {
+  console.error("usage: pnpm study:run <arm1|arm2|arm3> [e2e run options]");
+  process.exit(2);
+}
+const git = (...a) =>
+  spawnSync("git", a, { cwd: here, encoding: "utf8" }).stdout.trim();
+const at = new Date();
+// Each run its own report, so an earlier run's is never read as this one's.
+const output = join(".e2e/study-run", arm, at.toISOString().replace(/:/g, "-"));
+const started = performance.now();
+const { status } = spawnSync(
+  "pnpm",
+  ["run", SCRIPTS[arm], "--output", output, ...args],
+  { cwd: here, stdio: "inherit" }
+);
+const wallMs = Math.round(performance.now() - started);
+
+const reportPath = join(here, output, "report.json");
+const report = existsSync(reportPath)
+  ? JSON.parse(readFileSync(reportPath, "utf8")).run
+  : undefined;
+// The tests this run selected: e2e lists the others as skipped too.
+const results = report?.results.filter((r) => r.selected !== false);
+const totals = results ? runTotals(results) : undefined;
+const entry = {
+  at: at.toISOString(),
+  arm,
+  args,
+  commit: git("rev-parse", "HEAD"),
+  // What the run ran with that is not in `commit`.
+  uncommitted: git("status", "--porcelain", "--", ".")
+    .split("\n")
+    .filter(Boolean),
+  exitCode: status,
+  status: report?.status ?? "no report",
+  tests: totals?.tests ?? null,
+  passed: totals?.passed ?? null,
+  failed: results
+    ? results.filter((r) => ["failed", "timed-out"].includes(r.status)).length
+    : null,
+  // Selected, then skipped by the test itself, such as a set-aside test.
+  skipped: results
+    ? results.filter((r) => r.status === "skipped").length
+    : null,
+  goalSteps: totals?.steps ?? null,
+  replayed: totals?.replayed ?? null,
+  reachedModel: totals?.reachedModel ?? null,
+  modelCalls: totals?.modelCalls ?? null,
+  tokens: totals?.tokens ?? null,
+  estimatedCostUsd:
+    report?.usage?.estimatedCostUsd ?? (totals?.modelCalls === 0 ? 0 : null),
+  wallMs,
+  report: join(output, "report.json"),
+};
+mkdirSync(join(here, "study/stage-1"), { recursive: true });
+appendFileSync(LOG, `${JSON.stringify(entry)}\n`);
+console.log(
+  `\nstudy:run ${arm}: ${entry.passed}/${entry.tests} passed, ${entry.reachedModel ?? "?"} goal steps reached the model, $${entry.estimatedCostUsd ?? "?"}; logged to study/stage-1/runs.jsonl`
+);
+process.exit(status ?? 1);
