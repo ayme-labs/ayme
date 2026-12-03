@@ -89,50 +89,92 @@ describe("TooltipContent", () => {
     expect(layer.querySelector('[data-slot="tooltip-content"]')).not.toBeNull();
   });
 
-  it("leaves an Escape pressed outside its shadow root to the page", () => {
+  it("leaves an Escape pressed outside its shadow root to the page, which can still cancel it", () => {
     const pageInput = document.createElement("input");
     const host = document.createElement("div");
     document.body.append(pageInput, host);
     const panel = document.createElement("div");
-    host.attachShadow({ mode: "open" }).append(panel);
+    host.attachShadow({ mode: "closed" }).append(panel);
     render(
       panel,
       <PortalContainerProvider value={panel}>
         {openTooltip()}
       </PortalContainerProvider>
     );
-    const cancelled = () => {
-      const escape = new KeyboardEvent("keydown", {
-        key: "Escape",
-        bubbles: true,
-        cancelable: true,
-        composed: true,
-      });
-      return !pageInput.dispatchEvent(escape);
-    };
 
-    expect(cancelled()).toBe(false);
+    expect(cancelled(pageInput)).toBe(false);
+
+    // An autocomplete that consumes the key, and a listener after it.
+    let seenAfter: boolean | undefined;
+    const consume = (event: Event) => event.preventDefault();
+    const after = (event: Event) => (seenAfter = event.defaultPrevented);
+    pageInput.addEventListener("keydown", consume);
+    document.body.addEventListener("keydown", after);
+
+    // The tooltip is held open, so Radix handles this Escape too.
+    expect(cancelled(pageInput)).toBe(true);
+    expect(seenAfter).toBe(true);
   });
 
-  it("closes on an Escape pressed inside its shadow root, as Radix does", () => {
-    const host = document.createElement("div");
-    document.body.append(host);
-    const panel = document.createElement("div");
-    host.attachShadow({ mode: "open" }).append(panel);
-    render(
-      panel,
-      <PortalContainerProvider value={panel}>
-        {openTooltip()}
-      </PortalContainerProvider>
-    );
-    const trigger = panel.querySelector('[data-slot="tooltip-trigger"]')!;
-    const escape = new KeyboardEvent("keydown", {
-      key: "Escape",
-      bubbles: true,
-      cancelable: true,
-      composed: true,
-    });
+  it("closes on an Escape pressed inside its shadow root, open or closed, as Radix does", () => {
+    for (const mode of ["open", "closed"] as const) {
+      const host = document.createElement("div");
+      document.body.append(host);
+      const panel = document.createElement("div");
+      host.attachShadow({ mode }).append(panel);
+      render(
+        panel,
+        <PortalContainerProvider value={panel}>
+          {openTooltip()}
+        </PortalContainerProvider>
+      );
+      const trigger = panel.querySelector('[data-slot="tooltip-trigger"]')!;
 
-    expect(trigger.dispatchEvent(escape)).toBe(false);
+      expect(cancelled(trigger)).toBe(true);
+    }
   });
 });
+
+describe("Tooltip", () => {
+  it("stays closed while disabled, and forgets an open asked for meanwhile", () => {
+    const panel = document.createElement("div");
+    document.body.append(panel);
+    const tip = (disabled: boolean) => (
+      <PortalContainerProvider value={panel}>
+        <TooltipProvider delayDuration={0}>
+          <Tooltip disabled={disabled}>
+            <TooltipTrigger>Row</TooltipTrigger>
+            <TooltipContent>Not present</TooltipContent>
+          </Tooltip>
+        </TooltipProvider>
+      </PortalContainerProvider>
+    );
+    const root = createRoot(panel);
+    roots.push(root);
+    act(() => root.render(tip(true)));
+    const trigger = panel.querySelector<HTMLElement>(
+      '[data-slot="tooltip-trigger"]'
+    )!;
+    const content = () => panel.querySelector('[data-slot="tooltip-content"]');
+
+    act(() => trigger.focus());
+    expect(content()).toBeNull();
+    act(() => trigger.blur());
+    act(() => root.render(tip(false)));
+
+    expect(content()).toBeNull();
+    act(() => trigger.focus());
+    expect(content()).not.toBeNull();
+  });
+});
+
+/** Whether an Escape pressed on `target` ends up cancelled. */
+function cancelled(target: Element) {
+  const escape = new KeyboardEvent("keydown", {
+    key: "Escape",
+    bubbles: true,
+    cancelable: true,
+    composed: true,
+  });
+  return !target.dispatchEvent(escape);
+}

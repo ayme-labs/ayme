@@ -25,10 +25,35 @@ function TooltipProvider({
   );
 }
 
+/**
+ * `disabled` keeps the tooltip closed without unmounting its trigger, and
+ * drops what the pointer and focus asked for meanwhile, so it opens only
+ * when next asked once enabled. Unlike upstream shadcn, the open state is
+ * held here, so Radix tells its own changes as they happen.
+ */
 function Tooltip({
+  disabled = false,
+  open: openProp,
+  onOpenChange,
   ...props
-}: React.ComponentProps<typeof TooltipPrimitive.Root>) {
-  return <TooltipPrimitive.Root data-slot="tooltip" {...props} />;
+}: React.ComponentProps<typeof TooltipPrimitive.Root> & {
+  disabled?: boolean;
+}) {
+  const [open, setOpen] = React.useState(false);
+  React.useEffect(() => {
+    if (disabled) setOpen(false);
+  }, [disabled]);
+  return (
+    <TooltipPrimitive.Root
+      data-slot="tooltip"
+      open={openProp ?? (open && !disabled)}
+      onOpenChange={(next) => {
+        setOpen(next && !disabled);
+        onOpenChange?.(next);
+      }}
+      {...props}
+    />
+  );
 }
 
 function TooltipTrigger({
@@ -73,24 +98,36 @@ function TooltipContent({
 
 /**
  * Whether a key was pressed inside the shadow root a tooltip portals into.
- * Outside a shadow root, the whole document is the tooltip's surface.
+ * Listeners outside a closed root see none of its nodes in the event's
+ * path, but they see its host. Outside a shadow root, the whole document
+ * is the tooltip's surface.
  */
 function pressedWithin(
   event: KeyboardEvent,
   container: Element | DocumentFragment | null | undefined
 ) {
   const root = container?.getRootNode();
-  return !(root instanceof ShadowRoot) || event.composedPath().includes(root);
+  return (
+    !(root instanceof ShadowRoot) || event.composedPath().includes(root.host)
+  );
 }
 
 /**
  * Radix closes an open tooltip on Escape pressed anywhere in the document,
- * and cancels that Escape. Pressed outside the tooltip's shadow root, it
- * belongs to the page around it, such as its own autocomplete: the tooltip
- * still closes, and the page gets the key uncancelled.
+ * and cancels that Escape right after this handler. Pressed outside the
+ * tooltip's shadow root, the key belongs to the page around it, such as its
+ * own autocomplete: Radix's one call to `preventDefault` is swallowed and
+ * gives the event its own method back, so the tooltip still closes and the
+ * page's listeners cancel the key or not, as they would without it.
  */
 function leaveUncancelled(event: KeyboardEvent) {
-  Object.defineProperty(event, "preventDefault", { value: () => {} });
+  if (event.defaultPrevented) return;
+  Object.defineProperty(event, "preventDefault", {
+    configurable: true,
+    value: () => {
+      delete (event as { preventDefault?: unknown }).preventDefault;
+    },
+  });
 }
 
 export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider };
