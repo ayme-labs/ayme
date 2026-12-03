@@ -63,7 +63,7 @@ Add a release component under `packages` and in the linked group's `components` 
 
 A public package needs the [first publish](#first-publish) steps. A bundled private package joins so a fix or feature in its code can ship in the public packages that bundle it. It keeps `"private": true` and gets its own GitHub release notes.
 
-Remove the current top-level `bootstrap-sha` once the first release has created the four bundled components' tags and GitHub releases, because it exists to start their initial changelogs after 0.3.3.
+Remove the current top-level `bootstrap-sha` once the first release has created the six bundled components' tags and GitHub releases, because it exists to start their initial changelogs after 0.3.3.
 
 ## A package that is built but held back
 

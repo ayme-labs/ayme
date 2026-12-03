@@ -24,10 +24,12 @@ const publishedPaths = fs
 
 // List bundled packages explicitly because workspace dev dependencies also include repo-only tooling.
 const BUNDLED_PRIVATE = [
+  "packages/browser",
   "packages/core",
   "packages/design-system",
   "packages/recorder",
   "packages/recorder-window",
+  "packages/session",
 ];
 
 // Keep held-back packages out of the release until their first publish is approved.

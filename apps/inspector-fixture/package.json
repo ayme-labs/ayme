@@ -7,6 +7,8 @@
     "#pom/*": "./ayme/pom/*.ts"
   },
   "scripts": {
+    "ayme": "node ../../packages/cli/dist/cli.mjs",
+    "playwright-cli": "npx -y @playwright/cli@0.1.25",
     "dev": "vite --config app/vite.config.ts",
     "lint": "eslint . --max-warnings 0",
     "e2e": "E2E_TELEMETRY_DISABLED=1 e2e run",
@@ -16,7 +18,6 @@
   "dependencies": {
     "@ayme-dev/ayme": "workspace:*",
     "@ayme-dev/inspector": "workspace:*",
-    "@ayme-dev/mcp": "workspace:*",
     "@ayme-dev/webmcp": "workspace:*",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
@@ -26,13 +27,13 @@
     "@ayme-dev/typescript-config": "workspace:*",
     "@ayme-dev/unplugin-ayme": "workspace:*",
     "@e2e-dev/web": "0.17.0",
-    "@playwright/test": "^1.64.0",
+    "@playwright/test": "^1.65.0",
     "@types/node": "^24.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "e2e": "0.25.0",
     "eslint": "^10.9.1",
-    "playwright": "^1.64.0",
+    "playwright": "^1.65.0",
     "typescript": "^6.0.3",
     "vite": "^8.2.2"
   }
