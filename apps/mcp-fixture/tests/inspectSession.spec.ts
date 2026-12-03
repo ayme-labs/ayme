@@ -98,8 +98,10 @@ test("the window shows the Page Object Tree and the tools of the Session's Tab, 
   );
 
   await expect
-    .poll(() => inspector.navigator.model.objectPaths())
+    .poll(() => inspector.navigator.page.objectPaths())
     .toEqual(expect.arrayContaining(["ShopPage", "Basket"]));
+  // No agent reaches a Session through WebMCP: no page structure to switch to.
+  expect(await inspector.navigator.page.treeSwitch.count()).toBe(0);
   await inspector.navigator.showLens("Tools");
   // A Session offers its Page Object Tools alone.
   await expect
@@ -125,19 +127,19 @@ test("the window shows the Page Object Tree and the tools of the Session's Tab, 
     })
   ).toHaveCount(0);
 
-  const { model } = inspector.navigator;
-  await inspector.navigator.showLens("Model");
-  expect(await model.isNotOnPage(model.object("SignInPage"))).toBe(true);
+  const { page } = inspector.navigator;
+  await inspector.navigator.showLens("Page");
+  expect(await page.isNotOnPage(page.object("SignInPage"))).toBe(true);
 
   const signIn = await context!.newPage();
   await signIn.goto(`${baseURL}/sign-in.html`);
 
   // The window reads the new Tab as a new page, back on the lens it showed.
-  await inspector.navigator.showLens("Model");
+  await inspector.navigator.showLens("Page");
   await expect
-    .poll(() => model.isNotOnPage(model.object("SignInPage")))
+    .poll(() => page.isNotOnPage(page.object("SignInPage")))
     .toBe(false);
-  expect(await model.isNotOnPage(model.object("Basket"))).toBe(true);
+  expect(await page.isNotOnPage(page.object("Basket"))).toBe(true);
 });
 
 test("when the last Tab closes, the window clears what it showed and says the Session has no Tab, and shows the next Tab that opens", async ({
@@ -190,7 +192,7 @@ test("a Run from the window pressed while one of ayme call is under way on the T
     windowIn((await ayme("inspect")).stdout)!
   );
   await expect
-    .poll(() => inspector.navigator.model.objectPaths())
+    .poll(() => inspector.navigator.page.objectPaths())
     .toContain("AccountPage");
   const held = ayme("call", "AccountPage.waitForRelease");
   const command = runOf(inspector, "AccountPage.waitForRelease");
@@ -231,7 +233,7 @@ test("a Run from the window whose action waits on a callback that threw is answe
   await window.reload();
   await inspector.open();
   await expect
-    .poll(() => inspector.navigator.model.objectPaths())
+    .poll(() => inspector.navigator.page.objectPaths())
     .toContain("AccountPage");
 
   await (await inspector.tool("AccountPage.throwInTimer")).run();
@@ -258,7 +260,7 @@ test("hovering a Page Object in the window highlights it on the Session's page",
   // A row takes hovers once the window knows it is on the page, from the
   // Tab's look: a hover before then highlights nothing, and is not
   // repeated when the look comes. Until then it is marked not present.
-  const basket = inspector.navigator.model.object("Basket");
+  const basket = inspector.navigator.page.object("Basket");
   await expect(basket).toBeVisible();
   await expect(basket).not.toHaveAttribute("aria-description", "Not present");
 
@@ -292,7 +294,7 @@ test("closing the window leaves the Session as it was; when the Session ends, th
     windowIn((await ayme("inspect")).stdout)!
   );
   await expect
-    .poll(() => first.inspector.navigator.model.objectPaths())
+    .poll(() => first.inspector.navigator.page.objectPaths())
     .toContain("Basket");
 
   await first.window.close();
@@ -324,7 +326,7 @@ test("a window whose Session's process was killed stops trying to connect, and s
     windowIn((await ayme("inspect")).stdout)!
   );
   await expect
-    .poll(() => inspector.navigator.model.objectPaths())
+    .poll(() => inspector.navigator.page.objectPaths())
     .toContain("Basket");
 
   process.kill(sessionProcess()!, "SIGKILL");

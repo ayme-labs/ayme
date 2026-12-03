@@ -35,6 +35,26 @@ export class ModelDetailView extends PanelPart {
     return this.title.getByRole("button");
   }
 
+  /**
+   * The element folded under a Page Object selected by its root's ref,
+   * which opens it.
+   */
+  @ayme.child
+  get elementToggle(): Locator {
+    return this.root
+      .getByRole("region", { name: "Element" })
+      .getByRole("button", { name: /^Element · / });
+  }
+
+  @ayme.action({
+    description:
+      "Opens the element folded under a Page Object selected by its root's ref.",
+  })
+  async showElement() {
+    if ((await this.elementToggle.getAttribute("aria-expanded")) !== "true")
+      await this.elementToggle.click();
+  }
+
   /** The mark of something not on the page. */
   @ayme.child
   get notPresentMark(): Locator {

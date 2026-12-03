@@ -26,7 +26,6 @@ function lens(id: LensId, label: string, extra: Partial<Lens> = {}): Lens {
     label,
     tree: <p>The {label} tree</p>,
     searchEntries: [],
-    legend: {},
     detail: () => undefined,
     ...extra,
   };
@@ -35,6 +34,18 @@ function lens(id: LensId, label: string, extra: Partial<Lens> = {}): Lens {
 const addItem: Selection = { kind: "tool", name: "ListPage.addItem" };
 
 const lenses = [
+  lens("page", "Page", {
+    control: <button type="button">Page control</button>,
+    searchEntries: [
+      {
+        key: "node:e4",
+        kind: "Ref",
+        label: 'e4 button "Add item"',
+        description: "ListPage.addItemButton",
+        selection: { kind: "node", ref: "e4" },
+      },
+    ],
+  }),
   lens("model", "Model", {
     searchEntries: [
       {
@@ -45,19 +56,6 @@ const lenses = [
         selection: { kind: "model", className: "ListPage" },
       },
     ],
-    legend: { live: 3, notOnPage: 1 },
-  }),
-  lens("structure", "Structure", {
-    searchEntries: [
-      {
-        key: "node:e4",
-        kind: "Ref",
-        label: 'e4 button "Add item"',
-        description: "ListPage.addItemButton",
-        selection: { kind: "node", ref: "e4" },
-      },
-    ],
-    legend: { refs: 14 },
   }),
   lens("tools", "Tools", {
     searchEntries: [
@@ -95,14 +93,14 @@ it("shows the active lens's tree and switches lenses", async () => {
     .poll(() => navigator.root.textContent())
     .toContain("The Model tree");
 
-  await navigator.showLens("Structure");
+  await navigator.showLens("Page");
 
   await expect
-    .poll(() => navigator.lens("Structure").getAttribute("aria-pressed"))
+    .poll(() => navigator.lens("Page").getAttribute("aria-pressed"))
     .toBe("true");
   await expect
     .poll(() => navigator.root.textContent())
-    .toContain("The Structure tree");
+    .toContain("The Page tree");
   expect(await navigator.root.textContent()).not.toContain("The Model tree");
 });
 
@@ -144,10 +142,15 @@ it("says so when nothing matches", async () => {
   await expect.poll(() => navigator.noResults.isVisible()).toBe(true);
 });
 
-it("counts what every lens knows in the legend", async () => {
+it("shows the active lens's control beside search, and no other lens's", async () => {
   renderNavigator();
-
+  const control = navigator.root.getByRole("button", { name: "Page control" });
   await expect
-    .poll(() => navigator.legend.textContent())
-    .toBe("3 live1 not on page14 refs");
+    .poll(() => navigator.root.textContent())
+    .toContain("The Model tree");
+  expect(await control.count()).toBe(0);
+
+  await navigator.showLens("Page");
+
+  await expect.poll(() => control.count()).toBe(1);
 });

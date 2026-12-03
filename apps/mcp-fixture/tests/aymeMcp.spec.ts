@@ -290,7 +290,7 @@ test("an Agent App shows the Inspector of the Session -s names, which runs a Pag
     await agentApp.page()
   );
   await expect
-    .poll(() => inspector.navigator.model.objectPaths())
+    .poll(() => inspector.navigator.page.objectPaths())
     .toEqual(expect.arrayContaining(["ShopPage", "Basket"]));
   await (await inspector.tool("Basket.add")).run({ item: "Milk" });
 
@@ -377,7 +377,7 @@ test("once the Session ends, the Inspector in the chat says so and connects no m
     await agentApp.page()
   );
   await expect
-    .poll(() => inspector.navigator.model.objectPaths())
+    .poll(() => inspector.navigator.page.objectPaths())
     .toContain("Basket");
 
   await ayme("close");
@@ -411,12 +411,12 @@ test("a window at the address ayme inspect prints connects, and again after a re
   const inWindow = new Inspector(window);
   await inWindow.open();
   await expect
-    .poll(() => inWindow.navigator.model.objectPaths())
+    .poll(() => inWindow.navigator.page.objectPaths())
     .toContain("Basket");
   await window.reload();
   await inWindow.open();
   await expect
-    .poll(() => inWindow.navigator.model.objectPaths())
+    .poll(() => inWindow.navigator.page.objectPaths())
     .toContain("Basket");
   const page = await (await mcp()).page();
   const { inspector: inChat, address: inChatAddress } = await showInAgentApp(
@@ -425,7 +425,7 @@ test("a window at the address ayme inspect prints connects, and again after a re
     page
   );
   await expect
-    .poll(() => inChat.navigator.model.objectPaths())
+    .poll(() => inChat.navigator.page.objectPaths())
     .toContain("Basket");
 
   const token = /token=([\w-]{32})/.exec(page.html)?.[1];

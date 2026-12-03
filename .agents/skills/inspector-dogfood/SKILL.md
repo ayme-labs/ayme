@@ -91,7 +91,7 @@ Playwright CLI session stay apart from other agents' on this machine.
    - **Read the Runs**: `RunsView.showAll`, then `ayme page-objects`. The
      `runs: RunsView` entry holds each Run's arguments, Interactions, and its
      result or error.
-   - **Read the Structure lens**: `Navigator.showLens` with `Structure`. Then
+   - **Read the page's structure**: `Navigator.showStructure`. Then
      `StructureLens.memberOf` and `StructureLens.pick` take a ref from the
      lens's tree, such as `e5`.
    - **Read the panel's own structure**: `ayme page-objects` shows it under
@@ -123,7 +123,7 @@ its own Page Object Ids.
 
 - The panel's Runs show the page runtime's Runs: those from the panel and
   from WebMCP. A Run of `ayme call` runs in the Session and is not there.
-- The page runtime keeps the Structure lens's tree and the search results out
+- The page runtime keeps the Page Structure tree and the search results out
   of its page state, since they render that state. The Session's Page Object
   Tree shows them.
 - A method of the Inspector's Page Object that is not an action, such as

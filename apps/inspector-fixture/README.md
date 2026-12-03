@@ -29,8 +29,8 @@ The pages:
   the option turns demo mode on.
 - `/dogfood.html`: the list app with the Inspector mounted for dogfooding: an
   open shadow root and the Inspector's own Page Object registered, so an agent
-  drives the panel through Page Object Tools over WebMCP. The Structure lens's
-  tree and the search results are kept out of the page state, since they
+  drives the panel through Page Object Tools over WebMCP. The Page lens's Page
+  Structure tree and the search results are kept out of the page state, since they
   render that state. `pnpm dev` serves it.
 
 ## Running
