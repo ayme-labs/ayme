@@ -61,8 +61,12 @@ export type ObjectMember = {
   /** The description its child declaration gives. */
   description?: string;
   live: boolean;
-  /** What the page probe found, e.g. "1 match", "3 items" or "not on page". */
-  state: string;
+  /**
+   * What the page probe found beyond whether it is on the page, e.g.
+   * "1 match", "3 items" or "pending". None for a child Page Object, and for
+   * a locator with no match: `live` says all there is.
+   */
+  state?: string;
   /**
    * Its path from the page, e.g. "ListPage.newItemInput" or "ListPage.items":
    * what selects and highlights it. A collection lists its items by their
@@ -288,7 +292,7 @@ function objectParts(
         }),
         ...descriptionOf(member.description),
         live: observation !== undefined && isPresent(observation),
-        state: locatorState(observation),
+        ...locatorState(observation),
         path: `${pageName}.${memberPath}`,
       });
       continue;
@@ -333,7 +337,6 @@ function objectParts(
           kind: "component",
           className: member.componentClassName,
           live: item.live,
-          state: item.live ? "on page" : "not on page",
           path: item.path,
           objectPath: item.path,
         })),
@@ -371,7 +374,6 @@ function objectParts(
       className: member.componentClassName,
       ...descriptionOf(member.description),
       live,
-      state: live ? "on page" : "not on page",
       path: child.path,
       objectPath: child.path,
     });
@@ -461,11 +463,13 @@ function isPresent(
   );
 }
 
-function locatorState(observation: PomMemberObservation | undefined) {
-  if (!observation) return "pending";
-  if (observation.error) return "probe failed";
-  if (observation.count === 0) return "absent";
-  return plural(observation.count, "match", "matches");
+function locatorState(observation: PomMemberObservation | undefined): {
+  state?: string;
+} {
+  if (!observation) return { state: "pending" };
+  if (observation.error) return { state: "probe failed" };
+  if (observation.count === 0) return {};
+  return { state: plural(observation.count, "match", "matches") };
 }
 
 function plural(count: number, singular: string, pluralForm: string) {

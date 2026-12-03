@@ -216,7 +216,7 @@ async function height(locator: typeof lens.root) {
   return box.height;
 }
 
-it("shows the Page Objects on this page as a tree, marking those not on the page", async () => {
+it("shows the Page Objects on this page as a tree, marking only those not on the page", async () => {
   renderLens();
 
   await expect
@@ -233,6 +233,10 @@ it("shows the Page Objects on this page as a tree, marking those not on the page
     true
   );
   expect(await lens.isNotOnPage(lens.object("TodoPage.items[1]"))).toBe(false);
+  // Being there is what a row means: a present one carries no mark.
+  expect(
+    await lens.object("TodoPage.items[1]").getAttribute("aria-description")
+  ).toBeNull();
 });
 
 // A page with a dialog that isn't open: its Page Object and its children
@@ -411,7 +415,7 @@ it("moves focus to the closest row left when the focused object is gone from the
   await expect.poll(() => lens.hasFocus("InboxPage.taskDialog")).toBe(true);
 });
 
-it("lists every Page Object Model the page knows, marking those not on the page", async () => {
+it("lists every Page Object Model the page knows, marking only those not on the page", async () => {
   renderLens();
 
   await expect
@@ -419,6 +423,9 @@ it("lists every Page Object Model the page knows, marking those not on the page"
     .toEqual(["TodoPage", "TodoItem", "ArchiveDialog"]);
   expect(await lens.isNotOnPage(lens.model("ArchiveDialog"))).toBe(true);
   expect(await lens.isNotOnPage(lens.model("TodoItem"))).toBe(false);
+  expect(
+    await lens.model("TodoItem").getAttribute("aria-description")
+  ).toBeNull();
 });
 
 it("counts the live Page Objects and those not on the page in the legend", async () => {
@@ -535,15 +542,15 @@ it("highlights a member while it is hovered, until the pointer leaves", async ()
   expect(onSelect).not.toHaveBeenCalled();
 });
 
-it("shows an object's members as the page probe found them", async () => {
+it("shows an object's children as the page probe found them, marking only the one not on the page", async () => {
   renderLens({ selection: { kind: "object", path: "TodoPage" } });
 
   await expect
     .poll(() => detail.memberDescription("newItemInput"))
-    .toBe("locator · 1 match");
+    .toBe("1 match");
   expect(await detail.memberDescription("items")).toBe("TodoItem[] · 2 items");
   expect(await detail.memberDescription("archiveDialog")).toBe(
-    "ArchiveDialog · not on page"
+    "ArchiveDialog · Not present"
   );
 });
 
@@ -596,7 +603,7 @@ it("runs a collection item's actions on that item", async () => {
   });
 });
 
-it("lists a model's instances on this page, its actions and its members", async () => {
+it("lists a model's instances on this page, its actions and its children", async () => {
   renderLens({ selection: { kind: "model", className: "TodoItem" } });
 
   await expect
@@ -607,7 +614,9 @@ it("lists a model's instances on this page, its actions and its members", async 
   expect(await detail.section("Actions").textContent()).toContain(
     "Run TodoItem.archive"
   );
-  expect(await detail.memberDescription("archiveButton")).toBe("locator");
+  // A plain locator says nothing more: its icon says it is one.
+  expect(await detail.memberDescription("archiveButton")).toBeNull();
+  expect(await detail.memberIcon("archiveButton")).toBe("Locator");
 });
 
 it("goes from a model's instance to that Page Object", async () => {
@@ -729,7 +738,9 @@ it("goes from a member to the Page Object it belongs to", async () => {
     kind: "object",
     path: "TodoPage.items[1]",
   });
-  await expect.poll(() => detail.title.textContent()).toBe("TodoPage.items[1]");
+  await expect
+    .poll(() => detail.title.textContent())
+    .toBe("TodoPage.items[1]: TodoItem");
 });
 
 it("shows how a child Page Object member is declared, and goes to its Page Object", async () => {
@@ -762,9 +773,9 @@ it("names a member's owner, Page Object and model in full on their links", async
       .getByTitle("TodoPage.items", { exact: true })
       .count()
   ).toBe(1);
-  expect(
-    await detail.modelLink.getByTitle("TodoItem", { exact: true }).count()
-  ).toBe(1);
+  // The model's name is in the title, which wraps rather than cuts it.
+  expect(await detail.modelLink.textContent()).toBe("TodoItem");
+  expect(await detail.title.textContent()).toBe("TodoPage.items: TodoItem[]");
 });
 
 it("names the tree's objects and the models in full on hover", async () => {
@@ -791,7 +802,7 @@ const sideways = () =>
 const longClassName =
   "EnterpriseSubscriptionBillingReconciliationDashboardInvoiceLineItemRowWithOutstandingBalanceAndCreditNotes";
 
-it("keeps a member's long kind within the pane, and names it in full on hover", async () => {
+it("keeps a child's long class name within the pane, wrapping it in the title", async () => {
   renderLens({
     selection: { kind: "member", path: "BillingPage.lineItem" },
     pageModel: {
@@ -803,11 +814,7 @@ it("keeps a member's long kind within the pane, and names it in full on hover", 
       models: [],
     },
   });
-  const kind = `Child page object · ${longClassName}`;
-
-  await expect
-    .poll(() => detail.root.getByTitle(kind, { exact: true }).count())
-    .toBe(1);
+  await expect.poll(() => detail.modelLink.textContent()).toBe(longClassName);
   expect(await sideways()).toBe(false);
 });
 
@@ -845,25 +852,30 @@ it("selects a model's member across its Page Objects on the page", async () => {
   });
 });
 
-it("doesn't select a member that is not on the page", async () => {
+it("selects a child that is not on the page, which says so when hovered", async () => {
   const { onSelect } = renderLens({
     selection: { kind: "object", path: "TodoPage.archiveDialog" },
   });
+  const confirmButton = detail.member("confirmButton");
 
+  await confirmButton.hover();
   await expect
-    .poll(() => detail.member("confirmButton").isDisabled())
-    .toBe(true);
-  expect(onSelect).not.toHaveBeenCalled();
+    .poll(() => page.getByRole("tooltip").textContent())
+    .toBe("Not present");
+  await confirmButton.click();
+  expect(onSelect).toHaveBeenCalledWith({
+    kind: "member",
+    path: "TodoPage.archiveDialog.confirmButton",
+  });
 });
 
-it("shows a selected member of a Page Object that is not on the page as not on the page", async () => {
+it("shows a selected child of a Page Object that is not on the page as not present, once", async () => {
   renderLens({
     selection: { kind: "member", path: "TodoPage.archiveDialog.confirmButton" },
   });
 
-  await expect
-    .poll(() => detail.fact("On the page").textContent())
-    .toBe("not on the page");
+  await expect.poll(() => detail.notPresentMark.count()).toBe(1);
+  expect(await detail.fact("On the page").count()).toBe(0);
   expect(await detail.fact("Owner").textContent()).toBe(
     "TodoPage.archiveDialog"
   );
@@ -879,14 +891,15 @@ it("says a selected member that is gone is no longer on the page", async () => {
     .toContain("TodoPage.removedButton is no longer on the page.");
 });
 
-it("dims a model's actions as not on page when none of its objects is, without running them", async () => {
+it("dims a model's actions when none of its objects is on the page, saying it is not present once, without running them", async () => {
   const { renderRun } = renderLens({
     selection: { kind: "model", className: "ArchiveDialog" },
   });
   const confirm = detail.offPageAction("confirm");
 
   await expect.poll(() => confirm.getAttribute("aria-disabled")).toBe("true");
-  expect(await confirm.textContent()).toContain("Not on page");
+  expect(await detail.notPresentMark.count()).toBe(1);
+  expect(await confirm.textContent()).not.toContain("Not present");
   expect(
     await confirm.evaluate((element) => getComputedStyle(element).opacity)
   ).not.toBe("1");
@@ -957,7 +970,7 @@ it("wraps a model's description and its actions' descriptions within the pane wh
   expect(await sideways()).toBe(false);
 });
 
-it("searches the page's objects, models, actions and members", async () => {
+it("searches the page's objects, models, actions and children", async () => {
   renderLens();
 
   await navigator.search("archive");
@@ -966,12 +979,12 @@ it("searches the page's objects, models, actions and members", async () => {
     .poll(async () => (await navigator.searchResults.allTextContents()).sort())
     .toEqual(
       [
-        "ObjectTodoPage.archiveDialogArchiveDialog · Not on page",
+        "ObjectTodoPage.archiveDialogArchiveDialog · Not present",
         "ActionTodoItem.archive",
-        "MemberTodoItem.archiveButtonlocator",
-        "POMArchiveDialogPage object · not on page",
-        "ActionArchiveDialog.confirmConfirm the archive. Not on page.",
-        "MemberArchiveDialog.confirmButtonlocator",
+        "ChildTodoItem.archiveButtonlocator",
+        "POMArchiveDialogPage object · not present",
+        "ActionArchiveDialog.confirmConfirm the archive. Not present.",
+        "ChildArchiveDialog.confirmButtonlocator",
       ].sort()
     );
 });

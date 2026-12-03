@@ -155,7 +155,7 @@ afterEach(() => {
 });
 
 describe("the Inspector", () => {
-  it("shows a Page Object's members as the page probe found them", async () => {
+  it("shows a Page Object's children as the page probe found them", async () => {
     const tool = saveTool("editor");
     mockRegistry([editor("editor", tool)], [tool]);
     renderApp();
@@ -166,7 +166,7 @@ describe("the Inspector", () => {
     await inspector.navigator.model.object("Editor").click({ timeout: 5_000 });
     await expect
       .poll(() => detail.memberDescription("saveButton"))
-      .toBe("locator · 1 match");
+      .toBe("1 match");
   });
 
   it("runs a tool with typed arguments and lists the run", async () => {

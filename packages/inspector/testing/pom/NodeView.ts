@@ -24,13 +24,13 @@ export class NodeView extends PanelPart {
   }
 
   /**
-   * The Page Object members that locate it, the row's tag first. Each opens
+   * The Page Object Children that locate it, the row's tag first. Each opens
    * the Page Object that owns it.
    */
   @ayme.collection
   get memberLinks(): Locator {
     return this.root
-      .getByRole("group", { name: "Page object members" })
+      .getByRole("group", { name: "Page object children" })
       .getByRole("button");
   }
 

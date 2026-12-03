@@ -141,14 +141,14 @@ it("runs a live action from the panel while WebMCP publication is off", async ()
   expect(await inspector.detail.model.offPageAction("save").count()).toBe(0);
 });
 
-it("dims an action as not on page when its Page Object isn't on the page", async () => {
+it("dims an action when its Page Object isn't on the page, which the head says once", async () => {
   renderApp({ toolbarOnPage: false, live: saveTool(false) });
 
   await inspector.navigator.model.object("Editor.toolbar").click();
   const action = inspector.detail.model.offPageAction("save");
 
-  await expect.poll(() => action.textContent()).toContain("Not on page");
-  expect(await action.getAttribute("aria-disabled")).toBe("true");
+  await expect.poll(() => action.getAttribute("aria-disabled")).toBe("true");
+  expect(await inspector.detail.model.notPresentMark.count()).toBe(1);
   expect(await inspector.detail.runCard("save").root.count()).toBe(0);
 });
 
@@ -237,7 +237,7 @@ it.each([true, false])(
     await expect
       .poll(() => inspector.detail.runCard("open").root.count())
       .toBe(1);
-    expect(await inspector.detail.model.section("Members").count()).toBe(0);
+    expect(await inspector.detail.model.section("Children").count()).toBe(0);
     expect(
       await inspector.navigator.model
         .object("Tree.node.child.child.child.child")

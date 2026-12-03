@@ -297,7 +297,7 @@ describe("the page model", () => {
     ]);
   });
 
-  it("shows each member of an object as the page probe found it", () => {
+  it("shows each member of an object as the page probe found it, with no state where presence says it all", () => {
     const { objects } = buildPageModel(
       [registration()],
       live,
@@ -314,14 +314,14 @@ describe("the page model", () => {
     ).toEqual([
       { name: "newItemInput", state: "1 match", live: true },
       { name: "items", state: "2 items", live: true },
-      { name: "archiveDialog", state: "not on page", live: false },
+      { name: "archiveDialog", state: undefined, live: false },
     ]);
     expect(
       objectAt(objects, "TodoPage.items[1]").members.map(({ name, state }) => ({
         name,
         state,
       }))
-    ).toEqual([{ name: "archiveButton", state: "absent" }]);
+    ).toEqual([{ name: "archiveButton", state: undefined }]);
   });
 
   it("hides the member that resolved to the root, whatever its name, on the object and on its model", () => {
@@ -387,7 +387,7 @@ describe("the page model", () => {
       )
     ).toEqual([
       { name: "root", state: "1 match" },
-      { name: "confirmButton", state: "absent" },
+      { name: "confirmButton", state: undefined },
     ]);
     expect(models[2]?.members.map(({ name }) => name)).toEqual([
       "root",
@@ -663,7 +663,7 @@ describe("the page model", () => {
       {
         name: "archiveDialog",
         description: "Asks before archiving.",
-        state: "not on page",
+        state: undefined,
       },
     ]);
     expect(
