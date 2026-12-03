@@ -3,6 +3,8 @@
 // and acts on the page through the `ayme` commands, never through it.
 import { agentAppPage, askSession } from "@ayme-dev/session";
 import { McpServer } from "@modelcontextprotocol/server";
+import { loadSkills } from "@modelcontextprotocol/server/ext/skills/node";
+import { fileURLToPath } from "node:url";
 import {
   StdioServerTransport,
   serveStdio,
@@ -76,9 +78,16 @@ export function inspectorServer(place: Place, script: string): McpServer {
 /**
  * Serves {@link inspectorServer} over stdio, under revision 2026-07-28 and
  * the older ones that open with `initialize`, and resolves once the
- * connection to the Agent App closes.
+ * connection to the Agent App closes. Prototype: it also serves the skills
+ * in `skillsDir`, the ones this version ships, through the MCP Skills
+ * extension (SEP-2640).
  */
-export function serveMcp(place: Place, script: string): Promise<void> {
+export async function serveMcp(
+  place: Place,
+  script: string,
+  skillsDir: URL
+): Promise<void> {
+  const skills = await loadSkills(fileURLToPath(skillsDir));
   return new Promise((resolve) => {
     const transport = new StdioServerTransport();
     const close = transport.close.bind(transport);
@@ -86,6 +95,13 @@ export function serveMcp(place: Place, script: string): Promise<void> {
       await close();
       resolve();
     };
-    serveStdio(() => inspectorServer(place, script), { transport });
+    serveStdio(
+      () => {
+        const server = inspectorServer(place, script);
+        skills.attach(server);
+        return server;
+      },
+      { transport }
+    );
   });
 }

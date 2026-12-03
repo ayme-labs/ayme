@@ -30,6 +30,11 @@ export default defineConfig({
       from: "../inspector/dist/THIRD_PARTY_NOTICES.txt",
       to: `${outDir}/inspector`,
     },
+    // Prototype: the skills this version ships, which `ayme mcp` serves
+    // through the MCP Skills extension, so a skill always matches the
+    // command the project installed.
+    { from: "../../skills/ayme", to: `${outDir}/skills` },
+    { from: "../../skills/ayme-capture", to: `${outDir}/skills` },
   ],
   plugins: [thirdPartyNotices()],
 });
