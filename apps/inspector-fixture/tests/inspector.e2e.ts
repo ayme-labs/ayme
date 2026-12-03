@@ -169,6 +169,8 @@ describe("connected to an agent", () => {
       });
       const result = await callAsAgent(webMcp!, "ListPage.countItems");
 
+      // A rejected call has no `changes` either: it must succeed first.
+      expect(result).not.toHaveProperty("isError");
       expect(result).not.toHaveProperty("changes");
 
       await confirmGoalRecordings(browser);

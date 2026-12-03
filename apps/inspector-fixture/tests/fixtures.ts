@@ -19,6 +19,7 @@ import {
 import { ListPage } from "#pom/ListPage";
 
 import { toolAnswer, type Agent } from "./agent";
+import { settledPillName } from "./settledPill";
 
 export { expect } from "@playwright/test";
 export { callAsAgent, INSPECTOR, type Agent } from "./agent";
@@ -78,15 +79,15 @@ export function outline(element: Locator) {
  *   view shows; when the legend goes, wait for what replaces it.
  * - WebMCP publication stops waiting for a driver, after 2 s without one
  *   (packages/webmcp/src/publication.ts), and the Connections pill's name
- *   then leaves "WebMCP on", the name it has while publication waits.
+ *   then shows the state publication settled in.
  */
 async function settledStart(page: Page, inspector: Inspector) {
   await expect(inspector.navigator.legend).toContainText(/(^|\D)[1-9]\d* refs/);
   const publication = () =>
     page.evaluate(() => window.fixtureAyme!.webMCP.publicationStatus.state);
   await expect.poll(publication).not.toBe("waiting");
-  await expect(inspector.header.connections.pill).not.toHaveAccessibleName(
-    "Connections: WebMCP on"
+  await expect(inspector.header.connections.pill).toHaveAccessibleName(
+    settledPillName(await publication())
   );
 }
 
