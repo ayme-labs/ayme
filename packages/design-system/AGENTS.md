@@ -21,7 +21,7 @@ shadcn/ui; their upstream MIT notice is in
 | `tokens.css`           | shadcn's semantic tokens (`--background`, `--primary`, …) plus `--success`, `--warning`, motion and radius, light and dark |
 | `components/*`         | shadcn components: `badge`, `button`, `card`, `marker`, `popover`, `resizable`, `separator`, `tooltip`                     |
 | `lib/utils`            | `cn()`                                                                                                                     |
-| `lib/portal-container` | `PortalContainerProvider`: where popovers, tooltips and other portalled content mount                                      |
+| `lib/portal-container` | `PortalContainerProvider`: where popovers and other portalled content mount                                                |
 | `logo`                 | The ayme mark as path data, for drawing it inline                                                                          |
 | `logo/*`               | The mark, the small mark, the wordmark, favicons and app icons                                                             |
 | `shadow-tailwind`      | A Vite plugin that compiles a Tailwind entry for a shadow root and serves it as a string module                            |
@@ -52,18 +52,15 @@ Inside a shadow root, `@property` is ignored and `rem` follows the host page's
 font size. The plugin makes Tailwind's `--tw-*` initial values apply anyway and
 converts `rem` to `px`.
 
-A popover portals into `document.body` by default, which is outside the shadow
-root and its styles. The panel provides its own root element instead, the one
-that carries `.dark`, and `PopoverContent` also takes a `container` for one
-popover:
+A popover or tooltip portals into `document.body` by default, outside the shadow
+root and its styles. The panel provides its own root element instead,
+the one that carries `.dark`, and each content component takes a `container`:
 
 ```tsx
 import { PortalContainerProvider } from "@ayme-dev/design-system/lib/portal-container";
 
 <PortalContainerProvider value={panelRoot}>{panel}</PortalContainerProvider>;
 ```
-
-A tooltip portals the same way. Its `Tooltip` needs a `TooltipProvider` above it: mount one at the surface's root, as `tooltip.tsx` says why.
 
 Components:
 
