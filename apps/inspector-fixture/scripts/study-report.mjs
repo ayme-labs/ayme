@@ -304,7 +304,7 @@ export function render(arms) {
   return `# Page Object study: baselines
 
 The "before" of the Page Object study (the [fixture's README](../../README.md)): each arm's suite on the Inspector before the redesign. Each cell is the range over the arm's three runs; each run's totals and exceptions are in \`<arm>.json\`.
-
+${arms.length ? "" : "\nNo arm is measured yet: measure each arm with the commands below.\n"}
 ## Measuring an arm
 
 \`\`\`sh
@@ -333,7 +333,7 @@ ${table(
   arms.map(sharedRow)
 )}
 
-- Tokens are input plus output, prompt-cache reads and writes included; cache reads are ${range(cacheShare, percent)} of them. e2e's cost estimate is its own, from the same usage.
+- Tokens are input plus output, prompt-cache reads and writes included${cacheShare.length ? `; cache reads are ${range(cacheShare, percent)} of them` : ""}. e2e's cost estimate is its own, from the same usage.
 - Unaccounted: a goal step that neither replayed nor passed with the model, so its usage cannot be told.
 - Every arm ran with one worker and no retries, so this is a serial comparison. The default test timeout is 30 s in arm 2 and 900 s in the goal arms ([e2e.config.ts](../../e2e.config.ts), [e2e.goals.config.ts](../../e2e.goals.config.ts)).
 ${attributions.length ? `\n${attributions.join("\n")}\n` : ""}
