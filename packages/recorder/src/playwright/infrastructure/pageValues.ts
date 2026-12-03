@@ -20,6 +20,11 @@ const HeldClickSchema = z.readonly(
   z.object({ document: DocumentSchema, seq: SeqSchema })
 );
 
+/** An element as the gate names a pressed one (`elementName`). */
+const PressedElementSchema = z.readonly(
+  z.object({ role: z.nullable(z.string()), name: z.string() })
+);
+
 const HeldByPageSchema = z.union([
   z.readonly(
     z.object({
@@ -56,6 +61,35 @@ const HeldByPageSchema = z.union([
   ),
 ]);
 
+const PressByPageSchema = z.union([
+  // A press of the left button, told as it reaches the page, before the
+  // page acts on it (#1529). Nothing is held: it says what was pressed, in
+  // case no click follows.
+  z.readonly(
+    z.object({
+      kind: z.literal("press"),
+      /** The number the document gave the press. */
+      press: SeqSchema,
+      /** The pressed element and those above it, nearest first. */
+      elements: z.readonly(z.array(PressedElementSchema)),
+      modifiers: ModifiersSchema,
+      document: DocumentSchema,
+    })
+  ),
+  // The press of this number ended with no click: its release came, or the
+  // browser cancelled it.
+  z.readonly(
+    z.object({
+      kind: z.literal("pressOnly"),
+      press: SeqSchema,
+      /** The number the gate gave it among the inputs it told of: it holds
+       * what follows it from now on. */
+      seq: SeqSchema,
+      document: DocumentSchema,
+    })
+  ),
+]);
+
 const InputNoteSchema = z.readonly(
   z.object({
     type: z.string(),
@@ -77,15 +111,21 @@ const InputNoteSchema = z.readonly(
  * the page untouched. */
 export type HeldByPage = z.infer<typeof HeldByPageSchema>;
 
+/** What a page tells of a press of the left button, and of one no click
+ * came of. */
+export type PressByPage = z.infer<typeof PressByPageSchema>;
+
 /** What a document's target watch tells of an input: the event, the refs
  * of the element it acted on and its ancestors, nearest first, the ref of
  * the element under the pointer, and the held click the event is. */
 export type InputNote = z.infer<typeof InputNoteSchema>;
 
-/** The input the gate held, as it tells of one; undefined for anything
- * else. Only the fields the schema names are kept. */
-export const heldByPageIn = (value: unknown): HeldByPage | undefined =>
-  HeldByPageSchema.safeParse(value).data;
+/** The input the gate held, or the press, as it tells of one; undefined
+ * for anything else. Only the fields the schema names are kept. */
+export const heldByPageIn = (
+  value: unknown
+): HeldByPage | PressByPage | undefined =>
+  z.union([HeldByPageSchema, PressByPageSchema]).safeParse(value).data;
 
 /** The note of an input's target, as the target watch tells of one;
  * undefined for anything else. Only the fields the schema names are kept. */

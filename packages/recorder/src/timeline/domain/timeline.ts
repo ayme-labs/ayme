@@ -12,7 +12,7 @@ import {
 } from "@ayme-dev/core/structural-observation";
 
 import type { EntryId, RecordedVisit, RecorderWarning } from "../../contract";
-import { foundRows, type FoundRow } from "./changeRows";
+import { focusOnly, foundRows, type FoundRow } from "./changeRows";
 import {
   labelNear,
   selectorWords,
@@ -53,8 +53,9 @@ export type { PackageHeader } from "./packageText";
 
 /** A read of a page, in its place among its Visit's. */
 type Read = {
-  /** Its id, and when it was read. */
-  readonly snapshot: Pick<PageSnapshot, "id" | "at">;
+  /** Its id, and when it was read: a read that was never taken has no
+   * moment. */
+  readonly snapshot: { readonly id: SnapshotId; readonly at?: number };
   /** Recording resumes here after a pause: what changed from the snapshot
    * before it is not the recording's. */
   readonly resumes: boolean;
@@ -161,6 +162,8 @@ type Visit = {
   readonly waiting: Waiting[];
   /** The entries produced so far, in order. */
   readonly entries: Entry[];
+  /** The last written click can still acquire the rest of its gesture. */
+  lastClick?: Written;
   /** The place in `snapshots` up to which entries are produced: what
    * changed from this snapshot on is not told yet. */
   through: number;
@@ -176,6 +179,23 @@ type Visit = {
  * itself. */
 const changedSomething = (change: StructuralTree) =>
   change.getRootNodes().some(leadsToChange);
+
+/** Playwright can report a prefix separately when replay takes longer than its buffer. */
+function continuesClick(
+  first: InteractionReport | undefined,
+  second: RecordedInteraction
+): boolean {
+  const one = first?.heldClick;
+  const two = second.report.heldClick;
+  if (!one || !two || first?.selector == null) return false;
+  const covered = second.coveredClicks ?? 0;
+  return (
+    one.document === two.document &&
+    one.seq + 1 === two.seq - covered &&
+    one.count + 1 === two.count - covered &&
+    first.selector === second.report.selector
+  );
+}
 
 /** An entry as the timeline keeps it, with the element each row of its
  * changes names: the one a highlight of the row looks for. */
@@ -392,6 +412,13 @@ export class Timeline {
         return this.startVisit(addition);
       case "snapshot":
         return this.keepRead(addition);
+      case "unread":
+        this.visitOf(addition.snapshot)?.snapshots.push({
+          snapshot: { id: addition.snapshot.id },
+          resumes: false,
+          lost: true,
+        });
+        return;
       case "interaction":
         return this.addInteraction(addition);
       case "elsewhere": {
@@ -437,23 +464,28 @@ export class Timeline {
     this.tell();
   }
 
-  /** A read of a page, kept in the Visit of the document it is of: the
-   * latest Visit of its page at the address it was read at. */
+  /** The Visit of the document a read is of: the latest Visit of its page
+   * at the address it was read at. */
+  private visitOf({ page, url }: { page: PageId; url: string }) {
+    return this.all.findLast(
+      (started) => started.page === page && sameDocument(started.url, url)
+    );
+  }
+
+  /** A read of a page, kept in the Visit of the document it is of. */
   private async keepRead(
     addition: Extract<TimelineAddition, { kind: "snapshot" }>
   ) {
     this.readAt.set(addition.snapshot.id, addition.snapshot.at);
-    const { page, url } = addition.snapshot;
     // A read of a document the page has left, as one a navigation overtook,
     // is of the Visit it left, never of where the page went, so that what
     // starts from it is kept there; one of the blank page is of no Visit.
     // A document is known by its address alone: a read the page left, came
     // back to its address and left again during is taken for the later Visit.
-    const visit = this.all.findLast(
-      (started) => started.page === page && sameDocument(started.url, url)
-    );
+    const visit = this.visitOf(addition.snapshot);
     if (!visit) return;
     const resumes = addition.resumes === true;
+    if (resumes) delete visit.lastClick; // A click while paused may have continued the gesture without being recorded.
     // Recording resumed at a read that could not be kept, and no read was
     // kept since: whether the page is still at the document it was at
     // before the pause is not known, as when it loaded again while paused.
@@ -480,8 +512,8 @@ export class Timeline {
   }
 
   /** An Interaction: a new one waits in the Visit it started in, and
-   * everything up to it is produced; one added under a key already is
-   * replaced. */
+   * everything up to it is produced. A keyed update or a later report of
+   * the same click gesture replaces the entry it belongs to. */
   private async addInteraction(
     addition: Extract<TimelineAddition, { kind: "interaction" }>
   ) {
@@ -494,6 +526,18 @@ export class Timeline {
       started.snapshots.some((kept) => kept.snapshot.id === interaction.before)
     );
     if (!visit) return;
+    const previous = visit.lastClick;
+    delete visit.lastClick;
+    if (previous && continuesClick(previous.measured?.report, interaction)) {
+      visit.lastClick = previous;
+      return this.replace(previous, {
+        ...previous.first,
+        report: interaction.report,
+        after: interaction.after,
+      });
+    }
+    if (interaction.report.pressed && !(await this.acted(visit, interaction)))
+      return;
     const start = placeIn(visit, interaction.before);
     if (visit.start === null) {
       visit.start = start;
@@ -516,8 +560,29 @@ export class Timeline {
     await this.produce(visit, start);
   }
 
-  /** An entry added under a key, measured again up to its new "after", with
-   * its new text, in its place. */
+  /**
+   * Whether the page acted on a press no click followed (#1529), which is
+   * recorded only then: it went to another document, or more changed from
+   * the read before the press to the one after it than where the focus is.
+   * What changed then, if anything, is a change of its own, as with no
+   * press. A press it cannot be told of is kept.
+   */
+  private async acted(
+    visit: Visit,
+    press: RecordedInteraction
+  ): Promise<boolean> {
+    const from = comparable(visit.snapshots[placeIn(visit, press.before)]);
+    // An "after" in the next Visit is none of this one's.
+    const to = comparable(visit.snapshots[placeIn(visit, press.after)]);
+    if (!from || !to) return true;
+    return this.change(from, to).then(
+      (change) => !focusOnly(change),
+      () => true
+    );
+  }
+
+  /** A keyed update or click continuation keeps its entry and is measured
+   * again through the latest report's "after". */
   private async replace(written: Written, interaction: RecordedInteraction) {
     const { visit } = written;
     const index = visit.entries.findIndex(
@@ -528,12 +593,14 @@ export class Timeline {
     const last = written.measured;
     const keptAt = (snapshot: SnapshotId | null) =>
       comparable(visit.snapshots[placeIn(visit, snapshot)]) !== undefined;
-    // A read of the page it went on to, as when its typing submitted a
-    // form, has nothing of its own Visit, and a read that could not be kept
-    // shows nothing: what it showed up to the last kept read of its page
-    // stays.
+    // A fill keeps its last readable end if a later update has nothing to
+    // measure. A click continuation ends at the final click, as a single
+    // combined report would, including when that click leaves the Visit.
     const after =
-      !keptAt(interaction.after) && last && keptAt(last.after)
+      !interaction.report.heldClick &&
+      !keptAt(interaction.after) &&
+      last &&
+      keptAt(last.after)
         ? last.after
         : interaction.after;
     const end = placeIn(visit, after);
@@ -761,18 +828,21 @@ export class Timeline {
     visit.snapshots.forEach((read, place) => {
       if (!read.lost) return;
       const position = positions[read.snapshot.id];
+      const at = read.snapshot.at;
       const where =
-        `at ${read.snapshot.at}` +
-        (position === undefined ? "" : ` (trace position ${position})`);
+        at === undefined
+          ? ""
+          : `, at ${at}` +
+            (position === undefined ? "" : ` (trace position ${position})`);
       if (place === start)
         this.warn(
           "pageNotRead",
-          `The page could not be read where ${visit.id} starts in the recording, ${where}: its baselineTree is empty.`
+          `The page could not be read where ${visit.id} starts in the recording${where}: its baselineTree is empty.`
         );
       else if (!ends.has(read.snapshot.id))
         this.warn(
           "pageNotRead",
-          `A read of the page in ${visit.id}, ${where}, could not be kept: whether the page changed by itself around it is not known.`
+          `A read of the page in ${visit.id}${where}, could not be kept: whether the page changed by itself around it is not known.`
         );
     });
   }
@@ -1301,7 +1371,7 @@ export class Timeline {
       change: changed,
       rows: told ? told.rows : [],
       // A target the picture does not list is marked on an ancestor.
-      ...(target && interaction.report.target?.ref === null
+      ...(target && written.first.report.target?.ref === null
         ? { byAncestor: true as const }
         : {}),
     };
@@ -1367,6 +1437,7 @@ export class Timeline {
       report: interaction.report,
     };
     visit.entries.push(this.entryOf(written, interaction, measured));
+    if (interaction.report.heldClick) visit.lastClick = written;
     // The entries never go back: an Interaction with no "after" here, or
     // one written late, leaves them where they stand.
     visit.through = Math.max(visit.through, end);

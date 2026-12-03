@@ -182,8 +182,8 @@ interface DirectPageObjects {
 export function directPageObjects(options: {
   /**
    * A file whose default export is the array of Page Object classes, written
-   * on e2e's `screen`, declared there or imported from other files, as
-   * `ayme mcp --page-objects` takes it. Absolute.
+   * on e2e's `screen`, declared there or imported from other files, as a
+   * project's `ayme/page-objects.ts` lists them. Absolute.
    */
   readonly entry: string;
   /** How a listed class is built; `new PageObject(screen, browser)` when left out. */

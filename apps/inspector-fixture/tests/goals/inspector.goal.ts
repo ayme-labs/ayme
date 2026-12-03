@@ -2,7 +2,7 @@ import { describe, test as plainTest } from "@e2e-dev/web";
 import { expect } from "e2e";
 
 import {
-  callOverMcp,
+  callAsAgent,
   openFixture,
   outline,
   reloadFixture,
@@ -15,10 +15,10 @@ import {
 // action on the panel an agent goal.
 //
 // E2E: the built Inspector on fixture pages with a real Page Object and the
-// ayme runtime, in the inline placement. Each test has one reason to fail;
+// ayme runtime. Each test has one reason to fail;
 // fixture and runtime problems fail first, in openFixture.
 
-const test = testIn("inline");
+const test = testIn();
 
 test("running a Page Object tool from the panel acts on the page", async ({
   browser,
@@ -280,11 +280,11 @@ test("the Structure view follows typing and text changes on the page", async ({
 });
 
 describe("connected to an agent", () => {
-  const connected = testIn("inline", "/", { connected: true });
+  const connected = testIn("/", { connected: true });
 
   connected(
     "the Inspector's looks at the page leave the agent's view of it alone",
-    async ({ agent, mcpServer, browser, page, inspector }) => {
+    async ({ agent, webMcp, browser, page, inspector }) => {
       // The panel has looked at the page: its structure shows the heading.
       await agent.act("show the {lens} lens", {
         params: { lens: "Structure" },
@@ -304,7 +304,7 @@ describe("connected to an agent", () => {
         document.body.append(toast);
         return null;
       });
-      const result = await callOverMcp(mcpServer!, "ListPage.countItems");
+      const result = await callAsAgent(webMcp!, "ListPage.countItems");
 
       expect(result).not.toHaveProperty("changes");
 
@@ -349,17 +349,17 @@ test("the header's menus and switches work by mouse inside the closed shadow roo
 });
 
 plainTest(
-  "with the tools published and no Agent Connection, the header says no agent and WebMCP is published",
+  "with the tools published, the header says WebMCP is published",
   async ({ agent, app, browser, screen }) => {
-    // The browser's WebMCP, which the runtime publishes its tools to.
     const { inspector } = await openFixture({ app, browser, screen }, "/", {
-      webMCP: true,
+      connected: true,
     });
     const { connections } = inspector.header;
-
-    await expect(await connections.pill.front()).toHaveText("No agent");
+    await expect(await connections.pill.front()).toHaveAttribute(
+      "aria-label",
+      "Connections: WebMCP published"
+    );
     await agent.act("open the Connections popover");
-    await expect(await connections.agent.state.front()).toHaveText("Off");
     await expect(await connections.webMCP.state.front()).toHaveText(
       "Published"
     );
@@ -392,7 +392,7 @@ plainTest(
 );
 
 describe("on a React host with aggressive global CSS", () => {
-  const onReact = testIn("inline", "/react.html");
+  const onReact = testIn("/react.html");
 
   onReact(
     "the panel works beside the host's own React",

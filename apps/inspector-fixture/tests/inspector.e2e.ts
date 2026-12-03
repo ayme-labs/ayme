@@ -2,7 +2,7 @@ import { describe, test as plainTest, type Browser } from "@e2e-dev/web";
 import { expect } from "e2e";
 
 import {
-  callOverMcp,
+  callAsAgent,
   openFixture,
   outline,
   reloadFixture,
@@ -10,16 +10,15 @@ import {
   confirmGoalRecordings,
   INSPECTOR,
 } from "./e2e/fixtures";
-import { AGENT_CLIENT_NAME } from "@ayme-dev/mcp/testing";
 
 import { AppView } from "./e2e/appView";
 import { panelLook, type Inspector } from "./e2e/pom/Inspector";
 
 // E2E: the built Inspector on fixture pages with a real Page Object and the
-// ayme runtime, in the inline placement. Each test has one reason to fail;
+// ayme runtime. Each test has one reason to fail;
 // fixture and runtime problems fail first, in openFixture.
 
-const test = testIn("inline");
+const test = testIn();
 
 test("the page objects reach into the Inspector's closed shadow root", async ({
   inspector,
@@ -245,11 +244,11 @@ test("the Structure view follows typing and text changes on the page", async ({
 });
 
 describe("connected to an agent", () => {
-  const connected = testIn("inline", "/", { connected: true });
+  const connected = testIn("/", { connected: true });
 
   connected(
     "the Inspector's looks at the page leave the agent's view of it alone",
-    async ({ mcpServer, browser, page, inspector }) => {
+    async ({ webMcp, browser, page, inspector }) => {
       // The panel has looked at the page: its structure shows the heading.
       await inspector.navigator.showLens("Structure");
       await expect
@@ -267,33 +266,13 @@ describe("connected to an agent", () => {
         document.body.append(toast);
         return null;
       });
-      const result = await callOverMcp(mcpServer!, "ListPage.countItems");
+      const result = await callAsAgent(webMcp!, "ListPage.countItems");
 
       expect(result).not.toHaveProperty("changes");
 
       await confirmGoalRecordings(browser);
     }
   );
-
-  // Its own budget: "Not connected" waits out the client's reconnect window
-  // (RECONNECTING_MS in packages/mcp/src/client/index.ts).
-  describe("after its server stops", { timeout: 60_000 }, () => {
-    connected(
-      "the Connections pill names the agent, then says Reconnecting once its server stops, then Not connected",
-      async ({ mcpServer, inspector }) => {
-        const { pill } = inspector.header.connections;
-        await expect(await pill.front()).toHaveText(AGENT_CLIENT_NAME);
-
-        const stopped = mcpServer!.close();
-        await expect(await pill.front()).toHaveText("Reconnecting");
-        await stopped;
-
-        await expect(await pill.front()).toHaveText("Not connected", {
-          timeout: 30_000,
-        });
-      }
-    );
-  });
 });
 
 test("the header's menus and switches work by mouse inside the closed shadow root", async ({
@@ -329,17 +308,17 @@ test("the header's menus and switches work by mouse inside the closed shadow roo
 });
 
 plainTest(
-  "with the tools published and no Agent Connection, the header says no agent and WebMCP is published",
+  "with the tools published, the header says WebMCP is published",
   async ({ app, browser, screen }) => {
-    // The browser's WebMCP, which the runtime publishes its tools to.
     const { inspector } = await openFixture({ app, browser, screen }, "/", {
-      webMCP: true,
+      connected: true,
     });
     const { connections } = inspector.header;
-
-    await expect(await connections.pill.front()).toHaveText("No agent");
+    await expect(await connections.pill.front()).toHaveAttribute(
+      "aria-label",
+      "Connections: WebMCP published"
+    );
     await connections.open();
-    await expect(await connections.agent.state.front()).toHaveText("Off");
     await expect(await connections.webMCP.state.front()).toHaveText(
       "Published"
     );
@@ -372,7 +351,7 @@ plainTest(
 );
 
 describe("on a React host with aggressive global CSS", () => {
-  const onReact = testIn("inline", "/react.html");
+  const onReact = testIn("/react.html");
 
   onReact(
     "there is exactly one Inspector under React StrictMode",
