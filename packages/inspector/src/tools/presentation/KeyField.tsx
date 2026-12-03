@@ -3,7 +3,7 @@ import { SearchIcon } from "lucide-react";
 
 import { cn } from "@ayme-dev/design-system/lib/utils";
 
-import { focusRing, pressable } from "../../shared/view";
+import { focusRing, pressable, Tip } from "../../shared/view";
 import {
   checkKey,
   keyOfEvent,
@@ -181,39 +181,42 @@ export function KeyField({
             switchTo("record");
           }}
         />
-        <button
-          type="button"
-          tabIndex={-1}
-          aria-label={
-            mode === "record"
-              ? "Search key names instead"
-              : "Record a key press instead"
-          }
-          title={
+        <Tip
+          label={
             mode === "record"
               ? "Search key names instead (Esc)"
               : "Record a key press instead"
           }
-          className="absolute top-0.75 right-0.75 grid size-6 place-items-center rounded-md text-muted-foreground hover:bg-muted"
-          onMouseDown={(event) => event.preventDefault()}
-          onClick={() => {
-            // Focusing starts recording; the switch after it wins.
-            input.current?.focus();
-            switchTo(mode === "record" ? "search" : "record");
-          }}
         >
-          {mode === "record" ? (
-            <span
-              className={cn(
-                "size-2 rounded-full bg-destructive",
-                recording && "motion-safe:animate-pulse"
-              )}
-              aria-hidden
-            />
-          ) : (
-            <SearchIcon className="size-3.5" aria-hidden />
-          )}
-        </button>
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-label={
+              mode === "record"
+                ? "Search key names instead"
+                : "Record a key press instead"
+            }
+            className="absolute top-0.75 right-0.75 grid size-6 place-items-center rounded-md text-muted-foreground hover:bg-muted"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => {
+              // Focusing starts recording; the switch after it wins.
+              input.current?.focus();
+              switchTo(mode === "record" ? "search" : "record");
+            }}
+          >
+            {mode === "record" ? (
+              <span
+                className={cn(
+                  "size-2 rounded-full bg-destructive",
+                  recording && "motion-safe:animate-pulse"
+                )}
+                aria-hidden
+              />
+            ) : (
+              <SearchIcon className="size-3.5" aria-hidden />
+            )}
+          </button>
+        </Tip>
         {listOpen && (
           <div
             id={listId}

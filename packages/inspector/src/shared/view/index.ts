@@ -11,3 +11,4 @@ export {
   rowPress,
 } from "./controls";
 export { QualifiedName } from "./QualifiedName";
+export { Tip } from "./Tip";

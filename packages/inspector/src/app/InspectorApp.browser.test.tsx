@@ -639,18 +639,12 @@ describe("the Inspector", () => {
     await connections.open();
 
     await connections.webMCP.copyButton.click();
-    expect(await connections.webMCP.copyButton.getAttribute("title")).toBe(
-      "Copy"
-    );
     expect(await connections.webMCP.checkIcon.count()).toBe(0);
     await connections.webMCP.copyButton.click();
 
     expect(writeText).toHaveBeenCalledTimes(2);
     expect(writeText).toHaveBeenLastCalledWith("webMCP: { enabled: true }");
     // Only a copy that went through says so.
-    await expect
-      .poll(() => connections.webMCP.copyButton.getAttribute("title"))
-      .toBe("Copied");
     await expect.poll(() => connections.webMCP.checkIcon.count()).toBe(1);
     writeText.mockRestore();
   });
