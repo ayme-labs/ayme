@@ -369,7 +369,14 @@ function writeReadme() {
     const file = join(out, `${id}.json`);
     return existsSync(file) ? [JSON.parse(readFileSync(file, "utf8"))] : [];
   });
-  writeFormatted(join(out, "README.md"), render(arms, ARMS[armId] && armId));
+  const notesFile = join(out, "notes.json");
+  const notes = existsSync(notesFile)
+    ? JSON.parse(readFileSync(notesFile, "utf8"))
+    : {};
+  writeFormatted(
+    join(out, "README.md"),
+    render(arms, ARMS[armId] && armId, notes)
+  );
 }
 
 /** Writes `text` as Prettier formats it, so a formatter that fails leaves the file as it was and the command exits non-zero. */

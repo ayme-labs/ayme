@@ -318,7 +318,12 @@ const percent = (n) => `${Math.round(n * 100)}%`;
  * last), and names the others as measured on other tests, so measuring one
  * arm after the suite changed renders it alone instead of failing.
  */
-export function render(all, latest) {
+/**
+ * `notes` are facts about how an arm's recordings came to be that its runs
+ * cannot show, by arm id, from `study/baseline/notes.json`: kept apart from
+ * the arm's file, so measuring the arm again keeps them.
+ */
+export function render(all, latest, notes = {}) {
   const newest = (a) => a.runs.at(-1)?.startedAt ?? "";
   const current =
     all.find((a) => a.arm === latest) ??
@@ -473,7 +478,12 @@ ${table(
 - Tokens are the provider's input plus output, prompt-cache reads and writes included${cacheShare.length ? `; cache reads are ${range(cacheShare, percent)} of them` : ""}. They are unknown for a run in which a step that reached the model has no provider count (e2e marks such a record \`adapter-upper-bound\`). e2e's cost estimate is its own; $0.00 where no step called a model.
 - Not replayed: the goal steps of these runs that did not replay with no model call, and in brackets the distinct goals among them, a goal's text with its parameters counted once however many tests ran it.${perUse.length ? ` A goal whose parameters are only known at run time counts once per use, so the bracket is an upper bound for ${perUse.map((a) => a.name).join(" and ")}.` : ""}
 - Every arm ran with one worker and no retries, so this is a serial comparison. The default test timeout is 30 s in arm 2 and 900 s in the goal arms ([e2e.config.ts](../../e2e.config.ts), [e2e.goals.config.ts](../../e2e.goals.config.ts)).
-${attributions.length ? `\n${attributions.join("\n")}\n` : ""}
+${attributions.length ? `\n${attributions.join("\n")}\n` : ""}${(() => {
+    const lines = arms.flatMap((a) =>
+      (notes[a.arm] ?? []).map((note) => `- ${a.name}: ${note}`)
+    );
+    return lines.length ? `\n${lines.join("\n")}\n` : "";
+  })()}
 ## Arm 2's other tests
 
 The tests with no action to turn into a goal (\`LEFT_OUT\` in [the mirror check](../../scripts/check-goal-mirror.mjs)).

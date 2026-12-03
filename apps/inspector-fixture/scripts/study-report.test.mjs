@@ -322,3 +322,30 @@ test("render exits non-zero and leaves the page as it was when the formatter fai
   assert.notEqual(status, 0);
   assert.equal(readFileSync(page, "utf8"), before);
 });
+
+test("the page lists an arm's notes beside its numbers, and no other arm's", () => {
+  const arm = (id) => ({
+    arm: id,
+    name: `Arm ${id}`,
+    commit,
+    cohort: { shared: 1, others: 0, digest: "one" },
+    runs: [
+      {
+        startedAt: "2026-01-01",
+        estimatedCostUsd: 0,
+        commandWallMs: 1000,
+        loadAverage: [1, 1, 1],
+        shared: { passed: 1, tests: 1, testMs: 1000 },
+        notReplayed: [],
+        notReplayedGoals: { steps: 0, distinct: 0, perUse: 0 },
+        failedTests: [],
+      },
+    ],
+  });
+  const page = render([arm("arm2")], "arm2", {
+    arm2: ["recorded twice"],
+    arm9: ["not measured"],
+  });
+  assert.match(page, /^- Arm arm2: recorded twice$/m);
+  assert.doesNotMatch(page, /not measured\./);
+});
