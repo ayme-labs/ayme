@@ -54,7 +54,7 @@ While you develop, the Inspector also shows **Peeks**: app state the page does n
 
 The **Goal Loop** runs on top of them: `goal` takes a goal in natural language and lets Jev pick one operation per step until the goal is met or it needs the agent. Jev is reached through a **Decision Endpoint**, one route in your backend, or in your dev server while you develop, that adds your TypeSafe or OpenRouter key.
 
-The **Inspector** shows your Page Objects, what the agent sees and every tool, and runs them by hand: as a panel in your page, or in a window of its own for the `ayme` command.
+The **Inspector** shows your Page Objects, what the agent sees and the tools it can call, and runs them by hand: as a panel in your page, or in a window of its own for the `ayme` command.
 
 ![The Inspector's Tools lens listing Page Object Tools and Browser Tools](docs/guide/images/inspector-tools.png)
 
