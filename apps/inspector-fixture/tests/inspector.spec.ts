@@ -201,6 +201,8 @@ test.describe("connected to an agent", () => {
     });
     const result = await callAsAgent(agent!, "ListPage.countItems");
 
+    // A rejected call has no `changes` either: it must succeed first.
+    expect(result).not.toHaveProperty("isError");
     expect(result).not.toHaveProperty("changes");
   });
 });

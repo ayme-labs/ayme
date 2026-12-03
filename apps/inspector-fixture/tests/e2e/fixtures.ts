@@ -179,13 +179,17 @@ export function testIn(path: FixturePage = "/", { connected = false } = {}) {
 /**
  * The highlight Playwright draws over `element` now: its outline style
  * ("dashed" for what is hovered, "solid" for the selection) and colour, or
- * none. The page's own elements carry no mark for it.
+ * none. The page's own elements carry no mark for it. e2e's locators run no
+ * code on their element, so its box is read before and after the overlay; a
+ * box that moved in between gives "moving", which no check expects, and a
+ * poll reads again.
  */
 export function highlightOf(element: On, browser: Browser) {
+  const boxOf = async () => (await element.front()).boundingBox();
   return async () => {
-    const box = await (await element.front()).boundingBox();
+    const box = await boxOf();
     if (!box) return { style: "none", color: "" };
-    return browser.evaluate((rect) => {
+    const seen = await browser.evaluate((rect) => {
       const boxes = [...document.querySelectorAll("x-pw-glass")].flatMap(
         (glass) => [
           ...(glass.shadowRoot?.querySelectorAll("x-pw-highlight") ?? []),
@@ -206,6 +210,13 @@ export function highlightOf(element: On, browser: Browser) {
         ? { style: hit.style.outlineStyle, color: hit.style.outlineColor }
         : { style: "none", color: "" };
     }, box);
+    const after = await boxOf();
+    const held =
+      after !== null &&
+      (["x", "y", "width", "height"] as const).every(
+        (side) => Math.abs(after[side] - box[side]) < 1
+      );
+    return held ? seen : { style: "moving", color: "" };
   };
 }
 
