@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect } from "react";
 import {
   BoxIcon,
   BracesIcon,
@@ -43,6 +43,7 @@ import type {
 import type { PageTree } from "../../panel/domain";
 import type { ObjectTree, PageModel } from "../../page-model/domain";
 import { pageObjects } from "../../page-model/presentation";
+import { ElementFold } from "./ElementFold";
 
 /** Whether the structure is being captured, or why it couldn't be. */
 export type StructureCapture = {
@@ -172,9 +173,11 @@ export function pageLens({
     searchEntries: showsStructure ? refEntries(rows) : objects.searchEntries,
     detail: (selected: Selection) => {
       if (selected.kind !== "node") return objects.detail(selected);
+      // Refs are WebMCP's: while it is off, a node has no detail, and the
+      // app sends its selection back to the page. So does a node gone from
+      // the page.
       const node = rows.find(({ node }) => node.ref === selected.ref)?.node;
-      if (!hasRef(node))
-        return <Empty>This node is no longer on the page.</Empty>;
+      if (!onTreeChange || !hasRef(node)) return undefined;
       const element = (
         <NodeDetail
           node={node}
@@ -189,13 +192,17 @@ export function pageLens({
           renderRun={renderRun}
         />
       );
-      // A Page Object's root element is the Page Object.
-      const root = node.member !== undefined && node.member === node.owner;
+      // A Page Object's root element is the Page Object. Keyed, so another
+      // root's element starts folded.
       return (
-        (root &&
-          objects.rootDetail(node.member!, {
+        (node.root !== undefined &&
+          objects.rootDetail(node.root, {
             ref: node.ref,
-            content: <ElementFold elementRef={node.ref}>{element}</ElementFold>,
+            content: (
+              <ElementFold key={node.ref} elementRef={node.ref}>
+                {element}
+              </ElementFold>
+            ),
           })) ||
         element
       );
@@ -257,42 +264,6 @@ function PageTreeSwitch({
         <Icon className="size-3.5" aria-hidden />
       </button>
     </Tip>
-  );
-}
-
-/**
- * A Page Object's root element under the Page Object's detail: folded to
- * its ref, so the Page Object reads first.
- */
-function ElementFold({
-  elementRef,
-  children,
-}: {
-  elementRef: string;
-  children: ReactNode;
-}) {
-  const [open, setOpen] = useState(false);
-  return (
-    <section aria-label="Element" className="grid grid-cols-1 gap-3">
-      <button
-        type="button"
-        aria-expanded={open}
-        className={cn(
-          // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
-          "flex items-center gap-1.5 rounded-sm text-left text-xs font-semibold tracking-wider text-muted-foreground uppercase hover:text-foreground",
-          focusRing
-        )}
-        onClick={() => setOpen(!open)}
-      >
-        <ChevronRightIcon
-          // Stryker disable next-line StringLiteral,ConditionalExpression,LogicalOperator: Tailwind classes are styling, which no test reads.
-          className={cn("size-3.5", open && "rotate-90")}
-          aria-hidden
-        />
-        Element · <span className="font-mono normal-case">{elementRef}</span>
-      </button>
-      {open && children}
-    </section>
   );
 }
 

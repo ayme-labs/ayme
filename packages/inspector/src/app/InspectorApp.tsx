@@ -74,8 +74,9 @@ export function InspectorApp({
   const heardNothing = state.revision === 0;
   const unserved = windowed && client.external && heardNothing;
   // WebMCP decides what the panel shows of what only its agents use: the
-  // Browser and Custom Tools, and the Page Structure.
-  const withWebMcp = webMcpOn(state.publication);
+  // Browser and Custom Tools, the element tools among them, and the Page
+  // Structure. With no page yet, none of it shows.
+  const withWebMcp = !heardNothing && webMcpOn(state.publication);
   const pageTree: PageTree = withWebMcp ? preferences.pageTree : "objects";
   const runtime = useInspectorRuntime({
     structureVisible:
@@ -114,7 +115,7 @@ export function InspectorApp({
       selection,
       onSelect: setSelection,
       onHover: runtime.highlight.hover,
-      elementTools: runtime.elementTools,
+      elementTools: withWebMcp ? runtime.elementTools : [],
       renderRun,
       unfoldedChains,
       onUnfoldedChainsChange: setUnfoldedChains,

@@ -493,6 +493,35 @@ describe("the Inspector", () => {
     await expect.poll(() => inspector.detail.runCard().root.count()).toBe(1);
   });
 
+  it.each(["object", "model"] as const)(
+    "goes back to the page when the %s selected before a reload is gone",
+    async (kind) => {
+      const tool = saveTool("editor");
+      mockRegistry([editor("editor", tool)], [tool]);
+      // The Model lens lists the models snapshot describes.
+      startedAyme.setRegistry({
+        pageObjects: [editor("editor", tool)],
+        pomDefinitions: [{ name: "Editor", children: [], actions: [] }],
+      });
+      renderApp();
+      const detail = inspector.detail.model;
+      if (kind === "object")
+        await inspector.navigator.page
+          .object("Editor")
+          .click({ timeout: 5_000 });
+      else {
+        await inspector.navigator.showLens("Model");
+        await inspector.navigator.model.model("Editor").click();
+      }
+      await expect.poll(() => detail.title.textContent()).toMatch(/^Editor/);
+
+      mockRegistry([], []);
+      remountApp();
+
+      await expect.poll(() => detail.title.textContent()).toBe("Page /");
+    }
+  );
+
   it("comes back to the lens, the open tool and its runs after a reload", async () => {
     const tool = saveTool("editor");
     mockRegistry([editor("editor", tool)], [tool]);

@@ -49,13 +49,17 @@ afterEach(() => {
 
 // The fixture list page's structure, as the app hands it over.
 const groceries: StructureTree = {
-  refCount: 6,
   roots: [
     {
       ref: "e1",
       role: "main",
       name: "",
-      members: [],
+      members: ["ListPage"],
+      member: "ListPage",
+      tag: "ListPage",
+      memberLinks: [{ member: "ListPage", owner: { object: "ListPage" } }],
+      owner: "ListPage",
+      root: "ListPage",
       children: [
         {
           ref: "e2",
@@ -114,6 +118,7 @@ const groceries: StructureTree = {
                 { member: "ListItem", owner: { model: "ListItem" } },
               ],
               owner: "ListPage.items[0]",
+              root: "ListPage.items[0]",
               children: [
                 { role: "text", name: "Milk", members: [], children: [] },
               ],
@@ -314,31 +319,102 @@ it("names a member in full on its link, which says what it opens", async () => {
   expect(await link.getAttribute("aria-description")).toBe("Opens ListPage");
 });
 
-it("links every member to something the panel can show", async () => {
-  renderLens();
+it("links each member to the Page Object or model that owns it, and shows it", async () => {
+  const onSelect = vi.fn();
+  renderLens({ onSelect });
+  const links: [string, string, Selection, string][] = [
+    [
+      "e3",
+      "ListPage.newItemInput",
+      { kind: "object", path: "ListPage" },
+      "ListPage: ListPage",
+    ],
+    [
+      "e4",
+      "ListPage.addItemButton",
+      { kind: "object", path: "ListPage" },
+      "ListPage: ListPage",
+    ],
+    [
+      "e6",
+      "ListPage.items[0]",
+      { kind: "object", path: "ListPage.items[0]" },
+      "ListPage.items[0]: ListItem",
+    ],
+    [
+      "e6",
+      "ListItem",
+      { kind: "model", className: "ListItem" },
+      'Showing {"kind":"model","className":"ListItem"}',
+    ],
+  ];
 
-  for (const ref of ["e3", "e4", "e6"]) {
-    const pick = async () => {
-      await lens.pick(ref);
-      // e6 is a Page Object's root: its element is folded under the Page Object.
-      if (ref === "e6") await objectView.showElement();
-    };
-    await pick();
-    await expect.poll(() => node.memberLinks.count()).toBeGreaterThan(0);
-    const count = await node.memberLinks.count();
-    for (let index = 0; index < count; index += 1) {
-      await pick();
-      await node.memberLinks.nth(index).click();
+  for (const [ref, member, selection, shown] of links) {
+    await lens.pick(ref);
+    // e6 is a Page Object's root: its element is folded under the Page Object.
+    if (ref === "e6") await objectView.showElement();
+    onSelect.mockClear();
 
-      // A model's view, or a Page Object's: its title, then its kind.
-      await expect
-        .poll(() => detailPane.textContent())
-        .toMatch(/^Showing |^ListPage/);
-      expect(await detailPane.textContent()).not.toContain(
-        "no longer on the page"
-      );
-    }
+    await node.root.getByTitle(member, { exact: true }).click();
+
+    expect(onSelect).toHaveBeenCalledExactlyOnceWith(selection);
+    await expect
+      .poll(async () => (await detailPane.textContent())?.startsWith(shown))
+      .toBe(true);
   }
+});
+
+it("starts another root's element folded", async () => {
+  renderLens({ initialSelection: { kind: "node", ref: "e6" } });
+  await objectView.showElement();
+  await expect
+    .poll(() => objectView.elementToggle.getAttribute("aria-expanded"))
+    .toBe("true");
+
+  await lens.pick("e1");
+
+  await expect
+    .poll(() => objectView.title.textContent())
+    .toBe("ListPage: ListPage");
+  expect(await objectView.elementToggle.getAttribute("aria-expanded")).toBe(
+    "false"
+  );
+});
+
+it("shows a Page Object's root as the Page Object, though a child of it tags the node", async () => {
+  const overlapping: StructureTree = {
+    roots: [
+      {
+        ref: "e9",
+        role: "listitem",
+        name: "Milk",
+        members: ["ListPage.items[0].parts", "ListPage.items[0]"],
+        member: "ListPage.items[0].parts",
+        tag: ".parts",
+        memberLinks: [
+          {
+            member: "ListPage.items[0].parts",
+            owner: { object: "ListPage.items[0]" },
+          },
+          {
+            member: "ListPage.items[0]",
+            owner: { object: "ListPage.items[0]" },
+          },
+        ],
+        owner: "ListPage.items[0]",
+        root: "ListPage.items[0]",
+        children: [],
+      },
+    ],
+  };
+  renderLens({
+    structure: overlapping,
+    initialSelection: { kind: "node", ref: "e9" },
+  });
+
+  await expect
+    .poll(() => objectView.title.textContent())
+    .toBe("ListPage.items[0]: ListItem");
 });
 
 it("says a node without a Page Object Child can still be acted on by ref", async () => {
@@ -467,7 +543,6 @@ it("has no switch while WebMCP is off, and shows the Page Objects", async () => 
 // A toolbar nested in wrappers, as component libraries render it:
 // e10 › e11 › e12 › e13 hold e14 and e15.
 const wrapped: StructureTree = {
-  refCount: 6,
   roots: [
     {
       ref: "e10",
@@ -645,7 +720,7 @@ it("scrolls sideways only when the deepest row has no room for its ref and role"
   expect(await sideways()).toBe(false);
   unmounts.pop()?.();
 
-  renderLens({ structure: { refCount: 42, roots: [deep] } });
+  renderLens({ structure: { roots: [deep] } });
   await lens.toggleWrappers("e59");
 
   await expect.poll(sideways).toBe(true);

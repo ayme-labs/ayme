@@ -60,8 +60,9 @@ export function modelLens({
       const model = pageModel.models.find(
         (candidate) => candidate.className === selected.className
       );
-      if (!model)
-        return <Empty>The page no longer knows {selected.className}.</Empty>;
+      // A model the page no longer knows has no detail: the app sends its
+      // selection back to the page.
+      if (!model) return undefined;
       return (
         <ModelDetail
           model={model}
@@ -175,9 +176,8 @@ export function pageObjects({
         );
       if (selected.kind === "object") {
         const node = byPath.get(selected.path);
-        if (!node)
-          return <Empty>{selected.path} is no longer on the page.</Empty>;
-        return objectDetail(node);
+        // Gone from the page model: no detail, and back to the page.
+        return node && objectDetail(node);
       }
       if (selected.kind === "member") {
         const member = findMember(pageModel, nodes, selected.path);

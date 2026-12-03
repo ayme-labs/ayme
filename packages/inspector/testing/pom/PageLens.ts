@@ -29,8 +29,12 @@ export class PageLens extends PanelPart {
     return this.root.getByRole("button", { name: /^View: / });
   }
 
-  /** The tree that shows, as the switch names it. */
+  /**
+   * The tree that shows, as the switch names it: the Page Objects while
+   * there is no switch.
+   */
   async shownTree(): Promise<PageTreeName> {
+    if ((await this.treeSwitch.count()) === 0) return "Page Objects";
     const name = (await this.treeSwitch.getAttribute("aria-label")) ?? "";
     return name.startsWith("View: Page Structure.")
       ? "Page Structure"
@@ -42,9 +46,6 @@ export class PageLens extends PanelPart {
       "Shows one of the Page lens's trees: Page Objects or Page Structure.",
   })
   async showTree(name: PageTreeName) {
-    // Without the switch, while WebMCP is off, the Page Objects show.
-    if (name === "Page Objects" && (await this.treeSwitch.count()) === 0)
-      return;
     if ((await this.shownTree()) !== name) await this.treeSwitch.click();
   }
 

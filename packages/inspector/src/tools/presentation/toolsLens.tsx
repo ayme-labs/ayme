@@ -31,10 +31,11 @@ const groupIcons: Record<ListedGroup, LucideIcon> = {
 };
 
 /**
- * The Tools lens: every live tool, the ones the panel can run now whether
- * WebMCP publishes them or not, grouped as Page Object Tools, Peek Tools,
- * Custom Tools and Browser Tools. A tool's page is its description, the run
- * slot and what the model sees of it.
+ * The Tools lens: the live tools it is given, the ones the panel can run now
+ * whether WebMCP publishes them or not, grouped as Page Object Tools, Peek
+ * Tools, Custom Tools and Browser Tools. The app leaves out the Custom and
+ * Browser Tools while WebMCP is off. A tool's page is its description, the
+ * run slot and what the model sees of it.
  */
 export function toolsLens({
   tools,

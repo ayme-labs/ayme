@@ -86,6 +86,25 @@ it("shows no page structure and no Browser Tools while WebMCP is off", async () 
 
   await expect.poll(() => inspector.navigator.page.treeSwitch.count()).toBe(0);
   expect(await inspector.navigator.page.objectTree.count()).toBe(1);
+  expect(await inspector.navigator.page.shownTree()).toBe("Page Objects");
   await inspector.navigator.showLens("Tools");
   await expect.poll(() => inspector.navigator.tools.listed()).toEqual({});
+});
+
+it("sends a selected ref back to the page, with its tools, once WebMCP is off", async () => {
+  await inspector.navigator.showStructure();
+  await inspector.structure.pick("e2");
+  await expect.poll(() => inspector.detail.node.tool("fill").count()).toBe(1);
+
+  startedAyme.webMCP.publicationStatus = {
+    state: "disabled",
+    message: "WebMCP publication is disabled.",
+  };
+  startedAyme.announce();
+
+  await expect
+    .poll(() => inspector.detail.model.title.textContent())
+    .toBe("Page /");
+  expect(await inspector.detail.node.root.count()).toBe(0);
+  expect(await inspector.navigator.page.shownTree()).toBe("Page Objects");
 });
