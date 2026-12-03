@@ -35,6 +35,17 @@ export type PageSnapshot = {
   readonly tree: string;
 };
 
+export type ClickDocumentId = string & {
+  readonly __clickDocumentId: unique symbol;
+};
+
+/** An element as a page named it when it was pressed: the role its markup
+ * gives or implies, and its accessible name, empty when it has none. */
+export type PressedElement = {
+  readonly role: string | null;
+  readonly name: string;
+};
+
 /** What Playwright reported about one Interaction. */
 export type InteractionReport = {
   /** Playwright's name for it: "click", "check" and so on. */
@@ -59,10 +70,23 @@ export type InteractionReport = {
    * was found.
    */
   readonly snapshotTarget?: SnapshotRef;
+  /**
+   * For a press no click followed, which Playwright never reports
+   * (`pressOnly`): the pressed element and each element above it that the
+   * page could name, nearest first, read off the page at the press. Its
+   * target is the nearest of them that the read before it lists once.
+   */
+  readonly pressed?: readonly PressedElement[];
   /** Playwright's own words for the selector, as its locator generator
    * writes them, as `getByText('Saved')`: for whoever shows a step whose
    * element is not known. */
   readonly locator?: string;
+  /** The original click's identity and count, so a split gesture keeps one entry. */
+  readonly heldClick?: {
+    readonly document: ClickDocumentId;
+    readonly seq: number;
+    readonly count: number;
+  };
   /** Everything else Playwright said: the button, the modifiers and so on. */
   readonly values: Readonly<Record<string, unknown>>;
 };
@@ -80,6 +104,8 @@ export type ElementLookup =
 export type RecordedInteraction = {
   readonly page: PageId;
   readonly report: InteractionReport;
+  /** Earlier clicks whose reports Playwright folded into this one, so a late report can join an already written prefix. */
+  readonly coveredClicks?: number;
   /** The snapshot just before the input reached the page. */
   readonly before: SnapshotId;
   /** The snapshot of the Settled Page after it; null when the page was gone
@@ -94,10 +120,13 @@ export type RecordedInteraction = {
    */
   readonly beforeFromReport?: boolean;
   /**
-   * For a click that reached its page untouched while nothing of its page
-   * was under way: `before`, the page's latest snapshot then, was read
-   * before its press, so it shows no focus the press moved. A held click's
-   * is read after its press.
+   * Its `before` is no read taken after its press, so the timeline gives it
+   * no focus change against the read before (`pressedAfter`): that change
+   * is the step before's. It is the page's latest snapshot when a click
+   * reached its page untouched while nothing of its page was under way, or
+   * when a held input's own read could not be had in time; that snapshot
+   * can be a read the timeline was told was lost. A held click's `before`
+   * is otherwise read after its press.
    */
   readonly startsBeforeItsPress?: true;
   /**
@@ -127,6 +156,14 @@ export type TimelineAddition =
        * the new point to compare from.
        */
       readonly resumes?: boolean;
+    }
+  /** A read that could not be taken, as when the page did not answer in
+   * time: a step starts or ends at it. It holds its place as a read that
+   * could not be kept, in the Visit of the document at `url`, and has no
+   * moment. */
+  | {
+      readonly kind: "unread";
+      readonly snapshot: Omit<PageSnapshot, "tree" | "at">;
     }
   | {
       readonly kind: "interaction";

@@ -12,7 +12,7 @@ import type { On, Tab } from "../e2e/tab";
 // positioned UI, while the rest of the page keeps its pointer. The click
 // Browser Tool reaches page elements under the panel.
 
-const test = testIn("inline");
+const test = testIn();
 
 /** Covers the page with a fixed widget at this z-index, counting its clicks. */
 async function coverPage(page: Tab, zIndex: number) {

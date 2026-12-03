@@ -48,23 +48,20 @@ const RUNS = 3;
 
 /**
  * Each arm's own pnpm script, unchanged, and the variables it runs with. The
- * goal arms replay read-only with the agent there for what does not replay;
- * their `ayme mcp` port is the one their recordings were made on, since the
- * external placement's steps replay only against that origin
- * (e2e.goals.config.ts).
+ * goal arms replay read-only with the agent there for what does not replay.
  */
 const ARMS = {
   arm1: {
     name: "Arm 1: plain goals",
     script: "test:goals",
-    env: { AYME_E2E_CACHE: "read-only", AYME_E2E_MCP_PORT: "9403" },
+    env: { AYME_E2E_CACHE: "read-only" },
     cacheDir: ".e2e/goals-cache",
   },
   arm2: { name: "Arm 2: Page Objects", script: "e2e", env: {} },
   arm3: {
     name: "Arm 3: goals with Page Object Tools",
     script: "test:goals:tools",
-    env: { AYME_E2E_CACHE: "read-only", AYME_E2E_MCP_PORT: "9585" },
+    env: { AYME_E2E_CACHE: "read-only" },
     cacheDir: ".e2e/goals-tools-cache",
   },
 };
@@ -75,7 +72,6 @@ const PINNED = [
   "AYME_E2E_EXECUTOR",
   "AYME_E2E_CACHE",
   "AYME_E2E_DEBUG",
-  "AYME_E2E_MCP_PORT",
   "AYME_E2E_APP_PORT",
   "AYME_E2E_STALE",
   "AYME_E2E_HALF_DONE",
@@ -160,7 +156,6 @@ const summary = {
 try {
   for (let i = 0; i < RUNS; i++) {
     const output = join(invocation, `run-${i + 1}`);
-    await recordingPortFree();
     console.log(`\n${arm.name}: run ${i + 1} of ${RUNS}`);
     const startedAt = Date.now();
     const { status } = spawnSync(
@@ -274,28 +269,6 @@ function free(port) {
         server.close(() => done(bound));
       });
   });
-}
-
-/** Waits, for a while, when another checkout's `ayme mcp` holds the port the recordings need: the port is not ours to change. */
-async function recordingPortFree() {
-  const port = arm.env.AYME_E2E_MCP_PORT;
-  if (!port) return;
-  for (let waited = 0; !(await free(+port)); waited += 10_000) {
-    if (waited >= 30 * 60_000) {
-      const holder = spawnSync(
-        "lsof",
-        ["-nP", `-iTCP:${port}`, "-sTCP:LISTEN"],
-        {
-          encoding: "utf8",
-        }
-      ).stdout;
-      throw new Error(
-        `port ${port}, which ${armId}'s recordings need, stayed taken for 30 minutes:\n${holder}\nStop that process or wait for it, then run the arm again.`
-      );
-    }
-    if (!waited) console.log(`port ${port} is taken: waiting`);
-    await setTimeout(10_000);
-  }
 }
 
 /** One Vite server for every run, its module graph loaded once by a browser so no run pays for a cold start. */

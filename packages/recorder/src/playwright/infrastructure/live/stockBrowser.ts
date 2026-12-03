@@ -6,6 +6,14 @@ import {
   waitForSettled,
   type PageActivitySource,
 } from "@ayme-dev/core/structural-observation";
+import {
+  browser as getBrowser,
+  browserUnavailable,
+  placeInRange,
+  projectPlaywright,
+  projectPlaywrightCli,
+  type BrowserRequest as BrowserToGet,
+} from "@ayme-dev/browser";
 import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -27,6 +35,7 @@ import {
   RecorderStartError,
   type BrowserRequest,
   type BrowserSignal,
+  type HeldInput,
   type InputId,
 } from "../../../session/domain";
 import {
@@ -63,9 +72,10 @@ import { startGate } from "../in-page/gate";
 import { installActivityWatch } from "../in-page/watches";
 import {
   letThroughUpTo,
+  modifierMask,
   ownRefOf,
   type HeldByPage,
-  type HeldClick,
+  type PressByPage,
 } from "../pageRules";
 import {
   ancestorRefs,
@@ -85,18 +95,13 @@ import {
   isAttachAddress,
   notOnePageMessage,
 } from "../attachAddress";
-import {
-  loadProjectPlaywright,
-  placeInRange,
-  projectPlaywrightCli,
-  rangeText,
-  type Playwright,
-} from "../projectPlaywright";
+import { rangeText, recorderStartError } from "../startErrors";
 import { readInPart, reportLost, toldOfUnread } from "../unreadReports";
 import { heldByPageIn, inputNoteIn, type InputNote } from "../pageValues";
 import { storageStateIn } from "../storageFile";
 import { snapshotPositions } from "../traceTool";
 import {
+  heldClickOf,
   namedIn,
   reportedClick,
   reportTarget,
@@ -187,36 +192,29 @@ export const stockBrowser = (
             attachAddressRule(attach.cdpEndpoint)
           )
         );
-      const { playwright, version } = yield* loadProjectPlaywright(
-        options.projectDir
+      const found = yield* projectPlaywright(options.projectDir).pipe(
+        Effect.mapError(recorderStartError)
       );
+      const { version } = found;
       const launch = attach ? undefined : (options as Launch);
       const storageState = yield* loadedStorage(launch?.loadStorage);
       const signals = yield* Queue.unbounded<BrowserSignal>();
+      const request: BrowserToGet = attach
+        ? { join: { cdp: attach.cdpEndpoint } }
+        : { open: { headed: !launch!.headless, debugPort: launch!.debugPort } };
       const unavailable = (cause: unknown) =>
         new RecorderStartError(
           "browser-unavailable",
           cause instanceof NotOnePage
             ? cause.message
-            : `${attach ? `Playwright could not connect to the browser at ${attach.cdpEndpoint}.` : "Playwright could not open Chromium."} ${cause instanceof Error ? cause.message : String(cause)}`
+            : browserUnavailable(request, cause).message
         );
-      const browser = yield* Effect.acquireRelease(
-        Effect.tryPromise({
-          try: () =>
-            attach
-              ? playwright.chromium.connectOverCDP(attach.cdpEndpoint, {
-                  // The browser is someone else's: its settings stay as
-                  // they are.
-                  noDefaults: true,
-                })
-              : launchIn(playwright, options as Launch),
-          catch: unavailable,
-        }),
-        // A launched browser the person already closed has nothing left to
-        // close. An attached one is only let go: Playwright closes its
-        // connection, not the browser.
-        (browser) => Effect.promise(() => browser.close().catch(() => {}))
-      );
+      // Closing the layer's scope releases the browser: a launched one is
+      // closed, and an attached one is let go.
+      const { playwrightBrowser: browser } = yield* getBrowser(
+        found,
+        request
+      ).pipe(Effect.mapError(recorderStartError));
       const recorded = yield* Effect.tryPromise({
         try: () =>
           openPage(
@@ -276,20 +274,6 @@ export const stockBrowser = (
     })
   );
 
-const launchIn = (playwright: Playwright, options: Launch) =>
-  playwright.chromium.launch({
-    headless: options.headless,
-    args:
-      options.debugPort === undefined
-        ? []
-        : [`--remote-debugging-port=${options.debugPort}`],
-    // Terminal signals belong to the CLI, which ends the recorder.
-    // Left on, Playwright would exit the process on the first one.
-    handleSIGINT: false,
-    handleSIGTERM: false,
-    handleSIGHUP: false,
-  });
-
 /**
  * Opens the recorder window as a second window of a browser the recorder
  * launched: a page in a context of its own. The recorded context's page
@@ -308,6 +292,21 @@ function openWindow(browser: Browser, url: string): void {
 
 /** Milliseconds on the clock Playwright's own times are on. */
 const now = () => Math.floor(performance.now() * 1e3) / 1e3;
+
+/** What a page held, as the lifecycle is told of it; a click that reached
+ * its page untouched (`untouched`) did so now. */
+function heldInput(input: HeldByPage, untouched: boolean): HeldInput {
+  if (input.kind !== "click")
+    return input.typing
+      ? { kind: "typing" }
+      : { kind: "press", nothingFocused: input.nothingFocused };
+  return {
+    kind: "click",
+    count: Math.max(1, input.detail),
+    ...(input.button ? { button: input.button } : {}),
+    ...(untouched ? { reachedAt: now() } : {}),
+  };
+}
 
 class NoPlaywrightRecorder extends Error {}
 
@@ -415,6 +414,16 @@ async function openPage(
     { id: InputId; frame: Frame; seq: number }[]
   >();
   let inputs = 0;
+  /** The latest press of the left button each page told of, until a click
+   * came of it or it ended with none: when it was heard, and in which frame.
+   * A frame that goes to another document by a request of its own ends
+   * it with none, as nothing of that document can tell of it any more. */
+  const pressed = new Map<
+    Page,
+    Extract<PressByPage, { kind: "press" }> & { frame: Frame; at: number }
+  >();
+  /** The frames that asked for another document and have not reached it. */
+  const leaving = new WeakSet<Frame>();
   let gateChanges = 0;
   let pickingChanges = 0;
 
@@ -439,7 +448,15 @@ async function openPage(
     idOf.set(page, id);
     tell({ kind: "pageOpened", page: id, url: page.url() });
     page.on("console", heardOnConsole);
+    page.on("request", (request) => {
+      if (request.isNavigationRequest()) leaving.add(request.frame());
+    });
     page.on("framenavigated", (frame) => {
+      // A press made in the document left had no click: told before the
+      // page is at the new one, so that it starts from a read of the old.
+      if (leaving.has(frame) && pressed.get(page)?.frame === frame)
+        pressOnly(page);
+      leaving.delete(frame);
       if (frame === page.mainFrame())
         tell({ kind: "pageNavigated", page: id, url: frame.url() });
     });
@@ -459,6 +476,17 @@ async function openPage(
       const pageId = idOf.get(page);
       const input = heldByPageIn(fromPage);
       if (!pageId || !input) return;
+      if (input.kind === "press")
+        return void pressed.set(page, { ...input, frame, at: now() });
+      const press = pressed.get(page);
+      if (input.kind === "pressOnly") {
+        if (press?.document === input.document && press.press === input.press)
+          pressOnly(page, input.seq);
+        return;
+      }
+      // A click of the document the press was made in came of that press.
+      if (input.kind === "click" && press?.document === input.document)
+        pressed.delete(page);
       const id = `input_${++inputs}` as InputId;
       // A click that reached its page untouched is not passed on: its
       // report can come from now on.
@@ -473,20 +501,43 @@ async function openPage(
         kind: "inputHeld",
         input: id,
         page: pageId,
-        held:
-          input.kind === "click"
-            ? {
-                kind: "click",
-                count: Math.max(1, input.detail),
-                ...(input.button ? { button: input.button } : {}),
-                ...(untouched ? { reachedAt: now() } : {}),
-              }
-            : input.typing
-              ? { kind: "typing" }
-              : { kind: "press", nothingFocused: input.nothingFocused },
+        held: heldInput(input, untouched),
       });
     }
   );
+  /**
+   * Tells of the page's latest press as one no click came of: an input that
+   * reached the page untouched when it was pressed, recorded from what the
+   * page named of it, since Playwright reports nothing of it (#1529). Its
+   * document holds what follows it as after a click that reached the page
+   * untouched, under the number it gave it (`seq`); a document a page load
+   * ended gives none, and holds nothing more.
+   */
+  function pressOnly(page: Page, seq = 0) {
+    const press = pressed.get(page);
+    const pageId = idOf.get(page);
+    pressed.delete(page);
+    if (!press || !pageId) return;
+    const id = `input_${++inputs}` as InputId;
+    heldBy.set(pageId, [
+      ...(heldBy.get(pageId) ?? []),
+      { id, frame: press.frame, seq },
+    ]);
+    tell({
+      kind: "inputHeld",
+      input: id,
+      page: pageId,
+      held: {
+        kind: "click",
+        count: 1,
+        reachedAt: press.at,
+        pressed: {
+          elements: press.elements,
+          modifiers: modifierMask(press.modifiers),
+        },
+      },
+    });
+  }
   /** Who hears of a page's activity now: a wait for a Settled Page. */
   const listening = new Map<Page, Set<() => void>>();
   const changedBinding = "__aymeRecorderChanged";
@@ -553,7 +604,7 @@ async function openPage(
   const reportFrom = (
     page: Page,
     action: PlaywrightAction,
-    of: HeldClick | null
+    of: AwaitedClick | null
   ): { report: InteractionReport; fromSelector: boolean } => {
     const report = withLocator(reportOf(action), page);
     const { target, fromSelector } = reportTarget(
@@ -561,8 +612,13 @@ async function openPage(
       chains.get(page) ?? [],
       of
     );
+    const heldClick = heldClickOf(action, of);
     return {
-      report: target === undefined ? report : { ...report, target },
+      report: {
+        ...report,
+        ...(target === undefined ? {} : { target }),
+        ...(heldClick ? { heldClick } : {}),
+      },
       fromSelector,
     };
   };

@@ -2,13 +2,28 @@ import { describe, expect, it } from "vitest";
 
 import { pictureRef } from "../../timeline/domain";
 import type { HeldClick } from "./pageRules";
+import { clickDocumentId } from "../../../testing/ids";
 import {
+  heldClickOf,
   reportedClick,
   reportTarget,
   sentOn,
   type AwaitedClick,
   type InputNote,
 } from "./reportTarget";
+
+it("preserves the original count and identity only for a matched left click", () => {
+  const held = { document: "doc", seq: 3, count: 3, button: "left" } as const;
+  expect(heldClickOf({ name: "click" }, held)).toEqual({
+    document: clickDocumentId("doc"),
+    seq: 3,
+    count: 3,
+  });
+  for (const button of ["right", "middle"] as const)
+    expect(heldClickOf({ name: "click" }, { ...held, button })).toBeUndefined();
+  expect(heldClickOf({ name: "check" }, held)).toBeUndefined();
+  expect(heldClickOf({ name: "click" }, null)).toBeUndefined();
+});
 
 // Playwright's picture of the page at a click: the link lists, the icon
 // inside it does not.

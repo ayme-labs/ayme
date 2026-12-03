@@ -8,7 +8,7 @@ import {
   type Build,
   type ExecutableTool,
 } from "@ayme-dev/e2e-tools";
-import type { Browser, WebApp } from "@e2e-dev/web";
+import type { Browser } from "@e2e-dev/web";
 import type { Screen } from "e2e";
 
 import { Inspector } from "../pom/Inspector";
@@ -21,20 +21,14 @@ import { Tab } from "../tab";
 export default [Inspector];
 
 /**
- * Builds a listed class on the Inspector's tab, as `openFixture` does for a
- * test: in the external placement the tab `ayme mcp` serves, which is off
- * the app's origin; otherwise the tab in front.
+ * Builds a listed class on the tab in front, the fixture page's, where the
+ * Inspector is mounted, as `openFixture` does for a test.
  */
 export const build: Build = async (PageObject, fixtures) => {
   const browser = fixtures.browser as Browser;
-  const appOrigin = new URL((fixtures.app as WebApp).baseUrl).origin;
-  const tabs = browser.tabs().filter((tab) => !tab.isClosed());
-  let inspectorTab = tabs.find((tab) => tab.isActive());
-  for (const tab of tabs) {
-    const url = new URL(await tab.url());
-    if (url.protocol.startsWith("http") && url.origin !== appOrigin)
-      inspectorTab = tab;
-  }
+  const inspectorTab = browser
+    .tabs()
+    .find((tab) => !tab.isClosed() && tab.isActive());
   if (!inspectorTab) throw new Error("No browser tab is active.");
   return new (PageObject as new (tab: Tab) => object)(
     new Tab(fixtures.screen as Screen, browser, inspectorTab)

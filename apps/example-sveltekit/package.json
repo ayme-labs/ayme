@@ -22,7 +22,6 @@
   "dependencies": {
     "@ayme-dev/ayme": "workspace:*",
     "@ayme-dev/inspector": "workspace:*",
-    "@ayme-dev/mcp": "workspace:*",
     "@ayme-dev/webmcp": "workspace:*",
     "@ayme-dev/svelte": "workspace:*"
   },
@@ -31,13 +30,13 @@
     "@ayme-dev/example-certification": "workspace:*",
     "@ayme-dev/typescript-config": "workspace:*",
     "@ayme-dev/unplugin-ayme": "workspace:*",
-    "@playwright/test": "~1.64.0",
+    "@playwright/test": "~1.65.0",
     "@sveltejs/adapter-node": "^5.5.7",
     "@sveltejs/kit": "^2.70.3",
     "@sveltejs/vite-plugin-svelte": "^7.3.1",
     "@types/node": "^24.0.0",
     "eslint": "^10.9.1",
-    "playwright": "~1.64.0",
+    "playwright": "~1.65.0",
     "svelte": "^5.57.1",
     "svelte-check": "^4.7.6",
     "typescript": "^6.0.3",

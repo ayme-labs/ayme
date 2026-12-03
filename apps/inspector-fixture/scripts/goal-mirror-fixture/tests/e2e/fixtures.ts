@@ -9,8 +9,8 @@ type Fixtures = {
 };
 type Body = (fixtures: Fixtures) => Promise<void>;
 
-export function testIn(placement: "inline" | "external") {
-  const test = (title: string, body: Body) => [placement, title, body];
+export function testIn(path: string) {
+  const test = (title: string, body: Body) => [path, title, body];
   return Object.assign(test, { skip: test });
 }
 

@@ -34,7 +34,7 @@ async function countClickCues(page: Tab) {
 const html = (page: Tab) => page.locator("html");
 
 describe("mounted after the runtime started", () => {
-  const test = testIn("inline", "/late.html");
+  const test = testIn("/late.html");
 
   test("records a run on a Page Object built before it and shows its click cue in demo mode", async ({
     browser,
@@ -69,19 +69,19 @@ describe("mounted after the runtime started", () => {
 });
 
 describe("with the inspector option on, without demo", () => {
-  const test = testIn("inline", "/session.html", { connected: true });
+  const test = testIn("/session.html", { connected: true });
 
   test("adds no click cue to an agent's call or a run, and records the run", async ({
     browser,
     agent,
-    mcpServer,
+    webMcp,
     page,
     inspector,
     listPage,
   }) => {
     await countClickCues(page);
 
-    await mcpServer!.call("ListPage.addItem", { text: "Eggs" });
+    await webMcp!.call("ListPage.addItem", { text: "Eggs" });
     await expect(await listPage.items.front()).toHaveText(["Eggs"]);
     await agent.act("open the {tool} tool in the Tools lens", {
       params: { tool: "ListPage.addItem" },

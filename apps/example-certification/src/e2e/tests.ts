@@ -3,7 +3,6 @@ import { fileURLToPath } from "node:url";
 
 import { test as base, type Browser, type WebApp } from "@e2e-dev/web";
 import { expect, type Locator, type Screen } from "e2e";
-import { freePort, startAgent, type Agent } from "@ayme-dev/mcp/testing";
 import { e2e as webmcp, type RecordingDriver } from "@ayme-dev/webmcp/testing";
 
 import { counterPath, server } from "./config";
@@ -18,33 +17,6 @@ const {
 // The e2e (e2e.com) port of `../tests.ts`. e2e gives a test no Playwright
 // `Page` or `BrowserContext`, so what the Playwright builders do through
 // them is done here in the page, by init scripts and `browser.evaluate`.
-
-/**
- * In the page: answers the Agent Connection's auto-pair scan as if no ayme
- * MCP server ran, so a page under test never pairs by itself with a server
- * another test or suite runs on this machine. The scan probes
- * `ws://127.0.0.1:<port>/probe` on each port from 9350 to 9365 and counts a
- * port only when the server closes the probe with its identity; a probe
- * closed while it connects reads as no server. The Playwright builders route
- * these WebSockets instead (`ignoreAutoPairScan`), which e2e cannot.
- */
-function ignoreAutoPairScanInPage() {
-  const NativeWebSocket = window.WebSocket;
-  window.WebSocket = class extends NativeWebSocket {
-    constructor(url: string | URL, protocols?: string | string[]) {
-      super(url, protocols);
-      const target = new URL(url, location.href);
-      const port = Number(target.port);
-      if (
-        target.hostname === "127.0.0.1" &&
-        target.pathname === "/probe" &&
-        port >= 9350 &&
-        port <= 9365
-      )
-        this.close();
-    }
-  };
-}
 
 /** Where `recordPageErrors` keeps what it saw, across the tab's documents. */
 const pageErrorsKey = "ayme-e2e:page-errors";
@@ -87,22 +59,7 @@ function recordPageErrors(key: string) {
   );
 }
 
-/**
- * e2e's `test`, whose pages never pair by themselves with an ayme MCP server
- * that runs on this machine (`ignoreAutoPairScanInPage`). Every example spec
- * uses it, or `test`, which builds on it.
- */
-export const exampleTest = base.extend<{ ignoreAutoPairScan: void }>({
-  // Automatic: no test names it, and e2e sets up only the fixtures a test
-  // names, or those marked `auto`.
-  ignoreAutoPairScan: [
-    async ({ browser }, use) => {
-      await browser.addInitScript(ignoreAutoPairScanInPage);
-      await use();
-    },
-    { auto: true },
-  ],
-});
+export const exampleTest = base;
 
 /**
  * `exampleTest`, failing any test whose page throws, logs a console error
@@ -110,7 +67,7 @@ export const exampleTest = base.extend<{ ignoreAutoPairScan: void }>({
  * example's own specs use it too.
  */
 export const test = exampleTest.extend<{ failOnPageErrors: void }>({
-  // Automatic, as `ignoreAutoPairScan` is: no test names it.
+  // Automatic because no test names this fixture.
   failOnPageErrors: [
     async ({ app, browser }, use) => {
       await browser.addInitScript(recordPageErrors, pageErrorsKey);
@@ -320,11 +277,19 @@ export function counterTests({
       await expect(count(screen)).toHaveText("1");
     });
 
-    test("runs the Page Object's action through its published tool", async ({
+    test("lets an agent reach the Page Object Tools through WebMCP publication", async ({
       browser,
       screen,
     }) => {
-      await executePublishedTool(browser, "CounterPage.increment");
+      expect(await executePublishedTool(browser, "page_objects")).toEqual(
+        expect.stringContaining("CounterPage")
+      );
+      expect(
+        await executePublishedTool(browser, "CounterPage.increment")
+      ).toEqual({
+        settled: true,
+        changes: expect.stringContaining("incrementButton"),
+      });
       await expect(count(screen)).toHaveText("1");
     });
 
@@ -518,222 +483,3 @@ export function devRebuildTests({
 }
 
 /** The sessionStorage key only the page client's code contains. */
-const agentConnectionMarker = "ayme:agent-connection";
-
-/**
- * In the page: the text of every script the document loaded, fetched again
- * from the URLs its resource timing lists. Playwright's builder collects the
- * responses as they arrive; e2e reports no responses to a test but the one
- * it waits for.
- */
-const loadedScripts = (browser: Browser) =>
-  browser.evaluate(async () => {
-    const urls = performance
-      .getEntriesByType("resource")
-      .filter(
-        (entry) =>
-          (entry as PerformanceResourceTiming).initiatorType === "script" ||
-          /\.[cm]?[jt]sx?(\?|$)/.test(new URL(entry.name).pathname)
-      )
-      .map((entry) => entry.name);
-    return Promise.all(
-      urls.map((url) =>
-        fetch(url)
-          .then((response) => response.text())
-          .catch(() => "")
-      )
-    );
-  });
-
-/**
- * Asks the agent's server for a connect link to `url`, opens it, and waits
- * until the page's tools are MCP tools. `connectPage` from
- * `@ayme-dev/mcp/testing` does the same on a Playwright `Page`.
- */
-async function connectPage(
-  agent: Agent,
-  browser: Browser,
-  url: string,
-  { timeout = 15_000 }: { timeout?: number } = {}
-) {
-  const { text, isError } = await agent.call("ayme_connect", { url });
-  if (isError) throw new Error(`ayme_connect failed: ${text}`);
-  // The link is the answer's first line; a note may follow it.
-  await browser.goto(text.split("\n")[0]!);
-  const deadline = Date.now() + timeout;
-  while (!(await agent.pageToolNames()).includes("page_objects")) {
-    if (Date.now() > deadline)
-      throw new Error(
-        `The page's tools never reached the agent. Server log:\n${agent.log}`
-      );
-    await new Promise((resolve) => setTimeout(resolve, 100));
-  }
-}
-
-/**
- * Resolves once the tab shows a new document: one without the mark this
- * sets in the current one. Stands in for Playwright's `load` event.
- */
-async function nextDocument(browser: Browser) {
-  await browser.evaluate(() => {
-    (window as unknown as { aymeE2eOldDocument: boolean }).aymeE2eOldDocument =
-      true;
-    return null;
-  });
-  return async () => {
-    await expect
-      .poll(
-        () =>
-          browser
-            .evaluate(
-              () =>
-                document.readyState === "complete" &&
-                !("aymeE2eOldDocument" in window)
-            )
-            .catch(() => false),
-        { timeout: 45_000 }
-      )
-      .toBe(true);
-  };
-}
-
-/**
- * The Agent Connection, which the app turns on with its own flag. Where
- * `enabled()` holds, a coding agent's MCP client pairs with `/` through a
- * connect link and calls the page's `page_objects` tool, whose tree shows the
- * Page Object `pageObject`. Ported so far: the cases an app with the option always on
- * runs. The App Process cases and "loads no Agent Connection code with the
- * option off" stay in `../tests.ts` until an example that runs them moves.
- */
-export function agentConnectionTests({
-  enabled,
-  pageObject,
-  peek = false,
-}: {
-  /** Whether the run's app turns the option on; read inside each test. */
-  enabled: () => boolean;
-  /** The class of a Page Object the page at `/` shows. */
-  pageObject: string;
-  /** Whether the counter adds the Peek `counter` with its `{ count }`. */
-  peek?: boolean;
-}) {
-  exampleTest.describe("agent connection", () => {
-    exampleTest(
-      "pairs a coding agent through a connect link and runs a page tool",
-      async ({ app, browser }) => {
-        exampleTest.skip(
-          !enabled(),
-          "The app turns the Agent Connection off here."
-        );
-        // The resource timing that `loadedScripts` reads keeps 250 entries by
-        // default, fewer than a dev server can load.
-        await browser.addInitScript(() =>
-          performance.setResourceTimingBufferSize(10_000)
-        );
-        // Outside the range a page's auto-pair scan probes, so another
-        // example's page running beside this one never pairs with it.
-        const agent = await startAgent("--port", String(await freePort()));
-        try {
-          // A dev server may compile the page on its first request, which
-          // takes over 10 s on CI.
-          await connectPage(agent, browser, `${app.baseUrl}/`, {
-            timeout: 45_000,
-          });
-          // The marker the test with the option off looks for is in the client.
-          expect(
-            (await loadedScripts(browser)).some((script) =>
-              script.includes(agentConnectionMarker)
-            )
-          ).toBe(true);
-
-          const { text, isError } = await agent.call("page_objects");
-
-          expect(isError, text).toBe(false);
-          expect(text).toContain(pageObject);
-        } finally {
-          await agent.close();
-        }
-      }
-    );
-
-    for (const alreadyLoaded of [false, true]) {
-      exampleTest(
-        `keeps the tab id across reload after pairing ${alreadyLoaded ? "an already loaded tab" : "as the tab loads"}`,
-        async ({ app, browser }) => {
-          exampleTest.skip(
-            !enabled(),
-            "The app turns the Agent Connection off here."
-          );
-          const agent = await startAgent("--port", String(await freePort()));
-          try {
-            const url = `${app.baseUrl}/`;
-            if (alreadyLoaded)
-              await browser.goto(url, { waitUntil: "networkidle" });
-            await connectPage(agent, browser, url, { timeout: 45_000 });
-            const storedTab = () =>
-              browser.evaluate((key: string) => {
-                return (
-                  JSON.parse(sessionStorage.getItem(key) ?? "") as {
-                    tab: string;
-                  }
-                ).tab;
-              }, agentConnectionMarker);
-            const tab = await storedTab();
-
-            // The agent's own browser automation reloads the page.
-            const navigated = await nextDocument(browser);
-            await browser.reload();
-            await navigated();
-            // Wait for the new document to reconnect before reading its storage.
-            const { text, isError } = await agent.call("page_objects");
-            expect(isError, text).toBe(false);
-            expect(text).toContain(pageObject);
-            expect(await storedTab()).toBe(tab);
-          } finally {
-            await agent.close();
-          }
-        }
-      );
-    }
-
-    exampleTest(
-      "lets a coding agent read the counter's Peek while it is mounted",
-      async ({ app, browser, screen }) => {
-        exampleTest.skip(!peek, "The counter adds no Peek here.");
-        exampleTest.skip(
-          !enabled(),
-          "The app turns the Agent Connection off here."
-        );
-        const agent = await startAgent("--port", String(await freePort()));
-        try {
-          await connectPage(agent, browser, `${app.baseUrl}/`, {
-            timeout: 45_000,
-          });
-          const readCounter = async () => {
-            const { text, isError } = await agent.call("peek.counter");
-            expect(isError, text).toBe(false);
-            return JSON.parse(text) as unknown;
-          };
-          const counter = (count: number) => ({
-            name: "counter",
-            instances: [{ id: expect.any(String), values: { count } }],
-          });
-
-          await expect.poll(() => agent.toolNames()).toContain("peek.counter");
-          expect(await readCounter()).toEqual(counter(0));
-
-          await screen.getByRole("button", "Increment").click();
-          await expect(count(screen)).toHaveText("1");
-          expect(await readCounter()).toEqual(counter(1));
-
-          await screen.getByRole("button", "Unmount counter").click();
-          await expect
-            .poll(() => agent.toolNames())
-            .not.toContain("peek.counter");
-        } finally {
-          await agent.close();
-        }
-      }
-    );
-  });
-}

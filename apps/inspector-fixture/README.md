@@ -11,8 +11,8 @@ Vite plugin, the way an app's are. The tests live here rather than in
 ```
 app/         the fixture pages, their startup code and the Vite config
 ayme/pom/    the fixture app's Page Objects
-tests/            Playwright fixtures (fixtures.ts) and the specs
-tests/e2e/        the e2e port's fixtures and Page Objects
+tests/            Playwright specs and fixtures
+tests/e2e/        the e2e port's fixtures and Page Objects; its tests are tests/*.e2e.ts
 tests/e2e/tools/  the Page Object study's third arm: its tool entry and its check
 tests/goals/      the goal-driven twins of the *.e2e.ts tests
 ```
@@ -31,43 +31,32 @@ The pages:
   through its `inspector` option; the tests stop and restart it. With `?demo`,
   the option turns demo mode on.
 - `/dogfood.html`: the list app with the Inspector mounted for dogfooding: an
-  open shadow root, the Agent Connection on, and the Inspector's own Page
-  Object registered, so an agent drives the panel through Page Object Tools.
-  The Structure lens's tree and the search results are kept out of the page
-  state, since they render that state. `pnpm dev` serves it for a coding agent connected
-  through `ayme mcp`.
-
-## Two placements
-
-The specs run as two Playwright projects. `inline` mounts the Inspector in the
-fixture page. `external` runs the specs about what the Inspector shows and
-does (the list is `externalSpecs` in `playwright.config.ts`) with the
-`external` placement: each test starts an `ayme mcp` on a port of its own,
-opens the fixture page with `?external` (its session has
-`inspector: { placement: "external" }`) through the server's connect link,
-and drives the Inspector in a second window, the one `ayme_inspect` names.
-`page` is still the app's page there, so highlights and picking are checked
-across the window boundary. The specs about the panel in the page (its
-layout, host CSS, stacking, mounting and dogfooding) run inline only.
+  open shadow root and the Inspector's own Page Object registered, so an agent
+  drives the panel through Page Object Tools over WebMCP. The Structure lens's
+  tree and the search results are kept out of the page state, since they
+  render that state. `pnpm dev` serves it.
 
 ## Running
 
-Run from this directory inside the repository's Devbox shell. The tests run
-the built packages, so build first; Turbo's tasks do. `pnpm test:e2e` runs
-the Playwright suite on Chromium against the fixture pages, served on a free
-port (`AYME_E2E_PORT_INSPECTOR` overrides it), and drives the panel through
-the Inspector's page objects from `@ayme-dev/inspector/testing`. `pnpm e2e`
-runs its port to [e2e](https://e2e.com), the `*.e2e.ts` files, which serve
-the pages on a port e2e picks and drive the panel through the copies of
-those page objects in `tests/e2e/pom/`. CI runs the Playwright suite only. A
-test that calls Page Object Tools as a coding agent (`connected`) starts an
-`ayme mcp` server and opens the page through its connect link. The Browser
-Tools, which the server doesn't list, run on the page's own runtime, as the
-app runs them. A fixture page that fails to start or a runtime that never
-lists its tools fails before any test assertion, with its own message.
-WebMCP is experimental, so only the test of the Connections popover's WebMCP
-state installs a WebMCP driver, the recording one from
-`@ayme-dev/webmcp/testing`.
+Run from this directory inside the repository's Devbox shell. `pnpm test:e2e`
+tests the built packages, so build first; Turbo's `test:e2e` task does. It runs
+Playwright on Chromium against the fixture pages, served on a free port
+(`AYME_E2E_PORT_INSPECTOR` overrides it). A test that calls Page Object Tools
+as an agent (`connected`) installs the recording WebMCP driver from
+`@ayme-dev/webmcp/testing` before the page loads and calls the tools the page
+publishes, as an agent in the browser does. The Browser Tools run on the
+page's own runtime, as the app runs them. The tests drive the panel
+through the Inspector's page objects from `@ayme-dev/inspector/testing`. A
+fixture page that fails to start or a runtime that never lists its tools fails
+before any test assertion, with its own message. Only the tests that call tools
+as an agent, and the test of the Connections popover's WebMCP state, install
+that driver.
+
+`pnpm e2e` runs the [e2e](https://e2e.com) port locally, using the same fixture
+pages on a port e2e picks. Its tests drive the in-page Inspector through the
+Page Objects in [`tests/e2e/pom/`](tests/e2e/pom/) and call published tools
+through the e2e adapter of the recording WebMCP driver. CI runs the Playwright
+suite through `pnpm test:e2e`.
 
 `pnpm test:goals` runs the goal-driven tests (`tests/goals/**/*.goal.ts`,
 with `e2e.goals.config.ts`), e2e's telemetry off: their `*.e2e.ts` twins'
@@ -76,16 +65,12 @@ this machine's own login. What may differ from the twin is
 [`scripts/check-goal-mirror.mjs`](scripts/check-goal-mirror.mjs)'s to say,
 and why moving the pointer is no goal is
 [`movePointerTo`](tests/e2e/fixtures.ts)'s. They never run in CI, for the
-reason beside the `CI` guard in `e2e.goals.config.ts`. In the
-external placement, switching to the Inspector's tab is part of the goal:
-the agent does it as it sees fit. A first run records each goal into
-`.e2e/goals-cache/`, and later runs replay it without the model, except for
-a step that changes no control, such as dragging the panel's edge: e2e saves
-nothing for it, so it calls the model on every run, and a warm run needs the
-login too. The external placement's `ayme mcp` gets a port derived from the
-checkout's path, which `AYME_E2E_MCP_PORT` overrides. `pnpm lint` also runs
-the mirror check (alone: `pnpm check:goal-mirror`), and `pnpm test` runs its
-own tests.
+reason beside the `CI` guard in `e2e.goals.config.ts`. A first run records
+each goal into `.e2e/goals-cache/`, and later runs replay it without the
+model, except for a step that changes no control, such as dragging the
+panel's edge: e2e saves nothing for it, so it calls the model on every run,
+and a warm run needs the login too. `pnpm lint` also runs the mirror check
+(alone: `pnpm check:goal-mirror`), and `pnpm test` runs its own tests.
 
 The same goal files are the Page Object study's third arm, with the e2e
 suite's Page Objects as tools: `pnpm test:goals:tools`, with its model-free
@@ -99,7 +84,7 @@ and the one command per arm that measures them are in
 Known costs of keeping the goal files to their twins' shape:
 
 - A long test costs more in the agent arms: each tool's page (toolsLens)
-  runs 24 goals in one agent session, and the header's menus and switches
-  (inspector) 13.
+  runs a goal per live tool in one agent session, and the header's menus
+  and switches (inspector) 13.
 - The Model lens hover goal runs inside its twin's `expect.poll`, so on a
   slow turn the poll's time limit can cut it off.
