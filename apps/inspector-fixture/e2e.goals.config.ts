@@ -24,14 +24,6 @@ export const PANEL_RULES =
 /** The goals' agent's model, in every arm that runs these goals, so a change moves them together. */
 export const GOALS_MODEL = "sonnet";
 
-// The external placement's Inspector window is served by `ayme mcp`, and a
-// recording is keyed to the window's origin: one port for every test (they
-// run one at a time) lets them replay. Fixed, not per checkout, because the
-// recordings are committed and must replay from any checkout; above the
-// 9350-9365 range pages scan to pair (packages/mcp/testing/index.ts), so no
-// page pairs with it unasked.
-process.env.AYME_E2E_MCP_PORT ??= "9403";
-
 const [target] = base.targets;
 
 export default {

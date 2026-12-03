@@ -46,7 +46,6 @@ const RUNS = 3;
 /**
  * Each arm's own pnpm script, unchanged, and the variables it runs with. The
  * goal arms replay read-only with the agent there for what does not replay;
- * their configs pin the `ayme mcp` port their recordings were made on, and
  * their scripts name their recordings' directory (`--cache-dir`).
  */
 const ARMS = {
@@ -72,7 +71,6 @@ const PINNED = [
   "AYME_E2E_EXECUTOR",
   "AYME_E2E_CACHE",
   "AYME_E2E_DEBUG",
-  "AYME_E2E_MCP_PORT",
   "AYME_E2E_APP_PORT",
   "AYME_E2E_STALE",
   "AYME_E2E_HALF_DONE",

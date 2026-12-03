@@ -50,6 +50,11 @@ export type InteractionDetails = {
    * page's structure. */
   readonly targetRef: string | null;
   readonly targetSelector?: string;
+  /** A press of the left button the page acted on that no click followed,
+   * as when the page took the pressed element away on the press, or left.
+   * It is the recorder's, not Playwright's, and comes with no selector: its
+   * element is known by `targetRef` alone. Absent for any other. */
+  readonly pressOnly?: true;
   /** Whatever else Playwright said of it: the button, the modifiers and so on. */
   readonly [value: string]: unknown;
 };

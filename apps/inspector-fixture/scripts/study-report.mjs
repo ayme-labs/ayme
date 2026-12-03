@@ -426,7 +426,7 @@ export function render(all, latest) {
 
 The "before" of the Page Object study (the [fixture's README](../../README.md)): each arm's suite on the Inspector before the redesign. Each cell is the range over the arm's runs; each run's totals and exceptions are in \`<arm>.json\`.
 
-${current ? `The suite: ${shared} test runs that every arm has${arm2Own === undefined ? "" : `, and ${arm2Own} more of arm 2's own, ${shared + arm2Own} in arm 2`}.` : "No arm is measured yet."}
+${current ? `The suite: ${shared} test runs that every arm has${arm2Own === undefined ? "" : `, and ${arm2Own} more of arm 2's own, ${shared + arm2Own} in arm 2`}.` : "No arm is measured yet: measure each arm with the commands below."}
 ${stale.length ? `\nMeasured on other tests, so not shown until they are measured again: ${stale.map((a) => a.name).join(", ")}.\n` : ""}
 ## Measuring an arm
 
@@ -437,7 +437,7 @@ pnpm study:baseline arm3
 pnpm study:baseline render   # this page again, from the arms' files
 \`\`\`
 
-Run it from \`apps/inspector-fixture\` in the repository's Devbox shell, on your own machine, from a committed tree, one arm at a time with nothing else running. The goal arms replay the recordings committed under \`.e2e/goals-cache\` and \`.e2e/goals-tools-cache\` read-only; a step that does not replay goes to Claude Code on the machine's own login, so it must be signed in, and the \`ayme mcp\` port the arm's recordings were made on must be free ([e2e.goals.config.ts](../../e2e.goals.config.ts), [e2e.goals-tools.config.ts](../../e2e.goals-tools.config.ts)). It builds the packages the fixture serves, warms one fixture server, runs the arm's own script three times on it, and saves the arm's file only when all three runs completed on one commit with the same recordings. Each run's full e2e report stays on the machine that ran it, at \`.e2e/study/<arm>/<time>/run-<n>/report.json\`, and is not published. [The script](../../scripts/study-baseline.mjs) holds each guard's reason.
+Run it from \`apps/inspector-fixture\` in the repository's Devbox shell, on your own machine, from a committed tree, one arm at a time with nothing else running. The goal arms replay the recordings committed under \`.e2e/goals-cache\` and \`.e2e/goals-tools-cache\` read-only; a step that does not replay goes to Claude Code on the machine's own login, so it must be signed in. It builds the packages the fixture serves, warms one fixture server, runs the arm's own script three times on it, and saves the arm's file only when all three runs completed on one commit with the same recordings. Each run's full e2e report stays on the machine that ran it, at \`.e2e/study/<arm>/<time>/run-<n>/report.json\`, and is not published. [The script](../../scripts/study-baseline.mjs) holds each guard's reason.
 
 ## The tests every arm has
 

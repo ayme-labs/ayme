@@ -1,23 +1,20 @@
 import { test as base, type Browser, type WebApp } from "@e2e-dev/web";
-import { expect, type Screen } from "e2e";
-import { freePort, startAgent, type Agent } from "@ayme-dev/mcp/testing";
+import { expect, type JsonValue, type Screen } from "e2e";
 import { e2e as webmcp } from "@ayme-dev/webmcp/testing";
 
-import type { FixturePage, Placement } from "../fixtures";
+import { toolAnswer, type Agent as FixtureAgent } from "../agent";
+import type { FixturePage } from "../fixtures";
 import { AppView } from "./appView";
 import { Inspector } from "./pom/Inspector";
 import { ListPage } from "./pom/ListPage";
 import { Tab, type On } from "./tab";
 
-// The e2e (e2e.com) counterpart of `../fixtures.ts`. e2e hands a test no
-// Playwright `Page`, so what that file does through one is done in the page,
-// by init scripts and `browser.evaluate`, and the external placement's
-// Inspector window is a second tab.
+export { callAsAgent, INSPECTOR } from "../agent";
 
-export type { FixturePage, Placement };
+export type Agent = FixtureAgent<Record<string, JsonValue>>;
 
-/** The Caller mark of a run made from the panel, as Runs shows it. */
-export const INSPECTOR = { icon: "Run by you from the Inspector" } as const;
+// The e2e counterpart of ../fixtures.ts uses init scripts and browser.evaluate
+// because the runner gives tests its own browser API.
 
 /**
  * A check e2e counts, so it saves the goals' recordings: e2e saves an
@@ -39,27 +36,9 @@ export async function movePointerTo(element: On) {
 }
 
 /**
- * Brings the panel's tab to the front, as the person looks back at the panel
- * after a check read the page; a no-op where the panel is inline. Plain code
- * in every arm, never a goal: no user step asks which tab is in front. e2e
- * measures a goal's outcome from the screen the goal starts on
- * (@e2e-dev/core's `describeDelta`), so a goal that starts with a switch to
- * the panel's tab records the panel itself as its outcome, which every later
- * replay finds already showing.
- */
-export async function bringPanelToFront(inspector: Inspector) {
-  await inspector.tab.front();
-}
-
-/**
  * The start every test gets: after what the panel shows on its own after the
- * page opens, as `settledStart` of `../fixtures.ts` waits for and says why,
- * and, in the external placement, with the panel's tab in front. e2e measures a goal's
- * outcome from the screen the goal starts on (@e2e-dev/core's
- * `describeDelta`), so a first goal that switched tabs recorded the panel's
- * own chrome as its outcome, which a replay finds already showing once the
- * look lands first. In plain code, never a goal: no test is about where it
- * starts.
+ * page opens, as `settledStart` of `../fixtures.ts` waits for and says why.
+ * In plain code, never a goal: no test is about where it starts.
  */
 async function settledStart(page: Tab, inspector: Inspector) {
   await expect
@@ -76,20 +55,10 @@ async function settledStart(page: Tab, inspector: Inspector) {
     );
   };
   await expect.poll(publication).not.toBe("waiting");
-  const state = await publication();
-  if (state === "unavailable" || state === "failed")
-    await expect
-      .poll(async () =>
-        (
-          await inspector.header.connections.pill.getAttribute("aria-label")
-        )?.endsWith(`, WebMCP ${state}`)
-      )
-      .toBe(true);
-  await bringPanelToFront(inspector);
+  await expect
+    .poll(() => inspector.header.connections.pill.getAttribute("aria-label"))
+    .not.toBe("Connections: WebMCP on");
 }
-
-/** Both placements, for a spec whose tests run in each. */
-export const placements: readonly Placement[] = ["inline", "external"];
 
 /**
  * In the page: Playwright draws the Inspector's highlights in an overlay
@@ -172,171 +141,69 @@ export async function reloadFixture(
 }
 
 /**
- * Opens a fixture page and fails with its own message, before any test
- * assertion, when the page's script broke or the runtime never listed its
- * tools. With `agent`, the page is opened through that agent's connect link
- * and waits until the agent lists its tools. With `external` as well, the
- * page is opened for the external placement, and the Inspector is a second
- * tab with the window the agent's server serves. Either way the test starts
- * as `settledStart` says. With `webMCP`, the page publishes to the recording WebMCP
- * driver, standing in for the browser's.
+ * Opens the page and, for agent tests, waits for its WebMCP publication.
+ * Every test starts as `settledStart` says.
  */
 export async function openFixture(
   { app, browser, screen }: Fixtures,
   path: FixturePage,
-  {
-    agent,
-    external = false,
-    webMCP = false,
-  }: { agent?: Agent; external?: boolean; webMCP?: boolean } = {}
+  { connected = false } = {}
 ) {
   if (!prepared.has(browser)) {
-    prepared.add(browser);
     await browser.addInitScript(openHighlightOverlay);
+    prepared.add(browser);
   }
-  if (webMCP && !recording.has(browser)) {
-    recording.add(browser);
+  if (connected && !recording.has(browser)) {
     await webmcp.recordPublishedTools(browser);
+    recording.add(browser);
   }
-  if (agent) await browser.goto(await connectLink(agent, app, path, external));
-  else await app.open(path);
-  // The tab the page opened in: a test may have an Inspector tab in front.
+  await app.open(path);
   const pageTab = browser.tabs().find((tab) => tab.isActive());
   if (!pageTab) throw new Error(`No tab is active after opening ${path}.`);
   await fixtureReady(browser, path);
-  if (agent)
-    await expect.poll(() => agent.toolNames()).toContain("page_objects");
-
   const page = new Tab(screen, browser, pageTab);
-  const inspector = new Inspector(
-    agent && external
-      ? await openInspectorTab({ browser, screen }, agent)
-      : page
-  );
-  await settledStart(page, inspector);
-  return { page, inspector, listPage: new ListPage(page) };
-}
-
-/**
- * The link that pairs the fixture page with `agent`, opened for the external
- * placement or, with the Agent Connection on, for the inline one.
- */
-async function connectLink(
-  agent: Agent,
-  app: WebApp,
-  path: FixturePage,
-  external: boolean
-) {
-  const url = new URL(path, app.baseUrl);
-  url.searchParams.set(external ? "external" : "agent", "");
-  const { text, isError } = await agent.call("ayme_connect", {
-    url: url.href,
-  });
-  if (isError) throw new Error(`ayme_connect failed: ${text}`);
-  // The link is the answer's first line; a note may follow it.
-  return text.split("\n")[0]!;
-}
-
-/**
- * What a Page Object Tool's call over `agent` answers, as JSON. A call that
- * fails throws with its error text, so no check of the answer can pass on it.
- */
-export async function callOverMcp(
-  agent: Agent,
-  name: string,
-  input: Record<string, unknown> = {}
-) {
-  const { text, isError } = await agent.call(name, input);
-  if (isError) throw new Error(`${name} failed over ayme MCP: ${text}`);
-  return JSON.parse(text) as Record<string, unknown>;
-}
-
-/**
- * Opens the window `ayme_inspect` names in a tab of its own. The Inspector in
- * it is already there for a page connected to the server.
- */
-async function openInspectorTab(
-  { browser, screen }: Omit<Fixtures, "app">,
-  agent: Agent
-) {
-  const { text: url, isError } = await agent.call("ayme_inspect");
-  if (isError) throw new Error(`ayme_inspect failed: ${url}`);
-  const tab = await browser.newTab();
-  await browser.goto(url);
-  return new Tab(screen, browser, tab);
-}
-
-/**
- * e2e's `test` for one placement, with the fixture page at `path` open:
- * `inspector` drives the Inspector, `listPage` reads the page, `appView`
- * reads and runs the page's runtime. In the external placement, or with
- * `connected`, it also starts the agent's ayme MCP server, `mcpServer`, which
- * the page connects to and, in the external placement, serves the Inspector.
- * On a port of its own, outside the range pages scan, so no other test's page
- * pairs with it.
- */
-export function testIn(
-  placement: Placement,
-  path: FixturePage = "/",
-  {
-    connected = false,
-  }: {
-    /**
-     * Whether the inline placement's page is connected to an agent, which
-     * the tests then call its Page Object Tools through, as a coding agent
-     * does.
-     */
-    connected?: boolean;
-  } = {}
-) {
-  return (
-    base
-      // Not `agent`: e2e reserves that name for its own agent.
-      .extend<{
-        mcpServer: Awaited<ReturnType<typeof startAgent>> | undefined;
-      }>({
-        // A fixture with no dependencies.
-        // eslint-disable-next-line no-empty-pattern
-        mcpServer: async ({}, use) => {
-          if (placement !== "external" && !connected) return use(undefined);
-          // A fixed port when the run names one: the goal tests' recordings
-          // are keyed to the Inspector window's origin (e2e.goals.config.ts).
-          const fixed = process.env.AYME_E2E_MCP_PORT;
-          const port = fixed ?? String(await freePort());
-          const agent = await startAgent("--port", port).catch((error) => {
-            if (!fixed) throw error;
-            throw new Error(
-              `ayme mcp failed to start on port ${port}, from AYME_E2E_MCP_PORT; if the port is taken, change it.`,
-              { cause: error }
-            );
-          });
-          await use(agent);
-          await agent.close();
-        },
-      })
-      .extend<{ opened: Awaited<ReturnType<typeof openFixture>> }>({
-        opened: async ({ mcpServer, app, browser, screen }, use) => {
-          await use(
-            await openFixture({ app, browser, screen }, path, {
-              agent: mcpServer,
-              external: placement === "external",
-            })
+  const agent: Agent | undefined = connected
+    ? {
+        toolNames: () => webmcp.publishedToolNames(browser),
+        tool: (name) => webmcp.publishedToolSchema(browser, name),
+        async call(name, input) {
+          return toolAnswer(
+            await webmcp.executePublishedTool(browser, name, input)
           );
         },
-      })
-      .extend<{
-        inspector: Inspector;
-        listPage: ListPage;
-        appView: AppView;
-        page: Tab;
-      }>({
-        inspector: async ({ opened }, use) => use(opened.inspector),
-        listPage: async ({ opened }, use) => use(opened.listPage),
-        appView: async ({ opened }, use) => use(new AppView(opened.page)),
-        // The fixture page's tab, for a test that reads the page directly.
-        page: async ({ opened }, use) => use(opened.page),
-      })
-  );
+      }
+    : undefined;
+  if (agent)
+    await expect.poll(() => agent.toolNames()).toContain("page_objects");
+  const inspector = new Inspector(page);
+  await settledStart(page, inspector);
+  return { agent, page, inspector, listPage: new ListPage(page) };
+}
+
+/** Opens an in-page Inspector fixture on demand, like the Playwright fixtures. */
+export function testIn(path: FixturePage = "/", { connected = false } = {}) {
+  return base
+    .extend<{ opened: Awaited<ReturnType<typeof openFixture>> }>({
+      opened: async ({ app, browser, screen }, use) => {
+        await use(
+          await openFixture({ app, browser, screen }, path, { connected })
+        );
+      },
+    })
+    .extend<{
+      webMcp: Agent | undefined;
+      inspector: Inspector;
+      listPage: ListPage;
+      appView: AppView;
+      page: Tab;
+    }>({
+      // e2e reserves `agent` for its model-driven fixture.
+      webMcp: async ({ opened }, use) => use(opened.agent),
+      inspector: async ({ opened }, use) => use(opened.inspector),
+      listPage: async ({ opened }, use) => use(opened.listPage),
+      appView: async ({ opened }, use) => use(new AppView(opened.page)),
+      page: async ({ opened }, use) => use(opened.page),
+    });
 }
 
 /**

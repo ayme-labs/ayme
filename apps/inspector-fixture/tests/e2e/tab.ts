@@ -2,10 +2,8 @@ import type { Browser, BrowserTab } from "@e2e-dev/web";
 import type { Locator, Screen } from "e2e";
 
 /**
- * One tab a test drives: the fixture page's, or, in the external placement,
- * the Inspector window's. e2e's `screen` and every locator act on whichever
- * tab is active, so a Page Object brings its own tab to the front before it
- * acts or reads. In the inline placement both are the same tab.
+ * The fixture page's tab. e2e's `screen` and locators use the active tab,
+ * so the Page Objects bring this tab to the front before acting or reading.
  */
 export class Tab {
   constructor(

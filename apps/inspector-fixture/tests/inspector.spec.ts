@@ -1,10 +1,9 @@
 import type { Page } from "@playwright/test";
 import { recordPublishedTools } from "@ayme-dev/webmcp/testing";
-import { AGENT_CLIENT_NAME } from "@ayme-dev/mcp/testing";
 import type { Inspector } from "@ayme-dev/inspector/testing";
 
 import { AppView } from "./appView";
-import { callOverMcp, expect, openFixture, outline, test } from "./fixtures";
+import { callAsAgent, expect, openFixture, outline, test } from "./fixtures";
 
 test("the layout and its sizes survive a reload", async ({
   page,
@@ -135,26 +134,9 @@ test.describe("connected to an agent", () => {
       toast.textContent = "Saved";
       document.body.append(toast);
     });
-    const result = await callOverMcp(agent!, "ListPage.countItems");
+    const result = await callAsAgent(agent!, "ListPage.countItems");
 
     expect(result).not.toHaveProperty("changes");
-  });
-
-  test("the Connections pill names the agent, then says Reconnecting once its server stops, then Not connected", async ({
-    agent,
-    inspector,
-  }) => {
-    // Its own budget: "Not connected" waits out the client's reconnect
-    // window (RECONNECTING_MS in packages/mcp/src/client/index.ts).
-    test.setTimeout(60_000);
-    const { pill } = inspector.header.connections;
-    await expect(pill).toHaveText(AGENT_CLIENT_NAME);
-
-    const stopped = agent!.close();
-    await expect(pill).toHaveText("Reconnecting");
-    await stopped;
-
-    await expect(pill).toHaveText("Not connected", { timeout: 30_000 });
   });
 });
 
@@ -178,7 +160,7 @@ test("the header's menus and switches work by mouse inside the closed shadow roo
   await expect(inspector.panel).toBeVisible();
 });
 
-test("with the tools published and no Agent Connection, the header says no agent and WebMCP is published", async ({
+test("with the tools published, the header says WebMCP is published", async ({
   page,
   context,
 }) => {
@@ -187,9 +169,11 @@ test("with the tools published and no Agent Connection, the header says no agent
   const { inspector } = await openFixture(page, "/");
   const { connections } = inspector.header;
 
-  await expect(connections.pill).toHaveText("No agent");
+  await expect(connections.pill).toHaveAttribute(
+    "aria-label",
+    "Connections: WebMCP published"
+  );
   await connections.open();
-  await expect(connections.agent.state).toHaveText("Off");
   await expect(connections.webMCP.state).toHaveText("Published");
 });
 

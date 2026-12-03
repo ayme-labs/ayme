@@ -1,6 +1,6 @@
 {
   "name": "@ayme-dev/svelte",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "description": "Starting ayme in a Svelte app and Page Objects in components.",
   "keywords": [
     "ai-agent",
@@ -65,7 +65,7 @@
     "@vitest/browser-playwright": "^5.1.0",
     "@vitest/coverage-v8": "^5.1.0",
     "eslint": "^10.9.1",
-    "playwright": "^1.64.0",
+    "playwright": "^1.65.0",
     "svelte": "^5.57.1",
     "tsdown": "^0.22.14",
     "typescript": "^6.0.3",

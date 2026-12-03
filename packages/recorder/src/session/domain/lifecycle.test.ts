@@ -11,8 +11,10 @@ import {
 import {
   awaitsAnswer,
   initialState,
+  HELD_READ_LIMIT_MS,
   offered,
   openAddress,
+  READ_LIMIT_MS,
   shown,
   step,
   STORAGE_SAVE_LIMIT_MS,
@@ -20,12 +22,15 @@ import {
   WRAP_UP_LIMIT_MS,
   type Happening,
   type LifecycleState,
+  type ArrivalId,
   type HeldInput,
   type HighlightTarget,
   type InputId,
   type ToDo,
 } from "./lifecycle";
 import {
+  arrivalId,
+  clickDocumentId,
   entryId,
   inputId,
   pageId,
@@ -52,6 +57,8 @@ const snapshot3 = snapshotId("snapshot_3");
 const snapshot4 = snapshotId("snapshot_4");
 const snapshot5 = snapshotId("snapshot_5");
 const snapshot6 = snapshotId("snapshot_6");
+const snapshot7 = snapshotId("snapshot_7");
+const snapshot8 = snapshotId("snapshot_8");
 const snapshot9 = snapshotId("snapshot_9");
 
 // The lifecycle as a table: things that happened, in order, must give this
@@ -112,9 +119,53 @@ const reply = (result: "applied" | "ignored"): ToDo => ({
   kind: "reply",
   result,
 });
-const takeSnapshot = (id: SnapshotId): ToDo => ({
+/** A read a held click or key waits on: it is given a short time, so that
+ * the input reaches the page soon. */
+const takeSnapshot = (
+  id: SnapshotId,
+  within: number = HELD_READ_LIMIT_MS
+): ToDo => ({
   kind: "browser",
   ask: { kind: "takeSnapshot", snapshot: id, page: page1 },
+  within,
+});
+/** A read no held input waits on, as the one after a click: it is given a
+ * longer time, as the next click's fallback. */
+const readAfter = (id: SnapshotId): ToDo => takeSnapshot(id, READ_LIMIT_MS);
+/** A read under way that a held input waits on from now on. */
+const hurry = (id: SnapshotId): ToDo => ({
+  kind: "limitAnswer",
+  ask: { kind: "takeSnapshot", snapshot: id, page: page1 },
+  within: HELD_READ_LIMIT_MS,
+});
+/** The give-up leaves out a click or a key press it cannot write. */
+const gaveUpOnInput: ToDo = {
+  kind: "warn",
+  warning: {
+    kind: "notRecorded",
+    message:
+      "A click or a key press is not recorded: the recorder stopped waiting for it when the recording ended.",
+  },
+};
+/** An Interaction whose "before" is its page's last read, as its own read
+ * could not be had: taken before its press, it shows no focus the press
+ * moved. */
+const fromLastRead = (written: ToDo): ToDo => {
+  if (written.kind !== "timeline" || written.add.kind !== "interaction")
+    throw new Error("Not an Interaction.");
+  return {
+    ...written,
+    add: {
+      ...written.add,
+      interaction: { ...written.add.interaction, startsBeforeItsPress: true },
+    },
+  };
+};
+/** A read that could not be taken, as the timeline is told of it: where a
+ * click starts that had no read of its page to start from. */
+const lostRead = (id: SnapshotId, address = url): ToDo => ({
+  kind: "timeline",
+  add: { kind: "unread", snapshot: { id, page: page1, url: address } },
 });
 const keep = (id: SnapshotId): ToDo => ({
   kind: "timeline",
@@ -231,6 +282,13 @@ const visitAt = (
 const letThrough = (upTo: InputId | null): ToDo => ({
   kind: "browser",
   ask: { kind: "letInputsThrough", page: page1, upTo },
+});
+
+/** The wait for a page to settle as it arrives at a document, before it
+ * is read (#1529): the `n`th of the page. */
+const arrivalWait = (page: PageId, n: number): ToDo => ({
+  kind: "browser",
+  ask: { kind: "waitForSettled", page, input: arrivalId(`arrival_${n}`) },
 });
 
 /** One click from held to settled, with nothing else going on. */
@@ -389,7 +447,7 @@ describe("the lifecycle", () => {
     {
       name: "once the pages hold inputs back, Record is answered",
       happened: [opened, record, traceStarted, reporting, holding],
-      todo: [[recordApplied]],
+      todo: [[recordApplied, arrivalWait(page1, 1)]],
       state: { phase: "recording" },
     },
     {
@@ -439,7 +497,7 @@ describe("the lifecycle", () => {
         [reply("ignored")],
         [reportInteractions],
         [holdInputs],
-        [recordApplied],
+        [recordApplied, arrivalWait(page1, 1)],
       ],
       state: { phase: "recording" },
     },
@@ -490,7 +548,7 @@ describe("the lifecycle", () => {
         [takeSnapshot(snapshot1)],
         [keep(snapshot1), passOn(input1)],
         [waitForSettled(input1)],
-        [takeSnapshot(snapshot2)],
+        [readAfter(snapshot2)],
         [keep(snapshot2), letThrough(input1)],
       ],
       state: { phase: "recording" },
@@ -515,7 +573,7 @@ describe("the lifecycle", () => {
       ],
       todo: [
         [],
-        [takeSnapshot(snapshot2)],
+        [readAfter(snapshot2)],
         [
           keep(snapshot2),
           interaction(snapshot1, snapshot2, 33),
@@ -587,7 +645,7 @@ describe("the lifecycle", () => {
       state: { phase: "recording" },
     },
     {
-      name: "a click held while the earlier click's 'after' is being taken gets a 'before' of its own",
+      name: "a click held while the earlier click's 'after' is being taken gets a 'before' of its own, and that 'after' the time of a read a held click waits on",
       happened: [
         opened,
         ...started,
@@ -600,8 +658,8 @@ describe("the lifecycle", () => {
         taken(snapshot3),
       ],
       todo: [
-        [takeSnapshot(snapshot2)],
-        [],
+        [readAfter(snapshot2)],
+        [hurry(snapshot2)],
         [keep(snapshot2), takeSnapshot(snapshot3)],
         [keep(snapshot3), passOn(input2)],
       ],
@@ -711,7 +769,7 @@ describe("the lifecycle", () => {
       ],
       todo: [
         [...wrapUp, reply("applied")],
-        [takeSnapshot(snapshot3)],
+        [readAfter(snapshot3)],
         [keep(snapshot3), stopTrace],
       ],
       state: { phase: "saving" },
@@ -736,9 +794,9 @@ describe("the lifecycle", () => {
         [startTimeLimit, reply("applied")],
         [keep(snapshot1), passOn(input1)],
         [waitForSettled(input1)],
-        [takeSnapshot(snapshot2)],
+        [readAfter(snapshot2)],
         [keep(snapshot2), holdNoMore],
-        [takeSnapshot(snapshot3)],
+        [readAfter(snapshot3)],
         [interaction(snapshot1, snapshot2)],
         [keep(snapshot3), stopTrace],
       ],
@@ -786,11 +844,11 @@ describe("the lifecycle", () => {
         [takeSnapshot(snapshot2)],
         [keep(snapshot2), passOn(input2)],
         [waitForSettled(input2)],
-        [takeSnapshot(snapshot3)],
+        [readAfter(snapshot3)],
         [keep(snapshot3), holdNoMore],
         [interaction(snapshot1, snapshot2)],
         [interaction(snapshot2, snapshot3)],
-        [takeSnapshot(snapshot4)],
+        [readAfter(snapshot4)],
       ],
       state: { phase: "wrappingUp" },
     },
@@ -818,11 +876,11 @@ describe("the lifecycle", () => {
         [],
         [keep(snapshot2), passOn(input2)],
         [waitForSettled(input2)],
-        [takeSnapshot(snapshot3)],
+        [readAfter(snapshot3)],
         [keep(snapshot3), holdNoMore],
         [interaction(snapshot1, snapshot2)],
         [interaction(snapshot2, snapshot3)],
-        [takeSnapshot(snapshot4)],
+        [readAfter(snapshot4)],
         [keep(snapshot4), stopTrace],
       ],
       state: { phase: "saving" },
@@ -839,7 +897,7 @@ describe("the lifecycle", () => {
         reported,
       ],
       todo: [
-        [takeSnapshot(snapshot3)],
+        [readAfter(snapshot3)],
         [keep(snapshot3)],
         [interaction(snapshot1, snapshot2), stopTrace],
       ],
@@ -856,7 +914,7 @@ describe("the lifecycle", () => {
         taken(snapshot3),
         { kind: "timeLimitPassed" },
       ],
-      todo: [[keep(snapshot3)], [stopTrace]],
+      todo: [[keep(snapshot3)], [gaveUpOnInput, stopTrace]],
       state: { phase: "saving" },
     },
     {
@@ -992,7 +1050,7 @@ describe("the lifecycle", () => {
     {
       name: "once the trace is started, the wrap-up that waited takes its last snapshots",
       happened: [opened, record, finish, gateOff, traceStarted],
-      todo: [[takeSnapshot(snapshot1)]],
+      todo: [[readAfter(snapshot1)]],
       state: { phase: "wrappingUp" },
     },
     {
@@ -1155,7 +1213,7 @@ describe("the lifecycle", () => {
     {
       name: "an outside end while recording wraps up and saves, as Finish does",
       happened: [opened, ...started, outsideEnd, gateOff, taken(snapshot1)],
-      todo: [wrapUp, [takeSnapshot(snapshot1)], [keep(snapshot1), stopTrace]],
+      todo: [wrapUp, [readAfter(snapshot1)], [keep(snapshot1), stopTrace]],
       state: { phase: "saving" },
     },
     {
@@ -1193,7 +1251,9 @@ describe("the lifecycle", () => {
     {
       name: "a page that goes to another address while recording starts a Visit there",
       happened: [opened, ...started, navigated("http://shop.test/cart")],
-      todo: [[visitAt("http://shop.test/cart", "navigate")]],
+      todo: [
+        [visitAt("http://shop.test/cart", "navigate"), arrivalWait(page1, 2)],
+      ],
       state: { phase: "recording" },
     },
     {
@@ -1207,7 +1267,12 @@ describe("the lifecycle", () => {
           url: "http://shop.test/help",
         },
       ],
-      todo: [[visitAt("http://shop.test/help", "openPage", page2)]],
+      todo: [
+        [
+          visitAt("http://shop.test/help", "openPage", page2),
+          arrivalWait(page2, 1),
+        ],
+      ],
       state: { phase: "recording" },
     },
     {
@@ -1221,8 +1286,14 @@ describe("the lifecycle", () => {
       ],
       todo: [
         [],
-        [visitAt("http://shop.test/help", "openPage", page2)],
-        [visitAt("http://shop.test/faq", "navigate", page2)],
+        [
+          visitAt("http://shop.test/help", "openPage", page2),
+          arrivalWait(page2, 1),
+        ],
+        [
+          visitAt("http://shop.test/faq", "navigate", page2),
+          arrivalWait(page2, 2),
+        ],
       ],
       state: { phase: "recording" },
     },
@@ -1247,7 +1318,7 @@ describe("the lifecycle", () => {
       ],
       todo: [
         [keep(snapshot1), passOn(input1)],
-        [visitAt("http://shop.test/cart", "navigate")],
+        [visitAt("http://shop.test/cart", "navigate"), arrivalWait(page1, 2)],
         [takeSnapshot(snapshot2)],
         [],
       ],
@@ -1267,7 +1338,7 @@ describe("the lifecycle", () => {
       ],
       todo: [
         [holdNoMore],
-        [takeSnapshot(snapshot2)],
+        [readAfter(snapshot2)],
         [keep(snapshot2), stopTrace],
       ],
       state: { phase: "saving" },
@@ -1369,7 +1440,7 @@ describe("the lifecycle", () => {
     {
       name: "once nothing is held back and the last snapshot is in, a wrap-up after Stop has Playwright's recorder switched off",
       happened: [opened, ...started, stop, gateOff, taken(snapshot1)],
-      todo: [[takeSnapshot(snapshot1)], [keep(snapshot1), stopReporting]],
+      todo: [[readAfter(snapshot1)], [keep(snapshot1), stopReporting]],
       state: { phase: "wrappingUp" },
     },
     {
@@ -1417,8 +1488,8 @@ describe("the lifecycle", () => {
         [],
         [keep(snapshot1), passOn(input1)],
         [waitForSettled(input1)],
-        [takeSnapshot(snapshot2)],
-        [keep(snapshot2), takeSnapshot(snapshot3)],
+        [readAfter(snapshot2)],
+        [keep(snapshot2), readAfter(snapshot3)],
         [interaction(snapshot1, snapshot2)],
         [keep(snapshot3), stopReporting],
         [],
@@ -1437,7 +1508,7 @@ describe("the lifecycle", () => {
         reported,
       ],
       todo: [
-        [takeSnapshot(snapshot3)],
+        [readAfter(snapshot3)],
         [keep(snapshot3)],
         [interaction(snapshot1, snapshot2), stopReporting],
       ],
@@ -1454,7 +1525,7 @@ describe("the lifecycle", () => {
         taken(snapshot3),
         { kind: "timeLimitPassed" },
       ],
-      todo: [[keep(snapshot3)], [stopReporting]],
+      todo: [[keep(snapshot3)], [gaveUpOnInput, stopReporting]],
       state: { phase: "paused" },
     },
     {
@@ -1467,7 +1538,16 @@ describe("the lifecycle", () => {
         stop,
         { kind: "timeLimitPassed" },
       ],
-      todo: [[holdNoMore, passOn(input1), passOn(input2), stopReporting]],
+      todo: [
+        [
+          gaveUpOnInput,
+          gaveUpOnInput,
+          holdNoMore,
+          passOn(input1),
+          passOn(input2),
+          stopReporting,
+        ],
+      ],
       state: { phase: "paused" },
     },
     {
@@ -1479,7 +1559,7 @@ describe("the lifecycle", () => {
         finish,
         { kind: "timeLimitPassed" },
       ],
-      todo: [[holdNoMore, passOn(input1), stopTrace]],
+      todo: [[gaveUpOnInput, holdNoMore, passOn(input1), stopTrace]],
       state: { phase: "saving" },
     },
     {
@@ -1546,7 +1626,7 @@ describe("the lifecycle", () => {
     {
       name: "Continue is answered once the pages hold inputs back again, and the page is read as it stands then",
       happened: [...stopped, resume, reporting, holding],
-      todo: [[holdInputs], [recordApplied, takeSnapshot(snapshot2)]],
+      todo: [[holdInputs], [recordApplied, readAfter(snapshot2)]],
       state: { phase: "recording" },
     },
     {
@@ -1594,7 +1674,7 @@ describe("the lifecycle", () => {
       ],
       todo: [
         [...wrapUp, reply("applied")],
-        [takeSnapshot(snapshot3)],
+        [readAfter(snapshot3)],
         [keep(snapshot3), stopReporting],
         [discardTrace],
         [{ kind: "clear" }],
@@ -1634,13 +1714,13 @@ describe("the lifecycle", () => {
         reported,
       ],
       todo: [
-        [stopReporting, discardTrace],
+        [gaveUpOnInput, stopReporting, discardTrace],
         [],
         [{ kind: "clear" }],
         [startVisit, startTrace, { kind: "deferReply" }],
         [reportInteractions],
         [holdInputs],
-        [recordApplied],
+        [recordApplied, arrivalWait(page1, 1)],
         [],
       ],
       state: { phase: "recording" },
@@ -1652,7 +1732,7 @@ describe("the lifecycle", () => {
       state: { phase: "notRecording" },
     },
     {
-      name: "after Clear, Record starts a recording of its own: a new Visit, and the first snapshot",
+      name: "after Clear, Record starts a recording of its own: a new Visit, and a first snapshot named anew, as no read asked before is answered for it",
       happened: [
         ...stopped,
         clear,
@@ -1664,8 +1744,8 @@ describe("the lifecycle", () => {
         [startVisit, startTrace, { kind: "deferReply" }],
         [reportInteractions],
         [holdInputs],
-        [recordApplied],
-        [takeSnapshot(snapshot1)],
+        [recordApplied, arrivalWait(page1, 1)],
+        [takeSnapshot(snapshot2)],
       ],
       state: { phase: "recording" },
     },
@@ -1705,7 +1785,7 @@ describe("the lifecycle", () => {
         gateOff,
         taken(snapshot1),
       ],
-      todo: [[], [takeSnapshot(snapshot1)], [keep(snapshot1), stopTrace]],
+      todo: [[], [readAfter(snapshot1)], [keep(snapshot1), stopTrace]],
       state: { phase: "saving" },
     },
     {
@@ -1735,7 +1815,7 @@ describe("the lifecycle", () => {
       ],
       todo: [
         [],
-        [takeSnapshot(snapshot1)],
+        [readAfter(snapshot1)],
         [keep(snapshot1), discardTrace],
         [{ kind: "clear" }, { kind: "end", outcome: { kind: "empty" } }],
       ],
@@ -1824,7 +1904,7 @@ describe("the lifecycle", () => {
     {
       name: "pages that cannot confirm that they hold nothing back count as having confirmed: the wrap-up goes on",
       happened: [opened, ...started, stop, failed(wrapUp[0]!)],
-      todo: [[takeSnapshot(snapshot1)]],
+      todo: [[readAfter(snapshot1)]],
       state: { phase: "wrappingUp" },
     },
     {
@@ -1841,8 +1921,9 @@ describe("the lifecycle", () => {
       todo: [[], []],
       state: { phase: "paused" },
     },
+    // Issue #1525, its third page shape: a page whose read never answers.
     {
-      name: "a click whose 'before' cannot be taken is passed on all the same, and is not recorded (rules 1 and 2)",
+      name: "a click whose 'before' cannot be taken, on a page never read, is passed on and starts at a read the timeline is told was lost (rules 1 and 2)",
       happened: [
         opened,
         ...started,
@@ -1850,20 +1931,89 @@ describe("the lifecycle", () => {
         failed(takeSnapshot(snapshot1)),
         passedOn(input1),
         settled(input1),
-        taken(snapshot2),
+        taken(snapshot3),
         reported,
       ],
       todo: [
-        [passOn(input1)],
+        [lostRead(snapshot2), passOn(input1)],
         [waitForSettled(input1)],
-        [takeSnapshot(snapshot2)],
-        [keep(snapshot2), letThrough(input1)],
-        [],
+        [readAfter(snapshot3)],
+        [keep(snapshot3), letThrough(input1)],
+        [interaction(snapshot2, snapshot3)],
       ],
       state: { phase: "recording" },
     },
     {
-      name: "the report of a click that could not be recorded is not taken for the next click's (rule 13)",
+      name: "a click whose 'before' cannot be taken starts from its page's last read, with nothing lost (rules 1 and 2)",
+      happened: [
+        opened,
+        ...started,
+        ...oneClick,
+        reported,
+        clickHeld(input2),
+        failed(takeSnapshot(snapshot3)),
+        passedOn(input2, 22),
+        settled(input2),
+        taken(snapshot4),
+        reported,
+      ],
+      todo: [
+        [passOn(input2)],
+        [waitForSettled(input2)],
+        [readAfter(snapshot4)],
+        [keep(snapshot4), letThrough(input2)],
+        [fromLastRead(interaction(snapshot2, snapshot4, 22))],
+      ],
+      state: { phase: "recording" },
+    },
+    {
+      name: "a page's last read is no start for a click once the page is at another document: the click starts at a lost read",
+      happened: [
+        opened,
+        ...started,
+        ...oneClick,
+        reported,
+        navigated("http://shop.test/cart"),
+        clickHeld(input2),
+        failed(takeSnapshot(snapshot3)),
+        passedOn(input2),
+      ],
+      todo: [
+        [lostRead(snapshot4, "http://shop.test/cart"), passOn(input2)],
+        [waitForSettled(input2)],
+      ],
+      state: { phase: "recording" },
+    },
+    {
+      name: "a click held while the read after the click before it is under way gives that read the time of a read a held click waits on, once",
+      happened: [
+        opened,
+        ...started,
+        clickHeld(input1),
+        taken(snapshot1),
+        passedOn(input1),
+        settled(input1),
+        clickHeld(input2),
+        clickHeld(input3),
+      ],
+      todo: [[readAfter(snapshot2)], [hurry(snapshot2)], []],
+      state: { phase: "recording" },
+    },
+    {
+      name: "a click held while the page settles after the one before shares one read with it, a read a held click waits on",
+      happened: [
+        opened,
+        ...started,
+        clickHeld(input1),
+        taken(snapshot1),
+        passedOn(input1),
+        clickHeld(input2),
+      ],
+      todo: [[takeSnapshot(snapshot2)]],
+      state: { phase: "recording" },
+    },
+    {
+      name: "a click whose 'before' could not be taken keeps its own report, and the next click the next (rule 13)",
       happened: [
         opened,
         ...started,
@@ -1871,18 +2021,21 @@ describe("the lifecycle", () => {
         failed(takeSnapshot(snapshot1)),
         passedOn(input1),
         clickHeld(input2),
-        taken(snapshot2),
+        taken(snapshot3),
         passedOn(input2, 22),
         settled(input2),
-        taken(snapshot3),
+        taken(snapshot4),
         reported,
         reported,
       ],
-      todo: [[], [interaction(snapshot2, snapshot3, 22)]],
+      todo: [
+        [interaction(snapshot2, snapshot3)],
+        [interaction(snapshot3, snapshot4, 22)],
+      ],
       state: { phase: "recording" },
     },
     {
-      name: "a click whose 'after' cannot be taken keeps its 'before' only",
+      name: "a click whose 'after' cannot be taken ends at a read the timeline is told was lost, which is the page's latest",
       happened: [
         opened,
         ...started,
@@ -1893,7 +2046,13 @@ describe("the lifecycle", () => {
         reported,
         failed(takeSnapshot(snapshot2)),
       ],
-      todo: [[interaction(snapshot1, null), letThrough(input1)]],
+      todo: [
+        [
+          lostRead(snapshot3),
+          interaction(snapshot1, snapshot3),
+          letThrough(input1),
+        ],
+      ],
       state: { phase: "recording" },
     },
     {
@@ -1932,7 +2091,7 @@ describe("the lifecycle", () => {
         passedOn(input1),
         failed(waitForSettled(input1)),
       ],
-      todo: [[takeSnapshot(snapshot2)]],
+      todo: [[readAfter(snapshot2)]],
       state: { phase: "recording" },
     },
     {
@@ -2545,6 +2704,47 @@ describe("the lifecycle, for every kind of input", () => {
     taken(snapshot3),
   ];
 
+  it("sends the covered click count when Playwright reports only the last two clicks of a triple click together", () => {
+    const report = {
+      ...clickOf(3),
+      heldClick: { document: clickDocumentId("doc"), seq: 3, count: 3 },
+    };
+    const state = [
+      opened,
+      ...started,
+      held(input1, { kind: "click", count: 1 }),
+      held(input2, { kind: "click", count: 2 }),
+      held(input3, { kind: "click", count: 3 }),
+      taken(snapshot1),
+      passedOn(input1, 21),
+      taken(snapshot2),
+      reportedAs(clickOf(1)),
+      passedOn(input2, 22),
+      taken(snapshot3),
+      passedOn(input3, 23),
+      settled(input3),
+      taken(snapshot4),
+    ].reduce<LifecycleState>(
+      (state, event) => step(state, event).state,
+      initialState
+    );
+
+    expect(step(state, reportedAs(report)).todo).toContainEqual({
+      kind: "timeline",
+      add: {
+        kind: "interaction",
+        interaction: {
+          page: page1,
+          report,
+          coveredClicks: 1,
+          before: snapshot2,
+          after: snapshot4,
+          at: 22,
+        },
+      },
+    });
+  });
+
   it.each<{
     name: string;
     happened: Happening[];
@@ -2606,7 +2806,7 @@ describe("the lifecycle, for every kind of input", () => {
         [takeSnapshot(snapshot1)],
         [keep(snapshot1), passOn(input1)],
         [waitForSettled(input1)],
-        [takeSnapshot(snapshot2)],
+        [readAfter(snapshot2)],
         [keep(snapshot2), letThrough(input1)],
         [written(enter, snapshot1, snapshot2)],
       ],
@@ -2635,7 +2835,7 @@ describe("the lifecycle, for every kind of input", () => {
         [takeSnapshot(snapshot2)],
         [keep(snapshot2), passOn(input2)],
         [waitForSettled(input2)],
-        [takeSnapshot(snapshot3)],
+        [readAfter(snapshot3)],
         [keep(snapshot3), letThrough(input2)],
         [interaction(snapshot1, snapshot2, 21)],
         [written(enter, snapshot2, snapshot3, 22)],
@@ -2730,7 +2930,7 @@ describe("the lifecycle, for every kind of input", () => {
         [takeSnapshot(snapshot1)],
         [keep(snapshot1), passOn(input1)],
         [waitForSettled(input1)],
-        [takeSnapshot(snapshot2)],
+        [readAfter(snapshot2)],
         [keep(snapshot2), letThrough(input1)],
       ],
       state: { phase: "recording" },
@@ -2751,7 +2951,7 @@ describe("the lifecycle, for every kind of input", () => {
       ],
       todo: [
         [waitForSettled(reported1)],
-        [takeSnapshot(snapshot3)],
+        [readAfter(snapshot3)],
         [keep(snapshot3)],
         [takeSnapshot(snapshot4), fromReport(fill("m"), snapshot2, snapshot3)],
       ],
@@ -2773,7 +2973,7 @@ describe("the lifecycle, for every kind of input", () => {
       ],
       todo: [
         [...wrapUp, reply("applied")],
-        [takeSnapshot(snapshot4)],
+        [readAfter(snapshot4)],
         [
           keep(snapshot4),
           fromReport(fill("m"), snapshot2, snapshot3),
@@ -2799,7 +2999,7 @@ describe("the lifecycle, for every kind of input", () => {
       ],
       todo: [
         [...wrapUp, reply("applied")],
-        [takeSnapshot(snapshot4)],
+        [readAfter(snapshot4)],
         [
           keep(snapshot4),
           fromReport(fill("milk"), snapshot2, snapshot3),
@@ -2827,10 +3027,10 @@ describe("the lifecycle, for every kind of input", () => {
       ],
       todo: [
         [waitForSettled(reported1)],
-        [takeSnapshot(snapshot4)],
+        [readAfter(snapshot4)],
         [keep(snapshot4)],
         [...wrapUp, reply("applied")],
-        [takeSnapshot(snapshot5)],
+        [readAfter(snapshot5)],
         [
           keep(snapshot5),
           fromReport(fill("milk"), snapshot2, snapshot4),
@@ -2843,7 +3043,7 @@ describe("the lifecycle, for every kind of input", () => {
       name: "a reported select with no snapshot of its page yet gets one to start from",
       happened: [opened, ...started, reportedAs(choose), taken(snapshot1)],
       todo: [
-        [takeSnapshot(snapshot1)],
+        [readAfter(snapshot1)],
         [keep(snapshot1), waitForSettled(reported1), letThrough(null)],
       ],
       state: { phase: "recording" },
@@ -2898,7 +3098,7 @@ describe("the lifecycle, for every kind of input", () => {
           fromReport(fill("m"), snapshot1, snapshot2),
         ],
         [waitForSettled(input2)],
-        [takeSnapshot(snapshot3)],
+        [readAfter(snapshot3)],
         [keep(snapshot3), letThrough(input2)],
         [written(enter, snapshot2, snapshot3, 22)],
       ],
@@ -2923,12 +3123,12 @@ describe("the lifecycle, for every kind of input", () => {
       ],
       todo: [
         [],
-        [takeSnapshot(snapshot2)],
+        [readAfter(snapshot2)],
         [keep(snapshot2), waitForSettled(reported1), letThrough(input1)],
-        [takeSnapshot(snapshot3)],
+        [readAfter(snapshot3)],
         [keep(snapshot3)],
         [...wrapUp, reply("applied")],
-        [takeSnapshot(snapshot4)],
+        [readAfter(snapshot4)],
         [keep(snapshot4), fromReport(choose, snapshot2, snapshot3), stopTrace],
       ],
       state: { phase: "saving" },
@@ -3131,7 +3331,7 @@ describe("the lifecycle, for a page that is blank at Record", () => {
     expect(state).toEqual({ phase: "notRecording" });
   });
 
-  // As `codegen <url> --start-recording` opens it: blank at Record, and at
+  // As `ayme capture <url> --start-recording` opens it: blank at Record, and at
   // its address only once Record holds inputs back.
   const readBlank = (id: SnapshotId): Happening => ({
     kind: "snapshotTaken",
@@ -3486,7 +3686,7 @@ describe("the lifecycle, for a click made while the recorder wraps up", () => {
 
     expect(writes(ran).slice(-4)).toEqual([
       [waitForSettled(reported1)],
-      [takeSnapshot(snapshot2)],
+      [readAfter(snapshot2)],
       [keep(snapshot2)],
       // Written once Playwright's recorder is off: until then Playwright
       // may still revise what it reported.
@@ -3719,7 +3919,7 @@ describe("the lifecycle, for Assert visibility", () => {
     {
       name: "an assertion takes one snapshot of the page as it stands",
       happened: [...pickingOn, assertionReported],
-      todo: [takeSnapshot(snapshot1)],
+      todo: [readAfter(snapshot1)],
       state: { phase: "recording", picking: true },
     },
     {
@@ -3761,7 +3961,7 @@ describe("the lifecycle, for Assert visibility", () => {
       taken(snapshot2),
     ]);
 
-    expect(todo.at(-2)).toEqual([takeSnapshot(snapshot2)]);
+    expect(todo.at(-2)).toEqual([readAfter(snapshot2)]);
     expect(todo.at(-1)).toEqual([
       keep(snapshot2),
       interaction(snapshot1, snapshot2),
@@ -3852,6 +4052,29 @@ describe("the lifecycle, for Assert visibility", () => {
       },
       { type: "fill", before: snapshot2, after: null },
     ]);
+  });
+
+  it("keeps an assertion placed at the page's latest read there when the wrap-up gives up on its own read: it carries no changes (rule 7)", () => {
+    const { todo } = run([
+      ...recording,
+      clickHeld(input1),
+      taken(snapshot1),
+      passedOn(input1),
+      settled(input1),
+      taken(snapshot2),
+      reported,
+      ...pickedThenTyped,
+      finish,
+      { kind: "timeLimitPassed" },
+    ]);
+
+    expect(told(todo)).toContainEqual(
+      expect.objectContaining({
+        type: "assertVisible",
+        before: snapshot2,
+        after: snapshot2,
+      })
+    );
   });
 
   it("places no assertion at the page's earlier read when typing is reported while a click ahead of it still waits for that read: the click ends there, and the assertion and the typing start there", () => {
@@ -4277,6 +4500,7 @@ describe("the lifecycle, for the highlight", () => {
     ]);
     expect(asks(holding, [opened, record, traceStarted, reporting])).toEqual([
       recordApplied,
+      arrivalWait(page1, 1),
     ]);
   });
 
@@ -4431,17 +4655,17 @@ describe("the lifecycle, for what the review against the spec found", () => {
       ],
       todo: [
         [waitForSettled(reported1)],
-        [takeSnapshot(snapshot3)],
+        [readAfter(snapshot3)],
         [
           keep(snapshot3),
           waitForSettled(reported2),
           fromReport(choose("milk"), snapshot2, snapshot3),
         ],
         [],
-        [takeSnapshot(snapshot4)],
+        [readAfter(snapshot4)],
         [keep(snapshot4)],
         [...wrapUp, reply("applied")],
-        [takeSnapshot(snapshot5)],
+        [readAfter(snapshot5)],
         [
           keep(snapshot5),
           fromReport(choose("eggs"), snapshot3, snapshot4),
@@ -4468,7 +4692,7 @@ describe("the lifecycle, for what the review against the spec found", () => {
         taken(snapshot3),
       ],
       todo: [
-        [takeSnapshot(snapshot3)],
+        [readAfter(snapshot3)],
         [],
         [],
         [
@@ -4498,7 +4722,7 @@ describe("the lifecycle, for what the review against the spec found", () => {
         taken(snapshot5),
       ],
       todo: [
-        [takeSnapshot(snapshot3)],
+        [readAfter(snapshot3)],
         // The choice starts at the read before it; its wait for a Settled
         // Page comes once nothing ahead of it is under way.
         [],
@@ -4521,10 +4745,10 @@ describe("the lifecycle, for what the review against the spec found", () => {
             },
           },
         ],
-        [takeSnapshot(snapshot4)],
+        [readAfter(snapshot4)],
         [keep(snapshot4)],
         [...wrapUp, reply("applied")],
-        [takeSnapshot(snapshot5)],
+        [readAfter(snapshot5)],
         [
           keep(snapshot5),
           fromReport(choose("eggs"), snapshot2, snapshot4),
@@ -4557,8 +4781,8 @@ describe("the lifecycle, for what the review against the spec found", () => {
         [...wrapUp, reply("applied")],
         [waitForSettled(reported1)],
         [],
-        [takeSnapshot(snapshot4)],
-        [keep(snapshot4), takeSnapshot(snapshot5)],
+        [readAfter(snapshot4)],
+        [keep(snapshot4), readAfter(snapshot5)],
         [keep(snapshot5), stopReporting],
         [fromReport(fill("milk"), snapshot2, snapshot4)],
       ],
@@ -4587,7 +4811,7 @@ describe("the lifecycle, for what the review against the spec found", () => {
         [keep(snapshot4), stopReporting],
         [waitForSettled(reported1)],
         [],
-        [takeSnapshot(snapshot5)],
+        [readAfter(snapshot5)],
         [keep(snapshot5), stopReporting],
         [fromReport(fill("milk"), snapshot2, snapshot5)],
       ],
@@ -4614,8 +4838,8 @@ describe("the lifecycle, for what the review against the spec found", () => {
         [...wrapUp, reply("applied")],
         [waitForSettled(reported1)],
         [],
-        [takeSnapshot(snapshot4)],
-        [keep(snapshot4), takeSnapshot(snapshot5)],
+        [readAfter(snapshot4)],
+        [keep(snapshot4), readAfter(snapshot5)],
         [
           keep(snapshot5),
           fromReport(fill("milk"), snapshot2, snapshot4),
@@ -4651,8 +4875,28 @@ describe("the lifecycle, for what the review against the spec found", () => {
       happened: [...stopped, resume, reporting, holding, taken(snapshot2)],
       todo: [
         [holdInputs],
-        [recordApplied, takeSnapshot(snapshot2)],
+        [recordApplied, readAfter(snapshot2)],
         [resumesAt(snapshot2), letThrough(null)],
+      ],
+      state: { phase: "recording" },
+    },
+    {
+      name: "a read after Continue that is not answered in time is given up: its late answer is kept by nothing, and the page's next read is where recording resumes (rule 13)",
+      happened: [
+        ...stopped,
+        resume,
+        reporting,
+        holding,
+        failed(readAfter(snapshot2)),
+        taken(snapshot2),
+        clickHeld(input1),
+        taken(snapshot3),
+      ],
+      todo: [
+        [],
+        [],
+        [takeSnapshot(snapshot3)],
+        [resumesAt(snapshot3), passOn(input1)],
       ],
       state: { phase: "recording" },
     },
@@ -4688,7 +4932,7 @@ describe("the lifecycle, for what the review against the spec found", () => {
         taken(snapshot2),
       ],
       todo: [
-        [takeSnapshot(snapshot3)],
+        [readAfter(snapshot3)],
         [resumesAt(snapshot3), stopReporting],
         [],
         [],
@@ -4756,7 +5000,7 @@ describe("the lifecycle, for what the review against the spec found", () => {
         [keep(snapshot1), passOn(input1)],
         [waitForSettled(input1)],
         // Settled with no read: the wrap-up goes on to its final read.
-        [holdNoMore, takeSnapshot(snapshot2)],
+        [holdNoMore, readAfter(snapshot2)],
       ],
       state: { phase: "wrappingUp" },
     },
@@ -4771,7 +5015,7 @@ describe("the lifecycle, for what the review against the spec found", () => {
         gateOff,
         reportedAs({ ...fill("x"), type: "openPage" }),
       ],
-      todo: [[], [...wrapUp, reply("applied")], [takeSnapshot(snapshot1)], []],
+      todo: [[], [...wrapUp, reply("applied")], [readAfter(snapshot1)], []],
       state: { phase: "wrappingUp" },
     },
     {
@@ -4785,7 +5029,7 @@ describe("the lifecycle, for what the review against the spec found", () => {
         reported,
       ],
       todo: [
-        [takeSnapshot(snapshot3)],
+        [readAfter(snapshot3)],
         [keep(snapshot3)],
         [
           interaction(snapshot1, snapshot2),
@@ -4877,6 +5121,54 @@ describe("the lifecycle, for the time an answer is given", () => {
       awaited: false,
     },
     {
+      name: "a held click waits for the read before it",
+      happened: [opened, ...started, clickHeld(input1)],
+      of: takeSnapshot(snapshot1),
+      awaited: true,
+    },
+    {
+      name: "a held click whose read is in waits for it no more",
+      happened: [opened, ...started, clickHeld(input1), taken(snapshot1)],
+      of: takeSnapshot(snapshot1),
+      awaited: false,
+    },
+    {
+      name: "a held click whose read failed waits for it no more",
+      happened: [
+        opened,
+        ...started,
+        clickHeld(input1),
+        failed(takeSnapshot(snapshot1)),
+      ],
+      of: takeSnapshot(snapshot1),
+      awaited: false,
+    },
+    {
+      name: "a wrap-up waits for its last read",
+      happened: [opened, ...started, finish, gateOff],
+      of: takeSnapshot(snapshot1),
+      awaited: true,
+    },
+    {
+      name: "a Continue waits for the read it resumes from",
+      happened: [...stopped, resume, traceStarted, reporting, holding],
+      of: takeSnapshot(snapshot2),
+      awaited: true,
+    },
+    {
+      name: "a Continue whose read failed waits for it no more",
+      happened: [
+        ...stopped,
+        resume,
+        traceStarted,
+        reporting,
+        holding,
+        failed(readAfter(snapshot2)),
+      ],
+      of: takeSnapshot(snapshot2),
+      awaited: false,
+    },
+    {
       name: "no other request's answer is given a time",
       happened: [opened, ...started, stop],
       of: wrapUp[0]!,
@@ -4963,10 +5255,18 @@ const takenOf = (id: SnapshotId, page: PageId): Happening => ({
   kind: "snapshotTaken",
   snapshot: { ...snapshot(id), page, url: addressOf(page) },
 });
-const snap = (id: SnapshotId, page: PageId): ToDo => ({
+const snap = (
+  id: SnapshotId,
+  page: PageId,
+  within: number = HELD_READ_LIMIT_MS
+): ToDo => ({
   kind: "browser",
   ask: { kind: "takeSnapshot", snapshot: id, page },
+  within,
 });
+/** A read of a page that no held input waits on. */
+const snapAfter = (id: SnapshotId, page: PageId): ToDo =>
+  snap(id, page, READ_LIMIT_MS);
 const kept = (id: SnapshotId, page: PageId): ToDo => ({
   kind: "timeline",
   add: {
@@ -5060,8 +5360,8 @@ describe("the lifecycle, with more than one page", () => {
         [visitAt(url2, "initial", page2), startTrace, { kind: "deferReply" }],
         [reportInteractions],
         [holdInputs],
-        [recordApplied],
-        [visitAt(url, "openPage")],
+        [recordApplied, arrivalWait(page2, 1)],
+        [visitAt(url, "openPage"), arrivalWait(page1, 1)],
       ],
       state: { phase: "recording" },
     },
@@ -5074,7 +5374,10 @@ describe("the lifecycle, with more than one page", () => {
         navigated(url2, page2),
         navigated(url),
       ],
-      todo: [[visitAt(url2, "openPage", page2)], [visitAt(url, "initial")]],
+      todo: [
+        [visitAt(url2, "openPage", page2), arrivalWait(page2, 1)],
+        [visitAt(url, "initial"), arrivalWait(page1, 1)],
+      ],
       state: { phase: "recording" },
     },
     {
@@ -5092,7 +5395,7 @@ describe("the lifecycle, with more than one page", () => {
     {
       name: "a page that goes blank while recording starts no Visit there, and one by navigation where it goes next",
       happened: [opened, ...started, navigated(BLANK), navigated(url2)],
-      todo: [[], [visitAt(url2, "navigate")]],
+      todo: [[], [visitAt(url2, "navigate"), arrivalWait(page1, 2)]],
       state: { phase: "recording" },
     },
     {
@@ -5105,7 +5408,7 @@ describe("the lifecycle, with more than one page", () => {
         finish,
         gateOff,
       ],
-      todo: [[snap(snapshot1, page1), snap(snapshot2, page2)]],
+      todo: [[snapAfter(snapshot1, page1), snapAfter(snapshot2, page2)]],
       state: { phase: "wrappingUp" },
     },
 
@@ -5130,7 +5433,7 @@ describe("the lifecycle, with more than one page", () => {
     {
       name: "a page that closed is not read at the end: the wrap-up reads the pages that are left",
       happened: [opened, opened2, ...started, closed2, finish, gateOff],
-      todo: [[snap(snapshot1, page1)]],
+      todo: [[snapAfter(snapshot1, page1)]],
       state: { phase: "wrappingUp" },
     },
     {
@@ -5145,7 +5448,7 @@ describe("the lifecycle, with more than one page", () => {
         takenOf(snapshot1, page1),
       ],
       todo: [
-        [snap(snapshot1, page1), snap(snapshot2, page2)],
+        [snapAfter(snapshot1, page1), snapAfter(snapshot2, page2)],
         [],
         [kept(snapshot1, page1), stopTrace],
       ],
@@ -5170,7 +5473,11 @@ describe("the lifecycle, with more than one page", () => {
         takenOf(snapshot3, page1),
       ],
       todo: [
-        [recordApplied, snap(snapshot3, page1), snap(snapshot4, page2)],
+        [
+          recordApplied,
+          snapAfter(snapshot3, page1),
+          snapAfter(snapshot4, page2),
+        ],
         [],
         [],
         [
@@ -5202,11 +5509,11 @@ describe("the lifecycle, with more than one page", () => {
         takenOf(snapshot2, page2),
       ],
       todo: [
-        [visitAt(url2, "openPage", page2)],
+        [visitAt(url2, "openPage", page2), arrivalWait(page2, 1)],
         [snap(snapshot1, page2)],
         [kept(snapshot1, page2), passOn(input1)],
         [waitOn(page2, input1)],
-        [snap(snapshot2, page2)],
+        [snapAfter(snapshot2, page2)],
         [kept(snapshot2, page2), through(page2, input1)],
       ],
       state: { phase: "recording" },
@@ -5221,7 +5528,7 @@ describe("the lifecycle, with more than one page", () => {
         takenOf(snapshot1, page2),
       ],
       todo: [
-        [snap(snapshot1, page2)],
+        [snapAfter(snapshot1, page2)],
         [kept(snapshot1, page2), waitOn(page2, reported1)],
       ],
       state: { phase: "recording" },
@@ -5434,6 +5741,20 @@ describe("the lifecycle, with more than one page", () => {
       happened: [opened, ...started, stop, traceDiscarded, traceStopped],
       todo: [[], []],
       state: { phase: "wrappingUp" },
+    },
+    {
+      name: "a page that opened while recording and whose last read runs out is waited for no more: once the other page's last read is in, the recording is saved",
+      happened: [
+        opened,
+        ...started,
+        opened2,
+        finish,
+        gateOff,
+        failed(snap(snapshot2, page2, READ_LIMIT_MS)),
+        takenOf(snapshot1, page1),
+      ],
+      todo: [[], [kept(snapshot1, page1), stopTrace]],
+      state: { phase: "saving" },
     },
   ])("$name", ({ happened, todo, state }) => {
     const result = run(happened);
@@ -5734,7 +6055,13 @@ describe("the lifecycle, for what is told twice or out of turn", () => {
       todo: [
         [takeSnapshot(snapshot2)],
         [startTimeLimit, reply("applied")],
-        [holdNoMore, passOn(input2), stopReporting],
+        [
+          gaveUpOnInput,
+          gaveUpOnInput,
+          holdNoMore,
+          passOn(input2),
+          stopReporting,
+        ],
       ],
       state: { phase: "paused" },
     },
@@ -5826,10 +6153,10 @@ describe("the lifecycle, for what is told twice or out of turn", () => {
       ],
       todo: [
         [takeSnapshot(snapshot1)],
-        [takeSnapshot(snapshot2)],
+        [readAfter(snapshot2)],
         [keep(snapshot2), waitForSettled(reported1)],
         [keep(snapshot1), passOn(input1)],
-        [takeSnapshot(snapshot3)],
+        [readAfter(snapshot3)],
       ],
       state: { phase: "recording" },
     },
@@ -5913,10 +6240,10 @@ describe("the lifecycle, for what is told twice or out of turn", () => {
       todo: [
         [],
         [keep(snapshot3), waitForSettled(reported1)],
-        [takeSnapshot(snapshot4)],
+        [readAfter(snapshot4)],
         [keep(snapshot4)],
         [...wrapUp, reply("applied")],
-        [takeSnapshot(snapshot5)],
+        [readAfter(snapshot5)],
         [
           keep(snapshot5),
           fromReport(typed("milk"), snapshot2, snapshot4),
@@ -6181,7 +6508,7 @@ describe("the lifecycle, for rules no row reached", () => {
     {
       name: "a page that opened while recording is read at the end like the others",
       happened: [opened, ...started, opened2, finish, gateOff],
-      todo: [[snap(snapshot1, page1), snap(snapshot2, page2)]],
+      todo: [[snapAfter(snapshot1, page1), snapAfter(snapshot2, page2)]],
       state: { phase: "wrappingUp" },
     },
     {
@@ -6250,7 +6577,7 @@ describe("the lifecycle, for rules no row reached", () => {
     {
       name: "a wrap-up that waits for its trace to start goes on without it when the trace cannot be started",
       happened: [opened, record, finish, gateOff, failed(startTrace)],
-      todo: [[], [takeSnapshot(snapshot1)]],
+      todo: [[], [readAfter(snapshot1)]],
       state: { phase: "wrappingUp" },
     },
 
@@ -6289,7 +6616,7 @@ describe("the lifecycle, for rules no row reached", () => {
       todo: [
         [keep(snapshot2), passOn(input2), interaction(snapshot1, snapshot2)],
         [waitForSettled(input2)],
-        [takeSnapshot(snapshot3)],
+        [readAfter(snapshot3)],
         [keep(snapshot3), letThrough(input2)],
       ],
       state: { phase: "recording" },
@@ -6340,7 +6667,7 @@ describe("the lifecycle, for rules no row reached", () => {
         passedOn(input1),
         reportedOn(choice, page2),
       ],
-      todo: [[snap(snapshot2, page2)]],
+      todo: [[snapAfter(snapshot2, page2)]],
       state: { phase: "recording" },
     },
     {
@@ -6358,7 +6685,7 @@ describe("the lifecycle, for rules no row reached", () => {
       todo: [
         [snap(snapshot2, page2)],
         [kept(snapshot2, page2), passOn(input1)],
-        [snap(snapshot3, page1)],
+        [snapAfter(snapshot3, page1)],
       ],
       state: { phase: "recording" },
     },
@@ -6514,12 +6841,12 @@ describe("the lifecycle, for rules no row reached", () => {
         taken(snapshot4),
       ],
       todo: [
-        [takeSnapshot(snapshot1)],
+        [readAfter(snapshot1)],
         [],
         [
           keep(snapshot1),
           waitForSettled(reported1),
-          takeSnapshot(snapshot2),
+          readAfter(snapshot2),
           letThrough(null),
         ],
         [
@@ -6527,10 +6854,10 @@ describe("the lifecycle, for rules no row reached", () => {
           waitForSettled(reported2),
           fromReport(choice, snapshot1, snapshot2),
         ],
-        [takeSnapshot(snapshot3)],
+        [readAfter(snapshot3)],
         [keep(snapshot3)],
         [...wrapUp, reply("applied")],
-        [takeSnapshot(snapshot4)],
+        [readAfter(snapshot4)],
         [
           keep(snapshot4),
           fromReport(typed("m"), snapshot2, snapshot3),
@@ -6638,7 +6965,7 @@ describe("the lifecycle, for rules no row reached", () => {
       todo: [
         [keep(snapshot2), passOn(input2)],
         [waitForSettled(input2)],
-        [takeSnapshot(snapshot3)],
+        [readAfter(snapshot3)],
         [
           keep(snapshot3),
           written(clickOf(2), snapshot1, snapshot3, 21),
@@ -6672,7 +6999,13 @@ describe("the lifecycle, for rules no row reached", () => {
         stop,
         timeLimit,
       ],
-      todo: [[written(visible, snapshot3, snapshot3, 10), stopReporting]],
+      todo: [
+        [
+          gaveUpOnInput,
+          written(visible, snapshot3, snapshot3, 10),
+          stopReporting,
+        ],
+      ],
       state: { phase: "paused" },
     },
 
@@ -6736,7 +7069,7 @@ describe("the lifecycle, for rules no row reached", () => {
         clickOn(page2, input2),
         failed(snap(snapshot1, page1)),
       ],
-      todo: [[passOn(input1)]],
+      todo: [[lostRead(snapshot3), passOn(input1)]],
       state: { phase: "recording" },
     },
     {
@@ -6748,7 +7081,7 @@ describe("the lifecycle, for rules no row reached", () => {
         finish,
         failed(takeSnapshot(snapshot1)),
       ],
-      todo: [[passOn(input1)]],
+      todo: [[lostRead(snapshot2), passOn(input1)]],
       state: { phase: "wrappingUp" },
     },
     {
@@ -6905,14 +7238,7 @@ describe("the lifecycle, for a snapshot that cannot be taken for an input no pag
   });
   const timeLimit: Happening = { kind: "timeLimitPassed" };
   /** The first snapshot of a second page. */
-  const snapshotOf2: ToDo = {
-    kind: "browser",
-    ask: {
-      kind: "takeSnapshot",
-      snapshot: snapshot1,
-      page: page2,
-    },
-  };
+  const snapshotOf2: ToDo = snapAfter(snapshot1, page2);
 
   it.each<{
     name: string;
@@ -6929,7 +7255,7 @@ describe("the lifecycle, for a snapshot that cannot be taken for an input no pag
         ...oneClick,
         reported,
         reportedAs(visible),
-        failed(takeSnapshot(snapshot3)),
+        failed(readAfter(snapshot3)),
         clickHeld(input2),
         clickHeld(input3),
         taken(snapshot4),
@@ -6942,7 +7268,7 @@ describe("the lifecycle, for a snapshot that cannot be taken for an input no pag
         reported,
       ],
       todo: [
-        [takeSnapshot(snapshot3)],
+        [readAfter(snapshot3)],
         [written(visible, snapshot2, snapshot2, 10)],
         [takeSnapshot(snapshot4)],
         [],
@@ -6950,11 +7276,24 @@ describe("the lifecycle, for a snapshot that cannot be taken for an input no pag
         [takeSnapshot(snapshot5)],
         [keep(snapshot5), passOn(input3)],
         [waitForSettled(input3)],
-        [takeSnapshot(snapshot6)],
+        [readAfter(snapshot6)],
         [keep(snapshot6), letThrough(input3)],
         [interaction(snapshot4, snapshot5, 22)],
         [interaction(snapshot5, snapshot6, 23)],
       ],
+      state: { phase: "recording" },
+    },
+    {
+      name: "a click held while an assertion's read is under way gives that read the time of a read a held click waits on",
+      happened: [
+        opened,
+        ...started,
+        ...oneClick,
+        reported,
+        reportedAs(visible),
+        clickHeld(input2),
+      ],
+      todo: [[readAfter(snapshot3)], [hurry(snapshot3)]],
       state: { phase: "recording" },
     },
     {
@@ -6963,12 +7302,12 @@ describe("the lifecycle, for a snapshot that cannot be taken for an input no pag
         opened,
         ...started,
         reportedAs(visible),
-        failed(takeSnapshot(snapshot1)),
+        failed(readAfter(snapshot1)),
         clickHeld(input1),
         taken(snapshot2),
       ],
       todo: [
-        [takeSnapshot(snapshot1)],
+        [readAfter(snapshot1)],
         [
           notRecorded(
             `An assertion of internal:role=heading[name="Cart"i] is not recorded: its page could not be read.`
@@ -6987,7 +7326,7 @@ describe("the lifecycle, for a snapshot that cannot be taken for an input no pag
         opened,
         ...started,
         reportedAs(choice),
-        failed(takeSnapshot(snapshot1)),
+        failed(readAfter(snapshot1)),
         reportedAs(typed("m")),
         taken(snapshot2),
         settled(reported2),
@@ -6997,19 +7336,19 @@ describe("the lifecycle, for a snapshot that cannot be taken for an input no pag
         taken(snapshot4),
       ],
       todo: [
-        [takeSnapshot(snapshot1)],
+        [readAfter(snapshot1)],
         [waitForSettled(reported1), afterOnly],
-        [takeSnapshot(snapshot2)],
+        [readAfter(snapshot2)],
         [
           keep(snapshot2),
           waitForSettled(reported2),
           written(choice, snapshot2, snapshot2, 10),
           letThrough(null),
         ],
-        [takeSnapshot(snapshot3)],
+        [readAfter(snapshot3)],
         [keep(snapshot3)],
         [...wrapUp, reply("applied")],
-        [takeSnapshot(snapshot4)],
+        [readAfter(snapshot4)],
         [
           keep(snapshot4),
           written(typed("m"), snapshot2, snapshot3, 10, true),
@@ -7024,7 +7363,7 @@ describe("the lifecycle, for a snapshot that cannot be taken for an input no pag
         opened,
         ...started,
         reportedAs(choice),
-        failed(takeSnapshot(snapshot1)),
+        failed(readAfter(snapshot1)),
         settled(reported1),
         taken(snapshot2),
         finish,
@@ -7033,10 +7372,10 @@ describe("the lifecycle, for a snapshot that cannot be taken for an input no pag
       ],
       todo: [
         [waitForSettled(reported1), afterOnly],
-        [takeSnapshot(snapshot2)],
+        [readAfter(snapshot2)],
         [keep(snapshot2), letThrough(null)],
         [...wrapUp, reply("applied")],
-        [takeSnapshot(snapshot3)],
+        [readAfter(snapshot3)],
         [keep(snapshot3), written(choice, snapshot2, snapshot2, 10), stopTrace],
       ],
       state: { phase: "saving" },
@@ -7049,22 +7388,22 @@ describe("the lifecycle, for a snapshot that cannot be taken for an input no pag
         reportedAs(choice),
         failed(takeSnapshot(snapshot1)),
         settled(reported1),
-        failed(takeSnapshot(snapshot2)),
+        failed(readAfter(snapshot2)),
         reportedAs(typed("m")),
       ],
       todo: [
-        [takeSnapshot(snapshot2)],
+        [readAfter(snapshot2)],
         [
           notRecorded(
             "Typing, a choice or an upload is not recorded: its page could not be read."
           ),
         ],
-        [takeSnapshot(snapshot3)],
+        [readAfter(snapshot3)],
       ],
       state: { phase: "recording" },
     },
     {
-      name: "typing that was to start at a snapshot shared with the choice before it starts at the page's latest snapshot when that one cannot be taken: nothing is passed on",
+      name: "typing that was to start at a snapshot shared with the choice before it starts at the lost read the choice ends at when that one cannot be taken: nothing is passed on",
       happened: [
         opened,
         ...started,
@@ -7072,12 +7411,16 @@ describe("the lifecycle, for a snapshot that cannot be taken for an input no pag
         reported,
         reportedAs(choice),
         reportedAs(typed("m")),
-        failed(takeSnapshot(snapshot3)),
+        failed(readAfter(snapshot3)),
       ],
       todo: [
         [waitForSettled(reported1)],
-        [takeSnapshot(snapshot3)],
-        [waitForSettled(reported2), written(choice, snapshot2, null, 10, true)],
+        [readAfter(snapshot3)],
+        [
+          lostRead(snapshot4),
+          waitForSettled(reported2),
+          written(choice, snapshot2, snapshot4, 10, true),
+        ],
       ],
       state: { phase: "recording" },
     },
@@ -7090,12 +7433,12 @@ describe("the lifecycle, for a snapshot that cannot be taken for an input no pag
         reportedAs(choice),
         failed(takeSnapshot(snapshot1)),
         reportedAs(typed("m")),
-        failed(takeSnapshot(snapshot2)),
+        failed(readAfter(snapshot2)),
         settled(reported2),
         taken(snapshot3),
       ],
       todo: [
-        [takeSnapshot(snapshot2)],
+        [readAfter(snapshot2)],
         [
           notRecorded(
             "Typing, a choice or an upload is not recorded: its page could not be read."
@@ -7103,7 +7446,7 @@ describe("the lifecycle, for a snapshot that cannot be taken for an input no pag
           waitForSettled(reported2),
           afterOnly,
         ],
-        [takeSnapshot(snapshot3)],
+        [readAfter(snapshot3)],
         [keep(snapshot3), letThrough(null)],
       ],
       state: { phase: "recording" },
@@ -7142,13 +7485,29 @@ describe("the lifecycle, for a snapshot that cannot be taken for an input no pag
     {
       name: "when the time limit passes while a choice waits for its first snapshot, nothing is asked to be passed on: no page held it",
       happened: [opened, ...started, reportedAs(choice), stop, timeLimit],
-      todo: [[holdNoMore, stopReporting]],
+      todo: [
+        [
+          notRecorded(
+            "Typing, a choice or an upload is not recorded: its page could not be read."
+          ),
+          holdNoMore,
+          stopReporting,
+        ],
+      ],
       state: { phase: "paused" },
     },
     {
       name: "when the time limit passes while an assertion waits for its snapshot, nothing is asked to be passed on",
       happened: [opened, ...started, reportedAs(visible), stop, timeLimit],
-      todo: [[holdNoMore, stopReporting]],
+      todo: [
+        [
+          notRecorded(
+            `An assertion of ${visible.selector} is not recorded: its page could not be read.`
+          ),
+          holdNoMore,
+          stopReporting,
+        ],
+      ],
       state: { phase: "paused" },
     },
   ])("$name", ({ happened, todo, state }) => {
@@ -7282,7 +7641,7 @@ describe("the lifecycle, for a fill while it is typed", () => {
       name: "a fill waits to show for one read when the page was not read since Record (rule 3)",
       happened: [opened, ...started, reportedAs(fill("m")), taken(snapshot1)],
       todo: [
-        [takeSnapshot(snapshot1)],
+        [readAfter(snapshot1)],
         [
           keep(snapshot1),
           waitForSettled(reported1),
@@ -7308,7 +7667,7 @@ describe("the lifecycle, for a fill while it is typed", () => {
       todo: [
         [],
         [],
-        [takeSnapshot(snapshot2)],
+        [readAfter(snapshot2)],
         [
           keep(snapshot2),
           waitForSettled(reported1),
@@ -7337,10 +7696,10 @@ describe("the lifecycle, for a fill while it is typed", () => {
         taken(snapshot4),
       ],
       todo: [
-        [takeSnapshot(snapshot3)],
+        [readAfter(snapshot3)],
         [keep(snapshot3), shown(fill("m"), snapshot2, snapshot3)],
         [waitForSettled(reported1), shown(fill("mi"), snapshot2, snapshot3)],
-        [takeSnapshot(snapshot4)],
+        [readAfter(snapshot4)],
         [keep(snapshot4), shown(fill("mi"), snapshot2, snapshot4)],
       ],
       state: { phase: "recording" },
@@ -7402,7 +7761,7 @@ describe("the lifecycle, for a fill while it is typed", () => {
         navigated("http://shop.test/cart"),
         revised(fill("x")),
       ],
-      todo: [[takeSnapshot(snapshot5)]],
+      todo: [[readAfter(snapshot5)]],
       state: { phase: "recording" },
     },
     {
@@ -7422,7 +7781,7 @@ describe("the lifecycle, for a fill while it is typed", () => {
       todo: [
         // The open fill is final with its own text; the new one waits for a
         // read of the new document.
-        [takeSnapshot(snapshot4), final(fill("m"), snapshot2, snapshot3)],
+        [readAfter(snapshot4), final(fill("m"), snapshot2, snapshot3)],
         [
           {
             kind: "timeline",
@@ -7484,18 +7843,39 @@ describe("the lifecycle, for a fill while it is typed", () => {
       ],
       todo: [
         [startTimeLimit, reply("applied")],
-        [takeSnapshot(snapshot3)],
+        [readAfter(snapshot3)],
         [keep(snapshot3), holdNoMore, shown(fill("mi"), snapshot2, snapshot3)],
-        [takeSnapshot(snapshot4)],
+        [readAfter(snapshot4)],
         [keep(snapshot4), stopReporting],
         [final(fill("mi"), snapshot2, snapshot3)],
       ],
       state: { phase: "paused" },
     },
     {
-      name: "a fill that showed is kept when the wrap-up's time limit passes before its read (rule 7)",
+      name: "a fill that showed ends at a lost read when the wrap-up's time limit passes before its read: it is kept, and warned of (rule 7)",
       happened: [...clicked, reportedAs(fill("m")), stop, timeLimit],
-      todo: [[holdNoMore, stopReporting]],
+      todo: [
+        [
+          lostRead(snapshot3),
+          {
+            kind: "timeline",
+            add: {
+              kind: "interaction",
+              key: "snapshot_2:reported_1",
+              interaction: {
+                page: page1,
+                report: fill("m"),
+                before: snapshot2,
+                after: snapshot3,
+                at: 10,
+                beforeFromReport: true,
+              },
+            },
+          },
+          holdNoMore,
+          stopReporting,
+        ],
+      ],
       state: { phase: "paused" },
     },
     {
@@ -7503,7 +7883,7 @@ describe("the lifecycle, for a fill while it is typed", () => {
       happened: [...clicked, reportedAs(choice), settled(reported1)],
       todo: [
         [waitForSettled(reported1), shown(choice, snapshot2, null)],
-        [takeSnapshot(snapshot3)],
+        [readAfter(snapshot3)],
       ],
       state: { phase: "recording" },
     },
@@ -7766,6 +8146,565 @@ describe("the lifecycle, for a middle click", () => {
   });
 });
 
+// Issue #1525: a read a held input waits on runs out of its time. The page's
+// last read is a start only while nothing reached the page or was reported
+// on it since; otherwise the input starts at a lost read (rule 12).
+// Shared by the tests of reads that run out.
+const typingHeld = (input: InputId): Happening => ({
+  kind: "inputHeld",
+  input,
+  page: page1,
+  held: { kind: "typing" },
+});
+const typedIn = (report: InteractionReport): Happening => ({
+  kind: "interactionReported",
+  page: page1,
+  report,
+});
+const fillReport: InteractionReport = {
+  type: "fill",
+  selector: "internal:role=textbox",
+  target: null,
+  values: { text: "a" },
+};
+
+describe("the lifecycle, for a read that runs out of its time", () => {
+  it("starts a click at a lost read, not at the read before typing reported on its page, and ends the typing there (rule 12)", () => {
+    const { todo } = run([
+      opened,
+      ...started,
+      ...oneClick,
+      reported,
+      typedIn(fillReport),
+      settled(reported1),
+      clickHeld(input2),
+      failed(takeSnapshot(snapshot4)),
+    ]);
+
+    expect(todo.at(-3)).toEqual([readAfter(snapshot3)]);
+    expect(todo.at(-2)).toEqual([takeSnapshot(snapshot4)]);
+    expect(todo.at(-1)).toContainEqual(passOn(input2));
+    const last = writes(
+      run([
+        opened,
+        ...started,
+        ...oneClick,
+        reported,
+        typedIn(fillReport),
+        settled(reported1),
+        clickHeld(input2),
+        failed(takeSnapshot(snapshot4)),
+        passedOn(input2, 22),
+        settled(input2),
+        taken(snapshot6),
+        reported,
+        finish,
+      ])
+    ).flat();
+    // The typing ends where the click starts: a read neither has.
+    expect(last).toContainEqual(lostRead(snapshot5));
+    expect(last).toContainEqual({
+      kind: "timeline",
+      add: {
+        kind: "interaction",
+        interaction: {
+          page: page1,
+          report: fillReport,
+          before: snapshot2,
+          after: snapshot5,
+          at: 10,
+          beforeFromReport: true,
+        },
+      },
+    });
+    expect(last).toContainEqual(interaction(snapshot5, snapshot6, 22));
+  });
+
+  it("starts a click whose read runs out at the lost 'after' of the click before, never at the read before that click", () => {
+    const { todo } = run([
+      opened,
+      ...started,
+      clickHeld(input1),
+      taken(snapshot1),
+      passedOn(input1),
+      settled(input1),
+      reported,
+      failed(readAfter(snapshot2)),
+      clickHeld(input2),
+      failed(takeSnapshot(snapshot4)),
+      passedOn(input2, 22),
+      settled(input2),
+      taken(snapshot5),
+      reported,
+    ]);
+
+    expect(todo.at(-7)).toEqual([
+      lostRead(snapshot3),
+      interaction(snapshot1, snapshot3),
+      letThrough(input1),
+    ]);
+    expect(todo.at(-1)).toEqual([
+      fromLastRead(interaction(snapshot3, snapshot5, 22)),
+    ]);
+  });
+
+  it("gives typing whose first key's read runs out a lost start: the fill starts there, not at a read after its first key (rule F7)", () => {
+    const todo = writes(
+      run([
+        opened,
+        ...started,
+        typingHeld(input1),
+        failed(takeSnapshot(snapshot1)),
+        passedOn(input1),
+        typedIn(fillReport),
+      ])
+    );
+
+    expect(todo.at(-3)).toEqual([lostRead(snapshot2), passOn(input1)]);
+    expect(todo.at(-2)).toEqual([letThrough(input1)]);
+    expect(todo.at(-1)).toEqual([waitForSettled(reported1)]);
+  });
+});
+
+// Review of #1540: what a read that runs out leaves, and in which order.
+describe("the lifecycle, for a read that runs out, in either order", () => {
+  const takenAt = (id: SnapshotId, at: number): Happening => ({
+    kind: "snapshotTaken",
+    snapshot: { ...snapshot(id), at },
+  });
+  const cart = "http://shop.test/cart";
+
+  it("tells the lost read of a click in the document the page was at when the read was given up, also when the click then leads elsewhere before its pass-on is told", () => {
+    const { todo } = run([
+      opened,
+      ...started,
+      clickHeld(input1),
+      failed(takeSnapshot(snapshot1)),
+      navigated(cart),
+      passedOn(input1),
+    ]);
+
+    expect(todo.at(-3)).toEqual([lostRead(snapshot2, url), passOn(input1)]);
+    expect(todo.at(-1)).not.toContainEqual(
+      expect.objectContaining({
+        add: expect.objectContaining({ kind: "unread" }),
+      })
+    );
+  });
+
+  it("ends a click and the click after it, which shared the read that ran out, at one lost read", () => {
+    const { todo } = run([
+      opened,
+      ...started,
+      clickHeld(input1),
+      taken(snapshot1),
+      passedOn(input1),
+      reported,
+      clickHeld(input2),
+      failed(takeSnapshot(snapshot2)),
+      passedOn(input2, 22),
+    ]);
+
+    expect(todo.at(-2)).toEqual([
+      lostRead(snapshot3),
+      passOn(input2),
+      interaction(snapshot1, snapshot3),
+    ]);
+    expect(todo.at(-1)).toEqual([waitForSettled(input2)]);
+  });
+
+  it("gives an older read that comes late to no later click as its start: the page's latest stays the newer one (rule 12)", () => {
+    const writes2 = writes(
+      run([
+        ...stopped,
+        resume,
+        reporting,
+        holding,
+        clickHeld(input1),
+        takenAt(snapshot3, 30),
+        passedOn(input1, 31),
+        settled(input1),
+        reported,
+        failed(readAfter(snapshot4)),
+        takenAt(snapshot2, 25),
+        clickHeld(input2),
+        failed(takeSnapshot(snapshot6)),
+        passedOn(input2, 40),
+        settled(input2),
+        takenAt(snapshot7, 41),
+        reported,
+      ])
+    ).flat();
+
+    expect(writes2).toContainEqual(
+      fromLastRead(interaction(snapshot5, snapshot7, 40))
+    );
+  });
+
+  it("keeps a fill reported before its held key reached the page waiting for that key's lost start (rule F7)", () => {
+    const { todo } = run([
+      opened,
+      ...started,
+      typingHeld(input1),
+      failed(takeSnapshot(snapshot1)),
+      typedIn(fillReport),
+      passedOn(input1),
+    ]);
+
+    expect(todo.at(-3)).toEqual([lostRead(snapshot2), passOn(input1)]);
+    expect(todo.at(-2)).toEqual([]);
+    // It starts at the lost read, at the moment its first key reached the
+    // page.
+    expect(todo.at(-1)).toEqual(
+      expect.arrayContaining([
+        waitForSettled(reported1),
+        {
+          kind: "timeline",
+          add: {
+            kind: "interaction",
+            key: "snapshot_2:reported_1",
+            interaction: {
+              page: page1,
+              report: fillReport,
+              before: snapshot2,
+              after: null,
+              at: 20,
+              beforeFromReport: true,
+            },
+          },
+        },
+      ])
+    );
+  });
+
+  it("waits no more for a read after Continue once it is in", () => {
+    let state = initialState;
+    for (const happening of [
+      ...stopped,
+      resume,
+      traceStarted,
+      reporting,
+      holding,
+      taken(snapshot2),
+    ])
+      state = step(state, happening).state;
+    expect(
+      awaitsAnswer(state, {
+        kind: "takeSnapshot",
+        snapshot: snapshot2,
+        page: page1,
+      })
+    ).toBe(false);
+  });
+});
+
+const resumesAtRead = (id: SnapshotId): ToDo => ({
+  kind: "timeline",
+  add: { kind: "snapshot", snapshot: snapshot(id), resumes: true },
+});
+
+// Review of #1540, change analysis: each rule of the reads that run out,
+// on paths the rows above leave alone.
+describe("the lifecycle, for what a read that runs out decides", () => {
+  const url2 = "http://shop.test/help";
+  const opened2: Happening = { kind: "pageOpened", page: page2, url: url2 };
+  const heldOn = (
+    page: PageId,
+    input: InputId,
+    held?: HeldInput
+  ): Happening => ({
+    kind: "inputHeld",
+    input,
+    page,
+    ...(held ? { held } : {}),
+  });
+  const reportedAs = (report: InteractionReport): Happening => ({
+    kind: "interactionReported",
+    page: page1,
+    report,
+  });
+  const revisedAs = (report: InteractionReport): Happening => ({
+    kind: "interactionRevised",
+    page: page1,
+    report,
+  });
+  const fillOf = (text: string): InteractionReport => ({
+    type: "fill",
+    selector: "internal:role=textbox",
+    target: null,
+    values: { text },
+  });
+  const typing: HeldInput = { kind: "typing" };
+  const after = (happened: readonly Happening[]) => {
+    let state = initialState;
+    for (const happening of happened) state = step(state, happening).state;
+    return state;
+  };
+  const readAsk = (id: SnapshotId, page = page1) =>
+    ({ kind: "takeSnapshot", snapshot: id, page }) as const;
+
+  it("waits for no read while paused", () => {
+    expect(awaitsAnswer(after(stopped), readAsk(snapshot1))).toBe(false);
+  });
+
+  it("waits for the read Continue asked of each page, not only of the first", () => {
+    const state = after([
+      opened,
+      opened2,
+      ...started,
+      { kind: "command", command: { type: "stop" } },
+      gateOff,
+      takenOf(snapshot1, page1),
+      takenOf(snapshot2, page2),
+      { kind: "reportingInteractions", on: false },
+      { kind: "command", command: { type: "continue" } },
+      traceStarted,
+      reporting,
+      holding,
+    ]);
+    expect(awaitsAnswer(state, readAsk(snapshot3))).toBe(true);
+    expect(awaitsAnswer(state, readAsk(snapshot4, page2))).toBe(true);
+  });
+
+  it("waits for the last read of each page in a wrap-up, not only of one", () => {
+    const state = after([opened, opened2, ...started, finish, gateOff]);
+    expect(awaitsAnswer(state, readAsk(snapshot1))).toBe(true);
+    expect(awaitsAnswer(state, readAsk(snapshot2, page2))).toBe(true);
+    expect(awaitsAnswer(state, readAsk(snapshot9))).toBe(false);
+  });
+
+  it("gives the read after a click the longer time while a click held on another page waits", () => {
+    const { todo } = run([
+      opened,
+      opened2,
+      ...started,
+      heldOn(page2, input9),
+      heldOn(page2, input3),
+      heldOn(page1, input1),
+      takenOf(snapshot2, page1),
+      passedOn(input1),
+      settled(input1),
+    ]);
+    expect(todo.at(-1)).toEqual([snap(snapshot3, page1, READ_LIMIT_MS)]);
+  });
+
+  it("gives no time to a read that is not asked yet: a click held while the one before is on its way", () => {
+    const { todo } = run([
+      opened,
+      ...started,
+      clickHeld(input1),
+      taken(snapshot1),
+      clickHeld(input2),
+    ]);
+    expect(todo.at(-1)).toEqual([]);
+  });
+
+  it("starts a click at a lost read when typing was revised on its page since its last read", () => {
+    const { todo } = run([
+      opened,
+      ...started,
+      ...oneClick,
+      reported,
+      reportedAs(fillOf("a")),
+      settled(reported1),
+      taken(snapshot3),
+      clickHeld(input2),
+      revisedAs(fillOf("ab")),
+      failed(takeSnapshot(snapshot4)),
+    ]);
+    expect(todo.at(-1)).toEqual(
+      expect.arrayContaining([lostRead(snapshot5), passOn(input2)])
+    );
+  });
+
+  it("tells no lost read for a held key whose page has a read by the time its own read runs out", () => {
+    const { todo } = run([
+      opened,
+      ...started,
+      heldOn(page1, input1, typing),
+      reportedAs({ ...fillOf("a"), type: "select" }),
+      taken(snapshot2),
+      revisedAs({ ...fillOf("a"), type: "select" }),
+      failed(takeSnapshot(snapshot1)),
+    ]);
+    expect(todo.at(-1)).toEqual([passOn(input1)]);
+  });
+
+  it("ends nothing else at the read of a held key that runs out once its page has a read: what waits for its own read goes on waiting", () => {
+    const { todo, state } = run([
+      opened,
+      ...started,
+      heldOn(page1, input1, typing),
+      reportedAs(fillOf("a")),
+      taken(snapshot2),
+      settled(reported1),
+      failed(takeSnapshot(snapshot1)),
+    ]);
+    expect(todo.at(-2)).toEqual([readAfter(snapshot3)]);
+    expect(todo.at(-1)).toEqual([passOn(input1)]);
+    expect(state.phase).toBe("recording");
+  });
+
+  it("ends only the step under way at a lost read: a click held behind the one whose read ran out keeps waiting for its own", () => {
+    const { todo } = run([
+      opened,
+      ...started,
+      clickHeld(input1),
+      clickHeld(input2),
+      failed(takeSnapshot(snapshot1)),
+      passedOn(input1),
+    ]);
+    expect(todo.at(-2)).toEqual([lostRead(snapshot2), passOn(input1)]);
+    expect(todo.at(-1)).toEqual([takeSnapshot(snapshot3)]);
+  });
+
+  const fillShown = (before: SnapshotId, at: number): ToDo => ({
+    kind: "timeline",
+    add: {
+      kind: "interaction",
+      key: `${before}:reported_1`,
+      interaction: {
+        page: page1,
+        report: fillOf("a"),
+        before,
+        after: null,
+        at,
+        beforeFromReport: true,
+      },
+    },
+  });
+
+  it("times typing that starts at a click's lost 'after' by the moment that click reached the page, not by a later key's", () => {
+    const { todo } = run([
+      opened,
+      ...started,
+      clickHeld(input1),
+      failed(takeSnapshot(snapshot1)),
+      passedOn(input1, 20),
+      settled(input1),
+      reported,
+      failed(readAfter(snapshot3)),
+      heldOn(page1, input2, typing),
+      passedOn(input2, 30),
+      reportedAs(fillOf("a")),
+    ]);
+    expect(todo.at(-1)).toContainEqual(fillShown(snapshot4, 20));
+  });
+
+  it("starts typing reported while a key is on its way at a lost 'after' at once, at the moment the click before reached the page", () => {
+    const { todo } = run([
+      opened,
+      ...started,
+      clickHeld(input1),
+      taken(snapshot1),
+      passedOn(input1, 20),
+      settled(input1),
+      reported,
+      failed(readAfter(snapshot2)),
+      heldOn(page1, input2, typing),
+      reportedAs(fillOf("a")),
+    ]);
+    expect(todo.at(-2)).toEqual([passOn(input2)]);
+    expect(todo.at(-1)).toEqual([fillShown(snapshot3, 20)]);
+  });
+
+  it("starts a click at a lost read once a key reached its page after the page's last read", () => {
+    const { todo } = run([
+      opened,
+      ...started,
+      ...oneClick,
+      reported,
+      heldOn(page1, input2, typing),
+      passedOn(input2),
+      clickHeld(input3),
+      failed(takeSnapshot(snapshot3)),
+    ]);
+    expect(todo.at(-1)).toEqual([lostRead(snapshot4), passOn(input3)]);
+  });
+
+  it("ends no step of another page at a lost read: a click there goes on waiting for its own 'after'", () => {
+    const settledOn2: Happening = {
+      kind: "pageSettled",
+      page: page2,
+      input: input2,
+    };
+    const { todo } = run([
+      opened,
+      opened2,
+      ...started,
+      heldOn(page2, input2),
+      takenOf(snapshot1, page2),
+      passedOn(input2),
+      { kind: "interactionReported", page: page2, report: click },
+      settledOn2,
+      heldOn(page1, input1),
+      failed(snap(snapshot3, page1, HELD_READ_LIMIT_MS)),
+      takenOf(snapshot2, page2),
+    ]);
+    expect(todo.at(-1)).toContainEqual({
+      kind: "timeline",
+      add: {
+        kind: "interaction",
+        interaction: {
+          page: page2,
+          report: click,
+          before: snapshot1,
+          after: snapshot2,
+          at: 20,
+        },
+      },
+    });
+  });
+
+  it("tells the lost read of the page whose read ran out, in that page's document", () => {
+    const { todo } = run([
+      opened,
+      opened2,
+      ...started,
+      heldOn(page2, input2),
+      failed(snap(snapshot1, page2, HELD_READ_LIMIT_MS)),
+    ]);
+    expect(todo.at(-1)).toContainEqual({
+      kind: "timeline",
+      add: {
+        kind: "unread",
+        snapshot: { id: snapshot2, page: page2, url: url2 },
+      },
+    });
+  });
+
+  it("keeps the last read of a page that opened while recording, which had no gate yet", () => {
+    const { todo } = run([
+      opened,
+      ...started,
+      opened2,
+      finish,
+      gateOff,
+      takenOf(snapshot2, page2),
+    ]);
+    expect(todo.at(-1)).toContainEqual({
+      kind: "timeline",
+      add: {
+        kind: "snapshot",
+        snapshot: { ...snapshot(snapshot2), page: page2, url: url2 },
+      },
+    });
+  });
+
+  it("keeps waiting for the read Continue asked for when a click's own read runs out", () => {
+    const { todo } = run([
+      ...stopped,
+      resume,
+      reporting,
+      holding,
+      clickHeld(input1),
+      failed(takeSnapshot(snapshot3)),
+      taken(snapshot2),
+    ]);
+    expect(todo.at(-1)).toContainEqual(resumesAtRead(snapshot2));
+  });
+});
+
 // Issue #1533: a click the browser gave to another element than the one
 // under the pointer is not held, since sent on again it would reach that
 // one. The page tells of it like a held click, with the time it reached the
@@ -7811,7 +8750,8 @@ describe("the lifecycle, for a click that reached its page untouched", () => {
 
     expect(todo.slice(-4)).toEqual([
       [waitForSettled(input2)],
-      [takeSnapshot(snapshot3)],
+      // No input waits for it: the click is at its page already.
+      [readAfter(snapshot3)],
       [keep(snapshot3), letThrough(input2)],
       [
         {
@@ -7848,7 +8788,7 @@ describe("the lifecycle, for a click that reached its page untouched", () => {
     ]);
 
     expect(todo.slice(-2)).toEqual([
-      [takeSnapshot(snapshot3)],
+      [readAfter(snapshot3)],
       expect.arrayContaining([keep(snapshot3), waitForSettled(input2)]),
     ]);
     expect(written(todo).at(-1)).toEqual({
@@ -7868,7 +8808,7 @@ describe("the lifecycle, for a click that reached its page untouched", () => {
     ]);
 
     expect(todo.slice(-2)).toEqual([
-      [takeSnapshot(snapshot1)],
+      [readAfter(snapshot1)],
       [keep(snapshot1), waitForSettled(input1)],
     ]);
   });
@@ -7958,22 +8898,36 @@ describe("the lifecycle, for a click that reached its page untouched", () => {
     ]);
   });
 
-  it("goes on without a snapshot that cannot be taken, with nothing to pass on, and is not recorded", () => {
+  it("goes on at a lost read when its snapshot cannot be taken, with nothing to pass on, and is recorded from there (#1525)", () => {
     const { todo } = run([
       opened,
       ...started,
       untouched(input1),
       failed(takeSnapshot(snapshot1)),
       settled(input1),
-      taken(snapshot2),
+      taken(snapshot3),
       reportOf("body"),
     ]);
 
     expect(todo.slice(-4)).toEqual([
-      [waitForSettled(input1)],
-      [takeSnapshot(snapshot2)],
-      [keep(snapshot2), letThrough(input1)],
-      [],
+      [lostRead(snapshot2), waitForSettled(input1)],
+      [readAfter(snapshot3)],
+      [keep(snapshot3), letThrough(input1)],
+      [
+        {
+          kind: "timeline",
+          add: {
+            kind: "interaction",
+            interaction: {
+              page: page1,
+              report: { ...click, selector: "body" },
+              before: snapshot2,
+              after: snapshot3,
+              at: 15,
+            },
+          },
+        },
+      ],
     ]);
   });
 
@@ -7986,7 +8940,7 @@ describe("the lifecycle, for a click that reached its page untouched", () => {
       { kind: "timeLimitPassed" },
     ]);
 
-    expect(todo.at(-1)).toEqual([holdNoMore, stopReporting]);
+    expect(todo.at(-1)).toEqual([gaveUpOnInput, holdNoMore, stopReporting]);
   });
 
   // In another document of its page, as a frame, it can reach the page
@@ -8075,5 +9029,944 @@ describe("the lifecycle, for a click that reached its page untouched", () => {
       { kind: "browser", ask: { kind: "pick", on: true } },
       reply("applied"),
     ]);
+  });
+});
+
+// Review of #1540, second round.
+describe("the lifecycle, for what moves a page before its read runs out", () => {
+  it("starts a held click at a lost read when a click reached the page untouched while it waited: the page moved", () => {
+    const { todo } = run([
+      opened,
+      ...started,
+      ...oneClick,
+      reported,
+      clickHeld(input2),
+      {
+        kind: "inputHeld",
+        input: input3,
+        page: page1,
+        held: { kind: "click", count: 1, reachedAt: 25 },
+      },
+      failed(takeSnapshot(snapshot3)),
+    ]);
+    expect(todo.at(-1)).toEqual([lostRead(snapshot4), passOn(input2)]);
+  });
+});
+
+describe("the lifecycle, for a read heard after what moved the page", () => {
+  const typedIn = (text: string, revised = false): Happening => ({
+    kind: revised ? "interactionRevised" : "interactionReported",
+    page: page1,
+    report: {
+      type: "fill",
+      selector: "internal:role=textbox",
+      target: null,
+      values: { text },
+    },
+  });
+
+  it("is no start for a click when it was asked before the typing revised after it: the click starts at a lost read", () => {
+    const { todo } = run([
+      opened,
+      ...started,
+      ...oneClick,
+      reported,
+      typedIn("a"),
+      settled(reported1),
+      typedIn("ab", true),
+      taken(snapshot3),
+      clickHeld(input2),
+      failed(takeSnapshot(snapshot4)),
+    ]);
+    expect(todo.at(-1)).toEqual(
+      expect.arrayContaining([lostRead(snapshot5), passOn(input2)])
+    );
+  });
+
+  it("keeps a newer good read as the page's latest when an older one runs out: the next click whose read runs out starts there", () => {
+    const writes2 = writes(
+      run([
+        opened,
+        ...started,
+        ...oneClick,
+        reported,
+        typedIn("a"),
+        settled(reported1),
+        clickHeld(input2),
+        taken(snapshot4),
+        passedOn(input2, 22),
+        settled(input2),
+        taken(snapshot5),
+        reported,
+        failed(readAfter(snapshot3)),
+        clickHeld(input3),
+        failed(takeSnapshot(snapshot7)),
+        passedOn(input3, 30),
+        settled(input3),
+        taken(snapshot8),
+        reported,
+      ])
+    ).flat();
+    expect(writes2).toContainEqual(
+      fromLastRead(interaction(snapshot5, snapshot8, 30))
+    );
+  });
+});
+
+describe("the lifecycle, for the moment of a lost read", () => {
+  it("keeps the later moment when a click that reached the page earlier starts at the lost read", () => {
+    const { todo } = run([
+      opened,
+      ...started,
+      clickHeld(input1),
+      taken(snapshot1),
+      passedOn(input1, 30),
+      settled(input1),
+      {
+        kind: "inputHeld",
+        input: input2,
+        page: page1,
+        held: { kind: "click", count: 1, reachedAt: 15 },
+      },
+      reported,
+      failed(readAfter(snapshot2)),
+      typedIn(fillReport),
+    ]);
+    expect(todo.at(-1)).toContainEqual(
+      expect.objectContaining({
+        add: expect.objectContaining({
+          interaction: expect.objectContaining({
+            report: fillReport,
+            at: 30,
+          }),
+        }),
+      })
+    );
+  });
+});
+
+describe("the lifecycle, for a click that reached its page untouched and whose read runs out", () => {
+  it("starts it at a lost read, not at a read heard after it reached the page, as Continue's read is", () => {
+    const { todo } = run([
+      ...stopped,
+      resume,
+      reporting,
+      holding,
+      {
+        kind: "inputHeld",
+        input: input1,
+        page: page1,
+        held: { kind: "click", count: 1, reachedAt: 25 },
+      },
+      taken(snapshot2),
+      failed(readAfter(snapshot3)),
+    ]);
+    expect(todo.at(-1)).toEqual(expect.arrayContaining([lostRead(snapshot4)]));
+  });
+});
+
+describe("the lifecycle, for reads asked across a Clear", () => {
+  it("names a read asked after Clear and Record anew: the late answer of one that ran out before is no one's", () => {
+    const { todo, state } = run([
+      opened,
+      ...started,
+      clickHeld(input1),
+      failed(takeSnapshot(snapshot1)),
+      clear,
+      { kind: "timeLimitPassed" },
+      gateOff,
+      reportingOff,
+      { kind: "traceDiscarded" },
+      ...started,
+      clickHeld(input2),
+      taken(snapshot1),
+    ]);
+    expect(todo.at(-2)).not.toContainEqual(takeSnapshot(snapshot1));
+    expect(todo.at(-1)).toEqual([]);
+    expect(state.phase).toBe("recording");
+  });
+});
+
+// Review of #1540, second round.
+// Review of #1540, the give-up as one rule: at the deadline, every input
+// still under way with a "before" ends at a lost read and is written, in
+// order; one with no "before" is left out with its warning, and blocks
+// nothing.
+describe("the lifecycle, for every input under way when the wrap-up gives up", () => {
+  const url2 = "http://shop.test/help";
+  const choiceOn2: Happening = {
+    kind: "interactionReported",
+    page: page2,
+    report: {
+      type: "select",
+      selector: "internal:role=combobox",
+      target: null,
+      values: { options: ["eggs"] },
+    },
+  };
+  const notRecorded = (message: string): ToDo => ({
+    kind: "warn",
+    warning: { kind: "notRecorded", message },
+  });
+
+  it("writes each one with a 'before', in order, on either page, and leaves out each one without, with its warning", () => {
+    const ran = run([
+      opened,
+      { kind: "pageOpened", page: page2, url: url2 },
+      ...started,
+      clickHeld(input1),
+      takenOf(snapshot1, page1),
+      passedOn(input1, 20),
+      reported,
+      typedIn(fillReport),
+      clickHeld(input2),
+      choiceOn2,
+      { kind: "inputHeld", input: input3, page: page2 },
+      takenOf(snapshot4, page2),
+      passedOn(input3, 30),
+      { kind: "interactionReported", page: page2, report: click },
+      finish,
+      { kind: "timeLimitPassed" },
+    ]);
+    const last = ran.todo.at(-1)!;
+    const steps = last.flatMap((item) =>
+      item.kind === "timeline" && item.add.kind === "interaction"
+        ? [item.add.interaction]
+        : []
+    );
+    expect(steps).toEqual([
+      expect.objectContaining({ page: page1, before: snapshot1 }),
+      expect.objectContaining({ page: page2, before: snapshot4 }),
+    ]);
+    // Each ends at the lost read told for its own page.
+    const lostOn = new Map(
+      last.flatMap((item) =>
+        item.kind === "timeline" && item.add.kind === "unread"
+          ? [[item.add.snapshot.page, item.add.snapshot.id] as const]
+          : []
+      )
+    );
+    for (const step of steps) expect(step.after).toBe(lostOn.get(step.page));
+    expect(last).toEqual(
+      expect.arrayContaining([
+        notRecorded(
+          "Typing, a choice or an upload is not recorded: its page could not be read."
+        ),
+        notRecorded(
+          "A click or a key press is not recorded: the recorder stopped waiting for it when the recording ended."
+        ),
+      ])
+    );
+    expect(ran.state.phase).toBe("saving");
+  });
+
+  it("writes a click of one page and typing with a start on another, in the order they came, and leaves a held key with no step of its own unwarned", () => {
+    const ran = run([
+      opened,
+      { kind: "pageOpened", page: page2, url: url2 },
+      ...started,
+      ...oneClick,
+      reported,
+      { kind: "inputHeld", input: input2, page: page2 },
+      takenOf(snapshot3, page2),
+      passedOn(input2, 25),
+      { kind: "interactionReported", page: page2, report: click },
+      typedIn(fillReport),
+      {
+        kind: "inputHeld",
+        input: input3,
+        page: page2,
+        held: { kind: "typing" },
+      },
+      finish,
+      { kind: "timeLimitPassed" },
+    ]);
+    const last = ran.todo.at(-1)!;
+    const steps = last.flatMap((item) =>
+      item.kind === "timeline" && item.add.kind === "interaction"
+        ? [item.add.interaction]
+        : []
+    );
+    expect(steps).toEqual([
+      expect.objectContaining({ page: page2, before: snapshot3 }),
+      expect.objectContaining({ page: page1, report: fillReport }),
+    ]);
+    // Each ends at the lost read told for its own page.
+    const lostOn = new Map(
+      last.flatMap((item) =>
+        item.kind === "timeline" && item.add.kind === "unread"
+          ? [[item.add.snapshot.page, item.add.snapshot.id] as const]
+          : []
+      )
+    );
+    for (const step of steps) expect(step.after).toBe(lostOn.get(step.page));
+    expect(last.some((item) => item.kind === "warn")).toBe(false);
+  });
+
+  const revisedTo = (text: string): Happening => ({
+    kind: "interactionRevised",
+    page: page1,
+    report: { ...fillReport, values: { text } },
+  });
+  const fillEnd = (last: readonly ToDo[]) =>
+    last.flatMap((item) =>
+      item.kind === "timeline" && item.add.kind === "interaction"
+        ? [item.add.interaction.after]
+        : []
+    );
+
+  it("ends typing revised while its 'after' was read at a lost read, not at that read from before the revision", () => {
+    const { todo } = run([
+      opened,
+      ...started,
+      ...oneClick,
+      reported,
+      typedIn(fillReport),
+      settled(reported1),
+      revisedTo("ab"),
+      taken(snapshot3),
+      finish,
+      { kind: "timeLimitPassed" },
+    ]);
+    expect(todo.at(-1)).toContainEqual(lostRead(snapshot4));
+    expect(fillEnd(todo.at(-1)!)).toEqual([snapshot4]);
+  });
+
+  it("ends typing revised after it settled at a lost read, not at its 'after' from before the revision", () => {
+    const { todo } = run([
+      opened,
+      ...started,
+      ...oneClick,
+      reported,
+      typedIn(fillReport),
+      settled(reported1),
+      taken(snapshot3),
+      revisedTo("ab"),
+      finish,
+      { kind: "timeLimitPassed" },
+    ]);
+    expect(todo.at(-1)).toContainEqual(lostRead(snapshot4));
+    expect(fillEnd(todo.at(-1)!)).toEqual([snapshot4]);
+  });
+
+  it("carries the reads it asked on: Continue after it names its read anew", () => {
+    const { todo } = run([
+      opened,
+      ...started,
+      clickHeld(input1),
+      taken(snapshot1),
+      passedOn(input1),
+      reported,
+      stop,
+      { kind: "timeLimitPassed" },
+      reportingOff,
+      resume,
+      reporting,
+      holding,
+    ]);
+    // snapshot_2 is the lost read the click ends at.
+    expect(todo.at(-1)).toContainEqual(readAfter(snapshot3));
+  });
+});
+
+describe("the lifecycle, for a wrap-up that gives up on a read", () => {
+  it("ends a click that reached its page at a lost read when the time limit passes before its 'after': it is recorded with a warning, not dropped (point 4)", () => {
+    const ran = run([
+      opened,
+      ...started,
+      clickHeld(input1),
+      finish,
+      failed(takeSnapshot(snapshot1)),
+      passedOn(input1),
+      reported,
+      { kind: "timeLimitPassed" },
+    ]);
+    expect(ran.todo.at(-1)).toEqual(
+      expect.arrayContaining([
+        lostRead(snapshot3),
+        interaction(snapshot2, snapshot3),
+      ])
+    );
+  });
+
+  it("ends a click whose 'after' is being read when the time limit passes at a lost read", () => {
+    const { todo } = run([
+      opened,
+      ...started,
+      clickHeld(input1),
+      taken(snapshot1),
+      passedOn(input1),
+      finish,
+      settled(input1),
+      reported,
+      { kind: "timeLimitPassed" },
+    ]);
+    expect(todo.at(-1)).toEqual(
+      expect.arrayContaining([
+        lostRead(snapshot3),
+        interaction(snapshot1, snapshot3),
+      ])
+    );
+  });
+
+  it("ends typing that had a start and still waits for its 'after' at a lost read, so the click behind it is written too", () => {
+    const written = writes(
+      run([
+        opened,
+        ...started,
+        ...oneClick,
+        reported,
+        typedIn(fillReport),
+        settled(reported1),
+        clickHeld(input2),
+        taken(snapshot4),
+        passedOn(input2, 22),
+        finish,
+        reported,
+        { kind: "timeLimitPassed" },
+      ])
+    ).at(-1)!;
+    const steps = written.flatMap((item) =>
+      item.kind === "timeline" && item.add.kind === "interaction"
+        ? [item.add.interaction]
+        : []
+    );
+    expect(written).toContainEqual(lostRead(snapshot5));
+    // The fill first, then the click, each ending at the one lost read.
+    expect(steps).toEqual([
+      expect.objectContaining({
+        report: fillReport,
+        before: snapshot2,
+        after: snapshot5,
+      }),
+      expect.objectContaining({
+        report: click,
+        before: snapshot4,
+        after: snapshot5,
+        at: 22,
+      }),
+    ]);
+  });
+
+  it("leaves out typing that never had a start: no lost read is told for it", () => {
+    const { todo } = run([
+      opened,
+      ...started,
+      typedIn(fillReport),
+      finish,
+      { kind: "timeLimitPassed" },
+    ]);
+    expect(todo.at(-1)).not.toContainEqual(
+      expect.objectContaining({
+        add: expect.objectContaining({ kind: "unread" }),
+      })
+    );
+  });
+
+  it("tells the lost read a click of another page ends at in that page's document", () => {
+    const url2 = "http://shop.test/help";
+    const { todo } = run([
+      opened,
+      { kind: "pageOpened", page: page2, url: url2 },
+      ...started,
+      { kind: "inputHeld", input: input2, page: page2 },
+      takenOf(snapshot1, page2),
+      passedOn(input2),
+      finish,
+      { kind: "interactionReported", page: page2, report: click },
+      { kind: "timeLimitPassed" },
+    ]);
+    expect(todo.at(-1)).toContainEqual({
+      kind: "timeline",
+      add: {
+        kind: "unread",
+        snapshot: { id: snapshot2, page: page2, url: url2 },
+      },
+    });
+  });
+});
+
+// Issue #1529: a page that acts on the press can take the pressed element
+// away, or leave, before the release, so that no click follows and
+// Playwright reports nothing. The page tells of such a press once its
+// release came with no click, and names what was pressed: the lifecycle
+// records it as a click from its own report.
+describe("the lifecycle, for a press no click followed", () => {
+  const paris = [
+    { role: "option", name: "Paris" },
+    { role: "listbox", name: "Cities" },
+  ];
+  const pressed = (input: InputId, reachedAt = 15): Happening => ({
+    kind: "inputHeld",
+    input,
+    page: page1,
+    held: {
+      kind: "click",
+      count: 1,
+      reachedAt,
+      pressed: { elements: paris, modifiers: 0 },
+    },
+  });
+  /** The report it is recorded with: Playwright gives none. */
+  const pressReport: InteractionReport = {
+    type: "click",
+    selector: null,
+    target: null,
+    pressed: paris,
+    values: { button: "left", modifiers: 0, clickCount: 1 },
+  };
+  /** The Interactions written, each with its report and its reads. */
+  const written = (todo: readonly (readonly ToDo[])[]) =>
+    todo.flat().flatMap((item) =>
+      item.kind === "timeline" && item.add.kind === "interaction"
+        ? [
+            {
+              report: item.add.interaction.report,
+              before: item.add.interaction.before,
+              after: item.add.interaction.after,
+            },
+          ]
+        : []
+    );
+  const afterOneClick = [opened, ...started, ...oneClick, reported];
+
+  it("starts from the page's latest snapshot, read before the press, ends at the snapshot after it, and is written with a report of its own", () => {
+    const { todo } = run([
+      ...afterOneClick,
+      pressed(input2),
+      settled(input2),
+      taken(snapshot3),
+    ]);
+
+    expect(todo.slice(-3)).toEqual([
+      [waitForSettled(input2)],
+      [readAfter(snapshot3)],
+      [
+        keep(snapshot3),
+        {
+          kind: "timeline",
+          add: {
+            kind: "interaction",
+            interaction: {
+              page: page1,
+              report: pressReport,
+              before: snapshot2,
+              after: snapshot3,
+              at: 15,
+              startsBeforeItsPress: true,
+            },
+          },
+        },
+        letThrough(input2),
+      ],
+    ]);
+  });
+
+  it("leaves the report of a click before it to that click, however late it comes: Playwright reported nothing of the press", () => {
+    const { todo } = run([
+      opened,
+      ...started,
+      ...oneClick,
+      pressed(input2),
+      settled(input2),
+      taken(snapshot3),
+      reported,
+    ]);
+
+    expect(written(todo)).toEqual([
+      { report: click, before: snapshot1, after: snapshot2 },
+      { report: pressReport, before: snapshot2, after: snapshot3 },
+    ]);
+  });
+
+  it("takes no report of Playwright's for its own: a click reported after it is the next held click's", () => {
+    const { todo } = run([
+      ...afterOneClick,
+      pressed(input2),
+      clickHeld(input3),
+      taken(snapshot3),
+      passedOn(input3, 30),
+      reported,
+      settled(input3),
+      taken(snapshot4),
+    ]);
+
+    expect(written(todo).slice(1)).toEqual([
+      { report: pressReport, before: snapshot2, after: snapshot3 },
+      { report: click, before: snapshot3, after: snapshot4 },
+    ]);
+  });
+
+  it("is recorded on the page it was pressed on when that page leaves for another: it starts from that page's latest snapshot", () => {
+    const url2 = "http://shop.test/arrival";
+    const { todo } = run([
+      ...afterOneClick,
+      pressed(input2),
+      navigated(url2),
+      settled(input2),
+      {
+        kind: "snapshotTaken",
+        snapshot: { ...snapshot(snapshot3), url: url2 },
+      },
+    ]);
+
+    expect(written(todo).at(-1)).toEqual({
+      report: pressReport,
+      before: snapshot2,
+      after: snapshot3,
+    });
+  });
+
+  it("is waited for by a wrap-up that starts while it settles, and written before the wrap-up's last reads", () => {
+    const { todo } = run([
+      ...afterOneClick,
+      pressed(input2),
+      finish,
+      settled(input2),
+      taken(snapshot3),
+    ]);
+
+    expect(written(todo).at(-1)).toEqual({
+      report: pressReport,
+      before: snapshot2,
+      after: snapshot3,
+    });
+  });
+});
+
+// Issue #1529: a press no click followed starts from a read taken before it,
+// and the first input on a page has none of its own. So each page is read as
+// it arrives, once settled: at Record, and at each document it goes to while
+// recording. Only such a press starts from that read; every other input still
+// takes its own.
+describe("the lifecycle, for the read of a page as it arrives", () => {
+  const arrival1 = arrivalId("arrival_1");
+  const arrival2 = arrivalId("arrival_2");
+  const arrivalSettled = (input: ArrivalId): Happening => ({
+    kind: "pageSettled",
+    page: page1,
+    input,
+  });
+  const pressed = (input: InputId): Happening => ({
+    kind: "inputHeld",
+    input,
+    page: page1,
+    held: {
+      kind: "click",
+      count: 1,
+      reachedAt: 15,
+      pressed: { elements: [{ role: "button", name: "Go" }], modifiers: 0 },
+    },
+  });
+  /** The Interactions written, each with its reads. */
+  const written = (todo: readonly (readonly ToDo[])[]) =>
+    todo.flat().flatMap((item) =>
+      item.kind === "timeline" && item.add.kind === "interaction"
+        ? [
+            {
+              type: item.add.interaction.report.type,
+              pressed: Boolean(item.add.interaction.report.pressed),
+              before: item.add.interaction.before,
+              after: item.add.interaction.after,
+            },
+          ]
+        : []
+    );
+  const arrived = [
+    opened,
+    ...started,
+    arrivalSettled(arrival1),
+    taken(snapshot1),
+  ];
+
+  it("waits at Record for each page at an address to settle, then reads it and keeps the read, letting nothing through for it", () => {
+    const { todo } = run(arrived);
+
+    expect(todo.slice(-3)).toEqual([
+      [{ kind: "replyDeferred", result: "applied" }, arrivalWait(page1, 1)],
+      [readAfter(snapshot1)],
+      [keep(snapshot1)],
+    ]);
+  });
+
+  it("starts a press the page's first input from that read", () => {
+    const { todo } = run([
+      ...arrived,
+      pressed(input1),
+      settled(input1),
+      taken(snapshot2),
+    ]);
+
+    expect(written(todo)).toEqual([
+      { type: "click", pressed: true, before: snapshot1, after: snapshot2 },
+    ]);
+  });
+
+  it("leaves that read to presses: a held click still starts from a read of its own", () => {
+    const { todo } = run([
+      ...arrived,
+      clickHeld(input1),
+      taken(snapshot2),
+      passedOn(input1),
+      settled(input1),
+      taken(snapshot3),
+      reported,
+    ]);
+
+    expect(written(todo)).toEqual([
+      { type: "click", pressed: false, before: snapshot2, after: snapshot3 },
+    ]);
+  });
+
+  it("keeps no read that comes once an input of the page has started: that input starts from a read of its own", () => {
+    const { todo } = run([
+      opened,
+      ...started,
+      arrivalSettled(arrival1),
+      clickHeld(input2),
+      taken(snapshot1),
+    ]);
+
+    expect(todo.at(-1)).not.toContainEqual(keep(snapshot1));
+  });
+
+  it("reads the page again at each document it goes to while recording, and a press there starts from that read", () => {
+    const url2 = "http://shop.test/arrival";
+    const arrivedThere: PageSnapshot = { ...snapshot(snapshot2), url: url2 };
+    const { todo } = run([
+      ...arrived,
+      navigated(url2),
+      arrivalSettled(arrival2),
+      { kind: "snapshotTaken", snapshot: arrivedThere },
+      pressed(input1),
+      settled(input1),
+      { kind: "snapshotTaken", snapshot: { ...arrivedThere, id: snapshot3 } },
+    ]);
+
+    expect(todo[arrived.length]).toContainEqual(arrivalWait(page1, 2));
+    expect(written(todo)).toEqual([
+      { type: "click", pressed: true, before: snapshot2, after: snapshot3 },
+    ]);
+  });
+
+  it("starts no press from a read of the document the page left: a press before the new read is taken starts from a read of its own", () => {
+    const url2 = "http://shop.test/arrival";
+    const { todo } = run([...arrived, navigated(url2), pressed(input1)]);
+
+    expect(todo.at(-1)).toContainEqual({
+      kind: "browser",
+      ask: { kind: "takeSnapshot", snapshot: snapshot2, page: page1 },
+      within: READ_LIMIT_MS,
+    });
+  });
+
+  it("is not asked after a pause: Continue reads every page as it stands already", () => {
+    const { todo } = run([
+      opened,
+      ...started,
+      { kind: "command", command: { type: "stop" } },
+      gateOff,
+      { kind: "reportingInteractions", on: false },
+      { kind: "command", command: { type: "continue" } },
+      reporting,
+      holding,
+    ]);
+
+    expect(todo.at(-1)).not.toContainEqual(
+      expect.objectContaining({
+        ask: expect.objectContaining({ kind: "waitForSettled" }),
+      })
+    );
+  });
+
+  const url2 = "http://shop.test/help";
+  const openedThere: Happening = { kind: "pageOpened", page: page2, url: url2 };
+  const closedThere: Happening = {
+    kind: "pageClosed",
+    page: page2,
+    pagesLeft: 1,
+  };
+  const settledThere: Happening = {
+    kind: "pageSettled",
+    page: page2,
+    input: arrival1,
+  };
+  const readOf = (id: SnapshotId, page = page1) =>
+    ({ kind: "takeSnapshot", snapshot: id, page }) as const;
+  const readFailed = (id: SnapshotId, page = page1): Happening => ({
+    kind: "requestFailed",
+    request: readOf(id, page),
+    reason: "It broke.",
+  });
+  const after = (happened: readonly Happening[]) =>
+    happened.reduce(
+      (state, happening) => step(state, happening).state,
+      initialState
+    );
+  const asking = [opened, ...started, arrivalSettled(arrival1)];
+
+  it("waits for that read until it is taken or fails, also when another read of the page fails", () => {
+    expect(awaitsAnswer(after(asking), readOf(snapshot1))).toBe(true);
+    expect(
+      awaitsAnswer(after([...asking, readFailed(snapshot1)]), readOf(snapshot1))
+    ).toBe(false);
+    expect(
+      awaitsAnswer(
+        after([...asking, clickHeld(input1), readFailed(snapshot2)]),
+        readOf(snapshot1)
+      )
+    ).toBe(true);
+  });
+
+  it("is not asked of a page that opens while Record starts: it is asked once, as the pages hold inputs back", () => {
+    const { todo } = run([
+      opened,
+      record,
+      traceStarted,
+      reporting,
+      openedThere,
+      holding,
+    ]);
+
+    expect(todo.at(-2)).toEqual([visitAt(url2, "openPage", page2)]);
+    expect(todo.at(-1)).toEqual([
+      recordApplied,
+      arrivalWait(page1, 1),
+      arrivalWait(page2, 1),
+    ]);
+  });
+
+  it.each([
+    {
+      name: "goes to another document while Record starts",
+      happened: [opened, record, traceStarted, reporting, navigated(url2)],
+    },
+    {
+      name: "opens during a wrap-up",
+      happened: [opened, ...started, clickHeld(input1), finish, openedThere],
+    },
+    {
+      name: "goes to another document during a wrap-up",
+      happened: [
+        opened,
+        ...started,
+        clickHeld(input1),
+        finish,
+        navigated(url2),
+      ],
+    },
+    {
+      name: "moves within its document",
+      happened: [opened, ...started, navigated(`${url}#reviews`)],
+    },
+  ])("is not asked of a page that $name", ({ happened }) => {
+    const { todo } = run(happened);
+
+    expect(todo.at(-1)).not.toContainEqual(
+      expect.objectContaining({
+        ask: expect.objectContaining({ kind: "waitForSettled" }),
+      })
+    );
+  });
+
+  it("is not taken of a page that settles as it arrives once a wrap-up started", () => {
+    const { todo } = run([
+      opened,
+      ...started,
+      clickHeld(input1),
+      finish,
+      arrivalSettled(arrival1),
+    ]);
+
+    expect(todo.at(-1)).toEqual([]);
+  });
+
+  it("is kept for a page while an input of another page is under way", () => {
+    const arrivedThere: PageSnapshot = {
+      ...snapshot(snapshot2),
+      page: page2,
+      url: url2,
+    };
+    const { todo } = run([
+      opened,
+      ...started,
+      openedThere,
+      clickHeld(input1),
+      settledThere,
+      { kind: "snapshotTaken", snapshot: arrivedThere },
+    ]);
+
+    expect(todo.at(-1)).toEqual([
+      { kind: "timeline", add: { kind: "snapshot", snapshot: arrivedThere } },
+    ]);
+  });
+
+  it("is not kept when it was taken of another document than the page is at", () => {
+    const { todo } = run([
+      ...asking,
+      {
+        kind: "snapshotTaken",
+        snapshot: { ...snapshot(snapshot1), url: "http://shop.test/cart" },
+      },
+    ]);
+
+    expect(todo.at(-1)).toEqual([]);
+  });
+
+  it("is no one's once its page closed: neither the end of its wait nor its failure asks for anything", () => {
+    expect(
+      run([opened, ...started, openedThere, closedThere, settledThere]).todo.at(
+        -1
+      )
+    ).toEqual([]);
+    expect(
+      run([
+        opened,
+        ...started,
+        openedThere,
+        settledThere,
+        closedThere,
+        readFailed(snapshot1, page2),
+      ]).todo.at(-1)
+    ).toEqual([]);
+  });
+
+  it("leaves that read to presses: a click that reached the page untouched still starts from a read of its own", () => {
+    const { todo } = run([
+      ...arrived,
+      {
+        kind: "inputHeld",
+        input: input1,
+        page: page1,
+        held: { kind: "click", count: 1, reachedAt: 15 },
+      },
+    ]);
+
+    expect(todo.at(-1)).toContainEqual(
+      expect.objectContaining({ ask: readOf(snapshot2) })
+    );
+  });
+
+  it("starts a press on a page that opened blank, which has no read as it arrived, from a read of its own", () => {
+    const { todo } = run([
+      opened,
+      ...started,
+      { kind: "pageOpened", page: page2, url: "about:blank" },
+      {
+        kind: "inputHeld",
+        input: input1,
+        page: page2,
+        held: {
+          kind: "click",
+          count: 1,
+          reachedAt: 15,
+          pressed: { elements: [{ role: "button", name: "Go" }], modifiers: 0 },
+        },
+      },
+    ]);
+
+    expect(todo.at(-1)).toContainEqual(
+      expect.objectContaining({ ask: readOf(snapshot1, page2) })
+    );
   });
 });
