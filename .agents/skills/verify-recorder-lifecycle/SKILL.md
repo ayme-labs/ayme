@@ -49,7 +49,8 @@ each function named in a comment beside the operator that models it (search
   `brokeDown` (while the storage state is saved), `saveFailed`, `ending` and `ended` (the storage
   save, with `storageNotSaved`), through `proceed`, `startNext` (with
   `reachedAt`),
-  `inputHeld`, `inputPassedOn`, `pageSettled`, `snapshotTaken`,
+  `inputHeld` (with `startOf`, `pressedOf` and `pressReport`), `inputPassedOn`,
+  `pageSettled`, `snapshotTaken` (with `arrived` and `arrivingRead`), `arrive`,
   `askSnapshot`, `giveSnapshot`, `interactionReported`, `reportOfHeld` (with `buttonOf`,
   `reportsClickOf`, `asHeld`), `knownFromReport`,
   `carryOnReported`, `startReported`, `endReported`, `openReported`, `shareWithOpen`,
@@ -57,12 +58,16 @@ each function named in a comment beside the operator that models it (search
   `behindUnwritten`, `mayBeRevised`, `letThrough`, `withoutPage`, `asserted`,
   `assertVisibility`, `leaveAssertVisibility`, `pickNow`, `pickingChanged`,
   `decidable`, `decide`,
-  `pageNavigated` (with `leftDocument`, `elsewhere` and `hadVisit`),
+  `pageNavigated` (with `leftDocument`, `elsewhere`, `hadVisit` and the read
+  of a new document as it arrives), `inputsHeld` (the reads as pages arrive at
+  Record),
   `keepRead`, `atRecord`, `causeOf`, `unanswered`, `withoutItsSnapshot` and `lostId`
   for a read that runs out of its time (`ReadsTimeOut`; `moved` on the
   page's gate), to `shown` and `offered`.
 - `packages/recorder/src/playwright/infrastructure/live/stockBrowser.ts`:
-  `passOnHeld`, `passOn`, `holdInputs`, `letInputsThrough`, `reportInteractions`,
+  `passOnHeld`, `heldInput`, `passOn`, `holdInputs`, `letInputsThrough`, `reportInteractions`,
+  `pressOnly` and the `pressed` press it keeps, the `request` and
+  `framenavigated` handlers (`leaving`),
   `everyReportDelivered`, `saveStorage`, `pick` (Playwright's mode first,
   then the gates),
   `inModeOrder`, `takeSnapshot`, `settle`, `letGo`, the page opened blank to
@@ -70,13 +75,17 @@ each function named in a comment beside the operator that models it (search
   the order of reports (`inReportOrder`, `reportFrom`, `withAncestors`,
   `withPickedRef`, `actionAdded`, `actionUpdated`, `clickReported`).
 - `packages/recorder/src/playwright/infrastructure/in-page/gate.ts` (`gateIn`,
-  `startGate`, and the gate's `set`, `open`, `arrived`, `passUntouched`, its picking start and `endPicking`),
+  `startGate`, and the gate's `set`, `open`, `arrived`, `passUntouched`,
+  `onPress`, `onRelease`, `onClick` clearing a press, its picking start and
+  `endPicking`),
   `drawing.ts` (`startPicking`), and `pageRules.ts` (`mouseRoute`,
-  `keyRoute`, `keyHeld`, `clickHeld`, `clickUntouched`, `heldButton`,
+  `keyRoute`, `keyHeld`, `clickHeld`, `clickUntouched`, `heldButton`, the
+  "press" and "release" routes,
   `arrivingEvent`): which buttons the gate holds, which clicks it lets reach
   the page untouched, and which clicks picking leaves to Playwright.
 - `packages/recorder/src/timeline/domain/timeline.ts` (`add`, `keepRead`,
   `replace`, `retext`, `produce`, `writeInteraction`, `pressedAfter`, `beforeItsPress`, `readAfterItsPress`, `measure`,
+  `acted`,
   `changedBefore`, `tell`, `package`) and
   `recorded.ts` (`TimelineAddition`).
 - `packages/recorder/src/session/application/recorderSession.ts`
@@ -87,12 +96,12 @@ each function named in a comment beside the operator that models it (search
   `packages/recorder/src/server/infrastructure/toolbarBridge.ts`,
   `packages/recorder/src/server/infrastructure/windowChannelRouter.ts`.
 
-**Sync commit: `158b7f17`** (`main`, #1540). To see what changed in
+**Sync commit: `4a310aae`** (`main`, #1555). To see what changed in
 covered code since, from any folder of the repository (the procedure below
 runs in the model's):
 
 ```sh
-git log --oneline 158b7f17..HEAD -- ':(top)packages/recorder/src'
+git log --oneline 4a310aae..HEAD -- ':(top)packages/recorder/src'
 ```
 
 A change touches the model when it adds, removes or reorders a step of the
