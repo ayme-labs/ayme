@@ -18,8 +18,9 @@ import {
 const test = testIn();
 const connected = testIn("/", { connected: true });
 // The session's inspector option turns the page's Peeks on; the other
-// fixture pages mount the panel themselves.
-const withInspectorOption = testIn("/session.html");
+// fixture pages mount the panel themselves. An agent in the browser reads
+// what the page publishes.
+const withInspectorOption = testIn("/session.html", { connected: true });
 
 test("the Tools lens lists every live tool of the page", async ({
   browser,
@@ -202,7 +203,7 @@ test("a tool that can't run now shows dimmed with its reason, and Run gives the 
 describe("with the inspector option on", () => {
   withInspectorOption(
     "the page's own Peek lists under Peek tools, and its tool page reads it",
-    async ({ browser, agent, appView, inspector, listPage }) => {
+    async ({ browser, agent, appView, inspector, listPage, webMcp }) => {
       const peeks = (await appView.tools())
         .filter(({ group }) => group === "peek")
         .map(({ name }) => name);
@@ -231,6 +232,12 @@ describe("with the inspector option on", () => {
       expect(JSON.parse((await run.resultText()) ?? "")).toEqual(
         await appView.run("peek.list")
       );
+      // The runtime lists the Peek beside the tools the page publishes, and
+      // WebMCP never publishes it.
+      const listed = (await appView.tools()).map(({ name }) => name);
+      await expect
+        .poll(async () => (await webMcp!.toolNames()).sort())
+        .toEqual(listed.filter((name) => name !== "peek.list").sort());
 
       await confirmGoalRecordings(browser);
     }
