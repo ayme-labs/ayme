@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T17:16:06.996Z",
+  "createdAt": "2026-12-03T20:36:08.289Z",
   "payload": {
     "actions": [
       {
@@ -8,7 +8,7 @@
         "summary": "tool ModelLens_select",
         "tool": "ModelLens_select",
         "input": "{\"path\":\"TodoPage.items[1]\"}",
-        "source": "75cfcb0a71b43278"
+        "source": "fb8c50062df6a0fa"
       }
     ],
     "executor": {
@@ -23,17 +23,10 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Selected TodoPage.items[1] in the Model lens: its tree row is now selected, and the detail view is headed \"TodoPage.items[1]\" (TodoItem, Live) with action \"archive\" and member \"archiveButton\".",
+    "summary": "Row \"[1]\" (TodoPage.items[1]) is selected under On this page in the Model lens. The Selected pane shows \"TodoPage.items[1]: TodoItem\" with an archive action and an archiveButton child.",
     "startPath": "/models.html",
     "endPath": "/models.html",
     "endAnchors": [
-      {
-        "role": "heading",
-        "name": "TodoPage.items[1]"
-      },
-      {
-        "text": "Live"
-      },
       {
         "role": "heading",
         "name": "Actions · 1"
@@ -43,7 +36,7 @@
       },
       {
         "role": "heading",
-        "name": "Members · 1"
+        "name": "Children · 1"
       },
       {
         "role": "image",
@@ -53,7 +46,17 @@
         "name": "archiveButton"
       },
       {
-        "name": "locator"
+        "text": "1 match"
+      },
+      {
+        "role": "button",
+        "name": "This object",
+        "states": [
+          "pressed"
+        ]
+      },
+      {
+        "text": "No runs for this selection yet. Switch to All to see every run."
       }
     ],
     "goneAnchors": [
@@ -62,7 +65,7 @@
         "name": "Page /"
       },
       {
-        "name": "127.0.0.1:55026 · 3 page object models"
+        "name": "127.0.0.1:58517 · 3 page object models"
       },
       {
         "role": "heading",
@@ -85,7 +88,7 @@
         "text": "Return the current live structural page state together with compact POM capability definitions known to ayme. `structure` is the current page snapshot. Each definition starts with its class name and an optional // description, then lists the POM's declared children and its actions. A bare member is…"
       }
     ],
-    "endWaitMs": 12877,
+    "endWaitMs": 10115,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T17:26:31.792Z",
+  "createdAt": "2026-12-03T20:33:38.942Z",
   "payload": {
     "actions": [
       {
@@ -8,7 +8,7 @@
         "summary": "tool ToolsLens_select",
         "tool": "ToolsLens_select",
         "input": "{\"name\":\"peek.list\"}",
-        "source": "75cfcb0a71b43278"
+        "source": "fb8c50062df6a0fa"
       }
     ],
     "executor": {
@@ -23,7 +23,7 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Selected peek.list in the Tools lens; its page is open with heading \"peek.list\", \"Peek tool\", description, a Run button and a \"What the model sees\" section. Runs shows none for this selection yet.",
+    "summary": "The peek.list tool page is open in the Tools lens: heading \"peek.list\", labelled \"Peek Tool\", with a Run button and no runs yet for it.",
     "startPath": "/session.html",
     "endPath": "/session.html",
     "endAnchors": [
@@ -32,7 +32,7 @@
         "name": "peek.list"
       },
       {
-        "text": "Peek tool"
+        "text": "Peek Tool"
       },
       {
         "text": "Read the current values of the Peek \"list\" from each live instance."
@@ -65,7 +65,7 @@
         "name": "Page /"
       },
       {
-        "name": "127.0.0.1:55026 · 2 page object models"
+        "name": "127.0.0.1:58237 · 2 page object models"
       },
       {
         "role": "heading",
@@ -88,7 +88,7 @@
         "text": "Return the current live structural page state together with compact POM capability definitions known to ayme. `structure` is the current page snapshot. Each definition starts with its class name and an optional // description, then lists the POM's declared children and its actions. A bare member is…"
       }
     ],
-    "endWaitMs": 12472,
+    "endWaitMs": 10123,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T17:26:31.791Z",
+  "createdAt": "2026-12-03T20:33:38.941Z",
   "payload": {
     "actions": [
       {
@@ -8,7 +8,7 @@
         "summary": "tool Navigator_showLens",
         "tool": "Navigator_showLens",
         "input": "{\"name\":\"Tools\"}",
-        "source": "75cfcb0a71b43278"
+        "source": "fb8c50062df6a0fa"
       }
     ],
     "executor": {
@@ -23,7 +23,7 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Showed the Tools lens: the Tools button is pressed and the navigator lists Page object tools (4: ListPage.addItem, countItems, clear, ListItem.mark), Custom (1), Browser (14), Peek (1) and Agent (3) tools.",
+    "summary": "The Inspector's Tools lens is showing: the \"Tools\" lens button is pressed and the navigator lists Page Object Tools (5), Peek Tools (1), Custom Tools (1) and Browser Tools (16).",
     "startPath": "/session.html",
     "endPath": "/session.html",
     "endAnchors": [
@@ -43,7 +43,7 @@
       },
       {
         "role": "heading",
-        "name": "Page object tools · 4"
+        "name": "Page Object Tools · 5"
       },
       {
         "text": "ListPage"
@@ -55,7 +55,7 @@
         "text": ".countItems"
       },
       {
-        "name": "Destructive"
+        "text": ".clear"
       }
     ],
     "goneAnchors": [
@@ -84,7 +84,7 @@
         "name": "/"
       },
       {
-        "text": "127.0.0.1:55026"
+        "text": "127.0.0.1:58237"
       },
       {
         "text": "page"
@@ -93,7 +93,7 @@
         "name": "entries"
       }
     ],
-    "endWaitMs": 12867,
+    "endWaitMs": 10122,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

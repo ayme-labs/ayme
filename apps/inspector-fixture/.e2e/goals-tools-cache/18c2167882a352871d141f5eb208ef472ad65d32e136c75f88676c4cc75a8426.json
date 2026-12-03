@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T17:21:04.423Z",
+  "createdAt": "2026-12-03T20:43:38.430Z",
   "payload": {
     "actions": [
       {
@@ -8,7 +8,7 @@
         "summary": "tool Inspector_tool",
         "tool": "Inspector_tool",
         "input": "{\"name\":\"snapshot\"}",
-        "source": "75cfcb0a71b43278"
+        "source": "fb8c50062df6a0fa"
       }
     ],
     "executor": {
@@ -23,7 +23,7 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Opened the snapshot tool in the Tools lens. The detail pane shows \"snapshot\" (Agent tool) with an optional names argument and a Run button; Runs shows no runs for this selection yet.",
+    "summary": "The snapshot tool is open in the Tools lens: the Selected region shows the \"snapshot\" Browser Tool page with an optional \"names\" argument and a Run button. Runs shows \"Runs · 0\".",
     "startPath": "/unpublished.html",
     "endPath": "/unpublished.html",
     "endAnchors": [
@@ -40,7 +40,7 @@
       },
       {
         "role": "heading",
-        "name": "Page object tools · 3"
+        "name": "Page Object Tools · 4"
       },
       {
         "text": "ListPage"
@@ -52,10 +52,11 @@
         "text": ".countItems"
       },
       {
-        "name": "Destructive"
+        "text": ".clear"
       },
       {
-        "text": ".clear"
+        "role": "heading",
+        "name": "Custom Tools · 1"
       }
     ],
     "goneAnchors": [
@@ -81,7 +82,7 @@
         "name": "/"
       },
       {
-        "text": "127.0.0.1:55026"
+        "text": "127.0.0.1:58517"
       },
       {
         "name": "ListPage"
@@ -93,7 +94,7 @@
         "name": "entries"
       }
     ],
-    "endWaitMs": 13137,
+    "endWaitMs": 10119,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

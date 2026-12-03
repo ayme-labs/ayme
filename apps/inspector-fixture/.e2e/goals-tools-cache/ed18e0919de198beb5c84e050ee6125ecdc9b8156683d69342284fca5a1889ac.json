@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T17:18:01.860Z",
+  "createdAt": "2026-12-03T20:39:37.011Z",
   "payload": {
     "actions": [
       {
@@ -8,7 +8,7 @@
         "summary": "tool Inspector_tool",
         "tool": "Inspector_tool",
         "input": "{\"name\":\"ListItem.mark\"}",
-        "source": "75cfcb0a71b43278"
+        "source": "fb8c50062df6a0fa"
       }
     ],
     "executor": {
@@ -23,7 +23,7 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Opened ListItem.mark in the Tools lens. Its page shows the Page object tool form: Instance radios ([0] Milk checked, [1] Eggs), a \"state\" combobox (done | todo) and a Run button. Runs shows none yet.",
+    "summary": "The ListItem.mark tool is open in the Tools lens: the Selected region shows its page, with instance [0] Milk checked, a state select set to \"done\", and a Run button. It has not been run.",
     "startPath": "/",
     "endPath": "/",
     "endAnchors": [
@@ -43,7 +43,7 @@
       },
       {
         "role": "heading",
-        "name": "Page object tools · 4"
+        "name": "Page Object Tools · 5"
       },
       {
         "text": "ListPage"
@@ -55,7 +55,7 @@
         "text": ".countItems"
       },
       {
-        "name": "Destructive"
+        "text": ".clear"
       }
     ],
     "goneAnchors": [
@@ -84,7 +84,7 @@
         "name": "/"
       },
       {
-        "text": "127.0.0.1:55026"
+        "text": "127.0.0.1:58517"
       },
       {
         "name": "ListPage"
@@ -93,7 +93,7 @@
         "text": "page"
       }
     ],
-    "endWaitMs": 13020,
+    "endWaitMs": 10119,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

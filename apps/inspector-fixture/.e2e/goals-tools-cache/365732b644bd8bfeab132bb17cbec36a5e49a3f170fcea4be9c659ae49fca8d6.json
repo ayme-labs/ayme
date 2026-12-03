@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T17:18:20.866Z",
+  "createdAt": "2026-12-03T20:40:16.787Z",
   "payload": {
     "actions": [
       {
@@ -8,7 +8,7 @@
         "summary": "tool Inspector_tool",
         "tool": "Inspector_tool",
         "input": "{\"name\":\"goal\"}",
-        "source": "75cfcb0a71b43278"
+        "source": "fb8c50062df6a0fa"
       }
     ],
     "executor": {
@@ -23,7 +23,7 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Opened the goal tool in the Tools lens. The detail pane shows the \"goal\" Agent tool with a form (goal textbox, maxSteps spinbutton, optional values, Run button); no runs yet.",
+    "summary": "The Tools lens is active and the \"goal\" tool page is open (Browser Tool), showing its arguments form: goal, maxSteps, values and a Run button. It has no runs yet.",
     "startPath": "/",
     "endPath": "/",
     "endAnchors": [
@@ -48,7 +48,7 @@
       },
       {
         "role": "heading",
-        "name": "Page object tools · 4"
+        "name": "Page Object Tools · 5"
       },
       {
         "text": "ListPage"
@@ -86,7 +86,7 @@
         "name": "/"
       },
       {
-        "text": "127.0.0.1:55026"
+        "text": "127.0.0.1:58517"
       },
       {
         "name": "ListPage"
@@ -95,7 +95,7 @@
         "text": "page"
       }
     ],
-    "endWaitMs": 13060,
+    "endWaitMs": 10121,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

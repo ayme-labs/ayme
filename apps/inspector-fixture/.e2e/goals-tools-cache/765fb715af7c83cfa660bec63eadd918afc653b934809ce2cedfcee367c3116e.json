@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T17:25:46.149Z",
+  "createdAt": "2026-12-03T20:32:16.821Z",
   "payload": {
     "actions": [
       {
@@ -8,7 +8,7 @@
         "summary": "tool Inspector_tool",
         "tool": "Inspector_tool",
         "input": "{\"name\":\"ListPage.addItem\"}",
-        "source": "75cfcb0a71b43278"
+        "source": "fb8c50062df6a0fa"
       }
     ],
     "executor": {
@@ -23,7 +23,7 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Opened ListPage.addItem in the Tools lens. Its page shows in the Selected region with a \"text\" string argument field, a Run button, and Runs · 0 for this tool.",
+    "summary": "The Tools lens is active and the ListPage.addItem tool page is open in the Selected region, showing \"Page Object Tool\", an Arguments form with a \"text\" string field, and a Run button.",
     "startPath": "/",
     "endPath": "/",
     "endAnchors": [
@@ -43,7 +43,7 @@
       },
       {
         "role": "heading",
-        "name": "Page object tools · 3"
+        "name": "Page Object Tools · 4"
       },
       {
         "text": "ListPage"
@@ -55,7 +55,7 @@
         "text": ".countItems"
       },
       {
-        "name": "Destructive"
+        "text": ".clear"
       }
     ],
     "goneAnchors": [
@@ -84,7 +84,7 @@
         "name": "/"
       },
       {
-        "text": "127.0.0.1:55026"
+        "text": "127.0.0.1:58237"
       },
       {
         "text": "page"
@@ -93,7 +93,7 @@
         "name": "entries"
       }
     ],
-    "endWaitMs": 12968,
+    "endWaitMs": 10117,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

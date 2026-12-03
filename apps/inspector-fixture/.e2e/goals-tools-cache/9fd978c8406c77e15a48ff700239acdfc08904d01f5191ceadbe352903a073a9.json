@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T17:25:35.567Z",
+  "createdAt": "2026-12-03T20:31:57.184Z",
   "payload": {
     "actions": [
       {
@@ -8,7 +8,7 @@
         "summary": "tool ToolsLens_select",
         "tool": "ToolsLens_select",
         "input": "{\"name\":\"click\"}",
-        "source": "75cfcb0a71b43278"
+        "source": "fb8c50062df6a0fa"
       }
     ],
     "executor": {
@@ -23,7 +23,7 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Selected click in the Tools lens; its page is open (heading \"click\", Browser tool, target ref chooser, doubleClick, button, modifiers, Run), with \"What the model sees\" still expanded.",
+    "summary": "click is selected in the Tools lens: its tool page is open (heading \"click\") with a target ref chooser, doubleClick, button, modifiers and Run. \"What the model sees\" is expanded showing the click input schema; no runs yet.",
     "startPath": "/",
     "endPath": "/",
     "endAnchors": [
@@ -32,7 +32,7 @@
         "name": "click"
       },
       {
-        "text": "Browser tool"
+        "text": "Browser Tool"
       },
       {
         "text": "Click one element. The result's changes_before lists what changed on the page since you last received it, before this action; changes lists what the action changed, anything that changed while the page settled after it included."
@@ -64,7 +64,7 @@
         "name": "page_objects"
       },
       {
-        "text": "Agent tool"
+        "text": "Page Object Tool"
       },
       {
         "text": "Returns the Page Objects on the page now as a tree: each one's class, its declared children with their values, and the id (po<n>) of each one that has a root."
@@ -84,7 +84,7 @@
         "name": "page_objects input schema"
       }
     ],
-    "endWaitMs": 12311,
+    "endWaitMs": 10128,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

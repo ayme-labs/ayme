@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T17:18:52.197Z",
+  "createdAt": "2026-12-03T20:40:55.432Z",
   "payload": {
     "actions": [
       {
@@ -8,7 +8,7 @@
         "summary": "tool ToolsLens_select",
         "tool": "ToolsLens_select",
         "input": "{\"name\":\"page_objects\"}",
-        "source": "75cfcb0a71b43278"
+        "source": "fb8c50062df6a0fa"
       }
     ],
     "executor": {
@@ -23,16 +23,13 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Selected page_objects in the Tools lens. The Selected pane shows its page (\"Agent tool\") with a description and a Run button in form \"page_objects\"; Runs is empty, scoped to All.",
+    "summary": "The Tools lens is active and the page_objects tool page is open in the Selected region (Page Object Tool, with its description and a Run button). Runs scope is \"All\", showing Runs · 0.",
     "startPath": "/",
     "endPath": "/",
     "endAnchors": [
       {
         "role": "heading",
         "name": "page_objects"
-      },
-      {
-        "text": "Agent tool"
       },
       {
         "text": "Returns the Page Objects on the page now as a tree: each one's class, its declared children with their values, and the id (po<n>) of each one that has a root."
@@ -56,14 +53,8 @@
     ],
     "goneAnchors": [
       {
-        "role": "heading",
-        "name": "ListPage.countItems"
-      },
-      {
+        "role": "button",
         "name": "ListPage"
-      },
-      {
-        "text": "Page object tool"
       },
       {
         "text": "definition and 1 tool schema"
@@ -73,8 +64,9 @@
         "name": "ListPage.countItems"
       },
       {
-        "role": "button",
-        "name": "Open the ListPage page object model"
+        "role": "heading",
+        "name": "ListPage .countItems",
+        "text": "ListPage.countItems"
       },
       {
         "role": "form",
@@ -86,7 +78,7 @@
         "text": "What the model sees ·"
       }
     ],
-    "endWaitMs": 12492,
+    "endWaitMs": 10115,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

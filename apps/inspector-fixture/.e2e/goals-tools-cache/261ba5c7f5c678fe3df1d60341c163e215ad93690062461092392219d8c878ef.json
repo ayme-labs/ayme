@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T17:20:38.001Z",
+  "createdAt": "2026-12-03T20:43:01.208Z",
   "payload": {
     "actions": [
       {
@@ -8,7 +8,7 @@
         "summary": "tool RunCard_run",
         "tool": "RunCard_run",
         "input": "{\"args\":{\"text\":\"Milk\"}}",
-        "source": "75cfcb0a71b43278"
+        "source": "fb8c50062df6a0fa"
       }
     ],
     "executor": {
@@ -23,7 +23,7 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Ran ListPage.addItem with text \"Milk\": Succeeded (323 ms, 2 interactions: fill newItemInput \"Milk\", click addItemButton). The page now has an \"Items\" list containing \"Milk\"; Runs shows 1.",
+    "summary": "Ran ListPage.addItem with text \"Milk\": Last result shows \"Succeeded · 323 ms · 2 interactions\", the page's Items list now contains \"Milk\", and Runs shows 1 run with arguments {\"text\":\"Milk\"}.",
     "startPath": "/unpublished.html",
     "endPath": "/unpublished.html",
     "endAnchors": [
@@ -40,7 +40,7 @@
       },
       {
         "role": "heading",
-        "name": "Page object tools · 4"
+        "name": "Page Object Tools · 5"
       },
       {
         "text": "ListItem"
@@ -64,7 +64,7 @@
       },
       {
         "role": "heading",
-        "name": "Page object tools · 3"
+        "name": "Page Object Tools · 4"
       },
       {
         "role": "textbox",
@@ -82,10 +82,10 @@
       },
       {
         "role": "region",
-        "name": "Page object tools · 3"
+        "name": "Page Object Tools · 4"
       }
     ],
-    "endWaitMs": 13944,
+    "endWaitMs": 10123,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

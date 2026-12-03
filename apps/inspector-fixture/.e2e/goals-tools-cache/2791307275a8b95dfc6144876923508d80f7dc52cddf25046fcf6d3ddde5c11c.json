@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T17:16:18.702Z",
+  "createdAt": "2026-12-03T20:36:45.851Z",
   "payload": {
     "actions": [
       {
@@ -8,7 +8,7 @@
         "summary": "tool ModelLens_select",
         "tool": "ModelLens_select",
         "input": "{\"path\":\"TodoPage\"}",
-        "source": "75cfcb0a71b43278"
+        "source": "fb8c50062df6a0fa"
       }
     ],
     "executor": {
@@ -23,20 +23,10 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Selected TodoPage under On this page in the Model lens. Its tree item is now selected, and the Selected pane shows the TodoPage page object as Live, with the addItem action and 4 members.",
+    "summary": "TodoPage is selected in the Model lens under On this page. The Selected pane shows \"TodoPage: TodoPage\" with the addItem action, 4 children, and Runs · 0.",
     "startPath": "/models.html",
     "endPath": "/models.html",
     "endAnchors": [
-      {
-        "role": "heading",
-        "name": "TodoPage"
-      },
-      {
-        "name": "page object"
-      },
-      {
-        "text": "Live"
-      },
       {
         "role": "heading",
         "name": "Actions · 1"
@@ -49,11 +39,21 @@
       },
       {
         "role": "heading",
-        "name": "Members · 4"
+        "name": "Children · 4"
       },
       {
         "role": "image",
         "name": "Page object"
+      },
+      {
+        "role": "image",
+        "name": "Locator"
+      },
+      {
+        "name": "newItemInput"
+      },
+      {
+        "text": "1 match"
       }
     ],
     "goneAnchors": [
@@ -62,7 +62,7 @@
         "name": "Page /"
       },
       {
-        "name": "127.0.0.1:55026 · 3 page object models"
+        "name": "127.0.0.1:58517 · 3 page object models"
       },
       {
         "role": "heading",
@@ -85,7 +85,7 @@
         "text": "Return the current live structural page state together with compact POM capability definitions known to ayme. `structure` is the current page snapshot. Each definition starts with its class name and an optional // description, then lists the POM's declared children and its actions. A bare member is…"
       }
     ],
-    "endWaitMs": 12914,
+    "endWaitMs": 10109,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

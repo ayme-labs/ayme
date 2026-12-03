@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T17:16:32.991Z",
+  "createdAt": "2026-12-03T20:37:24.275Z",
   "payload": {
     "actions": [
       {
@@ -8,7 +8,7 @@
         "summary": "tool Inspector_tool",
         "tool": "Inspector_tool",
         "input": "{\"name\":\"ListPage.addItem\"}",
-        "source": "75cfcb0a71b43278"
+        "source": "fb8c50062df6a0fa"
       }
     ],
     "executor": {
@@ -23,7 +23,7 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Opened ListPage.addItem in the Tools lens. The detail pane shows the \"ListPage.addItem\" page with a \"text\" (string) argument field and a Run button; there are no runs yet.",
+    "summary": "ListPage.addItem is open in the Tools lens: the Selected region shows its tool page, with a \"text\" string argument textbox, a Run button, and \"No runs for this selection yet\".",
     "startPath": "/late.html",
     "endPath": "/late.html",
     "endAnchors": [
@@ -40,7 +40,7 @@
       },
       {
         "role": "heading",
-        "name": "Page object tools · 3"
+        "name": "Page Object Tools · 4"
       },
       {
         "text": "ListPage"
@@ -52,10 +52,11 @@
         "text": ".countItems"
       },
       {
-        "name": "Destructive"
+        "text": ".clear"
       },
       {
-        "text": ".clear"
+        "role": "heading",
+        "name": "Custom Tools · 1"
       }
     ],
     "goneAnchors": [
@@ -81,7 +82,7 @@
         "name": "/"
       },
       {
-        "text": "127.0.0.1:55026"
+        "text": "127.0.0.1:58517"
       },
       {
         "text": "page"
@@ -93,7 +94,7 @@
         "text": "ListItem[0]"
       }
     ],
-    "endWaitMs": 12862,
+    "endWaitMs": 10122,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

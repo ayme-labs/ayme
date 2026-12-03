@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T17:25:35.565Z",
+  "createdAt": "2026-12-03T20:31:57.183Z",
   "payload": {
     "actions": [
       {
@@ -8,7 +8,7 @@
         "summary": "tool ToolsLens_select",
         "tool": "ToolsLens_select",
         "input": "{\"name\":\"snapshot\"}",
-        "source": "75cfcb0a71b43278"
+        "source": "fb8c50062df6a0fa"
       }
     ],
     "executor": {
@@ -23,7 +23,7 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Selected snapshot in the Tools lens; its page is open (heading \"snapshot\", Agent tool, optional names string[] argument, Run button n30134).",
+    "summary": "snapshot is selected in the Tools lens: its tool page is open with a \"names\" string[] optional argument (+ Add), a Run button, and Runs scoped to \"This tool\" with no runs yet.",
     "startPath": "/",
     "endPath": "/",
     "endAnchors": [
@@ -32,7 +32,7 @@
         "name": "snapshot"
       },
       {
-        "text": "Agent tool"
+        "text": "Browser Tool"
       },
       {
         "text": "Arguments"
@@ -64,7 +64,7 @@
         "name": "Page /"
       },
       {
-        "name": "127.0.0.1:55026 · 2 page object models"
+        "name": "127.0.0.1:58237 · 2 page object models"
       },
       {
         "role": "heading",
@@ -87,7 +87,7 @@
         "text": "Returns the Page Objects on the page now as a tree: each one's class, its declared children with their values, and the id (po<n>) of each one that has a root."
       }
     ],
-    "endWaitMs": 12564,
+    "endWaitMs": 10125,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",
