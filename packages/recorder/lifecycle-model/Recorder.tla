@@ -98,8 +98,8 @@ CONSTANTS
   PressOnRead,\* not a fix: a press comes only while its page has a read to
               \* start it from that was taken before it (the latest, or the
               \* read as it arrived) and nothing of the page is under way: it
-              \* leaves the known limit X14 out, to check every other path of
-              \* a press (README, "Known limits")
+              \* leaves the known limits' paths out, to check every other path
+              \* of a press (README, "Known limits")
   ReadsOutOfOrder,\* with ReadHeardLate: while a read the page took is on its
               \* way, the next read asked may reach the engine first (SB reads
               \* side by side; L keepRead keeps the older one from being the
@@ -474,8 +474,12 @@ GiveSnap(s, o, t) ==
                  IF s.bsnap[e] # 0 THEN [s EXCEPT !.stage[e] = "settled"]
                  ELSE [s EXCEPT !.stage[e] = "settled", !.bsnap[e] = t, !.asnap[e] = t]
             [] s.ent[e] = "rep" -> [s EXCEPT !.stage[e] = "settling", !.bsnap[e] = t]
+            \* a press no click followed whose "before" is its own read is
+            \* measured to nothing: it claims no focus move (TL beforeItsPress,
+            \* unmeasuredPress)
             [] OTHER -> PassOnNow([s EXCEPT !.bsnap[e] = t,
-                                            !.newT = IF s.ent[e] = "click" THEN Press(@, t) ELSE @], e)
+                                            !.newT = IF s.ent[e] = "click" /\ e \notin s.prs
+                                                     THEN Press(@, t) ELSE @], e)
 
 RECURSIVE GiveAll(_, _, _)
 GiveAll(s, os, t) ==
@@ -531,9 +535,14 @@ StartNext(s) ==
   \* does when an input before it ended after the click came. Not while an
   \* input known from its report is still open (L openReported): that one
   \* ends at a read taken now. A press no click followed starts from the read
-  \* of the page as it arrived when the page has no latest (L startOf).
+  \* of the page as it arrived when the page has no latest (L startOf). That
+  \* read was taken before the press only when it ended before the press was
+  \* heard, two times on one clock (L startsBeforeItsPress; #1537): "early".
+  \* With no press heard (pressedAt 0), never.
   ELSE IF s.unt[u] # "no" /\ StartOf(s, u) # 0 /\ ~OpenRep(s)
-       THEN PassOnNow([s EXCEPT !.bsnap[u] = StartOf(s, u)], u)
+       THEN PassOnNow([s EXCEPT !.bsnap[u] = StartOf(s, u),
+                                !.unt[u] = IF StartOf(s, u) <= made[In(u)].pressedAt
+                                           THEN "early" ELSE @], u)
        ELSE TakeFor(s, u, "b")
 
 \* L shareWithOpen
@@ -649,6 +658,10 @@ TLActed(s, e) ==
   \/ a = 0 \/ DocAt(a) # DocAt(b)
   \/ b \notin s.keptSn \/ a \notin s.keptSn
   \/ ChangedBetween(b, a)
+\* TL unmeasuredPress: a press no click followed is measured only when its
+\* "before" is known to be read before its press (#1537); otherwise it is
+\* kept, listed with no changes.
+Measured(s, e) == e \in s.prs /\ s.unt[e] = "early"
 \* Written for good: in the row it shows, or added. A fill written while
 \* nothing newer of its page has a report is the page's last fill: a
 \* revision that comes later sets its text (L showOrWrite, lastFill). A press
@@ -657,14 +670,17 @@ TLActed(s, e) ==
 WriteFinal(s, e) ==
   LET W == IF s.shown[e]
            THEN Revise(s.newT, e, s.asnap[e], Txt(s, e))
-           ELSE IF e \in s.prs /\ ~TLActed(s, e) THEN s.newT
+           ELSE IF Measured(s, e) /\ ~TLActed(s, e) THEN s.newT
+           \* measured to nothing: no changes, and the timeline stays where it
+           \* was; what came up to its "after" is a step of its own
+           ELSE IF e \in s.prs THEN AddEntry(s.newT, s.keptSn, e, FALSE, s.bsnap[e], 0, 0, 0)
            ELSE AddEntry(s.newT, s.keptSn, e, IsRep(s, e), s.bsnap[e], s.asnap[e], s.pic[e], Txt(s, e))
       s1 == Drop(s, e, "written")
       newer == \E f \in Elems(s1.lst) : s1.rep[f]
       \* a held click is written: the entry before it is measured again. Not
       \* for a click whose "before" was read before its press (TL
       \* readAfterItsPress)
-      W2 == IF s.ent[e] = "click" /\ s.unt[e] # "early" /\ ~(e \in s.prs /\ ~TLActed(s, e))
+      W2 == IF s.ent[e] = "click" /\ s.unt[e] # "early" /\ e \notin s.prs
             THEN Unpress(W, s.bsnap[e], e, s.keptSn) ELSE W
   IN [s1 EXCEPT !.tl = @ \cup {e}, !.newT = W2,
                 !.fin[e] = TRUE, !.shown[e] = FALSE,
@@ -806,9 +822,9 @@ TraceGone(s) ==
 \* written under a temporary name and renamed, then "saved" is told.
 \* What the timeline holds of what was written: all of it, but for what
 \* starts on a page with no Visit. With nothing, there is no package (TL
-\* package: no Interaction), and a press the page did not act on (TL acted):
-\* the one WriteFinal gave no row, as the timeline decides it once, as it
-\* adds the press, from reads that do not change after.
+\* package: no Interaction), and a press measured to nothing (TL acted,
+\* unmeasuredPress): the one WriteFinal gave no row, as the timeline decides
+\* it once, as it adds the press, from reads that do not change after.
 NoRow(s, e) == e \in s.prs /\ EntryIx(s.newT, e) = 0
 TLDrops(s, e) ==
   \/ s.bsnap[e] # 0 /\ NoVisit(DocAt(s.bsnap[e]))
@@ -922,18 +938,12 @@ OnInputHeld(s, e, k) ==
   IF ~During(s) THEN [s EXCEPT !.passReq[In(e)] = (s.phase \notin {"saved", "empty", "failed"}
                                                     /\ s.unt[e] = "no")]
   ELSE LET early == UnderWay(s)
-           \* a click that reached its page untouched with nothing of the page
-           \* under way: no read is being taken, so the page's latest one was
-           \* read before its press; for a press no click followed, the read
-           \* of the page as it arrived too (L startOf)
-           before == s.unt[e] # "no" /\ early = 0 /\ ~OpenRep(s) /\ StartOf(s, e) # 0
            \* a press no click followed has its report at once (L pressReport)
            s1 == [s EXCEPT !.lst = Append(@, e), !.ent[e] = k, !.stage[e] = "waiting",
                            !.pgHold = TRUE, !.bsnap[e] = 0, !.asnap[e] = 0,
                            !.rep[e] = e \in s.prs,
                            !.repOf[e] = IF e \in s.prs THEN In(e) ELSE @,
-                           !.unrep[e] = FALSE,
-                           !.unt[e] = IF before THEN "early" ELSE @]
+                           !.unrep[e] = FALSE]
        IN Proceed(IF early # 0 /\ s.stage[early] = "settling"
                   THEN AskShared(s1, early, e) ELSE s1, FALSE)
 
@@ -1284,16 +1294,21 @@ MayClickHere == ActOnBlank \/ ~BlankHere
 \* A click comes as the person's next action, or as the release of a press
 \* (the click that came of it; #1529). A press is of the left button.
 ClickComes(i) == (PersonMayAct /\ IsNext(i)) \/ (at[i] = "pressing" /\ ReleaseMayCome)
-ClickButtons(i) == IF at[i] = "pressing" THEN {"left"} ELSE Buttons \ {"press"}
+ClickButtons(i) ==
+  IF at[i] = "pressing" THEN Buttons \cap {"left", "leftNotUnderPointer"} ELSE Buttons \ {"press"}
 \* The page still goes to its address once the pages hold inputs back.
 Opening == BlankHere /\ page = "open" /\ ~navFlying
 WaitingPg == Cardinality({j \in Inputs : HeldHere(j)})
 NavOptions == IF doc < MaxDoc /\ ~navFlying THEN BOOLEAN ELSE {FALSE}
 \* What was so as input i was made; for a press, whether the page acted on it
 \* (more than moving the focus; a navigation counts), and what showed when
-\* the press was done with (released, or told at a navigation).
+\* the press was done with (released, or told at a navigation). pressedAt:
+\* when the adapter heard the press of a press no click followed or of a
+\* click that reached the page untouched, on the clock of reads (SB
+\* pressed.at; L pressedAt): a read stamped no later was taken before it.
+\* 0 when no press was heard.
 MadeNow == [phase |-> phase, view |-> View, gen |-> gen, doc |-> doc, round |-> rounds,
-            acts |-> FALSE, released |-> "none"]
+            acts |-> FALSE, released |-> "none", pressedAt |-> 0]
 \* A report of typing, or its revision, reaches the engine before the answer
 \* to a snapshot read after it (assumption, README).
 FastFlying == \E k \in Inputs : (ev[k] = "flying" /\ kind[k] = "type") \/ revFly[k]
@@ -1327,7 +1342,7 @@ Init ==
   /\ hits = [i \in Inputs |-> 0] /\ ev = [i \in Inputs |-> "none"]
   /\ ord = [i \in Inputs |-> 0] /\ evStamp = [i \in Inputs |-> 0]
   /\ made = [i \in Inputs |-> [phase |-> "none", view |-> "none", gen |-> 0, doc |-> 0, round |-> 0,
-                                  acts |-> FALSE, released |-> "none"]]
+                                  acts |-> FALSE, released |-> "none", pressedAt |-> 0]]
   /\ keys = [i \in Inputs |-> 0] /\ revFly = [i \in Inputs |-> FALSE]
   /\ revOrd = [i \in Inputs |-> 0] /\ revMade = [i \in Inputs |-> [view |-> "none", round |-> 0, doc |-> 0]]
   /\ revAt = [i \in Inputs |-> 0]
@@ -1536,10 +1551,12 @@ ClickHeld(i) ==
 \* late, and such a click that leads elsewhere, are not modelled. In the
 \* model no document holds clicks while Playwright picks.
 ClickUntouched(i) ==
-  /\ ClickComes(i) /\ Alive /\ page = "open" /\ ~pickPg /\ (gateOn \/ holdPg) /\ MayClickHere
-  /\ "leftNotUnderPointer" \in Buttons /\ WaitingPg = 0 /\ mode # "pick"
+  /\ at[i] = "pressing" /\ ClickComes(i) /\ Alive /\ page = "open" /\ ~pickPg /\ (gateOn \/ holdPg)
+  /\ MayClickHere /\ "leftNotUnderPointer" \in Buttons /\ WaitingPg = 0 /\ mode # "pick"
   /\ kind' = [kind EXCEPT ![i] = "click"]
-  /\ made' = [made EXCEPT ![i] = MadeNow]
+  \* it carries the time its press was heard, if the adapter keeps that press
+  \* (SB pressedAt: ofPress), apart from when it reached the page
+  /\ made' = [made EXCEPT ![i] = [MadeNow EXCEPT !.pressedAt = IF sbPress = i THEN made[i].pressedAt ELSE 0]]
   /\ evStamp' = [evStamp EXCEPT ![i] = clock]   \* when it reached the page
   /\ at' = [at EXCEPT ![i] = "page"]
   /\ hits' = [hits EXCEPT ![i] = 1]
@@ -1601,16 +1618,23 @@ ClickReaches(i) ==
 \* (ClickHeld, ClickUntouched, ClickReaches).
 PressActs(i) ==
   /\ PersonMayAct /\ Alive /\ page = "open" /\ IsNext(i) /\ ~pickPg /\ (gateOn \/ holdPg) /\ MayClickHere
-  /\ "press" \in Buttons
+  \* the press of a click that reaches the page untouched (ClickUntouched)
+  \* with no press no click followed: while no held input waits, as the
+  \* click then reaches the page untouched (PR clickUntouched); a press while
+  \* one waits is the known limit Limit-PressOvertakesHeldClick
+  /\ \/ "press" \in Buttons
+     \/ "leftNotUnderPointer" \in Buttons /\ WaitingPg = 0 /\ mode # "pick"
   /\ PressOnRead => /\ pgLatest # 0 \/ pgArrival # 0
                     /\ \A f \in Elems(lst) : stage[f] = "settled"
                     /\ \A k \in Inputs : at[k] \notin {"holding", "pressed"} /\ ~HeldHere(k)
   /\ kind' = [kind EXCEPT ![i] = "press"]
   /\ at' = [at EXCEPT ![i] = "pressing"]
   /\ evStamp' = [evStamp EXCEPT ![i] = clock]   \* when it reached the page
-  /\ \E acts \in BOOLEAN :
-       /\ made' = [made EXCEPT ![i] = [MadeNow EXCEPT !.acts = acts]]
-       /\ \E n \in IF acts /\ ~BlankHere THEN NavOptions ELSE {FALSE} : navFlying' = (navFlying \/ n)
+  \* (only a press that may end with no click leaves the page on the press)
+  /\ \E acts \in IF "press" \in Buttons THEN BOOLEAN ELSE {TRUE} :
+       /\ made' = [made EXCEPT ![i] = [MadeNow EXCEPT !.acts = acts, !.pressedAt = clock]]
+       /\ \E n \in IF acts /\ ~BlankHere /\ "press" \in Buttons THEN NavOptions ELSE {FALSE} :
+            navFlying' = (navFlying \/ n)
   \* it reaches the page ahead of a click the page still holds
   /\ overtook' = (overtook \/ \E j \in Inputs : HeldHere(j))
   /\ Commit([Eng EXCEPT !.sbPress = i])
@@ -1632,7 +1656,7 @@ PressActs(i) ==
 \* release is only noted, nothing is told, and the adapter keeps the press
 \* (untold) until a click comes, or its document is left (NavCommits).
 PressReleased(i) ==
-  /\ at[i] = "pressing" /\ ReleaseMayCome /\ Alive /\ page = "open"
+  /\ at[i] = "pressing" /\ "press" \in Buttons /\ ReleaseMayCome /\ Alive /\ page = "open"
   /\ made' = [made EXCEPT ![i].released = View]
   /\ IF (gateOn \/ holdPg) /\ ~pickPg
      THEN \/ /\ \A k \in Inputs : at[k] \notin {"holding", "pressed"}
@@ -2399,10 +2423,11 @@ X12a_AssertionReadsInTimeOrder ==
 \* its snapshot is then read after it, and shows what it did.
 X13_UntouchedClickStartsBeforeIt ==
   \A e \in tl : unt[e] # "no" => bsnap[e] <= evStamp[In(e)]
-\* The same, for one that came while nothing of its page was under way: it
-\* starts from the page's latest read.
+\* One the engine takes for one that starts from a read from before its
+\* press (L startsBeforeItsPress) does: the read is no later than its press,
+\* which it tells by time (#1537), not by the order of its messages.
 X13e_WithNothingUnderWayStartsBeforeIt ==
-  \A e \in tl : unt[e] = "early" => bsnap[e] <= evStamp[In(e)]
+  \A e \in tl : unt[e] = "early" => bsnap[e] <= made[In(e)].pressedAt
 
 \* A press of the left button no click followed (#1529). The page acted on
 \* it when it changed more than the focus, or went to another document.
@@ -2435,11 +2460,13 @@ X15_EndsKeepAPendingPress ==
 X16_PressWithAClickIsNoSecondStep ==
   \A i \in Inputs : PressId(i) \in prs => ~(Kept(PressId(i)) /\ Kept(i))
 \* A press that only moved the focus is no step (owner's decision, #1529),
-\* unless it has no "after" or a read it runs between was lost: the timeline
-\* keeps a press it cannot tell of (TL acted).
+\* unless it has no "after" or a read it runs between was lost, or its
+\* "before" is not known to be read before it (#1537): the timeline keeps a
+\* press it cannot tell of (TL acted, unmeasuredPress).
 X17_FocusOnlyPressIsNoStep ==
   \A e \in prs : (Kept(e) /\ ~made[In(e)].acts)
-                   => (asnap[e] = 0 \/ bsnap[e] \notin keptSn \/ asnap[e] \notin keptSn)
+                   => (asnap[e] = 0 \/ bsnap[e] \notin keptSn \/ asnap[e] \notin keptSn
+                       \/ unt[e] # "early")
 
 \* 13a. Nothing done while recording is thrown away. Gives way once the
 \*      five-second time limit passes, and for input on the blank page a
@@ -2878,7 +2905,7 @@ StartedRecording ==
   /\ hits = [i \in Inputs |-> 0] /\ ev = [i \in Inputs |-> "none"]
   /\ ord = [i \in Inputs |-> 0] /\ evStamp = [i \in Inputs |-> 0]
   /\ made = [i \in Inputs |-> [phase |-> "none", view |-> "none", gen |-> 0, doc |-> 0, round |-> 0,
-                                  acts |-> FALSE, released |-> "none"]]
+                                  acts |-> FALSE, released |-> "none", pressedAt |-> 0]]
   /\ keys = [i \in Inputs |-> 0] /\ revFly = [i \in Inputs |-> FALSE]
   /\ revOrd = [i \in Inputs |-> 0] /\ revMade = [i \in Inputs |-> [view |-> "none", round |-> 0, doc |-> 0]]
   /\ revAt = [i \in Inputs |-> 0]

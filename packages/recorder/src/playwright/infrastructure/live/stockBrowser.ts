@@ -314,7 +314,11 @@ const now = () => Math.floor(performance.now() * 1e3) / 1e3;
 
 /** What a page held, as the lifecycle is told of it; a click that reached
  * its page untouched (`untouched`) did so now. */
-function heldInput(input: HeldByPage, untouched: boolean): HeldInput {
+function heldInput(
+  input: HeldByPage,
+  untouched: boolean,
+  pressedAt: number | undefined
+): HeldInput {
   if (input.kind !== "click")
     return input.typing
       ? { kind: "typing" }
@@ -324,6 +328,7 @@ function heldInput(input: HeldByPage, untouched: boolean): HeldInput {
     count: Math.max(1, input.detail),
     ...(input.button ? { button: input.button } : {}),
     ...(untouched ? { reachedAt: now() } : {}),
+    ...(untouched && pressedAt !== undefined ? { pressedAt } : {}),
   };
 }
 
@@ -504,8 +509,9 @@ async function openPage(
         return;
       }
       // A click of the document the press was made in came of that press.
-      if (input.kind === "click" && press?.document === input.document)
-        pressed.delete(page);
+      const ofPress =
+        input.kind === "click" && press?.document === input.document;
+      if (ofPress) pressed.delete(page);
       const id = `input_${++inputs}` as InputId;
       // A click that reached its page untouched is not passed on: its
       // report can come from now on.
@@ -520,7 +526,8 @@ async function openPage(
         kind: "inputHeld",
         input: id,
         page: pageId,
-        held: heldInput(input, untouched),
+        // What is read before its press is read before it (#1537).
+        held: heldInput(input, untouched, ofPress ? press?.at : undefined),
       });
     }
   );
@@ -550,6 +557,7 @@ async function openPage(
         kind: "click",
         count: 1,
         reachedAt: press.at,
+        pressedAt: press.at,
         pressed: {
           elements: press.elements,
           modifiers: modifierMask(press.modifiers),
@@ -966,11 +974,15 @@ async function openPage(
     // read that a navigation overtook is not taken for the new document's.
     const url = open.url();
     const tree = await open.ariaSnapshot({ mode: "ai" });
+    // Before marking it, which can take long: a press heard after this came
+    // after the read (#1537).
+    const endedAt = now();
     // Before the snapshot is told: its input is passed on after that.
     await mark(open, request.snapshot);
     tell({
       kind: "snapshotTaken",
       snapshot: { id: request.snapshot, page: request.page, url, at, tree },
+      endedAt,
     });
   }
 

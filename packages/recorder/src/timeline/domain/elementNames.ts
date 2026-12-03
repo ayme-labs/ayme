@@ -163,6 +163,11 @@ export function selectorWords(
   return locator ?? "element";
 }
 
+/** An element in words by a role and a name a page gave it, as a label
+ * reads them: for one no tree lists. */
+export const roleWords = (role: string, name: string) =>
+  words({ role, name, byText: false });
+
 /** An element in words: its label; "element" for none. */
 export const wordsOf = (named: NamedElement | null): string =>
   named ? named.label : "element";
