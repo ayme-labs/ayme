@@ -80,7 +80,7 @@ The recordings are under `.e2e/cache-tools-check`; delete it to record afresh.
 
 ## Running arm 3
 
-[`apps/inspector-fixture/e2e.goals-tools.config.ts`](../../apps/inspector-fixture/e2e.goals-tools.config.ts) runs arm 1's goal tests (`tests/goals`, its config `e2e.goals.config.ts`) unchanged, with the same agent, model and ports, and the e2e suite's Page Objects as tools beside e2e's own action tools. From `apps/inspector-fixture`:
+[`apps/inspector-fixture/e2e.goals-tools.config.ts`](../../apps/inspector-fixture/e2e.goals-tools.config.ts) runs arm 1's goal tests (`tests/goals`, its config `e2e.goals.config.ts`) unchanged, with the same agent and model, on the port each run picks for the fixture app, and the e2e suite's Page Objects as tools beside e2e's own action tools. From `apps/inspector-fixture`:
 
 | Run                                                      | Command                          |
 | -------------------------------------------------------- | -------------------------------- |
