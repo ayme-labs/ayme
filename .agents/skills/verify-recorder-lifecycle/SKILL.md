@@ -2,8 +2,8 @@
 name: verify-recorder-lifecycle
 description: >
   Check a change to the Recorder's engine against its lifecycle model, a
-  TLA+ model in packages/recorder/lifecycle-model/ that TLC checks against
-  the rules the recorder must keep. Use when a change under
+  TLA+ model in packages/recorder/lifecycle-model/ that a model checker
+  checks against the rules the recorder must keep. Use when a change under
   packages/recorder/src alters the order of events, what the recorder waits
   for, or a promise it makes: the gate, Playwright's reports, the reads of
   the page, the wrap-up after Stop, Finish, Clear or Ctrl+C, the storage save at the end, or typed text in
@@ -28,8 +28,11 @@ Words used here:
 
 - **A config**: one `.cfg` file of the model, with its bounds and the rules it
   checks. `gen-configs.sh` writes them all from one table.
-- **A path**: the steps TLC gives to a state that breaks a rule, the shortest
-  there is.
+- **A path**: the steps the model checker gives to a state that breaks a
+  rule, the shortest there is. For a rule that something happens in the end
+  (L1 and L2, in `Progress`), the path ends in a loop the run can repeat
+  forever without it happening; the report names the loop, and replaying the
+  path includes the loop.
 - **The sync commit**: the engine commit at which the model was last confirmed
   to describe the code, below.
 
@@ -46,7 +49,8 @@ each function named in a comment beside the operator that models it (search
   `brokeDown` (while the storage state is saved), `saveFailed`, `ending` and `ended` (the storage
   save, with `storageNotSaved`), through `proceed`, `startNext` (with
   `reachedAt`),
-  `inputHeld`, `inputPassedOn`, `pageSettled`, `snapshotTaken`,
+  `inputHeld` (with `startOf`, `pressedOf` and `pressReport`), `inputPassedOn`,
+  `pageSettled`, `snapshotTaken` (with `arrived` and `arrivingRead`), `arrive`,
   `askSnapshot`, `giveSnapshot`, `interactionReported`, `reportOfHeld` (with `buttonOf`,
   `reportsClickOf`, `asHeld`), `knownFromReport`,
   `carryOnReported`, `startReported`, `endReported`, `openReported`, `shareWithOpen`,
@@ -54,12 +58,16 @@ each function named in a comment beside the operator that models it (search
   `behindUnwritten`, `mayBeRevised`, `letThrough`, `withoutPage`, `asserted`,
   `assertVisibility`, `leaveAssertVisibility`, `pickNow`, `pickingChanged`,
   `decidable`, `decide`,
-  `pageNavigated` (with `leftDocument`, `elsewhere` and `hadVisit`),
+  `pageNavigated` (with `leftDocument`, `elsewhere`, `hadVisit` and the read
+  of a new document as it arrives), `inputsHeld` (the reads as pages arrive at
+  Record),
   `keepRead`, `atRecord`, `causeOf`, `unanswered`, `withoutItsSnapshot` and `lostId`
   for a read that runs out of its time (`ReadsTimeOut`; `moved` on the
   page's gate), to `shown` and `offered`.
 - `packages/recorder/src/playwright/infrastructure/live/stockBrowser.ts`:
-  `passOnHeld`, `passOn`, `holdInputs`, `letInputsThrough`, `reportInteractions`,
+  `passOnHeld`, `heldInput`, `passOn`, `holdInputs`, `letInputsThrough`, `reportInteractions`,
+  `pressOnly` and the `pressed` press it keeps, the `request` and
+  `framenavigated` handlers (`leaving`),
   `everyReportDelivered`, `saveStorage`, `pick` (Playwright's mode first,
   then the gates),
   `inModeOrder`, `takeSnapshot`, `settle`, `letGo`, the page opened blank to
@@ -67,13 +75,17 @@ each function named in a comment beside the operator that models it (search
   the order of reports (`inReportOrder`, `reportFrom`, `withAncestors`,
   `withPickedRef`, `actionAdded`, `actionUpdated`, `clickReported`).
 - `packages/recorder/src/playwright/infrastructure/in-page/gate.ts` (`gateIn`,
-  `startGate`, and the gate's `set`, `open`, `arrived`, `passUntouched`, its picking start and `endPicking`),
+  `startGate`, and the gate's `set`, `open`, `arrived`, `passUntouched`,
+  `onPress`, `onRelease`, `onClick` clearing a press, its picking start and
+  `endPicking`),
   `drawing.ts` (`startPicking`), and `pageRules.ts` (`mouseRoute`,
-  `keyRoute`, `keyHeld`, `clickHeld`, `clickUntouched`, `heldButton`,
+  `keyRoute`, `keyHeld`, `clickHeld`, `clickUntouched`, `heldButton`, the
+  "press" and "release" routes,
   `arrivingEvent`): which buttons the gate holds, which clicks it lets reach
   the page untouched, and which clicks picking leaves to Playwright.
 - `packages/recorder/src/timeline/domain/timeline.ts` (`add`, `keepRead`,
   `replace`, `retext`, `produce`, `writeInteraction`, `pressedAfter`, `beforeItsPress`, `readAfterItsPress`, `measure`,
+  `acted`,
   `changedBefore`, `tell`, `package`) and
   `recorded.ts` (`TimelineAddition`).
 - `packages/recorder/src/session/application/recorderSession.ts`
@@ -84,12 +96,12 @@ each function named in a comment beside the operator that models it (search
   `packages/recorder/src/server/infrastructure/toolbarBridge.ts`,
   `packages/recorder/src/server/infrastructure/windowChannelRouter.ts`.
 
-**Sync commit: `158b7f17`** (`main`, #1540). To see what changed in
+**Sync commit: `4a310aae`** (`main`, #1555). To see what changed in
 covered code since, from any folder of the repository (the procedure below
 runs in the model's):
 
 ```sh
-git log --oneline 158b7f17..HEAD -- ':(top)packages/recorder/src'
+git log --oneline 4a310aae..HEAD -- ':(top)packages/recorder/src'
 ```
 
 A change touches the model when it adds, removes or reorders a step of the
@@ -100,8 +112,9 @@ as left out does not.
 ## Procedure
 
 Run every command inside the repository's Devbox shell, from
-`packages/recorder/lifecycle-model/`. Each check runs TLC with one worker; on
-a shared machine run one at a time.
+`packages/recorder/lifecycle-model/`. Each check takes several of the
+machine's cores (workers: the model's README, "Running it"), so on a shared
+machine run one at a time.
 
 1. **Run the model as it is**, before you change it:
 
@@ -113,7 +126,7 @@ a shared machine run one at a time.
    rule that breaks told as its path in plain words, and
    `out/Chart-*/chart.mmd`. It compares the rules that break in each config
    with `expected.txt`, and a config that gives others, or that the tool could
-   not check in full (no report, or TLC stopped with an error), is named with its log in `out-<config>.log`, and
+   not check in full (no report, or the checker stopped with an error), is named with its log in `out-<config>.log`, and
    the run exits non-zero. Read every report with the `statechart` skill.
    `gen-configs.sh` says what each config is for. `./run.sh <config>` checks one config the same
    way. To check one config with TLC alone, set `TLA2TOOLS` (README,

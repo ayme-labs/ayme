@@ -21,8 +21,8 @@ ayme runs on your project's own Playwright and brings no browser. Run it as `npx
 Install the skills that teach your coding agent each product, as [Coding agent skills](https://github.com/ayme-labs/ayme/blob/main/docs/guide/guides/coding-agent-skill.md) describes:
 
 ```sh
-npx skills add ayme-labs/ayme --skill ayme
-npx skills add ayme-labs/ayme --skill ayme-capture
+npx skills add "ayme-labs/ayme#main" --skill ayme
+npx skills add "ayme-labs/ayme#main" --skill ayme-capture
 ```
 
 To update, install `@ayme-dev/cli@latest`, with `@ayme-dev/ayme` at the same version if your project has it, and run the two `npx skills add` lines again. `npx ayme --version` prints the version you have.
