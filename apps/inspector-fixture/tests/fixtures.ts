@@ -73,16 +73,24 @@ export function outline(element: Locator) {
  * so every test starts after it: a step that runs while it changes sees the
  * panel change under it, and a goal recorded then does not replay once it
  * changed first. Two things change:
- * - The panel's first look at the page lands, and the legend wraps onto a
- *   second line, which moves the Model lens's rows down under the pointer.
- *   The legend's refs count is the only sign of the look the panel's first
- *   view shows; when the legend goes, wait for what replaces it.
+ * - The page's Page Objects reach the panel: the Page lens, which every
+ *   test opens on, lists only "Page /" until the registry arrives, and the
+ *   registry's arrival is what starts the panel's first look at the page
+ *   (packages/inspector/src/shared/infrastructure/usePageLook.ts). Every
+ *   fixture page registers a Page Object, so a second row is the sign.
  * - WebMCP publication stops waiting for a driver, after 2 s without one
  *   (packages/webmcp/src/publication.ts), and the Connections pill's name
  *   then shows the state publication settled in.
  */
 async function settledStart(page: Page, inspector: Inspector) {
-  await expect(inspector.navigator.legend).toContainText(/(^|\D)[1-9]\d* refs/);
+  await expect
+    .poll(() =>
+      inspector.panel
+        .getByRole("tree", { name: "Page objects" })
+        .getByRole("treeitem")
+        .count()
+    )
+    .toBeGreaterThan(1);
   const publication = () =>
     page.evaluate(() => window.fixtureAyme!.webMCP.publicationStatus.state);
   await expect.poll(publication).not.toBe("waiting");
