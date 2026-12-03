@@ -18,9 +18,8 @@ import {
 const test = testIn();
 const connected = testIn("/", { connected: true });
 // The session's inspector option turns the page's Peeks on; the other
-// fixture pages mount the panel themselves. An agent in the browser reads
-// what the page publishes.
-const withInspectorOption = testIn("/session.html", { connected: true });
+// fixture pages mount the panel themselves.
+const withInspectorOption = testIn("/session.html");
 
 test("the Tools lens lists every live tool of the page", async ({
   browser,
@@ -58,6 +57,15 @@ describe("connected to an agent", () => {
           name.startsWith("ListPage.")
         )
       ).toEqual(pageObjectTools.map(({ name }) => name));
+      // WebMCP publishes every tool the runtime lists but its Peeks.
+      await expect
+        .poll(async () => (await webMcp!.toolNames()).sort())
+        .toEqual(
+          liveTools
+            .filter(({ group }) => group !== "peek")
+            .map(({ name }) => name)
+            .sort()
+        );
       for (const {
         name,
         agentDescription,
@@ -113,18 +121,12 @@ describe("connected to an agent", () => {
     "reading What the model sees leaves the agent's view of the page alone",
     async ({ agent, browser, page, inspector, webMcp }) => {
       const { modelSees } = inspector.detail.toolPage;
-      await agent.act("open the {tool} tool in the Tools lens", {
-        params: { tool: "ListPage.addItem" },
-      });
-      await agent.act("open What the model sees");
-      await expect(await modelSees.definitions.front()).toHaveText(
-        /^ListPage\b/
+      // The agent receives the page.
+      expect(await callAsAgent(webMcp!, "snapshot")).not.toHaveProperty(
+        "isError"
       );
 
-      // A toast appears, then the agent's first action changes nothing.
-      // Had the panel's read been recorded as a page observation, it
-      // would be the agent's "before" and the toast would count as the
-      // action's change.
+      // A toast appears, and then the panel reads What the model sees.
       await page.front();
       await browser.evaluate(() => {
         const toast = document.createElement("p");
@@ -133,10 +135,23 @@ describe("connected to an agent", () => {
         document.body.append(toast);
         return null;
       });
-      const result = await callAsAgent(webMcp!, "ListPage.countItems");
+      await agent.act("open the {tool} tool in the Tools lens", {
+        params: { tool: "ListPage.addItem" },
+      });
+      await agent.act("open What the model sees");
+      await expect(await modelSees.definitions.front()).toHaveText(
+        /^ListPage\b/
+      );
 
-      // A rejected call has no `changes` either: it must succeed first.
+      // The agent's next action changes nothing, and reports the toast as what
+      // changed since it last received the page. Had the panel's read become
+      // the agent's view, the toast would be missing from it.
+      const result = await callAsAgent(webMcp!, "press_key", { key: "Shift" });
       expect(result).not.toHaveProperty("isError");
+      expect(result).toHaveProperty(
+        "changes_before",
+        expect.stringContaining("Saved")
+      );
       expect(result).not.toHaveProperty("changes");
 
       await confirmGoalRecordings(browser);
@@ -203,7 +218,7 @@ test("a tool that can't run now shows dimmed with its reason, and Run gives the 
 describe("with the inspector option on", () => {
   withInspectorOption(
     "the page's own Peek lists under Peek tools, and its tool page reads it",
-    async ({ browser, agent, appView, inspector, listPage, webMcp }) => {
+    async ({ browser, agent, appView, inspector, listPage }) => {
       const peeks = (await appView.tools())
         .filter(({ group }) => group === "peek")
         .map(({ name }) => name);
@@ -232,12 +247,6 @@ describe("with the inspector option on", () => {
       expect(JSON.parse((await run.resultText()) ?? "")).toEqual(
         await appView.run("peek.list")
       );
-      // The runtime lists the Peek beside the tools the page publishes, and
-      // WebMCP never publishes it.
-      const listed = (await appView.tools()).map(({ name }) => name);
-      await expect
-        .poll(async () => (await webMcp!.toolNames()).sort())
-        .toEqual(listed.filter((name) => name !== "peek.list").sort());
 
       await confirmGoalRecordings(browser);
     }
