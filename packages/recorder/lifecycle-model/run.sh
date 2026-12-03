@@ -1,12 +1,12 @@
 #!/bin/sh
 # Usage: ./run.sh <config name without .cfg> [view file]
-# Checks one config with the statechart tool of the `statechart` skill: TLC
-# on each rule in turn, a report with the shortest path to each rule that
-# breaks, in plain words, and a Mermaid chart. STATECHART is the tool's
-# `scripts/statechart`; by default the one the repository installs in
+# Checks one config with the statechart tool of the `statechart` skill: the
+# model checker on each rule in turn, a report with the shortest path to each
+# rule that breaks, in plain words, and a Mermaid chart. STATECHART is the
+# tool's `scripts/statechart`; by default the one the repository installs in
 # `.agents/skills/statechart`. Run inside the repository's Devbox shell (the
-# tool needs Node 22.18 or later). The tool finds TLC and Java with mise, or
-# takes TLA2TOOLS and JAVA as tlc.sh does.
+# tool needs Node 22.18 or later). The checker is everystate through
+# everystate.sh, or TLC when TLA2TOOLS is set (README, "Running it").
 # Then it compares the rules that break with the ones expected.txt lists for
 # the config. Exit 0: they are the same. Exit 1: they differ (it says which).
 # Exit 2: the config could not be checked, in whole or in part, or has no
@@ -18,6 +18,11 @@ tool=${STATECHART:-$repo/.agents/skills/statechart/scripts/statechart}
   echo "No statechart tool at $tool: install the statechart skill, or set STATECHART (README, \"Running it\")." >&2
   exit 2
 }
+if [ -z "${TLA2TOOLS:-}" ]; then
+  # The tool runs "$JAVA -cp $TLA2TOOLS tlc2.TLC ..."; everystate ignores -cp.
+  JAVA=$here/everystate.sh TLA2TOOLS=everystate
+  export JAVA TLA2TOOLS
+fi
 cfg=${1:?Name a config, as Rules.}
 view=${2:-view-paths.mjs}
 # A config of this folder by its plain name: the name is also the folder
@@ -52,10 +57,11 @@ if [ "$code" -gt 1 ] || [ ! -f "$here/$out/report.md" ]; then
   echo "$cfg: NOT CHECKED (the statechart tool exited $code)." >&2
   exit 2
 fi
-# The tool exits as its first TLC run did. A later run that TLC could not
-# finish leaves its rules unchecked, which the report says, and the exit not.
+# The tool exits as its first checker run did. A later run that the checker
+# could not finish leaves its rules unchecked, which the report says (in the
+# tool's words, "TLC stopped", whichever checker ran), and the exit not.
 if grep -q '^TLC stopped with exit' "$here/$out/report.md"; then
-  echo "$cfg: NOT CHECKED (TLC stopped before it checked every rule; out/$cfg/report.md)." >&2
+  echo "$cfg: NOT CHECKED (the checker stopped before it checked every rule; out/$cfg/report.md)." >&2
   exit 2
 fi
 got=$(sed -n 's/^## \(.*\) breaks$/\1/p' "$here/$out/report.md" | sort | tr '\n' ' ')

@@ -1,6 +1,6 @@
 # Recorder lifecycle model
 
-A model of the Recorder's lifecycle in TLA+, checked with the TLC model checker against the rules the Recorder must keep ([#1267 "Recorder rebuild"](https://github.com/ayme-labs/ayme/issues/1267), "Rules the recorder must keep"). It covers what the engine does from Record to the saved Recording Package: the gate that holds inputs back, Playwright's reports, the reads of the page, the wrap-up after Stop, Finish, Clear or Ctrl+C, the save of the storage state as the recorder ends (`--save-storage`), and typed text shown in the window while it is typed.
+A model of the Recorder's lifecycle in TLA+, checked with a model checker against the rules the Recorder must keep ([#1267 "Recorder rebuild"](https://github.com/ayme-labs/ayme/issues/1267), "Rules the recorder must keep"). It covers what the engine does from Record to the saved Recording Package: the gate that holds inputs back, Playwright's reports, the reads of the page, the wrap-up after Stop, Finish, Clear or Ctrl+C, the save of the storage state as the recorder ends (`--save-storage`), and typed text shown in the window while it is typed.
 
 A test checks the orders someone thought to write. The model checks every order of these steps within its bounds, and gives the shortest sequence of steps to each rule that breaks.
 
@@ -86,7 +86,7 @@ The model leaves out:
 
 - **Time.** No clock: "250 ms", "2 s" and "five seconds" are "some time later". How soon the rows under a live fill catch up (250 ms after you stop typing, or at the 2-second deadline on a page that is never quiet for 250 ms, as on very large pages) is not checked.
 - **What a read shows.** No Change Tree, refs or package text: the model checks which reads each row runs between, its text, and whether an entry's rows hold the focus the next click's press moved (`f`; TL `pressedAfter`, `beforeItsPress`). Every press of a held click is taken to move the focus. Every read is one the timeline can keep: one it cannot, as one core's parser refuses, holds its place with no tree, and nothing is compared across it (TL `keepRead`, `replace`): a step that starts or ends there has no changes, but typing keeps what it changed up to the last read kept.
-- **Liveness.** L1 and L2 are in `Recorder.tla` with `LiveSpec`, but TLC checks their fairness at tens of states a minute on this model, so `Progress.cfg` is not run. X4 checks the safety half.
+- **Liveness, as far as TLC goes.** `Progress.cfg` checks L1 and L2 with `LiveSpec`'s fairness, and everystate finds they hold. TLC checks that fairness at about a hundred states a minute on this model, so no TLC run has confirmed it. What was confirmed: everystate finds L1 or L2 broken without the fairness and with `TimeLimitPasses`' alone, and a false property broken under it, and TLC too finds L1 or L2 broken without the fairness, on the same states. X4 checks the safety half.
 - **The person acting while the storage state is saved.** The model's person stops at the end; in the engine, what the page tells then is aside: a held click is passed on, a report ignored, and nothing is recorded. A save that fails, or is not answered within its time, is the `failed` answer of the storage step.
 - **A request that fails**, other than a read of a closed page, a read that held inputs, the wrap-up or a Continue wait for and that runs out of its time (`ReadsTimeOut`, #1525: whoever waited for it ends or starts at a read the timeline is told was lost, which is the page's latest from then on, except that a held click starts from the page's latest read while nothing reached the page or was reported on it since; a fill typed after a key that starts there waits for that key to reach the page; a step still under way for its "after" ends where the held input starts; L `withoutItsSnapshot`, `lostId`, `PageGate.moved`. The two limits are not told apart, as the model has no clock. A lost read is not the page's latest when a read asked after the one that ran out is in already, which the model reaches only with `ReadsOutOfOrder`, as its reads are otherwise answered in the order asked), the storage save, a package that cannot be written (`WriteFails`; the recorder ends "failed" after the storage save, L `saveFailed`), and what a Record waits for (`StartFails`: its trace's start, Playwright's reports or the gate; the recorder ends "failed", and a trace it started is thrown away before the storage state is saved, L `cannotStart`); a Continue that cannot start; a trace that cannot stop, or not in time, which is given up on: the package is written without a trace and the storage state saved after it, with no trace kept; a browser that breaks down. From the code: a breakdown of the worker ends the recorder at once, as nothing would hear the save's answer (L `brokeDown`); after `--start-recording` a failed Record leaves the page blank, as it goes to its address only when the gate switches on. A read an assertion or an input known from its report waits for that runs out of its time is left out: the engine places such an assertion at the latest read, and records such typing with its "after" only, or leaves it out with a warning when that read runs out too (L `leaveOut`).
 - **A part of the engine's own work that breaks.** A report the adapter cannot read in full is told in its place among the reports, as Playwright gave it or bare, with a warning (SB `inReportOrder`, and `toldOfUnread` beside it), so the model takes it as any report; one Playwright's report cannot be decoded at all is lost, with a warning. An item of the worker's that throws is made up for as if it had failed: a browser request is answered "requestFailed", the package's write "saveFailed", a timeline addition with a warning (RS `instead`); only a step of the lifecycle that throws breaks the worker down (L `brokeDown`). The terminal closing and an error nothing caught end the recorder as Ctrl+C does (the CLI's `runUntilEnd`).
@@ -101,14 +101,6 @@ The model leaves out:
 
 ## Running it
 
-**With TLC alone.** `Recorder.tla` and every `.cfg` are plain TLA+ and TLC: no other tool is needed to check the rules.
-
-```sh
-TLA2TOOLS=/path/to/tla2tools.jar ./tlc.sh Rules     # Java 11 or later on the PATH, or JAVA=...
-```
-
-which runs `java -cp "$TLA2TOOLS" tlc2.TLC -workers 1 -config Rules.cfg Recorder.tla`. TLC stops at the first rule that breaks and prints the path to it; add `-continue` to go on. Get `tla2tools.jar` 1.7.4 or later from the [TLA+ releases](https://github.com/tlaplus/tlaplus/releases).
-
 **With the `statechart` skill's tool**, for the reports in plain words and the charts. Run inside the repository's Devbox shell:
 
 ```sh
@@ -117,12 +109,21 @@ which runs `java -cp "$TLA2TOOLS" tlc2.TLC -workers 1 -config Rules.cfg Recorder
 ./run-all.sh                                         # every config and chart, one after the other
 ```
 
-`run.sh` uses the tool of the `statechart` skill installed in `.agents/skills/statechart`, or the one `STATECHART` names. The tool finds TLC and Java with `mise`, installing them on a first run, or takes `TLA2TOOLS` and `JAVA`. `out/` is generated and not kept: the charts of the recording's lifecycle, of one click through the gate and of a fill in the window are `out/Chart-Lifecycle/chart.mmd`, `out/Chart-Gate/chart.mmd` and `out/Chart-Fill/chart.mmd`.
+`run.sh` uses the tool of the `statechart` skill installed in `.agents/skills/statechart`, or the one `STATECHART` names. `out/` is generated and not kept: the charts of the recording's lifecycle, of one click through the gate and of a fill in the window are `out/Chart-Lifecycle/chart.mmd`, `out/Chart-Gate/chart.mmd` and `out/Chart-Fill/chart.mmd`.
 
-Every config runs with one TLC worker. `gen-configs.sh` writes every `.cfg` from one table, with what each config is for; change the table, not the files. `run.sh` and `run-all.sh` fail a config whose broken rules are not the ones `expected.txt` lists for it.
+The model checker is [everystate](https://github.com/mattzcarey/everystate), a TLA+ model checker that needs no Java, at the version [`everystate.sh`](everystate.sh) pins. `everystate.sh` fetches it with npm on first use into your cache and checks it against the pinned integrity. `EVERYSTATE_WORKERS` sets how many workers it runs on, as in `EVERYSTATE_WORKERS=1 ./run.sh Rules` (`everystate.sh` has the default); the states, the rules that break and the paths are the same on any number. On the 56 configs compared at `e63ffe286`, every one but `Progress`, it gave TLC's states, reports and charts. When you move the pinned version, run a few configs, one that breaks a rule among them, with both and compare their `out/<config>/`: copy the first run's aside, as each run empties it.
+
+**With TLC.** `Recorder.tla` and every `.cfg` are plain TLA+ and TLC. Set `TLA2TOOLS` to `tla2tools.jar` 1.7.4 or later, from the [TLA+ releases](https://github.com/tlaplus/tlaplus/releases), and `JAVA` to Java 11 or later (default: `java` on the PATH). `run.sh` and `run-all.sh` then run TLC with one worker; `run-all.sh` then also runs `Progress`, which TLC checks too slowly to finish ("The model leaves out", Liveness). `tlc.sh` runs TLC alone:
+
+```sh
+TLA2TOOLS=/path/to/tla2tools.jar ./tlc.sh Rules
+```
+
+which runs `java -cp "$TLA2TOOLS" tlc2.TLC -workers 1 -config Rules.cfg Recorder.tla`. TLC stops at the first rule that breaks and prints the path to it; add `-continue` to go on. TLC on more workers finds the same rules and paths of the same length, but may take another path of that length from one run to the next.
+
+`gen-configs.sh` writes every `.cfg` from one table, with what each config is for; change the table, not the files. `run.sh` and `run-all.sh` fail a config whose broken rules are not the ones `expected.txt` lists for it.
 
 - After the first rule that breaks, the statechart tool stops each later run at 100,000 states, so a config that breaks a rule cannot say the rest hold; the rules that break have configs of their own for that reason.
-- `Progress.cfg` checks L1 and L2 with fairness and is not run (above).
 - `Rule7-AssertThenType` checks typing right after picking an element, before the page was read for it, after Continue. The same path with an earlier input in place of Continue needs three inputs: there, B2 (three fills in a row) breaks F7 first, and leaving B2 out also keeps typing out while an assertion is read, so no config shows that path alone.
 - X8 is checked with one round only: after Continue, typing more into a field makes a fill of its own, and X8 compares its start with the field's first key before the pause, which says nothing of the engine.
-- `./run-all.sh` takes about three hours on one worker; `Surfaces`, `Path-PickOnNewPage-NextClick`, `Rules-StartRecording` and `TimeLimit-Holds` take most of it. One background command may run two hours, so run it in parts there.
+- `./run-all.sh` takes about 80 minutes on four workers; `Rule7-AssertThenType-TimeLimit` (about 108 million states, 45 minutes, 3 GB) and `Rules-ReadsTimeOut-Late` (10 minutes) take most of it. One background command may run two hours, so run it in parts there.
