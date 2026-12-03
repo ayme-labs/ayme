@@ -14,7 +14,8 @@ import { runTotals } from "./study-report.mjs";
 
 const here = fileURLToPath(new URL("..", import.meta.url));
 /** The stage this log belongs to: one file per stage, never rewritten. */
-const LOG = join(here, "study/stage-1/runs.jsonl");
+const STAGE = "stage-2";
+const LOG = join(here, `study/${STAGE}/runs.jsonl`);
 const SCRIPTS = { arm1: "test:goals", arm2: "e2e", arm3: "test:goals:tools" };
 
 const [arm, ...args] = process.argv.slice(2);
@@ -72,9 +73,9 @@ const entry = {
   wallMs,
   report: join(output, "report.json"),
 };
-mkdirSync(join(here, "study/stage-1"), { recursive: true });
+mkdirSync(join(here, `study/${STAGE}`), { recursive: true });
 appendFileSync(LOG, `${JSON.stringify(entry)}\n`);
 console.log(
-  `\nstudy:run ${arm}: ${entry.passed}/${entry.tests} passed, ${entry.reachedModel ?? "?"} goal steps reached the model, $${entry.estimatedCostUsd ?? "?"}; logged to study/stage-1/runs.jsonl`
+  `\nstudy:run ${arm}: ${entry.passed}/${entry.tests} passed, ${entry.reachedModel ?? "?"} goal steps reached the model, $${entry.estimatedCostUsd ?? "?"}; logged to study/${STAGE}/runs.jsonl`
 );
 process.exit(status ?? 1);
