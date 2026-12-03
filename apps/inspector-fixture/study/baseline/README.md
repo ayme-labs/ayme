@@ -29,18 +29,18 @@ Run it from `apps/inspector-fixture` in the repository's Devbox shell, on your o
 
 ## The tests every arm has
 
-| Arm                                 | Tests passed | Summed test time | Goal steps | Replayed, no model call | Reached the model (failed) | Neither | Not replayed (distinct goals) | Tokens          | e2e's cost estimate |
-| ----------------------------------- | ------------ | ---------------- | ---------- | ----------------------- | -------------------------- | ------- | ----------------------------- | --------------- | ------------------- |
-| Arm 1: plain goals                  | 44 of 44     | 167 s            | 140        | 140                     | 0 (0)                      | 0       | 0 (0)                         | 0               | $0.00               |
-| Arm 2: Page Objects                 | 44 of 44     | 143 s–144 s      | none       | none                    | none                       | none    | none                          | none            | none                |
-| Arm 3: goals with Page Object Tools | 44 of 44     | 173 s–175 s      | 140        | 139                     | 1 (0)                      | 0       | 1 (1)                         | 107,742–107,811 | $0.05               |
+| Arm                                 | Tests passed | Summed test time | Goal steps | Replayed, no model call | Reached the model (failed) | Neither | Not replayed (distinct goals) | Tokens | e2e's cost estimate |
+| ----------------------------------- | ------------ | ---------------- | ---------- | ----------------------- | -------------------------- | ------- | ----------------------------- | ------ | ------------------- |
+| Arm 1: plain goals                  | 44 of 44     | 167 s            | 140        | 140                     | 0 (0)                      | 0       | 0 (0)                         | 0      | $0.00               |
+| Arm 2: Page Objects                 | 44 of 44     | 143 s–144 s      | none       | none                    | none                       | none    | none                          | none   | none                |
+| Arm 3: goals with Page Object Tools | 44 of 44     | 165 s–166 s      | 140        | 140                     | 0 (0)                      | 0       | 0 (0)                         | 0      | $0.00               |
 
 - Reached the model: a goal step e2e's step metrics count a model call for, whatever its outcome; in brackets those whose step failed. Neither: a goal step that did not replay and called no model, such as one that failed before a call.
-- Tokens are the provider's input plus output, prompt-cache reads and writes included; cache reads are 92% of them. They are unknown for a run in which a step that reached the model has no provider count (e2e marks such a record `adapter-upper-bound`). e2e's cost estimate is its own; $0.00 where no step called a model.
-- Not replayed: the goal steps of these runs that did not replay with no model call, and in brackets the distinct goals among them, a goal's text with its parameters counted once however many tests ran it. A goal whose parameters are only known at run time counts once per use, so the bracket is an upper bound for Arm 3: goals with Page Object Tools.
+- Tokens are the provider's input plus output, prompt-cache reads and writes included. They are unknown for a run in which a step that reached the model has no provider count (e2e marks such a record `adapter-upper-bound`). e2e's cost estimate is its own; $0.00 where no step called a model.
+- Not replayed: the goal steps of these runs that did not replay with no model call, and in brackets the distinct goals among them, a goal's text with its parameters counted once however many tests ran it.
 - Every arm ran with one worker and no retries, so this is a serial comparison. The default test timeout is 30 s in arm 2 and 900 s in the goal arms ([e2e.config.ts](../../e2e.config.ts), [e2e.goals.config.ts](../../e2e.goals.config.ts)).
 
-- Arm 3: goals with Page Object Tools: steps with no recording (no-entry) used 107,784, 107,742, 107,811 tokens in its 3 runs, 100% of its tokens. An attribution within these runs, not an estimate of a run without those steps: they shared an agent session with the arm's other steps.
+- Arm 3: goals with Page Object Tools: On the first recording, 1 of 140 goal steps did not record: in runs' "press_key presses the key the page receives", step "set the key to {key}", the agent first called `RunCard_choose` on the key field, a text field; the call failed, and e2e saves nothing for such a step. A second recording run recorded it: the agent called `RunCard_fill` with the key `F4`, and nothing else.
 
 ## Arm 2's other tests
 
@@ -58,7 +58,9 @@ Command time is the arm's script from start to exit, every test of the arm inclu
 | ----------------------------------- | ------------ | ------------ | ----------- | --------------------------------------------------------- |
 | Arm 1: plain goals                  | 169 s        | 2.5–5.2      | `7c45f3303` | `.e2e/goals-cache`, 140 entries, digest `f40b0581e`       |
 | Arm 2: Page Objects                 | 174 s–176 s  | 2.4–3.4      | `7c45f3303` | none                                                      |
-| Arm 3: goals with Page Object Tools | 180 s–181 s  | 2.5–3.2      | `7c45f3303` | `.e2e/goals-tools-cache`, 139 entries, digest `37081ca22` |
+| Arm 3: goals with Page Object Tools | 171 s–172 s  | 2.3–3.0      | `572f5ac23` | `.e2e/goals-tools-cache`, 140 entries, digest `7de584238` |
+
+The arms were measured at different commits.
 
 ## Goal steps that did not replay
 
@@ -70,7 +72,7 @@ Arm 1: plain goals:
 
 Arm 3: goals with Page Object Tools:
 
-- runs › press_key presses the key the page receives [chromium], line 250, "set the key to {key}": missed, no-entry, step passed. run 1 (107,784 tokens), run 2 (107,742 tokens), run 3 (107,811 tokens).
+- none
 
 ## Tests that did not pass
 
