@@ -5,10 +5,10 @@ The skills ayme ships for your coding agent, and what each one is for.
 Install one with the [`skills` CLI](https://github.com/vercel-labs/skills), from your project's root:
 
 ```bash
-npx skills add ayme-labs/ayme#main --skill ayme
+npx skills add "ayme-labs/ayme#main" --skill ayme
 ```
 
-`#main` installs the skills that match the released packages. Name the skill with `--skill`, once for each skill you want. Without it, the CLI also offers the skills this repository uses for its own development.
+`#main` installs from the branch ayme is released from. Without it, the CLI installs from the development branch, whose skills can be ahead of the packages on npm. Name the skill with `--skill`, once for each skill you want. Without it, the CLI also offers the skills this repository uses for its own development.
 
 ## `ayme`
 
