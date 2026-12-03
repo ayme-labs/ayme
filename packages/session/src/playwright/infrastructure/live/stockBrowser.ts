@@ -74,6 +74,9 @@ const opened = (
         leaveDialogsOpen: true,
         baseURL,
         locateOnlyVisible,
+        // So the Inspector can list and run the WebMCP tools a page
+        // registers itself.
+        webMcp: true,
       },
     }).pipe(Effect.mapError(sessionStartError));
     // The Tab the browser opened on.

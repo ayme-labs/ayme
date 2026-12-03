@@ -107,6 +107,20 @@ it("starts Chromium headless, with its DevTools protocol on the debug port it is
   ]);
 });
 
+it("starts Chromium with WebMCP on when asked, and off otherwise", async () => {
+  const { found, asked } = standIn();
+
+  await got(found, { open: { headed: false, webMcp: true } });
+
+  expect(asked).toEqual([
+    {
+      launch: expect.objectContaining({
+        args: ["--enable-blink-features=WebMCP"],
+      }),
+    },
+  ]);
+});
+
 it("starts Chromium on a profile in the folder it is given, emulating no viewport of its own, and in Chromium's own headless mode, whose tab list follows the active tab", async () => {
   const { found, asked } = standIn();
 

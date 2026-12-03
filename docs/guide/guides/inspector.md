@@ -64,6 +64,8 @@ Then ask the agent to show you the Inspector. The Agent App shows it in the chat
 
   ![The Tools lens: the page's Page Object Tools, with ListItem.mark selected, its run card with the instance picker and the state to set, and what the model sees](../images/inspector-tools.png)
 
+  Under **WebMCP Tools** it also lists the tools the page registers itself with WebMCP's `document.modelContext.registerTool`, whether or not the app ships ayme, and follows them as the page registers and drops them. You run one as any other tool. Its Runs show its input and its answer, or the reason it threw, and a call another agent in the browser makes shows as a Run by **an agent through WebMCP**, from the moment the Inspector first opened on the tab. Your agent's `ayme tools` and `ayme call` reach the Page Object Tools alone. A browser that `ayme open` starts has WebMCP on; one that `ayme attach` joins lists WebMCP Tools only if it was started with `--enable-blink-features=WebMCP`.
+
 ## Running tools
 
 Every detail runs its tools through the same run card. For a Page Object Tool on several components, as `ListItem.mark` above, you pick the instance first.
