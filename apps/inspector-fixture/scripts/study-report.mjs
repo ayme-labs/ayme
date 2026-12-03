@@ -426,8 +426,20 @@ export function render(all, latest) {
 
 The "before" of the Page Object study (the [fixture's README](../../README.md)): each arm's suite on the Inspector before the redesign. Each cell is the range over the arm's runs; each run's totals and exceptions are in \`<arm>.json\`.
 
-${current ? `The suite: ${shared} test runs that every arm has${arm2Own === undefined ? "" : `, and ${arm2Own} more of arm 2's own, ${shared + arm2Own} in arm 2`}.` : "No arm is measured yet: measure each arm with the commands below."}
+${current ? `The suite: ${shared} test runs that every arm has${arm2Own === undefined ? "" : `, and ${arm2Own} more of arm 2's own, ${shared + arm2Own} in arm 2`}.` : "No arm is measured yet: record the goal arms, commit their recordings, then measure each arm, as below."}
 ${stale.length ? `\nMeasured on other tests, so not shown until they are measured again: ${stale.map((a) => a.name).join(", ")}.\n` : ""}
+## Recording the goal arms
+
+A goal arm measures only from recordings committed under \`.e2e/goals-cache\` (arm 1) and \`.e2e/goals-tools-cache\` (arm 3); without them its command stops with "holds no committed recordings". Each arm's own script records every goal a run does not replay, with Claude Code on the machine's own login:
+
+\`\`\`sh
+pnpm test:goals          # arm 1, into .e2e/goals-cache
+pnpm test:goals:tools    # arm 3, into .e2e/goals-tools-cache
+git add .e2e/goals-cache .e2e/goals-tools-cache && git commit
+\`\`\`
+
+Arm 2 has no recordings.
+
 ## Measuring an arm
 
 \`\`\`sh
@@ -437,7 +449,7 @@ pnpm study:baseline arm3
 pnpm study:baseline render   # this page again, from the arms' files
 \`\`\`
 
-Run it from \`apps/inspector-fixture\` in the repository's Devbox shell, on your own machine, from a committed tree, one arm at a time with nothing else running. The goal arms replay the recordings committed under \`.e2e/goals-cache\` and \`.e2e/goals-tools-cache\` read-only; a step that does not replay goes to Claude Code on the machine's own login, so it must be signed in. It builds the packages the fixture serves, warms one fixture server, runs the arm's own script three times on it, and saves the arm's file only when all three runs completed on one commit with the same recordings. Each run's full e2e report stays on the machine that ran it, at \`.e2e/study/<arm>/<time>/run-<n>/report.json\`, and is not published. [The script](../../scripts/study-baseline.mjs) holds each guard's reason.
+Run it from \`apps/inspector-fixture\` in the repository's Devbox shell, on your own machine, from a committed tree, one arm at a time with nothing else running. A goal arm replays its committed recordings read-only; a step that does not replay goes to Claude Code on the machine's own login, so it must be signed in. It builds the packages the fixture serves, warms one fixture server, runs the arm's own script three times on it, and saves the arm's file only when all three runs completed on one commit with the same recordings. Each run's full e2e report stays on the machine that ran it, at \`.e2e/study/<arm>/<time>/run-<n>/report.json\`, and is not published. [The script](../../scripts/study-baseline.mjs) holds each guard's reason.
 
 ## The tests every arm has
 
