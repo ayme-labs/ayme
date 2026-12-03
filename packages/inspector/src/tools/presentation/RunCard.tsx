@@ -4,7 +4,7 @@ import type { OnHover } from "../../navigation/domain";
 import type { CollectionItem, Run, ToolArguments } from "../../runs/domain";
 import { argumentsToJson, type SchemaText } from "../domain/fields";
 import type { RefSource } from "../domain/refTree";
-import type { RunnableTool } from "../domain/runnableTools";
+import { onItem, type RunnableTool } from "../domain/runnableTools";
 import { JsonEditor, RunCardView } from "../view/RunCardView";
 import { ArgumentsForm } from "./ArgumentsForm";
 import { FillFormFields } from "./FillFormFields";
@@ -97,7 +97,8 @@ export function RunCard(props: RunCardProps) {
   return (
     <RunCardView
       {...card}
-      tool={tool}
+      // An item's card says what stands in that item's way.
+      tool={onItem(tool, card.target)}
       items={items}
       onHover={onHover}
       onShowRun={onShowRun}

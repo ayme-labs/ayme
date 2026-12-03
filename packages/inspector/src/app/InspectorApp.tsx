@@ -29,6 +29,7 @@ import { isStaleSelection } from "../structure/application";
 import { structureLens } from "../structure/presentation";
 import { unfoldedOnPage } from "../structure/domain";
 import { modelLens } from "../page-model/presentation";
+import { knowsMember } from "../page-model/domain";
 import { toolsLens } from "../tools/presentation";
 import { useRunning } from "./useRunning";
 import { decodeViewState, viewStateKey, withSelection } from "./viewState";
@@ -142,6 +143,7 @@ export function InspectorApp({
     structure: runtime.pageState.structure,
     pageStateRead,
     within: (path) => runtime.members.within(path),
+    known: (path) => knowsMember(runtime.pageModel, path),
   });
   useEffect(() => {
     if (stale && pageStateRead)
