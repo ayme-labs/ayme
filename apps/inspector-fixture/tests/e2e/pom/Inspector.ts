@@ -1217,8 +1217,13 @@ export class RunEntry {
     private readonly css: string
   ) {}
 
-  private get root(): On {
-    return this.tab.css(this.css);
+  /**
+   * Its own card, which holds its controls: a child run's card sits in the
+   * Child runs list after it (`li > div > [data-run-card]`), as `readRun`
+   * reads it.
+   */
+  private get card(): On {
+    return this.tab.css(`${this.css} > * > [data-run-card]`);
   }
 
   /** What its card shows now, or null while it is not in the timeline. */
@@ -1248,8 +1253,8 @@ export class RunEntry {
 
   /** What an Interaction acted on; hovering it highlights that element. */
   interactionTarget(index: number): On {
-    return this.root.within((run) =>
-      run
+    return this.card.within((card) =>
+      card
         .getByRole("list", "Interactions")
         .first()
         .getByRole("listitem")
@@ -1260,17 +1265,19 @@ export class RunEntry {
 
   /** Copies its result. */
   get copyResultButton(): On {
-    return this.root.within((run) => run.getByRole("button", "Copy").first());
+    return this.card.within((card) => card.getByRole("button", "Copy").first());
   }
 
   /** What its card announces, such as "Copied" once a copy landed. */
   get announced(): On {
-    return this.root.within((run) => run.getByRole("status").first());
+    return this.card.within((card) => card.getByRole("status").first());
   }
 
   /** Shows or hides its result, on a successful run that returned one. */
   get resultToggle(): On {
-    return this.root.within((run) => run.getByRole("button", "Result").first());
+    return this.card.within((card) =>
+      card.getByRole("button", "Result").first()
+    );
   }
 
   /** Its result as Runs shows it, or null while its Result is closed. */

@@ -184,25 +184,30 @@ test.describe("connected to an agent", () => {
     agent,
     inspector,
   }) => {
-    // The panel has looked at the page: its structure shows the heading.
-    await inspector.navigator.showLens("Structure");
-    await expect
-      .poll(() => inspector.structure.tree.textContent())
-      .toContain("Groceries");
+    // The agent receives the page.
+    expect(await callAsAgent(agent!, "snapshot")).not.toHaveProperty("isError");
 
-    // A toast appears, then the agent's first action changes nothing. Had
-    // the panel's look been recorded, it would be the agent's "before" and
-    // the toast would count as the action's change.
+    // A toast appears, and then the panel looks at the page.
     await page.evaluate(() => {
       const toast = document.createElement("p");
       toast.setAttribute("role", "status");
       toast.textContent = "Saved";
       document.body.append(toast);
     });
-    const result = await callAsAgent(agent!, "ListPage.countItems");
+    await inspector.navigator.showLens("Structure");
+    await expect
+      .poll(() => inspector.structure.tree.textContent())
+      .toContain("Saved");
 
-    // A rejected call has no `changes` either: it must succeed first.
+    // The agent's next action changes nothing, and reports the toast as what
+    // changed since it last received the page. Had the panel's look become
+    // the agent's view, the toast would be missing from it.
+    const result = await callAsAgent(agent!, "press_key", { key: "Shift" });
     expect(result).not.toHaveProperty("isError");
+    expect(result).toHaveProperty(
+      "changes_before",
+      expect.stringContaining("Saved")
+    );
     expect(result).not.toHaveProperty("changes");
   });
 });
