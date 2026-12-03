@@ -16,7 +16,9 @@ platform=$(node -p 'process.platform + "-" + process.arch') || exit 2
 cache=${XDG_CACHE_HOME:-$HOME/.cache}/ayme/everystate-$version-$platform
 java=$cache/java
 if [ ! -x "$java" ]; then
-  tmp=$(mktemp -d) || exit 2
+  # Inside the cache, so the mv below is a rename: a cross-filesystem copy cut
+  # short would leave a partial binary that the -x check above then trusts.
+  mkdir -p "$cache" && tmp=$(mktemp -d "$cache/fetch.XXXXXX") || exit 2
   echo "Fetching everystate $version for $platform into $cache ..." >&2
   if ! (cd "$tmp" && npm pack --silent "everystate@$version" > /dev/null); then
     rm -rf "$tmp"
@@ -34,7 +36,7 @@ if [ ! -x "$java" ]; then
     echo "everystate $version has no binary for $platform." >&2
     exit 2
   fi
-  mkdir -p "$cache" && chmod +x "$tmp/package/native/$platform/everystate" \
+  chmod +x "$tmp/package/native/$platform/everystate" \
     && mv "$tmp/package/native/$platform/everystate" "$java"
   code=$?
   rm -rf "$tmp"

@@ -29,7 +29,10 @@ Words used here:
 - **A config**: one `.cfg` file of the model, with its bounds and the rules it
   checks. `gen-configs.sh` writes them all from one table.
 - **A path**: the steps the model checker gives to a state that breaks a
-  rule, the shortest there is.
+  rule, the shortest there is. For a rule that something happens in the end
+  (L1 and L2, in `Progress`), the path ends in a loop the run can repeat
+  forever without it happening; the report names the loop, and replaying the
+  path includes the loop.
 - **The sync commit**: the engine commit at which the model was last confirmed
   to describe the code, below.
 
