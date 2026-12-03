@@ -88,4 +88,51 @@ describe("TooltipContent", () => {
 
     expect(layer.querySelector('[data-slot="tooltip-content"]')).not.toBeNull();
   });
+
+  it("leaves an Escape pressed outside its shadow root to the page", () => {
+    const pageInput = document.createElement("input");
+    const host = document.createElement("div");
+    document.body.append(pageInput, host);
+    const panel = document.createElement("div");
+    host.attachShadow({ mode: "open" }).append(panel);
+    render(
+      panel,
+      <PortalContainerProvider value={panel}>
+        {openTooltip()}
+      </PortalContainerProvider>
+    );
+    const cancelled = () => {
+      const escape = new KeyboardEvent("keydown", {
+        key: "Escape",
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+      });
+      return !pageInput.dispatchEvent(escape);
+    };
+
+    expect(cancelled()).toBe(false);
+  });
+
+  it("closes on an Escape pressed inside its shadow root, as Radix does", () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const panel = document.createElement("div");
+    host.attachShadow({ mode: "open" }).append(panel);
+    render(
+      panel,
+      <PortalContainerProvider value={panel}>
+        {openTooltip()}
+      </PortalContainerProvider>
+    );
+    const trigger = panel.querySelector('[data-slot="tooltip-trigger"]')!;
+    const escape = new KeyboardEvent("keydown", {
+      key: "Escape",
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+    });
+
+    expect(trigger.dispatchEvent(escape)).toBe(false);
+  });
 });

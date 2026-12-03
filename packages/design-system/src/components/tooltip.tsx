@@ -41,16 +41,22 @@ function TooltipContent({
   className,
   sideOffset = 4,
   container,
+  onEscapeKeyDown,
   children,
   ...props
 }: React.ComponentProps<typeof TooltipPrimitive.Content> &
   Pick<React.ComponentProps<typeof TooltipPrimitive.Portal>, "container">) {
   const providedContainer = usePortalContainer();
+  const portalContainer = container ?? providedContainer;
   return (
-    <TooltipPrimitive.Portal container={container ?? providedContainer}>
+    <TooltipPrimitive.Portal container={portalContainer}>
       <TooltipPrimitive.Content
         data-slot="tooltip-content"
         sideOffset={sideOffset}
+        onEscapeKeyDown={(event) => {
+          onEscapeKeyDown?.(event);
+          if (!pressedWithin(event, portalContainer)) leaveUncancelled(event);
+        }}
         className={cn(
           // A tooltip that opens at once, because another just showed, skips its entrance.
           "z-50 w-fit max-w-64 origin-(--radix-tooltip-content-transform-origin) rounded-md bg-foreground px-2 py-1 text-xs text-balance text-background data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=delayed-open]:animate-in data-[state=delayed-open]:fade-in-0 data-[state=delayed-open]:zoom-in-95",
@@ -63,6 +69,28 @@ function TooltipContent({
       </TooltipPrimitive.Content>
     </TooltipPrimitive.Portal>
   );
+}
+
+/**
+ * Whether a key was pressed inside the shadow root a tooltip portals into.
+ * Outside a shadow root, the whole document is the tooltip's surface.
+ */
+function pressedWithin(
+  event: KeyboardEvent,
+  container: Element | DocumentFragment | null | undefined
+) {
+  const root = container?.getRootNode();
+  return !(root instanceof ShadowRoot) || event.composedPath().includes(root);
+}
+
+/**
+ * Radix closes an open tooltip on Escape pressed anywhere in the document,
+ * and cancels that Escape. Pressed outside the tooltip's shadow root, it
+ * belongs to the page around it, such as its own autocomplete: the tooltip
+ * still closes, and the page gets the key uncancelled.
+ */
+function leaveUncancelled(event: KeyboardEvent) {
+  Object.defineProperty(event, "preventDefault", { value: () => {} });
 }
 
 export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider };
