@@ -80,10 +80,14 @@ function launch(
 ): Promise<PlaywrightBrowser> {
   const options = {
     headless: !open.headed,
-    args:
-      open.debugPort === undefined
+    args: [
+      // Spike: turns on `document.modelContext`, so a Session's Inspector
+      // can read the WebMCP tools a page registers.
+      "--enable-blink-features=WebMCP",
+      ...(open.debugPort === undefined
         ? []
-        : [`--remote-debugging-port=${open.debugPort}`],
+        : [`--remote-debugging-port=${open.debugPort}`]),
+    ],
     // Terminal signals belong to the caller, which ends ayme. Left on,
     // Playwright would exit the process on the first one.
     handleSIGINT: false,
