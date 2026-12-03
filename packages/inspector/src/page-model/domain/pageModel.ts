@@ -343,9 +343,14 @@ function objectParts(
           path: item.path,
           objectPath: item.path,
         })),
-        // A collection's actions run on one of its items: live while one is.
+        // A collection's actions run on one of its items: live while one of
+        // them is on the page.
         actions: component
-          ? actionsAt(context, component.tools, count > 0)
+          ? actionsAt(
+              context,
+              component.tools,
+              items.some((item) => item.live)
+            )
           : [],
         children: items,
       };
