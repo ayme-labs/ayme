@@ -136,6 +136,54 @@ describe("TooltipContent", () => {
 });
 
 describe("Tooltip", () => {
+  it("opens neither from a pointer that rested on it while disabled nor when held open", async () => {
+    const panel = document.createElement("div");
+    document.body.append(panel);
+    const tip = (disabled: boolean, open?: boolean) => (
+      <PortalContainerProvider value={panel}>
+        <TooltipProvider delayDuration={50}>
+          <Tooltip disabled={disabled} {...(open ? { open } : {})}>
+            <TooltipTrigger>Row</TooltipTrigger>
+            <TooltipContent>Not present</TooltipContent>
+          </Tooltip>
+        </TooltipProvider>
+      </PortalContainerProvider>
+    );
+    const root = createRoot(panel);
+    roots.push(root);
+    act(() => root.render(tip(true, true)));
+    const content = () => panel.querySelector('[data-slot="tooltip-content"]');
+    expect(content()).toBeNull();
+
+    act(() => root.render(tip(true)));
+    const trigger = panel.querySelector('[data-slot="tooltip-trigger"]')!;
+    act(() => {
+      trigger.dispatchEvent(new MouseEvent("pointermove", { bubbles: true }));
+    });
+    act(() => root.render(tip(false)));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 120)));
+
+    expect(content()).toBeNull();
+  });
+
+  it("starts open with defaultOpen", () => {
+    const panel = document.createElement("div");
+    document.body.append(panel);
+    render(
+      panel,
+      <PortalContainerProvider value={panel}>
+        <TooltipProvider>
+          <Tooltip defaultOpen>
+            <TooltipTrigger>Row</TooltipTrigger>
+            <TooltipContent>Not present</TooltipContent>
+          </Tooltip>
+        </TooltipProvider>
+      </PortalContainerProvider>
+    );
+
+    expect(panel.querySelector('[data-slot="tooltip-content"]')).not.toBeNull();
+  });
+
   it("stays closed while disabled, and forgets an open asked for meanwhile", () => {
     const panel = document.createElement("div");
     document.body.append(panel);

@@ -26,35 +26,47 @@ function TooltipProvider({
 }
 
 /**
- * `disabled` keeps the tooltip closed without unmounting its trigger, and
- * drops what the pointer and focus asked for meanwhile, so it opens only
- * when next asked once enabled. Unlike upstream shadcn, the open state is
- * held here, so Radix tells its own changes as they happen.
+ * `disabled` keeps the tooltip closed, even when `open`, without unmounting
+ * its trigger, and drops what the pointer and focus asked for meanwhile, so
+ * it opens only when next asked once enabled. Unlike upstream shadcn, the
+ * open state is held here, so Radix tells its own changes as they happen.
  */
 function Tooltip({
   disabled = false,
   open: openProp,
+  defaultOpen = false,
   onOpenChange,
+  delayDuration,
   ...props
 }: React.ComponentProps<typeof TooltipPrimitive.Root> & {
   disabled?: boolean;
 }) {
-  const [open, setOpen] = React.useState(false);
+  const [open, setOpen] = React.useState(defaultOpen);
   React.useEffect(() => {
     if (disabled) setOpen(false);
   }, [disabled]);
   return (
     <TooltipPrimitive.Root
       data-slot="tooltip"
-      open={openProp ?? (open && !disabled)}
+      open={!disabled && (openProp ?? open)}
       onOpenChange={(next) => {
         setOpen(next && !disabled);
         onOpenChange?.(next);
       }}
+      // A pointer that rests on it while disabled starts Radix's delayed
+      // open; this delay keeps that from opening it once enabled.
+      {...(disabled
+        ? { delayDuration: neverDelay }
+        : delayDuration === undefined
+          ? {}
+          : { delayDuration })}
       {...props}
     />
   );
 }
+
+/** Longer than any pointer rests: the most `setTimeout` takes. */
+const neverDelay = 2 ** 31 - 1;
 
 function TooltipTrigger({
   ...props
