@@ -430,7 +430,7 @@ ${current ? `The suite: ${shared} test runs that every arm has${arm2Own === unde
 ${stale.length ? `\nMeasured on other tests, so not shown until they are measured again: ${stale.map((a) => a.name).join(", ")}.\n` : ""}
 ## Recording the goal arms
 
-A goal arm measures only from recordings committed under \`.e2e/goals-cache\` (arm 1) and \`.e2e/goals-tools-cache\` (arm 3); without them its command stops with "holds no committed recordings". Each arm's own script records every goal a run does not replay, with Claude Code on the machine's own login:
+A goal arm measures only from recordings committed under \`.e2e/goals-cache\` (arm 1) and \`.e2e/goals-tools-cache\` (arm 3); without them its command stops with "holds no committed recordings". Each arm's own script records the goals a run does not replay, with Claude Code on the machine's own login; e2e records no step that changes no control and no route, so such a step reaches the model again on every run, measured runs included:
 
 \`\`\`sh
 pnpm test:goals          # arm 1, into .e2e/goals-cache
