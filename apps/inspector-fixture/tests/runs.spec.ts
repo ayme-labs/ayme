@@ -348,8 +348,8 @@ test("a run's result copies as the page's Run log has it", async ({
 }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await listPage.addItem("Milk");
-  // The clipboard is the focused document's: the Inspector's, in front from
-  // here on, which is the app's own page in the inline placement.
+  // The clipboard is the focused document's: the Inspector's, which is the
+  // app's own page, in front from here on.
   const panelPage = inspector.panel.page();
   await panelPage.bringToFront();
   // Something else first, so a copy that never lands is told apart.
