@@ -4,5 +4,5 @@ export {
   type MemberIndex,
   pathBelowPage,
 } from "./memberIndex";
-export { buildPageModel, knowsMember } from "./pageModel";
+export { buildPageModel, knowsMember, type PageModel } from "./pageModel";
 export type { ObjectTree } from "./objectTree";

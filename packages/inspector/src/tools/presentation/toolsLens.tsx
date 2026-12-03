@@ -108,7 +108,6 @@ export function toolsLens({
         selection: { kind: "tool", name: tool.name } as const,
       }))
     ),
-    legend: {},
     detail: (selected) => {
       if (selected.kind !== "tool") return undefined;
       const tool = listed

@@ -1,9 +1,11 @@
-import { useEffect } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   BoxIcon,
   BracesIcon,
   ChevronRightIcon,
+  ListTreeIcon,
   WrenchIcon,
+  type LucideIcon,
 } from "lucide-react";
 
 import { Badge } from "@ayme-dev/design-system/components/badge";
@@ -21,7 +23,14 @@ import {
   treeRows,
   type TreeRow,
 } from "../domain/treeRows";
-import { chip, Empty, focusRing, rowPress } from "../../shared/view";
+import {
+  chip,
+  Empty,
+  focusRing,
+  pressableIcon,
+  rowPress,
+  Tip,
+} from "../../shared/view";
 import { INSPECTOR_PAGE_RENDERING_ATTRIBUTE } from "../../shared/domain";
 import { WhatTheModelSees } from "../../shared/presentation";
 import type {
@@ -31,6 +40,9 @@ import type {
   SearchEntry,
   Selection,
 } from "../../navigation/domain";
+import type { PageTree } from "../../panel/domain";
+import type { ObjectTree, PageModel } from "../../page-model/domain";
+import { pageObjects } from "../../page-model/presentation";
 
 /** Whether the structure is being captured, or why it couldn't be. */
 export type StructureCapture = {
@@ -50,10 +62,17 @@ export type ElementToolSummary = {
 type RefNode = StructureNode & { ref: string };
 
 /**
- * The Structure lens: the Structural Page State an agent receives, as a
- * tree with each node tagged by the Page Object member it maps to. It owns
- * `node` selections. A node's detail runs the single-element tools that can take its
- * ref and shows what the model sees of it. Hovering a node highlights it on
+ * The Page lens: what is on the page, as one of two trees. Page Objects, the
+ * default, is the Page Objects on the page under the page itself. Page
+ * Structure is the Structural Page State an agent receives, each node
+ * tagged by the Page Object Child it maps to, which only WebMCP's agents
+ * read: the lens offers the switch between the two only while
+ * `onTreeChange` is given. Search finds what the tree shows.
+ *
+ * It owns the page, object, child and `node` selections. A node's detail
+ * runs the single-element tools that can take its ref and shows what the
+ * model sees of it; a Page Object's root element shows the Page Object
+ * first, with the element folded under it. Hovering a row highlights it on
  * the page; the app highlights the selected one.
  *
  * Chains of generic wrappers fold into one row, see {@link treeRows}. A
@@ -61,7 +80,14 @@ type RefNode = StructureNode & { ref: string };
  * `unfoldedChains`, or while a wrapper the fold hides is selected, see
  * {@link shownUnfolded}. The app drops refs that leave the page.
  */
-export function structureLens({
+export function pageLens({
+  tree,
+  onTreeChange,
+  host,
+  pageModel,
+  pageTools,
+  objectTree,
+  onObjectTreeChange,
   structure,
   capture,
   selection,
@@ -72,6 +98,18 @@ export function structureLens({
   unfoldedChains,
   onUnfoldedChainsChange,
 }: {
+  /** Which tree shows. */
+  tree: PageTree;
+  /** Switches the tree; without it, there is no switch. */
+  onTreeChange?: (tree: PageTree) => void;
+  /** The page's host, e.g. localhost:5173. */
+  host: string;
+  pageModel: PageModel;
+  /** The page-wide tools the page's detail runs, e.g. page_objects. */
+  pageTools?: readonly string[];
+  /** How the object tree is opened up, which the tab keeps. */
+  objectTree: ObjectTree;
+  onObjectTreeChange: (objectTree: ObjectTree) => void;
   structure: StructureTree;
   capture: StructureCapture;
   selection: Selection;
@@ -83,6 +121,17 @@ export function structureLens({
   unfoldedChains: ReadonlySet<string>;
   onUnfoldedChainsChange: (unfoldedChains: ReadonlySet<string>) => void;
 }): Lens {
+  const objects = pageObjects({
+    host,
+    pageModel,
+    pageTools,
+    selection,
+    onSelect,
+    onHover,
+    renderRun,
+    objectTree,
+    onObjectTreeChange,
+  });
   const rows = [...structureRows(structure.roots)];
   const selectedRef = selection.kind === "node" ? selection.ref : undefined;
   // A picked wrapper the fold hides unfolds its chain, which then stays
@@ -96,10 +145,14 @@ export function structureLens({
     if (select) onSelect({ kind: "node", ref: select });
     onUnfoldedChainsChange(unfolded);
   };
+  const showsStructure = tree === "structure";
   return {
-    id: "structure",
-    label: "Structure",
-    tree: (
+    id: "page",
+    label: "Page",
+    control: onTreeChange && (
+      <PageTreeSwitch tree={tree} onChange={onTreeChange} />
+    ),
+    tree: showsStructure ? (
       <StructureTreeView
         rows={shownRows}
         capture={capture}
@@ -113,30 +166,16 @@ export function structureLens({
             : () => onUnfoldedChainsChange(shown)
         }
       />
+    ) : (
+      objects.tree
     ),
-    searchEntries: rows.flatMap(({ node }): SearchEntry[] =>
-      node.ref === undefined
-        ? []
-        : [
-            {
-              key: `node:${node.ref}`,
-              kind: "Ref",
-              label: nodeLabel(node),
-              description: node.memberLinks?.length
-                ? node.memberLinks.map(({ member }) => member).join(", ")
-                : "no member",
-              selection: { kind: "node", ref: node.ref },
-              highlight: { ref: node.ref },
-            },
-          ]
-    ),
-    legend: { refs: structure.refCount },
+    searchEntries: showsStructure ? refEntries(rows) : objects.searchEntries,
     detail: (selected: Selection) => {
-      if (selected.kind !== "node") return undefined;
+      if (selected.kind !== "node") return objects.detail(selected);
       const node = rows.find(({ node }) => node.ref === selected.ref)?.node;
       if (!hasRef(node))
         return <Empty>This node is no longer on the page.</Empty>;
-      return (
+      const element = (
         <NodeDetail
           node={node}
           onOpenOwner={(owner) =>
@@ -150,8 +189,111 @@ export function structureLens({
           renderRun={renderRun}
         />
       );
+      // A Page Object's root element is the Page Object.
+      const root = node.member !== undefined && node.member === node.owner;
+      return (
+        (root &&
+          objects.rootDetail(node.member!, {
+            ref: node.ref,
+            content: <ElementFold elementRef={node.ref}>{element}</ElementFold>,
+          })) ||
+        element
+      );
     },
   };
+}
+
+function refEntries(rows: readonly { node: StructureNode }[]): SearchEntry[] {
+  return rows.flatMap(({ node }): SearchEntry[] =>
+    node.ref === undefined
+      ? []
+      : [
+          {
+            key: `node:${node.ref}`,
+            kind: "Ref",
+            label: nodeLabel(node),
+            description: node.memberLinks?.length
+              ? node.memberLinks.map(({ member }) => member).join(", ")
+              : "no child",
+            selection: { kind: "node", ref: node.ref },
+            highlight: { ref: node.ref },
+          },
+        ]
+  );
+}
+
+const treeViews: Record<PageTree, { label: string; Icon: LucideIcon }> = {
+  objects: { label: "Page Objects", Icon: BoxIcon },
+  structure: { label: "Page Structure", Icon: ListTreeIcon },
+};
+
+/**
+ * The Page Objects / Page Structure switch: its icon shows the tree that
+ * shows, and a press moves to the other, as the header's theme switch does.
+ */
+function PageTreeSwitch({
+  tree,
+  onChange,
+}: {
+  tree: PageTree;
+  onChange: (tree: PageTree) => void;
+}) {
+  const next: PageTree = tree === "objects" ? "structure" : "objects";
+  const { label, Icon } = treeViews[tree];
+  const name = `View: ${label}. Switch to ${treeViews[next].label}.`;
+  return (
+    <Tip label={name}>
+      <button
+        type="button"
+        aria-label={name}
+        className={cn(
+          // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
+          "grid w-8 flex-none place-items-center rounded-lg border bg-card text-muted-foreground hover:text-foreground",
+          focusRing,
+          pressableIcon
+        )}
+        onClick={() => onChange(next)}
+      >
+        <Icon className="size-3.5" aria-hidden />
+      </button>
+    </Tip>
+  );
+}
+
+/**
+ * A Page Object's root element under the Page Object's detail: folded to
+ * its ref, so the Page Object reads first.
+ */
+function ElementFold({
+  elementRef,
+  children,
+}: {
+  elementRef: string;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <section aria-label="Element" className="grid grid-cols-1 gap-3">
+      <button
+        type="button"
+        aria-expanded={open}
+        className={cn(
+          // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
+          "flex items-center gap-1.5 rounded-sm text-left text-xs font-semibold tracking-wider text-muted-foreground uppercase hover:text-foreground",
+          focusRing
+        )}
+        onClick={() => setOpen(!open)}
+      >
+        <ChevronRightIcon
+          // Stryker disable next-line StringLiteral,ConditionalExpression,LogicalOperator: Tailwind classes are styling, which no test reads.
+          className={cn("size-3.5", open && "rotate-90")}
+          aria-hidden
+        />
+        Element · <span className="font-mono normal-case">{elementRef}</span>
+      </button>
+      {open && children}
+    </section>
+  );
 }
 
 function StructureTreeView({

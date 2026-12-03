@@ -3,7 +3,6 @@ import { afterEach, expect, it, vi } from "vitest";
 import { createPage } from "@ayme-dev/playwright-lite";
 
 import type { PageModel, PageObjectNode } from "../domain/pageModel";
-import { defaultPreferences } from "../../panel/domain";
 import { DetailPane } from "../../panel/view";
 import {
   type Lens,
@@ -24,7 +23,7 @@ import {
   DetailPane as DetailPanePart,
   Navigator as NavigatorPart,
 } from "../../../testing";
-import { modelLens } from "./modelLens";
+import { modelLens, pageObjects } from "./modelLens";
 import type { ObjectTree } from "../domain/objectTree";
 
 // Component tests: the Model lens in the navigator and the detail pane, with
@@ -36,7 +35,8 @@ const page = createPage();
 const navigator = new NavigatorPart(
   page.getByRole("navigation", { name: "Navigator" })
 );
-const lens = navigator.model;
+const lens = navigator.page;
+const models = navigator.model;
 const detail = new DetailPanePart(
   page.getByRole("region", { name: "Selected" })
 ).model;
@@ -140,16 +140,6 @@ const pageModel: PageModel = {
   ],
 };
 
-// Another lens to switch to, standing in for the Structure lens.
-const structureLens: Lens = {
-  id: "structure",
-  label: "Structure",
-  tree: <p>The Structure tree</p>,
-  searchEntries: [],
-  legend: {},
-  detail: () => undefined,
-};
-
 function renderLens({
   selection: initial = { kind: "page" },
   pageModel: initialModel = pageModel,
@@ -162,40 +152,52 @@ function renderLens({
 
   function Harness() {
     const [selection, setSelection] = useState(initial);
-    const [activeLens, setActiveLens] = useState<LensId>("model");
-    const [panes, setPanes] = useState(defaultPreferences.modelPanes);
+    const [activeLens, setActiveLens] = useState<LensId>("page");
     const [objectTree, setObjectTree] = useState<ObjectTree>({ open: {} });
     const [shownModel, setModel] = useState(initialModel);
     setPageModel = setModel;
-    const model = modelLens({
+    const select = (next: Selection) => {
+      onSelect(next);
+      setSelection(next);
+    };
+    const objects = pageObjects({
       host: "localhost:5173",
       pageModel: shownModel,
       pageTools: ["snapshot", "goal"],
       selection,
-      onSelect: (next) => {
-        onSelect(next);
-        setSelection(next);
-      },
+      onSelect: select,
       onHover,
       renderRun,
-      panes,
-      onPanesChange: setPanes,
       objectTree,
       onObjectTreeChange: setObjectTree,
+    });
+    // The Page lens's Page Objects, as the Page lens shows them.
+    const page: Lens = {
+      id: "page",
+      label: "Page",
+      tree: objects.tree,
+      searchEntries: objects.searchEntries,
+      detail: objects.detail,
+    };
+    const model = modelLens({
+      pageModel: shownModel,
+      selection,
+      onSelect: select,
+      onHover,
+      renderRun,
     });
     return (
       <div className="flex" style={{ width: 800, height: 600 }}>
         <Navigator
-          lenses={[model, structureLens]}
+          lenses={[page, model]}
           activeLens={activeLens}
           onLensChange={setActiveLens}
-          onSelect={(next) => {
-            onSelect(next);
-            setSelection(next);
-          }}
+          onSelect={select}
           onHover={onHover}
         />
-        <DetailPane>{model.detail(selection)}</DetailPane>
+        <DetailPane>
+          {page.detail(selection) ?? model.detail(selection)}
+        </DetailPane>
       </div>
     );
   }
@@ -208,12 +210,6 @@ function renderLens({
     /** Stands in for the page changing under the Inspector. */
     changePage: (next: PageModel) => setPageModel(next),
   };
-}
-
-async function height(locator: typeof lens.root) {
-  const box = await locator.boundingBox();
-  if (!box) throw new Error("The pane is not visible.");
-  return box.height;
 }
 
 it("shows the Page Objects on this page as a tree, marking only those not on the page", async () => {
@@ -370,9 +366,9 @@ it("keeps an object closed around the selection after switching lenses and back"
   await lens.toggleObject("InboxPage.taskDialog");
   await expect.poll(() => lens.isOpen("InboxPage.taskDialog")).toBe(false);
 
-  await navigator.showLens("Structure");
-  await expect.poll(() => lens.objectTree.count()).toBe(0);
   await navigator.showLens("Model");
+  await expect.poll(() => lens.objectTree.count()).toBe(0);
+  await navigator.showLens("Page");
 
   await expect.poll(() => lens.objectTree.count()).toBe(1);
   expect(await lens.isOpen("InboxPage.taskDialog")).toBe(false);
@@ -484,81 +480,16 @@ it("moves focus to the closest row left when the focused object is gone from the
 
 it("lists every Page Object Model the page knows, marking only those not on the page", async () => {
   renderLens();
-
-  await expect
-    .poll(() => lens.modelNames())
-    .toEqual(["TodoPage", "TodoItem", "ArchiveDialog"]);
-  expect(await lens.isNotOnPage(lens.model("ArchiveDialog"))).toBe(true);
-  expect(await lens.isNotOnPage(lens.model("TodoItem"))).toBe(false);
-  expect(
-    await lens.model("TodoItem").getAttribute("aria-description")
-  ).toBeNull();
-});
-
-it("counts the live Page Objects and those not on the page in the legend", async () => {
-  renderLens();
-
-  await expect
-    .poll(() => navigator.legend.textContent())
-    .toBe("3 live1 not on page");
-});
-
-it("collapses each pane to its header", async () => {
-  renderLens();
-
-  await lens.togglePane("On this page");
-
-  await expect.poll(() => lens.objectTree.count()).toBe(0);
-  expect(
-    await lens.paneToggle("On this page").getAttribute("aria-expanded")
-  ).toBe("false");
-  expect(await lens.modelList.isVisible()).toBe(true);
-  expect(await lens.divider.count()).toBe(0);
-
-  await lens.togglePane("On this page");
-  await lens.togglePane("Page object models");
-
-  await expect.poll(() => lens.modelList.count()).toBe(0);
-  expect(await lens.objectTree.isVisible()).toBe(true);
-});
-
-it("gives one pane more height as the divider is dragged toward the other", async () => {
-  renderLens();
-  const objects = lens.pane("On this page");
-  const models = lens.pane("Page object models");
-  await expect.poll(() => lens.divider.isVisible()).toBe(true);
-  const before = {
-    objects: await height(objects),
-    models: await height(models),
-  };
-
-  await lens.dragDivider(60);
-
-  await expect.poll(() => height(objects)).toBeGreaterThan(before.objects + 40);
-  expect(await height(models)).toBeLessThan(before.models - 40);
-});
-
-it("keeps the panes and the divider as they were left when switching lenses", async () => {
-  renderLens();
-  const objects = lens.pane("On this page");
-  await expect.poll(() => lens.divider.isVisible()).toBe(true);
-  const before = await height(objects);
-  await lens.dragDivider(60);
-  await expect.poll(() => height(objects)).toBeGreaterThan(before + 40);
-  const dragged = await height(objects);
-  await lens.togglePane("Page object models");
-
-  await navigator.showLens("Structure");
-  await expect.poll(() => lens.objectTree.count()).toBe(0);
   await navigator.showLens("Model");
 
   await expect
-    .poll(() =>
-      lens.paneToggle("Page object models").getAttribute("aria-expanded")
-    )
-    .toBe("false");
-  await lens.togglePane("Page object models");
-  await expect.poll(() => height(objects)).toBe(dragged);
+    .poll(() => models.modelNames())
+    .toEqual(["TodoPage", "TodoItem", "ArchiveDialog"]);
+  expect(await models.isNotOnPage(models.model("ArchiveDialog"))).toBe(true);
+  expect(await models.isNotOnPage(models.model("TodoItem"))).toBe(false);
+  expect(
+    await models.model("TodoItem").getAttribute("aria-description")
+  ).toBeNull();
 });
 
 it("highlights an object while it is hovered, and selects it when it is picked", async () => {
@@ -881,9 +812,12 @@ it("names the tree's objects and the models in full on hover", async () => {
         .count()
     )
     .toBe(1);
-  expect(
-    await lens.model("TodoItem").getByTitle("TodoItem", { exact: true }).count()
-  ).toBe(1);
+  await navigator.showLens("Model");
+  await expect
+    .poll(() =>
+      models.model("TodoItem").getByTitle("TodoItem", { exact: true }).count()
+    )
+    .toBe(1);
 });
 
 const sideways = () =>

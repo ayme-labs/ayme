@@ -49,24 +49,25 @@ it("keeps its view state under its own key in the page's storage", () => {
   expect(viewStateKey).toBe("ayme-inspector:view");
 });
 
-it("opens on the Model lens at the page, with Runs open on the selection's runs", () => {
+it("opens on the Page lens at the page, with Runs open on the selection's runs", () => {
   expect(decodeViewState(undefined)).toEqual({
-    lens: "model",
+    lens: "page",
     selection: { kind: "page" },
     runs: { open: true, all: false },
     objectTree: { open: {} },
   });
 });
 
-it.each(["model", "structure", "tools"] as const)(
+it.each(["page", "model", "tools"] as const)(
   "comes back to the %s lens",
   (lens) => {
     expect(decodeViewState({ lens }).lens).toBe(lens);
   }
 );
 
-it("opens on the Model lens for an empty lens", () => {
-  expect(decodeViewState({ lens: "" }).lens).toBe("model");
+it("opens on the Page lens for an empty lens, or the Structure lens it replaced", () => {
+  expect(decodeViewState({ lens: "" }).lens).toBe("page");
+  expect(decodeViewState({ lens: "structure" }).lens).toBe("page");
 });
 
 it("falls back to the default for each malformed value", () => {

@@ -4,7 +4,6 @@ import type { OnHover } from "../domain/highlight";
 import type { Lens, LensId } from "../domain/lens";
 import {
   entryHighlight,
-  mergeLegends,
   searchLenses,
   type SearchResult,
 } from "../domain/search";
@@ -12,7 +11,7 @@ import type { Selection } from "../domain/selection";
 
 /**
  * The navigator's UI logic: the search over every lens, which replaces the
- * tree while there is a query, the legend, and picking a result.
+ * tree while there is a query, and picking a result.
  */
 export function useNavigator({
   lenses,
@@ -26,6 +25,8 @@ export function useNavigator({
   onLensChange: (lens: LensId) => void;
   onSelect: (selection: Selection) => void;
   onHover?: OnHover;
+  /** What the search box says it finds. */
+  searchPlaceholder?: string;
 }) {
   const [query, setQuery] = useState("");
   const searching = query.trim() !== "";
@@ -34,7 +35,6 @@ export function useNavigator({
     setQuery,
     searching,
     results: searching ? searchLenses(lenses, query) : [],
-    legend: mergeLegends(lenses),
     active: lenses.find((lens) => lens.id === activeLens),
     pick: ({ lens, entry }: SearchResult) => {
       setQuery("");

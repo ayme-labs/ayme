@@ -1,1 +1,1 @@
-export { structureLens } from "./structureLens";
+export { pageLens } from "./pageLens";

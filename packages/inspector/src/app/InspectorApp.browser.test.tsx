@@ -163,7 +163,7 @@ describe("the Inspector", () => {
 
     // The file's first test renders the whole panel cold, which can take
     // longer than playwright-lite's 1 s action timeout on a loaded CI runner.
-    await inspector.navigator.model.object("Editor").click({ timeout: 5_000 });
+    await inspector.navigator.page.object("Editor").click({ timeout: 5_000 });
     await expect
       .poll(() => detail.memberDescription("saveButton"))
       .toBe("locator · 1 match");
@@ -350,9 +350,9 @@ describe("the Inspector", () => {
     renderApp();
 
     await expect
-      .poll(() => inspector.navigator.model.object("Editor").count())
+      .poll(() => inspector.navigator.page.object("Editor").count())
       .toBe(2);
-    await inspector.navigator.model.object("Editor").last().click();
+    await inspector.navigator.page.object("Editor").last().click();
     await inspector.detail.runCard("save").run({ copies: 1, title: "Notes" });
 
     await expect.poll(() => startedAyme.tools.run).toHaveBeenCalledOnce();
@@ -408,15 +408,12 @@ describe("the Inspector", () => {
     );
   });
 
-  it("shows the page state an agent receives in the Structure lens", async () => {
+  it("shows the page state an agent receives as the Page lens's Page Structure", async () => {
     renderApp();
 
-    await inspector.navigator.showLens("Structure");
+    await inspector.navigator.showStructure();
 
     await expect.poll(() => inspector.structure.node("e2").count()).toBe(1);
-    await expect
-      .poll(() => inspector.navigator.legend.textContent())
-      .toContain("2 refs");
   });
 
   it("lists the page's Peek tool among the Peek tools and runs it in the page", async () => {
@@ -572,19 +569,17 @@ describe("the Inspector", () => {
     expect(await inspector.panel.count()).toBe(0);
   });
 
-  it("keeps the Model lens's panes as they were left after a reload", async () => {
-    const tool = saveTool("editor");
-    mockRegistry([editor("editor", tool)], [tool]);
+  it("remembers the Page lens's tree across a reload", async () => {
     renderApp();
     const { navigator } = inspector;
-    await navigator.showLens("Model");
-    await navigator.model.togglePane("Page object models");
-    await expect.poll(() => navigator.model.modelList.count()).toBe(0);
+    await expect.poll(() => navigator.page.shownTree()).toBe("Page Objects");
+    await navigator.showStructure();
+    await expect.poll(() => inspector.structure.tree.count()).toBe(1);
 
     remountApp();
 
-    await expect.poll(() => navigator.model.objectTree.isVisible()).toBe(true);
-    expect(await navigator.model.modelList.count()).toBe(0);
+    await expect.poll(() => inspector.structure.tree.count()).toBe(1);
+    expect(await navigator.page.shownTree()).toBe("Page Structure");
   });
 
   it("follows the system's colour scheme as it changes", async () => {

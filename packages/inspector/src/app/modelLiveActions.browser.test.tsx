@@ -135,7 +135,7 @@ afterEach(() => {
 it("runs a live action from the panel while WebMCP publication is off", async () => {
   renderApp({ toolbarOnPage: true, live: saveTool(true) });
 
-  await inspector.navigator.model.object("Editor.toolbar").click();
+  await inspector.navigator.page.object("Editor.toolbar").click();
 
   await expect
     .poll(() => inspector.detail.runCard("save").root.count())
@@ -146,7 +146,7 @@ it("runs a live action from the panel while WebMCP publication is off", async ()
 it("shows an unavailable action of a Page Object on the page with its reason, as the Tools lens does", async () => {
   renderApp({ toolbarOnPage: true, live: saveTool(false) });
 
-  await inspector.navigator.model.object("Editor.toolbar").click();
+  await inspector.navigator.page.object("Editor.toolbar").click();
 
   await expect
     .poll(() => inspector.detail.runCard("save").reason.textContent())
@@ -158,7 +158,7 @@ it("shows an unavailable action of a Page Object on the page with its reason, as
 it("dims an action when its Page Object isn't on the page, which the head says once", async () => {
   renderApp({ toolbarOnPage: false, live: [] });
 
-  await inspector.navigator.model.object("Editor.toolbar").click();
+  await inspector.navigator.page.object("Editor.toolbar").click();
   const action = inspector.detail.model.offPageAction("save");
 
   await expect.poll(() => action.getAttribute("aria-disabled")).toBe("true");
@@ -170,7 +170,7 @@ it("keeps a child that is not on the page selected once the page has been read",
   renderApp({ toolbarOnPage: false, live: [] });
   const detail = inspector.detail.model;
 
-  await inspector.navigator.model.object("Editor.toolbar").click();
+  await inspector.navigator.page.object("Editor.toolbar").click();
   await detail.member("root").click();
   await expect
     .poll(() => detail.title.textContent())
@@ -250,20 +250,20 @@ it.each([true, false])(
       ],
       registrations: [registration],
     });
-    await inspector.navigator.model.pressOnObject("Tree.node", "ArrowRight");
-    await inspector.navigator.model.pressOnObject(
+    await inspector.navigator.page.pressOnObject("Tree.node", "ArrowRight");
+    await inspector.navigator.page.pressOnObject(
       "Tree.node.child",
       "ArrowRight"
     );
-    await inspector.navigator.model.object("Tree.node.child.child").click();
+    await inspector.navigator.page.object("Tree.node.child.child").click();
     await expect
       .poll(() => inspector.detail.runCard("open").root.count())
       .toBe(1);
-    await inspector.navigator.model.pressOnObject(
+    await inspector.navigator.page.pressOnObject(
       "Tree.node.child.child",
       "ArrowRight"
     );
-    await inspector.navigator.model
+    await inspector.navigator.page
       .object("Tree.node.child.child.child")
       .click();
     // Not on the page at its own path: its action shows, but not runnable,
@@ -274,7 +274,7 @@ it.each([true, false])(
     expect(await inspector.detail.runCard("open").root.count()).toBe(0);
     expect(await inspector.detail.model.section("Children").count()).toBe(0);
     expect(
-      await inspector.navigator.model
+      await inspector.navigator.page
         .object("Tree.node.child.child.child.child")
         .count()
     ).toBe(0);
@@ -292,7 +292,7 @@ it("keeps unobserved model members visible before a child's first observation", 
       },
     ],
   });
-  await inspector.navigator.model.object("Editor.toolbar").click();
+  await inspector.navigator.page.object("Editor.toolbar").click();
   await expect
     .poll(() => inspector.detail.model.member("root").count())
     .toBe(1);
@@ -314,7 +314,7 @@ it.each([true, false])(
       live: toolbarOnPage ? [{ ...saveTool(true)[0]!, ...shown }] : [],
       registrations: [{ ...editor(toolbarOnPage), tools: [opener] }],
     });
-    await inspector.navigator.model.object("Editor.toolbar").click();
+    await inspector.navigator.page.object("Editor.toolbar").click();
     const action = toolbarOnPage
       ? inspector.detail.runCard("save").root
       : inspector.detail.model.offPageAction("save");
