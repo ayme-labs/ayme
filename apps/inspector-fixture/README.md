@@ -68,12 +68,14 @@ and why moving the pointer is no goal is
 reason beside the `CI` guard in `e2e.goals.config.ts`. Every test starts
 after what the panel shows on its own once the page opens, as
 [`settledStart`](tests/e2e/fixtures.ts) says: e2e measures a goal's outcome
-from the screen the goal starts on. A first run records each goal into
-`.e2e/goals-cache/`, and later runs replay it without the model, except for
-a step that changes no control: e2e saves nothing for it, so it calls the
-model on every run, and a warm run needs the login too. `pnpm lint` also
-runs the mirror check (alone: `pnpm check:goal-mirror`), and `pnpm test`
-runs its own tests.
+from the screen the goal starts on. Each goal's recording is committed, in
+`.e2e/goals-cache/`: a run replays it without the model and records what it
+lacks, so it needs the login only when a step reaches the model, as a step
+that changes no control does on every run, since e2e saves nothing for it.
+The recordings of the Inspector before `feat/ayme-command` could not replay
+on it and are deleted; until they are recorded again, a run records every
+goal. `pnpm lint` also runs the mirror check (alone:
+`pnpm check:goal-mirror`), and `pnpm test` runs its own tests.
 
 The same goal files are the Page Object study's third arm, with the e2e
 suite's Page Objects as tools: `pnpm test:goals:tools`, with its model-free
