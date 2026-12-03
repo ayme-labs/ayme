@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T16:59:27.925Z",
+  "createdAt": "2026-12-03T19:46:08.842Z",
   "payload": {
     "actions": [
       {
@@ -25,20 +25,10 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Tapped TodoPage under On this page in the Model lens. The tree item is now selected, and the Selected region shows TodoPage (page object, Live) with action addItem and 4 members.",
+    "summary": "The Model lens is active and TodoPage is selected under \"On this page\"; the Selected region shows \"TodoPage: TodoPage\" with action addItem and 4 children. The replayed tap had already done this, so I took no further action.",
     "startPath": "/models.html",
     "endPath": "/models.html",
     "endAnchors": [
-      {
-        "role": "heading",
-        "name": "TodoPage"
-      },
-      {
-        "name": "page object"
-      },
-      {
-        "text": "Live"
-      },
       {
         "role": "heading",
         "name": "Actions · 1"
@@ -51,11 +41,21 @@
       },
       {
         "role": "heading",
-        "name": "Members · 4"
+        "name": "Children · 4"
       },
       {
         "role": "image",
         "name": "Page object"
+      },
+      {
+        "role": "image",
+        "name": "Locator"
+      },
+      {
+        "name": "newItemInput"
+      },
+      {
+        "text": "1 match"
       }
     ],
     "goneAnchors": [
@@ -64,7 +64,7 @@
         "name": "Page /"
       },
       {
-        "name": "127.0.0.1:52921 · 3 page object models"
+        "name": "127.0.0.1:54455 · 3 page object models"
       },
       {
         "role": "heading",
@@ -87,7 +87,7 @@
         "text": "Return the current live structural page state together with compact POM capability definitions known to ayme. `structure` is the current page snapshot. Each definition starts with its class name and an optional // description, then lists the POM's declared children and its actions. A bare member is…"
       }
     ],
-    "endWaitMs": 12696,
+    "endWaitMs": 10116,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

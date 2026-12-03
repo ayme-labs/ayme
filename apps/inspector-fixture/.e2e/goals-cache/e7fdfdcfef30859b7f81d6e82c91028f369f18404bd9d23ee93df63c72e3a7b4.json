@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T17:04:01.017Z",
+  "createdAt": "2026-12-03T19:53:05.134Z",
   "payload": {
     "actions": [
       {
@@ -33,7 +33,7 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Switched to the Tools lens and opened generate_locator. The Selected region shows the generate_locator article (Browser tool) with its Form arguments editor, Group 1 with an empty container, and a Run button; Runs shows 0 for this tool.",
+    "summary": "The Tools lens is pressed and the generate_locator tool is open in the Selected region, showing its heading, \"Browser Tool\" label, arguments form and Run button. Nothing was run.",
     "startPath": "/",
     "endPath": "/",
     "endAnchors": [
@@ -50,7 +50,7 @@
       },
       {
         "role": "heading",
-        "name": "Page object tools · 3"
+        "name": "Page Object Tools · 4"
       },
       {
         "text": "ListPage"
@@ -62,10 +62,11 @@
         "text": ".countItems"
       },
       {
-        "name": "Destructive"
+        "text": ".clear"
       },
       {
-        "text": ".clear"
+        "role": "heading",
+        "name": "Custom Tools · 1"
       }
     ],
     "goneAnchors": [
@@ -91,7 +92,7 @@
         "name": "/"
       },
       {
-        "text": "127.0.0.1:52921"
+        "text": "127.0.0.1:54455"
       },
       {
         "name": "ListPage"
@@ -103,7 +104,7 @@
         "name": "entries"
       }
     ],
-    "endWaitMs": 12809,
+    "endWaitMs": 10114,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

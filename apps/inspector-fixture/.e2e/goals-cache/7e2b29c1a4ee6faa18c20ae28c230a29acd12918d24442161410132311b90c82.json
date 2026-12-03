@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T17:01:05.890Z",
+  "createdAt": "2026-12-03T19:49:02.398Z",
   "payload": {
     "actions": [
       {
@@ -33,7 +33,7 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "In the Tools lens, opened the custom tool mark_element. The Selected pane now shows its detail view: description \"Mark one element on the page.\", a \"ref\" argument with \"Pick an element on the page\" button, and a Run button. Nothing was run.",
+    "summary": "The Tools lens is active and mark_element is open in the Selected region: Custom Tool, \"Mark one element on the page.\", with an Arguments form (ref: \"Choose an element\", Pick button, Run). Runs shows 0.",
     "startPath": "/",
     "endPath": "/",
     "endAnchors": [
@@ -50,7 +50,7 @@
       },
       {
         "role": "heading",
-        "name": "Page object tools · 3"
+        "name": "Page Object Tools · 4"
       },
       {
         "text": "ListPage"
@@ -62,10 +62,11 @@
         "text": ".countItems"
       },
       {
-        "name": "Destructive"
+        "text": ".clear"
       },
       {
-        "text": ".clear"
+        "role": "heading",
+        "name": "Custom Tools · 1"
       }
     ],
     "goneAnchors": [
@@ -91,7 +92,7 @@
         "name": "/"
       },
       {
-        "text": "127.0.0.1:52921"
+        "text": "127.0.0.1:54455"
       },
       {
         "name": "ListPage"
@@ -103,7 +104,7 @@
         "name": "entries"
       }
     ],
-    "endWaitMs": 12686,
+    "endWaitMs": 10119,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

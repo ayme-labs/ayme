@@ -1,25 +1,25 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T17:04:32.235Z",
+  "createdAt": "2026-12-03T19:54:29.214Z",
   "payload": {
     "actions": [
       {
         "name": "type",
-        "summary": "type \"Milk\" into textbox \"text\" in \"ListPage.addItem\"",
+        "summary": "type \"Milk\" into textbox \"text\" in \"ListPage\"",
         "target": {
           "role": "textbox",
           "name": "text",
-          "within": "ListPage.addItem"
+          "within": "ListPage"
         },
         "value": "Milk"
       },
       {
         "name": "tap",
-        "summary": "tap button \"Run\" in \"ListPage.addItem\"",
+        "summary": "tap button \"Run\" in \"ListPage\"",
         "target": {
           "role": "button",
           "name": "Run",
-          "within": "ListPage.addItem"
+          "within": "ListPage"
         }
       }
     ],
@@ -35,7 +35,7 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Ran ListPage.addItem with text \"Milk\" from the panel. Last result: \"Succeeded · 323 ms · 2 interactions\" (fill newItemInput \"Milk\", click addItemButton). The page now has an \"Items\" list containing \"Milk\"; Runs shows 1.",
+    "summary": "Ran ListPage.addItem with text \"Milk\" from the panel. Last result reads \"Succeeded · 324 ms · 2 interactions\", Runs · 1, and the page's Items list now shows \"Milk\".",
     "startPath": "/unpublished.html",
     "endPath": "/unpublished.html",
     "endAnchors": [
@@ -52,7 +52,7 @@
       },
       {
         "role": "heading",
-        "name": "Page object tools · 4"
+        "name": "Page Object Tools · 5"
       },
       {
         "text": "ListItem"
@@ -76,7 +76,7 @@
       },
       {
         "role": "heading",
-        "name": "Page object tools · 3"
+        "name": "Page Object Tools · 4"
       },
       {
         "role": "textbox",
@@ -94,10 +94,10 @@
       },
       {
         "role": "region",
-        "name": "Page object tools · 3"
+        "name": "Page Object Tools · 4"
       }
     ],
-    "endWaitMs": 14059,
+    "endWaitMs": 13662,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

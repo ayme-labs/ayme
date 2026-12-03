@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T17:04:18.791Z",
+  "createdAt": "2026-12-03T19:53:50.552Z",
   "payload": {
     "actions": [
       {
@@ -34,7 +34,7 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Switched to the Tools lens and opened ListPage.addItem. The Selected pane shows the tool \"ListPage.addItem\" with an addItem form: a \"text\" string textbox (n18014) and a Run button (n18015). Nothing was run.",
+    "summary": "The Tools lens is active and ListPage.addItem is open in the Selected pane as a Page Object Tool, with an empty \"text\" argument field and a Run button. The Runs panel also shows an earlier failed ListPage.addItem run.",
     "startPath": "/",
     "endPath": "/",
     "endAnchors": [
@@ -51,23 +51,24 @@
       },
       {
         "role": "heading",
-        "name": "Page object tools · 3"
+        "name": "Page Object Tools · 4"
       },
       {
         "text": ".countItems"
-      },
-      {
-        "name": "Destructive"
       },
       {
         "text": ".clear"
       },
       {
         "role": "heading",
-        "name": "Custom tools · 1"
+        "name": "Custom Tools · 1"
       },
       {
         "name": "mark_element"
+      },
+      {
+        "role": "heading",
+        "name": "Browser Tools · 16"
       }
     ],
     "goneAnchors": [
@@ -93,7 +94,7 @@
         "name": "/"
       },
       {
-        "text": "127.0.0.1:52921"
+        "text": "127.0.0.1:54455"
       },
       {
         "text": "page"
@@ -105,7 +106,7 @@
         "text": "ListItem[0]"
       }
     ],
-    "endWaitMs": 12854,
+    "endWaitMs": 10115,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",
