@@ -47,7 +47,7 @@ const LAST = /its last statement must be await confirmGoalRecordings/;
 const rejected = [
   [
     "a registrar differs",
-    [[goal, 'testIn("inline")', 'testIn("external")']],
+    [[goal, 'testIn("/")', 'testIn("/models.html")']],
     STATEMENT,
   ],
   [

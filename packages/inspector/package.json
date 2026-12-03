@@ -1,6 +1,6 @@
 {
   "name": "@ayme-dev/inspector",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "description": "ayme's in-page panel for a page's Page Objects, Structural Page State and tools.",
   "keywords": [
     "ai-agent",
@@ -67,7 +67,7 @@
     "react-dom": "^19.0.0"
   },
   "peerDependencies": {
-    "@playwright/test": ">=1.29 <1.65"
+    "@playwright/test": ">=1.29 <1.66"
   },
   "devDependencies": {
     "@ayme-dev/design-system": "workspace:*",
@@ -76,7 +76,7 @@
     "@ayme-dev/test-config": "workspace:*",
     "@ayme-dev/typescript-config": "workspace:*",
     "@modelcontextprotocol/ext-apps": "^2.0.4",
-    "@playwright/test": "^1.64.0",
+    "@playwright/test": "^1.65.0",
     "@stryker-mutator/core": "^10.1.1",
     "@stryker-mutator/vitest-runner": "^10.1.1",
     "@types/node": "^24.0.0",
@@ -87,7 +87,7 @@
     "eslint": "^10.9.1",
     "jsdom": "^30.0.1",
     "lucide-react": "^1.0.0",
-    "playwright": "^1.64.0",
+    "playwright": "^1.65.0",
     "sugar-high": "^2.4.1",
     "tailwindcss": "^4.3.3",
     "tsdown": "^0.22.14",

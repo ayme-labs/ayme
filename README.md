@@ -8,40 +8,53 @@ ayme turns the Page Object Models from your Playwright tests into tools that cod
 Reserved for the Goal Loop clip, added once it is recorded.
 -->
 
-## Compared with Playwright
+## With and without ayme
 
-The same task on [Formbricks](https://github.com/formbricks/formbricks), a real survey app, done by Claude Code through six browser interfaces: rename a survey, change its question, save it and confirm the summary page. Ten runs each; every cell is the median, with the lowest and highest in parentheses.
+The same tasks on [Formbricks](https://github.com/formbricks/formbricks), a real survey app, done by Claude Code through three browser interfaces, each alone and with the `ayme` command beside it. With ayme, the agent also has a Session connected to the same browser, which runs [the lab app's Page Objects](apps/lab-formbricks/ayme), and ayme's skill. Ten runs each; every cell is the median, with the lowest and highest in parentheses.
 
-| Browser interface                                      | Passes   | Wall time            | Tool calls   | Tokens, input and output | Tokens, all                 | Cost                     |
-| ------------------------------------------------------ | -------- | -------------------- | ------------ | ------------------------ | --------------------------- | ------------------------ |
-| Playwright MCP                                         | 10 of 10 | 42.7 s (37.1 – 58.5) | 16 (12 – 20) | 1,870 (1,576 – 2,293)    | 351,056 (260,831 – 467,940) | $0.154 ($0.121 – $0.201) |
-| Playwright CLI, with its skill                         | 10 of 10 | 36.7 s (28.6 – 57.2) | 12 (10 – 18) | 1,278 (1,039 – 2,505)    | 420,394 (337,860 – 656,041) | $0.140 ($0.107 – $0.220) |
-| ayme's MCP server                                      | 10 of 10 | 18.9 s (15.8 – 23.5) | 5 (4 – 6)    | 842 (644 – 993)          | 117,837 (96,951 – 139,069)  | $0.055 ($0.046 – $0.069) |
-| ayme's MCP server, with the Goal Loop                  | 10 of 10 | 17.3 s (15.6 – 21.4) | 3 (2 – 5)    | 741 (625 – 1,087)        | 82,912 (62,746 – 129,282)   | $0.061 ($0.049 – $0.072) |
-| ayme's MCP server, no page objects                     | 10 of 10 | 23.1 s (21.2 – 27.3) | 7 (6 – 8)    | 1,035 (926 – 1,207)      | 174,917 (156,826 – 197,998) | $0.081 ($0.079 – $0.103) |
-| ayme's MCP server, no page objects, with the Goal Loop | 10 of 10 | 18.2 s (13.4 – 24.8) | 3 (3 – 5)    | 807 (699 – 1,057)        | 82,270 (79,345 – 143,888)   | $0.057 ($0.046 – $0.086) |
+Rename a survey, change its question, save it and confirm the summary page:
 
-Measured on 2026-10-23 and 2026-10-24 on GitHub-hosted Ubuntu runners, at [`8a9aad6`](https://github.com/ayme-labs/ayme/commit/8a9aad63476f3acd97517358b7f22fde8394d21e), which is `main` with the lab app's overlay repinned, with Claude Code 2.1.281 on Sonnet (`claude-sonnet-5`) at medium effort, on Formbricks at the lab overlay [`bf06fa5`](https://github.com/ayme-labs/formbricks/tree/bf06fa583733c61334ede3e13b311fb9d89644af). Time, tokens, cost and calls are the task's alone: each run first gets the agent ready in a message of its own, which is not counted. Tokens, input and output, are the agent's own input and output tokens. Tokens, all, add the reads and writes of its prompt cache, which carries the page state and tool results from turn to turn. The cost is Claude Code's own figure, plus the Goal Loop's own model cost where it ran. "No page objects" is the same app with its page objects switched off, so the agent and the Goal Loop work with ayme's Browser Tools alone. The full results, with every version a rerun must match, are in [the dated summary](apps/eval-formbricks/summaries/2026-10-24-hosted-runner/summary.md); [a longer mission](apps/eval-formbricks/summaries/2026-10-24-hosted-runner-sign-in-create-and-revise-survey/summary.md), which signs in, creates a survey and revises it, ran the same way. The three-run results of 2026-10-15 are in [their summary](apps/eval-formbricks/summaries/2026-10-15-hosted-runner/summary.md), the earlier results from a Mac are in [the 2026-10-06 summary](apps/eval-formbricks/summaries/2026-10-06/summary.md), and [the eval](apps/eval-formbricks/README.md) reruns them.
+| Browser interface              | Passes   | Wall time            | Tool calls  | Tokens, input and output | Tokens, all                 | Cost                     |
+| ------------------------------ | -------- | -------------------- | ----------- | ------------------------ | --------------------------- | ------------------------ |
+| Playwright MCP                 | 10 of 10 | 21.7 s (16.4 – 33.7) | 11 (9 – 13) | 1,271 (1,163 – 2,001)    | 143,469 (116,868 – 184,600) | $0.073 ($0.065 – $0.112) |
+| Playwright MCP, with ayme      | 10 of 10 | 13.9 s (11.6 – 17.8) | 4 (3 – 6)   | 783 (670 – 1,043)        | 91,355 (73,034 – 130,173)   | $0.025 ($0.023 – $0.037) |
+| Playwright CLI, with its skill | 10 of 10 | 16.6 s (14.0 – 18.7) | 4 (3 – 6)   | 740 (674 – 853)          | 107,761 (84,235 – 150,347)  | $0.044 ($0.041 – $0.051) |
+| Playwright CLI, with ayme      | 10 of 10 | 16.0 s (13.6 – 19.6) | 4 (4 – 6)   | 822 (791 – 1,054)        | 117,221 (116,617 – 164,902) | $0.031 ($0.029 – $0.038) |
+| agent-browser, with its skill  | 10 of 10 | 13.3 s (9.4 – 16.4)  | 4 (3 – 7)   | 827 (620 – 1,106)        | 81,745 (62,905 – 151,962)   | $0.039 ($0.034 – $0.061) |
+| agent-browser, with ayme       | 10 of 10 | 13.1 s (11.9 – 14.6) | 4 (3 – 4)   | 747 (668 – 799)          | 93,335 (74,572 – 101,031)   | $0.027 ($0.025 – $0.035) |
+
+Sign in, create a survey from scratch, name it and set its question, save it, close the share dialog, open the survey again, change its question, save it and confirm the summary page:
+
+| Browser interface              | Passes   | Wall time            | Tool calls   | Tokens, input and output | Tokens, all                 | Cost                     |
+| ------------------------------ | -------- | -------------------- | ------------ | ------------------------ | --------------------------- | ------------------------ |
+| Playwright MCP                 | 10 of 10 | 49.0 s (44.3 – 54.2) | 33 (29 – 36) | 2,818 (2,480 – 3,026)    | 495,466 (306,041 – 633,399) | $0.169 ($0.148 – $0.201) |
+| Playwright MCP, with ayme      | 10 of 10 | 30.1 s (28.3 – 44.3) | 9 (7 – 12)   | 1,419 (1,355 – 1,672)    | 187,646 (145,395 – 245,103) | $0.060 ($0.054 – $0.085) |
+| Playwright CLI, with its skill | 10 of 10 | 59.3 s (48.5 – 83.4) | 17 (13 – 22) | 1,977 (1,675 – 2,886)    | 390,374 (305,099 – 598,718) | $0.106 ($0.084 – $0.156) |
+| Playwright CLI, with ayme      | 10 of 10 | 31.5 s (27.6 – 41.6) | 9 (6 – 10)   | 1,279 (1,081 – 1,389)    | 245,469 (170,223 – 269,854) | $0.060 ($0.047 – $0.065) |
+| agent-browser, with its skill  | 10 of 10 | 49.6 s (37.5 – 85.6) | 12 (11 – 14) | 1,759 (1,543 – 1,913)    | 246,396 (210,434 – 300,406) | $0.082 ($0.069 – $0.095) |
+| agent-browser, with ayme       | 10 of 10 | 29.5 s (27.7 – 50.3) | 7 (6 – 10)   | 1,228 (1,134 – 1,703)    | 160,746 (137,940 – 221,694) | $0.056 ($0.045 – $0.068) |
+
+Measured on 2026-11-29 on GitHub-hosted Ubuntu runners, at [`22fb731`](https://github.com/ayme-labs/ayme/commit/22fb7318f1b10e15a3b755df0357ec4b05520dd7), the head of the pull request that adds the `ayme` command, with Claude Code 2.1.326 on Sonnet (`claude-sonnet-5-5`) at medium effort, on Formbricks at the lab overlay [`8abe0b4`](https://github.com/ayme-labs/formbricks/tree/8abe0b4276d1e3aa25e40d5360ce59cd6e7a5bf2). Time, tokens, cost and calls are the task's alone: each run first gets the agent ready in a message of its own, which is not counted. Tokens, input and output, are the agent's own input and output tokens. Tokens, all, add the reads and writes of its prompt cache, which carries the page state and tool results from turn to turn. The cost is Claude Code's own figure. The full results, with every version a rerun must match, are in the dated summaries of [the first task](apps/eval-formbricks/summaries/2026-11-29-hosted-runner/summary.md) and [the second](apps/eval-formbricks/summaries/2026-11-29-hosted-runner-sign-in-create-and-revise-survey/summary.md); [the eval](apps/eval-formbricks/README.md) reruns them and lists the earlier ones.
 
 ## What you can do with it
 
-- **Drive your app from your coding agent.** Claude Code, or any MCP client, calls your Page Object Actions on the page you have open, beside the browser automation it already uses, such as Playwright MCP, Playwright CLI or agent-browser, while you develop.
+- **Drive your app from your coding agent.** Claude Code, Codex, Cursor or another coding agent calls your Page Object Actions with the `ayme` command, beside the browser automation it already uses, such as Playwright MCP, Playwright CLI or agent-browser, while you develop.
 - **Hand the page a goal.** An agent in the page says "invite Ada as an admin", and the Goal Loop works the page toward it in small steps, each one judged by Jev, TypeSafe's decision model, instead of the agent's own LLM.
 - **Build an in-app assistant.** An onboarding assistant inside your app gets your Page Object Actions and the page state as its tools, so it works the page while the user watches. A checklist's "Show me how" button can run the same actions directly. See [Build an in-app assistant](docs/guide/guides/in-app-assistant.md).
 
 ## How it works
 
-You mark a Page Object Model and the actions to expose. The build plugin compiles them into your app, and when the app runs, ayme offers tools to agents: to a coding agent through ayme's MCP server, and, as an experiment, to agents in the browser through WebMCP, the browser's way of offering tools on a page:
+You mark a Page Object Model and the actions to expose. A coding agent runs them with the `ayme` command, which runs your Page Objects in Node on your project's Playwright, beside the agent's browser automation, with nothing of ayme in your app. Built into your app with the build plugin, they also reach agents in the browser, as an experiment, through WebMCP, the browser's way of offering tools on a page:
 
-- **Page Object Tools**: your marked actions, such as `ProjectsPage.createProject`, with `page_objects`, which reads the Page Objects on the page. Both kinds of agent get them.
+- **Page Object Tools**: your marked actions, such as `ProjectsPage.createProject`, with `page_objects`, which reads the Page Objects on the page. Both kinds of agent get them; a coding agent reads the Page Objects with `ayme page-objects`.
 - **Browser Tools**: built-in operations on the page, such as `click` and `fill`, aimed at what `snapshot` shows. Only agents in the browser get them: a coding agent drives the page with its own browser automation.
 - **Custom Tools**: operations of your own on one element, such as highlighting it for the user. Only agents in the browser get them too.
 
-While you develop, a coding agent also gets **Peek Tools**: they read app state the page does not show, such as a store or what your server holds, from the page and from your app's own Node processes. WebMCP never publishes them. See [`ayme.peek`](docs/guide/reference/ayme.md#aymepeek).
+While you develop, the Inspector also shows **Peeks**: app state the page does not show, such as a store. No agent reads them. See [`ayme.peek`](docs/guide/reference/ayme.md#aymepeek).
 
 The **Goal Loop** runs on top of them: `goal` takes a goal in natural language and lets Jev pick one operation per step until the goal is met or it needs the agent. Jev is reached through a **Decision Endpoint**, one route in your backend, or in your dev server while you develop, that adds your TypeSafe or OpenRouter key.
 
-The **Inspector** is an in-page panel that shows your Page Objects, what the agent sees and every tool, and runs them by hand.
+The **Inspector** shows your Page Objects, what the agent sees and every tool, and runs them by hand: as a panel in your page, or in a window of its own for the `ayme` command.
 
 ![The Inspector's Tools lens listing Page Object Tools and Browser Tools](docs/guide/images/inspector-tools.png)
 
@@ -83,7 +96,7 @@ Read the docs at [ayme-labs.github.io/ayme/docs](https://ayme-labs.github.io/aym
 
 ## Your data stays with you
 
-ayme runs entirely in your app: in its page, and in its own Node processes where you start it. It has no backend and no account, and it sends nothing to ayme. Your app's content leaves it in three ways, all set up by you: a coding agent you connect reads the page and your app's Peeks through ayme's MCP server, which runs on your machine; with WebMCP publication on, an in-browser agent calls your Page Object, Browser and Custom Tools (never Peeks); and each Goal Loop step goes from your own Decision Endpoint, with your key, to the model provider you chose.
+ayme runs in your app and on your machine. It has no backend and no account, and it sends nothing to ayme. Your app's content leaves it in three ways, all set up by you: a coding agent you connect reads the page's Page Objects through the `ayme` command, which runs on your machine; with WebMCP publication on, an in-browser agent calls your Page Object, Browser and Custom Tools (never Peeks); and each Goal Loop step goes from your own Decision Endpoint, with your key, to the model provider you chose.
 
 ## License
 

@@ -1,5 +1,3 @@
-import { createHash } from "node:crypto";
-
 import { claudeCode } from "@e2e-dev/acp";
 import type { E2EConfig } from "e2e";
 
@@ -14,17 +12,6 @@ if (process.env.CI)
   throw new Error(
     "e2e.goals.config.ts runs an agent on a model, and CI has none: run the goal tests on your own machine."
   );
-
-// The external placement's Inspector window is served by `ayme mcp`, and a
-// recording is keyed to the window's origin: one port for every test (they
-// run one at a time) lets them replay. Derived from this checkout's path, so
-// two checkouts' runs rarely meet; above the 9350-9365 range pages scan to
-// pair (packages/mcp/testing/index.ts), so no page pairs with it unasked.
-const checkout = createHash("sha256")
-  .update(import.meta.dirname)
-  .digest()
-  .readUInt16BE(0);
-process.env.AYME_E2E_MCP_PORT ??= String(9400 + (checkout % 400));
 
 const [target] = base.targets;
 

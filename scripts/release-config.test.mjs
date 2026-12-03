@@ -20,18 +20,28 @@ const publishedPaths = fs
   .readdirSync(path.join(repoRoot, "packages"))
   .map((dir) => `packages/${dir}`)
   .filter((dir) => fs.existsSync(path.join(repoRoot, dir, "package.json")))
-  .filter((dir) => !isPrivate(dir))
-  .sort();
+  .filter((dir) => !isPrivate(dir));
 
-// Packages that are built and checked but not released yet. Each is private
-// and absent from the release configuration, so that nothing tags or
-// publishes it. docs/releasing.md ("A package that is built but held back")
-// lists what releases one.
+// List bundled packages explicitly because workspace dev dependencies also include repo-only tooling.
+const BUNDLED_PRIVATE = [
+  "packages/browser",
+  "packages/core",
+  "packages/design-system",
+  "packages/recorder",
+  "packages/recorder-window",
+  "packages/session",
+];
+
+// Keep held-back packages out of the release until their first publish is approved.
 const HELD_BACK = [];
 
-test("Release Please releases exactly the packages that are not private", () => {
-  assert.deepEqual(Object.keys(config.packages).sort(), publishedPaths);
-  assert.deepEqual(Object.keys(manifest).sort(), publishedPaths);
+test("Release Please releases exactly the public and bundled private packages", () => {
+  for (const dir of BUNDLED_PRIVATE) {
+    assert.equal(isPrivate(dir), true, `${dir} must stay private`);
+  }
+  const releasePaths = [...publishedPaths, ...BUNDLED_PRIVATE].sort();
+  assert.deepEqual(Object.keys(config.packages).sort(), releasePaths);
+  assert.deepEqual(Object.keys(manifest).sort(), releasePaths);
 });
 
 test("a held-back package is private and absent from the release configuration", () => {

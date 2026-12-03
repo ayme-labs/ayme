@@ -22,15 +22,14 @@ import ts from "typescript";
 
 /** The twin tests (or describes) with no Page Object action, by file and title. */
 export const LEFT_OUT = new Set([
-  // An agent drives the panel over ayme MCP: the same code in every arm.
+  // An agent drives the panel through WebMCP: the same code in every arm.
   "dogfood.e2e.ts › an agent drives the panel through the Inspector's Page Object Tools",
-  "runs.e2e.ts › an agent's call over ayme MCP shows in Runs as the agent's",
+  "runs.e2e.ts › an agent's call through WebMCP shows in Runs as the agent's",
   "mounting.e2e.ts › with the inspector option in demo mode",
   // They read, measure or drive the page and its runtime only.
   "dogfood.e2e.ts › the page state snapshot gives includes the panel",
   "inspector.e2e.ts › the page objects reach into the Inspector's closed shadow root",
   "inspector.e2e.ts › the panel follows the system theme",
-  "inspector.e2e.ts › after its server stops",
   "inspector.e2e.ts › there is exactly one Inspector under React StrictMode",
   "inspector.e2e.ts › host CSS does not reach the panel",
   "inspector.e2e.ts › the panel's CSS does not reach the host",

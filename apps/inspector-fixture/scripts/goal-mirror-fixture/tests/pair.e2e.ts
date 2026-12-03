@@ -2,7 +2,7 @@ import { expect } from "e2e";
 
 import { confirmGoalRecordings, testIn } from "./e2e/fixtures";
 
-const test = testIn("inline");
+const test = testIn("/");
 
 test("adds an item", async ({ browser, inspector }) => {
   const expected = ["Milk"];

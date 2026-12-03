@@ -1,22 +1,29 @@
 import { describe } from "@e2e-dev/web";
 import { expect } from "e2e";
-import type { Agent } from "@ayme-dev/mcp/testing";
-
-import { testIn, confirmGoalRecordings, INSPECTOR } from "../e2e/fixtures";
+import {
+  testIn,
+  confirmGoalRecordings,
+  INSPECTOR,
+  type Agent,
+} from "../e2e/fixtures";
 
 // The goal-driven twin of ../dogfood.e2e.ts: the same tests, with each
 // action on the panel an agent goal.
 //
 // E2E: on the dogfood page the Inspector's own Page Object is a Page Object
-// Model like any other: an agent lists its tools over ayme MCP, drives the
+// Model like any other: an agent lists its tools through WebMCP, drives the
 // panel through them, and the panel shows in the page state.
 
-const test = testIn("inline", "/dogfood.html", { connected: true });
+const test = testIn("/dogfood.html", { connected: true });
 
-/** Calls a tool over ayme MCP, failing the test when the tool fails. */
-async function call(agent: Agent, name: string, input: object) {
-  const { text, isError } = await agent.call(name, { ...input });
-  if (isError) throw new Error(`${name} failed over ayme MCP: ${text}`);
+/** Fails on a rejected WebMCP call so later reads can't hide it. */
+async function call(
+  agent: Agent,
+  name: string,
+  input: Parameters<Agent["call"]>[1]
+) {
+  const { text, isError } = await agent.call(name, input);
+  if (isError) throw new Error(`${name} failed through WebMCP: ${text}`);
 }
 
 // The first load compiles the Inspector's Page Object from source, one
@@ -26,12 +33,12 @@ describe("dogfood", { timeout: 90_000 }, () => {
     browser,
     agent,
     appView,
-    mcpServer,
+    webMcp,
     inspector,
   }) => {
-    // The ayme MCP client; `agent` is e2e's own.
-    const mcp = mcpServer!;
-    const toolNames = () => mcp.pageToolNames();
+    // The WebMCP agent; `agent` is e2e's own.
+    const mcp = webMcp!;
+    const toolNames = () => mcp.toolNames();
     const card = "RunCard";
     /** Opens a tool's card and its form, whose tools then list. */
     const openForm = async (tool: string, ...actions: string[]) => {
@@ -67,10 +74,10 @@ describe("dogfood", { timeout: 90_000 }, () => {
   test("a rooted single instance is preselected and runs from the panel", async ({
     browser,
     agent,
-    mcpServer,
+    webMcp,
     inspector,
   }) => {
-    await call(mcpServer!, "Inspector.tool", { name: "Navigator.search" });
+    await call(webMcp!, "Inspector.tool", { name: "Navigator.search" });
     const card = inspector.detail.toolPage.card;
     await expect(await card.items.front()).toHaveCount(1);
     await expect(await card.items.front()).toHaveAttribute(
