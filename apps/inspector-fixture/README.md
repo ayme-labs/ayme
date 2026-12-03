@@ -65,12 +65,15 @@ this machine's own login. What may differ from the twin is
 [`scripts/check-goal-mirror.mjs`](scripts/check-goal-mirror.mjs)'s to say,
 and why moving the pointer is no goal is
 [`movePointerTo`](tests/e2e/fixtures.ts)'s. They never run in CI, for the
-reason beside the `CI` guard in `e2e.goals.config.ts`. A first run records
-each goal into `.e2e/goals-cache/`, and later runs replay it without the
-model, except for a step that changes no control, such as dragging the
-panel's edge: e2e saves nothing for it, so it calls the model on every run,
-and a warm run needs the login too. `pnpm lint` also runs the mirror check
-(alone: `pnpm check:goal-mirror`), and `pnpm test` runs its own tests.
+reason beside the `CI` guard in `e2e.goals.config.ts`. Every test starts
+after what the panel shows on its own once the page opens, as
+[`settledStart`](tests/e2e/fixtures.ts) says: e2e measures a goal's outcome
+from the screen the goal starts on. A first run records each goal into
+`.e2e/goals-cache/`, and later runs replay it without the model, except for
+a step that changes no control: e2e saves nothing for it, so it calls the
+model on every run, and a warm run needs the login too. `pnpm lint` also
+runs the mirror check (alone: `pnpm check:goal-mirror`), and `pnpm test`
+runs its own tests.
 
 The same goal files are the Page Object study's third arm, with the e2e
 suite's Page Objects as tools: `pnpm test:goals:tools`, with its model-free
@@ -84,7 +87,4 @@ and the one command per arm that measures them are in
 Known costs of keeping the goal files to their twins' shape:
 
 - A long test costs more in the agent arms: each tool's page (toolsLens)
-  runs a goal per live tool in one agent session, and the header's menus
-  and switches (inspector) 13.
-- The Model lens hover goal runs inside its twin's `expect.poll`, so on a
-  slow turn the poll's time limit can cut it off.
+  runs a goal per live tool in one agent session.

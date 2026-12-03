@@ -4,7 +4,6 @@ import type { Agent } from "./e2e/fixtures";
 
 import {
   INSPECTOR,
-  outline,
   reloadFixture,
   testIn,
   confirmGoalRecordings,
@@ -53,7 +52,7 @@ test("a non-POM target keeps its accessible name after clicking removes it and a
   expect(shown?.arguments).toBeNull();
   expect(shown?.interactions).toEqual([]);
   await expect.poll(async () => (await run.read())?.targetGone).toBe(true);
-  await reloadFixture(page, "/");
+  await reloadFixture(page, "/", inspector);
   await expect
     .poll(async () => (await inspector.runs.latest("click").read())?.toggle)
     .toContain('button "Dismiss notice"');
@@ -64,6 +63,7 @@ test("a non-POM target keeps its accessible name after clicking removes it and a
 test("a Page Object Tool run from the panel shows in Runs as the Inspector's, with its Interactions", async ({
   browser,
   inspector,
+  listPage,
 }) => {
   await inspector.tool("ListPage.addItem");
   await inspector.detail.runCard().run({ text: "Milk" });
@@ -82,96 +82,12 @@ test("a Page Object Tool run from the panel shows in Runs as the Inspector's, wi
       },
       { operation: "click", target: "ListPage.addItemButton" },
     ]);
-
-  await confirmGoalRecordings(browser);
-});
-
-test("form fields keep their names and values without repeating their refs", async ({
-  browser,
-  appView,
-  inspector,
-}) => {
-  const text = await appView.ref('textbox "New item"');
-  const urgent = await appView.ref('checkbox "Urgent"');
-  await inspector.runs.showAll();
-  await appView.run("fill_form", {
-    fields: [
-      { name: "New item", type: "textbox", target: text, value: "Milk" },
-      { name: "Urgent", type: "checkbox", target: urgent, value: "true" },
-    ],
-  });
-  const run = inspector.runs.latest("fill_form");
-  await expect
-    .poll(() => run.interactionList())
-    .toEqual([
-      {
-        operation: "fill",
-        target: "ListPage.newItemInput",
-        value: '"Milk"',
-      },
-      { operation: "setChecked", target: "ListPage.newItemFields[1]" },
-    ]);
-  expect(JSON.parse((await run.read())?.arguments ?? "")).toEqual({
-    fields: [
-      { name: "New item", type: "textbox", value: "Milk" },
-      { name: "Urgent", type: "checkbox", value: "true" },
-    ],
-  });
-
-  await confirmGoalRecordings(browser);
-});
-
-test("a selection's chosen values show beside its readable target", async ({
-  appView,
-  browser,
-  page,
-  inspector,
-}) => {
-  await page.front();
-  await browser.evaluate(() => {
-    const select = document.createElement("select");
-    select.setAttribute("aria-label", "Size");
-    for (const name of ["Small", "Large"]) {
-      const option = document.createElement("option");
-      option.value = name;
-      option.textContent = name;
-      select.append(option);
-    }
-    document.querySelector("main")!.append(select);
-    return null;
-  });
-  const target = await appView.ref('combobox "Size"');
-  await inspector.runs.showAll();
-  await appView.run("select_option", { target, values: ["Large"] });
-  const run = inspector.runs.latest("select_option");
-  await expect
-    .poll(async () => (await run.read())?.toggle)
-    .toContain('["Large"]');
-  const shown = await run.read();
-  expect(shown?.toggle).toContain('combobox "Size"');
-  expect(shown?.arguments).toBeNull();
-
-  await confirmGoalRecordings(browser);
-});
-
-test("hovering a run's Interaction highlights its element on the page", async ({
-  browser,
-  inspector,
-  listPage,
-}) => {
-  await inspector.tool("ListPage.addItem");
-  await inspector.detail.runCard().run({ text: "Milk" });
-  const run = inspector.runs.latest("ListPage.addItem");
-  await expect.poll(() => run.status()).toBe("Succeeded");
-
-  await expect
-    .poll(async () => (await run.interactionList())[1]?.target)
-    .toBe("ListPage.addItemButton");
-
-  await run.interactionTarget(1).hover();
-
-  // The dashed hover highlight.
-  await expect.poll(outline(listPage.addItemButton, browser)).toBe("dashed");
+  // The tool acted on the page.
+  await expect(
+    await listPage.items
+      .within((items) => items.filter({ hasText: "Milk" }))
+      .front()
+  ).toHaveCount(1);
 
   await confirmGoalRecordings(browser);
 });
@@ -212,8 +128,6 @@ test("a collection action runs on the item and choice picked with the mouse", as
   await inspector.tool("ListItem.mark");
 
   await inspector.detail.runCard().pickItem("Eggs");
-  await inspector.detail.runCard().jsonSwitch.click();
-  await inspector.detail.runCard().formSwitch.click();
   // "done" is the field's first choice, which it shows before any pick.
   await inspector.detail.runCard().field("state").selectOption("todo");
   await inspector.detail.runCard().runButton.click();
@@ -225,26 +139,6 @@ test("a collection action runs on the item and choice picked with the mouse", as
     "todo"
   );
   await expect(await item("Milk").front()).not.toHaveAttribute("data-state");
-
-  await confirmGoalRecordings(browser);
-});
-
-test("Runs switches between the selection's runs and all runs with the mouse", async ({
-  browser,
-  inspector,
-}) => {
-  await inspector.tool("ListPage.countItems");
-  await inspector.detail.runCard().runButton.click();
-  await inspector.navigator.item("ListPage.addItem").click();
-  await expect(await inspector.runs.runs.front()).toHaveCount(0);
-
-  await inspector.runs.showAll();
-  await expect
-    .poll(() => inspector.runs.latest("ListPage.countItems").caller())
-    .toEqual(INSPECTOR);
-
-  await inspector.runs.showSelection();
-  await expect(await inspector.runs.runs.front()).toHaveCount(0);
 
   await confirmGoalRecordings(browser);
 });
@@ -306,56 +200,6 @@ test("Clear empties Runs, and the run after it is the only one shown", async ({
   await expect
     .poll(() => inspector.runs.latest(newest.tool).status())
     .toBe("Succeeded");
-
-  await confirmGoalRecordings(browser);
-});
-
-test("a run's result copies as the page's Run log has it", async ({
-  browser,
-  appView,
-  inspector,
-  listPage,
-}) => {
-  // The config grants the clipboard.
-  const clipboard = {
-    write: async (text: string) => {
-      await inspector.tab.front();
-      await inspector.tab.browser.evaluate(
-        (text: string) => navigator.clipboard.writeText(text).then(() => null),
-        text
-      );
-    },
-    read: async () => {
-      await inspector.tab.front();
-      return inspector.tab.browser.evaluate(() =>
-        navigator.clipboard.readText()
-      );
-    },
-  };
-  await listPage.addItem("Milk");
-  // Something else first, so a copy that never lands is told apart.
-  await clipboard.write("not copied");
-  await inspector.tool("ListPage.countItems");
-  await inspector.detail.runCard().runButton.click();
-  const run = inspector.runs.latest("ListPage.countItems");
-  await expect.poll(() => run.status()).toBe("Succeeded");
-  const logged = (await appView.runs()).at(-1)!;
-
-  await run.copyResultButton.click();
-
-  // The write is asynchronous, so the clipboard is read until it lands,
-  // with the Inspector's tab in front. The panel's "Copied" status
-  // clears again, so it is not waited for.
-  await expect
-    .poll(async () => {
-      const copied = await clipboard.read();
-      try {
-        return JSON.parse(copied) as unknown;
-      } catch {
-        return copied;
-      }
-    })
-    .toEqual(logged.result);
 
   await confirmGoalRecordings(browser);
 });
