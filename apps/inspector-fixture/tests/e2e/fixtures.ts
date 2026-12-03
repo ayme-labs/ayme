@@ -4,6 +4,7 @@ import { e2e as webmcp } from "@ayme-dev/webmcp/testing";
 
 import { toolAnswer, type Agent as FixtureAgent } from "../agent";
 import type { FixturePage } from "../fixtures";
+import { settledPillName } from "../settledPill";
 import { AppView } from "./appView";
 import { Inspector } from "./pom/Inspector";
 import { ListPage } from "./pom/ListPage";
@@ -55,9 +56,10 @@ async function settledStart(page: Tab, inspector: Inspector) {
     );
   };
   await expect.poll(publication).not.toBe("waiting");
+  const settled = settledPillName(await publication());
   await expect
     .poll(() => inspector.header.connections.pill.getAttribute("aria-label"))
-    .not.toBe("Connections: WebMCP on");
+    .toBe(settled);
 }
 
 /**
