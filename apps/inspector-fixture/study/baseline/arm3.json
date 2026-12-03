@@ -1,0 +1,131 @@
+{
+  "arm": "arm3",
+  "name": "Arm 3: goals with Page Object Tools",
+  "command": "pnpm study:baseline arm3",
+  "commit": "7c45f33036552d2651417cc383a103709b6acccb",
+  "build": "pnpm turbo run build --filter=@ayme-dev/inspector-fixture^..., before the runs",
+  "env": { "E2E_TELEMETRY_DISABLED": "1", "AYME_E2E_CACHE": "read-only" },
+  "recordings": {
+    "dir": ".e2e/goals-tools-cache",
+    "entries": 139,
+    "digest": "37081ca2292d282ceefd2746f8f1771bfefdefdbbaeb0b87b00cdb2726563f4d"
+  },
+  "cohort": {
+    "shared": 44,
+    "others": 10,
+    "digest": "20be643f968c773c551c467d15176a4a7b681947dec71ed1dcabfaa8f938b1bd"
+  },
+  "runs": [
+    {
+      "startedAt": "2026-12-03T17:51:28.748Z",
+      "status": "passed",
+      "shared": {
+        "passed": 44,
+        "tests": 44,
+        "testMs": 175161,
+        "steps": 140,
+        "replayed": 139,
+        "reachedModel": 1,
+        "reachedModelFailed": 0,
+        "neither": 0,
+        "modelCalls": 1,
+        "tokens": 107784,
+        "cacheReadTokens": 98983,
+        "noEntryTokens": 107784
+      },
+      "estimatedCostUsd": 0.0484307,
+      "failedTests": [],
+      "notReplayed": [
+        {
+          "test": "runs › press_key presses the key the page receives [chromium]",
+          "line": 250,
+          "step": "set the key to {key}",
+          "goal": null,
+          "status": "passed",
+          "cache": "missed",
+          "reason": "no-entry",
+          "detail": "",
+          "modelCalls": 1,
+          "tokens": 107784
+        }
+      ],
+      "notReplayedGoals": { "steps": 1, "distinct": 1, "perUse": 1 },
+      "commandWallMs": 181438,
+      "loadAverage": [3.24, 2.69, 2.68]
+    },
+    {
+      "startedAt": "2026-12-03T17:54:30.354Z",
+      "status": "passed",
+      "shared": {
+        "passed": 44,
+        "tests": 44,
+        "testMs": 173756,
+        "steps": 140,
+        "replayed": 139,
+        "reachedModel": 1,
+        "reachedModelFailed": 0,
+        "neither": 0,
+        "modelCalls": 1,
+        "tokens": 107742,
+        "cacheReadTokens": 98956,
+        "noEntryTokens": 107742
+      },
+      "estimatedCostUsd": 0.048344000000000005,
+      "failedTests": [],
+      "notReplayed": [
+        {
+          "test": "runs › press_key presses the key the page receives [chromium]",
+          "line": 250,
+          "step": "set the key to {key}",
+          "goal": null,
+          "status": "passed",
+          "cache": "missed",
+          "reason": "no-entry",
+          "detail": "",
+          "modelCalls": 1,
+          "tokens": 107742
+        }
+      ],
+      "notReplayedGoals": { "steps": 1, "distinct": 1, "perUse": 1 },
+      "commandWallMs": 180062,
+      "loadAverage": [2.64, 2.91, 2.79]
+    },
+    {
+      "startedAt": "2026-12-03T17:57:30.455Z",
+      "status": "passed",
+      "shared": {
+        "passed": 44,
+        "tests": 44,
+        "testMs": 173122,
+        "steps": 140,
+        "replayed": 139,
+        "reachedModel": 1,
+        "reachedModelFailed": 0,
+        "neither": 0,
+        "modelCalls": 1,
+        "tokens": 107811,
+        "cacheReadTokens": 98998,
+        "noEntryTokens": 107811
+      },
+      "estimatedCostUsd": 0.0485162,
+      "failedTests": [],
+      "notReplayed": [
+        {
+          "test": "runs › press_key presses the key the page receives [chromium]",
+          "line": 250,
+          "step": "set the key to {key}",
+          "goal": null,
+          "status": "passed",
+          "cache": "missed",
+          "reason": "no-entry",
+          "detail": "",
+          "modelCalls": 1,
+          "tokens": 107811
+        }
+      ],
+      "notReplayedGoals": { "steps": 1, "distinct": 1, "perUse": 1 },
+      "commandWallMs": 179676,
+      "loadAverage": [2.45, 2.78, 2.76]
+    }
+  ]
+}
