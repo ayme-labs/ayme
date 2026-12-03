@@ -981,9 +981,21 @@ export class RunEntry {
   constructor(
     private readonly tab: Tab,
     private readonly steps: readonly RunStep[],
-    /** The run's element, for pressing or hovering something in it. */
-    private readonly root: On
+    /**
+     * CSS for the run's element, for pressing or hovering something in it:
+     * the same run `steps` reads, as one selector.
+     */
+    private readonly css: string
   ) {}
+
+  /**
+   * Its own card, which holds its controls: a child run's card sits in the
+   * Child runs list after it (`li > div > [data-run-card]`), as `readRun`
+   * reads it.
+   */
+  private get card(): On {
+    return this.tab.css(`${this.css} > * > [data-run-card]`);
+  }
 
   /** What its card shows now, or null while it is not in the timeline. */
   read(): Promise<RunSnapshot | null> {
@@ -1012,8 +1024,8 @@ export class RunEntry {
 
   /** What an Interaction acted on; hovering it highlights that element. */
   interactionTarget(index: number): On {
-    return this.root.within((run) =>
-      run
+    return this.card.within((card) =>
+      card
         .getByRole("list", "Interactions")
         .first()
         .getByRole("listitem")
@@ -1024,23 +1036,23 @@ export class RunEntry {
 
   /** Copies its result. */
   get copyResultButton(): On {
-    return this.root.within((run) => run.getByRole("button", "Copy").first());
+    return this.card.within((card) => card.getByRole("button", "Copy").first());
   }
 
   /** What its card announces, such as "Copied" once a copy landed. */
   get announced(): On {
-    return this.root.within((run) => run.getByRole("status").first());
+    return this.card.within((card) => card.getByRole("status").first());
   }
 
   /** Shows or hides its result, on a successful run that returned one. */
   get resultToggle(): On {
-    return this.root.within((run) => run.getByRole("button", "Result").first());
+    return this.card.within((card) =>
+      card.getByRole("button", "Result").first()
+    );
   }
 
-  /** Its result as Runs shows it, opened first if it isn't. */
+  /** Its result as Runs shows it, or null while its Result is closed. */
   async resultText() {
-    if ((await this.resultToggle.getAttribute("aria-expanded")) === "false")
-      await this.resultToggle.click();
     return (await this.read())?.result ?? null;
   }
 
@@ -1055,13 +1067,9 @@ export class RunEntry {
           pick: "last",
         },
       ],
-      this.root.within((run) =>
-        run
-          .getByRole("list", "Child runs")
-          .first()
-          .getByRole("listitem", toolName)
-          .last()
-      )
+      // Its own Child runs list sits in the run's content (`li > div > ol`),
+      // so a grandchild of the same name is not matched, as `readRun` skips it.
+      `${this.css} > * > ol[aria-label="Child runs"] > li:nth-last-child(1 of [aria-label=${JSON.stringify(toolName)}])`
     );
   }
 }
@@ -1075,11 +1083,16 @@ export class RunsView extends Part {
 
   /** The newest top-level run of one tool. */
   latest(toolName: string): RunEntry {
-    const selector = `[aria-label="Runs timeline"] > li[aria-label=${JSON.stringify(toolName)}]`;
+    const label = `[aria-label=${JSON.stringify(toolName)}]`;
     return new RunEntry(
       this.tab,
-      [{ selector, pick: "first" }],
-      this.tab.css(selector).within((runs) => runs.first())
+      [
+        {
+          selector: `[aria-label="Runs timeline"] > li${label}`,
+          pick: "first",
+        },
+      ],
+      `[aria-label="Runs timeline"] > li:nth-child(1 of ${label})`
     );
   }
 

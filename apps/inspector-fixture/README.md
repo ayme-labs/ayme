@@ -12,6 +12,7 @@ Vite plugin, the way an app's are. The tests live here rather than in
 app/         the fixture pages, their startup code and the Vite config
 ayme/pom/    the fixture app's Page Objects
 tests/       Playwright specs and fixtures, plus *.e2e.ts and their tests/e2e/ support
+tests/goals/ the goal-driven twins of the *.e2e.ts tests
 ```
 
 The pages:
@@ -54,3 +55,25 @@ pages on a port e2e picks. Its tests drive the in-page Inspector through the
 Page Objects in [`tests/e2e/pom/`](tests/e2e/pom/) and call published tools
 through the e2e adapter of the recording WebMCP driver. CI runs the Playwright
 suite through `pnpm test:e2e`.
+
+`pnpm test:goals` runs the goal-driven tests (`tests/goals/**/*.goal.ts`,
+with `e2e.goals.config.ts`), e2e's telemetry off: their `*.e2e.ts` twins'
+tests, with each Page Object action a goal that Claude Code carries out on
+this machine's own login. What may differ from the twin is
+[`scripts/check-goal-mirror.mjs`](scripts/check-goal-mirror.mjs)'s to say,
+and why moving the pointer is no goal is
+[`movePointerTo`](tests/e2e/fixtures.ts)'s. They never run in CI, for the
+reason beside the `CI` guard in `e2e.goals.config.ts`. A first run records
+each goal into `.e2e/goals-cache/`, and later runs replay it without the
+model, except for a step that changes no control, such as dragging the
+panel's edge: e2e saves nothing for it, so it calls the model on every run,
+and a warm run needs the login too. `pnpm lint` also runs the mirror check
+(alone: `pnpm check:goal-mirror`), and `pnpm test` runs its own tests.
+
+Known costs of keeping the goal files to their twins' shape:
+
+- A long test costs more in the agent arms: each tool's page (toolsLens)
+  runs a goal per live tool in one agent session, and the header's menus
+  and switches (inspector) 13.
+- The Model lens hover goal runs inside its twin's `expect.poll`, so on a
+  slow turn the poll's time limit can cut it off.

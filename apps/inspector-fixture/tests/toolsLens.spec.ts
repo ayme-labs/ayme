@@ -36,6 +36,18 @@ test.describe("connected to an agent", () => {
     const pageObjectTools = liveTools.filter(({ name }) =>
       name.startsWith("ListPage.")
     );
+    expect(
+      (await agent!.toolNames()).filter((name) => name.startsWith("ListPage."))
+    ).toEqual(pageObjectTools.map(({ name }) => name));
+    // WebMCP publishes every tool the runtime lists; this page has no Peek.
+    await expect
+      .poll(async () => (await agent!.toolNames()).sort())
+      .toEqual(
+        liveTools
+          .filter(({ group }) => group !== "peek")
+          .map(({ name }) => name)
+          .sort()
+      );
     for (const {
       name,
       agentDescription,
@@ -80,21 +92,29 @@ test.describe("connected to an agent", () => {
     agent,
   }) => {
     const { modelSees } = inspector.detail.toolPage;
-    await inspector.tool("ListPage.addItem");
-    await modelSees.open();
-    await expect(modelSees.definitions).toHaveText(/^ListPage\b/);
+    // The agent receives the page.
+    expect(await callAsAgent(agent!, "snapshot")).not.toHaveProperty("isError");
 
-    // A toast appears, then the agent's first action changes nothing. Had
-    // the panel's read been recorded as a page observation, it would be the
-    // agent's "before" and the toast would count as the action's change.
+    // A toast appears, and then the panel reads What the model sees.
     await page.evaluate(() => {
       const toast = document.createElement("p");
       toast.setAttribute("role", "status");
       toast.textContent = "Saved";
       document.body.append(toast);
     });
-    const result = await callAsAgent(agent!, "ListPage.countItems");
+    await inspector.tool("ListPage.addItem");
+    await modelSees.open();
+    await expect(modelSees.definitions).toHaveText(/^ListPage\b/);
 
+    // The agent's next action changes nothing, and reports the toast as what
+    // changed since it last received the page. Had the panel's read become
+    // the agent's view, the toast would be missing from it.
+    const result = await callAsAgent(agent!, "press_key", { key: "Shift" });
+    expect(result).not.toHaveProperty("isError");
+    expect(result).toHaveProperty(
+      "changes_before",
+      expect.stringContaining("Saved")
+    );
     expect(result).not.toHaveProperty("changes");
   });
 });
@@ -191,7 +211,8 @@ test.describe("with the inspector option on", () => {
 
     const run = inspector.runs.latest("peek.list");
     await expect.poll(() => run.status()).toBe("Succeeded");
-    expect(JSON.parse((await run.resultText()) ?? "")).toEqual(
+    await run.resultToggle.click();
+    expect(JSON.parse((await run.result.textContent()) ?? "")).toEqual(
       await app.run("peek.list")
     );
   });

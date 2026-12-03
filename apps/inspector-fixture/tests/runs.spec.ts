@@ -254,7 +254,8 @@ test("goal runs from the panel and shows in Runs with the Runs its steps execute
     .poll(() => run.child("ListPage.clear").interactionList())
     .toEqual([{ operation: "click", target: "ListPage.clearButton" }]);
   await expect(listPage.items).toHaveCount(0);
-  expect(await run.resultText()).toContain('"reason": "done"');
+  await run.resultToggle.click();
+  expect(await run.result.textContent()).toContain('"reason": "done"');
 });
 
 test.describe("with WebMCP publication off", () => {
@@ -278,7 +279,8 @@ test.describe("with WebMCP publication off", () => {
     await getPageContext.runButton.click();
     const run = inspector.runs.latest("snapshot");
     await expect.poll(() => run.status()).toBe("Succeeded");
-    const structure = (await run.resultText()) ?? "";
+    await run.resultToggle.click();
+    const structure = (await run.result.textContent()) ?? "";
     const ref = /(e\d+) button "Add item"/.exec(structure)?.[1];
     if (!ref) throw new Error(`No Add item button in:\n${structure}`);
 
@@ -348,8 +350,8 @@ test("a run's result copies as the page's Run log has it", async ({
 }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await listPage.addItem("Milk");
-  // The clipboard is the focused document's: the Inspector's, in front from
-  // here on, which is the app's own page in the inline placement.
+  // The clipboard is the focused document's: the Inspector's, which is the
+  // app's own page, in front from here on.
   const panelPage = inspector.panel.page();
   await panelPage.bringToFront();
   // Something else first, so a copy that never lands is told apart.
