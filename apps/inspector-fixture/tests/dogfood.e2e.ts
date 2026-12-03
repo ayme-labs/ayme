@@ -1,19 +1,22 @@
 import { describe } from "@e2e-dev/web";
 import { expect } from "e2e";
-import type { Agent } from "@ayme-dev/mcp/testing";
 
-import { testIn, confirmGoalRecordings } from "./e2e/fixtures";
+import { testIn, confirmGoalRecordings, type Agent } from "./e2e/fixtures";
 
 // E2E: on the dogfood page the Inspector's own Page Object is a Page Object
-// Model like any other: an agent lists its tools over ayme MCP, drives the
+// Model like any other: an agent lists its tools through WebMCP, drives the
 // panel through them, and the panel shows in the page state.
 
-const test = testIn("inline", "/dogfood.html", { connected: true });
+const test = testIn("/dogfood.html", { connected: true });
 
-/** Calls a tool over ayme MCP, failing the test when the tool fails. */
-async function call(agent: Agent, name: string, input: object) {
-  const { text, isError } = await agent.call(name, { ...input });
-  if (isError) throw new Error(`${name} failed over ayme MCP: ${text}`);
+/** Fails on a rejected WebMCP call so later reads can't hide it. */
+async function call(
+  agent: Agent,
+  name: string,
+  input: Parameters<Agent["call"]>[1]
+) {
+  const { text, isError } = await agent.call(name, input);
+  if (isError) throw new Error(`${name} failed through WebMCP: ${text}`);
 }
 
 // The first load compiles the Inspector's Page Object from source, one
@@ -21,11 +24,11 @@ async function call(agent: Agent, name: string, input: object) {
 describe("dogfood", { timeout: 90_000 }, () => {
   test("an agent drives the panel through the Inspector's Page Object Tools", async ({
     appView,
-    mcpServer,
+    webMcp,
     inspector,
   }) => {
-    const agent = mcpServer!;
-    const names = await agent.pageToolNames();
+    const agent = webMcp!;
+    const names = await agent.toolNames();
     expect(names).toEqual(
       expect.arrayContaining([
         "ListPage.addItem",
@@ -59,19 +62,17 @@ describe("dogfood", { timeout: 90_000 }, () => {
     await expect(await inspector.detail.toolPage.title.front()).toHaveText(
       "ListPage.addItem"
     );
-    await expect
-      .poll(() => agent.pageToolNames())
-      .toContain("RunCard.fillJson");
+    await expect.poll(() => agent.toolNames()).toContain("RunCard.fillJson");
   });
 
   test("an agent finds the forms' actions, and sets a fill_form field to a boolean through one", async ({
     browser,
     appView,
-    mcpServer,
+    webMcp,
     inspector,
   }) => {
-    const mcp = mcpServer!;
-    const toolNames = () => mcp.pageToolNames();
+    const mcp = webMcp!;
+    const toolNames = () => mcp.toolNames();
     const card = "RunCard";
     /** Opens a tool's card and its form, whose tools then list. */
     const openForm = async (tool: string, ...actions: string[]) => {

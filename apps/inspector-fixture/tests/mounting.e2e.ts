@@ -31,7 +31,7 @@ async function countClickCues(page: Tab) {
 const html = (page: Tab) => page.locator("html");
 
 describe("mounted after the runtime started", () => {
-  const test = testIn("inline", "/late.html");
+  const test = testIn("/late.html");
 
   test("records a run on a Page Object built before it and shows its click cue in demo mode", async ({
     browser,
@@ -62,7 +62,7 @@ describe("mounted after the runtime started", () => {
 });
 
 describe("mounted by the session's inspector option", () => {
-  const test = testIn("inline", "/session.html");
+  const test = testIn("/session.html");
 
   test("unmounts when the session stops and mounts afresh on the next start", async ({
     browser,
@@ -89,18 +89,18 @@ describe("mounted by the session's inspector option", () => {
 });
 
 describe("with the inspector option on, without demo", () => {
-  const test = testIn("inline", "/session.html", { connected: true });
+  const test = testIn("/session.html", { connected: true });
 
   test("adds no click cue to an agent's call or a run, and records the run", async ({
     browser,
-    mcpServer,
+    webMcp,
     page,
     inspector,
     listPage,
   }) => {
     await countClickCues(page);
 
-    await mcpServer!.call("ListPage.addItem", { text: "Eggs" });
+    await webMcp!.call("ListPage.addItem", { text: "Eggs" });
     await expect(await listPage.items.front()).toHaveText(["Eggs"]);
     await inspector.tool("ListPage.addItem");
     await inspector.detail.runCard().run({ text: "Milk" });
@@ -118,16 +118,16 @@ describe("with the inspector option on, without demo", () => {
 });
 
 describe("with the inspector option in demo mode", () => {
-  const test = testIn("inline", "/session.html?demo", { connected: true });
+  const test = testIn("/session.html?demo", { connected: true });
 
   test("shows the click cue of an agent's call", async ({
-    mcpServer,
+    webMcp,
     page,
     listPage,
   }) => {
     await countClickCues(page);
 
-    await mcpServer!.call("ListPage.addItem", { text: "Eggs" });
+    await webMcp!.call("ListPage.addItem", { text: "Eggs" });
 
     await expect(await listPage.items.front()).toHaveText(["Eggs"]);
     await expect(await html(page).front()).toHaveAttribute(

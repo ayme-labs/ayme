@@ -7,7 +7,7 @@ import { pageObjects } from "./pageObjects";
 // names one Page Object Tool call, which the scripted executor makes and the
 // patched e2e records, and the assertions after it hold on a replay as well.
 
-const test = testIn("inline");
+const test = testIn();
 
 /** Whether a tool can run now: arm 3's agent is listed only those. */
 const runsNow = async (tool: string) =>
@@ -30,13 +30,13 @@ test("the e2e suite's Page Objects run as tools, record and replay", async ({
       params: { tool, input: JSON.stringify(input), ...(heal && { heal }) },
     });
 
-  // The pill learns WebMCP's state a moment after the page opens. A step
-  // recorded across that change keeps it as part of its outcome, and a
-  // replay that starts after it finds nothing left to prove and asks the
-  // executor: wait for it first.
+  // WebMCP publication gives up on a driver a moment after the page opens,
+  // and the pill says so. A step recorded across that change keeps it as
+  // part of its outcome, and a replay that starts after it finds nothing
+  // left to prove and asks the executor: wait for it first.
   await expect(await inspector.header.connections.pill.front()).toHaveAttribute(
     "aria-label",
-    /, WebMCP /
+    "Connections: WebMCP unavailable"
   );
 
   await call("show the Model lens", "Navigator_showLens", { name: "Model" });

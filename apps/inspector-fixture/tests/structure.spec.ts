@@ -13,21 +13,14 @@ test("selecting a structure node highlights it solid on the page", async ({
   await expect.poll(outline(listPage.newItemInput)).toBe("solid");
 });
 
-test.describe(() => {
-  test.skip(
-    ({ placement }) => placement === "external",
-    "The hover runs inline only, for the reason modelLens.e2e.ts gives."
-  );
+test("hovering a structure node highlights it dashed on the page", async ({
+  inspector,
+  listPage,
+}) => {
+  await inspector.navigator.showLens("Structure");
 
-  test("hovering a structure node highlights it dashed on the page", async ({
-    inspector,
-    listPage,
-  }) => {
-    await inspector.navigator.showLens("Structure");
-
-    await inspector.structure.nodeOf("ListPage.newItemInput").hover();
-    await expect.poll(outline(listPage.newItemInput)).toBe("dashed");
-  });
+  await inspector.structure.nodeOf("ListPage.newItemInput").hover();
+  await expect.poll(outline(listPage.newItemInput)).toBe("dashed");
 });
 
 test("a text field's node offers fill, and a button's does not", async ({

@@ -50,23 +50,16 @@ test("selecting a Page Object highlights it solid on the page", async ({
   await expect.poll(secondItem).toBe("solid");
 });
 
-test.describe(() => {
-  test.skip(
-    ({ placement }) => placement === "external",
-    "The hover runs inline only, for the reason modelLens.e2e.ts gives."
-  );
+test("hovering a Page Object highlights it dashed on the page, and moving off clears it", async ({
+  page,
+  inspector,
+}) => {
+  const secondItem = outline(page.locator("#todo-items > li").nth(1));
 
-  test("hovering a Page Object highlights it dashed on the page, and moving off clears it", async ({
-    page,
-    inspector,
-  }) => {
-    const secondItem = outline(page.locator("#todo-items > li").nth(1));
-
-    await inspector.navigator.model.object("TodoPage.items[1]").hover();
-    await expect.poll(secondItem).toBe("dashed");
-    await inspector.header.title.hover();
-    await expect.poll(secondItem).toBe("none");
-  });
+  await inspector.navigator.model.object("TodoPage.items[1]").hover();
+  await expect.poll(secondItem).toBe("dashed");
+  await inspector.header.title.hover();
+  await expect.poll(secondItem).toBe("none");
 });
 
 test("clicking a member selects it: the page highlights it solid and the panel shows it", async ({

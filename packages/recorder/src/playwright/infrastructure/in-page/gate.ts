@@ -1,12 +1,20 @@
 /// <reference lib="dom" />
 
 import type {
+  ElementFacts,
   GateRules,
   HeldByPage,
   HeldClick,
   KeyRoute,
   MouseRoute,
+  PressByPage,
 } from "../pageRules";
+import type { elementAbove } from "./watches";
+
+/** The rules the gate is sent with, and how it goes up from an element. */
+export type GateWith = GateRules & {
+  readonly elementAbove: typeof elementAbove;
+};
 
 // The gate, as it runs inside a recorded page. Each function is sent to the
 // page as its own text, so it uses nothing from outside itself but what it
@@ -100,6 +108,12 @@ export function startGate(start: GateStart): void {
  * nothing, since nothing would ever let the input through, and says so once
  * on the console, which reaches Node without the page's JSON.
  *
+ * It tells of each press of the left button as it comes, with what was
+ * pressed, and, once its release came with no click, that none came: a page
+ * that acts on the press can take the pressed element away or leave, so
+ * that the browser fires no click and Playwright reports nothing (#1529).
+ * The press itself is never held.
+ *
  * A click sent on goes to the element under the pointer. One the browser
  * gave to another element, as to the body when a list came up under the
  * pointer on the press, is therefore not held: it reaches the page as it
@@ -109,7 +123,7 @@ export function startGate(start: GateStart): void {
  * Playwright's recorder, which listens on `document`: neither sees a held
  * input until the adapter sends it on.
  */
-export function gateIn(held: string, rules: GateRules): void {
+export function gateIn(held: string, rules: GateWith): void {
   // Every document has its own, frames included: a frame's click is sent
   // on at its place in the page.
   if (window.__aymeRecorderGate) return;
@@ -153,6 +167,10 @@ export function gateIn(held: string, rules: GateRules): void {
    * release. */
   let pressed = false;
   let released: (() => void) | undefined;
+  /** How many presses of the left button it told of, and the number of
+   * the one no click came of yet. */
+  let presses = 0;
+  let pressing: number | undefined;
   /** The codes of held keys whose release is the gate's too. */
   const swallowKeyUp = new Set<string>();
   /** The events of the clicks told of that reached the page, with the
@@ -222,9 +240,12 @@ export function gateIn(held: string, rules: GateRules): void {
       return seq === undefined ? null : { document: thisDocument, seq };
     },
   };
-  const tell = (input: HeldByPage) =>
+  const tell = (input: HeldByPage | PressByPage) =>
     void (
-      window as unknown as Record<string, (input: HeldByPage) => Promise<void>>
+      window as unknown as Record<
+        string,
+        (input: HeldByPage | PressByPage) => Promise<void>
+      >
     )[held]!(input);
   const swallow = (event: Event) => {
     event.stopImmediatePropagation();
@@ -319,6 +340,67 @@ export function gateIn(held: string, rules: GateRules): void {
     arrivals.set(event, seq);
     tellClick(event, true);
   };
+  /** What naming an element reads off it (`elementName`). */
+  const labelledBy = (element: Element) =>
+    element
+      .getAttribute("aria-labelledby")
+      ?.split(/\s+/)
+      .map((id) => document.getElementById(id)?.textContent ?? "")
+      .join(" ") ?? null;
+  const factsOf = (element: Element): ElementFacts => ({
+    tag: element.localName,
+    role: element.getAttribute("role"),
+    type: element instanceof HTMLInputElement ? element.type : "",
+    href: element.hasAttribute("href"),
+    labelledBy: labelledBy(element),
+    ariaLabel: element.getAttribute("aria-label"),
+    title: element.getAttribute("title"),
+    alt: element.getAttribute("alt"),
+    value: element instanceof HTMLInputElement ? element.value : null,
+    text: () =>
+      element instanceof HTMLElement
+        ? element.innerText
+        : (element.textContent ?? ""),
+  });
+  /** A press of the left button: told with what it pressed, on a target
+   * whose click the gate would hold, before the page acts on it. */
+  const onPress = (event: MouseEvent) => {
+    notePress(event);
+    pressing = undefined;
+    const target = clickTarget(event);
+    if (!rules.clickHeld({ type: "click", button: 0, detail: 1, target }))
+      return;
+    if (!heard()) return unheard();
+    pressing = presses += 1;
+    tell({
+      kind: "press",
+      press: pressing,
+      elements: rules.pressedElements(
+        elementOf(event),
+        rules.elementAbove,
+        factsOf
+      ),
+      modifiers: rules.modifiersOf(event),
+      document: thisDocument,
+    });
+  };
+  /** A press ends: the browser fires its click, if any, right after the
+   * release, in the same task, so a press with none by the next task had
+   * none. */
+  const onRelease = (event: MouseEvent) => {
+    notePress(event);
+    const press = pressing;
+    if (press === undefined) return;
+    setTimeout(() => {
+      if (pressing !== press) return;
+      pressing = undefined;
+      // What follows is held as after a click that reached the page
+      // untouched: typing right after it is no change of the press's.
+      holding = true;
+      seq += 1;
+      tell({ kind: "pressOnly", press, seq, document: thisDocument });
+    });
+  };
   const holdClick = (event: MouseEvent) => {
     hold(event);
     swallowDoubleClick = event.type === "click" && event.detail >= 2;
@@ -326,6 +408,8 @@ export function gateIn(held: string, rules: GateRules): void {
   };
   const onClick = (event: MouseEvent) => {
     notePress(event);
+    // The press it ends came to a click.
+    pressing = undefined;
     const click = {
       type: event.type,
       button: event.button,
@@ -346,6 +430,8 @@ export function gateIn(held: string, rules: GateRules): void {
     },
     passOn: passOnEvent,
     noteOnly: notePress,
+    press: onPress,
+    release: onRelease,
     doubleClick: onDoubleClick,
     click: onClick,
   };
@@ -368,6 +454,7 @@ export function gateIn(held: string, rules: GateRules): void {
     "mousedown",
     "pointerup",
     "mouseup",
+    "pointercancel",
     "click",
     "dblclick",
     "contextmenu",
