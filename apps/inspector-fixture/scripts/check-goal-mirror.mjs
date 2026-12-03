@@ -514,7 +514,7 @@ export function check({
 export const SPEC_ONLY = new Map([
   [
     "publication.spec.ts",
-    "it holds the published tool by reference, with Playwright's evaluateHandle",
+    "its unavailable-tool test holds the published tool by reference, with Playwright's evaluateHandle; its Peek test's check, that WebMCP never publishes the Peek, is in the Peek test of toolsLens in every arm",
   ],
   ["twoHosts.spec.ts", "it drives ayme's Playwright integration itself"],
 ]);

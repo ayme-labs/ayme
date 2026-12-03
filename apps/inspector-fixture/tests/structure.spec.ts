@@ -2,18 +2,7 @@ import { expect, outline, test } from "./fixtures";
 
 // E2E: the Structure lens on the fixture page, with the real runtime.
 
-test("selecting a structure node highlights it solid on the page", async ({
-  inspector,
-  listPage,
-}) => {
-  await inspector.navigator.showLens("Structure");
-
-  await inspector.structure.nodeOf("ListPage.newItemInput").click();
-  await inspector.navigator.searchBox.hover();
-  await expect.poll(outline(listPage.newItemInput)).toBe("solid");
-});
-
-test("hovering a structure node highlights it dashed on the page", async ({
+test("hovering a structure node highlights it on the page, and selecting it keeps it highlighted", async ({
   inspector,
   listPage,
 }) => {
@@ -21,6 +10,10 @@ test("hovering a structure node highlights it dashed on the page", async ({
 
   await inspector.structure.nodeOf("ListPage.newItemInput").hover();
   await expect.poll(outline(listPage.newItemInput)).toBe("dashed");
+
+  await inspector.structure.nodeOf("ListPage.newItemInput").click();
+  await inspector.navigator.searchBox.hover();
+  await expect.poll(outline(listPage.newItemInput)).toBe("solid");
 });
 
 test("a text field's node offers fill, and a button's does not", async ({

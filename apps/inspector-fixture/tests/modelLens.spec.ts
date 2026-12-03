@@ -38,19 +38,7 @@ test("the model list shows every Page Object Model snapshot describes, including
     .toEqual(described);
 });
 
-test("selecting a Page Object highlights it solid on the page", async ({
-  page,
-  inspector,
-}) => {
-  const secondItem = outline(page.locator("#todo-items > li").nth(1));
-
-  await inspector.navigator.model.object("TodoPage.items[1]").click();
-  await inspector.header.title.hover();
-
-  await expect.poll(secondItem).toBe("solid");
-});
-
-test("hovering a Page Object highlights it dashed on the page, and moving off clears it", async ({
+test("hovering a Page Object highlights it dashed on the page, and selecting it highlights it solid", async ({
   page,
   inspector,
 }) => {
@@ -60,6 +48,11 @@ test("hovering a Page Object highlights it dashed on the page, and moving off cl
   await expect.poll(secondItem).toBe("dashed");
   await inspector.header.title.hover();
   await expect.poll(secondItem).toBe("none");
+
+  await inspector.navigator.model.object("TodoPage.items[1]").click();
+  await inspector.header.title.hover();
+
+  await expect.poll(secondItem).toBe("solid");
 });
 
 test("clicking a member selects it: the page highlights it solid and the panel shows it", async ({
