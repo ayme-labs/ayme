@@ -28,6 +28,7 @@ const {
   default: goals,
   GOALS_MODEL,
   PANEL_RULES,
+  goalAppUrl,
 } = await importBaseline(() => import("./e2e.goals.config"));
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -58,6 +59,10 @@ const agentOptions = {
 export default {
   ...goals,
   output: scripted ? ".e2e/goals-tools-scripted" : ".e2e/goals-tools",
+  targets: goals.targets.map((target) => ({
+    ...target,
+    app: { ...target.app, url: goalAppUrl(47312) }, // Fixed, and not arm 1's (47311): a recording's end screen holds the Page lens's "Page /" row, which shows the app's host and port.
+  })),
   cache: {
     mode: replayOnly ? "read-only" : "read-write",
     dir: cacheDir,

@@ -24,6 +24,10 @@ export const PANEL_RULES =
 /** The goals' agent's model, in every arm that runs these goals, so a change moves them together. */
 export const GOALS_MODEL = "sonnet";
 
+/** The app's URL on a goal arm's own port, or on `AYME_E2E_APP_PORT`, a warm server's (e2e.config.ts). */
+export const goalAppUrl = (port: number) =>
+  `http://127.0.0.1:${process.env.AYME_E2E_APP_PORT ?? port}`;
+
 const [target] = base.targets;
 
 export default {
@@ -47,8 +51,8 @@ export default {
       ...target,
       app: {
         ...target.app,
-        // The cache keys by the app's origin unless told otherwise, and the
-        // runner picks the app's port.
+        url: goalAppUrl(47311), // Fixed, as arm 3's is (47312): a recording's end screen holds the Page lens's "Page /" row, which shows the app's host and port.
+        // The cache keys by the app's origin unless told otherwise.
         identity: "inspector-fixture",
         command: { ...target.app.command, log: ".e2e/logs/goals-app.log" },
       },
