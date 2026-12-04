@@ -130,7 +130,7 @@ function objectNode(
         name: locator,
         kind: "locator",
         live,
-        state: live ? "1 match" : "absent",
+        ...(live ? { state: "1 match" } : {}),
         path: `${path}.${locator}`,
       })),
       ...Object.entries(locatorCollections).map(
@@ -140,7 +140,9 @@ function objectNode(
           collection: true,
           elementCount: count,
           live: count > 0,
-          state: `${count} ${count === 1 ? "match" : "matches"}`,
+          ...(count > 0
+            ? { state: `${count} ${count === 1 ? "match" : "matches"}` }
+            : {}),
           path: `${path}.${locator}`,
         })
       ),
@@ -163,12 +165,11 @@ function componentMember(node: PageObjectNode): ObjectMember {
     className: node.className,
     ...(node.kind === "collection" ? { collection: true } : {}),
     live: node.live,
-    state:
-      node.kind === "collection"
-        ? `${node.itemCount} ${node.itemCount === 1 ? "item" : "items"}`
-        : node.live
-          ? "on page"
-          : "not on page",
+    ...(node.kind === "collection"
+      ? {
+          state: `${node.itemCount} ${node.itemCount === 1 ? "item" : "items"}`,
+        }
+      : {}),
     path: node.path,
     objectPath: node.path,
   };

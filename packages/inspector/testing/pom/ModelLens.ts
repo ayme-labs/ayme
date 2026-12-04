@@ -110,7 +110,7 @@ export class ModelLens extends PanelPart {
 
   /** Whether an object or a model is marked as not on the page. */
   async isNotOnPage(item: Locator) {
-    return (await item.getAttribute("aria-description")) === "Not on page";
+    return (await item.getAttribute("aria-description")) === "Not present";
   }
 
   @ayme.action({
