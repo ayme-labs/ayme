@@ -72,10 +72,10 @@ from the screen the goal starts on. Each goal's recording is committed, in
 `.e2e/goals-cache/`: a run replays it without the model and records what it
 lacks, so it needs the login only when a step reaches the model, as a step
 that changes no control does on every run, since e2e saves nothing for it.
-The recordings of the Inspector before `feat/ayme-command` could not replay
-on it and are deleted; until they are recorded again, a run records every
-goal. `pnpm lint` also runs the mirror check (alone:
-`pnpm check:goal-mirror`), and `pnpm test` runs its own tests.
+The committed recordings are of the Inspector as it is, so a run of the
+suite as committed replays every goal without the model. `pnpm lint` also
+runs the mirror check (alone: `pnpm check:goal-mirror`), and `pnpm test`
+runs its own tests.
 
 The same goal files are the Page Object study's third arm, with the e2e
 suite's Page Objects as tools: `pnpm test:goals:tools`, with its model-free
@@ -85,6 +85,15 @@ runs and what keeps the arms apart in
 The study's baselines, each arm's numbers before the Inspector's redesign,
 and the one command per arm that measures them are in
 [`study/baseline/`](study/baseline/README.md).
+`pnpm study:run <arm1|arm2|arm3|pw> [options and files]` runs one arm's own
+script, the Playwright suite as `pw`, and appends the run's totals to the log
+[`scripts/study-run.mjs`](scripts/study-run.mjs) names, so every run of a
+step is counted. The other `study/` folders:
+
+- `stage-1/`, `stage-2/`: what each stage of the redesign broke, per arm
+  (`breakage/`), and every run of the repairs (`runs.jsonl`).
+- `join/`: the runs that joined the four repairs on the redesign.
+- `new-tests/`: the runs that added the Page lens tests (`tests/pageLens.*`).
 
 Known costs of keeping the goal files to their twins' shape:
 
