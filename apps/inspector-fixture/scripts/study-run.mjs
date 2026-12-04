@@ -14,8 +14,8 @@ import { fileURLToPath, URL } from "node:url";
 import { runTotals } from "./study-report.mjs";
 
 const here = fileURLToPath(new URL("..", import.meta.url));
-/** The stage this log belongs to: one file per stage, never rewritten. */
-const STAGE = "stage-2";
+/** The step this log belongs to: one file per step, never rewritten. */
+const STAGE = "join";
 const LOG = join(here, `study/${STAGE}/runs.jsonl`);
 const SCRIPTS = {
   arm1: "test:goals",
