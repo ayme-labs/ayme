@@ -66,7 +66,9 @@ test.describe("connected to an agent", () => {
     for (const tool of liveTools) {
       await inspector.navigator.tools.tool(tool.name).click();
       await expect(toolPage.title).toHaveText(tool.name);
-      await toolPage.modelSees.open();
+      // The section stays open from one tool to the next: the page keeps
+      // its state when the tool changes.
+      if (tool === liveTools[0]) await toolPage.modelSees.open();
 
       await expect
         .poll(() => toolPage.descriptionText())
@@ -76,9 +78,13 @@ test.describe("connected to an agent", () => {
       );
       const destructive = tool.destructive === true;
       expect(await toolPage.destructiveMark.count()).toBe(destructive ? 1 : 0);
-      await expect(
-        inspector.navigator.tools.tool(tool.name)
-      ).toHaveAccessibleDescription(destructive ? "Destructive" : "");
+      const entry = inspector.navigator.tools.tool(tool.name);
+      await expect(entry).toHaveAccessibleDescription(
+        destructive ? "Destructive" : ""
+      );
+      if (destructive)
+        await expect(entry).toHaveAttribute("aria-description", "Destructive");
+      else await expect(entry).not.toHaveAttribute("aria-description");
     }
     // The fixture's ListPage.clear is the one marked.
     expect(
@@ -159,7 +165,8 @@ test("a tool that can't run now shows dimmed with its reason, and Run gives the 
   const run = inspector.runs.latest("ListPage.clear");
   await expect.poll(() => run.caller()).toEqual(INSPECTOR);
   await expect.poll(() => run.status()).toBe("Failed");
-  await expect(run.error).toHaveText(refusal);
+  // Exactly: toHaveText would let whitespace differ.
+  await expect.poll(() => run.error.textContent()).toBe(refusal);
 });
 
 test.describe("with the inspector option on", () => {

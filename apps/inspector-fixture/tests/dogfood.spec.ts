@@ -16,11 +16,6 @@ async function call(agent: Agent, name: string, input: object) {
 // TypeScript Program per class, which takes the dev server a while.
 test.setTimeout(90_000);
 
-test.skip(
-  true,
-  "Set aside in stage 1 of the Page Object study: these tests drive the panel through the Inspector's own Page Objects (packages/inspector/testing), which the study's broken branch leaves stale on purpose."
-);
-
 test("an agent drives the panel through the Inspector's Page Object Tools", async ({
   page,
   agent,
@@ -119,12 +114,12 @@ test("the panel's renderings of the page stay out of the page state", async ({
   await inspector.navigator.showStructure();
   await expect(inspector.structure.tree).toBeVisible();
   let structure = await snapshot();
-  expect(structure).toContain('button "Structure"');
+  expect(structure).toContain('button "Page"');
   expect(structure).not.toContain('tree "Page structure"');
 
   // Search results carry refs too. Were they in the page state, every look
-  // (one every two seconds while the Structure lens shows) would find the
-  // previous results and the list would grow until its limit.
+  // (one every two seconds while the Page Structure tree shows) would find
+  // the previous results and the list would grow until its limit.
   await inspector.navigator.search("Groceries");
   const results = inspector.navigator.searchResults;
   await expect(results).toHaveCount(1);

@@ -94,9 +94,9 @@ describe("connected to an agent", () => {
         expect(await toolPage.destructiveMark.count()).toBe(
           destructive ? 1 : 0
         );
-        expect(
-          await inspector.navigator.tools.describedDestructive(tool.name)
-        ).toBe(destructive);
+        expect(await inspector.navigator.tools.ariaDescription(tool.name)).toBe(
+          destructive ? "Destructive" : null
+        );
       }
       // The fixture's ListPage.clear is the one marked.
       expect(

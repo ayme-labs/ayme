@@ -142,6 +142,9 @@ test.describe(`over a page widget at z-index ${zIndex}`, () => {
     for (const layout of layouts) {
       await inspector.header.layoutMenu.choose(layout);
       await expect(inspector.header.layoutMenu.menu).toBeHidden();
+      await expect
+        .poll(() => inspector.header.layoutMenu.current())
+        .toBe(layout);
       await clickOutside(inspector.panel);
     }
     await inspector.collapse();

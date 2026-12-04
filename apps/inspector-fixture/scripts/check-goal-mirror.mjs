@@ -33,7 +33,6 @@ export const LEFT_OUT = new Set([
   "inspector.e2e.ts › there is exactly one Inspector under React StrictMode",
   "inspector.e2e.ts › host CSS does not reach the panel",
   "inspector.e2e.ts › the panel's CSS does not reach the host",
-  "modelLens.e2e.ts › the model list shows every Page Object Model snapshot describes, including those not on the page",
   "mounting.e2e.ts › mounted by the session's inspector option",
 ]);
 

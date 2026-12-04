@@ -173,10 +173,11 @@ export class PageStructure extends Part {
 
   /** The tree's text, as the DOM has it. */
   async treeText(): Promise<string> {
+    // In the navigator: a run card's ref chooser holds a tree of that name too.
     return (
       (await panelText(
         this.tab,
-        '[role="tree"][aria-label="Page structure"]'
+        'nav[aria-label="Navigator"] [role="tree"][aria-label="Page structure"]'
       )) ?? ""
     );
   }
@@ -311,11 +312,9 @@ export class ToolsLens extends Part {
     );
   }
 
-  /** Whether a tool's row is described as "Destructive" to assistive technology. */
-  async describedDestructive(name: string): Promise<boolean> {
-    return (
-      (await this.tool(name).getAttribute("aria-description")) === "Destructive"
-    );
+  /** A tool's entry's description to assistive technology, null when it has none. */
+  ariaDescription(name: string): Promise<string | null> {
+    return this.tool(name).getAttribute("aria-description");
   }
 
   /** The listed tools' names, by group, for the groups that list any. */
@@ -435,9 +434,23 @@ export class Navigator extends Part {
     return this.on((root) => root.getByRole("button", { name: /^View: / }));
   }
 
+  /**
+   * Whether the Page lens has its switch, for `showPageTree`: not while
+   * WebMCP is off, which the Connections pill tells from any lens.
+   */
+  static async hasPageTreeSwitch(self: Navigator): Promise<string | true> {
+    const off = await panelOf(self.tab.screenInFront())
+      .getByRole("button", "Connections: WebMCP off")
+      .isVisible();
+    return off
+      ? "WebMCP is off: the Page lens shows its Page Objects only."
+      : true;
+  }
+
   @ayme.action({
     description:
       "Shows the Page lens with one of its trees: Page Objects or Page Structure.",
+    available: (self: Navigator) => Navigator.hasPageTreeSwitch(self),
   })
   async showPageTree(tree: PageTreeName) {
     if ((await this.lens("Page").getAttribute("aria-pressed")) !== "true")
@@ -446,7 +459,10 @@ export class Navigator extends Part {
     if (!shown.startsWith(`View: ${tree}.`)) await this.pageTreeSwitch.click();
   }
 
-  @ayme.action({ description: "Searches the active lens." })
+  @ayme.action({
+    description:
+      "Searches every lens: the Page lens by the tree it shows, so refs only while Page Structure shows.",
+  })
   async search(query: string) {
     await this.searchBox.fill(query);
   }
@@ -886,11 +902,13 @@ export class RunCard extends Part {
 }
 
 /** A structure node's view in the detail pane. */
-// The page's detail in the Page lens has a Tools section too, and `runTool`
-// runs its cards as well.
+// By the node's article: the page's detail has a Tools region too, whose
+// cards are not in a group per tool, so `runTool` finds none of them.
 @ayme({
   present: (self: Part) =>
-    Part.shows(self, (view) => view.getByRole("region", "Tools")),
+    Part.shows(self, (view) =>
+      view.getByRole("article", "Structure node").getByRole("region", "Tools")
+    ),
 })
 export class NodeView extends Part {
   @ayme.child

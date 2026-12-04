@@ -36,14 +36,18 @@ const test = testIn("/models.html");
 
 test("the model list shows every Page Object Model snapshot describes, including those not on the page", async ({
   appView,
+  browser,
   page,
   inspector,
 }) => {
   const described = await modelsSnapshotDescribes(appView, page);
 
+  await inspector.navigator.showLens("Model");
   await expect
     .poll(() => inspector.navigator.model.modelNames())
     .toEqual(described);
+
+  await confirmGoalRecordings(browser);
 });
 
 test("hovering a Page Object highlights it dashed on the page, and selecting it highlights it solid", async ({
