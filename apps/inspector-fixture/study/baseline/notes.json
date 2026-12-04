@@ -1,0 +1,5 @@
+{
+  "arm3": [
+    "On the first recording, 1 of 140 goal steps did not record: in runs' \"press_key presses the key the page receives\", step \"set the key to {key}\", the agent first called `RunCard_choose` on the key field, a text field; the call failed, and e2e saves nothing for such a step. A second recording run recorded it: the agent called `RunCard_fill` with the key `F4`, and nothing else."
+  ]
+}

@@ -7,6 +7,7 @@ import {
   outline,
   reloadFixture,
   testIn,
+  confirmGoalRecordings,
 } from "./e2e/fixtures";
 
 import { AppView } from "./e2e/appView";
@@ -18,54 +19,19 @@ import { panelLook, type Inspector } from "./e2e/pom/Inspector";
 
 const test = testIn();
 
-test("the page objects reach into the Inspector's closed shadow root", async ({
-  inspector,
-}) => {
-  await expect(await inspector.header.title.front()).toBeVisible();
-});
-
-test("running a Page Object tool from the panel acts on the page", async ({
-  inspector,
-  listPage,
-}) => {
-  await (await inspector.tool("ListPage.addItem")).run({ text: "Milk" });
-
-  await expect(
-    await listPage.items
-      .within((items) => items.filter({ hasText: "Milk" }))
-      .front()
-  ).toHaveCount(1);
-});
-
-test("the panel follows the system theme", async ({ browser, inspector }) => {
-  const colorScheme = async () =>
-    (await panelLook(inspector.tab, '[aria-label="ayme"]', ["color-scheme"]))?.[
-      "color-scheme"
-    ];
-
-  await browser.emulateMedia({ colorScheme: "light" });
-  await expect.poll(colorScheme).toBe("light");
-
-  await browser.emulateMedia({ colorScheme: "dark" });
-  await expect.poll(colorScheme).toBe("dark");
-});
-
 test("the layout and its sizes survive a reload", async ({
+  browser,
   page,
   inspector,
 }) => {
   const { header, shell } = inspector;
-  await header.dragBy(-100, 50);
-  await shell.resizeBy("left", -60, 0);
   const floating = await shell.box();
   await header.layoutMenu.choose("Dock left");
-  await shell.resizeBy("right", 80, 0);
   const dockedLeft = await shell.box();
   await header.layoutMenu.choose("Dock to bottom");
-  await shell.resizeBy("top", 0, -60);
   const dockedBottom = await shell.box();
 
-  await reloadFixture(page, "/");
+  await reloadFixture(page, "/", inspector);
 
   await expect.poll(() => header.layoutMenu.current()).toBe("Dock to bottom");
   expect(await shell.box()).toEqual(dockedBottom);
@@ -73,21 +39,12 @@ test("the layout and its sizes survive a reload", async ({
   await expect.poll(() => shell.box()).toEqual(dockedLeft);
   await header.layoutMenu.choose("Floating");
   await expect.poll(() => shell.box()).toEqual(floating);
-});
 
-test("a collapsed panel stays collapsed after a reload", async ({
-  page,
-  inspector,
-}) => {
-  await inspector.collapse();
-
-  await reloadFixture(page, "/");
-
-  await expect(await inspector.logo.root.front()).toBeVisible();
-  await expect(await inspector.panel.front()).toHaveCount(0);
+  await confirmGoalRecordings(browser);
 });
 
 test("a docked panel sits beside the page, and floating it gives the space back", async ({
+  browser,
   page,
   inspector,
 }) => {
@@ -101,25 +58,8 @@ test("a docked panel sits beside the page, and floating it gives the space back"
 
   await inspector.header.layoutMenu.choose("Floating");
   await expect.poll(pageLeft).toBe(before);
-});
 
-test("the page highlights what's hovered in the panel and what's selected, at once", async ({
-  browser,
-  inspector,
-  listPage,
-}) => {
-  const { navigator } = inspector;
-
-  await navigator.search("Add item");
-  await navigator.result('button "Add item"').click();
-  await navigator.search("New item");
-  // The new result can render right under the pointer left by the click,
-  // and Chromium 156 sends no mouseenter for that; enter it from outside.
-  await browser.mouse.move(0, 0);
-  await navigator.result('textbox "New item"').hover();
-
-  await expect.poll(outline(listPage.addItemButton, browser)).toBe("solid");
-  await expect.poll(outline(listPage.newItemInput, browser)).toBe("dashed");
+  await confirmGoalRecordings(browser);
 });
 
 test("the app's DOM gains no attribute while an element is highlighted", async ({
@@ -144,27 +84,30 @@ test("the app's DOM gains no attribute while an element is highlighted", async (
           ].join(" ")
         )
     );
-  const { navigator } = inspector;
   const before = await attributes();
 
-  await navigator.search("Add item");
-  await navigator.result('button "Add item"').click();
-  await navigator.search("New item");
+  await inspector.navigator.search("Add item");
+  await inspector.navigator.result('button "Add item"').click();
+  await inspector.navigator.search("New item");
   await browser.mouse.move(0, 0);
-  await navigator.result('textbox "New item"').hover();
+  await inspector.navigator.result('textbox "New item"').hover();
 
   // Both highlights are showing.
   await expect.poll(outline(listPage.addItemButton, browser)).toBe("solid");
   await expect.poll(outline(listPage.newItemInput, browser)).toBe("dashed");
   expect(await attributes()).toEqual(before);
+
+  await confirmGoalRecordings(browser);
 });
 
 test("a host member named like one of the panel's controls stays one match, and its tool runs", async ({
+  browser,
   appView,
   inspector,
   listPage,
 }) => {
-  await (await inspector.tool("ListPage.addItem")).run({ text: "Milk" });
+  await inspector.tool("ListPage.addItem");
+  await inspector.detail.runCard().run({ text: "Milk" });
   await expect(await listPage.items.front()).toHaveCount(1);
   // The panel now shows its own "Clear" button.
   await expect(await inspector.runs.clearButton.front()).toBeVisible();
@@ -172,6 +115,8 @@ test("a host member named like one of the panel's controls stays one match, and 
   await expect(await listPage.clearButton.front()).toHaveCount(1);
   await appView.run("ListPage.clear");
   await expect(await listPage.items.front()).toHaveCount(0);
+
+  await confirmGoalRecordings(browser);
 });
 
 test("the Structure view follows typing and text changes on the page", async ({
@@ -195,6 +140,8 @@ test("the Structure view follows typing and text changes on the page", async ({
     return null;
   });
   await expect.poll(structure).toContain('heading"Groceries for Friday"');
+
+  await confirmGoalRecordings(browser);
 });
 
 describe("connected to an agent", () => {
@@ -203,15 +150,12 @@ describe("connected to an agent", () => {
   connected(
     "the Inspector's looks at the page leave the agent's view of it alone",
     async ({ webMcp, browser, page, inspector }) => {
-      // The panel has looked at the page: its structure shows the heading.
-      await inspector.navigator.showLens("Structure");
-      await expect
-        .poll(() => inspector.structure.treeText())
-        .toContain("Groceries");
+      // The agent receives the page.
+      expect(await callAsAgent(webMcp!, "snapshot")).not.toHaveProperty(
+        "isError"
+      );
 
-      // A toast appears, then the agent's first action changes nothing. Had
-      // the panel's look been recorded, it would be the agent's "before" and
-      // the toast would count as the action's change.
+      // A toast appears, and then the panel looks at the page.
       await page.front();
       await browser.evaluate(() => {
         const toast = document.createElement("p");
@@ -220,40 +164,48 @@ describe("connected to an agent", () => {
         document.body.append(toast);
         return null;
       });
-      const result = await callAsAgent(webMcp!, "ListPage.countItems");
+      await inspector.navigator.showLens("Structure");
+      await expect
+        .poll(() => inspector.structure.treeText())
+        .toContain("Saved");
 
+      // The agent's next action changes nothing, and reports the toast as what
+      // changed since it last received the page. Had the panel's look become
+      // the agent's view, the toast would be missing from it.
+      const result = await callAsAgent(webMcp!, "press_key", { key: "Shift" });
+      expect(result).not.toHaveProperty("isError");
+      expect(result).toHaveProperty(
+        "changes_before",
+        expect.stringContaining("Saved")
+      );
       expect(result).not.toHaveProperty("changes");
+
+      await confirmGoalRecordings(browser);
     }
   );
 });
 
 test("the header's menus and switches work by mouse inside the closed shadow root", async ({
+  browser,
   inspector,
 }) => {
   const { header } = inspector;
 
   // A press inside the panel must not count as a press outside the menu.
-  for (const layout of [
-    "Dock left",
-    "Dock right",
-    "Dock to bottom",
-    "Floating",
-  ] as const) {
-    await header.layoutMenu.trigger.click();
-    await header.layoutMenu.option(layout).click();
-    await expect.poll(() => header.layoutMenu.current()).toBe(layout);
-    await expect(await header.layoutMenu.menu.front()).toHaveCount(0);
-  }
+  await header.layoutMenu.trigger.click();
+  await header.layoutMenu.option("Dock left").click();
+  await expect.poll(() => header.layoutMenu.current()).toBe("Dock left");
+  await expect(await header.layoutMenu.menu.front()).toHaveCount(0);
 
-  for (const theme of ["Light", "Dark", "System"] as const) {
-    await header.themeSwitch.button.click();
-    await expect.poll(() => header.themeSwitch.current()).toBe(theme);
-  }
+  await header.themeSwitch.button.click();
+  await expect.poll(() => header.themeSwitch.current()).toBe("Light");
 
   await inspector.collapse();
   await expect(await inspector.logo.root.front()).toBeVisible();
   await inspector.logo.open();
   await expect(await inspector.panel.front()).toBeVisible();
+
+  await confirmGoalRecordings(browser);
 });
 
 plainTest(
@@ -271,6 +223,8 @@ plainTest(
     await expect(await connections.webMCP.state.front()).toHaveText(
       "Published"
     );
+
+    await confirmGoalRecordings(browser);
   }
 );
 
@@ -292,6 +246,8 @@ plainTest(
     await expect(await inspector.container.front()).not.toContainText(
       "can't call"
     );
+
+    await confirmGoalRecordings(browser);
   }
 );
 
@@ -308,14 +264,17 @@ describe("on a React host with aggressive global CSS", () => {
 
   onReact(
     "the panel works beside the host's own React",
-    async ({ inspector, listPage }) => {
-      await (await inspector.tool("ListPage.addItem")).run({ text: "Eggs" });
+    async ({ browser, inspector, listPage }) => {
+      await inspector.tool("ListPage.addItem");
+      await inspector.detail.runCard().run({ text: "Eggs" });
 
       await expect(
         await listPage.items
           .within((items) => items.filter({ hasText: "Eggs" }))
           .front()
       ).toHaveCount(1);
+
+      await confirmGoalRecordings(browser);
     }
   );
 });

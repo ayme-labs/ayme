@@ -1,0 +1,461 @@
+import { describe } from "@e2e-dev/web";
+import { expect } from "e2e";
+import type { Agent } from "../e2e/fixtures";
+
+import {
+  INSPECTOR,
+  reloadFixture,
+  testIn,
+  confirmGoalRecordings,
+} from "../e2e/fixtures";
+
+// The goal-driven twin of ../runs.e2e.ts: the same tests, with each
+// action on the panel an agent goal.
+//
+// E2E: running tools from the panel, on the fixture page with the real
+// ListPage Page Object and the ayme runtime. The app runs Browser Tools
+// through its runtime, and an agent calls Page Object Tools through WebMCP.
+
+/** The failure text an agent gets calling a tool through WebMCP. */
+async function agentFailure(agent: Agent, name: string, input: object) {
+  const { text, isError } = await agent.call(name, { ...input });
+  if (!isError)
+    throw new Error(`Expected ${name} to fail through WebMCP: ${text}`);
+  return text;
+}
+
+function firstLine(text: string | null | undefined) {
+  return (text ?? "").split("\n")[0]!;
+}
+
+const test = testIn();
+
+test("a non-POM target keeps its accessible name after clicking removes it and after reload", async ({
+  agent,
+  appView,
+  browser,
+  page,
+  inspector,
+}) => {
+  await page.front();
+  await browser.evaluate(() => {
+    const button = document.createElement("button");
+    button.textContent = "Dismiss notice";
+    button.addEventListener("click", () => button.remove());
+    document.querySelector("main")!.append(button);
+    return null;
+  });
+  const ref = await appView.ref('button "Dismiss notice"');
+  await agent.act("show all runs in Runs");
+  await appView.run("click", { target: ref });
+  const run = inspector.runs.latest("click");
+  await expect
+    .poll(async () => (await run.read())?.toggle)
+    .toContain('button "Dismiss notice"');
+  const shown = await run.read();
+  expect(shown?.arguments).toBeNull();
+  expect(shown?.interactions).toEqual([]);
+  await expect.poll(async () => (await run.read())?.targetGone).toBe(true);
+  await reloadFixture(page, "/", inspector);
+  await expect
+    .poll(async () => (await inspector.runs.latest("click").read())?.toggle)
+    .toContain('button "Dismiss notice"');
+
+  await confirmGoalRecordings(browser);
+});
+
+test("a Page Object Tool run from the panel shows in Runs as the Inspector's, with its Interactions", async ({
+  browser,
+  agent,
+  inspector,
+  listPage,
+}) => {
+  await agent.act("open the {tool} tool in the Tools lens", {
+    params: { tool: "ListPage.addItem" },
+  });
+  await agent.act("run it with the text {text}", {
+    params: { text: "Milk" },
+  });
+
+  const run = inspector.runs.latest("ListPage.addItem");
+  await expect.poll(() => run.status()).toBe("Succeeded");
+  expect(await run.caller()).toEqual(INSPECTOR);
+  // ListPage.addItem fills the new item's text, then presses Add item.
+  await expect
+    .poll(() => run.interactionList())
+    .toEqual([
+      {
+        operation: "fill",
+        target: "ListPage.newItemInput",
+        value: '"Milk"',
+      },
+      { operation: "click", target: "ListPage.addItemButton" },
+    ]);
+  // The tool acted on the page.
+  await expect(
+    await listPage.items
+      .within((items) => items.filter({ hasText: "Milk" }))
+      .front()
+  ).toHaveCount(1);
+
+  await confirmGoalRecordings(browser);
+});
+
+test("a Custom Tool runs from the panel and shows in Runs", async ({
+  browser,
+  agent,
+  appView,
+  inspector,
+  listPage,
+}) => {
+  // The Add item button's ref, as snapshot gives it.
+  const ref = await appView.ref('button "Add item"');
+
+  await agent.act("open the {tool} tool in the Tools lens", {
+    params: { tool: "mark_element" },
+  });
+  await agent.act("choose {ref} as its ref element and run it", {
+    params: { ref },
+  });
+
+  await expect(await listPage.addItemButton.front()).toHaveAttribute(
+    "data-marked"
+  );
+  const run = inspector.runs.latest("mark_element");
+  await expect.poll(() => run.status()).toBe("Succeeded");
+  expect(await run.caller()).toEqual(INSPECTOR);
+
+  await confirmGoalRecordings(browser);
+});
+
+// The run card's and Runs' own choices, made with the mouse in the closed
+// shadow root the Inspector mounts in. None of them is a popup that could
+// close before the press lands.
+test("a collection action runs on the item and choice picked with the mouse", async ({
+  browser,
+  agent,
+  listPage,
+}) => {
+  await listPage.addItem("Milk");
+  await listPage.addItem("Eggs");
+  await agent.act("open the {tool} tool in the Tools lens", {
+    params: { tool: "ListItem.mark" },
+  });
+
+  await agent.act("select the {item} item with the mouse", {
+    params: { item: "Eggs" },
+  });
+  // "done" is the field's first choice, which it shows before any pick.
+  await agent.act("set the state to {state} with the mouse", {
+    params: { state: "todo" },
+  });
+  await agent.act("run it");
+
+  const item = (text: string) =>
+    listPage.items.within((items) => items.filter({ hasText: text }));
+  await expect(await item("Eggs").front()).toHaveAttribute(
+    "data-state",
+    "todo"
+  );
+  await expect(await item("Milk").front()).not.toHaveAttribute("data-state");
+
+  await confirmGoalRecordings(browser);
+});
+
+// The fixture stubs the Goal Loop's decision (clear the list, then judge
+// the goal met), so this covers the panel's run, not the model's
+// judgement.
+test("goal runs from the panel and shows in Runs with the Runs its steps executed and its Handover result", async ({
+  browser,
+  agent,
+  inspector,
+  listPage,
+}) => {
+  await listPage.addItem("Milk");
+
+  await agent.act("open the {tool} tool in the Tools lens", {
+    params: { tool: "goal" },
+  });
+  await agent.act("run it with the goal {goal} and at most {maxSteps} steps", {
+    params: { goal: "Empty the list", maxSteps: 3 },
+  });
+
+  const run = inspector.runs.latest("goal");
+  await expect.poll(() => run.status()).toBe("Succeeded");
+  expect(await run.caller()).toEqual(INSPECTOR);
+  // Its one step cleared the list: a child Run, whose click is its own.
+  expect(await run.childTools()).toEqual(["ListPage.clear"]);
+  await expect
+    .poll(() => run.child("ListPage.clear").interactionList())
+    .toEqual([{ operation: "click", target: "ListPage.clearButton" }]);
+  await expect(await listPage.items.front()).toHaveCount(0);
+  await agent.act("open the Result of the latest {tool} run in Runs", {
+    params: { tool: "goal" },
+  });
+  expect(await run.resultText()).toContain('"reason": "done"');
+
+  await confirmGoalRecordings(browser);
+});
+
+test("Clear empties Runs, and the run after it is the only one shown", async ({
+  browser,
+  agent,
+  appView,
+  inspector,
+}) => {
+  await agent.act("open the {tool} tool in the Tools lens", {
+    params: { tool: "ListPage.countItems" },
+  });
+  await agent.act("run it");
+  await agent.act("show all runs in Runs");
+  await expect(await inspector.runs.runs.front()).toHaveCount(1);
+
+  await agent.act("clear Runs");
+  await expect(await inspector.runs.runs.front()).toHaveCount(0);
+  // Another tool, so the run Runs shows next is told apart from the
+  // cleared one.
+  await agent.act("open the {tool} tool in the Tools lens", {
+    params: { tool: "page_objects" },
+  });
+  await agent.act("run it");
+
+  await expect
+    .poll(async () => (await appView.runs()).map(({ tool }) => tool))
+    .toEqual(["ListPage.countItems", "page_objects"]);
+  const newest = (await appView.runs()).at(-1)!;
+  await expect(await inspector.runs.runs.front()).toHaveCount(1);
+  await expect(await inspector.runs.runs.front()).toHaveAttribute(
+    "aria-label",
+    newest.tool
+  );
+  await expect
+    .poll(() => inspector.runs.latest(newest.tool).status())
+    .toBe("Succeeded");
+
+  await confirmGoalRecordings(browser);
+});
+
+test("press_key presses the key the page receives", async ({
+  browser,
+  agent,
+  listPage,
+}) => {
+  await agent.act("open the {tool} tool in the Tools lens", {
+    params: { tool: "press_key" },
+  });
+
+  // The fixture writes the function key it receives into the New item
+  // field; two keys, so a run that always presses the same one fails.
+  for (const key of ["F4", "F7"]) {
+    await agent.act("set the key to {key}", { params: { key } });
+    await agent.act("run it");
+    await expect(await listPage.newItemInput.front()).toHaveValue(key);
+  }
+
+  await confirmGoalRecordings(browser);
+});
+
+test("the fill_form editor fills only the fields still changed after an undo", async ({
+  browser,
+  agent,
+  appView,
+  inspector,
+  listPage,
+}) => {
+  await agent.act("open the {tool} tool in the Tools lens", {
+    params: { tool: "fill_form" },
+  });
+
+  await agent.act("set {field} to {value} in the form", {
+    params: { field: "New item", value: "Milk" },
+  });
+  await agent.act("check {field} in the form", {
+    params: { field: "Urgent" },
+  });
+  await agent.act("undo the change to {field}", {
+    params: { field: "New item" },
+  });
+  await agent.act("run it");
+
+  const run = inspector.runs.latest("fill_form");
+  await expect.poll(() => run.status()).toBe("Succeeded");
+  const { input } = (await appView.runs()).at(-1)!;
+  expect(
+    (input as { fields: { name: string }[] }).fields.map(({ name }) => name)
+  ).toEqual(["Urgent"]);
+  await expect(await listPage.urgentCheckbox.front()).toBeChecked();
+  await expect(await listPage.newItemInput.front()).toHaveValue("");
+
+  await confirmGoalRecordings(browser);
+});
+
+test("generate_locator offers the locator of each target in each group", async ({
+  browser,
+  agent,
+  appView,
+  inspector,
+}) => {
+  const groups = [
+    [
+      await appView.ref('button "Add item"'),
+      await appView.ref('textbox "New item"'),
+    ],
+    [await appView.ref('button "Clear"')],
+  ];
+  await agent.act("open the {tool} tool in the Tools lens", {
+    params: { tool: "generate_locator" },
+  });
+  const card = inspector.detail.runCard();
+  const { locatorGroups } = card;
+
+  await agent.act("add {targets} to group {group} from its tree", {
+    params: { targets: groups[0]!, group: 1 },
+  });
+  await agent.act("add a group");
+  await agent.act("add {targets} to group {group} from its tree", {
+    params: { targets: groups[1]!, group: 2 },
+  });
+  await agent.act("run it");
+
+  // The panel submitted these groups and no others.
+  await expect
+    .poll(() => inspector.runs.latest("generate_locator").status())
+    .toBe("Succeeded");
+  const submitted = (await appView.runs()).at(-1)!;
+  expect(submitted.tool).toBe("generate_locator");
+  expect(submitted.input).toEqual({
+    groups: groups.map((targets) => ({ targets })),
+  });
+  // The result of the panel's own run: a second run would replace what the card shows.
+  const expected = submitted.result as {
+    groups: { locators: { target: string; locator: string }[] }[];
+  };
+  for (const [index, group] of expected.groups.entries())
+    for (const { target, locator } of group.locators)
+      await expect(
+        await locatorGroups.locator(index + 1, target).front()
+      ).toHaveText(locator);
+
+  await confirmGoalRecordings(browser);
+});
+
+const connected = testIn("/", { connected: true });
+
+describe("connected to an agent", () => {
+  connected(
+    "a tool that fails on the page shows its error",
+    async ({ browser, agent, webMcp, inspector, listPage }) => {
+      // The tool's target is gone: the page no longer has its Add item button.
+      await listPage.removeAddItemButton();
+      const agentError = await agentFailure(webMcp!, "ListPage.addItem", {
+        text: "Milk",
+      });
+
+      await agent.act("open the {tool} tool in the Tools lens", {
+        params: { tool: "ListPage.addItem" },
+      });
+      await agent.act("run it with the text {text}", {
+        params: { text: "Milk" },
+      });
+
+      const run = inspector.runs.latest("ListPage.addItem");
+      // The newest run of the tool is the agent's until the panel's arrives.
+      await expect.poll(() => run.caller()).toEqual(INSPECTOR);
+      await expect
+        .poll(async () => (await run.read())?.earlierPage)
+        .toBe(false);
+      await expect.poll(() => run.status()).toBe("Failed");
+      // The panel shows the error an agent gets for the same call. Its call
+      // log varies with timing, so the first line is compared.
+      // The error shows just after the status: wait for it, as Playwright's
+      // `textContent()` waits for the element.
+      await expect
+        .poll(async () => firstLine((await run.read())?.error))
+        .toBe(firstLine(agentError));
+
+      await confirmGoalRecordings(browser);
+    }
+  );
+});
+
+const unpublished = testIn("/unpublished.html");
+describe("with WebMCP publication off", () => {
+  unpublished(
+    "a Page Object tool runs from the panel",
+    async ({ browser, agent, inspector, listPage }) => {
+      await agent.act("open the {tool} tool in the Tools lens", {
+        params: { tool: "ListPage.addItem" },
+      });
+      await agent.act("run it with the text {text}", {
+        params: { text: "Milk" },
+      });
+
+      await expect(
+        await listPage.items
+          .within((items) => items.filter({ hasText: "Milk" }))
+          .front()
+      ).toHaveCount(1);
+      await expect
+        .poll(() => inspector.runs.latest("ListPage.addItem").status())
+        .toBe("Succeeded");
+
+      await confirmGoalRecordings(browser);
+    }
+  );
+
+  unpublished(
+    "a Custom Tool runs from the panel",
+    async ({ browser, agent, inspector, listPage }) => {
+      // The Add item button's ref, from snapshot run in the panel.
+      await agent.act("open the {tool} tool in the Tools lens", {
+        params: { tool: "snapshot" },
+      });
+      await agent.act("run it");
+      const run = inspector.runs.latest("snapshot");
+      await expect.poll(() => run.status()).toBe("Succeeded");
+      await agent.act("open the Result of the latest {tool} run in Runs", {
+        params: { tool: "snapshot" },
+      });
+      const structure = (await run.resultText()) ?? "";
+      const ref = /(e\d+) button "Add item"/.exec(structure)?.[1];
+      if (!ref) throw new Error(`No Add item button in:\n${structure}`);
+
+      await agent.act("open the {tool} tool in the Tools lens", {
+        params: { tool: "mark_element" },
+      });
+      await agent.act("choose {ref} as its ref element and run it", {
+        params: { ref },
+      });
+
+      await expect(await listPage.addItemButton.front()).toHaveAttribute(
+        "data-marked"
+      );
+      await expect
+        .poll(() => inspector.runs.latest("mark_element").status())
+        .toBe("Succeeded");
+
+      await confirmGoalRecordings(browser);
+    }
+  );
+
+  unpublished(
+    "snapshot runs from the panel and shows its result",
+    async ({ browser, agent, inspector }) => {
+      await agent.act("open the {tool} tool in the Tools lens", {
+        params: { tool: "snapshot" },
+      });
+      await agent.act("run it");
+
+      const run = inspector.runs.latest("snapshot");
+      await expect.poll(() => run.status()).toBe("Succeeded");
+      await agent.act("open the Result of the latest {tool} run in Runs", {
+        params: { tool: "snapshot" },
+      });
+      await expect
+        .poll(async () => (await run.read())?.result)
+        .toContain('"structure"');
+
+      await confirmGoalRecordings(browser);
+    }
+  );
+});

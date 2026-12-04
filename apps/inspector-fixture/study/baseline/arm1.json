@@ -1,0 +1,92 @@
+{
+  "arm": "arm1",
+  "name": "Arm 1: plain goals",
+  "command": "pnpm study:baseline arm1",
+  "commit": "7c45f33036552d2651417cc383a103709b6acccb",
+  "build": "pnpm turbo run build --filter=@ayme-dev/inspector-fixture^..., before the runs",
+  "env": { "E2E_TELEMETRY_DISABLED": "1", "AYME_E2E_CACHE": "read-only" },
+  "recordings": {
+    "dir": ".e2e/goals-cache",
+    "entries": 140,
+    "digest": "f40b0581ef354fcce011856b587fb55a5cd12f895be6909468c5fe828cba65fd"
+  },
+  "cohort": {
+    "shared": 44,
+    "others": 10,
+    "digest": "20be643f968c773c551c467d15176a4a7b681947dec71ed1dcabfaa8f938b1bd"
+  },
+  "runs": [
+    {
+      "startedAt": "2026-12-03T17:33:51.454Z",
+      "status": "passed",
+      "shared": {
+        "passed": 44,
+        "tests": 44,
+        "testMs": 167363,
+        "steps": 140,
+        "replayed": 140,
+        "reachedModel": 0,
+        "reachedModelFailed": 0,
+        "neither": 0,
+        "modelCalls": 0,
+        "tokens": 0,
+        "cacheReadTokens": 0,
+        "noEntryTokens": 0
+      },
+      "estimatedCostUsd": null,
+      "failedTests": [],
+      "notReplayed": [],
+      "notReplayedGoals": { "steps": 0, "distinct": 0, "perUse": 0 },
+      "commandWallMs": 168982,
+      "loadAverage": [5.2, 3.37, 3.03]
+    },
+    {
+      "startedAt": "2026-12-03T17:36:40.544Z",
+      "status": "passed",
+      "shared": {
+        "passed": 44,
+        "tests": 44,
+        "testMs": 167279,
+        "steps": 140,
+        "replayed": 140,
+        "reachedModel": 0,
+        "reachedModelFailed": 0,
+        "neither": 0,
+        "modelCalls": 0,
+        "tokens": 0,
+        "cacheReadTokens": 0,
+        "noEntryTokens": 0
+      },
+      "estimatedCostUsd": null,
+      "failedTests": [],
+      "notReplayed": [],
+      "notReplayedGoals": { "steps": 0, "distinct": 0, "perUse": 0 },
+      "commandWallMs": 169006,
+      "loadAverage": [2.45, 2.94, 2.91]
+    },
+    {
+      "startedAt": "2026-12-03T17:39:29.550Z",
+      "status": "passed",
+      "shared": {
+        "passed": 44,
+        "tests": 44,
+        "testMs": 167418,
+        "steps": 140,
+        "replayed": 140,
+        "reachedModel": 0,
+        "reachedModelFailed": 0,
+        "neither": 0,
+        "modelCalls": 0,
+        "tokens": 0,
+        "cacheReadTokens": 0,
+        "noEntryTokens": 0
+      },
+      "estimatedCostUsd": null,
+      "failedTests": [],
+      "notReplayed": [],
+      "notReplayedGoals": { "steps": 0, "distinct": 0, "perUse": 0 },
+      "commandWallMs": 169121,
+      "loadAverage": [2.88, 2.88, 2.89]
+    }
+  ]
+}
