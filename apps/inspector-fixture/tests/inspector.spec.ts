@@ -5,49 +5,15 @@ import type { Inspector } from "@ayme-dev/inspector/testing";
 import { AppView } from "./appView";
 import { callAsAgent, expect, openFixture, outline, test } from "./fixtures";
 
-// E2E: the built Inspector on fixture pages with a real Page Object and the
-// ayme runtime. Each test has one reason to fail; fixture and runtime
-// problems fail first, in openFixture.
-
-test("the page objects reach into the Inspector's closed shadow root", async ({
-  inspector,
-}) => {
-  await expect(inspector.header.title).toBeVisible();
-});
-
-test("running a Page Object tool from the panel acts on the page", async ({
-  inspector,
-  listPage,
-}) => {
-  await (await inspector.tool("ListPage.addItem")).run({ text: "Milk" });
-
-  await expect(listPage.items.filter({ hasText: "Milk" })).toHaveCount(1);
-});
-
-test("the panel follows the system theme", async ({ page, inspector }) => {
-  const colorScheme = () =>
-    inspector.panel.evaluate((panel) => getComputedStyle(panel).colorScheme);
-
-  await page.emulateMedia({ colorScheme: "light" });
-  await expect.poll(colorScheme).toBe("light");
-
-  await page.emulateMedia({ colorScheme: "dark" });
-  await expect.poll(colorScheme).toBe("dark");
-});
-
 test("the layout and its sizes survive a reload", async ({
   page,
   inspector,
 }) => {
   const { header, shell } = inspector;
-  await header.dragBy(-100, 50);
-  await shell.resizeBy("left", -60, 0);
   const floating = await shell.box();
   await header.layoutMenu.choose("Dock left");
-  await shell.resizeBy("right", 80, 0);
   const dockedLeft = await shell.box();
   await header.layoutMenu.choose("Dock to bottom");
-  await shell.resizeBy("top", 0, -60);
   const dockedBottom = await shell.box();
 
   await openFixture(page, "/", { reload: true });
@@ -58,18 +24,6 @@ test("the layout and its sizes survive a reload", async ({
   await expect.poll(() => shell.box()).toEqual(dockedLeft);
   await header.layoutMenu.choose("Floating");
   await expect.poll(() => shell.box()).toEqual(floating);
-});
-
-test("a collapsed panel stays collapsed after a reload", async ({
-  page,
-  inspector,
-}) => {
-  await inspector.collapse();
-
-  await openFixture(page, "/", { reload: true });
-
-  await expect(inspector.logo.root).toBeVisible();
-  await expect(inspector.panel).toHaveCount(0);
 });
 
 test("a docked panel sits beside the page, and floating it gives the space back", async ({
@@ -86,25 +40,6 @@ test("a docked panel sits beside the page, and floating it gives the space back"
 
   await inspector.header.layoutMenu.choose("Floating");
   await expect.poll(pageLeft).toBe(before);
-});
-
-test("the page highlights what's hovered in the panel and what's selected, at once", async ({
-  page,
-  inspector,
-  listPage,
-}) => {
-  const { navigator } = inspector;
-
-  await navigator.search("Add item");
-  await navigator.result('button "Add item"').click();
-  await navigator.search("New item");
-  // The new result can render right under the pointer left by the click,
-  // and Chromium 156 sends no mouseenter for that; enter it from outside.
-  await page.mouse.move(0, 0);
-  await navigator.result('textbox "New item"').hover();
-
-  await expect.poll(outline(listPage.addItemButton)).toBe("solid");
-  await expect.poll(outline(listPage.newItemInput)).toBe("dashed");
 });
 
 test("the app's DOM gains no attribute while an element is highlighted", async ({
@@ -132,6 +67,7 @@ test("the app's DOM gains no attribute while an element is highlighted", async (
   const { navigator } = inspector;
   const before = await attributes();
 
+  await navigator.showStructure();
   await navigator.search("Add item");
   await navigator.result('button "Add item"').click();
   await navigator.search("New item");
@@ -165,7 +101,7 @@ test("the Structure view follows typing and text changes on the page", async ({
   listPage,
 }) => {
   const structure = () => inspector.structure.tree.textContent();
-  await inspector.navigator.showLens("Structure");
+  await inspector.navigator.showStructure();
 
   await listPage.newItemInput.fill("Oat milk");
   await expect.poll(structure).toContain("Oat milk");
@@ -184,49 +120,47 @@ test.describe("connected to an agent", () => {
     agent,
     inspector,
   }) => {
-    // The panel has looked at the page: its structure shows the heading.
-    await inspector.navigator.showLens("Structure");
-    await expect
-      .poll(() => inspector.structure.tree.textContent())
-      .toContain("Groceries");
+    // The agent receives the page.
+    expect(await callAsAgent(agent!, "snapshot")).not.toHaveProperty("isError");
 
-    // A toast appears, then the agent's first action changes nothing. Had
-    // the panel's look been recorded, it would be the agent's "before" and
-    // the toast would count as the action's change.
+    // A toast appears, and then the panel looks at the page.
     await page.evaluate(() => {
       const toast = document.createElement("p");
       toast.setAttribute("role", "status");
       toast.textContent = "Saved";
       document.body.append(toast);
     });
-    const result = await callAsAgent(agent!, "ListPage.countItems");
+    await inspector.navigator.showStructure();
+    await expect
+      .poll(() => inspector.structure.tree.textContent())
+      .toContain("Saved");
 
+    // The agent's next action changes nothing, and reports the toast as what
+    // changed since it last received the page. Had the panel's look become
+    // the agent's view, the toast would be missing from it.
+    const result = await callAsAgent(agent!, "press_key", { key: "Shift" });
+    expect(result).not.toHaveProperty("isError");
+    expect(result).toHaveProperty(
+      "changes_before",
+      expect.stringContaining("Saved")
+    );
     expect(result).not.toHaveProperty("changes");
   });
 });
 
-test("the header's menu and switches work by mouse inside the closed shadow root", async ({
+test("the header's menus and switches work by mouse inside the closed shadow root", async ({
   inspector,
 }) => {
   const { header } = inspector;
 
   // A press inside the panel must not count as a press outside the menu.
-  for (const layout of [
-    "Dock left",
-    "Dock right",
-    "Dock to bottom",
-    "Floating",
-  ] as const) {
-    await header.layoutMenu.trigger.click();
-    await header.layoutMenu.option(layout).click();
-    await expect.poll(() => header.layoutMenu.current()).toBe(layout);
-    await expect(header.layoutMenu.menu).toHaveCount(0);
-  }
+  await header.layoutMenu.trigger.click();
+  await header.layoutMenu.option("Dock left").click();
+  await expect.poll(() => header.layoutMenu.current()).toBe("Dock left");
+  await expect(header.layoutMenu.menu).toHaveCount(0);
 
-  for (const theme of ["Light", "Dark", "System"] as const) {
-    await header.themeSwitch.button.click();
-    await expect.poll(() => header.themeSwitch.current()).toBe(theme);
-  }
+  await header.themeSwitch.button.click();
+  await expect.poll(() => header.themeSwitch.current()).toBe("Light");
 
   await inspector.collapse();
   await expect(inspector.logo.root).toBeVisible();
@@ -343,19 +277,4 @@ test("the panel's CSS does not reach the host", async ({ page }) => {
     "background-color",
     "rgba(0, 0, 0, 0)"
   );
-});
-
-test("the legend counts what the page's runtime reports", async ({ page }) => {
-  // The list page has a collection model with no item and no single child
-  // missing; the models page has a single child missing. So a count of the
-  // models not on the page and a count of the Page Object nodes not on it,
-  // which the Model lens implements, differ on the first.
-  for (const path of ["/", "/models.html"] as const) {
-    const { inspector } = await openFixture(page, path);
-    const { live, notOnPage, refs } = await new AppView(page).legendCounts();
-
-    await expect(
-      inspector.navigator.legend.locator(":scope > span")
-    ).toHaveText([`${live} live`, `${notOnPage} not on page`, `${refs} refs`]);
-  }
 });

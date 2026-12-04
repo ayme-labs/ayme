@@ -1,0 +1,101 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-04T09:06:03.034Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tool",
+        "summary": "tool Navigator_selectResult",
+        "tool": "Navigator_selectResult",
+        "input": "{\"label\":\"button \\\"Add item\\\"\"}",
+        "source": "a3f093b62f908724"
+      }
+    ],
+    "executor": {
+      "name": "claude-code",
+      "version": "1"
+    },
+    "recordedFor": {
+      "testId": "tests/goals/inspector.goal.ts::the%20app%27s%20DOM%20gains%20no%20attribute%20while%20an%20element%20is%20highlighted",
+      "targetId": "chromium",
+      "instructionDigest": "31308b4255eaac49354f1dcf4b504ee2e48dfc15aab9059cbe7a73c9658782e4",
+      "paramsDigest": "40aa004b24037a63ae1c8d0744d8bc6f32f35ac497d824281e9eb116441f5de8",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "summary": "The \"Add item\" search result is selected. The Selected panel now shows \"Structure node\" e8 button \"Add item\" with child ListPage.addItemButton and its click, hover and mark_element tools. The e8 row in the structure tree is also marked selected.",
+    "startPath": "/",
+    "endPath": "/",
+    "endAnchors": [
+      {
+        "role": "searchbox",
+        "name": "Search objects, actions, refs",
+        "placeholder": "Search objects, actions, refs"
+      },
+      {
+        "text": "e2"
+      },
+      {
+        "text": "main"
+      },
+      {
+        "text": "e3"
+      },
+      {
+        "text": "heading"
+      },
+      {
+        "name": "Groceries",
+        "text": "\"Groceries\""
+      },
+      {
+        "text": "e4"
+      },
+      {
+        "text": "generic"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "searchbox",
+        "name": "Search objects, actions, refs",
+        "placeholder": "Search objects, actions, refs",
+        "value": "Add item"
+      },
+      {
+        "text": "Ref"
+      },
+      {
+        "role": "heading",
+        "name": "Page /"
+      },
+      {
+        "name": "127.0.0.1:55097 · 2 page object models"
+      },
+      {
+        "role": "heading",
+        "name": "On this page · 1"
+      },
+      {
+        "name": "ListPage"
+      },
+      {
+        "name": "page"
+      },
+      {
+        "name": "snapshot"
+      }
+    ],
+    "endWaitMs": 10118,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "4c2e8554f14286b9c2ab01127de1621e8acb3379fd8edc98c12634eefe359a90",
+      "platform": "web",
+      "engineName": "web",
+      "engineSpiVersion": 1,
+      "appIdentity": "435bad2af97595ae68915ffbe9b6349ee5f250bdbb3d4af6b2e40418e2433956",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

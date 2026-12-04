@@ -95,19 +95,6 @@ test("an agent finds the forms' actions, and sets a fill_form field to a boolean
   await openForm("goal", `ValueRows.fill`);
 });
 
-test("a rooted single instance is preselected and runs from the panel", async ({
-  agent,
-  inspector,
-}) => {
-  await call(agent!, "Inspector.tool", { name: "Navigator.search" });
-  const card = inspector.detail.toolPage.card;
-  await card.openArguments();
-  await expect(card.items).toHaveCount(1);
-  await expect(card.items).toHaveAttribute("aria-checked", "true");
-  await card.run({ query: "ListPage.addItem" });
-  await expect(inspector.navigator.searchBox).toHaveValue("ListPage.addItem");
-});
-
 test("the page state snapshot gives includes the panel", async ({
   page,
   inspector,
@@ -124,15 +111,15 @@ test("the panel's renderings of the page stay out of the page state", async ({
   const app = new AppView(page);
   const snapshot = () => app.structure();
 
-  await inspector.navigator.showLens("Structure");
+  await inspector.navigator.showStructure();
   await expect(inspector.structure.tree).toBeVisible();
   let structure = await snapshot();
-  expect(structure).toContain('button "Structure"');
+  expect(structure).toContain('button "Page"');
   expect(structure).not.toContain('tree "Page structure"');
 
   // Search results carry refs too. Were they in the page state, every look
-  // (one every two seconds while the Structure lens shows) would find the
-  // previous results and the list would grow until its limit.
+  // (one every two seconds while the Page Structure tree shows) would find
+  // the previous results and the list would grow until its limit.
   await inspector.navigator.search("Groceries");
   const results = inspector.navigator.searchResults;
   await expect(results).toHaveCount(1);

@@ -1,0 +1,105 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-04T09:10:02.891Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tool",
+        "summary": "tool Inspector_tool",
+        "tool": "Inspector_tool",
+        "input": "{\"name\":\"ListItem.mark\"}",
+        "source": "a3f093b62f908724"
+      }
+    ],
+    "executor": {
+      "name": "claude-code",
+      "version": "1"
+    },
+    "recordedFor": {
+      "testId": "tests/goals/runs.goal.ts::a%20collection%20action%20runs%20on%20the%20item%20and%20choice%20picked%20with%20the%20mouse",
+      "targetId": "chromium",
+      "instructionDigest": "6d62ed3de9467190cc7f358fe2d0041a17119d640f55752ab0560d90d95d4d4e",
+      "paramsDigest": "6fc78ffb1500faefa7e73b0eef2b0bfcc8fe4b234d1b99a5357337337ece6857",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "summary": "The ListItem.mark tool is open in the Tools lens. The Selected region shows its page with an Instance radiogroup (Milk selected), a state select, and a Run button.",
+    "startPath": "/",
+    "endPath": "/",
+    "endAnchors": [
+      {
+        "role": "button",
+        "name": "Page"
+      },
+      {
+        "role": "button",
+        "name": "Tools",
+        "states": [
+          "pressed"
+        ]
+      },
+      {
+        "role": "heading",
+        "name": "Page Object Tools · 5"
+      },
+      {
+        "text": "ListPage"
+      },
+      {
+        "text": ".addItem"
+      },
+      {
+        "text": ".countItems"
+      },
+      {
+        "text": ".clear"
+      },
+      {
+        "text": ".mark"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "button",
+        "name": "View: Page Objects. Switch to Page Structure."
+      },
+      {
+        "role": "button",
+        "name": "Page",
+        "states": [
+          "pressed"
+        ]
+      },
+      {
+        "role": "button",
+        "name": "Tools"
+      },
+      {
+        "name": "/"
+      },
+      {
+        "text": "127.0.0.1:55097"
+      },
+      {
+        "name": "ListPage"
+      },
+      {
+        "text": "page"
+      },
+      {
+        "name": "entries"
+      }
+    ],
+    "endWaitMs": 10116,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "4c2e8554f14286b9c2ab01127de1621e8acb3379fd8edc98c12634eefe359a90",
+      "platform": "web",
+      "engineName": "web",
+      "engineSpiVersion": 1,
+      "appIdentity": "435bad2af97595ae68915ffbe9b6349ee5f250bdbb3d4af6b2e40418e2433956",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

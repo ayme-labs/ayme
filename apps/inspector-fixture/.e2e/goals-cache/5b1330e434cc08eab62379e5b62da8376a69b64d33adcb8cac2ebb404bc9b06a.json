@@ -1,0 +1,107 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-04T11:30:03.942Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap button \"Model\" in \"Page\"",
+        "target": {
+          "role": "button",
+          "name": "Model",
+          "within": "Page"
+        }
+      }
+    ],
+    "executor": {
+      "name": "claude-code",
+      "version": "1"
+    },
+    "recordedFor": {
+      "testId": "tests/goals/pageLens.goal.ts::the%20panel%20opens%20on%20the%20Page%20lens%2C%20with%20the%20page%27s%20Page%20Objects%20under%20the%20page%2C%20and%20the%20Model%20lens%20lists%20the%20models%20only",
+      "targetId": "chromium",
+      "instructionDigest": "425c310f80b361ee9b81d40c3249d58293d4f36530a6743062ed02b33f8bc788",
+      "paramsDigest": "728e8d0526b6f640debc845eb3962f8484b31eaf68a69a9eb11244cccda083f8",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "summary": "Tapped the Model lens button in the Inspector. It now shows as pressed, Page is no longer pressed, and the navigator lists the page object models ListPage and ListItem.",
+    "startPath": "/",
+    "endPath": "/",
+    "endAnchors": [
+      {
+        "role": "button",
+        "name": "Page"
+      },
+      {
+        "role": "button",
+        "name": "Model",
+        "states": [
+          "pressed"
+        ]
+      },
+      {
+        "name": "ListItem"
+      },
+      {
+        "role": "list",
+        "name": "Page object models"
+      },
+      {
+        "role": "listitem",
+        "name": "ListPage"
+      },
+      {
+        "role": "listitem",
+        "name": "ListItem"
+      },
+      {
+        "role": "button",
+        "name": "ListItem"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "button",
+        "name": "View: Page Objects. Switch to Page Structure."
+      },
+      {
+        "role": "button",
+        "name": "Page",
+        "states": [
+          "pressed"
+        ]
+      },
+      {
+        "role": "button",
+        "name": "Model"
+      },
+      {
+        "name": "/"
+      },
+      {
+        "text": "127.0.0.1:52100"
+      },
+      {
+        "text": "page"
+      },
+      {
+        "name": "entries"
+      },
+      {
+        "text": "ListItem[0]"
+      }
+    ],
+    "endWaitMs": 13254,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "4c2e8554f14286b9c2ab01127de1621e8acb3379fd8edc98c12634eefe359a90",
+      "platform": "web",
+      "engineName": "web",
+      "engineSpiVersion": 1,
+      "appIdentity": "435bad2af97595ae68915ffbe9b6349ee5f250bdbb3d4af6b2e40418e2433956",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

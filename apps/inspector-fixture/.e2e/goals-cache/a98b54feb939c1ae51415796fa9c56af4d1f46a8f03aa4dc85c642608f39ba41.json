@@ -1,0 +1,107 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-04T08:21:49.533Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap button \"Tools\" in \"Page\"",
+        "target": {
+          "role": "button",
+          "name": "Tools",
+          "within": "Page"
+        }
+      }
+    ],
+    "executor": {
+      "name": "claude-code",
+      "version": "1"
+    },
+    "recordedFor": {
+      "testId": "tests/goals/toolsLens.goal.ts::with%20the%20inspector%20option%20on::the%20page%27s%20own%20Peek%20lists%20under%20Peek%20tools%2C%20and%20its%20tool%20page%20reads%20it",
+      "targetId": "chromium",
+      "instructionDigest": "425c310f80b361ee9b81d40c3249d58293d4f36530a6743062ed02b33f8bc788",
+      "paramsDigest": "14a06b9d370cf096b7b97128403a7fd10999c33d827b1eb400b84cb0103b97e4",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "summary": "Tapped the Tools lens button in the Inspector. It is now pressed, and the navigator lists Page Object, Peek, Custom and Browser tool groups.",
+    "startPath": "/session.html",
+    "endPath": "/session.html",
+    "endAnchors": [
+      {
+        "role": "button",
+        "name": "Page"
+      },
+      {
+        "role": "button",
+        "name": "Tools",
+        "states": [
+          "pressed"
+        ]
+      },
+      {
+        "role": "heading",
+        "name": "Page Object Tools · 5"
+      },
+      {
+        "text": "ListPage"
+      },
+      {
+        "text": ".addItem"
+      },
+      {
+        "text": ".countItems"
+      },
+      {
+        "text": ".clear"
+      },
+      {
+        "text": ".mark"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "button",
+        "name": "View: Page Objects. Switch to Page Structure."
+      },
+      {
+        "role": "button",
+        "name": "Page",
+        "states": [
+          "pressed"
+        ]
+      },
+      {
+        "role": "button",
+        "name": "Tools"
+      },
+      {
+        "name": "/"
+      },
+      {
+        "text": "127.0.0.1:49616"
+      },
+      {
+        "text": "page"
+      },
+      {
+        "name": "entries"
+      },
+      {
+        "text": "ListItem[1]"
+      }
+    ],
+    "endWaitMs": 12952,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "4c2e8554f14286b9c2ab01127de1621e8acb3379fd8edc98c12634eefe359a90",
+      "platform": "web",
+      "engineName": "web",
+      "engineSpiVersion": 1,
+      "appIdentity": "435bad2af97595ae68915ffbe9b6349ee5f250bdbb3d4af6b2e40418e2433956",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

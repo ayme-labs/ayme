@@ -1,0 +1,116 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-04T08:11:39.746Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap button \"Tools\" in \"Page\"",
+        "target": {
+          "role": "button",
+          "name": "Tools",
+          "within": "Page"
+        }
+      },
+      {
+        "name": "tap",
+        "summary": "tap button \"fill\"",
+        "target": {
+          "role": "button",
+          "name": "fill"
+        }
+      }
+    ],
+    "executor": {
+      "name": "claude-code",
+      "version": "1"
+    },
+    "recordedFor": {
+      "testId": "tests/goals/refPicking.goal.ts::a%20ref%20picked%20by%20clicking%20the%20page%20is%20the%20element%20the%20tool%20acts%20on",
+      "targetId": "chromium",
+      "instructionDigest": "6d62ed3de9467190cc7f358fe2d0041a17119d640f55752ab0560d90d95d4d4e",
+      "paramsDigest": "87ccbf3c4b94229f9cca27e80471cc7df5598ea4823596042a136f5586f2140e",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "summary": "In the Tools lens, tapped the \"fill\" tool; the detail pane now shows the \"fill\" Browser Tool with its arguments form (target, text) and Run button.",
+    "startPath": "/",
+    "endPath": "/",
+    "endAnchors": [
+      {
+        "role": "button",
+        "name": "Page"
+      },
+      {
+        "role": "button",
+        "name": "Tools",
+        "states": [
+          "pressed"
+        ]
+      },
+      {
+        "role": "heading",
+        "name": "Page Object Tools · 4"
+      },
+      {
+        "text": "ListPage"
+      },
+      {
+        "text": ".addItem"
+      },
+      {
+        "text": ".countItems"
+      },
+      {
+        "text": ".clear"
+      },
+      {
+        "role": "heading",
+        "name": "Custom Tools · 1"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "button",
+        "name": "View: Page Objects. Switch to Page Structure."
+      },
+      {
+        "role": "button",
+        "name": "Page",
+        "states": [
+          "pressed"
+        ]
+      },
+      {
+        "role": "button",
+        "name": "Tools"
+      },
+      {
+        "name": "/"
+      },
+      {
+        "text": "127.0.0.1:49616"
+      },
+      {
+        "name": "ListPage"
+      },
+      {
+        "text": "page"
+      },
+      {
+        "name": "entries"
+      }
+    ],
+    "endWaitMs": 14750,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "4c2e8554f14286b9c2ab01127de1621e8acb3379fd8edc98c12634eefe359a90",
+      "platform": "web",
+      "engineName": "web",
+      "engineSpiVersion": 1,
+      "appIdentity": "435bad2af97595ae68915ffbe9b6349ee5f250bdbb3d4af6b2e40418e2433956",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

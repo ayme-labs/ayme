@@ -4,6 +4,7 @@ import { e2e as webmcp } from "@ayme-dev/webmcp/testing";
 
 import { toolAnswer, type Agent as FixtureAgent } from "../agent";
 import type { FixturePage } from "../fixtures";
+import { settledPillName } from "../settledPill";
 import { AppView } from "./appView";
 import { Inspector } from "./pom/Inspector";
 import { ListPage } from "./pom/ListPage";
@@ -15,6 +16,57 @@ export type Agent = FixtureAgent<Record<string, JsonValue>>;
 
 // The e2e counterpart of ../fixtures.ts uses init scripts and browser.evaluate
 // because the runner gives tests its own browser API.
+
+/**
+ * A check e2e counts, so it saves the goals' recordings: e2e saves an
+ * `agent.act` recording only once a later check of that kind passes (its
+ * docs/cache.mdx, "When a recording is written"), and polls and checks on
+ * read values don't count. It checks nothing itself: any URL matches.
+ */
+export async function confirmGoalRecordings(browser: Browser) {
+  await browser.waitForURL(/^/);
+}
+
+/**
+ * Moves the pointer onto `element`, off what it hovered. Plain code in every
+ * arm, never a goal: it resets the pointer between steps, which no user step
+ * asks for.
+ */
+export async function movePointerTo(element: On) {
+  await element.hover();
+}
+
+/**
+ * The start every test gets: after what the panel shows on its own after the
+ * page opens, as `settledStart` of `../fixtures.ts` waits for and says why.
+ * In plain code, never a goal: no test is about where it starts.
+ */
+async function settledStart(page: Tab, inspector: Inspector) {
+  await expect
+    .poll(async () =>
+      (
+        await inspector.panel
+          .within((panel) =>
+            panel
+              .getByRole("tree", { name: /^Page (objects|structure)$/ })
+              .getByRole("treeitem")
+          )
+          .front()
+      ).count()
+    )
+    .toBeGreaterThan(1);
+  const publication = async () => {
+    await page.front();
+    return page.browser.evaluate(
+      () => window.fixtureAyme!.webMCP.publicationStatus.state
+    );
+  };
+  await expect.poll(publication).not.toBe("waiting");
+  const settled = settledPillName(await publication());
+  await expect
+    .poll(() => inspector.header.connections.pill.getAttribute("aria-label"))
+    .toBe(settled);
+}
 
 /**
  * In the page: Playwright draws the Inspector's highlights in an overlay
@@ -85,13 +137,21 @@ async function fixtureReady(browser: Browser, path: FixturePage) {
 }
 
 /** Reloads the fixture page and waits for it as `openFixture` does. */
-export async function reloadFixture(page: Tab, path: FixturePage) {
+export async function reloadFixture(
+  page: Tab,
+  path: FixturePage,
+  inspector: Inspector
+) {
   await page.front();
   await page.browser.reload();
   await fixtureReady(page.browser, path);
+  await settledStart(page, inspector);
 }
 
-/** Opens the page and, for agent tests, waits for its WebMCP publication. */
+/**
+ * Opens the page and, for agent tests, waits for its WebMCP publication.
+ * Every test starts as `settledStart` says.
+ */
 export async function openFixture(
   { app, browser, screen }: Fixtures,
   path: FixturePage,
@@ -123,12 +183,9 @@ export async function openFixture(
     : undefined;
   if (agent)
     await expect.poll(() => agent.toolNames()).toContain("page_objects");
-  return {
-    agent,
-    page,
-    inspector: new Inspector(page),
-    listPage: new ListPage(page),
-  };
+  const inspector = new Inspector(page);
+  await settledStart(page, inspector);
+  return { agent, page, inspector, listPage: new ListPage(page) };
 }
 
 /** Opens an in-page Inspector fixture on demand, like the Playwright fixtures. */
@@ -158,15 +215,18 @@ export function testIn(path: FixturePage = "/", { connected = false } = {}) {
 }
 
 /**
- * The highlight Playwright draws over `element` now: its outline style
- * ("dashed" for what is hovered, "solid" for the selection) and colour, or
- * none. The page's own elements carry no mark for it.
+ * How the page outlines `element` now, by the highlight Playwright draws over
+ * it: "dashed" hovered, "solid" selected, else "none". The page's own
+ * elements carry no mark for it. e2e's locators run no code on their element,
+ * so its box is read before and after the overlay; a box that moved in
+ * between gives "moving", which no check expects, and a poll reads again.
  */
-export function highlightOf(element: On, browser: Browser) {
+export function outline(element: On, browser: Browser) {
+  const boxOf = async () => (await element.front()).boundingBox();
   return async () => {
-    const box = await (await element.front()).boundingBox();
-    if (!box) return { style: "none", color: "" };
-    return browser.evaluate((rect) => {
+    const box = await boxOf();
+    if (!box) return "none";
+    const seen = await browser.evaluate((rect) => {
       const boxes = [...document.querySelectorAll("x-pw-glass")].flatMap(
         (glass) => [
           ...(glass.shadowRoot?.querySelectorAll("x-pw-highlight") ?? []),
@@ -183,15 +243,14 @@ export function highlightOf(element: On, browser: Browser) {
           near(at.height, rect.height)
         );
       });
-      return hit
-        ? { style: hit.style.outlineStyle, color: hit.style.outlineColor }
-        : { style: "none", color: "" };
+      return hit ? hit.style.outlineStyle : "none";
     }, box);
+    const after = await boxOf();
+    const held =
+      after !== null &&
+      (["x", "y", "width", "height"] as const).every(
+        (side) => Math.abs(after[side] - box[side]) < 1
+      );
+    return held ? seen : "moving";
   };
-}
-
-/** How the page outlines `element`: "dashed" hovered, "solid" selected, else "none". */
-export function outline(element: On, browser: Browser) {
-  const read = highlightOf(element, browser);
-  return async () => (await read()).style;
 }

@@ -1,0 +1,101 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-04T11:29:42.239Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tool",
+        "summary": "tool PageStructure_selectNode",
+        "tool": "PageStructure_selectNode",
+        "input": "{\"member\":\"TodoPage.items[0]\"}",
+        "source": "a53485934c67e4a1"
+      }
+    ],
+    "executor": {
+      "name": "claude-code",
+      "version": "1"
+    },
+    "recordedFor": {
+      "testId": "tests/goals/pageLens.goal.ts::on%20a%20page%20whose%20Page%20Objects%20have%20roots::a%20Page%20Object%27s%20root%20element%20selected%20in%20Page%20Structure%20shows%20the%20Page%20Object%20with%20the%20ref%20under%20its%20title%2C%20and%20the%20element%20folded%20below%20it%20with%20its%20tools%2…",
+      "targetId": "chromium",
+      "instructionDigest": "5a394e741eb35ecad62ece247073a83e50dd181e8ff9e5ca6c148c66b5ef18d6",
+      "paramsDigest": "2a2d088062f0feb2a5073762f5a76f43d181db8010757d9eb24c99984ee4298e",
+      "callIndex": 0,
+      "agent": "default",
+      "identityDigest": "04f71504db94141a6eede5f91ffc771aa9a311d13cdcb1fd6a524a13fb2f9175"
+    },
+    "summary": "Selected the root element of TodoPage.items[0] (node e8) in the Page Structure tree with PageStructure_selectNode. The tree row is now selected, and the Selected panel shows \"TodoPage.items[0]: TodoItem\", ref e8.",
+    "startPath": "/models.html",
+    "endPath": "/models.html",
+    "endAnchors": [
+      {
+        "role": "button",
+        "name": "TodoItem"
+      },
+      {
+        "name": "ref e8"
+      },
+      {
+        "role": "heading",
+        "name": "Actions · 1"
+      },
+      {
+        "name": "archive"
+      },
+      {
+        "role": "heading",
+        "name": "Children · 1"
+      },
+      {
+        "role": "image",
+        "name": "Locator"
+      },
+      {
+        "name": "archiveButton"
+      },
+      {
+        "text": "1 match"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "heading",
+        "name": "Page /"
+      },
+      {
+        "name": "127.0.0.1:51860 · 3 page object models"
+      },
+      {
+        "role": "heading",
+        "name": "On this page · 1"
+      },
+      {
+        "name": "TodoPage"
+      },
+      {
+        "name": "page"
+      },
+      {
+        "role": "heading",
+        "name": "Tools · 3"
+      },
+      {
+        "name": "snapshot"
+      },
+      {
+        "text": "(names?: string[])"
+      }
+    ],
+    "endWaitMs": 12808,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "4c2e8554f14286b9c2ab01127de1621e8acb3379fd8edc98c12634eefe359a90",
+      "platform": "web",
+      "engineName": "web",
+      "engineSpiVersion": 1,
+      "appIdentity": "435bad2af97595ae68915ffbe9b6349ee5f250bdbb3d4af6b2e40418e2433956",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

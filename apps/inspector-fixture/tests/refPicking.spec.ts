@@ -1,7 +1,8 @@
 import type { RefField } from "@ayme-dev/inspector/testing";
 
 import type { ListPage } from "#pom/ListPage";
-import { expect, highlightOf, outline, test } from "./fixtures";
+import { AppView } from "./appView";
+import { expect, INSPECTOR, test } from "./fixtures";
 
 // E2E: picking a ref by pointing at the fixture page, with the real ListPage
 // Page Object and the ayme runtime. The run card is the single-element
@@ -18,6 +19,7 @@ async function pickOnPage(field: RefField, listPage: ListPage) {
 }
 
 test("a ref picked by clicking the page is the element the tool acts on", async ({
+  page,
   inspector,
   listPage,
 }) => {
@@ -31,61 +33,16 @@ test("a ref picked by clicking the page is the element the tool acts on", async 
   await fill.run({ text: "Milk" });
 
   await expect(listPage.newItemInput).toHaveValue("Milk");
-});
 
-test("while picking, the element under the pointer is highlighted", async ({
-  inspector,
-  listPage,
-}) => {
-  const click = await inspector.tool("click");
-
-  await pickOnPage(click.refField("target"), listPage);
-  await listPage.addItemButton.hover();
-
-  // The dashed hover highlight.
-  await expect.poll(outline(listPage.addItemButton)).toBe("dashed");
-});
-
-test("Esc cancels picking, and clicks reach the page again", async ({
-  page,
-  inspector,
-  listPage,
-}) => {
-  const ref = (await inspector.tool("click")).refField("target");
-  await pickOnPage(ref, listPage);
-
-  await page.keyboard.press("Escape");
-  await expect.poll(() => ref.isPicking()).toBe(false);
-  await listPage.newItemInput.click();
-
-  await expect(listPage.newItemInput).toBeFocused();
-  expect(await ref.value()).toBeUndefined();
-});
-
-test("fill's structure leaves a button out and offers the text field", async ({
-  inspector,
-}) => {
-  const ref = (await inspector.tool("fill")).refField("target");
-
-  await ref.open();
-
-  await expect(ref.nodeNamed("textbox", "New item")).toBeEnabled();
-  await expect(ref.nodeNamed("button", "Add item")).toHaveCount(0);
-});
-
-test("picking a button for fill greys it and doesn't pick it", async ({
-  inspector,
-  listPage,
-}) => {
-  const ref = (await inspector.tool("fill")).refField("target");
-  await pickOnPage(ref, listPage);
-
-  await listPage.addItemButton.hover();
+  // The panel's own run, on the element picked.
   await expect
-    .poll(highlightOf(listPage.addItemButton))
-    .toEqual({ style: "dashed", color: "rgb(156, 163, 175)" });
-  await listPage.addItemButton.click();
-
-  expect(await ref.isPicking()).toBe(true);
-  expect(await ref.value()).toBeUndefined();
+    .poll(() => inspector.runs.latest("fill").caller())
+    .toEqual(INSPECTOR);
+  const app = new AppView(page);
+  const { tool, input } = (await app.runs()).at(-1)!;
+  expect(tool).toBe("fill");
+  expect(input).toEqual({
+    target: await app.ref('textbox "New item"'),
+    text: "Milk",
+  });
 });

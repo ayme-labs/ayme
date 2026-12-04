@@ -1,0 +1,101 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-04T11:29:42.238Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tool",
+        "summary": "tool Navigator_showPageTree",
+        "tool": "Navigator_showPageTree",
+        "input": "{\"tree\":\"Page Structure\"}",
+        "source": "a53485934c67e4a1"
+      }
+    ],
+    "executor": {
+      "name": "claude-code",
+      "version": "1"
+    },
+    "recordedFor": {
+      "testId": "tests/goals/pageLens.goal.ts::on%20a%20page%20whose%20Page%20Objects%20have%20roots::a%20Page%20Object%27s%20root%20element%20selected%20in%20Page%20Structure%20shows%20the%20Page%20Object%20with%20the%20ref%20under%20its%20title%2C%20and%20the%20element%20folded%20below%20it%20with%20its%20tools%2…",
+      "targetId": "chromium",
+      "instructionDigest": "22af011adf272634d7cf78ca42c6b73782c945498e624507fd5c6d3ecb67ba78",
+      "paramsDigest": "c4bcecb87105d83cc844872f6f27631ec625f1fe5a12f437c9be8b5a77f39de9",
+      "callIndex": 0,
+      "agent": "default",
+      "identityDigest": "04f71504db94141a6eede5f91ffc771aa9a311d13cdcb1fd6a524a13fb2f9175"
+    },
+    "summary": "Used Navigator_showPageTree with Page Structure. The Page lens is still pressed and now shows the \"Page structure\" tree (e2 main, e3 heading, and so on). The view button reads \"View: Page Structure. Switch to Page Objects.\"",
+    "startPath": "/models.html",
+    "endPath": "/models.html",
+    "endAnchors": [
+      {
+        "role": "searchbox",
+        "name": "Search objects, actions, refs",
+        "placeholder": "Search objects, actions, refs"
+      },
+      {
+        "role": "button",
+        "name": "View: Page Structure. Switch to Page Objects."
+      },
+      {
+        "text": "e2"
+      },
+      {
+        "text": "main"
+      },
+      {
+        "text": "e3"
+      },
+      {
+        "text": "heading"
+      },
+      {
+        "name": "Chores",
+        "text": "\"Chores\""
+      },
+      {
+        "text": "e4"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "searchbox",
+        "name": "Search objects, actions",
+        "placeholder": "Search objects, actions"
+      },
+      {
+        "role": "button",
+        "name": "View: Page Objects. Switch to Page Structure."
+      },
+      {
+        "name": "/"
+      },
+      {
+        "text": "127.0.0.1:51860"
+      },
+      {
+        "text": "page"
+      },
+      {
+        "name": "archiveDialog"
+      },
+      {
+        "text": "ArchiveDialog"
+      },
+      {
+        "name": "items"
+      }
+    ],
+    "endWaitMs": 12665,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "4c2e8554f14286b9c2ab01127de1621e8acb3379fd8edc98c12634eefe359a90",
+      "platform": "web",
+      "engineName": "web",
+      "engineSpiVersion": 1,
+      "appIdentity": "435bad2af97595ae68915ffbe9b6349ee5f250bdbb3d4af6b2e40418e2433956",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

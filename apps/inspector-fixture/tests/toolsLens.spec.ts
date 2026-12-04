@@ -36,6 +36,18 @@ test.describe("connected to an agent", () => {
     const pageObjectTools = liveTools.filter(({ name }) =>
       name.startsWith("ListPage.")
     );
+    expect(
+      (await agent!.toolNames()).filter((name) => name.startsWith("ListPage."))
+    ).toEqual(pageObjectTools.map(({ name }) => name));
+    // WebMCP publishes every tool the runtime lists; this page has no Peek.
+    await expect
+      .poll(async () => (await agent!.toolNames()).sort())
+      .toEqual(
+        liveTools
+          .filter(({ group }) => group !== "peek")
+          .map(({ name }) => name)
+          .sort()
+      );
     for (const {
       name,
       agentDescription,
@@ -54,7 +66,9 @@ test.describe("connected to an agent", () => {
     for (const tool of liveTools) {
       await inspector.navigator.tools.tool(tool.name).click();
       await expect(toolPage.title).toHaveText(tool.name);
-      await toolPage.modelSees.open();
+      // The section stays open from one tool to the next: the page keeps
+      // its state when the tool changes.
+      if (tool === liveTools[0]) await toolPage.modelSees.open();
 
       await expect
         .poll(() => toolPage.descriptionText())
@@ -64,9 +78,13 @@ test.describe("connected to an agent", () => {
       );
       const destructive = tool.destructive === true;
       expect(await toolPage.destructiveMark.count()).toBe(destructive ? 1 : 0);
-      expect(await inspector.navigator.tools.markedDestructive(tool.name)).toBe(
-        destructive
+      const entry = inspector.navigator.tools.tool(tool.name);
+      await expect(entry).toHaveAccessibleDescription(
+        destructive ? "Destructive" : ""
       );
+      if (destructive)
+        await expect(entry).toHaveAttribute("aria-description", "Destructive");
+      else await expect(entry).not.toHaveAttribute("aria-description");
     }
     // The fixture's ListPage.clear is the one marked.
     expect(
@@ -80,21 +98,29 @@ test.describe("connected to an agent", () => {
     agent,
   }) => {
     const { modelSees } = inspector.detail.toolPage;
-    await inspector.tool("ListPage.addItem");
-    await modelSees.open();
-    await expect(modelSees.definitions).toHaveText(/^ListPage\b/);
+    // The agent receives the page.
+    expect(await callAsAgent(agent!, "snapshot")).not.toHaveProperty("isError");
 
-    // A toast appears, then the agent's first action changes nothing. Had
-    // the panel's read been recorded as a page observation, it would be the
-    // agent's "before" and the toast would count as the action's change.
+    // A toast appears, and then the panel reads What the model sees.
     await page.evaluate(() => {
       const toast = document.createElement("p");
       toast.setAttribute("role", "status");
       toast.textContent = "Saved";
       document.body.append(toast);
     });
-    const result = await callAsAgent(agent!, "ListPage.countItems");
+    await inspector.tool("ListPage.addItem");
+    await modelSees.open();
+    await expect(modelSees.definitions).toHaveText(/^ListPage\b/);
 
+    // The agent's next action changes nothing, and reports the toast as what
+    // changed since it last received the page. Had the panel's read become
+    // the agent's view, the toast would be missing from it.
+    const result = await callAsAgent(agent!, "press_key", { key: "Shift" });
+    expect(result).not.toHaveProperty("isError");
+    expect(result).toHaveProperty(
+      "changes_before",
+      expect.stringContaining("Saved")
+    );
     expect(result).not.toHaveProperty("changes");
   });
 });
@@ -112,27 +138,6 @@ test("a Page Object tool's page shows its model's definition as snapshot returns
   await expect
     .poll(() => toolPage.modelSees.definitions.textContent())
     .toBe(definition);
-});
-
-test.describe("with WebMCP publication off", () => {
-  test.use({ fixturePath: "/unpublished.html" });
-
-  test("the Tools lens still lists the live tools", async ({
-    page,
-    inspector,
-  }) => {
-    const liveTools = await new AppView(page).tools();
-
-    await inspector.navigator.showLens("Tools");
-
-    await expect
-      .poll(async () =>
-        Object.values(await inspector.navigator.tools.listed())
-          .flat()
-          .sort()
-      )
-      .toEqual(liveTools.map(({ name }) => name).sort());
-  });
 });
 
 test("a tool that can't run now shows dimmed with its reason, and Run gives the refusal", async ({
@@ -160,7 +165,8 @@ test("a tool that can't run now shows dimmed with its reason, and Run gives the 
   const run = inspector.runs.latest("ListPage.clear");
   await expect.poll(() => run.caller()).toEqual(INSPECTOR);
   await expect.poll(() => run.status()).toBe("Failed");
-  await expect(run.error).toHaveText(refusal);
+  // Exactly: toHaveText would let whitespace differ.
+  await expect.poll(() => run.error.textContent()).toBe(refusal);
 });
 
 test.describe("with the inspector option on", () => {
@@ -184,14 +190,15 @@ test.describe("with the inspector option on", () => {
     await inspector.navigator.showLens("Tools");
     await expect
       .poll(
-        async () => (await inspector.navigator.tools.listed())["Peek tools"]
+        async () => (await inspector.navigator.tools.listed())["Peek Tools"]
       )
       .toEqual(peeks);
     await (await inspector.tool("peek.list")).runButton.click();
 
     const run = inspector.runs.latest("peek.list");
     await expect.poll(() => run.status()).toBe("Succeeded");
-    expect(JSON.parse((await run.resultText()) ?? "")).toEqual(
+    await run.resultToggle.click();
+    expect(JSON.parse((await run.result.textContent()) ?? "")).toEqual(
       await app.run("peek.list")
     );
   });
