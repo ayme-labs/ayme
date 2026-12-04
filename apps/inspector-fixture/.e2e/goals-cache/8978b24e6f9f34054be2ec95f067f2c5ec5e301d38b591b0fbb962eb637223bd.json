@@ -1,15 +1,23 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T16:55:49.580Z",
+  "createdAt": "2026-12-04T08:18:06.774Z",
   "payload": {
     "actions": [
       {
         "name": "tap",
-        "summary": "tap button \"Structure\" in \"Model\"",
+        "summary": "tap button \"Tools\" in \"Page\"",
         "target": {
           "role": "button",
-          "name": "Structure",
-          "within": "Model"
+          "name": "Tools",
+          "within": "Page"
+        }
+      },
+      {
+        "name": "tap",
+        "summary": "tap button \"snapshot\"",
+        "target": {
+          "role": "button",
+          "name": "snapshot"
         }
       }
     ],
@@ -18,84 +26,82 @@
       "version": "1"
     },
     "recordedFor": {
-      "testId": "tests/goals/detailRuns.goal.ts::a%20structure%20node%27s%20Browser%20tool%20runs%20on%20that%20node%2C%20and%20Runs%20shows%20the%20run%20as%20yours",
+      "testId": "tests/goals/runs.goal.ts::snapshot%20runs%20from%20the%20panel%20and%20shows%20its%20result",
       "targetId": "chromium",
-      "instructionDigest": "425c310f80b361ee9b81d40c3249d58293d4f36530a6743062ed02b33f8bc788",
-      "paramsDigest": "471148f3b63b56e887bee4a5303315c1fe71f58d75c3634e3b00643d18c26c4d",
+      "instructionDigest": "6d62ed3de9467190cc7f358fe2d0041a17119d640f55752ab0560d90d95d4d4e",
+      "paramsDigest": "b851673cfcbd9c8ef0f10cd28dcf372435c83ef01b22f16200091887ec0905d4",
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Tapped the \"Structure\" lens button in the ayme Navigator; it is now pressed and the \"Page structure\" tree is shown (main, heading \"Groceries\", textbox \"New item\", checkbox \"Urgent\", Add item, Clear, list \"Items\").",
+    "summary": "Opened the Tools lens, then the snapshot tool under Browser Tools. The detail pane now shows a \"snapshot\" article labelled \"Browser Tool\", with an arguments form (names, optional string[]) and a Run button.",
     "startPath": "/",
     "endPath": "/",
     "endAnchors": [
       {
         "role": "button",
-        "name": "Model"
+        "name": "Page"
       },
       {
         "role": "button",
-        "name": "Structure",
+        "name": "Tools",
         "states": [
           "pressed"
         ]
       },
       {
-        "text": "e2"
+        "role": "heading",
+        "name": "Page Object Tools · 4"
       },
       {
-        "text": "main"
+        "text": "ListPage"
       },
       {
-        "text": "e3"
+        "text": ".addItem"
       },
       {
-        "text": "heading"
+        "text": ".countItems"
       },
       {
-        "name": "Groceries",
-        "text": "\"Groceries\""
+        "text": ".clear"
       },
       {
-        "text": "e4"
+        "role": "heading",
+        "name": "Custom Tools · 1"
       }
     ],
     "goneAnchors": [
       {
         "role": "button",
-        "name": "Model",
+        "name": "View: Page Objects. Switch to Page Structure."
+      },
+      {
+        "role": "button",
+        "name": "Page",
         "states": [
           "pressed"
         ]
       },
       {
         "role": "button",
-        "name": "Structure"
-      },
-      {
-        "role": "button",
-        "name": "On this page · 1",
-        "states": [
-          "expanded"
-        ]
+        "name": "Tools"
       },
       {
         "name": "/"
       },
       {
-        "text": "127.0.0.1:52921"
+        "text": "127.0.0.1:49616"
+      },
+      {
+        "name": "ListPage"
       },
       {
         "text": "page"
       },
       {
         "name": "entries"
-      },
-      {
-        "text": "ListItem[0]"
       }
     ],
-    "endWaitMs": 12746,
+    "endWaitMs": 12317,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

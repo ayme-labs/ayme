@@ -1,15 +1,15 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T19:47:52.542Z",
+  "createdAt": "2026-12-04T08:11:39.746Z",
   "payload": {
     "actions": [
       {
         "name": "tap",
-        "summary": "tap button \"Tools\" in \"Model\"",
+        "summary": "tap button \"Tools\" in \"Page\"",
         "target": {
           "role": "button",
           "name": "Tools",
-          "within": "Model"
+          "within": "Page"
         }
       },
       {
@@ -33,13 +33,13 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "The Tools lens is pressed and the \"fill\" Browser Tool is open in the Selected region, showing its arguments form (target, text, Run).",
+    "summary": "In the Tools lens, tapped the \"fill\" tool; the detail pane now shows the \"fill\" Browser Tool with its arguments form (target, text) and Run button.",
     "startPath": "/",
     "endPath": "/",
     "endAnchors": [
       {
         "role": "button",
-        "name": "Model"
+        "name": "Page"
       },
       {
         "role": "button",
@@ -72,7 +72,11 @@
     "goneAnchors": [
       {
         "role": "button",
-        "name": "Model",
+        "name": "View: Page Objects. Switch to Page Structure."
+      },
+      {
+        "role": "button",
+        "name": "Page",
         "states": [
           "pressed"
         ]
@@ -82,17 +86,10 @@
         "name": "Tools"
       },
       {
-        "role": "button",
-        "name": "On this page · 1",
-        "states": [
-          "expanded"
-        ]
-      },
-      {
         "name": "/"
       },
       {
-        "text": "127.0.0.1:54455"
+        "text": "127.0.0.1:49616"
       },
       {
         "name": "ListPage"
@@ -104,7 +101,7 @@
         "name": "entries"
       }
     ],
-    "endWaitMs": 10120,
+    "endWaitMs": 14750,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

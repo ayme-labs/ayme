@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T16:58:33.103Z",
+  "createdAt": "2026-12-04T08:08:13.631Z",
   "payload": {
     "actions": [
       {
@@ -24,7 +24,7 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Clicked the \"Open ayme\" logo button; the panel reopened, still \"Layout: Dock left\" and \"Theme: Light. Switch to Dark.\"",
+    "summary": "Panel opened via the \"Open ayme\" button; the ayme complementary region is now shown with \"Collapse inspector\" [expanded], Navigator, Selected and Runs sections visible.",
     "startPath": "/",
     "endPath": "/",
     "endAnchors": [
@@ -56,24 +56,25 @@
       },
       {
         "role": "searchbox",
-        "name": "Search page objects, actions, members and refs",
-        "placeholder": "Search objects, actions, refs"
+        "name": "Search objects, actions",
+        "placeholder": "Search objects, actions"
       },
       {
         "role": "button",
-        "name": "Model",
-        "states": [
-          "pressed"
-        ]
+        "name": "View: Page Objects. Switch to Page Structure."
       }
     ],
     "goneAnchors": [
       {
         "role": "button",
         "name": "Open ayme"
+      },
+      {
+        "role": "tooltip",
+        "name": "Drag to move. Click to open."
       }
     ],
-    "endWaitMs": 12470,
+    "endWaitMs": 10100,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

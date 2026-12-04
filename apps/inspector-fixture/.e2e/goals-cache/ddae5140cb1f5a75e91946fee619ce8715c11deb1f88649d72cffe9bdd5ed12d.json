@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T16:55:49.581Z",
+  "createdAt": "2026-12-04T08:19:20.507Z",
   "payload": {
     "actions": [
       {
@@ -17,14 +17,14 @@
       "version": "1"
     },
     "recordedFor": {
-      "testId": "tests/goals/detailRuns.goal.ts::a%20structure%20node%27s%20Browser%20tool%20runs%20on%20that%20node%2C%20and%20Runs%20shows%20the%20run%20as%20yours",
+      "testId": "tests/goals/structure.goal.ts::a%20text%20field%27s%20node%20offers%20fill%2C%20and%20a%20button%27s%20does%20not",
       "targetId": "chromium",
-      "instructionDigest": "4229078c37ed1162492a6ab1b984d605dc2f65c08507a80947ad56f614f0fc80",
+      "instructionDigest": "a0bce025c4e44eaf1a23079262afbc21433a60e753bcacd0489efc33caf02b91",
       "paramsDigest": "12ba32785a83164844157d90778eeba4de35a79672eb2ec36a8de65503718161",
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Tapped the Structure tree node tagged .newItemInput (e5 textbox \"New item\"); it is now selected and the Selected region shows \"Structure node\" details for ref e5 (members ListPage.newItemInput and ListPage.newItemFields[0], Tools · 5).",
+    "summary": "Tapped the Page Structure node tagged .newItemInput (e5 textbox \"New item\"). It is now selected, and the Selected panel shows \"Structure node\" for ref e5.",
     "startPath": "/",
     "endPath": "/",
     "endAnchors": [
@@ -61,7 +61,7 @@
         "name": "Page /"
       },
       {
-        "name": "127.0.0.1:52921 · 2 page object models"
+        "name": "127.0.0.1:49616 · 2 page object models"
       },
       {
         "role": "heading",
@@ -84,7 +84,7 @@
         "text": "(names?: string[])"
       }
     ],
-    "endWaitMs": 13021,
+    "endWaitMs": 14952,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

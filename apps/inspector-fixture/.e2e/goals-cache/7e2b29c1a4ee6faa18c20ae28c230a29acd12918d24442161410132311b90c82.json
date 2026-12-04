@@ -1,15 +1,15 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T19:49:02.398Z",
+  "createdAt": "2026-12-04T08:13:22.112Z",
   "payload": {
     "actions": [
       {
         "name": "tap",
-        "summary": "tap button \"Tools\" in \"Model\"",
+        "summary": "tap button \"Tools\" in \"Page\"",
         "target": {
           "role": "button",
           "name": "Tools",
-          "within": "Model"
+          "within": "Page"
         }
       },
       {
@@ -33,13 +33,13 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "The Tools lens is active and mark_element is open in the Selected region: Custom Tool, \"Mark one element on the page.\", with an Arguments form (ref: \"Choose an element\", Pick button, Run). Runs shows 0.",
+    "summary": "In the Tools lens, I tapped mark_element under Custom Tools. Its detail panel is now open. It shows the heading \"mark_element\", the \"Custom Tool\" label, an Arguments form with a ref picker, and a Run button.",
     "startPath": "/",
     "endPath": "/",
     "endAnchors": [
       {
         "role": "button",
-        "name": "Model"
+        "name": "Page"
       },
       {
         "role": "button",
@@ -72,7 +72,11 @@
     "goneAnchors": [
       {
         "role": "button",
-        "name": "Model",
+        "name": "View: Page Objects. Switch to Page Structure."
+      },
+      {
+        "role": "button",
+        "name": "Page",
         "states": [
           "pressed"
         ]
@@ -82,17 +86,10 @@
         "name": "Tools"
       },
       {
-        "role": "button",
-        "name": "On this page · 1",
-        "states": [
-          "expanded"
-        ]
-      },
-      {
         "name": "/"
       },
       {
-        "text": "127.0.0.1:54455"
+        "text": "127.0.0.1:49616"
       },
       {
         "name": "ListPage"
@@ -104,7 +101,7 @@
         "name": "entries"
       }
     ],
-    "endWaitMs": 10119,
+    "endWaitMs": 14749,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

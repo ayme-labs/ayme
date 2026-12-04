@@ -1,15 +1,15 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T19:51:58.913Z",
+  "createdAt": "2026-12-04T08:15:08.783Z",
   "payload": {
     "actions": [
       {
         "name": "tap",
-        "summary": "tap button \"Tools\" in \"Model\"",
+        "summary": "tap button \"Tools\" in \"Page\"",
         "target": {
           "role": "button",
           "name": "Tools",
-          "within": "Model"
+          "within": "Page"
         }
       },
       {
@@ -34,13 +34,13 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "In the Tools lens, ListPage.countItems is open: the Selected region shows the article \"ListPage.countItems\" (Page Object Tool) with a \"countItems\" form and Run button. Runs shows \"Runs · 0\" for This tool.",
+    "summary": "In the Tools lens I tapped ListPage.countItems. The detail panel now shows the \"ListPage.countItems\" article, labelled \"Page Object Tool\", with a Run button.",
     "startPath": "/",
     "endPath": "/",
     "endAnchors": [
       {
         "role": "button",
-        "name": "Model"
+        "name": "Page"
       },
       {
         "role": "button",
@@ -73,7 +73,11 @@
     "goneAnchors": [
       {
         "role": "button",
-        "name": "Model",
+        "name": "View: Page Objects. Switch to Page Structure."
+      },
+      {
+        "role": "button",
+        "name": "Page",
         "states": [
           "pressed"
         ]
@@ -83,17 +87,10 @@
         "name": "Tools"
       },
       {
-        "role": "button",
-        "name": "On this page · 1",
-        "states": [
-          "expanded"
-        ]
-      },
-      {
         "name": "/"
       },
       {
-        "text": "127.0.0.1:54455"
+        "text": "127.0.0.1:49616"
       },
       {
         "text": "page"
@@ -105,7 +102,7 @@
         "text": "ListItem[0]"
       }
     ],
-    "endWaitMs": 10117,
+    "endWaitMs": 15879,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

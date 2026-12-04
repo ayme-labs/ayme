@@ -1,14 +1,14 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T17:07:04.011Z",
+  "createdAt": "2026-12-04T08:05:23.435Z",
   "payload": {
     "actions": [
       {
         "name": "tap",
-        "summary": "tap button \"e5 textbox \\\"New item\\\" .newItemInput\"",
+        "summary": "tap button \"e7 checkbox \\\"Urgent\\\" .newItemFields[1]\"",
         "target": {
           "role": "button",
-          "name": "e5 textbox \"New item\" .newItemInput"
+          "name": "e7 checkbox \"Urgent\" .newItemFields[1]"
         }
       }
     ],
@@ -17,32 +17,29 @@
       "version": "1"
     },
     "recordedFor": {
-      "testId": "tests/goals/structure.goal.ts::a%20text%20field%27s%20node%20offers%20fill%2C%20and%20a%20button%27s%20does%20not",
+      "testId": "tests/goals/detailRuns.goal.ts::a%20checked%20checkbox%20reads%20as%20checked%20in%20its%20node%27s%20What%20the%20model%20sees%2C%20as%20in%20the%20page%20state%20snapshot%20gives",
       "targetId": "chromium",
-      "instructionDigest": "4229078c37ed1162492a6ab1b984d605dc2f65c08507a80947ad56f614f0fc80",
-      "paramsDigest": "12ba32785a83164844157d90778eeba4de35a79672eb2ec36a8de65503718161",
+      "instructionDigest": "66fd7367e50ee6d9b5fcb4aa1ab3904079e30116871ad99322df38155a45f016",
+      "paramsDigest": "aa72e4e88063557135a10af7eadec304a73f933095a84e53ffb2a0e18f4470b7",
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Selected the node tagged .newItemInput (e5 textbox \"New item\") in the Structure lens. The tree item is now selected, and the Selected pane shows \"Structure node\", ref e5, members ListPage.newItemInput and ListPage.newItemFields[0], and Tools · 5.",
+    "summary": "Tapped the \"e7 checkbox \"Urgent\"\" node in the Page Structure tree. It is now selected, and the Selected panel shows \"Structure node\" for e7 checkbox \"Urgent\".",
     "startPath": "/",
     "endPath": "/",
     "endAnchors": [
       {
         "role": "heading",
-        "name": "e5 textbox \"New item\""
+        "name": "e7 checkbox \"Urgent\""
       },
       {
         "text": "Structure node"
       },
       {
-        "text": "ref e5"
+        "text": "ref e7"
       },
       {
-        "text": "ListPage.newItemInput"
-      },
-      {
-        "text": "ListPage.newItemFields[0]"
+        "text": "ListPage.newItemFields[1]"
       },
       {
         "role": "heading",
@@ -53,6 +50,9 @@
       },
       {
         "text": "(target: string, doubleClick?: boolean, button?: \"left\" | \"right\" | \"middle\", modifiers?: (\"Alt\" | \"Control\" | \"ControlOrMeta\" | \"Meta\" | \"Shift\")[])"
+      },
+      {
+        "text": "Click one element. The result's changes_before lists what changed on the page since you last received it, before this action; changes lists what the action changed, anything that changed while the page settled after it included."
       }
     ],
     "goneAnchors": [
@@ -61,7 +61,7 @@
         "name": "Page /"
       },
       {
-        "name": "127.0.0.1:52921 · 2 page object models"
+        "name": "127.0.0.1:49616 · 2 page object models"
       },
       {
         "role": "heading",
@@ -84,7 +84,7 @@
         "text": "(names?: string[])"
       }
     ],
-    "endWaitMs": 13011,
+    "endWaitMs": 12760,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

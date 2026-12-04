@@ -1,15 +1,15 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T19:53:05.134Z",
+  "createdAt": "2026-12-04T08:16:39.890Z",
   "payload": {
     "actions": [
       {
         "name": "tap",
-        "summary": "tap button \"Tools\" in \"Model\"",
+        "summary": "tap button \"Tools\" in \"Page\"",
         "target": {
           "role": "button",
           "name": "Tools",
-          "within": "Model"
+          "within": "Page"
         }
       },
       {
@@ -33,13 +33,13 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "The Tools lens is pressed and the generate_locator tool is open in the Selected region, showing its heading, \"Browser Tool\" label, arguments form and Run button. Nothing was run.",
+    "summary": "Opened Tools lens and selected generate_locator; the Selected region now shows its detail (heading \"generate_locator\", Browser Tool, arguments form with Run).",
     "startPath": "/",
     "endPath": "/",
     "endAnchors": [
       {
         "role": "button",
-        "name": "Model"
+        "name": "Page"
       },
       {
         "role": "button",
@@ -72,7 +72,11 @@
     "goneAnchors": [
       {
         "role": "button",
-        "name": "Model",
+        "name": "View: Page Objects. Switch to Page Structure."
+      },
+      {
+        "role": "button",
+        "name": "Page",
         "states": [
           "pressed"
         ]
@@ -82,17 +86,10 @@
         "name": "Tools"
       },
       {
-        "role": "button",
-        "name": "On this page · 1",
-        "states": [
-          "expanded"
-        ]
-      },
-      {
         "name": "/"
       },
       {
-        "text": "127.0.0.1:54455"
+        "text": "127.0.0.1:49616"
       },
       {
         "name": "ListPage"
@@ -104,7 +101,7 @@
         "name": "entries"
       }
     ],
-    "endWaitMs": 10114,
+    "endWaitMs": 14077,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

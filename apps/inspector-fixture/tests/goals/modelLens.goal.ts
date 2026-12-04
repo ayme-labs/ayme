@@ -10,9 +10,9 @@ import {
 // The goal-driven twin of ../modelLens.e2e.ts: the same tests, with each
 // action on the panel an agent goal.
 //
-// E2E: the Model lens on a fixture page whose Page Object has child Page
-// Objects, a collection, and a child that is not on the page, with the ayme
-// runtime.
+// E2E: the Model lens and the Page lens's Page Objects tree on a fixture
+// page whose Page Object has child Page Objects, a collection, and a child
+// that is not on the page, with the ayme runtime.
 
 const test = testIn("/models.html");
 
@@ -28,7 +28,7 @@ test("hovering a Page Object highlights it dashed on the page, and selecting it 
   );
 
   await agent.act(
-    'hover the row labelled "{item}", the {ordinal} row of the {collection} collection, under On this page in the Model lens',
+    'hover the row labelled "{item}", the {ordinal} row of the {collection} collection, in the Page lens\'s Page Objects tree',
     {
       params: { item: "[1]", ordinal: "second", collection: "items" },
     }
@@ -38,7 +38,7 @@ test("hovering a Page Object highlights it dashed on the page, and selecting it 
   await expect.poll(secondItem).toBe("none");
 
   await agent.act(
-    'select the row labelled "{item}", the {ordinal} row of the {collection} collection, under On this page in the Model lens',
+    'select the row labelled "{item}", the {ordinal} row of the {collection} collection, in the Page lens\'s Page Objects tree',
     {
       params: { item: "[1]", ordinal: "second", collection: "items" },
     }
@@ -58,7 +58,7 @@ test("clicking a member selects it: the page highlights it solid and the panel s
 }) => {
   const input = outline(page.locator("#todo-new"), browser);
   const { model: detail } = inspector.detail;
-  await agent.act("select {object} under On this page in the Model lens", {
+  await agent.act("select {object} in the Page lens's Page Objects tree", {
     params: { object: "TodoPage" },
   });
 

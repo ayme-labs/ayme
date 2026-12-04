@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T17:07:04.012Z",
+  "createdAt": "2026-12-04T08:19:20.507Z",
   "payload": {
     "actions": [
       {
@@ -19,12 +19,12 @@
     "recordedFor": {
       "testId": "tests/goals/structure.goal.ts::a%20text%20field%27s%20node%20offers%20fill%2C%20and%20a%20button%27s%20does%20not",
       "targetId": "chromium",
-      "instructionDigest": "4229078c37ed1162492a6ab1b984d605dc2f65c08507a80947ad56f614f0fc80",
+      "instructionDigest": "a0bce025c4e44eaf1a23079262afbc21433a60e753bcacd0489efc33caf02b91",
       "paramsDigest": "59d5a090c2a92b9347d496d9a68f85c51a2f164c5afd443cd684a29dc9b28157",
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Selected the node tagged .addItemButton (e8 button \"Add item\") in the Structure lens. The tree item is selected, and the Selected pane shows ref e8, member ListPage.addItemButton, and Tools · 3 (click, hover, mark_element).",
+    "summary": "Tapped the Page Structure node tagged .addItemButton (e8 button \"Add item\"). It is now selected, and the Selected panel shows \"Structure node\" for ref e8 with 3 tools (click, hover, mark_element).",
     "startPath": "/",
     "endPath": "/",
     "endAnchors": [
@@ -88,7 +88,7 @@
         "text": "Type text into one editable element. Replaces its value, unless typing slowly, which types one character at a time. The result's changes_before lists what changed on the page since you last received it, before this action; changes lists what the action changed, anything that changed while the page …"
       }
     ],
-    "endWaitMs": 13179,
+    "endWaitMs": 14968,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

@@ -17,12 +17,15 @@ test("a structure node's Browser tool runs on that node, and Runs shows the run 
   inspector,
   listPage,
 }) => {
-  await agent.act("show the {lens} lens", {
-    params: { lens: "Structure" },
+  await agent.act("show the Page lens's {view} view", {
+    params: { view: "Page Structure" },
   });
-  await agent.act("select the node tagged {tag} in the Structure lens", {
-    params: { tag: ".newItemInput" },
-  });
+  await agent.act(
+    "select the node tagged {tag} in the Page lens's Page Structure view",
+    {
+      params: { tag: ".newItemInput" },
+    }
+  );
 
   await agent.act(
     "run {tool} from the selected Structure node's card with the text {text}",
@@ -46,12 +49,15 @@ test("a checked checkbox reads as checked in its node's What the model sees, as 
   inspector,
   listPage,
 }) => {
-  await agent.act("show the {lens} lens", {
-    params: { lens: "Structure" },
+  await agent.act("show the Page lens's {view} view", {
+    params: { view: "Page Structure" },
   });
-  await agent.act("select the {role} {name} node in the Structure lens", {
-    params: { role: "checkbox", name: "Urgent" },
-  });
+  await agent.act(
+    "select the {role} {name} node in the Page lens's Page Structure view",
+    {
+      params: { role: "checkbox", name: "Urgent" },
+    }
+  );
   const { modelSees } = inspector.detail.node;
   await agent.act("open What the model sees");
 

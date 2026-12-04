@@ -1,15 +1,14 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T19:45:29.666Z",
+  "createdAt": "2026-12-04T08:09:39.773Z",
   "payload": {
     "actions": [
       {
         "name": "tap",
-        "summary": "tap treeitem \"TodoPage.items[1]\" in \"On this page · 3\"",
+        "summary": "tap treeitem \"TodoPage\"",
         "target": {
           "role": "treeitem",
-          "name": "TodoPage.items[1]",
-          "within": "On this page · 3"
+          "name": "TodoPage"
         }
       }
     ],
@@ -18,14 +17,14 @@
       "version": "1"
     },
     "recordedFor": {
-      "testId": "tests/goals/modelLens.goal.ts::hovering%20a%20Page%20Object%20highlights%20it%20dashed%20on%20the%20page%2C%20and%20selecting%20it%20highlights%20it%20solid",
+      "testId": "tests/goals/modelLens.goal.ts::clicking%20a%20member%20selects%20it%3A%20the%20page%20highlights%20it%20solid%20and%20the%20panel%20shows%20it",
       "targetId": "chromium",
-      "instructionDigest": "cd6364bb4f39e3716a9b38a39f30aea71c6065e6c3185aa6b87156f38f5a21e0",
-      "paramsDigest": "9bc7e674ad7ccf93968f180dc991c2ff5057c91724231eaade13524ed0e103cb",
+      "instructionDigest": "d291adf33c9b39ac6c256bbadb3b57c692786b6457cf4021d0d065f5b840da2c",
+      "paramsDigest": "00b1677a92ffb4529aa45d5f8bf3e1b26cc8f20681e285478d3c026d94a64df1",
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "The \"[1]\" row (TodoPage.items[1], #n57) under On this page in the Model lens is selected, and the Selected pane shows \"TodoPage.items[1]: TodoItem\" with an archive action and an archiveButton child.",
+    "summary": "Tapped TodoPage in the Page Objects tree. It is now selected, and the Selected region shows \"TodoPage: TodoPage\" with its addItem action and 4 children.",
     "startPath": "/models.html",
     "endPath": "/models.html",
     "endAnchors": [
@@ -34,31 +33,28 @@
         "name": "Actions · 1"
       },
       {
-        "name": "archive"
+        "name": "addItem"
+      },
+      {
+        "text": "(text: string)"
       },
       {
         "role": "heading",
-        "name": "Children · 1"
+        "name": "Children · 4"
+      },
+      {
+        "role": "image",
+        "name": "Page object"
+      },
+      {
+        "name": "ArchiveDialog"
       },
       {
         "role": "image",
         "name": "Locator"
       },
       {
-        "name": "archiveButton"
-      },
-      {
-        "text": "1 match"
-      },
-      {
-        "role": "button",
-        "name": "This object",
-        "states": [
-          "pressed"
-        ]
-      },
-      {
-        "text": "No runs for this selection yet. Switch to All to see every run."
+        "name": "newItemInput"
       }
     ],
     "goneAnchors": [
@@ -67,7 +63,7 @@
         "name": "Page /"
       },
       {
-        "name": "127.0.0.1:54455 · 3 page object models"
+        "name": "127.0.0.1:49616 · 3 page object models"
       },
       {
         "role": "heading",
@@ -90,7 +86,7 @@
         "text": "Return the current live structural page state together with compact POM capability definitions known to ayme. `structure` is the current page snapshot. Each definition starts with its class name and an optional // description, then lists the POM's declared children and its actions. A bare member is…"
       }
     ],
-    "endWaitMs": 10110,
+    "endWaitMs": 14464,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

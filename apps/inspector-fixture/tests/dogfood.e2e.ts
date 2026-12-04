@@ -127,14 +127,14 @@ describe(
     }) => {
       const snapshot = () => appView.structure();
 
-      await inspector.navigator.showLens("Structure");
+      await inspector.navigator.showPageView("Page Structure");
       await expect(await inspector.structure.tree.front()).toBeVisible();
       let structure = await snapshot();
-      expect(structure).toContain('button "Structure"');
+      expect(structure).toContain('button "Page"');
       expect(structure).not.toContain('tree "Page structure"');
 
       // Search results carry refs too. Were they in the page state, every look
-      // (one every two seconds while the Structure lens shows) would find the
+      // (one every two seconds while Page Structure shows) would find the
       // previous results and the list would grow until its limit.
       await inspector.navigator.search("Groceries");
       const results = inspector.navigator.searchResults;

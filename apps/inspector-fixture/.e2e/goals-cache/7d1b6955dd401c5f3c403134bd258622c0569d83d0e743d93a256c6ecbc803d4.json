@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T19:46:51.356Z",
+  "createdAt": "2026-12-04T08:10:30.123Z",
   "payload": {
     "actions": [
       {
@@ -35,7 +35,7 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Ran ListPage.addItem with text \"Milk\" from the Inspector. Last result: \"Succeeded · 1.5 s · 2 interactions\" (fill newItemInput, click addItemButton). The page now lists \"Milk\" under Items, Runs shows 1, and a ListItem.mark tool appeared (Page Object Tools · 5).",
+    "summary": "ListPage.addItem ran with text \"Milk\". The panel shows \"Succeeded · 1.5 s · 2 interactions\". The Runs timeline lists the run with arguments {\"text\":\"Milk\"}. The page's Items list now contains \"Milk\".",
     "startPath": "/late.html",
     "endPath": "/late.html",
     "endAnchors": [
@@ -46,9 +46,6 @@
       {
         "role": "listitem",
         "name": "Milk"
-      },
-      {
-        "text": "10 refs"
       },
       {
         "role": "heading",
@@ -68,12 +65,16 @@
       {
         "role": "button",
         "name": "Show in runs"
+      },
+      {
+        "role": "button",
+        "name": "Runs · 1",
+        "states": [
+          "expanded"
+        ]
       }
     ],
     "goneAnchors": [
-      {
-        "text": "9 refs"
-      },
       {
         "role": "heading",
         "name": "Page Object Tools · 4"
@@ -97,7 +98,7 @@
         "name": "Page Object Tools · 4"
       }
     ],
-    "endWaitMs": 15416,
+    "endWaitMs": 10110,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

@@ -1,15 +1,14 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T16:59:15.779Z",
+  "createdAt": "2026-12-04T08:09:27.486Z",
   "payload": {
     "actions": [
       {
         "name": "hover",
-        "summary": "hover over treeitem \"TodoPage.items[1]\" in \"On this page · 3\"",
+        "summary": "hover over treeitem \"TodoPage.items[1]\"",
         "target": {
           "role": "treeitem",
-          "name": "TodoPage.items[1]",
-          "within": "On this page · 3"
+          "name": "TodoPage.items[1]"
         }
       }
     ],
@@ -20,12 +19,12 @@
     "recordedFor": {
       "testId": "tests/goals/modelLens.goal.ts::hovering%20a%20Page%20Object%20highlights%20it%20dashed%20on%20the%20page%2C%20and%20selecting%20it%20highlights%20it%20solid",
       "targetId": "chromium",
-      "instructionDigest": "edbfcda32ac00263822bb158bc31c018844832cc746664a1e9eb967ffa084094",
+      "instructionDigest": "ad54ac3f9b97f82c477ae575d201db7d260ee9dd7eec246fa26563c1096e2312",
       "paramsDigest": "9bc7e674ad7ccf93968f180dc991c2ff5057c91724231eaade13524ed0e103cb",
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Hovered the \"[1]\" row (TodoPage.items[1], #n57) under On this page in the Model lens. A highlight box and the label \"locator('ayme-ref=e10')\" appeared.",
+    "summary": "Hovered the \"[1]\" treeitem (TodoPage.items[1], n50) in the Page lens tree; a highlight box and locator tooltip \"locator('ayme-ref=e10')\" appeared.",
     "startPath": "/models.html",
     "endPath": "/models.html",
     "endAnchors": [
@@ -33,7 +32,7 @@
         "text": "locator('ayme-ref=e10')"
       }
     ],
-    "endWaitMs": 12817,
+    "endWaitMs": 14611,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",
