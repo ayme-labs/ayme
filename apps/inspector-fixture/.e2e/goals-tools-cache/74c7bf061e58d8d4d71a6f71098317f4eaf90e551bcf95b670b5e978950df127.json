@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T17:13:43.749Z",
+  "createdAt": "2026-12-04T10:57:49.065Z",
   "payload": {
     "actions": [
       {
@@ -8,7 +8,7 @@
         "summary": "tool Navigator_search",
         "tool": "Navigator_search",
         "input": "{\"query\":\"Groceries\"}",
-        "source": "75cfcb0a71b43278"
+        "source": "54135bfe71dd1b2e"
       }
     ],
     "executor": {
@@ -23,18 +23,15 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Searched the navigator for \"Groceries\" (Structure lens). Search results show one entry: \"Ref e3 heading \"Groceries\" no member\".",
+    "summary": "The navigator search box contains \"Groceries\". The results list shows one result: Ref e3 heading \"Groceries\". The replay had already run Navigator_search, so I did not repeat it.",
     "startPath": "/dogfood.html",
     "endPath": "/dogfood.html",
     "endAnchors": [
       {
         "role": "searchbox",
-        "name": "Search page objects, actions, members and refs",
+        "name": "Search objects, actions, refs",
         "placeholder": "Search objects, actions, refs",
         "value": "Groceries"
-      },
-      {
-        "text": "96 refs"
       },
       {
         "text": "Ref"
@@ -43,7 +40,7 @@
         "name": "e3 heading \"Groceries\""
       },
       {
-        "text": "no member"
+        "text": "no child"
       },
       {
         "role": "list",
@@ -51,21 +48,18 @@
       },
       {
         "role": "listitem",
-        "name": "Ref e3 heading \"Groceries\" no member"
+        "name": "Ref e3 heading \"Groceries\" no child"
       },
       {
         "role": "button",
-        "name": "Ref e3 heading \"Groceries\" no member"
+        "name": "Ref e3 heading \"Groceries\" no child"
       }
     ],
     "goneAnchors": [
       {
         "role": "searchbox",
-        "name": "Search page objects, actions, members and refs",
+        "name": "Search objects, actions, refs",
         "placeholder": "Search objects, actions, refs"
-      },
-      {
-        "text": "85 refs"
       },
       {
         "text": "e1"
@@ -84,9 +78,13 @@
       },
       {
         "text": "heading"
+      },
+      {
+        "name": "Groceries",
+        "text": "\"Groceries\""
       }
     ],
-    "endWaitMs": 12618,
+    "endWaitMs": 10116,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",
