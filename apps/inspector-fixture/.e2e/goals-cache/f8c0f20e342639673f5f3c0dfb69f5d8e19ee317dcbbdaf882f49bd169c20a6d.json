@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-04T11:30:18.804Z",
+  "createdAt": "2026-12-04T12:02:59.170Z",
   "payload": {
     "actions": [
       {
@@ -24,7 +24,7 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Tapped the View toggle in the Navigator. The Page lens now shows the \"Page objects\" tree, and the toggle reads \"View: Page Objects\".",
+    "summary": "Page lens shows the \"Page objects\" tree; the toggle reads \"View: Page Objects. Switch to Page Structure.\"",
     "startPath": "/",
     "endPath": "/",
     "endAnchors": [
@@ -41,7 +41,7 @@
         "name": "/"
       },
       {
-        "text": "127.0.0.1:52100"
+        "text": "127.0.0.1:55813"
       },
       {
         "text": "page"
@@ -87,7 +87,7 @@
         "text": "e4"
       }
     ],
-    "endWaitMs": 12696,
+    "endWaitMs": 10115,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

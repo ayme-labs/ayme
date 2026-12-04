@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-04T11:29:09.847Z",
+  "createdAt": "2026-12-04T11:59:11.657Z",
   "payload": {
     "actions": [
       {
@@ -23,7 +23,7 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "I ran Navigator_showPageTree with \"Page Objects\". The Page lens now shows the \"Page objects\" tree, and the view button reads \"View: Page Objects. Switch to Page Structure.\"",
+    "summary": "Page lens shows the \"Page objects\" tree; the view button reads \"View: Page Objects. Switch to Page Structure.\"",
     "startPath": "/",
     "endPath": "/",
     "endAnchors": [
@@ -40,7 +40,7 @@
         "name": "/"
       },
       {
-        "text": "127.0.0.1:51860"
+        "text": "127.0.0.1:55344"
       },
       {
         "text": "page"
@@ -86,7 +86,7 @@
         "text": "e4"
       }
     ],
-    "endWaitMs": 13541,
+    "endWaitMs": 10115,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",
