@@ -67,6 +67,7 @@ test("the app's DOM gains no attribute while an element is highlighted", async (
   const { navigator } = inspector;
   const before = await attributes();
 
+  await navigator.showStructure();
   await navigator.search("Add item");
   await navigator.result('button "Add item"').click();
   await navigator.search("New item");
@@ -100,7 +101,7 @@ test("the Structure view follows typing and text changes on the page", async ({
   listPage,
 }) => {
   const structure = () => inspector.structure.tree.textContent();
-  await inspector.navigator.showLens("Structure");
+  await inspector.navigator.showStructure();
 
   await listPage.newItemInput.fill("Oat milk");
   await expect.poll(structure).toContain("Oat milk");
@@ -129,7 +130,7 @@ test.describe("connected to an agent", () => {
       toast.textContent = "Saved";
       document.body.append(toast);
     });
-    await inspector.navigator.showLens("Structure");
+    await inspector.navigator.showStructure();
     await expect
       .poll(() => inspector.structure.tree.textContent())
       .toContain("Saved");

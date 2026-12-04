@@ -116,7 +116,7 @@ test("the panel's renderings of the page stay out of the page state", async ({
   const app = new AppView(page);
   const snapshot = () => app.structure();
 
-  await inspector.navigator.showLens("Structure");
+  await inspector.navigator.showStructure();
   await expect(inspector.structure.tree).toBeVisible();
   let structure = await snapshot();
   expect(structure).toContain('button "Structure"');
