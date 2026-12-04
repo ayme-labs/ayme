@@ -9,14 +9,6 @@ import { expect, openFixture, test } from "./fixtures";
 // the two. The expected values come from the page's runtime, never from the
 // panel.
 
-/** The Page Object Models snapshot describes, by class, in order. */
-async function modelsSnapshotDescribes(page: Page) {
-  const { pomDefinitions } = (await new AppView(page).run("snapshot")) as {
-    pomDefinitions: string;
-  };
-  return [...pomDefinitions.matchAll(/^(\S+)/gm)].map((match) => match[1]!);
-}
-
 /** The top-level Page Objects `page_objects` lists, by class. */
 async function topLevelPageObjects(page: Page) {
   const listed = (await new AppView(page).run("page_objects")) as string;
@@ -41,12 +33,20 @@ test("the panel opens on the Page lens, with the page's Page Objects under the p
       (path) => !topLevel.some((top) => path.startsWith(`${top}.`))
     )
   ).toEqual(topLevel);
+  await expect(navigator.page.object("Page /")).toHaveAttribute(
+    "aria-level",
+    "1"
+  );
+  await expect(navigator.page.object("ListPage")).toHaveAttribute(
+    "aria-level",
+    "2"
+  );
 
   await navigator.showLens("Model");
-  await expect
-    .poll(() => navigator.model.modelNames())
-    .toEqual(await modelsSnapshotDescribes(page));
+  // What the list holds is modelLens.spec.ts's to check.
+  await expect(navigator.model.modelList).toBeVisible();
   await expect(navigator.page.objectTree).toHaveCount(0);
+  await expect(inspector.structure.tree).toHaveCount(0);
 });
 
 test("with WebMCP on, the switch beside search flips the Page lens to Page Structure and back, and a reload keeps the choice", async ({
@@ -129,11 +129,26 @@ test.describe("on a page whose Page Objects have roots", () => {
     );
     // The fixture's Custom Tool marks any element; the row, a generic, takes
     // no other single-element tool.
+    await expect(detail.node.root).toHaveCount(0);
     await expect(detail.node.tool("mark_element")).toHaveCount(0);
 
     await detail.model.showElement();
-    await expect(detail.node.tool("mark_element")).toHaveCount(1);
-    await expect(detail.node.modelSees.toggle).toBeVisible();
+    await expect(detail.model.elementToggle).toHaveAttribute(
+      "aria-expanded",
+      "true"
+    );
+    // Inside the fold, in the node's own view.
+    const node = detail.model.root
+      .getByRole("region", { name: "Element", exact: true })
+      .getByRole("article", { name: "Structure node" });
+    await expect(
+      node
+        .getByRole("region", { name: "Tools" })
+        .getByRole("group", { name: "mark_element", exact: true })
+    ).toHaveCount(1);
+    await expect(
+      node.getByRole("button", { name: /^What the model sees/ })
+    ).toBeVisible();
   });
 });
 

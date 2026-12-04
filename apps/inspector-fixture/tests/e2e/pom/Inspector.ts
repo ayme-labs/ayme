@@ -260,6 +260,16 @@ export class PageObjects extends Part {
     return this.on((root) => root.getByRole("tree", "Page objects"));
   }
 
+  /** The level of an object's row in the tree, by its whole path: "Page /" is 1. */
+  async level(path: string): Promise<number> {
+    const row = this.on((root) =>
+      root
+        .getByRole("tree", "Page objects")
+        .getByRole("treeitem", { name: new RegExp(`^${escape(path)}$`) })
+    );
+    return Number(await row.getAttribute("aria-level"));
+  }
+
   /** The paths of the rows the tree shows, in order: "Page /" first. */
   async paths(): Promise<string[]> {
     const rows = this.on((root) =>
@@ -443,11 +453,14 @@ export class Navigator extends Part {
     );
   }
 
-  /** Whether the navigator says a search found nothing, as the DOM has it. */
-  async saysNothingMatches(): Promise<boolean> {
-    // The message is a paragraph with no role or name.
-    return (await panelTexts(this.tab, 'nav[aria-label="Navigator"] p')).some(
-      (text) => text.trim() === "Nothing matches."
+  /** What the navigator says when a search finds nothing. */
+  get nothingMatches(): On {
+    // A paragraph with no name; e2e's role type leaves out `paragraph`,
+    // which its engine matches as Playwright does.
+    return this.on((root) =>
+      root
+        .getByRole("paragraph" as never)
+        .filter({ hasText: /^Nothing matches\.$/ })
     );
   }
 
@@ -938,6 +951,11 @@ export class RunCard extends Part {
     ),
 })
 export class NodeView extends Part {
+  /** The node's own view, an article named "Structure node". */
+  get article(): On {
+    return this.on((root) => root.getByRole("article", "Structure node"));
+  }
+
   @ayme.child
   get modelSees(): WhatTheModelSees {
     return new WhatTheModelSees(this.tab, this.root);
@@ -1020,11 +1038,19 @@ export class ToolPage extends Part {
 }
 
 /** The detail of the page, a Page Object or a Page Object Model. */
+// Present with its children or with its root element's fold: a Page Object
+// without children, selected by its root's ref, has the fold only.
 @ayme({
-  present: (self: Part) =>
-    Part.shows(self, (view) => view.getByRole("region", "Children")),
+  present: async (self: Part) =>
+    (await ModelDetailView.showsChildren(self)) ||
+    Part.shows(self, (view) => view.getByRole("region", "Element")),
 })
 export class ModelDetailView extends Part {
+  /** Whether the detail lists children, for the member actions. */
+  static showsChildren(self: Part): Promise<boolean> {
+    return Part.shows(self, (view) => view.getByRole("region", "Children"));
+  }
+
   get title(): On {
     return this.on((root) => root.getByRole("heading", { level: 3 }));
   }
@@ -1039,6 +1065,10 @@ export class ModelDetailView extends Part {
   }
 
   /** The element folded under a Page Object selected by its root's ref. */
+  get element(): On {
+    return this.on((root) => root.getByRole("region", "Element"));
+  }
+
   get elementToggle(): On {
     return this.on((root) =>
       root
@@ -1076,7 +1106,10 @@ export class ModelDetailView extends Part {
     );
   }
 
-  @ayme.action({ description: "Selects one of the members, by its name." })
+  @ayme.action({
+    description: "Selects one of the members, by its name.",
+    available: (self: ModelDetailView) => ModelDetailView.showsChildren(self),
+  })
   async selectMember(name: string) {
     await this.member(name).click();
   }
@@ -1084,6 +1117,7 @@ export class ModelDetailView extends Part {
   @ayme.action({
     description:
       "Hovers one of the members, by its name, which highlights it on the page.",
+    available: (self: ModelDetailView) => ModelDetailView.showsChildren(self),
   })
   async hoverMember(name: string) {
     await this.member(name).hover();

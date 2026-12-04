@@ -10,14 +10,6 @@ import { testIn, confirmGoalRecordings, reloadFixture } from "./e2e/fixtures";
 // the two. The expected values come from the page's runtime, never from the
 // panel.
 
-/** The Page Object Models snapshot describes, by class, in order. */
-async function modelsSnapshotDescribes(appView: AppView) {
-  const { pomDefinitions } = (await appView.run("snapshot")) as {
-    pomDefinitions: string;
-  };
-  return [...pomDefinitions.matchAll(/^(\S+)/gm)].map((match) => match[1]!);
-}
-
 /** The top-level Page Objects `page_objects` lists, by class. */
 async function topLevelPageObjects(appView: AppView) {
   const listed = (await appView.run("page_objects")) as string;
@@ -48,12 +40,14 @@ test("the panel opens on the Page lens, with the page's Page Objects under the p
       (path) => !topLevel.some((top) => path.startsWith(`${top}.`))
     )
   ).toEqual(topLevel);
+  expect(await navigator.objects.level("Page /")).toBe(1);
+  expect(await navigator.objects.level("ListPage")).toBe(2);
 
   await navigator.showLens("Model");
-  await expect
-    .poll(() => navigator.model.modelNames())
-    .toEqual(await modelsSnapshotDescribes(appView));
+  // What the list holds is modelLens.e2e.ts's to check.
+  await expect(await navigator.model.modelList.front()).toBeVisible();
   await expect(await navigator.objects.tree.front()).toHaveCount(0);
+  await expect(await navigator.structure.tree.front()).toHaveCount(0);
 
   await confirmGoalRecordings(browser);
 });
@@ -102,14 +96,14 @@ test("search finds a ref only while the Page lens shows Page Structure", async (
   const refResult = navigator.result(`Ref ${ref} button "Add item"`);
 
   await navigator.search("Add item");
-  await expect.poll(() => navigator.saysNothingMatches()).toBe(true);
+  await expect(await navigator.nothingMatches.front()).toBeVisible();
   await expect(await refResult.front()).toHaveCount(0);
 
   await navigator.showPageTree("Page Structure");
   await expect(await refResult.front()).toHaveCount(1);
 
   await navigator.showPageTree("Page Objects");
-  await expect.poll(() => navigator.saysNothingMatches()).toBe(true);
+  await expect(await navigator.nothingMatches.front()).toBeVisible();
   await expect(await refResult.front()).toHaveCount(0);
 
   await confirmGoalRecordings(browser);
@@ -139,15 +133,36 @@ describe("on a page whose Page Objects have roots", () => {
       );
       // The fixture's Custom Tool marks any element; the row, a generic, takes
       // no other single-element tool.
+      await expect(await detail.node.article.front()).toHaveCount(0);
       await expect(await detail.node.tool("mark_element").front()).toHaveCount(
         0
       );
 
       await detail.model.showElement();
-      await expect(await detail.node.tool("mark_element").front()).toHaveCount(
-        1
+      await expect(await detail.model.elementToggle.front()).toHaveAttribute(
+        "aria-expanded",
+        "true"
       );
-      await expect(await detail.node.modelSees.toggle.front()).toBeVisible();
+      // Inside the fold, in the node's own view.
+      const node = detail.model.element.within((fold) =>
+        fold.getByRole("article", "Structure node")
+      );
+      await expect(
+        await node
+          .within((article) =>
+            article
+              .getByRole("region", "Tools")
+              .getByRole("group", "mark_element")
+          )
+          .front()
+      ).toHaveCount(1);
+      await expect(
+        await node
+          .within((article) =>
+            article.getByRole("button", { name: /^What the model sees/ })
+          )
+          .front()
+      ).toBeVisible();
 
       await confirmGoalRecordings(browser);
     }

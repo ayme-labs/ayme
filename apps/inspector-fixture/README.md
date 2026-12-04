@@ -73,9 +73,12 @@ from the screen the goal starts on. Each goal's recording is committed, in
 lacks, so it needs the login only when a step reaches the model, as a step
 that changes no control does on every run, since e2e saves nothing for it.
 The committed recordings are of the Inspector as it is, so a run of the
-suite as committed replays every goal without the model. `pnpm lint` also
-runs the mirror check (alone: `pnpm check:goal-mirror`), and `pnpm test`
-runs its own tests.
+suite as committed replays every goal without the model, on each goal arm's
+own port (47311 for `test:goals`, 47312 for `test:goals:tools`). On another
+port, set with `AYME_E2E_APP_PORT`, the step whose end screen shows the port
+records again; two runs of one goal arm at once collide on its port.
+`pnpm lint` also runs the mirror check (alone: `pnpm check:goal-mirror`), and
+`pnpm test` runs its own tests.
 
 The same goal files are the Page Object study's third arm, with the e2e
 suite's Page Objects as tools: `pnpm test:goals:tools`, with its model-free
