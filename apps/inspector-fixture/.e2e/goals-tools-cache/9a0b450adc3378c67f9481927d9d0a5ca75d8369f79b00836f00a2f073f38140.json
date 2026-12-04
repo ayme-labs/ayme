@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T17:17:01.541Z",
+  "createdAt": "2026-12-03T20:38:06.908Z",
   "payload": {
     "actions": [
       {
@@ -8,7 +8,7 @@
         "summary": "tool Inspector_tool",
         "tool": "Inspector_tool",
         "input": "{\"name\":\"fill\"}",
-        "source": "75cfcb0a71b43278"
+        "source": "fb8c50062df6a0fa"
       }
     ],
     "executor": {
@@ -23,7 +23,7 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Opened the \"fill\" browser tool in the Tools lens. The Selected pane shows its page with a \"target\" element chooser, a \"text\" textbox and a Run button; no runs yet.",
+    "summary": "The fill tool is open in the Tools lens: Tools is pressed and the Selected region shows the \"fill\" Browser Tool page, with a target ref chooser, a text field and a Run button. No further action was needed after the replayed ones.",
     "startPath": "/",
     "endPath": "/",
     "endAnchors": [
@@ -40,7 +40,7 @@
       },
       {
         "role": "heading",
-        "name": "Page object tools · 3"
+        "name": "Page Object Tools · 4"
       },
       {
         "text": "ListPage"
@@ -52,10 +52,11 @@
         "text": ".countItems"
       },
       {
-        "name": "Destructive"
+        "text": ".clear"
       },
       {
-        "text": ".clear"
+        "role": "heading",
+        "name": "Custom Tools · 1"
       }
     ],
     "goneAnchors": [
@@ -81,7 +82,7 @@
         "name": "/"
       },
       {
-        "text": "127.0.0.1:55026"
+        "text": "127.0.0.1:58517"
       },
       {
         "name": "ListPage"
@@ -93,7 +94,7 @@
         "name": "entries"
       }
     ],
-    "endWaitMs": 12945,
+    "endWaitMs": 10118,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

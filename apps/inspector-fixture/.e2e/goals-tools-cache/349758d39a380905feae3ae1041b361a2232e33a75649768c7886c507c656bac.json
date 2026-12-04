@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T17:16:44.276Z",
+  "createdAt": "2026-12-04T09:08:39.865Z",
   "payload": {
     "actions": [
       {
@@ -8,7 +8,7 @@
         "summary": "tool RunCard_run",
         "tool": "RunCard_run",
         "input": "{\"args\":{\"text\":\"Milk\"}}",
-        "source": "75cfcb0a71b43278"
+        "source": "a3f093b62f908724"
       }
     ],
     "executor": {
@@ -23,7 +23,7 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Ran ListPage.addItem with text \"Milk\" from the Inspector. It shows \"Succeeded · 318 ms · 2 interactions\", \"Milk\" is now in the Items list, and Runs shows 2.",
+    "summary": "Ran ListPage.addItem with text \"Milk\" from the Inspector. Last result shows \"Succeeded\", the Runs timeline has the new run, and \"Milk\" now appears in the Items list after \"Eggs\".",
     "startPath": "/session.html",
     "endPath": "/session.html",
     "endAnchors": [
@@ -34,9 +34,6 @@
       {
         "role": "listitem",
         "name": "Milk"
-      },
-      {
-        "text": "11 refs"
       },
       {
         "role": "textbox",
@@ -62,12 +59,13 @@
         "role": "figure",
         "name": "Arguments",
         "text": "{\"text\":\"Milk\"}"
+      },
+      {
+        "name": "Milk",
+        "text": "\"Milk\""
       }
     ],
     "goneAnchors": [
-      {
-        "text": "10 refs"
-      },
       {
         "role": "textbox",
         "name": "text"
@@ -80,7 +78,7 @@
         ]
       }
     ],
-    "endWaitMs": 13495,
+    "endWaitMs": 10122,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

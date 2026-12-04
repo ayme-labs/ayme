@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T17:25:35.572Z",
+  "createdAt": "2026-12-03T20:31:57.189Z",
   "payload": {
     "actions": [
       {
@@ -8,7 +8,7 @@
         "summary": "tool ToolsLens_select",
         "tool": "ToolsLens_select",
         "input": "{\"name\":\"ListPage.addItem\"}",
-        "source": "75cfcb0a71b43278"
+        "source": "fb8c50062df6a0fa"
       }
     ],
     "executor": {
@@ -23,19 +23,16 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Selected ListPage.addItem in the Tools lens; its page is open (heading \"ListPage.addItem\", Page object tool, text field, Run), with \"What the model sees\" expanded showing the ListPage definition and input schema.",
+    "summary": "ListPage.addItem is selected in the Tools lens: its page is open (heading \"ListPage.addItem\", Page Object Tool, text textbox, Run), with \"What the model sees\" expanded showing definitions and the input schema; no runs yet.",
     "startPath": "/",
     "endPath": "/",
     "endAnchors": [
       {
-        "role": "heading",
-        "name": "ListPage.addItem"
-      },
-      {
+        "role": "button",
         "name": "ListPage"
       },
       {
-        "text": "Page object tool"
+        "text": "Page Object Tool"
       },
       {
         "text": "text"
@@ -52,6 +49,9 @@
       },
       {
         "text": "newItemInput"
+      },
+      {
+        "text": "addItemButton"
       }
     ],
     "goneAnchors": [
@@ -60,7 +60,7 @@
         "name": "mark_element"
       },
       {
-        "text": "Custom tool"
+        "text": "Custom Tool"
       },
       {
         "text": "Mark one element on the page."
@@ -82,7 +82,7 @@
         "text": "mark_element"
       }
     ],
-    "endWaitMs": 12278,
+    "endWaitMs": 10126,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

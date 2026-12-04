@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T17:01:55.241Z",
+  "createdAt": "2026-12-04T08:14:36.265Z",
   "payload": {
     "actions": [
       {
@@ -44,7 +44,7 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Ran the goal tool with goal \"Empty the list\" and maxSteps 3. It shows \"Succeeded · 331 ms · 1 interaction\", with one child run ListPage.clear (click ListPage.clearButton); the \"Items\" list with \"Milk\" is gone from the page. Runs panel shows \"Runs · 1\".",
+    "summary": "The goal tool ran with goal \"Empty the list\" and maxSteps 3 (the replay had already entered both values and pressed Run). Last result: \"Succeeded · 339 ms · 1 interaction\". The Runs timeline shows a child run, ListPage.clear, that clicked ListPage.clearButton. The Milk item is gone from the page li…",
     "startPath": "/",
     "endPath": "/",
     "endAnchors": [
@@ -53,11 +53,8 @@
         "name": "Last result"
       },
       {
-        "text": "9 refs"
-      },
-      {
         "role": "heading",
-        "name": "Page object tools · 3"
+        "name": "Page Object Tools · 4"
       },
       {
         "role": "textbox",
@@ -83,6 +80,10 @@
       {
         "role": "image",
         "name": "Succeeded"
+      },
+      {
+        "role": "image",
+        "name": "Run by you from the Inspector"
       }
     ],
     "goneAnchors": [
@@ -91,11 +92,8 @@
         "name": "Milk"
       },
       {
-        "text": "10 refs"
-      },
-      {
         "role": "heading",
-        "name": "Page object tools · 4"
+        "name": "Page Object Tools · 5"
       },
       {
         "text": "ListItem"
@@ -117,9 +115,12 @@
         "states": [
           "expanded"
         ]
+      },
+      {
+        "text": "No runs for this selection yet. Switch to All to see every run."
       }
     ],
-    "endWaitMs": 15073,
+    "endWaitMs": 10115,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

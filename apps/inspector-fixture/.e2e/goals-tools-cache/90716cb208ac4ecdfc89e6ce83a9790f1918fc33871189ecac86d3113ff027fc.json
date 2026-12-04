@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T17:26:11.785Z",
+  "createdAt": "2026-12-03T20:33:00.090Z",
   "payload": {
     "actions": [
       {
@@ -8,7 +8,7 @@
         "summary": "tool Inspector_tool",
         "tool": "Inspector_tool",
         "input": "{\"name\":\"ListPage.clear\"}",
-        "source": "75cfcb0a71b43278"
+        "source": "fb8c50062df6a0fa"
       }
     ],
     "executor": {
@@ -23,7 +23,7 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Opened ListPage.clear in the Tools lens. Its page shows \"Destructive\", \"Remove every item from the list.\", an unavailable note \"Nothing to clear\" with a Run button, and Runs scoped to \"This tool\" with one earlier failed run.",
+    "summary": "The Tools lens is active and ListPage.clear's tool page is open in the Selected region. It shows \"Destructive\", a \"Why it is unavailable: Nothing to clear\" note and a Run button. Runs already lists one failed ListPage.clear run by the app.",
     "startPath": "/",
     "endPath": "/",
     "endAnchors": [
@@ -40,7 +40,7 @@
       },
       {
         "role": "heading",
-        "name": "Page object tools · 3"
+        "name": "Page Object Tools · 4"
       },
       {
         "text": ".addItem"
@@ -49,14 +49,15 @@
         "text": ".countItems"
       },
       {
-        "name": "Destructive"
-      },
-      {
         "role": "heading",
-        "name": "Custom tools · 1"
+        "name": "Custom Tools · 1"
       },
       {
         "name": "mark_element"
+      },
+      {
+        "role": "heading",
+        "name": "Browser Tools · 16"
       }
     ],
     "goneAnchors": [
@@ -82,7 +83,7 @@
         "name": "/"
       },
       {
-        "text": "127.0.0.1:55026"
+        "text": "127.0.0.1:58237"
       },
       {
         "text": "page"
@@ -94,7 +95,7 @@
         "text": "ListItem[0]"
       }
     ],
-    "endWaitMs": 12772,
+    "endWaitMs": 10116,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

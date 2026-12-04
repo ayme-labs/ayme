@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T17:17:11.847Z",
+  "createdAt": "2026-12-04T09:09:10.653Z",
   "payload": {
     "actions": [
       {
@@ -8,7 +8,7 @@
         "summary": "tool RunsView_showAll",
         "tool": "RunsView_showAll",
         "input": "{}",
-        "source": "75cfcb0a71b43278"
+        "source": "a3f093b62f908724"
       }
     ],
     "executor": {
@@ -23,13 +23,10 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Switched the Runs scope to \"All\": the All button is now pressed and \"This page\" is not. The Runs timeline still lists the earlier \"snapshot\" run.",
+    "summary": "Runs scope \"All\" is pressed; timeline lists the snapshot run (Runs · 1).",
     "startPath": "/",
     "endPath": "/",
     "endAnchors": [
-      {
-        "text": "10 refs"
-      },
       {
         "role": "button",
         "name": "This page"
@@ -44,9 +41,6 @@
     ],
     "goneAnchors": [
       {
-        "text": "9 refs"
-      },
-      {
         "role": "button",
         "name": "This page",
         "states": [
@@ -58,7 +52,7 @@
         "name": "All"
       }
     ],
-    "endWaitMs": 12601,
+    "endWaitMs": 10112,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

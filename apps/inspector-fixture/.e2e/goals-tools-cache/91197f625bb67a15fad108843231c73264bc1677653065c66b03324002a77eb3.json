@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T17:14:51.438Z",
+  "createdAt": "2026-12-03T20:34:57.101Z",
   "payload": {
     "actions": [
       {
@@ -8,7 +8,7 @@
         "summary": "tool Inspector_tool",
         "tool": "Inspector_tool",
         "input": "{\"name\":\"ListPage.addItem\"}",
-        "source": "75cfcb0a71b43278"
+        "source": "fb8c50062df6a0fa"
       }
     ],
     "executor": {
@@ -23,7 +23,7 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Opened ListPage.addItem in the Tools lens. Its page shows in the Selected pane with a \"text\" string argument textbox, a Run button, and Runs scoped to \"This tool\" (no runs yet).",
+    "summary": "The ListPage.addItem tool page is open in the Tools lens (Tools pressed). It shows the \"addItem\" form with a \"text\" string textbox (empty), a Run button, and Runs · 0.",
     "startPath": "/",
     "endPath": "/",
     "endAnchors": [
@@ -40,7 +40,7 @@
       },
       {
         "role": "heading",
-        "name": "Page object tools · 3"
+        "name": "Page Object Tools · 4"
       },
       {
         "text": "ListPage"
@@ -52,10 +52,11 @@
         "text": ".countItems"
       },
       {
-        "name": "Destructive"
+        "text": ".clear"
       },
       {
-        "text": ".clear"
+        "role": "heading",
+        "name": "Custom Tools · 1"
       }
     ],
     "goneAnchors": [
@@ -81,7 +82,7 @@
         "name": "/"
       },
       {
-        "text": "127.0.0.1:55026"
+        "text": "127.0.0.1:58517"
       },
       {
         "text": "page"
@@ -93,7 +94,7 @@
         "text": "ListItem[0]"
       }
     ],
-    "endWaitMs": 12865,
+    "endWaitMs": 10121,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

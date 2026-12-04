@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T17:16:18.703Z",
+  "createdAt": "2026-12-03T20:36:45.852Z",
   "payload": {
     "actions": [
       {
@@ -8,7 +8,7 @@
         "summary": "tool ModelDetailView_selectMember",
         "tool": "ModelDetailView_selectMember",
         "input": "{\"name\":\"newItemInput\"}",
-        "source": "75cfcb0a71b43278"
+        "source": "fb8c50062df6a0fa"
       }
     ],
     "executor": {
@@ -23,7 +23,7 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Selected the newItemInput member of TodoPage. The Selected pane now shows TodoPage.newItemInput (Locator, Live, owner TodoPage, 1 match), and a highlight box with locator('ayme-ref=e5') appears.",
+    "summary": "The newItemInput member is selected: the Selected pane is headed \"TodoPage.newItemInput\" (Locator, owner TodoPage, declared as newItemInput, 1 match on the page).",
     "startPath": "/models.html",
     "endPath": "/models.html",
     "endAnchors": [
@@ -32,7 +32,7 @@
         "name": "TodoPage.newItemInput"
       },
       {
-        "name": "Locator · locator"
+        "name": "Locator"
       },
       {
         "text": "Owner"
@@ -60,13 +60,6 @@
     "goneAnchors": [
       {
         "role": "heading",
-        "name": "TodoPage"
-      },
-      {
-        "name": "page object"
-      },
-      {
-        "role": "heading",
         "name": "Actions · 1"
       },
       {
@@ -81,14 +74,21 @@
       },
       {
         "role": "heading",
-        "name": "Members · 4"
+        "name": "Children · 4"
       },
       {
         "role": "image",
         "name": "Page object"
+      },
+      {
+        "role": "image",
+        "name": "Locator"
+      },
+      {
+        "name": "newItemInput"
       }
     ],
-    "endWaitMs": 12460,
+    "endWaitMs": 10117,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

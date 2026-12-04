@@ -1,25 +1,25 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T17:00:47.748Z",
+  "createdAt": "2026-12-04T08:12:52.753Z",
   "payload": {
     "actions": [
       {
         "name": "type",
-        "summary": "type \"Milk\" into textbox \"text\" in \"ListPage.addItem\"",
+        "summary": "type \"Milk\" into textbox \"text\" in \"ListPage\"",
         "target": {
           "role": "textbox",
           "name": "text",
-          "within": "ListPage.addItem"
+          "within": "ListPage"
         },
         "value": "Milk"
       },
       {
         "name": "tap",
-        "summary": "tap button \"Run\" in \"ListPage.addItem\"",
+        "summary": "tap button \"Run\" in \"ListPage\"",
         "target": {
           "role": "button",
           "name": "Run",
-          "within": "ListPage.addItem"
+          "within": "ListPage"
         }
       }
     ],
@@ -35,7 +35,7 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Ran ListPage.addItem with text \"Milk\" from the Inspector. It showed \"Succeeded · 323 ms · 2 interactions\", the page's Items list now has \"Milk\", and Runs shows 1 run.",
+    "summary": "Ran ListPage.addItem with text \"Milk\". The panel shows \"Succeeded · 324 ms · 2 interactions\" and a run in the Runs timeline. The page's Items list now contains \"Milk\".",
     "startPath": "/",
     "endPath": "/",
     "endAnchors": [
@@ -48,11 +48,8 @@
         "name": "Milk"
       },
       {
-        "text": "10 refs"
-      },
-      {
         "role": "heading",
-        "name": "Page object tools · 4"
+        "name": "Page Object Tools · 5"
       },
       {
         "text": "ListItem"
@@ -68,15 +65,19 @@
       {
         "role": "button",
         "name": "Show in runs"
+      },
+      {
+        "role": "button",
+        "name": "Runs · 1",
+        "states": [
+          "expanded"
+        ]
       }
     ],
     "goneAnchors": [
       {
-        "text": "9 refs"
-      },
-      {
         "role": "heading",
-        "name": "Page object tools · 3"
+        "name": "Page Object Tools · 4"
       },
       {
         "role": "textbox",
@@ -94,10 +95,10 @@
       },
       {
         "role": "region",
-        "name": "Page object tools · 3"
+        "name": "Page Object Tools · 4"
       }
     ],
-    "endWaitMs": 13867,
+    "endWaitMs": 10117,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

@@ -44,11 +44,15 @@ export async function movePointerTo(element: On) {
 async function settledStart(page: Tab, inspector: Inspector) {
   await expect
     .poll(async () =>
-      (await inspector.navigator.legendItems()).some((item) =>
-        /^[1-9]\d* refs$/.test(item)
-      )
+      (
+        await inspector.panel
+          .within((panel) =>
+            panel.getByRole("tree", "Page objects").getByRole("treeitem")
+          )
+          .front()
+      ).count()
     )
-    .toBe(true);
+    .toBeGreaterThan(1);
   const publication = async () => {
     await page.front();
     return page.browser.evaluate(

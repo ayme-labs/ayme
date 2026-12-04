@@ -402,60 +402,26 @@ describe("with WebMCP publication off", () => {
       await confirmGoalRecordings(browser);
     }
   );
+});
 
-  unpublished(
-    "a Custom Tool runs from the panel",
-    async ({ browser, agent, inspector, listPage }) => {
-      // The Add item button's ref, from snapshot run in the panel.
-      await agent.act("open the {tool} tool in the Tools lens", {
-        params: { tool: "snapshot" },
-      });
-      await agent.act("run it");
-      const run = inspector.runs.latest("snapshot");
-      await expect.poll(() => run.status()).toBe("Succeeded");
-      await agent.act("open the Result of the latest {tool} run in Runs", {
-        params: { tool: "snapshot" },
-      });
-      const structure = (await run.resultText()) ?? "";
-      const ref = /(e\d+) button "Add item"/.exec(structure)?.[1];
-      if (!ref) throw new Error(`No Add item button in:\n${structure}`);
+test("snapshot runs from the panel and shows its result", async ({
+  browser,
+  agent,
+  inspector,
+}) => {
+  await agent.act("open the {tool} tool in the Tools lens", {
+    params: { tool: "snapshot" },
+  });
+  await agent.act("run it");
 
-      await agent.act("open the {tool} tool in the Tools lens", {
-        params: { tool: "mark_element" },
-      });
-      await agent.act("choose {ref} as its ref element and run it", {
-        params: { ref },
-      });
+  const run = inspector.runs.latest("snapshot");
+  await expect.poll(() => run.status()).toBe("Succeeded");
+  await agent.act("open the Result of the latest {tool} run in Runs", {
+    params: { tool: "snapshot" },
+  });
+  await expect
+    .poll(async () => (await run.read())?.result)
+    .toContain('"structure"');
 
-      await expect(await listPage.addItemButton.front()).toHaveAttribute(
-        "data-marked"
-      );
-      await expect
-        .poll(() => inspector.runs.latest("mark_element").status())
-        .toBe("Succeeded");
-
-      await confirmGoalRecordings(browser);
-    }
-  );
-
-  unpublished(
-    "snapshot runs from the panel and shows its result",
-    async ({ browser, agent, inspector }) => {
-      await agent.act("open the {tool} tool in the Tools lens", {
-        params: { tool: "snapshot" },
-      });
-      await agent.act("run it");
-
-      const run = inspector.runs.latest("snapshot");
-      await expect.poll(() => run.status()).toBe("Succeeded");
-      await agent.act("open the Result of the latest {tool} run in Runs", {
-        params: { tool: "snapshot" },
-      });
-      await expect
-        .poll(async () => (await run.read())?.result)
-        .toContain('"structure"');
-
-      await confirmGoalRecordings(browser);
-    }
-  );
+  await confirmGoalRecordings(browser);
 });

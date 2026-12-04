@@ -1,15 +1,15 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T17:09:16.590Z",
+  "createdAt": "2026-12-04T08:20:57.002Z",
   "payload": {
     "actions": [
       {
         "name": "tap",
-        "summary": "tap button \"Tools\" in \"Model\"",
+        "summary": "tap button \"Tools\" in \"Page\"",
         "target": {
           "role": "button",
           "name": "Tools",
-          "within": "Model"
+          "within": "Page"
         }
       },
       {
@@ -34,13 +34,13 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Switched to the Tools lens and opened ListPage.addItem. The Selected pane shows the \"ListPage.addItem\" page object tool, with a Form arguments editor (textbox \"text\", string) and a Run button; Runs reads 0 for this tool.",
+    "summary": "In the Tools lens I tapped ListPage.addItem. The detail panel now shows the \"ListPage.addItem\" Page Object Tool with its addItem form, a text argument and a Run button.",
     "startPath": "/",
     "endPath": "/",
     "endAnchors": [
       {
         "role": "button",
-        "name": "Model"
+        "name": "Page"
       },
       {
         "role": "button",
@@ -51,7 +51,7 @@
       },
       {
         "role": "heading",
-        "name": "Page object tools · 3"
+        "name": "Page Object Tools · 4"
       },
       {
         "text": "ListPage"
@@ -63,16 +63,21 @@
         "text": ".countItems"
       },
       {
-        "name": "Destructive"
+        "text": ".clear"
       },
       {
-        "text": ".clear"
+        "role": "heading",
+        "name": "Custom Tools · 1"
       }
     ],
     "goneAnchors": [
       {
         "role": "button",
-        "name": "Model",
+        "name": "View: Page Objects. Switch to Page Structure."
+      },
+      {
+        "role": "button",
+        "name": "Page",
         "states": [
           "pressed"
         ]
@@ -82,17 +87,10 @@
         "name": "Tools"
       },
       {
-        "role": "button",
-        "name": "On this page · 1",
-        "states": [
-          "expanded"
-        ]
-      },
-      {
         "name": "/"
       },
       {
-        "text": "127.0.0.1:52921"
+        "text": "127.0.0.1:49616"
       },
       {
         "text": "page"
@@ -104,7 +102,7 @@
         "text": "ListItem[0]"
       }
     ],
-    "endWaitMs": 12942,
+    "endWaitMs": 12244,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

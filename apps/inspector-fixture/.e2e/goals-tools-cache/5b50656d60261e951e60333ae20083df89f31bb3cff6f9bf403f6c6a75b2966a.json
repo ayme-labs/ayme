@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T17:25:35.564Z",
+  "createdAt": "2026-12-03T20:31:57.182Z",
   "payload": {
     "actions": [
       {
@@ -8,7 +8,7 @@
         "summary": "tool Navigator_showLens",
         "tool": "Navigator_showLens",
         "input": "{\"name\":\"Tools\"}",
-        "source": "75cfcb0a71b43278"
+        "source": "fb8c50062df6a0fa"
       }
     ],
     "executor": {
@@ -23,7 +23,7 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Switched to the Tools lens: the Tools button is pressed and the navigator lists Page object tools (3), Custom tools (1), Browser tools (14) and Agent tools (3).",
+    "summary": "The Inspector's Tools lens is showing: the Tools button is pressed, and the navigator lists Page Object Tools (4), Custom Tools (1) and Browser Tools (16).",
     "startPath": "/",
     "endPath": "/",
     "endAnchors": [
@@ -40,7 +40,7 @@
       },
       {
         "role": "heading",
-        "name": "Page object tools · 3"
+        "name": "Page Object Tools · 4"
       },
       {
         "text": "ListPage"
@@ -52,10 +52,11 @@
         "text": ".countItems"
       },
       {
-        "name": "Destructive"
+        "text": ".clear"
       },
       {
-        "text": ".clear"
+        "role": "heading",
+        "name": "Custom Tools · 1"
       }
     ],
     "goneAnchors": [
@@ -81,7 +82,7 @@
         "name": "/"
       },
       {
-        "text": "127.0.0.1:55026"
+        "text": "127.0.0.1:58237"
       },
       {
         "text": "page"
@@ -93,7 +94,7 @@
         "text": "ListItem[0]"
       }
     ],
-    "endWaitMs": 12784,
+    "endWaitMs": 10121,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

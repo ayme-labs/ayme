@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T17:15:54.157Z",
+  "createdAt": "2026-12-04T09:07:26.680Z",
   "payload": {
     "actions": [
       {
@@ -8,7 +8,7 @@
         "summary": "tool RunCard_run",
         "tool": "RunCard_run",
         "input": "{\"args\":{\"text\":\"Eggs\"}}",
-        "source": "75cfcb0a71b43278"
+        "source": "a3f093b62f908724"
       }
     ],
     "executor": {
@@ -23,7 +23,7 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Ran ListPage.addItem with text \"Eggs\": it succeeded (321 ms, 2 interactions: fill newItemInput, click addItemButton). The page's Items list now shows \"Eggs\", and Runs shows 1 run.",
+    "summary": "Ran ListPage.addItem with text \"Eggs\" from the Inspector. Result: Succeeded (2 interactions: fill, click), and the page list now shows \"Eggs\".",
     "startPath": "/react.html",
     "endPath": "/react.html",
     "endAnchors": [
@@ -36,11 +36,8 @@
         "name": "Eggs"
       },
       {
-        "text": "8 refs"
-      },
-      {
         "role": "heading",
-        "name": "Page object tools · 4"
+        "name": "Page Object Tools · 5"
       },
       {
         "text": "ListItem"
@@ -56,15 +53,19 @@
       {
         "role": "button",
         "name": "Show in runs"
+      },
+      {
+        "role": "button",
+        "name": "Runs · 1",
+        "states": [
+          "expanded"
+        ]
       }
     ],
     "goneAnchors": [
       {
-        "text": "7 refs"
-      },
-      {
         "role": "heading",
-        "name": "Page object tools · 3"
+        "name": "Page Object Tools · 4"
       },
       {
         "role": "textbox",
@@ -82,10 +83,10 @@
       },
       {
         "role": "region",
-        "name": "Page object tools · 3"
+        "name": "Page Object Tools · 4"
       }
     ],
-    "endWaitMs": 13875,
+    "endWaitMs": 10122,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

@@ -1,14 +1,14 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T16:57:39.569Z",
+  "createdAt": "2026-12-04T08:06:37.197Z",
   "payload": {
     "actions": [
       {
         "name": "type",
-        "summary": "type \"New item\" into searchbox \"Search page objects, actions, members a…\"",
+        "summary": "type \"New item\" into searchbox \"Search objects, actions, refs\"",
         "target": {
           "role": "searchbox",
-          "name": "Search page objects, actions, members and refs",
+          "name": "Search objects, actions, refs",
           "placeholder": "Search objects, actions, refs"
         },
         "value": "New item"
@@ -26,13 +26,13 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Typed \"New item\" into the navigator search. Search results show one entry: Ref e5 textbox \"New item\" (ListPage.newItemInput, ListPage.newItemFields[0]). The detail pane still shows e8.",
+    "summary": "Typed \"New item\" into the navigator search box. The results list shows one match: Ref e5 textbox \"New item\" (ListPage.newItemInput, ListPage.newItemFields[0]). The Selected region still shows e8 from the earlier step.",
     "startPath": "/",
     "endPath": "/",
     "endAnchors": [
       {
         "role": "searchbox",
-        "name": "Search page objects, actions, members and refs",
+        "name": "Search objects, actions, refs",
         "placeholder": "Search objects, actions, refs",
         "value": "New item"
       },
@@ -61,7 +61,7 @@
     "goneAnchors": [
       {
         "role": "searchbox",
-        "name": "Search page objects, actions, members and refs",
+        "name": "Search objects, actions, refs",
         "placeholder": "Search objects, actions, refs"
       },
       {
@@ -87,7 +87,7 @@
         "text": "generic"
       }
     ],
-    "endWaitMs": 12924,
+    "endWaitMs": 12408,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T17:17:38.432Z",
+  "createdAt": "2026-12-03T20:39:13.403Z",
   "payload": {
     "actions": [
       {
@@ -8,7 +8,7 @@
         "summary": "tool Inspector_tool",
         "tool": "Inspector_tool",
         "input": "{\"name\":\"mark_element\"}",
-        "source": "75cfcb0a71b43278"
+        "source": "fb8c50062df6a0fa"
       }
     ],
     "executor": {
@@ -23,7 +23,7 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Opened mark_element in the Tools lens. Its page shows \"Custom tool\", the description \"Mark one element on the page.\", a form with a `ref` field (\"Choose an element\", plus \"Pick an element on the page\") and a Run button; Runs · 0.",
+    "summary": "The Tools lens is active and the mark_element Custom Tool page is open: it has a \"ref\" argument chooser (\"Choose an element\"), a \"Pick an element on the page\" button and a Run button. No runs yet.",
     "startPath": "/",
     "endPath": "/",
     "endAnchors": [
@@ -40,7 +40,7 @@
       },
       {
         "role": "heading",
-        "name": "Page object tools · 3"
+        "name": "Page Object Tools · 4"
       },
       {
         "text": "ListPage"
@@ -52,10 +52,11 @@
         "text": ".countItems"
       },
       {
-        "name": "Destructive"
+        "text": ".clear"
       },
       {
-        "text": ".clear"
+        "role": "heading",
+        "name": "Custom Tools · 1"
       }
     ],
     "goneAnchors": [
@@ -81,7 +82,7 @@
         "name": "/"
       },
       {
-        "text": "127.0.0.1:55026"
+        "text": "127.0.0.1:58517"
       },
       {
         "name": "ListPage"
@@ -93,7 +94,7 @@
         "name": "entries"
       }
     ],
-    "endWaitMs": 12643,
+    "endWaitMs": 10123,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

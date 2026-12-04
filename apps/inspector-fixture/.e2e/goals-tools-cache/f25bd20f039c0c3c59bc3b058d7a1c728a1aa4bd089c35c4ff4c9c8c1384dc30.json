@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T17:20:38.000Z",
+  "createdAt": "2026-12-04T09:11:45.774Z",
   "payload": {
     "actions": [
       {
@@ -8,7 +8,7 @@
         "summary": "tool Inspector_tool",
         "tool": "Inspector_tool",
         "input": "{\"name\":\"ListPage.addItem\"}",
-        "source": "75cfcb0a71b43278"
+        "source": "a3f093b62f908724"
       }
     ],
     "executor": {
@@ -23,13 +23,13 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Opened ListPage.addItem in the Tools lens. Its page is shown under Selected, with a \"text\" (string) argument textbox and a Run button; Runs shows 0.",
+    "summary": "The ListPage.addItem tool is open in the Tools lens. Its page shows the \"text\" argument, a Run button, and \"Runs · 0\".",
     "startPath": "/unpublished.html",
     "endPath": "/unpublished.html",
     "endAnchors": [
       {
         "role": "button",
-        "name": "Model"
+        "name": "Page"
       },
       {
         "role": "button",
@@ -40,7 +40,7 @@
       },
       {
         "role": "heading",
-        "name": "Page object tools · 3"
+        "name": "Page Object Tools · 4"
       },
       {
         "text": "ListPage"
@@ -52,16 +52,16 @@
         "text": ".countItems"
       },
       {
-        "name": "Destructive"
+        "text": ".clear"
       },
       {
-        "text": ".clear"
+        "text": "Page Object Tool"
       }
     ],
     "goneAnchors": [
       {
         "role": "button",
-        "name": "Model",
+        "name": "Page",
         "states": [
           "pressed"
         ]
@@ -71,17 +71,10 @@
         "name": "Tools"
       },
       {
-        "role": "button",
-        "name": "On this page · 1",
-        "states": [
-          "expanded"
-        ]
-      },
-      {
         "name": "/"
       },
       {
-        "text": "127.0.0.1:55026"
+        "text": "127.0.0.1:55097"
       },
       {
         "text": "page"
@@ -91,9 +84,13 @@
       },
       {
         "text": "ListItem[0]"
+      },
+      {
+        "role": "heading",
+        "name": "Page /"
       }
     ],
-    "endWaitMs": 12772,
+    "endWaitMs": 10109,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

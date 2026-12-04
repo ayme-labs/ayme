@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T17:14:51.439Z",
+  "createdAt": "2026-12-04T09:06:24.862Z",
   "payload": {
     "actions": [
       {
@@ -8,7 +8,7 @@
         "summary": "tool RunCard_run",
         "tool": "RunCard_run",
         "input": "{\"args\":{\"text\":\"Milk\"}}",
-        "source": "75cfcb0a71b43278"
+        "source": "a3f093b62f908724"
       }
     ],
     "executor": {
@@ -23,7 +23,7 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Ran ListPage.addItem with text \"Milk\": last result \"Succeeded · 308 ms · 2 interactions\" (fill newItemInput \"Milk\", click addItemButton). The page now has an \"Items\" list containing \"Milk\", and Runs shows 1.",
+    "summary": "Ran ListPage.addItem with text \"Milk\" from the Inspector. Last result: Succeeded, 2 interactions; \"Milk\" now appears in the Items list on the page.",
     "startPath": "/",
     "endPath": "/",
     "endAnchors": [
@@ -36,11 +36,8 @@
         "name": "Milk"
       },
       {
-        "text": "10 refs"
-      },
-      {
         "role": "heading",
-        "name": "Page object tools · 4"
+        "name": "Page Object Tools · 5"
       },
       {
         "text": "ListItem"
@@ -56,15 +53,19 @@
       {
         "role": "button",
         "name": "Show in runs"
+      },
+      {
+        "role": "button",
+        "name": "Runs · 1",
+        "states": [
+          "expanded"
+        ]
       }
     ],
     "goneAnchors": [
       {
-        "text": "9 refs"
-      },
-      {
         "role": "heading",
-        "name": "Page object tools · 3"
+        "name": "Page Object Tools · 4"
       },
       {
         "role": "textbox",
@@ -82,10 +83,10 @@
       },
       {
         "role": "region",
-        "name": "Page object tools · 3"
+        "name": "Page Object Tools · 4"
       }
     ],
-    "endWaitMs": 13964,
+    "endWaitMs": 10120,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

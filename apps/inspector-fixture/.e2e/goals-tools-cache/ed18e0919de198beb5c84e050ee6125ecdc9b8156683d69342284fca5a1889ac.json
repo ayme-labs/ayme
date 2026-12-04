@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T17:18:01.860Z",
+  "createdAt": "2026-12-04T09:10:02.891Z",
   "payload": {
     "actions": [
       {
@@ -8,7 +8,7 @@
         "summary": "tool Inspector_tool",
         "tool": "Inspector_tool",
         "input": "{\"name\":\"ListItem.mark\"}",
-        "source": "75cfcb0a71b43278"
+        "source": "a3f093b62f908724"
       }
     ],
     "executor": {
@@ -23,13 +23,13 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Opened ListItem.mark in the Tools lens. Its page shows the Page object tool form: Instance radios ([0] Milk checked, [1] Eggs), a \"state\" combobox (done | todo) and a Run button. Runs shows none yet.",
+    "summary": "The ListItem.mark tool is open in the Tools lens. The Selected region shows its page with an Instance radiogroup (Milk selected), a state select, and a Run button.",
     "startPath": "/",
     "endPath": "/",
     "endAnchors": [
       {
         "role": "button",
-        "name": "Model"
+        "name": "Page"
       },
       {
         "role": "button",
@@ -39,11 +39,8 @@
         ]
       },
       {
-        "text": "11 refs"
-      },
-      {
         "role": "heading",
-        "name": "Page object tools · 4"
+        "name": "Page Object Tools · 5"
       },
       {
         "text": "ListPage"
@@ -55,13 +52,20 @@
         "text": ".countItems"
       },
       {
-        "name": "Destructive"
+        "text": ".clear"
+      },
+      {
+        "text": ".mark"
       }
     ],
     "goneAnchors": [
       {
         "role": "button",
-        "name": "Model",
+        "name": "View: Page Objects. Switch to Page Structure."
+      },
+      {
+        "role": "button",
+        "name": "Page",
         "states": [
           "pressed"
         ]
@@ -71,29 +75,22 @@
         "name": "Tools"
       },
       {
-        "text": "9 refs"
-      },
-      {
-        "role": "button",
-        "name": "On this page · 3",
-        "states": [
-          "expanded"
-        ]
-      },
-      {
         "name": "/"
       },
       {
-        "text": "127.0.0.1:55026"
+        "text": "127.0.0.1:55097"
       },
       {
         "name": "ListPage"
       },
       {
         "text": "page"
+      },
+      {
+        "name": "entries"
       }
     ],
-    "endWaitMs": 13020,
+    "endWaitMs": 10116,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

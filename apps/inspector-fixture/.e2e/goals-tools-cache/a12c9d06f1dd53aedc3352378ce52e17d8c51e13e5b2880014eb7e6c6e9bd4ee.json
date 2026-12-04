@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T17:20:26.392Z",
+  "createdAt": "2026-12-03T20:42:24.859Z",
   "payload": {
     "actions": [
       {
@@ -8,7 +8,7 @@
         "summary": "tool Inspector_tool",
         "tool": "Inspector_tool",
         "input": "{\"name\":\"ListPage.addItem\"}",
-        "source": "75cfcb0a71b43278"
+        "source": "fb8c50062df6a0fa"
       }
     ],
     "executor": {
@@ -23,7 +23,7 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Opened ListPage.addItem in the Tools lens. Its page shows heading \"ListPage.addItem\", \"Page object tool\", a \"text\" string argument textbox (empty) and a Run button. Runs is scoped to \"This tool\" and lists one earlier failed run.",
+    "summary": "The Tools lens is active and the ListPage.addItem tool page is open, with an empty \"text\" argument field and a Run button. Runs lists one earlier failed ListPage.addItem run (TimeoutError: no \"Add item\" button).",
     "startPath": "/",
     "endPath": "/",
     "endAnchors": [
@@ -40,23 +40,24 @@
       },
       {
         "role": "heading",
-        "name": "Page object tools · 3"
+        "name": "Page Object Tools · 4"
       },
       {
         "text": ".countItems"
-      },
-      {
-        "name": "Destructive"
       },
       {
         "text": ".clear"
       },
       {
         "role": "heading",
-        "name": "Custom tools · 1"
+        "name": "Custom Tools · 1"
       },
       {
         "name": "mark_element"
+      },
+      {
+        "role": "heading",
+        "name": "Browser Tools · 16"
       }
     ],
     "goneAnchors": [
@@ -82,7 +83,7 @@
         "name": "/"
       },
       {
-        "text": "127.0.0.1:55026"
+        "text": "127.0.0.1:58517"
       },
       {
         "text": "page"
@@ -94,7 +95,7 @@
         "text": "ListItem[0]"
       }
     ],
-    "endWaitMs": 12800,
+    "endWaitMs": 10119,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

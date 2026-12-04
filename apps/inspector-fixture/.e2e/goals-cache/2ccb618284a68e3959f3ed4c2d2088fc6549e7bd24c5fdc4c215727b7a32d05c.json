@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T17:08:51.210Z",
+  "createdAt": "2026-12-03T19:58:30.527Z",
   "payload": {
     "actions": [
       {
@@ -25,14 +25,10 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Selected \"ListPage.clear\" under Page object tools. The Selected pane shows its article (Destructive, \"Page object tool\", \"Remove every item from the list.\"), an unavailability note \"Nothing to clear\" by the Run button, and the expanded definition and input schema. The tool was not run.",
+    "summary": "ListPage.clear is selected in the Tools lens: the Selected pane shows the \"ListPage.clear\" Page Object Tool, marked Destructive, with a \"Nothing to clear\" unavailability note by Run; \"What the model sees\" is expanded with its input schema. The replayed tap did this; the tool was not run.",
     "startPath": "/",
     "endPath": "/",
     "endAnchors": [
-      {
-        "role": "heading",
-        "name": "ListPage.clear"
-      },
       {
         "text": "Destructive"
       },
@@ -50,6 +46,11 @@
         "name": "ListPage.clear"
       },
       {
+        "role": "heading",
+        "name": "ListPage .clear",
+        "text": "ListPage.clear"
+      },
+      {
         "role": "form",
         "name": "clear"
       },
@@ -60,15 +61,16 @@
     ],
     "goneAnchors": [
       {
-        "role": "heading",
-        "name": "ListPage.countItems"
-      },
-      {
         "text": "ListPage.countItems"
       },
       {
         "role": "article",
         "name": "ListPage.countItems"
+      },
+      {
+        "role": "heading",
+        "name": "ListPage .countItems",
+        "text": "ListPage.countItems"
       },
       {
         "role": "form",
@@ -78,7 +80,7 @@
         "name": "ListPage.countItems input schema"
       }
     ],
-    "endWaitMs": 13531,
+    "endWaitMs": 10124,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

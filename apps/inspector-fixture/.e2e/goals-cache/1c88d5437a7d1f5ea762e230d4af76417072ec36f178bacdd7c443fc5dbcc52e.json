@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T17:00:32.000Z",
+  "createdAt": "2026-12-04T08:12:07.007Z",
   "payload": {
     "actions": [
       {
@@ -25,13 +25,10 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Tapped \"All\" in the Runs scope; it is now pressed and \"This page\" is not. The Runs timeline lists one run (snapshot, Succeeded, Run by the app) and the header read \"Runs · 1\" before the switch.",
+    "summary": "Runs scope \"All\" is pressed (selected); timeline lists the snapshot run.",
     "startPath": "/",
     "endPath": "/",
     "endAnchors": [
-      {
-        "text": "10 refs"
-      },
       {
         "role": "button",
         "name": "This page"
@@ -46,9 +43,6 @@
     ],
     "goneAnchors": [
       {
-        "text": "9 refs"
-      },
-      {
         "role": "button",
         "name": "This page",
         "states": [
@@ -60,7 +54,7 @@
         "name": "All"
       }
     ],
-    "endWaitMs": 12976,
+    "endWaitMs": 10109,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

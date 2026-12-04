@@ -1,15 +1,14 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T17:07:04.011Z",
+  "createdAt": "2026-12-04T09:13:13.749Z",
   "payload": {
     "actions": [
       {
-        "name": "tap",
-        "summary": "tap button \"e5 textbox \\\"New item\\\" .newItemInput\"",
-        "target": {
-          "role": "button",
-          "name": "e5 textbox \"New item\" .newItemInput"
-        }
+        "name": "tool",
+        "summary": "tool PageStructure_selectNode",
+        "tool": "PageStructure_selectNode",
+        "input": "{\"member\":\"ListPage.newItemInput\"}",
+        "source": "a3f093b62f908724"
       }
     ],
     "executor": {
@@ -19,12 +18,12 @@
     "recordedFor": {
       "testId": "tests/goals/structure.goal.ts::a%20text%20field%27s%20node%20offers%20fill%2C%20and%20a%20button%27s%20does%20not",
       "targetId": "chromium",
-      "instructionDigest": "4229078c37ed1162492a6ab1b984d605dc2f65c08507a80947ad56f614f0fc80",
+      "instructionDigest": "6a7a25a8d1bd4bcb554ddcebbd27d65f1d40d4d43d50e252edadbcfdc5462033",
       "paramsDigest": "12ba32785a83164844157d90778eeba4de35a79672eb2ec36a8de65503718161",
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Selected the node tagged .newItemInput (e5 textbox \"New item\") in the Structure lens. The tree item is now selected, and the Selected pane shows \"Structure node\", ref e5, members ListPage.newItemInput and ListPage.newItemFields[0], and Tools · 5.",
+    "summary": "Selected ListPage.newItemInput in the Page Structure tree. The e5 textbox row is now selected, and the Selected region shows \"Structure node\" e5 with its tools.",
     "startPath": "/",
     "endPath": "/",
     "endAnchors": [
@@ -61,7 +60,7 @@
         "name": "Page /"
       },
       {
-        "name": "127.0.0.1:52921 · 2 page object models"
+        "name": "127.0.0.1:55097 · 2 page object models"
       },
       {
         "role": "heading",
@@ -84,7 +83,7 @@
         "text": "(names?: string[])"
       }
     ],
-    "endWaitMs": 13011,
+    "endWaitMs": 16214,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

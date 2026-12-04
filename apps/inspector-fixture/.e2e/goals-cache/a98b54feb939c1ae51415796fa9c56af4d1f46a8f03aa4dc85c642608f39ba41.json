@@ -1,15 +1,15 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T17:09:51.917Z",
+  "createdAt": "2026-12-04T08:21:49.533Z",
   "payload": {
     "actions": [
       {
         "name": "tap",
-        "summary": "tap button \"Tools\" in \"Model\"",
+        "summary": "tap button \"Tools\" in \"Page\"",
         "target": {
           "role": "button",
           "name": "Tools",
-          "within": "Model"
+          "within": "Page"
         }
       }
     ],
@@ -25,13 +25,13 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Tapped the Tools lens button in the Navigator; it is now pressed and the navigator lists Page object tools (4), Custom tools (1), Browser tools (14), Peek tools (1) and Agent tools (3).",
+    "summary": "Tapped the Tools lens button in the Inspector. It is now pressed, and the navigator lists Page Object, Peek, Custom and Browser tool groups.",
     "startPath": "/session.html",
     "endPath": "/session.html",
     "endAnchors": [
       {
         "role": "button",
-        "name": "Model"
+        "name": "Page"
       },
       {
         "role": "button",
@@ -41,11 +41,8 @@
         ]
       },
       {
-        "text": "10 refs"
-      },
-      {
         "role": "heading",
-        "name": "Page object tools · 4"
+        "name": "Page Object Tools · 5"
       },
       {
         "text": "ListPage"
@@ -57,13 +54,20 @@
         "text": ".countItems"
       },
       {
-        "name": "Destructive"
+        "text": ".clear"
+      },
+      {
+        "text": ".mark"
       }
     ],
     "goneAnchors": [
       {
         "role": "button",
-        "name": "Model",
+        "name": "View: Page Objects. Switch to Page Structure."
+      },
+      {
+        "role": "button",
+        "name": "Page",
         "states": [
           "pressed"
         ]
@@ -73,29 +77,22 @@
         "name": "Tools"
       },
       {
-        "text": "9 refs"
-      },
-      {
-        "role": "button",
-        "name": "On this page · 2",
-        "states": [
-          "expanded"
-        ]
-      },
-      {
         "name": "/"
       },
       {
-        "text": "127.0.0.1:52921"
+        "text": "127.0.0.1:49616"
       },
       {
         "text": "page"
       },
       {
         "name": "entries"
+      },
+      {
+        "text": "ListItem[1]"
       }
     ],
-    "endWaitMs": 12910,
+    "endWaitMs": 12952,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

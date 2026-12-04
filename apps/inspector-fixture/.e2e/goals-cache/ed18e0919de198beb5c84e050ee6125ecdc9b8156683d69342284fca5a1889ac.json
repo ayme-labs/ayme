@@ -1,15 +1,15 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T17:01:32.233Z",
+  "createdAt": "2026-12-04T08:13:53.435Z",
   "payload": {
     "actions": [
       {
         "name": "tap",
-        "summary": "tap button \"Tools\" in \"Model\"",
+        "summary": "tap button \"Tools\" in \"Page\"",
         "target": {
           "role": "button",
           "name": "Tools",
-          "within": "Model"
+          "within": "Page"
         }
       },
       {
@@ -34,13 +34,13 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Switched to the Tools lens and opened ListItem.mark. The Selected panel shows its form: Instance radios \"[0] Milk\" (checked) and \"[1] Eggs\", a \"state\" combobox (done selected; also todo), and a Run button. Nothing was run.",
+    "summary": "In the Tools lens I tapped ListItem.mark. Its detail panel is now open with the \"mark\" form, the instance radios ([0] Milk, [1] Eggs), a state select and a Run button. I did not press Run.",
     "startPath": "/",
     "endPath": "/",
     "endAnchors": [
       {
         "role": "button",
-        "name": "Model"
+        "name": "Page"
       },
       {
         "role": "button",
@@ -50,11 +50,8 @@
         ]
       },
       {
-        "text": "11 refs"
-      },
-      {
         "role": "heading",
-        "name": "Page object tools · 4"
+        "name": "Page Object Tools · 5"
       },
       {
         "text": "ListPage"
@@ -66,13 +63,20 @@
         "text": ".countItems"
       },
       {
-        "name": "Destructive"
+        "text": ".clear"
+      },
+      {
+        "text": ".mark"
       }
     ],
     "goneAnchors": [
       {
         "role": "button",
-        "name": "Model",
+        "name": "View: Page Objects. Switch to Page Structure."
+      },
+      {
+        "role": "button",
+        "name": "Page",
         "states": [
           "pressed"
         ]
@@ -82,29 +86,22 @@
         "name": "Tools"
       },
       {
-        "text": "9 refs"
-      },
-      {
-        "role": "button",
-        "name": "On this page · 3",
-        "states": [
-          "expanded"
-        ]
-      },
-      {
         "name": "/"
       },
       {
-        "text": "127.0.0.1:52921"
+        "text": "127.0.0.1:49616"
       },
       {
         "name": "ListPage"
       },
       {
         "text": "page"
+      },
+      {
+        "name": "entries"
       }
     ],
-    "endWaitMs": 13273,
+    "endWaitMs": 14355,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

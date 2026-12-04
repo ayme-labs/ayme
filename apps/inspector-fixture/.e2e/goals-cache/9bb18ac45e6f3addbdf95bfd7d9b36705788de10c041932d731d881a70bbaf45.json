@@ -1,25 +1,25 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T16:59:03.138Z",
+  "createdAt": "2026-12-04T08:09:07.514Z",
   "payload": {
     "actions": [
       {
         "name": "type",
-        "summary": "type \"Eggs\" into textbox \"text\" in \"ListPage.addItem\"",
+        "summary": "type \"Eggs\" into textbox \"text\" in \"ListPage\"",
         "target": {
           "role": "textbox",
           "name": "text",
-          "within": "ListPage.addItem"
+          "within": "ListPage"
         },
         "value": "Eggs"
       },
       {
         "name": "tap",
-        "summary": "tap button \"Run\" in \"ListPage.addItem\"",
+        "summary": "tap button \"Run\" in \"ListPage\"",
         "target": {
           "role": "button",
           "name": "Run",
-          "within": "ListPage.addItem"
+          "within": "ListPage"
         }
       }
     ],
@@ -35,7 +35,7 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Ran ListPage.addItem with text \"Eggs\" from the panel. Last result reads \"Succeeded · 323 ms · 2 interactions\", the page's Items list now shows \"Eggs\", and Runs shows 1 entry (fill newItemInput, click addItemButton).",
+    "summary": "ListPage.addItem ran with text \"Eggs\". The panel shows \"Succeeded · 326 ms · 2 interactions\", and the Runs timeline has one entry with arguments {\"text\":\"Eggs\"}. The page's Items list now contains \"Eggs\".",
     "startPath": "/react.html",
     "endPath": "/react.html",
     "endAnchors": [
@@ -48,11 +48,8 @@
         "name": "Eggs"
       },
       {
-        "text": "8 refs"
-      },
-      {
         "role": "heading",
-        "name": "Page object tools · 4"
+        "name": "Page Object Tools · 5"
       },
       {
         "text": "ListItem"
@@ -68,15 +65,19 @@
       {
         "role": "button",
         "name": "Show in runs"
+      },
+      {
+        "role": "button",
+        "name": "Runs · 1",
+        "states": [
+          "expanded"
+        ]
       }
     ],
     "goneAnchors": [
       {
-        "text": "7 refs"
-      },
-      {
         "role": "heading",
-        "name": "Page object tools · 3"
+        "name": "Page Object Tools · 4"
       },
       {
         "role": "textbox",
@@ -94,10 +95,10 @@
       },
       {
         "role": "region",
-        "name": "Page object tools · 3"
+        "name": "Page Object Tools · 4"
       }
     ],
-    "endWaitMs": 14660,
+    "endWaitMs": 10109,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

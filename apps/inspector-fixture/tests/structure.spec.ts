@@ -6,7 +6,7 @@ test("hovering a structure node highlights it on the page, and selecting it keep
   inspector,
   listPage,
 }) => {
-  await inspector.navigator.showLens("Structure");
+  await inspector.navigator.showStructure();
 
   await inspector.structure.nodeOf("ListPage.newItemInput").hover();
   await expect.poll(outline(listPage.newItemInput)).toBe("dashed");
@@ -19,7 +19,7 @@ test("hovering a structure node highlights it on the page, and selecting it keep
 test("a text field's node offers fill, and a button's does not", async ({
   inspector,
 }) => {
-  await inspector.navigator.showLens("Structure");
+  await inspector.navigator.showStructure();
 
   await inspector.structure.nodeOf("ListPage.newItemInput").click();
   await expect(inspector.detail.node.tool("fill")).toHaveCount(1);

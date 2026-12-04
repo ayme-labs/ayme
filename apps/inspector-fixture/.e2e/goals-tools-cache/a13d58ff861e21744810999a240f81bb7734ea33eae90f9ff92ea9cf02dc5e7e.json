@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T17:14:37.681Z",
+  "createdAt": "2026-12-04T09:06:03.034Z",
   "payload": {
     "actions": [
       {
@@ -8,7 +8,7 @@
         "summary": "tool Navigator_selectResult",
         "tool": "Navigator_selectResult",
         "input": "{\"label\":\"button \\\"Add item\\\"\"}",
-        "source": "75cfcb0a71b43278"
+        "source": "a3f093b62f908724"
       }
     ],
     "executor": {
@@ -23,25 +23,14 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Selected the search result 'button \"Add item\"'. The Structure lens is now active with \"e8 button \\\"Add item\\\"\" selected, and the Selected pane shows that structure node (ref e8, member ListPage.addItemButton; tools click, hover, mark_element). The search box is now empty.",
+    "summary": "The \"Add item\" search result is selected. The Selected panel now shows \"Structure node\" e8 button \"Add item\" with child ListPage.addItemButton and its click, hover and mark_element tools. The e8 row in the structure tree is also marked selected.",
     "startPath": "/",
     "endPath": "/",
     "endAnchors": [
       {
         "role": "searchbox",
-        "name": "Search page objects, actions, members and refs",
+        "name": "Search objects, actions, refs",
         "placeholder": "Search objects, actions, refs"
-      },
-      {
-        "role": "button",
-        "name": "Model"
-      },
-      {
-        "role": "button",
-        "name": "Structure",
-        "states": [
-          "pressed"
-        ]
       },
       {
         "text": "e2"
@@ -58,25 +47,20 @@
       {
         "name": "Groceries",
         "text": "\"Groceries\""
+      },
+      {
+        "text": "e4"
+      },
+      {
+        "text": "generic"
       }
     ],
     "goneAnchors": [
       {
         "role": "searchbox",
-        "name": "Search page objects, actions, members and refs",
+        "name": "Search objects, actions, refs",
         "placeholder": "Search objects, actions, refs",
         "value": "Add item"
-      },
-      {
-        "role": "button",
-        "name": "Model",
-        "states": [
-          "pressed"
-        ]
-      },
-      {
-        "role": "button",
-        "name": "Structure"
       },
       {
         "text": "Ref"
@@ -86,7 +70,7 @@
         "name": "Page /"
       },
       {
-        "name": "127.0.0.1:55026 · 2 page object models"
+        "name": "127.0.0.1:55097 · 2 page object models"
       },
       {
         "role": "heading",
@@ -94,9 +78,15 @@
       },
       {
         "name": "ListPage"
+      },
+      {
+        "name": "page"
+      },
+      {
+        "name": "snapshot"
       }
     ],
-    "endWaitMs": 13257,
+    "endWaitMs": 10118,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T17:18:20.867Z",
+  "createdAt": "2026-12-04T09:10:43.425Z",
   "payload": {
     "actions": [
       {
@@ -8,7 +8,7 @@
         "summary": "tool RunCard_run",
         "tool": "RunCard_run",
         "input": "{\"args\":{\"goal\":\"Empty the list\",\"maxSteps\":3}}",
-        "source": "75cfcb0a71b43278"
+        "source": "a3f093b62f908724"
       }
     ],
     "executor": {
@@ -23,7 +23,7 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Ran the goal tool with goal \"Empty the list\" and maxSteps 3. It shows \"Succeeded · 326 ms · 1 interaction\" with a child run ListPage.clear (click ListPage.clearButton), and the Items list (Milk) is gone from the page. Runs · 1; a Result button is available.",
+    "summary": "Ran goal with \"Empty the list\" and maxSteps 3. Last result: \"Succeeded · 334 ms · 1 interaction\". The Runs timeline shows a goal run with child ListPage.clear (clicked Clear), and the Milk item is gone from the page list.",
     "startPath": "/",
     "endPath": "/",
     "endAnchors": [
@@ -32,11 +32,8 @@
         "name": "Last result"
       },
       {
-        "text": "9 refs"
-      },
-      {
         "role": "heading",
-        "name": "Page object tools · 3"
+        "name": "Page Object Tools · 4"
       },
       {
         "role": "textbox",
@@ -62,6 +59,10 @@
       {
         "role": "image",
         "name": "Succeeded"
+      },
+      {
+        "role": "image",
+        "name": "Run by you from the Inspector"
       }
     ],
     "goneAnchors": [
@@ -70,11 +71,8 @@
         "name": "Milk"
       },
       {
-        "text": "10 refs"
-      },
-      {
         "role": "heading",
-        "name": "Page object tools · 4"
+        "name": "Page Object Tools · 5"
       },
       {
         "text": "ListItem"
@@ -96,9 +94,12 @@
         "states": [
           "expanded"
         ]
+      },
+      {
+        "text": "No runs for this selection yet. Switch to All to see every run."
       }
     ],
-    "endWaitMs": 14114,
+    "endWaitMs": 10120,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

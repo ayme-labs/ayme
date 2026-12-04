@@ -33,6 +33,7 @@ test("the model list shows every Page Object Model snapshot describes, including
 }) => {
   const described = await modelsSnapshotDescribes(page);
 
+  await inspector.navigator.showLens("Model");
   await expect
     .poll(() => inspector.navigator.model.modelNames())
     .toEqual(described);
@@ -43,13 +44,14 @@ test("hovering a Page Object highlights it dashed on the page, and selecting it 
   inspector,
 }) => {
   const secondItem = outline(page.locator("#todo-items > li").nth(1));
+  await inspector.navigator.showObjects();
 
-  await inspector.navigator.model.object("TodoPage.items[1]").hover();
+  await inspector.navigator.page.object("TodoPage.items[1]").hover();
   await expect.poll(secondItem).toBe("dashed");
   await inspector.header.title.hover();
   await expect.poll(secondItem).toBe("none");
 
-  await inspector.navigator.model.object("TodoPage.items[1]").click();
+  await inspector.navigator.page.object("TodoPage.items[1]").click();
   await inspector.header.title.hover();
 
   await expect.poll(secondItem).toBe("solid");
@@ -61,7 +63,8 @@ test("clicking a member selects it: the page highlights it solid and the panel s
 }) => {
   const input = outline(page.locator("#todo-new"));
   const { model: detail } = inspector.detail;
-  await inspector.navigator.model.object("TodoPage").click();
+  await inspector.navigator.showObjects();
+  await inspector.navigator.page.object("TodoPage").click();
 
   await detail.member("newItemInput").click();
   await inspector.header.title.hover();

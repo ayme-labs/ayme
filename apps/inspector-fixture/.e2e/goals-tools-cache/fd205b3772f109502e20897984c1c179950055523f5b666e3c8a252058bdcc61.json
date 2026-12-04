@@ -1,16 +1,14 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T16:55:49.580Z",
+  "createdAt": "2026-12-04T09:13:13.748Z",
   "payload": {
     "actions": [
       {
-        "name": "tap",
-        "summary": "tap button \"Structure\" in \"Model\"",
-        "target": {
-          "role": "button",
-          "name": "Structure",
-          "within": "Model"
-        }
+        "name": "tool",
+        "summary": "tool Navigator_showPageTree",
+        "tool": "Navigator_showPageTree",
+        "input": "{\"tree\":\"Page Structure\"}",
+        "source": "a3f093b62f908724"
       }
     ],
     "executor": {
@@ -18,27 +16,25 @@
       "version": "1"
     },
     "recordedFor": {
-      "testId": "tests/goals/detailRuns.goal.ts::a%20structure%20node%27s%20Browser%20tool%20runs%20on%20that%20node%2C%20and%20Runs%20shows%20the%20run%20as%20yours",
+      "testId": "tests/goals/structure.goal.ts::a%20text%20field%27s%20node%20offers%20fill%2C%20and%20a%20button%27s%20does%20not",
       "targetId": "chromium",
-      "instructionDigest": "425c310f80b361ee9b81d40c3249d58293d4f36530a6743062ed02b33f8bc788",
-      "paramsDigest": "471148f3b63b56e887bee4a5303315c1fe71f58d75c3634e3b00643d18c26c4d",
+      "instructionDigest": "22af011adf272634d7cf78ca42c6b73782c945498e624507fd5c6d3ecb67ba78",
+      "paramsDigest": "c4bcecb87105d83cc844872f6f27631ec625f1fe5a12f437c9be8b5a77f39de9",
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Tapped the \"Structure\" lens button in the ayme Navigator; it is now pressed and the \"Page structure\" tree is shown (main, heading \"Groceries\", textbox \"New item\", checkbox \"Urgent\", Add item, Clear, list \"Items\").",
+    "summary": "Used Navigator_showPageTree to switch to Page Structure. The Page lens now shows the \"Page structure\" tree (e2 main, e3 heading, etc.), and the view button reads \"View: Page Structure.\"",
     "startPath": "/",
     "endPath": "/",
     "endAnchors": [
       {
-        "role": "button",
-        "name": "Model"
+        "role": "searchbox",
+        "name": "Search objects, actions, refs",
+        "placeholder": "Search objects, actions, refs"
       },
       {
         "role": "button",
-        "name": "Structure",
-        "states": [
-          "pressed"
-        ]
+        "name": "View: Page Structure. Switch to Page Objects."
       },
       {
         "text": "e2"
@@ -62,28 +58,19 @@
     ],
     "goneAnchors": [
       {
-        "role": "button",
-        "name": "Model",
-        "states": [
-          "pressed"
-        ]
+        "role": "searchbox",
+        "name": "Search objects, actions",
+        "placeholder": "Search objects, actions"
       },
       {
         "role": "button",
-        "name": "Structure"
-      },
-      {
-        "role": "button",
-        "name": "On this page · 1",
-        "states": [
-          "expanded"
-        ]
+        "name": "View: Page Objects. Switch to Page Structure."
       },
       {
         "name": "/"
       },
       {
-        "text": "127.0.0.1:52921"
+        "text": "127.0.0.1:55097"
       },
       {
         "text": "page"
@@ -93,9 +80,13 @@
       },
       {
         "text": "ListItem[0]"
+      },
+      {
+        "role": "tree",
+        "name": "Page objects"
       }
     ],
-    "endWaitMs": 12746,
+    "endWaitMs": 14447,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",
