@@ -1,15 +1,15 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T16:56:34.903Z",
+  "createdAt": "2026-12-04T11:07:13.720Z",
   "payload": {
     "actions": [
       {
         "name": "tap",
-        "summary": "tap button \"Structure\" in \"Model\"",
+        "summary": "tap button \"Model\" in \"Page\"",
         "target": {
           "role": "button",
-          "name": "Structure",
-          "within": "Model"
+          "name": "Model",
+          "within": "Page"
         }
       }
     ],
@@ -18,48 +18,21 @@
       "version": "1"
     },
     "recordedFor": {
-      "testId": "tests/goals/dogfood.goal.ts::dogfood::the%20panel%27s%20renderings%20of%20the%20page%20stay%20out%20of%20the%20page%20state",
+      "testId": "tests/goals/modelLens.goal.ts::the%20model%20list%20shows%20every%20Page%20Object%20Model%20snapshot%20describes%2C%20including%20those%20not%20on%20the%20page",
       "targetId": "chromium",
       "instructionDigest": "425c310f80b361ee9b81d40c3249d58293d4f36530a6743062ed02b33f8bc788",
-      "paramsDigest": "471148f3b63b56e887bee4a5303315c1fe71f58d75c3634e3b00643d18c26c4d",
+      "paramsDigest": "728e8d0526b6f640debc845eb3962f8484b31eaf68a69a9eb11244cccda083f8",
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Tapped the \"Structure\" lens button in the ayme panel. It now reads pressed, and the navigator shows a \"Page structure\" tree of refs (e1 generic, e2 main, …).",
-    "startPath": "/dogfood.html",
-    "endPath": "/dogfood.html",
+    "summary": "Tapped the Model lens button. It now shows as pressed, and the navigator lists the page object models TodoPage, ArchiveDialog and TodoItem.",
+    "startPath": "/models.html",
+    "endPath": "/models.html",
     "endAnchors": [
       {
         "role": "button",
-        "name": "Model"
+        "name": "Page"
       },
-      {
-        "role": "button",
-        "name": "Structure",
-        "states": [
-          "pressed"
-        ]
-      },
-      {
-        "text": "85 refs"
-      },
-      {
-        "text": "e1"
-      },
-      {
-        "text": "generic"
-      },
-      {
-        "text": "e2"
-      },
-      {
-        "text": "main"
-      },
-      {
-        "text": "e3"
-      }
-    ],
-    "goneAnchors": [
       {
         "role": "button",
         "name": "Model",
@@ -68,33 +41,61 @@
         ]
       },
       {
-        "role": "button",
-        "name": "Structure"
+        "name": "ArchiveDialog"
       },
       {
-        "text": "199 refs"
+        "name": "TodoItem"
+      },
+      {
+        "role": "list",
+        "name": "Page object models"
+      },
+      {
+        "role": "listitem",
+        "name": "TodoPage"
+      },
+      {
+        "role": "listitem",
+        "name": "ArchiveDialog"
       },
       {
         "role": "button",
-        "name": "On this page · 14",
+        "name": "ArchiveDialog"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "button",
+        "name": "View: Page Objects. Switch to Page Structure."
+      },
+      {
+        "role": "button",
+        "name": "Page",
         "states": [
-          "expanded"
+          "pressed"
         ]
+      },
+      {
+        "role": "button",
+        "name": "Model"
       },
       {
         "name": "/"
       },
       {
-        "text": "127.0.0.1:52921"
+        "text": "127.0.0.1:49335"
       },
       {
         "text": "page"
       },
       {
-        "name": "entries"
+        "name": "archiveDialog"
+      },
+      {
+        "text": "ArchiveDialog"
       }
     ],
-    "endWaitMs": 12905,
+    "endWaitMs": 13906,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

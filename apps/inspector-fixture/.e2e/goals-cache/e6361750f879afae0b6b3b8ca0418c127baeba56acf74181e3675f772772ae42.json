@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-04T08:18:53.605Z",
+  "createdAt": "2026-12-04T11:09:24.019Z",
   "payload": {
     "actions": [
       {
@@ -19,12 +19,12 @@
     "recordedFor": {
       "testId": "tests/goals/structure.goal.ts::hovering%20a%20structure%20node%20highlights%20it%20on%20the%20page%2C%20and%20selecting%20it%20keeps%20it%20highlighted",
       "targetId": "chromium",
-      "instructionDigest": "9816dfa94673d91f7e0d231406173cd04ec2f0102cf7b99193beccb368fd634d",
+      "instructionDigest": "14f9454008452374d068311e83c05cb5f11459527aab1c37003094949eb62fa1",
       "paramsDigest": "12ba32785a83164844157d90778eeba4de35a79672eb2ec36a8de65503718161",
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Hovered the .newItemInput node (e5 textbox \"New item\") in the Page Structure view. A highlight box and the text locator('ayme-ref=e5') appeared.",
+    "summary": "Hovered the e5 textbox row tagged .newItemInput in the Page Structure tree. A highlight box and the label locator('ayme-ref=e5') appeared.",
     "startPath": "/",
     "endPath": "/",
     "endAnchors": [
@@ -32,7 +32,7 @@
         "text": "locator('ayme-ref=e5')"
       }
     ],
-    "endWaitMs": 15110,
+    "endWaitMs": 14380,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

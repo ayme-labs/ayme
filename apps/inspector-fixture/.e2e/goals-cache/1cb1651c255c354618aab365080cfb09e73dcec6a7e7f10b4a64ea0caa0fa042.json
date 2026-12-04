@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-04T08:05:10.659Z",
+  "createdAt": "2026-12-04T11:09:54.198Z",
   "payload": {
     "actions": [
       {
@@ -17,14 +17,14 @@
       "version": "1"
     },
     "recordedFor": {
-      "testId": "tests/goals/detailRuns.goal.ts::a%20structure%20node%27s%20Browser%20tool%20runs%20on%20that%20node%2C%20and%20Runs%20shows%20the%20run%20as%20yours",
+      "testId": "tests/goals/structure.goal.ts::a%20text%20field%27s%20node%20offers%20fill%2C%20and%20a%20button%27s%20does%20not",
       "targetId": "chromium",
-      "instructionDigest": "a0bce025c4e44eaf1a23079262afbc21433a60e753bcacd0489efc33caf02b91",
+      "instructionDigest": "6a7a25a8d1bd4bcb554ddcebbd27d65f1d40d4d43d50e252edadbcfdc5462033",
       "paramsDigest": "12ba32785a83164844157d90778eeba4de35a79672eb2ec36a8de65503718161",
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Tapped the .newItemInput node (e5 textbox \"New item\") in the Page Structure view. It is now selected, and the Selected region shows the \"Structure node\" detail for e5.",
+    "summary": "Tapped the \".newItemInput\" node (e5 textbox \"New item\") in the Page Structure tree. It is now selected, and the Selected region shows its structure node details.",
     "startPath": "/",
     "endPath": "/",
     "endAnchors": [
@@ -61,7 +61,7 @@
         "name": "Page /"
       },
       {
-        "name": "127.0.0.1:49616 · 2 page object models"
+        "name": "127.0.0.1:49335 · 2 page object models"
       },
       {
         "role": "heading",
@@ -84,7 +84,7 @@
         "text": "(names?: string[])"
       }
     ],
-    "endWaitMs": 12470,
+    "endWaitMs": 15100,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

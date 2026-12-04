@@ -1,14 +1,15 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T20:36:45.851Z",
+  "createdAt": "2026-12-04T11:07:33.417Z",
   "payload": {
     "actions": [
       {
-        "name": "tool",
-        "summary": "tool ModelLens_select",
-        "tool": "ModelLens_select",
-        "input": "{\"path\":\"TodoPage\"}",
-        "source": "fb8c50062df6a0fa"
+        "name": "tap",
+        "summary": "tap treeitem \"TodoPage\"",
+        "target": {
+          "role": "treeitem",
+          "name": "TodoPage"
+        }
       }
     ],
     "executor": {
@@ -18,12 +19,12 @@
     "recordedFor": {
       "testId": "tests/goals/modelLens.goal.ts::clicking%20a%20member%20selects%20it%3A%20the%20page%20highlights%20it%20solid%20and%20the%20panel%20shows%20it",
       "targetId": "chromium",
-      "instructionDigest": "72466e20aa014dc6c1727dbe469ff47b739da41263f45135f47653951d4adfc9",
+      "instructionDigest": "d8fee8dabc47292f2c98e7e85813bede42b4cf646a6c32198d191af6b7cdcc55",
       "paramsDigest": "00b1677a92ffb4529aa45d5f8bf3e1b26cc8f20681e285478d3c026d94a64df1",
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "TodoPage is selected in the Model lens under On this page. The Selected pane shows \"TodoPage: TodoPage\" with the addItem action, 4 children, and Runs · 0.",
+    "summary": "Tapped TodoPage in the Page Objects tree. It is now selected, and the Selected region shows the heading \"TodoPage: TodoPage\" with its Actions and Children.",
     "startPath": "/models.html",
     "endPath": "/models.html",
     "endAnchors": [
@@ -46,14 +47,14 @@
         "name": "Page object"
       },
       {
+        "name": "ArchiveDialog"
+      },
+      {
         "role": "image",
         "name": "Locator"
       },
       {
         "name": "newItemInput"
-      },
-      {
-        "text": "1 match"
       }
     ],
     "goneAnchors": [
@@ -62,7 +63,7 @@
         "name": "Page /"
       },
       {
-        "name": "127.0.0.1:58517 · 3 page object models"
+        "name": "127.0.0.1:49335 · 3 page object models"
       },
       {
         "role": "heading",
@@ -85,7 +86,7 @@
         "text": "Return the current live structural page state together with compact POM capability definitions known to ayme. `structure` is the current page snapshot. Each definition starts with its class name and an optional // description, then lists the POM's declared children and its actions. A bare member is…"
       }
     ],
-    "endWaitMs": 10109,
+    "endWaitMs": 12522,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",
