@@ -27,8 +27,9 @@ export {
   ModelDetailView,
   type ModelDetailSection,
 } from "./pom/ModelDetailView";
-export { ModelLens, type ModelPaneName } from "./pom/ModelLens";
+export { ModelLens } from "./pom/ModelLens";
 export { NodeView } from "./pom/NodeView";
+export { PageLens, type PageTreeName } from "./pom/PageLens";
 export { PanelShell, type PanelCorner, type PanelEdge } from "./pom/PanelShell";
 export { RefField } from "./pom/RefField";
 export { RunCard, type ArgumentValue } from "./pom/RunCard";
