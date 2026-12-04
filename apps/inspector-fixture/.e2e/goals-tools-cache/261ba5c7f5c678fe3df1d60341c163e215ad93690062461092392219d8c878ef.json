@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T20:43:01.208Z",
+  "createdAt": "2026-12-04T09:11:45.775Z",
   "payload": {
     "actions": [
       {
@@ -8,7 +8,7 @@
         "summary": "tool RunCard_run",
         "tool": "RunCard_run",
         "input": "{\"args\":{\"text\":\"Milk\"}}",
-        "source": "fb8c50062df6a0fa"
+        "source": "a3f093b62f908724"
       }
     ],
     "executor": {
@@ -23,7 +23,7 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Ran ListPage.addItem with text \"Milk\": Last result shows \"Succeeded · 323 ms · 2 interactions\", the page's Items list now contains \"Milk\", and Runs shows 1 run with arguments {\"text\":\"Milk\"}.",
+    "summary": "I ran ListPage.addItem with text \"Milk\". The panel shows \"Succeeded · 324 ms · 2 interactions\" and Runs · 1. The page's Items list now has a \"Milk\" item.",
     "startPath": "/unpublished.html",
     "endPath": "/unpublished.html",
     "endAnchors": [
@@ -34,9 +34,6 @@
       {
         "role": "listitem",
         "name": "Milk"
-      },
-      {
-        "text": "10 refs"
       },
       {
         "role": "heading",
@@ -56,12 +53,16 @@
       {
         "role": "button",
         "name": "Show in runs"
+      },
+      {
+        "role": "button",
+        "name": "Runs · 1",
+        "states": [
+          "expanded"
+        ]
       }
     ],
     "goneAnchors": [
-      {
-        "text": "9 refs"
-      },
       {
         "role": "heading",
         "name": "Page Object Tools · 4"
@@ -85,7 +86,7 @@
         "name": "Page Object Tools · 4"
       }
     ],
-    "endWaitMs": 10123,
+    "endWaitMs": 10115,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

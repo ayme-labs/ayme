@@ -28,7 +28,7 @@ test("hovering a Page Object highlights it dashed on the page, and selecting it 
   );
 
   await agent.act(
-    'hover the row labelled "{item}", the {ordinal} row of the {collection} collection, under On this page in the Model lens',
+    'hover the row labelled "{item}", the {ordinal} row of the {collection} collection, in the Page Objects tree of the Page lens',
     {
       params: { item: "[1]", ordinal: "second", collection: "items" },
     }
@@ -38,7 +38,7 @@ test("hovering a Page Object highlights it dashed on the page, and selecting it 
   await expect.poll(secondItem).toBe("none");
 
   await agent.act(
-    'select the row labelled "{item}", the {ordinal} row of the {collection} collection, under On this page in the Model lens',
+    'select the row labelled "{item}", the {ordinal} row of the {collection} collection, in the Page Objects tree of the Page lens',
     {
       params: { item: "[1]", ordinal: "second", collection: "items" },
     }
@@ -58,7 +58,7 @@ test("clicking a member selects it: the page highlights it solid and the panel s
 }) => {
   const input = outline(page.locator("#todo-new"), browser);
   const { model: detail } = inspector.detail;
-  await agent.act("select {object} under On this page in the Model lens", {
+  await agent.act("select {object} in the Page Objects tree of the Page lens", {
     params: { object: "TodoPage" },
   });
 

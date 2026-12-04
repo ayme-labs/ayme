@@ -56,12 +56,12 @@ test("hovering a Page Object highlights it dashed on the page, and selecting it 
     browser
   );
 
-  await inspector.navigator.model.object("TodoPage.items[1]").hover();
+  await inspector.navigator.objects.object("TodoPage.items[1]").hover();
   await expect.poll(secondItem).toBe("dashed");
   await movePointerTo(inspector.header.title);
   await expect.poll(secondItem).toBe("none");
 
-  await inspector.navigator.model.object("TodoPage.items[1]").click();
+  await inspector.navigator.objects.object("TodoPage.items[1]").click();
   await movePointerTo(inspector.header.title);
 
   await expect.poll(secondItem).toBe("solid");
@@ -76,7 +76,7 @@ test("clicking a member selects it: the page highlights it solid and the panel s
 }) => {
   const input = outline(page.locator("#todo-new"), browser);
   const { model: detail } = inspector.detail;
-  await inspector.navigator.model.object("TodoPage").click();
+  await inspector.navigator.objects.object("TodoPage").click();
 
   await detail.member("newItemInput").click();
   await movePointerTo(inspector.header.title);

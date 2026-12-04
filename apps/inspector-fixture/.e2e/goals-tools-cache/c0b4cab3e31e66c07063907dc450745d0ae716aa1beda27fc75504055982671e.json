@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T20:38:51.559Z",
+  "createdAt": "2026-12-04T09:09:33.801Z",
   "payload": {
     "actions": [
       {
@@ -8,7 +8,7 @@
         "summary": "tool RunCard_run",
         "tool": "RunCard_run",
         "input": "{\"args\":{\"text\":\"Milk\"}}",
-        "source": "fb8c50062df6a0fa"
+        "source": "a3f093b62f908724"
       }
     ],
     "executor": {
@@ -23,7 +23,7 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "ListPage.addItem was run with text \"Milk\": it shows \"Succeeded · 322 ms · 2 interactions\", Runs · 1 has the run with fill and click interactions, and the page's Items list now contains \"Milk\".",
+    "summary": "ListPage.addItem ran with text \"Milk\" from the Inspector. The Last result status reads \"Succeeded · 325 ms · 2 interactions\". The page's Items list now shows \"Milk\", and the Runs timeline has one entry.",
     "startPath": "/",
     "endPath": "/",
     "endAnchors": [
@@ -34,9 +34,6 @@
       {
         "role": "listitem",
         "name": "Milk"
-      },
-      {
-        "text": "10 refs"
       },
       {
         "role": "heading",
@@ -56,12 +53,16 @@
       {
         "role": "button",
         "name": "Show in runs"
+      },
+      {
+        "role": "button",
+        "name": "Runs · 1",
+        "states": [
+          "expanded"
+        ]
       }
     ],
     "goneAnchors": [
-      {
-        "text": "9 refs"
-      },
       {
         "role": "heading",
         "name": "Page Object Tools · 4"
@@ -85,7 +86,7 @@
         "name": "Page Object Tools · 4"
       }
     ],
-    "endWaitMs": 10122,
+    "endWaitMs": 10120,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T17:14:37.682Z",
+  "createdAt": "2026-12-04T09:06:03.035Z",
   "payload": {
     "actions": [
       {
@@ -8,7 +8,7 @@
         "summary": "tool Navigator_search",
         "tool": "Navigator_search",
         "input": "{\"query\":\"New item\"}",
-        "source": "75cfcb0a71b43278"
+        "source": "a3f093b62f908724"
       }
     ],
     "executor": {
@@ -23,13 +23,13 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Searched the navigator for \"New item\". The search box holds that query and \"Search results\" lists one result: 'Ref e5 textbox \"New item\" ListPage.newItemInput, ListPage.newItemFields[0]'.",
+    "summary": "The navigator search box holds \"New item\". The results list shows one match: ref e5 textbox \"New item\" (ListPage.newItemInput, ListPage.newItemFields[0]).",
     "startPath": "/",
     "endPath": "/",
     "endAnchors": [
       {
         "role": "searchbox",
-        "name": "Search page objects, actions, members and refs",
+        "name": "Search objects, actions, refs",
         "placeholder": "Search objects, actions, refs",
         "value": "New item"
       },
@@ -58,7 +58,7 @@
     "goneAnchors": [
       {
         "role": "searchbox",
-        "name": "Search page objects, actions, members and refs",
+        "name": "Search objects, actions, refs",
         "placeholder": "Search objects, actions, refs"
       },
       {
@@ -84,7 +84,7 @@
         "text": "generic"
       }
     ],
-    "endWaitMs": 12505,
+    "endWaitMs": 10116,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

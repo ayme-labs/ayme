@@ -81,8 +81,8 @@ describe(
     }) => {
       const snapshot = () => appView.structure();
 
-      await agent.act("show the {lens} lens", {
-        params: { lens: "Structure" },
+      await agent.act("show the {tree} tree in the Page lens", {
+        params: { tree: "Page Structure" },
       });
       await expect(await inspector.structure.tree.front()).toBeVisible();
       let structure = await snapshot();

@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T20:40:16.788Z",
+  "createdAt": "2026-12-04T09:10:43.425Z",
   "payload": {
     "actions": [
       {
@@ -8,7 +8,7 @@
         "summary": "tool RunCard_run",
         "tool": "RunCard_run",
         "input": "{\"args\":{\"goal\":\"Empty the list\",\"maxSteps\":3}}",
-        "source": "fb8c50062df6a0fa"
+        "source": "a3f093b62f908724"
       }
     ],
     "executor": {
@@ -23,16 +23,13 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Ran goal with goal=\"Empty the list\", maxSteps=3. Last result reads \"Succeeded · 335 ms · 1 interaction\"; Runs shows the goal run with a child ListPage.clear (click ListPage.clearButton), and the page no longer shows the Items list.",
+    "summary": "Ran goal with \"Empty the list\" and maxSteps 3. Last result: \"Succeeded · 334 ms · 1 interaction\". The Runs timeline shows a goal run with child ListPage.clear (clicked Clear), and the Milk item is gone from the page list.",
     "startPath": "/",
     "endPath": "/",
     "endAnchors": [
       {
         "role": "status",
         "name": "Last result"
-      },
-      {
-        "text": "9 refs"
       },
       {
         "role": "heading",
@@ -62,15 +59,16 @@
       {
         "role": "image",
         "name": "Succeeded"
+      },
+      {
+        "role": "image",
+        "name": "Run by you from the Inspector"
       }
     ],
     "goneAnchors": [
       {
         "role": "listitem",
         "name": "Milk"
-      },
-      {
-        "text": "10 refs"
       },
       {
         "role": "heading",
@@ -96,9 +94,12 @@
         "states": [
           "expanded"
         ]
+      },
+      {
+        "text": "No runs for this selection yet. Switch to All to see every run."
       }
     ],
-    "endWaitMs": 10121,
+    "endWaitMs": 10120,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T17:14:37.681Z",
+  "createdAt": "2026-12-04T09:06:03.033Z",
   "payload": {
     "actions": [
       {
@@ -8,7 +8,7 @@
         "summary": "tool Navigator_search",
         "tool": "Navigator_search",
         "input": "{\"query\":\"Add item\"}",
-        "source": "75cfcb0a71b43278"
+        "source": "a3f093b62f908724"
       }
     ],
     "executor": {
@@ -23,13 +23,13 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Searched the navigator for \"Add item\". The search box holds that query and \"Search results\" lists one result: 'Ref e8 button \"Add item\" ListPage.addItemButton'.",
+    "summary": "The navigator search box holds \"Add item\". The results list shows one match: ref e8 button \"Add item\" (ListPage.addItemButton).",
     "startPath": "/",
     "endPath": "/",
     "endAnchors": [
       {
         "role": "searchbox",
-        "name": "Search page objects, actions, members and refs",
+        "name": "Search objects, actions, refs",
         "placeholder": "Search objects, actions, refs",
         "value": "Add item"
       },
@@ -58,37 +58,33 @@
     "goneAnchors": [
       {
         "role": "searchbox",
-        "name": "Search page objects, actions, members and refs",
+        "name": "Search objects, actions, refs",
         "placeholder": "Search objects, actions, refs"
       },
       {
-        "role": "button",
-        "name": "On this page · 1",
-        "states": [
-          "expanded"
-        ]
+        "text": "e2"
       },
       {
-        "name": "/"
+        "text": "main"
       },
       {
-        "text": "127.0.0.1:55026"
+        "text": "e3"
       },
       {
-        "text": "page"
+        "text": "heading"
       },
       {
-        "name": "entries"
+        "name": "Groceries",
+        "text": "\"Groceries\""
       },
       {
-        "text": "ListItem[0]"
+        "text": "e4"
       },
       {
-        "role": "separator",
-        "name": "Resize the two lists"
+        "text": "generic"
       }
     ],
-    "endWaitMs": 12694,
+    "endWaitMs": 10112,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

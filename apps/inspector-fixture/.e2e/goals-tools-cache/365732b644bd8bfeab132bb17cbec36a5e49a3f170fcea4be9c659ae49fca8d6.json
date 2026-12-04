@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T20:40:16.787Z",
+  "createdAt": "2026-12-04T09:10:43.425Z",
   "payload": {
     "actions": [
       {
@@ -8,7 +8,7 @@
         "summary": "tool Inspector_tool",
         "tool": "Inspector_tool",
         "input": "{\"name\":\"goal\"}",
-        "source": "fb8c50062df6a0fa"
+        "source": "a3f093b62f908724"
       }
     ],
     "executor": {
@@ -23,7 +23,7 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "The Tools lens is active and the \"goal\" tool page is open (Browser Tool), showing its arguments form: goal, maxSteps, values and a Run button. It has no runs yet.",
+    "summary": "The goal tool is open in the Tools lens. The Selected region shows article \"goal\" (Browser Tool) with its arguments form: goal, maxSteps and values, plus a Run button.",
     "startPath": "/",
     "endPath": "/",
     "endAnchors": [
@@ -34,7 +34,7 @@
       },
       {
         "role": "button",
-        "name": "Model"
+        "name": "Page"
       },
       {
         "role": "button",
@@ -42,9 +42,6 @@
         "states": [
           "pressed"
         ]
-      },
-      {
-        "text": "10 refs"
       },
       {
         "role": "heading",
@@ -58,12 +55,19 @@
       },
       {
         "text": ".countItems"
+      },
+      {
+        "text": ".clear"
       }
     ],
     "goneAnchors": [
       {
         "role": "button",
-        "name": "Model",
+        "name": "View: Page Objects. Switch to Page Structure."
+      },
+      {
+        "role": "button",
+        "name": "Page",
         "states": [
           "pressed"
         ]
@@ -73,29 +77,22 @@
         "name": "Tools"
       },
       {
-        "text": "9 refs"
-      },
-      {
-        "role": "button",
-        "name": "On this page · 2",
-        "states": [
-          "expanded"
-        ]
-      },
-      {
         "name": "/"
       },
       {
-        "text": "127.0.0.1:58517"
+        "text": "127.0.0.1:55097"
       },
       {
         "name": "ListPage"
       },
       {
         "text": "page"
+      },
+      {
+        "name": "entries"
       }
     ],
-    "endWaitMs": 10121,
+    "endWaitMs": 10117,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",
