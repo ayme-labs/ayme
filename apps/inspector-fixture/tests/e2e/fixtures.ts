@@ -47,7 +47,9 @@ async function settledStart(page: Tab, inspector: Inspector) {
       (
         await inspector.panel
           .within((panel) =>
-            panel.getByRole("tree", "Page objects").getByRole("treeitem")
+            panel
+              .getByRole("tree", { name: /^Page (objects|structure)$/ })
+              .getByRole("treeitem")
           )
           .front()
       ).count()

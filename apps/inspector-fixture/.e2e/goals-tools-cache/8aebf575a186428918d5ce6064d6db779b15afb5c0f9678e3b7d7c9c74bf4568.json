@@ -1,0 +1,85 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-04T11:29:26.478Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tool",
+        "summary": "tool Navigator_search",
+        "tool": "Navigator_search",
+        "input": "{\"query\":\"Add item\"}",
+        "source": "a53485934c67e4a1"
+      }
+    ],
+    "executor": {
+      "name": "claude-code",
+      "version": "1"
+    },
+    "recordedFor": {
+      "testId": "tests/goals/pageLens.goal.ts::search%20finds%20a%20ref%20only%20while%20the%20Page%20lens%20shows%20Page%20Structure",
+      "targetId": "chromium",
+      "instructionDigest": "8fe855c9cc3fe54df24016e9fbb6efe5bf5401eb157d4c881113a0c621c066a3",
+      "paramsDigest": "cce228c8419d2ee5d10eaa934fe47b2d02aab3b72a4b6654afedab84c0d6d1b2",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "summary": "Searched the navigator for \"Add item\". The search box holds that value and the results area shows \"Nothing matches.\"",
+    "startPath": "/",
+    "endPath": "/",
+    "endAnchors": [
+      {
+        "role": "searchbox",
+        "name": "Search objects, actions",
+        "placeholder": "Search objects, actions",
+        "value": "Add item"
+      },
+      {
+        "text": "Nothing matches."
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "searchbox",
+        "name": "Search objects, actions",
+        "placeholder": "Search objects, actions"
+      },
+      {
+        "name": "/"
+      },
+      {
+        "text": "127.0.0.1:51860"
+      },
+      {
+        "text": "page"
+      },
+      {
+        "name": "entries"
+      },
+      {
+        "text": "ListItem[0]"
+      },
+      {
+        "role": "tree",
+        "name": "Page objects"
+      },
+      {
+        "role": "treeitem",
+        "name": "Page /",
+        "states": [
+          "selected"
+        ]
+      }
+    ],
+    "endWaitMs": 12929,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "4c2e8554f14286b9c2ab01127de1621e8acb3379fd8edc98c12634eefe359a90",
+      "platform": "web",
+      "engineName": "web",
+      "engineSpiVersion": 1,
+      "appIdentity": "435bad2af97595ae68915ffbe9b6349ee5f250bdbb3d4af6b2e40418e2433956",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

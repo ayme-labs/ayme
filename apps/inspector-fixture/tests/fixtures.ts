@@ -77,7 +77,9 @@ export function outline(element: Locator) {
  *   test opens on, lists only "Page /" until the registry arrives, and the
  *   registry's arrival is what starts the panel's first look at the page
  *   (packages/inspector/src/shared/infrastructure/usePageLook.ts). Every
- *   fixture page registers a Page Object, so a second row is the sign.
+ *   fixture page registers a Page Object, so a second row is the sign. After
+ *   a reload the panel shows the tree it was left on, whose second row is
+ *   the same sign: Page Structure has rows once that first look arrives.
  * - WebMCP publication stops waiting for a driver, after 2 s without one
  *   (packages/webmcp/src/publication.ts), and the Connections pill's name
  *   then shows the state publication settled in.
@@ -86,7 +88,7 @@ async function settledStart(page: Page, inspector: Inspector) {
   await expect
     .poll(() =>
       inspector.panel
-        .getByRole("tree", { name: "Page objects" })
+        .getByRole("tree", { name: /^Page (objects|structure)$/ })
         .getByRole("treeitem")
         .count()
     )

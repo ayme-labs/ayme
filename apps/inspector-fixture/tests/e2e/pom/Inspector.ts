@@ -255,6 +255,25 @@ export class PageObjects extends Part {
       root.getByRole("tree", "Page objects").getByRole("treeitem", path)
     );
   }
+
+  get tree(): On {
+    return this.on((root) => root.getByRole("tree", "Page objects"));
+  }
+
+  /** The paths of the rows the tree shows, in order: "Page /" first. */
+  async paths(): Promise<string[]> {
+    const rows = this.on((root) =>
+      root.getByRole("tree", "Page objects").getByRole("treeitem")
+    );
+    const paths: string[] = [];
+    for (let index = 0; index < (await rows.count()); index += 1)
+      paths.push(
+        (await rows
+          .within((all) => all.nth(index))
+          .getAttribute("aria-label")) ?? ""
+      );
+    return paths;
+  }
 }
 
 /** The Model lens's list: the Page Object Models the page knows. */
@@ -421,6 +440,14 @@ export class Navigator extends Part {
   get searchResults(): On {
     return this.on((root) =>
       root.getByRole("list", "Search results").getByRole("button")
+    );
+  }
+
+  /** Whether the navigator says a search found nothing, as the DOM has it. */
+  async saysNothingMatches(): Promise<boolean> {
+    // The message is a paragraph with no role or name.
+    return (await panelTexts(this.tab, 'nav[aria-label="Navigator"] p')).some(
+      (text) => text.trim() === "Nothing matches."
     );
   }
 
@@ -1000,6 +1027,35 @@ export class ToolPage extends Part {
 export class ModelDetailView extends Part {
   get title(): On {
     return this.on((root) => root.getByRole("heading", { level: 3 }));
+  }
+
+  /**
+   * The line under the title, as the DOM has it: what a Page Object is,
+   * and the ref of its root element when that is what was selected. It has
+   * no role or name.
+   */
+  subtitle(): Promise<string | null> {
+    return panelText(this.tab, 'section[aria-label="Selected"] h3 + span');
+  }
+
+  /** The element folded under a Page Object selected by its root's ref. */
+  get elementToggle(): On {
+    return this.on((root) =>
+      root
+        .getByRole("region", "Element")
+        .getByRole("button", { name: /^Element · / })
+    );
+  }
+
+  @ayme.action({
+    description:
+      "Opens the element folded under a Page Object selected by its root element's ref.",
+    available: (self: ModelDetailView) =>
+      Part.shows(self, (view) => view.getByRole("region", "Element")),
+  })
+  async showElement() {
+    if ((await this.elementToggle.getAttribute("aria-expanded")) !== "true")
+      await this.elementToggle.click();
   }
 
   /** One fact of a member's detail: "Owner", "Declared as", "On the page". */

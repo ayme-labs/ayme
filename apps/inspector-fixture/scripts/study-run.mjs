@@ -15,7 +15,7 @@ import { runTotals } from "./study-report.mjs";
 
 const here = fileURLToPath(new URL("..", import.meta.url));
 /** The step this log belongs to: one file per step, never rewritten. */
-const STAGE = "join";
+const STAGE = "new-tests";
 const LOG = join(here, `study/${STAGE}/runs.jsonl`);
 const SCRIPTS = {
   arm1: "test:goals",

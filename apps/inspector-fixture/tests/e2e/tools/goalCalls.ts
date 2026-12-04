@@ -51,6 +51,8 @@ export const goalCalls: Readonly<
     one("PageStructure_hoverNode", { member: `ListPage${String(p.tag)}` }),
   "select the {role} {name} node in the Page Structure tree": (p) =>
     one("PageStructure_selectNodeNamed", { role: p.role, name: p.name }),
+  "select the root element of {object} in the Page Structure tree": (p) =>
+    one("PageStructure_selectNode", { member: p.object }),
   "select {object} in the Page Objects tree of the Page lens": (p) =>
     one("PageObjects_select", { path: p.object }),
   // The twin names the row by its path on the TodoPage.
@@ -64,6 +66,7 @@ export const goalCalls: Readonly<
       one("PageObjects_hover", {
         path: `TodoPage.${String(p.collection)}${String(p.item)}`,
       }),
+  "open the element folded under it": () => one("ModelDetailView_showElement"),
   "select its {member} member": (p) =>
     one("ModelDetailView_selectMember", { name: p.member }),
   // A tool's page, a node's view and their run cards
