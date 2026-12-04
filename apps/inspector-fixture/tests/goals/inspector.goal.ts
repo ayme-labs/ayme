@@ -100,6 +100,10 @@ test("the app's DOM gains no attribute while an element is highlighted", async (
     );
   const before = await attributes();
 
+  // Search finds refs only while the Page Structure tree shows.
+  await agent.act("show the {tree} tree in the Page lens", {
+    params: { tree: "Page Structure" },
+  });
   await agent.act("search the navigator for {query}", {
     params: { query: "Add item" },
   });
