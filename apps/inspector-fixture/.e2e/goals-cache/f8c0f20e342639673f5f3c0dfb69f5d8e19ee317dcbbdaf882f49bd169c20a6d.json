@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-04T12:02:59.170Z",
+  "createdAt": "2026-12-04T12:14:12.306Z",
   "payload": {
     "actions": [
       {
@@ -24,7 +24,7 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Page lens shows the \"Page objects\" tree; the toggle reads \"View: Page Objects. Switch to Page Structure.\"",
+    "summary": "Page lens shows the \"Page objects\" tree; toggle reads \"View: Page Objects. Switch to Page Structure.\"",
     "startPath": "/",
     "endPath": "/",
     "endAnchors": [
@@ -41,7 +41,7 @@
         "name": "/"
       },
       {
-        "text": "127.0.0.1:55813"
+        "text": "127.0.0.1:47311"
       },
       {
         "text": "page"
@@ -87,7 +87,7 @@
         "text": "e4"
       }
     ],
-    "endWaitMs": 10115,
+    "endWaitMs": 10113,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",
