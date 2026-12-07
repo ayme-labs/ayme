@@ -343,6 +343,30 @@ const connected = testIn("/", { connected: true });
 
 describe("connected to an agent", () => {
   connected(
+    "an agent's call through WebMCP shows in Runs as the agent's",
+    async ({ webMcp, inspector }) => {
+      await webMcp!.call("ListPage.addItem", { text: "Milk" });
+
+      const run = inspector.runs.latest("ListPage.addItem");
+      await expect.poll(() => run.status()).toBe("Succeeded");
+      expect(await run.caller()).toEqual({
+        icon: "Run by an agent through WebMCP",
+      });
+      expect((await run.read())?.arguments).toBe('{"text":"Milk"}');
+      await expect
+        .poll(() => run.interactionList())
+        .toEqual([
+          {
+            operation: "fill",
+            target: "ListPage.newItemInput",
+            value: '"Milk"',
+          },
+          { operation: "click", target: "ListPage.addItemButton" },
+        ]);
+    }
+  );
+
+  connected(
     "a tool that fails on the page shows its error",
     async ({ browser, agent, webMcp, inspector, listPage }) => {
       // The tool's target is gone: the page no longer has its Add item button.

@@ -21,7 +21,6 @@ import { fileURLToPath, URL } from "node:url";
 
 import { chromium } from "playwright";
 
-import { LEFT_OUT } from "./check-goal-mirror.mjs";
 import {
   cohortOf,
   digestOf,
@@ -133,7 +132,9 @@ run(
   }
 );
 
-const { shared, extras } = cohortOf(listTests(), LEFT_OUT);
+// Every arm runs every test (one test list, check-goal-mirror.mjs), so none
+// is arm 2's alone.
+const { shared, extras } = cohortOf(listTests(), new Set());
 const goals = cacheDir ? goalIdentities(here, "tests/goals") : undefined;
 const expected = armId === "arm2" ? [...shared, ...extras] : shared;
 const invocation = join(

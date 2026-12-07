@@ -1,11 +1,13 @@
 import { expect } from "e2e";
 
+import type { AppView } from "../e2e/appView";
 import {
   outline,
   testIn,
   confirmGoalRecordings,
   movePointerTo,
 } from "../e2e/fixtures";
+import type { Tab } from "../e2e/tab";
 
 // The goal-driven twin of ../modelLens.e2e.ts: the same tests, with each
 // action on the panel an agent goal.
@@ -14,7 +16,38 @@ import {
 // Objects, a collection, and a child that is not on the page, with the ayme
 // runtime.
 
+/** The Page Object Models snapshot describes, run by the page's runtime. */
+async function modelsSnapshotDescribes(appView: AppView, page: Tab) {
+  const { pomDefinitions } = (await appView.run("snapshot")) as {
+    pomDefinitions: string;
+  };
+  const names = [...pomDefinitions.matchAll(/^(\S+)/gm)].map(
+    (match) => match[1]!
+  );
+  // The fixture's point: one model is described but not on the page.
+  if (
+    !names.includes("ArchiveDialog") ||
+    (await page.locator("#todo-archive").count()) !== 0
+  )
+    throw new Error(
+      "The model fixture needs an ArchiveDialog that is described but not on the page."
+    );
+  return names;
+}
+
 const test = testIn("/models.html");
+
+test("the model list shows every Page Object Model snapshot describes, including those not on the page", async ({
+  appView,
+  page,
+  inspector,
+}) => {
+  const described = await modelsSnapshotDescribes(appView, page);
+
+  await expect
+    .poll(() => inspector.navigator.model.modelNames())
+    .toEqual(described);
+});
 
 test("hovering a Page Object highlights it dashed on the page, and selecting it highlights it solid", async ({
   agent,
