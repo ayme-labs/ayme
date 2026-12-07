@@ -84,3 +84,7 @@ element, from the Site's or the OS's preference.
 The UI font is not chosen yet, so the tokens leave Tailwind's system font stack
 in place. Landing pages use their own fonts under their own token names, and do
 not load them from this package.
+
+## Frozen class rules
+
+[`eslint-suppressions.json`](eslint-suppressions.json) records the class-rule violations that existed when the rules were frozen; [how to prune it](../eslint-config/README.md#pruning-the-frozen-class-rules).

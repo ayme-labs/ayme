@@ -1,5 +1,5 @@
 import config from "@ayme-dev/eslint-config/base";
 import react from "@ayme-dev/eslint-config/react";
-import classRules from "@ayme-dev/eslint-config/class-rules";
+import classRules, { frozen } from "@ayme-dev/eslint-config/class-rules";
 
-export default [...config, ...react, ...classRules];
+export default [...config, ...react, ...classRules, ...frozen];
