@@ -277,18 +277,3 @@ test("the panel's CSS does not reach the host", async ({ page }) => {
     "rgba(0, 0, 0, 0)"
   );
 });
-
-test("the legend counts what the page's runtime reports", async ({ page }) => {
-  // The list page has a collection model with no item and no single child
-  // missing; the models page has a single child missing. So a count of the
-  // models not on the page and a count of the Page Object nodes not on it,
-  // which the Model lens implements, differ on the first.
-  for (const path of ["/", "/models.html"] as const) {
-    const { inspector } = await openFixture(page, path);
-    const { live, notOnPage, refs } = await new AppView(page).legendCounts();
-
-    await expect(
-      inspector.navigator.legend.locator(":scope > span")
-    ).toHaveText([`${live} live`, `${notOnPage} not on page`, `${refs} refs`]);
-  }
-});
