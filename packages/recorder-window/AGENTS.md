@@ -5,7 +5,7 @@ The checks:
 - [`eslint.config.js`](eslint.config.js): what each slice of `src/` holds, which slices each may use, and the imports `pnpm lint` refuses, `import("…")` types included; [`src/layout.test.ts`](src/layout.test.ts) checks it does.
 - [`horizontal-boundaries.js`](../eslint-config/horizontal-boundaries.js): the layers and what each may use.
 - [`src/build.test.ts`](src/build.test.ts): what each script [`tsdown.config.ts`](tsdown.config.ts) builds carries.
-- [`eslint-suppressions.json`](eslint-suppressions.json): the class-rule violations recorded before the rules were frozen; [how to prune it](../eslint-config/README.md#pruning-the-frozen-class-rules).
+- [`eslint-suppressions.json`](eslint-suppressions.json): how many class-rule violations each file may keep from before the rules were frozen; [how to prune it](../eslint-config/README.md#pruning-the-frozen-class-rules).
 
 Lint cannot see the rules below:
 

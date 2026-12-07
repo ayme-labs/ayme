@@ -87,4 +87,4 @@ not load them from this package.
 
 ## Frozen class rules
 
-[`eslint-suppressions.json`](eslint-suppressions.json) records the class-rule violations that existed when the rules were frozen; [how to prune it](../eslint-config/README.md#pruning-the-frozen-class-rules).
+[`eslint-suppressions.json`](eslint-suppressions.json) caps how many class-rule violations each file may keep from before the rules were frozen; [how to prune it](../eslint-config/README.md#pruning-the-frozen-class-rules).

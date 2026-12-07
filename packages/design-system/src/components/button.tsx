@@ -18,8 +18,11 @@ const buttonVariants = cva(
           "border bg-background shadow-xs hover:bg-accent hover:text-accent-foreground dark:bg-input/30 dark:border-input dark:hover:bg-input/50",
         secondary:
           "bg-secondary text-secondary-foreground shadow-xs hover:bg-secondary/80",
+        // Pressed is primary-tinted, since the hover colour is the neutral
+        // one, and hover applies only while unpressed, so a pressed Button
+        // still looks pressed under the pointer.
         ghost:
-          "hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50 aria-pressed:bg-secondary aria-pressed:text-secondary-foreground",
+          "not-aria-pressed:hover:bg-accent not-aria-pressed:hover:text-accent-foreground dark:not-aria-pressed:hover:bg-accent/50 aria-pressed:bg-primary/10 aria-pressed:text-primary",
         link: "text-primary underline-offset-4 hover:underline",
       },
       size: {

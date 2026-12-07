@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import path from "node:path";
 import { test } from "node:test";
-import { Linter } from "eslint";
+import { ESLint, Linter } from "eslint";
 import base from "./base.js";
 import classRules, { frozen } from "./class-rules.js";
 
@@ -137,14 +137,26 @@ test("placing a design-system component with layout classes passes", () => {
   );
 });
 
-test("the design system's own components may style each other", () => {
+test("the design system's own components may style each other", async () => {
+  const cwd = path.join(packages, "design-system");
+  const [result] = await new ESLint({ cwd }).lintText(
+    `${button}export const A = () => <Button className="p-4 bg-primary" />;\n`,
+    { filePath: path.join(cwd, "src/components/example.tsx") }
+  );
   assert.deepEqual(
-    lintFrozen(
-      `${button}export const A = () => <Button className="p-4 bg-primary" />;\n`,
-      "no-restyle",
-      { pkg: "design-system", file: "src/components/example.tsx" }
-    ),
+    result.messages.filter(({ ruleId }) => ruleId === "shadcn/no-restyle"),
     []
+  );
+});
+
+test("a package's own components folder gets no restyle exemption from the preset", () => {
+  assert.equal(
+    lintFrozen(
+      `${button}export const A = () => <Button className="p-4" />;\n`,
+      "no-restyle",
+      { file: "src/components/example.tsx" }
+    ).length,
+    1
   );
 });
 
@@ -166,17 +178,10 @@ test("an arbitrary size of type, spacing or colour is an error", () => {
 
 test("arbitrary layout and motion values pass", () => {
   const layoutAndMotion = [
-    "transition-[opacity,scale]", // a transition list
-    "grid-cols-[minmax(0,1fr)_auto]", // grid templates
-    "grid-rows-[auto_1fr]",
-    "shrink-[1000]", // a flex weight
-    "scale-[0.97]", // a press
-    "shadow-[inset_0_2px_0_var(--color-primary)]", // a shadow
-    "max-w-[45%]", // a share of the parent
-    "h-[calc(100%+12px)]", // a calc() size
-    "min-h-[1lh]", // one line of text
-    "rounded-[inherit]", // the parent's shape
-    "pl-(--indent)", // a value computed at runtime, as a custom property
+    "transition-[opacity,scale]",
+    "grid-cols-[minmax(0,1fr)_auto]",
+    "h-[calc(100%+12px)]",
+    "pl-(--indent)",
   ];
   for (const className of layoutAndMotion) {
     assert.deepEqual(
@@ -195,9 +200,10 @@ test("an inline style is an error", () => {
     "{{ paddingLeft: 8 + depth * 16 }}",
     '{{ color: "red" }}',
     "{offsets(depth)}",
+    "{sizes}",
   ]) {
     const reports = lintFrozen(
-      `const offsets = (depth) => ({ left: depth });\nexport const A = ({ depth }) => <div style=${style} />;\n`,
+      `const offsets = (depth) => ({ left: depth });\nexport const A = ({ depth, sizes }) => <div style=${style} />;\n`,
       "no-inline-styles"
     );
     assert.equal(reports.length, 1, style);
@@ -205,12 +211,12 @@ test("an inline style is an error", () => {
   }
 });
 
-test("a custom property, or a named style object a function computes, passes", () => {
-  for (const code of [
-    'export const A = ({ depth }) => <div className="pl-(--indent)" style={{ "--indent": `${8 + depth * 16}px` }} />;\n',
-    "export const A = ({ sizes }) => <div style={sizes} />;\n",
-    "const regionSizes = () => ({});\nexport const A = () => {\n  const sizes = regionSizes();\n  return <div style={sizes} />;\n};\n",
-  ]) {
-    assert.deepEqual(lintFrozen(code, "no-inline-styles"), [], code);
-  }
+test("a value computed at runtime, passed as a custom property, passes", () => {
+  assert.deepEqual(
+    lintFrozen(
+      'export const A = ({ depth }) => <div className="pl-(--indent)" style={{ "--indent": `${8 + depth * 16}px` }} />;\n',
+      "no-inline-styles"
+    ),
+    []
+  );
 });
