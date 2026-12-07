@@ -4,6 +4,10 @@ An internal building block of [ayme](https://github.com/ayme-labs/ayme): the ESL
 
 To add ayme to an application, see [`@ayme-dev/ayme`](https://github.com/ayme-labs/ayme/tree/main/packages/ayme).
 
+## Pruning the frozen class rules
+
+A package that uses `frozen` from `class-rules.js` keeps its recorded violations in `eslint-suppressions.json` beside its `eslint.config.js`. After you fix a recorded violation, run `pnpm exec eslint <the lint script's paths> --prune-suppressions` in that package and commit the file, because ESLint fails lint on a suppression that no longer occurs, so the file only ever shrinks. Never add entries with `--suppress-all` after the first baseline, since that would let new violations in.
+
 ## License
 
 [FSL-1.1-ALv2](https://github.com/ayme-labs/ayme/blob/main/LICENSE)
