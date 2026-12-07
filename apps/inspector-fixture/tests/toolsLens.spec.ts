@@ -76,9 +76,9 @@ test.describe("connected to an agent", () => {
       );
       const destructive = tool.destructive === true;
       expect(await toolPage.destructiveMark.count()).toBe(destructive ? 1 : 0);
-      expect(await inspector.navigator.tools.markedDestructive(tool.name)).toBe(
-        destructive
-      );
+      await expect(
+        inspector.navigator.tools.tool(tool.name)
+      ).toHaveAccessibleDescription(destructive ? "Destructive" : "");
     }
     // The fixture's ListPage.clear is the one marked.
     expect(
@@ -183,7 +183,7 @@ test.describe("with the inspector option on", () => {
     await inspector.navigator.showLens("Tools");
     await expect
       .poll(
-        async () => (await inspector.navigator.tools.listed())["Peek tools"]
+        async () => (await inspector.navigator.tools.listed())["Peek Tools"]
       )
       .toEqual(peeks);
     await (await inspector.tool("peek.list")).runButton.click();
