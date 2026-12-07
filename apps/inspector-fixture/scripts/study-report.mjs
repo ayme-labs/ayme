@@ -135,6 +135,55 @@ function errorsIn(value, found = []) {
   return found;
 }
 
+/** A run's totals over `results`, the tests of e2e's report.json: tests, time, goal steps and what answered them, tokens. */
+export function runTotals(results) {
+  const steps = results.flatMap((r) =>
+    r.attempts.flatMap((a) => a.steps).filter((s) => s.kind === "agent")
+  );
+  const calls = (s) => s.metrics?.modelCalls;
+  const replayed = steps.filter(
+    (s) =>
+      s.status === "passed" &&
+      s.cache?.mode === "self-finalized" &&
+      calls(s) === 0
+  );
+  const reached = steps.filter((s) => calls(s) > 0);
+  // e2e's step metrics count each goal step's model calls; a step without
+  // them leaves the run's count unknown.
+  const modelCalls = steps.every((s) => calls(s) !== undefined)
+    ? steps.reduce((n, s) => n + calls(s), 0)
+    : null;
+  // Token counts are the provider's only: e2e writes a model record when
+  // the ACP agent gave no usage too, marked adapter-upper-bound.
+  const usageKnown =
+    modelCalls !== null &&
+    reached.every((s) => s.model?.tokenAccounting === "provider");
+  const sum = (pick, of = reached) =>
+    usageKnown ? of.reduce((n, s) => n + pick(s.model), 0) : null;
+  const tokens = (m) => m.inputTokens + m.outputTokens;
+  return {
+    passed: results.filter((r) => r.status === "passed").length,
+    tests: results.length,
+    testMs: results.reduce(
+      (n, r) => n + r.attempts.reduce((m, a) => m + a.durationMs, 0),
+      0
+    ),
+    steps: steps.length,
+    replayed: replayed.length,
+    reachedModel: reached.length,
+    reachedModelFailed: reached.filter((s) => s.status !== "passed").length,
+    neither: steps.length - replayed.length - reached.length,
+    modelCalls,
+    // inputTokens include prompt-cache reads and writes (@e2e-dev/acp).
+    tokens: sum(tokens),
+    cacheReadTokens: sum((m) => m.cacheReadTokens ?? 0),
+    noEntryTokens: sum(
+      tokens,
+      reached.filter((s) => s.cache?.reason === "no-entry")
+    ),
+  };
+}
+
 /**
  * The run in `reportPath`, projected to its totals and exceptions, or a
  * NotAResult saying why it measures nothing: a report this run did not write,
@@ -195,53 +244,7 @@ export function projectRun(
       ].join("\n")
     );
 
-  const totals = (results) => {
-    const steps = results.flatMap((r) =>
-      r.attempts.flatMap((a) => a.steps).filter((s) => s.kind === "agent")
-    );
-    const calls = (s) => s.metrics?.modelCalls;
-    const replayed = steps.filter(
-      (s) =>
-        s.status === "passed" &&
-        s.cache?.mode === "self-finalized" &&
-        calls(s) === 0
-    );
-    const reached = steps.filter((s) => calls(s) > 0);
-    // e2e's step metrics count each goal step's model calls; a step without
-    // them leaves the run's count unknown.
-    const modelCalls = steps.every((s) => calls(s) !== undefined)
-      ? steps.reduce((n, s) => n + calls(s), 0)
-      : null;
-    // Token counts are the provider's only: e2e writes a model record when
-    // the ACP agent gave no usage too, marked adapter-upper-bound.
-    const usageKnown =
-      modelCalls !== null &&
-      reached.every((s) => s.model?.tokenAccounting === "provider");
-    const sum = (pick, of = reached) =>
-      usageKnown ? of.reduce((n, s) => n + pick(s.model), 0) : null;
-    const tokens = (m) => m.inputTokens + m.outputTokens;
-    return {
-      passed: results.filter((r) => r.status === "passed").length,
-      tests: results.length,
-      testMs: results.reduce(
-        (n, r) => n + r.attempts.reduce((m, a) => m + a.durationMs, 0),
-        0
-      ),
-      steps: steps.length,
-      replayed: replayed.length,
-      reachedModel: reached.length,
-      reachedModelFailed: reached.filter((s) => s.status !== "passed").length,
-      neither: steps.length - replayed.length - reached.length,
-      modelCalls,
-      // inputTokens include prompt-cache reads and writes (@e2e-dev/acp).
-      tokens: sum(tokens),
-      cacheReadTokens: sum((m) => m.cacheReadTokens ?? 0),
-      noEntryTokens: sum(
-        tokens,
-        reached.filter((s) => s.cache?.reason === "no-entry")
-      ),
-    };
-  };
+  const totals = runTotals;
   const notReplayed = run.results.flatMap((r) =>
     r.attempts
       .flatMap((a) => a.steps)
