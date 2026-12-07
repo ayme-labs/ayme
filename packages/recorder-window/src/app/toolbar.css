@@ -14,3 +14,24 @@
     @apply border-border outline-ring/50;
   }
 }
+
+/*
+ * A round control that is on: recording, or picking an element to assert.
+ * Declared here because only the toolbar uses it; it moves into the design
+ * system once a second surface needs it.
+ */
+:root,
+:host {
+  --toolbar-on: var(--color-blue-100);
+  --toolbar-on-foreground: var(--color-blue-600);
+}
+
+.dark {
+  --toolbar-on: color-mix(in oklab, var(--color-blue-500) 25%, transparent);
+  --toolbar-on-foreground: var(--color-blue-300);
+}
+
+@theme inline {
+  --color-toolbar-on: var(--toolbar-on);
+  --color-toolbar-on-foreground: var(--toolbar-on-foreground);
+}
