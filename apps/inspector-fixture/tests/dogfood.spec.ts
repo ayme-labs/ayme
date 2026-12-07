@@ -15,6 +15,10 @@ async function call(agent: Agent, name: string, input: object) {
 // The first load compiles the Inspector's Page Object from source, one
 // TypeScript Program per class, which takes the dev server a while.
 test.setTimeout(90_000);
+test.skip(
+  true,
+  "Set aside in study v2 of the Page Object study, in every arm: the dogfood page registers the Inspector's own Page Object (ayme/pom/Inspector.ts, from packages/inspector/testing), which the broken branch leaves stale and only the Playwright arm heals."
+);
 
 test("an agent drives the panel through the Inspector's Page Object Tools", async ({
   page,
