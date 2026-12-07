@@ -1,6 +1,6 @@
 import config from "@ayme-dev/eslint-config/base";
 import react from "@ayme-dev/eslint-config/react";
-import classRules from "@ayme-dev/eslint-config/class-rules";
+import classRules, { frozen } from "@ayme-dev/eslint-config/class-rules";
 import {
   boundariesPlugin,
   horizontalBoundaries,
@@ -131,6 +131,7 @@ export default [
   ...config,
   ...react,
   ...classRules,
+  ...frozen,
   ...horizontalBoundaries({
     packageRoot,
     enforcedSlices: slices.filter((slice) => !unlayered.includes(slice)),
