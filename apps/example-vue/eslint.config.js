@@ -6,14 +6,13 @@ export default [
   ...vueClassRules,
   {
     // The shadcn-vue components copied in by `shadcn-vue add`: upstream code
-    // that is not rewritten to fit ayme's style rules. Unknown classes stay
-    // an error, since those render nothing.
+    // that is not rewritten to fit ayme's style rules. Unknown classes and
+    // colours stay errors, since those render nothing.
     files: ["src/components/ui/**"],
     rules: {
       "shadcn/no-restyle": "off",
       "shadcn/no-arbitrary-values": "off",
       "shadcn/no-inline-styles": "off",
-      "shadcn/no-raw-colors": "off",
       "shadcn/require-static-classes": "off",
     },
   },
