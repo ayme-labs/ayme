@@ -25,7 +25,7 @@ describe(
   "dogfood",
   {
     timeout: 90_000,
-    skip: "Set aside in stage 1 of the Page Object study: these tests drive the panel through the Inspector's own Page Objects (packages/inspector/testing), which the study's broken branch leaves stale on purpose.",
+    skip: "Set aside in study v2 of the Page Object study, in every arm: the dogfood page registers the Inspector's own Page Object (ayme/pom/Inspector.ts, from packages/inspector/testing), which the broken branch leaves stale and only the Playwright arm heals.",
   },
   () => {
     test("an agent drives the panel through the Inspector's Page Object Tools", async ({
