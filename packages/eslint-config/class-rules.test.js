@@ -3,22 +3,24 @@ import path from "node:path";
 import { test } from "node:test";
 import { Linter } from "eslint";
 import base from "./base.js";
-import classRules from "./class-rules.js";
+import classRules, { frozen } from "./class-rules.js";
 
 const packages = path.resolve(import.meta.dirname, "..");
 
 /**
  * The reports of `rule` for `code`, linted as a file of `pkg` with the
- * blocking set on, the way that package's lint script runs it.
+ * blocking set on, and the frozen set too when `withFrozen`, the way that
+ * package's lint script runs it.
  */
 function lint(
   code,
   rule,
-  { pkg = "inspector", file = "src/Example.tsx" } = {}
+  { pkg = "inspector", file = "src/Example.tsx", withFrozen = false } = {}
 ) {
   const cwd = path.join(packages, pkg);
+  const config = [...base, ...classRules, ...(withFrozen ? frozen : [])];
   return new Linter({ cwd })
-    .verify(code, [...base, ...classRules], {
+    .verify(code, config, {
       filename: path.join(cwd, file),
     })
     .filter((message) => message.ruleId === `shadcn/${rule}`);
@@ -108,4 +110,107 @@ test("a class one package's stylesheet declares is unknown in another", () => {
     lint(code, "no-unknown-classes", { pkg: "recorder-window" }).length,
     1
   );
+});
+
+/** The reports of a frozen `rule` for `code`. */
+const lintFrozen = (code, rule, options = {}) =>
+  lint(code, rule, { ...options, withFrozen: true });
+
+test("restyling a design-system component is an error", () => {
+  for (const className of ["p-4", "bg-primary", "text-lg", "rounded-full"]) {
+    const reports = lintFrozen(
+      `${button}export const A = () => <Button className="${className}" />;\n`,
+      "no-restyle"
+    );
+    assert.equal(reports.length, 1, className);
+    assert.equal(reports[0].severity, 2, className);
+  }
+});
+
+test("placing a design-system component with layout classes passes", () => {
+  assert.deepEqual(
+    lintFrozen(
+      `${button}export const A = () => <Button className="mt-2 w-full shrink-0" />;\n`,
+      "no-restyle"
+    ),
+    []
+  );
+});
+
+test("the design system's own components may style each other", () => {
+  assert.deepEqual(
+    lintFrozen(
+      `${button}export const A = () => <Button className="p-4 bg-primary" />;\n`,
+      "no-restyle",
+      { pkg: "design-system", file: "src/components/example.tsx" }
+    ),
+    []
+  );
+});
+
+test("an arbitrary size of type, spacing or colour is an error", () => {
+  for (const className of [
+    "text-[13px]",
+    "p-[13px]",
+    "gap-[7px]",
+    "bg-[#3b82f6]",
+  ]) {
+    const reports = lintFrozen(
+      `export const A = () => <div className="${className}" />;\n`,
+      "no-arbitrary-values"
+    );
+    assert.equal(reports.length, 1, className);
+    assert.equal(reports[0].severity, 2, className);
+  }
+});
+
+test("arbitrary layout and motion values pass", () => {
+  const layoutAndMotion = [
+    "transition-[opacity,scale]", // a transition list
+    "grid-cols-[minmax(0,1fr)_auto]", // grid templates
+    "grid-rows-[auto_1fr]",
+    "shrink-[1000]", // a flex weight
+    "scale-[0.97]", // a press
+    "shadow-[inset_0_2px_0_var(--color-primary)]", // a shadow
+    "max-w-[45%]", // a share of the parent
+    "h-[calc(100%+12px)]", // a calc() size
+    "min-h-[1lh]", // one line of text
+    "rounded-[inherit]", // the parent's shape
+    "pl-(--indent)", // a value computed at runtime, as a custom property
+  ];
+  for (const className of layoutAndMotion) {
+    assert.deepEqual(
+      lintFrozen(
+        `export const A = () => <div className="${className}" />;\n`,
+        "no-arbitrary-values"
+      ),
+      [],
+      className
+    );
+  }
+});
+
+test("an inline style is an error", () => {
+  for (const style of [
+    "{{ paddingLeft: 8 + depth * 16 }}",
+    '{{ color: "red" }}',
+    "{offsets(depth)}",
+  ]) {
+    const reports = lintFrozen(
+      `const offsets = (depth) => ({ left: depth });\nexport const A = ({ depth }) => <div style=${style} />;\n`,
+      "no-inline-styles"
+    );
+    assert.equal(reports.length, 1, style);
+    assert.equal(reports[0].severity, 2, style);
+  }
+});
+
+test("a custom property, or a named style object a function computes, passes", () => {
+  for (const code of [
+    'export const A = ({ depth }) => <div className="pl-(--indent)" style={{ "--indent": `${8 + depth * 16}px` }} />;\n',
+    "export const A = ({ sizes }) => <div style={sizes} />;\n",
+    "const regionSizes = () => ({});\nexport const A = () => {\n  const sizes = regionSizes();\n  return <div style={sizes} />;\n};\n",
+  ]) {
+    assert.deepEqual(lintFrozen(code, "no-inline-styles"), [], code);
+  }
 });
