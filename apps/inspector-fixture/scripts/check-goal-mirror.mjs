@@ -4,39 +4,24 @@
 // method of a Page Object of tests/e2e/pom/Inspector.ts or of the locator
 // (tests/e2e/tab.ts's On) one of them hands out, stands for exactly one goal statement,
 // `await agent.act("<goal>", { <plain values> });`, at the same place.
-// Everything else prints the same in both, down every block. The closed list
-// of exceptions:
+// Everything else prints the same in both, down every block, so every twin
+// test, with an action or without, is in its goal file. The closed list of
+// exceptions:
 // - a test's fixtures gain `agent`, and may lose those only actions read;
-// - the goal file's imports are its twin's, less those only actions, the
-//   left-out tests below or their helpers read;
-// - LEFT_OUT, the twin tests with no action to turn into a goal, have no
-//   counterpart, nor have the twin's declarations only they use.
-// Every goal-file test ends with `await confirmGoalRecordings(browser);`,
-// imported from ../e2e/fixtures, and returns nowhere before it.
+// - the goal file's imports are its twin's, less those only actions read.
+// Every goal-file test with a goal ends with
+// `await confirmGoalRecordings(browser);`, imported from ../e2e/fixtures, and
+// returns nowhere before it.
 // It also fails when a Playwright spec (tests/<name>.spec.ts) and its e2e
-// twin hold other test titles; SPEC_ONLY names the specs with no twin.
+// twin hold other test titles; SPEC_ONLY names the specs with no twin. So
+// the e2e, goal and Playwright suites, SPEC_ONLY aside, hold one list of
+// test titles.
 import console from "node:console";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import process from "node:process";
 import { fileURLToPath, URL } from "node:url";
 import ts from "typescript";
-
-/** The twin tests (or describes) with no Page Object action, by file and title. */
-export const LEFT_OUT = new Set([
-  // An agent drives the panel through WebMCP: the same code in every arm.
-  "dogfood.e2e.ts › an agent drives the panel through the Inspector's Page Object Tools",
-  "runs.e2e.ts › an agent's call through WebMCP shows in Runs as the agent's",
-  "mounting.e2e.ts › with the inspector option in demo mode",
-  // They read, measure or drive the page and its runtime only.
-  "dogfood.e2e.ts › the page state snapshot gives includes the panel",
-  "inspector.e2e.ts › there is exactly one Inspector under React StrictMode",
-  "inspector.e2e.ts › host CSS does not reach the panel",
-  "inspector.e2e.ts › the panel's CSS does not reach the host",
-  "inspector.e2e.ts › the legend counts what the page's runtime reports",
-  "modelLens.e2e.ts › the model list shows every Page Object Model snapshot describes, including those not on the page",
-  "mounting.e2e.ts › mounted by the session's inspector option",
-]);
 
 const CONFIRM = "await confirmGoalRecordings(browser);";
 const PLAIN = new Set(
@@ -140,8 +125,6 @@ export function check({
   const pom = join(tests, "e2e", "pom", "Inspector.ts");
   const tab = join(tests, "e2e", "tab.ts");
   const problems = [];
-  const leftOut = [];
-  const named = new Set();
   const where = (node) => {
     const file = node.getSourceFile();
     const { line } = file.getLineAndCharacterOfPosition(node.getStart());
@@ -160,7 +143,7 @@ export function check({
         `${relative(tests, goal)}: no twin at ${relative(tests, twinOf(goal))}`
       );
   if (goalPaths.length === 0) problems.push(`no goal files under ${goalDir}`);
-  if (problems.length) return { problems, leftOut };
+  if (problems.length) return { problems };
 
   const own = new Set([...goalPaths, ...twinPaths]);
   const config = ts.getParsedCommandLineOfConfigFile(
@@ -188,7 +171,7 @@ export function check({
       problems.push(
         `${relative(tests, path)}: ${ts.flattenDiagnosticMessageText(d.messageText, "\n")}`
       );
-  if (problems.length) return { problems, leftOut };
+  if (problems.length) return { problems };
 
   /** `await <one call to a Page Object method>;`, with nothing awaited before it. */
   const isAction = (statement) => {
@@ -264,6 +247,13 @@ export function check({
       );
     return own ? undefined : "is not on its test's own `agent` fixture";
   };
+  /** Whether `node` is a call of `agent.act`. */
+  const isGoal = (node) =>
+    ts.isCallExpression(node) &&
+    ts.isPropertyAccessExpression(node.expression) &&
+    node.expression.name.text === "act" &&
+    ts.isIdentifier(node.expression.expression) &&
+    node.expression.expression.text === "agent";
   /** Literals, names, member reads, and object or array literals of them. */
   const plain = (node) =>
     PLAIN.has(node.kind) &&
@@ -285,49 +275,7 @@ export function check({
       if (ts.isStatement(n) && isAction(n)) actions.push(n);
       else ts.forEachChild(n, visit);
     })(twin);
-    const file = relative(tests, twin.fileName);
-    const skipped = [];
-    (function visit(n) {
-      const r = ts.isStatement(n) && registration(n);
-      if (r && LEFT_OUT.has(`${file} › ${r.title}`)) {
-        skipped.push(n);
-        named.add(`${file} › ${r.title}`);
-        leftOut.push(`${where(n)} ${r.title}`);
-        if (hasAction(n))
-          fail(n, undefined, "no Page Object action in a LEFT_OUT test");
-      } else ts.forEachChild(n, visit);
-    })(twin);
-    // Declarations, at any depth, used only by left-out tests and each other.
-    const declarations = [];
-    (function visit(n) {
-      if (ts.isVariableStatement(n) || ts.isFunctionDeclaration(n))
-        declarations.push(n);
-      ts.forEachChild(n, visit);
-    })(twin);
-    const namesOf = (s) =>
-      ts.isFunctionDeclaration(s)
-        ? [s.name.text]
-        : s.declarationList.declarations.flatMap(function bound(d) {
-            return ts.isIdentifier(d.name)
-              ? [d.name.text]
-              : d.name.elements.flatMap(bound);
-          });
-    const unused = new Set();
-    for (let grown = true; grown;) {
-      grown = false;
-      for (const s of declarations)
-        if (
-          !unused.has(s) &&
-          namesOf(s).every((name) =>
-            uses(twin, name).every((u) => within(u, [s, ...skipped, ...unused]))
-          ) &&
-          namesOf(s).some((name) =>
-            uses(twin, name).some((u) => !within(u, [s]))
-          )
-        )
-          grown = Boolean(unused.add(s));
-    }
-    /** Whether the twin reads `name` in `scope`, and only in actions and left-out code. */
+    /** Whether the twin reads `name` in `scope`, and only in actions. */
     const onlyActions = (name, scope) => {
       const reads = uses(scope, name).filter(
         (u) =>
@@ -335,20 +283,16 @@ export function check({
           !ts.isImportSpecifier(u.parent) &&
           !ts.isImportClause(u.parent)
       );
-      return (
-        reads.length > 0 &&
-        reads.every((u) => within(u, [...actions, ...skipped, ...unused]))
-      );
+      return reads.length > 0 && reads.every((u) => within(u, actions));
     };
 
     function list(a, b) {
-      a = a.filter((s) => !ts.isImportDeclaration(s) && !skipped.includes(s));
+      a = a.filter((s) => !ts.isImportDeclaration(s));
       b = b.filter((s) => !ts.isImportDeclaration(s));
       let j = 0;
       for (const x of a) {
         if (failed) return;
         const y = b[j];
-        if (unused.has(x) && !(y && print(x) === print(y))) continue;
         if (!y) return fail(x, undefined, "the twin's statement");
         compare(x, y);
         j += 1;
@@ -425,7 +369,7 @@ export function check({
       cx.forEach((child, index) => compare(child, cy[index]));
     }
 
-    // Imports: the twin's, less those only actions or left-out code read.
+    // Imports: the twin's, less those only actions read.
     const imports = (file) =>
       file.statements.filter(ts.isImportDeclaration).flatMap((s) => {
         const spec = s.moduleSpecifier.text;
@@ -461,12 +405,14 @@ export function check({
 
     compare(twin, goal);
     if (failed) return;
-    // Every goal-file test ends with the fixtures' confirmGoalRecordings.
+    // Every goal-file test with a goal ends with the fixtures'
+    // confirmGoalRecordings; a test with none has no recording to save.
     (function visit(node) {
       const test = ts.isStatement(node) && registration(node);
       if (!test) return ts.forEachChild(node, visit);
       const body = test.fn.body.statements;
       if (body.some(registration)) return ts.forEachChild(test.fn.body, visit);
+      if (!has(test.fn.body, isGoal)) return;
       const returns = has(
         test.fn.body,
         (n) => ts.isReturnStatement(n) && !inInnerFunction(n, test.fn)
@@ -494,17 +440,8 @@ export function check({
   for (const path of twinPaths.filter(
     (p) => !goalPaths.map(twinOf).includes(p)
   ))
-    if (hasAction(program.getSourceFile(path)))
-      problems.push(
-        `${relative(tests, path)}: has Page Object actions, and no goal file`
-      );
-  for (const name of LEFT_OUT)
-    if (
-      twinPaths.some((p) => name.startsWith(`${relative(tests, p)} ›`)) &&
-      !named.has(name)
-    )
-      problems.push(`LEFT_OUT names no test: ${name}`);
-  return { problems, leftOut };
+    problems.push(`${relative(tests, path)}: has no goal file`);
+  return { problems };
 }
 
 /**
@@ -584,17 +521,20 @@ export function checkSpecs({
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const mirrored = check();
-  const { leftOut } = mirrored;
-  const problems = [...mirrored.problems, ...checkSpecs()];
-  console.log(`Twin tests left out, LEFT_OUT (${leftOut.length}):`);
-  for (const item of leftOut) console.log(`  ${item}`);
+  const problems = [...check().problems, ...checkSpecs()];
   if (problems.length) {
     console.error(`\n${problems.length} problem(s):`);
     for (const problem of problems) console.error(`- ${problem}`);
     process.exit(1);
   }
+  const twins = walk(
+    fileURLToPath(new URL("../tests", import.meta.url)),
+    ".e2e.ts"
+  );
+  const count = twins.flatMap((path) =>
+    testTitles(path, readFileSync(path, "utf8"))
+  ).length;
   console.log(
-    "\nThe goal files mirror their twins, and the Playwright specs hold their e2e twins' tests."
+    `The goal files mirror their twins, and the Playwright specs, SPEC_ONLY aside, hold their e2e twins' tests: ${count} tests in each suite.`
   );
 }

@@ -1,4 +1,4 @@
-import { describe, test as plainTest } from "@e2e-dev/web";
+import { describe, test as plainTest, type Browser } from "@e2e-dev/web";
 import { expect } from "e2e";
 
 import {
@@ -9,6 +9,9 @@ import {
   testIn,
   confirmGoalRecordings,
 } from "../e2e/fixtures";
+
+import { AppView } from "../e2e/appView";
+import { panelLook, type Inspector } from "../e2e/pom/Inspector";
 
 // The goal-driven twin of ../inspector.e2e.ts: the same tests, with each
 // action on the panel an agent goal.
@@ -286,6 +289,14 @@ describe("on a React host with aggressive global CSS", () => {
   const onReact = testIn("/react.html");
 
   onReact(
+    "there is exactly one Inspector under React StrictMode",
+    async ({ inspector }) => {
+      await expect(await inspector.container.front()).toHaveCount(1);
+      await expect(await inspector.panel.front()).toBeVisible();
+    }
+  );
+
+  onReact(
     "the panel works beside the host's own React",
     async ({ browser, agent, listPage }) => {
       await agent.act("open the {tool} tool in the Tools lens", {
@@ -305,3 +316,111 @@ describe("on a React host with aggressive global CSS", () => {
     }
   );
 });
+
+const lookProperties = [
+  "color",
+  "background-color",
+  "font-family",
+  "font-size",
+  "font-weight",
+  "letter-spacing",
+  "line-height",
+  "text-transform",
+  "border-style",
+  "padding",
+  "margin",
+];
+
+/** How the panel looks: the styles host CSS would change if it leaked in. */
+async function panelLooks(inspector: Inspector) {
+  // Waits for each part, as Playwright's `evaluate` on a locator does; a part
+  // the hook can't reach reads null, which must not compare equal.
+  const look = async (selector: string) => {
+    const read = () => panelLook(inspector.tab, selector, lookProperties);
+    await expect
+      .poll(read, { message: `Nothing in the Inspector matches ${selector}.` })
+      .not.toBeNull();
+    return (await read())!;
+  };
+  return {
+    panel: await look('[aria-label="ayme"]'),
+    title: await look("header h2"),
+    button: await look('button[aria-label="Collapse inspector"]'),
+  };
+}
+
+/** The element the pointer meets at the centre of the panel. */
+async function elementOverPanel(browser: Browser, inspector: Inspector) {
+  const box = await inspector.shell.box();
+  return browser.evaluate(
+    ([x, y]: number[]) => document.elementFromPoint(x!, y!)?.localName ?? null,
+    [box.x + box.width / 2, box.y + box.height / 2]
+  );
+}
+
+plainTest(
+  "host CSS does not reach the panel",
+  async ({ app, browser, screen }) => {
+    const plain = await openFixture({ app, browser, screen }, "/");
+    const unstyled = await panelLooks(plain.inspector);
+    const unstyledBox = await plain.inspector.shell.box();
+
+    const styled = await openFixture({ app, browser, screen }, "/react.html");
+
+    expect(await panelLooks(styled.inspector)).toEqual(unstyled);
+    expect(await styled.inspector.shell.box()).toEqual(unstyledBox);
+    expect(await elementOverPanel(browser, styled.inspector)).toBe(
+      "ayme-inspector"
+    );
+  }
+);
+
+plainTest(
+  "the panel's CSS does not reach the host",
+  async ({ app, browser, screen }) => {
+    await openFixture({ app, browser, screen }, "/");
+
+    // The browser's defaults, which the Inspector's CSS reset would change.
+    // Polled, as Playwright's `toHaveCSS` retries.
+    const styles = () =>
+      browser.evaluate(() => {
+        const heading = [...document.querySelectorAll("h1, h2, h3")].find(
+          (candidate) => candidate.textContent?.trim() === "Groceries"
+        )!;
+        const button = [...document.querySelectorAll("main button")].find(
+          (candidate) => candidate.textContent?.trim() === "Add item"
+        )!;
+        return {
+          fontSize: getComputedStyle(heading).fontSize,
+          fontWeight: getComputedStyle(heading).fontWeight,
+          buttonBackground: getComputedStyle(button).backgroundColor,
+        };
+      });
+    await expect.poll(async () => (await styles()).fontSize).toBe("32px");
+    await expect.poll(async () => (await styles()).fontWeight).toBe("700");
+    await expect
+      .poll(async () => (await styles()).buttonBackground)
+      .not.toBe("rgba(0, 0, 0, 0)");
+  }
+);
+
+plainTest(
+  "the legend counts what the page's runtime reports",
+  async ({ app, browser, screen }) => {
+    // The list page has a collection model with no item and no single child
+    // missing; the models page has a single child missing. So a count of the
+    // models not on the page and a count of the Page Object nodes not on it,
+    // which the Model lens implements, differ on the first.
+    for (const path of ["/", "/models.html"] as const) {
+      const { inspector, page } = await openFixture(
+        { app, browser, screen },
+        path
+      );
+      const { live, notOnPage, refs } = await new AppView(page).legendCounts();
+
+      await expect
+        .poll(() => inspector.navigator.legendItems())
+        .toEqual([`${live} live`, `${notOnPage} not on page`, `${refs} refs`]);
+    }
+  }
+);

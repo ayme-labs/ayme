@@ -68,6 +68,33 @@ describe("mounted after the runtime started", () => {
   });
 });
 
+describe("mounted by the session's inspector option", () => {
+  const test = testIn("/session.html");
+
+  test("unmounts when the session stops and mounts afresh on the next start", async ({
+    browser,
+    page,
+    inspector,
+  }) => {
+    const hosts = page.locator("ayme-inspector");
+    await expect(await inspector.header.title.front()).toBeVisible();
+    await expect(await hosts.front()).toHaveCount(1);
+
+    await browser.evaluate(() => {
+      (window as unknown as { stopAyme(): void }).stopAyme();
+      return null;
+    });
+    await expect(await hosts.front()).toHaveCount(0);
+
+    await browser.evaluate(() => {
+      (window as unknown as { startAyme(): void }).startAyme();
+      return null;
+    });
+    await expect(await hosts.front()).toHaveCount(1);
+    await expect(await inspector.header.title.front()).toBeVisible();
+  });
+});
+
 describe("with the inspector option on, without demo", () => {
   const test = testIn("/session.html", { connected: true });
 
@@ -99,5 +126,25 @@ describe("with the inspector option on, without demo", () => {
     );
 
     await confirmGoalRecordings(browser);
+  });
+});
+
+describe("with the inspector option in demo mode", () => {
+  const test = testIn("/session.html?demo", { connected: true });
+
+  test("shows the click cue of an agent's call", async ({
+    webMcp,
+    page,
+    listPage,
+  }) => {
+    await countClickCues(page);
+
+    await webMcp!.call("ListPage.addItem", { text: "Eggs" });
+
+    await expect(await listPage.items.front()).toHaveText(["Eggs"]);
+    await expect(await html(page).front()).toHaveAttribute(
+      "data-click-cues",
+      "1"
+    );
   });
 });

@@ -1,7 +1,13 @@
 // check-goal-mirror against goal-mirror-fixture/: the pair, one action to one
 // goal, passes, and each edit below, made in memory, fails for its own reason.
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import {
+  cpSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -241,6 +247,32 @@ for (const [name, edits, reason] of rejected)
   test(`rejects ${name}`, () => {
     assert.match(problemsWith(...edits), reason);
   });
+
+test("a test with no goal needs no confirmGoalRecordings", () => {
+  const reads =
+    'test("reads", async ({ browser }) => {\n  expect(browser).toBeTruthy();\n});';
+  assert.equal(
+    problemsWith(...both(`${confirm}\n});`, `${confirm}\n});\n\n${reads}`)),
+    ""
+  );
+});
+
+test("rejects an e2e file with no goal file", () => {
+  const copy = mkdtempSync(join(tmpdir(), "goal-mirror-"));
+  try {
+    cpSync(root, copy, { recursive: true });
+    writeFileSync(
+      join(copy, "tests", "other.e2e.ts"),
+      'import { testIn } from "./e2e/fixtures";\n\ntestIn("/")("reads", async () => {});\n'
+    );
+    assert.match(
+      check({ root: copy }).problems.join("\n"),
+      /^other\.e2e\.ts: has no goal file$/m
+    );
+  } finally {
+    rmSync(copy, { recursive: true });
+  }
+});
 
 test("fails with no goal files", () => {
   const empty = mkdtempSync(join(tmpdir(), "goal-mirror-"));

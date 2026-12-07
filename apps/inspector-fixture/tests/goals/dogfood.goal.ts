@@ -31,6 +31,49 @@ describe(
     skip: "Set aside in stage 1 of the Page Object study: these tests drive the panel through the Inspector's own Page Objects (packages/inspector/testing), which the study's broken branch leaves stale on purpose.",
   },
   () => {
+    test("an agent drives the panel through the Inspector's Page Object Tools", async ({
+      appView,
+      webMcp,
+      inspector,
+    }) => {
+      const agent = webMcp!;
+      const names = await agent.toolNames();
+      expect(names).toEqual(
+        expect.arrayContaining([
+          "ListPage.addItem",
+          "Inspector.open",
+          "Navigator.showLens",
+          "RunsView.clear",
+        ])
+      );
+
+      await call(agent, "Navigator.showLens", {
+        id: await appView.id("Navigator"),
+        args: { name: "Tools" },
+      });
+
+      await expect(
+        await inspector.navigator.lens("Tools").front()
+      ).toHaveAttribute("aria-pressed", "true");
+      await expect
+        .poll(async () =>
+          Object.values(await inspector.navigator.tools.listed()).flat()
+        )
+        .toContain("Navigator.showLens");
+
+      // A search in progress does not stop the agent from opening a run card,
+      // and the card's own actions come alive with it.
+      await call(agent, "Navigator.search", {
+        id: await appView.id("Navigator"),
+        args: { query: "addItem" },
+      });
+      await call(agent, "Inspector.tool", { name: "ListPage.addItem" });
+      await expect(await inspector.detail.toolPage.title.front()).toHaveText(
+        "ListPage.addItem"
+      );
+      await expect.poll(() => agent.toolNames()).toContain("RunCard.fillJson");
+    });
+
     test("an agent finds the forms' actions, and sets a fill_form field to a boolean through one", async ({
       browser,
       agent,
@@ -71,6 +114,15 @@ describe(
       await openForm("goal", `ValueRows.fill`);
 
       await confirmGoalRecordings(browser);
+    });
+
+    test("the page state snapshot gives includes the panel", async ({
+      appView,
+      inspector,
+    }) => {
+      await expect(await inspector.panel.front()).toBeVisible();
+      const structure = await appView.structure();
+      expect(structure).toMatch(/PanelShell po\d+ "ayme"/);
     });
 
     test("the panel's renderings of the page stay out of the page state", async ({
