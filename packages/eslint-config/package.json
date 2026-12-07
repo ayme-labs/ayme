@@ -8,7 +8,8 @@
     "./class-rules": "./class-rules.js",
     "./horizontal-boundaries": "./horizontal-boundaries.js",
     "./react": "./react.js",
-    "./testing-entries": "./testing-entries.js"
+    "./testing-entries": "./testing-entries.js",
+    "./vue-class-rules": "./vue-class-rules.js"
   },
   "scripts": {
     "test": "node --test"
@@ -19,7 +20,8 @@
     "eslint-import-resolver-typescript": "^4.4.5",
     "eslint-plugin-boundaries": "^7.2.0",
     "eslint-plugin-react-hooks": "^7.1.1",
-    "typescript-eslint": "^8.68.0"
+    "typescript-eslint": "^8.68.0",
+    "vue-eslint-parser": "^10.5.1"
   },
   "peerDependencies": {
     "eslint": "^10.9.1"
