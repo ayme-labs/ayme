@@ -230,6 +230,21 @@ describe("a press no click followed", () => {
     expect(step?.targetElement).toBe('paragraph "The quick brown fox."');
   });
 
+  it("takes no paragraph that holds more than text for a pressed paragraph: its label is not its text", async () => {
+    const withLink = lines(
+      `- paragraph [ref=e2]:`,
+      `  - link "Terms" [ref=e3]`,
+      `- paragraph [ref=e4]: Read the terms.`
+    );
+    const timeline = await pressed({
+      before: withLink,
+      after: lines(withLink, `- status [ref=e5]: Copied`),
+      report: press([{ role: "paragraph", name: "", text: "Read the terms." }]),
+    });
+
+    expect(interactionsOf(timeline)[0]?.interaction.targetRef).toBe("e4");
+  });
+
   it("names the nearest element above a pressed paragraph that the read lists once, when another paragraph has its text", async () => {
     const twice = lines(
       `- region "Intro" [ref=e2]:`,

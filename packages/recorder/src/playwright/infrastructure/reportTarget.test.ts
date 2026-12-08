@@ -290,6 +290,29 @@ describe("the held click a report is of", () => {
     });
   });
 
+  it("is the click before one released on another element, never a click sent on after it, which stays awaited", () => {
+    const stray: AwaitedClick = { ...sent(2, 2), stray: true };
+    expect(
+      reportedClick([sent(1, 1), stray, sent(3, 1)], { ...left, clickCount: 2 })
+    ).toEqual({ of: held(1), awaited: [sent(3, 1)] });
+  });
+
+  it("passes over a click released on another element in looking for the click a report replaced", () => {
+    const second: AwaitedClick = { ...sent(2, 2), stray: true };
+    const third: AwaitedClick = { ...sent(3, 3), stray: true };
+    expect(
+      reportedClick([sent(1, 1), second, third], { ...left, clickCount: 3 })
+    ).toEqual({ of: held(1), awaited: [] });
+  });
+
+  it("is a click released on another element itself when no click before it has a lower count: its report replaced none", () => {
+    const stray: AwaitedClick = { ...sent(2), stray: true };
+    expect(reportedClick([sent(1, 1, "right"), stray], left)).toEqual({
+      of: held(2),
+      awaited: [],
+    });
+  });
+
   it("is none, and leaves every click awaited, for a report of no awaited click", () => {
     expect(reportedClick([sent(1)], { ...left, clickCount: 2 })).toEqual({
       of: null,
