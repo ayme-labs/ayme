@@ -8858,6 +8858,31 @@ describe("the lifecycle, for a click that reached its page untouched", () => {
     });
   });
 
+  it("takes a read that ended at the very moment the press was heard for no read before the press: it may show what the press did", () => {
+    const { todo } = run([
+      opened,
+      ...started,
+      clickHeld(input1),
+      taken(snapshot1),
+      passedOn(input1),
+      settled(input1),
+      taken(snapshot2, 15),
+      reported,
+      untouched(input2, 15),
+      settled(input2),
+      taken(snapshot3, 30),
+      reportOf("body"),
+    ]);
+
+    expect(lastWritten(todo)).toEqual({
+      page: page1,
+      report: { ...click, selector: "body" },
+      before: snapshot2,
+      after: snapshot3,
+      at: 15,
+    });
+  });
+
   it("is ordered by when it reached the page, and its start by when it was pressed: a click held before it that reached the page in between gets no report", () => {
     const { todo, state } = run([
       ...afterOneClick,
