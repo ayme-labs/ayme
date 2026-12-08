@@ -182,6 +182,35 @@ test("a Playwright call in an action that names no timeout gives up after 5 seco
   expect(Date.now() - started).toBeLessThan(15_000);
 });
 
+test("a Session uses the test id attribute and the action time limit of the project's Playwright config", async ({
+  ayme,
+  baseURL,
+  project,
+}) => {
+  await writeFile(
+    join(project, "playwright.config.ts"),
+    [
+      'import { defineConfig } from "@playwright/test";',
+      "",
+      "export default defineConfig({",
+      '  use: { testIdAttribute: "data-qa", actionTimeout: 1_000 },',
+      "});",
+      "",
+    ].join("\n")
+  );
+  await ayme("open", `${baseURL}/account.html`);
+
+  expect(await ayme("call", "AccountPage.readBalance")).toEqual({
+    code: 0,
+    stdout: 'settled: true\nresult: "42 EUR"\n',
+    stderr: "",
+  });
+  expect(await ayme("call", "AccountPage.clickMissing")).toMatchObject({
+    code: 1,
+    stderr: expect.stringContaining("Timeout 1000ms exceeded"),
+  });
+});
+
 test("a Run whose action waits on a callback that threw is answered with that error, and keeps the Tab's turn while its action waits", async ({
   ayme,
   baseURL,
