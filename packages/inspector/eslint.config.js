@@ -1,7 +1,7 @@
 import config from "@ayme-dev/eslint-config/base";
 import { packageFolder } from "@ayme-dev/eslint-config/package-folder";
 import react from "@ayme-dev/eslint-config/react";
-import classRules from "@ayme-dev/eslint-config/class-rules";
+import classRules, { frozen } from "@ayme-dev/eslint-config/class-rules";
 import {
   boundariesPlugin,
   horizontalBoundaries,
@@ -136,6 +136,19 @@ export default [
   packageFolder({ packageRoot }),
   ...react,
   ...classRules,
+  ...frozen,
+  {
+    // The panel's region sizes are computed at run time, so no class can
+    // hold them. Allowed here and not in the shared preset, where an object
+    // named `sizes` would pass in any package.
+    files: ["src/**/*.{ts,tsx}"],
+    rules: {
+      "shadcn/no-inline-styles": [
+        "error",
+        { allowDynamicIdentifiers: ["sizes"] },
+      ],
+    },
+  },
   ...horizontalBoundaries({ packageRoot, enforcedSlices: layeredSlices }),
   // Every production file under src/, in a slice or not; the blocks below
   // add their own patterns.
