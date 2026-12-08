@@ -466,9 +466,12 @@ hosting its playground.
     `dist`, inside each example's dev server
     - Deployment node: each example's dev server process
     - Evidence: verified: [packages/unplugin-ayme/package.json](packages/unplugin-ayme/package.json), [apps/example-vue/vite.config.ts](apps/example-vue/vite.config.ts)
-  - **Node host runtime**: does not run here outside the unit tests; the playground and the
-    examples run the browser runtime
-    - Evidence: verified: [packages/ayme/src/playwright.node.test.ts](packages/ayme/src/playwright.node.test.ts)
+  - **Node host runtime**: loaded in a Session's process, and driven by the unit tests and
+    the Inspector fixture's `twoHosts` end-to-end test; the playground and the examples run
+    the browser runtime
+    - Deployment node: a Node process on the contributor's machine
+    - Evidence: verified: [packages/session/src/playwright/infrastructure/live/tabHost.ts](packages/session/src/playwright/infrastructure/live/tabHost.ts), [apps/inspector-fixture/tests/twoHosts.spec.ts](apps/inspector-fixture/tests/twoHosts.spec.ts),
+      [packages/ayme/src/playwright.node.test.ts](packages/ayme/src/playwright.node.test.ts)
   - **Decision Endpoint**: the playground's Vite plugin, mounted only when `.env.local` holds
     a TypeSafe or OpenRouter key
     - Deployment node: the playground's Vite dev server
@@ -515,9 +518,12 @@ hosting its playground.
     - Deployment node: a Playwright container on a GitHub Actions runner
     - Evidence: verified: [.github/workflows/ci.yml](.github/workflows/ci.yml)
   - **Node host runtime**: the unit lane drives real Playwright Chromium against the built
-    package: the in-page module's contract suite and the Playwright entry's tests
+    package: the in-page module's contract suite and the Playwright entry's tests; the
+    end-to-end lane loads it in the MCP fixture's Sessions and attaches it in the Inspector
+    fixture's `twoHosts` test
     - Deployment node: a Playwright container on a GitHub Actions runner
-    - Evidence: verified: [packages/ayme/src/playwright.node.test.ts](packages/ayme/src/playwright.node.test.ts), [packages/ayme/src/in-page/host/inPage.node.test.ts](packages/ayme/src/in-page/host/inPage.node.test.ts)
+    - Evidence: verified: [packages/ayme/src/playwright.node.test.ts](packages/ayme/src/playwright.node.test.ts), [packages/ayme/src/in-page/host/inPage.node.test.ts](packages/ayme/src/in-page/host/inPage.node.test.ts),
+      [apps/inspector-fixture/tests/twoHosts.spec.ts](apps/inspector-fixture/tests/twoHosts.spec.ts)
   - **Decision Endpoint**: the playground's dev-server mount, only in the live goal lane
     with a repository secret
     - Deployment node: a Playwright container on a GitHub Actions runner
