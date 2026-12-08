@@ -1,0 +1,54 @@
+{
+  "name": "@ayme-dev/mcp",
+  "version": "0.3.4",
+  "description": "Installs the ayme command of @ayme-dev/cli, under the package name that provided ayme mcp before 0.4.",
+  "keywords": [
+    "ai-agent",
+    "coding-agent",
+    "mcp",
+    "webmcp",
+    "browser-automation",
+    "playwright",
+    "page-object-model",
+    "testing",
+    "e2e",
+    "mcp-server",
+    "cli"
+  ],
+  "homepage": "https://ayme.dev",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ayme-labs/ayme.git",
+    "directory": "packages/mcp"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "type": "module",
+  "files": [
+    "dist"
+  ],
+  "bin": {
+    "ayme": "./dist/ayme.mjs"
+  },
+  "exports": {
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "tsdown",
+    "lint": "eslint src --max-warnings 0",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@ayme-dev/cli": "workspace:*"
+  },
+  "devDependencies": {
+    "@ayme-dev/eslint-config": "workspace:*",
+    "@ayme-dev/typescript-config": "workspace:*",
+    "@types/node": "^24.0.0",
+    "eslint": "^10.9.1",
+    "tsdown": "^0.22.14",
+    "typescript": "^6.0.3"
+  }
+}

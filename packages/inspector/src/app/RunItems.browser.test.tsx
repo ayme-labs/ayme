@@ -146,19 +146,19 @@ afterEach(() => {
 it("scopes an agent's collection Run to the item its id named when it started", async () => {
   // A Run's item is read from the latest look at the page when the Run
   // appears, so the first look has to land before the Run starts.
-  await inspector.navigator.showLens("Structure");
+  await inspector.navigator.showStructure();
   await expect.poll(() => inspector.structure.node("e3").count()).toBe(1);
-  const model = inspector.navigator.model;
-  await inspector.navigator.showLens("Model");
-  await expect.poll(() => model.object("ListPage.items[1]").count()).toBe(1);
+  const objects = inspector.navigator.page;
+  await objects.showTree("Page Objects");
+  await expect.poll(() => objects.object("ListPage.items[1]").count()).toBe(1);
 
   startedAyme.runs
     .start("ListItem.archive", { id: "po3", args: {} }, "webmcp")
     .succeed();
 
-  await model.object("ListPage.items[1]").click();
+  await objects.object("ListPage.items[1]").click();
   await expect.poll(() => inspector.runs.runs.count()).toBe(1);
-  await model.object("ListPage.items[0]").click();
+  await objects.object("ListPage.items[0]").click();
   await expect.poll(() => inspector.runs.runs.count()).toBe(0);
 });
 
@@ -183,11 +183,11 @@ it("offers one instance when two class members resolve to the same root", async 
 });
 
 it("does not assign a class instance to a custom tool sharing its namespace", async () => {
-  await inspector.navigator.showLens("Structure");
+  await inspector.navigator.showStructure();
   await expect.poll(() => inspector.structure.node("e3").count()).toBe(1);
   startedAyme.runs.start("ListItem.inspect", { id: "po3" }, "webmcp").succeed();
-  await inspector.navigator.showLens("Model");
-  await inspector.navigator.model.object("ListPage.items[1]").click();
+  await inspector.navigator.showObjects();
+  await inspector.navigator.page.object("ListPage.items[1]").click();
   await expect.poll(() => inspector.runs.runs.count()).toBe(0);
 });
 
@@ -213,9 +213,9 @@ it("shows a refused class run after its last instance has disappeared", async ()
     unmount();
     host.remove();
   });
-  await inspector.navigator.showLens("Model");
+  await inspector.navigator.showObjects();
   await expect
-    .poll(() => inspector.navigator.model.object("ListPage.items[1]").count())
+    .poll(() => inspector.navigator.page.object("ListPage.items[1]").count())
     .toBe(0);
   startedAyme.runs
     .start("ListItem.archive", { id: "po3", args: {} }, "webmcp")

@@ -4,18 +4,13 @@ import { PanelPart } from "./PanelPart";
 
 /** How the Tools lens labels its groups. */
 export type ToolGroupLabel =
-  | "Page object tools"
-  | "Custom tools"
-  | "Browser tools"
-  | "Peek tools"
-  | "Agent tools";
+  "Page Object Tools" | "Peek Tools" | "Custom Tools" | "Browser Tools";
 
 const groupLabels: readonly ToolGroupLabel[] = [
-  "Page object tools",
-  "Custom tools",
-  "Browser tools",
-  "Peek tools",
-  "Agent tools",
+  "Page Object Tools",
+  "Peek Tools",
+  "Custom Tools",
+  "Browser Tools",
 ];
 
 /** The Tools lens's tree: the live tools, grouped. */
@@ -37,20 +32,17 @@ export class ToolsLens extends PanelPart {
     });
   }
 
-  /** Whether a tool's row shows the destructive icon in place of the tool icon. */
-  async markedDestructive(name: string): Promise<boolean> {
-    return (
-      (await this.row(name).locator("[data-destructive-icon]").count()) > 0
-    );
-  }
-
-  /** The listed tools' names, by group, for the groups that list any. */
+  /**
+   * The listed tools' names, by group, for the groups that list any, in the
+   * order the lens lists the groups.
+   */
   async listed(): Promise<Partial<Record<ToolGroupLabel, string[]>>> {
     const listed: Partial<Record<ToolGroupLabel, string[]>> = {};
-    for (const label of groupLabels) {
-      const names = await this.group(label)
-        .getByRole("button")
-        .allTextContents();
+    for (const list of await this.root.getByRole("list").all()) {
+      const name = await list.getAttribute("aria-label");
+      const label = groupLabels.find((candidate) => candidate === name);
+      if (!label) continue;
+      const names = await list.getByRole("button").allTextContents();
       if (names.length > 0) listed[label] = names;
     }
     return listed;

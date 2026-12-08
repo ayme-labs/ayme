@@ -1,0 +1,82 @@
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, expect, it } from "vitest";
+
+import { findPlaywrightConfig, playwrightConfigSettings } from "./index";
+
+// Outside the repository, so only the stand-in Playwright resolves.
+let folder: string;
+beforeEach(async () => {
+  folder = await mkdtemp(join(tmpdir(), "ayme-playwright-config-"));
+  await writeFile(join(folder, "package.json"), "{}");
+});
+afterEach(() => rm(folder, { recursive: true }));
+
+/** Installs a stand-in for @playwright/test whose config loader resolves
+ * `projects` from any config whose own export is `raw`. */
+async function installLoader(raw: unknown, projects: unknown[]) {
+  const playwright = join(
+    folder,
+    "node_modules/@playwright/test/node_modules/playwright"
+  );
+  await mkdir(join(playwright, "lib/common"), { recursive: true });
+  const version = JSON.stringify({ version: "1.65.0" });
+  await writeFile(
+    join(folder, "node_modules/@playwright/test/package.json"),
+    version
+  );
+  await writeFile(join(playwright, "package.json"), version);
+  await writeFile(
+    join(playwright, "lib/common/index.js"),
+    `exports.transform = { requireOrImport: async () => ({ default: ${JSON.stringify(raw)} }) };
+exports.configLoader = { loadConfigFromFile: async () => ({ projects: ${JSON.stringify(projects)} }) };`
+  );
+}
+
+it("finds the config npx playwright test finds in the folder, in its order", async () => {
+  expect(findPlaywrightConfig(folder)).toBeUndefined();
+  await writeFile(join(folder, "playwright.config.mjs"), "");
+  expect(findPlaywrightConfig(folder)).toBe(
+    join(folder, "playwright.config.mjs")
+  );
+  await writeFile(join(folder, "playwright.config.ts"), "");
+  expect(findPlaywrightConfig(folder)).toBe(
+    join(folder, "playwright.config.ts")
+  );
+});
+
+it("takes a project's use over the config's top-level use, and Playwright's test id attribute where neither names one", async () => {
+  const config = join(folder, "playwright.config.ts");
+  await writeFile(config, "");
+  await installLoader({ use: { actionTimeout: 1_000 } }, [
+    { project: { name: "chromium", use: { navigationTimeout: 2_000 } } },
+  ]);
+
+  await expect(playwrightConfigSettings(config, folder)).resolves.toEqual({
+    testIdAttribute: "data-testid",
+    actionTimeout: 1_000,
+    navigationTimeout: 2_000,
+  });
+});
+
+it("names the settings the projects disagree on", async () => {
+  const config = join(folder, "playwright.config.ts");
+  await writeFile(config, "");
+  await installLoader({}, [
+    { project: { name: "chromium", use: { actionTimeout: 1_000 } } },
+    {
+      project: {
+        name: "firefox",
+        use: { actionTimeout: 2_000, testIdAttribute: "data-qa" },
+      },
+    },
+  ]);
+
+  await expect(playwrightConfigSettings(config, folder)).rejects.toThrow(
+    "Playwright projects have different supported settings (testIdAttribute, actionTimeout)."
+  );
+  await expect(
+    playwrightConfigSettings(config, folder, "firefox")
+  ).resolves.toEqual({ testIdAttribute: "data-qa", actionTimeout: 2_000 });
+});

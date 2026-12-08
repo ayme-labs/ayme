@@ -457,7 +457,7 @@ it("captures a member before input and preserves it through later interactions a
   setElements(new Map([["e2" as NonNullable<Interaction["ref"]>, button]]));
   recordPage("e2", "button", "Original");
   renderApp();
-  await inspector.navigator.showLens("Structure");
+  await inspector.navigator.showStructure();
   await inspector.structure.pick("e2");
   const save = startedAyme.runs.start("Editor.save", {}, "webmcp");
   save.interact({
@@ -525,9 +525,9 @@ it("shows a tree of Runs in the selection's scope when a child Run is in it", as
   goal.succeed({ reason: "done" });
   startedAyme.runs.start("click", { target: "e2" }, "webmcp").succeed();
   renderApp();
-  await inspector.navigator.showLens("Model");
+  await inspector.navigator.showObjects();
 
-  await inspector.navigator.model.object("Editor").click();
+  await inspector.navigator.page.object("Editor").click();
 
   await expect.poll(() => inspector.runs.runs.count()).toBe(1);
   const shown = inspector.runs.run(0);
@@ -584,9 +584,9 @@ it("scopes every Caller's Runs to the selection", async () => {
   startedAyme.runs.start("Editor.save", {}, "ayme-command").succeed();
   startedAyme.runs.start("click", { target: "e2" }, "webmcp").succeed();
   renderApp();
-  await inspector.navigator.showLens("Model");
+  await inspector.navigator.showObjects();
 
-  await inspector.navigator.model.object("Editor").click();
+  await inspector.navigator.page.object("Editor").click();
 
   await expect.poll(() => inspector.runs.runs.count()).toBe(1);
   expect(await inspector.runs.run(0).caller()).toEqual({
@@ -629,8 +629,8 @@ it("scopes root-less class runs to their own Page Object", async () => {
   startedAyme.runs.start("Editor.save", {}, "webmcp").succeed();
   startedAyme.runs.start("Other.save", {}, "webmcp").succeed();
   renderApp();
-  await inspector.navigator.showLens("Model");
-  await inspector.navigator.model.object("Editor").click();
+  await inspector.navigator.showObjects();
+  await inspector.navigator.page.object("Editor").click();
   await expect.poll(() => inspector.runs.runs.count()).toBe(1);
   expect(await inspector.runs.run(0).root.getAttribute("aria-label")).toBe(
     "Editor.save"
@@ -641,8 +641,8 @@ it("keeps a root-less run's class when remounting after its tool disappeared", a
   registerEditor();
   startedAyme.runs.start("Editor.save", {}, "webmcp").succeed();
   renderApp();
-  await inspector.navigator.showLens("Model");
-  await inspector.navigator.model.object("Editor").click();
+  await inspector.navigator.showObjects();
+  await inspector.navigator.page.object("Editor").click();
   await expect.poll(() => inspector.runs.runs.count()).toBe(1);
   unmountApp();
   startedAyme.tools.list.mockReturnValue([]);
@@ -682,7 +682,7 @@ it("finds a root-less class run from a structure node belonging to that class", 
   ]);
   startedAyme.runs.start("Editor.save", {}, "webmcp").succeed();
   renderApp();
-  await inspector.navigator.showLens("Structure");
+  await inspector.navigator.showStructure();
   await inspector.structure.pick("e2");
   await expect.poll(() => inspector.runs.runs.count()).toBe(1);
   expect(await inspector.runs.run(0).root.getAttribute("aria-label")).toBe(
@@ -697,7 +697,7 @@ it("discards pending target descriptions when the log drops their run", async ()
     window.removeEventListener("unhandledrejection", unhandled)
   );
   renderApp();
-  await inspector.navigator.showLens("Structure");
+  await inspector.navigator.showStructure();
   await inspector.structure.pick("e2");
   await inspector.runs.showAll();
   const click = startedAyme.runs.start("click", { target: "e2" }, "webmcp");

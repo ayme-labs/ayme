@@ -7,6 +7,7 @@
     "./base": "./base.js",
     "./class-rules": "./class-rules.js",
     "./horizontal-boundaries": "./horizontal-boundaries.js",
+    "./package-folder": "./package-folder.js",
     "./react": "./react.js",
     "./testing-entries": "./testing-entries.js",
     "./vue-class-rules": "./vue-class-rules.js"

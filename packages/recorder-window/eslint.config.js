@@ -1,4 +1,5 @@
 import config from "@ayme-dev/eslint-config/base";
+import { packageFolder } from "@ayme-dev/eslint-config/package-folder";
 import react from "@ayme-dev/eslint-config/react";
 import classRules, { frozen } from "@ayme-dev/eslint-config/class-rules";
 import {
@@ -75,10 +76,9 @@ function restricted(files, patterns, { ignores } = {}) {
             `TSImportType[source.value=${value}]`,
           ].map((selector) => ({ selector, message }));
         }),
-        // A module in backticks, which the selectors above do not read.
+        // A module that is not a quoted string, which the selectors above do not read.
         {
-          selector:
-            'ImportExpression[source.type="TemplateLiteral"][source.expressions.length=0]',
+          selector: "ImportExpression[source.type!=Literal]",
           message:
             "Write the module in import() as a quoted string, so lint can check it.",
         },
@@ -129,6 +129,7 @@ const playwrightPattern = patterns[2];
 
 export default [
   ...config,
+  packageFolder({ packageRoot }),
   ...react,
   ...classRules,
   ...frozen,

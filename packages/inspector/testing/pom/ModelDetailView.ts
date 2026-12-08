@@ -4,12 +4,12 @@ import type { Locator } from "@playwright/test";
 import { PanelPart } from "./PanelPart";
 
 export type ModelDetailSection =
-  "On this page" | "Actions" | "Members" | "Tools";
+  "On this page" | "Actions" | "Children" | "Tools";
 
 /**
  * The Model lens's detail: the page, a Page Object or a Page Object Model.
  * Each shows a title, then sections: the Page Objects on the page, the
- * actions (run through the run slot) and the members; the page shows its
+ * actions (run through the run slot) and the children; the page shows its
  * page-wide tools.
  */
 export class ModelDetailView extends PanelPart {
@@ -17,17 +17,48 @@ export class ModelDetailView extends PanelPart {
     super(root);
   }
 
+  /**
+   * The title, e.g. "ListPage.items[0]: ListItem" for a Page Object: its
+   * path, then its class.
+   */
   @ayme.child
   get title(): Locator {
     return this.root.getByRole("heading", { level: 3 });
   }
 
-  /** The link from a Page Object or a child Page Object member to its model. */
+  /**
+   * The link from a Page Object or a child Page Object to its model: the
+   * class name in its title.
+   */
   @ayme.child
   get modelLink(): Locator {
-    return this.root.getByRole("button", {
-      name: /^Open the \S+ page object model$/,
-    });
+    return this.title.getByRole("button");
+  }
+
+  /**
+   * The element folded under a Page Object selected by its root's ref,
+   * which opens it.
+   */
+  @ayme.child
+  get elementToggle(): Locator {
+    return this.root
+      .getByRole("region", { name: "Element" })
+      .getByRole("button", { name: /^Element · / });
+  }
+
+  @ayme.action({
+    description:
+      "Opens the element folded under a Page Object selected by its root's ref.",
+  })
+  async showElement() {
+    if ((await this.elementToggle.getAttribute("aria-expanded")) !== "true")
+      await this.elementToggle.click();
+  }
+
+  /** The mark of something not on the page. */
+  @ayme.child
+  get notPresentMark(): Locator {
+    return this.root.getByText("Not present", { exact: true });
   }
 
   /** A member's link to the Page Object or model it belongs to. */
@@ -61,21 +92,24 @@ export class ModelDetailView extends PanelPart {
   }
 
   /**
-   * A member, by name. It highlights on the page while hovered and is
-   * selected on click.
+   * A child, by name. It highlights on the page while hovered, if it is
+   * there, and is selected on click.
    */
   member(name: string): Locator {
-    return this.section("Members").getByLabel(name, { exact: true });
+    return this.section("Children").getByLabel(name, { exact: true });
   }
 
-  /** "Locator" or "Page object": what a member's icon says it is. */
+  /** "Locator" or "Page object": what a child's icon says it is. */
   async memberIcon(name: string) {
     return this.member(name)
       .locator("svg[aria-label]")
       .getAttribute("aria-label");
   }
 
-  /** What a member is and what the page probe found, e.g. "locator · 1 match". */
+  /**
+   * What a child is and what the page probe found, e.g. "1 match" for a
+   * locator, "ArchiveDialog · Not present" for a child Page Object missing.
+   */
   async memberDescription(name: string) {
     return this.member(name).getAttribute("aria-description");
   }

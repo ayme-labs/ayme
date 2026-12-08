@@ -2,10 +2,13 @@ import { ayme } from "@ayme-dev/ayme";
 import type { Locator, Page } from "@playwright/test";
 
 /**
- * The fixture's `account.html`, present there alone. Its actions stand for
- * Page Object code that misbehaves: one waits until the test lets it go, one
- * throws, one waits on a timer that throws, and one leaves errors nothing
- * catches, which fire once the test lets them and its Run has answered.
+ * The fixture's `account.html`, present there alone. One action reads the
+ * balance by the test id the page gives it under `data-qa`, which only a
+ * project whose Playwright config names that attribute finds. The others
+ * stand for Page Object code that misbehaves: one waits until the test lets
+ * it go, one clicks a button that is not there, one throws, one waits on a
+ * timer that throws, and one leaves errors nothing catches, which fire once
+ * the test lets them and its Run has answered.
  */
 @ayme({
   present: (self: AccountPage) =>
@@ -19,6 +22,11 @@ export class AccountPage {
     return this.page.getByRole("heading", { level: 1 });
   }
 
+  @ayme.action({ description: "Read the balance, found by its test id." })
+  async readBalance() {
+    return this.page.getByTestId("balance").textContent();
+  }
+
   @ayme.action({
     description: "Wait until the page's window has `released`.",
   })
@@ -27,6 +35,13 @@ export class AccountPage {
     await this.page.waitForFunction(() => "released" in window, null, {
       timeout: 0,
     });
+  }
+
+  @ayme.action({
+    description: "Click a button the page does not have, naming no timeout.",
+  })
+  async clickMissing() {
+    await this.page.getByRole("button", { name: "Unlock" }).click();
   }
 
   @ayme.action({ description: "Fail, as an action that throws does." })

@@ -322,6 +322,11 @@ const noWindow = "The engine imports nothing of the window";
 // Each import the layout refuses, in a form beyond a static import: the file,
 // its code and the message.
 const refusals: [path: string, code: string, message: string][] = [
+  [
+    "src/engine/misplaced.ts",
+    'export const load = () => import("../../../recorder-window/src/app/main");',
+    "A relative path may not leave the package",
+  ],
   // A type written as import("…").
   [
     "src/engine/misplaced.ts",
@@ -399,6 +404,12 @@ const refusals: [path: string, code: string, message: string][] = [
   [
     "testing/misplaced.ts",
     "export const load = () => import(`../src/session/domain/lifecycle`);",
+    quoted,
+  ],
+  // A module known only at run time, which no selector can read.
+  [
+    "src/engine/misplaced.ts",
+    "export const load = (name: string) => import(name);",
     quoted,
   ],
   // Inside a slice, a front door of the slice's own.

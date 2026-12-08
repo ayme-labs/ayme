@@ -4,7 +4,6 @@
 
 Lint cannot see the rules below:
 
-- Give `import()` a plain string, and reach ayme by its package name, since lint reads only that string, not where a path leads.
 - In tests and [`testing/`](testing/index.ts), use ayme only through `@ayme-dev/ayme/inspector`, its public API and `@ayme-dev/ayme/internal`, so the Inspector depends only on ayme's contract.
 - When a slice needs code from a later one, move that code down into the lower slice, since the slice order runs one way.
 - Split a component with state into three files: `useX` in `presentation/` holds the logic, `XView` in `view/` the markup, and the `X` container wires them, so a component test can render the view with fixture props.

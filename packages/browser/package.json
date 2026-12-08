@@ -12,6 +12,11 @@
       "import": "./dist/index.mjs",
       "default": "./dist/index.mjs"
     },
+    "./playwright-config": {
+      "types": "./dist/playwright-config.d.mts",
+      "import": "./dist/playwright-config.mjs",
+      "default": "./dist/playwright-config.mjs"
+    },
     "./playwright-range.json": "./playwright-range.json"
   },
   "scripts": {

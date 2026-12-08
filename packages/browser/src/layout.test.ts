@@ -56,18 +56,18 @@ it(
   "lint asks for a quoted module in import(), which it can check",
   slow,
   async () => {
-    for (const specifier of ["playwright-core", "effect/unstable/http"])
-      expect(
-        await lint(
-          "src/misplaced.ts",
-          `export const module = await import(\`${specifier}\`);\n`
-        ),
-        specifier
-      ).toEqual([
-        expect.stringContaining(
-          "Write the module in import() as a quoted string"
-        ),
-      ]);
+    for (const code of [
+      "export const module = await import(`playwright-core`);",
+      "export const module = await import(`effect/unstable/http`);",
+      // A module known only at run time, which no selector can read.
+      "export const load = (name: string) => import(name);",
+    ])
+      for (const path of ["src/misplaced.ts", "src/misplaced.test.ts"])
+        expect(await lint(path, `${code}\n`), `${path}: ${code}`).toEqual([
+          expect.stringContaining(
+            "Write the module in import() as a quoted string"
+          ),
+        ]);
   }
 );
 
@@ -130,3 +130,11 @@ it(
     ).toEqual([]);
   }
 );
+
+it("lint refuses a relative path out of the package", slow, async () => {
+  expect(
+    await lint("src/misplaced.ts", 'export * from "../../recorder/src";\n')
+  ).toEqual([
+    expect.stringContaining("A relative path may not leave the package"),
+  ]);
+});
