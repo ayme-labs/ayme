@@ -1,6 +1,8 @@
 // The Inspector contract (ADR-0049) of a Node Host's session, over the
 // stores of the Page it drives: what a Session serves to its Inspector
 // window, one contract per Tab.
+import { selectorForRef } from "@ayme-dev/core/structural-observation";
+
 import { inPage } from "../in-page";
 import { renderPomDefinitions } from "../page-objects/domain";
 import { getPomDefinitionsOf } from "../page-objects/infrastructure";
@@ -72,7 +74,7 @@ export function inspectorPortOf(ayme: InspectorSession): InspectorPort {
     createInspectorContract({
       started: () => session,
       subscribeToStarted: nothing,
-      highlights: createHighlights((ref) => page.locator(`ayme-ref=${ref}`)),
+      highlights: createHighlights((ref) => page.locator(selectorForRef(ref))),
       registry: {
         pageObjects: () => registeredPageObjects(target.registry()),
         pomDefinitions: () => registeredPomDefinitions(target.registry()),
