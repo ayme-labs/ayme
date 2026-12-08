@@ -167,6 +167,21 @@ test("an error thrown by Page Object code ends only its Run, and the Session cat
   });
 });
 
+test("a Playwright call in an action that names no timeout gives up after 5 seconds, as the call of a browser automation does", async ({
+  ayme,
+  baseURL,
+}) => {
+  await ayme("open", `${baseURL}/account.html`);
+
+  const started = Date.now();
+  expect(await ayme("call", "AccountPage.clickMissing")).toMatchObject({
+    code: 1,
+    stderr: expect.stringContaining("Timeout 5000ms exceeded"),
+  });
+  // Well under Playwright's own 30 seconds.
+  expect(Date.now() - started).toBeLessThan(15_000);
+});
+
 test("a Run whose action waits on a callback that threw is answered with that error, and keeps the Tab's turn while its action waits", async ({
   ayme,
   baseURL,

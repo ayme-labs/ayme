@@ -7,7 +7,7 @@ import {
   type ProjectPlaywright,
 } from "@ayme-dev/browser";
 import { Effect, Layer } from "effect";
-import type { Browser } from "playwright-core";
+import type { Browser, BrowserContext } from "playwright-core";
 
 import { SessionBrowser } from "../../../session/application";
 import { SessionStartError } from "../../../session/domain";
@@ -82,6 +82,25 @@ const joined = (found: ProjectPlaywright, cdp: string) =>
     return { playwrightBrowser, address: cdp };
   });
 
+// Playwright MCP's and Playwright CLI's defaults, so that an action waits as
+// long as the browser automation beside ayme does. Playwright's own 30
+// seconds held an agent that long on each tool whose element cannot be
+// acted on.
+const ACTION_LIMIT = 5_000;
+const NAVIGATION_LIMIT = 60_000;
+
+/** Limits each wait of Playwright on the pages of `browser` that names no
+ * timeout itself, in contexts made later too. The limits belong to ayme's
+ * own connection: a joined browser's other connections keep theirs. */
+function limitWaits(browser: Browser): void {
+  const limit = (context: BrowserContext) => {
+    context.setDefaultTimeout(ACTION_LIMIT);
+    context.setDefaultNavigationTimeout(NAVIGATION_LIMIT);
+  };
+  browser.contexts().forEach(limit);
+  browser.on("context", limit);
+}
+
 /** The browser of a Session, on the Playwright of the project in
  * `projectDir`. */
 export const stockBrowser = (projectDir: string): Layer.Layer<SessionBrowser> =>
@@ -96,6 +115,7 @@ export const stockBrowser = (projectDir: string): Layer.Layer<SessionBrowser> =>
             ? yield* opened(found, request.open)
             : yield* joined(found, request.join.cdp);
         watchDialogs(playwrightBrowser);
+        limitWaits(playwrightBrowser);
         return {
           address,
           gone: goneFrom(playwrightBrowser),
