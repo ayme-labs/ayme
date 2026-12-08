@@ -1,3 +1,4 @@
+import { selectorForRef } from "@ayme-dev/core/structural-observation";
 import { subscribeToRegisteredPoms } from "../page-objects/infrastructure";
 import { inPage } from "../in-page";
 import { requestDemoMode } from "../runs/infrastructure";
@@ -52,7 +53,7 @@ export function createDocumentInspectorContract({
     demo: askForDemoMode,
     pomDefinitionText: (names) => getPomDefinitionText(...names),
     highlights: createHighlights((ref) =>
-      pageOfDocument(document).locator(`ayme-ref=${ref}`)
+      pageOfDocument(document).locator(selectorForRef(ref))
     ),
     pick: (refs, signal) =>
       inPage(pageOfDocument(document)).pick(refs, { signal }),

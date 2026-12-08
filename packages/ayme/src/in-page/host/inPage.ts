@@ -11,6 +11,7 @@ import {
   callOnInPage,
   installInPage,
 } from "virtual:ayme-in-page";
+import { selectorForRef } from "@ayme-dev/core/structural-observation";
 
 import { version as packageVersion } from "../../../package.json";
 import {
@@ -605,7 +606,7 @@ export function createInPageHost(version = packageVersion): InPageHost {
         // A scroll that fails leaves the measurement to the action, whose
         // own error says why.
         try {
-          await page.locator(`ayme-ref=${ref}`).scrollIntoViewIfNeeded();
+          await page.locator(selectorForRef(ref)).scrollIntoViewIfNeeded();
         } catch {
           return reached;
         }
@@ -928,7 +929,7 @@ function highlighting(
       void then(async () => {
         await dispose();
         if (notice.ref === undefined) return;
-        current = await page.locator(`ayme-ref=${notice.ref}`).highlight({
+        current = await page.locator(selectorForRef(notice.ref)).highlight({
           style: notice.usable ? styles.usable : styles.unusable,
         });
       }),
