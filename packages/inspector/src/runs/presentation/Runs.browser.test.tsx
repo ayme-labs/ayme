@@ -384,12 +384,19 @@ describe("Runs", () => {
     const { onAllRunsChange } = renderRuns();
 
     expect(await runsView.selectionScope.textContent()).toBe("This object");
+    expect(await runsView.selectionScope.getAttribute("aria-checked")).toBe(
+      "true"
+    );
     await runsView.showAll();
 
     expect(onAllRunsChange).toHaveBeenCalledExactlyOnceWith(true);
     await expect
       .poll(() => runsView.allScope.getAttribute("aria-checked"))
       .toBe("true");
+
+    await runsView.showSelection();
+
+    expect(onAllRunsChange).toHaveBeenLastCalledWith(false);
   });
 
   it("collapses to its header", async () => {

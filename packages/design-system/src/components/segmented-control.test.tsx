@@ -22,7 +22,7 @@ type View = "page" | "model" | "tools";
  */
 function renderSwitch(
   initial: View | "" = "model",
-  { shadow = false, inForm = false } = {}
+  { shadow = false, inForm = false, count = 3 } = {}
 ) {
   const onValueChange = vi.fn<(value: View | "") => void>();
   function Harness() {
@@ -35,11 +35,13 @@ function renderSwitch(
           onValueChange(next);
           setValue(next);
         }}
-        options={[
-          { value: "page", label: "Page" },
-          { value: "model", label: "Model" },
-          { value: "tools", label: "Tools" },
-        ]}
+        options={(
+          [
+            { value: "page", label: "Page" },
+            { value: "model", label: "Model" },
+            { value: "tools", label: "Tools" },
+          ] as const
+        ).slice(0, count)}
       />
     );
     return inForm ? <form>{control}</form> : control;
@@ -71,11 +73,16 @@ function renderSwitch(
       ),
     focused: () => scope.activeElement,
     form: () => scope.querySelector("form"),
-    /** Presses a key on the focused option, the way a browser delivers it. */
+    /**
+     * Presses a key on the focused option, the way a browser delivers it.
+     * Returns whether the control took the key, so the page does not also
+     * scroll on it.
+     */
     press(key: string, modifiers: KeyboardEventInit = {}) {
       const target = scope.activeElement!;
+      let taken = false;
       act(() => {
-        target.dispatchEvent(
+        taken = !target.dispatchEvent(
           new KeyboardEvent("keydown", {
             key,
             bubbles: true,
@@ -90,6 +97,7 @@ function renderSwitch(
           new KeyboardEvent("keyup", { key, bubbles: true, composed: true })
         );
       });
+      return taken;
     },
   };
 }
@@ -146,7 +154,7 @@ describe("SegmentedControl", () => {
     const { onValueChange, option, focused, press } = renderSwitch("model");
     act(() => option("Model").focus());
 
-    press("ArrowRight", { altKey: true });
+    expect(press("ArrowRight", { altKey: true })).toBe(false);
 
     expect(onValueChange).not.toHaveBeenCalled();
     expect(focused()).toBe(option("Model"));
@@ -157,7 +165,7 @@ describe("SegmentedControl", () => {
       renderSwitch("model");
     act(() => option("Model").focus());
 
-    press("ArrowRight");
+    expect(press("ArrowRight")).toBe(true);
     expect(focused()).toBe(option("Tools"));
     expect(checked()).toEqual(["Tools"]);
 
@@ -175,6 +183,22 @@ describe("SegmentedControl", () => {
       ["tools"],
       ["model"],
     ]);
+  });
+
+  it("with one option, an arrow key changes nothing", () => {
+    const { onValueChange, option, press } = renderSwitch("page", { count: 1 });
+    act(() => option("Page").focus());
+
+    press("ArrowRight");
+
+    expect(onValueChange).not.toHaveBeenCalled();
+  });
+
+  it("with no options, is an empty group with no Tab stop", () => {
+    const { group, tabbable } = renderSwitch("", { count: 0 });
+
+    expect(group()).not.toBeNull();
+    expect(tabbable()).toEqual([]);
   });
 
   it("moves once per arrow press inside a closed shadow root", () => {

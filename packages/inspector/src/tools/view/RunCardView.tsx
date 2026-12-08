@@ -180,14 +180,9 @@ export function RunCardView({
             <div className="flex items-center gap-1.5">
               <span className="text-xs font-semibold">Arguments</span>
               <span className="flex-1" />
-              <SegmentedControl
-                aria-label="Arguments editor"
-                value={json === undefined ? "Form" : "JSON"}
-                onValueChange={(mode) => showJson(mode === "JSON")}
-                options={[
-                  { value: "Form", label: "Form" },
-                  { value: "JSON", label: "JSON" },
-                ]}
+              <ArgumentsEditorSwitch
+                json={json !== undefined}
+                showJson={showJson}
               />
             </div>
           )}
@@ -470,5 +465,26 @@ function ReasonLine({ reason }: { reason: string | undefined }) {
       <BanIcon className="mt-0.5 size-3.5 flex-none" aria-hidden />
       <span>{reason}</span>
     </p>
+  );
+}
+
+/** Switches the arguments between the form's fields and their JSON text. */
+function ArgumentsEditorSwitch({
+  json,
+  showJson,
+}: {
+  json: boolean;
+  showJson: (shown: boolean) => void;
+}) {
+  return (
+    <SegmentedControl
+      aria-label="Arguments editor"
+      value={json ? "JSON" : "Form"}
+      onValueChange={(mode) => showJson(mode === "JSON")}
+      options={[
+        { value: "Form", label: "Form" },
+        { value: "JSON", label: "JSON" },
+      ]}
+    />
   );
 }

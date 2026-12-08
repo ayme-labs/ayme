@@ -501,9 +501,11 @@ describe("the typed form", () => {
         JSON.parse((await card.jsonEditor.inputValue()) || "{}")
       )
       .toEqual({ text: "Milk" });
+    expect(await card.jsonSwitch.getAttribute("aria-checked")).toBe("true");
     await card.jsonEditor.fill('{ "text": "Eggs" }');
     await card.formSwitch.click();
     expect(await card.field("text").inputValue()).toBe("Eggs");
+    expect(await card.formSwitch.getAttribute("aria-checked")).toBe("true");
   });
 });
 
