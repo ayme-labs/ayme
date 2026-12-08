@@ -106,10 +106,12 @@ export function interactionDetails(
 }
 
 /** A press no click followed in words: the nearest pressed element the page
- * gave a role, by that role and its name. */
+ * gave a role that says something of it, by that role and its name. */
 export function pressedWords(pressed: InteractionReport["pressed"] = []) {
-  for (const { role, name } of pressed)
-    if (role !== null) return roleWords(role, name);
+  for (const { role, name } of pressed) {
+    const words = role === null ? "" : roleWords(role, name);
+    if (words) return words;
+  }
   return undefined;
 }
 

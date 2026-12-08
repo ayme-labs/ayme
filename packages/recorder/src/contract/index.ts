@@ -55,10 +55,11 @@ export type InteractionDetails = {
    * It is the recorder's, not Playwright's, and comes with no selector: its
    * element is known by `targetRef` alone. Absent for any other. */
   readonly pressOnly?: true;
-  /** A press no click followed whose element no read lists, as one the page
-   * took away with its whole list, in the words the page gave it, such as
-   * `option "Paris"`: with no `targetRef` and no selector, how a reader
-   * finds its element. Absent for any other. */
+  /** A press no click followed with no `targetRef`, in the words the page
+   * gave its element, such as `option "Paris"`: no read lists the element,
+   * as one the page took away with its whole list, or two elements fit it
+   * alike. With no selector either, it is how a reader finds the element.
+   * Absent for any other. */
   readonly pressedElement?: string;
   /** Whatever else Playwright said of it: the button, the modifiers and so on. */
   readonly [value: string]: unknown;

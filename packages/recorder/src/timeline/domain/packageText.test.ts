@@ -218,6 +218,15 @@ describe("a press no click followed, in words", () => {
     ).toBe('option "Paris"');
   });
 
+  it("passes over a pressed element whose role says nothing of it, as an empty presentation span in a button", () => {
+    expect(
+      pressedWords([
+        { role: "presentation", name: "" },
+        { role: "button", name: "Save" },
+      ])
+    ).toBe('button "Save"');
+  });
+
   it("is none for an input that was no such press, and for a press the page gave no role", () => {
     expect(pressedWords()).toBeUndefined();
     expect(pressedWords([{ role: null, name: "Paris" }])).toBeUndefined();
