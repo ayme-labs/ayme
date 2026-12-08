@@ -209,20 +209,23 @@ test.describe("recording", () => {
 
     // The page got the very presses, releases and clicks it gets unrecorded.
     expect(await pageNow()).toEqual(unrecorded);
-    // Each pick is an Interaction, and so is the second press, in the order
-    // given. A press is recorded as the press on the field (#1552), not as
-    // the click the browser gave the body, which the person never pressed;
-    // a pick names its option. The first press of a Visit comes before the
-    // page's first read, so it is no step, and its list is in the Visit's
-    // first snapshot (the Recorder guide's Limits).
+    // Each press and each pick is an Interaction, in the order given. A
+    // press is recorded as the press on the field (#1552), not as the click
+    // the browser gave the body, which the person never pressed; a pick
+    // names its option. The first press of a Visit comes before the page's
+    // first read, so no read is from before it: it is a step with no
+    // changes listed (#1537), and its list is in the Visit's first snapshot
+    // (the Recorder guide's Limits).
     const { text } = await finish(recording);
-    const [, pickedPorto, opened, pickedFaro, ...more] = text.split(
-      "- kind: interaction"
-    );
+    const [, openedFirst, pickedPorto, opened, pickedFaro, ...more] =
+      text.split("- kind: interaction");
     expect(more).toEqual([]);
     expect(text).not.toContain("kind: change");
     expect(text.split("timelineEntries:")[0]).toContain('listbox "Cities"');
     const city = /\[ref=(\w+)\] combobox "City"/.exec(text)?.[1];
+    expect(openedFirst).toContain("pressOnly: true");
+    expect(openedFirst).toContain(`targetRef: ${city}\n`);
+    expect(openedFirst).not.toContain("changeTree");
     expect(opened).toContain("pressOnly: true");
     expect(opened).toContain(`targetRef: ${city}\n`);
     expect(opened).not.toContain("targetSelector");
