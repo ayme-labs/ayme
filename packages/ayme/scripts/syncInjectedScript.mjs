@@ -1,8 +1,8 @@
 // Copies the pinned Playwright InjectedScript artifact from the Playwright
 // Lite tag package.json pins into build/generated, where the in-page
-// module's build reads it (build/pinnedAriaSnapshot.ts). Run it after
-// moving the pin, then review the artifact and update the size and hash
-// the build checks.
+// module's build reads it (build/pinnedAriaSnapshot.ts), and prints the
+// size and hash the build checks. scripts/repin-playwright-lite.mjs runs it
+// after moving the pin.
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 
