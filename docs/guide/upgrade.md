@@ -6,7 +6,7 @@ What to change in your project when you move to a new release of ayme.
 
 In 0.4, one package, `@ayme-dev/cli`, provides one command, `ayme`. A coding agent reaches your Page Objects through a Session: one running ayme connected to the browser that the agent's browser automation drives, such as Playwright CLI, Playwright MCP or agent-browser. The Session runs your Page Objects in Node, on your project's own Playwright, so nothing of ayme has to be in your app. [Connect an agent](guides/connect-an-agent.md) shows the setup.
 
-From 0.4, `@ayme-dev/mcp` only installs that same `ayme` command. Nothing of what its `ayme mcp` did is left: the Agent Connection, pairing, the init script, served Page Objects and App Processes.
+From 0.4, `@ayme-dev/mcp` only installs that same `ayme` command. Of what its `ayme mcp` did, only showing an Inspector in your Agent App's chat is left. The Agent Connection, pairing, the init script, served Page Objects and App Processes are gone.
 
 ### 1. Change the packages
 
@@ -72,7 +72,8 @@ To start, open a Session as [Connect an agent](guides/connect-an-agent.md#connec
 
 ### 5. What works differently
 
-- **In a Session, your Page Object Actions run on your project's Playwright library**, not on ayme's own in-page version of it. From your Playwright Test config, the Session uses only `testIdAttribute`, `actionTimeout` and `navigationTimeout`, and none of your fixtures: see [Limits](guides/connect-an-agent.md#limits). It finds the config in your project folder itself; the build plugin's `playwright` option does not apply to it. Without an `actionTimeout` in the config, a Playwright call that names no timeout gives up after 5 seconds, where the in-page version gave up after 1 second.
+- **In a Session, your Page Object Actions run on your project's Playwright library**, not on ayme's own in-page version of it. From your Playwright Test config, the Session uses only `testIdAttribute`, `actionTimeout` and `navigationTimeout`, and none of your fixtures: see [Limits](guides/connect-an-agent.md#limits). It finds the config in your project folder itself; the build plugin's `playwright` option does not apply to it. If the config fails to load, or its projects set different values for one of the three, `ayme open` and `ayme attach` stop and say why. Without an `actionTimeout` in the config, a Playwright call that names no timeout gives up after 5 seconds, where the in-page version gave up after 1 second.
+- **The Inspector in your app is rearranged, and shows less while WebMCP is off.** A Page lens replaces the Structure lens, and the Model lens lists your Page Object Models only. The Custom Tools, the Browser Tools and the Page Structure show only while [WebMCP publication](guides/publish-tools.md) is on, and it is off unless you turn it on. See [The lenses](guides/inspector.md#the-three-lenses).
 - **ayme never answers a dialog.** Your browser automation answers it. When an action stops at a dialog, check what changed on the page before you continue. See [Dialogs](guides/connect-an-agent.md#dialogs).
 - **Over Playwright in Node, a call that starts a full load answers later.** It lasts until its action returns, and answers with what the action returned or fails with what it threw, as in a Session. [What a call waits for](guides/page-state.md#what-a-call-waits-for) says more.
 - **`@ayme-dev/inspector/external` shows a Session's Inspector**, as `ayme inspect` and `ayme mcp` serve it, and no longer a paired page's. If you hosted the old external Inspector yourself, use `ayme inspect` or `ayme mcp` instead.
