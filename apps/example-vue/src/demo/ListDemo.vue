@@ -181,16 +181,16 @@ function confirmArchive() {
                 @blur="renameItem(item.id)"
                 @keyup.enter="renameItem(item.id)"
               />
-              <Button
+              <!-- The item's name, as text that renames it on click: no Button size is unpadded. -->
+              <button
                 v-else
-                variant="link"
                 data-action="rename"
                 type="button"
-                class="h-auto justify-start p-0 font-medium text-foreground"
+                class="inline-flex shrink-0 items-center justify-start rounded-md text-sm font-medium whitespace-nowrap text-foreground underline-offset-4 transition-all outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
                 @click="startRenaming(item.id)"
               >
                 {{ item.text }}
-              </Button>
+              </button>
               <code class="text-xs text-muted-foreground">{{ item.id }}</code>
             </div>
             <Button
@@ -211,6 +211,7 @@ function confirmArchive() {
       </CardContent>
     </Card>
 
+    <!-- eslint-disable-next-line shadcn/no-restyle -- the archived list sits on a muted card, set apart from the active one; the copied shadcn-vue Card has no variant for it, and that folder is not rewritten. -->
     <Card class="bg-muted/40">
       <CardHeader>
         <CardTitle id="archived-items-heading" as="h3" class="text-base">

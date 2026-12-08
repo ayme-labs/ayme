@@ -1,6 +1,7 @@
 import tseslint from "typescript-eslint";
+import vue from "eslint-plugin-vue";
 import vueParser from "vue-eslint-parser";
-import { blocking, frozen } from "./class-rules.js";
+import { blocking, frozen, restyle } from "./class-rules.js";
 
 // Class-name rules for a Vue app's `.vue` templates: the shared class rules,
 // with `.vue` files parsed by vue-eslint-parser, which hands the template to
@@ -16,9 +17,32 @@ export default [
       parser: vueParser,
       parserOptions: { parser: tseslint.parser },
     },
-    // The type checker reports undefined names, as typescript-eslint advises
-    // for TypeScript files; without browser globals configured, the rule
-    // flags `document` and `HTMLElement`.
-    rules: { "no-undef": "off" },
+    // ESLint reads disable comments from script only; this processor and
+    // rule apply the template's <!-- eslint-disable-next-line --> comments.
+    // A rule reports on the class attribute's line, so such a comment works
+    // only where that line follows it.
+    plugins: { vue },
+    processor: "vue/vue",
+    rules: {
+      // The type checker reports undefined names, as typescript-eslint
+      // advises for TypeScript files; without browser globals configured,
+      // the rule flags `document` and `HTMLElement`.
+      "no-undef": "off",
+      "vue/comment-directive": [
+        "error",
+        { reportUnusedDisableDirectives: true },
+      ],
+      // A card title takes its heading level's size, and shadcn-vue's
+      // CardTitle has one size in a copied folder that is not rewritten.
+      "shadcn/no-restyle": [
+        "error",
+        {
+          ...restyle,
+          contracts: [
+            { pattern: "^CardTitle$", allow: ["layout", "typography"] },
+          ],
+        },
+      ],
+    },
   },
 ];
