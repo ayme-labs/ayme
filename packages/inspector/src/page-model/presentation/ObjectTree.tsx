@@ -1,4 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, type KeyboardEvent } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  type CSSProperties,
+  type KeyboardEvent,
+} from "react";
 import {
   BoxIcon,
   ChevronRightIcon,
@@ -145,7 +151,7 @@ function rowElement(tree: HTMLElement | null, path: string) {
 function rowClass(selected: boolean) {
   return cn(
     // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
-    "flex h-7.5 w-full items-center gap-1.75 rounded-md px-2 text-left hover:bg-muted",
+    "flex h-7.5 w-full items-center gap-1.75 rounded-md pr-2 pl-(--indent) text-left hover:bg-muted",
     rowFocusRing,
     rowPress,
     selected && "bg-accent hover:bg-accent"
@@ -199,8 +205,8 @@ function TreeRow({
         aria-label={label}
         aria-description={live === false ? "Not present" : undefined}
         className={rowClass(selected)}
-        // Stryker disable next-line ObjectLiteral,ArithmeticOperator: the indent is styling, which no test reads.
-        style={{ paddingLeft: 8 + depth * 16 }}
+        // Stryker disable next-line ObjectLiteral,ArithmeticOperator,StringLiteral: the indent is styling, which no test reads.
+        style={{ "--indent": `${8 + depth * 16}px` } as CSSProperties}
         onClick={onClick}
         onKeyDown={onKeyDown}
         onMouseEnter={onMouseEnter}
