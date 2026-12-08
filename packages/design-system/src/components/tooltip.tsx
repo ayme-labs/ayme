@@ -78,22 +78,16 @@ function TooltipContent({
   className,
   sideOffset = 4,
   container,
-  onEscapeKeyDown,
   children,
   ...props
 }: React.ComponentProps<typeof TooltipPrimitive.Content> &
   Pick<React.ComponentProps<typeof TooltipPrimitive.Portal>, "container">) {
   const providedContainer = usePortalContainer();
-  const portalContainer = container ?? providedContainer;
   return (
-    <TooltipPrimitive.Portal container={portalContainer}>
+    <TooltipPrimitive.Portal container={container ?? providedContainer}>
       <TooltipPrimitive.Content
         data-slot="tooltip-content"
         sideOffset={sideOffset}
-        onEscapeKeyDown={(event) => {
-          onEscapeKeyDown?.(event);
-          if (!pressedWithin(event, portalContainer)) leaveUncancelled(event);
-        }}
         className={cn(
           // A tooltip that opens at once, because another just showed, skips its entrance.
           "z-50 w-fit max-w-64 origin-(--radix-tooltip-content-transform-origin) rounded-md bg-foreground px-2 py-1 text-xs text-balance text-background data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=delayed-open]:animate-in data-[state=delayed-open]:fade-in-0 data-[state=delayed-open]:zoom-in-95",
@@ -102,44 +96,11 @@ function TooltipContent({
         {...props}
       >
         {children}
-        <TooltipPrimitive.Arrow className="z-50 size-2.5 translate-y-[calc(-50%_-_2px)] rotate-45 rounded-[2px] bg-foreground fill-foreground" />
+        {/* eslint-disable-next-line shadcn/no-arbitrary-values -- upstream shadcn's arrow offset, half its size and 2px past the edge, which no scale value expresses. */}
+        <TooltipPrimitive.Arrow className="z-50 size-2.5 translate-y-[calc(-50%_-_2px)] rotate-45 rounded-xs bg-foreground fill-foreground" />
       </TooltipPrimitive.Content>
     </TooltipPrimitive.Portal>
   );
-}
-
-/**
- * Whether a key was pressed inside the shadow root a tooltip portals into.
- * Listeners outside a closed root see none of its nodes in the event's
- * path, but they see its host. Outside a shadow root, the whole document
- * is the tooltip's surface.
- */
-function pressedWithin(
-  event: KeyboardEvent,
-  container: Element | DocumentFragment | null | undefined
-) {
-  const root = container?.getRootNode();
-  return (
-    !(root instanceof ShadowRoot) || event.composedPath().includes(root.host)
-  );
-}
-
-/**
- * Radix closes an open tooltip on Escape pressed anywhere in the document,
- * and cancels that Escape right after this handler. Pressed outside the
- * tooltip's shadow root, the key belongs to the page around it, such as its
- * own autocomplete: Radix's one call to `preventDefault` is swallowed and
- * gives the event its own method back, so the tooltip still closes and the
- * page's listeners cancel the key or not, as they would without it.
- */
-function leaveUncancelled(event: KeyboardEvent) {
-  if (event.defaultPrevented) return;
-  Object.defineProperty(event, "preventDefault", {
-    configurable: true,
-    value: () => {
-      delete (event as { preventDefault?: unknown }).preventDefault;
-    },
-  });
 }
 
 export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider };
