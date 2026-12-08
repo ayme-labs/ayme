@@ -294,6 +294,16 @@ function openWindow(browser: Browser, url: string): void {
 /** Milliseconds on the clock Playwright's own times are on. */
 const now = () => Math.floor(performance.now() * 1e3) / 1e3;
 
+/** The press a held input came of: a click's, when the page's latest press
+ * was made in the click's document. */
+const pressOf = <Press extends { readonly document: string }>(
+  input: HeldByPage,
+  press: Press | undefined
+) =>
+  input.kind === "click" && press?.document === input.document
+    ? press
+    : undefined;
+
 /** What a page held, as the lifecycle is told of it; a click that reached
  * its page untouched (`untouched`) did so now. */
 function heldInput(
@@ -494,10 +504,8 @@ async function openPage(
           pressOnly(page, input.seq);
         return;
       }
-      // A click of the document the press was made in came of that press.
-      const ofPress =
-        input.kind === "click" && press?.document === input.document;
-      if (ofPress) pressed.delete(page);
+      const cameOf = pressOf(input, press);
+      if (cameOf) pressed.delete(page);
       const id = `input_${++inputs}` as InputId;
       // A click that reached its page untouched is not passed on: its
       // report can come from now on.
@@ -513,7 +521,7 @@ async function openPage(
         input: id,
         page: pageId,
         // What is read before its press is read before it (#1537).
-        held: heldInput(input, untouched, ofPress ? press?.at : undefined),
+        held: heldInput(input, untouched, cameOf?.at),
       });
     }
   );

@@ -98,7 +98,7 @@ each function named in a comment beside the operator that models it (search
   `packages/recorder/src/server/infrastructure/toolbarBridge.ts`,
   `packages/recorder/src/server/infrastructure/windowChannelRouter.ts`.
 
-**Sync commit: `c1ae8ec6`** (#1559's head, on #1561; move it to #1559's commit on `main` once that merges). To see what changed in
+**Sync commit: `c1ae8ec6`** (#1559's head, on #1561; move it to #1559's commit on `dev` once that merges). To see what changed in
 covered code since, from any folder of the repository (the procedure below
 runs in the model's):
 
