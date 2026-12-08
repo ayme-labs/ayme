@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer, type RequestListener } from "node:http";
 import type { AddressInfo, Socket } from "node:net";
 import { tmpdir } from "node:os";
@@ -204,6 +204,52 @@ test("a start that fails is answered with why, however soon its process ends", a
   } finally {
     await rm(elsewhere, { recursive: true, force: true });
   }
+});
+
+test("a Playwright config that throws while it loads stops ayme open with its error, before a browser starts", async ({
+  ayme,
+  project,
+  processesLeft,
+}) => {
+  await writeFile(
+    join(project, "playwright.config.ts"),
+    'throw new Error("BASE_URL is not set");\n'
+  );
+
+  expect(await ayme("open")).toMatchObject({
+    code: 1,
+    stdout: "",
+    stderr: expect.stringContaining("BASE_URL is not set"),
+  });
+  await expect.poll(processesLeft).toEqual([]);
+});
+
+test("ayme open stops when the Playwright projects of the config disagree on a setting, and names it", async ({
+  ayme,
+  project,
+}) => {
+  await writeFile(
+    join(project, "playwright.config.ts"),
+    [
+      'import { defineConfig } from "@playwright/test";',
+      "",
+      "export default defineConfig({",
+      "  projects: [",
+      '    { name: "fast", use: { actionTimeout: 1_000 } },',
+      '    { name: "slow", use: { actionTimeout: 10_000 } },',
+      "  ],",
+      "});",
+      "",
+    ].join("\n")
+  );
+
+  expect(await ayme("open")).toMatchObject({
+    code: 1,
+    stdout: "",
+    stderr: expect.stringContaining(
+      "Playwright projects have different supported settings (actionTimeout)."
+    ),
+  });
 });
 
 test("ayme close sent while a start waits on a page that never answers ends the start, and ayme open says so", async ({

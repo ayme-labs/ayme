@@ -12,6 +12,10 @@ import type { Browser, BrowserContext } from "playwright-core";
 import { SessionBrowser } from "../../../session/application";
 import { SessionStartError } from "../../../session/domain";
 import type { NodePageObjects } from "../../../page-objects/infrastructure";
+import {
+  projectSettings,
+  type SessionPlaywrightSettings,
+} from "../projectSettings";
 import { sessionStartError } from "../startErrors";
 import { hostTabs, watchDialogs } from "./tabHost";
 
@@ -82,20 +86,16 @@ const joined = (found: ProjectPlaywright, cdp: string) =>
     return { playwrightBrowser, address: cdp };
   });
 
-// Playwright MCP's and Playwright CLI's defaults, so that an action waits as
-// long as the browser automation beside ayme does. Playwright's own 30
-// seconds held an agent that long on each tool whose element cannot be
-// acted on.
-const ACTION_LIMIT = 5_000;
-const NAVIGATION_LIMIT = 60_000;
-
 /** Limits each wait of Playwright on the pages of `browser` that names no
  * timeout itself, in contexts made later too. The limits belong to ayme's
  * own connection: a joined browser's other connections keep theirs. */
-function limitWaits(browser: Browser): void {
+function limitWaits(
+  browser: Browser,
+  { actionTimeout, navigationTimeout }: SessionPlaywrightSettings
+): void {
   const limit = (context: BrowserContext) => {
-    context.setDefaultTimeout(ACTION_LIMIT);
-    context.setDefaultNavigationTimeout(NAVIGATION_LIMIT);
+    context.setDefaultTimeout(actionTimeout);
+    context.setDefaultNavigationTimeout(navigationTimeout);
   };
   browser.contexts().forEach(limit);
   browser.on("context", limit);
@@ -110,12 +110,19 @@ export const stockBrowser = (projectDir: string): Layer.Layer<SessionBrowser> =>
         const found = yield* projectPlaywright(projectDir).pipe(
           Effect.mapError(sessionStartError)
         );
+        // Before the browser starts: a config that cannot be used fails the
+        // start with no browser to close.
+        const settings = yield* projectSettings(projectDir);
+        if (settings.testIdAttribute !== undefined)
+          found.playwright.selectors.setTestIdAttribute(
+            settings.testIdAttribute
+          );
         const { playwrightBrowser, address } =
           "open" in request
             ? yield* opened(found, request.open)
             : yield* joined(found, request.join.cdp);
         watchDialogs(playwrightBrowser);
-        limitWaits(playwrightBrowser);
+        limitWaits(playwrightBrowser, settings);
         return {
           address,
           gone: goneFrom(playwrightBrowser),

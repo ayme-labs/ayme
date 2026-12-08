@@ -1,0 +1,335 @@
+// The three settings of a project's Playwright Test config that ayme uses:
+// the build plugin compiles them into the page, and a Session sets them on
+// the project's Playwright. Plain promises, not Effect, so the build plugin
+// bundles this module without Effect.
+import { existsSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { dirname, join, resolve } from "node:path";
+
+// @boundaries-ignore The config loader's range is repo-wide data (playwright-range.json).
+import playwrightRange from "../../../playwright-range.json" with { type: "json" };
+
+/** The settings of a Playwright Test config that ayme uses; each one the
+ * config leaves out is absent. */
+export type PlaywrightSettings = {
+  testIdAttribute?: string;
+  actionTimeout?: number;
+  navigationTimeout?: number;
+};
+
+/** What Playwright's loader made of a config: the projects it resolved, and
+ * the file's own export. */
+export type LoadedPlaywrightConfig = {
+  fullConfig: unknown;
+  rawConfig: unknown;
+};
+
+const PLAYWRIGHT_TEST_PACKAGE = "@playwright/test";
+// Playwright Test's own default.
+const DEFAULT_TEST_ID_ATTRIBUTE = "data-testid";
+// The repo root's playwright-range.json states the supported range once;
+// the bundle inlines it.
+const CONFIG_LOADER_RANGE = `Playwright ${playwrightRange.configLoaderFloor} to ${playwrightRange.lastSupported}`;
+// The names `npx playwright test` looks for in a folder, in its order
+// (resolveConfigFile in Playwright's configLoader).
+const CONFIG_FILES = [".ts", ".js", ".mts", ".mjs", ".cts", ".cjs"].map(
+  (extension) => `playwright.config${extension}`
+);
+
+const SUPPORTED_SETTING_KEYS = [
+  "testIdAttribute",
+  "actionTimeout",
+  "navigationTimeout",
+] as const;
+
+type PlaywrightLoaderModule = {
+  configLoader?: { loadConfigFromFile(configFile: string): Promise<unknown> };
+  transform?: { requireOrImport(file: string): Promise<unknown> };
+};
+
+const requireFile = createRequire(import.meta.url);
+
+function releaseRank(version: string): number {
+  const [major, minor] = version.split(".").map(Number) as [number, number];
+  return major * 1000 + minor;
+}
+
+function supportsConfigLoader(version: string): boolean {
+  const match = /^(\d+\.\d+)\.\d+(?:[-+].*)?$/.exec(version);
+  if (!match) return false;
+  const minor = releaseRank(match[1]!);
+  return (
+    minor >= releaseRank(playwrightRange.configLoaderFloor) &&
+    minor <= releaseRank(playwrightRange.lastSupported)
+  );
+}
+
+/** The Playwright Test config in `folder`, as `npx playwright test` run
+ * there finds it; undefined when there is none. */
+export function findPlaywrightConfig(folder: string): string | undefined {
+  return CONFIG_FILES.map((name) => join(folder, name)).find((file) =>
+    existsSync(file)
+  );
+}
+
+/**
+ * The supported settings of the config at `configPath`, loaded with the
+ * Playwright Test installed for `root`. A project's `use` wins over the
+ * config's top-level `use`. With `projectName`, that project's settings;
+ * without it, the settings every project agrees on, or an error naming
+ * those they do not.
+ */
+export async function playwrightConfigSettings(
+  configPath: string,
+  root: string,
+  projectName?: string
+): Promise<PlaywrightSettings> {
+  return selectPlaywrightSettings(
+    await loadPlaywrightConfig(configPath, root),
+    projectName,
+    configPath
+  );
+}
+
+async function loadPlaywrightConfig(
+  configPath: string,
+  root: string
+): Promise<LoadedPlaywrightConfig> {
+  if (!existsSync(configPath))
+    throw new Error(
+      `Could not load Playwright config "${configPath}": file does not exist.`
+    );
+
+  const consumerRequire = createRequire(resolve(root, "package.json"));
+  let playwrightTestPackagePath: string;
+  try {
+    playwrightTestPackagePath = consumerRequire.resolve(
+      `${PLAYWRIGHT_TEST_PACKAGE}/package.json`
+    );
+  } catch (error) {
+    throw new Error(
+      `Could not load Playwright config "${configPath}": ${errorMessage(error)}`,
+      { cause: error }
+    );
+  }
+
+  let playwrightPackagePath: string;
+  try {
+    playwrightPackagePath = createRequire(playwrightTestPackagePath).resolve(
+      "playwright/package.json"
+    );
+  } catch (error) {
+    throw new Error(
+      `Could not load Playwright config "${configPath}": could not resolve the consumer's playwright package (${errorMessage(error)}).`,
+      { cause: error }
+    );
+  }
+
+  const playwrightVersion = readPackageVersion(playwrightPackagePath);
+  if (!supportsConfigLoader(playwrightVersion))
+    throw new Error(
+      `Unsupported Playwright config loader version ${playwrightVersion}. ayme supports ${CONFIG_LOADER_RANGE}.`
+    );
+
+  // Playwright does not expose its config loader publicly. Keep this one
+  // private import here and guard the pinned boundary.
+  const loaderPath = resolve(
+    dirname(playwrightPackagePath),
+    "lib/common/index.js"
+  );
+  if (!existsSync(loaderPath))
+    throw new Error(
+      `Unsupported Playwright config loader: ${loaderPath} does not exist. ayme supports ${CONFIG_LOADER_RANGE}.`
+    );
+
+  let loaderModule: PlaywrightLoaderModule;
+  try {
+    loaderModule = requireFile(loaderPath) as PlaywrightLoaderModule;
+  } catch (error) {
+    throw new Error(
+      `Unsupported Playwright config loader at ${loaderPath}: ${errorMessage(error)}`,
+      { cause: error }
+    );
+  }
+  if (
+    !loaderModule.configLoader ||
+    typeof loaderModule.configLoader.loadConfigFromFile !== "function" ||
+    !loaderModule.transform ||
+    typeof loaderModule.transform.requireOrImport !== "function"
+  )
+    throw new Error(
+      `Unsupported Playwright config loader at ${loaderPath}: expected configLoader.loadConfigFromFile and transform.requireOrImport for ${CONFIG_LOADER_RANGE}.`
+    );
+
+  let fullConfig: unknown;
+  try {
+    fullConfig = await loaderModule.configLoader.loadConfigFromFile(configPath);
+  } catch (error) {
+    throw new Error(
+      `Could not load Playwright config "${configPath}": ${errorMessage(error)}`,
+      { cause: error }
+    );
+  }
+
+  let rawConfig: unknown;
+  try {
+    rawConfig = normalizeDefaultExport(
+      await loaderModule.transform.requireOrImport(configPath)
+    );
+  } catch (error) {
+    throw new Error(
+      `Could not load Playwright config "${configPath}": ${errorMessage(error)}`,
+      { cause: error }
+    );
+  }
+
+  return { fullConfig, rawConfig };
+}
+
+function readPackageVersion(packagePath: string): string {
+  try {
+    const packageJson = JSON.parse(readFileSync(packagePath, "utf8")) as {
+      version?: unknown;
+    };
+    if (typeof packageJson.version !== "string")
+      throw new Error("package.json has no string version");
+    return packageJson.version;
+  } catch (error) {
+    throw new Error(
+      `Unsupported Playwright config loader: could not read ${packagePath} (${errorMessage(error)}).`,
+      { cause: error }
+    );
+  }
+}
+
+function selectPlaywrightSettings(
+  loadedConfig: LoadedPlaywrightConfig,
+  projectName: string | undefined,
+  configPath: string
+): PlaywrightSettings {
+  const rawConfig = loadedConfig.rawConfig;
+  if (!isRecord(rawConfig))
+    throw invalidLoadedConfig(configPath, "the raw config is not an object");
+
+  const topLevel = supportedSettingsFromUse(
+    rawConfig.use,
+    "top-level playwright.use"
+  );
+  const fullConfig = loadedConfig.fullConfig;
+  if (!isRecord(fullConfig))
+    throw invalidLoadedConfig(configPath, "the loader returned no full config");
+  const projectEntries = fullConfig.projects;
+  if (!Array.isArray(projectEntries))
+    throw invalidLoadedConfig(configPath, "projects must be an array");
+
+  const projects = projectEntries.map((entry: unknown, index: number) => {
+    if (!isRecord(entry) || !isRecord(entry.project))
+      throw invalidLoadedConfig(
+        configPath,
+        `projects[${index}].project must be an object`
+      );
+    const project = entry.project;
+    const name = project.name;
+    if (name !== undefined && typeof name !== "string")
+      throw invalidLoadedConfig(
+        configPath,
+        `projects[${index}].project.name must be a string`
+      );
+    return {
+      name: typeof name === "string" ? name : "",
+      settings: {
+        testIdAttribute: DEFAULT_TEST_ID_ATTRIBUTE,
+        ...topLevel,
+        ...supportedSettingsFromUse(
+          project.use,
+          `projects[${index}].project.use`
+        ),
+      },
+    };
+  });
+
+  if (projectName !== undefined) {
+    const matches = projects.filter((project) => project.name === projectName);
+    if (matches.length !== 1)
+      throw new Error(
+        `Playwright project "${projectName}" must exist exactly once in ${configPath}; found ${matches.length}.`
+      );
+    return matches[0]!.settings;
+  }
+
+  if (projects.length === 0) return topLevel;
+  if (projects.length === 1) return projects[0]!.settings;
+
+  const common = projects[0]!.settings;
+  const differingFields = SUPPORTED_SETTING_KEYS.filter((key) =>
+    projects.some((project) => project.settings[key] !== common[key])
+  );
+  if (differingFields.length > 0)
+    throw new Error(
+      `Playwright projects have different supported settings (${differingFields.join(", ")}).`
+    );
+  return common;
+}
+
+/**
+ * The supported settings in a `use` block, checked; `label` names the block
+ * in an error. With `rejectUnsupported`, any other key is an error too.
+ */
+export function supportedSettingsFromUse(
+  value: unknown,
+  label: string,
+  rejectUnsupported = false
+): PlaywrightSettings {
+  if (value === undefined) return {};
+  if (!isRecord(value)) throw new TypeError(`${label} must be an object`);
+
+  const unsupported = Object.keys(value).filter(
+    (key) =>
+      !SUPPORTED_SETTING_KEYS.includes(
+        key as (typeof SUPPORTED_SETTING_KEYS)[number]
+      )
+  );
+  if (rejectUnsupported && unsupported.length > 0)
+    throw new TypeError(
+      `${label} contains unsupported option(s): ${unsupported.join(", ")}`
+    );
+
+  const settings: PlaywrightSettings = {};
+  const testIdAttribute = value.testIdAttribute;
+  if (testIdAttribute !== undefined) {
+    if (typeof testIdAttribute !== "string" || testIdAttribute.length === 0)
+      throw new TypeError(
+        `${label}.testIdAttribute must be a non-empty string`
+      );
+    settings.testIdAttribute = testIdAttribute;
+  }
+  for (const key of ["actionTimeout", "navigationTimeout"] as const) {
+    const timeout = value[key];
+    if (timeout === undefined) continue;
+    if (typeof timeout !== "number" || !Number.isFinite(timeout) || timeout < 0)
+      throw new TypeError(
+        `${label}.${key} must be a non-negative finite number`
+      );
+    settings[key] = timeout;
+  }
+  return settings;
+}
+
+function invalidLoadedConfig(configPath: string, detail: string): Error {
+  return new Error(
+    `Invalid Playwright configuration "${configPath}": ${detail}.`
+  );
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function normalizeDefaultExport(value: unknown): unknown {
+  if (isRecord(value) && "default" in value) return value.default;
+  return value;
+}

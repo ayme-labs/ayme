@@ -70,6 +70,13 @@ const live = "src/infrastructure/live/**";
 export default [
   ...config,
   packageFolder({ packageRoot: import.meta.dirname }),
+  // The Playwright config loader reads the repository's playwright-range.json,
+  // the build plugin's range for it, which the build bundles in: data in no
+  // package this one depends on.
+  {
+    files: ["src/playwrightConfig.ts"],
+    rules: { "package-folder/imports": "off" },
+  },
   restricted(
     ["src/**/*.ts"],
     [playwrightTypesOnly, otherEffectPackages, noLive],
