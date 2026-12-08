@@ -381,7 +381,7 @@ describe("Runs", () => {
 
     expect(onAllRunsChange).toHaveBeenCalledExactlyOnceWith(true);
     await expect
-      .poll(() => runsView.allScope.getAttribute("aria-pressed"))
+      .poll(() => runsView.allScope.getAttribute("aria-checked"))
       .toBe("true");
   });
 

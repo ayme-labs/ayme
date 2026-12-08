@@ -482,7 +482,7 @@ describe("the Inspector", () => {
 
     await expect
       .poll(() =>
-        inspector.navigator.lens("Tools").getAttribute("aria-pressed")
+        inspector.navigator.lens("Tools").getAttribute("aria-checked")
       )
       .toBe("true");
     await expect
@@ -537,7 +537,7 @@ describe("the Inspector", () => {
 
     await expect
       .poll(() =>
-        inspector.navigator.lens("Tools").getAttribute("aria-pressed")
+        inspector.navigator.lens("Tools").getAttribute("aria-checked")
       )
       .toBe("true");
     await expect

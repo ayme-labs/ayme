@@ -45,7 +45,7 @@ describe("dogfood", { timeout: 90_000 }, () => {
 
     await expect(
       await inspector.navigator.lens("Tools").front()
-    ).toHaveAttribute("aria-pressed", "true");
+    ).toHaveAttribute("aria-checked", "true");
     await expect
       .poll(async () =>
         Object.values(await inspector.navigator.tools.listed()).flat()

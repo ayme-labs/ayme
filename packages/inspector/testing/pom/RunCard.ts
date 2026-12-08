@@ -65,17 +65,17 @@ export class RunCard extends PanelPart {
   }
 
   private get argumentsEditor(): Locator {
-    return this.root.getByRole("group", { name: "Arguments editor" });
+    return this.root.getByRole("radiogroup", { name: "Arguments editor" });
   }
 
   @ayme.child
   get formSwitch(): Locator {
-    return this.argumentsEditor.getByRole("button", { name: "Form" });
+    return this.argumentsEditor.getByRole("radio", { name: "Form" });
   }
 
   @ayme.child
   get jsonSwitch(): Locator {
-    return this.argumentsEditor.getByRole("button", { name: "JSON" });
+    return this.argumentsEditor.getByRole("radio", { name: "JSON" });
   }
 
   @ayme.child
