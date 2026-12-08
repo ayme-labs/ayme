@@ -1,13 +1,12 @@
-import { BracesIcon, ChevronRightIcon, ZapIcon } from "lucide-react";
-
-import { cn } from "@ayme-dev/design-system/lib/utils";
-
 import {
-  chip,
-  DestructiveIcon,
-  DestructiveMark,
-  QualifiedName,
-} from "../../shared/view";
+  EyeIcon,
+  PuzzleIcon,
+  WrenchIcon,
+  ZapIcon,
+  type LucideIcon,
+} from "lucide-react";
+
+import { DestructiveMark, ModelLink, QualifiedName } from "../../shared/view";
 import { WhatTheModelSees } from "../../shared/presentation";
 import {
   type Lens,
@@ -15,13 +14,28 @@ import {
   type Selection,
 } from "../../navigation/domain";
 import { NavItem } from "../../navigation/view";
-import { listTools, toolKindLabels, type LiveTool } from "../domain/toolGroups";
+import {
+  listedGroup,
+  listTools,
+  toolKindLabels,
+  type ListedGroup,
+  type LiveTool,
+} from "../domain/toolGroups";
+
+/** Each group's icon, once on its title rather than on every row. */
+const groupIcons: Record<ListedGroup, LucideIcon> = {
+  pageObject: ZapIcon,
+  peek: EyeIcon,
+  custom: PuzzleIcon,
+  browser: WrenchIcon,
+};
 
 /**
- * The Tools lens: every live tool, the ones the panel can run now whether
- * WebMCP publishes them or not, grouped as Page object tools, Custom tools, Browser tools,
- * Peek tools and Agent tools. A tool's page is its description, the run slot
- * and what the model sees of it.
+ * The Tools lens: the live tools it is given, the ones the panel can run now
+ * whether WebMCP publishes them or not, grouped as Page Object Tools, Peek
+ * Tools, Custom Tools and Browser Tools. The app leaves out the Custom and
+ * Browser Tools while WebMCP is off. A tool's page is its description, the
+ * run slot and what the model sees of it.
  */
 export function toolsLens({
   tools,
@@ -47,44 +61,43 @@ export function toolsLens({
     label: "Tools",
     tree: (
       <div className="flex flex-col">
-        {listed.map(({ group, label, tools }) => (
-          <section key={group} aria-labelledby={`tool-group-${group}`}>
-            <h3
-              id={`tool-group-${group}`}
-              className="mx-2 mt-3.5 mb-1 text-xs font-semibold tracking-wider text-muted-foreground uppercase"
-            >
-              {label} · {tools.length}
-            </h3>
-            <ul aria-label={label}>
-              {tools.map((tool) => (
-                <li key={tool.name} className="relative">
-                  <NavItem
-                    // Named by the name whole: its two parts would read apart.
-                    aria-label={tool.name}
-                    aria-description={
-                      tool.destructive ? "Destructive" : undefined
-                    }
-                    selected={tool.name === selectedTool}
-                    onClick={() => onSelect({ kind: "tool", name: tool.name })}
-                  >
-                    {tool.destructive ? (
-                      <DestructiveIcon />
-                    ) : (
-                      <ZapIcon
-                        className="size-3.5 flex-none text-muted-foreground"
-                        aria-hidden
+        {listed.map(({ group, label, tools }) => {
+          const Icon = groupIcons[group];
+          return (
+            <section key={group} aria-labelledby={`tool-group-${group}`}>
+              <h3
+                id={`tool-group-${group}`}
+                className="mx-2 mt-3.5 mb-1 flex items-center gap-1.5 text-xs font-semibold tracking-wider text-muted-foreground uppercase"
+              >
+                <Icon className="size-3.5 flex-none" aria-hidden />
+                {label} · {tools.length}
+              </h3>
+              <ul aria-label={label}>
+                {tools.map((tool) => (
+                  <li key={tool.name} className="relative">
+                    <NavItem
+                      // Named by the name whole: its two parts would read apart.
+                      aria-label={tool.name}
+                      // Shown on its page only; assistive technology hears it in the list too.
+                      aria-description={
+                        tool.destructive ? "Destructive" : undefined
+                      }
+                      selected={tool.name === selectedTool}
+                      onClick={() =>
+                        onSelect({ kind: "tool", name: tool.name })
+                      }
+                    >
+                      <QualifiedName
+                        name={tool.name}
+                        className="font-mono text-xs"
                       />
-                    )}
-                    <QualifiedName
-                      name={tool.name}
-                      className="font-mono text-xs"
-                    />
-                  </NavItem>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))}
+                    </NavItem>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          );
+        })}
       </div>
     ),
     searchEntries: listed.flatMap(({ tools }) =>
@@ -96,7 +109,6 @@ export function toolsLens({
         selection: { kind: "tool", name: tool.name } as const,
       }))
     ),
-    legend: {},
     detail: (selected) => {
       if (selected.kind !== "tool") return undefined;
       const tool = listed
@@ -151,32 +163,31 @@ function ToolPage({
   renderRun: RenderRun;
 }) {
   const { className } = tool;
+  // A Page Object Tool is named after its class: `ListItem.archive`.
+  const action =
+    className && tool.name.startsWith(`${className}.`)
+      ? tool.name.slice(className.length)
+      : undefined;
   return (
     <article aria-label={tool.name} data-tool-page>
       <div className="flex items-center gap-2">
         <h2 className="min-w-0 font-mono text-sm font-semibold [overflow-wrap:anywhere]">
-          {tool.name}
+          {className && action !== undefined ? (
+            <>
+              <ModelLink
+                model={className}
+                onOpen={() => onSelect({ kind: "model", className })}
+              />
+              {action}
+            </>
+          ) : (
+            tool.name
+          )}
         </h2>
         {tool.destructive && <DestructiveMark />}
       </div>
-      <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-        {className && (
-          <button
-            type="button"
-            aria-label={`Open the ${className} page object model`}
-            title={`Open the ${className} page object model`}
-            onClick={() => onSelect({ kind: "model", className })}
-            // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
-            className={cn(chip, "text-foreground")}
-          >
-            <BracesIcon className="size-3" aria-hidden />
-            <span className="min-w-0 truncate font-mono" title={className}>
-              {className}
-            </span>
-            <ChevronRightIcon className="size-3" aria-hidden />
-          </button>
-        )}
-        <span data-tool-kind>{toolKindLabels[tool.group]}</span>
+      <div className="mt-0.5 text-xs text-muted-foreground">
+        <span data-tool-kind>{toolKindLabels[listedGroup(tool)]}</span>
       </div>
       {tool.agentDescription ? (
         <p className="mt-2 mb-3 text-xs leading-normal text-muted-foreground [overflow-wrap:anywhere]">

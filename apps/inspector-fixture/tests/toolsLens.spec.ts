@@ -64,9 +64,6 @@ test.describe("connected to an agent", () => {
       );
       const destructive = tool.destructive === true;
       expect(await toolPage.destructiveMark.count()).toBe(destructive ? 1 : 0);
-      expect(await inspector.navigator.tools.markedDestructive(tool.name)).toBe(
-        destructive
-      );
     }
     // The fixture's ListPage.clear is the one marked.
     expect(
@@ -117,11 +114,19 @@ test("a Page Object tool's page shows its model's definition as snapshot returns
 test.describe("with WebMCP publication off", () => {
   test.use({ fixturePath: "/unpublished.html" });
 
-  test("the Tools lens still lists the live tools", async ({
+  test("the Tools lens lists the live tools, but not the Custom and Browser Tools", async ({
     page,
     inspector,
   }) => {
-    const liveTools = await new AppView(page).tools();
+    // Only WebMCP's agents call Custom and Browser Tools. The runtime's Agent
+    // tools list with them, but for page_objects, which lists with the Page
+    // Object Tools.
+    const shown = (await new AppView(page).tools())
+      .filter(
+        ({ group, name }) =>
+          group === "pageObject" || group === "peek" || name === "page_objects"
+      )
+      .map(({ name }) => name);
 
     await inspector.navigator.showLens("Tools");
 
@@ -131,7 +136,7 @@ test.describe("with WebMCP publication off", () => {
           .flat()
           .sort()
       )
-      .toEqual(liveTools.map(({ name }) => name).sort());
+      .toEqual(shown.sort());
   });
 });
 
@@ -168,7 +173,7 @@ test.describe("with the inspector option on", () => {
   // fixture pages mount the panel themselves.
   test.use({ fixturePath: "/session.html" });
 
-  test("the page's own Peek lists under Peek tools, and its tool page reads it", async ({
+  test("the page's own Peek lists under Peek Tools, and its tool page reads it", async ({
     page,
     inspector,
     listPage,
@@ -184,7 +189,7 @@ test.describe("with the inspector option on", () => {
     await inspector.navigator.showLens("Tools");
     await expect
       .poll(
-        async () => (await inspector.navigator.tools.listed())["Peek tools"]
+        async () => (await inspector.navigator.tools.listed())["Peek Tools"]
       )
       .toEqual(peeks);
     await (await inspector.tool("peek.list")).runButton.click();

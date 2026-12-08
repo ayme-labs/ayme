@@ -19,7 +19,7 @@ shadcn/ui; their upstream MIT notice is in
 | `theme.css`            | The design system without Tailwind's import or base styles, for a shadow root or another Tailwind entry                    |
 | `palette.css`          | The palette as a Tailwind `@theme`: 10 families, 50 to 950, in OKLCH. Tailwind's other default colours are disabled        |
 | `tokens.css`           | shadcn's semantic tokens (`--background`, `--primary`, …) plus `--success`, `--warning`, motion and radius, light and dark |
-| `components/*`         | shadcn components: `badge`, `button`, `card`, `marker`, `popover`, `resizable`, `separator`                                |
+| `components/*`         | shadcn components: `badge`, `button`, `card`, `marker`, `popover`, `resizable`, `separator`, `tooltip`                     |
 | `lib/utils`            | `cn()`                                                                                                                     |
 | `lib/portal-container` | `PortalContainerProvider`: where popovers and other portalled content mount                                                |
 | `logo`                 | The ayme mark as path data, for drawing it inline                                                                          |
@@ -52,10 +52,9 @@ Inside a shadow root, `@property` is ignored and `rem` follows the host page's
 font size. The plugin makes Tailwind's `--tw-*` initial values apply anyway and
 converts `rem` to `px`.
 
-A popover portals into `document.body` by default, which is outside the shadow
-root and its styles. The panel provides its own root element instead, the one
-that carries `.dark`, and `PopoverContent` also takes a `container` for one
-popover:
+A popover or tooltip portals into `document.body` by default, outside the shadow
+root and its styles. The panel provides its own root element instead,
+the one that carries `.dark`, and each content component takes a `container`:
 
 ```tsx
 import { PortalContainerProvider } from "@ayme-dev/design-system/lib/portal-container";

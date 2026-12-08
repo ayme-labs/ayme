@@ -28,7 +28,8 @@ const allowedSlices = {
   navigation: ["shared"],
   // The Page Object tree and the Model lens.
   "page-model": ["navigation", "panel", "shared"],
-  // The page state tree, member selection and the Structure lens.
+  // The page state tree, member selection and the Page lens, which shows it
+  // beside the Page Objects.
   structure: ["page-model", "navigation", "panel", "shared"],
   // Running a tool, and the Runs of the page's Run log.
   runs: ["structure", "page-model", "navigation", "panel", "shared"],

@@ -1,4 +1,4 @@
-import type { LegendCounts, Lens, LensId, SearchEntry } from "./lens";
+import type { Lens, LensId, SearchEntry } from "./lens";
 
 const MAX_RESULTS = 24;
 
@@ -10,14 +10,6 @@ export function entryHighlight(entry: SearchEntry) {
     entry.highlight ??
     (entry.highlightPath ? { path: entry.highlightPath } : undefined)
   );
-}
-
-export function mergeLegends(lenses: readonly Lens[]): LegendCounts {
-  const merged: LegendCounts = {};
-  for (const { legend } of lenses)
-    for (const key of Object.keys(legend) as (keyof LegendCounts)[])
-      merged[key] = (merged[key] ?? 0) + (legend[key] ?? 0);
-  return merged;
 }
 
 /** The entries of every lens whose label or description holds the query. */

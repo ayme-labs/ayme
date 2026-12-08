@@ -2,7 +2,7 @@ import { useRef, type Ref } from "react";
 
 import { cn } from "@ayme-dev/design-system/lib/utils";
 
-import { AymeMark } from "../../shared/view";
+import { AymeMark, Tip } from "../../shared/view";
 import { usePointerDrag } from "../../shared/presentation";
 import { fitLogo, type Viewport } from "../domain/geometry";
 import type { Point } from "../domain/preferences";
@@ -43,34 +43,35 @@ export function Fab({
       className={cn("absolute size-12", presence.className)}
       style={{ left: position.x, top: position.y }}
     >
-      <button
-        ref={ref}
-        type="button"
-        aria-label="Open ayme"
-        title="Drag to move. Click to open."
-        aria-expanded={false}
-        className="pointer-events-auto flex size-full cursor-grab touch-none items-center justify-center rounded-full bg-primary p-2.5 shadow-lg inset-ring inset-ring-white/15 shadow-primary/40 transition-transform duration-(--duration-fast) ease-(--ease-out) outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background active:cursor-grabbing motion-safe:active:scale-[0.97]"
-        onPointerDown={(event) => {
-          dragged.current = false;
-          drag(event, {
-            onMove: (deltaX, deltaY) => {
-              dragged.current = true;
-              onMove(
-                fitLogo(
-                  { x: position.x + deltaX, y: position.y + deltaY },
-                  viewport
-                )
-              );
-            },
-          });
-        }}
-        onClick={() => {
-          if (dragged.current) dragged.current = false;
-          else onOpen();
-        }}
-      >
-        <AymeMark className="size-full fill-primary-foreground" />
-      </button>
+      <Tip label="Drag to move. Click to open.">
+        <button
+          ref={ref}
+          type="button"
+          aria-label="Open ayme"
+          aria-expanded={false}
+          className="pointer-events-auto flex size-full cursor-grab touch-none items-center justify-center rounded-full bg-primary p-2.5 shadow-lg inset-ring inset-ring-white/15 shadow-primary/40 transition-transform duration-(--duration-fast) ease-(--ease-out) outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background active:cursor-grabbing motion-safe:active:scale-[0.97]"
+          onPointerDown={(event) => {
+            dragged.current = false;
+            drag(event, {
+              onMove: (deltaX, deltaY) => {
+                dragged.current = true;
+                onMove(
+                  fitLogo(
+                    { x: position.x + deltaX, y: position.y + deltaY },
+                    viewport
+                  )
+                );
+              },
+            });
+          }}
+          onClick={() => {
+            if (dragged.current) dragged.current = false;
+            else onOpen();
+          }}
+        >
+          <AymeMark className="size-full fill-primary-foreground" />
+        </button>
+      </Tip>
     </div>
   );
 }

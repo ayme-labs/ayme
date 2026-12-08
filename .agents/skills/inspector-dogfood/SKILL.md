@@ -74,7 +74,15 @@ Playwright CLI session stay apart from other agents' on this machine.
    each call that takes an `id`: the ids are the Session's, and a page load
    gives new ones. `ayme tools` lists what is live now. Tools appear and go
    as views open and close, such as the `RunCard` tools once a run card opens,
-   and that is a check in itself. Cover at least:
+   and that is a check in itself. A tool's input goes in `--params`, as one
+   JSON object; a call without `--params` passes the tool none:
+
+   ```sh
+   ayme -s=dogfood call Navigator.showLens --params '{"id": "<id of Navigator>", "args": {"name": "Tools"}}'
+   ```
+
+   Below, "`<tool>` with `<json>`" means `ayme -s=dogfood call <tool> --params '<json>'`.
+   Cover at least:
 
    - **Open the panel and switch lenses**: `Inspector.open`, then
      `Navigator.showLens` with `{"id": "<Navigator's id>", "args": {"name": "Tools"}}`,
@@ -91,7 +99,7 @@ Playwright CLI session stay apart from other agents' on this machine.
    - **Read the Runs**: `RunsView.showAll`, then `ayme page-objects`. The
      `runs: RunsView` entry holds each Run's arguments, Interactions, and its
      result or error.
-   - **Read the Structure lens**: `Navigator.showLens` with `Structure`. Then
+   - **Read the page's structure**: `Navigator.showStructure`. Then
      `StructureLens.memberOf` and `StructureLens.pick` take a ref from the
      lens's tree, such as `e5`.
    - **Read the panel's own structure**: `ayme page-objects` shows it under
@@ -123,7 +131,7 @@ its own Page Object Ids.
 
 - The panel's Runs show the page runtime's Runs: those from the panel and
   from WebMCP. A Run of `ayme call` runs in the Session and is not there.
-- The page runtime keeps the Structure lens's tree and the search results out
+- The page runtime keeps the Page Structure tree and the search results out
   of its page state, since they render that state. The Session's Page Object
   Tree shows them.
 - A method of the Inspector's Page Object that is not an action, such as

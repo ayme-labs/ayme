@@ -37,7 +37,6 @@ const structure = {
     item("e1", "ListPage.items[0]", "Milk"),
     item("e2", "ListPage.items[1]", "Bread"),
   ],
-  refCount: 2,
 };
 
 it("carries each item's verdict and reason from the registry", () => {

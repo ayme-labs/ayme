@@ -7,17 +7,8 @@ export type Point = { x: number; y: number };
 
 export type Rect = Point & { width: number; height: number };
 
-/** The Model lens's two panes: which are open, and the first one's share. */
-export type ModelPanes = {
-  objectsOpen: boolean;
-  modelsOpen: boolean;
-  /** The share of the height "On this page" gets when both are open. */
-  split: number;
-};
-
-/** The bounds of the Model lens's divider, as a share of the height. */
-export const minModelSplit = 0.15;
-export const maxModelSplit = 0.85;
+/** Which tree the Page lens shows: the Page Objects, or the Page Structure. */
+export type PageTree = "objects" | "structure";
 
 /**
  * How the person left the panel. Positions and sizes are in viewport pixels.
@@ -34,7 +25,8 @@ export type Preferences = {
   /** The height of the bottom dock. */
   bottomHeight: number;
   logo?: Point;
-  modelPanes: ModelPanes;
+  /** The Page lens's tree, while WebMCP is on; Page Objects otherwise. */
+  pageTree: PageTree;
   /**
    * The sizes of the panel's regions, set by dragging their dividers. Unset
    * means the layout's default size.
@@ -55,12 +47,13 @@ export const defaultPreferences: Preferences = {
   theme: "system",
   sideWidth: 640,
   bottomHeight: 360,
-  modelPanes: { objectsOpen: true, modelsOpen: true, split: 0.58 },
+  pageTree: "objects",
   regions: {},
 };
 
 const layouts: readonly Layout[] = ["float", "left", "right", "bottom"];
 const themes: readonly ThemePreference[] = ["system", "light", "dark"];
+const pageTrees: readonly PageTree[] = ["objects", "structure"];
 
 /**
  * The preferences in a stored value. Each value that is missing or malformed
@@ -85,7 +78,7 @@ export function decodePreferences(stored: unknown): Preferences {
       ? stored.bottomHeight
       : defaultPreferences.bottomHeight,
     logo: isPoint(stored.logo) ? pick(stored.logo, pointKeys) : undefined,
-    modelPanes: readModelPanes(stored.modelPanes),
+    pageTree: oneOf(stored.pageTree, pageTrees) ?? defaultPreferences.pageTree,
     regions: readRegions(stored.regions),
   };
 }
@@ -100,23 +93,6 @@ function readRegions(stored: unknown): RegionSizes {
 }
 
 const regionKeys = ["navigatorWidth", "runsHeight", "runsWidth"] as const;
-
-function readModelPanes(stored: unknown): ModelPanes {
-  const defaults = defaultPreferences.modelPanes;
-  if (!isRecord(stored)) return defaults;
-  const open = (value: unknown, fallback: boolean) =>
-    typeof value === "boolean" ? value : fallback;
-  return {
-    objectsOpen: open(stored.objectsOpen, defaults.objectsOpen),
-    modelsOpen: open(stored.modelsOpen, defaults.modelsOpen),
-    split:
-      isFiniteNumber(stored.split) &&
-      stored.split >= minModelSplit &&
-      stored.split <= maxModelSplit
-        ? stored.split
-        : defaults.split,
-  };
-}
 
 const pointKeys = ["x", "y"] as const;
 const rectKeys = ["x", "y", "width", "height"] as const;
