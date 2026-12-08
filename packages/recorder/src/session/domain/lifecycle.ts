@@ -2439,10 +2439,8 @@ function letThrough(draft: Draft) {
 }
 
 /**
- * A click reported with a count above one stands for the clicks before it
- * too: Playwright reports a double click once, with a count of two. The
- * clicks it covers are the ones held right after the reported one, counting
- * up to the reported count.
+ * Accounts for inputs whose reports Playwright combined, so the engine
+ * still waits for their snapshots. The timeline matches reports written separately.
  */
 function coverFollowingClicks(
   draft: Draft,
@@ -2697,8 +2695,11 @@ function written(
     page: input.page,
     report,
     before,
+    ...(covered.length && report.heldClick
+      ? { coveredClicks: covered.length }
+      : {}),
     // The clicks its report covers end where the last of them does.
-    after: covered.at(-1)?.after ?? input.after,
+    after: covered.length ? covered.at(-1)!.after : input.after,
     at: input.passedOnAt ?? 0,
     ...(input.targetRead ? { targetRead: input.targetRead } : {}),
     ...(input.startsBeforeItsPress ? { startsBeforeItsPress: true } : {}),
