@@ -1,9 +1,8 @@
 name: Change analysis
 
 # Runs `pnpm analyze:changed` on a pull request's changed source and posts the
-# report to the run summary. Findings never fail the pull request. A run that
-# breaks fails this check, so the pull request shows it; no branch requires the
-# check, so it does not block the merge. See docs/testing.md#change-analysis.
+# report to the run summary. What fails this check, and what that blocks, is
+# in docs/testing.md#change-analysis.
 on:
   pull_request:
     types:
@@ -129,7 +128,7 @@ jobs:
       - if: always()
         run: |
           if ! cat reports/analyze-changed.md >> "$GITHUB_STEP_SUMMARY"; then
-            message="No report was written; see the analysis step's log."
+            message="No report was written; see the first failed step of this run."
             echo "::error::$message"
             echo "$message" >> "$GITHUB_STEP_SUMMARY"
           fi
