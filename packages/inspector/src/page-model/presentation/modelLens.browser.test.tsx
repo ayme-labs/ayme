@@ -187,7 +187,7 @@ function renderLens({
       renderRun,
     });
     return (
-      <div className="flex" style={{ width: 800, height: 600 }}>
+      <div className="flex h-150 w-200">
         <Navigator
           lenses={[page, model]}
           activeLens={activeLens}

@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, type CSSProperties } from "react";
 import {
   BoxIcon,
   BracesIcon,
@@ -299,10 +299,10 @@ function StructureTreeView({
           aria-label="Page structure"
           {...{ [INSPECTOR_PAGE_RENDERING_ATTRIBUTE]: "" }}
           // Monospace, so `ch` below measures the rows' characters.
-          className="flex flex-col font-mono text-xs"
+          className="flex min-w-(--tree-min-width) flex-col font-mono text-xs"
           // The panel scrolls sideways only when a row's indent leaves no
           // room for what it never cuts.
-          style={{ minWidth: treeMinWidth(rows) }}
+          style={{ "--tree-min-width": treeMinWidth(rows) } as CSSProperties}
         >
           {rows.map((row, index) =>
             hasRef(row.node) ? (
@@ -323,7 +323,9 @@ function StructureTreeView({
                 aria-selected={false}
                 aria-disabled
                 className={rowClass}
-                style={{ paddingLeft: rowIndent(row.depth) }}
+                style={
+                  { "--indent": `${rowIndent(row.depth)}px` } as CSSProperties
+                }
               >
                 <span dir="auto" className={nameClass} title={row.node.name}>
                   {JSON.stringify(row.node.name)}
@@ -348,7 +350,7 @@ function StructureTreeView({
 // Rows never scroll sideways: past the panel's width the name is cut
 // first, the member tag only past its share.
 const rowClass =
-  "relative flex items-baseline gap-1.5 overflow-hidden rounded-md px-1.5 py-1 text-left font-mono text-xs whitespace-nowrap";
+  "relative flex items-baseline gap-1.5 overflow-hidden rounded-md py-1 pr-1.5 pl-(--indent) text-left font-mono text-xs whitespace-nowrap";
 const nameClass =
   // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
   "min-w-0 shrink-[1000] truncate text-syntax-string";
@@ -416,7 +418,7 @@ function NodeRow({
         rowPress,
         node.ref === selectedRef && "bg-accent hover:bg-accent"
       )}
-      style={{ paddingLeft: rowIndent(depth) }}
+      style={{ "--indent": `${rowIndent(depth)}px` } as CSSProperties}
       onClick={() => onPick(node.ref)}
       onMouseEnter={() => onHover({ ref: node.ref })}
       onMouseLeave={() => onHover(undefined)}
@@ -430,10 +432,12 @@ function NodeRow({
           data-chain={toggle.ref}
           className={cn(
             // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
-            "absolute top-1.5 rounded-sm text-muted-foreground hover:text-foreground",
+            "absolute top-1.5 left-(--toggle-left) rounded-sm text-muted-foreground hover:text-foreground",
             focusRing
           )}
-          style={{ left: rowIndent(depth) - 15 }}
+          style={
+            { "--toggle-left": `${rowIndent(depth) - 15}px` } as CSSProperties
+          }
           onClick={(event) => {
             event.stopPropagation();
             const tree = event.currentTarget.closest('[role="tree"]');

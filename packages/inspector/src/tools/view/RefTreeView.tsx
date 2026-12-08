@@ -1,4 +1,4 @@
-import type { KeyboardEvent } from "react";
+import type { CSSProperties, KeyboardEvent } from "react";
 import { SearchIcon } from "lucide-react";
 
 import { cn } from "@ayme-dev/design-system/lib/utils";
@@ -72,11 +72,11 @@ export function RefTreeView({
             aria-selected={selected(node.ref)}
             disabled={!usable}
             className={cn(
-              "flex w-full flex-none items-baseline gap-1.5 rounded py-1 pr-1.5 text-left font-mono text-xs whitespace-nowrap hover:bg-muted aria-selected:bg-primary/10",
+              "flex w-full flex-none items-baseline gap-1.5 rounded py-1 pr-1.5 pl-(--indent) text-left font-mono text-xs whitespace-nowrap hover:bg-muted aria-selected:bg-primary/10",
               !match && "opacity-55",
               "disabled:cursor-default disabled:bg-transparent disabled:opacity-45"
             )}
-            style={{ paddingLeft: 6 + depth * 12 }}
+            style={{ "--indent": `${6 + depth * 12}px` } as CSSProperties}
             onClick={() => choose(node.ref)}
             onMouseEnter={() => onPreview?.(node.ref)}
             onMouseLeave={onPreviewEnd}
