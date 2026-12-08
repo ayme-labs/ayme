@@ -3577,6 +3577,67 @@ it("sends a held click in a frame to where the frame is once the person's releas
   await expect.poll(() => frame.evaluate("window.clicks")).toBe(1);
 });
 
+// The keys held for a click are down while it waits for the person's
+// release. When the place of its frame cannot be read after that wait, as
+// of a frame the page took away meanwhile, the click has nowhere to go: the
+// request fails, and the keys are let go all the same, or every click
+// after it would carry them.
+it("lets go of a held click's modifiers when the place of its frame cannot be read once its wait is over: the next click carries none", async () => {
+  const browser = await onStockPlaywright(
+    `<button id="open">Open</button>
+    <iframe style="height: 120px" srcdoc="<button>In frame</button>"></iframe>
+    <script>
+      window.seen = [];
+      document.getElementById("open").addEventListener("click", (event) => {
+        seen.push("click " + event.shiftKey);
+      });
+      // What the adapter reads the frame's place by.
+      document.querySelector("iframe").getBoundingClientRect = () => {
+        throw new Error("The frame has no place.");
+      };
+    </script>`
+  );
+  await reporting(browser);
+  await browser.ask({ kind: "holdInputs", on: true });
+  await browser.toldOf("inputsHeld");
+  const held = () =>
+    browser.told.filter(
+      (signal): signal is Extract<BrowserSignal, { kind: "inputHeld" }> =>
+        signal.kind === "inputHeld"
+    );
+
+  const frame = browser.page.frames()[1]!;
+  const inFrame = (await frame.getByRole("button").boundingBox())!;
+  const { mouse, keyboard } = browser.page;
+  await mouse.move(
+    inFrame.x + inFrame.width / 2,
+    inFrame.y + inFrame.height / 2
+  );
+  await keyboard.down("Shift");
+  await mouse.down();
+  await mouse.up();
+  await keyboard.up("Shift");
+  const first = await browser.toldOf("inputHeld");
+  await browser.ask({ kind: "passOn", input: first.input });
+  await browser.toldOf("requestFailed");
+  expect(browser.told).not.toContainEqual(
+    expect.objectContaining({ kind: "inputPassedOn", input: first.input })
+  );
+
+  const open = (await browser.page.locator("#open").boundingBox())!;
+  const clicks = held().length;
+  await mouse.move(open.x + open.width / 2, open.y + open.height / 2);
+  await mouse.down();
+  await mouse.up();
+  await expect.poll(() => held().length).toBe(clicks + 1);
+  const next = held().at(-1)!;
+  await browser.ask({ kind: "passOn", input: next.input });
+  await browser.toldOf("inputPassedOn", ({ input }) => input === next.input);
+  await expect
+    .poll(() => browser.page.evaluate("seen"))
+    .toEqual(["click false"]);
+});
+
 // A held click waits for the person's release a second at most. The wall
 // clock can go back meanwhile, as when the system's time is set.
 it("sends a held click on a second after the person pressed and held, also when the page's clock goes back meanwhile", async () => {
