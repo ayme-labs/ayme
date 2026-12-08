@@ -671,9 +671,11 @@ WriteFinal(s, e) ==
   LET W == IF s.shown[e]
            THEN Revise(s.newT, e, s.asnap[e], Txt(s, e))
            ELSE IF Measured(s, e) /\ ~TLActed(s, e) THEN s.newT
-           \* measured to nothing: no changes, and the timeline stays where it
-           \* was; what came up to its "after" is a step of its own
-           ELSE IF e \in s.prs THEN AddEntry(s.newT, s.keptSn, e, FALSE, s.bsnap[e], 0, 0, 0)
+           \* not measured (TL unmeasuredPress): no changes, and the timeline
+           \* stays where it was; what came up to its "after" is a step of its
+           \* own. A measured press the page acted on is measured through its
+           \* "after", as any other step (TL measuredFirst)
+           ELSE IF e \in s.prs /\ ~Measured(s, e) THEN AddEntry(s.newT, s.keptSn, e, FALSE, s.bsnap[e], 0, 0, 0)
            ELSE AddEntry(s.newT, s.keptSn, e, IsRep(s, e), s.bsnap[e], s.asnap[e], s.pic[e], Txt(s, e))
       s1 == Drop(s, e, "written")
       newer == \E f \in Elems(s1.lst) : s1.rep[f]
