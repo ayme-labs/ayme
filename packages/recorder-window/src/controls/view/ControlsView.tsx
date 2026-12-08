@@ -91,7 +91,7 @@ function AssertButton({
     <Button
       variant="ghost"
       size="icon"
-      className="size-8 aria-pressed:bg-secondary aria-pressed:text-foreground"
+      className="size-8"
       aria-label={control.label}
       title={control.label}
       aria-pressed={control.pressed}
