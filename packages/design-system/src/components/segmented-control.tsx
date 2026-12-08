@@ -4,16 +4,11 @@ import { cva } from "class-variance-authority";
 import { cn } from "@ayme-dev/design-system/lib/utils";
 
 // Stryker disable StringLiteral,ObjectLiteral: the variant table is styling data; a test would only repeat each class list.
-const controlVariants = cva(
-  // Its own case and letter spacing, so it reads the same inside an
-  // uppercase header.
-  "inline-flex gap-0.5 bg-muted tracking-normal normal-case",
-  {
-    variants: {
-      size: { default: "rounded-md p-0.5", lg: "rounded-lg p-0.75" },
-    },
-  }
-);
+const controlVariants = cva("inline-flex gap-0.5 bg-muted", {
+  variants: {
+    size: { default: "rounded-md p-0.5", lg: "rounded-lg p-0.75" },
+  },
+});
 
 const optionVariants = cva(
   // Selected is the card colour, raised; in dark mode the card is darker
