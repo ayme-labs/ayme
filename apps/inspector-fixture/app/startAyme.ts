@@ -103,7 +103,7 @@ export function startAyme({
       goalLoop: clearTheList(),
       webMCP: { enabled: publish },
       inspector: mount === "session" && (demo ? { demo } : true),
-      // The Structure lens and the search results render the page state; in
+      // The Page Structure and the search results render the page state; in
       // page state they would render themselves, over and over.
       ignore: dogfood ? rendersThePage : undefined,
     });

@@ -9,7 +9,7 @@ import {
   unfoldedOnPage,
 } from "./treeRows";
 
-// Unit tests: the rows the Structure lens shows, with chains of generic
+// Unit tests: the rows the Page Structure shows, with chains of generic
 // wrappers folded. The fixture is hand-written.
 
 const generic = (

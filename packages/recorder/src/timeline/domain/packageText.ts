@@ -60,7 +60,7 @@ export type TracePoint = {
   readonly beforeSnapshotId?: TracePosition;
   /** Absent when the Interaction left its page. */
   readonly afterSnapshotId?: TracePosition;
-  /** Milliseconds on the recorded browser's monotonic clock. */
+  /** Milliseconds on the monotonic clock of the Recorder's process. */
   readonly startedAt: number;
   readonly endedAt: number;
 };

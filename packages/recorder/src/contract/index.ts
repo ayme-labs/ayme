@@ -111,7 +111,7 @@ export type PropertyChange = {
 export type TimelineEntry = (
   | {
       readonly kind: "interaction";
-      /** Milliseconds on the recorded browser's monotonic clock. */
+      /** Milliseconds on the monotonic clock of the Recorder's process. */
       readonly timestamp: number;
       readonly interaction: InteractionDetails;
       /** The target in the words of the page's structure, its label, such
