@@ -57,21 +57,7 @@ The lanes, their commands and where test-only code lives are in the [testing gui
 
 Each framework is certified in a server-rendered app and in an SPA: through a config switch where the meta-framework supports both, otherwise with a separate SPA example. Each runs against its dev server and a production build. An example is a private app under `apps/` with the Turbo tag `app`; its README says what it certifies and links the package README for setup.
 
-Its Page Object Models live in the app's own source, because the build plugin compiles them only from there. Its end-to-end tests run the shared [example certification](../apps/example-certification/README.md), which drives the counter contract written down there, calls tools through the recording WebMCP driver from `@ayme-dev/webmcp/testing`, and checks:
-
-- the server-rendered HTML and the initial publication status, across repeated requests;
-- the exact published tool schemas;
-- that an undecorated subclass of a Page Object Model is published;
-- ayme's own tool list;
-- that the app calling the Page Object's action runs it, and that the same Page Object Model runs through Playwright;
-- that an agent reaches the Page Object Tools through WebMCP publication;
-- that unmounting the counter removes its tools and remounting restores them;
-- that hydration warnings and console errors fail the test;
-- that a `click` that starts a full page load answers with the loading URL before the new page loads;
-- that `navigate` to another page answers with the loading URL before that page loads, and that page publishes ayme's own tools;
-- that `navigate_back` to the previous document and `reload` answer with the loading URL before the page loads;
-- that client navigation removes and restores a page's tools, where the app navigates;
-- that editing an imported type rebuilds the published tools on the dev server.
+Its Page Object Models live in the app's own source, because the build plugin compiles them only from there. Its end-to-end tests run the shared [example certification](../apps/example-certification/README.md), which drives the counter contract written down there and calls tools through the recording WebMCP driver from `@ayme-dev/webmcp/testing`. Its README lists [what it checks](../apps/example-certification/README.md#tests).
 
 ## Docs
 
