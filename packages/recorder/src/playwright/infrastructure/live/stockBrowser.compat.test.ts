@@ -2406,6 +2406,7 @@ it("lets a click the browser gave to another element than the one under the poin
     kind: "click",
     count: 1,
     reachedAt: expect.any(Number),
+    pressedAt: expect.any(Number),
   });
   expect(await clicks()).toEqual(["other", "porto", "picker"]);
   expect(await listUp()).toBe(true);
@@ -3094,6 +3095,7 @@ it("tells of a press the page acted on with no click after it, with what it pres
     kind: "click",
     count: 1,
     reachedAt: expect.any(Number),
+    pressedAt: expect.any(Number),
     pressed: {
       elements: [
         { role: "option", name: "Paris" },

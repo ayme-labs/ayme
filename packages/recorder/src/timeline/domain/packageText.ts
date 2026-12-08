@@ -15,6 +15,7 @@ import type {
   TimelineEntry,
 } from "../../contract";
 import type { InteractionReport, PageId, TracePosition } from "./recorded";
+import { roleWords } from "./elementNames";
 import type { FirstRef } from "./refs";
 
 // The text of a Recording Package, in the released format: the layout the
@@ -97,7 +98,21 @@ export function interactionDetails(
   // The recorder's own mark, not Playwright's: no click followed the press
   // (#1529).
   if (report.pressed) details["pressOnly"] = true;
+  // With no ref and no selector, the press's own words are all a reader has
+  // to find its element by, as whoever shows the entry names it (#1537).
+  const pressed = targetRef === null ? pressedWords(report.pressed) : undefined;
+  if (pressed) details["pressedElement"] = pressed;
   return details as InteractionDetails;
+}
+
+/** A press no click followed in words: the nearest pressed element the page
+ * gave a role that says something of it, by that role and its name. */
+export function pressedWords(pressed: InteractionReport["pressed"] = []) {
+  for (const { role, name } of pressed) {
+    const words = role === null ? "" : roleWords(role, name);
+    if (words) return words;
+  }
+  return undefined;
 }
 
 const fields = (value: object) =>

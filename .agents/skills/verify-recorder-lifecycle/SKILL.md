@@ -48,7 +48,7 @@ each function named in a comment beside the operator that models it (search
   `clearPaused`, `traceGone`, `saved`, `cannotStart` (after Record),
   `brokeDown` (while the storage state is saved), `saveFailed`, `ending` and `ended` (the storage
   save, with `storageNotSaved`), through `proceed`, `startNext` (with
-  `reachedAt`),
+  `reachedAt`, `pressedAt` and `startsBeforeItsPress`),
   `inputHeld` (with `startOf`, `pressedOf` and `pressReport`), `inputPassedOn`,
   `pageSettled`, `snapshotTaken` (with `arrived` and `arrivingRead`), `arrive`,
   `askSnapshot`, `giveSnapshot`, `interactionReported`, `reportOfHeld` (with `buttonOf`,
@@ -84,7 +84,7 @@ each function named in a comment beside the operator that models it (search
   `arrivingEvent`): which buttons the gate holds, which clicks it lets reach
   the page untouched, and which clicks picking leaves to Playwright.
 - `packages/recorder/src/timeline/domain/timeline.ts` (`add`, `keepRead`,
-  `replace`, `retext`, `produce`, `writeInteraction`, `pressedAfter`, `beforeItsPress`, `readAfterItsPress`, `measure`,
+  `replace`, `retext`, `produce`, `writeInteraction`, `pressedAfter`, `beforeItsPress`, `readAfterItsPress`, `unmeasuredPress`, `measure`,
   `acted`,
   `changedBefore`, `tell`, `package`) and
   `recorded.ts` (`TimelineAddition`).
@@ -96,12 +96,12 @@ each function named in a comment beside the operator that models it (search
   `packages/recorder/src/server/infrastructure/toolbarBridge.ts`,
   `packages/recorder/src/server/infrastructure/windowChannelRouter.ts`.
 
-**Sync commit: `4a310aae`** (`main`, #1555). To see what changed in
+**Sync commit: `74156169`** (#1561's head; move it to #1561's commit on `dev` once that merges). To see what changed in
 covered code since, from any folder of the repository (the procedure below
 runs in the model's):
 
 ```sh
-git log --oneline 4a310aae..HEAD -- ':(top)packages/recorder/src'
+git log --oneline 74156169..HEAD -- ':(top)packages/recorder/src'
 ```
 
 A change touches the model when it adds, removes or reorders a step of the
