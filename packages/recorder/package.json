@@ -38,6 +38,7 @@
     "zod": "^4.5.4"
   },
   "devDependencies": {
+    "@ayme-dev/browser": "workspace:*",
     "@ayme-dev/eslint-config": "workspace:*",
     "@ayme-dev/test-config": "workspace:*",
     "@ayme-dev/typescript-config": "workspace:*",
@@ -48,7 +49,7 @@
     "@types/ws": "^8.18.2",
     "@vitest/coverage-v8": "^5.1.0",
     "eslint": "^10.9.1",
-    "playwright-core": "^1.64.0",
+    "playwright-core": "^1.65.0",
     "tsdown": "^0.22.14",
     "typescript": "^6.0.3",
     "vitest": "^5.1.0"

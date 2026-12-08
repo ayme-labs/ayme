@@ -1,5 +1,6 @@
 import config from "@ayme-dev/eslint-config/base";
 import react from "@ayme-dev/eslint-config/react";
+import classRules from "@ayme-dev/eslint-config/class-rules";
 import {
   boundariesPlugin,
   horizontalBoundaries,
@@ -132,6 +133,7 @@ function restrictedImports(files, patterns, ignores = []) {
 export default [
   ...config,
   ...react,
+  ...classRules,
   ...horizontalBoundaries({ packageRoot, enforcedSlices: layeredSlices }),
   // Every production file under src/, in a slice or not; the blocks below
   // add their own patterns.

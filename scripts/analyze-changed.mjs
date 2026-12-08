@@ -407,7 +407,7 @@ export function render({
 
 function main() {
   const args = parseArgs(process.argv.slice(2));
-  const base = args.base ?? git("merge-base", "origin/main", "HEAD").trim();
+  const base = args.base ?? git("merge-base", "origin/dev", "HEAD").trim();
   const untracked = git("ls-files", "--others", "--exclude-standard")
     .split("\n")
     .filter(isProductionSource)

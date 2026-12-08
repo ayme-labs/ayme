@@ -12,7 +12,7 @@ const refIn = (text: string, line: RegExp) => {
   )?.[1];
 };
 
-/** Each Interaction's type and target ref, in order. */
+/** The fields this test checks, one per Interaction in recording order. */
 const targetsOf = (text: string) =>
   text
     .split("traceActionPoints:")[0]!
@@ -21,6 +21,7 @@ const targetsOf = (text: string) =>
     .map((block) => ({
       type: /\n {10}type: (.*)/.exec(block)?.[1],
       button: /\n {10}button: (.*)/.exec(block)?.[1],
+      clickCount: /\n {10}clickCount: (.*)/.exec(block)?.[1],
       targetRef: /\n {10}targetRef: (.*)/.exec(block)?.[1],
     }));
 
@@ -44,7 +45,9 @@ test.describe("the element a step acted on", () => {
     await person.click(nested.codeText);
     await expect(nested.said).toHaveText("Code opened");
     await person.pause();
-    await person.doubleClick(nested.codeText);
+    await nested.withClickObserver(nested.codeText, (reached) =>
+      person.doubleClick(nested.codeText, reached)
+    );
     await expect(nested.said).toHaveText("Code opened twice");
     await person.pause();
     const at = await person.middleOf(nested.codeText);
@@ -75,13 +78,17 @@ test.describe("the element a step acted on", () => {
     const code = refIn(text, /button "<> Code"/);
     expect([pullRequests, repository, code]).not.toContain(undefined);
     expect(targetsOf(text)).toEqual([
-      { type: "click", button: "left", targetRef: pullRequests },
-      { type: "click", button: "left", targetRef: repository },
-      { type: "click", button: "left", targetRef: code },
-      // The double click, reported once.
-      { type: "click", button: "left", targetRef: code },
-      { type: "click", button: "right", targetRef: code },
-      { type: "click", button: "middle", targetRef: code },
+      {
+        type: "click",
+        button: "left",
+        clickCount: "1",
+        targetRef: pullRequests,
+      },
+      { type: "click", button: "left", clickCount: "1", targetRef: repository },
+      { type: "click", button: "left", clickCount: "1", targetRef: code },
+      { type: "click", button: "left", clickCount: "2", targetRef: code },
+      { type: "click", button: "right", clickCount: "1", targetRef: code },
+      { type: "click", button: "middle", clickCount: "1", targetRef: code },
     ]);
   });
 
@@ -125,8 +132,13 @@ test.describe("the element a step acted on", () => {
     const done = refIn(text, /checkbox "Done"/);
     expect(done).toBeDefined();
     expect(targetsOf(text)).toEqual([
-      { type: "click", button: "middle", targetRef: done },
-      { type: "check", button: undefined, targetRef: done },
+      { type: "click", button: "middle", clickCount: "1", targetRef: done },
+      {
+        type: "check",
+        button: undefined,
+        clickCount: undefined,
+        targetRef: done,
+      },
     ]);
   });
 });

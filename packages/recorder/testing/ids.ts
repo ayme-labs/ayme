@@ -1,6 +1,7 @@
 import type { EntryId } from "../src/contract";
 import type { ArrivalId, InputId } from "../src/session/domain";
 import type {
+  ClickDocumentId,
   PageId,
   SnapshotId,
   SnapshotRef,
@@ -11,6 +12,7 @@ import type {
 // Test-only: only tests import this folder (docs/testing.md#test-only-code).
 
 export const pageId = (id: string) => id as PageId;
+export const clickDocumentId = (id: string) => id as ClickDocumentId;
 export const snapshotId = (id: string) => id as SnapshotId;
 export const inputId = (id: string) => id as InputId;
 export const arrivalId = (id: string) => id as ArrivalId;
