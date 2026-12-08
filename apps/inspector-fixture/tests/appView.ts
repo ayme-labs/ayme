@@ -152,19 +152,6 @@ export class AppView {
     );
   }
 
-  /** The navigator legend's counts, from `page_objects` and `snapshot`. */
-  async legendCounts(): Promise<LegendCounts> {
-    // One snapshot, so its definitions and structure describe one moment.
-    const { pomDefinitions, structure } = (await this.run("snapshot", {
-      names: [],
-    })) as { pomDefinitions: string; structure: string };
-    return legendCounts(
-      (await this.run("page_objects")) as string,
-      pomDefinitions,
-      structure
-    );
-  }
-
   /** Runs a tool as the app, and returns its result. */
   run(name: string, input: object = {}): Promise<unknown> {
     return this.page.evaluate(
