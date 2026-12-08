@@ -118,7 +118,7 @@ async function panelText(tab: Tab, selector: string): Promise<string | null> {
   return (await panelTexts(tab, selector))[0] ?? null;
 }
 
-/** The Structure lens's tree, in the navigator. */
+/** The Page Structure's tree, in the navigator. */
 export class StructureLens extends Part {
   private treeOf(root: Locator) {
     return root.getByRole("tree", "Page structure");
@@ -1289,7 +1289,7 @@ export class Inspector {
     );
   }
 
-  /** The Structure lens's tree, in the navigator. */
+  /** The Page Structure's tree, in the navigator. */
   get structure(): StructureLens {
     return this.navigator.structure;
   }

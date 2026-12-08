@@ -96,7 +96,7 @@ export type InspectorRun = Readonly<
 >;
 
 /**
- * A registered Page Object, as the Model and Structure lenses read it: its
+ * A registered Page Object, as the Model and Page lenses read it: its
  * manifest, what its last observation found by path, and its tools as agents
  * read them. Its instance never crosses the contract.
  */
@@ -155,7 +155,7 @@ export type InspectorRootedInstance = Readonly<{
 }>;
 
 /**
- * What the Model and Structure lenses read of one unrecorded look at the
+ * What the Model and Page lenses read of one unrecorded look at the
  * page: the projected Structural Page State (its refs are the page's), the
  * refs each Page Object member and tool can take, and the controls' state.
  * Plain data by ref and path: no element crosses it.
@@ -260,7 +260,7 @@ export type InspectorContract = Readonly<{
   cancelPick(request: { id: string }): Promise<InspectorCommandResult>;
   /**
    * One unrecorded look at the page: the Structural Page State and what the
-   * Model and Structure lenses map onto it. Records nothing.
+   * Model and Page lenses map onto it. Records nothing.
    */
   look(): Promise<InspectorLook>;
   /**

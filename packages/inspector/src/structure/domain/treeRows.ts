@@ -5,7 +5,7 @@ import {
 } from "./structure";
 
 /**
- * A row of the tree as the Structure lens shows it. A chain of wrappers
+ * A row of the tree as the Page Structure shows it. A chain of wrappers
  * folds into one row: the generic the chain ends in, which holds the
  * children shown below it.
  */

@@ -2,7 +2,8 @@
  * Scores what a change touched: CRAP for the touched functions and Stryker
  * mutants on the changed lines, in the packages that own the changed source.
  *
- *   pnpm analyze:changed                  compare the working tree with main
+ *   pnpm analyze:changed                  compare the working tree with where
+ *                                         it left dev
  *   pnpm analyze:changed --base <ref>     compare with another ref
  *   pnpm analyze:changed --skip-mutation  CRAP only
  *   pnpm analyze:changed --incremental    reuse Stryker's last results for

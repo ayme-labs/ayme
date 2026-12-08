@@ -201,7 +201,7 @@ describe("a recording", () => {
   });
 
   // Issue #1537: a read counts as one before a press only when it ended
-  // before the press was heard, two times on the browser's one clock.
+  // before the press was heard, two times on the Recorder's one clock.
   it("records a press no click followed, told after the page's last read, from that read, with what it changed", async () => {
     const { recorder, browser } = await start();
     browser.showPage(idle);

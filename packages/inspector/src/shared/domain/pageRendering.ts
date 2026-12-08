@@ -1,5 +1,5 @@
 /**
- * Marks an element that renders the page's structure: the Structure lens's
+ * Marks an element that renders the page's structure: the Page Structure's
  * tree and the search results, whose entries carry refs, and `fill_form`'s
  * rows, one per field on the page. A page dogfooding
  * the Inspector keeps them out of the structure they render, or each look at

@@ -27,8 +27,9 @@ const testFiles = ["src/**/*.test.ts"];
 const selector = (regex) =>
   `ImportExpression[source.value=/${regex.replaceAll("/", String.raw`\x2F`)}/]`;
 
-/** The import rules of one group of files: static imports, a dynamic
- * import(), which always loads a value, and a type written as import("…"). */
+/** The import rules of one group of files: static imports and a dynamic
+ * import(), which always loads a value. A type written as import("…") is not
+ * read. */
 function restricted(files, patterns, { ignores } = {}) {
   return {
     files,
