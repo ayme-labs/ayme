@@ -31,6 +31,13 @@ const noLive = {
     "Only the front door reaches infrastructure/live (docs/testing.md#code-a-real-browser-runs).",
 };
 
+// A module that is not a quoted string, which no selector here can read.
+const quotedModule = {
+  selector: "ImportExpression[source.type!=Literal]",
+  message:
+    "Write the module in import() as a quoted string, so lint can check it.",
+};
+
 // esquery reads `/` as the end of a regex, so selectors match it as `\x2F`.
 const selector = (node, regex) =>
   `${node}[source.value=/${regex.replaceAll("/", String.raw`\x2F`)}/]`;
@@ -52,12 +59,7 @@ const restricted = (files, patterns, ignores) => ({
           ? []
           : [{ selector: selector("TSImportType", regex), message }]),
       ]),
-      // A module that is not a quoted string, which the selectors above do not read.
-      {
-        selector: "ImportExpression[source.type!=Literal]",
-        message:
-          "Write the module in import() as a quoted string, so lint can check it.",
-      },
+      quotedModule,
     ],
   },
 });
@@ -76,4 +78,9 @@ export default [
     [playwrightTypesOnly, otherEffectPackages],
     []
   ),
+  // A test may import what production code may not, and names it the same way.
+  {
+    files: testFiles,
+    rules: { "no-restricted-syntax": ["error", quotedModule] },
+  },
 ];

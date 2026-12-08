@@ -62,11 +62,12 @@ it(
       // A module known only at run time, which no selector can read.
       "export const load = (name: string) => import(name);",
     ])
-      expect(await lint("src/misplaced.ts", `${code}\n`), code).toEqual([
-        expect.stringContaining(
-          "Write the module in import() as a quoted string"
-        ),
-      ]);
+      for (const path of ["src/misplaced.ts", "src/misplaced.test.ts"])
+        expect(await lint(path, `${code}\n`), `${path}: ${code}`).toEqual([
+          expect.stringContaining(
+            "Write the module in import() as a quoted string"
+          ),
+        ]);
   }
 );
 

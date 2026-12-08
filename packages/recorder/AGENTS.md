@@ -23,8 +23,7 @@ The checks:
   - the front doors (except paths through `testing/`), Playwright only in the `playwright` slice, and where Effect may be imported;
   - which files of the `playwright` slice's `infrastructure/` may reach its `live/` and `in-page/`;
   - code in `in-page/` imports types only, so no dynamic `import()`;
-  - no file of `src/` or `testing/` imports the window by its package name;
-  - an `import()` whose module is not a quoted string is refused.
+  - no file of `src/` or `testing/` imports the window by its package name.
 - [`src/layout.test.ts`](src/layout.test.ts) also checks that every folder of `src/` is a listed slice, and every file of a layered slice sits in one of its listed layer folders, so the slice has no `index.ts` of its own.
 - [`src/publicTypes.test.ts`](src/publicTypes.test.ts): no type of another package is reachable from the built entry's declarations, and the built engine imports only the packages it lists.
 - [`src/outsideEnd.test.ts`](src/outsideEnd.test.ts): an end from outside finishes from every state it lists, on a browser gone silent.
