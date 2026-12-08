@@ -1,0 +1,39 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-08T13:39:49.639Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tool",
+        "summary": "tool PageLens_showTree",
+        "tool": "PageLens_showTree",
+        "input": "{\"name\":\"Page Structure\"}"
+      }
+    ],
+    "executor": {
+      "name": "claude-code",
+      "version": "1"
+    },
+    "recordedFor": {
+      "testId": "tests/goals/inspector.goal.ts::the%20app%27s%20DOM%20gains%20no%20attribute%20while%20an%20element%20is%20highlighted",
+      "targetId": "chromium",
+      "instructionDigest": "002d1ac755dd2117644e2ee35b938250dcbba81aa1d7a362902d81e04796ee05",
+      "paramsDigest": "c4bcecb87105d83cc844872f6f27631ec625f1fe5a12f437c9be8b5a77f39de9",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "summary": "The Page lens now shows the Page Structure tree. The view toggle reads \"View: Page Structure. Switch to Page Objects.\" and the tree \"Page structure\" lists e2 main, e3 heading \"Groceries\" and so on.",
+    "startPath": "/",
+    "endPath": "/",
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "4c2e8554f14286b9c2ab01127de1621e8acb3379fd8edc98c12634eefe359a90",
+      "platform": "web",
+      "engineName": "web",
+      "engineSpiVersion": 1,
+      "appIdentity": "435bad2af97595ae68915ffbe9b6349ee5f250bdbb3d4af6b2e40418e2433956",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

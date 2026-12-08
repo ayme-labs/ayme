@@ -1,0 +1,39 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-08T13:39:14.895Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tool",
+        "summary": "tool PageLens_showTree",
+        "tool": "PageLens_showTree",
+        "input": "{\"name\":\"Page Structure\"}"
+      }
+    ],
+    "executor": {
+      "name": "claude-code",
+      "version": "1"
+    },
+    "recordedFor": {
+      "testId": "tests/goals/detailRuns.goal.ts::a%20structure%20node%27s%20Browser%20tool%20runs%20on%20that%20node%2C%20and%20Runs%20shows%20the%20run%20as%20yours",
+      "targetId": "chromium",
+      "instructionDigest": "002d1ac755dd2117644e2ee35b938250dcbba81aa1d7a362902d81e04796ee05",
+      "paramsDigest": "c4bcecb87105d83cc844872f6f27631ec625f1fe5a12f437c9be8b5a77f39de9",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "summary": "Used the Page lens tree switch to show Page Structure. The view button now reads \"View: Page Structure. Switch to Page Objects.\" and the navigator shows a \"Page structure\" tree (e2 main, e3 heading, and so on).",
+    "startPath": "/",
+    "endPath": "/",
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "4c2e8554f14286b9c2ab01127de1621e8acb3379fd8edc98c12634eefe359a90",
+      "platform": "web",
+      "engineName": "web",
+      "engineSpiVersion": 1,
+      "appIdentity": "435bad2af97595ae68915ffbe9b6349ee5f250bdbb3d4af6b2e40418e2433956",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

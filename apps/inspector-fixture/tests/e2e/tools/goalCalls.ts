@@ -41,25 +41,29 @@ export const goalCalls: Readonly<
     one("Navigator_hoverResult", { label: p.result }),
   "select {tool} in the Tools lens": (p) =>
     one("ToolsLens_select", { name: p.tool }),
+  "show the {tree} tree of the Page lens": (p) =>
+    one("PageLens_showTree", { name: p.tree }),
   // The tag shows the member without its class, `.newItemInput`; the twin
   // names it in full.
-  "select the node tagged {tag} in the Structure lens": (p) =>
-    one("StructureLens_selectNode", { member: `ListPage${String(p.tag)}` }),
-  "hover the node tagged {tag} in the Structure lens": (p) =>
-    one("StructureLens_hoverNode", { member: `ListPage${String(p.tag)}` }),
-  "select the {role} {name} node in the Structure lens": (p) =>
-    one("StructureLens_selectNodeNamed", { role: p.role, name: p.name }),
-  "select {object} under On this page in the Model lens": (p) =>
-    one("ModelLens_select", { path: p.object }),
+  "select the node tagged {tag} in the Page Structure tree": (p) =>
+    one("PageStructureTree_selectNode", {
+      member: `ListPage${String(p.tag)}`,
+    }),
+  "hover the node tagged {tag} in the Page Structure tree": (p) =>
+    one("PageStructureTree_hoverNode", { member: `ListPage${String(p.tag)}` }),
+  "select the {role} {name} node in the Page Structure tree": (p) =>
+    one("PageStructureTree_selectNodeNamed", { role: p.role, name: p.name }),
+  "select {object} in the Page Objects tree of the Page lens": (p) =>
+    one("PageObjectTree_select", { path: p.object }),
   // The twin names the row by its path on the TodoPage.
-  'select the row labelled "{item}", the {ordinal} row of the {collection} collection, under On this page in the Model lens':
+  'select the row labelled "{item}", the {ordinal} row of the {collection} collection, in the Page Objects tree of the Page lens':
     (p) =>
-      one("ModelLens_select", {
+      one("PageObjectTree_select", {
         path: `TodoPage.${String(p.collection)}${String(p.item)}`,
       }),
-  'hover the row labelled "{item}", the {ordinal} row of the {collection} collection, under On this page in the Model lens':
+  'hover the row labelled "{item}", the {ordinal} row of the {collection} collection, in the Page Objects tree of the Page lens':
     (p) =>
-      one("ModelLens_hover", {
+      one("PageObjectTree_hover", {
         path: `TodoPage.${String(p.collection)}${String(p.item)}`,
       }),
   "select its {member} member": (p) =>
