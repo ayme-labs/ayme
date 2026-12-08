@@ -467,8 +467,12 @@ function DetailHead({
         )}
       </div>
       {missing && (
-        <Badge variant="outline">
-          <span className="text-muted-foreground">Not present</span>
+        <Badge
+          variant="outline"
+          // eslint-disable-next-line shadcn/no-restyle -- the only muted outline Badge, a status rather than a label; a variant waits for a second one.
+          className="text-muted-foreground"
+        >
+          Not present
         </Badge>
       )}
     </div>
