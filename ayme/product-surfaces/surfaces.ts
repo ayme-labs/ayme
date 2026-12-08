@@ -131,7 +131,7 @@ export const surfaces = {
   },
   aymeCommand: {
     name: "`ayme` command's Sessions",
-    what: "The Session commands of the `ayme` command of @ayme-dev/cli: `ayme open` and `ayme attach` start a Session on a browser the agent's automation drives; `ayme page-objects`, `ayme tools` and `ayme call` read the screen and run the project's Page Object Tools, on the Tab `--tab` names or the active one, and answer that a dialog is open when one is; `ayme detach` and `ayme close` end a Session and `ayme list` lists a folder's Sessions, each named with `-s=<name>` or `AYME_SESSION`; `--json` prints a Session's answers as JSON; `ayme inspect` opens the Session's Inspector in a window, and `ayme mcp` shows it in an Agent App's chat",
+    what: "The Session commands of the `ayme` command of @ayme-dev/cli: `ayme open` and `ayme attach` start a Session on a browser the agent's automation drives; `ayme page-objects`, `ayme tools` and `ayme call` read the screen and run the project's Page Object Tools, on the Tab `--tab` names or the active one, and answer that a dialog is open when one is; `ayme detach` and `ayme close` end a Session and `ayme list` lists a folder's Sessions, each named with `-s=<name>` or `AYME_SESSION`; `--json` prints a Session's answers as JSON; `ayme inspect` prints the address of the Session's Inspector, to open in a browser, and `ayme mcp` shows it in an Agent App's chat; @ayme-dev/mcp installs the same command",
     consumers: {
       appDeveloper:
         "Starts and ends a Session beside their own browser, opens its Inspector, and registers `ayme mcp` in their Agent App",
@@ -165,7 +165,7 @@ export const surfaces = {
   },
   inspector: {
     name: "Inspector",
-    what: "The panel that shows the page's page objects, what an agent sees and every tool, inside the page, in a separate window or in an agent app's chat",
+    what: "The panel that shows the page's page objects and tools, inside the page, in a separate window or in an agent app's chat; inside the page, while WebMCP is on, it also shows what an agent sees and the Custom and Browser Tools",
     consumers: {
       appDeveloper:
         "Looks at what the agent sees, runs tools by hand, and shows others what an agent does in demo mode",
@@ -284,7 +284,7 @@ export const surfaces = {
   },
   releasedPackages: {
     name: "Released packages",
-    what: "The ayme packages as published on npm, including @ayme-dev/cli: each one's name, version, readme and what installing it needs, and each version's release notes",
+    what: "The ayme packages as published on npm, including @ayme-dev/cli and @ayme-dev/mcp: each one's name, version, readme and what installing it needs, and each version's release notes",
     consumers: {
       appDeveloper:
         "Installs and updates the packages for their app and the `ayme` command, and reads their readmes and release notes",
@@ -307,6 +307,7 @@ export const surfaces = {
       "packages/inspector/README.md",
       "packages/webmcp/README.md",
       "packages/cli/README.md",
+      "packages/mcp/README.md",
     ],
   },
   playground: {

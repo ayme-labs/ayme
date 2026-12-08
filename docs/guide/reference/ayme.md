@@ -372,7 +372,7 @@ The mark only informs. ayme still lists and runs the tool like any other: it nev
 | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [WebMCP](../guides/publish-tools.md)          | `annotations: { consequentialHint: true }`. WebMCP has no destructive hint; its consequential one is for actions that are significant or cannot be undone. |
 | [`ayme.tools.list()`](#toolinfo)              | `destructive: true`                                                                                                                                        |
-| The [Inspector](../guides/inspector.md)       | A warning icon in the Tools list and a Destructive mark beside the tool's name                                                                             |
+| The [Inspector](../guides/inspector.md)       | A Destructive mark beside the tool's name on its page                                                                                                      |
 | [`ayme tools`](../guides/connect-an-agent.md) | `destructive` after the tool's name, and `"destructive": true` with `--json`                                                                               |
 
 A tool without the mark carries no annotations at all, so ayme never says a tool is safe.
