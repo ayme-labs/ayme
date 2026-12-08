@@ -105,6 +105,12 @@ const refusals: [path: string, code: string, message: string][] = [
     "export const load = () => import(`../../navigation/domain/lens`);",
     quoted,
   ],
+  // A module known only at run time, which no selector can read.
+  [
+    "src/app/misplaced.ts",
+    "export const load = (name: string) => import(name);",
+    quoted,
+  ],
 ];
 
 it("lint flags an import against the slice layout", slow, async () => {

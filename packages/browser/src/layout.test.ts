@@ -56,14 +56,13 @@ it(
   "lint asks for a quoted module in import(), which it can check",
   slow,
   async () => {
-    for (const specifier of ["playwright-core", "effect/unstable/http"])
-      expect(
-        await lint(
-          "src/misplaced.ts",
-          `export const module = await import(\`${specifier}\`);\n`
-        ),
-        specifier
-      ).toEqual([
+    for (const code of [
+      "export const module = await import(`playwright-core`);",
+      "export const module = await import(`effect/unstable/http`);",
+      // A module known only at run time, which no selector can read.
+      "export const load = (name: string) => import(name);",
+    ])
+      expect(await lint("src/misplaced.ts", `${code}\n`), code).toEqual([
         expect.stringContaining(
           "Write the module in import() as a quoted string"
         ),

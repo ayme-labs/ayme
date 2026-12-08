@@ -11,7 +11,6 @@ The checks:
 
 Nothing checks these:
 
-- Give `import()` a plain string: lint cannot check a computed one.
 - `leaveDialogsOpen` listens as soon as Playwright hands the browser over, the earliest its public API allows; a dialog opened during the join is still dismissed.
 - Write a `BrowserError` message as what was found; leave the advice to the caller, since the recorder's and a Session's differ.
 - Let starting and joining differ only in how the browser is got and let go, so one compatibility suite tests both.

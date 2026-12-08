@@ -138,6 +138,12 @@ it(
         "export const load = () => import(`playwright-core`);",
         "Write the module in import() as a quoted string",
       ],
+      // A module known only at run time, which no selector can read.
+      [
+        "src/app/misplaced.ts",
+        "export const load = (name: string) => import(name);",
+        "Write the module in import() as a quoted string",
+      ],
     ];
     for (const [path, code, message] of refusals)
       expect(await lint(path, `${code}\n`), `${path}: ${code}`).toEqual([
