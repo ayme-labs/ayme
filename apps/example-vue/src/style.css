@@ -51,15 +51,6 @@
   --text-code: 0.8125rem;
 }
 
-/* The App and code panes' strip: one pane per full width, no scrollbar. */
-@utility auto-cols-full {
-  grid-auto-columns: 100%;
-}
-
-@utility scrollbar-none {
-  scrollbar-width: none;
-}
-
 @layer base {
   * {
     border-color: var(--border);
