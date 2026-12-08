@@ -128,8 +128,8 @@ export function RunsView({
             </SegmentedControl>
             <Button
               variant="ghost"
-              size="sm"
-              className="h-6 px-2 text-xs tracking-normal text-muted-foreground normal-case"
+              size="xs"
+              className="tracking-normal text-muted-foreground normal-case"
               disabled={!runs.length}
               onClick={onClear}
             >
@@ -394,7 +394,7 @@ function RunEntryCard({
           {Object.keys(args).length > 0 && (
             <figure
               aria-label="Arguments"
-              className="mx-2.5 mt-0 mb-1.5 rounded-md bg-muted px-2 py-1.25 font-mono text-xs [overflow-wrap:anywhere]"
+              className="mx-2.5 mt-0 mb-1.5 rounded-md bg-muted px-2 py-1.25 font-mono text-xs wrap-anywhere"
             >
               {JSON.stringify(args)}
             </figure>
@@ -403,7 +403,7 @@ function RunEntryCard({
             <p
               role="note"
               aria-label="Error"
-              className="mx-2.5 mt-0 mb-2 font-mono text-xs text-destructive [overflow-wrap:anywhere]"
+              className="mx-2.5 mt-0 mb-2 font-mono text-xs text-destructive wrap-anywhere"
             >
               {run.error}
             </p>
@@ -552,8 +552,8 @@ function RunResult({
         </span>
         <Button
           variant="ghost"
-          size="sm"
-          className="h-6 px-2 text-xs text-muted-foreground"
+          size="xs"
+          className="text-muted-foreground"
           onClick={() => onCopy(text)}
         >
           {copied ? (

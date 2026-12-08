@@ -66,7 +66,7 @@ export function ValueRowsView({
           className={cn(
             columns,
             // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
-            "font-mono text-[11px] font-medium tracking-wider text-muted-foreground uppercase"
+            "font-mono text-2xs font-medium tracking-wider text-muted-foreground uppercase"
           )}
         >
           <span>Label</span>
@@ -95,7 +95,7 @@ export function ValueRowsView({
                   aria-label={`${name} value ${n}`}
                   aria-invalid={row.problem !== undefined}
                   placeholder="value"
-                  className={cn(inputClass, "pr-8")}
+                  className={cn(inputClass, "pr-9")}
                   value={row.value}
                   onChange={(event) => setValue(index, event.target.value)}
                   onKeyDown={(event) => keyDown(index, "value", event)}
@@ -115,7 +115,7 @@ export function ValueRowsView({
                   }
                   disabled={!switchable}
                   className={cn(
-                    "absolute inset-y-2 right-1.5 flex items-center rounded-sm px-0.75 pt-px font-mono text-[0.5625rem] leading-none",
+                    "absolute inset-y-2 right-1.5 flex items-center rounded-sm px-0.75 pt-px font-mono text-2xs leading-none",
                     guessed
                       ? "text-muted-foreground/70 hover:bg-muted"
                       : "bg-primary/15 font-semibold text-primary"

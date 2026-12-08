@@ -171,7 +171,7 @@ function ToolPage({
   return (
     <article aria-label={tool.name} data-tool-page>
       <div className="flex items-center gap-2">
-        <h2 className="min-w-0 font-mono text-sm font-semibold [overflow-wrap:anywhere]">
+        <h2 className="min-w-0 font-mono text-sm font-semibold wrap-anywhere">
           {className && action !== undefined ? (
             <>
               <ModelLink
@@ -190,7 +190,7 @@ function ToolPage({
         <span data-tool-kind>{toolKindLabels[listedGroup(tool)]}</span>
       </div>
       {tool.agentDescription ? (
-        <p className="mt-2 mb-3 text-xs leading-normal text-muted-foreground [overflow-wrap:anywhere]">
+        <p className="mt-2 mb-3 text-xs leading-normal text-muted-foreground wrap-anywhere">
           {tool.agentDescription}
         </p>
       ) : (

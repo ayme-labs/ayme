@@ -102,8 +102,7 @@ export function RunCardView({
   const runButton = press.kind !== "absent" && (
     <Button
       type="submit"
-      size="sm"
-      className="h-7 px-2.5 text-xs"
+      size="xs"
       disabled={look.runDisabled}
       title={look.runTitle}
     >
@@ -169,7 +168,7 @@ export function RunCardView({
           )}
           {reasonLine}
           {tool.description && (
-            <p className="m-0 text-xs leading-normal text-muted-foreground [overflow-wrap:anywhere]">
+            <p className="m-0 text-xs leading-normal text-muted-foreground wrap-anywhere">
               {tool.description}
             </p>
           )}
@@ -455,9 +454,7 @@ function LastResult({
         )}
       </div>
       {run.status === "failed" && (
-        <p className="m-0 font-mono text-xs [overflow-wrap:anywhere]">
-          {run.error}
-        </p>
+        <p className="m-0 font-mono text-xs wrap-anywhere">{run.error}</p>
       )}
     </div>
   );
