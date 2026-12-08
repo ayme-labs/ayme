@@ -29,6 +29,8 @@
  * 11. The packed `@ayme-dev/cli` carries the recorder engine and window
  *     and nothing of Playwright, and a clean project that installs it
  *     records a flow once and lists its Page Objects in a Session.
+ * 12. A clean project that installs only the packed `@ayme-dev/mcp` gets
+ *     the CLI's `ayme` command.
  *
  * With `AYME_PACKED_DIR` set, the tarballs are packed into that empty
  * directory and kept, so the release workflow publishes exactly the
@@ -82,6 +84,7 @@ const loadsConfig = (version: string) =>
 const PACKED_PACKAGES = [
   "ayme",
   "cli",
+  "mcp",
   "inspector",
   "webmcp",
   "vue",
@@ -115,6 +118,7 @@ const DEPENDENCY_SECTIONS = [
 type Manifest = {
   name: string;
   version: string;
+  bin?: Record<string, string>;
   private?: boolean;
   description?: string;
   keywords?: string[];
@@ -2082,5 +2086,42 @@ export class ShopPage {
       if (opened?.code === 0) await session("close");
       app.close();
     }
+  }
+);
+
+it(
+  "a clean project that installs only the packed @ayme-dev/mcp gets the CLI's ayme command: the same version, and an ayme mcp that lists ayme_inspect",
+  { timeout: 120_000 },
+  async () => {
+    const MCP = "@ayme-dev/mcp";
+    const project = path.join(tmp, "mcp-project");
+    fs.mkdirSync(project);
+    // The CLI comes as the package's own dependency, from its tarball.
+    const { tarballs, workspaceYaml } = tarballDependencies([MCP, CLI]);
+    fs.writeFileSync(
+      path.join(project, "package.json"),
+      JSON.stringify({
+        name: "ayme-mcp-consumer",
+        private: true,
+        devDependencies: { [MCP]: tarballs[MCP] },
+      })
+    );
+    fs.writeFileSync(path.join(project, "pnpm-workspace.yaml"), workspaceYaml);
+    exec("pnpm", ["install", "--ignore-scripts", "--no-lockfile"], project);
+
+    // The installed package's `ayme` command, as its manifest names it.
+    const installed = path.join(project, "node_modules", MCP);
+    const ayme = path.join(installed, readManifest(installed).bin!.ayme!);
+    const options = { cwd: project, env: { ...process.env, NODE_PATH: "" } };
+
+    expect(
+      execFileSync(process.execPath, [ayme, "--version"], {
+        ...options,
+        encoding: "utf8",
+      }).trim()
+    ).toBe(readManifest(packed[CLI]!.dir).version);
+    expect(await mcpTools(process.execPath, [ayme, "mcp"], options)).toEqual([
+      "ayme_inspect",
+    ]);
   }
 );
