@@ -467,8 +467,8 @@ function DetailHead({
         )}
       </div>
       {missing && (
-        <Badge variant="outline" className="text-muted-foreground">
-          Not present
+        <Badge variant="outline">
+          <span className="text-muted-foreground">Not present</span>
         </Badge>
       )}
     </div>

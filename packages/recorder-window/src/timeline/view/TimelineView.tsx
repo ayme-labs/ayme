@@ -248,6 +248,7 @@ function Restore({
     <Button
       variant="ghost"
       size="icon"
+      // eslint-disable-next-line shadcn/no-restyle -- the only ghost Button in the primary colour, which marks Restore as the entry's action; a variant waits for a second one.
       className="ml-auto size-7 text-primary"
       aria-label="Restore"
       title="Restore"

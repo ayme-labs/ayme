@@ -47,6 +47,17 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  /* The Page Object code's size, between text-xs and text-sm. */
+  --text-code: 0.8125rem;
+}
+
+/* The App and code panes' strip: one pane per full width, no scrollbar. */
+@utility auto-cols-full {
+  grid-auto-columns: 100%;
+}
+
+@utility scrollbar-none {
+  scrollbar-width: none;
 }
 
 @layer base {

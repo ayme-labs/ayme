@@ -88,7 +88,7 @@ function followScroll() {
       floating ayme inspector occupies so the app never sits underneath it.
     -->
     <div
-      class="mx-auto grid max-w-[90rem] items-start gap-6 px-4 py-8 sm:px-6 sm:py-10 lg:grid-cols-[minmax(0,1fr)_34.5rem]"
+      class="mx-auto grid max-w-360 items-start gap-6 px-4 py-8 sm:px-6 sm:py-10 lg:grid-cols-[minmax(0,1fr)_34.5rem]"
     >
       <div class="min-w-0">
         <!--
@@ -140,7 +140,7 @@ function followScroll() {
           </div>
           <div
             ref="panes"
-            class="grid snap-x snap-mandatory auto-cols-[100%] grid-flow-col gap-6 overflow-x-auto [scrollbar-width:none]"
+            class="grid snap-x snap-mandatory auto-cols-full grid-flow-col gap-6 scrollbar-none overflow-x-auto"
             @scroll="followScroll"
           >
             <ListDemo class="snap-start" />

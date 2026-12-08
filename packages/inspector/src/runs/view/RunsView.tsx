@@ -129,11 +129,11 @@ export function RunsView({
             <Button
               variant="ghost"
               size="xs"
-              className="tracking-normal text-muted-foreground normal-case"
               disabled={!runs.length}
               onClick={onClear}
             >
-              Clear
+              {/* The header's muted colour reaches the Button; its capitals and tracking stop here. */}
+              <span className="tracking-normal normal-case">Clear</span>
             </Button>
           </>
         )}
@@ -553,6 +553,7 @@ function RunResult({
         <Button
           variant="ghost"
           size="xs"
+          // eslint-disable-next-line shadcn/no-restyle -- the only ghost Button that is muted until hovered; a variant waits for a second one.
           className="text-muted-foreground"
           onClick={() => onCopy(text)}
         >
