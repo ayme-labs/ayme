@@ -6,11 +6,11 @@ What to change in your project when you move to a new release of ayme.
 
 In 0.4, one package, `@ayme-dev/cli`, provides one command, `ayme`. A coding agent reaches your Page Objects through a Session: one running ayme connected to the browser that the agent's browser automation drives, such as Playwright CLI, Playwright MCP or agent-browser. The Session runs your Page Objects in Node, on your project's own Playwright, so nothing of ayme has to be in your app. [Connect an agent](guides/connect-an-agent.md) shows the setup.
 
-`@ayme-dev/mcp` is retired, and with it everything its `ayme mcp` did: the Agent Connection, pairing, the init script, served Page Objects and App Processes.
+0.4 has no `@ayme-dev/mcp`, and none of what its `ayme mcp` did: the Agent Connection, pairing, the init script, served Page Objects and App Processes.
 
 ### 1. Change the packages
 
-1. Uninstall the retired package, and its global install if you have one. It also provides a command named `ayme`, so while it is installed, `npx ayme` can run the old one:
+1. Uninstall `@ayme-dev/mcp`, and its global install if you have one. It also provides a command named `ayme`, so while it is installed, `npx ayme` can run the old one:
 
    ```sh
    npm uninstall @ayme-dev/mcp
