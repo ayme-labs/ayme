@@ -106,9 +106,9 @@ a hash of each file named above by its full path, so name a file that way
 when the model starts to cover it, and correct its path when it moves. While
 the stamp differs from those files, `pnpm test:scripts` fails
 ([`lifecycle-stamp.test.mjs`](../../../scripts/lifecycle-stamp.test.mjs)), so
-a change to covered code fails CI until its author has read it against the
-model and stamped it. Commit the stamp with the change it confirms, or after
-it. To see what changed in the Recorder's source since the sync commit, from
+a change to covered code fails CI until its author has stamped it. CI checks
+the hashes only: reading the change against the model first is the author's
+part. Commit the stamp with the change it confirms, or after it. To see what changed in the Recorder's source since the sync commit, from
 any folder of the repository (the procedure below runs in the model's):
 
 ```sh
@@ -118,7 +118,9 @@ git log --oneline "$(git log -1 --format=%H -- ':(top)packages/recorder/lifecycl
 A change touches the model when it adds, removes or reorders a step of the
 covered functions, changes what one of them waits for, or changes what a
 rule in `Recorder.tla` promises. A rename, a comment, or code the README lists
-as left out does not: then run `pnpm -w run lifecycle:stamp` and you are done.
+as left out does not: correct any path above and any function name in
+`Recorder.tla`'s comments that it changed, run `pnpm -w run lifecycle:stamp`,
+and you are done.
 
 ## Procedure
 
