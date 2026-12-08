@@ -1,4 +1,12 @@
-@theme {
+/*
+ * The palette: 10 families, 50 to 950, in OKLCH. Plain variables, outside
+ * Tailwind's theme, so no palette step is a utility and lint reports a class
+ * such as `text-green-700`: use a semantic colour (tokens.css), which already
+ * handles dark mode. Pages and ayme-private still read the steps with var(),
+ * so they keep their `--color-*` names and are always declared.
+ */
+:root,
+:host {
   --color-red-50: oklch(0.9667 0.0163 22.08);
   --color-red-100: oklch(0.9314 0.0346 24.37);
   --color-red-200: oklch(0.8821 0.0622 24.52);
@@ -118,21 +126,15 @@
   --color-neutral-800: oklch(0.2883 0.0036 106.62);
   --color-neutral-900: oklch(0.2126 0.0038 106.72);
   --color-neutral-950: oklch(0.1443 0.0022 106.67);
+}
 
+/*
+ * The theme's colours start empty, so Tailwind's default palette generates
+ * nothing; tokens.css and a package's own stylesheet declare the semantic
+ * colours in it.
+ */
+@theme {
+  --color-*: initial;
   --color-black: #000;
   --color-white: #fff;
-
-  /* Disabled default tailwind colors */
-  --color-amber-*: initial;
-  --color-lime-*: initial;
-  --color-emerald-*: initial;
-  --color-teal-*: initial;
-  --color-sky-*: initial;
-  --color-indigo-*: initial;
-  --color-violet-*: initial;
-  --color-fuchsia-*: initial;
-  --color-rose-*: initial;
-  --color-slate-*: initial;
-  --color-zinc-*: initial;
-  --color-stone-*: initial;
 }
