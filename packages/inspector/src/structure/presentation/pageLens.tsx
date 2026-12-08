@@ -481,7 +481,7 @@ function NodeRow({
               type="button"
               tabIndex={-1}
               aria-hidden
-              className="shrink-0 self-center rounded-full border bg-muted px-1.5 font-sans text-[11px] leading-4 text-muted-foreground hover:text-foreground"
+              className="shrink-0 self-center rounded-full border bg-muted px-1.5 font-sans text-2xs leading-4 text-muted-foreground hover:text-foreground"
               onClick={(event) => {
                 event.stopPropagation();
                 onToggle(outer);
@@ -540,7 +540,7 @@ function NodeDetail({
     <article aria-label="Structure node" className="grid grid-cols-1 gap-3">
       <div className="flex items-start gap-2.5">
         <div className="grid min-w-0 flex-1 gap-0.5">
-          <h2 className="font-mono text-sm font-semibold [overflow-wrap:anywhere]">
+          <h2 className="font-mono text-sm font-semibold wrap-anywhere">
             {nodeLabel(node)}
           </h2>
           <p className="text-xs text-muted-foreground">Structure node</p>
