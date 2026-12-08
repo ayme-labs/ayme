@@ -21,10 +21,7 @@ import {
 } from "lucide-react";
 
 import { Button } from "@ayme-dev/design-system/components/button";
-import {
-  SegmentedControl,
-  SegmentedControlItem,
-} from "@ayme-dev/design-system/components/segmented-control";
+import { SegmentedControl } from "@ayme-dev/design-system/components/segmented-control";
 import { cn } from "@ayme-dev/design-system/lib/utils";
 
 import type { HighlightTarget, OnHover } from "../../navigation/domain";
@@ -120,12 +117,11 @@ export function RunsView({
               aria-label="Runs scope"
               value={allRuns ? "all" : "selection"}
               onValueChange={(scope) => onAllRunsChange(scope === "all")}
-            >
-              <SegmentedControlItem value="selection">
-                {scopeLabel}
-              </SegmentedControlItem>
-              <SegmentedControlItem value="all">All</SegmentedControlItem>
-            </SegmentedControl>
+              options={[
+                { value: "selection", label: scopeLabel },
+                { value: "all", label: "All" },
+              ]}
+            />
             <Button
               variant="ghost"
               size="xs"

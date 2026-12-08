@@ -3,7 +3,7 @@ import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { SegmentedControl, SegmentedControlItem } from "./segmented-control";
+import { SegmentedControl } from "./segmented-control";
 
 const roots: Root[] = [];
 
@@ -15,12 +15,19 @@ afterEach(() => {
 
 type View = "page" | "model" | "tools";
 
-/** Renders a lens switch that keeps its selection in state, as callers do. */
-function renderSwitch(initial: View = "model") {
-  const onValueChange = vi.fn<(value: View) => void>();
+/**
+ * Renders a lens switch that keeps its selection in state, as callers do,
+ * in the document or, with `shadow`, inside a closed shadow root as the
+ * Inspector mounts it. Returns where to look for it.
+ */
+function renderSwitch(
+  initial: View | "" = "model",
+  { shadow = false, inForm = false } = {}
+) {
+  const onValueChange = vi.fn<(value: View | "") => void>();
   function Harness() {
-    const [value, setValue] = useState<View>(initial);
-    return (
+    const [value, setValue] = useState<View | "">(initial);
+    const control = (
       <SegmentedControl
         aria-label="Lens"
         value={value}
@@ -28,47 +35,62 @@ function renderSwitch(initial: View = "model") {
           onValueChange(next);
           setValue(next);
         }}
-      >
-        <SegmentedControlItem value="page">Page</SegmentedControlItem>
-        <SegmentedControlItem value="model">Model</SegmentedControlItem>
-        <SegmentedControlItem value="tools">Tools</SegmentedControlItem>
-      </SegmentedControl>
+        options={[
+          { value: "page", label: "Page" },
+          { value: "model", label: "Model" },
+          { value: "tools", label: "Tools" },
+        ]}
+      />
     );
+    return inForm ? <form>{control}</form> : control;
   }
+  const host = document.createElement("div");
+  document.body.append(host);
+  const scope = shadow ? host.attachShadow({ mode: "closed" }) : document;
   const container = document.createElement("div");
-  document.body.append(container);
+  (shadow ? scope : document.body).append(container);
   const root = createRoot(container);
   roots.push(root);
   act(() => root.render(<Harness />));
-  return { onValueChange };
-}
 
-const group = () => document.querySelector('[role="radiogroup"]');
-const option = (name: string) =>
-  [...document.querySelectorAll<HTMLElement>('[role="radio"]')].find(
-    (radio) => radio.textContent === name
-  )!;
-const checked = () =>
-  [...document.querySelectorAll('[role="radio"][aria-checked="true"]')].map(
-    (radio) => radio.textContent
-  );
-
-/** Presses a key on the focused option, the way a browser delivers it. */
-async function press(key: string) {
-  const target = document.activeElement!;
-  await act(async () => {
-    target.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
-    // Roving focus moves focus on the next task.
-    await new Promise((resolve) => setTimeout(resolve));
-  });
-  act(() => {
-    target.dispatchEvent(new KeyboardEvent("keyup", { key, bubbles: true }));
-  });
+  const option = (name: string) =>
+    [...scope.querySelectorAll<HTMLElement>('[role="radio"]')].find(
+      (radio) => radio.textContent === name
+    )!;
+  return {
+    onValueChange,
+    group: () => scope.querySelector('[role="radiogroup"]'),
+    option,
+    checked: () =>
+      [...scope.querySelectorAll('[role="radio"][aria-checked="true"]')].map(
+        (radio) => radio.textContent
+      ),
+    tabbable: () =>
+      [...scope.querySelectorAll<HTMLElement>("button, [tabindex]")].filter(
+        (element) => element.tabIndex >= 0
+      ),
+    focused: () => scope.activeElement,
+    form: () => scope.querySelector("form"),
+    /** Presses a key on the focused option, the way a browser delivers it. */
+    press(key: string) {
+      const target = scope.activeElement!;
+      act(() => {
+        target.dispatchEvent(
+          new KeyboardEvent("keydown", { key, bubbles: true, composed: true })
+        );
+      });
+      act(() => {
+        target.dispatchEvent(
+          new KeyboardEvent("keyup", { key, bubbles: true, composed: true })
+        );
+      });
+    },
+  };
 }
 
 describe("SegmentedControl", () => {
   it("is a radio group named by its label, one radio per option", () => {
-    renderSwitch();
+    const { group } = renderSwitch();
 
     expect(group()?.getAttribute("aria-label")).toBe("Lens");
     expect(
@@ -79,13 +101,13 @@ describe("SegmentedControl", () => {
   });
 
   it("checks the selected option and no other", () => {
-    renderSwitch("model");
+    const { checked } = renderSwitch("model");
 
     expect(checked()).toEqual(["Model"]);
   });
 
   it("selects the option clicked", () => {
-    const { onValueChange } = renderSwitch("model");
+    const { onValueChange, option, checked } = renderSwitch("model");
 
     act(() => option("Tools").click());
 
@@ -94,7 +116,7 @@ describe("SegmentedControl", () => {
   });
 
   it("keeps the selection when the selected option is clicked again", () => {
-    const { onValueChange } = renderSwitch("model");
+    const { onValueChange, option, checked } = renderSwitch("model");
 
     act(() => option("Model").click());
 
@@ -103,31 +125,65 @@ describe("SegmentedControl", () => {
   });
 
   it("is one Tab stop, which enters at the selected option", () => {
-    renderSwitch("model");
-    const tabbable = [
-      ...document.querySelectorAll<HTMLElement>("button, [tabindex]"),
-    ].filter((element) => element.tabIndex >= 0);
-    expect(tabbable).toHaveLength(1);
+    const { tabbable, option } = renderSwitch("model");
 
-    act(() => tabbable[0].focus());
-
-    expect(document.activeElement).toBe(option("Model"));
+    expect(tabbable()).toEqual([option("Model")]);
   });
 
-  it("moves the selection with the arrow keys, wrapping at the ends", async () => {
-    const { onValueChange } = renderSwitch("model");
+  it("enters at the first option while none is selected", () => {
+    const { tabbable, option } = renderSwitch("");
+
+    expect(tabbable()).toEqual([option("Page")]);
+  });
+
+  it("moves the selection with the arrow keys, wrapping at the ends", () => {
+    const { onValueChange, option, checked, focused, press } =
+      renderSwitch("model");
     act(() => option("Model").focus());
 
-    await press("ArrowRight");
-    expect(document.activeElement).toBe(option("Tools"));
+    press("ArrowRight");
+    expect(focused()).toBe(option("Tools"));
     expect(checked()).toEqual(["Tools"]);
 
-    await press("ArrowRight");
-    expect(document.activeElement).toBe(option("Page"));
+    press("ArrowDown");
+    expect(focused()).toBe(option("Page"));
     expect(checked()).toEqual(["Page"]);
 
-    await press("ArrowLeft");
+    press("ArrowLeft");
+    expect(focused()).toBe(option("Tools"));
+    press("ArrowUp");
+    expect(checked()).toEqual(["Model"]);
+    expect(onValueChange.mock.calls).toEqual([
+      ["tools"],
+      ["page"],
+      ["tools"],
+      ["model"],
+    ]);
+  });
+
+  it("moves once per arrow press inside a closed shadow root", () => {
+    const { onValueChange, option, checked, focused, tabbable, press } =
+      renderSwitch("model", { shadow: true });
+    expect(tabbable()).toEqual([option("Model")]);
+    act(() => option("Model").focus());
+
+    press("ArrowRight");
+
+    expect(focused()).toBe(option("Tools"));
     expect(checked()).toEqual(["Tools"]);
-    expect(onValueChange.mock.calls).toEqual([["tools"], ["page"], ["tools"]]);
+    expect(onValueChange).toHaveBeenCalledExactlyOnceWith("tools");
+  });
+
+  it("inside a form, neither submits it nor adds a field to it", () => {
+    const { option, form, press } = renderSwitch("model", { inForm: true });
+    const onSubmit = vi.fn((event: Event) => event.preventDefault());
+    form()!.addEventListener("submit", onSubmit);
+
+    act(() => option("Tools").click());
+    act(() => option("Tools").focus());
+    press("ArrowRight");
+
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect([...new FormData(form()!).keys()]).toEqual([]);
   });
 });

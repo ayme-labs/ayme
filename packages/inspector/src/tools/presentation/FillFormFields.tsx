@@ -9,10 +9,7 @@ import {
 } from "react";
 import { GripVerticalIcon, RotateCcwIcon } from "lucide-react";
 
-import {
-  SegmentedControl,
-  SegmentedControlItem,
-} from "@ayme-dev/design-system/components/segmented-control";
+import { SegmentedControl } from "@ayme-dev/design-system/components/segmented-control";
 import { cn } from "@ayme-dev/design-system/lib/utils";
 
 import type { Run } from "../../runs/domain";
@@ -318,18 +315,13 @@ function FieldControl({
   if (row.type === "radio")
     return (
       <SegmentedControl
-        id={id}
         aria-label={name}
         className="flex-wrap self-start"
         value={value}
         onValueChange={onChange}
-      >
-        {options!.map((option) => (
-          <SegmentedControlItem key={option.value} value={option.value}>
-            {option.label}
-          </SegmentedControlItem>
-        ))}
-      </SegmentedControl>
+        options={options!}
+        wrap
+      />
     );
   if (row.type === "checkbox")
     return (

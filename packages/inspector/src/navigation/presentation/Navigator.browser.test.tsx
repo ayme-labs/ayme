@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { afterEach, expect, it, vi } from "vitest";
+import { userEvent } from "vitest/browser";
 import { createPage } from "@ayme-dev/playwright-lite";
 
 import { renderPart } from "../../../testing/renderPart";
@@ -102,6 +103,26 @@ it("shows the active lens's tree and switches lenses", async () => {
     .poll(() => navigator.root.textContent())
     .toContain("The Page tree");
   expect(await navigator.root.textContent()).not.toContain("The Model tree");
+});
+
+it("is one Tab stop that enters at the active lens, and moves one lens per arrow press", async () => {
+  renderNavigator();
+  // Focus inside the panel's shadow root shows on the root, not the document.
+  const focused = () =>
+    document.activeElement?.shadowRoot?.activeElement?.textContent;
+  await navigator.searchBox.focus();
+
+  await userEvent.keyboard("{Tab}");
+  expect(focused()).toBe("Model");
+
+  await userEvent.keyboard("{ArrowRight}");
+  await expect
+    .poll(() => navigator.lens("Tools").getAttribute("aria-checked"))
+    .toBe("true");
+  expect(focused()).toBe("Tools");
+  await expect
+    .poll(() => navigator.root.textContent())
+    .toContain("The Tools tree");
 });
 
 it("searches every lens at once", async () => {

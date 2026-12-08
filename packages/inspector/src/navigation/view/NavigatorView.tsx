@@ -1,9 +1,6 @@
 import { SearchIcon } from "lucide-react";
 
-import {
-  SegmentedControl,
-  SegmentedControlItem,
-} from "@ayme-dev/design-system/components/segmented-control";
+import { SegmentedControl } from "@ayme-dev/design-system/components/segmented-control";
 import { cn } from "@ayme-dev/design-system/lib/utils";
 
 import { QualifiedName, rowFocusRing, rowPress } from "../../shared/view";
@@ -72,20 +69,16 @@ export function NavigatorView({
         </div>
         <SegmentedControl
           aria-label="Lens"
-          className="flex"
+          size="lg"
+          // Equal columns across the navigator's width.
+          className="grid auto-cols-fr grid-flow-col"
           value={activeLens}
           onValueChange={onLensChange}
-        >
-          {lenses.map((lens) => (
-            <SegmentedControlItem
-              key={lens.id}
-              value={lens.id}
-              className="flex-1"
-            >
-              {lens.label}
-            </SegmentedControlItem>
-          ))}
-        </SegmentedControl>
+          options={lenses.map((lens) => ({
+            value: lens.id,
+            label: lens.label,
+          }))}
+        />
       </div>
       <div className="min-h-0 flex-1 overflow-auto p-1.5">
         {searching ? (
