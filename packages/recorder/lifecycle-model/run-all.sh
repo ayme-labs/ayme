@@ -11,12 +11,18 @@ cd "$(dirname "$0")" || exit 2
   echo "gen-configs.sh failed." >&2
   exit 2
 }
+# Fetch everystate once here: a fetch that fails would otherwise be tried
+# again, and fail again, in every config.
+if [ -z "${TLA2TOOLS:-}" ]; then
+  ./everystate.sh -version > /dev/null 2>&1 || {
+    echo "everystate.sh could not run everystate (./everystate.sh -version says why)." >&2
+    exit 2
+  }
+fi
 failed=0
-# Progress.cfg checks L1 and L2 with fairness. It is left out: TLC evaluates
-# the fairness of these steps at tens of states a minute.
 for f in *.cfg; do
   c=${f%.cfg}
-  [ "$c" = Progress ] || grep -q "^$c:" expected.txt || {
+  grep -q "^$c:" expected.txt || {
     echo "$c: no line in expected.txt." >&2
     failed=1
   }

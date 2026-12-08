@@ -54,7 +54,7 @@ The agent's browser automation keeps doing everything else: snapshots, clicks ou
 4. Install the [`ayme` skill](coding-agent-skill.md#ayme) in your project. It tells your agent how to connect ayme and its browser automation to one browser, and when to read the screen:
 
    ```sh
-   npx skills add ayme-labs/ayme --skill ayme
+   npx skills add "ayme-labs/ayme#main" --skill ayme
    ```
 
 Then ask your agent to call one of your Page Object Tools, and to confirm the effect in your app.
