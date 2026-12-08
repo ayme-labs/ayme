@@ -1,4 +1,5 @@
 import config from "@ayme-dev/eslint-config/base";
+import { packageFolder } from "@ayme-dev/eslint-config/package-folder";
 import {
   boundariesPlugin,
   horizontalBoundaries,
@@ -338,6 +339,13 @@ const compilerFromItsEntry = {
 
 export default [
   ...config,
+  packageFolder({
+    packageRoot,
+    allow: [
+      "../../playwright-range.json", // The repo-wide Playwright range, which is in no package.
+      "../browser/playwright-range.json", // The browser package's range, which ayme does not depend on to read by name.
+    ],
+  }),
   // The compiler's fixtures are Page Object Models as a project writes them,
   // importing ayme by its package name. The compiler's tests read them.
   { ignores: ["src/compiler/**/fixtures/**"] },

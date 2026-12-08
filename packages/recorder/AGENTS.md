@@ -23,7 +23,8 @@ The checks:
   - the front doors (except paths through `testing/`), Playwright only in the `playwright` slice, and where Effect may be imported;
   - which files of the `playwright` slice's `infrastructure/` may reach its `live/` and `in-page/`;
   - code in `in-page/` imports types only, so no dynamic `import()`;
-  - no file of `src/` or `testing/` imports the window by its package name.
+  - no file of `src/` or `testing/` imports the window by its package name;
+  - no relative import leaves the package.
 - [`src/layout.test.ts`](src/layout.test.ts) also checks that every folder of `src/` is a listed slice, and every file of a layered slice sits in one of its listed layer folders, so the slice has no `index.ts` of its own.
 - [`src/publicTypes.test.ts`](src/publicTypes.test.ts): no type of another package is reachable from the built entry's declarations, and the built engine imports only the packages it lists.
 - [`src/outsideEnd.test.ts`](src/outsideEnd.test.ts): an end from outside finishes from every state it lists, on a browser gone silent.
@@ -31,7 +32,6 @@ The checks:
 Nothing checks the rules below, nor those under "Changing the lifecycle":
 
 - Write a path with no spare `./`, trailing slash or detour, since lint reads the string, not where it leads.
-- Import nothing of the window by path either, since the CLI hands the engine where the window's built files and the toolbar's script are; lint refuses the window by package name only, and the built-file check sees only what survives bundling.
 - Hand an application module what it needs done on the disk or in the browser from the composition root, as the session is handed the function that saves a package and the recorded browser as a layer, since lint keeps it from importing another slice's infrastructure.
 - Let nothing but promises, callbacks and plain data leave `src/index.ts`, and turn Effect into promises only in `startRecorderOn`, so callers need neither Effect's nor Playwright's types; the public type test sees another package's type, not an object that is not plain data.
 - Give each id or ref that could be taken for another a type of its own, under a name no other type in the repository has, as `EntryId`, core's `PageId`, `InputId`, `SnapshotId`, `TracePosition` and the refs in [`refs.ts`](src/timeline/domain/refs.ts) are, so the compiler tells them apart.

@@ -1,4 +1,5 @@
 import config from "@ayme-dev/eslint-config/base";
+import { packageFolder } from "@ayme-dev/eslint-config/package-folder";
 import {
   boundariesPlugin,
   horizontalBoundaries,
@@ -237,6 +238,7 @@ function sliceRestrictions(slice) {
 
 export default [
   ...config,
+  packageFolder({ packageRoot }),
   ...horizontalBoundaries({ packageRoot, enforcedSlices: layeredSlices }),
   {
     files: [sourceFiles],

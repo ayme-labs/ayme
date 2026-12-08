@@ -29,6 +29,11 @@ const quoted = "Write the module in import() as a quoted string";
 // Each import the layout refuses: the file, its code and the message.
 const refusals: [path: string, code: string, message: string][] = [
   [
+    "src/app/misplaced.ts",
+    'export type Ayme = typeof import("../../../ayme/src/inspector");',
+    "A relative path may not leave the package",
+  ],
+  [
     "src/runs/domain/misplaced.ts",
     'export type { LensId } from "../../navigation/domain/lens";',
     frontDoor,
