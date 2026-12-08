@@ -1,4 +1,5 @@
 import config from "@ayme-dev/eslint-config/base";
+import { packageFolder } from "@ayme-dev/eslint-config/package-folder";
 import {
   boundariesPlugin,
   horizontalBoundaries,
@@ -338,6 +339,13 @@ const compilerFromItsEntry = {
 
 export default [
   ...config,
+  packageFolder({ packageRoot }),
+  // The packed-consumer test reads the repository's and the browser package's
+  // playwright-range.json: data in no package ayme depends on.
+  {
+    files: ["src/packedConsumer.test.ts"],
+    rules: { "package-folder/imports": "off" },
+  },
   // The compiler's fixtures are Page Object Models as a project writes them,
   // importing ayme by its package name. The compiler's tests read them.
   { ignores: ["src/compiler/**/fixtures/**"] },
