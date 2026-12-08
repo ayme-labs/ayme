@@ -80,7 +80,9 @@ each function named in a comment beside the operator that models it (search
   `startGate`, and the gate's `set`, `open`, `arrived`, `passUntouched`,
   `onPress`, `onRelease`, `onClick` clearing a press, `stray`,
   `tellIfUnreported`, its picking start and `endPicking`),
-  `drawing.ts` (`startPicking`), and `pageRules.ts` (`mouseRoute`,
+  `packages/recorder/src/playwright/infrastructure/in-page/drawing.ts`
+  (`startPicking`), and
+  `packages/recorder/src/playwright/infrastructure/pageRules.ts` (`mouseRoute`,
   `keyRoute`, `keyHeld`, `clickHeld`, `clickUntouched`, `clickOnPressed`,
   `strayClickUntouched`, `heldButton`, the "press" and "release" routes,
   `arrivingEvent`): which buttons the gate holds, which clicks it lets reach
@@ -90,7 +92,7 @@ each function named in a comment beside the operator that models it (search
   `replace`, `retext`, `produce`, `writeInteraction`, `pressedAfter`, `beforeItsPress`, `readAfterItsPress`, `unmeasuredPress`, `measure`,
   `acted`,
   `changedBefore`, `tell`, `package`) and
-  `recorded.ts` (`TimelineAddition`).
+  `packages/recorder/src/timeline/domain/recorded.ts` (`TimelineAddition`).
 - `packages/recorder/src/session/application/recorderSession.ts`
   (`publishEntries`, the package write telling `saveFailed` in `instead`, the time limit,
   and a read's time running out, `limit`),
@@ -99,13 +101,15 @@ each function named in a comment beside the operator that models it (search
   `packages/recorder/src/server/infrastructure/toolbarBridge.ts`,
   `packages/recorder/src/server/infrastructure/windowChannelRouter.ts`.
 
-The stamp is [`synced.sha256`](../../../packages/recorder/lifecycle-model/synced.sha256),
-which is also the list of the covered files: add a file there when the model
-starts to cover it. While a covered file differs from its hash,
-`pnpm test:scripts` fails ([`lifecycle-stamp.test.mjs`](../../../scripts/lifecycle-stamp.test.mjs)),
-so no change to covered code merges before someone has read it against the
-model. To see what changed in covered code since the sync commit, from any
-folder of the repository (the procedure below runs in the model's):
+The stamp is [`synced.sha256`](../../../packages/recorder/lifecycle-model/synced.sha256):
+a hash of each file named above by its full path, so name a file that way
+when the model starts to cover it, and correct its path when it moves. While
+the stamp differs from those files, `pnpm test:scripts` fails
+([`lifecycle-stamp.test.mjs`](../../../scripts/lifecycle-stamp.test.mjs)), so
+a change to covered code fails CI until its author has read it against the
+model and stamped it. Commit the stamp with the change it confirms, or after
+it. To see what changed in the Recorder's source since the sync commit, from
+any folder of the repository (the procedure below runs in the model's):
 
 ```sh
 git log --oneline "$(git log -1 --format=%H -- ':(top)packages/recorder/lifecycle-model/synced.sha256')"..HEAD -- ':(top)packages/recorder/src'
@@ -114,7 +118,7 @@ git log --oneline "$(git log -1 --format=%H -- ':(top)packages/recorder/lifecycl
 A change touches the model when it adds, removes or reorders a step of the
 covered functions, changes what one of them waits for, or changes what a
 rule in `Recorder.tla` promises. A rename, a comment, or code the README lists
-as left out does not: then run `pnpm lifecycle:stamp` and you are done.
+as left out does not: then run `pnpm -w run lifecycle:stamp` and you are done.
 
 ## Procedure
 
@@ -171,7 +175,7 @@ machine run one at a time.
 5. **Update what the change made stale**: the rule comments in
    `Recorder.tla`, `expected.txt`, the README's known limits, races,
    assumptions and what the model leaves out, the coverage above, and the
-   stamp: run `pnpm lifecycle:stamp` only after the model describes the code
+   stamp: run `pnpm -w run lifecycle:stamp` only after the model describes the code
    as it is. When this step changes a line of
    `expected.txt`, run that config again with `./run.sh <config>`.
    Put the model's update in a commit of its own, apart from any engine fix.
