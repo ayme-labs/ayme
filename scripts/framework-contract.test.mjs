@@ -9,17 +9,22 @@ const CONTRACT = "docs/framework-integrations.md";
 
 const read = (file) => fs.readFileSync(path.join(repoRoot, file), "utf8");
 
-/** The row ids of the behaviour contract table. */
-const rows = [...read(CONTRACT).matchAll(/^\| (C\d+) +\|/gm)].map(
-  ([, id]) => id
-);
+const table = read(CONTRACT)
+  .split(/^## /m)
+  .find((section) => section.startsWith("Behaviour contract\n"));
+const rows = (table ?? "")
+  .split("\n")
+  .filter((line) => line.startsWith("|"))
+  .map((line) => line.split("|")[1].replaceAll("`", "").trim())
+  // The header row and the rule under it.
+  .filter((cell) => cell !== "Id" && !/^-+$/.test(cell));
 
-// A framework integration is an adapter package with an absent entry; the
-// build plugin is an adapter too, and `@ayme-dev/ayme` has an absent entry.
+// The build plugin is an adapter too, and no framework integration.
+const NOT_AN_INTEGRATION = ["packages/unplugin-ayme"];
 const integrations = fs
   .readdirSync(path.join(repoRoot, "packages"))
   .map((dir) => `packages/${dir}`)
-  .filter((dir) => fs.existsSync(path.join(repoRoot, dir, "src/absent.ts")))
+  .filter((dir) => !NOT_AN_INTEGRATION.includes(dir))
   .filter((dir) => {
     const turbo = path.join(repoRoot, dir, "turbo.json");
     return (
@@ -28,29 +33,45 @@ const integrations = fs
     );
   });
 
-/** The row ids the test files of a package name, a row marked n/a included. */
-function cited(dir) {
-  const ids = new Set();
-  const tests = fs
+// A test's name cites rows by starting with their ids, as "C9, C10: renders …".
+// A comment that names a row does not count: it tests nothing.
+const TITLE = /(["'`])((?:C\d+, )*C\d+): (.*?)\1/g;
+
+function titles(dir) {
+  return fs
     .readdirSync(path.join(repoRoot, dir, "src"), { recursive: true })
-    .filter((file) => /\.test\.[^.]+$/.test(file));
-  for (const file of tests)
-    for (const [id] of read(`${dir}/src/${file}`).matchAll(/\bC\d+\b/g))
-      ids.add(id);
-  return ids;
+    .filter((file) => /\.test\.[^.]+$/.test(file))
+    .flatMap((file) => [...read(`${dir}/src/${file}`).matchAll(TITLE)])
+    .map(([, , ids, rest]) => ({ ids: ids.split(", "), rest }));
 }
 
 test("the contract table and the integrations are found", () => {
-  assert.ok(rows.length > 0, `no row id found in ${CONTRACT}`);
+  assert.ok(rows.length > 0, `no row found in ${CONTRACT}`);
+  assert.deepEqual(
+    rows.filter((id) => !/^C\d+$/.test(id)),
+    [],
+    `a row of the contract table in ${CONTRACT} has no id like C1`
+  );
   assert.ok(integrations.length > 0, "no framework integration found");
 });
 
-for (const dir of integrations)
+for (const dir of integrations) {
   test(`${dir}'s tests cite every row of the behaviour contract`, () => {
-    const ids = cited(dir);
+    const cited = new Set(titles(dir).flatMap(({ ids }) => ids));
     assert.deepEqual(
-      rows.filter((id) => !ids.has(id)),
+      rows.filter((id) => !cited.has(id)),
       [],
-      `Cite each row in a test's name, or mark it n/a there with the reason, as ${CONTRACT} asks.`
+      `Start a test's name with each row it covers, as "C1: …", or mark the row n/a there with the reason, as ${CONTRACT} asks.`
     );
   });
+
+  test(`${dir}'s tests give a reason for each row marked n/a`, () => {
+    assert.deepEqual(
+      titles(dir)
+        .filter(({ rest }) => /^n\/a(?!, \S)/.test(rest))
+        .map(({ ids }) => ids.join(", ")),
+      [],
+      'Write a row an integration skips as "C4: n/a, <the reason>".'
+    );
+  });
+}
