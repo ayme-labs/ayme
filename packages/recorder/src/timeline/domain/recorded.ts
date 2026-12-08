@@ -113,7 +113,9 @@ export type RecordedInteraction = {
   /** The snapshot of the Settled Page after it; null when the page was gone
    * before one could be taken. */
   readonly after: SnapshotId | null;
-  /** When the input reached the page, on the Recorder process's monotonic clock. */
+  /** When the input reached the page, or, for an input the gate never held,
+   * when the page was last read before it: milliseconds on the Recorder
+   * process's monotonic clock. */
   readonly at: number;
   /**
    * For an input the gate never holds, as typing: `before` is the latest

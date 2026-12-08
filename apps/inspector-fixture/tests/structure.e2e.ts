@@ -2,7 +2,7 @@ import { expect } from "e2e";
 
 import { outline, testIn } from "./e2e/fixtures";
 
-// E2E: the Page Structure and its tool offers on the fixture page.
+// E2E: the Structure lens and its tool offers on the fixture page.
 
 const test = testIn();
 

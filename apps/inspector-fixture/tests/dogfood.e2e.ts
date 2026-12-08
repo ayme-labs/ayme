@@ -142,7 +142,7 @@ describe("dogfood", { timeout: 90_000 }, () => {
     expect(structure).not.toContain('tree "Page structure"');
 
     // Search results carry refs too. Were they in the page state, every look
-    // (one every two seconds while the Page Structure shows) would find the
+    // (one every two seconds while the Structure lens shows) would find the
     // previous results and the list would grow until its limit.
     await inspector.navigator.search("Groceries");
     const results = inspector.navigator.searchResults;
