@@ -489,7 +489,13 @@ describe("the modifiers held with an input", () => {
 });
 
 describe("which event is the click the gate sends on", () => {
-  const passing = { x: 100, y: 50, detail: 2, seen: [] as string[] };
+  const passing = {
+    x: 100,
+    y: 50,
+    detail: 2,
+    sent: true,
+    seen: [] as string[],
+  };
 
   it("knows it by its place, within a pixel, and its count", () => {
     expect(
@@ -511,6 +517,15 @@ describe("which event is the click the gate sends on", () => {
     expect(
       replayed({ type: "pointerdown", x: 100, y: 50, detail: 0 }, passing)
     ).toBe(true);
+  });
+
+  it("takes nothing before the click's press is sent: a press at its place then is the person's", () => {
+    expect(
+      replayed(
+        { type: "pointerdown", x: 100, y: 50, detail: 0 },
+        { ...passing, sent: false }
+      )
+    ).toBe(false);
   });
 
   it("takes one event of each type, and none when nothing is sent on", () => {

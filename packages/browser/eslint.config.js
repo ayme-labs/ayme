@@ -1,4 +1,5 @@
 import config from "@ayme-dev/eslint-config/base";
+import { packageFolder } from "@ayme-dev/eslint-config/package-folder";
 
 // This file is the source of truth for the package's import rules;
 // packages/browser/AGENTS.md introduces them, and src/layout.test.ts checks
@@ -31,6 +32,13 @@ const noLive = {
     "Only the front door reaches infrastructure/live (docs/testing.md#code-a-real-browser-runs).",
 };
 
+// A module that is not a quoted string, which no selector here can read.
+const quotedModule = {
+  selector: "ImportExpression[source.type!=Literal]",
+  message:
+    "Write the module in import() as a quoted string, so lint can check it.",
+};
+
 // esquery reads `/` as the end of a regex, so selectors match it as `\x2F`.
 const selector = (node, regex) =>
   `${node}[source.value=/${regex.replaceAll("/", String.raw`\x2F`)}/]`;
@@ -52,13 +60,7 @@ const restricted = (files, patterns, ignores) => ({
           ? []
           : [{ selector: selector("TSImportType", regex), message }]),
       ]),
-      // A module in backticks, which the selectors above do not read.
-      {
-        selector:
-          'ImportExpression[source.type="TemplateLiteral"][source.expressions.length=0]',
-        message:
-          "Write the module in import() as a quoted string, so lint can check it.",
-      },
+      quotedModule,
     ],
   },
 });
@@ -67,6 +69,14 @@ const live = "src/infrastructure/live/**";
 
 export default [
   ...config,
+  packageFolder({ packageRoot: import.meta.dirname }),
+  // The Playwright config loader reads the repository's playwright-range.json,
+  // the build plugin's range for it, which the build bundles in: data in no
+  // package this one depends on.
+  {
+    files: ["src/playwrightConfig.ts"],
+    rules: { "package-folder/imports": "off" },
+  },
   restricted(
     ["src/**/*.ts"],
     [playwrightTypesOnly, otherEffectPackages, noLive],
@@ -77,4 +87,9 @@ export default [
     [playwrightTypesOnly, otherEffectPackages],
     []
   ),
+  // A test may import what production code may not, and names it the same way.
+  {
+    files: testFiles,
+    rules: { "no-restricted-syntax": ["error", quotedModule] },
+  },
 ];

@@ -296,6 +296,9 @@ export type PassingOn = {
   readonly x: number;
   readonly y: number;
   readonly detail: number;
+  /** Its press is on its way, sent once no press of the person's was down
+   * (`press` in in-page/gate.ts). */
+  readonly sent: boolean;
   readonly seen: readonly string[];
 };
 
@@ -315,10 +318,12 @@ export function arrivingEvent(button: "right" | "middle" | undefined): string {
 }
 
 /**
- * Whether an event is of the click the gate sends on: at its place, within
- * a pixel, with its count, and of a type not seen of it yet. A pointer
- * event has no count. Whatever else the person does meanwhile is theirs,
- * as the second press of a double click at the same place.
+ * Whether an event is of the click the gate sends on: once its press is
+ * sent, at its place, within a pixel, with its count, and of a type not
+ * seen of it yet. A pointer event has no count, so only the time tells the
+ * person's press at the same place from the click's: one before the click's
+ * press is sent is the person's. Whatever else the person does meanwhile is
+ * theirs, as the second press of a double click at the same place.
  */
 export function replayed(
   event: {
@@ -329,7 +334,7 @@ export function replayed(
   },
   passing: PassingOn | undefined
 ): boolean {
-  if (!passing || passing.seen.includes(event.type)) return false;
+  if (!passing?.sent || passing.seen.includes(event.type)) return false;
   if (Math.abs(event.x - passing.x) >= 1) return false;
   if (Math.abs(event.y - passing.y) >= 1) return false;
   // A pointer event has no count, and browsers count a context menu

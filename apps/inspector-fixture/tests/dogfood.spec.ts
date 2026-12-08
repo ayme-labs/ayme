@@ -124,10 +124,12 @@ test("the panel's renderings of the page stay out of the page state", async ({
   const app = new AppView(page);
   const snapshot = () => app.structure();
 
-  await inspector.navigator.showLens("Structure");
+  await inspector.navigator.showStructure();
   await expect(inspector.structure.tree).toBeVisible();
   let structure = await snapshot();
-  expect(structure).toContain('button "Structure"');
+  expect(structure).toContain(
+    'button "View: Page Structure. Switch to Page Objects."'
+  );
   expect(structure).not.toContain('tree "Page structure"');
 
   // Search results carry refs too. Were they in the page state, every look

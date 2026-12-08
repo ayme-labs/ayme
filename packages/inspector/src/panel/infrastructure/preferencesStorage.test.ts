@@ -36,7 +36,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-it("remembers the layout, sizes, positions, theme, Model lens panes and region sizes it was left with", () => {
+it("remembers the layout, sizes, positions, theme, Page lens tree and region sizes it was left with", () => {
   const storage = memoryStorage();
   const left: Preferences = {
     layout: "bottom",
@@ -46,7 +46,7 @@ it("remembers the layout, sizes, positions, theme, Model lens panes and region s
     sideWidth: 700,
     bottomHeight: 300,
     logo: { x: 20, y: 500 },
-    modelPanes: { objectsOpen: false, modelsOpen: true, split: 0.3 },
+    pageTree: "structure",
     regions: { navigatorWidth: 320, runsHeight: 200, runsWidth: 480 },
   };
 
@@ -94,7 +94,7 @@ it("opens with the defaults when nothing is stored yet", () => {
     theme: "system",
     sideWidth: 640,
     bottomHeight: 360,
-    modelPanes: { objectsOpen: true, modelsOpen: true, split: 0.58 },
+    pageTree: "objects",
     regions: {},
   });
 });
@@ -108,7 +108,7 @@ it("keeps each valid stored value and defaults the malformed ones", () => {
       bottomHeight: -5,
       float: { x: "left", y: 0, width: 600, height: 500 },
       logo: { x: 10, y: 12 },
-      modelPanes: { objectsOpen: "no", modelsOpen: false, split: 0.95 },
+      pageTree: "refs",
       regions: { navigatorWidth: 320, runsHeight: 0, runsWidth: "wide" },
     }),
   });
@@ -120,7 +120,7 @@ it("keeps each valid stored value and defaults the malformed ones", () => {
     sideWidth: 700,
     bottomHeight: 360,
     logo: { x: 10, y: 12 },
-    modelPanes: { objectsOpen: true, modelsOpen: false, split: 0.58 },
+    pageTree: "objects",
     regions: { navigatorWidth: 320 },
   });
 });

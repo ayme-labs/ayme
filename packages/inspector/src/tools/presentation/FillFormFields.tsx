@@ -12,7 +12,7 @@ import { GripVerticalIcon, RotateCcwIcon } from "lucide-react";
 import { cn } from "@ayme-dev/design-system/lib/utils";
 
 import type { Run } from "../../runs/domain";
-import { focusRing, pressable, pressableIcon } from "../../shared/view";
+import { focusRing, pressable, pressableIcon, Tip } from "../../shared/view";
 import { INSPECTOR_PAGE_RENDERING_ATTRIBUTE } from "../../shared/domain";
 import { inputClass } from "../view/ArgumentsFormView";
 import {
@@ -184,25 +184,26 @@ export function FillFormFields({
                 }}
                 onDrop={(event) => onDrop(event, index)}
               >
-                <button
-                  type="button"
-                  draggable
-                  aria-label={`Move ${row.name || row.type}`}
-                  title="Drag to change the fill order"
-                  className="mt-0.5 grid h-5.5 cursor-grab place-items-center rounded text-muted-foreground hover:bg-muted"
-                  onDragStart={(event) => {
-                    event.dataTransfer.effectAllowed = "move";
-                    event.dataTransfer.setData("text/plain", row.key);
-                    setDragged(row.key);
-                  }}
-                  onDragEnd={() => {
-                    setDragged(undefined);
-                    setOver(undefined);
-                  }}
-                  onKeyDown={(event) => onGripKey(event, row.key, index)}
-                >
-                  <GripVerticalIcon className="size-3.5" aria-hidden />
-                </button>
+                <Tip label="Drag to change the fill order">
+                  <button
+                    type="button"
+                    draggable
+                    aria-label={`Move ${row.name || row.type}`}
+                    className="mt-0.5 grid h-5.5 cursor-grab place-items-center rounded text-muted-foreground hover:bg-muted"
+                    onDragStart={(event) => {
+                      event.dataTransfer.effectAllowed = "move";
+                      event.dataTransfer.setData("text/plain", row.key);
+                      setDragged(row.key);
+                    }}
+                    onDragEnd={() => {
+                      setDragged(undefined);
+                      setOver(undefined);
+                    }}
+                    onKeyDown={(event) => onGripKey(event, row.key, index)}
+                  >
+                    <GripVerticalIcon className="size-3.5" aria-hidden />
+                  </button>
+                </Tip>
                 {changed ? (
                   <span
                     aria-label="Fill order"
@@ -262,20 +263,21 @@ function FieldRow({
         </span>
         <span className="flex-1" />
         {changed && (
-          <button
-            type="button"
-            aria-label={`Undo the change to ${name}`}
-            title="Undo: keep what the page shows"
-            className={cn(
-              // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
-              "grid size-5.5 place-items-center rounded-sm text-muted-foreground hover:bg-muted hover:text-foreground",
-              focusRing,
-              pressableIcon
-            )}
-            onClick={() => onChange(undefined)}
-          >
-            <RotateCcwIcon className="size-3.5" aria-hidden />
-          </button>
+          <Tip label="Undo: keep what the page shows">
+            <button
+              type="button"
+              aria-label={`Undo the change to ${name}`}
+              className={cn(
+                // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
+                "grid size-5.5 place-items-center rounded-sm text-muted-foreground hover:bg-muted hover:text-foreground",
+                focusRing,
+                pressableIcon
+              )}
+              onClick={() => onChange(undefined)}
+            >
+              <RotateCcwIcon className="size-3.5" aria-hidden />
+            </button>
+          </Tip>
         )}
       </div>
       <FieldControl

@@ -24,7 +24,8 @@ const structure = buildStructureTree(
   index
 );
 const within = (path: string) => index.within(path);
-const read = { structure, pageStateRead: true, within };
+const nothingKnown = () => false;
+const read = { structure, pageStateRead: true, within, known: nothingKnown };
 
 it("keeps a member that is on the page, even when no lens shows it", () => {
   expect(
@@ -44,6 +45,19 @@ it("drops a member once it is gone from the page", () => {
   ).toBe(true);
 });
 
+it("keeps a member the page model knows, though it is not on the page", () => {
+  expect(
+    isStaleSelection(
+      { kind: "member", path: "ListPage.archiveDialog" },
+      {
+        ...read,
+        hasView: true,
+        known: (path) => path === "ListPage.archiveDialog",
+      }
+    )
+  ).toBe(false);
+});
+
 it("keeps a member until the page state has been read", () => {
   expect(
     isStaleSelection(
@@ -53,6 +67,7 @@ it("keeps a member until the page state has been read", () => {
         pageStateRead: false,
         hasView: false,
         within,
+        known: nothingKnown,
       }
     )
   ).toBe(false);

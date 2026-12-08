@@ -1,4 +1,7 @@
+import type { ReactNode } from "react";
+
 import { walk, type PageModel, type PageObjectNode } from "../domain/pageModel";
+import type { ObjectTree as ObjectTreeState } from "../domain/objectTree";
 import { Empty } from "../../shared/view";
 import type {
   Lens,
@@ -7,7 +10,6 @@ import type {
   SearchEntry,
   Selection,
 } from "../../navigation/domain";
-import type { ModelPanes } from "../../panel/domain";
 import {
   MemberDetail,
   ModelDetail,
@@ -15,16 +17,84 @@ import {
   PageDetail,
   type MemberView,
 } from "../view/ModelDetails";
-import type { ObjectTree } from "../domain/objectTree";
-import { ModelTree } from "./ModelTree";
+import { ModelList } from "./ModelList";
+import { ObjectTree } from "./ObjectTree";
 
 /**
- * The Model lens: the Page Objects on the page as a tree, and the Page
- * Object Models the page knows. It owns the page, object and model
- * selections. Rows report what the pointer is over for the page's dashed
- * highlight; the solid one follows the selection, which the app pins.
+ * The Model lens: the Page Object Models the page knows. It owns the model
+ * selections; a model's detail leads to its Page Objects and children,
+ * whose details the Page lens shows.
  */
 export function modelLens({
+  pageModel,
+  selection,
+  onSelect,
+  onHover,
+  renderRun,
+}: {
+  pageModel: PageModel;
+  selection: Selection;
+  onSelect: (selection: Selection) => void;
+  /** Called with what the pointer is over, for the page's dashed highlight. */
+  onHover: OnHover;
+  renderRun: RenderRun;
+}): Lens {
+  const byPath = new Map(
+    [...walk(pageModel.objects)].map((node) => [node.path, node])
+  );
+  const selectModel = (className: string) =>
+    onSelect({ kind: "model", className });
+  return {
+    id: "model",
+    label: "Model",
+    tree: (
+      <ModelList
+        models={pageModel.models}
+        selection={selection}
+        onPickModel={selectModel}
+      />
+    ),
+    searchEntries: modelSearchEntries(pageModel),
+    detail: (selected) => {
+      if (selected.kind !== "model") return undefined;
+      const model = pageModel.models.find(
+        (candidate) => candidate.className === selected.className
+      );
+      // A model the page no longer knows has no detail: the app sends its
+      // selection back to the page.
+      if (!model) return undefined;
+      return (
+        <ModelDetail
+          model={model}
+          actions={model.actions}
+          instances={model.instancePaths.flatMap(
+            (path) => byPath.get(path) ?? []
+          )}
+          onHover={onHover}
+          renderRun={renderRun}
+          onOpenModel={selectModel}
+          onOpenObject={(node) => onSelect({ kind: "object", path: node.path })}
+          onSelectMember={(path) => onSelect({ kind: "member", path })}
+        />
+      );
+    },
+  };
+}
+
+/** A Page Object's root element, shown in its detail when its ref is selected. */
+export type ObjectElement = {
+  ref: string;
+  /** What the element offers, folded under the Page Object. */
+  content: ReactNode;
+};
+
+/**
+ * The Page Objects on the page, for the Page lens: their tree under the page
+ * itself, what search finds of them, and the details of the page, a Page
+ * Object and a child. A child of a model, selected from the Model lens,
+ * shows here too.
+ */
+export function pageObjects({
   host,
   pageModel,
   pageTools = [],
@@ -32,32 +102,25 @@ export function modelLens({
   onSelect,
   onHover,
   renderRun,
-  panes,
-  onPanesChange,
   objectTree,
   onObjectTreeChange,
 }: {
   /** The page's host, e.g. localhost:5173. */
   host: string;
   pageModel: PageModel;
-  /** The page-wide tools WebMCP publishes, e.g. snapshot. */
+  /** The page-wide tools the page's detail runs, e.g. page_objects. */
   pageTools?: readonly string[];
   selection: Selection;
   onSelect: (selection: Selection) => void;
   /** Called with what the pointer is over, for the page's dashed highlight. */
   onHover: OnHover;
   renderRun: RenderRun;
-  /** The panes' open state and divider, which the panel remembers. */
-  panes: ModelPanes;
-  onPanesChange: (panes: ModelPanes) => void;
   /** How the object tree is opened up, which the tab keeps. */
-  objectTree: ObjectTree;
-  onObjectTreeChange: (objectTree: ObjectTree) => void;
-}): Lens {
+  objectTree: ObjectTreeState;
+  onObjectTreeChange: (objectTree: ObjectTreeState) => void;
+}) {
   const nodes = [...walk(pageModel.objects)];
   const byPath = new Map(nodes.map((node) => [node.path, node]));
-  const objects = nodes.filter((node) => node.kind !== "collection");
-  const live = objects.filter((node) => node.live).length;
 
   const selectPage = () => onSelect({ kind: "page" });
   const selectObject = (node: PageObjectNode) =>
@@ -69,30 +132,36 @@ export function modelLens({
     const node = byPath.get(path);
     if (node) selectObject(node);
   };
+  const objectDetail = (node: PageObjectNode, element?: ObjectElement) => (
+    <ObjectDetail
+      node={node}
+      elementRef={element?.ref}
+      onHover={onHover}
+      renderRun={renderRun}
+      onOpenModel={selectModel}
+      onOpenObject={openObject}
+      onSelectMember={selectMember}
+    >
+      {element?.content}
+    </ObjectDetail>
+  );
 
   return {
-    id: "model",
-    label: "Model",
     tree: (
-      <ModelTree
+      <ObjectTree
         host={host}
         objects={pageModel.objects}
-        models={pageModel.models}
-        liveCount={live}
         selection={selection}
         onHover={onHover}
         onPickPage={selectPage}
         onPickObject={selectObject}
-        onPickModel={selectModel}
-        panes={panes}
-        onPanesChange={onPanesChange}
         objectTree={objectTree}
         onObjectTreeChange={onObjectTreeChange}
       />
     ),
-    searchEntries: searchEntries(pageModel, nodes),
-    legend: { live, notOnPage: objects.length - live },
-    detail: (selected) => {
+    searchEntries: objectSearchEntries(nodes),
+    /** The detail of the page, a Page Object or a child; undefined otherwise. */
+    detail: (selected: Selection): ReactNode | undefined => {
       if (selected.kind === "page")
         return (
           <PageDetail
@@ -107,39 +176,8 @@ export function modelLens({
         );
       if (selected.kind === "object") {
         const node = byPath.get(selected.path);
-        if (!node)
-          return <Empty>{selected.path} is no longer on the page.</Empty>;
-        return (
-          <ObjectDetail
-            node={node}
-            onHover={onHover}
-            renderRun={renderRun}
-            onOpenModel={selectModel}
-            onOpenObject={openObject}
-            onSelectMember={selectMember}
-          />
-        );
-      }
-      if (selected.kind === "model") {
-        const model = pageModel.models.find(
-          (candidate) => candidate.className === selected.className
-        );
-        if (!model)
-          return <Empty>The page no longer knows {selected.className}.</Empty>;
-        return (
-          <ModelDetail
-            model={model}
-            actions={model.actions}
-            instances={model.instancePaths.flatMap(
-              (path) => byPath.get(path) ?? []
-            )}
-            onHover={onHover}
-            renderRun={renderRun}
-            onOpenModel={selectModel}
-            onOpenObject={selectObject}
-            onSelectMember={selectMember}
-          />
-        );
+        // Gone from the page model: no detail, and back to the page.
+        return node && objectDetail(node);
       }
       if (selected.kind === "member") {
         const member = findMember(pageModel, nodes, selected.path);
@@ -155,6 +193,14 @@ export function modelLens({
         );
       }
       return undefined;
+    },
+    /**
+     * The detail of the Page Object whose root element `element` is, with
+     * that element under it; undefined when no Page Object has that path.
+     */
+    rootDetail: (path: string, element: ObjectElement) => {
+      const node = byPath.get(path);
+      return node && objectDetail(node, element);
     },
   };
 }
@@ -187,7 +233,7 @@ function findMember(
           ? {}
           : { description: member.description }),
         live: member.live,
-        state: member.live ? member.state : "not on the page",
+        ...(member.state === undefined ? {} : { state: member.state }),
         owner: { kind: "object", path: node.path },
         ...(member.objectPath === undefined
           ? {}
@@ -220,31 +266,33 @@ function findMember(
         ? {}
         : { description: member.description }),
       live: onInstances > 0,
-      state: onInstances
-        ? `on ${onInstances} of ${model.instancePaths.length} ${model.className} objects`
-        : "not on the page",
+      ...(onInstances
+        ? {
+            state: `on ${onInstances} of ${model.instancePaths.length} ${model.className} objects`,
+          }
+        : {}),
       owner: { kind: "model", className: model.className },
     };
   }
   return undefined;
 }
 
-function searchEntries(
-  pageModel: PageModel,
-  nodes: readonly PageObjectNode[]
-): SearchEntry[] {
-  const objectEntries = nodes.map((node): SearchEntry => ({
+function objectSearchEntries(nodes: readonly PageObjectNode[]): SearchEntry[] {
+  return nodes.map((node): SearchEntry => ({
     key: `object:${node.path}`,
     kind: "Object",
     label: node.path,
     description:
       node.kind === "collection"
         ? `${node.className}[] · ${node.itemCount ?? 0} items`
-        : `${node.className} · ${node.live ? "Live" : "Not on page"}`,
+        : `${node.className}${node.live ? "" : " · Not present"}`,
     selection: { kind: "object", path: node.path },
     ...(node.live ? { highlightPath: node.path } : {}),
   }));
-  const modelEntries = pageModel.models.flatMap((model): SearchEntry[] => {
+}
+
+function modelSearchEntries(pageModel: PageModel): SearchEntry[] {
+  return pageModel.models.flatMap((model): SearchEntry[] => {
     const onPage = model.instancePaths.length;
     const selection: Selection = { kind: "model", className: model.className };
     return [
@@ -252,33 +300,29 @@ function searchEntries(
         key: `model:${model.className}`,
         kind: "POM",
         label: model.className,
-        description: `Page object · ${onPage ? `${onPage} on page` : "not on page"}`,
+        description: `Page object · ${onPage ? `${onPage} on page` : "not present"}`,
         selection,
       },
       ...model.actions.map((action) => ({
         key: `action:${model.className}.${action.name}`,
         kind: "Action",
         label: `${model.className}.${action.name}`,
-        description: [action.description, !action.live && "Not on page."]
+        description: [action.description, !action.live && "Not present."]
           .filter(Boolean)
           .join(" "),
         selection,
       })),
       ...model.members.map((member) => ({
         key: `member:${model.className}.${member.name}`,
-        kind: "Member",
+        kind: "Child",
         label: `${model.className}.${member.name}`,
         description:
           member.kind === "locator"
-            ? "locator"
+            ? `locator${member.collection ? "[]" : ""}`
             : `${member.className}${member.collection ? "[]" : ""}`,
-        // A member selection needs the member on the page.
-        selection: onPage
-          ? ({ kind: "member", path: member.path } as const)
-          : selection,
+        selection: { kind: "member", path: member.path } as const,
         ...(onPage ? { highlightPath: member.path } : {}),
       })),
     ];
   });
-  return [...objectEntries, ...modelEntries];
 }
