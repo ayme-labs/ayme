@@ -6,6 +6,7 @@ import {
   type StructuralNode,
 } from "@ayme-dev/core/structural-observation";
 
+import { ownName } from "./elementNames";
 import type { InteractionReport, PressedElement } from "./recorded";
 import { snapshotRef, type SnapshotRef } from "./refs";
 
@@ -135,11 +136,12 @@ function namedInPicture(
 /**
  * The ref of a pressed element in the read before its press, from what the
  * page named of it and of the elements above it, nearest first (#1529): the
- * first of them that one node of the read has the role and name of, inside
- * each element above it that the read lists once. One with no role the page
- * could tell is passed over, since a name alone can fit another kind of
- * element, and so is one two nodes fit alike: no other element is written
- * in its place.
+ * first of them that one node of the read has the role and name of, and,
+ * for a paragraph, its own text, as whoever shows a recorder labels it
+ * (`ownName`), inside each element above it that the read lists once. One
+ * with no role the page could tell is passed over, since a name alone can
+ * fit another kind of element, and so is one two nodes fit alike: no other
+ * element is written in its place.
  */
 function pressedIn(
   before: StructuralTree,
@@ -148,9 +150,19 @@ function pressedIn(
   // Stryker disable next-line ArrayDeclaration: equivalent, since a text in the list has no role, so it fits no pressed element
   const all: StructuralNode[] = [];
   before.walk((node) => all.push(node));
-  /** The one node of the read that has a pressed element's role and name. */
-  const only = ({ role, name }: PressedElement) => {
-    const fits = all.filter((node) => node.role === role && node.name === name);
+  const textOf = (node: StructuralNode) => {
+    const own = ownName(node);
+    return own?.byText ? own.name : "";
+  };
+  /** The one node of the read that has a pressed element's role and name,
+   * and its text when the page gave one. */
+  const only = ({ role, name, text }: PressedElement) => {
+    const fits = all.filter(
+      (node) =>
+        node.role === role &&
+        node.name === name &&
+        (text === undefined || textOf(node) === text)
+    );
     return fits.length === 1 ? fits[0] : undefined;
   };
   for (const [index, element] of pressed.entries()) {

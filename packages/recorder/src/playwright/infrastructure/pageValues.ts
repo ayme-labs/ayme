@@ -22,7 +22,11 @@ const HeldClickSchema = z.readonly(
 
 /** An element as the gate names a pressed one (`elementName`). */
 const PressedElementSchema = z.readonly(
-  z.object({ role: z.nullable(z.string()), name: z.string() })
+  z.object({
+    role: z.nullable(z.string()),
+    name: z.string(),
+    text: z.optional(z.string()),
+  })
 );
 
 const HeldByPageSchema = z.union([
@@ -76,14 +80,29 @@ const PressByPageSchema = z.union([
       document: DocumentSchema,
     })
   ),
-  // The press of this number ended with no click: its release came, or the
-  // browser cancelled it.
+  // The press of this number ended with no click on the element pressed:
+  // its release came with none, the browser cancelled it, or the click went
+  // to an element above it.
   z.readonly(
     z.object({
       kind: z.literal("pressOnly"),
       press: SeqSchema,
       /** The number the gate gave it among the inputs it told of: it holds
        * what follows it from now on. */
+      seq: SeqSchema,
+      document: DocumentSchema,
+      /** A click the browser gave to an element above the one pressed
+       * reached the page untouched, with this count (#1552): Playwright
+       * reports it, and its report is of no input. */
+      click: z.optional(z.readonly(z.object({ detail: z.number() }))),
+    })
+  ),
+  // That click, told of under this number, never reached Playwright's
+  // recorder: a listener of the page stopped it first, so no report of it
+  // comes.
+  z.readonly(
+    z.object({
+      kind: z.literal("strayUnreported"),
       seq: SeqSchema,
       document: DocumentSchema,
     })

@@ -167,9 +167,19 @@ a radio is a `click` with `button: middle`, not a `check`: it checks nothing.
 Its `clickCount` is 2 for a double click.
 
 A `click` with `pressOnly: true` is a press of the left button that the page
-acted on with no click after it: the page picked an option, removed the
-pressed element or left on the press itself, so the browser fired no click.
-Replay it as a click on its target, which includes the press. It has no
+acted on with no click on the pressed element after it: the page picked an
+option, removed the pressed element or left on the press itself, so the
+browser fired no click, or the person released the button on another
+element, as when choosing from a menu that opened on the press, so the
+browser gave the click to an element around both.
+Its target is the element pressed: the user may have let go on another
+element, which the step does not name, and its `changeTree` shows what the
+press did. Replay it as a click on its target, which includes the press,
+when that click does what its `changeTree` shows, as when a list picks an
+option on the press. When it shows more, as when the user pressed a menu's
+trigger and let go on one of its items, a click on the trigger only opens
+the menu: replay it as a click on the trigger and then on the item its
+`changeTree` shows was chosen, or ask the user. It has no
 `targetSelector`: find its element by the role and name of its `targetRef`
 in the tree. It can name the nearest ancestor that tells the element apart,
 when two elements share its role and name, or be `null`. With `targetRef`

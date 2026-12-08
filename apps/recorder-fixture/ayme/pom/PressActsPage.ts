@@ -42,4 +42,27 @@ export class PressActsPage extends FixturePage {
   get dragMe() {
     return this.page.getByText("Drag me");
   }
+
+  @ayme.child
+  get firstParagraph() {
+    return this.page.getByText("The quick brown fox");
+  }
+
+  @ayme.child
+  get secondParagraph() {
+    return this.page.getByText("A second paragraph");
+  }
+
+  @ayme.child({ description: "Says Saved when clicked." })
+  get saveButton() {
+    return this.page.getByRole("button", { name: "Save" });
+  }
+
+  @ayme.child({
+    description:
+      "Opens its menu on the press; an item is chosen where the button is let go.",
+  })
+  get actionsButton() {
+    return this.page.getByRole("button", { name: "Actions" });
+  }
 }

@@ -163,8 +163,10 @@ export type HeldInput =
        * (#1537). Absent when the press was not heard, as the press of a
        * held click needs not be. */
       readonly pressedAt?: number;
-      /** A press of the left button that no click followed, as when the
-       * page took the pressed element away on the press, or left (#1529).
+      /** A press of the left button that no click on the pressed element
+       * followed, as when the page took the pressed element away on the
+       * press, or left (#1529), or the browser gave the click to an element
+       * above it (#1552).
        * Playwright reports nothing of it: it is recorded from what the page
        * named of it, with these modifiers as Playwright's reports number
        * them. It reached the page untouched when it was pressed
