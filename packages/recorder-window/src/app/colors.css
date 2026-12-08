@@ -1,0 +1,24 @@
+/*
+ * The Recorder's own colours, imported by both window.css and toolbar.css:
+ * lint checks every file of the package against one stylesheet, so both
+ * builds must generate the same colour classes.
+ *
+ * A round control that is on: recording, or picking an element to assert.
+ * Only the toolbar uses it; it moves into the design system once a second
+ * surface needs it.
+ */
+:root,
+:host {
+  --toolbar-on: var(--color-blue-100);
+  --toolbar-on-foreground: var(--color-blue-600);
+}
+
+.dark {
+  --toolbar-on: color-mix(in oklab, var(--color-blue-500) 25%, transparent);
+  --toolbar-on-foreground: var(--color-blue-300);
+}
+
+@theme inline {
+  --color-toolbar-on: var(--toolbar-on);
+  --color-toolbar-on-foreground: var(--toolbar-on-foreground);
+}

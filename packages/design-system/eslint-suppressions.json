@@ -1,0 +1,7 @@
+{
+  "src/components/badge.tsx": {
+    "shadcn/no-arbitrary-values": {
+      "count": 1
+    }
+  }
+}
