@@ -6,7 +6,8 @@ import { readFileSync } from "node:fs";
 // pinned Lite tag commits as build/generated/injectedScriptSource.ts,
 // copied byte for byte. `pnpm --filter @ayme-dev/ayme sync:injected` copies
 // it again from the tag package.json pins; a new pin changes these two
-// values after its artifact is reviewed, as Lite's own build does.
+// values (scripts/repin-playwright-lite.mjs), and its artifact is reviewed
+// before that is committed, as Lite's own build does.
 const expectedBytes = 331512;
 const expectedSha256 =
   "8517fd96ce7384ba9068116c21ebe3e2d0b61d123483df938b15aa4382ad92df";

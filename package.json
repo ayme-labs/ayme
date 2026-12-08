@@ -17,6 +17,7 @@
     "name:check": "node --test scripts/check-name.test.mjs && node scripts/check-name.mjs",
     "docs:check": "node --test scripts/check-docs.test.mjs scripts/adr-index.test.mjs && node scripts/check-docs.mjs && node scripts/adr-index.mjs --check",
     "adr:index": "node scripts/adr-index.mjs",
+    "playwright-lite:repin": "node scripts/repin-playwright-lite.mjs",
     "skills:sync": "node scripts/sync-skill-references.mjs",
     "format:check": "prettier --check .",
     "lint": "turbo run lint",

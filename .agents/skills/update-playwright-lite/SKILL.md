@@ -38,28 +38,28 @@ can disappear, while the fork's ruleset keeps `ayme-*` tags immutable
    [tag](https://github.com/ayme-labs/playwright-lite/tags): the fork's `main`
    mirrors upstream and does not hold it. Done when the new `ayme-<date>` tag
    exists and you have its commit SHA.
-2. **Replace the old SHA and reinstall.**
+2. **Move the pin.**
 
    ```sh
-   git grep -l <old-sha> -- ':!pnpm-lock.yaml' | xargs perl -pi -e 's/<old-sha>/<new-sha>/g'
-   pnpm install
-   pnpm exec prettier --write pnpm-lock.yaml
+   pnpm -w run playwright-lite:repin <new-sha>
    ```
 
-   The first command rewrites the four `package.json` files, `allowBuilds` in
-   [pnpm-workspace.yaml](../../../pnpm-workspace.yaml), the ledger link in
+   [The script](../../../scripts/repin-playwright-lite.mjs) puts the new SHA in
+   every file that names the old one: the four `package.json` files,
+   `allowBuilds` in [pnpm-workspace.yaml](../../../pnpm-workspace.yaml), the
+   ledger link in
    [Playwright in the browser](../../../docs/guide/reference/playwright-in-the-browser.md)
    and [THIRD_PARTY_NOTICES.txt](../../../packages/ayme/THIRD_PARTY_NOTICES.txt).
-   pnpm writes the lockfile unformatted, so Prettier runs after it. Done when
-   `git grep <old-sha>` finds nothing and the lockfile diff is a few lines.
-
-3. **Copy the new InjectedScript.** Run
-   `pnpm --filter @ayme-dev/ayme sync:injected`. It copies the new tag's
-   generated InjectedScript into `packages/ayme/build/generated/`, where the
-   in-page module's build reads it, and prints its size and SHA-256. Review the
-   artifact's diff, then set `expectedBytes` and `expectedSha256` in
+   It reinstalls, copies the new tag's generated InjectedScript into
+   `packages/ayme/build/generated/`, where the in-page module's build reads
+   it, and sets `expectedBytes` and `expectedSha256` in
    [pinnedAriaSnapshot.ts](../../../packages/ayme/build/pinnedAriaSnapshot.ts)
-   to the printed values. Done when both values match the printed ones.
+   to that artifact's. Done when `git grep <old-sha>` finds nothing and the
+   lockfile diff is a few lines.
+
+3. **Review the new artifact** with
+   `git diff packages/ayme/build/generated`: the build accepts the artifact by
+   the two values the script wrote, so this read is the review they stand for.
 4. **Read the upstream changelog** between the old tag and the new one for
    behaviour changes that affect Page Objects, then open the pull request. CI
    checks the affected packages.
