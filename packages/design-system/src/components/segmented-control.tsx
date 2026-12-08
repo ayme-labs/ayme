@@ -65,9 +65,18 @@ function SegmentedControl<T extends string>({
     index: number
   ) {
     const step = steps[event.key];
-    if (!step) return;
+    // A modified arrow belongs to the browser or the page, Alt+Right for one.
+    if (
+      !step ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey
+    )
+      return;
     event.preventDefault();
     const next = (index + step + options.length) % options.length;
+    if (next === index) return;
     // The radios are the group's children, in the order of `options`.
     (event.currentTarget.parentElement!.children[next] as HTMLElement).focus();
     onValueChange(options[next].value);

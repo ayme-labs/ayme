@@ -72,11 +72,17 @@ function renderSwitch(
     focused: () => scope.activeElement,
     form: () => scope.querySelector("form"),
     /** Presses a key on the focused option, the way a browser delivers it. */
-    press(key: string) {
+    press(key: string, modifiers: KeyboardEventInit = {}) {
       const target = scope.activeElement!;
       act(() => {
         target.dispatchEvent(
-          new KeyboardEvent("keydown", { key, bubbles: true, composed: true })
+          new KeyboardEvent("keydown", {
+            key,
+            bubbles: true,
+            composed: true,
+            cancelable: true,
+            ...modifiers,
+          })
         );
       });
       act(() => {
@@ -134,6 +140,16 @@ describe("SegmentedControl", () => {
     const { tabbable, option } = renderSwitch("");
 
     expect(tabbable()).toEqual([option("Page")]);
+  });
+
+  it("leaves a modified arrow key to the browser", () => {
+    const { onValueChange, option, focused, press } = renderSwitch("model");
+    act(() => option("Model").focus());
+
+    press("ArrowRight", { altKey: true });
+
+    expect(onValueChange).not.toHaveBeenCalled();
+    expect(focused()).toBe(option("Model"));
   });
 
   it("moves the selection with the arrow keys, wrapping at the ends", () => {
