@@ -17,6 +17,7 @@
     "name:check": "node --test scripts/check-name.test.mjs && node scripts/check-name.mjs",
     "docs:check": "node --test scripts/check-docs.test.mjs scripts/adr-index.test.mjs && node scripts/check-docs.mjs && node scripts/adr-index.mjs --check",
     "adr:index": "node scripts/adr-index.mjs",
+    "lifecycle:stamp": "node scripts/lifecycle-stamp.mjs",
     "playwright-lite:repin": "node scripts/repin-playwright-lite.mjs",
     "skills:sync": "node scripts/sync-skill-references.mjs",
     "format:check": "prettier --check .",
@@ -25,7 +26,7 @@
     "test:e2e": "turbo run test:e2e",
     "typecheck": "turbo run typecheck",
     "analyze:changed": "node scripts/analyze-changed.mjs",
-    "test:scripts": "node --test scripts/check-cycles.test.mjs scripts/analyze-changed.test.mjs scripts/crap-report.test.mjs scripts/mutation-survivors.test.mjs scripts/publish-packages.test.mjs scripts/release-config.test.mjs scripts/pre-commit-checks.test.mjs scripts/framework-contract.test.mjs scripts/commitlint.test.mjs scripts/ref-selector.test.mjs"
+    "test:scripts": "node --test scripts/check-cycles.test.mjs scripts/analyze-changed.test.mjs scripts/crap-report.test.mjs scripts/mutation-survivors.test.mjs scripts/publish-packages.test.mjs scripts/release-config.test.mjs scripts/pre-commit-checks.test.mjs scripts/framework-contract.test.mjs scripts/commitlint.test.mjs scripts/ref-selector.test.mjs scripts/lifecycle-stamp.test.mjs"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.0.2",

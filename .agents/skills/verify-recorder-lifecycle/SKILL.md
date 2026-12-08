@@ -33,8 +33,9 @@ Words used here:
   (L1 and L2, in `Progress`), the path ends in a loop the run can repeat
   forever without it happening; the report names the loop, and replaying the
   path includes the loop.
-- **The sync commit**: the engine commit at which the model was last confirmed
-  to describe the code, below.
+- **The stamp**: a hash of each covered file as it was when the model was last
+  confirmed to describe it, below. The sync commit is the last commit that
+  changed it.
 
 ## When a change touches the verified code
 
@@ -98,18 +99,22 @@ each function named in a comment beside the operator that models it (search
   `packages/recorder/src/server/infrastructure/toolbarBridge.ts`,
   `packages/recorder/src/server/infrastructure/windowChannelRouter.ts`.
 
-**Sync commit: `23a8ed7c`** (#1559's head, on #1561; move it to #1559's commit on `dev` once that merges). To see what changed in
-covered code since, from any folder of the repository (the procedure below
-runs in the model's):
+The stamp is [`synced.sha256`](../../../packages/recorder/lifecycle-model/synced.sha256),
+which is also the list of the covered files: add a file there when the model
+starts to cover it. While a covered file differs from its hash,
+`pnpm test:scripts` fails ([`lifecycle-stamp.test.mjs`](../../../scripts/lifecycle-stamp.test.mjs)),
+so no change to covered code merges before someone has read it against the
+model. To see what changed in covered code since the sync commit, from any
+folder of the repository (the procedure below runs in the model's):
 
 ```sh
-git log --oneline 23a8ed7c..HEAD -- ':(top)packages/recorder/src'
+git log --oneline "$(git log -1 --format=%H -- ':(top)packages/recorder/lifecycle-model/synced.sha256')"..HEAD -- ':(top)packages/recorder/src'
 ```
 
 A change touches the model when it adds, removes or reorders a step of the
 covered functions, changes what one of them waits for, or changes what a
 rule in `Recorder.tla` promises. A rename, a comment, or code the README lists
-as left out does not.
+as left out does not: then run `pnpm lifecycle:stamp` and you are done.
 
 ## Procedure
 
@@ -166,8 +171,8 @@ machine run one at a time.
 5. **Update what the change made stale**: the rule comments in
    `Recorder.tla`, `expected.txt`, the README's known limits, races,
    assumptions and what the model leaves out, the coverage above, and the
-   sync commit above. Move the sync commit only after the model describes
-   the code at the new commit. When this step changes a line of
+   stamp: run `pnpm lifecycle:stamp` only after the model describes the code
+   as it is. When this step changes a line of
    `expected.txt`, run that config again with `./run.sh <config>`.
    Put the model's update in a commit of its own, apart from any engine fix.
 
