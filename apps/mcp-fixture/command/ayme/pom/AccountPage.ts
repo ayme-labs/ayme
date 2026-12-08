@@ -4,8 +4,9 @@ import type { Locator, Page } from "@playwright/test";
 /**
  * The fixture's `account.html`, present there alone. Its actions stand for
  * Page Object code that misbehaves: one waits until the test lets it go, one
- * throws, one waits on a timer that throws, and one leaves errors nothing
- * catches, which fire once the test lets them and its Run has answered.
+ * clicks a button that is not there, one throws, one waits on a timer that
+ * throws, and one leaves errors nothing catches, which fire once the test
+ * lets them and its Run has answered.
  */
 @ayme({
   present: (self: AccountPage) =>
@@ -27,6 +28,13 @@ export class AccountPage {
     await this.page.waitForFunction(() => "released" in window, null, {
       timeout: 0,
     });
+  }
+
+  @ayme.action({
+    description: "Click a button the page does not have, naming no timeout.",
+  })
+  async clickMissing() {
+    await this.page.getByRole("button", { name: "Unlock" }).click();
   }
 
   @ayme.action({ description: "Fail, as an action that throws does." })
