@@ -1,9 +1,6 @@
 /*
- * The palette: 10 families, 50 to 950, in OKLCH. Plain variables, outside
- * Tailwind's theme, so no palette step is a utility and lint reports a class
- * such as `text-green-700`: use a semantic colour (tokens.css), which already
- * handles dark mode. Pages and ayme-private still read the steps with var(),
- * so they keep their `--color-*` names and are always declared.
+ * Pages and ayme-private read these steps with var(), which Tailwind does not
+ * see, so they keep their `--color-*` names and are always declared.
  */
 :root,
 :host {

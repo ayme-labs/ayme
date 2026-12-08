@@ -8,6 +8,8 @@
   --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.145 0 0);
+  /* A card set apart on the muted playground, lighter than its badges. */
+  --card-muted: oklch(0.981 0 0);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.145 0 0);
   --primary: oklch(0.205 0 0);
@@ -49,15 +51,6 @@
   --color-ring: var(--ring);
   /* The Page Object code's size, between text-xs and text-sm. */
   --text-code: 0.8125rem;
-}
-
-/* The App and code panes' strip: one pane per full width, no scrollbar. */
-@utility auto-cols-full {
-  grid-auto-columns: 100%;
-}
-
-@utility scrollbar-none {
-  scrollbar-width: none;
 }
 
 @layer base {

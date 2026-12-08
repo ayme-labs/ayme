@@ -6,7 +6,6 @@ import { cn } from "@ayme-dev/design-system/lib/utils";
 import type { RefTreeRow } from "../domain/refTree";
 
 // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
-/** A ref as the Inspector shows it. */
 export const refText = "text-syntax-ref";
 
 /**

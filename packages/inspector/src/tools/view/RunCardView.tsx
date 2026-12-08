@@ -10,10 +10,7 @@ import {
 
 import type { SchemaViolation } from "@ayme-dev/ayme/inspector";
 import { Button } from "@ayme-dev/design-system/components/button";
-import {
-  SegmentedControl,
-  SegmentedControlItem,
-} from "@ayme-dev/design-system/components/segmented-control";
+import { SegmentedControl } from "@ayme-dev/design-system/components/segmented-control";
 import { cn } from "@ayme-dev/design-system/lib/utils";
 
 import type { OnHover } from "../../navigation/domain";
@@ -187,10 +184,11 @@ export function RunCardView({
                 aria-label="Arguments editor"
                 value={json === undefined ? "Form" : "JSON"}
                 onValueChange={(mode) => showJson(mode === "JSON")}
-              >
-                <SegmentedControlItem value="Form">Form</SegmentedControlItem>
-                <SegmentedControlItem value="JSON">JSON</SegmentedControlItem>
-              </SegmentedControl>
+                options={[
+                  { value: "Form", label: "Form" },
+                  { value: "JSON", label: "JSON" },
+                ]}
+              />
             </div>
           )}
 

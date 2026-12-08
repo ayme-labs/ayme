@@ -124,13 +124,15 @@
   --sh-property: var(--chart-2);
   --sh-entity: var(--chart-3);
   --sh-jsxliterals: var(--chart-1);
-  --sh-string: var(--success);
+  /* Success is too light for 4.5:1 on a selected row. */
+  --sh-string: var(--color-green-700);
   --sh-keyword: var(--primary);
   --sh-comment: var(--muted-foreground);
   --sh-ref: var(--primary);
 }
 
 [data-ayme-inspector-root].dark {
+  --sh-string: var(--success);
   /* Primary is too dark to read on the dark panel. */
   --sh-ref: var(--color-purple-300);
 }

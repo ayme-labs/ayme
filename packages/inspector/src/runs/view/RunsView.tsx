@@ -21,10 +21,7 @@ import {
 } from "lucide-react";
 
 import { Button } from "@ayme-dev/design-system/components/button";
-import {
-  SegmentedControl,
-  SegmentedControlItem,
-} from "@ayme-dev/design-system/components/segmented-control";
+import { SegmentedControl } from "@ayme-dev/design-system/components/segmented-control";
 import { cn } from "@ayme-dev/design-system/lib/utils";
 
 import type { HighlightTarget, OnHover } from "../../navigation/domain";
@@ -91,7 +88,7 @@ export function RunsView({
           // Narrower than its controls, as Runs' narrowest column, the scope
           // and Clear wrap below the title.
           // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
-          "flex min-h-region-header flex-none flex-wrap items-center gap-2 py-1 pr-2.5 pl-3.5 text-xs font-semibold tracking-wider text-muted-foreground uppercase",
+          "flex min-h-region-header flex-none flex-wrap items-center gap-2 py-1 pr-2.5 pl-3.5 text-xs font-semibold text-muted-foreground",
           open && "border-b"
         )}
       >
@@ -100,7 +97,7 @@ export function RunsView({
           aria-expanded={open}
           className={cn(
             // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
-            "inline-flex cursor-pointer items-center gap-1.5 rounded-sm uppercase",
+            "inline-flex cursor-pointer items-center gap-1.5 rounded-sm tracking-wider uppercase",
             focusRing
           )}
           onClick={() => onOpenChange(!open)}
@@ -120,20 +117,18 @@ export function RunsView({
               aria-label="Runs scope"
               value={allRuns ? "all" : "selection"}
               onValueChange={(scope) => onAllRunsChange(scope === "all")}
-            >
-              <SegmentedControlItem value="selection">
-                {scopeLabel}
-              </SegmentedControlItem>
-              <SegmentedControlItem value="all">All</SegmentedControlItem>
-            </SegmentedControl>
+              options={[
+                { value: "selection", label: scopeLabel },
+                { value: "all", label: "All" },
+              ]}
+            />
             <Button
               variant="ghost"
               size="xs"
               disabled={!runs.length}
               onClick={onClear}
             >
-              {/* The header's muted colour reaches the Button; its capitals and tracking stop here. */}
-              <span className="tracking-normal normal-case">Clear</span>
+              Clear
             </Button>
           </>
         )}

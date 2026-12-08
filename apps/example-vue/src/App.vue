@@ -140,12 +140,12 @@ function followScroll() {
           </div>
           <div
             ref="panes"
-            class="grid snap-x snap-mandatory auto-cols-full grid-flow-col gap-6 scrollbar-none overflow-x-auto"
+            class="flex snap-x snap-mandatory gap-6 scrollbar-none overflow-x-auto"
             @scroll="followScroll"
           >
-            <ListDemo class="snap-start" />
+            <ListDemo class="w-full flex-none snap-start" />
             <!-- As tall as the app: the code scrolls inside it. -->
-            <div class="relative snap-start" data-site-chrome>
+            <div class="relative w-full flex-none snap-start" data-site-chrome>
               <PageObjectCode v-if="codeOpened" class="absolute inset-0" />
             </div>
           </div>
