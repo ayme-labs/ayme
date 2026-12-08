@@ -96,7 +96,7 @@ it("shows the active lens's tree and switches lenses", async () => {
   await navigator.showLens("Page");
 
   await expect
-    .poll(() => navigator.lens("Page").getAttribute("aria-pressed"))
+    .poll(() => navigator.lens("Page").getAttribute("aria-checked"))
     .toBe("true");
   await expect
     .poll(() => navigator.root.textContent())
@@ -126,7 +126,7 @@ it("selects a result and shows it in its lens", async () => {
 
   expect(onSelect).toHaveBeenCalledExactlyOnceWith(addItem);
   await expect
-    .poll(() => navigator.lens("Tools").getAttribute("aria-pressed"))
+    .poll(() => navigator.lens("Tools").getAttribute("aria-checked"))
     .toBe("true");
   await expect.poll(() => navigator.searchBox.inputValue()).toBe("");
   await expect

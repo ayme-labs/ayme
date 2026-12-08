@@ -51,8 +51,8 @@ export class Navigator extends PanelPart {
 
   lens(name: LensName): Locator {
     return this.root
-      .getByRole("group", { name: "Lens" })
-      .getByRole("button", { name, exact: true });
+      .getByRole("radiogroup", { name: "Lens" })
+      .getByRole("radio", { name, exact: true });
   }
 
   @ayme.action({ description: "Shows a lens: Page, Model or Tools." })

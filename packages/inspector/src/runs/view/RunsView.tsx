@@ -21,6 +21,10 @@ import {
 } from "lucide-react";
 
 import { Button } from "@ayme-dev/design-system/components/button";
+import {
+  SegmentedControl,
+  SegmentedControlItem,
+} from "@ayme-dev/design-system/components/segmented-control";
 import { cn } from "@ayme-dev/design-system/lib/utils";
 
 import type { HighlightTarget, OnHover } from "../../navigation/domain";
@@ -112,31 +116,16 @@ export function RunsView({
         <span className="flex-1" />
         {open && (
           <>
-            <div
-              role="group"
+            <SegmentedControl
               aria-label="Runs scope"
-              className="flex gap-0.5 rounded-md bg-muted p-0.5 tracking-normal normal-case"
+              value={allRuns ? "all" : "selection"}
+              onValueChange={(scope) => onAllRunsChange(scope === "all")}
             >
-              {[
-                { label: scopeLabel, all: false },
-                { label: "All", all: true },
-              ].map(({ label, all }) => (
-                <button
-                  key={label}
-                  type="button"
-                  aria-pressed={allRuns === all}
-                  className={cn(
-                    // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
-                    "h-5.5 rounded-sm px-2 text-xs font-medium text-muted-foreground hover:text-foreground aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:shadow-xs dark:aria-pressed:bg-neutral-700",
-                    focusRing,
-                    pressable
-                  )}
-                  onClick={() => onAllRunsChange(all)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+              <SegmentedControlItem value="selection">
+                {scopeLabel}
+              </SegmentedControlItem>
+              <SegmentedControlItem value="all">All</SegmentedControlItem>
+            </SegmentedControl>
             <Button
               variant="ghost"
               size="sm"

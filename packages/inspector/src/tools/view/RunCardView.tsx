@@ -10,6 +10,10 @@ import {
 
 import type { SchemaViolation } from "@ayme-dev/ayme/inspector";
 import { Button } from "@ayme-dev/design-system/components/button";
+import {
+  SegmentedControl,
+  SegmentedControlItem,
+} from "@ayme-dev/design-system/components/segmented-control";
 import { cn } from "@ayme-dev/design-system/lib/utils";
 
 import type { OnHover } from "../../navigation/domain";
@@ -180,28 +184,14 @@ export function RunCardView({
             <div className="flex items-center gap-1.5">
               <span className="text-xs font-semibold">Arguments</span>
               <span className="flex-1" />
-              <div
-                role="group"
+              <SegmentedControl
                 aria-label="Arguments editor"
-                className="flex gap-0.5 rounded-md bg-muted p-0.5"
+                value={json === undefined ? "Form" : "JSON"}
+                onValueChange={(mode) => showJson(mode === "JSON")}
               >
-                {(["Form", "JSON"] as const).map((mode) => (
-                  <button
-                    key={mode}
-                    type="button"
-                    aria-pressed={(json !== undefined) === (mode === "JSON")}
-                    className={cn(
-                      // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
-                      "h-5.5 rounded-sm px-2 text-xs font-medium text-muted-foreground hover:text-foreground aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:shadow-xs dark:aria-pressed:bg-neutral-700",
-                      focusRing,
-                      pressable
-                    )}
-                    onClick={() => showJson(mode === "JSON")}
-                  >
-                    {mode}
-                  </button>
-                ))}
-              </div>
+                <SegmentedControlItem value="Form">Form</SegmentedControlItem>
+                <SegmentedControlItem value="JSON">JSON</SegmentedControlItem>
+              </SegmentedControl>
             </div>
           )}
 
