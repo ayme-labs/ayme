@@ -214,6 +214,7 @@ function pageObject(
   const { manifest } = registration;
   const context: Context = {
     registration,
+    presentPaths: new Set(registration.presentPaths),
     liveToolNames,
     signature,
     describe,
@@ -232,13 +233,15 @@ function pageObject(
     name: manifest.className,
     kind: "page",
     className: manifest.className,
-    live: registration.presentPaths.includes(""),
+    live: context.presentPaths.has(""),
     ...objectParts(context, manifest, ""),
   };
 }
 
 type Context = {
   registration: InspectorPageObject;
+  /** The paths of the objects on the page, for lookups as the tree is built. */
+  presentPaths: ReadonlySet<string>;
   liveToolNames: ReadonlySet<string>;
   signature: Signature;
   /** An action's description, by its tool's name and its author's text. */
@@ -296,7 +299,7 @@ function objectParts(
     const childParts = (childPath: string) =>
       component &&
       (!ancestors.has(member.componentClassName) ||
-        context.registration.presentPaths.includes(childPath) ||
+        context.presentPaths.has(childPath) ||
         context.observations.has(`${childPath}.root`))
         ? objectParts(context, component, childPath, nested)
         : {
@@ -314,7 +317,7 @@ function objectParts(
           name: `[${index}]`,
           kind: "item" as const,
           className: member.componentClassName,
-          live: context.registration.presentPaths.includes(itemPath),
+          live: context.presentPaths.has(itemPath),
           ...childParts(itemPath),
         };
       });
@@ -352,7 +355,7 @@ function objectParts(
       continue;
     }
 
-    const live = context.registration.presentPaths.includes(memberPath);
+    const live = context.presentPaths.has(memberPath);
     const child: UnkeyedNode = {
       path: `${pageName}.${memberPath}`,
       name: member.memberName,

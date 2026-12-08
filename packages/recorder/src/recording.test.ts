@@ -115,6 +115,8 @@ describe("a recording", () => {
       { kind: "startTrace" },
       { kind: "reportInteractions", on: true },
       { kind: "holdInputs", on: true },
+      // The page is read once it is settled, as it arrived (#1529).
+      { kind: "waitForSettled", page: "page_1", input: "arrival_1" },
     ]);
   });
 
@@ -124,7 +126,7 @@ describe("a recording", () => {
 
     browser.holdClick();
     await browser.asks(waitForSettled);
-    expect(browser.asked.slice(3)).toEqual([
+    expect(browser.asked.slice(4)).toEqual([
       { kind: "takeSnapshot", snapshot: "snapshot_1", page: "page_1" },
       { kind: "passOn", input: "input_1" },
       { kind: "waitForSettled", page: "page_1", input: "input_1" },

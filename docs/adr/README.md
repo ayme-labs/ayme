@@ -32,6 +32,7 @@ A replaced or deprecated ADR lives in [retired/](retired/), its text unchanged.
 - [ADR-0062: An unavailable tool stays listed and can say why, and reach is tested as Playwright's click tests it](0062-a-tool-stays-listed-when-unavailable-and-says-why-and-reach-is-tested-as-the-click-tests-it.md)
 - [ADR-0063: Page Object Tools are published per class, and a Page Object Id picks the instance](0063-page-object-tools-are-published-per-class-and-a-page-object-id-picks-the-instance.md)
 - [ADR-0064: A Page Object Model is an ordinary class whose children and exposed actions are declared](0064-a-page-object-model-is-an-ordinary-class-whose-children-and-exposed-actions-are-declared.md)
+- [ADR-0067: `main` holds only what is released, and work is integrated on `dev`](0067-main-holds-only-what-is-released-and-work-is-integrated-on-dev.md)
 - [ADR-0069: A project's Page Objects run in Node, in a Session beside the developer's browser automation](0069-a-projects-page-objects-run-in-node-in-a-session-beside-the-developers-browser-automation.md)
 - [ADR-0070: An agent reads a Page Object Tool's result as a short answer, and a Run waits only for its action and the Settled Page](0070-an-agent-reads-a-page-object-tools-result-as-a-short-answer-and-a-run-waits-only-for-its-action-and-the-settled-page.md)
 - [ADR-0071: A Session turns focus emulation on for each Tab it works on, the one exception to joining without Playwright's defaults](0071-a-session-turns-focus-emulation-on-for-each-tab-it-works-on-the-one-exception-to-joining-without-playwrights-defaults.md)

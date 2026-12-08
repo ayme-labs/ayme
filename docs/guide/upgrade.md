@@ -25,8 +25,8 @@ In 0.4, one package, `@ayme-dev/cli`, provides one command, `ayme`. A coding age
 4. Install the skills again. The recorder's skill is now called `ayme-capture`, so delete the `ayme-recorder` skill from your project too:
 
    ```sh
-   npx skills add ayme-labs/ayme --skill ayme
-   npx skills add ayme-labs/ayme --skill ayme-capture
+   npx skills add "ayme-labs/ayme#main" --skill ayme
+   npx skills add "ayme-labs/ayme#main" --skill ayme-capture
    ```
 
 ### 2. Delete what no longer works

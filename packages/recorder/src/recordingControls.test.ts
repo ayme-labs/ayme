@@ -24,6 +24,11 @@ beforeEach(async () => {
 });
 afterEach(() => rm(projectDir, { recursive: true }));
 
+/** The wait for a page to settle as it arrived, before it is read: Record
+ * asks it of every page (#1529). */
+const isArrival = (request: ScriptedBrowser["asked"][number]) =>
+  request.kind === "waitForSettled" && request.input.startsWith("arrival_");
+
 const start = (options: { saveStorage?: boolean } = {}) =>
   startScriptedRecorder({ projectDir, url: "http://shop.test/", ...options });
 
@@ -91,7 +96,9 @@ describe("Stop", () => {
     // switched off last, when its reports are in.
     expect(
       browser.asked
-        .filter((request) => request.kind !== "takeSnapshot")
+        .filter(
+          (request) => request.kind !== "takeSnapshot" && !isArrival(request)
+        )
         .slice(3)
     ).toEqual([
       { kind: "holdInputs", on: false },
@@ -924,6 +931,8 @@ describe("the trace of a recording", () => {
       "startTrace",
       "reportInteractions",
       "holdInputs",
+      // The page is read once it is settled, as it arrived (#1529).
+      "waitForSettled",
     ]);
     recorder.end();
     await recorder.done;

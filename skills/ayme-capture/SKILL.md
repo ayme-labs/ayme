@@ -166,6 +166,17 @@ click, as on a link to open it in a new tab. A middle click on a checkbox or
 a radio is a `click` with `button: middle`, not a `check`: it checks nothing.
 Its `clickCount` is 2 for a double click.
 
+A `click` with `pressOnly: true` is a press of the left button that the page
+acted on with no click after it: the page picked an option, removed the
+pressed element or left on the press itself, so the browser fired no click.
+Replay it as a click on its target, which includes the press. It has no
+`targetSelector`: find its element by the role and name of its `targetRef`
+in the tree. It can name the nearest ancestor that tells the element apart,
+when two elements share its role and name, or be `null`; then read its
+`changeTree` and ask the user which element it was. When its `changeTree`
+shows something moved, such as an item at another place in a list, the user
+dragged it: ask the user rather than replay it as a click.
+
 ```text
 interaction:
   id: interaction_3
@@ -394,9 +405,10 @@ npx playwright trace snapshot 44 --phase after \
 The trace does not carry the package's refs. Find an element by what the
 package says of it:
 
-- An interaction's target: its `targetSelector`. A CSS selector, such as
-  `[data-test="username"]`, goes into `querySelector` as it is. A
-  Playwright selector does not. `internal:role=button[name="Add item"i]`,
+- An interaction's target: its `targetSelector`, or, for a `pressOnly`
+  click, which has none, its target's role and name in the tree. A CSS
+  selector, such as `[data-test="username"]`, goes into `querySelector` as
+  it is. A Playwright selector does not. `internal:role=button[name="Add item"i]`,
   `internal:text="Items:"i`, `internal:label=…` and `internal:testid=…` are
   what `getByRole`, `getByText`, `getByLabel` and `getByTestId` find; a
   trailing `i` means the text is matched ignoring case, as part of a longer

@@ -94,6 +94,9 @@ export function interactionDetails(
   };
   for (const key of INTERACTION_VALUES)
     if (key in report.values) details[key] = report.values[key];
+  // The recorder's own mark, not Playwright's: no click followed the press
+  // (#1529).
+  if (report.pressed) details["pressOnly"] = true;
   return details as InteractionDetails;
 }
 
