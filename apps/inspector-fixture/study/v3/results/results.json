@@ -1,0 +1,188 @@
+[
+  {
+    "stage": 1,
+    "form": "arm3",
+    "rep": 1,
+    "branch": "study/v3/stage-1/arm3-r1",
+    "head": "c6e51a32f",
+    "wallMin": 7.4,
+    "runMin": 3.8,
+    "workMin": 3.6,
+    "runs": 2,
+    "modelCost": 0,
+    "modelCalls": 0,
+    "agentCost": 1.77,
+    "totalCost": 1.77,
+    "tokens": {
+      "input": 104,
+      "output": 20920,
+      "cache_read": 8493033,
+      "cache_write": 178595
+    },
+    "messages": 52,
+    "lines": {
+      "pageObjects": 40,
+      "ownTests": 4,
+      "twins": 4,
+      "toolTable": 0
+    },
+    "linesTotal": 48,
+    "recordings": 0,
+    "healedFallbacks": 0
+  },
+  {
+    "stage": 1,
+    "form": "arm3",
+    "rep": 2,
+    "branch": "study/v3/stage-1/arm3-r2",
+    "head": "fca5de46f",
+    "wallMin": 8.7,
+    "runMin": 3.6,
+    "workMin": 5.1,
+    "runs": 2,
+    "modelCost": 0,
+    "modelCalls": 0,
+    "agentCost": 2.18,
+    "totalCost": 2.18,
+    "tokens": {
+      "input": 136,
+      "output": 28800,
+      "cache_read": 11190232,
+      "cache_write": 193096
+    },
+    "messages": 68,
+    "lines": {
+      "pageObjects": 37,
+      "ownTests": 4,
+      "twins": 4,
+      "toolTable": 0
+    },
+    "linesTotal": 45,
+    "recordings": 0,
+    "healedFallbacks": 0
+  },
+  {
+    "stage": 1,
+    "form": "arm3",
+    "rep": 3,
+    "branch": "study/v3/stage-1/arm3-r3",
+    "head": "9ad7a93da",
+    "wallMin": 7.0,
+    "runMin": 3.7,
+    "workMin": 3.3,
+    "runs": 2,
+    "modelCost": 0,
+    "modelCalls": 0,
+    "agentCost": 1.51,
+    "totalCost": 1.51,
+    "tokens": {
+      "input": 94,
+      "output": 20287,
+      "cache_read": 6714242,
+      "cache_write": 159373
+    },
+    "messages": 47,
+    "lines": {
+      "pageObjects": 42,
+      "ownTests": 4,
+      "twins": 4,
+      "toolTable": 0
+    },
+    "linesTotal": 50,
+    "recordings": 0,
+    "healedFallbacks": 0
+  },
+  {
+    "stage": 2,
+    "form": "arm3",
+    "rep": 1,
+    "branch": "study/v3/stage-2/arm3-r1",
+    "head": "827a517c6",
+    "wallMin": 12.9,
+    "runMin": 6.7,
+    "workMin": 6.1,
+    "runs": 3,
+    "modelCost": 0.83,
+    "modelCalls": 20,
+    "agentCost": 2.24,
+    "totalCost": 3.07,
+    "tokens": {
+      "input": 114,
+      "output": 39448,
+      "cache_read": 10062530,
+      "cache_write": 210718
+    },
+    "messages": 57,
+    "lines": {
+      "pageObjects": 97,
+      "ownTests": 57,
+      "twins": 50,
+      "toolTable": 26
+    },
+    "linesTotal": 230,
+    "recordings": 20,
+    "healedFallbacks": 0
+  },
+  {
+    "stage": 2,
+    "form": "arm3",
+    "rep": 2,
+    "branch": "study/v3/stage-2/arm3-r2",
+    "head": "97591604b",
+    "wallMin": 14.3,
+    "runMin": 6.9,
+    "workMin": 7.4,
+    "runs": 2,
+    "modelCost": 0.84,
+    "modelCalls": 20,
+    "agentCost": 2.33,
+    "totalCost": 3.17,
+    "tokens": {
+      "input": 108,
+      "output": 44776,
+      "cache_read": 9749670,
+      "cache_write": 225944
+    },
+    "messages": 54,
+    "lines": {
+      "pageObjects": 134,
+      "ownTests": 64,
+      "twins": 33,
+      "toolTable": 28
+    },
+    "linesTotal": 259,
+    "recordings": 20,
+    "healedFallbacks": 0
+  },
+  {
+    "stage": 2,
+    "form": "arm3",
+    "rep": 3,
+    "branch": "study/v3/stage-2/arm3-r3",
+    "head": "0d8123029",
+    "wallMin": 16.5,
+    "runMin": 8.9,
+    "workMin": 7.6,
+    "runs": 4,
+    "modelCost": 0.84,
+    "modelCalls": 20,
+    "agentCost": 2.38,
+    "totalCost": 3.22,
+    "tokens": {
+      "input": 118,
+      "output": 40745,
+      "cache_read": 10827979,
+      "cache_write": 221875
+    },
+    "messages": 59,
+    "lines": {
+      "pageObjects": 116,
+      "ownTests": 56,
+      "twins": 27,
+      "toolTable": 26
+    },
+    "linesTotal": 225,
+    "recordings": 20,
+    "healedFallbacks": 0
+  }
+]
