@@ -401,6 +401,12 @@ const refusals: [path: string, code: string, message: string][] = [
     "export const load = () => import(`../src/session/domain/lifecycle`);",
     quoted,
   ],
+  // A module known only at run time, which no selector can read.
+  [
+    "src/engine/misplaced.ts",
+    "export const load = (name: string) => import(name);",
+    quoted,
+  ],
   // Inside a slice, a front door of the slice's own.
   [
     "src/timeline/infrastructure/misplaced.ts",
