@@ -285,18 +285,13 @@ export class ModelLens extends Part {
 
 /** How the Tools lens labels its groups. */
 export type ToolGroupLabel =
-  | "Page object tools"
-  | "Custom tools"
-  | "Browser tools"
-  | "Peek tools"
-  | "Agent tools";
+  "Page Object Tools" | "Peek Tools" | "Custom Tools" | "Browser Tools";
 
 const toolGroupLabels: readonly ToolGroupLabel[] = [
-  "Page object tools",
-  "Custom tools",
-  "Browser tools",
-  "Peek tools",
-  "Agent tools",
+  "Page Object Tools",
+  "Peek Tools",
+  "Custom Tools",
+  "Browser Tools",
 ];
 
 /** The Tools lens's tree: the live tools, grouped. */
@@ -314,22 +309,13 @@ export class ToolsLens extends Part {
     await this.tool(name).click();
   }
 
-  /** A tool's row in its group's list. */
-  row(name: string): On {
-    return this.on((root) =>
-      root
-        .getByRole("listitem")
-        .filter({ has: this.tab.screen.getByRole("button", name) })
-    );
-  }
-
-  /** Whether a tool's row shows the destructive icon in place of the tool icon. */
-  async markedDestructive(name: string): Promise<boolean> {
-    const icon = this.tab.browser.locator("[data-destructive-icon]");
+  /**
+   * Whether a tool's row is described as "Destructive" to assistive
+   * technology: the row shows no mark, its tool's page does.
+   */
+  async describedAsDestructive(name: string): Promise<boolean> {
     return (
-      (await this.row(name)
-        .within((row) => row.filter({ has: icon }))
-        .count()) > 0
+      (await this.tool(name).getAttribute("aria-description")) === "Destructive"
     );
   }
 
@@ -980,7 +966,7 @@ export class ToolPage extends Part {
 /** The Model lens's detail: the page, a Page Object or a Page Object Model. */
 @ayme({
   present: (self: Part) =>
-    Part.shows(self, (view) => view.getByRole("region", "Members")),
+    Part.shows(self, (view) => view.getByRole("region", "Children")),
 })
 export class ModelDetailView extends Part {
   get title(): On {
@@ -1001,7 +987,7 @@ export class ModelDetailView extends Part {
   /** A member, by name: it highlights while hovered, and selects on click. */
   member(name: string): On {
     return this.on((root) =>
-      root.getByRole("region", "Members").getByLabel(name)
+      root.getByRole("region", "Children").getByLabel(name)
     );
   }
 
