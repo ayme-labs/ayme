@@ -66,7 +66,6 @@ const scripts = JSON.parse(
 
 /** Variables that change what a run replays or how; each run gets the arm's values and no others. */
 const PINNED = [
-  "AYME_E2E_REFRESH_AFTER_PO_CHANGE",
   "AYME_E2E_EXECUTOR",
   "AYME_E2E_CACHE",
   "AYME_E2E_DEBUG",
