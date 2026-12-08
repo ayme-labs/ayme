@@ -351,7 +351,7 @@ const rowClass =
   "relative flex items-baseline gap-1.5 overflow-hidden rounded-md px-1.5 py-1 text-left font-mono text-xs whitespace-nowrap";
 const nameClass =
   // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
-  "min-w-0 shrink-[1000] truncate text-green-700 dark:text-green-300";
+  "min-w-0 shrink-[1000] truncate text-syntax-string";
 
 // The indent leaves a gutter for the fold toggle.
 function rowIndent(depth: number) {

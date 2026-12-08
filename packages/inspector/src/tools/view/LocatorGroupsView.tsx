@@ -182,7 +182,7 @@ export function LocatorGroupsView({
                           <span className="flex min-w-0 items-center gap-1">
                             <code
                               aria-label={`Locator for ${ref}`}
-                              className="min-w-0 flex-1 truncate rounded-sm bg-background px-1.5 py-0.5 text-xs text-green-700 dark:text-green-300"
+                              className="min-w-0 flex-1 truncate rounded-sm bg-background px-1.5 py-0.5 text-xs text-syntax-string"
                               title={target.locator}
                             >
                               {target.locator}
