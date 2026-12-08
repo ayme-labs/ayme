@@ -14,10 +14,10 @@ index b0803c3..0c84056 100644
                  this.runtime.steps.replaying(active);
                  this.accounting.replaying(active);
 diff --git a/dist/agent/action-dispatcher.js b/dist/agent/action-dispatcher.js
-index 87b8f96..96a84e2 100644
+index 87b8f96..e90e971 100644
 --- a/dist/agent/action-dispatcher.js
 +++ b/dist/agent/action-dispatcher.js
-@@ -348,11 +348,34 @@ export class ActionDispatcher {
+@@ -348,11 +348,32 @@ export class ActionDispatcher {
                  this.accounting.reserveAction();
                  await this.before();
                  this.typedRun = [];
@@ -46,11 +46,9 @@ index 87b8f96..96a84e2 100644
 +                throw cause;
 +            }
              if (call.mutates) {
-+                if (call.replay !== undefined) {
-+                    // Patch (ayme): with the version of the Page Object source the call ran.
-+                    const source = globalThis[Symbol.for('e2e.patch.toolSourceVersion')]?.(call.name);
-+                    this.options.trace()?.recordGap(call.name, { ...call.replay, ...(source === undefined ? {} : { source }) });
-+                }
++                // Patch (ayme): with the input a replay runs the call again with.
++                if (call.replay !== undefined)
++                    this.options.trace()?.recordGap(call.name, call.replay);
                  this.armAfter('tool');
                  await this.notify('tool', (fields) => ({ ...fields, action: `${PROJECT_TOOL_EVENT_PREFIX}${call.name}`, summary: `ran ${call.name}` }));
              }
@@ -87,7 +85,7 @@ index d730bf3..3a34772 100644
              return { ...stop('gap'), ...(planned.derived === undefined ? {} : { derived: planned.derived }) };
          }
 diff --git a/dist/agent/step-cache.js b/dist/agent/step-cache.js
-index 17a8bf9..9f1f984 100644
+index 17a8bf9..7d862ea 100644
 --- a/dist/agent/step-cache.js
 +++ b/dist/agent/step-cache.js
 @@ -21,6 +21,7 @@ import { targetLabel } from '../cache/trace.js';
@@ -98,32 +96,13 @@ index 17a8bf9..9f1f984 100644
  import { isRuntimeHardStop } from './executor.js';
  import { replayTrace, verifyEndState, } from './replay.js';
  import { redactNodesAgain } from './observation.js';
-@@ -60,6 +61,33 @@ const END_WAIT_MARGIN_MS = 10_000;
+@@ -60,6 +61,14 @@ const END_WAIT_MARGIN_MS = 10_000;
   */
  const END_PATH_DELAYS_MS = [100, 300, 600, 1_000, 3_000];
  const END_PATH_TIMEOUT_MS = 15_000;
 +/** Patch (ayme): whether every action is a tool call recorded with its input, so a replay runs it again. */
 +function callsOnly(actions) {
 +    return actions.length > 0 && actions.every((action) => action.name === 'tool' && action.tool !== undefined && action.input !== undefined);
-+}
-+/**
-+ * Patch (ayme): the first recorded tool call whose Page Object source changed
-+ * since it was recorded, by the version each call recorded; undefined when
-+ * none did or none recorded one.
-+ */
-+function changedCall(actions) {
-+    const now = globalThis[Symbol.for('e2e.patch.toolSourceVersion')];
-+    return actions.find((action) => action.name === 'tool' && action.source !== undefined && now?.(action.tool) !== undefined && now(action.tool) !== action.source)?.tool;
-+}
-+/**
-+ * Patch (ayme): `AYME_E2E_REFRESH_AFTER_PO_CHANGE` passes a replayed step of tool
-+ * calls alone once every call ran, without its recorded end screen, when their
-+ * Page Object source changed since the recording, and records the step again
-+ * from that run. Off by default: e2e checks the end screen, and hands a step
-+ * whose end screen changed to the model.
-+ */
-+function refreshAfterPageObjectChange() {
-+    return process.env.AYME_E2E_REFRESH_AFTER_PO_CHANGE !== undefined;
 +}
 +/** Patch (ayme): a step that heals around a stale tool call says so on every run. */
 +function healedLog(text) {
@@ -132,12 +111,10 @@ index 17a8bf9..9f1f984 100644
  export class StepTraceSession {
      host;
      cache;
-@@ -95,6 +123,22 @@ export class StepTraceSession {
+@@ -95,6 +104,20 @@ export class StepTraceSession {
       * nothing and an unconfirmed one still evicts.
       */
      replayedWhole = false;
-+    /** Patch (ayme): a replayed call whose Page Object source changed since it was recorded, so the step is recorded afresh. */
-+    changedSource;
 +    /**
 +     * Patch (ayme): the recorded tool call that failed while this step
 +     * replayed, if one did. The tool is what went stale, not the recording:
@@ -155,7 +132,7 @@ index 17a8bf9..9f1f984 100644
      /** True once a cached entry's actions were run this step, fully or partly. */
      consumedReplay = false;
      /** True once the store returned an entry for this step, whether or not it replayed. */
-@@ -129,9 +173,16 @@ export class StepTraceSession {
+@@ -129,9 +152,16 @@ export class StepTraceSession {
      record(action) {
          this.recorder?.record(action);
      }
@@ -174,7 +151,7 @@ index 17a8bf9..9f1f984 100644
      }
      /** Records a fill whose value was this run's data as a replay-ending gap, with the rule that said so. */
      recordDerivedGap(reason) {
-@@ -254,15 +305,54 @@ export class StepTraceSession {
+@@ -254,15 +284,48 @@ export class StepTraceSession {
              return;
          if (this.handedOffMs !== undefined)
              this.executorCompletedMs = Date.now();
@@ -198,12 +175,6 @@ index 17a8bf9..9f1f984 100644
                  return;
              case 'passed':
 -                if (this.repairedAfterEndMismatch(recorder))
-+                // Patch (ayme): a call whose Page Object source changed ran again: the
-+                // step is recorded afresh, with the version its calls ran now.
-+                if (this.replayedWhole && this.changedSource !== undefined && await this.stage(recorder, verdictSummary, recordedBy) === 'staged') {
-+                    console.error(`[e2e-patch] "${this.options.instruction}": ${this.changedSource}'s Page Objects changed since it was recorded; recorded afresh`);
-+                    return;
-+                }
 +                // Patch (ayme): the executor healed a stale tool call: its actions are
 +                // stored beside the call, which stays the recording's first choice.
 +                if (this.toolCallFailed !== undefined && !this.replayedWhole && await this.stageHealed(recorder, verdictSummary, recordedBy)) {
@@ -231,7 +202,7 @@ index 17a8bf9..9f1f984 100644
                      await this.evict();
                  else if (this.replayedWhole) {
                      this.cache.staged.push({
-@@ -304,6 +394,8 @@ export class StepTraceSession {
+@@ -304,6 +367,8 @@ export class StepTraceSession {
          const entry = readTraceEntry(read.entry);
          if (entry === undefined)
              return { status: 'miss', reason: 'invalid-entry' };
@@ -240,7 +211,7 @@ index 17a8bf9..9f1f984 100644
          // The stored recording has a slot for each `unique()` value; this call's
          // values fill it. A slot this call cannot fill is an entry recorded for
          // another shape, which the key should have kept apart.
-@@ -366,22 +458,84 @@ export class StepTraceSession {
+@@ -366,22 +431,84 @@ export class StepTraceSession {
              actions: host.actions,
              signal: host.signal,
              remainingMs: () => host.remainingMs(),
@@ -303,17 +274,17 @@ index 17a8bf9..9f1f984 100644
 +                };
 +            }
 +        }
-+        // Patch (ayme): the Page Objects changed and every call ran: the end screen the
-+        // recording kept may be what changed, so it is not waited for. The step is
-+        // recorded again from this run, with the version its calls ran.
-+        const changed = outcome.completed && refreshAfterPageObjectChange() && callsOnly(ran) ? changedCall(ran) : undefined;
-+        this.changedSource ??= changed;
-+        // Patch (ayme): without the recorded end screen, but still with e2e's check
-+        // for an alert the recording did not see. The evidence check counts every
++        // Patch (ayme): a step whose every action that ran, its fallback's included,
++        // is a recorded tool call ran fixed code again, whose outcome the test's own
++        // assertions check: its end screen is not compared, and only e2e's check for
++        // an alert the recording did not see still runs. A step with any of e2e's own
++        // actions keeps e2e's end-screen check. The evidence check counts every
 +        // action this replay ran, the recording's before a fallback included.
-+        const end = changed !== undefined
-+            ? await this.endStateMatches({ ...ended, actions: ran, endAnchors: [], goneAnchors: [], endPath: undefined }, start, screens)
-+            : outcome.completed && start?.kind === 'semantic' ? await this.endStateMatches({ ...ended, actions: ran }, start, screens) : undefined;
++        const end = !outcome.completed || start?.kind !== 'semantic'
++            ? undefined
++            : callsOnly(ran)
++                ? await this.endStateMatches({ ...ended, actions: ran, endAnchors: [], goneAnchors: [], endPath: undefined }, start, screens)
++                : await this.endStateMatches({ ...ended, actions: ran }, start, screens);
          const stopReason = outcome.completed
              ? end?.matches === true
                  ? undefined
@@ -330,7 +301,7 @@ index 17a8bf9..9f1f984 100644
              // A prefix that performed nothing is a miss with a name, not a hand-off:
              // the executor starts from the top and owes the notice nothing.
              this.info = this.missed(stopReason, outcome.total, outcome.derived, detail);
-@@ -413,7 +567,16 @@ export class StepTraceSession {
+@@ -413,7 +540,16 @@ export class StepTraceSession {
          // ledger as it is now, an unchanged node is no change.
          const baseline = baselineScreen(screens, arrived.path);
          const baselineNodes = baseline === undefined ? undefined : redactNodesAgain(baseline.nodes, this.redaction);
@@ -348,7 +319,7 @@ index 17a8bf9..9f1f984 100644
              // A recording with no delta fails the evidence too, but nothing of it
              // showed before the replay acted: that is the generic detail.
              const recorded = (trace.endAnchors?.length ?? 0) > 0 || (trace.goneAnchors?.length ?? 0) > 0;
-@@ -518,6 +681,9 @@ export class StepTraceSession {
+@@ -518,6 +654,9 @@ export class StepTraceSession {
       * route: a trace without its check would replay on mechanics alone.
       */
      async stage(recorder, verdictSummary, recordedBy) {
@@ -358,7 +329,7 @@ index 17a8bf9..9f1f984 100644
          if (!this.host.traceEligible || this.startNodes === undefined || recorder.recordedCount === 0)
              return 'skipped';
          const observation = await probeScreen(this.host, 'held-still');
-@@ -529,7 +695,10 @@ export class StepTraceSession {
+@@ -529,7 +668,11 @@ export class StepTraceSession {
          const startNodes = redactNodesAgain(this.startNodes, this.redaction);
          const routeMoved = this.startPath !== undefined && endPath !== undefined && !sameRoute(this.startPath, endPath);
          const delta = describeDelta(startNodes, endNodes, routeMoved);
@@ -366,11 +337,26 @@ index 17a8bf9..9f1f984 100644
 +        // Patch (ayme): a step made only of repeatable tool calls is saved even
 +        // when the screen did not change: a call that runs again without failing
 +        // is its proof, where a tap has nothing else to show for itself.
-+        if (delta.appeared.length === 0 && delta.gone.length === 0 && !routeMoved && !callsOnly(recorder.actions))
++        const calls = callsOnly(recorder.actions);
++        if (delta.appeared.length === 0 && delta.gone.length === 0 && !routeMoved && !calls)
              return 'no-change';
          const trace = recorder.finalize({
              executor: this.options.executor,
-@@ -584,6 +753,31 @@ export class StepTraceSession {
+@@ -537,9 +680,10 @@ export class StepTraceSession {
+             ...(recordedBy === undefined ? {} : { recordedBy }),
+             summary: verdictSummary ?? 'step passed',
+             ...(this.startPath === undefined ? {} : { startPath: this.startPath }),
+-            ...(endPath === undefined ? {} : { endPath }),
+-            endAnchors: delta.appeared,
+-            goneAnchors: delta.gone,
++            // Patch (ayme): a step of repeatable tool calls alone keeps no end screen,
++            // which its replay never compares.
++            ...(endPath === undefined || calls ? {} : { endPath }),
++            ...(calls ? {} : { endAnchors: delta.appeared, goneAnchors: delta.gone }),
+             // How long the app took to show its end state after the last action,
+             // plus room for a slower day: the budget a replay waits for the anchors
+             // to return. Measured from the last action, not the step's start: the
+@@ -584,6 +728,31 @@ export class StepTraceSession {
          if (deleted)
              this.cache.staged.push({ kind: 'decided', outcome: 'evicted', keyHash: this.keyHash, stepIndex: this.options.stepIndex });
      }
@@ -417,10 +403,10 @@ index 3898311..4ab06e1 100644
  /**
   * Decides whether one entry replays for the current step. A trace that does
 diff --git a/dist/cache/recorder.js b/dist/cache/recorder.js
-index 0f01765..270b368 100644
+index 0f01765..7a48019 100644
 --- a/dist/cache/recorder.js
 +++ b/dist/cache/recorder.js
-@@ -53,8 +53,26 @@ export class TraceRecorder {
+@@ -53,8 +53,24 @@ export class TraceRecorder {
       * than skipping it: the grammar cannot reproduce the mutation, and a replay
       * that silently dropped a state change would prove nothing.
       */
@@ -443,13 +429,11 @@ index 0f01765..270b368 100644
 +                repeat = { tool: toolName, input };
 +            }
 +        }
-+        // Patch (ayme): the version of the Page Object source the call ran.
-+        const source = repeat.tool !== undefined && typeof replay?.source === 'string' && replay.source.length > 0 && replay.source.length <= 128 ? { source: replay.source } : {};
-+        this.push({ name: 'tool', summary: bound(`tool ${this.redact(toolName)}`, MAX_TRACE_SUMMARY_CHARS), ...repeat, ...source });
++        this.push({ name: 'tool', summary: bound(`tool ${this.redact(toolName)}`, MAX_TRACE_SUMMARY_CHARS), ...repeat });
          this.lastActionAt = Date.now();
      }
      /**
-@@ -83,11 +101,13 @@ export class TraceRecorder {
+@@ -83,11 +99,13 @@ export class TraceRecorder {
              return;
          // The piece at `index` is itself a gap — a one-time-code field records each
          // fill as its own gap — so the run is already gaps, not the code: leave them.
@@ -466,7 +450,7 @@ index 0f01765..270b368 100644
          if (!handedOff)
              this.recordDerivedGap(reason);
 diff --git a/dist/cache/trace-read.js b/dist/cache/trace-read.js
-index 6bda203..80413e3 100644
+index 6bda203..3090a93 100644
 --- a/dist/cache/trace-read.js
 +++ b/dist/cache/trace-read.js
 @@ -110,7 +110,23 @@ function readActionTrace(document) {
@@ -493,7 +477,7 @@ index 6bda203..80413e3 100644
          actions,
          executor: {
              name: executorName,
-@@ -309,7 +325,17 @@ function readRecordedAction(document) {
+@@ -309,7 +325,19 @@ function readRecordedAction(document) {
              const derived = raw['derived'];
              if (derived !== undefined && !isDerivedReason(derived))
                  return undefined;
@@ -505,10 +489,12 @@ index 6bda203..80413e3 100644
 +                return undefined;
 +            if (tool !== undefined && (typeof tool !== 'string' || tool === '' || typeof input !== 'string'))
 +                return undefined;
++            // Patch (ayme): an older recording's `source`, a digest of the Page Object
++            // source nothing reads any more, is accepted as it was and dropped.
 +            const source = raw['source'];
 +            if (source !== undefined && (tool === undefined || typeof source !== 'string' || source === '' || source.length > 128))
 +                return undefined;
-+            return { name: 'tool', summary, ...(derived === undefined ? {} : { derived }), ...(tool === undefined ? {} : { tool, input }), ...(source === undefined ? {} : { source }) };
++            return { name: 'tool', summary, ...(derived === undefined ? {} : { derived }), ...(tool === undefined ? {} : { tool, input }) };
          }
          default:
              return undefined;
