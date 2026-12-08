@@ -31,11 +31,10 @@ export type Gate = {
   set(on: boolean): boolean;
   /** A held input is on its way: the click of this count to this point of
    * the viewport, with the number the gate gave it, or the key with this
-   * code. Lets it through; the gate closes again by itself when it has
-   * arrived. Resolves when the input may be sent, as a click waits while
-   * the person holds a mouse button down: to false, letting nothing
-   * through, when the input was held in another document: that one is
-   * gone. */
+   * code. Lets a key through, and a click once `press` says it may be
+   * pressed; the gate closes again by itself when it has arrived. Resolves
+   * to false, letting nothing through, when the input was held in another
+   * document: that one is gone. */
   open(
     input:
       | {
@@ -48,6 +47,11 @@ export type Gate = {
       | { code: string },
     document: string
   ): Promise<boolean>;
+  /** The click the gate opened for is pressed now: resolves once the
+   * person holds no mouse button down, and lets the click through from
+   * then on. Resolves to false, letting nothing through, when the click
+   * was held in another document. */
+  press(document: string): Promise<boolean>;
   /** Closes the gate after an input that never arrived. */
   close(): void;
   /** Lets what follows through, unless the document held an input after
@@ -153,6 +157,8 @@ export function gateIn(held: string, rules: GateWith): void {
         detail: number;
         /** The number the gate gave it. */
         seq: number;
+        /** Its press is on its way (`press`). */
+        sent: boolean;
         seen: string[];
         arrives: string;
         /** Its event reached the page; what follows of it is stopped until
@@ -179,6 +185,28 @@ export function gateIn(held: string, rules: GateWith): void {
   /** Playwright's recorder picks an element: inputs are left to it. */
   // Picking started before this script ran, if the start did.
   let picking = rules.gateStartsOn(window.__aymeRecorderPickingStart);
+  /** Resolves once the person holds no mouse button down, or after a
+   * second. */
+  const untilReleased = async () => {
+    if (!pressed) return;
+    // One timer, not a deadline on the wall clock, which can go back.
+    let over = false;
+    const second = new Promise<void>((resolve) =>
+      setTimeout(resolve, 1_000)
+    ).then(() => {
+      over = true;
+    });
+    while (pressed && !over) {
+      await Promise.race([
+        new Promise<void>((resolve) => (released = resolve)),
+        second,
+      ]);
+      // The release's click and `dblclick` come in the task of its
+      // `pointerup`, after this resumes: they are the person's.
+      await new Promise((resolve) => setTimeout(resolve));
+    }
+    released = undefined;
+  };
   const arrived = () => {
     waiting = Math.max(0, waiting - 1);
     if (!on && waiting === 0) holding = false;
@@ -196,31 +224,33 @@ export function gateIn(held: string, rules: GateWith): void {
         passingKey = input.code;
         return true;
       }
-      // A click sent on while the person holds the button down would end
-      // their press: it waits for the release, a second at most.
-      // The button is checked once, on purpose. A press that comes after
-      // this check and is still down when the click is sent on is ended by
-      // the click's re-sent release, so a double click can reach the page
-      // as a single click: the second click and the `dblclick` never
-      // happen. Two fixes were rejected: holding each single click for the
-      // person's double-click interval, which would slow every click; and
-      // holding the person's press while a click waits, which would hold
-      // presses and drags, which the gate leaves alone now unless one
-      // matches the click it sends on (`replayed` in pageRules.ts).
-      if (pressed)
-        await new Promise<void>((resolve) => {
-          released = resolve;
-          setTimeout(resolve, 1_000);
-        });
-      released = undefined;
       passingOn = {
         x: input.x,
         y: input.y,
         detail: input.detail,
         seq: input.seq,
+        sent: false,
         seen: [],
         arrives: rules.arrivingEvent(input.button),
       };
+      return true;
+    },
+    // A click sent on while the person holds the button down would end
+    // their press with its release: the second press of a double click
+    // would make no second click and no `dblclick` (#1535). So the adapter
+    // asks here right before it sends the click's press, and the click
+    // waits for the release, a second at most. Until then the click takes
+    // none of the person's events for its own (`replayed` in pageRules.ts).
+    // Holding the person's press instead was rejected: it would hold
+    // presses and drags, which the gate leaves alone. A press in the few
+    // milliseconds between this answer and the click's press reaching the
+    // page can still be ended by it: the page's check and the browser's
+    // input are two processes, and no call makes them one.
+    press: async (heldIn) => {
+      if (heldIn !== thisDocument || !passingOn) return false;
+      await untilReleased();
+      if (!passingOn) return false;
+      passingOn.sent = true;
       return true;
     },
     close: () => {
