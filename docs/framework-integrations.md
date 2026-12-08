@@ -14,7 +14,7 @@ API names follow [ADR-0017](adr/0017-keep-framework-integration-apis-closely-ali
 
 - `packages/<framework>`, published as `@ayme-dev/<framework>`, with the Turbo boundaries tag `adapter`. Copy the manifest fields, `LICENSE`, tsdown, ESLint and TypeScript setup of an existing integration.
 - `@ayme-dev/ayme` is a dependency; the framework is a peer dependency whose range runs from the tested floor to the current major.
-- An integration does not declare the `@playwright/test` peer. `@ayme-dev/ayme` and `@ayme-dev/webmcp` declare it as optional.
+- An integration does not declare the `@playwright/test` peer. `@ayme-dev/ayme` declares it as optional.
 - The owner takes the runtime options type as is, instead of re-declaring each option.
 - The integration uses the public runtime session. It imports `@ayme-dev/ayme/internal` only for what the public API does not export yet, such as the Page Object constructor type.
 - An absent entry, `src/absent.ts`, published as `@ayme-dev/<framework>/absent` through an exports map entry and a tsdown entry, with a browser test of its own (`src/absent.browser.test.ts`). It is what a Build without ayme resolves the package to: the index's names and types over the runtime's absent entry, so a component tree renders as with the real package. Its behaviour is the inert contract the runtime's absent entry defines, so the rows of the behaviour contract do not apply to it.
@@ -57,22 +57,11 @@ The lanes, their commands and where test-only code lives are in the [testing gui
 
 Each framework is certified in a server-rendered app and in an SPA: through a config switch where the meta-framework supports both, otherwise with a separate SPA example. Each runs against its dev server and a production build. An example is a private app under `apps/` with the Turbo tag `app`; its README says what it certifies and links the package README for setup.
 
-Its Page Object Models live in the app's own source, because the build plugin compiles them only from there. Its end-to-end tests run the shared [example certification](../apps/example-certification/README.md), which drives the counter contract written down there, calls tools through the recording WebMCP driver from `@ayme-dev/webmcp/testing`, and checks:
-
-- the server-rendered HTML and the initial publication status, across repeated requests;
-- the exact published tool schemas;
-- that an undecorated subclass of a Page Object Model is published;
-- ayme's own tool list;
-- that hydration warnings and console errors fail the test;
-- that a `click` that starts a full page load answers with the loading URL before the new page loads;
-- that `navigate` to another page answers with the loading URL before that page loads, and that page publishes ayme's own tools;
-- that `navigate_back` to the previous document and `reload` answer with the loading URL before the page loads;
-- that client navigation removes and restores a page's tools, where the app navigates;
-- that editing an imported type rebuilds the published tools on the dev server.
+Its Page Object Models live in the app's own source, because the build plugin compiles them only from there. Its end-to-end tests run the shared [example certification](../apps/example-certification/README.md), which drives the counter contract written down there and calls tools through the recording WebMCP driver from `@ayme-dev/webmcp/testing`. Its README lists [what it checks](../apps/example-certification/README.md#tests).
 
 ## Docs
 
-The package README owns installation, setup, the API, and the supported versions and limits. The root README lists the integration, and the install guide's [supported versions](guide/start/install.md#supported-versions) table lists its floor; the shipped skill's onboarding step names its root setup. The example README covers running the example.
+The package README is its npm entry point: the install command and a link to the framework's quickstart. The consumer docs in [guide/](guide/) own setup, the API, and the supported versions and limits. The root README lists the integration, and the install guide's [supported versions](guide/start/install.md#supported-versions) table lists its floor; the shipped skill's [runtime integration](../skills/ayme/references/runtime-integration.md) reference names its root setup. The example README covers running the example.
 
 ## Release
 
@@ -85,14 +74,12 @@ A new framework edits these files outside its own package and example:
 - the root [README](../README.md): the framework list;
 - the install guide's [supported versions](guide/start/install.md#supported-versions) table: the framework's row;
 - the [testing guide](testing.md)'s E2E lane, for the example's render modes and servers;
-- the skill's [onboarding step](../skills/ayme/references/onboarding.md);
+- the skill's [runtime integration](../skills/ayme/references/runtime-integration.md) reference: the root setup;
 - the [packed-consumer test](../packages/ayme/src/packedConsumer.test.ts): the tarball lists and the framework floors;
 - the CI compatibility matrix in [`ci.yml`](../.github/workflows/ci.yml): the package's floor lane and the example's end-to-end lane;
 - the [Prettier ignore list](../.prettierignore), for the example's build output;
 - `pnpm-lock.yaml`;
-- [releasing](releasing.md)'s list of the release set;
-- [ADR-0075](adr/0075-a-shared-ayme-package-ships-the-engine-and-the-page-object-compiler-and-one-package-ships-the-ayme-command.md)'s package list;
-- the [core README](../packages/ayme/README.md)'s list of `/internal` consumers, if the package imports it.
+- the release set, by [releasing](releasing.md#adding-a-package)'s steps.
 
 Only when the framework needs them:
 

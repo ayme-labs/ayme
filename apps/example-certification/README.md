@@ -1,6 +1,6 @@
 # Example certification
 
-The end-to-end certification that every framework's example app runs, written once. Each example's `playwright.config.ts` and spec are short calls into it, plus the example's framework-only tests. What the certification checks, and why every framework runs it, is on the [framework integrations page](../../docs/framework-integrations.md#example-app).
+The end-to-end certification that every framework's example app runs, written once. Each example's `playwright.config.ts` and spec are short calls into it, plus the example's framework-only tests. Why every framework runs it is on the [framework integrations page](../../docs/framework-integrations.md#example-app).
 
 ## Config
 

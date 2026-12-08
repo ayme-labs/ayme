@@ -1581,14 +1581,14 @@
             }
           },
           "Node host runtime": {
-            "how": "does not run here outside the unit tests; the playground and the examples run the browser runtime",
-            "node": "",
-            "nodeKey": "",
-            "runs": false,
-            "nodeKnown": false,
+            "how": "loaded in a Session's process, and driven by the unit tests and the Inspector fixture's `twoHosts` end-to-end test; the playground and the examples run the browser runtime",
+            "node": "a Node process on the contributor's machine",
+            "nodeKey": "a Node process on the contributor's machine",
+            "runs": true,
+            "nodeKnown": true,
             "optional": false,
             "evidence": {
-              "text": "verified: `packages/ayme/src/playwright.node.test.ts`",
+              "text": "verified: `packages/session/src/playwright/infrastructure/live/tabHost.ts`, `apps/inspector-fixture/tests/twoHosts.spec.ts`, `packages/ayme/src/playwright.node.test.ts`",
               "inferred": false,
               "mixed": false
             }
@@ -1720,14 +1720,14 @@
             }
           },
           "Node host runtime": {
-            "how": "the unit lane drives real Playwright Chromium against the built package: the in-page module's contract suite and the Playwright entry's tests",
+            "how": "the unit lane drives real Playwright Chromium against the built package: the in-page module's contract suite and the Playwright entry's tests; the end-to-end lane loads it in the MCP fixture's Sessions and attaches it in the Inspector fixture's `twoHosts` test",
             "node": "a Playwright container on a GitHub Actions runner",
             "nodeKey": "a Playwright container on a GitHub Actions runner",
             "runs": true,
             "nodeKnown": true,
             "optional": false,
             "evidence": {
-              "text": "verified: `packages/ayme/src/playwright.node.test.ts`, `packages/ayme/src/in-page/host/inPage.node.test.ts`",
+              "text": "verified: `packages/ayme/src/playwright.node.test.ts`, `packages/ayme/src/in-page/host/inPage.node.test.ts`, `apps/inspector-fixture/tests/twoHosts.spec.ts`",
               "inferred": false,
               "mixed": false
             }
