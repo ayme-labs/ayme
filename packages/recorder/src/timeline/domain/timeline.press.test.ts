@@ -296,6 +296,24 @@ describe("a press no click followed", () => {
     expect(step?.interaction["pressedElement"]).toBe('option "Paris"');
   });
 
+  it("is named by its role and its own text when the pressed element is a paragraph the read before it no longer lists, as the window labels one", async () => {
+    const timeline = await pressed({
+      before: picked,
+      after: picked,
+      report: press([
+        { role: "paragraph", name: "", text: "The quick brown fox." },
+      ]),
+      readBeforeThePress: false,
+    });
+
+    const [step] = interactionsOf(timeline);
+    expect(step?.interaction.targetRef).toBeNull();
+    expect(step?.targetElement).toBe('paragraph "The quick brown fox."');
+    expect(step?.interaction["pressedElement"]).toBe(
+      'paragraph "The quick brown fox."'
+    );
+  });
+
   it("leaves what changed from the read before it to the read after it to a change of the page's own, as a sync that ended then", async () => {
     const timeline = await pressed({
       before: listOpen,
