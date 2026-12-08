@@ -7,7 +7,7 @@ import {
   movePointerTo,
 } from "./e2e/fixtures";
 
-// E2E: the Structure lens and its tool offers on the fixture page.
+// E2E: the Page lens's Page Structure view and its tool offers on the fixture page.
 
 const test = testIn();
 
@@ -16,7 +16,7 @@ test("hovering a structure node highlights it on the page, and selecting it keep
   inspector,
   listPage,
 }) => {
-  await inspector.navigator.showLens("Structure");
+  await inspector.navigator.page.showTree("Page Structure");
 
   await inspector.structure.nodeOf("ListPage.newItemInput").hover();
   await expect.poll(outline(listPage.newItemInput, browser)).toBe("dashed");
@@ -32,7 +32,7 @@ test("a text field's node offers fill, and a button's does not", async ({
   browser,
   inspector,
 }) => {
-  await inspector.navigator.showLens("Structure");
+  await inspector.navigator.page.showTree("Page Structure");
 
   await inspector.structure.nodeOf("ListPage.newItemInput").click();
   await expect(await inspector.detail.node.tool("fill").front()).toHaveCount(1);

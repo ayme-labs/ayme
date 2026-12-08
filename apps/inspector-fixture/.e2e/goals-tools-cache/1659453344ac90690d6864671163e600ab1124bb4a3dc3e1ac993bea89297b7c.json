@@ -1,0 +1,39 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-08T13:58:08.279Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tool",
+        "summary": "tool PageStructureView_selectNode",
+        "tool": "PageStructureView_selectNode",
+        "input": "{\"member\":\"ListPage.addItemButton\"}"
+      }
+    ],
+    "executor": {
+      "name": "claude-code",
+      "version": "1"
+    },
+    "recordedFor": {
+      "testId": "tests/goals/structure.goal.ts::a%20text%20field%27s%20node%20offers%20fill%2C%20and%20a%20button%27s%20does%20not",
+      "targetId": "chromium",
+      "instructionDigest": "c8ea7913c8d69830e1bbe8d2775a0caa566be97c293cbb86a9b759fe21798042",
+      "paramsDigest": "59d5a090c2a92b9347d496d9a68f85c51a2f164c5afd443cd684a29dc9b28157",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "summary": "Selected the node tagged .addItemButton (ListPage.addItemButton) in the Page Structure view. The e8 button \"Add item\" row is now selected, and the Selected region shows its structure node with 3 tools (click, hover, mark_element).",
+    "startPath": "/",
+    "endPath": "/",
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "4c2e8554f14286b9c2ab01127de1621e8acb3379fd8edc98c12634eefe359a90",
+      "platform": "web",
+      "engineName": "web",
+      "engineSpiVersion": 1,
+      "appIdentity": "435bad2af97595ae68915ffbe9b6349ee5f250bdbb3d4af6b2e40418e2433956",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}
