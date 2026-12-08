@@ -92,6 +92,20 @@ test("a semantic colour, or the current text colour, passes", () => {
   );
 });
 
+// Checked against each surface's real stylesheet, so it fails if the palette
+// is put back into the design system's theme.
+test("a palette class is an error", () => {
+  for (const pkg of ["inspector", "recorder-window"]) {
+    const reports = lint(
+      `export const A = () => <div className="text-green-700" />;\n`,
+      "no-raw-colors",
+      { pkg }
+    );
+    assert.equal(reports.length, 1, pkg);
+    assert.equal(reports[0].severity, 2, pkg);
+  }
+});
+
 test("a report names where the design system's tokens live", () => {
   const [report] = lint(
     `export const A = () => <div className="rounded-huge" />;\n`,
