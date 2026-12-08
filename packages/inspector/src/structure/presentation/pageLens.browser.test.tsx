@@ -217,7 +217,7 @@ function renderLens({
       renderRun,
     });
     return (
-      <div className="flex h-[600px]">
+      <div className="flex h-150">
         <Navigator
           lenses={[structure]}
           activeLens={activeLens}

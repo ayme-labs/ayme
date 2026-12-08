@@ -96,7 +96,7 @@ function renderTools({
       renderRun: runSlot,
     });
     return (
-      <div className="flex h-[600px]">
+      <div className="flex h-150">
         <NavigatorFrame
           lenses={[lens]}
           activeLens="tools"

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createPage } from "@ayme-dev/playwright-lite";
 
@@ -73,7 +73,14 @@ function renderRuns(props: Partial<RunsProps> = {}, width?: number) {
     const [focus, setFocus] = useState<RunFocus>();
     focusRun = (runId) => setFocus({ runId, at: Date.now() });
     return (
-      <div className="flex h-[600px] flex-col" style={{ width }}>
+      <div
+        className="flex h-150 w-(--width) flex-col"
+        style={
+          {
+            "--width": width === undefined ? "auto" : `${width}px`,
+          } as CSSProperties
+        }
+      >
         <RunsRegion collapsed={!open}>
           <Runs
             scopeLabel="This object"
