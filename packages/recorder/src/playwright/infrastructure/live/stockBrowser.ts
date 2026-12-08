@@ -304,6 +304,12 @@ const pressOf = <Press extends { readonly document: string }>(
     ? press
     : undefined;
 
+/** Whether the page's latest press is the one a page's message names. */
+const isPress = (
+  press: { readonly document: string; readonly press: number } | undefined,
+  named: { readonly document: string; readonly press: number }
+) => press?.document === named.document && press.press === named.press;
+
 /** What a page held, as the lifecycle is told of it; a click that reached
  * its page untouched (`untouched`) did so now. */
 function heldInput(
@@ -495,16 +501,8 @@ async function openPage(
       if (input.kind === "press")
         return void pressed.set(page, { ...input, frame, at: now() });
       if (input.kind === "strayUnreported") return strayUnreported(page, input);
-      const press = pressed.get(page);
-      if (input.kind === "pressOnly") {
-        // A click that went to an element above the one pressed reached the
-        // page (#1552): Playwright's report of it is of no input.
-        if (input.click) awaitStray(page, input, input.click.detail);
-        if (press?.document === input.document && press.press === input.press)
-          pressOnly(page, input.seq);
-        return;
-      }
-      const cameOf = pressOf(input, press);
+      if (input.kind === "pressOnly") return pressEnded(page, input);
+      const cameOf = pressOf(input, pressed.get(page));
       if (cameOf) pressed.delete(page);
       const id = `input_${++inputs}` as InputId;
       // A click that reached its page untouched is not passed on: its
@@ -605,6 +603,17 @@ async function openPage(
       stray: true,
     };
     awaited.set(page, sentOn(awaited.get(page) ?? [], click));
+  };
+  /** A press no click on the pressed element came of: told of while it is
+   * still the page's latest. A click that went to an element above the one
+   * pressed reached the page (#1552): Playwright's report of it is of no
+   * input. */
+  const pressEnded = (
+    page: Page,
+    ended: Extract<PressByPage, { kind: "pressOnly" }>
+  ) => {
+    if (ended.click) awaitStray(page, ended, ended.click.detail);
+    if (isPress(pressed.get(page), ended)) pressOnly(page, ended.seq);
   };
   /** A click released on another element than its press that never
    * reached Playwright's recorder: no report of it will come. */
