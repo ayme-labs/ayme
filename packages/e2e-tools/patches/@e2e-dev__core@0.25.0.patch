@@ -85,9 +85,18 @@ index d730bf3..3a34772 100644
              return { ...stop('gap'), ...(planned.derived === undefined ? {} : { derived: planned.derived }) };
          }
 diff --git a/dist/agent/step-cache.js b/dist/agent/step-cache.js
-index 17a8bf9..7d862ea 100644
+index 17a8bf9..d4f91ea 100644
 --- a/dist/agent/step-cache.js
 +++ b/dist/agent/step-cache.js
+@@ -11,7 +11,7 @@
+  * for the route precondition. The initial capture can also serve the executor
+  * when replay performed no action.
+  */
+-import { deltaEvidenced, deltaMismatch, describeDelta } from '../cache/anchors.js';
++import { deltaEvidenced, deltaMismatch, describeDelta, isAlert } from '../cache/anchors.js';
+ import { decideTraceReplay, opensWithNavigate } from '../cache/decide.js';
+ import { sameRoute } from '../cache/route.js';
+ import { keyContextChanges } from '../cache/identity.js';
 @@ -21,6 +21,7 @@ import { targetLabel } from '../cache/trace.js';
  import { readTraceEntry } from '../cache/trace-read.js';
  import { sleep } from '../internal/time.js';
@@ -276,15 +285,15 @@ index 17a8bf9..7d862ea 100644
 +        }
 +        // Patch (ayme): a step whose every action that ran, its fallback's included,
 +        // is a recorded tool call ran fixed code again, whose outcome the test's own
-+        // assertions check: its end screen is not compared, and only e2e's check for
-+        // an alert the recording did not see still runs. A step with any of e2e's own
++        // assertions check: its end screen and end route decide nothing, and only
++        // e2e's check for an alert the recording did not see still runs, against
++        // the screens this replay looked at on the way. A step with any of e2e's own
 +        // actions keeps e2e's end-screen check. The evidence check counts every
 +        // action this replay ran, the recording's before a fallback included.
-+        const end = !outcome.completed || start?.kind !== 'semantic'
-+            ? undefined
-+            : callsOnly(ran)
-+                ? await this.endStateMatches({ ...ended, actions: ran, endAnchors: [], goneAnchors: [], endPath: undefined }, start, screens)
-+                : await this.endStateMatches({ ...ended, actions: ran }, start, screens);
++        const alertsOnly = callsOnly(ran);
++        const end = outcome.completed && start?.kind === 'semantic'
++            ? await this.endStateMatches({ ...ended, actions: ran, ...(alertsOnly ? { endPath: undefined } : {}) }, start, screens, alertsOnly)
++            : undefined;
          const stopReason = outcome.completed
              ? end?.matches === true
                  ? undefined
@@ -301,25 +310,43 @@ index 17a8bf9..7d862ea 100644
              // A prefix that performed nothing is a miss with a name, not a hand-off:
              // the executor starts from the top and owes the notice nothing.
              this.info = this.missed(stopReason, outcome.total, outcome.derived, detail);
-@@ -413,7 +540,16 @@ export class StepTraceSession {
+@@ -403,7 +530,7 @@ export class StepTraceSession {
+      * an outcome that already showed, or the anchors that did not hold on the
+      * last look the wait took on the recorded end route.
+      */
+-    async endStateMatches(trace, start, screens) {
++    async endStateMatches(trace, start, screens, alertsOnly = false) {
+         if (!this.host.traceEligible)
+             return { matches: false };
+         const arrived = await this.endScreen(trace);
+@@ -413,7 +540,14 @@ export class StepTraceSession {
          // ledger as it is now, an unchanged node is no change.
          const baseline = baselineScreen(screens, arrived.path);
          const baselineNodes = baseline === undefined ? undefined : redactNodesAgain(baseline.nodes, this.redaction);
 -        if (!deltaEvidenced(trace, baselineNodes, inputTargets(trace))) {
-+        // Patch (ayme): a recording of repeatable tool calls alone with no change on
-+        // screen has no delta to evidence: the calls ran again without failing. The
-+        // rest of the check still runs, so a new alert on screen still fails it.
-+        const noDeltaCalls = callsOnly(trace.actions) && (trace.endAnchors?.length ?? 0) === 0 && (trace.goneAnchors?.length ?? 0) === 0;
 +        // Patch (ayme): a tool call's fills have no recorded target, so every control whose
 +        // value or state changed counts as a possible fill of one, as a recorded fill's does.
 +        const targets = trace.actions.some((action) => action.name === 'tool' && action.input !== undefined)
 +            ? [...inputTargets(trace), ...(trace.endAnchors ?? []), ...(trace.goneAnchors ?? [])]
 +            : inputTargets(trace);
-+        if (!noDeltaCalls && !deltaEvidenced(trace, baselineNodes, targets)) {
++        // Patch (ayme): a step of repeatable tool calls alone has no delta to evidence:
++        // the calls ran again without failing.
++        if (!alertsOnly && !deltaEvidenced(trace, baselineNodes, targets)) {
              // A recording with no delta fails the evidence too, but nothing of it
              // showed before the replay acted: that is the generic detail.
              const recorded = (trace.endAnchors?.length ?? 0) > 0 || (trace.goneAnchors?.length ?? 0) > 0;
-@@ -518,6 +654,9 @@ export class StepTraceSession {
+@@ -427,6 +561,10 @@ export class StepTraceSession {
+             if (trace.endPath !== undefined && screen.path !== undefined && !sameRoute(screen.path, trace.endPath))
+                 return false;
+             mismatch = deltaMismatch(trace, screen.nodes, beforeNodes);
++            // Patch (ayme): a step of tool calls alone fails only on an alert neither
++            // the screen before it nor the recording's appeared anchors had.
++            if (alertsOnly && mismatch !== undefined)
++                mismatch = mismatch.unrecordedAlerts.length === 0 ? undefined : { missing: [], present: [], unrecordedAlerts: mismatch.unrecordedAlerts };
+             return mismatch === undefined;
+         };
+         const matches = (await verifyEndState(this.host, holds, {
+@@ -518,6 +656,9 @@ export class StepTraceSession {
       * route: a trace without its check would replay on mechanics alone.
       */
      async stage(recorder, verdictSummary, recordedBy) {
@@ -329,7 +356,7 @@ index 17a8bf9..7d862ea 100644
          if (!this.host.traceEligible || this.startNodes === undefined || recorder.recordedCount === 0)
              return 'skipped';
          const observation = await probeScreen(this.host, 'held-still');
-@@ -529,7 +668,11 @@ export class StepTraceSession {
+@@ -529,7 +670,11 @@ export class StepTraceSession {
          const startNodes = redactNodesAgain(this.startNodes, this.redaction);
          const routeMoved = this.startPath !== undefined && endPath !== undefined && !sameRoute(this.startPath, endPath);
          const delta = describeDelta(startNodes, endNodes, routeMoved);
@@ -342,21 +369,21 @@ index 17a8bf9..7d862ea 100644
              return 'no-change';
          const trace = recorder.finalize({
              executor: this.options.executor,
-@@ -537,9 +680,10 @@ export class StepTraceSession {
-             ...(recordedBy === undefined ? {} : { recordedBy }),
+@@ -538,8 +683,11 @@ export class StepTraceSession {
              summary: verdictSummary ?? 'step passed',
              ...(this.startPath === undefined ? {} : { startPath: this.startPath }),
--            ...(endPath === undefined ? {} : { endPath }),
+             ...(endPath === undefined ? {} : { endPath }),
 -            endAnchors: delta.appeared,
 -            goneAnchors: delta.gone,
-+            // Patch (ayme): a step of repeatable tool calls alone keeps no end screen,
-+            // which its replay never compares.
-+            ...(endPath === undefined || calls ? {} : { endPath }),
-+            ...(calls ? {} : { endAnchors: delta.appeared, goneAnchors: delta.gone }),
++            // Patch (ayme): a step of repeatable tool calls alone keeps of its end
++            // screen only the alerts that appeared, which its replay's alert check
++            // allows; its end route is kept for the looks a replay takes between calls.
++            endAnchors: calls ? delta.appeared.filter(isAlert) : delta.appeared,
++            goneAnchors: calls ? [] : delta.gone,
              // How long the app took to show its end state after the last action,
              // plus room for a slower day: the budget a replay waits for the anchors
              // to return. Measured from the last action, not the step's start: the
-@@ -584,6 +728,31 @@ export class StepTraceSession {
+@@ -584,6 +732,31 @@ export class StepTraceSession {
          if (deleted)
              this.cache.staged.push({ kind: 'decided', outcome: 'evicted', keyHash: this.keyHash, stepIndex: this.options.stepIndex });
      }
@@ -388,6 +415,20 @@ index 17a8bf9..7d862ea 100644
      repairedAfterEndMismatch(recorder) {
          return this.actionsAtEndMismatch !== undefined && recorder.recordedCount > this.actionsAtEndMismatch;
      }
+diff --git a/dist/cache/anchors.js b/dist/cache/anchors.js
+index 3021ba7..f00042a 100644
+--- a/dist/cache/anchors.js
++++ b/dist/cache/anchors.js
+@@ -180,7 +180,8 @@ function countShape(anchor) {
+ function digitless(field, value) {
+     return value === undefined ? {} : { [field]: value.replace(/\d+/g, '#') };
+ }
+-function isAlert(anchor) {
++// Patch (ayme): exported, so a step of tool calls alone records its alerts only.
++export function isAlert(anchor) {
+     return anchor.role !== undefined && ALERT_ROLES.has(anchor.role);
+ }
+ const VOLATILE_SPANS = VOLATILE_TEXT.map((pattern) => new RegExp(pattern.source, `${pattern.flags}g`));
 diff --git a/dist/cache/decide.js b/dist/cache/decide.js
 index 3898311..4ab06e1 100644
 --- a/dist/cache/decide.js
