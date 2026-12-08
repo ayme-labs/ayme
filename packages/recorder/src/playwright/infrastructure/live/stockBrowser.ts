@@ -6,6 +6,14 @@ import {
   waitForSettled,
   type PageActivitySource,
 } from "@ayme-dev/core/structural-observation";
+import {
+  browser as getBrowser,
+  browserUnavailable,
+  placeInRange,
+  projectPlaywright,
+  projectPlaywrightCli,
+  type BrowserRequest as BrowserToGet,
+} from "@ayme-dev/browser";
 import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -88,18 +96,13 @@ import {
   isAttachAddress,
   notOnePageMessage,
 } from "../attachAddress";
-import {
-  loadProjectPlaywright,
-  placeInRange,
-  projectPlaywrightCli,
-  rangeText,
-  type Playwright,
-} from "../projectPlaywright";
+import { rangeText, recorderStartError } from "../startErrors";
 import { readInPart, reportLost, toldOfUnread } from "../unreadReports";
 import { heldByPageIn, inputNoteIn, type InputNote } from "../pageValues";
 import { storageStateIn } from "../storageFile";
 import { snapshotPositions } from "../traceTool";
 import {
+  heldClickOf,
   namedIn,
   reportedClick,
   reportTarget,
@@ -190,36 +193,29 @@ export const stockBrowser = (
             attachAddressRule(attach.cdpEndpoint)
           )
         );
-      const { playwright, version } = yield* loadProjectPlaywright(
-        options.projectDir
+      const found = yield* projectPlaywright(options.projectDir).pipe(
+        Effect.mapError(recorderStartError)
       );
+      const { version } = found;
       const launch = attach ? undefined : (options as Launch);
       const storageState = yield* loadedStorage(launch?.loadStorage);
       const signals = yield* Queue.unbounded<BrowserSignal>();
+      const request: BrowserToGet = attach
+        ? { join: { cdp: attach.cdpEndpoint } }
+        : { open: { headed: !launch!.headless, debugPort: launch!.debugPort } };
       const unavailable = (cause: unknown) =>
         new RecorderStartError(
           "browser-unavailable",
           cause instanceof NotOnePage
             ? cause.message
-            : `${attach ? `Playwright could not connect to the browser at ${attach.cdpEndpoint}.` : "Playwright could not open Chromium."} ${cause instanceof Error ? cause.message : String(cause)}`
+            : browserUnavailable(request, cause).message
         );
-      const browser = yield* Effect.acquireRelease(
-        Effect.tryPromise({
-          try: () =>
-            attach
-              ? playwright.chromium.connectOverCDP(attach.cdpEndpoint, {
-                  // The browser is someone else's: its settings stay as
-                  // they are.
-                  noDefaults: true,
-                })
-              : launchIn(playwright, options as Launch),
-          catch: unavailable,
-        }),
-        // A launched browser the person already closed has nothing left to
-        // close. An attached one is only let go: Playwright closes its
-        // connection, not the browser.
-        (browser) => Effect.promise(() => browser.close().catch(() => {}))
-      );
+      // Closing the layer's scope releases the browser: a launched one is
+      // closed, and an attached one is let go.
+      const { playwrightBrowser: browser } = yield* getBrowser(
+        found,
+        request
+      ).pipe(Effect.mapError(recorderStartError));
       const recorded = yield* Effect.tryPromise({
         try: () =>
           openPage(
@@ -279,20 +275,6 @@ export const stockBrowser = (
     })
   );
 
-const launchIn = (playwright: Playwright, options: Launch) =>
-  playwright.chromium.launch({
-    headless: options.headless,
-    args:
-      options.debugPort === undefined
-        ? []
-        : [`--remote-debugging-port=${options.debugPort}`],
-    // Terminal signals belong to the CLI, which ends the recorder.
-    // Left on, Playwright would exit the process on the first one.
-    handleSIGINT: false,
-    handleSIGTERM: false,
-    handleSIGHUP: false,
-  });
-
 /**
  * Opens the recorder window as a second window of a browser the recorder
  * launched: a page in a context of its own. The recorded context's page
@@ -314,7 +296,11 @@ const now = () => Math.floor(performance.now() * 1e3) / 1e3;
 
 /** What a page held, as the lifecycle is told of it; a click that reached
  * its page untouched (`untouched`) did so now. */
-function heldInput(input: HeldByPage, untouched: boolean): HeldInput {
+function heldInput(
+  input: HeldByPage,
+  untouched: boolean,
+  pressedAt: number | undefined
+): HeldInput {
   if (input.kind !== "click")
     return input.typing
       ? { kind: "typing" }
@@ -324,6 +310,7 @@ function heldInput(input: HeldByPage, untouched: boolean): HeldInput {
     count: Math.max(1, input.detail),
     ...(input.button ? { button: input.button } : {}),
     ...(untouched ? { reachedAt: now() } : {}),
+    ...(untouched && pressedAt !== undefined ? { pressedAt } : {}),
   };
 }
 
@@ -508,8 +495,9 @@ async function openPage(
         return;
       }
       // A click of the document the press was made in came of that press.
-      if (input.kind === "click" && press?.document === input.document)
-        pressed.delete(page);
+      const ofPress =
+        input.kind === "click" && press?.document === input.document;
+      if (ofPress) pressed.delete(page);
       const id = `input_${++inputs}` as InputId;
       // A click that reached its page untouched is not passed on: its
       // report can come from now on.
@@ -524,7 +512,8 @@ async function openPage(
         kind: "inputHeld",
         input: id,
         page: pageId,
-        held: heldInput(input, untouched),
+        // What is read before its press is read before it (#1537).
+        held: heldInput(input, untouched, ofPress ? press?.at : undefined),
       });
     }
   );
@@ -554,6 +543,7 @@ async function openPage(
         kind: "click",
         count: 1,
         reachedAt: press.at,
+        pressedAt: press.at,
         pressed: {
           elements: press.elements,
           modifiers: modifierMask(press.modifiers),
@@ -653,7 +643,7 @@ async function openPage(
   const reportFrom = (
     page: Page,
     action: PlaywrightAction,
-    of: HeldClick | null
+    of: AwaitedClick | null
   ): { report: InteractionReport; fromSelector: boolean } => {
     const report = withLocator(reportOf(action), page);
     const { target, fromSelector } = reportTarget(
@@ -661,8 +651,13 @@ async function openPage(
       chains.get(page) ?? [],
       of
     );
+    const heldClick = heldClickOf(action, of);
     return {
-      report: target === undefined ? report : { ...report, target },
+      report: {
+        ...report,
+        ...(target === undefined ? {} : { target }),
+        ...(heldClick ? { heldClick } : {}),
+      },
       fromSelector,
     };
   };
@@ -996,11 +991,15 @@ async function openPage(
     // read that a navigation overtook is not taken for the new document's.
     const url = open.url();
     const tree = await open.ariaSnapshot({ mode: "ai" });
+    // Before marking it, which can take long: a press heard after this came
+    // after the read (#1537).
+    const endedAt = now();
     // Before the snapshot is told: its input is passed on after that.
     await mark(open, request.snapshot);
     tell({
       kind: "snapshotTaken",
       snapshot: { id: request.snapshot, page: request.page, url, at, tree },
+      endedAt,
     });
   }
 

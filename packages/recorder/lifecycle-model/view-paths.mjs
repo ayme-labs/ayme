@@ -36,7 +36,7 @@ const CLICK = {
   mclick: { verb: "middle-click", name: "middle click" },
   lbox: { verb: "click a checkbox", name: "click" },
   mbox: { verb: "middle-click a checkbox", name: "middle click" },
-  stray: { verb: "press and let go on another element", name: "press" },
+  press: { verb: "press", name: "press" },
 };
 const clicked = (to, i) =>
   `you ${CLICK[to.kind[i]].verb} (${CLICK[to.kind[i]].name} ${i})`;
@@ -62,7 +62,18 @@ const thing = (v, i, n) => {
     page: "reached the page",
     picked: "taken by Playwright's picker",
     gone: "never delivered (its document is gone)",
+    pressing: "pressed, the button still down",
+    pressed: "pressed, no click came; the gate's message on its way",
+    untold:
+      "pressed, no click came; the gate told nothing (the adapter keeps it)",
+    lost: "pressed, no click came; the adapter kept a later press",
   }[v.at[i]];
+  const acted =
+    k === "press"
+      ? v.made[i].acts
+        ? ", the page acted on it"
+        : ", it moved only the focus"
+      : "";
   const report = {
     none: "no report",
     flying: "report on its way",
@@ -72,12 +83,14 @@ const thing = (v, i, n) => {
   const entries = [i, i + n]
     .filter((e) => v.ent[e] !== "none")
     .map((e) => {
-      const what = {
-        click: "held",
-        key: "held key",
-        rep: "known from its report",
-        assert: "assertion",
-      }[v.ent[e]];
+      const what = list(v.prs).includes(e)
+        ? "press"
+        : {
+            click: "held",
+            key: "held key",
+            rep: "known from its report",
+            assert: "assertion",
+          }[v.ent[e]];
       if (list(v.tl).includes(e))
         return `${what} entry written (before ${v.bsnap[e]}, after ${upTo(e) || "none"}${focus(e)})`;
       if (inList(v, e))
@@ -95,7 +108,7 @@ const thing = (v, i, n) => {
     : v.shown?.[i]
       ? `; in the window: text of ${v.txt[i]} key${v.txt[i] > 1 ? "s" : ""}, ${upTo(i) === 0 ? "no changes yet" : `changes up to read ${upTo(i)}${focus(i)}`}`
       : "";
-  return `${name}: ${where}${more}; ${report}${entries.length ? "; " + entries.join(", ") : ""}${window}`;
+  return `${name}: ${where}${acted}${more}; ${report}${entries.length ? "; " + entries.join(", ") : ""}${window}`;
 };
 
 export const state = (v) => {
@@ -182,10 +195,20 @@ export const step = (action, from, to) => {
     }
     case "ClickUntouched":
       return `${clicked(to, changed(from, to, "at"))}, on an element the page put under the pointer on the press: the gate lets it reach the page untouched, and tells the recorder`;
-    case "StrayClick": {
+    case "PressActs": {
       const i = changed(from, to, "at");
-      return `${clicked(to, i)}: the browser gives the click to an element around both, ${to.hits[i] ? "and it reaches the page untouched" : "and the gate swallows it"}; the gate tells the recorder of the press`;
+      return `you press (press ${i}): the page ${to.made[i].acts ? "acts on it" : "only moves the focus"}${to.navFlying && !from.navFlying ? " and starts a navigation" : ""}; the gate tells the adapter`;
     }
+    case "PressReleased": {
+      const i = changed(from, to, "at");
+      return `you release press ${i} with no click after it: ${{ page: "the recorder is told", pressed: "the gate's message is on its way", untold: "the gate no longer holds clicks, and tells nothing" }[to.at[i]]}`;
+    }
+    case "PressHeard":
+      return `the gate's message that no click came of press ${changed(from, to, "at")} reaches the recorder`;
+    case "ArrivalSettles":
+      return to.pgArriving === "read" && from.pgArriving !== "read"
+        ? "the page has settled as it arrived: the recorder reads it"
+        : "the page has settled as it arrived (no read is asked)";
     case "TypeHeld":
       return `you type (typing ${changed(from, to, "at")}): the gate holds the key back`;
     case "TypeReaches":
@@ -241,7 +264,9 @@ export const step = (action, from, to) => {
     case "TimeLimitPasses":
       return "five seconds pass: the wrap-up gives up waiting";
     case "NavCommits":
-      return "the new page loads";
+      return from.sbPress && !to.sbPress
+        ? `the new page loads; the press the adapter kept (press ${from.sbPress}) is told first`
+        : "the new page loads";
     case "PageCloses":
       return "you close the page";
     case "TerminalStop":

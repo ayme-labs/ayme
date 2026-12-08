@@ -35,6 +35,10 @@ export type PageSnapshot = {
   readonly tree: string;
 };
 
+export type ClickDocumentId = string & {
+  readonly __clickDocumentId: unique symbol;
+};
+
 /** An element as a page named it when it was pressed: the role its markup
  * gives or implies, and its accessible name, empty when it has none. */
 export type PressedElement = {
@@ -79,6 +83,12 @@ export type InteractionReport = {
    * writes them, as `getByText('Saved')`: for whoever shows a step whose
    * element is not known. */
   readonly locator?: string;
+  /** The original click's identity and count, so a split gesture keeps one entry. */
+  readonly heldClick?: {
+    readonly document: ClickDocumentId;
+    readonly seq: number;
+    readonly count: number;
+  };
   /** Everything else Playwright said: the button, the modifiers and so on. */
   readonly values: Readonly<Record<string, unknown>>;
 };
@@ -96,6 +106,8 @@ export type ElementLookup =
 export type RecordedInteraction = {
   readonly page: PageId;
   readonly report: InteractionReport;
+  /** Earlier clicks whose reports Playwright folded into this one, so a late report can join an already written prefix. */
+  readonly coveredClicks?: number;
   /** The snapshot just before the input reached the page. */
   readonly before: SnapshotId;
   /** The snapshot of the Settled Page after it; null when the page was gone
@@ -110,13 +122,11 @@ export type RecordedInteraction = {
    */
   readonly beforeFromReport?: boolean;
   /**
-   * Its `before` is no read taken after its press, so the timeline gives it
-   * no focus change against the read before (`pressedAfter`): that change
-   * is the step before's. It is the page's latest snapshot when a click
-   * reached its page untouched while nothing of its page was under way, or
-   * when a held input's own read could not be had in time; that snapshot
-   * can be a read the timeline was told was lost. A held click's `before`
-   * is otherwise read after its press.
+   * Its `before` was read before its press, so the timeline gives it no
+   * focus change against the read before (`pressedAfter`): that change is
+   * the step before's. That read can be one the timeline was told was
+   * lost. Without it, its `before` may be a read taken after its press, as
+   * a held click's is, and may show what the press did.
    */
   readonly startsBeforeItsPress?: true;
   /**

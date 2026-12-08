@@ -19,6 +19,7 @@ import {
   type Page,
 } from "playwright-core";
 import { afterEach, expect, it } from "vitest";
+import { projectPlaywright, projectPlaywrightCli } from "@ayme-dev/browser";
 
 import { RecordedBrowser } from "../../../session/application";
 import type {
@@ -32,10 +33,6 @@ import {
   Timeline,
   type ElementLookup,
 } from "../../../timeline/domain";
-import {
-  loadProjectPlaywright,
-  projectPlaywrightCli,
-} from "../projectPlaywright";
 import { startGate } from "../in-page/gate";
 import { installGate, startPickingIn } from "./pageFunctions";
 import { stockBrowser } from "./stockBrowser";
@@ -67,7 +64,7 @@ const projectDir =
  * browser an attaching recorder finds: each version needs only the browser
  * build it installs. The test's own connections use this package's
  * Playwright, which needs no browser to connect. */
-const underTest = await Effect.runPromise(loadProjectPlaywright(projectDir));
+const underTest = await Effect.runPromise(projectPlaywright(projectDir));
 const { chromium: projectChromium } = underTest.playwright;
 
 /** A recorded browser on stock Playwright, as the engine sees it. */
@@ -559,6 +556,7 @@ it("keeps no screenshot in the trace, while its DOM snapshots and network log ar
 
 it.runIf(!attaching)(
   "opens a blank page to start recording, and goes to the URL only once Record holds inputs back, so that the trace holds the first page load",
+  { meta: { compatProjects: ["launch"] } },
   async () => {
     const browser = await onStockPlaywright(BUTTONS, { startRecording: true });
     await browser.ask({ kind: "startTrace" });
@@ -638,6 +636,7 @@ it("tells of a trace that is kept, and of none that is thrown away, and starts a
 // of its own, which it tells of to no listener: no page is told opened.
 it.skipIf(attaching)(
   "loads the storage state file into the recorded context, and saves the context's to the file asked for, with the local storage of an origin no page is at, telling of no page",
+  { meta: { compatProjects: ["launch"] } },
   async () => {
     const folder = await mkdtemp(join(tmpdir(), "ayme-recorder-storage-"));
     ends.push(() => rm(folder, { recursive: true, force: true }));
@@ -717,6 +716,7 @@ it.skipIf(attaching)(
 
 it.skipIf(attaching)(
   "tells that the storage state could not be saved, naming its file, when the file cannot be written",
+  { meta: { compatProjects: ["launch"] } },
   async () => {
     const folder = await mkdtemp(join(tmpdir(), "ayme-recorder-storage-"));
     ends.push(() => rm(folder, { recursive: true, force: true }));
@@ -898,6 +898,7 @@ it("holds a middle click on a checkbox and on a radio, and sends it on without c
 
 it.runIf(attaching)(
   "lets go of a browser it attached to as it found it: open, its page where it was, and Playwright's recorder no longer acting on it",
+  { meta: { compatProjects: ["attach"] } },
   async () => {
     const browser = await onStockPlaywright(`${BUTTONS}
       <script>
@@ -934,6 +935,7 @@ it.runIf(attaching)(
 
 it.runIf(attaching)(
   "reports a click another automation client gives in the browser, held back and passed on like a person's",
+  { meta: { compatProjects: ["attach"] } },
   async () => {
     const browser = await onStockPlaywright(BUTTONS);
     await reporting(browser);
@@ -956,6 +958,7 @@ it.runIf(attaching)(
 
 it.runIf(attaching)(
   "names a click's target by a ref of the recorder's own connection, not of another client's",
+  { meta: { compatProjects: ["attach"] } },
   async () => {
     const browser = await onStockPlaywright(BUTTONS);
     // The other client reads the page, the page changes, and it reads it
@@ -992,6 +995,7 @@ it.runIf(attaching)(
 
 it.runIf(attaching)(
   "does not attach to a browser with more than one page open, and leaves its pages as they are",
+  { meta: { compatProjects: ["attach"] } },
   async () => {
     const debugPort = await freePort();
     const running = await projectChromium.launchPersistentContext("", {
@@ -1021,6 +1025,7 @@ it.runIf(attaching)(
 
 it.runIf(attaching)(
   "attaches to a browser whose one page sits beside an empty context, as a browser a Playwright test started has",
+  { meta: { compatProjects: ["attach"] } },
   async () => {
     const debugPort = await freePort();
     // A launched browser keeps a default context with no page; the test's
@@ -1048,6 +1053,7 @@ it.runIf(attaching)(
 
 it.runIf(attaching)(
   "does not attach to a browser with no page open, and says what it found",
+  { meta: { compatProjects: ["attach"] } },
   async () => {
     const debugPort = await freePort();
     const running = await projectChromium.launch({
@@ -1518,6 +1524,7 @@ it("leaves the click to Playwright's picking in a frame whose document loads whi
 
 it.runIf(!attaching)(
   "starts a document's gate leaving the click to picking whichever runs first, the gate's script or the start of picking",
+  { meta: { compatProjects: ["launch"] } },
   async () => {
     const running = await projectChromium.launch({ headless: true });
     ends.push(() => running.close());
@@ -2053,6 +2060,7 @@ it("keeps the highlight out of the page's structure and out of the trace's numbe
 
 it.runIf(attaching)(
   "leaves no highlight behind when it lets go of a browser it attached to",
+  { meta: { compatProjects: ["attach"] } },
   async () => {
     const browser = await onStockPlaywright(PLACES);
     const { ref } = await refOf(browser, "snapshot_1", "Main");
@@ -2143,7 +2151,7 @@ it(`names a click inside a link by the link ${holdsClickReports ? "from the page
 // second click. The second click is sent on while the first one's report may
 // still be held back. 1.62 reports the first click, and revises that report
 // with the second.
-it(`names a double click by the link ${holdsClickReports ? "from the page's note of its second click, which Playwright reports it by" : "in the report of its first click, which Playwright revises with the second"} (Playwright ${underTest.version})`, async () => {
+it(`reports click count 2 for a double click even when Playwright sends the second click as a revision (Playwright ${underTest.version})`, async () => {
   const browser = await onStockPlaywright(linkRemovedOn("event.detail === 2"));
   await reporting(browser);
   await browser.ask({ kind: "holdInputs", on: true });
@@ -2160,13 +2168,22 @@ it(`names a double click by the link ${holdsClickReports ? "from the page's note
   ) as Extract<BrowserSignal, { kind: "inputHeld" }>[];
   await browser.ask({ kind: "passOn", input: first!.input });
   await browser.toldOf("inputPassedOn", (told) => told.input === first!.input);
+  if (!holdsClickReports) {
+    const { report } = await browser.toldOf(
+      "interactionReported",
+      (told) => told.report.values["clickCount"] === 1
+    );
+    expect(namedLine(report)).toMatch(/link "Pull requests"/);
+  }
   await browser.ask({ kind: "passOn", input: second!.input });
 
   const { report } = await browser.toldOf(
     "interactionReported",
-    (told) => told.report.values["clickCount"] === (holdsClickReports ? 2 : 1)
+    (told) => told.report.values["clickCount"] === 2
   );
-  expect(namedLine(report)).toMatch(/link "Pull requests"/);
+  expect(report.heldClick).toMatchObject({ count: 2 });
+  if (holdsClickReports)
+    expect(namedLine(report)).toMatch(/link "Pull requests"/);
 });
 
 // Playwright reports a right-click and a middle click before the page's
@@ -2384,6 +2401,7 @@ it("lets a click the browser gave to an element above the one pressed, as when a
     kind: "click",
     count: 1,
     reachedAt: expect.any(Number),
+    pressedAt: expect.any(Number),
     pressed: pressedCity,
   });
   expect(await clicks()).toEqual([]);
@@ -2409,6 +2427,7 @@ it("lets a click the browser gave to an element above the one pressed, as when a
     kind: "click",
     count: 1,
     reachedAt: expect.any(Number),
+    pressedAt: expect.any(Number),
     pressed: pressedCity,
   });
   expect(await clicks()).toEqual(["other", "porto", "picker"]);
@@ -3083,6 +3102,7 @@ it("tells of a press the page acted on with no click after it, with what it pres
     kind: "click",
     count: 1,
     reachedAt: expect.any(Number),
+    pressedAt: expect.any(Number),
     pressed: {
       elements: [
         { role: "option", name: "Paris" },
@@ -3208,12 +3228,14 @@ it("tells of a press released on another element than it was made on as a press 
     kind: "click",
     count: 1,
     reachedAt: expect.any(Number),
+    pressedAt: expect.any(Number),
     pressed: { elements: FIRST_PARAGRAPH, modifiers: 0 },
   });
   expect(held()[2]!.held).toEqual({
     kind: "click",
     count: 1,
     reachedAt: expect.any(Number),
+    pressedAt: expect.any(Number),
     pressed: { elements: [{ role: "button", name: "Save" }], modifiers: 0 },
   });
   // The section's own listener heard its click.
@@ -3245,6 +3267,7 @@ it("swallows the click of a press released on another element while a click it h
   await expect.poll(() => held().length).toBe(2);
   expect(held()[1]!.held).toMatchObject({
     reachedAt: expect.any(Number),
+    pressedAt: expect.any(Number),
     pressed: { elements: FIRST_PARAGRAPH },
   });
   // Sent on later, it would reach the paragraph under the pointer, which

@@ -85,7 +85,7 @@ jobs:
     if: needs.scope.outputs.analyze == 'true'
     runs-on: ubuntu-latest
     container:
-      image: mcr.microsoft.com/playwright:v1.64.0-noble
+      image: mcr.microsoft.com/playwright:v1.65.0-noble
     timeout-minutes: 90
     env:
       PLAYWRIGHT_BROWSERS_PATH: /ms-playwright
@@ -119,7 +119,7 @@ jobs:
             ' "$file" 2>/dev/null || { echo "Dropping $file: Stryker cannot read it."; rm -f "$file"; }
           done
       # A pull request's checkout is its merge commit, whose first parent is
-      # the base it merges into. A dispatch compares with where it left main.
+      # the base it merges into. A dispatch compares with where it left dev.
       - id: analysis
         run: pnpm analyze:changed ${BASE:+--base "$BASE"} ${INCREMENTAL:+--incremental}
         continue-on-error: true
@@ -138,9 +138,11 @@ jobs:
         if: steps.analysis.outcome == 'success'
         run: "true"
       # A cache entry cannot be overwritten, so each run saves under its own
-      # key. A run that a newer push cancelled saves nothing, because Stryker
-      # may have been stopped while writing its results.
-      - if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+      # key. A run that timed out or that a newer push cancelled saves too, so
+      # a first run too long for one job finishes over two: the packages it
+      # finished keep their results, and the step after the restore drops a
+      # file Stryker was stopped while writing.
+      - if: ${{ always() && github.event_name == 'pull_request' }}
         uses: actions/cache/save@v6
         with:
           path: packages/*/reports/stryker-incremental.json

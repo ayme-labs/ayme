@@ -1,6 +1,6 @@
 {
   "name": "@ayme-dev/angular",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "description": "ng add, starting ayme in an Angular app and Page Objects in components.",
   "keywords": [
     "ai-agent",
@@ -88,7 +88,7 @@
     "@vitest/browser-playwright": "^5.1.0",
     "@vitest/coverage-v8": "^5.1.0",
     "eslint": "^10.9.1",
-    "playwright": "^1.64.0",
+    "playwright": "^1.65.0",
     "rxjs": "^7.8.2",
     "tsdown": "^0.22.14",
     "typescript": "^6.0.3",

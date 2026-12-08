@@ -65,7 +65,13 @@ export type BrowserSignal =
       /** What was held; a click of count one when it is not said. */
       readonly held?: HeldInput;
     }
-  | { readonly kind: "snapshotTaken"; readonly snapshot: PageSnapshot }
+  /** A read is in. `endedAt`: when it was taken, on the clock of snapshots,
+   * which says whether a press heard later came after it (#1537). */
+  | {
+      readonly kind: "snapshotTaken";
+      readonly snapshot: PageSnapshot;
+      readonly endedAt: number;
+    }
   /** A held input has reached its page. `at` is on the clock of snapshots. */
   | {
       readonly kind: "inputPassedOn";
@@ -152,13 +158,19 @@ export type HeldInput =
        * tells of it like a held click, so that it keeps its place among
        * the inputs and its report is its own. */
       readonly reachedAt?: number;
+      /** When the page heard the press it came of, on the clock of
+       * snapshots: a read that ended before it was taken before the press
+       * (#1537). Absent when the press was not heard, as the press of a
+       * held click needs not be. */
+      readonly pressedAt?: number;
       /** A press of the left button that no click on the pressed element
        * followed, as when the page took the pressed element away on the
        * press, or left (#1529), or the browser gave the click to an element
        * above it (#1552).
        * Playwright reports nothing of it: it is recorded from what the page
        * named of it, with these modifiers as Playwright's reports number
-       * them. It reached the page untouched (`reachedAt`). */
+       * them. It reached the page untouched when it was pressed
+       * (`reachedAt`, `pressedAt`). */
       readonly pressed?: {
         readonly elements: readonly PressedElement[];
         readonly modifiers: number;
@@ -469,8 +481,9 @@ type Input = {
   readonly targetRead?: SnapshotId;
   /** The snapshot it starts from was read before its press
    * (`startsBeforeItsPress` of `RecordedInteraction`): it is a click that
-   * reached its page untouched while nothing of its page was under way, or
-   * a held input whose own read could not be had in time. */
+   * reached its page untouched and starts from a read that ended before its
+   * press was heard, or a held input whose own read could not be had in
+   * time. */
   readonly startsBeforeItsPress?: true;
   /** An input known from its report whose page could not be read when it
    * was reported, and had no snapshot yet: its "after" is its "before" too,
@@ -513,6 +526,8 @@ type PageGate = {
   readonly latest: {
     readonly id: SnapshotId;
     readonly at: number;
+    /** When it was taken (`endedAt` of "snapshotTaken"). */
+    readonly endedAt: number;
     readonly asked: number;
     readonly lost?: boolean;
   } | null;
@@ -535,7 +550,10 @@ type PageGate = {
    * press no click followed starts from it, as the first input on a page
    * has no read before it otherwise (#1529). No other input does: each
    * takes a read of its own, as before. */
-  readonly arrival?: { readonly id: SnapshotId } | null;
+  readonly arrival?: {
+    readonly id: SnapshotId;
+    readonly endedAt: number;
+  } | null;
   /** How many such reads were asked of the page: names the next wait. */
   readonly arrivals?: number;
   /** Playwright reported an Interaction on the page since Record or
@@ -1531,6 +1549,12 @@ function change(draft: Draft, id: InputId, patch: Partial<Input>) {
 const reachedAt = (input: Input) =>
   input.held.kind === "click" ? (input.held.reachedAt ?? null) : null;
 
+/** When the press of a click that reached its page untouched was heard
+ * (`pressedAt` of `HeldInput`); null when it was not, and for any other
+ * input. */
+const pressedAt = (input: Input) =>
+  input.held.kind === "click" ? (input.held.pressedAt ?? null) : null;
+
 /** Whether an input has not reached its page yet: its page holds it back. */
 const heldBack = (input: Input) =>
   (input.stage === "waiting" || input.stage === "takingBefore") &&
@@ -1654,7 +1678,7 @@ function heard(state: Active, draft: Draft, happening: BrowserSignal): Active {
       inputHeld(draft, happening.page, happening.input, happening.held);
       return state;
     case "snapshotTaken":
-      return snapshotTaken(state, draft, happening.snapshot);
+      return snapshotTaken(state, draft, happening.snapshot, happening.endedAt);
     case "inputPassedOn":
       inputPassedOn(
         draft,
@@ -1778,23 +1802,9 @@ function inputHeld(
     what ?? { kind: "click", count: 1 },
     what?.kind === "click" && what.pressed ? pressReport(what.pressed) : null
   );
-  // A click that reached its page untouched is there from the start. With
-  // nothing of its page under way, no read of the page is being taken, and
-  // the page's latest snapshot is taken for one read before the click's
-  // press. It can have ended while the button was down: messages tell when
-  // a read is heard, not when the press was (lifecycle-model README, Known
-  // limits; #1537).
+  // A click that reached its page untouched is there from the start.
   const reached = reachedAt(made);
-  const beforeItsPress =
-    reached !== null &&
-    !earlier &&
-    !openReported(draft, page) &&
-    startOf(draft, made) !== null;
-  const held: Input = {
-    ...made,
-    passedOnAt: reached,
-    ...(beforeItsPress ? { startsBeforeItsPress: true } : {}),
-  };
+  const held: Input = { ...made, passedOnAt: reached };
   draft.inputs = [...draft.inputs, held];
   // The page holds everything after it now, by itself. A click that reached
   // it untouched has moved it already, whatever waits ahead of it.
@@ -1849,7 +1859,8 @@ function arrived(
   state: Active,
   draft: Draft,
   snapshot: PageSnapshot,
-  gate: PageGate
+  gate: PageGate,
+  endedAt: number
 ) {
   const page = state.pages.find((open) => open.id === snapshot.page);
   const unused =
@@ -1860,7 +1871,7 @@ function arrived(
     sameDocument(page.url, snapshot.url);
   changeGate(draft, snapshot.page, {
     arriving: null,
-    ...(unused ? { arrival: { id: snapshot.id } } : {}),
+    ...(unused ? { arrival: { id: snapshot.id, endedAt } } : {}),
   });
   if (unused)
     draft.todo.push({ kind: "timeline", add: { kind: "snapshot", snapshot } });
@@ -1871,7 +1882,8 @@ function arrived(
 function snapshotTaken(
   state: Active,
   draft: Draft,
-  snapshot: PageSnapshot
+  snapshot: PageSnapshot,
+  endedAt: number
 ): Active {
   const owners = draft.inputs.filter((input) => input.asked === snapshot.id);
   const wrapping = wrappingUpOf(state);
@@ -1880,12 +1892,12 @@ function snapshotTaken(
   const gate = gateOf(draft, snapshot.page);
   const resuming = gate?.resuming === snapshot.id;
   if (gate && arrivingRead(gate) === snapshot.id) {
-    arrived(state, draft, snapshot, gate);
+    arrived(state, draft, snapshot, gate, endedAt);
     return state;
   }
   // A snapshot nobody waits for is of a page or an input that is gone.
   if (owners.length === 0 && !isFinal && !resuming) return state;
-  keepRead(state, draft, snapshot, gate?.resumes === true);
+  keepRead(state, draft, snapshot, endedAt, gate?.resumes === true);
   // Continue waits for it no more.
   if (resuming) changeGate(draft, snapshot.page, { resuming: null });
   for (const owner of owners) giveSnapshot(draft, owner, snapshot);
@@ -1903,6 +1915,7 @@ function keepRead(
   state: Active,
   draft: Draft,
   snapshot: PageSnapshot,
+  endedAt: number,
   resumes: boolean
 ) {
   draft.todo.push({
@@ -1927,7 +1940,7 @@ function keepRead(
     ...(stale || older
       ? {}
       : {
-          latest: { id: snapshot.id, at: snapshot.at, asked },
+          latest: { id: snapshot.id, at: snapshot.at, endedAt, asked },
           moved: false,
         }),
     ...(resumes ? { resumes: false } : {}),
@@ -2003,7 +2016,11 @@ function inputPassedOn(
   const latest = gateOf(draft, input.page)?.latest;
   if (latest?.lost && latest.id === input.before)
     changeGate(draft, input.page, {
-      latest: { ...latest, at: Math.max(latest.at, at) },
+      latest: {
+        ...latest,
+        at: Math.max(latest.at, at),
+        endedAt: Math.max(latest.endedAt, at),
+      },
     });
   moved(draft, input.page);
   // Typing has no "after": what it changed is the typing's report's. In a
@@ -2441,10 +2458,8 @@ function letThrough(draft: Draft) {
 }
 
 /**
- * A click reported with a count above one stands for the clicks before it
- * too: Playwright reports a double click once, with a count of two. The
- * clicks it covers are the ones held right after the reported one, counting
- * up to the reported count.
+ * Accounts for inputs whose reports Playwright combined, so the engine
+ * still waits for their snapshots. The timeline matches reports written separately.
  */
 function coverFollowingClicks(
   draft: Draft,
@@ -2530,6 +2545,8 @@ function startNext(draft: Draft) {
     if (next?.stage !== "waiting") continue;
     // Stryker disable next-line OptionalChaining: a page that held an input has a gate; the check is for the type
     const latest = gateOf(draft, page)?.latest;
+    const start = reachedAt(next) === null ? null : startOf(draft, next);
+    const pressed = pressedAt(next);
     // Typing needs no "before" once the page has a snapshot to start from.
     if (next.held.kind === "typing" && latest) passOn(draft, next);
     // A click that reached its page untouched starts from the page's
@@ -2538,13 +2555,15 @@ function startNext(draft: Draft) {
     // Not while an input known from its report is still open, as typing
     // just before it: that one ends at a snapshot taken now, with all it
     // did.
-    else if (
-      reachedAt(next) !== null &&
-      startOf(draft, next) &&
-      !openReported(draft, page)
-    )
-      passOn(draft, next, startOf(draft, next)!.id);
-    else
+    else if (start && !openReported(draft, page)) {
+      // That read was taken before the press only if it ended before the
+      // press was heard, two times on one clock, unlike the order in which
+      // their messages come: a read that ended while the button was down,
+      // or with no press heard, may show what the press did (#1537).
+      if (pressed !== null && start.endedAt < pressed)
+        change(draft, next.id, { startsBeforeItsPress: true });
+      passOn(draft, next, start.id);
+    } else
       change(draft, next.id, {
         stage: "takingBefore",
         asked: askSnapshot(draft, page, heldWaits(draft, page)),
@@ -2699,8 +2718,11 @@ function written(
     page: input.page,
     report,
     before,
+    ...(covered.length && report.heldClick
+      ? { coveredClicks: covered.length }
+      : {}),
     // The clicks its report covers end where the last of them does.
-    after: covered.at(-1)?.after ?? input.after,
+    after: covered.length ? covered.at(-1)!.after : input.after,
     at: input.passedOnAt ?? 0,
     ...(input.targetRead ? { targetRead: input.targetRead } : {}),
     ...(input.startsBeforeItsPress ? { startsBeforeItsPress: true } : {}),
@@ -3086,7 +3108,14 @@ function lostId(draft: Draft, lost: LostRead): SnapshotId {
   const latest = gateOf(draft, lost.page)?.latest;
   if (!latest || lost.asked >= latest.asked)
     changeGate(draft, lost.page, {
-      latest: { id, at: lost.at, asked: lost.asked, lost: true },
+      // Lost, it was taken no later than the latest moment known of it.
+      latest: {
+        id,
+        at: lost.at,
+        endedAt: lost.at,
+        asked: lost.asked,
+        lost: true,
+      },
       moved: false,
     });
   return id;

@@ -9,7 +9,9 @@
 # SlowPickEnd and SlowHeldMessage allow five races. Buttons is what the person
 # clicks with: left and right unless a config says otherwise; a middle click
 # acts as a right-click, apart from its button, and has configs of its own,
-# as have clicks on a checkbox, which Playwright reports as a check. Deadlock is not
+# as have clicks on a checkbox, which Playwright reports as a check, and a
+# press no click followed ("press"), whose configs read each page as it
+# arrives (ARRIVES below). Deadlock is not
 # checked: a state where nothing is left to do is often a bound of the model
 # (no more Record). X4 checks that a wrap-up ends.
 cd "$(dirname "$0")" || exit 2
@@ -32,13 +34,6 @@ MIX='{"left", "right", "middle", "leftOnCheckbox", "middleOnCheckbox"}'
 UNT='{"left", "leftNotUnderPointer"}'
 # Only clicks that reach the page untouched.
 UNTONLY='{"leftNotUnderPointer"}'
-# A left click, and one the browser gave to an element above the one
-# pressed, whose press is recorded in its place (#1552): while no input the
-# gate held waits, when it reaches the page untouched, or behind one, when it
-# is swallowed.
-STRAY='{"left", "leftStray"}'
-STRAYBEHIND='{"left", "leftStrayBehind"}'
-STRAYBOTH='{"left", "leftStray", "leftStrayBehind"}'
 RULES="$HOLD X2_SnapshotsInTimeOrder X8_StartsNoLaterThanTheInput X4_WrapUpNeverGetsStuck X5_StopWindowIsRecorded"
 PROBES="P1_NeverSavesTwoEntries P3_NeverRecordsAnAssertionAfterAClick P4_NeverRecordsANavigation P5_NeverCutsASettleShort P7_NeverHoldsAClickDuringWrapUp P9_NeverSavesWithPageClosed P10_NeverHoldsTyping P11_NeverWritesRevisedTyping P12_NeverWritesTypingWhileRecording P13_NeverEndsTypingAtAClick P14_NeverPausesWithTypingWritten"
 WPROBES="P15_NeverTextAheadOfRows P16_NeverStopsWithTextAhead P17_NeverFinishesWithTextAhead P18_NeverClearsALiveFill P20_NeverShowsTextOnly P21_NeverWaitsToShow"
@@ -47,12 +42,24 @@ WPROBES="P15_NeverTextAheadOfRows P16_NeverStopsWithTextAhead P17_NeverFinishesW
 # those in which the package cannot be written (WriteFails).
 SAVES=" Rules-Ends Rules-StartRecording Surfaces TimeLimit-Holds Races Probes-Storage "
 WRITEFAILS=" Rules-Ends Probes-Storage "
+# The configs in which the page is read as it arrives at a document
+# (Arrivals): every config with a press, which alone starts from that read,
+# and these, which check that the rest holds with it. Elsewhere it is left
+# out: no other rule sees it, and it makes a config's state space about ten
+# times larger (README, "How the model stands for the engine").
+ARRIVES=" Rules Rules-Pages Rules-ReadsTimeOut Rules-Ends "
+# The configs in which a press comes only while its page has a read from
+# before it and nothing of the page is under way (PressOnRead): not a fix,
+# it leaves the known limit out to check every other path of a press.
+ONREAD=" Presses Presses-Untouched Path-TypingAfterPress "
 mk() { # name "INIT/NEXT or SPECIFICATION" N MaxDoc MaxGen MaxRounds MaxKeys MaxStops Closes Surfaces TimeLimit FinishTwice Quick LateRevisions LeaveOutB2 LateTypingReport "what to check" [SlowFlush SlowPickEnd Buttons SlowHeldMessage StartBlank ActOnBlank ContinueOnBlank PageNavigates NavAfterReports TypeAfterStopOnNewPage ReadHeardLate SameFieldElsewhere AddressChanges StartFails ReadsTimeOut ReadsOutOfOrder]
   name=$1; head=$2; shift 2
   laterev=${12}; lob2=${13}; latetype=${14}; what=${15}
   slowflush=${16:-FALSE}; slowpick=${17:-FALSE}; buttons=${18:-$LR}; slowheld=${19:-FALSE}; startblank=${20:-FALSE}; actonblank=${21:-FALSE}; continueonblank=${22:-FALSE}; pagenavigates=${23:-FALSE}; navafterreports=${24:-TRUE}; typeafterstop=${25:-TRUE}; readlate=${26:-FALSE}; samefield=${27:-FALSE}; addrchanges=${28:-FALSE}; startfails=${29:-FALSE}; readstimeout=${30:-FALSE}; readsoutoforder=${31:-FALSE}
   case $SAVES in *" $name "*) savestorage=TRUE ;; *) savestorage=FALSE ;; esac
   case $WRITEFAILS in *" $name "*) writefails=TRUE ;; *) writefails=FALSE ;; esac
+  case "$ARRIVES $buttons" in *" $name "* | *'"press"'*) arrivals=TRUE ;; *) arrivals=FALSE ;; esac
+  case $ONREAD in *" $name "*) onread=TRUE ;; *) onread=FALSE ;; esac
   {
     printf '%s\n' "$head"
     cat <<CFG
@@ -86,6 +93,8 @@ CONSTANTS
   StartFails = $startfails
   ReadsTimeOut = $readstimeout
   ReadsOutOfOrder = $readsoutoforder
+  Arrivals = $arrivals
+  PressOnRead = $onread
   SaveStorage = $savestorage
   WriteFails = $writefails
   Buttons = $buttons
@@ -215,20 +224,6 @@ mk Clicks-Mixed     "$IN" 2 1   1   1   0    1     $F     $F   $F   $F    $T    
 mk Clicks-Untouched "$IN" 2 1   1   1   1    0     $F     $F   $F   $F    $T    $F      $F $F "INVARIANTS $HOLD $FILLS F7_MeasuredFromFirstKey X5_StopWindowIsRecorded
 $PROPS" $F $F "$UNT"
 mk Clicks-Untouched-Order "$IN" 2 1 1 1  0    1     $F     $F   $F   $F    $T    $F      $T $F "INVARIANTS $RULES X13e_WithNothingUnderWayStartsBeforeIt" $F $F "$UNT"
-# A click released on another element than its press (#1552): the rules
-# hold with it, with typing shown while it is typed and measured from its
-# first key, and in the order of the reads; B2 left out of the second.
-mk Clicks-Stray     "$IN" 2 1   1   1   1    0     $F     $F   $F   $F    $T    $F      $F $F "INVARIANTS $HOLD $FILLS F7_MeasuredFromFirstKey X5_StopWindowIsRecorded
-$PROPS" $F $F "$STRAY"
-mk Clicks-Stray-Order "$IN" 2 1 1 1  0    1     $F     $F   $F   $F    $T    $F      $T $F "INVARIANTS $RULES X13e_WithNothingUnderWayStartsBeforeIt" $F $F "$STRAY"
-# Behind an input the gate held, where it is swallowed: it overtakes
-# nothing, and the rules hold but those of the known limit below.
-mk Clicks-Stray-Behind "$IN" 2 1 1 1 1   1     $F     $F   $F   $F    $T    $F      $T $F "INVARIANTS $HOLD X4_WrapUpNeverGetsStuck X5_StopWindowIsRecorded F1_ShowsOnceItHasItsPlace F3_NextActionMakesItFinal F4_StopAndFinishKeepLastText F5_ClearRemovesForGood F6_WindowIsWhatIsSaved
-$PROPS" $F $F "$STRAYBEHIND"
-# Known limit: its press is never held, so it reaches the page ahead of the
-# input the gate still holds, and the page acts on the two in another order
-# than they were given. B2 left out, so that the press is the only path.
-mk Limit-PressAheadOfHeldInput "$IN" 2 1 1 1 1 1 $F $F   $F   $F    $T    $F      $T $F "INVARIANTS X2_SnapshotsInTimeOrder X8_StartsNoLaterThanTheInput F2_StaysInPlace F7_MeasuredFromFirstKey" $F $F "$STRAYBEHIND"
 # Known limit: such a click starts from a read taken after it when its page
 # has none yet or an earlier input is still under way.
 mk Limit-UntouchedClickRead "$IN" 2 1 1 1 0   0     $F     $F   $F   $F    $T    $F      $F $F "INVARIANT X13_UntouchedClickStartsBeforeIt" $F $F "$UNT"
@@ -236,7 +231,45 @@ mk Limit-UntouchedClickRead "$IN" 2 1 1 1 0   0     $F     $F   $F   $F    $T   
 # at that click's own read, and is listed with what the click changed. B2
 # left out, so that the click is the only path.
 mk Limit-UntouchedClickAfterTyping "$IN" 2 1 1 1 1 0 $F   $F   $F   $F    $T    $F      $T $F "INVARIANT F7s_MeasuredStrictly" $F $F "$UNT"
-# Progress with fairness: blocked, TLC checks it too slowly (see README).
+# A press of the left button no click followed (#1529), and the click that
+# comes of a press. The rules hold when a press has a read of its page from
+# before it, with nothing of the page under way (PressOnRead, not a fix);
+# without that, each config of the known limits below gives its own path.
+PRESS='{"left", "press"}'
+PRESSUNT='{"left", "leftNotUnderPointer", "press"}'
+mk Presses          "$IN" 2 2   1   1   0    0     $F     $F   $F   $F    $T    $F      $F $F "INVARIANTS $HOLD X4_WrapUpNeverGetsStuck X5_StopWindowIsRecorded X14_PressActedIsOneStep X15_EndsKeepAPendingPress X16_PressWithAClickIsNoSecondStep
+$PROPS" $F $F "$PRESS"
+# The same with a click that reaches the page untouched after a press, as on
+# a list that came up under the pointer on the press.
+mk Presses-Untouched "$IN" 2 1  1   1   0    1     $F     $F   $F   $F    $T    $F      $F $F "INVARIANTS $HOLD X4_WrapUpNeverGetsStuck X5_StopWindowIsRecorded X14_PressActedIsOneStep X15_EndsKeepAPendingPress X16_PressWithAClickIsNoSecondStep
+$PROPS" $F $F "$PRESSUNT"
+# Known limit: a press is never held, so it reaches the page ahead of a
+# click the page still holds (owner's decision, #1529).
+mk Limit-PressOvertakesHeldClick "$IN" 2 1 1 1 0 0  $F     $F   $F   $F    $T    $F      $F $F "INVARIANT X1_NothingOvertakesAHeldClick" $F $F "$PRESS"
+# Known limits (owner's decision): a press released once Playwright has
+# started picking; a press that only moved the focus, recorded as the page goes
+# elsewhere before its "after"; a press after Stop released once the pages
+# no longer hold inputs; and a press whose click comes once they no longer
+# hold clicks, told as the page leaves its document.
+mk Limit-PressReleasedWhilePicking "$IN" 2 2 1 1 0 0 $F     $F   $F   $F    $T    $F      $F $F "INVARIANT X14_PressActedIsOneStep" $F $F "$PRESS"
+mk Limit-FocusOnlyPressAtANavigation "$IN" 2 2 1 1 0 0 $F  $F   $F   $F    $T    $F      $F $F "INVARIANT X17_FocusOnlyPressIsNoStep" $F $F "$PRESS"
+mk Limit-PressAfterStop "$IN" 2 1 1 1 0 0           $F     $F   $F   $F    $T    $F      $F $F "INVARIANT X15_EndsKeepAPendingPress" $F $F "$PRESS"
+mk Limit-PressAndItsClick "$IN" 2 2 1 1 0 0         $F     $F   $F   $F    $T    $F      $F $F "INVARIANT X16_PressWithAClickIsNoSecondStep" $F $F "$PRESS"
+# Typing right after a press that only moved the focus, on one document: the
+# page holds it until the press's "after" is read, so the press is credited
+# with no change of the typing's (6bbae746). Three inputs, as the page holds
+# what follows from Record until its first input is read; with PressOnRead,
+# as a second press while the first is under way breaks X17 too (a press is
+# never held).
+mk Path-TypingAfterPress "$IN" 3 1 1 1 0 0          $F     $F   $F   $F    $T    $F      $F $F "INVARIANT X17_FocusOnlyPressIsNoStep" $F $F "$PRESS"
+# Race: Stop, Finish or Ctrl+C while the button is down, which only a
+# program or a key can give.
+mk Race-PressAtAnEnd "$IN" 1 2  1   1   0    1     $F     $F   $F   $F    $F    $F      $F $F "INVARIANT X16_PressWithAClickIsNoSecondStep" $F $F "$PRESS"
+# Probes: a press recorded, left out as it moved only the focus, started from
+# the read of its page as it arrived, and recorded across a navigation it
+# made; and an end while a page arrives.
+mk Probes-Presses   "$IN" 2 2   1   1   0    1     $F     $F   $F   $F    $T    $F      $F $F "INVARIANTS P34_NeverRecordsAPress P35_NeverLeavesOutAPressItWrote P36_NeverStartsAPressFromTheArrivalRead P37_NeverRecordsAPressAcrossANavigation P38_NeverEndsWhileAPageArrives" $F $F "$PRESS"
+# Progress with fairness: L1 and L2 (README, "The model leaves out", Liveness).
 mk Progress         "SPECIFICATION LiveSpec" 1 1 1 1 0 0 $T $F $T $F $T $F $F $F "PROPERTIES L1_HeldClickIsPassedOn L2_WrapUpEnds"
 # Probes: each must break, which shows the model reaches that situation.
 mk Probes           "$IN" 2 2   1   1   1    0     $T     $F   $F   $F    $T    $F      $F $F "INVARIANTS $PROBES"
@@ -252,9 +285,6 @@ mk Probes-LateRevision "$IN" 2 1 1   1   1    0     $F     $F   $F   $F    $T   
 mk Probes-Storage   "$IN" 1 1   1   1   0    1     $T     $F   $F   $F    $T    $F      $F $F "INVARIANTS P26_NeverSavesStorageWithNothingRecorded P27_NeverSavesStorageWithAPackage P28_NeverWarnsOfTheStorage P29_NeverSavesStorageAfterTheTraceFailedToStart P30_NeverSavesStorageAfterAFailedStartsTraceIsGone P31_NeverSavesStorageAfterAFailedWrite" $F $F "$LR" $F $F $F $F $F $T $T $F $F $F $T
 # A click that reached its page untouched is recorded both ways.
 mk Probes-Untouched "$IN" 2 1   1   1   0    0     $F     $F   $F   $F    $T    $F      $F $F "INVARIANTS P32_NeverRecordsAnUntouchedClickFromAnEarlierRead P33_NeverRecordsAnUntouchedClickFromALaterRead" $F $F "$UNT"
-# A click released on another element than its press is swallowed behind a
-# held click, and recorded.
-mk Probes-Stray     "$IN" 2 1   1   1   0    0     $F     $F   $F   $F    $T    $F      $F $F "INVARIANTS P34_NeverSwallowsAStrayClick P33_NeverRecordsAnUntouchedClickFromALaterRead" $F $F "$STRAYBOTH"
 # The three charts.
 mk Chart-Lifecycle  "INIT Init
 NEXT LifeNext" 0 1 1 2 0 1 $T $F $F $F $T $F $F $F "INVARIANTS $HOLD" $F $F "$LEFT"

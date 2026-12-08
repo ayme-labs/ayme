@@ -30,6 +30,7 @@ import {
 } from "./lifecycle";
 import {
   arrivalId,
+  clickDocumentId,
   entryId,
   inputId,
   pageId,
@@ -85,10 +86,23 @@ const snapshot = (id: SnapshotId): PageSnapshot => ({
   at: 10,
   tree: `- button "Add" [ref=e2]`,
 });
-const taken = (id: SnapshotId): Happening => ({
+/** A read of the page, which `snapshot` says started at 10, taken by
+ * `endedAt`. */
+const taken = (id: SnapshotId, endedAt = 10): Happening => ({
   kind: "snapshotTaken",
   snapshot: snapshot(id),
+  endedAt,
 });
+/** The last Interaction the lifecycle wrote. */
+const lastWritten = (todo: readonly (readonly ToDo[])[]) =>
+  todo
+    .flat()
+    .flatMap((item) =>
+      item.kind === "timeline" && item.add.kind === "interaction"
+        ? [item.add.interaction]
+        : []
+    )
+    .at(-1);
 const passedOn = (input: InputId, at = 20): Happening => ({
   kind: "inputPassedOn",
   input,
@@ -2703,6 +2717,47 @@ describe("the lifecycle, for every kind of input", () => {
     taken(snapshot3),
   ];
 
+  it("sends the covered click count when Playwright reports only the last two clicks of a triple click together", () => {
+    const report = {
+      ...clickOf(3),
+      heldClick: { document: clickDocumentId("doc"), seq: 3, count: 3 },
+    };
+    const state = [
+      opened,
+      ...started,
+      held(input1, { kind: "click", count: 1 }),
+      held(input2, { kind: "click", count: 2 }),
+      held(input3, { kind: "click", count: 3 }),
+      taken(snapshot1),
+      passedOn(input1, 21),
+      taken(snapshot2),
+      reportedAs(clickOf(1)),
+      passedOn(input2, 22),
+      taken(snapshot3),
+      passedOn(input3, 23),
+      settled(input3),
+      taken(snapshot4),
+    ].reduce<LifecycleState>(
+      (state, event) => step(state, event).state,
+      initialState
+    );
+
+    expect(step(state, reportedAs(report)).todo).toContainEqual({
+      kind: "timeline",
+      add: {
+        kind: "interaction",
+        interaction: {
+          page: page1,
+          report,
+          coveredClicks: 1,
+          before: snapshot2,
+          after: snapshot4,
+          at: 22,
+        },
+      },
+    });
+  });
+
   it.each<{
     name: string;
     happened: Happening[];
@@ -3289,11 +3344,12 @@ describe("the lifecycle, for a page that is blank at Record", () => {
     expect(state).toEqual({ phase: "notRecording" });
   });
 
-  // As `codegen <url> --start-recording` opens it: blank at Record, and at
+  // As `ayme capture <url> --start-recording` opens it: blank at Record, and at
   // its address only once Record holds inputs back.
   const readBlank = (id: SnapshotId): Happening => ({
     kind: "snapshotTaken",
     snapshot: { ...snapshot(id), url: "about:blank", tree: "" },
+    endedAt: 10,
   });
   const loaded: Happening = { kind: "pageNavigated", page: page1, url };
   const keyHeld = (input: InputId): Happening => ({
@@ -3388,6 +3444,7 @@ describe("the lifecycle, for a page that is blank at Record", () => {
   const readOther = (id: SnapshotId): Happening => ({
     kind: "snapshotTaken",
     snapshot: { ...snapshot(id), page: page2, url: "http://shop.test/help" },
+    endedAt: 10,
   });
   const onOther = (
     input: InputId,
@@ -3522,6 +3579,7 @@ describe("the lifecycle, for a page that goes elsewhere with no held input", () 
     {
       kind: "snapshotTaken",
       snapshot: { ...snapshot(snapshot3), url: address },
+      endedAt: 10,
     },
     passedOn(input2, 30),
     { kind: "interactionReported", page: page1, report: fill },
@@ -3600,6 +3658,7 @@ describe("the lifecycle, for a page that goes elsewhere with no held input", () 
       {
         kind: "snapshotTaken",
         snapshot: { ...snapshot(snapshot2), url: "http://shop.test/cart" },
+        endedAt: 10,
       },
     ]);
 
@@ -5212,6 +5271,7 @@ const addressOf = (page: PageId) =>
 const takenOf = (id: SnapshotId, page: PageId): Happening => ({
   kind: "snapshotTaken",
   snapshot: { ...snapshot(id), page, url: addressOf(page) },
+  endedAt: 10,
 });
 const snap = (
   id: SnapshotId,
@@ -6228,6 +6288,7 @@ describe("the lifecycle, for the clicks one report covers", () => {
   const takenOf = (id: SnapshotId, page = page1): Happening => ({
     kind: "snapshotTaken",
     snapshot: { ...snapshot(id), page },
+    endedAt: 10,
   });
   const settledOn = (input: InputId, page = page1): Happening => ({
     kind: "pageSettled",
@@ -7734,6 +7795,7 @@ describe("the lifecycle, for a fill while it is typed", () => {
         {
           kind: "snapshotTaken",
           snapshot: { ...snapshot(snapshot4), url: "http://shop.test/cart" },
+          endedAt: 10,
         },
       ],
       todo: [
@@ -8229,6 +8291,7 @@ describe("the lifecycle, for a read that runs out, in either order", () => {
   const takenAt = (id: SnapshotId, at: number): Happening => ({
     kind: "snapshotTaken",
     snapshot: { ...snapshot(id), at },
+    endedAt: at,
   });
   const cart = "http://shop.test/cart";
 
@@ -8668,11 +8731,22 @@ describe("the lifecycle, for what a read that runs out decides", () => {
 // one. The page tells of it like a held click, with the time it reached the
 // page.
 describe("the lifecycle, for a click that reached its page untouched", () => {
-  const untouched = (input: InputId, reachedAt = 15): Happening => ({
+  /** Pressed at `pressedAt`, when the press was heard, and released at
+   * `reachedAt`. */
+  const untouched = (
+    input: InputId,
+    reachedAt = 15,
+    pressedAt: number | null = reachedAt
+  ): Happening => ({
     kind: "inputHeld",
     input,
     page: page1,
-    held: { kind: "click", count: 1, reachedAt },
+    held: {
+      kind: "click",
+      count: 1,
+      reachedAt,
+      ...(pressedAt === null ? {} : { pressedAt }),
+    },
   });
   const reportOf = (selector: string, of?: InputId): Happening => ({
     kind: "interactionReported",
@@ -8729,6 +8803,110 @@ describe("the lifecycle, for a click that reached its page untouched", () => {
         },
       ],
     ]);
+  });
+
+  // Issue #1537: which read came before the press is told by when the read
+  // ended and when the press was heard, not by the order of their messages.
+  it("takes the latest snapshot for one read after its press when that read ended after the press was heard, as one that ends while the button is down", () => {
+    const { todo } = run([
+      opened,
+      ...started,
+      clickHeld(input1),
+      taken(snapshot1),
+      passedOn(input1),
+      settled(input1),
+      taken(snapshot2, 20),
+      reported,
+      untouched(input2, 15),
+      settled(input2),
+      taken(snapshot3, 30),
+      reportOf("body"),
+    ]);
+
+    expect(lastWritten(todo)).toEqual({
+      page: page1,
+      report: { ...click, selector: "body" },
+      before: snapshot2,
+      after: snapshot3,
+      at: 15,
+    });
+  });
+
+  it("takes a snapshot heard after the click for one read before its press when it ended before the press was heard", () => {
+    const { todo } = run([
+      opened,
+      ...started,
+      clickHeld(input1),
+      taken(snapshot1),
+      passedOn(input1),
+      settled(input1),
+      untouched(input2, 15),
+      taken(snapshot2, 12),
+      reported,
+      settled(input2),
+      taken(snapshot3, 30),
+      reportOf("body"),
+    ]);
+
+    expect(lastWritten(todo)).toEqual({
+      page: page1,
+      report: { ...click, selector: "body" },
+      before: snapshot2,
+      after: snapshot3,
+      at: 15,
+      startsBeforeItsPress: true,
+    });
+  });
+
+  it("is ordered by when it reached the page, and its start by when it was pressed: a click held before it that reached the page in between gets no report", () => {
+    const { todo, state } = run([
+      ...afterOneClick,
+      clickHeld(input2),
+      taken(snapshot3),
+      passedOn(input2, 20),
+      settled(input2),
+      // Ended after the press was heard: no read from before it.
+      taken(snapshot4, 22),
+      // Pressed at 15, in another document, as that click was held;
+      // released at 25.
+      untouched(input3, 25, 15),
+      reportOf("body", input3),
+      settled(input3),
+      taken(snapshot5),
+    ]);
+
+    // That click reached the page before this one, at 20, and its report
+    // would have come first: it has none, and holds nothing back.
+    expect(written(todo).map(({ selector }) => selector)).toEqual([
+      click.selector,
+      "body",
+    ]);
+    expect(lastWritten(todo)).toEqual({
+      page: page1,
+      report: { ...click, selector: "body" },
+      before: snapshot4,
+      after: snapshot5,
+      at: 25,
+    });
+    expect(state).toMatchObject({ phase: "recording" });
+  });
+
+  it("takes no read for one before its press when its press was not heard, though the read ended before the click came", () => {
+    const { todo } = run([
+      ...afterOneClick,
+      untouched(input2, 15, null),
+      settled(input2),
+      taken(snapshot3),
+      reportOf("body"),
+    ]);
+
+    expect(lastWritten(todo)).toEqual({
+      page: page1,
+      report: { ...click, selector: "body" },
+      before: snapshot2,
+      after: snapshot3,
+      at: 15,
+    });
   });
 
   it("takes a snapshot of its own while typing before it is still open: the typing ends there, with all it changed", () => {
@@ -8822,7 +9000,7 @@ describe("the lifecycle, for a click that reached its page untouched", () => {
     ]);
   });
 
-  it("starts where the click before it ends when it came while that one's snapshot was being taken: a snapshot read after its press, as a held click's is", () => {
+  it("starts where the click before it ends when it came while that one's snapshot was being taken, which ended after its press: a snapshot read after its press, as a held click's is", () => {
     const { todo } = run([
       ...afterOneClick,
       clickHeld(input2),
@@ -8830,9 +9008,9 @@ describe("the lifecycle, for a click that reached its page untouched", () => {
       passedOn(input2, 30),
       settled(input2),
       // The snapshot that follows is asked for; the click comes before it
-      // is in.
+      // is in, and the read ends after the click's press.
       untouched(input3, 35),
-      taken(snapshot4),
+      taken(snapshot4, 40),
       reported,
       settled(input3),
       taken(snapshot5),
@@ -9462,6 +9640,7 @@ describe("the lifecycle, for a press no click followed", () => {
       kind: "click",
       count: 1,
       reachedAt,
+      pressedAt: reachedAt,
       pressed: { elements: paris, modifiers: 0 },
     },
   });
@@ -9520,6 +9699,30 @@ describe("the lifecycle, for a press no click followed", () => {
     ]);
   });
 
+  it("starts from a snapshot that ended after the press was heard without taking it for one read before the press (#1537)", () => {
+    const { todo } = run([
+      opened,
+      ...started,
+      clickHeld(input1),
+      taken(snapshot1),
+      passedOn(input1),
+      settled(input1),
+      taken(snapshot2, 20),
+      reported,
+      pressed(input2, 15),
+      settled(input2),
+      taken(snapshot3, 30),
+    ]);
+
+    expect(lastWritten(todo)).toEqual({
+      page: page1,
+      report: pressReport,
+      before: snapshot2,
+      after: snapshot3,
+      at: 15,
+    });
+  });
+
   it("leaves the report of a click before it to that click, however late it comes: Playwright reported nothing of the press", () => {
     const { todo } = run([
       opened,
@@ -9565,6 +9768,7 @@ describe("the lifecycle, for a press no click followed", () => {
       {
         kind: "snapshotTaken",
         snapshot: { ...snapshot(snapshot3), url: url2 },
+        endedAt: 10,
       },
     ]);
 
@@ -9613,6 +9817,7 @@ describe("the lifecycle, for the read of a page as it arrives", () => {
       kind: "click",
       count: 1,
       reachedAt: 15,
+      pressedAt: 15,
       pressed: { elements: [{ role: "button", name: "Go" }], modifiers: 0 },
     },
   });
@@ -9695,10 +9900,14 @@ describe("the lifecycle, for the read of a page as it arrives", () => {
       ...arrived,
       navigated(url2),
       arrivalSettled(arrival2),
-      { kind: "snapshotTaken", snapshot: arrivedThere },
+      { kind: "snapshotTaken", snapshot: arrivedThere, endedAt: 10 },
       pressed(input1),
       settled(input1),
-      { kind: "snapshotTaken", snapshot: { ...arrivedThere, id: snapshot3 } },
+      {
+        kind: "snapshotTaken",
+        snapshot: { ...arrivedThere, id: snapshot3 },
+        endedAt: 10,
+      },
     ]);
 
     expect(todo[arrived.length]).toContainEqual(arrivalWait(page1, 2));
@@ -9851,7 +10060,7 @@ describe("the lifecycle, for the read of a page as it arrives", () => {
       openedThere,
       clickHeld(input1),
       settledThere,
-      { kind: "snapshotTaken", snapshot: arrivedThere },
+      { kind: "snapshotTaken", snapshot: arrivedThere, endedAt: 10 },
     ]);
 
     expect(todo.at(-1)).toEqual([
@@ -9865,6 +10074,7 @@ describe("the lifecycle, for the read of a page as it arrives", () => {
       {
         kind: "snapshotTaken",
         snapshot: { ...snapshot(snapshot1), url: "http://shop.test/cart" },
+        endedAt: 10,
       },
     ]);
 
