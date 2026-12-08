@@ -119,7 +119,14 @@ function confirmArchive() {
         >
           Demo application
         </p>
-        <CardTitle as="h2" class="text-xl tracking-tight">My list</CardTitle>
+        <!--
+          The heading sits inside CardTitle, not as its child: as-child joins
+          classes without merging them, so CardTitle's leading-none would beat
+          the heading size's line height.
+        -->
+        <CardTitle>
+          <h2 class="text-xl tracking-tight">My list</h2>
+        </CardTitle>
         <CardAction>
           <Badge variant="secondary">{{ activeItems.length }} active</Badge>
         </CardAction>
@@ -154,8 +161,8 @@ function confirmArchive() {
 
     <Card>
       <CardHeader>
-        <CardTitle id="active-items-heading" as="h3" class="text-base">
-          Active items
+        <CardTitle>
+          <h3 id="active-items-heading" class="text-base">Active items</h3>
         </CardTitle>
         <CardAction>
           <Badge variant="secondary">{{ activeItems.length }}</Badge>
@@ -211,11 +218,11 @@ function confirmArchive() {
       </CardContent>
     </Card>
 
-    <!-- eslint-disable-next-line shadcn/no-restyle -- the archived list sits on a muted card, set apart from the active one; the copied shadcn-vue Card has no variant for it, and that folder is not rewritten. -->
-    <Card class="bg-muted/40">
+    <!-- Set apart from the active list on a muted card: Card has no variant for it. -->
+    <Card style="--card: var(--card-muted)">
       <CardHeader>
-        <CardTitle id="archived-items-heading" as="h3" class="text-base">
-          Archived items
+        <CardTitle>
+          <h3 id="archived-items-heading" class="text-base">Archived items</h3>
         </CardTitle>
         <CardAction>
           <Badge variant="secondary">{{ archivedItems.length }}</Badge>
