@@ -30,7 +30,7 @@ const quoted = "Write the module in import() as a quoted string";
 const refusals: [path: string, code: string, message: string][] = [
   [
     "src/app/misplaced.ts",
-    'export type Ayme = typeof import("../../../ayme/src/inspector");',
+    'export type Entry = typeof import("../../../ayme/src/inspector");',
     "A relative path may not leave the package",
   ],
   [
