@@ -1,4 +1,5 @@
 import config from "@ayme-dev/eslint-config/base";
+import { packageFolder } from "@ayme-dev/eslint-config/package-folder";
 import {
   boundariesPlugin,
   horizontalBoundaries,
@@ -99,6 +100,7 @@ const noLive = {
 
 export default [
   ...config,
+  packageFolder({ packageRoot }),
   ...horizontalBoundaries({ packageRoot, enforcedSlices: slices }),
   {
     files: ["src/**/*.ts"],

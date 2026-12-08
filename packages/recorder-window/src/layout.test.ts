@@ -119,6 +119,11 @@ it(
     const refusals: [path: string, code: string, message: string][] = [
       [
         "src/app/misplaced.ts",
+        'export type Engine = import("../../../recorder/src").Recorder;',
+        "A relative path may not leave the package",
+      ],
+      [
+        "src/app/misplaced.ts",
         'export type Engine = import("@ayme-dev/recorder").Recorder;',
         "The window knows the engine only through @ayme-dev/recorder/contract",
       ],

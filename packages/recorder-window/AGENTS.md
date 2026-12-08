@@ -8,7 +8,6 @@ The checks:
 
 Lint cannot see the rules below:
 
-- Reach the engine only through `@ayme-dev/recorder/contract`, and stock Playwright only from `testing/`, by relative path too, since the window knows the engine only as its plain data; lint checks only package names.
 - Enable a control, and allow Discard, Restore and highlighting, only while the state's `commands` lists them, since the engine owns those rules and a copy in the window would drift.
 - Keep [`main.tsx`](src/app/main.tsx) and [`toolbar.tsx`](src/app/toolbar.tsx) to mounting, and put what they decide in [`mountWindow.tsx`](src/app/mountWindow.tsx) and [`toolbarMount.tsx`](src/app/toolbarMount.tsx), so the component tests can call it.
 

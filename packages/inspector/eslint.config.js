@@ -1,4 +1,5 @@
 import config from "@ayme-dev/eslint-config/base";
+import { packageFolder } from "@ayme-dev/eslint-config/package-folder";
 import react from "@ayme-dev/eslint-config/react";
 import classRules from "@ayme-dev/eslint-config/class-rules";
 import {
@@ -131,6 +132,7 @@ function restrictedImports(files, patterns, ignores = []) {
 
 export default [
   ...config,
+  packageFolder({ packageRoot }),
   ...react,
   ...classRules,
   ...horizontalBoundaries({ packageRoot, enforcedSlices: layeredSlices }),

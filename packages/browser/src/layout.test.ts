@@ -130,3 +130,11 @@ it(
     ).toEqual([]);
   }
 );
+
+it("lint refuses a relative path out of the package", slow, async () => {
+  expect(
+    await lint("src/misplaced.ts", 'export * from "../../recorder/src";\n')
+  ).toEqual([
+    expect.stringContaining("A relative path may not leave the package"),
+  ]);
+});
