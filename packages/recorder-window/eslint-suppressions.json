@@ -1,0 +1,7 @@
+{
+  "src/timeline/view/TimelineView.tsx": {
+    "shadcn/no-restyle": {
+      "count": 1
+    }
+  }
+}

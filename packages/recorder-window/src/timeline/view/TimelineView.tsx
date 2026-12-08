@@ -106,7 +106,7 @@ function VisitSection({
       <EntryFrame Icon={Globe} line={last >= 0}>
         <p
           data-testid="visit-start"
-          className="text-[13px] break-all text-muted-foreground"
+          className="text-xs break-all text-muted-foreground"
         >
           {visit.cause === "openPage" ? "Opened" : "Navigated to"} {visit.url}
         </p>
@@ -154,7 +154,7 @@ function EntryCard({
             id={heading}
             // A change no Interaction made is titled quietly, as the
             // released window does.
-            className="text-[15px] font-semibold group-data-[discarded=true]:text-muted-foreground group-data-[discarded=true]:line-through group-data-[kind=change]:text-[13px] group-data-[kind=change]:font-normal group-data-[kind=change]:text-muted-foreground"
+            className="text-sm font-semibold group-data-[discarded=true]:text-muted-foreground group-data-[discarded=true]:line-through group-data-[kind=change]:text-xs group-data-[kind=change]:font-normal group-data-[kind=change]:text-muted-foreground"
           >
             {card.title}
           </h3>
@@ -208,7 +208,7 @@ function ChipView({
       onMouseEnter={hover}
       onMouseLeave={() => leave && onCommand(leave)}
       data-highlights={highlight !== null && found}
-      className="rounded border border-transparent bg-muted px-1.5 py-0.5 text-[13px] font-semibold break-all group-data-[discarded=true]:opacity-60 data-[highlights=true]:cursor-crosshair data-[highlights=true]:border-border"
+      className="rounded border border-transparent bg-muted px-1.5 py-0.5 text-xs font-semibold break-all group-data-[discarded=true]:opacity-60 data-[highlights=true]:cursor-crosshair data-[highlights=true]:border-border"
     >
       {chip.text}
     </span>
@@ -338,7 +338,7 @@ function FoldedRow({
           if (expanded && leave) void onCommand(leave);
           setExpanded(!expanded);
         }}
-        className="flex items-center gap-1 rounded border border-border bg-muted py-0.5 pr-1.5 pl-1 text-[13px] font-semibold"
+        className="flex items-center gap-1 rounded border border-border bg-muted py-0.5 pr-1.5 pl-1 text-xs font-semibold"
       >
         <ChevronRight
           aria-hidden
@@ -369,10 +369,7 @@ function FoldedRow({
 
 function Effect({ text }: { text: string }) {
   return (
-    <span
-      data-testid="change-effect"
-      className="text-[13px] text-muted-foreground"
-    >
+    <span data-testid="change-effect" className="text-xs text-muted-foreground">
       {text}
     </span>
   );

@@ -12,7 +12,7 @@ const refIn = (text: string, line: RegExp) => {
   )?.[1];
 };
 
-/** Each Interaction's type, button, click count and target ref, in order. */
+/** The fields this test checks, one per Interaction in recording order. */
 const targetsOf = (text: string) =>
   text
     .split("traceActionPoints:")[0]!
@@ -45,7 +45,9 @@ test.describe("the element a step acted on", () => {
     await person.click(nested.codeText);
     await expect(nested.said).toHaveText("Code opened");
     await person.pause();
-    await person.doubleClick(nested.codeText);
+    await nested.withClickObserver(nested.codeText, (reached) =>
+      person.doubleClick(nested.codeText, reached)
+    );
     await expect(nested.said).toHaveText("Code opened twice");
     await person.pause();
     const at = await person.middleOf(nested.codeText);
@@ -75,15 +77,18 @@ test.describe("the element a step acted on", () => {
     const repository = refIn(text, /link "ayme"/);
     const code = refIn(text, /button "<> Code"/);
     expect([pullRequests, repository, code]).not.toContain(undefined);
-    const click = { type: "click", button: "left", clickCount: "1" };
     expect(targetsOf(text)).toEqual([
-      { ...click, targetRef: pullRequests },
-      { ...click, targetRef: repository },
-      { ...click, targetRef: code },
-      // The double click, reported once.
-      { ...click, clickCount: "2", targetRef: code },
-      { ...click, button: "right", targetRef: code },
-      { ...click, button: "middle", targetRef: code },
+      {
+        type: "click",
+        button: "left",
+        clickCount: "1",
+        targetRef: pullRequests,
+      },
+      { type: "click", button: "left", clickCount: "1", targetRef: repository },
+      { type: "click", button: "left", clickCount: "1", targetRef: code },
+      { type: "click", button: "left", clickCount: "2", targetRef: code },
+      { type: "click", button: "right", clickCount: "1", targetRef: code },
+      { type: "click", button: "middle", clickCount: "1", targetRef: code },
     ]);
   });
 

@@ -5,5 +5,6 @@
  * page, so the window is one script and one page.
  */
 @import "@ayme-dev/design-system/globals.css";
+@import "./colors.css";
 
 @source "../";
