@@ -27,13 +27,16 @@ export default [
   },
 ];
 
-// Rules that block new code while their existing violations sit in ESLint's
-// suppressions file. Every rule is an error: bulk suppressions apply to
-// errors only.
+// Placing a component, such as its margin and width, is the call site's.
+export const restyle = { allow: ["layout"] };
+
+// Rules whose exceptions are many enough to need a reason each: an
+// eslint-disable-next-line comment that states it, or an allow-list entry
+// here once the same one recurs.
 export const frozen = [
   {
     rules: {
-      "shadcn/no-restyle": ["error", { allow: ["layout"] }],
+      "shadcn/no-restyle": ["error", restyle],
       // Layout and motion values have no scale to keep to; sizes of type,
       // spacing and colour do, so the rule keeps reporting those.
       "shadcn/no-arbitrary-values": [

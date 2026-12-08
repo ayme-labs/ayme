@@ -87,3 +87,34 @@ test("a report does not point at the design system's tokens, which the app does 
   );
   assert.doesNotMatch(report.message, /design-system/);
 });
+
+const cardTitle = (classes) =>
+  `<script setup lang="ts">import { CardTitle } from "@/components/ui/card";</script>\n<template><CardTitle class="${classes}">Title</CardTitle></template>\n`;
+
+test("a card title may take its heading level's size", async () => {
+  assert.deepEqual(
+    await lint(cardTitle("text-xl tracking-tight"), "shadcn/no-restyle"),
+    []
+  );
+});
+
+test("a card title's colour is still the component's", async () => {
+  const reports = await lint(cardTitle("bg-muted"), "shadcn/no-restyle");
+  assert.equal(reports.length, 1);
+});
+
+test("a disable comment in a .vue template silences the next line", async () => {
+  const [result] = await eslint.lintText(
+    `<script setup lang="ts">import { Button } from "@/components/ui/button";</script>\n<template>\n  <!-- eslint-disable-next-line shadcn/no-restyle -- the reason -->\n  <Button class="p-4" />\n</template>\n`,
+    { filePath: path.join(exampleVue, "src/Example.vue") }
+  );
+  assert.deepEqual(result.messages, []);
+});
+
+test("a disable comment in a .vue template with nothing to silence is an error", async () => {
+  const reports = await lint(
+    `<template>\n  <!-- eslint-disable-next-line shadcn/no-restyle -- the reason -->\n  <div class="p-4" />\n</template>\n`,
+    "vue/comment-directive"
+  );
+  assert.equal(reports.length, 1);
+});
