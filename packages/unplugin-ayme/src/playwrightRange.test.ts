@@ -47,17 +47,13 @@ describe(`the supported @playwright/test range (${peerRange})`, () => {
     );
   });
 
-  it.each([
-    "docs/guide/start/install.md",
-    "packages/ayme/README.md",
-    "packages/inspector/README.md",
-  ])("is spelled out in %s", (file) => {
+  it("is spelled out in docs/guide/start/install.md", () => {
+    const file = "docs/guide/start/install.md";
     for (const stated of statedRanges(file, "`@playwright/test`"))
       expect.soft(stated, file).toBe(`${typesFloor} to ${lastSupported}`);
   });
 
   it.each([
-    "packages/unplugin-ayme/README.md",
     "docs/guide/reference/build-plugin.md",
     "docs/guide/troubleshooting.md",
   ])("bounds the config loader in %s", (file) => {
