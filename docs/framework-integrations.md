@@ -47,7 +47,7 @@ On the server, core makes every session inert: starting it starts nothing and re
 
 The lanes, their commands and where test-only code lives are in the [testing guide](testing.md). An integration has:
 
-- **Client tests** of the owner and consumer API in a real browser, Vitest browser mode on Chromium as the Inspector's component tests use. They cite the contract rows they cover. A row an integration skips is marked n/a in its tests with the reason the row allows. The absent entry has a client test of its own, over the runtime's absent entry.
+- **Client tests** of the owner and consumer API in a real browser, Vitest browser mode on Chromium as the Inspector's component tests use. Their names cite the contract rows they cover. A row an integration skips is marked n/a in its tests with the reason the row allows. [`framework-contract.test.mjs`](../scripts/framework-contract.test.mjs) checks that every row is one or the other. The absent entry has a client test of its own, over the runtime's absent entry.
 - **Server tests** in Node that render concurrent requests, for C9 and C10.
 - **Example certification**: the example apps' end-to-end tests, below.
 - **Packed-consumer checks**: the package in the tarball lists and a type-check consumer at its framework floor.
