@@ -3141,3 +3141,300 @@ it("tells of a press the page acted on with no click after it, with what it pres
     )
   ).toEqual(["click", "fill"]);
 });
+
+// Issue #1535: the person's second press of a double click can come while
+// the first click is sent on. Were the click's press sent then, its release
+// would end the person's press: the page would get one click, no second
+// and no double click.
+it("sends a held click's press on only once the person holds no button down: a second press that comes while the click is on its way makes a double click, as without the gate", async () => {
+  const browser = await onStockPlaywright(
+    `<button id="open">Open</button>
+    <script>
+      window.seen = [];
+      for (const type of ["click", "dblclick"])
+        document.getElementById("open").addEventListener(type, (event) => {
+          seen.push(type + " " + event.detail);
+        });
+    </script>`
+  );
+  const held = () =>
+    browser.told.filter(
+      (signal): signal is Extract<BrowserSignal, { kind: "inputHeld" }> =>
+        signal.kind === "inputHeld"
+    );
+  await reporting(browser);
+  await browser.ask({ kind: "holdInputs", on: true });
+  await browser.toldOf("inputsHeld");
+
+  const box = (await browser.page.locator("#open").boundingBox())!;
+  const { mouse } = browser.page;
+  await mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await mouse.down();
+  await mouse.up();
+  const first = await browser.toldOf("inputHeld");
+  // As on a loaded runner: the second press comes once the gate has opened
+  // for the first click, before its press is sent, and ends 40 ms later, as
+  // the recorder fixture's double click does. The page holds the gate's
+  // answer back until the test has pressed.
+  type Paused = {
+    __aymeRecorderGate: { open: (...args: unknown[]) => Promise<boolean> };
+    resume?: () => void;
+  };
+  await browser.page.evaluate(() => {
+    const page = window as unknown as Paused;
+    const gate = page.__aymeRecorderGate;
+    const open = gate.open;
+    gate.open = async (...args) => {
+      const answer = await open(...args);
+      gate.open = open;
+      await new Promise<void>((resolve) => (page.resume = resolve));
+      return answer;
+    };
+  });
+  await browser.ask({ kind: "passOn", input: first.input });
+  await expect
+    .poll(() => browser.page.evaluate(() => "resume" in window))
+    .toBe(true);
+  await mouse.down({ clickCount: 2 });
+  setTimeout(() => void mouse.up({ clickCount: 2 }), 40);
+  await browser.page.evaluate(() => (window as unknown as Paused).resume!());
+  await browser.toldOf("inputPassedOn", ({ input }) => input === first.input);
+
+  // The second click is held, as any click is, and sent on after it.
+  await expect.poll(() => held().length).toBe(2);
+  const second = held()[1]!;
+  expect(second.held).toEqual({ kind: "click", count: 2 });
+  await browser.ask({ kind: "passOn", input: second.input });
+  await browser.toldOf("inputPassedOn", ({ input }) => input === second.input);
+
+  await expect
+    .poll(() => browser.page.evaluate("seen"))
+    .toEqual(["click 1", "click 2", "dblclick 2"]);
+  // Playwright tells of one double click: one report of count 2, or, on
+  // 1.62, its first click's report revised to count 2.
+  const reported = () =>
+    browser.told.flatMap((signal) =>
+      signal.kind === "interactionReported" ||
+      signal.kind === "interactionRevised"
+        ? [[signal.report.type, signal.report.values["clickCount"]]]
+        : []
+    );
+  await expect.poll(() => reported().at(-1)).toEqual(["click", 2]);
+  await new Promise((resolve) => setTimeout(resolve, 1_000));
+  if (holdsClickReports) expect(reported()).toHaveLength(1);
+});
+
+// A held click waits for the person's release before its press is sent. A
+// page that goes elsewhere meanwhile has another document under the click's
+// place: the click goes to no other document (`PassGone` in
+// lifecycle-model/Recorder.tla), and the keys held for it are let go.
+it("sends a held click to no other document: one whose page goes elsewhere while it waits for the person's release is gone, and its modifiers are let go", async () => {
+  const browser = await onStockPlaywright(
+    `<button id="open">Open</button>
+    <script>
+      window.seen = [];
+      document.getElementById("open").addEventListener("click", (event) => {
+        seen.push("click " + event.shiftKey);
+      });
+    </script>`
+  );
+  await reporting(browser);
+  await browser.ask({ kind: "holdInputs", on: true });
+  await browser.toldOf("inputsHeld");
+  const held = () =>
+    browser.told.filter(
+      (signal): signal is Extract<BrowserSignal, { kind: "inputHeld" }> =>
+        signal.kind === "inputHeld"
+    );
+
+  const box = (await browser.page.locator("#open").boundingBox())!;
+  const { mouse, keyboard } = browser.page;
+  await mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await keyboard.down("Shift");
+  await mouse.down();
+  await mouse.up();
+  await keyboard.up("Shift");
+  const first = await browser.toldOf("inputHeld");
+  // The person presses again, below the button, and holds it.
+  await mouse.move(box.x + box.width / 2, box.y + box.height + 40);
+  await mouse.down();
+  type Waiting = {
+    __aymeRecorderGate: { press: (...args: unknown[]) => Promise<unknown> };
+    waiting?: boolean;
+  };
+  await browser.page.evaluate(() => {
+    const page = window as unknown as Waiting;
+    const gate = page.__aymeRecorderGate;
+    const press = gate.press;
+    gate.press = (...args) => {
+      page.waiting = true;
+      return press(...args);
+    };
+  });
+  await browser.ask({ kind: "passOn", input: first.input });
+  await expect
+    .poll(() => browser.page.evaluate(() => "waiting" in window))
+    .toBe(true);
+  await browser.page.reload();
+  await mouse.up();
+
+  await browser.toldOf("inputGone", ({ input }) => input === first.input);
+  expect(browser.told).not.toContainEqual(
+    expect.objectContaining({ kind: "inputPassedOn", input: first.input })
+  );
+  // The new document got no click, and its next click carries no Shift.
+  const clicks = held().length;
+  await mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await mouse.down();
+  await mouse.up();
+  await expect.poll(() => held().length).toBe(clicks + 1);
+  const next = held().at(-1)!;
+  await browser.ask({ kind: "passOn", input: next.input });
+  await browser.toldOf("inputPassedOn", ({ input }) => input === next.input);
+  await expect
+    .poll(() => browser.page.evaluate("seen"))
+    .toEqual(["click false"]);
+});
+
+// A click in a frame is sent at its place in the page, which the frame's
+// place gives. The page can move the frame while the click waits for the
+// person's release, as a banner that comes in above it does.
+it("sends a held click in a frame to where the frame is once the person's release came: a frame the page moved while the click waited gets it all the same", async () => {
+  const browser = await onStockPlaywright(
+    `<div id="banner"></div>
+    <iframe style="height: 120px" srcdoc="<button onclick='window.clicks = (window.clicks || 0) + 1'>In frame</button>"></iframe>`
+  );
+  await reporting(browser);
+  await browser.ask({ kind: "holdInputs", on: true });
+  await browser.toldOf("inputsHeld");
+  const frame = browser.page.frames()[1]!;
+  const box = (await frame.getByRole("button").boundingBox())!;
+  const { mouse } = browser.page;
+  await mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await mouse.down();
+  await mouse.up();
+  const first = await browser.toldOf("inputHeld");
+  // The person presses again, below the button in the frame, and holds it.
+  await mouse.move(box.x + box.width / 2, box.y + box.height + 30);
+  await mouse.down();
+  type Waiting = {
+    __aymeRecorderGate: { press: (...args: unknown[]) => Promise<unknown> };
+    waiting?: boolean;
+  };
+  await frame.evaluate(() => {
+    const page = window as unknown as Waiting;
+    const gate = page.__aymeRecorderGate;
+    const press = gate.press;
+    gate.press = (...args) => {
+      page.waiting = true;
+      return press(...args);
+    };
+  });
+  await browser.ask({ kind: "passOn", input: first.input });
+  await expect.poll(() => frame.evaluate(() => "waiting" in window)).toBe(true);
+  await browser.page.evaluate(() => {
+    document.getElementById("banner")!.style.height = "100px";
+  });
+  await mouse.up();
+
+  await browser.toldOf("inputPassedOn", ({ input }) => input === first.input);
+  await expect.poll(() => frame.evaluate("window.clicks")).toBe(1);
+});
+
+// The keys held for a click are down while it waits for the person's
+// release. When the place of its frame cannot be read after that wait, as
+// of a frame the page took away meanwhile, the click has nowhere to go: the
+// request fails, and the keys are let go all the same, or every click
+// after it would carry them.
+it("lets go of a held click's modifiers when the place of its frame cannot be read once its wait is over: the next click carries none", async () => {
+  const browser = await onStockPlaywright(
+    `<button id="open">Open</button>
+    <iframe style="height: 120px" srcdoc="<button>In frame</button>"></iframe>
+    <script>
+      window.seen = [];
+      document.getElementById("open").addEventListener("click", (event) => {
+        seen.push("click " + event.shiftKey);
+      });
+      // What the adapter reads the frame's place by.
+      document.querySelector("iframe").getBoundingClientRect = () => {
+        throw new Error("The frame has no place.");
+      };
+    </script>`
+  );
+  await reporting(browser);
+  await browser.ask({ kind: "holdInputs", on: true });
+  await browser.toldOf("inputsHeld");
+  const held = () =>
+    browser.told.filter(
+      (signal): signal is Extract<BrowserSignal, { kind: "inputHeld" }> =>
+        signal.kind === "inputHeld"
+    );
+
+  const frame = browser.page.frames()[1]!;
+  const inFrame = (await frame.getByRole("button").boundingBox())!;
+  const { mouse, keyboard } = browser.page;
+  await mouse.move(
+    inFrame.x + inFrame.width / 2,
+    inFrame.y + inFrame.height / 2
+  );
+  await keyboard.down("Shift");
+  await mouse.down();
+  await mouse.up();
+  await keyboard.up("Shift");
+  const first = await browser.toldOf("inputHeld");
+  await browser.ask({ kind: "passOn", input: first.input });
+  await browser.toldOf("requestFailed");
+  expect(browser.told).not.toContainEqual(
+    expect.objectContaining({ kind: "inputPassedOn", input: first.input })
+  );
+
+  const open = (await browser.page.locator("#open").boundingBox())!;
+  const clicks = held().length;
+  await mouse.move(open.x + open.width / 2, open.y + open.height / 2);
+  await mouse.down();
+  await mouse.up();
+  await expect.poll(() => held().length).toBe(clicks + 1);
+  const next = held().at(-1)!;
+  await browser.ask({ kind: "passOn", input: next.input });
+  await browser.toldOf("inputPassedOn", ({ input }) => input === next.input);
+  await expect
+    .poll(() => browser.page.evaluate("seen"))
+    .toEqual(["click false"]);
+});
+
+// A held click waits for the person's release a second at most. The wall
+// clock can go back meanwhile, as when the system's time is set.
+it("sends a held click on a second after the person pressed and held, also when the page's clock goes back meanwhile", async () => {
+  const browser = await onStockPlaywright(`<button id="open">Open</button>`);
+  await reporting(browser);
+  await browser.ask({ kind: "holdInputs", on: true });
+  await browser.toldOf("inputsHeld");
+  const box = (await browser.page.locator("#open").boundingBox())!;
+  const { mouse } = browser.page;
+  await mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await mouse.down();
+  await mouse.up();
+  const first = await browser.toldOf("inputHeld");
+  // The person presses again, below the button, and holds it.
+  await mouse.move(box.x + box.width / 2, box.y + box.height + 40);
+  await mouse.down();
+  // Each reading of the clock is an hour before the last.
+  await browser.page.evaluate(() => {
+    const now = Date.now;
+    let back = 0;
+    Date.now = () => now() - (back += 3_600_000);
+  });
+  await browser.ask({ kind: "passOn", input: first.input });
+
+  await expect
+    .poll(
+      () =>
+        browser.told.some(
+          (signal) =>
+            signal.kind === "inputPassedOn" && signal.input === first.input
+        ),
+      { timeout: 5_000 }
+    )
+    .toBe(true);
+  await mouse.up();
+});
