@@ -339,13 +339,13 @@ const compilerFromItsEntry = {
 
 export default [
   ...config,
-  packageFolder({
-    packageRoot,
-    allow: [
-      "../../playwright-range.json", // The repo-wide Playwright range, which is in no package.
-      "../browser/playwright-range.json", // The browser package's range, which ayme does not depend on to read by name.
-    ],
-  }),
+  packageFolder({ packageRoot }),
+  // The packed-consumer test reads the repository's and the browser package's
+  // playwright-range.json: data in no package ayme depends on.
+  {
+    files: ["src/packedConsumer.test.ts"],
+    rules: { "package-folder/imports": "off" },
+  },
   // The compiler's fixtures are Page Object Models as a project writes them,
   // importing ayme by its package name. The compiler's tests read them.
   { ignores: ["src/compiler/**/fixtures/**"] },

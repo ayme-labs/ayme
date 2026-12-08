@@ -9,7 +9,7 @@ const packageRoot = join(import.meta.dirname, "example");
 const linter = new Linter();
 const config = [
   { files: ["**/*.ts"], languageOptions: { parser: tseslint.parser } },
-  packageFolder({ packageRoot, allow: ["../range.json"] }),
+  packageFolder({ packageRoot }),
 ];
 
 /** The messages for `code` as if it were the package's `filename`. */
@@ -48,7 +48,15 @@ test("judges by where a path leads, not how it reads", () => {
     assert.deepEqual(lint(code), [], code);
 });
 
-test("allows only the files outside it that are listed", () => {
-  assert.deepEqual(lint('import "../../../range.json";'), []);
-  assert.deepEqual(lint('import "../../../other.json";'), [message]);
+test("refuses a path into node_modules, which links to other packages", () => {
+  assert.deepEqual(lint('import "../../node_modules/@ayme-dev/other/src";'), [
+    message,
+  ]);
+});
+
+test("reads a backslash as TypeScript does", () => {
+  assert.deepEqual(
+    lint(String.raw`export type T = import("..\\..\\..\\other").T;`),
+    [message]
+  );
 });

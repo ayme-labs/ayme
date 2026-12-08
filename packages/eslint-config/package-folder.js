@@ -6,29 +6,23 @@ export const message =
 const rule = {
   meta: {
     type: "problem",
-    schema: [
-      {
-        type: "object",
-        properties: {
-          packageRoot: { type: "string" },
-          allow: { type: "array", items: { type: "string" } },
-        },
-        required: ["packageRoot"],
-        additionalProperties: false,
-      },
-    ],
+    schema: [{ type: "string" }],
     messages: { outside: message },
   },
   create(context) {
-    const [{ packageRoot, allow = [] }] = context.options;
-    const allowed = new Set(allow.map((path) => resolve(packageRoot, path)));
+    const [packageRoot] = context.options;
     function check({ source }) {
-      const path = source?.value;
+      if (typeof source?.value !== "string") return;
+      // TypeScript reads a backslash in a path as a slash.
+      const path = source.value.replaceAll("\\", "/");
       // `.`, `..`, `./x` and `../x`; any other string names a package.
-      if (typeof path !== "string" || !/^\.\.?(\/|$)/.test(path)) return;
-      const target = resolve(dirname(context.filename), path);
-      if (relative(packageRoot, target).split(sep)[0] !== "..") return;
-      if (!allowed.has(target))
+      if (!/^\.\.?(\/|$)/.test(path)) return;
+      const steps = relative(
+        packageRoot,
+        resolve(dirname(context.filename), path)
+      ).split(sep);
+      // The package's node_modules links to the workspace's other packages.
+      if (steps[0] === ".." || steps.includes("node_modules"))
         context.report({ node: source, messageId: "outside" });
     }
     return {
@@ -43,17 +37,15 @@ const rule = {
 
 /**
  * Refuses a relative import that resolves outside `packageRoot`, the folder
- * of the package's eslint.config.js. `allow` lists the files outside it that
- * may still be imported, relative to `packageRoot`; a package says why beside
- * each.
+ * of the package's eslint.config.js, or into its node_modules.
  *
- * @param {{ packageRoot: string; allow?: readonly string[] }} options
+ * @param {{ packageRoot: string }} options
  * @returns {import('eslint').Linter.Config}
  */
-export function packageFolder(options) {
+export function packageFolder({ packageRoot }) {
   return {
     name: "@ayme-dev/package-folder",
     plugins: { "package-folder": { rules: { imports: rule } } },
-    rules: { "package-folder/imports": ["error", options] },
+    rules: { "package-folder/imports": ["error", packageRoot] },
   };
 }

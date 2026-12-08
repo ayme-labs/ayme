@@ -2,7 +2,7 @@
 
 The checks:
 
-- [`eslint.config.js`](eslint.config.js): what each slice of `src/` holds, which slices each may use, and the imports `pnpm lint` refuses, `import("…")` types included, such as the engine other than through `@ayme-dev/recorder/contract`, since the window knows the engine only as its plain data, and stock Playwright outside `testing/`; [`src/layout.test.ts`](src/layout.test.ts) checks it does.
+- [`eslint.config.js`](eslint.config.js): what each slice of `src/` holds, which slices each may use, and the imports `pnpm lint` refuses, `import("…")` types included; [`src/layout.test.ts`](src/layout.test.ts) checks it does.
 - [`horizontal-boundaries.js`](../eslint-config/horizontal-boundaries.js): the layers and what each may use.
 - [`src/build.test.ts`](src/build.test.ts): what each script [`tsdown.config.ts`](tsdown.config.ts) builds carries.
 

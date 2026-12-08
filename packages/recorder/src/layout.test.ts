@@ -322,7 +322,6 @@ const noWindow = "The engine imports nothing of the window";
 // Each import the layout refuses, in a form beyond a static import: the file,
 // its code and the message.
 const refusals: [path: string, code: string, message: string][] = [
-  // A relative path out of the package.
   [
     "src/engine/misplaced.ts",
     'export const load = () => import("../../../recorder-window/src/app/main");',

@@ -117,7 +117,6 @@ it(
   slow,
   async () => {
     const refusals: [path: string, code: string, message: string][] = [
-      // A relative path out of the package.
       [
         "src/app/misplaced.ts",
         'export type Engine = import("../../../recorder/src").Recorder;',
