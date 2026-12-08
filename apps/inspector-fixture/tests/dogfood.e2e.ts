@@ -127,7 +127,7 @@ describe(
     }) => {
       const snapshot = () => appView.structure();
 
-      await inspector.navigator.showLens("Structure");
+      await inspector.navigator.page.showTree("Page Structure");
       await expect(await inspector.structure.tree.front()).toBeVisible();
       let structure = await snapshot();
       expect(structure).toContain('button "Structure"');

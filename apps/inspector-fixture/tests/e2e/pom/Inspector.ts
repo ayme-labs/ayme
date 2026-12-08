@@ -21,7 +21,7 @@ import type { On, Tab } from "../tab";
 // of the holder does the same one call (`pressRun`, `openChooser`), so it can
 // be a tool too; reads need none.
 
-export type LensName = "Model" | "Structure" | "Tools";
+export type LensName = "Page" | "Model" | "Tools";
 
 /** `text` as a pattern that matches it literally. */
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -152,9 +152,21 @@ async function panelText(tab: Tab, selector: string): Promise<string | null> {
   return (await panelTexts(tab, selector))[0] ?? null;
 }
 
-/** The Structure lens's tree, in the navigator. */
-@ayme({ present: (self: Part) => Part.lensShown(self, "Structure") })
-export class StructureLens extends Part {
+/** The two trees the Page lens shows, as its switch names them. */
+export type PageTreeName = "Page Objects" | "Page Structure";
+
+/**
+ * The Page lens's Page Structure tree, in the navigator: the ref tree an
+ * agent receives, which shows only while the switch beside search is on
+ * Page Structure.
+ */
+@ayme({
+  present: (self: Part) =>
+    Part.shows(self, (root) =>
+      root.getByRole("button", { name: /^View: Page Structure\./ })
+    ),
+})
+export class PageStructure extends Part {
   private treeOf(root: Locator) {
     return root.getByRole("tree", "Page structure");
   }
@@ -221,31 +233,28 @@ export class StructureLens extends Part {
   }
 }
 
-export type ModelPaneName = "On this page" | "Page object models";
-
 /**
- * The Model lens's tree in the navigator: the Page Objects on this page and
- * the Page Object Models the page knows, in two collapsible panes.
+ * The Page lens: the Page Objects on the page as a tree under the page itself,
+ * or, with the switch beside search on Page Structure, the page's structure
+ * (`PageStructure`).
  */
-@ayme({ present: (self: Part) => Part.lensShown(self, "Model") })
-export class ModelLens extends Part {
-  /** The Page Object Model list, "Page object models". */
-  get modelList(): On {
-    return this.on((root) => root.getByRole("list", "Page object models"));
+@ayme({ present: (self: Part) => Part.lensShown(self, "Page") })
+export class PageLens extends Part {
+  /** The switch beside search, which shows only with WebMCP on. Its name says which tree shows. */
+  get treeSwitch(): On {
+    return this.on((root) => root.getByRole("button", { name: /^View: / }));
   }
 
-  /** The button that collapses or expands a pane. */
-  paneToggle(name: ModelPaneName): On {
+  /** An object in the Page Objects tree, by its path, e.g. "ListPage.items[1]". */
+  object(path: string): On {
     return this.on((root) =>
-      root
-        .getByRole("region", name)
-        .getByRole("button", { name: new RegExp(`^${name} · \\d+$`) })
+      root.getByRole("tree", "Page objects").getByRole("treeitem", path)
     );
   }
 
   @ayme.action({
     description:
-      'Selects an object in the tree, by its path: a row of a collection is the Page Object, the collection and the row\'s label, so the "[1]" row of TodoPage\'s items collection is "TodoPage.items[1]".',
+      'Selects an object in the Page Objects tree, by its path: a row of a collection is the Page Object, the collection and the row\'s label, so the "[1]" row of TodoPage\'s items collection is "TodoPage.items[1]".',
   })
   async select(path: string) {
     await this.object(path).click();
@@ -253,22 +262,28 @@ export class ModelLens extends Part {
 
   @ayme.action({
     description:
-      'Hovers an object in the tree, by its path as for select ("TodoPage.items[1]"), which highlights it on the page.',
+      'Hovers an object in the Page Objects tree, by its path as for select ("TodoPage.items[1]"), which highlights it on the page.',
   })
   async hover(path: string) {
     await this.object(path).hover();
   }
 
-  @ayme.action({ description: "Collapses or expands one of the two panes." })
-  async togglePane(name: ModelPaneName) {
-    await this.paneToggle(name).click();
+  @ayme.action({
+    description:
+      "Shows Page Objects or Page Structure in the Page lens, with the switch beside search, when the other one shows.",
+  })
+  async showTree(name: PageTreeName) {
+    const shown = await this.treeSwitch.getAttribute("aria-label");
+    if (!shown?.startsWith(`View: ${name}.`)) await this.treeSwitch.click();
   }
+}
 
-  /** An object in the tree, by its path, e.g. "ListPage.items[1]". */
-  object(path: string): On {
-    return this.on((root) =>
-      root.getByRole("tree", "Page objects").getByRole("treeitem", path)
-    );
+/** The Model lens's list of the Page Object Models the page knows. */
+@ayme({ present: (self: Part) => Part.lensShown(self, "Model") })
+export class ModelLens extends Part {
+  /** The Page Object Model list, "Page object models". */
+  get modelList(): On {
+    return this.on((root) => root.getByRole("list", "Page object models"));
   }
 
   /** The class names in the model list, in order. */
@@ -355,22 +370,18 @@ export class Navigator extends Part {
   }
 
   @ayme.child
-  get structure(): StructureLens {
-    return new StructureLens(this.tab, this.root);
+  get page(): PageLens {
+    return new PageLens(this.tab, this.root);
+  }
+
+  @ayme.child
+  get structure(): PageStructure {
+    return new PageStructure(this.tab, this.root);
   }
 
   @ayme.child
   get model(): ModelLens {
     return new ModelLens(this.tab, this.root);
-  }
-
-  /** The legend's counts: live, not on page, refs. */
-  /** The legend's items as the DOM has them, such as "3 live". */
-  legendItems(): Promise<string[]> {
-    return panelTexts(
-      this.tab,
-      'nav[aria-label="Navigator"] [aria-label="Legend"] > span'
-    );
   }
 
   get searchBox(): On {
@@ -436,7 +447,7 @@ export class Navigator extends Part {
     );
   }
 
-  @ayme.action({ description: "Shows a lens: Model, Structure or Tools." })
+  @ayme.action({ description: "Shows a lens: Page, Model or Tools." })
   async showLens(name: LensName) {
     await this.lens(name).click();
   }
@@ -969,7 +980,7 @@ export class ToolPage extends Part {
   }
 }
 
-/** The Model lens's detail: the page, a Page Object or a Page Object Model. */
+/** The detail of the page, a Page Object or a Page Object Model. */
 @ayme({
   present: (self: Part) =>
     Part.shows(self, (view) => view.getByRole("region", "Children")),
@@ -1591,8 +1602,8 @@ export class Inspector {
     );
   }
 
-  /** The Structure lens's tree, in the navigator. */
-  get structure(): StructureLens {
+  /** The Page lens's Page Structure tree, in the navigator. */
+  get structure(): PageStructure {
     return this.navigator.structure;
   }
 

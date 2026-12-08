@@ -38,15 +38,21 @@ async function modelsSnapshotDescribes(appView: AppView, page: Tab) {
 const test = testIn("/models.html");
 
 test("the model list shows every Page Object Model snapshot describes, including those not on the page", async ({
+  agent,
   appView,
+  browser,
   page,
   inspector,
 }) => {
   const described = await modelsSnapshotDescribes(appView, page);
 
+  await agent.act("show the {lens} lens", { params: { lens: "Model" } });
+
   await expect
     .poll(() => inspector.navigator.model.modelNames())
     .toEqual(described);
+
+  await confirmGoalRecordings(browser);
 });
 
 test("hovering a Page Object highlights it dashed on the page, and selecting it highlights it solid", async ({
@@ -61,7 +67,7 @@ test("hovering a Page Object highlights it dashed on the page, and selecting it 
   );
 
   await agent.act(
-    'hover the row labelled "{item}", the {ordinal} row of the {collection} collection, under On this page in the Model lens',
+    'hover the row labelled "{item}", the {ordinal} row of the {collection} collection, in the Page Objects tree of the Page lens',
     {
       params: { item: "[1]", ordinal: "second", collection: "items" },
     }
@@ -71,7 +77,7 @@ test("hovering a Page Object highlights it dashed on the page, and selecting it 
   await expect.poll(secondItem).toBe("none");
 
   await agent.act(
-    'select the row labelled "{item}", the {ordinal} row of the {collection} collection, under On this page in the Model lens',
+    'select the row labelled "{item}", the {ordinal} row of the {collection} collection, in the Page Objects tree of the Page lens',
     {
       params: { item: "[1]", ordinal: "second", collection: "items" },
     }
@@ -91,7 +97,7 @@ test("clicking a member selects it: the page highlights it solid and the panel s
 }) => {
   const input = outline(page.locator("#todo-new"), browser);
   const { model: detail } = inspector.detail;
-  await agent.act("select {object} under On this page in the Model lens", {
+  await agent.act("select {object} in the Page Objects tree of the Page lens", {
     params: { object: "TodoPage" },
   });
 

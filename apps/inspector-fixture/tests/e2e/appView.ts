@@ -1,16 +1,11 @@
 import type { JsonValue } from "e2e";
 
-import {
-  legendCounts,
-  type LegendCounts,
-  type LiveTool,
-  type LoggedRun,
-} from "../appView";
+import type { LiveTool, LoggedRun } from "../appView";
 import type { Tab } from "./tab";
 
 // The e2e counterpart of `../appView.ts`.
 
-export type { LegendCounts, LiveTool, LoggedRun };
+export type { LiveTool, LoggedRun };
 
 /**
  * The fixture page's own runtime, read and run as the app does through
@@ -102,19 +97,6 @@ export class AppView {
         )
       )
     ) as LoggedRun[];
-  }
-
-  /** The navigator legend's counts, from `page_objects` and `snapshot`. */
-  async legendCounts(): Promise<LegendCounts> {
-    // One snapshot, so its definitions and structure describe one moment.
-    const { pomDefinitions, structure } = (await this.run("snapshot", {
-      names: [],
-    })) as { pomDefinitions: string; structure: string };
-    return legendCounts(
-      (await this.run("page_objects")) as string,
-      pomDefinitions,
-      structure
-    );
   }
 
   /** The page state snapshot gives. */
