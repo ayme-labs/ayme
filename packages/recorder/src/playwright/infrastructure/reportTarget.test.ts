@@ -272,6 +272,47 @@ describe("the held click a report is of", () => {
     ).toEqual({ of: held(2), awaited: [] });
   });
 
+  // Issue #1552: Playwright replaces a left click's report it still holds
+  // back with that of a click of the same element with a higher count, as
+  // of a press made right after the click and released on another element.
+  it("is the click before a click released on another element, for a report Playwright replaced with that one's, and both are awaited no more", () => {
+    const stray: AwaitedClick = { ...sent(2, 2), stray: true };
+    expect(
+      reportedClick([sent(1, 1), stray], { ...left, clickCount: 2 })
+    ).toEqual({ of: held(1), awaited: [] });
+  });
+
+  it("is a click released on another element, for its own report", () => {
+    const stray: AwaitedClick = { ...sent(2), stray: true };
+    expect(reportedClick([stray, sent(3)], left)).toEqual({
+      of: held(2),
+      awaited: [sent(3)],
+    });
+  });
+
+  it("is the click before one released on another element, never a click sent on after it, which stays awaited", () => {
+    const stray: AwaitedClick = { ...sent(2, 2), stray: true };
+    expect(
+      reportedClick([sent(1, 1), stray, sent(3, 1)], { ...left, clickCount: 2 })
+    ).toEqual({ of: held(1), awaited: [sent(3, 1)] });
+  });
+
+  it("passes over a click released on another element in looking for the click a report replaced", () => {
+    const second: AwaitedClick = { ...sent(2, 2), stray: true };
+    const third: AwaitedClick = { ...sent(3, 3), stray: true };
+    expect(
+      reportedClick([sent(1, 1), second, third], { ...left, clickCount: 3 })
+    ).toEqual({ of: held(1), awaited: [] });
+  });
+
+  it("is a click released on another element itself when no click before it has a lower count: its report replaced none", () => {
+    const stray: AwaitedClick = { ...sent(2), stray: true };
+    expect(reportedClick([sent(1, 1, "right"), stray], left)).toEqual({
+      of: held(2),
+      awaited: [],
+    });
+  });
+
   it("is none, and leaves every click awaited, for a report of no awaited click", () => {
     expect(reportedClick([sent(1)], { ...left, clickCount: 2 })).toEqual({
       of: null,

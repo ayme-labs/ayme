@@ -21,6 +21,7 @@ import {
 } from "./elementNames";
 import {
   interactionDetails,
+  pressedWords,
   leadsToChange,
   renderPackage,
   wholeTreeText,
@@ -212,14 +213,17 @@ const namedTarget = (tree: StructuralTree, ref: AriaRef | undefined) => {
   return node ? labelNear(tree, node) : null;
 };
 
-/** An entry's target in words: its label, or else its selector's words. */
+/** An entry's target in words: its label, or else its selector's words,
+ * or else, for a press no click followed, the words of the nearest pressed
+ * element the page gave a role. */
 function targetWords(
   named: NamedElement | null,
   report: InteractionReport
 ): { targetElement?: string } {
   const words = named
     ? wordsOf(named)
-    : selectorWords(report.selector, report.locator);
+    : (selectorWords(report.selector, report.locator) ??
+      pressedWords(report.pressed));
   return words ? { targetElement: words } : {};
 }
 
@@ -301,6 +305,13 @@ const PRESSED = new Set(["click", "check", "uncheck"]);
  * untouched and starts from a read taken before it. */
 const readAfterItsPress = (interaction: RecordedInteraction) =>
   !interaction.beforeFromReport && !interaction.startsBeforeItsPress;
+
+/** Whether an Interaction is a press no click followed whose "before" is
+ * not known to be read before the press: it may show what the press did, so
+ * what the press changed cannot be told, and that it changed nothing is no
+ * reason to leave it out (#1537). */
+const unmeasuredPress = (interaction: RecordedInteraction) =>
+  interaction.report.pressed !== undefined && readAfterItsPress(interaction);
 
 const sameReport = (one: InteractionReport, other: InteractionReport) =>
   one === other || JSON.stringify(one) === JSON.stringify(other);
@@ -536,7 +547,11 @@ export class Timeline {
         after: interaction.after,
       });
     }
-    if (interaction.report.pressed && !(await this.acted(visit, interaction)))
+    if (
+      interaction.report.pressed &&
+      !unmeasuredPress(interaction) &&
+      !(await this.acted(visit, interaction))
+    )
       return;
     const start = placeIn(visit, interaction.before);
     if (visit.start === null) {
@@ -1437,11 +1452,15 @@ export class Timeline {
       report: interaction.report,
     };
     visit.entries.push(this.entryOf(written, interaction, measured));
+    if (interaction.key !== undefined) this.byKey.set(interaction.key, written);
     if (interaction.report.heldClick) visit.lastClick = written;
+    // What changed up to the "after" of a press measured to nothing is a
+    // change of the page's own, since no part of it can be told the
+    // press's; nor is the press measured again to the read after it.
+    if (unmeasuredPress(interaction)) return;
     // The entries never go back: an Interaction with no "after" here, or
     // one written late, leaves them where they stand.
     visit.through = Math.max(visit.through, end);
-    if (interaction.key !== undefined) this.byKey.set(interaction.key, written);
     if (interaction.after)
       this.endingAt.set(interaction.after, { written, interaction });
   }
@@ -1456,9 +1475,12 @@ export class Timeline {
     // The page was not read before it: the warning of that read says so.
     if (!measurable(held)) return [held, NOT_MEASURED];
     const { visit, from } = held;
-    // A read after it that could not be kept is no "after" either.
-    const to = comparable(visit.snapshots[end]);
-    if (readAfterItsPress(interaction))
+    // A read after it that could not be kept is no "after" either, nor is
+    // one of a press that may be in its "before" already: it is named, and
+    // listed with no change. A focus it moved stays with the step before.
+    const unmeasured = unmeasuredPress(interaction);
+    const to = unmeasured ? undefined : comparable(visit.snapshots[end]);
+    if (readAfterItsPress(interaction) && !unmeasured)
       await this.pressedAfter(visit, from, interaction);
     const written = interaction.beforeFromReport
       ? { ...held, ...(await this.pictured(visit, interaction, from, to)) }
@@ -1535,12 +1557,15 @@ export class Timeline {
     // What changed while the recorder was paused is left out: the
     // snapshot where recording resumes is compared with nothing before it,
     // and a focus it shows may have moved while paused. Elsewhere, a focus a
-    // click's press moved is the click's own change.
+    // click's press moved is the click's own change, but for a press
+    // measured to nothing, which would list it nowhere.
     const click = next.resumes
       ? undefined
       : visit.waiting.find(
           (waiting) =>
-            waiting.before === next.snapshot.id && readAfterItsPress(waiting)
+            waiting.before === next.snapshot.id &&
+            readAfterItsPress(waiting) &&
+            !unmeasuredPress(waiting)
         );
     const pressed = click && this.beforeItsPress(through, next, click.report);
     if (pressed) this.beforePress.set(next.snapshot.id, pressed);

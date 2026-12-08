@@ -167,13 +167,32 @@ a radio is a `click` with `button: middle`, not a `check`: it checks nothing.
 Its `clickCount` is 2 for a double click.
 
 A `click` with `pressOnly: true` is a press of the left button that the page
-acted on with no click after it: the page picked an option, removed the
-pressed element or left on the press itself, so the browser fired no click.
-Replay it as a click on its target, which includes the press. It has no
+acted on with no click on the pressed element after it: the page picked an
+option, removed the pressed element or left on the press itself, so the
+browser fired no click, or the person released the button on another
+element, as when choosing from a menu that opened on the press, so the
+browser gave the click to an element around both.
+Its target is the element pressed: the user may have let go on another
+element, which the step does not name, and its `changeTree` shows what the
+press did. Replay it as a click on its target, which includes the press,
+when that click does what its `changeTree` shows, as when a list picks an
+option on the press. When it shows more, as when the user pressed a menu's
+trigger and let go on one of its items, a click on the trigger only opens
+the menu: replay it as a click on the trigger and then on the item its
+`changeTree` shows was chosen, or ask the user. It has no
 `targetSelector`: find its element by the role and name of its `targetRef`
 in the tree. It can name the nearest ancestor that tells the element apart,
-when two elements share its role and name, or be `null`; then read its
-`changeTree` and ask the user which element it was. When its `changeTree`
+when two elements share its role and name, or be `null`. With `targetRef`
+`null`, its `pressedElement` names the element by its role and name, such as
+`option "Paris"`, when the page gave it a role. The press may have taken the
+element away, so look for it in the page as it stood before the press. When
+two elements there fit it alike, or it has neither field, read its
+`changeTree` and ask the user which element it was. One with no `changeTree`
+left the page on the press, and the next visit's baseline shows where it
+led; or it was pressed while the page was being read for the step before,
+and what it changed is listed under that step or in a `kind: change` entry
+after it; or its page could not be read, and its warning says so
+([Steps a warning names](#steps-a-warning-names)). When its `changeTree`
 shows something moved, such as an item at another place in a list, the user
 dragged it: ask the user rather than replay it as a click.
 
@@ -406,7 +425,8 @@ The trace does not carry the package's refs. Find an element by what the
 package says of it:
 
 - An interaction's target: its `targetSelector`, or, for a `pressOnly`
-  click, which has none, its target's role and name in the tree. A CSS
+  click, which has none, its target's role and name in the tree, or its
+  `pressedElement`. A CSS
   selector, such as `[data-test="username"]`, goes into `querySelector` as
   it is. A Playwright selector does not. `internal:role=button[name="Add item"i]`,
   `internal:text="Items:"i`, `internal:label=…` and `internal:testid=…` are

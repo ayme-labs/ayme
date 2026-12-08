@@ -73,6 +73,13 @@ Clicks-Untouched:
 Clicks-Untouched-Order:
 Limit-UntouchedClickRead: X13_UntouchedClickStartsBeforeIt
 Limit-UntouchedClickAfterTyping: F7s_MeasuredStrictly
+# A press released on an element above it (#1552).
+Clicks-Stray:
+Clicks-Stray-Order:
+Clicks-Stray-Behind:
+Limit-PressAheadOfHeldInput: F2_StaysInPlace F7_MeasuredFromFirstKey
+Limit-PressAheadOfHeldInput-Reads: X2_SnapshotsInTimeOrder
+Limit-PressAheadOfHeldInput-Start: X8_StartsNoLaterThanTheInput
 # Probes: every probe breaks, which shows the model reaches that situation.
 Probes: P1_NeverSavesTwoEntries P3_NeverRecordsAnAssertionAfterAClick P4_NeverRecordsANavigation P5_NeverCutsASettleShort P7_NeverHoldsAClickDuringWrapUp P9_NeverSavesWithPageClosed P10_NeverHoldsTyping P11_NeverWritesRevisedTyping P12_NeverWritesTypingWhileRecording P13_NeverEndsTypingAtAClick P14_NeverPausesWithTypingWritten
 Probes-Discard: P2_NeverSavesADiscard P24_NeverDiscardsWhileRecording P25_NeverTypesOnInADiscardedFill
@@ -83,6 +90,7 @@ Probes-Continue: P22_NeverStartsAFillFromARevision
 Probes-LateRevision: P23_NeverSetsAFinalFillsText
 Probes-Storage: P26_NeverSavesStorageWithNothingRecorded P27_NeverSavesStorageWithAPackage P28_NeverWarnsOfTheStorage P29_NeverSavesStorageAfterTheTraceFailedToStart P30_NeverSavesStorageAfterAFailedStartsTraceIsGone P31_NeverSavesStorageAfterAFailedWrite
 Probes-Untouched: P32_NeverRecordsAnUntouchedClickFromAnEarlierRead P33_NeverRecordsAnUntouchedClickFromALaterRead
+Probes-Stray: P39_NeverSwallowsAStrayClick P34_NeverRecordsAPress
 # A press no click followed (#1529): the rules hold when a press comes only
 # while its page has a read from before it, every entry of the page has
 # settled, and no input of the page is held or its message on its way
@@ -94,7 +102,7 @@ Presses-Untouched:
 Limit-PressOvertakesHeldClick: X1_NothingOvertakesAHeldClick
 Race-PressAtAnEnd: X16_PressWithAClickIsNoSecondStep
 Probes-Presses: P34_NeverRecordsAPress P35_NeverLeavesOutAPressItWrote P36_NeverStartsAPressFromTheArrivalRead P37_NeverRecordsAPressAcrossANavigation P38_NeverEndsWhileAPageArrives
-Limit-PressWithoutARead: X14_PressActedIsOneStep
+Limit-PressReleasedWhilePicking: X14_PressActedIsOneStep
 Limit-FocusOnlyPressAtANavigation: X17_FocusOnlyPressIsNoStep
 Limit-PressAfterStop: X15_EndsKeepAPendingPress
 Limit-PressAndItsClick: X16_PressWithAClickIsNoSecondStep

@@ -55,6 +55,7 @@ import {
   markCall,
   noLongerRecording,
   openGate,
+  pressGate,
   pickedAmong,
   boxesIn,
   pickWithGate,
@@ -75,6 +76,7 @@ import {
   modifierMask,
   ownRefOf,
   type HeldByPage,
+  type HeldClick,
   type PressByPage,
 } from "../pageRules";
 import {
@@ -293,9 +295,29 @@ function openWindow(browser: Browser, url: string): void {
 /** Milliseconds on the clock Playwright's own times are on. */
 const now = () => Math.floor(performance.now() * 1e3) / 1e3;
 
+/** The press a held input came of: a click's, when the page's latest press
+ * was made in the click's document. */
+const pressOf = <Press extends { readonly document: string }>(
+  input: HeldByPage,
+  press: Press | undefined
+) =>
+  input.kind === "click" && press?.document === input.document
+    ? press
+    : undefined;
+
+/** Whether the page's latest press is the one a page's message names. */
+const isPress = (
+  press: { readonly document: string; readonly press: number } | undefined,
+  named: { readonly document: string; readonly press: number }
+) => press?.document === named.document && press.press === named.press;
+
 /** What a page held, as the lifecycle is told of it; a click that reached
  * its page untouched (`untouched`) did so now. */
-function heldInput(input: HeldByPage, untouched: boolean): HeldInput {
+function heldInput(
+  input: HeldByPage,
+  untouched: boolean,
+  pressedAt: number | undefined
+): HeldInput {
   if (input.kind !== "click")
     return input.typing
       ? { kind: "typing" }
@@ -305,6 +327,7 @@ function heldInput(input: HeldByPage, untouched: boolean): HeldInput {
     count: Math.max(1, input.detail),
     ...(input.button ? { button: input.button } : {}),
     ...(untouched ? { reachedAt: now() } : {}),
+    ...(untouched && pressedAt !== undefined ? { pressedAt } : {}),
   };
 }
 
@@ -478,15 +501,10 @@ async function openPage(
       if (!pageId || !input) return;
       if (input.kind === "press")
         return void pressed.set(page, { ...input, frame, at: now() });
-      const press = pressed.get(page);
-      if (input.kind === "pressOnly") {
-        if (press?.document === input.document && press.press === input.press)
-          pressOnly(page, input.seq);
-        return;
-      }
-      // A click of the document the press was made in came of that press.
-      if (input.kind === "click" && press?.document === input.document)
-        pressed.delete(page);
+      if (input.kind === "strayUnreported") return strayUnreported(page, input);
+      if (input.kind === "pressOnly") return pressEnded(page, input);
+      const cameOf = pressOf(input, pressed.get(page));
+      if (cameOf) pressed.delete(page);
       const id = `input_${++inputs}` as InputId;
       // A click that reached its page untouched is not passed on: its
       // report can come from now on.
@@ -501,7 +519,8 @@ async function openPage(
         kind: "inputHeld",
         input: id,
         page: pageId,
-        held: heldInput(input, untouched),
+        // What is read before its press is read before it (#1537).
+        held: heldInput(input, untouched, cameOf?.at),
       });
     }
   );
@@ -531,6 +550,7 @@ async function openPage(
         kind: "click",
         count: 1,
         reachedAt: press.at,
+        pressedAt: press.at,
         pressed: {
           elements: press.elements,
           modifiers: modifierMask(press.modifiers),
@@ -571,6 +591,43 @@ async function openPage(
     awaited.set(page, sentOn(awaited.get(page) ?? [], click));
     return click;
   };
+  /** Awaits the report of a click the browser gave to an element above the
+   * one pressed, so as to drop it: the press is recorded in its place
+   * (#1552). */
+  const awaitStray = (page: Page, sent: HeldClick, detail: number) => {
+    if (recorderMode?.mode() !== "recording") return;
+    const click: AwaitedClick = {
+      document: sent.document,
+      seq: sent.seq,
+      count: Math.max(1, detail),
+      button: "left",
+      stray: true,
+    };
+    awaited.set(page, sentOn(awaited.get(page) ?? [], click));
+  };
+  /** A press no click on the pressed element came of: told of while it is
+   * still the page's latest. A click that went to an element above the one
+   * pressed reached the page (#1552): Playwright's report of it is of no
+   * input. */
+  const pressEnded = (
+    page: Page,
+    ended: Extract<PressByPage, { kind: "pressOnly" }>
+  ) => {
+    if (ended.click) awaitStray(page, ended, ended.click.detail);
+    if (isPress(pressed.get(page), ended)) pressOnly(page, ended.seq);
+  };
+  /** A click released on another element than its press that never
+   * reached Playwright's recorder: no report of it will come. */
+  const strayUnreported = (page: Page, click: HeldClick) =>
+    reportNotAwaited(
+      page,
+      awaited
+        .get(page)
+        ?.find(
+          (at) =>
+            at.stray && at.document === click.document && at.seq === click.seq
+        )
+    );
   /** A click that never reached its page: no report of it will come. */
   const reportNotAwaited = (page: Page, click: AwaitedClick | undefined) =>
     awaited.set(
@@ -952,11 +1009,15 @@ async function openPage(
     // read that a navigation overtook is not taken for the new document's.
     const url = open.url();
     const tree = await open.ariaSnapshot({ mode: "ai" });
+    // Before marking it, which can take long: a press heard after this came
+    // after the read (#1537).
+    const endedAt = now();
     // Before the snapshot is told: its input is passed on after that.
     await mark(open, request.snapshot);
     tell({
       kind: "snapshotTaken",
       snapshot: { id: request.snapshot, page: request.page, url, at, tree },
+      endedAt,
     });
   }
 
@@ -1195,7 +1256,17 @@ async function openPage(
         if (!pageId) return;
         // What it names is read now, before anything else happens.
         const of = clickReported(reported, action);
-        const { report, fromSelector } = reportFrom(reported, action, of);
+        // Its press is recorded in its place.
+        if (of?.stray) return;
+        // A report that replaced the one of the click it is of has the
+        // other click's count (`reportedClick`).
+        const { report, fromSelector } = reportFrom(
+          reported,
+          of && action.name === "click" && action.clickCount !== of.count
+            ? { ...action, clickCount: of.count }
+            : action,
+          of
+        );
         inReportOrder(async () => {
           const told = (read: InteractionReport): BrowserSignal => ({
             kind: "interactionReported",
@@ -1527,13 +1598,28 @@ async function passOn(frame: Frame, input: HeldByPage): Promise<boolean> {
       return true;
     }
     const clickCount = Math.max(1, input.detail);
-    const at = await placeInPage(frame, input);
     for (const modifier of input.modifiers) await page.keyboard.down(modifier);
-    await page.mouse.move(at.x, at.y);
-    const button = input.button ?? "left";
-    await page.mouse.down({ clickCount, button });
-    await page.mouse.up({ clickCount, button });
-    for (const modifier of input.modifiers) await page.keyboard.up(modifier);
+    try {
+      // As late as can be: a press of the person's that comes after it is
+      // ended by this click's release (`press` in in-page/gate.ts). The
+      // page may have gone elsewhere while it waited for the person's
+      // release.
+      const pressing = await frame
+        .evaluate(pressGate, input.document)
+        .catch(() => false);
+      if (!pressing) return false;
+      // Read after the wait: the page may have moved the frame meanwhile,
+      // or taken it away, and then the click has no place to go to.
+      const at = await placeInPage(frame, input);
+      await page.mouse.move(at.x, at.y);
+      const button = input.button ?? "left";
+      await page.mouse.down({ clickCount, button });
+      await page.mouse.up({ clickCount, button });
+    } finally {
+      // Also when the click could not be sent: a key left down would be
+      // held for every click sent after it.
+      for (const modifier of input.modifiers) await page.keyboard.up(modifier);
+    }
   } finally {
     // The gate closed by itself if the click arrived. The click may also
     // have taken the page elsewhere: that document's gate is gone with it.
