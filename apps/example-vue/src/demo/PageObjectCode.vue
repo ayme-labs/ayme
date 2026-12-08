@@ -109,14 +109,10 @@ watchEffect(async () => {
           </TabsTrigger>
         </TabsList>
       </div>
-      <TabsContent
-        v-for="f in files"
-        :key="f.name"
-        :value="f.name"
-        class="min-h-0"
-      >
+      <!-- The panel Tab focuses is the code itself, so the arrow keys scroll it. -->
+      <TabsContent v-for="f in files" :key="f.name" :value="f.name" as-child>
         <div
-          class="h-full overflow-y-auto border-t bg-muted/30 text-code leading-relaxed"
+          class="min-h-0 overflow-y-auto border-t bg-muted/30 text-code leading-relaxed"
           v-html="html"
         />
       </TabsContent>
