@@ -8,11 +8,7 @@ export function NodeDetail({ node }: { node: DescribedNode }) {
       {` ${node.role}`}
       {text && (
         <span
-          className={
-            node.name
-              ? "text-green-700 dark:text-green-300"
-              : "text-muted-foreground"
-          }
+          className={node.name ? "text-syntax-string" : "text-muted-foreground"}
         >
           {` ${text}`}
         </span>

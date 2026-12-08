@@ -6,8 +6,8 @@ import { cn } from "@ayme-dev/design-system/lib/utils";
 import type { RefTreeRow } from "../domain/refTree";
 
 // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
-/** A ref as the Inspector shows it: purple, light enough to read on dark. */
-export const refText = "text-primary dark:text-purple-300";
+/** A ref as the Inspector shows it. */
+export const refText = "text-syntax-ref";
 
 /**
  * A searchable tree of the page's structure: each node with a ref, by its
@@ -87,9 +87,7 @@ export function RefTreeView({
               <span
                 className={cn(
                   "min-w-0 truncate",
-                  node.name
-                    ? "text-green-700 dark:text-green-300"
-                    : "text-muted-foreground"
+                  node.name ? "text-syntax-string" : "text-muted-foreground"
                 )}
               >
                 {node.name ? JSON.stringify(node.name) : text}
