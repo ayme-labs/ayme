@@ -74,7 +74,15 @@ Playwright CLI session stay apart from other agents' on this machine.
    each call that takes an `id`: the ids are the Session's, and a page load
    gives new ones. `ayme tools` lists what is live now. Tools appear and go
    as views open and close, such as the `RunCard` tools once a run card opens,
-   and that is a check in itself. Cover at least:
+   and that is a check in itself. A tool's input goes in `--params`, as one
+   JSON object; a call without `--params` passes the tool none:
+
+   ```sh
+   ayme -s=dogfood call Navigator.showLens --params '{"id": "<id of Navigator>", "args": {"name": "Tools"}}'
+   ```
+
+   Below, "`<tool>` with `<json>`" means `ayme -s=dogfood call <tool> --params '<json>'`.
+   Cover at least:
 
    - **Open the panel and switch lenses**: `Inspector.open`, then
      `Navigator.showLens` with `{"id": "<Navigator's id>", "args": {"name": "Tools"}}`,
