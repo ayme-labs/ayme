@@ -1529,23 +1529,27 @@ async function passOn(frame: Frame, input: HeldByPage): Promise<boolean> {
     }
     const clickCount = Math.max(1, input.detail);
     for (const modifier of input.modifiers) await page.keyboard.down(modifier);
-    // As late as can be: a press of the person's that comes after it is
-    // ended by this click's release (`press` in in-page/gate.ts). The page
-    // may have gone elsewhere while it waited for the person's release.
-    const pressing = await frame
-      .evaluate(pressGate, input.document)
-      .catch(() => false);
-    if (!pressing) {
+    try {
+      // As late as can be: a press of the person's that comes after it is
+      // ended by this click's release (`press` in in-page/gate.ts). The
+      // page may have gone elsewhere while it waited for the person's
+      // release.
+      const pressing = await frame
+        .evaluate(pressGate, input.document)
+        .catch(() => false);
+      if (!pressing) return false;
+      // Read after the wait: the page may have moved the frame meanwhile,
+      // or taken it away, and then the click has no place to go to.
+      const at = await placeInPage(frame, input);
+      await page.mouse.move(at.x, at.y);
+      const button = input.button ?? "left";
+      await page.mouse.down({ clickCount, button });
+      await page.mouse.up({ clickCount, button });
+    } finally {
+      // Also when the click could not be sent: a key left down would be
+      // held for every click sent after it.
       for (const modifier of input.modifiers) await page.keyboard.up(modifier);
-      return false;
     }
-    // Read after the wait: the page may have moved the frame meanwhile.
-    const at = await placeInPage(frame, input);
-    await page.mouse.move(at.x, at.y);
-    const button = input.button ?? "left";
-    await page.mouse.down({ clickCount, button });
-    await page.mouse.up({ clickCount, button });
-    for (const modifier of input.modifiers) await page.keyboard.up(modifier);
   } finally {
     // The gate closed by itself if the click arrived. The click may also
     // have taken the page elsewhere: that document's gate is gone with it.
