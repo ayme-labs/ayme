@@ -6,11 +6,11 @@ What to change in your project when you move to a new release of ayme.
 
 In 0.4, one package, `@ayme-dev/cli`, provides one command, `ayme`. A coding agent reaches your Page Objects through a Session: one running ayme connected to the browser that the agent's browser automation drives, such as Playwright CLI, Playwright MCP or agent-browser. The Session runs your Page Objects in Node, on your project's own Playwright, so nothing of ayme has to be in your app. [Connect an agent](guides/connect-an-agent.md) shows the setup.
 
-0.4 has no `@ayme-dev/mcp`, and none of what its `ayme mcp` did: the Agent Connection, pairing, the init script, served Page Objects and App Processes.
+From 0.4, `@ayme-dev/mcp` only installs that same `ayme` command. Nothing of what its `ayme mcp` did is left: the Agent Connection, pairing, the init script, served Page Objects and App Processes.
 
 ### 1. Change the packages
 
-1. Uninstall `@ayme-dev/mcp`, and its global install if you have one. It also provides a command named `ayme`, so while it is installed, `npx ayme` can run the old one:
+1. Uninstall `@ayme-dev/mcp`, or keep it and bring it to 0.4 in step 3. From 0.4 it only installs the `ayme` command of `@ayme-dev/cli`. At 0.3 it provides the old `ayme`, which `npx ayme` can run instead of the new one, and so does a global install:
 
    ```sh
    npm uninstall @ayme-dev/mcp
@@ -18,7 +18,7 @@ In 0.4, one package, `@ayme-dev/cli`, provides one command, `ayme`. A coding age
    ```
 
 2. Install `@ayme-dev/cli`, Playwright and, if your project has none, TypeScript, as [Set up your project](guides/connect-an-agent.md#set-up-your-project) shows.
-3. Bring every `@ayme-dev/*` package your project has to the version of `@ayme-dev/cli`, at once: `@ayme-dev/ayme`, your framework package (`@ayme-dev/react`, `@ayme-dev/vue`, `@ayme-dev/svelte` or `@ayme-dev/angular`), `@ayme-dev/unplugin-ayme`, `@ayme-dev/inspector` and `@ayme-dev/webmcp`. Keep each in the dependency section it is in: `npm install <package>@<version>`, without `-D`. `npm ls` lists the packages you have. Then rebuild and restart your app.
+3. Bring every `@ayme-dev/*` package your project has to the version of `@ayme-dev/cli`, at once: `@ayme-dev/ayme`, your framework package (`@ayme-dev/react`, `@ayme-dev/vue`, `@ayme-dev/svelte` or `@ayme-dev/angular`), `@ayme-dev/unplugin-ayme`, `@ayme-dev/inspector`, `@ayme-dev/webmcp` and `@ayme-dev/mcp`. Keep each in the dependency section it is in: `npm install <package>@<version>`, without `-D`. `npm ls` lists the packages you have. Then rebuild and restart your app.
 
    npm does not warn about a package you leave at 0.3. The framework packages, the build plugin and the Inspector each depend on `@ayme-dev/ayme` at exactly their own version, so one left at 0.3 brings its own `@ayme-dev/ayme` 0.3, and your page runs that. A Session refuses such a page: `This document runs ayme's in-page module 0.3.0; this host is 0.4.0.`
 
@@ -42,7 +42,7 @@ From your app's code:
 
 From your project's files and your agent's settings:
 
-- **The old `ayme mcp` in your agent's MCP configuration**: the server that runs `npx --no -p @ayme-dev/mcp ayme mcp`, or `npx -y @ayme-dev/mcp@<version> mcp`, in `.mcp.json`, `.codex/config.toml`, `.cursor/mcp.json` or wherever you registered it. To see a Session's Inspector in your Agent App's chat, register the new [`ayme mcp`](guides/inspector.md#in-your-agent-apps-chat-ayme-mcp) instead. Remove the old one before the init script: it writes the script again each time it starts.
+- **The old `ayme mcp` in your agent's MCP configuration**: the server that runs `npx --no -p @ayme-dev/mcp ayme mcp`, or `npx -y @ayme-dev/mcp@<version> mcp`, in `.mcp.json`, `.codex/config.toml`, `.cursor/mcp.json` or wherever you registered it. On 0.4 that command starts the new [`ayme mcp`](guides/inspector.md#in-your-agent-apps-chat-ayme-mcp), which shows a Session's Inspector in your Agent App's chat and gives the agent no tools. Keep it for that, with `<version>` at 0.4, or remove it. Change it before you delete the init script: the 0.3 server writes the script again each time it starts.
 - **The init script**: delete `ayme/init-script.js`. In `ayme/.gitignore`, delete the line `init-script.js`, and the comment above it that starts `# ayme mcp writes`. Delete the file if nothing else is left in it.
 - **The browser automation's settings for the init script**: `initScript`, `bypassCSP` and the `local-network-access` permission in a Playwright MCP or Playwright CLI config file, such as `.playwright/cli.config.json`, and agent-browser's `--init-script` flag. Playwright MCP needs a fixed debugging port instead, as [Connect an agent](guides/connect-an-agent.md#playwright-mcp) shows.
 
@@ -72,7 +72,7 @@ To start, open a Session as [Connect an agent](guides/connect-an-agent.md#connec
 
 ### 5. What works differently
 
-- **In a Session, your Page Object Actions run on your project's Playwright library**, not on ayme's own in-page version of it. The Session does not load your Playwright Test config or fixtures: see [Limits](guides/connect-an-agent.md#limits).
+- **In a Session, your Page Object Actions run on your project's Playwright library**, not on ayme's own in-page version of it. From your Playwright Test config, the Session uses only `testIdAttribute`, `actionTimeout` and `navigationTimeout`, and none of your fixtures: see [Limits](guides/connect-an-agent.md#limits). It finds the config in your project folder itself; the build plugin's `playwright` option does not apply to it. Without an `actionTimeout` in the config, a Playwright call that names no timeout gives up after 5 seconds, where the in-page version gave up after 1 second.
 - **ayme never answers a dialog.** Your browser automation answers it. When an action stops at a dialog, check what changed on the page before you continue. See [Dialogs](guides/connect-an-agent.md#dialogs).
 - **Over Playwright in Node, a call that starts a full load answers later.** It lasts until its action returns, and answers with what the action returned or fails with what it threw, as in a Session. [What a call waits for](guides/page-state.md#what-a-call-waits-for) says more.
 - **`@ayme-dev/inspector/external` shows a Session's Inspector**, as `ayme inspect` and `ayme mcp` serve it, and no longer a paired page's. If you hosted the old external Inspector yourself, use `ayme inspect` or `ayme mcp` instead.

@@ -167,3 +167,14 @@ it(
       );
   }
 );
+
+it("lint refuses a relative path out of the package", slow, async () => {
+  expect(
+    await lint(
+      "src/session/domain/misplaced.ts",
+      'export * from "../../../../browser/src";\n'
+    )
+  ).toEqual([
+    expect.stringContaining("A relative path may not leave the package"),
+  ]);
+});

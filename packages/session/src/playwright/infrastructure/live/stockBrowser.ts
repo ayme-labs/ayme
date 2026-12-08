@@ -7,11 +7,15 @@ import {
   type ProjectPlaywright,
 } from "@ayme-dev/browser";
 import { Effect, Layer } from "effect";
-import type { Browser } from "playwright-core";
+import type { Browser, BrowserContext } from "playwright-core";
 
 import { SessionBrowser } from "../../../session/application";
 import { SessionStartError } from "../../../session/domain";
 import type { NodePageObjects } from "../../../page-objects/infrastructure";
+import {
+  projectSettings,
+  type SessionPlaywrightSettings,
+} from "../projectSettings";
 import { sessionStartError } from "../startErrors";
 import { hostTabs, watchDialogs } from "./tabHost";
 
@@ -82,6 +86,21 @@ const joined = (found: ProjectPlaywright, cdp: string) =>
     return { playwrightBrowser, address: cdp };
   });
 
+/** Limits each wait of Playwright on the pages of `browser` that names no
+ * timeout itself, in contexts made later too. The limits belong to ayme's
+ * own connection: a joined browser's other connections keep theirs. */
+function limitWaits(
+  browser: Browser,
+  { actionTimeout, navigationTimeout }: SessionPlaywrightSettings
+): void {
+  const limit = (context: BrowserContext) => {
+    context.setDefaultTimeout(actionTimeout);
+    context.setDefaultNavigationTimeout(navigationTimeout);
+  };
+  browser.contexts().forEach(limit);
+  browser.on("context", limit);
+}
+
 /** The browser of a Session, on the Playwright of the project in
  * `projectDir`. */
 export const stockBrowser = (projectDir: string): Layer.Layer<SessionBrowser> =>
@@ -91,11 +110,19 @@ export const stockBrowser = (projectDir: string): Layer.Layer<SessionBrowser> =>
         const found = yield* projectPlaywright(projectDir).pipe(
           Effect.mapError(sessionStartError)
         );
+        // Before the browser starts: a config that cannot be used fails the
+        // start with no browser to close.
+        const settings = yield* projectSettings(projectDir);
+        if (settings.testIdAttribute !== undefined)
+          found.playwright.selectors.setTestIdAttribute(
+            settings.testIdAttribute
+          );
         const { playwrightBrowser, address } =
           "open" in request
             ? yield* opened(found, request.open)
             : yield* joined(found, request.join.cdp);
         watchDialogs(playwrightBrowser);
+        limitWaits(playwrightBrowser, settings);
         return {
           address,
           gone: goneFrom(playwrightBrowser),

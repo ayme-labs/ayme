@@ -92,6 +92,23 @@ it.each([
   expect(onLayoutChange).toHaveBeenCalledExactlyOnceWith(layout);
 });
 
+it("says what its icon-only buttons do in a tooltip, inside the panel", async () => {
+  renderHeader({ theme: "light" });
+
+  await header.themeSwitch.button.hover();
+
+  const tooltip = page
+    .locator("[data-ayme-inspector-root]")
+    .getByRole("tooltip");
+  await expect
+    .poll(() => tooltip.textContent())
+    .toBe("Theme: Light. Switch to Dark.");
+  expect(await header.themeSwitch.button.getAttribute("aria-label")).toBe(
+    "Theme: Light. Switch to Dark."
+  );
+  expect(await header.themeSwitch.button.getAttribute("title")).toBeNull();
+});
+
 it("shows the layout the panel is in", async () => {
   renderHeader({ layout: "bottom" });
 

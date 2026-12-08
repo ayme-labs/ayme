@@ -1,8 +1,8 @@
 name: Change analysis
 
 # Runs `pnpm analyze:changed` on a pull request's changed source and posts the
-# report to the run summary. Report only: findings never fail the pull request,
-# and a run that breaks is marked as passing. See docs/testing.md#change-analysis.
+# report to the run summary. What fails this check, and what that blocks, is
+# in docs/testing.md#change-analysis.
 on:
   pull_request:
     types:
@@ -122,15 +122,14 @@ jobs:
       # the base it merges into. A dispatch compares with where it left dev.
       - id: analysis
         run: pnpm analyze:changed ${BASE:+--base "$BASE"} ${INCREMENTAL:+--incremental}
-        continue-on-error: true
         env:
           BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}
           INCREMENTAL: ${{ github.event_name == 'pull_request' && 'true' || '' }}
       - if: always()
         run: |
           if ! cat reports/analyze-changed.md >> "$GITHUB_STEP_SUMMARY"; then
-            message="No report was written; see the analysis step's log."
-            echo "::warning::$message"
+            message="No report was written; see the first failed step of this run."
+            echo "::error::$message"
             echo "$message" >> "$GITHUB_STEP_SUMMARY"
           fi
       # The scope job of a later merge looks for this step.

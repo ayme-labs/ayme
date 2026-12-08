@@ -139,6 +139,8 @@ const refsFound = async () =>
 it.each(["ListPage.items[1]", "ListPage.entries[1]"])(
   "finds the item %s on the page",
   async (item) => {
+    // Search finds refs while the Page lens shows the page's structure.
+    await inspector.navigator.showStructure();
     await inspector.navigator.search(item);
 
     await expect.poll(refsFound).toEqual(["e3"]);
@@ -146,6 +148,7 @@ it.each(["ListPage.items[1]", "ListPage.entries[1]"])(
 );
 
 it("finds every item a locator over the same items holds", async () => {
+  await inspector.navigator.showStructure();
   await inspector.navigator.search("ListPage.rows");
 
   await expect.poll(refsFound).toEqual(["e2", "e3"]);

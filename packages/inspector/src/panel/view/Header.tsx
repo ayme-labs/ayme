@@ -20,7 +20,7 @@ import { DropdownMenu } from "radix-ui";
 import { usePortalContainer } from "@ayme-dev/design-system/lib/portal-container";
 import { cn } from "@ayme-dev/design-system/lib/utils";
 
-import { AymeMark, focusRing, pressableIcon } from "../../shared/view";
+import { AymeMark, focusRing, pressableIcon, Tip } from "../../shared/view";
 import type { Layout, ThemePreference } from "../domain/preferences";
 
 const iconButton = cn(
@@ -141,15 +141,16 @@ function ThemeSwitch({
   const { label, next, Icon } = themes[theme];
   const name = `Theme: ${label}. Switch to ${themes[next].label}.`;
   return (
-    <button
-      type="button"
-      aria-label={name}
-      title={name}
-      className={iconButton}
-      onClick={() => onChange(next)}
-    >
-      <Icon className="size-3.5" />
-    </button>
+    <Tip label={name}>
+      <button
+        type="button"
+        aria-label={name}
+        className={iconButton}
+        onClick={() => onChange(next)}
+      >
+        <Icon className="size-3.5" />
+      </button>
+    </Tip>
   );
 }
 
@@ -182,17 +183,18 @@ function LayoutMenu({
   const name = `Layout: ${layoutNames[layout]}`;
   return (
     <DropdownMenu.Root modal={false}>
-      <DropdownMenu.Trigger
-        aria-label={name}
-        title={name}
-        className={cn(
-          iconButton,
-          "flex w-auto gap-0.5 pr-1 pl-1.5 aria-expanded:bg-muted aria-expanded:text-foreground"
-        )}
-      >
-        <Icon className="size-3.5" />
-        <ChevronDownIcon className="size-3" />
-      </DropdownMenu.Trigger>
+      <Tip label={name}>
+        <DropdownMenu.Trigger
+          aria-label={name}
+          className={cn(
+            iconButton,
+            "flex w-auto gap-0.5 pr-1 pl-1.5 aria-expanded:bg-muted aria-expanded:text-foreground"
+          )}
+        >
+          <Icon className="size-3.5" />
+          <ChevronDownIcon className="size-3" />
+        </DropdownMenu.Trigger>
+      </Tip>
       <DropdownMenu.Portal container={container}>
         <DropdownMenu.Content
           aria-label="Layout"

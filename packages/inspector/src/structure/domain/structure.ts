@@ -58,6 +58,12 @@ export type StructureNode = {
    */
   memberLinks?: readonly MemberLink[];
   /**
+   * The Page Object whose root element this node is, by path, the most
+   * specific when it roots several, e.g. "ListPage.items[1]": what its detail
+   * shows, whatever its tag names.
+   */
+  root?: string;
+  /**
    * The Page Object instance that owns {@link member}, the tag, by path: the
    * instance itself when the node is its root, e.g. "ListPage.items[1]",
    * else the instance the member is declared on, e.g. "ListPage".
@@ -91,11 +97,9 @@ const noMembers = indexMembers({ objects: [], models: [] }, (path) => path);
 
 export type StructureTree = {
   roots: readonly StructureNode[];
-  /** How many nodes carry a ref. */
-  refCount: number;
 };
 
-export const emptyStructure: StructureTree = { roots: [], refCount: 0 };
+export const emptyStructure: StructureTree = { roots: [] };
 
 /**
  * What an agent reads of one node alone, as the page state renders it: its
@@ -123,10 +127,8 @@ export const structureTreeBuilder = (nodeEntry: NodeEntry) =>
     /** The native form controls' states, by ref. */
     controls: ReadonlyMap<string, ControlState> = new Map()
   ): StructureTree {
-    let refCount = 0;
     const build = (entry: ProjectedStructuralNode | string): StructureNode => {
       if (typeof entry === "string") return textNode(entry);
-      refCount += 1;
       const { lines, childCount } = nodeEntry(entry);
       const hasState = Object.values(entry.state).some(
         (value) => value !== undefined
@@ -153,6 +155,13 @@ export const structureTreeBuilder = (nodeEntry: NodeEntry) =>
       };
       const control = controls.get(entry.ref);
       if (control) node.control = control;
+      // A Page Object's root is the Page Object, whatever child of another
+      // one its tag names: the most specific when it roots several.
+      const root = memberTag(
+        members.filter((member) => !member.locator),
+        index
+      );
+      if (root !== undefined) node.root = root.path;
       const tag = memberTag(members, index);
       if (tag !== undefined) {
         node.member = tag.path;
@@ -162,8 +171,7 @@ export const structureTreeBuilder = (nodeEntry: NodeEntry) =>
       }
       return node;
     };
-    const roots = projected.roots.map(build);
-    return { roots, refCount };
+    return { roots: projected.roots.map(build) };
   };
 
 /**

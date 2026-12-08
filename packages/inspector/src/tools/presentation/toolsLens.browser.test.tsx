@@ -110,34 +110,29 @@ function renderTools({
   unmounts.push(renderPart(<Harness />));
 }
 
-it("lists the live tools as Page object, Ref and Agent tools", async () => {
+it("lists the live tools as Page Object Tools and Browser Tools, with snapshot among the Browser Tools", async () => {
   renderTools();
 
   await expect
     .poll(() => navigator.tools.listed())
     .toEqual({
-      "Page object tools": ["ListPage.addItem"],
-      "Browser tools": ["click"],
-      "Agent tools": ["snapshot"],
+      "Page Object Tools": ["ListPage.addItem"],
+      "Browser Tools": ["snapshot", "click"],
     });
 });
 
-it("lists Peek Tools in their own group, before the Agent tools", async () => {
+it("lists Peek Tools in their own group, after the Page Object Tools", async () => {
   renderTools({ tools: [pageContext, click, addItem, cartPeek] });
 
   await expect
-    .poll(() => navigator.tools.listed())
-    .toEqual({
-      "Page object tools": ["ListPage.addItem"],
-      "Browser tools": ["click"],
-      "Peek tools": ["peek.cart"],
-      "Agent tools": ["snapshot"],
-    });
+    .poll(async () => Object.keys(await navigator.tools.listed()))
+    .toEqual(["Page Object Tools", "Peek Tools", "Browser Tools"]);
+  expect((await navigator.tools.listed())["Peek Tools"]).toEqual(["peek.cart"]);
   await navigator.tools.tool("peek.cart").click();
   await expect
     .poll(() => detail.toolPage.title.textContent())
     .toBe("peek.cart");
-  expect(await detail.toolPage.kind.textContent()).toBe("Peek tool");
+  expect(await detail.toolPage.kind.textContent()).toBe("Peek Tool");
   expect(
     await detail.toolPage.root
       .getByRole("form", { name: "Run peek.cart" })
@@ -160,7 +155,7 @@ it("marks only the tool whose page is open as the current one", async () => {
   ).toBeNull();
 });
 
-it("marks a destructive tool with a warning icon in its row and the destructive mark beside its name", async () => {
+it("marks a destructive tool on its page only, with the destructive mark beside its name", async () => {
   const removeItem: LiveTool = {
     name: "ListItem.remove",
     inputSchema: { type: "object", properties: {} },
@@ -171,11 +166,12 @@ it("marks a destructive tool with a warning icon in its row and the destructive 
   renderTools({ tools: [pageContext, addItem, removeItem] });
 
   await expect
-    .poll(() => navigator.tools.markedDestructive("ListItem.remove"))
-    .toBe(true);
-  expect(await navigator.tools.markedDestructive("ListPage.addItem")).toBe(
-    false
-  );
+    .poll(() => navigator.tools.row("ListItem.remove").textContent())
+    .toBe("ListItem.remove");
+  // No warning sign on the row; assistive technology still hears it.
+  expect(
+    await navigator.tools.row("ListItem.remove").locator("svg").count()
+  ).toBe(0);
   expect(
     await navigator.tools
       .tool("ListItem.remove")
@@ -251,10 +247,14 @@ it("keeps the last segment of a long tool name in view, and names it in full on 
   expect(await cut(".archive")).toBe(false);
 });
 
-it("links a Page object tool to its Page Object Model", async () => {
+it("links a Page Object Tool to its Page Object Model by the class name its title starts with", async () => {
   const onSelect = vi.fn();
   renderTools({ onSelect });
   await navigator.tools.tool("ListPage.addItem").click();
+  await expect
+    .poll(() => detail.toolPage.modelLink.textContent())
+    .toBe("ListPage");
+  expect(await detail.toolPage.kind.textContent()).toBe("Page Object Tool");
 
   await detail.toolPage.modelLink.click();
 

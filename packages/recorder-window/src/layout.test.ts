@@ -119,6 +119,11 @@ it(
     const refusals: [path: string, code: string, message: string][] = [
       [
         "src/app/misplaced.ts",
+        'export type Engine = import("../../../recorder/src").Recorder;',
+        "A relative path may not leave the package",
+      ],
+      [
+        "src/app/misplaced.ts",
         'export type Engine = import("@ayme-dev/recorder").Recorder;',
         "The window knows the engine only through @ayme-dev/recorder/contract",
       ],
@@ -136,6 +141,12 @@ it(
       [
         "testing/pom/Misplaced.ts",
         "export const load = () => import(`playwright-core`);",
+        "Write the module in import() as a quoted string",
+      ],
+      // A module known only at run time, which no selector can read.
+      [
+        "src/app/misplaced.ts",
+        "export const load = (name: string) => import(name);",
         "Write the module in import() as a quoted string",
       ],
     ];

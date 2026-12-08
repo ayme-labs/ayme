@@ -196,7 +196,9 @@ ayme cannot stop everything at the dialog:
 ## Limits
 
 - Chromium only, on the Playwright versions [Set up your project](#set-up-your-project) names.
-- A Session runs your actions on your project's Playwright library, without your Playwright Test config or fixtures: an action gets no `baseURL`, test id attribute or login from them. Navigate with absolute URLs, and set up the browser state an action needs, such as a login, with your browser automation.
+- A Session runs your actions on your project's Playwright library. From your Playwright Test config, the `playwright.config` file that `npx playwright test` finds in the project folder, it uses only `testIdAttribute`, `actionTimeout` and `navigationTimeout`, with a project's `use` over the config's top-level `use`. It reads them when it starts, so a change to the config applies from the next `ayme open` or `ayme attach`. If the config fails to load, or its projects set different values for one of the three, `ayme open` and `ayme attach` stop and say why.
+- An action gets no `baseURL`, fixtures or login from your Playwright Test config. Navigate with absolute URLs, and set up the browser state an action needs, such as a login, with your browser automation.
+- In a Session, a Playwright call in your action that names no timeout gives up after your config's `actionTimeout`, and a navigation after its `navigationTimeout`. Without them, it gives up after 5 seconds, and a navigation after 60 seconds, as in Playwright MCP and Playwright CLI. Pass `timeout` to a call that needs longer.
 - A Session turns focus emulation on for each Tab it works on, so that an action works the same on a Tab in the background. While a Session is connected, an app that reacts to being hidden does not react.
 - A Session offers your Page Object Tools only. It has no Browser Tools, Custom Tools or Goal Loop: the agent's browser automation does the rest.
 

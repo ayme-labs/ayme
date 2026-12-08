@@ -19,7 +19,7 @@ const item: StructureNode = {
   members: ["ListPage.items[1]"],
   children: [button],
 };
-const structure = { roots: [item], refCount: 2 };
+const structure = { roots: [item] };
 
 it("keeps a non-POM child's containing object as context without claiming its root was acted on", () => {
   expect(interactionTarget("e7", structure)).toEqual({
@@ -33,7 +33,7 @@ it("identifies a root by its actual member", () => {
 
 it("captures strings that remain readable when the source node changes or disappears", () => {
   const mutable = { ...item };
-  const tree = { roots: [mutable], refCount: 1 };
+  const tree = { roots: [mutable] };
   const captured = interactionTarget("e3", tree);
   mutable.member = "ListPage.items[2]";
   tree.roots.length = 0;
@@ -49,7 +49,6 @@ it("leaves keyboard inputs and unknown refs without a made-up element", () => {
 it("skips unrelated siblings and never matches an unreferenced node to a keyboard input", () => {
   const tree = {
     roots: [{ ...button, ref: undefined, member: "Other.button" }, item],
-    refCount: 2,
   };
   expect(interactionTarget(undefined, tree)).toEqual({});
   expect(interactionTarget("e7", tree)).toEqual({

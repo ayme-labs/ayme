@@ -95,6 +95,8 @@ test("the page highlights what's hovered in the panel and what's selected, at on
 }) => {
   const { navigator } = inspector;
 
+  // Search finds refs while the Page lens shows the page's structure.
+  await navigator.showStructure();
   await navigator.search("Add item");
   await navigator.result('button "Add item"').click();
   await navigator.search("New item");
@@ -132,6 +134,8 @@ test("the app's DOM gains no attribute while an element is highlighted", async (
   const { navigator } = inspector;
   const before = await attributes();
 
+  // Search finds refs while the Page lens shows the page's structure.
+  await navigator.showStructure();
   await navigator.search("Add item");
   await navigator.result('button "Add item"').click();
   await navigator.search("New item");
@@ -165,7 +169,7 @@ test("the Structure view follows typing and text changes on the page", async ({
   listPage,
 }) => {
   const structure = () => inspector.structure.tree.textContent();
-  await inspector.navigator.showLens("Structure");
+  await inspector.navigator.showStructure();
 
   await listPage.newItemInput.fill("Oat milk");
   await expect.poll(structure).toContain("Oat milk");
@@ -185,7 +189,7 @@ test.describe("connected to an agent", () => {
     inspector,
   }) => {
     // The panel has looked at the page: its structure shows the heading.
-    await inspector.navigator.showLens("Structure");
+    await inspector.navigator.showStructure();
     await expect
       .poll(() => inspector.structure.tree.textContent())
       .toContain("Groceries");
@@ -343,19 +347,4 @@ test("the panel's CSS does not reach the host", async ({ page }) => {
     "background-color",
     "rgba(0, 0, 0, 0)"
   );
-});
-
-test("the legend counts what the page's runtime reports", async ({ page }) => {
-  // The list page has a collection model with no item and no single child
-  // missing; the models page has a single child missing. So a count of the
-  // models not on the page and a count of the Page Object nodes not on it,
-  // which the Model lens implements, differ on the first.
-  for (const path of ["/", "/models.html"] as const) {
-    const { inspector } = await openFixture(page, path);
-    const { live, notOnPage, refs } = await new AppView(page).legendCounts();
-
-    await expect(
-      inspector.navigator.legend.locator(":scope > span")
-    ).toHaveText([`${live} live`, `${notOnPage} not on page`, `${refs} refs`]);
-  }
 });
