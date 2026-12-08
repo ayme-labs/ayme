@@ -184,12 +184,15 @@ the menu: replay it as a click on the trigger and then on the item its
 in the tree. It can name the nearest ancestor that tells the element apart,
 when two elements share its role and name, or be `null`. With `targetRef`
 `null`, its `pressedElement` names the element by its role and name, such as
-`option "Paris"`, when the page gave it a role: the press took it away, so
-find it as the page stood before the press. With neither, read its
-`changeTree` and ask the user which element it was. One with no
-`changeTree` was pressed while the page was being read for the step before:
-what it changed is listed under that step or in a `kind: change` entry
-after it. When its `changeTree`
+`option "Paris"`, when the page gave it a role. The press may have taken the
+element away, so look for it in the page as it stood before the press. When
+two elements there fit it alike, or it has neither field, read its
+`changeTree` and ask the user which element it was. One with no `changeTree`
+left the page on the press, and the next visit's baseline shows where it
+led; or it was pressed while the page was being read for the step before,
+and what it changed is listed under that step or in a `kind: change` entry
+after it; or its page could not be read, and its warning says so
+([Steps a warning names](#steps-a-warning-names)). When its `changeTree`
 shows something moved, such as an item at another place in a list, the user
 dragged it: ask the user rather than replay it as a click.
 

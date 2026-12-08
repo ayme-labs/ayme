@@ -106,11 +106,13 @@ export function interactionDetails(
 }
 
 /** A press no click followed in words: the nearest pressed element the page
- * gave a role, by that role and its name, or a paragraph's own text, as a
- * read's label names one with no name (#1552). */
+ * gave a role that says something of it, by that role and its name, or a
+ * paragraph's own text, as a read's label names one with no name (#1552). */
 export function pressedWords(pressed: InteractionReport["pressed"] = []) {
-  for (const { role, name, text } of pressed)
-    if (role !== null) return roleWords(role, name || (text ?? ""));
+  for (const { role, name, text } of pressed) {
+    const words = role === null ? "" : roleWords(role, name || (text ?? ""));
+    if (words) return words;
+  }
   return undefined;
 }
 
