@@ -10,7 +10,7 @@ export const viewStateKey = "ayme-inspector:view";
 
 /**
  * Where the person was in the Inspector: the lens, the selection, the Runs
- * region and how the Model tree is opened up. It is kept for the tab, so a reload comes back to it.
+ * region and how the Page lens's object tree is opened up. It is kept for the tab, so a reload comes back to it.
  */
 export type ViewState = {
   lens: LensId;
@@ -24,16 +24,16 @@ export type ViewState = {
 };
 
 export const defaultViewState: ViewState = {
-  lens: "model",
+  lens: "page",
   selection: pageSelection,
   runs: { open: true, all: false },
   objectTree: { open: {} },
 };
 
-const lenses: readonly LensId[] = ["model", "structure", "tools"];
+const lenses: readonly LensId[] = ["page", "model", "tools"];
 
 /**
- * The view state with a new selection. The Model tree has not opened the
+ * The view state with a new selection. The object tree has not opened the
  * objects around it yet, even when it was not showing as it changed.
  */
 export function withSelection(

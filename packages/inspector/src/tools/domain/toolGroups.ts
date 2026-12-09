@@ -32,6 +32,24 @@ export function listedGroup(tool: Pick<LiveTool, "name" | "group">) {
   return tool.name === pageObjectsToolName ? "pageObject" : "browser";
 }
 
+/**
+ * The tools the panel shows: all of them while WebMCP is on, and otherwise
+ * none of the Custom and Browser Tools, which only WebMCP's agents call.
+ */
+export function shownTools(
+  tools: readonly LiveTool[],
+  webMcpOn: boolean
+): LiveTool[] {
+  return tools.filter(
+    (tool) => webMcpOn || !webMcpOnlyGroups.has(listedGroup(tool))
+  );
+}
+
+const webMcpOnlyGroups: ReadonlySet<ListedGroup> = new Set([
+  "custom",
+  "browser",
+]);
+
 /** The Inspector's label for each group. They are UI labels, not glossary terms. */
 export const toolGroupLabels: Record<ListedGroup, string> = {
   pageObject: "Page Object Tools",
