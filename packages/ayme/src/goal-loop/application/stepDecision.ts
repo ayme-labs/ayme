@@ -77,13 +77,6 @@ export type StepScores = {
   /** Stage two, per question id: the scores the decision function supplied. */
   argumentProbabilities?: Record<string, Record<string, number>>;
   /**
-   * The executed step's Change Record in full, as its action result carried
-   * it: what the action changed, up to the Settled Page after it. The step
-   * record sends it cut to `MAX_STEP_CHANGES`; absent when the step ran no
-   * action or the action changed nothing.
-   */
-  changes?: string;
-  /**
    * The step asked a run-off: several chunks of a ref question each named an
    * element. Set before the run-off is asked, so it stays when that fails.
    */

@@ -54,12 +54,6 @@ export type GoalLoopStepRecord = {
    * show. Bounded to `MAX_STEP_RETURNED` characters of JSON.
    */
   returned?: JsonValue;
-  /**
-   * What the action changed on the page, its Change Record, cut to
-   * `MAX_STEP_CHANGES` characters. Absent when the action changed nothing,
-   * even where `page_changed` counts a change made while the model decided.
-   */
-  changes?: string;
   /** A one-line label derived from the fields above; nothing reads it back. */
   did: string;
 };
@@ -81,10 +75,4 @@ export type Handover = {
    * was for.
    */
   loading?: string;
-  /**
-   * The run's Change Record: the page the calling agent last received against
-   * the page the loop last received, in the notation of `ActionResult.changes`.
-   * Absent when nothing changed.
-   */
-  changes?: string;
 };

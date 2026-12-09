@@ -157,7 +157,6 @@ describe("a Page Object Tool's answer through WebMCP", () => {
     expect(names).toEqual(ayme.tools.list().map(({ name }) => name));
     expect(names).toEqual(
       expect.arrayContaining([
-        "snapshot",
         "page_objects",
         "ShoppingListPage.add",
         "Item.archive",
@@ -407,7 +406,7 @@ describe("a Page Object Tool's answer through WebMCP", () => {
     });
   });
 
-  it("leaves ayme.tools.run's full record as it is", async () => {
+  it("leaves ayme.tools.run's answer as the action gave it", async () => {
     const { ayme } = await shoppingList("Milk");
 
     const record = await ayme.tools.run(
@@ -416,11 +415,6 @@ describe("a Page Object Tool's answer through WebMCP", () => {
       { by: callers.webmcp }
     );
 
-    expect(record).toMatchObject({
-      settled: true,
-      page_changed: true,
-      result: 2,
-    });
-    expect(record).toHaveProperty("changes");
+    expect(record).toEqual({ settled: true, result: 2 });
   });
 });

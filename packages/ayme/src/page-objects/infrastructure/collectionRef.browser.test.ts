@@ -8,7 +8,7 @@ import {
   probeRegisteredPomMembers,
 } from "./registry";
 import type { PomManifest } from "../../shared";
-import { runContext } from "../../../testing/agentCalls.testSupport";
+import { idInTree, runContext } from "../../../testing/agentCalls.testSupport";
 import { startSession } from "../../../testing/session.testSupport";
 
 const action = (methodName: string, description: string) => ({
@@ -18,14 +18,6 @@ const action = (methodName: string, description: string) => ({
   parameters: [],
   returnPoms: [],
 });
-
-function idInPageState(text: string, mark: string, index = 0): string {
-  const id = [...text.matchAll(new RegExp(` ${mark} (po\\d+)`, "g"))][
-    index
-  ]?.[1];
-  if (!id) throw new Error(`No id found for "${mark}" in page state.`);
-  return id;
-}
 
 describe("collection instances targeted by Page Object id", () => {
   afterEach(() => {
@@ -71,12 +63,7 @@ describe("collection instances targeted by Page Object id", () => {
       const tool = listAvailablePomTools().find(
         (tool) => tool.name === "Item.archive"
       )!;
-      const { getPageStateForDocument } =
-        await import("../../page-state/infrastructure");
-      const id = idInPageState(
-        (await getPageStateForDocument(document)).text,
-        "Item"
-      );
+      const id = await idInTree("Item");
       archive = currentArchive;
       document.querySelector("button")!.textContent = "Archive current";
       await tool.execute({ id }, runContext());
@@ -138,10 +125,7 @@ describe("collection instances targeted by Page Object id", () => {
       const archiveTool = tools.find((t) => t.name === "Item.archive");
       if (!archiveTool) throw new Error("Expected archive tool.");
 
-      const { getPageStateForDocument } =
-        await import("../../page-state/infrastructure");
-      const state = await getPageStateForDocument(document);
-      const id = idInPageState(state.text, "Item", 1);
+      const id = await idInTree("Item", 1);
 
       await archiveTool.execute({ id, args: {} }, runContext());
 
@@ -204,10 +188,7 @@ describe("collection instances targeted by Page Object id", () => {
       const archiveTool = tools.find((t) => t.name === "Item.archive");
       if (!archiveTool) throw new Error("Expected archive tool.");
 
-      const { getPageStateForDocument } =
-        await import("../../page-state/infrastructure");
-      const state = await getPageStateForDocument(document);
-      const id = idInPageState(state.text, "Item", 1);
+      const id = await idInTree("Item", 1);
 
       // Remove item-0 (the first instance) between look and act.
       document.querySelector("#item-0")?.remove();
@@ -273,10 +254,7 @@ describe("collection instances targeted by Page Object id", () => {
       const archiveTool = tools.find((t) => t.name === "Item.archive");
       if (!archiveTool) throw new Error("Expected archive tool.");
 
-      const { getPageStateForDocument } =
-        await import("../../page-state/infrastructure");
-      const state = await getPageStateForDocument(document);
-      const id = idInPageState(state.text, "Item", 1);
+      const id = await idInTree("Item", 1);
 
       document.querySelector("#item-1")?.remove();
 
@@ -342,10 +320,10 @@ describe("collection instances targeted by Page Object id", () => {
       ).rejects.toThrow(
         'Input property id is not a Page Object id, written po<n>: "button.save".'
       );
-      const { getPageStateForDocument } =
+      const { lookAtPageStateForDocument } =
         await import("../../page-state/infrastructure");
-      const state = await getPageStateForDocument(document);
-      const itemRef = state.text.match(/(e\d+) Item po\d+/)?.[1];
+      const state = await lookAtPageStateForDocument(document);
+      const itemRef = state.text.match(/(e\d+) Item/)?.[1];
       await expect(
         archiveTool.execute({ id: itemRef, args: {} }, runContext())
       ).rejects.toThrow(
@@ -403,11 +381,11 @@ describe("collection instances targeted by Page Object id", () => {
       );
       if (!archiveTool) throw new Error("Expected archive tool.");
 
-      const { getPageStateForDocument } =
+      const { lookAtPageStateForDocument } =
         await import("../../page-state/infrastructure");
-      const state = await getPageStateForDocument(document);
-      expect(state.text).toMatch(/s_\w+ Item po\d+/);
-      const id = idInPageState(state.text, "Item");
+      const state = await lookAtPageStateForDocument(document);
+      expect(state.text).toMatch(/s_\w+ Item/);
+      const id = await idInTree("Item");
 
       await archiveTool.execute({ id, args: {} }, runContext());
       expect(archive).toHaveBeenCalledOnce();
@@ -492,10 +470,7 @@ describe("collection instances targeted by Page Object id", () => {
       if (!doActionTool) throw new Error("Expected doAction tool.");
 
       // Capture state and get the id of the second item in the first group.
-      const { getPageStateForDocument } =
-        await import("../../page-state/infrastructure");
-      const state = await getPageStateForDocument(document);
-      const id = idInPageState(state.text, "Item", 1);
+      const id = await idInTree("Item", 1);
 
       await doActionTool.execute({ id, args: {} }, runContext());
 
@@ -571,10 +546,7 @@ describe("collection instances targeted by Page Object id", () => {
       const openTool = tools.find((t) => t.name === "Child.open");
       if (!openTool) throw new Error("Expected open tool.");
 
-      const { getPageStateForDocument } =
-        await import("../../page-state/infrastructure");
-      const state = await getPageStateForDocument(document);
-      const id = idInPageState(state.text, "Child", 1);
+      const id = await idInTree("Child", 1);
 
       await openTool.execute({ id, args: {} }, runContext());
 

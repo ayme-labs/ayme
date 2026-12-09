@@ -1,8 +1,4 @@
-export {
-  listElementToolTargets,
-  listTools,
-  resolveTools,
-} from "./publishedTools";
+export { listTools, resolveTools } from "./publishedTools";
 export type {
   PublishedToolGroup,
   PublishedToolInfo,

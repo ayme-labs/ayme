@@ -1,6 +1,1 @@
-export type {
-  BuiltInTools,
-  PageContextPayload,
-  ToolInput,
-  ToolResult,
-} from "./toolTypes";
+export type { BuiltInTools, ToolInput, ToolResult } from "./toolTypes";

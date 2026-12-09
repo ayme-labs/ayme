@@ -3,7 +3,6 @@ import type {
   JsonSchema,
   NamedToolParameter,
 } from "../../shared";
-import type { TargetField } from "../../tools/application";
 import type { RootedToolInstance } from "../../page-objects/application";
 import type { StartChildRun } from "../../runs/application";
 import type { StructuralNode } from "@ayme-dev/core/structural-observation";
@@ -193,14 +192,6 @@ function specsOf(
   ];
 }
 
-/** A parameter whose closed set is given, such as the ref a tool acts on. */
-function closedSpecOf(
-  parameter: NamedToolParameter,
-  closedSet: ClosedSet
-): ArgumentSpec {
-  return { ...specBase([parameter.name], parameter), closedSet };
-}
-
 function specBase(
   path: readonly PathKey[],
   parameter: ParameterToClassify
@@ -241,21 +232,6 @@ export function specsOfObjectSchema(
 ): ArgumentSpec[] {
   return parametersOfObjectSchema(schema).flatMap((parameter) =>
     specsOf(parameter, prefix)
-  );
-}
-
-/** Read a single-element tool's input schema the same way. */
-export function specsOfElementToolSchema(
-  schema: JsonSchema,
-  targetField: TargetField,
-  refs: Extract<ClosedSet, { kind: "ref" }>
-): ArgumentSpec[] {
-  return parametersOfObjectSchema(schema).flatMap((parameter) =>
-    // Its `ref` or `target` is the Structural Ref it acts on; the elements its
-    // filter keeps are the closed set (ADR-0023).
-    parameter.name === targetField
-      ? [closedSpecOf(parameter, refs)]
-      : specsOf(parameter)
   );
 }
 

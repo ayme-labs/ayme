@@ -24,11 +24,9 @@ export type {
   BuiltInCaller,
   Caller,
   InspectorLook,
-  InspectorRecordedPageState,
   InspectorPageObject,
   InspectorRootedInstance,
   InspectorTarget,
-  ControlState,
 } from "./shared";
 export type {
   DestructuredToolParameter,
@@ -58,7 +56,6 @@ export type {
   ProjectedStructuralNodeForest,
 } from "@ayme-dev/core/structural-observation";
 export type { SchemaViolation } from "@ayme-dev/core/tool-input";
-export { pageStateNodeEntry } from "./page-state/domain";
 export { toolInputViolations } from "@ayme-dev/core/tool-input";
 export {
   inputSchemaFor,

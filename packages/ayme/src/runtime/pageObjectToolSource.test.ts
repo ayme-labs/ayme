@@ -20,9 +20,8 @@ const tool = (name: string, group: ToolInfo["group"]): ToolInfo => ({
 });
 
 const TOOLS = [
-  tool("snapshot", "agent"),
   tool("page_objects", "agent"),
-  tool("click", "browser"),
+  tool("goal", "agent"),
   tool("Item.archive", "pageObject"),
   tool("ListPage.add", "pageObject"),
 ];
@@ -122,15 +121,10 @@ function countingPage() {
   return stub;
 }
 
-const FULL_RECORD = {
-  settled: true,
-  page_changed: true,
-  changes_before: "- paragraph: toast",
-  changes: "- listitem: Eggs",
-};
+const FULL_RECORD = { settled: true };
 
 describe("a Page Object Tool's answer to an agent", () => {
-  it("is whether the page settled and what the action returned, without the Change Record", async () => {
+  it("is whether the page settled and what the action returned", async () => {
     const { stub, run } = session({
       answer: async () => ({ ...FULL_RECORD, result: { count: 2 } }),
     });
@@ -159,12 +153,7 @@ describe("a Page Object Tool's answer to an agent", () => {
 
   it("answers that the page has not settled while a new document loads, with the URL it loads, and reads no tree of the old document", async () => {
     const { stub, readPageObjectTree } = session({
-      answer: async () => ({
-        settled: false,
-        page_changed: false,
-        loading: "http://app/item/1",
-        next: "The page is loading http://app/item/1. Call snapshot next to read the new page.",
-      }),
+      answer: async () => ({ settled: false, loading: "http://app/item/1" }),
     });
 
     const answer = await pageObjectToolSource(stub).run("ListPage.add", {});
@@ -249,10 +238,7 @@ describe("a Page Object Tool's answer to an agent", () => {
   });
 
   it("fails with what failed and how the Page Object Tree changed while it ran", async () => {
-    const failure = Object.assign(new Error("Timeout 5000ms exceeded."), {
-      page_changed: true,
-      changes: "- dialog",
-    });
+    const failure = new Error("Timeout 5000ms exceeded.");
     const { stub } = session({
       trees: [list("Milk"), list("Milk", "Eggs")],
       answer: () => Promise.reject(failure),
@@ -273,12 +259,8 @@ describe("a Page Object Tool's answer to an agent", () => {
     });
   });
 
-  it("fails with what failed alone when the Page Object Tree did not change, without the Change Record the session left on it", async () => {
-    const failure = Object.assign(new Error("Timeout 5000ms exceeded."), {
-      page_changed: true,
-      changes_before: "- paragraph: toast",
-      changes: "- dialog",
-    });
+  it("fails with what failed alone when the Page Object Tree did not change", async () => {
+    const failure = new Error("Timeout 5000ms exceeded.");
     const { stub } = session({ answer: () => Promise.reject(failure) });
 
     const error = await pageObjectToolSource(stub)
@@ -292,15 +274,14 @@ describe("a Page Object Tool's answer to an agent", () => {
 
   it("leaves every other tool's answer as the session gives it", async () => {
     const failure = Object.assign(new Error("No element."), {
-      page_changed: true,
       changes: "- dialog",
     });
     const { stub } = session({ answer: async () => FULL_RECORD });
     const source = pageObjectToolSource(stub);
 
-    expect(await source.run("click", {})).toBe(FULL_RECORD);
+    expect(await source.run("goal", {})).toBe(FULL_RECORD);
     stub.run = () => Promise.reject(failure);
-    await expect(source.run("click", {})).rejects.toMatchObject({
+    await expect(source.run("goal", {})).rejects.toMatchObject({
       changes: "- dialog",
     });
   });
@@ -349,7 +330,7 @@ describe("a Page Object Tool's answer to a Caller that runs Page Object Tools al
     ).toEqual({ settled: true, result: 2 });
   });
 
-  it.each(["page_objects", "click"])(
+  it.each(["page_objects", "goal"])(
     "refuses %s, which is not a Page Object Tool, as a tool there is not, and runs nothing",
     async (name) => {
       const { stub, run } = session({ answer: async () => FULL_RECORD });

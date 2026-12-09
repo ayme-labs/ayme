@@ -2,7 +2,6 @@
  * Test support: the started session's tools as an agent calls them, and a
  * Goal Loop decision function that runs given operations.
  */
-import { AriaRefSchema } from "@ayme-dev/core/structural-observation";
 import type { DecisionResponse } from "../src/goal-loop/domain";
 import type { GoalLoopDecisionFunction } from "../src/goal-loop/application";
 import { callers, RuntimeStateError } from "../src/shared";
@@ -31,16 +30,6 @@ export function agentTools() {
       return ayme.tools.run(name, input as never, { by: callers.webmcp });
     },
   };
-}
-
-/** The Structural Ref of the "Save changes" button in the agent's snapshot. */
-export async function saveButtonRef() {
-  const { structure } = (await agentTools().call("snapshot", {})) as {
-    structure: string;
-  };
-  const ref = structure.match(/(e\d+) button "Save changes"/)?.[1];
-  if (!ref) throw new Error("Expected a Structural Ref for Save changes.");
-  return AriaRefSchema.parse(ref);
 }
 
 /**

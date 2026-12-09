@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import type { CustomTool } from "../tools/application";
 import type { AymeOptions } from "./runtime";
 import {
   inspectorSetting,
@@ -9,10 +8,8 @@ import {
 
 class Model {}
 class Other {}
-const tool = {} as CustomTool;
 
 it.each<[string, AymeOptions, (options: AymeOptions) => void]>([
-  ["customTools", { customTools: [tool] }, (o) => o.customTools!.push(tool)],
   [
     "pageObjects",
     { pageObjects: [Model] },

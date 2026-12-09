@@ -1,5 +1,4 @@
 import {
-  PREDICATES,
   type ChosenOption,
   type GoalInput,
   type GoalLoopStepRecord,
@@ -9,8 +8,7 @@ import {
   type JsonValue,
   type ToolDescriptor,
 } from "../../shared";
-import type { ActionFailure, ActionResult } from "../../page-state/domain";
-import { forkCursor, readRenderedChange } from "../../page-state/domain";
+import type { ActionResult } from "../../page-state/domain";
 import type { RunContext, StartChildRun } from "../../runs/application";
 import {
   getPomDefinitions,
@@ -55,24 +53,16 @@ export type GoalLoopRunResultStore = { last?: GoalLoopRunResult };
 
 // --- Action execution (delegates to the shared action sequence) ---
 
-/** What one executed step came to: its history fields and its Change Record. */
+/** What one executed step came to: its history fields. */
 type StepOutcome = Pick<
   GoalLoopStepRecord,
   "result" | "page_changed" | "returned"
 > & {
-  changes?: string;
   /** The URL the full page load the step started was for. */
   loading?: string;
 };
 
-/**
- * At most this many characters of a step's Change Record go into its history
- * entry, so that the history the model is sent grows by a bounded amount with
- * each step.
- */
-export const MAX_STEP_CHANGES = 400;
-
-/** Marks a step's Change Record that was cut to `MAX_STEP_CHANGES`. */
+/** Marks a step's returned value that was cut to `MAX_STEP_RETURNED`. */
 export const CHANGES_CUT_MARKER = "\n… (cut)";
 
 /**
@@ -93,18 +83,7 @@ function boundedReturned(returned: JsonValue): JsonValue {
   return `${json.slice(0, MAX_STEP_RETURNED - CHANGES_CUT_MARKER.length)}${CHANGES_CUT_MARKER}`;
 }
 
-/**
- * A Change Record cut to `MAX_STEP_CHANGES` characters, the marker included:
- * at the last whole line that fits, or mid-line when not even one does.
- */
-function cutChanges(changes: string): string {
-  if (changes.length <= MAX_STEP_CHANGES) return changes;
-  const kept = changes.slice(0, MAX_STEP_CHANGES - CHANGES_CUT_MARKER.length);
-  const lineEnd = kept.lastIndexOf("\n");
-  return `${lineEnd > 0 ? kept.slice(0, lineEnd) : kept}${CHANGES_CUT_MARKER}`;
-}
-
-/** Record an executed step; `did` is derived, e.g. `click(button "Add item")`. */
+/** Record an executed step; `did` is derived: the operation, then each chosen option's description. */
 function stepRecord(
   operation: string,
   chosen: Record<string, ChosenOption>,
@@ -123,7 +102,6 @@ function stepRecord(
     ...(outcome.returned !== undefined
       ? { returned: boundedReturned(outcome.returned) }
       : {}),
-    ...(outcome.changes ? { changes: cutChanges(outcome.changes) } : {}),
     did: `${operation}(${descriptions.join(", ")})`,
   };
 }
@@ -143,14 +121,9 @@ async function executeToolAction(
   const action = raw as ActionResult | undefined;
   return {
     result: "ok",
-    // A full load whose changes could not be read has no page_changed.
-    ...(action?.loading && action.page_changed === undefined
-      ? {}
-      : { page_changed: action?.page_changed ?? false }),
     // A null return says nothing; an actual value is the step's only trace
     // when its effect is not on the page.
     ...(action?.result != null ? { returned: action.result } : {}),
-    ...(action?.changes ? { changes: action.changes } : {}),
     ...(action?.loading ? { loading: action.loading } : {}),
   };
 }
@@ -224,32 +197,14 @@ export async function pursueGoal(
   { goal, maxSteps, values }: GoalInput,
   decisionFn: GoalLoopDecisionFunction,
   recordResult: (result: GoalLoopRunResult) => void,
-  { cursor, run: runChild, page, pageStateSession, reach }: RunContext
+  { run, pageStateSession }: RunContext
 ): Promise<GoalLoopRunResult> {
   const history: HandoverHistoryEntry[] = [];
   const stepScores: GoalLoopStepScore[] = [];
-  const interactions = pageStateSession.history;
   let consecutiveFailures = 0;
-  // The loop reads on the Caller's behalf with a fork of its cursor: each
-  // step's capture and child Run move the fork, the Caller's cursor stays put
-  // until the Handover.
-  const loop = forkCursor(cursor);
-  const run: StartChildRun = (name, input, stepCursor = loop) =>
-    runChild(name, input, stepCursor);
 
-  /**
-   * End the run. The Handover carries what changed from the page the Caller
-   * last received to the page the loop last received, and moves the Caller's
-   * cursor there; the fork is dropped with the run.
-   */
+  /** End the run. */
   const done = async (handover: Handover): Promise<GoalLoopRunResult> => {
-    const received = loop.current();
-    if (received) {
-      const from = interactions.received(cursor) ?? received;
-      const changes = await readRenderedChange(interactions, from, received);
-      cursor.move(received);
-      if (changes !== undefined) handover.changes = changes;
-    }
     const result = { handover, stepScores };
     recordResult(result);
     return result;
@@ -259,20 +214,14 @@ export async function pursueGoal(
     // Refresh POM observations so newly revealed/hidden roots are reflected.
     await probeRegisteredPomMembers();
 
-    // Capture the page state this step decides on. The model reads with the
-    // fork, so the tree it sees is the "before" of the step's Change Record: a
-    // change made while it decides counts into page_changed. The Caller's
-    // cursor stays put until the Handover.
-    // It carries the refs each predicate keeps, which the tools' options come from.
-    const capture = await pageStateSession.getPageStateCapture(loop, {
-      accepts: PREDICATES,
-    });
+    // Capture the page state this step decides on.
+    const capture = await pageStateSession.look();
     const verdict = await decideStep({
       goal,
       values,
       history,
       capture,
-      toolOptions: await buildToolOptions({ page, reach }, capture),
+      toolOptions: await buildToolOptions(),
       pomDefinitions: renderPomDefinitions(getPomDefinitions().definitions),
       decide: decisionFn,
     });
@@ -294,15 +243,8 @@ export async function pursueGoal(
       actionResult = await executeToolAction(operation, verdict.args, run);
       consecutiveFailures = 0;
     } catch (error) {
-      // A failed step's Change Record goes through the history's bound, not
-      // its error text.
-      const { page_changed, changes } = (
-        error instanceof Error ? error : {}
-      ) as Partial<Record<keyof ActionFailure, unknown>>;
       actionResult = {
         result: error instanceof Error ? error.message : String(error),
-        page_changed: page_changed === true,
-        ...(typeof changes === "string" && changes ? { changes } : {}),
       };
       consecutiveFailures++;
     }
@@ -311,15 +253,13 @@ export async function pursueGoal(
     const record = stepRecord(operation.name, verdict.chosen, actionResult);
     history.push(record);
     Object.assign(scores, record);
-    // The run result keeps the step's Change Record in full.
-    if (actionResult.changes) scores.changes = actionResult.changes;
 
     // A step that started a full page load is the last: the loop ends with
     // the document it runs in.
     if (actionResult.loading) {
       return done({
         reason: "page_loading",
-        next: `${record.did} started loading ${actionResult.loading}. Call snapshot next to read the new page.`,
+        next: `${record.did} started loading ${actionResult.loading}. Call page_objects next to read the new page.`,
         history,
         loading: actionResult.loading,
       });

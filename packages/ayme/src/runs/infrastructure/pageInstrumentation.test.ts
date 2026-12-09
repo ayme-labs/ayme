@@ -1,5 +1,3 @@
-import type { AriaRef } from "@ayme-dev/core/structural-observation";
-import type { Locator } from "@playwright/test";
 import { afterEach, expect, it, vi } from "vitest";
 
 import {
@@ -7,12 +5,6 @@ import {
   instrumentedPage,
 } from "./pageInstrumentation";
 import type { AymePage } from "../../runtime";
-
-/** What the page state gave the element a locator matches: no ref until a test says. */
-const latestPageStateRefOf = vi.fn<
-  (locator: Locator) => Promise<AriaRef | undefined>
->(async () => undefined);
-const noRef = latestPageStateRefOf;
 
 type FakeLocator = {
   selector: string;
@@ -51,9 +43,7 @@ function fakePage(by: string): FakePage {
 const page = fakePage("raw") as unknown as AymePage;
 const traced = fakePage("traced") as unknown as AymePage;
 const lateButton = () =>
-  instrumentedPage(page, undefined, noRef).locator(
-    "button"
-  ) as unknown as FakeLocator;
+  instrumentedPage(page, undefined).locator("button") as unknown as FakeLocator;
 let uninstall = () => {};
 const installTracing = () => {
   uninstall = installRuntimePageInstrumentation(() => traced);
@@ -65,45 +55,25 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-it("reads the ref of a locator's element in the page before its click reaches it", async () => {
-  latestPageStateRefOf.mockResolvedValueOnce("e7" as AriaRef);
+it("tells of a locator's Interaction before its click reaches the page", async () => {
   const heard = vi.fn(() => expect(clicks).toEqual([]));
 
-  await instrumentedPage(page, heard, noRef).locator("button").click();
+  await instrumentedPage(page, heard).locator("button").click();
 
   expect(heard).toHaveBeenCalledWith(
-    expect.objectContaining({ operation: "click", ref: "e7" })
-  );
-  expect(latestPageStateRefOf).toHaveBeenCalledWith(
-    expect.objectContaining({ selector: "button" })
+    expect.objectContaining({ operation: "click" })
   );
   expect(clicks).toEqual(["raw button"]);
 });
 
-it("records no ref, and still makes the input, when the page names none or reading it fails", async () => {
-  const heard = vi.fn();
-  const button = instrumentedPage(page, heard, noRef).locator("button");
-
-  latestPageStateRefOf.mockResolvedValueOnce(undefined);
-  await button.click();
-  latestPageStateRefOf.mockRejectedValueOnce(new Error("unresolved"));
-  await button.click();
-
-  expect(heard).toHaveBeenCalledTimes(2);
-  for (const [interaction] of heard.mock.calls)
-    expect(interaction).not.toHaveProperty("ref");
-  expect(clicks).toEqual(["raw button", "raw button"]);
-});
-
-it("makes a call that is no Interaction at once, reading nothing", () => {
+it("makes a call that is no Interaction at once", () => {
   const heard = vi.fn();
 
-  (instrumentedPage(page, heard, noRef) as unknown as FakePage)
+  (instrumentedPage(page, heard) as unknown as FakePage)
     .locator("button")
     .evaluateAll();
 
   expect(heard).not.toHaveBeenCalled();
-  expect(latestPageStateRefOf).not.toHaveBeenCalled();
 });
 
 it("routes a locator derived before an instrumentation was installed through it", () => {
@@ -137,8 +107,7 @@ it("routes all()'s items and a locator's page through a later instrumentation", 
 it("routes a keyboard and a mouse saved before an instrumentation was installed through it", () => {
   const { keyboard, mouse } = instrumentedPage(
     page,
-    undefined,
-    noRef
+    undefined
   ) as unknown as FakePage;
   keyboard.press("a");
   installTracing();
@@ -176,56 +145,6 @@ function hostDeciding() {
   };
   return host;
 }
-
-/** Reading the ref of the next locator's element waits until the test
- * calls the function this returns. */
-function holdRefRead() {
-  let read = () => {};
-  latestPageStateRefOf.mockImplementationOnce(
-    () => new Promise((resolve) => (read = () => resolve(undefined)))
-  );
-  return () => read();
-}
-
-it("asks its Host again right before an input is sent, after reading its element's ref, and sends none it refuses", async () => {
-  const readRef = holdRefRead();
-  const host = hostDeciding();
-  const heard = vi.fn();
-  const button = instrumentedPage(page, heard, noRef, host).locator("button");
-  host.asked = 0;
-  const click = button.click();
-  await Promise.resolve();
-  expect(host.asked).toBe(1);
-
-  // A dialog counts while the ref is read.
-  host.decision = "refuse";
-  readRef();
-
-  await expect(click).rejects.toThrow("refused");
-  expect(host.asked).toBe(2);
-  expect(clicks).toEqual([]);
-  expect(heard).not.toHaveBeenCalled();
-});
-
-it("holds an input its Host holds right before it is sent, until the Host lets it start", async () => {
-  const readRef = holdRefRead();
-  const host = hostDeciding();
-  const click = instrumentedPage(page, vi.fn(), noRef, host)
-    .locator("button")
-    .click();
-  await Promise.resolve();
-  let letStart = () => {};
-  host.decision = new Promise((resolve) => (letStart = resolve));
-  readRef();
-  for (let turn = 0; turn < 10; turn++) await Promise.resolve();
-  expect(clicks).toEqual([]);
-
-  host.decision = "start";
-  letStart();
-  await click;
-
-  expect(clicks).toEqual(["raw button"]);
-});
 
 /** An object of Playwright's client, which talks to the browser over its
  * connection: async methods that reach the browser record what they did. */
@@ -294,7 +213,6 @@ it("a Frame, a frame's locator and an ElementHandle an action kept are refused o
   const wrapped = instrumentedPage(
     raw as unknown as AymePage,
     undefined,
-    noRef,
     host
   ) as unknown as PageWithHandles;
   const frame = wrapped.mainFrame();
@@ -316,7 +234,6 @@ it("a kept Frame's call waits while its Host holds it, and its answers stay the 
   const wrapped = instrumentedPage(
     raw as unknown as AymePage,
     undefined,
-    noRef,
     host
   ) as unknown as PageWithHandles;
   const frame = wrapped.mainFrame();
@@ -341,7 +258,6 @@ it("a Dialog's answer is never held, and is refused once its Host refuses", asyn
   const wrapped = instrumentedPage(
     raw as unknown as AymePage,
     undefined,
-    noRef,
     host
   ) as unknown as PageWithHandles;
   const dialog = await wrapped.waitForEvent();
@@ -360,7 +276,6 @@ it("what a listener is handed carries the check, and the listener is removed by 
   const wrapped = instrumentedPage(
     raw as unknown as AymePage,
     undefined,
-    noRef,
     host
   ) as unknown as PageWithHandles;
   const heard: { click(selector: string): Promise<void> }[] = [];
@@ -382,8 +297,7 @@ it("without a Host that decides, Playwright's own objects are handed out as they
   const { raw, frame } = pageWithHandles();
   const wrapped = instrumentedPage(
     raw as unknown as AymePage,
-    undefined,
-    noRef
+    undefined
   ) as unknown as PageWithHandles;
 
   expect(wrapped.mainFrame()).toBe(frame);
@@ -395,7 +309,6 @@ it("a method of a later Playwright the call tables do not know answers as it alw
   const wrapped = instrumentedPage(
     raw as unknown as AymePage,
     undefined,
-    noRef,
     host
   ) as unknown as typeof raw;
 
@@ -407,7 +320,7 @@ it("a method of a later Playwright the call tables do not know answers as it alw
 
 it("an action's calls go to its Host before they start, each saying whether the Host may hold it", async () => {
   const host = hostDeciding();
-  const wrapped = instrumentedPage(page, undefined, noRef, host);
+  const wrapped = instrumentedPage(page, undefined, host);
 
   await wrapped.locator("button").click();
 
@@ -418,9 +331,7 @@ it("an action's calls go to its Host before they start, each saying whether the 
 
 it("an action's call its Host holds starts only once the Host lets it", async () => {
   const host = hostDeciding();
-  const button = instrumentedPage(page, undefined, noRef, host).locator(
-    "button"
-  );
+  const button = instrumentedPage(page, undefined, host).locator("button");
   let letStart = () => {};
   host.decision = new Promise((resolve) => (letStart = resolve));
   host.asked = 0;
@@ -438,9 +349,7 @@ it("an action's call its Host holds starts only once the Host lets it", async ()
 
 it("an action's call its Host refuses never reaches the page, and fails with why", async () => {
   const host = hostDeciding();
-  const button = instrumentedPage(page, undefined, noRef, host).locator(
-    "button"
-  );
+  const button = instrumentedPage(page, undefined, host).locator("button");
   host.decision = "refuse";
 
   await expect(button.click()).rejects.toThrow("refused");
@@ -454,7 +363,6 @@ it("an answer that holds one of Playwright's objects among plain values hands th
   const wrapped = instrumentedPage(
     { ...raw, mixed: () => ["main", frame], plain: () => plain } as never,
     undefined,
-    noRef,
     host
   ) as unknown as PageWithHandles & {
     mixed(): [string, typeof frame];
@@ -476,7 +384,6 @@ it("Playwright reads its own fields of a kept object as they are, even once the 
   const wrapped = instrumentedPage(
     raw as unknown as AymePage,
     undefined,
-    noRef,
     host
   ) as unknown as PageWithHandles;
   const frameLocator = wrapped.frameLocator();
@@ -507,7 +414,6 @@ it("a locator handed to another locator of the same Page is taken as one of its 
   const wrapped = instrumentedPage(
     raw as unknown as AymePage,
     undefined,
-    noRef,
     hostDeciding()
   ) as unknown as typeof raw;
 
@@ -522,7 +428,6 @@ it("a kept object's call that answers at once, and a Dialog's answer, tell the H
   const wrapped = instrumentedPage(
     raw as unknown as AymePage,
     undefined,
-    noRef,
     host
   ) as unknown as PageWithHandles;
   const frame = wrapped.mainFrame();
@@ -540,7 +445,6 @@ it("a listener registered twice is the same bound listener, so removing it as of
   const wrapped = instrumentedPage(
     raw as unknown as AymePage,
     undefined,
-    noRef,
     hostDeciding()
   ) as unknown as PageWithHandles;
   const listener = () => {};
@@ -583,7 +487,6 @@ it.each([
   const wrapped = instrumentedPage(
     raw as unknown as AymePage,
     undefined,
-    noRef,
     host
   ) as unknown as Record<string, (first: unknown, f: unknown) => void>;
   const listener = () => {};
@@ -602,7 +505,6 @@ it.each(["off", "removeListener", "unroute"])(
     const wrapped = instrumentedPage(
       raw as unknown as AymePage,
       undefined,
-      noRef,
       hostDeciding()
     ) as unknown as Record<string, (first: unknown, f: unknown) => void>;
     const listener = () => {};
@@ -642,7 +544,6 @@ it("a console message a listener is handed reaches its Page only through the Hos
   const wrapped = instrumentedPage(
     raw as unknown as AymePage,
     undefined,
-    noRef,
     host
   ) as unknown as PageWithHandles;
   const heard: FakeConsoleMessage[] = [];
@@ -661,7 +562,6 @@ it("an answer of no Playwright object, nothing or plain data, is handed out as i
   const wrapped = instrumentedPage(
     { nothing: async () => null, data: () => data } as never,
     undefined,
-    noRef,
     hostDeciding()
   ) as unknown as { nothing(): Promise<null>; data(): typeof data };
 
@@ -678,7 +578,6 @@ it("a Worker's console message a listener is handed reaches its Worker only thro
   const wrapped = instrumentedPage(
     raw as unknown as AymePage,
     undefined,
-    noRef,
     host
   ) as unknown as PageWithHandles;
   const heard: FakeConsoleMessage[] = [];
@@ -697,7 +596,6 @@ it("a kept object reads as text, as a log line shows it", () => {
   const wrapped = instrumentedPage(
     raw as unknown as AymePage,
     undefined,
-    noRef,
     hostDeciding()
   ) as unknown as PageWithHandles;
 

@@ -34,7 +34,7 @@ const refusals: [path: string, code: string, message: string][] = [
   ],
   [
     "src/tools/application/misplaced.ts",
-    'export { listPublishedBrowserTools } from "../infrastructure/publishedBrowserTools";',
+    'export { listPeekTools } from "../infrastructure/peekRegistry";',
     "application may only depend on the allowed horizontal layers",
   ],
   [
@@ -93,7 +93,7 @@ const refusals: [path: string, code: string, message: string][] = [
     "Only a slice's infrastructure may use the browser's globals.",
   ],
   [
-    "src/tools/application/elementTools.ts",
+    "src/tools/application/misplaced.ts",
     "export const title = () => document.title;",
     "Only a slice's infrastructure may use the browser's globals.",
   ],
@@ -268,7 +268,7 @@ const refusals: [path: string, code: string, message: string][] = [
   ],
   [
     "src/in-page/misplaced.ts",
-    'export { cursors } from "../page-state/infrastructure";',
+    'export { browserPageState } from "../page-state/infrastructure";',
     "in-page may only use shared, itself",
   ],
   [
@@ -312,7 +312,7 @@ const refusals: [path: string, code: string, message: string][] = [
   // there is let off.
   [
     "src/runs/infrastructure/pageInstrumentation.ts",
-    'export const title = () => document.title;\nexport { cursors } from "../../page-state/infrastructure/pageState";',
+    'export const title = () => document.title;\nexport { browserPageState } from "../../page-state/infrastructure/pageState";',
     "Import another slice through its front door",
   ],
   // ayme by its package name, which would pass every rule above.
@@ -633,7 +633,7 @@ it(
       ],
       [
         "src/runtime/misplaced.ts",
-        'export { cursors } from "../page-state/infrastructure";',
+        'export { browserPageState } from "../page-state/infrastructure";',
       ],
       [
         "src/misplaced.ts",
@@ -767,7 +767,7 @@ it(
       await refusesItsDoor(
         all,
         exception,
-        'export { cursors } from "../../page-state/infrastructure";\n'
+        'export { browserPageState } from "../../page-state/infrastructure";\n'
       )
     ).toBe(true);
     expect(

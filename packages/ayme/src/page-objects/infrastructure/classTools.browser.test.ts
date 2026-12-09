@@ -215,7 +215,7 @@ it("offers and calls every recursive instance, coalescing members on the same ro
     await probeRegisteredPomMembers();
     const { toolOptionsOf } =
       await import("../../../testing/toolOptions.testSupport");
-    const offered = (await toolOptionsOf(page)).find(
+    const offered = (await toolOptionsOf()).find(
       ({ key }) => key === "Node.open"
     )!.tool.args[0]!.closedSet;
     expect(offered).toMatchObject({

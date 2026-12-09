@@ -1208,14 +1208,13 @@ describe("the state a request that only picks an element is sent", () => {
     return { tree, pomRootMarks: new Map() };
   }
 
-  // A step that changed the page: its history entry carries what it changed.
+  // A step that changed the page.
   const history: GoalLoopStepRecord[] = [
     {
       operation: "check",
       chosen: { target: { key: "e7", description: 'checkbox "Required"' } },
       result: "ok",
       page_changed: true,
-      changes: '- e7 <changed> checkbox "Required" [checked]',
       did: 'check(checkbox "Required")',
     },
   ];

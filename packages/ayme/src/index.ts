@@ -61,25 +61,7 @@ export type { DecisionEndpointOptions } from "./goal-loop/infrastructure";
 export type { GoalLoopDecisionFunction } from "./goal-loop/application";
 export type { AymeRuns, Run, ToolRunOptions } from "./runs/application";
 export type { Interaction } from "./runs/domain";
-export type {
-  BuiltInTools,
-  PageContextPayload,
-  ToolInput,
-  ToolResult,
-} from "./tools/domain";
-export type {
-  CustomTool,
-  CustomToolContext,
-  PageContext,
-  PeekRead,
-  PeekResult,
-} from "./tools/application";
-export type {
-  ActionFailure,
-  ActionResult,
-  AriaRef,
-  AymeNode,
-  PageState,
-  RefResolution,
-} from "./page-state/domain";
+export type { BuiltInTools, ToolInput, ToolResult } from "./tools/domain";
+export type { PeekRead, PeekResult } from "./tools/application";
+export type { ActionResult } from "./page-state/domain";
 export type { ElementFilter } from "./shared";

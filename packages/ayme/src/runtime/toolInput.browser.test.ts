@@ -164,13 +164,6 @@ describe("the one input check every Run passes, in Chromium", () => {
     const ayme = createAyme({
       pageFactory: () => createPage({ actionTimeout: 1000 }),
       goalLoop: () => Promise.reject(new Error("The loop never starts.")),
-      customTools: [
-        {
-          name: "add_untitled",
-          description: "Adds a todo without the title it needs.",
-          execute: (_target, { run }) => run("InputPage.addTodo", {}),
-        },
-      ],
     });
     ayme.pom.register(InputPage);
     stop = ayme.start();
@@ -215,16 +208,13 @@ describe("the one input check every Run passes, in Chromium", () => {
       "InputPage.explode",
       "The page object action exploded.",
     ],
-    ["snapshot", "snapshot", "ran"],
-    ["navigate_forward", "navigate_forward", "ran"],
+    ["page_objects", "page_objects", "ran"],
   ])("runs %s with missing input as with {}", async (_, name, outcome) => {
     expect(await call(name, undefined)).toBe(outcome);
   });
 
   it.each([
     ["InputPage.addTodo", "ToolInputError: Input property title is required."],
-    ["click", "ToolInputError: Input property target is required."],
-    ["add_untitled", "ToolInputError: Input property ref is required."],
     [
       "goal",
       "ToolInputError: Input property goal is required. Input property maxSteps is required.",
@@ -236,7 +226,7 @@ describe("the one input check every Run passes, in Chromium", () => {
     }
   );
 
-  it.each(["InputPage.explode", "snapshot", "click"])(
+  it.each(["InputPage.explode", "page_objects", "goal"])(
     "refuses null input to %s",
     async (name) => {
       expect(await call(name, null)).toBe(
@@ -264,8 +254,8 @@ describe("the one input check every Run passes, in Chromium", () => {
 
   it("hands a tool only the input properties it checked", async () => {
     document.querySelector("#overlay")!.remove();
-    const { structure } = (await run("snapshot", {})) as { structure: string };
-    const id = structure.match(/ Item (po\d+)/)?.[1];
+    const tree = (await run("page_objects", {})) as string;
+    const id = tree.match(/ Item (po\d+)/)?.[1];
     pin.mockClear();
 
     // An inherited property is not part of the input the check reads.
@@ -306,23 +296,13 @@ describe("the one input check every Run passes, in Chromium", () => {
     expect(await call("InputPage.save", {})).toBe("ran");
     expect(save).toHaveBeenCalledExactlyOnceWith(undefined);
 
-    const { structure } = (await run("snapshot", {})) as { structure: string };
-    const id = structure.match(/ Item (po\d+)/)?.[1];
+    const tree = (await run("page_objects", {})) as string;
+    const id = tree.match(/ Item (po\d+)/)?.[1];
     expect(await call("Item.move", { id, args: { y: 2 } })).toBe(
       "ToolInputError: Input property args.x is required when y is given."
     );
     expect(move).not.toHaveBeenCalled();
     expect(await call("Item.move", { id, args: { x: 1, y: 2 } })).toBe("ran");
     expect(move).toHaveBeenCalledExactlyOnceWith([1, 2]);
-  });
-
-  it("checks a child Run's input", async () => {
-    document.querySelector("#overlay")!.remove();
-    const { structure } = (await run("snapshot", {})) as { structure: string };
-    const ref = structure.match(/(e\d+) Item\b/)?.[1];
-
-    expect(await call("add_untitled", { ref })).toBe(
-      "ToolInputError: Input property title is required."
-    );
   });
 });

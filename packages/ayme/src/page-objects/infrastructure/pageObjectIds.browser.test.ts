@@ -7,8 +7,10 @@ import {
   listAvailablePomTools,
   probeRegisteredPomMembers,
 } from "./registry";
-import { getPageStateForDocument } from "../../page-state/infrastructure";
-import { runContext } from "../../../testing/agentCalls.testSupport";
+import {
+  pageObjectTree,
+  runContext,
+} from "../../../testing/agentCalls.testSupport";
 import { startSession } from "../../../testing/session.testSupport";
 
 const action = (methodName: string) => ({
@@ -19,14 +21,19 @@ const action = (methodName: string) => ({
   returnPoms: [],
 });
 
-/** The id the page state prints on each `Item` root, by the item's text. */
+/**
+ * The id the Page Object Tree shows on each `Item`, by the text of its
+ * `li`: the tree lists the items in the order the page shows them.
+ */
 async function itemIds(): Promise<Record<string, string>> {
   await probeRegisteredPomMembers();
-  const { text } = await getPageStateForDocument(document);
+  const ids = [...(await pageObjectTree()).matchAll(/Item (po\d+)/g)].map(
+    (match) => match[1]!
+  );
   return Object.fromEntries(
-    [...text.matchAll(/ Item (po\d+): (\w+)/g)].map((match) => [
-      match[2]!,
-      match[1]!,
+    [...document.querySelectorAll("li")].map((item, index) => [
+      item.textContent!,
+      ids[index]!,
     ])
   );
 }
@@ -87,7 +94,7 @@ describe("Page Object ids on a real page", () => {
     return { session, archived, archive };
   }
 
-  it("prints an id on each Page Object Root, numbered in the order the page shows them", async () => {
+  it("gives each Page Object an id, numbered in the order the page shows them", async () => {
     const { session } = list("Milk", "Eggs", "Tea");
     try {
       const ids = await itemIds();

@@ -5,7 +5,7 @@ import { createPage } from "./browserPage";
 import { probeRegisteredPomMembers, registerCompiledPom } from "./registry";
 import { ayme } from "../domain/decorators";
 import { callers, type PomManifest } from "../../shared";
-import { ayme as agent, rootId } from "../../../testing/agentCalls.testSupport";
+import { lookAtPage, rootId } from "../../../testing/agentCalls.testSupport";
 import { RootedComponent } from "../../../testing/pomRoot.testSupport";
 import { startSession } from "../../../testing/session.testSupport";
 
@@ -134,7 +134,7 @@ function projectsFixture(rootedDialog: boolean) {
 }
 
 it("#966 targets a shared portaled collection child's own root and refuses a row's id", async () => {
-  const { page, session, ProjectsPage } = projectsFixture(true);
+  const { session, ProjectsPage } = projectsFixture(true);
   const call = (name: string, input: Record<string, unknown>) =>
     session.ayme.tools.run(name, input, { by: callers.webmcp });
   try {
@@ -152,18 +152,17 @@ it("#966 targets a shared portaled collection child's own root and refuses a row
         .map(({ name }) => name)
         .sort()
     ).toEqual(["ProjectRow.openRename", "RenameDialog.confirm"]);
-    const state = await agent.getPageState();
-    const dialogId = state.text.match(
-      /e\d+ RenameDialog (po\d+) "Rename project":/
-    )?.[1];
-    expect(dialogId, state.text).toBeDefined();
+    const state = await lookAtPage();
+    const tree = String(await call("page_objects", {}));
+    const dialogId = tree.match(/RenameDialog (po\d+)/)?.[1];
+    expect(dialogId, tree).toBeDefined();
     expect(state.text.match(/RenameDialog/g)).toHaveLength(1);
     expect(state.text).not.toContain("renameDialog");
 
     // Five separate children resolve to one dialog instance.
     const { toolOptionsOf } =
       await import("../../../testing/toolOptions.testSupport");
-    const offered = (await toolOptionsOf(page)).find(
+    const offered = (await toolOptionsOf()).find(
       ({ key }) => key === "RenameDialog.confirm"
     )!;
     expect(offered.tool.args[0]!.closedSet).toMatchObject({

@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Locator, Page } from "@playwright/test";
 
 import {
-  ayme as agent,
+  idInTree,
+  lookAtPage,
   runContext,
 } from "../../../testing/agentCalls.testSupport";
 import type { PomManifest, ToolManifest } from "../../shared";
@@ -112,12 +113,11 @@ describe("Page Object Root by option", () => {
         properties: { id: { type: "string" } },
         required: ["id"],
       });
-    const state = await agent.getPageState();
-    const shellId = state.text.match(/ Shell (po\d+)/)![1]!;
-    const childId = state.text.match(/ Child (po\d+)/)![1]!;
+    const shellId = await idInTree("Shell");
+    const childId = await idInTree("Child");
     const { toolOptionsOf } =
       await import("../../../testing/toolOptions.testSupport");
-    const options = await toolOptionsOf(page);
+    const options = await toolOptionsOf();
     for (const name of ["Shell.open", "Child.open"])
       expect(
         options.find(({ key }) => key === name)?.tool.args[0]?.closedSet
@@ -175,10 +175,9 @@ describe("Page Object Root by option", () => {
     session.pom.register(Shell);
     await probeRegisteredPomMembers();
 
-    const state = await agent.getPageState();
-    const [, childId, shellId] = state.text.match(
-      /\/id: \["(po\d+)","(po\d+)"\]/
-    )!;
+    const state = await lookAtPage();
+    const childId = await idInTree("Child");
+    const shellId = await idInTree("Shell");
     expect(state.text).toContain('/pom: ["Child","Shell"]');
     expect(childId).not.toBe(shellId);
     await session.tools.run("Shell.open", { id: shellId }, { by: "webmcp" });
@@ -228,7 +227,7 @@ describe("Page Object Root by option", () => {
     ).not.toHaveProperty("id");
     const { toolOptionsOf } =
       await import("../../../testing/toolOptions.testSupport");
-    const offered = (await toolOptionsOf(page)).find(
+    const offered = (await toolOptionsOf()).find(
       ({ key }) => key === "Announcer.announce"
     )!;
     expect(offered.tool.args).toMatchObject([
@@ -263,10 +262,8 @@ describe("Page Object Root by option", () => {
     );
     session.pom.register(ShadowPanel);
     await probeRegisteredPomMembers();
-    const id = (await agent.getPageState()).text.match(
-      /e\d+ ShadowPanel (po\d+) "Panel"/
-    )?.[1];
-    expect(id).toBeDefined();
+    expect((await lookAtPage()).text).toMatch(/e\d+ ShadowPanel "Panel"/);
+    const id = await idInTree("ShadowPanel");
     await session.tools.run("ShadowPanel.open", { id }, { by: "webmcp" });
     expect(shadow.querySelector("button")?.textContent).toBe("Opened");
   });
@@ -314,14 +311,13 @@ describe("Page Object Root by option", () => {
     const { toolOptionsOf } =
       await import("../../../testing/toolOptions.testSupport");
     const offered = async () =>
-      (await toolOptionsOf(page)).find(({ key }) => key === "Row.open")!.tool
+      (await toolOptionsOf()).find(({ key }) => key === "Row.open")!.tool
         .args[0]!.closedSet;
     expect(await offered()).toMatchObject({
       kind: "instance",
       roots: [{}, {}],
     });
-    const state = await agent.getPageState();
-    const id = [...state.text.matchAll(/ Row (po\d+)/g)][1]![1]!;
+    const id = await idInTree("Row", 1);
     await session.tools.run("Row.open", { id }, { by: "webmcp" });
     expect(opened).toEqual(["second"]);
     document.getElementById("first")!.remove();
@@ -349,9 +345,7 @@ describe("Page Object Root by option", () => {
     );
     session.pom.register(MovingPanel);
     await probeRegisteredPomMembers();
-    const id = (await agent.getPageState()).text.match(
-      / MovingPanel (po\d+)/
-    )![1]!;
+    const id = await idInTree("MovingPanel");
     document.getElementById("panel")!.id = "old";
     document.getElementById("other")!.id = "panel";
     await expect(
@@ -382,7 +376,7 @@ describe("Page Object Root by option", () => {
     session.pom.register(SideDrawer);
     await probeRegisteredPomMembers();
     expect(listed("SideDrawer.open")).toMatchObject({ available: true });
-    expect((await agent.getPageState()).text).toMatch(/e\d+ SideDrawer\b/);
+    expect((await lookAtPage()).text).toMatch(/e\d+ SideDrawer\b/);
     // The anchor is the root, not a child; the other members are listed.
     expect(observedMembers()).toEqual(["closeButton"]);
 
@@ -390,7 +384,7 @@ describe("Page Object Root by option", () => {
     element.style.display = "none";
     await probeRegisteredPomMembers();
     expect(names()).toEqual([]);
-    expect((await agent.getPageState()).text).not.toContain("SideDrawer");
+    expect((await lookAtPage()).text).not.toContain("SideDrawer");
 
     element.style.display = "";
     document.body.insertAdjacentHTML(
@@ -402,7 +396,7 @@ describe("Page Object Root by option", () => {
       available: false,
       reason: "a click would not reach it",
     });
-    expect((await agent.getPageState()).text).toContain("SideDrawer");
+    expect((await lookAtPage()).text).toContain("SideDrawer");
   });
 
   it("takes a collection item's ref and mark from the element its root option names, and leaves the anchoring getter out of its children", async () => {
@@ -462,11 +456,8 @@ describe("Page Object Root by option", () => {
       "items[1].root",
       "items[1].sendButton",
     ]);
-    const { text } = await agent.getPageState();
-    const refOf = (index: number) =>
-      [...text.matchAll(/ Item (po\d+)/g)][index]?.[1];
-    const sent = refOf(1);
-    if (!refOf(0) || !sent) throw new Error("Expected refs for both items.");
+    await idInTree("Item", 0);
+    const sent = await idInTree("Item", 1);
     await session.tools.run("Item.send", { id: sent });
     expect(outbox.items.map((item) => item.sent)).toEqual([false, true]);
   });
@@ -525,7 +516,7 @@ describe("Page Object Root by option", () => {
     const shell = session.pom.register(Shell);
     await probeRegisteredPomMembers();
     expect(names()).toEqual(["Menu.open", "Panel.open"]);
-    const { text } = await agent.getPageState();
+    const { text } = await lookAtPage();
     expect(text).toMatch(/e\d+ Menu\b/);
     expect(text).toMatch(/e\d+ Panel\b/);
     expect(text).not.toMatch(/(?:e\d+|s_\w+) Drawer\b/);
@@ -559,9 +550,7 @@ describe("Page Object Root by option", () => {
       ({ name }) => name === "SideDrawer.open"
     );
     if (!tool) throw new Error("Expected SideDrawer.open to be available.");
-    const id = (await agent.getPageState()).text.match(
-      / SideDrawer (po\d+)/
-    )![1]!;
+    const id = await idInTree("SideDrawer");
     await tool.execute({ id }, runContext());
     expect(drawer.opened).toBe(1);
 
@@ -607,7 +596,7 @@ describe("Page Object Root by option", () => {
     session.pom.register(SideDrawer);
     await probeRegisteredPomMembers();
     expect(names()).toEqual(["SideDrawer.open"]);
-    expect((await agent.getPageState()).text).toMatch(/SideDrawer po\d+: Menu/);
+    expect((await lookAtPage()).text).toMatch(/e\d+ SideDrawer: Menu/);
     expect(observedMembers()).toEqual(["root"]);
 
     document.getElementById("drawer")!.remove();
@@ -637,7 +626,7 @@ describe("Page Object Root by option", () => {
       expect.objectContaining({ available: true })
     );
     expect(listed("SideDrawer.open")).not.toHaveProperty("reason");
-    expect((await agent.getPageState()).text).not.toContain("SideDrawer");
+    expect((await lookAtPage()).text).not.toContain("SideDrawer");
     // The member named root is an ordinary member.
     expect(observedMembers()).toEqual(["root"]);
 
@@ -709,9 +698,7 @@ describe("Page Object Root by option", () => {
       expect.objectContaining({ available: true })
     );
     expect(listed("Panel.close")).not.toHaveProperty("reason");
-    expect((await agent.getPageState()).text).not.toMatch(
-      /(?:e\d+|s_\w+) Panel\b/
-    );
+    expect((await lookAtPage()).text).not.toMatch(/(?:e\d+|s_\w+) Panel\b/);
     expect(listRegisteredPoms()[0]!.memberObservations).toEqual([
       { memberName: "panel.root", kind: "locator", access: "field", count: 1 },
     ]);
@@ -1272,9 +1259,7 @@ describe("Page Object Root by option", () => {
     await probeRegisteredPomMembers();
 
     expect(names()).toEqual(["TreeItem.expand"]);
-    const { text } = await agent.getPageState();
-    const util = [...text.matchAll(/ TreeItem (po\d+)/g)][2]?.[1];
-    if (!util) throw new Error("Expected a ref for the deepest item.");
+    const util = await idInTree("TreeItem", 2);
     const tool = listAvailablePomTools().find(
       ({ name }) => name === "TreeItem.expand"
     );

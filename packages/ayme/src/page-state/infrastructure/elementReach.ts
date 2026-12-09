@@ -1,19 +1,8 @@
 import type { Locator, Page } from "@playwright/test";
 import { inPage } from "../../in-page";
 import { RefResolutionError } from "../../shared";
-import {
-  assertAvailable,
-  obstructionReason,
-  unfocusableReason,
-} from "../domain/toolAvailability";
-import type { Reach, ReachInput } from "../application/reach";
-
-/**
- * Package-internal: the input a tool sends its element. A click needs to
- * reach it (ADR-0062); keyboard input needs only that it can take focus,
- * which an open modal it is not in or an inert ancestor prevents.
- */
-export type ElementInput = ReachInput;
+import { assertAvailable, obstructionReason } from "../domain/toolAvailability";
+import type { Reach } from "../application/reach";
 
 /**
  * Package-internal: the Structural Ref of each element `locator` matches on
@@ -26,8 +15,8 @@ export function refsOfLocator(page: Page, locator: Locator): Promise<string[]> {
 }
 
 /**
- * Package-internal: refuses the call of `toolName` that sends `input` to the
- * element `ref` names on `page`, when the input would not reach it as
+ * Package-internal: refuses the call of `toolName` that clicks the element
+ * `ref` names on `page`, when the click would not reach it as
  * `reach` measures it, with the Availability Reason a Page Object Tool
  * gives: the same measurement and wording as a Page Object Root's
  * (ADR-0062), which never names a kind of widget. A click's reach is
@@ -39,12 +28,15 @@ export async function assertReachable(
   reach: Reach,
   page: Page,
   toolName: string,
-  ref: string,
-  input: ElementInput
+  ref: string
 ): Promise<void> {
-  const reason = await unreachableReason(reach, page, ref, input);
-  if (reason !== undefined)
-    assertAvailable(toolName, { present: true, available: false, reason });
+  const measurement = await reach.measureReachAtCall(page, ref);
+  if (!measurement.available)
+    assertAvailable(toolName, {
+      present: true,
+      available: false,
+      reason: obstructionReason(measurement.inTheWay),
+    });
 }
 
 /**
@@ -56,8 +48,7 @@ export async function assertLocatorReachable(
   reach: Reach,
   page: Page,
   toolName: string,
-  locator: Locator,
-  input: ElementInput
+  locator: Locator
 ): Promise<void> {
   // The element a root observation reads: the first the locator matches.
   const [ref] = await inPage(page).mint(locator);
@@ -65,20 +56,5 @@ export async function assertLocatorReachable(
     throw new RefResolutionError(
       `${toolName} is unavailable: its locator matches no element.`
     );
-  await assertReachable(reach, page, toolName, ref, input);
-}
-
-async function unreachableReason(
-  reach: Reach,
-  page: Page,
-  ref: string,
-  input: ElementInput
-): Promise<string | undefined> {
-  if (input === "focus") {
-    const blocker = await reach.blockingAncestor(page, ref);
-    return blocker ? unfocusableReason(blocker.inTheWay) : undefined;
-  }
-  const measurement = await reach.measureReachAtCall(page, ref);
-  if (measurement.available) return undefined;
-  return obstructionReason(measurement.inTheWay);
+  await assertReachable(reach, page, toolName, ref);
 }

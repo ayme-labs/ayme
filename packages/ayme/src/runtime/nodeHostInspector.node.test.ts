@@ -97,32 +97,25 @@ type State = {
   runs: { tool: string; by: string; status: string }[];
 };
 
-it("offers only the Page Object Tools: a Browser Tool is neither listed nor run", async () => {
+it("offers only the Page Object Tools: page_objects is neither listed nor run", async () => {
   const { page, ayme, port } = await counterHost();
   await internal.pageObjectCallerOf(ayme, "ayme-command").listing();
-  expect(ayme.tools.list().some(({ group }) => group === "browser")).toBe(true);
+  expect(ayme.tools.list().some(({ group }) => group === "agent")).toBe(true);
 
   const state = (await port.request("getState", undefined)) as State;
+  const before = state.runs.length;
   const answer = (await port.request("runTool", {
-    name: "click",
-    input: { target: "e1" },
+    name: "page_objects",
+    input: {},
     by: "inspector",
   })) as { state: State; error?: string };
 
   expect(new Set(state.tools.map(({ group }) => group))).toEqual(
     new Set(["pageObject"])
   );
-  expect(answer.error).toBe('There is no tool "click".');
-  expect(answer.state.runs.map(({ tool }) => tool)).not.toContain("click");
+  expect(answer.error).toBe('There is no tool "page_objects".');
+  expect(answer.state.runs.slice(before).map(({ tool }) => tool)).not.toContain(
+    "page_objects"
+  );
   expect(await page.locator("output").textContent()).toBe("0");
-});
-
-it("answers a pick with no ref at once: a Node Host offers no tool that takes a Structural Ref", async () => {
-  const { port } = await counterHost();
-
-  const answer = (await port.request("pick", { id: "p1", refs: ["e1"] })) as {
-    ref?: string;
-  };
-
-  expect(answer.ref).toBeUndefined();
 });

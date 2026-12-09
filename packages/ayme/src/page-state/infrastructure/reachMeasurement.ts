@@ -8,8 +8,6 @@ import type { Reach } from "../application/reach";
  * unless a unit test hands its session another.
  */
 export const geometryReach: Reach = {
-  reachable: (page, refs, input) => inPage(page).reachable(refs, input),
   measureReachAtCall: (page, ref) =>
     inPage(page).measureReach(ref, { atCall: true }),
-  blockingAncestor: (page, ref) => inPage(page).blockingAncestor(ref),
 };

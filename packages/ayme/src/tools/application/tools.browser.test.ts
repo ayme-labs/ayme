@@ -1,4 +1,3 @@
-import { readRef } from "../../../testing/elementRefs.testSupport";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Page } from "@playwright/test";
 
@@ -11,24 +10,13 @@ import {
   type PageObjectConstructor,
 } from "../../page-objects/application";
 import type { PomManifest } from "../../shared";
-import type { CustomTool } from "./elementTools";
-import { AymeError, ToolInputError } from "../../shared";
+import { ToolInputError } from "../../shared";
 import { toolOptionsOf } from "../../../testing/toolOptions.testSupport";
-import { planArguments } from "../../goal-loop/domain";
 import { getPomDefinitionText } from "../infrastructure/documentPageContext";
-import { type AriaRef } from "../../page-state/domain";
-import {
-  getInteractionHistory,
-  lookAtPageStateForDocument,
-} from "../../page-state/infrastructure";
 import { rooted } from "../../../testing/pomRoot.testSupport";
-import {
-  agentTools,
-  saveButtonRef,
-} from "../../../testing/publication.testSupport";
+import { agentTools } from "../../../testing/publication.testSupport";
 import {
   createAyme,
-  listElementToolTargets,
   listTools,
   type Ayme,
   type PublishedToolGroup,
@@ -330,33 +318,9 @@ registerCompiledPom(InboxPage, {
   components: [inboxFilters, inboxMenu],
 });
 
-/** A Custom Tool with its own filter. */
-const highlight: CustomTool = {
-  name: "highlight",
-  description: "Highlight an element.",
-  filter: "[data-highlightable]",
-  execute: async () => undefined,
-};
-
 /** Every tool of the fixture session, in publication order, with its group. */
 const EXPECTED_TOOLS: [string, PublishedToolGroup][] = [
-  ["snapshot", "agent"],
   ["page_objects", "agent"],
-  ["click", "browser"],
-  ["hover", "browser"],
-  ["type", "browser"],
-  ["fill", "browser"],
-  ["check", "browser"],
-  ["uncheck", "browser"],
-  ["select_option", "browser"],
-  ["fill_form", "browser"],
-  ["press_key", "browser"],
-  ["generate_locator", "browser"],
-  ["navigate", "browser"],
-  ["navigate_back", "browser"],
-  ["navigate_forward", "browser"],
-  ["reload", "browser"],
-  ["highlight", "custom"],
   ["TodoPage.addTodo", "pageObject"],
   ["goal", "agent"],
 ];
@@ -377,7 +341,6 @@ describe("the session's tools in Chromium", () => {
     page = createPage({ actionTimeout: 1000 });
     ayme = createAyme({
       pageFactory: () => page,
-      customTools: [highlight],
       goalLoop: async () => {
         throw new Error("No test runs a goal.");
       },
@@ -434,48 +397,15 @@ describe("the session's tools in Chromium", () => {
     expect(heard[1]).toEqual(before);
   });
 
-  it("reports to the agent what the application's action changed", async () => {
-    document.body.innerHTML = `<button onclick="this.after('Saved')">Save changes</button>`;
-    await startSession();
-    const ref = await saveButtonRef();
-
-    const applied = (await ayme.tools.run("click", { target: ref })).changes;
-    const agentSees = (await agentCall("hover", { target: ref })) as {
-      changes_before?: string;
-      changes?: string;
-    };
-
-    expect(applied).toContain("Saved");
-    // The app's action came before the agent's: the first part carries it.
-    expect(agentSees.changes_before).toContain("Saved");
-    expect(agentSees.changes ?? "").not.toContain("Saved");
-  });
-
   it("throws a ToolInputError for input the tool's schema rejects, for an agent's call too", async () => {
     await startSession();
     // A name typed as any string, as an application passing user input does.
-    const click: string = "click";
+    const addTodo: string = "TodoPage.addTodo";
 
-    await expect(ayme.tools.run(click, {})).rejects.toBeInstanceOf(
+    await expect(ayme.tools.run(addTodo, {})).rejects.toBeInstanceOf(
       ToolInputError
     );
-    await expect(agentCall("click", {})).rejects.toBeInstanceOf(ToolInputError);
-  });
-
-  it("throws a failing call's error, for an agent's call too", async () => {
-    document.body.innerHTML = `<button id="save">Save changes</button>`;
-    await startSession();
-    const ref = await saveButtonRef();
-    document.querySelector("#save")!.remove();
-
-    const error: unknown = await ayme.tools
-      .run("click", { target: ref })
-      .catch((thrown: unknown) => thrown);
-
-    expect(error).toBeInstanceOf(AymeError);
-    await expect(agentCall("click", { target: ref })).rejects.toThrow(
-      (error as AymeError).message
-    );
+    await expect(agentCall(addTodo, {})).rejects.toBeInstanceOf(ToolInputError);
   });
 
   it("returns the result of a call that makes its own Page Object leave the page, then withdraws the tool", async () => {
@@ -483,10 +413,8 @@ describe("the session's tools in Chromium", () => {
     await startSession();
     cleanups.push(registered(ListPage));
     await expect.poll(() => agentTools().names()).toContain("ListItem.archive");
-    const { structure } = (await agentCall("snapshot", {})) as {
-      structure: string;
-    };
-    const id = structure.match(/ListItem (po\d+)/)?.[1];
+    const tree = (await agentCall("page_objects", {})) as string;
+    const id = tree.match(/ListItem (po\d+)/)?.[1];
     if (!id) throw new Error("Expected an id for ListItem.");
     const heard: (readonly ToolInfo[])[] = [];
     cleanups.push(ayme.tools.subscribe((tools) => heard.push(tools)));
@@ -503,37 +431,12 @@ describe("the session's tools in Chromium", () => {
     expect(agentTools().names()).not.toContain("ListItem.archive");
   });
 
-  it("prints each Page Object's id on its root in the snapshot, which a rooted tool takes, for an agent's call too", async () => {
+  it("refuses a Structural Ref in place of a Page Object id as wrong input, for an agent's call too", async () => {
     document.body.innerHTML = `<ul><li id="item">Draft</li></ul>`;
     await startSession();
     cleanups.push(registered(ListPage));
     await expect.poll(() => agentTools().names()).toContain("ListItem.archive");
-
-    const { structure } = (await agentCall("snapshot", {})) as {
-      structure: string;
-    };
-
-    const id = structure.match(/e\d+ ListItem (po\d+)/)?.[1];
-    if (!id) throw new Error(`Expected an id on ListItem in:\n${structure}`);
-    // A second read prints the same id.
-    expect((await ayme.tools.run("snapshot", {})).structure).toContain(
-      `ListItem ${id}`
-    );
-    expect(await agentCall("ListItem.archive", { id })).toMatchObject({
-      result: "archived",
-    });
-  });
-
-  it("refuses the Structural Ref of a Page Object Root as wrong input, for an agent's call too", async () => {
-    document.body.innerHTML = `<ul><li id="item">Draft</li></ul>`;
-    await startSession();
-    cleanups.push(registered(ListPage));
-    await expect.poll(() => agentTools().names()).toContain("ListItem.archive");
-    const { structure } = (await agentCall("snapshot", {})) as {
-      structure: string;
-    };
-    const ref = structure.match(/(e\d+) ListItem/)?.[1];
-    if (!ref) throw new Error("Expected a ref for ListItem.");
+    const ref = "e1";
     const refused = {
       name: "ToolInputError",
       message:
@@ -580,7 +483,7 @@ describe("the session's tools in Chromium", () => {
       ayme.tools.list().find(({ name }) => name === "ListItem.archive");
     await expect
       .poll(() => ayme.tools.list().map(({ name }) => name))
-      .toContain("snapshot");
+      .toContain("page_objects");
 
     expect(archive()).toBeUndefined();
     await expect(
@@ -604,10 +507,8 @@ describe("the session's tools in Chromium", () => {
     const archive = () =>
       ayme.tools.list().find(({ name }) => name === "ListItem.archive");
     await expect.poll(archive).toMatchObject({ available: true });
-    const ref = (await agentTools().call("snapshot", {})) as {
-      structure: string;
-    };
-    const item = ref.structure.match(/ListItem (po\d+)/)?.[1];
+    const tree = (await agentTools().call("page_objects", {})) as string;
+    const item = tree.match(/ListItem (po\d+)/)?.[1];
     if (!item) throw new Error("Expected an id for ListItem.");
 
     document.querySelector<HTMLDialogElement>("#confirm")!.showModal();
@@ -631,108 +532,25 @@ describe("the session's tools in Chromium", () => {
     expect(archive()).not.toHaveProperty("reason");
   });
 
-  it("gives each single-element tool the refs the Goal Loop offers it for the same page", async () => {
-    document.body.innerHTML = `
-      <button>Save</button>
-      <button disabled>Archived</button>
-      <label>Name <input value="Ada" /></label>
-      <p data-highlightable>Draft</p>
-    `;
-    await startSession();
-    const capture = await lookAtPageStateForDocument(document);
-    const described = (refs: readonly AriaRef[] = []) =>
-      Promise.all(
-        refs.map((ref) =>
-          readRef(
-            ref,
-            (element) =>
-              `${element.localName} ${element.textContent?.trim() || (element as HTMLInputElement).value}`
-          )
-        )
-      );
-
-    const targets = await listElementToolTargets(capture);
-
-    expect(
-      Object.fromEntries(
-        await Promise.all(
-          [...targets].map(async ([name, refs]) => [
-            name,
-            await described(refs),
-          ])
-        )
-      )
-    ).toEqual({
-      // Interactive and enabled; the disabled button is left out.
-      click: ["button Save", "input Ada"],
-      hover: ["button Save", "input Ada"],
-      type: ["input Ada"],
-      fill: ["input Ada"],
-      check: [],
-      uncheck: [],
-      select_option: [],
-      highlight: ["p Draft"],
-    });
-    for (const { key, tool } of await toolOptionsOf(page)) {
-      if (!targets.has(key)) continue;
-      // The element question alone: fill's free `text` would otherwise stop
-      // the plan before the element is asked.
-      const element = key === "highlight" ? "ref" : "target";
-      const plan = planArguments(
-        {
-          ...tool,
-          args: tool.args.filter((arg) => arg.name === element),
-          requiredParams: [element],
-        },
-        capture
-      );
-      const offered =
-        plan.kind === "ask"
-          ? plan.questions
-              .flatMap((question) =>
-                question.type === "choice" && question.parameter === element
-                  ? question.options
-                  : []
-              )
-              .flatMap((option) =>
-                option.value === undefined ? [] : [option.value]
-              )
-          : [];
-      expect(targets.get(key), key).toEqual(offered);
-    }
-  });
-
-  it("gives the POM definition text snapshot returns, without reading the page", async () => {
+  it("gives the POM definition text of the named classes, or of every one, without reading the page", async () => {
     await startSession();
     cleanups.push(registered(SettingsPage));
-    const history = getInteractionHistory(document);
-    const latest = history.latestObservation;
 
     const text = getPomDefinitionText("TodoPage");
     const all = getPomDefinitionText();
 
-    expect(history.latestObservation).toBe(latest);
-    const context = (names?: string[]) =>
-      agentCall("snapshot", names ? { names } : {}) as Promise<{
-        pomDefinitions: string;
-      }>;
-    expect(text).toBe((await context(["TodoPage"])).pomDefinitions);
-    expect(all).toBe((await context()).pomDefinitions);
-    // Diagnostic: the definitions are there to compare.
+    expect(text).toMatch(/^TodoPage/);
+    expect(text).not.toContain("SettingsPage");
     expect(all).toMatch(
       /TodoPage[\s\S]*SettingsPage|SettingsPage[\s\S]*TodoPage/
     );
   });
-
-  it("gives declared children in the definitions snapshot returns: a Locator collection with [], a description as a comment", async () => {
+  it("gives declared children in the definitions: a Locator collection with [], a description as a comment", async () => {
     await startSession();
     cleanups.push(registered(RunsTable));
 
-    const { pomDefinitions } = (await ayme.tools.run("snapshot", {
-      names: ["RunsTable"],
-    })) as { pomDefinitions: string };
-
-    expect(pomDefinitions).toBe(`RunsTable // The runs of a project.
+    expect(getPomDefinitionText("RunsTable"))
+      .toBe(`RunsTable // The runs of a project.
   heading
   rows[] // One row per run.
   toolbar: RunsToolbar // Filters the runs.
@@ -752,10 +570,7 @@ describe("the session's tools in Chromium", () => {
     expect(listed).not.toContain("InboxMenu.signOut");
     await expect(agentCall("InboxMenu.signOut", {})).rejects.toThrow();
 
-    const { pomDefinitions } = (await ayme.tools.run("snapshot", {
-      names: ["InboxPage"],
-    })) as { pomDefinitions: string };
-    expect(pomDefinitions).toBe(`InboxPage
+    expect(getPomDefinitionText("InboxPage")).toBe(`InboxPage
   filters: InboxFilters
 
   openMenu(): InboxMenu`);
@@ -781,7 +596,7 @@ describe("the session's tools in Chromium", () => {
     const listed = (name: string) =>
       ayme.tools.list().find((tool) => tool.name === name);
     const label = async (name: string) =>
-      (await toolOptionsOf(page)).find(({ key }) => key === name)?.label;
+      (await toolOptionsOf()).find(({ key }) => key === name)?.label;
 
     expect(listed("BarePage.open")).toMatchObject({
       returnPoms: ["SettingsPage"],
@@ -801,7 +616,7 @@ describe("the session's tools in Chromium", () => {
     const listed = ayme.tools
       .list()
       .find((tool) => tool.name === "ResponsesPage.openFilter");
-    const label = (await toolOptionsOf(page)).find(
+    const label = (await toolOptionsOf()).find(
       ({ key }) => key === "ResponsesPage.openFilter"
     )?.label;
 
@@ -831,16 +646,5 @@ describe("the session's tools in Chromium", () => {
     await expect(
       ayme.tools.run("SettingsPage.save", { title: "Draft" })
     ).rejects.toThrow('There is no tool "SettingsPage.save".');
-  });
-
-  it("lists no tool, and refuses every call, while two tools share a name", async () => {
-    await startSession({
-      customTools: [{ ...highlight, name: "TodoPage.addTodo" }],
-    });
-    const clash =
-      'Cannot publish the tool "TodoPage.addTodo": another published tool already uses that name.';
-
-    expect(ayme.tools.list()).toEqual([]);
-    await expect(ayme.tools.run("snapshot", {})).rejects.toThrow(clash);
   });
 });

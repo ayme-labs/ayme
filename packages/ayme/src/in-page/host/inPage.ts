@@ -1,10 +1,4 @@
-import type {
-  Disposable,
-  JSHandle,
-  Locator,
-  Page,
-  Selectors,
-} from "@playwright/test";
+import type { Locator, Page, Selectors } from "@playwright/test";
 import {
   aymeRefEngine,
   callInPage,
@@ -16,39 +10,29 @@ import { selectorForRef } from "@ayme-dev/core/structural-observation";
 import { version as packageVersion } from "../../../package.json";
 import {
   AymeError,
-  RefResolutionError,
   RuntimeStateError,
   type ActionOutcome,
   type Capture,
-  type ControlState,
   type DocumentToken,
   type FilterCheck,
-  type NamedFilter,
-  type Predicate,
 } from "../../shared";
 import type { CallName, CallResult } from "../page/call";
 import type { CallOnName, CallOnResult } from "../page/callOn";
 import type {
-  ActionInputs,
   Begun,
   Bound,
   ChangeState,
   ElementInputs,
   HostKey,
   HostMessage,
-  PickNotice,
   ReachAnswer,
   ReachMeasurement,
   ReachRequest,
-  RecommendationAnswer,
-  RecommendRequest,
   RootState,
   Settled,
 } from "../page/install";
-import { highlightStyles, type HighlightStyle } from "./highlightStyles";
 
 export type {
-  ActionInputs,
   Bound,
   Capture,
   DocumentToken,
@@ -104,13 +88,6 @@ export type InPage = {
     options?: { atCall?: boolean }
   ): Promise<ReachMeasurement>;
   /**
-   * What blocks every click on the element `ref` names and its focus, when
-   * anything does: the last opened native modal it is not in, else its inert
-   * ancestor, with `inTheWay`, its role and name, when it has a role to name
-   * it by (see `ReachMeasurement`).
-   */
-  blockingAncestor(ref: string): Promise<{ inTheWay?: string } | undefined>;
-  /**
    * Page Object Root `root`: how many elements its Locator matches, and
    * whether it is on the page (Page Object Presence) and a click would reach
    * it (Page Object Availability), measured with the Locator resolved in one
@@ -162,56 +139,12 @@ export type InPage = {
    * Undefined once it left the document, and for a key of another document.
    */
   keyedRefs(keys: readonly string[]): Promise<(string | undefined)[]>;
-  /** The URL the document resolves relative URLs against: its `baseURI`. */
-  baseURI(): Promise<string>;
-  /** The key of the document's current history entry, or none without the Navigation API. */
-  historyEntry(): Promise<string | undefined>;
-  /** The state of each native form control `refs` name (input, textarea, select), by ref. */
-  controls(refs: readonly string[]): Promise<Record<string, ControlState>>;
   /**
    * Whether `ref`, now or before, names the one element `target` matches:
    * what tells that a root found earlier is still the root, although a
    * capture since has marked it, or its name has changed.
    */
   names(target: Locator, ref: string): Promise<boolean>;
-  /**
-   * Of `refs`, those whose element `input` would reach now, measured in one
-   * batch in the page: a click reaches an element (ADR-0062) when nothing
-   * covers or blocks it; focus needs only that nothing blocks it. In the
-   * order given.
-   */
-  reachable(
-    refs: readonly string[],
-    input: "click" | "focus"
-  ): Promise<string[]>;
-  /**
-   * Whether `predicate` keeps the one element `target` matches. Throws a
-   * `RefResolutionError` unless it matches exactly one.
-   */
-  is(target: Locator, predicate: Predicate): Promise<boolean>;
-  /**
-   * The Locator Recommendation for the one element `target` matches,
-   * relative to the one element `within` matches when given: Playwright's
-   * own generator, run in the page against both, which checks the locator
-   * addresses exactly the element, or the interactive ancestor it picked for
-   * it. A container the page replaced before the page task read it is
-   * resolved again, so the generator never sees a detached one. Throws a
-   * `RefResolutionError` unless each matches exactly one, and an `Error` when
-   * no locator addresses the element.
-   */
-  recommend(target: Locator, within?: Locator): Promise<string>;
-  /**
-   * Picks a Structural Ref by pointing at the document. The element under
-   * the pointer that has a ref is boxed with the hover highlight, or the
-   * unusable one when its ref is not in `accept`; a click picks an accepted
-   * one, Esc cancels, and the page itself handles none of these presses.
-   * Answers the ref picked, or nothing when Esc, `options.signal` or a later
-   * pick in the document, by any host, ends it.
-   */
-  pick(
-    accept: readonly string[],
-    options?: PickOptions
-  ): Promise<string | undefined>;
   /**
    * Shows Demo Mode's click cue where `target` is, if it matches one element
    * now, and answers when the cue has gone. Reads the element's geometry in
@@ -233,27 +166,21 @@ export type InPage = {
    */
   passThroughExcluded(on: boolean): Promise<void>;
   /**
-   * An action's before capture, which also arms the watch for a full load
-   * the action starts: one call into the page.
+   * Begins an action: arms the watch for a full load the action starts, one
+   * call into the page.
    */
-  begin(options?: ActionOptions): Promise<InPageAction>;
-  /**
-   * Calls `listener` when this host binds a document new to it, and after
-   * each same-document navigation in the document it is bound to, until the
-   * returned function is called. A host that outlives a full load binds the
-   * next document as soon as it has loaded while anyone listens.
-   */
-  onVisit(listener: (visit: VisitSignal) => void): () => void;
+  begin(): Promise<InPageAction>;
   /** Reads of the elements a Locator matches, in the page. */
   readonly elements: ElementReads;
 };
 
-/** An action begun on a document: the page before it, and the action itself. */
+/** An action begun on a document. */
 export type InPageAction = {
-  readonly before: Capture;
+  /** The document the action began in. */
+  readonly document: DocumentToken;
   /**
-   * Calls `perform` once, then waits in the page for a Settled Page and
-   * captures it: one call into the page, held while the page goes quiet.
+   * Calls `perform` once, then waits in the page for a Settled Page: one
+   * call into the page, held while the page goes quiet.
    * Answers at once when a full load starts. Never throws what `perform`
    * throws: that comes back as `threw`, once the page settled.
    */
@@ -269,39 +196,11 @@ export type ElementReads = {
   refs(target: Locator): Promise<(string | undefined)[]>;
 };
 
-/** A document this host bound, or a same-document navigation in it: for Visits. */
-export type VisitSignal = {
-  document: DocumentToken;
-  url: string;
-  cause: "initial" | "navigate";
-};
-
-export type PickOptions = {
-  /** Ends picking, as Esc does, when it aborts. */
-  signal?: AbortSignal;
-  /** The highlight styles of an element that can be picked and of one that cannot. */
-  styles?: { usable?: HighlightStyle; unusable?: HighlightStyle };
-};
-
 export type CaptureOptions = {
-  /** The predicates whose accepted refs the capture carries (`Capture.accepted`). */
-  accepts?: readonly Predicate[];
-  /** The Custom Tools' filters whose accepted refs the capture carries, under each name. */
-  filters?: readonly NamedFilter[];
   /** The refs of elements the capture keeps as nodes of their own (`Capture.kept`). */
   keep?: readonly string[];
   /** The host's inputs, plain data (`ElementInputs`). */
   elements?: ElementInputs;
-};
-
-export type ActionOptions = {
-  /**
-   * As `CaptureOptions.elements`, or a handle that holds them as a function,
-   * which the module calls when the action begins and again when it settles.
-   * The browser runtime hands the function; the Node host hands plain data it
-   * read once.
-   */
-  elements?: JSHandle<ActionInputs> | ElementInputs;
 };
 
 /** A host: one side that drives pages through Playwright's Page. */
@@ -310,8 +209,8 @@ export type InPageHost = {
   inPage(page: Page): InPage;
 };
 
-/** A full load an action started: where to, and the old document's last capture. */
-type LoadStarted = { url: string; after?: Capture };
+/** A full load an action started: where to. */
+type LoadStarted = { url: string };
 
 /**
  * A host of `version`, this package's unless given. A host has one binding
@@ -321,8 +220,6 @@ export function createInPageHost(version = packageVersion): InPageHost {
   const host = hostKey();
   const binding = `__ayme_${host}`;
   const pages = new WeakMap<Page, InPage>();
-  // The pickings that are on, to hear what the module tells through the binding.
-  const listeners = new Map<string, (notice: PickNotice) => void>();
 
   const versionError = (found: string) =>
     new InPageVersionError(
@@ -334,44 +231,26 @@ export function createInPageHost(version = packageVersion): InPageHost {
     // The document this host last bound in the Page.
     let current: DocumentToken | undefined;
     const watcher = createWatcher();
-    const visitListeners = new Set<(visit: VisitSignal) => void>();
-    let followsLoads = false;
     // Loads the module told of, by document and action, until the action's
     // perform takes them, or this host leaves the document.
     const loads = new Map<string, LoadStarted>();
     const loadListeners = new Map<string, (load: LoadStarted) => void>();
 
-    const visit = (signal: VisitSignal) => {
-      for (const listener of [...visitListeners]) listener(signal);
-    };
-    const entered = (document: DocumentToken, url: string) => {
+    const entered = (document: DocumentToken) => {
       if (document === current) return;
       current = document;
       for (const key of loads.keys())
         if (!key.startsWith(`${document} `)) loads.delete(key);
-      visit({ document, url, cause: "initial" });
     };
 
     /** What the module tells this host about a document; another document's news is dropped. */
     function hear(document: DocumentToken, message: HostMessage) {
-      if (message.kind === "pick") {
-        listeners.get(message.id)?.(message.notice);
-        return;
-      }
       if (message.kind === "change") {
         if (document === current) watcher.heard(document, message);
         return;
       }
-      if (message.kind === "visit") {
-        if (document === current)
-          visit({ document, url: message.url, cause: "navigate" });
-        return;
-      }
       const key = `${document} ${message.action}`;
-      const load = {
-        url: message.url,
-        ...(message.after && { after: message.after }),
-      };
+      const load = { url: message.url };
       const listener = loadListeners.get(key);
       if (listener) listener(load);
       else loads.set(key, load);
@@ -395,7 +274,7 @@ export function createInPageHost(version = packageVersion): InPageHost {
         binding,
       });
       if (result.kind === "version") throw versionError(result.found);
-      entered(result.bound.document, result.url);
+      entered(result.bound.document);
       return result.bound;
     }
 
@@ -427,7 +306,7 @@ export function createInPageHost(version = packageVersion): InPageHost {
         const result = await send();
         if (result.kind === "ok") {
           if ("entered" in result && result.entered)
-            entered(result.entered.document, result.entered.url);
+            entered(result.entered.document);
           return result.value as T;
         }
         if (result.kind === "version") throw versionError(result.found);
@@ -450,8 +329,7 @@ export function createInPageHost(version = packageVersion): InPageHost {
      */
     async function settle(
       document: DocumentToken,
-      action: number,
-      elements: ActionOptions["elements"]
+      action: number
     ): Promise<Settled> {
       let result;
       try {
@@ -462,7 +340,7 @@ export function createInPageHost(version = packageVersion): InPageHost {
           token: document,
           strict: true,
           name: "settle" as const,
-          args: [action, elements],
+          args: [action],
         });
       } catch (error) {
         // Real Playwright reports a load as the context it destroyed.
@@ -476,17 +354,13 @@ export function createInPageHost(version = packageVersion): InPageHost {
         : { loading: page.url() };
     }
 
-    function action(
-      { action, before }: Begun,
-      elements: ActionOptions["elements"]
-    ): InPageAction {
+    function action({ action }: Begun, document: DocumentToken): InPageAction {
       let performed = false;
-      const document = before.document;
       const key = `${document} ${action}`;
-      const loading = ({ url, after }: LoadStarted) =>
-        ({ kind: "loading", url, ...(after && { after }) }) as const;
+      const loading = ({ url }: LoadStarted) =>
+        ({ kind: "loading", url }) as const;
       return {
-        before,
+        document,
         async perform<T>(perform: () => T | Promise<T>) {
           if (performed)
             throw new RuntimeStateError("An action performs only once.");
@@ -505,19 +379,9 @@ export function createInPageHost(version = packageVersion): InPageHost {
             } catch (error) {
               done = { kind: "threw", error };
             }
-            const settled = await settle(document, action, elements);
-            if ("loading" in settled)
-              return loading({ url: settled.loading, after: settled.after });
-            if ("failed" in settled)
-              return {
-                kind: "threw",
-                error:
-                  done.kind === "threw"
-                    ? done.error
-                    : new RuntimeStateError(settled.failed),
-                stable: settled.stable,
-              };
-            return { ...done, stable: settled.stable, after: settled.after };
+            const settled = await settle(document, action);
+            if ("loading" in settled) return loading({ url: settled.loading });
+            return { ...done, stable: settled.stable };
           })();
           try {
             return await Promise.race([settling, loadStarted.then(loading)]);
@@ -543,35 +407,10 @@ export function createInPageHost(version = packageVersion): InPageHost {
         inFrame
       );
 
-    /** The one element answer of `locator`, which must match exactly one element. */
-    async function onTheOne<T>(
-      locator: Locator,
-      name: CallOnName,
-      inputs?: unknown
-    ): Promise<T> {
-      const answers = await callOn<T[]>(locator, name, inputs);
-      if (answers.length !== 1)
-        throw new RefResolutionError(
-          answers.length === 0
-            ? "the locator matches no element"
-            : `the locator matches ${answers.length} elements; it must match exactly one`
-        );
-      return answers[0]!;
-    }
-
     const inPage: InPage = {
       bound,
-      capture: ({ elements, accepts, filters, keep } = {}) => {
-        const ask =
-          accepts || filters || keep
-            ? {
-                ...(accepts && { accepts }),
-                ...(filters && { filters }),
-                ...(keep && { keep }),
-              }
-            : undefined;
-        return call<Capture>("capture", [elements, ask]);
-      },
+      capture: ({ elements, keep } = {}) =>
+        call<Capture>("capture", [elements, keep && { keep }]),
       checkFilter: (filter) => call<FilterCheck>("check", [filter]),
       async match(target, key) {
         // A Locator into a frame matches in the frame's document, which no
@@ -589,8 +428,10 @@ export function createInPageHost(version = packageVersion): InPageHost {
           args: [keys],
         });
       },
-      async begin({ elements } = {}) {
-        return action(await call<Begun>("begin", [elements]), elements);
+      async begin() {
+        const begun = await call<Begun>("begin", []);
+        // Set: the call bound this host to the document it ran in.
+        return action(begun, current!);
       },
       async measureReach(ref, { atCall = false } = {}) {
         const measure = (stage: ReachRequest["stage"]) =>
@@ -612,24 +453,12 @@ export function createInPageHost(version = packageVersion): InPageHost {
         }
         return answered(await measure("after-scroll"));
       },
-      async blockingAncestor(ref) {
-        const answer = await call<ReachAnswer>("measure", [
-          { ref, stage: "blocking" },
-        ]);
-        return answer.kind === "blocking" ? answer.blocker : undefined;
-      },
       async probe(root, label) {
         const round = watcher.round;
         const request = { label, ...(round !== undefined && { round }) };
         return callOn<RootState>(root, "probe", request);
       },
       mint: (target) => callOn<string[]>(target, "mint"),
-      async controls(refs) {
-        if (refs.length === 0) return {};
-        return call<Record<string, ControlState>>("controls", [refs]);
-      },
-      baseURI: () => call<string>("baseURI", []),
-      historyEntry: () => call<string | undefined>("historyEntry", []),
       async currentRefs(refs) {
         if (refs.length === 0) return [];
         return call<(string | undefined)[]>("currentRefs", [refs]);
@@ -662,61 +491,6 @@ export function createInPageHost(version = packageVersion): InPageHost {
       },
       refresh: () => watcher.refresh(),
       probed: () => watcher.probed(),
-      async reachable(refs, input) {
-        if (refs.length === 0) return [];
-        return call<string[]>("reachable", [{ refs, input }]);
-      },
-      is: (target, predicate) => onTheOne<boolean>(target, "is", predicate),
-      async recommend(target, within) {
-        // Playwright Lite's Page knows its test ID attribute; Playwright's
-        // has no public reading of it, so its default stands there.
-        const { testIdAttribute } = page as { testIdAttribute?: string };
-        // The container is a handle, which can go stale between its
-        // resolution and the page task that reads the target: the page says
-        // so, and the container is resolved again.
-        for (let attempt = 1; ; attempt += 1) {
-          // A handle for this one call, disposed before it returns.
-          const container = within && (await within.elementHandle());
-          try {
-            const request: RecommendRequest = {
-              ...(testIdAttribute ? { testIdAttribute } : {}),
-              // The page receives the element the handle stands for.
-              ...(container ? { within: container as unknown as Element } : {}),
-            };
-            const answer = await onTheOne<RecommendationAnswer>(
-              target,
-              "recommend",
-              request
-            );
-            if ("error" in answer) throw new Error(answer.error);
-            if ("locator" in answer) return answer.locator;
-            if (attempt === RECOMMEND_ATTEMPTS)
-              throw new Error(
-                "the container was replaced as often as it was resolved"
-              );
-          } finally {
-            await container?.dispose();
-          }
-        }
-      },
-      async pick(accept, { signal, styles } = {}) {
-        const id = hostKey();
-        const paint = highlighting(page, {
-          usable: styles?.usable ?? highlightStyles.hover,
-          unusable: styles?.unusable ?? highlightStyles.unusable,
-        });
-        listeners.set(id, paint.show);
-        const cancel = () => void call("cancelPick", [id]).catch(() => {});
-        signal?.addEventListener("abort", cancel, { once: true });
-        try {
-          if (signal?.aborted) return undefined;
-          return await call<string | undefined>("pick", [{ id, accept }]);
-        } finally {
-          signal?.removeEventListener("abort", cancel);
-          listeners.delete(id);
-          await paint.clear();
-        }
-      },
       async cue(target) {
         await throughModule<void>(() =>
           target.evaluateAll(callOnInPage, {
@@ -737,21 +511,6 @@ export function createInPageHost(version = packageVersion): InPageHost {
       },
       async passThroughExcluded(on) {
         await call<void>("passThrough", [on]);
-      },
-      onVisit(listener) {
-        const subscribed = (signal: VisitSignal) => listener(signal);
-        visitListeners.add(subscribed);
-        if (!followsLoads) {
-          followsLoads = true;
-          // Playwright Lite never fires it for a new document: its host
-          // goes with the old one.
-          page.on("domcontentloaded", () => {
-            if (visitListeners.size) bound().catch(() => {});
-          });
-        }
-        return () => {
-          visitListeners.delete(subscribed);
-        };
       },
       elements: {
         async refs(target) {
@@ -778,9 +537,6 @@ export function createInPageHost(version = packageVersion): InPageHost {
     },
   };
 }
-
-/** How often Locator Recommendation resolves a container the page keeps replacing. */
-const RECOMMEND_ATTEMPTS = 3;
 
 type WatcherPage = {
   probe(signal: AbortSignal): Promise<void>;
@@ -905,35 +661,6 @@ function createWatcher() {
       // At most one follow-up.
       if (watch === run && isDue(run)) await start(run);
     },
-  };
-}
-
-/**
- * Boxes the element a picking points at through Playwright's highlight, one
- * at a time, in order: `show` for each notice, `clear` when picking ends.
- */
-function highlighting(
-  page: Page,
-  styles: { usable: HighlightStyle; unusable: HighlightStyle }
-) {
-  let current: Disposable | undefined;
-  let queue: Promise<unknown> = Promise.resolve();
-  const then = (step: () => Promise<void>) =>
-    (queue = queue.then(step, step).catch(() => {}));
-  const dispose = async () => {
-    await current?.dispose();
-    current = undefined;
-  };
-  return {
-    show: (notice: PickNotice) =>
-      void then(async () => {
-        await dispose();
-        if (notice.ref === undefined) return;
-        current = await page.locator(selectorForRef(notice.ref)).highlight({
-          style: notice.usable ? styles.usable : styles.unusable,
-        });
-      }),
-    clear: () => then(dispose),
   };
 }
 

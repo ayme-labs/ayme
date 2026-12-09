@@ -8,13 +8,7 @@ import {
   probeRegisteredPomMembers,
 } from "../page-objects/infrastructure";
 import { peeksOf } from "../tools/infrastructure";
-import { registerCustomTool } from "../tools/application";
-import {
-  browserPageState,
-  documentNavigation,
-  latestPageStateRefOf,
-  pageOfDocument,
-} from "../page-state/infrastructure";
+import { browserPageState, pageOfDocument } from "../page-state/infrastructure";
 import { registerFilter } from "../in-page";
 import {
   demoFeedback,
@@ -42,8 +36,8 @@ export * from "./session";
 /**
  * Create an inert runtime session. Its owner starts activity by calling
  * `start()`. `pageFactory` runs once, on first use in the browser; on the
- * server `pom.get` returns an inert Page Object. `ignore`, `customTools`,
- * `goalLoop` and `navigate` are configured on start and cleared on stop.
+ * server `pom.get` returns an inert Page Object. `ignore` and `goalLoop` are
+ * configured on start and cleared on stop.
  */
 export function createAyme(options: AymeOptions = {}): Ayme {
   return createAymeOn(browserTarget(options), options);
@@ -69,40 +63,22 @@ function browserTarget(options: AymeOptions): SessionTarget {
       ...browserRegistry(),
       probeRegisteredPomMembers: () => probeRegisteredPomMembers(),
     }),
-    navigation: () => documentNavigation(document),
     // A server renders without Peeks: they reach the Inspector only.
     peeks: () => (typeof window === "undefined" ? undefined : peeksOf(key())),
     toolSources: browserToolSources,
     claim: (page) => createAymeRuntime(page),
-    // A filter is registered here, by this synchronous start: the browser's
-    // realm is the page, so a selector is checked where the module matches
-    // it, and a function is called with the session's Page.
-    prepare: (options, page) => {
-      const on = { page, root: document.documentElement };
-      return {
-        ignore:
-          options.ignore === undefined
-            ? undefined
-            : registerFilter("`ignore`", options.ignore, on),
-        customFilters: (options.customTools ?? []).flatMap(
-          ({ name, filter }) =>
-            filter === undefined
-              ? []
-              : [
-                  {
-                    name,
-                    filter: registerFilter(
-                      `\`filter\` of the Custom Tool \`${name}\``,
-                      filter,
-                      on
-                    ),
-                  },
-                ]
-        ),
-        customTools: options.customTools?.map(registerCustomTool),
-      };
-    },
-    latestRefOf: latestPageStateRefOf,
+    // The filter is registered here, by this synchronous start: the
+    // browser's realm is the page, so a selector is checked where the module
+    // matches it, and a function is called with the session's Page.
+    prepare: (options, page) => ({
+      ignore:
+        options.ignore === undefined
+          ? undefined
+          : registerFilter("`ignore`", options.ignore, {
+              page,
+              root: document.documentElement,
+            }),
+    }),
     feedback: (demo, signal) => {
       // Every session's Pages let pointer actions through the Inspector's
       // host while it covers them, whoever mounted the panel, and pace and

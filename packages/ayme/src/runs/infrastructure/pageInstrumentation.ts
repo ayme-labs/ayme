@@ -1,4 +1,3 @@
-import type { AriaRef } from "@ayme-dev/core/structural-observation";
 import type { Locator, Page } from "@playwright/test";
 
 import {
@@ -6,7 +5,7 @@ import {
   type CallSubject,
   type Interaction,
 } from "../domain/interactions";
-import { elementsOf, mayHold } from "../domain/playwrightCalls";
+import { mayHold } from "../domain/playwrightCalls";
 import type { ActionCalls } from "../application/run";
 
 type PageInstrumentation = (page: Page) => Page;
@@ -38,16 +37,12 @@ export function installRuntimePageInstrumentation(
  * locator resolves its target when it is called, so a saved method does too,
  * and so does a saved keyboard or mouse.
  *
- * `onInteraction` hears each call that is an Interaction, before it runs:
- * once the ref of the element it acts on is read in the page, when its
- * locator names none. `latestRefOf` reads that ref: the latest recorded page
- * state's of the document in the browser, of the session's Page in Node.
+ * `onInteraction` hears each call that is an Interaction, before it runs.
  * `actionCalls`, a Host's, decides when each call starts, or refuses it.
  */
 export function instrumentedPage(
   page: Page,
   onInteraction: ((interaction: Interaction) => void) | undefined,
-  latestRefOf: (locator: Locator) => Promise<AriaRef | undefined>,
   actionCalls?: ActionCalls
 ): Page {
   const derivePage = () => {
@@ -220,22 +215,8 @@ export function instrumentedPage(
             );
           const interaction =
             onInteraction && interactionOf(subject, target, property, args);
-          if (!interaction) return run();
-          const [locator] = elementsOf(subject, target, String(property), args);
-          if (interaction.ref !== undefined || !locator) {
-            onInteraction!(interaction);
-            return run();
-          }
-          // Every Interaction on an element is asynchronous, so its ref is
-          // read in the page before the input reaches the element. The Host
-          // is asked again once it is read, as it may have stopped the
-          // action meanwhile.
-          return refOfLocator(locator, latestRefOf)
-            .then((ref) => afterAsking(() => ref))
-            .then((ref) => {
-              onInteraction!(ref ? { ...interaction, ref } : interaction);
-              return run();
-            });
+          if (interaction) onInteraction!(interaction);
+          return run();
         };
         if (!actionCalls) return (...args: unknown[]) => perform(args);
         if (!mayHold(subject, property))
@@ -306,14 +287,6 @@ function isClientObject(value: unknown): boolean {
     typeof (value as { _guid?: unknown })._guid === "string" &&
     "_connection" in value
   );
-}
-
-/** Diagnostic resolution must never wait for an element or prevent the actual call. */
-function refOfLocator(
-  locator: Locator,
-  latestRefOf: (locator: Locator) => Promise<AriaRef | undefined>
-): Promise<AriaRef | undefined> {
-  return latestRefOf(locator).catch(() => undefined);
 }
 
 /**

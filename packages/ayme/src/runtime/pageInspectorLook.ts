@@ -3,15 +3,10 @@
 // browser's own document, so that the ./playwright entry needs no document.
 import type { PomRegistry } from "../page-objects/application";
 import { getPomDefinitionsOf } from "../page-objects/infrastructure";
-import {
-  renderPageState,
-  type PageStateCapture,
-  type PageStateLook,
-} from "../page-state/domain";
+import type { PageStateLook } from "../page-state/domain";
 import type {
   InspectorLook,
   InspectorPageObject,
-  InspectorRecordedPageState,
   InspectorRootedInstance,
   InspectorTarget,
   PomDefinition,
@@ -19,37 +14,27 @@ import type {
 
 /** What a look reads of a Host's page. */
 export type LookSources = {
-  /** One unrecorded capture of the page, asking for every predicate. */
+  /** One capture of the page. */
   look(): Promise<PageStateLook>;
   readonly registry: Pick<
     PomRegistry,
     "listRegisteredPomTargets" | "listRootedToolInstances"
   >;
-  /** The refs of `state` each Custom Tool can act on, by the tool's name. */
-  elementToolTargets(
-    state: PageStateLook
-  ): Promise<ReadonlyMap<string, readonly string[]>>;
-  /** The native controls' states of `refs`, read in the page. */
-  controls(refs: readonly string[]): Promise<InspectorLook["controls"]>;
 };
 
 /**
- * One unrecorded look at a Host's page, as plain data for the Inspector
- * contract: the projected Structural Page State with its refs, each
- * registered target named by the ref of its element, each rooted tool's item
- * by its Page Object id and that ref, and the native controls' states.
- * Records nothing and moves no cursor.
+ * One look at a Host's page, as plain data for the Inspector contract: the
+ * projected Structural Page State with its refs, each registered target
+ * named by the ref of its element, and each rooted tool's item by its Page
+ * Object id and that ref.
  */
 export async function lookAtInspectorStateOf({
   look,
   registry,
-  elementToolTargets: toolTargets,
-  controls,
 }: LookSources): Promise<InspectorLook> {
   const state = await look();
-  const [targets, elementToolTargets, rooted] = await Promise.all([
+  const [targets, rooted] = await Promise.all([
     registry.listRegisteredPomTargets(),
-    toolTargets(state),
     registry.listRootedToolInstances(),
   ]);
   const refs = [...state.tree.getAllRefs()];
@@ -94,26 +79,7 @@ export async function lookAtInspectorStateOf({
     refs,
     targets: plainTargets,
     targetsByRef,
-    elementToolTargets: Object.fromEntries(
-      [...elementToolTargets].map(([name, refs]) => [name, [...refs]])
-    ),
-    controls: await controls(refs),
     rootedInstances,
-  };
-}
-
-/** `capture`, a page state a Host recorded, as plain data: the projected
- * forest its text renders (without the Page Object Root Marks, which name
- * no element) and its refs. */
-export function recordedPageStateOf(
-  capture: PageStateCapture | undefined
-): InspectorRecordedPageState | undefined {
-  if (!capture) return undefined;
-  return {
-    projected: plain(
-      renderPageState({ tree: capture.tree, pomRootMarks: new Map() }).projected
-    ),
-    refs: [...capture.tree.getAllRefs()],
   };
 }
 
@@ -133,14 +99,14 @@ export function registeredPageObjects(
   );
 }
 
-/** The Page Object Model definitions, as snapshot describes them; none when they cannot be read. */
+/** The Page Object Model definitions; none when they cannot be read. */
 export function registeredPomDefinitions(
   registry: PomRegistry
 ): PomDefinition[] {
   try {
     return plain<PomDefinition[]>(getPomDefinitionsOf(registry).definitions);
   } catch (error) {
-    // snapshot fails the same way, e.g. on an ambiguous definition.
+    // E.g. on an ambiguous definition.
     console.warn(
       `Could not read the page object models: ${error instanceof Error ? error.message : String(error)}`
     );

@@ -108,51 +108,6 @@ describe("Peek Tools", () => {
     expect(() => ayme.peek(() => 2, "cart/items")).toThrow(RuntimeStateError);
   });
 
-  it("refuses a Peek whose tool name another tool already uses", () => {
-    const ayme = started({
-      inspector: true,
-      customTools: [
-        {
-          name: "peek.highlight",
-          description: "Highlight one element.",
-          execute: async () => "highlighted",
-        },
-      ],
-    });
-
-    expect(() => ayme.peek(() => 1, "highlight")).toThrow(RuntimeStateError);
-    expect(
-      ayme.tools.list().find(({ name }) => name === "peek.highlight")?.group
-    ).toBe("custom");
-  });
-
-  it("warns and leaves out a Peek Tool whose name a later tool takes", async () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    cleanups.push(() => warn.mockRestore());
-    const ayme = createAyme({
-      pageFactory: () => page,
-      inspector: true,
-      customTools: [
-        {
-          name: "peek.outline",
-          description: "Outline one element.",
-          execute: async () => "outlined",
-        },
-      ],
-    });
-    // Before start, the Custom Tool is not available yet.
-    peek(ayme, () => 1, "outline");
-
-    cleanups.push(ayme.start());
-
-    expect(
-      ayme.tools.list().filter(({ name }) => name === "peek.outline")
-    ).toEqual([expect.objectContaining({ group: "custom" })]);
-    expect(warn).toHaveBeenCalledWith(
-      expect.stringContaining("peek.outline is hidden")
-    );
-  });
-
   it("returns the values as JSON", async () => {
     const ayme = started();
     peek(
@@ -406,7 +361,6 @@ describe("where Peek Tools appear", () => {
     await ayme.tools.run("goal", { goal: "Read the counter.", maxSteps: 1 });
 
     expect(offered).toHaveLength(1);
-    expect(offered[0]).toContain("click");
     expect(offered[0]!.filter((key) => key.startsWith("peek."))).toEqual([]);
   });
 });
@@ -468,7 +422,7 @@ describe("calling a Peek Tool", () => {
     tools: [reveal],
   });
 
-  it("answers without waiting for the page to settle, like snapshot", async () => {
+  it("answers without waiting for the page to settle, like page_objects", async () => {
     document.body.innerHTML = '<header id="toolbar">Toolbar</header>';
     const ayme = started();
     ayme.pom.register(Editor);
@@ -502,37 +456,5 @@ describe("calling a Peek Tool", () => {
     await ayme.tools.run("peek.reveal", {});
     expect(toolNames(ayme)).not.toContain("Editor.save");
     await expect.poll(() => toolNames(ayme)).toContain("Editor.save");
-  });
-
-  it("waits for an action started before it, then answers without a settle wait of its own", async () => {
-    const ayme = started();
-    document.body.innerHTML = "<button>Save</button>";
-    let saved = false;
-    // The save lands a moment after the click, within the Settled Page's
-    // quiet window, so the action's turn lasts until it has.
-    document.querySelector("button")!.addEventListener("click", () => {
-      setTimeout(() => {
-        saved = true;
-        document.body.append("Saved");
-      }, 100);
-    });
-    peek(ayme, () => ({ saved }), "draft");
-
-    let actionDoneAt = 0;
-    const action = ayme.tools
-      .run("click", { target: "role=button[name='Save']" })
-      .then(() => {
-        actionDoneAt = performance.now();
-      });
-    const read = await ayme.tools.run("peek.draft", {});
-    const readDoneAt = performance.now();
-    await action;
-
-    expect(read).toEqual({
-      name: "draft",
-      instances: [{ values: { saved: true } }],
-    });
-    // A settle wait lasts at least the quiet window (250 ms).
-    expect(readDoneAt - actionDoneAt).toBeLessThan(200);
   });
 });

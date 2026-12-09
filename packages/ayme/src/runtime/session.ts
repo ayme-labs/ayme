@@ -1,5 +1,4 @@
-import type { AriaRef } from "@ayme-dev/core/structural-observation";
-import type { Locator, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import type {
   CallerAwarePomTool,
   PomRegistry,
@@ -13,37 +12,24 @@ import {
   renderPageObjectTree,
   requiredDescription,
 } from "../page-objects/domain";
-import {
-  configureCustomToolsOf,
-  configureRouterNavigateOf,
-  routerNavigateOf,
-} from "../tools/infrastructure";
 import type { peeksOf } from "../tools/infrastructure";
 import {
-  getPageContextTool,
   pageObjectsTool,
   peekToolName,
-  type CustomTool,
-  type RegisteredElementTool,
   type PeekRead,
 } from "../tools/application";
 import { configureGoalLoopOf } from "../goal-loop/infrastructure";
 import { type GoalLoopDecisionFunction } from "../goal-loop/application";
-import { assertAvailable, movesUntil, type Cursor } from "../page-state/domain";
+import { assertAvailable } from "../page-state/domain";
 import {
   configurePageStateIgnoreOf,
-  cursorsOf,
   geometryReach,
   type PageStateStore,
 } from "../page-state/infrastructure";
-import {
-  type Navigation as PageNavigation,
-  type Reach,
-} from "../page-state/application";
+import { type Reach } from "../page-state/application";
 import {
   listTools,
   resolveTools,
-  configureStartedPageOf,
   type ToolInfo,
   type ToolSources,
 } from "./toolResolution";
@@ -72,7 +58,6 @@ import {
   RuntimeStateError,
   type Caller,
   type ElementFilter,
-  type NamedFilter,
   type SessionFilter,
 } from "../shared";
 import type { ToolInput, ToolResult } from "../tools/domain";
@@ -206,7 +191,6 @@ export type AymeOptions = {
    * `ToolInputError`.
    */
   ignore?: ElementFilter;
-  customTools?: CustomTool[];
   /**
    * Page Objects registered for the session's lifetime, as one
    * `pom.register` each when the session is created.
@@ -224,12 +208,6 @@ export type AymeOptions = {
    * makes it.
    */
   inspector?: boolean | InspectorOptions;
-  /**
-   * The application's router navigation. The `navigate` tool calls it with
-   * the resolved URL of a page on the document's own origin instead of
-   * loading a new document, so the router keeps its in-memory state.
-   */
-  navigate?: (url: string) => unknown;
 };
 
 /** WebMCP publication, decided where the runtime starts (ADR-0030). */
@@ -249,13 +227,9 @@ type Registration = {
 
 export { sameRuntimeOptions, snapshotRuntimeOptions } from "./runtimeOptions";
 
-/** The names of the registered tools, available or not; none while they clash. */
+/** The names of the registered tools, available or not. */
 function registeredToolNames(sources: ToolSources): Set<string> {
-  try {
-    return new Set(resolveTools({ peeks: false }, sources).keys());
-  } catch {
-    return new Set();
-  }
+  return new Set(resolveTools({ peeks: false }, sources).keys());
 }
 
 // The key a session on the server stores its Runs under.
@@ -430,23 +404,18 @@ export type SessionTarget = {
   pageState(): PageStateStore;
   /** The Page Object registry of the key's page. */
   registry(): PomRegistry;
-  /** How a Run moves the page and tells where it is. */
-  navigation(): PageNavigation;
   /** The Peeks the session keeps; none for a session that offers none. */
   peeks(): ReturnType<typeof peeksOf> | undefined;
   readonly toolSources: ToolSources;
   /** Makes the session the registry's owner; throws while another is. */
   claim(page: Page): { dispose(): void };
   /**
-   * Registers the options' filters, a selector checked where the module
-   * matches it, a function called with `page`, the session's Page, and the
-   * Custom Tools: what `start()` configures. Throws `ToolInputError` for a
-   * selector that does not parse, and for a function that throws or returns
-   * no Locator.
+   * Registers the options' `ignore`, a selector checked where the module
+   * matches it, a function called with `page`, the session's Page: what
+   * `start()` configures. Throws `ToolInputError` for a selector that does
+   * not parse, and for a function that throws or returns no Locator.
    */
   prepare(options: AymeOptions, page: Page): PreparedOptions;
-  /** The ref the session's latest page state gave the element a Locator matches. */
-  latestRefOf(locator: Locator): Promise<AriaRef | undefined>;
   /** What the Host decides about a Page Object Action's own Playwright
    * calls, when it decides: a Node host's Session does. */
   readonly actionCalls?: ActionCalls;
@@ -471,11 +440,9 @@ export type SessionTarget = {
   };
 };
 
-/** What a session configures on start: its registered filters and Custom Tools. */
+/** What a session configures on start: its registered filter. */
 export type PreparedOptions = {
   ignore: SessionFilter | undefined;
-  customTools: readonly RegisteredElementTool[] | undefined;
-  customFilters: readonly NamedFilter<SessionFilter>[];
 };
 
 /**
@@ -496,7 +463,6 @@ export function createAymeOn(
     (resolvedPage ??= instrumentedPage(
       target.rawPage(),
       runLog().interact,
-      target.latestRefOf,
       target.actionCalls
     ));
   // Publication is decided once, when the session is created.
@@ -544,8 +510,7 @@ export function createAymeOn(
   };
   /**
    * The Page Object Tree now, its element children read from one capture
-   * of the page that records nothing, moves no cursor and keeps each of them
-   * as a node.
+   * of the page that keeps each of them as a node.
    */
   const readPageObjectTreeNow = () =>
     target
@@ -655,11 +620,8 @@ export function createAymeOn(
     owner.dispose();
     owner = undefined;
     const key = target.key();
-    configureStartedPageOf(key, undefined);
     configurePageStateIgnoreOf(key, undefined);
-    configureCustomToolsOf(key, undefined, undefined);
     configureGoalLoopOf(key, undefined);
-    configureRouterNavigateOf(key, undefined);
     if (started === ayme) setStarted(undefined);
     refreshTools();
     setStatus({ state: "disposed", message: "The ayme runtime was disposed." });
@@ -726,7 +688,6 @@ export function createAymeOn(
     settle: () => Promise<void>
   ): Promise<unknown> {
     const stopped = target.actionCalls?.stopped();
-    const cursor = movesUntil(cursorsOf(target.key()).of(by), stopped);
     return runLog().record(
       name,
       input,
@@ -736,12 +697,11 @@ export function createAymeOn(
         return executeTopLevelRun(
           {
             reads:
-              tool === getPageContextTool ||
               tool === pageObjectsTool ||
               (target.peeks()?.isPeekTool(tool) ?? false),
           },
           () =>
-            executeWithChildRuns(id, cursor, (context) =>
+            executeWithChildRuns(id, (context) =>
               tool.execute(checkedInput, context)
             ),
           settle
@@ -782,24 +742,21 @@ export function createAymeOn(
    * after the other, in the order it starts them, so two started together
    * never act on the page at once. Like a Goal Loop step before it, a child
    * Run adds no settle wait of its own; the parent's turn ends with the
-   * parent's. A child Run reads from and moves its parent's cursor unless
-   * the parent hands it another, as the goal Run hands its steps its fork.
+   * parent's.
    */
   async function executeWithChildRuns<T>(
     id: string,
-    cursor: Cursor,
     execute: (context: RunContext) => Promise<T>
   ): Promise<T> {
-    const routerNavigate = routerNavigateOf(target.key());
     const takeChildTurn = createRunQueue();
-    const run: StartChildRun = (name, input, childCursor = cursor) =>
+    const run: StartChildRun = (name, input) =>
       takeChildTurn(() =>
         runLog().record(
           name,
           input,
           { parent: id },
           (childId) =>
-            executeWithChildRuns(childId, childCursor, (context) => {
+            executeWithChildRuns(childId, (context) => {
               const { tool, checkedInput } = lookUpRun(name, input);
               return tool.execute(checkedInput, context);
             }),
@@ -808,11 +765,8 @@ export function createAymeOn(
       );
     try {
       return await execute({
-        cursor,
         run,
         page: getPage(),
-        navigation: target.navigation(),
-        ...(routerNavigate ? { routerNavigate } : {}),
         pomDefinitions: (...names) =>
           getPomDefinitionsOf(target.registry(), ...names),
         pageObjectTree: async () =>
@@ -904,13 +858,10 @@ export function createAymeOn(
       const key = target.key();
       owner = target.claim(getPage());
       reach = sessionReach(ayme);
-      configureStartedPageOf(key, { page: getPage(), reach });
-      // The page's interaction history starts with its first Visit.
-      void target.pageState().session.history;
+      // Creating the page's Page State Session binds its in-page module.
+      void target.pageState().session;
       configurePageStateIgnoreOf(key, prepared.ignore);
-      configureCustomToolsOf(key, prepared.customTools, prepared.customFilters);
       configureGoalLoopOf(key, options.goalLoop);
-      configureRouterNavigateOf(key, options.navigate);
       controller = new AbortController();
       try {
         const registry = target.registry();

@@ -1,11 +1,9 @@
 export { browserMonotonicClock } from "./browserMonotonicClock";
-export { PREDICATES, toolFilterKey } from "./capture";
 export type {
   ActionOutcome,
   Capture,
   CapturedRoot,
   DocumentToken,
-  Predicate,
 } from "./capture";
 export { callers } from "./callers";
 export { checkFilter } from "./filter";
@@ -13,7 +11,6 @@ export type {
   ElementFilter,
   FilterCheck,
   FilterData,
-  NamedFilter,
   SessionFilter,
 } from "./filter";
 export type { BuiltInCaller, Caller } from "./callers";
@@ -79,12 +76,10 @@ export type {
   InspectorEvent,
   InspectorHighlightLayer,
   InspectorInteraction,
-  ControlState,
   InspectorLook,
   InspectorObserver,
   InspectorPageObject,
   InspectorPublication,
-  InspectorRecordedPageState,
   InspectorRootedInstance,
   InspectorRun,
   InspectorState,

@@ -3,10 +3,8 @@
 // window, one contract per Tab.
 import { selectorForRef } from "@ayme-dev/core/structural-observation";
 
-import { inPage } from "../in-page";
 import { renderPomDefinitions } from "../page-objects/domain";
 import { getPomDefinitionsOf } from "../page-objects/infrastructure";
-import { existingPageState } from "../page-state/infrastructure";
 import { callers, type ToolInfo } from "../shared";
 import {
   createInspectorContract,
@@ -19,7 +17,6 @@ import {
 import { createHighlights } from "./inspectorHighlights";
 import {
   lookAtInspectorStateOf,
-  recordedPageStateOf,
   registeredPageObjects,
   registeredPomDefinitions,
 } from "./pageInspectorLook";
@@ -61,8 +58,7 @@ function pageObjectToolsOf(ayme: InspectorSession): InspectorSession {
  * The Inspector contract of the Node Host `ayme`, as plain data for a
  * window outside its page: the same contract as the page's own runtime
  * serves, read from the Page the Host drives, with its Page Object Tools
- * alone. A Node Host has no Demo Mode and no picking: none of its Page Object Tools takes a Structural
- * Ref, so a pick answers at once with none. Stopping the last subscription
+ * alone. A Node Host has no Demo Mode. Stopping the last subscription
  * ends the highlights the windows asked for.
  */
 export function inspectorPortOf(ayme: InspectorSession): InspectorPort {
@@ -85,18 +81,12 @@ export function inspectorPortOf(ayme: InspectorSession): InspectorPort {
         lookAtInspectorStateOf({
           look: () => target.pageState().look(),
           registry: target.registry(),
-          // Only a page's own runtime reads its Custom Tools' targets.
-          elementToolTargets: async () => new Map(),
-          controls: (refs) => inPage(page).controls(refs),
         }),
-      recordedPageState: async () =>
-        recordedPageStateOf(existingPageState(page)?.session.latestCapture()),
       demo: () => {},
       pomDefinitionText: (names) =>
         renderPomDefinitions(
           getPomDefinitionsOf(target.registry(), ...names).definitions
         ),
-      pick: async () => undefined,
     })
   );
 }

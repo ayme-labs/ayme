@@ -1,22 +1,15 @@
 /**
- * Test support: the calling agent's reads and Structural Ref actions, without
- * a runtime session or a WebMCP driver, and the Run context a test hands a
- * tool it executes itself.
+ * Test support: the Run context a test hands a tool it executes itself, and
+ * the calling agent's reads of a Page Object's root, without a runtime
+ * session or a WebMCP driver.
  */
 import type { Page } from "@playwright/test";
-import type { ActionResult } from "../src/page-state/domain";
-import { getPageContextForDocument } from "../src/tools/infrastructure";
-import { listElementTools, routerNavigate } from "../src/tools/infrastructure";
 import {
-  cursors,
-  documentNavigation,
-  getPageStateForDocument,
   getPageStateSession,
   lookAtPageStateForDocument,
   pageOfDocument,
 } from "../src/page-state/infrastructure";
 import { inPage } from "../src/in-page";
-import { type AriaRef, type Cursor } from "../src/page-state/domain";
 import {
   type PageStateSession,
   type Reach,
@@ -33,11 +26,7 @@ import {
   type PageObjectId,
 } from "../src/page-objects/domain";
 import { resolveTools, sessionReach } from "../src/runtime";
-import { callers } from "../src/shared";
 import type { RunContext } from "../src/runs/application";
-
-/** The calling agent's cursor: a WebMCP agent's, as `webmcp` Runs read it. */
-export const agentCursor = (): Cursor => cursors.of(callers.webmcp);
 
 /**
  * The page of a Run a test hands none: a tool acting on the page needs one,
@@ -61,33 +50,27 @@ const defaultPage = (): Page => {
 
 /**
  * The Run context for a tool a test executes itself, outside a runtime
- * session: it acts on `page`, its Change Record reads from and moves
- * `cursor`, the calling agent's by default, and the child Runs it starts
- * execute the available tool they name at once, unrecorded, on the same
- * page. Its Document is the test's own, none in Node; its Page State Session
+ * session: it acts on `page`, and the child Runs it starts execute the
+ * available tool they name at once, unrecorded, on the same page. Its Document is the test's own, none in Node; its Page State Session
  * is `pageStateSession`, else that Document's, read when a tool reaches it.
  * It measures reach with `reach`, else as a session the test handed none
  * would: a unit test, which has no layout, hands `alwaysReaches()`.
  */
 export function runContext(
   page: Page = defaultPage(),
-  cursor: Cursor = agentCursor(),
   pageStateSession?: PageStateSession,
   reach: Reach = sessionReach()
 ): RunContext {
   return {
-    cursor,
     page,
-    navigation: documentNavigation(globalThis.document),
-    ...(routerNavigate() ? { routerNavigate: routerNavigate() } : {}),
     pomDefinitions: getPomDefinitions,
     pageObjectTree: async () =>
       renderPageObjectTree(
         (
-          await browserRegistry().readPageObjectTree(() =>
-            (
-              pageStateSession ?? getPageStateSession(globalThis.document)
-            ).look()
+          await browserRegistry().readPageObjectTree((keep) =>
+            (pageStateSession ?? getPageStateSession(globalThis.document)).look(
+              { keep }
+            )
           )
         ).objects
       ),
@@ -96,43 +79,48 @@ export function runContext(
     },
     reach,
     outlivesFullLoads: false,
-    run: async (name, input, childCursor = cursor) => {
+    run: async (name, input) => {
       const entry = resolveTools({ peeks: true }).get(name);
       if (!entry?.available) throw new Error(`No available tool "${name}".`);
       return entry.tool.execute(
         input,
-        runContext(page, childCursor, pageStateSession, reach)
+        runContext(page, pageStateSession, reach)
       );
     },
   };
 }
 
-function browserTool(name: string) {
-  const tool = listElementTools().find(
-    (candidate) => candidate.tool.name === name
+/** The document's page state, as a look reads it. */
+export const lookAtPage = () => lookAtPageStateForDocument(document);
+
+/**
+ * The document's Page Object Tree as `page_objects` answers it, where an
+ * agent reads each Page Object's id.
+ */
+export async function pageObjectTree(): Promise<string> {
+  return renderPageObjectTree(
+    (
+      await browserRegistry().readPageObjectTree((keep) =>
+        getPageStateSession(document).look({ keep })
+      )
+    ).objects
   );
-  if (!tool) throw new Error(`No Browser Tool "${name}".`);
-  return tool;
 }
 
-export const ayme = {
-  getPageContext: (...names: readonly string[]) =>
-    getPageContextForDocument(document, agentCursor(), ...names),
-  getPageState: () => getPageStateForDocument(document, agentCursor()),
-  getPomDefinitions,
-  click: (page: Page, ref: AriaRef, reach?: Reach) =>
-    browserTool("click").tool.execute(
-      { target: ref },
-      runContext(page, undefined, undefined, reach)
-    ) as Promise<ActionResult>,
-  fill: (page: Page, ref: AriaRef, text: string, reach?: Reach) =>
-    browserTool("fill").tool.execute(
-      { target: ref, text },
-      runContext(page, undefined, undefined, reach)
-    ) as Promise<ActionResult>,
-};
+/** The id of the `index`th Page Object of class `className` in the Page Object Tree. */
+export async function idInTree(
+  className: string,
+  index = 0
+): Promise<PageObjectId> {
+  const tree = await pageObjectTree();
+  const id = [
+    ...tree.matchAll(new RegExp(`(?:^|\\s)${className} (po\\d+)`, "g")),
+  ][index]?.[1];
+  if (!id) throw new Error(`No id found for "${className}" in:\n${tree}`);
+  return id as PageObjectId;
+}
 
-/** A rooted test caller reads its instance's ref without moving its cursor. */
+/** A rooted test caller reads its instance's ref. */
 export async function rootRef(label: string): Promise<string> {
   // A look names the root as a capture would, which the probe may not have.
   await lookAtPageStateForDocument(document);
@@ -146,7 +134,7 @@ export async function rootRef(label: string): Promise<string> {
   return ref;
 }
 
-/** A rooted test caller reads its instance's Page Object id without moving its cursor. */
+/** A rooted test caller reads its instance's Page Object id. */
 export async function rootId(label: string): Promise<PageObjectId> {
   const ref = await rootRef(label);
   // The id a rooted tool of the instance's class lists for that root.

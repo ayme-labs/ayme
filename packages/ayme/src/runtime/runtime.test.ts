@@ -3,12 +3,11 @@ import type { Locator } from "@playwright/test";
 import { ayme } from "../page-objects/domain";
 import { createPage, listRegisteredPoms } from "../page-objects/infrastructure";
 import { registerCompiledPom } from "../page-objects/application";
-import { cursors, getPageStateSession } from "../page-state/infrastructure";
-import { callers, RuntimeStateError } from "../shared";
+import { getPageStateSession } from "../page-state/infrastructure";
+import { RuntimeStateError } from "../shared";
 import * as goalLoopModule from "../goal-loop/infrastructure";
 import { loadInspector } from "./inspector";
 import { DEMO_PAUSE_MS, demoModeOptions } from "../runs/infrastructure";
-import * as navigateToolModule from "../tools/infrastructure";
 import * as pageState from "../page-state/infrastructure";
 import {
   createAyme,
@@ -20,7 +19,6 @@ import {
 import { alwaysReaches } from "../../testing/reach.testSupport";
 import * as registryModule from "../page-objects/infrastructure";
 import { loadWebMcpPublication } from "./webMcp";
-import { listElementToolTargets } from "./publishedTools";
 
 vi.mock(
   "../page-state/infrastructure/browserInPage",
@@ -250,35 +248,11 @@ it("threads goalLoop to the goal loop configuration for the session lifetime", (
   }
 });
 
-it("threads navigate to the navigate tool for the session lifetime", () => {
-  const configureRouterNavigate = vi.spyOn(
-    navigateToolModule,
-    "configureRouterNavigateOf"
-  );
-  try {
-    const navigate = vi.fn();
-    const runtime = createAyme({ pageFactory: () => page, navigate });
-    expect(configureRouterNavigate).not.toHaveBeenCalled();
-    const stop = start(runtime);
-    expect(configureRouterNavigate).toHaveBeenLastCalledWith(
-      expect.anything(),
-      navigate
-    );
-    stop();
-    expect(configureRouterNavigate).toHaveBeenLastCalledWith(
-      expect.anything(),
-      undefined
-    );
-  } finally {
-    configureRouterNavigate.mockRestore();
-  }
-});
-
-it("counts a different navigate function as a different setup", () => {
-  const navigate = () => {};
-  expect(sameRuntimeOptions({ navigate }, { navigate })).toBe(true);
-  expect(sameRuntimeOptions({ navigate }, { navigate: () => {} })).toBe(false);
-  expect(sameRuntimeOptions({ navigate }, {})).toBe(false);
+it("counts a different goalLoop function as a different setup", () => {
+  const goalLoop = async () => ({ model: "fake", answers: {} });
+  expect(sameRuntimeOptions({ goalLoop }, { goalLoop })).toBe(true);
+  expect(sameRuntimeOptions({ goalLoop }, { goalLoop: vi.fn() })).toBe(false);
+  expect(sameRuntimeOptions({ goalLoop }, {})).toBe(false);
 });
 
 it("creates the default browser page lazily", () => {
@@ -419,7 +393,9 @@ it("lists the live tools while started, keeping the array until the set changes"
   const stop = start(runtime);
   const tools = runtime.tools.list();
   expect(tools.map(({ name }) => name)).toContain("goal");
-  expect(tools.find(({ name }) => name === "click")?.group).toBe("browser");
+  expect(tools.find(({ name }) => name === "page_objects")?.group).toBe(
+    "agent"
+  );
   expect(listener).toHaveBeenCalledExactlyOnceWith(tools);
   runtime.pom.register(Model);
   expect(runtime.tools.list()).toBe(tools);
@@ -456,10 +432,8 @@ it("runs goal as the application while publication is unavailable", async () => 
     const input = { goal: "save", maxSteps: 3 };
     await expect(runtime.tools.run("goal", input)).resolves.toBe(handover);
     expect(execute).toHaveBeenCalledExactlyOnceWith(input, {
-      cursor: cursors.of(callers.app),
       run: expect.any(Function),
       page: expect.any(Object),
-      navigation: expect.any(Object),
       pomDefinitions: expect.any(Function),
       pageObjectTree: expect.any(Function),
       pageStateSession: getPageStateSession(document),
@@ -470,13 +444,6 @@ it("runs goal as the application while publication is unavailable", async () => 
   } finally {
     goalTool.mockRestore();
   }
-});
-
-it("lists the element tools' targets only while a session is started", async () => {
-  const notConfigured = "The ayme browser runtime is not configured.";
-  await expect(listElementToolTargets()).rejects.toThrow(notConfigured);
-  start(session(false))();
-  await expect(listElementToolTargets()).rejects.toThrow(notConfigured);
 });
 
 it("hands its Runs the Reach a test handed the session", async () => {
@@ -526,7 +493,7 @@ it("registers the pageObjects option for the session's lifetime", () => {
   expect(listRegisteredPoms()).toHaveLength(1);
 });
 
-it("compares customTools and pageObjects by their items", () => {
+it("compares pageObjects by their items", () => {
   class Other {}
   expect(
     sameRuntimeOptions({ pageObjects: [Model] }, { pageObjects: [Model] })
@@ -538,7 +505,7 @@ it("compares customTools and pageObjects by their items", () => {
     sameRuntimeOptions({ pageObjects: [Model] }, { pageObjects: [] })
   ).toBe(false);
   expect(sameRuntimeOptions({ pageObjects: [Model] }, {})).toBe(false);
-  expect(sameRuntimeOptions({ customTools: [] }, { customTools: [] })).toBe(
+  expect(sameRuntimeOptions({ pageObjects: [] }, { pageObjects: [] })).toBe(
     true
   );
 });
@@ -757,7 +724,7 @@ it("hands publication the session's tools, and runs an agent's call as a webmcp 
   const { tools } = published();
   const names = () => tools.list().map(({ name }) => name);
   expect(names()).toEqual(runtime.tools.list().map(({ name }) => name));
-  expect(names()).toContain("click");
+  expect(names()).toContain("page_objects");
 
   const listener = vi.fn();
   const unsubscribe = tools.subscribe(listener);
@@ -775,8 +742,12 @@ it("hands publication the session's tools, and runs an agent's call as a webmcp 
   expect(listener).toHaveBeenCalledOnce();
 
   const run = vi.spyOn(runtime.tools, "run").mockResolvedValue("ran");
-  await expect(tools.run("snapshot", {})).resolves.toBe("ran");
-  expect(run).toHaveBeenCalledExactlyOnceWith("snapshot", {}, { by: "webmcp" });
+  await expect(tools.run("page_objects", {})).resolves.toBe("ran");
+  expect(run).toHaveBeenCalledExactlyOnceWith(
+    "page_objects",
+    {},
+    { by: "webmcp" }
+  );
 });
 
 it("shows each status publication reports, frozen, and tells subscribers", async () => {

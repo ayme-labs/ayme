@@ -12,8 +12,6 @@ export {
 export type { FilterCheck } from "../shared";
 export type { HighlightStyle } from "./host/highlightStyles";
 export type {
-  ActionInputs,
-  ActionOptions,
   Bound,
   Capture,
   CaptureOptions,
@@ -23,8 +21,6 @@ export type {
   InPageAction,
   InPageHost,
   ReachMeasurement,
-  PickOptions,
-  VisitSignal,
   RootState,
 } from "./host/inPage";
 export type { CaptureAriaSnapshot } from "./page/capture";

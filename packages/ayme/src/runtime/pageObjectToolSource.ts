@@ -2,14 +2,14 @@
 // commands, run a tool: each builds its source with
 // `pageObjectToolSource` over its own Caller, so a Page Object Tool's answer
 // cannot differ between them.
-// `ayme.tools.run` keeps answering the full record, which application code,
-// the Inspector and the Goal Loop read.
+// `ayme.tools.run` keeps answering the action's own result, which
+// application code, the Inspector and the Goal Loop read.
 import {
   renderPageObjectTreeChanges,
   type PageObjectTreeRead,
 } from "../page-objects/domain";
 import { InPageVersionError } from "../in-page";
-import type { ActionFailure, ActionResult } from "../page-state/domain";
+import type { ActionResult } from "../page-state/domain";
 import { failedAfterFullLoad } from "../runs/application";
 import { RuntimeStateError, type JsonValue, type ToolInfo } from "../shared";
 
@@ -52,9 +52,8 @@ export type PageObjectToolAnswer = {
 export type PageObjectToolSource = {
   /**
    * Runs the tool `name`. A Page Object Tool answers a
-   * `PageObjectToolAnswer`, and its refusal or failure is the error,
-   * without the Change Record the session left on it but with `changes`,
-   * how the Page Object Tree changed, when it changed. Any other tool
+   * `PageObjectToolAnswer`, and its refusal or failure is the error, with
+   * `changes`, how the Page Object Tree changed, when it changed. Any other tool
    * answers as the session does.
    */
   run(name: string, input: unknown): Promise<unknown>;
@@ -105,10 +104,9 @@ export function pageObjectToolSource(
         const result = await page
           .run(name, input)
           .catch(async (error: unknown) => {
-            const failure = withoutChangeRecord(error);
-            if (failedAfterFullLoad(error)) throw failure;
+            if (failedAfterFullLoad(error)) throw error;
             throw withTreeChanges(
-              failure,
+              error,
               before,
               await page.readPageObjectTree().catch(() => undefined)
             );
@@ -131,18 +129,7 @@ function withTreeChanges(
 ): unknown {
   const changes = before && after && renderPageObjectTreeChanges(before, after);
   if (changes && error instanceof Error)
-    (error as Partial<ActionFailure>).changes = changes;
-  return error;
-}
-
-/**
- * A failed action's error without the Change Record the session left on
- * it: the same error, which the Run log has recorded by now.
- */
-function withoutChangeRecord(error: unknown): unknown {
-  if (error instanceof Error)
-    for (const part of ["page_changed", "changes_before", "changes"] as const)
-      delete (error as Partial<ActionFailure>)[part];
+    (error as Error & { changes?: string }).changes = changes;
   return error;
 }
 

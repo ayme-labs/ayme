@@ -237,16 +237,6 @@ const layerOrderExceptions = [
     ],
   },
   {
-    file: "src/tools/application/browserTools.ts",
-    door: "page-state/infrastructure",
-    issues: ["follow-up: reach checks read the per-document Page State store"],
-  },
-  {
-    file: "src/tools/application/elementTools.ts",
-    door: "page-state/infrastructure",
-    issues: ["follow-up: reach checks read the per-document Page State store"],
-  },
-  {
     file: "src/goal-loop/application/goalLoop.ts",
     door: "page-objects/infrastructure",
     issues: ["follow-up: Page Object registry reads"],
@@ -257,11 +247,6 @@ const layerOrderExceptions = [
     issues: ["follow-up: Page Object registry reads"],
   },
   {
-    file: "src/goal-loop/application/toolOptions.ts",
-    door: "tools/infrastructure",
-    issues: ["follow-up: Custom Tool and router store reads"],
-  },
-  {
     file: "src/goal-loop/domain/goalLoopOperations.ts",
     door: "runs/application",
     issues: ["follow-up: goal-loop domain uses other slices' application"],
@@ -269,11 +254,6 @@ const layerOrderExceptions = [
   {
     file: "src/goal-loop/domain/goalLoopOperations.ts",
     door: "page-objects/application",
-    issues: ["follow-up: goal-loop domain uses other slices' application"],
-  },
-  {
-    file: "src/goal-loop/domain/goalLoopOperations.ts",
-    door: "tools/application",
     issues: ["follow-up: goal-loop domain uses other slices' application"],
   },
   {
@@ -483,12 +463,6 @@ export default [
       })),
     ];
     return block;
-  }),
-  // elementTools.ts resolves a selector target with Playwright Lite until
-  // page-state does (#943).
-  frontDoors("tools", ["src/tools/application/elementTools.ts"], {
-    tests: false,
-    restricted: [inPageImport],
   }),
   // The in-page module's host side is DOM-free: only its page part, which
   // runs in the document, may use the browser's globals.

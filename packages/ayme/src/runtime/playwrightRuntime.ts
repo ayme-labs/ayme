@@ -4,20 +4,11 @@
 // share nothing. It holds nothing of the browser: Playwright Lite, the
 // document's globals and the Inspector's loaders stay with the browser
 // runtime.
-import type { Locator, Page, Selectors } from "@playwright/test";
+import type { Page, Selectors } from "@playwright/test";
 import { inPage, registerAymeRef } from "../in-page";
-import { listCustomToolsOf } from "../tools/infrastructure";
 import {
-  registerCustomTool,
-  type CustomTool,
-  type RegisteredElementTool,
-} from "../tools/application";
-import {
-  latestRefOfLocator,
-  pageNavigation,
   pageStateOf,
   playwrightPageHost,
-  providePageObjectIdsOf,
   providePageObjectProbeOf,
 } from "../page-state/infrastructure";
 import { pomRegistryOf } from "../page-objects/infrastructure";
@@ -34,7 +25,7 @@ import {
   type SessionTarget,
 } from "./session";
 import type { ToolSources } from "./publishedTools";
-import { checkedFilters } from "./checkedFilters";
+import { checkedIgnore } from "./checkedFilters";
 
 export type { Ayme } from "./session";
 
@@ -51,12 +42,8 @@ export type PlaywrightAymeOptions = {
    * returning the Locator of them, which each capture resolves again.
    */
   ignore?: ElementFilter;
-  /** Custom Tools, acting on the element they are given through a Locator. */
-  customTools?: CustomTool[];
   /** Page Objects registered for the session's lifetime. */
   pageObjects?: readonly PageObjectConstructor[];
-  /** The application's router navigation, called with a same-origin URL. */
-  navigate?: (url: string) => unknown;
   /**
    * Where the Page Object ids of `page` come from, so that a Host that gives
    * one source to several Pages gives no id twice among them. Without one,
@@ -105,10 +92,7 @@ function createPlaywrightAyme(
     options.pageObjectIds,
     options.actionCalls
   );
-  const core = createAymeOn(target, {
-    pageObjects: options.pageObjects,
-    navigate: options.navigate,
-  });
+  const core = createAymeOn(target, { pageObjects: options.pageObjects });
   nodeHostTargets.set(core.tools, target);
   return {
     ...core,
@@ -133,22 +117,19 @@ export function createNodeHost(
 }
 
 /**
- * The filters registered, selectors checked in the page and functions called
- * with `page`, and the Custom Tools registered.
+ * The filter registered, a selector checked in the page or a function called
+ * with `page`.
  */
 async function prepare(
   page: Page,
   options: PlaywrightAymeOptions
 ): Promise<PreparedOptions> {
-  const { ignore, customFilters } = await checkedFilters(
-    (filter) => inPage(page).checkFilter(filter),
-    page,
-    options
-  );
   return {
-    ignore,
-    customFilters,
-    customTools: options.customTools?.map(registerCustomTool),
+    ignore: await checkedIgnore(
+      (filter) => inPage(page).checkFilter(filter),
+      page,
+      options.ignore
+    ),
   };
 }
 
@@ -165,7 +146,6 @@ function playwrightTarget(
       pageStates: {
         providePageObjectProbe: (probe) =>
           providePageObjectProbeOf(page, probe),
-        providePageObjectIds: (idsOf) => providePageObjectIdsOf(page, idsOf),
       },
       pageObjectIds,
     });
@@ -173,8 +153,6 @@ function playwrightTarget(
     // The Goal Loop reads the document: a Node host offers none.
     goalTool: () => null,
     pomTools: () => registry().listRegisteredPomTools(),
-    customTools: (): readonly RegisteredElementTool[] =>
-      listCustomToolsOf(page),
     peekTools: () => [],
   };
   return {
@@ -185,13 +163,10 @@ function playwrightTarget(
     rawPage: () => page,
     pageState,
     registry,
-    navigation: () => pageNavigation(page),
     peeks: () => undefined,
     toolSources: sources,
     claim: () => ({ dispose: registry().claim() }),
     prepare: () => prepared(),
-    latestRefOf: (locator: Locator) =>
-      latestRefOfLocator(page, inPage(page), locator),
     ...(actionCalls ? { actionCalls } : {}),
   };
 }

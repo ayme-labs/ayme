@@ -8,9 +8,8 @@ import {
   registerCompiledPom,
 } from "./registry";
 import type { PomManifest } from "../../shared";
-import { runContext } from "../../../testing/agentCalls.testSupport";
+import { idInTree, runContext } from "../../../testing/agentCalls.testSupport";
 import { errorText } from "../../shared";
-import { getPageStateForDocument } from "../../page-state/infrastructure";
 import { startSession } from "../../../testing/session.testSupport";
 
 // A modal menu as Radix opens one: the rest of the page is hidden from
@@ -66,14 +65,6 @@ const manifest: PomManifest = {
   ],
 };
 
-function idOf(text: string, mark: string, index = 0): string {
-  const id = [...text.matchAll(new RegExp(` ${mark} (po\\d+)`, "g"))][
-    index
-  ]?.[1];
-  if (!id) throw new Error(`No id found for "${mark}" in page state.`);
-  return id;
-}
-
 const scrolled = () => ({
   page: window.scrollY,
   list: document.querySelector("#list")!.scrollTop,
@@ -100,8 +91,7 @@ describe("a collection whose items are all behind a modal layer", () => {
     registerCompiledPom(ListPage, manifest);
     session.register(ListPage);
     await probeRegisteredPomMembers();
-    const { text } = await getPageStateForDocument(document);
-    const ids = [0, 1, 2].map((i) => idOf(text, "Row", i));
+    const ids = await Promise.all([0, 1, 2].map((i) => idInTree("Row", i)));
     return { session, opened, ids };
   }
 
