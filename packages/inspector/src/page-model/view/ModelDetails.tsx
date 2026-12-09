@@ -93,17 +93,24 @@ export function PageDetail({
 
 /**
  * A Page Object on the page: its model, its actions through the run slot,
- * and its members as found on the page now.
+ * and its children as found on the page now. Selected by its root
+ * element's ref, it names that ref under its title, and its `children`,
+ * what the element offers, follow.
  */
 export function ObjectDetail({
   node,
+  elementRef,
   onHover,
   renderRun,
   onOpenModel,
   onOpenObject,
   onSelectMember,
+  children,
 }: {
   node: PageObjectNode;
+  /** Its root element's ref, when that is what was selected. */
+  elementRef?: string;
+  children?: ReactNode;
   /** Called with what the pointer is over, for the page's dashed highlight. */
   onHover: OnHover;
   renderRun: RenderRun;
@@ -121,9 +128,12 @@ export function ObjectDetail({
         collection={node.kind === "collection"}
         onOpenModel={onOpenModel}
         kind={
-          node.kind === "collection"
-            ? plural(count, "item", "items")
-            : undefined
+          [
+            node.kind === "collection" && plural(count, "item", "items"),
+            elementRef && `ref ${elementRef}`,
+          ]
+            .filter(Boolean)
+            .join(" · ") || undefined
         }
         missing={!node.live}
       />
@@ -174,6 +184,7 @@ export function ObjectDetail({
           )}
         </DetailSection>
       )}
+      {children}
     </div>
   );
 }

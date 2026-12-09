@@ -12,13 +12,13 @@ import {
 import { INSPECTOR_PAGE_RENDERING_ATTRIBUTE } from "../../shared/domain";
 
 import type { HighlightTarget, OnHover } from "../domain/highlight";
-import type { LegendCounts, Lens, LensId } from "../domain/lens";
+import type { Lens, LensId } from "../domain/lens";
 import type { SearchResult } from "../domain/search";
 
 /**
- * The navigator: one search over every lens, the lens switcher, the legend,
- * and the active lens's tree. Search results replace the tree while there
- * is a query.
+ * The navigator: one search over every lens, the active lens's control
+ * beside it, the lens switcher, and the active lens's tree. Search results
+ * replace the tree while there is a query.
  */
 export function NavigatorView({
   lenses,
@@ -29,7 +29,7 @@ export function NavigatorView({
   setQuery,
   searching,
   results,
-  legend,
+  searchPlaceholder = "Search objects, actions",
   active,
   pick,
   highlightOf,
@@ -44,7 +44,8 @@ export function NavigatorView({
   /** Whether results replace the tree. */
   searching: boolean;
   results: readonly SearchResult[];
-  legend: LegendCounts;
+  /** What the search box says it finds. */
+  searchPlaceholder?: string;
   /** The active lens, whose tree shows. */
   active: Lens | undefined;
   pick: (result: SearchResult) => void;
@@ -57,17 +58,20 @@ export function NavigatorView({
       className="flex min-h-0 w-navigator flex-none flex-col border-r @max-panel-narrow:w-navigator-narrow in-data-[layout=bottom]:w-navigator-docked"
     >
       <div className="flex flex-col gap-2 border-b px-2.5 pt-2.5 pb-1.5">
-        <label className="flex h-8 items-center gap-1.5 rounded-lg border bg-card px-2.5 text-muted-foreground focus-within:border-transparent focus-within:outline-2 focus-within:outline-ring">
-          <SearchIcon className="size-3.5 flex-none" aria-hidden />
-          <input
-            type="search"
-            aria-label="Search page objects, actions, members and refs"
-            placeholder="Search objects, actions, refs"
-            className="min-w-0 flex-1 bg-transparent text-xs text-foreground outline-none"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-          />
-        </label>
+        <div className="flex h-8 gap-1.5">
+          <label className="flex min-w-0 flex-1 items-center gap-1.5 rounded-lg border bg-card px-2.5 text-muted-foreground focus-within:border-transparent focus-within:outline-2 focus-within:outline-ring">
+            <SearchIcon className="size-3.5 flex-none" aria-hidden />
+            <input
+              type="search"
+              aria-label={searchPlaceholder}
+              placeholder={searchPlaceholder}
+              className="min-w-0 flex-1 bg-transparent text-xs text-foreground outline-none"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+          </label>
+          {active?.control}
+        </div>
         <div
           role="group"
           aria-label="Lens"
@@ -90,7 +94,6 @@ export function NavigatorView({
             </button>
           ))}
         </div>
-        <Legend counts={legend} />
       </div>
       <div className="min-h-0 flex-1 overflow-auto p-1.5">
         {searching ? (
@@ -142,49 +145,5 @@ export function NavigatorView({
         )}
       </div>
     </nav>
-  );
-}
-
-function Legend({ counts }: { counts: LegendCounts }) {
-  const items = [
-    counts.live !== undefined && (
-      <span
-        key="live"
-        className="inline-flex items-center gap-1.5 whitespace-nowrap"
-      >
-        <span className="size-2 rounded-full bg-success" aria-hidden />
-        <span className="tabular-nums">{counts.live}</span> live
-      </span>
-    ),
-    counts.notOnPage !== undefined && (
-      <span
-        key="off"
-        className="inline-flex items-center gap-1.5 whitespace-nowrap"
-      >
-        <span
-          className="size-2 rounded-full shadow-[inset_0_0_0_1.5px_var(--color-muted-foreground)]"
-          aria-hidden
-        />
-        <span className="tabular-nums">{counts.notOnPage}</span> not on page
-      </span>
-    ),
-    counts.refs !== undefined && (
-      <span key="refs" className="whitespace-nowrap">
-        <span className="tabular-nums">{counts.refs}</span> refs
-      </span>
-    ),
-  ].filter(Boolean);
-  return (
-    <div
-      role="group"
-      aria-label="Legend"
-      className={cn(
-        // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
-        "flex flex-wrap gap-x-3 gap-y-0.5 px-0.5 text-xs text-muted-foreground",
-        !items.length && "hidden"
-      )}
-    >
-      {items}
-    </div>
   );
 }
