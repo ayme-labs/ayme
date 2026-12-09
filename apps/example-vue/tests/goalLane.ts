@@ -12,7 +12,6 @@ import { recordGoalRun } from "./goalRunRecord";
 export type Handover = {
   reason: string;
   history: unknown[];
-  changes?: string;
 };
 
 /**

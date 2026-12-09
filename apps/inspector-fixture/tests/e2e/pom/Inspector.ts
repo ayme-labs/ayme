@@ -13,9 +13,6 @@ import type { On, Tab } from "../tab";
 
 export type LensName = "Page" | "Model" | "Tools";
 
-/** `text` as a pattern that matches it literally. */
-const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
 /** Where a part is on its tab's screen. */
 type Root = (screen: Screen) => Locator;
 
@@ -118,83 +115,11 @@ async function panelText(tab: Tab, selector: string): Promise<string | null> {
   return (await panelTexts(tab, selector))[0] ?? null;
 }
 
-/** The Page Structure tree, in the navigator. */
-export class StructureLens extends Part {
-  private treeOf(root: Locator) {
-    return root.getByRole("tree", "Page structure");
-  }
-
-  get tree(): On {
-    return this.on((root) => this.treeOf(root));
-  }
-
-  /** The tree's text, as the DOM has it. */
-  async treeText(): Promise<string> {
-    return (
-      (await panelText(
-        this.tab,
-        '[role="tree"][aria-label="Page structure"]'
-      )) ?? ""
-    );
-  }
-
-  /** The node tagged with a Page Object member, e.g. "ListPage.addItemButton". */
-  nodeOf(member: string): On {
-    // The tag carries the full member as its title, on an element with no
-    // role; e2e has no `getByTitle`.
-    const tag = this.tab.browser.locator(
-      `[data-member-tag][title=${JSON.stringify(member)}]`
-    );
-    return this.on((root) =>
-      this.treeOf(root).getByRole("treeitem").filter({ has: tag })
-    );
-  }
-
-  /** A node by its role and name, e.g. ("checkbox", "Urgent"). */
-  nodeNamed(role: string, name: string): On {
-    return this.on((root) =>
-      this.treeOf(root).getByRole("treeitem", {
-        name: new RegExp(
-          `^e\\d+ ${escape(role)} ${escape(JSON.stringify(name))}`
-        ),
-      })
-    );
-  }
-}
-
-/** The Page lens's two trees, as its switch names them. */
-export type PageTreeName = "Page Objects" | "Page Structure";
-
-/**
- * The Page lens in the navigator: the Page Objects on the page as a tree,
- * or, while WebMCP is on, the page's structure. The switch beside search
- * flips between the two.
- */
+/** The Page lens in the navigator: the Page Objects on the page as a tree. */
 export class PageLens extends Part {
   /** The object tree. */
   get objectTree(): On {
     return this.on((root) => root.getByRole("tree", "Page objects"));
-  }
-
-  /** The switch between the two trees; there is none while WebMCP is off. */
-  get treeSwitch(): On {
-    return this.on((root) => root.getByRole("button", { name: /^View: / }));
-  }
-
-  /**
-   * The tree that shows, as the switch names it: the Page Objects while
-   * there is no switch.
-   */
-  async shownTree(): Promise<PageTreeName> {
-    if ((await this.treeSwitch.count()) === 0) return "Page Objects";
-    const name = (await this.treeSwitch.getAttribute("aria-label")) ?? "";
-    return name.startsWith("View: Page Structure.")
-      ? "Page Structure"
-      : "Page Objects";
-  }
-
-  async showTree(name: PageTreeName) {
-    if ((await this.shownTree()) !== name) await this.treeSwitch.click();
   }
 
   /** An object in the tree, by its path, e.g. "ListPage.items[1]". */
@@ -225,14 +150,12 @@ export class ModelLens extends Part {
 }
 
 /** How the Tools lens labels its groups. */
-export type ToolGroupLabel =
-  "Page Object Tools" | "Peek Tools" | "Custom Tools" | "Browser Tools";
+export type ToolGroupLabel = "Page Object Tools" | "Peek Tools" | "Agent Tools";
 
 const toolGroupLabels: readonly ToolGroupLabel[] = [
   "Page Object Tools",
   "Peek Tools",
-  "Custom Tools",
-  "Browser Tools",
+  "Agent Tools",
 ];
 
 /** The Tools lens's tree: the live tools, grouped. */
@@ -268,10 +191,6 @@ export class ToolsLens extends Part {
 export class Navigator extends Part {
   get tools(): ToolsLens {
     return new ToolsLens(this.tab, this.root);
-  }
-
-  get structure(): StructureLens {
-    return new StructureLens(this.tab, this.root);
   }
 
   get page(): PageLens {
@@ -317,24 +236,14 @@ export class Navigator extends Part {
     await this.lens(name).click();
   }
 
-  /** Shows the Page lens's Page Structure tree, while WebMCP is on. */
-  async showStructure() {
-    await this.showLens("Page");
-    await this.page.showTree("Page Structure");
-  }
-
   async search(query: string) {
     await this.searchBox.fill(query);
   }
 }
 
 /**
- * "What the model sees" in a detail view: a structure node's page state and
- * the Page Object definitions an agent receives. It starts collapsed.
- */
-/**
- * What the model sees of the selected detail, as CSS for the mount's hook:
- * a tool page and a structure node each have one, in the Selected region.
+ * What the model sees of a tool's page, as CSS for the mount's hook, in the
+ * Selected region.
  */
 const inModelSees =
   'section[aria-label="Selected"] section[aria-label="What the model sees"]';
@@ -352,7 +261,7 @@ export class WhatTheModelSees extends Part {
     );
   }
 
-  /** The Page Object definitions, as snapshot renders them. */
+  /** The Page Object definitions an agent receives. */
   get definitions(): On {
     return this.on((root) => root.getByLabel("Page object definitions"));
   }
@@ -377,16 +286,6 @@ export class WhatTheModelSees extends Part {
     return JSON.parse((await read()) ?? "");
   }
 
-  /** The page state's text, line by line as the panel shows it. */
-  pageStateText(): Promise<string | null> {
-    return panelText(this.tab, `${inModelSees} [aria-label="Page state"]`);
-  }
-
-  /** A structure node's own lines of the page state, without its children. */
-  get pageState(): On {
-    return this.on((root) => root.getByLabel("Page state"));
-  }
-
   async open() {
     if ((await this.toggle.getAttribute("aria-expanded")) !== "true")
       await this.toggle.click();
@@ -395,193 +294,6 @@ export class WhatTheModelSees extends Part {
 
 /** A value for one argument, as a person would enter it. */
 export type ArgumentValue = string | number | boolean;
-
-/** `fill_form`'s form: one row per field to fill. */
-export class FillForm extends Part {
-  control(name: string): On {
-    return this.on((list) => list.getByRole("listitem").getByLabel(name));
-  }
-
-  /** Sets a field: text for a textbox, a checked state for a checkbox. */
-  async set(name: string, value: string | boolean) {
-    const control = this.control(name);
-    if (typeof value === "string") await control.fill(value);
-    else if (value) await control.check();
-    else await (await control.front()).uncheck();
-  }
-
-  /** Undoes the change to one field. */
-  async undo(name: string) {
-    await this.on((list) =>
-      list.getByRole("button", `Undo the change to ${name}`)
-    ).click();
-  }
-}
-
-/** A run card's key field: Esc switches it from recording a key press to searching key names. */
-export class KeyField extends Part {
-  constructor(
-    tab: Tab,
-    card: Root,
-    private readonly path: string
-  ) {
-    super(tab, card);
-  }
-
-  get input(): On {
-    return this.on((card) => card.getByRole("combobox", this.path));
-  }
-
-  get modeButton(): On {
-    return this.on((card) =>
-      card.getByRole("button", {
-        name: /^(Search key names|Record a key press) instead$/,
-      })
-    );
-  }
-
-  /** Switches to searching and types a key name, e.g. "F2". */
-  async search(text: string) {
-    await this.input.click();
-    // Recording now: Esc switches it to searching.
-    if (
-      (await this.modeButton.getAttribute("aria-label")) ===
-      "Search key names instead"
-    )
-      await this.tab.browser.keyboard.press("Escape");
-    await this.input.fill(text);
-  }
-}
-
-/** `generate_locator`'s groups of targets, each with the locators a run gave them. */
-export class LocatorGroups extends Part {
-  /** One group, in the card's list of groups. */
-  private group(number: number) {
-    return (card: Locator) =>
-      card
-        .getByRole("list", "Locator groups")
-        .getByRole("listitem", `Group ${number}`);
-  }
-
-  get addGroupButton(): On {
-    return this.on((card) => card.getByRole("button", "Add group"));
-  }
-
-  /** The locator the last run gave a target. */
-  locator(number: number, ref: string): On {
-    return this.on((card) =>
-      this.group(number)(card).getByLabel(`Locator for ${ref}`)
-    );
-  }
-
-  /** Adds targets from a group's tree, or removes ones it has, by ref. */
-  async toggleFromTree(number: number, ...refs: string[]) {
-    const treeButton = this.on((card) =>
-      this.group(number)(card).getByRole("button", "Add from tree")
-    );
-    if ((await treeButton.getAttribute("aria-expanded")) !== "true")
-      await treeButton.click();
-    for (const ref of refs)
-      await this.on((card) =>
-        this.group(number)(card)
-          .getByRole("tree", `Add targets to group ${number}`)
-          .getByRole("treeitem")
-          .filter({ hasText: new RegExp(`^${ref}(?!\\d)`) })
-      ).click();
-  }
-}
-
-/**
- * A run card's ref field: it chooses a ref from a searchable tree of the
- * page's structure, or by pointing at the page. A card has one ref field.
- */
-export class RefField extends Part {
-  constructor(
-    tab: Tab,
-    card: Root,
-    private readonly path: string
-  ) {
-    super(tab, card);
-  }
-
-  /** Shows the ref chosen, e.g. `e6 button "Add item"`, and opens the tree. */
-  get chooser(): On {
-    return this.on((card) => card.getByRole("button", this.path));
-  }
-
-  /** The crosshair: picks a ref by pointing at the page. */
-  get pickButton(): On {
-    return this.on((card) =>
-      card.getByRole("button", "Pick an element on the page")
-    );
-  }
-
-  get search(): On {
-    return this.on((card) =>
-      card.getByRole("textbox", "Search the page structure")
-    );
-  }
-
-  /** The tree's nodes, each read as its ref, role and name. */
-  get nodes(): On {
-    return this.on((card) =>
-      card.getByRole("tree", "Page structure").getByRole("treeitem")
-    );
-  }
-
-  /** The ref chosen, as the field shows it, e.g. `e6 button "Add item"`. */
-  async value(): Promise<string | undefined> {
-    const text = await this.chooser.textContent();
-    return text === "Choose an element" ? undefined : (text ?? undefined);
-  }
-
-  /** A node of the tree, by its ref, e.g. "e6". */
-  node(ref: string): On {
-    return this.nodes.within((nodes) =>
-      nodes.filter({ hasText: new RegExp(`^${ref}(?!\\d)`) })
-    );
-  }
-
-  /** A node of the tree, by its role and name, e.g. button "Add item". */
-  nodeNamed(role: string, name: string): On {
-    // e2e reads rendered text, which may space the ref, role and name apart.
-    const text = `^e\\d+ ?${escape(role)} ?${escape(JSON.stringify(name))}$`;
-    return this.nodes.within((nodes) =>
-      nodes.filter({ hasText: new RegExp(text) })
-    );
-  }
-
-  /** Opens the tree, when it's closed. */
-  async open() {
-    if ((await this.chooser.getAttribute("aria-expanded")) !== "true")
-      await this.chooser.click();
-  }
-
-  async find(query: string) {
-    await this.open();
-    await this.search.fill(query);
-  }
-
-  async choose(ref: string) {
-    await this.find(ref);
-    await this.node(ref).click();
-  }
-
-  /**
-   * Starts picking on the page; the next click on the page picks. Picking
-   * reads the panel's look at the page, so it waits for the structure first.
-   */
-  async pickOnPage() {
-    if ((await this.pickButton.getAttribute("aria-pressed")) === "true") return;
-    await this.open();
-    await (await this.nodes.within((nodes) => nodes.first()).front()).waitFor();
-    await this.pickButton.click();
-  }
-
-  async isPicking() {
-    return (await this.pickButton.getAttribute("aria-pressed")) === "true";
-  }
-}
 
 /**
  * The run card: runs one tool. Run is always there; when the tool needs
@@ -628,29 +340,6 @@ export class RunCard extends Part {
     );
   }
 
-  /** A key argument's field, by its path, e.g. "key". */
-  keyField(path = "key"): KeyField {
-    return new KeyField(this.tab, this.root, path);
-  }
-
-  /** `generate_locator`'s groups. */
-  get locatorGroups(): LocatorGroups {
-    return new LocatorGroups(this.tab, this.root);
-  }
-
-  /** `fill_form`'s form. */
-  get fillForm(): FillForm {
-    return new FillForm(
-      this.tab,
-      this.inside((card) => card.getByRole("list", "Form fields"))
-    );
-  }
-
-  /** A ref argument's field, by its path, e.g. "ref". */
-  refField(path = "ref"): RefField {
-    return new RefField(this.tab, this.root, path);
-  }
-
   /** The items a rooted action can run on. */
   get items(): On {
     return this.on((root) =>
@@ -672,15 +361,6 @@ export class RunCard extends Part {
     await this.openArguments();
     for (const [path, value] of Object.entries(args)) {
       const field = this.field(path);
-      if ((await field.getAttribute("aria-haspopup")) === "tree") {
-        await this.refField(path).choose(String(value));
-        continue;
-      }
-      // A key field is a combobox of its own; a select's role is implicit.
-      if ((await field.getAttribute("role")) === "combobox") {
-        await this.keyField(path).search(String(value));
-        continue;
-      }
       if (typeof value === "boolean") {
         if (value) await field.check();
         else await (await field.front()).uncheck();
@@ -702,33 +382,6 @@ export class RunCard extends Part {
   async run(args: Readonly<Record<string, ArgumentValue>> = {}) {
     await this.fill(args);
     await this.runButton.click();
-  }
-}
-
-/** A structure node's view in the detail pane. */
-export class NodeView extends Part {
-  get modelSees(): WhatTheModelSees {
-    return new WhatTheModelSees(this.tab, this.root);
-  }
-
-  /** The run slot of one single-element tool the node offers, by the tool's name. */
-  tool(name: string): On {
-    return this.on((root) =>
-      root.getByRole("region", "Tools").getByRole("group", name)
-    );
-  }
-
-  /** The run card of one single-element tool the node offers. */
-  runCard(name: string): RunCard {
-    return new RunCard(
-      this.tab,
-      this.inside((root) =>
-        root
-          .getByRole("region", "Tools")
-          .getByRole("group", name)
-          .getByRole("form")
-      )
-    );
   }
 }
 
@@ -812,10 +465,6 @@ export class DetailPane extends Part {
 
   get model(): ModelDetailView {
     return new ModelDetailView(this.tab, this.root);
-  }
-
-  get node(): NodeView {
-    return new NodeView(this.tab, this.root);
   }
 
   get toolPage(): ToolPage {
@@ -1281,11 +930,6 @@ export class Inspector {
     return new Navigator(this.tab, (screen) =>
       panelOf(screen).getByRole("navigation", "Navigator")
     );
-  }
-
-  /** The Page Structure tree, in the navigator. */
-  get structure(): StructureLens {
-    return this.navigator.structure;
   }
 
   get detail(): DetailPane {

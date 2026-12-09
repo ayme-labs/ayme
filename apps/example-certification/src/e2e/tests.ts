@@ -2,7 +2,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
 import { test as base, type Browser, type WebApp } from "@e2e-dev/web";
-import { expect, type Locator, type Screen } from "e2e";
+import { expect, type Screen } from "e2e";
 import { e2e as webmcp, type RecordingDriver } from "@ayme-dev/webmcp/testing";
 
 import { counterPath, server } from "./config";
@@ -87,9 +87,6 @@ export const test = exampleTest.extend<{ failOnPageErrors: void }>({
   ],
 });
 
-const otherPage = (screen: Screen) =>
-  screen.getByText("Other page without Page Objects.");
-
 /** The counter's `output`, whose implicit role is `status`. */
 const count = (screen: Screen) =>
   screen.getByRole("region", "Counter").getByRole("status");
@@ -108,24 +105,7 @@ const allCounterTools = [
 ];
 
 /** ayme's own tools, in publication order: every page that runs ayme has them. */
-const aymeTools = [
-  "snapshot",
-  "page_objects",
-  "click",
-  "hover",
-  "type",
-  "fill",
-  "check",
-  "uncheck",
-  "select_option",
-  "fill_form",
-  "press_key",
-  "generate_locator",
-  "navigate",
-  "navigate_back",
-  "navigate_forward",
-  "reload",
-];
+const aymeTools = ["page_objects"];
 
 type Fixtures = { app: WebApp; browser: Browser; screen: Screen };
 
@@ -158,42 +138,6 @@ async function openCounter(
       .locator("ayme-inspector")
       .waitFor({ state: "attached", timeout: 15_000 });
   await expect(count(screen)).toHaveText("0");
-}
-
-/**
- * Calls the published tool `name` with `input` as an agent, for a call that
- * starts a full page load, and resolves with its answer once `loaded` shows
- * on the new page. See `answerAcrossFullLoad` in `../tests.ts`.
- */
-async function answerAcrossFullLoad(
-  browser: Browser,
-  name: string,
-  input: Record<string, string>,
-  loaded: Locator
-): Promise<unknown> {
-  await browser.evaluate(
-    ({ name, input }: { name: string; input: Record<string, string> }) => {
-      const { modelContext } = document as unknown as {
-        modelContext: RecordingDriver;
-      };
-      const tool = modelContext.tools.find((tool) => tool.name === name);
-      if (!tool) throw new Error(`Tool ${name} was not published.`);
-      setTimeout(() => {
-        void tool
-          .execute(input)
-          .then((answer) =>
-            sessionStorage.setItem("full-load-answer", JSON.stringify(answer))
-          );
-      });
-      return null;
-    },
-    { name, input }
-  );
-  await expect(loaded).toBeVisible();
-  const answer = await browser.evaluate(() =>
-    sessionStorage.getItem("full-load-answer")
-  );
-  return JSON.parse(answer ?? "null");
 }
 
 /** The schemas the compiler derives from the counter's Page Object Model. */
@@ -306,89 +250,6 @@ export function counterTests({
       await expect(count(screen)).toHaveText("0");
       await screen.getByRole("button", "Call Page Object").click();
       await expect(count(screen)).toHaveText("1");
-    });
-
-    test("answers a click on a full page load link before the new page loads", async ({
-      browser,
-      screen,
-    }) => {
-      const loading = new URL("/other", await browser.url()).href;
-      const answer = await answerAcrossFullLoad(
-        browser,
-        "click",
-        { target: "role=link[name='Full page load']" },
-        otherPage(screen)
-      );
-      expect(await browser.url()).toBe(loading);
-      expect(answer).toEqual({
-        page_changed: true,
-        settled: false,
-        changes: expect.stringContaining('link "Full page load"'),
-        loading,
-        next: `The page is loading ${loading}. Call snapshot next to read the new page.`,
-      });
-    });
-
-    test("answers navigate to the other page before it loads, and the other page publishes its tools", async ({
-      browser,
-      screen,
-    }) => {
-      const loading = new URL("/other", await browser.url()).href;
-      const answer = await answerAcrossFullLoad(
-        browser,
-        "navigate",
-        { url: "/other" },
-        otherPage(screen)
-      );
-      expect(await browser.url()).toBe(loading);
-      expect(answer).toMatchObject({
-        settled: false,
-        loading,
-        next: `The page is loading ${loading}. Call snapshot next to read the new page.`,
-      });
-      await expect.poll(() => publishedToolNames(browser)).toEqual(aymeTools);
-    });
-
-    test("answers navigate_back to the previous document before it loads", async ({
-      browser,
-      screen,
-    }) => {
-      const loading = await browser.url();
-      await screen.getByRole("link", "Full page load").click();
-      await expect.poll(() => publishedToolNames(browser)).toEqual(aymeTools);
-      const answer = await answerAcrossFullLoad(
-        browser,
-        "navigate_back",
-        {},
-        count(screen)
-      );
-      expect(await browser.url()).toBe(loading);
-      expect(answer).toMatchObject({
-        settled: false,
-        loading,
-        next: `The page is loading ${loading}. Call snapshot next to read the new page.`,
-      });
-    });
-
-    test("answers reload before the page loads anew", async ({
-      browser,
-      screen,
-    }) => {
-      await screen.getByRole("button", "Increment").click();
-      await expect(count(screen)).toHaveText("1");
-      const loading = await browser.url();
-      const answer = await answerAcrossFullLoad(
-        browser,
-        "reload",
-        {},
-        count(screen).filter({ hasText: /^0$/ })
-      );
-      expect(await browser.url()).toBe(loading);
-      expect(answer).toMatchObject({
-        settled: false,
-        loading,
-        next: `The page is loading ${loading}. Call snapshot next to read the new page.`,
-      });
     });
 
     test("removes the page's tools on navigation and restores them on return", async ({

@@ -3,7 +3,7 @@ import { expect, test, type Agent } from "./fixtures";
 
 // E2E: on the dogfood page the Inspector's own Page Object is a Page Object
 // Model like any other: an agent lists its tools through WebMCP, drives the
-// panel through them, and the panel shows in the page state.
+// panel through them, and the panel's Page Objects show in the tree.
 
 test.use({ fixturePath: "/dogfood.html", connected: true });
 
@@ -58,7 +58,7 @@ test("an agent drives the panel through the Inspector's Page Object Tools", asyn
   await expect.poll(() => agent!.toolNames()).toContain("RunCard.fillJson");
 });
 
-test("an agent finds the forms' actions, and sets a fill_form field to a boolean through one", async ({
+test("an agent opens a tool's form, whose actions then list", async ({
   page,
   agent,
   inspector,
@@ -80,18 +80,6 @@ test("an agent finds the forms' actions, and sets a fill_form field to a boolean
 
   // The panel settles before the agent's 1 s action timeout applies.
   await inspector.navigator.showLens("Tools");
-  await openForm("fill_form", `FillForm.set`);
-  const form = inspector.detail.toolPage.card.fillForm;
-  await expect(form.control("Urgent")).not.toBeChecked();
-  // The editor's root surrounds the list that stays out of page state.
-  const editorId = await app.id("FillForm");
-  await call(agent!, `FillForm.set`, {
-    id: editorId,
-    args: { name: "Urgent", value: true },
-  });
-  await expect(form.control("Urgent")).toBeChecked();
-
-  await openForm("generate_locator", `LocatorGroups.toggleFromTree`);
   await openForm("goal", `ValueRows.fill`);
 });
 
@@ -108,38 +96,11 @@ test("a rooted single instance is preselected and runs from the panel", async ({
   await expect(inspector.navigator.searchBox).toHaveValue("ListPage.addItem");
 });
 
-test("the page state snapshot gives includes the panel", async ({
+test("page_objects lists the panel's own Page Objects", async ({
   page,
   inspector,
 }) => {
   await expect(inspector.panel).toBeVisible();
-  const structure = await new AppView(page).structure();
-  expect(structure).toMatch(/PanelShell po\d+ "ayme"/);
-});
-
-test("the panel's renderings of the page stay out of the page state", async ({
-  page,
-  inspector,
-}) => {
-  const app = new AppView(page);
-  const snapshot = () => app.structure();
-
-  await inspector.navigator.showStructure();
-  await expect(inspector.structure.tree).toBeVisible();
-  let structure = await snapshot();
-  expect(structure).toContain(
-    'button "View: Page Structure. Switch to Page Objects."'
-  );
-  expect(structure).not.toContain('tree "Page structure"');
-
-  // Search results carry refs too. Were they in the page state, every look
-  // (one every two seconds while the Page Structure is selected) would find the
-  // previous results and the list would grow until its limit.
-  await inspector.navigator.search("Groceries");
-  const results = inspector.navigator.searchResults;
-  await expect(results).toHaveCount(1);
-  structure = await snapshot();
-  expect(structure).not.toContain('list "Search results"');
-  await page.waitForTimeout(2_500);
-  await expect(results).toHaveCount(1);
+  const tree = await new AppView(page).run("page_objects");
+  expect(tree).toMatch(/PanelShell po\d+/);
 });

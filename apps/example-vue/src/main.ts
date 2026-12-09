@@ -18,12 +18,6 @@ const routes: Record<string, typeof App> = {
   other: OtherRoute,
 };
 
-// The run harness's bench pages live under `bench/` on the dev server only,
-// where `goal` can be published; the production build leaves them out.
-const BenchRoute = import.meta.env.DEV
-  ? defineAsyncComponent(() => import("./bench/BenchRoute.vue"))
-  : undefined;
-
 // The run harness's goal pages that need Page Objects, under `harness/`, on
 // the dev server only as well.
 const harnessRoutes: Record<string, typeof App> = import.meta.env.DEV
@@ -37,10 +31,7 @@ const harnessRoutes: Record<string, typeof App> = import.meta.env.DEV
 export function startExampleApp() {
   window.__AYME_VUE_ACTIONS__ = [];
   const route = location.pathname.slice(import.meta.env.BASE_URL.length);
-  const bench = route.startsWith("bench/") ? BenchRoute : undefined;
-  return createApp(routes[route] ?? harnessRoutes[route] ?? bench ?? App).mount(
-    "#app"
-  );
+  return createApp(routes[route] ?? harnessRoutes[route] ?? App).mount("#app");
 }
 
 startExampleApp();

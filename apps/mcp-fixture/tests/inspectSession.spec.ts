@@ -100,8 +100,6 @@ test("the window shows the Page Object Tree and the tools of the Session's Tab, 
   await expect
     .poll(() => inspector.navigator.page.objectPaths())
     .toEqual(expect.arrayContaining(["ShopPage", "Basket"]));
-  // No agent reaches a Session through WebMCP: no page structure to switch to.
-  expect(await inspector.navigator.page.treeSwitch.count()).toBe(0);
   await inspector.navigator.showLens("Tools");
   // A Session offers its Page Object Tools alone.
   await expect

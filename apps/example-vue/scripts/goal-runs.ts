@@ -3,7 +3,7 @@
  * real Decision Endpoint and writes one JSON file per invocation, or
  * compares two such files. Run by hand only; see the README.
  *
- *   node scripts/goal-runs.ts --runs <N> [--goal-set <harness|live-lane|bench>]
+ *   node scripts/goal-runs.ts --runs <N> [--goal-set <harness|live-lane>]
  *   node scripts/goal-runs.ts --runs <N> --live-lane
  *   node scripts/goal-runs.ts compare <runA.json> <runB.json>
  *   node scripts/goal-runs.ts replay <runs.json> [--done-bar <bar>]
@@ -39,12 +39,11 @@ import {
 
 const outputDirectory = path.join(appRoot, "goal-runs");
 
-/** The goal sets: the harness's own by default, the live lane or the bench
- *  pages without Page Objects on request. */
+/** The goal sets: the harness's own by default, or the live lane on
+ *  request. */
 const goalSets = {
   harness: "playwright.harness.config.ts",
   "live-lane": "playwright.goals.config.ts",
-  bench: "playwright.bench.config.ts",
 } as const;
 type GoalSet = keyof typeof goalSets;
 

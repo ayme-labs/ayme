@@ -19,5 +19,4 @@ export default {
   globalSetup: [certification.globalSetup, "./tests/warmDevServer.ts"]
     .flat()
     .filter((setup) => setup !== undefined),
-  snapshotPathTemplate: "{testDir}/{testFilePath}-snapshots/{arg}{ext}",
 } satisfies PlaywrightTestConfig;

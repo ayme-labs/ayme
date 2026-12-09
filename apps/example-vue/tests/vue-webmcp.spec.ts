@@ -48,50 +48,18 @@ async function getInstanceId(
   className: string,
   index = 0
 ): Promise<string> {
-  const pageState = await page.evaluate(async () => {
+  const tree = await page.evaluate(async () => {
     const tool = (
       document.modelContext as unknown as RecordingDriver
-    ).tools.find((candidate) => candidate.name === "snapshot");
-    if (!tool) throw new Error("snapshot tool was not published.");
-    const result = (await tool.execute({})) as { structure: string };
-    return result.structure;
+    ).tools.find((candidate) => candidate.name === "page_objects");
+    if (!tool) throw new Error("page_objects tool was not published.");
+    return String(await tool.execute({}));
   });
-  const id = [...pageState.matchAll(new RegExp(` ${className} (po\\d+)`, "g"))][
-    index
-  ]?.[1];
+  const id = [
+    ...tree.matchAll(new RegExp(`(?:^|\\s)${className} (po\\d+)`, "g")),
+  ][index]?.[1];
   if (!id) throw new Error(`No Page Object id found for "${className}".`);
   return id;
-}
-
-/** Subtree from `main "Playground"` with refs renumbered from e1 and Page
- *  Object ids from po1. Identical across platforms; only the ancestors above
- *  main differ. */
-function normalizeAppSubtree(pageState: string): string {
-  const lines = pageState.split("\n");
-  const root = lines.findIndex((l) => l.includes('main "Playground"'));
-  if (root === -1) throw new Error('main "Playground" not found.');
-  const indent = lines[root]!.search(/\S/);
-  let end = root + 1;
-  while (
-    end < lines.length &&
-    (lines[end]!.trim() === "" || lines[end]!.search(/\S/) > indent)
-  )
-    end++;
-  const sub = lines
-    .slice(root, end)
-    .filter((l) => l.trim())
-    .map((l) => l.slice(indent))
-    .join("\n");
-  const renumbered = (prefix: string) => {
-    const seen = new Map<string, string>();
-    return (found: string) => {
-      if (!seen.has(found)) seen.set(found, `${prefix}${seen.size + 1}`);
-      return seen.get(found)!;
-    };
-  };
-  return sub
-    .replace(/\be\d+\b/g, renumbered("e"))
-    .replace(/\bpo\d+\b/g, renumbered("po"));
 }
 
 // The dev server mounts a Decision Endpoint when it has a model key, and then
@@ -100,27 +68,8 @@ function normalizeAppSubtree(pageState: string): string {
 // `goal`.
 const publishesGoal = server === "dev" && readDecisionProvider() !== undefined;
 const goalToolNames = publishesGoal ? ["goal"] : [];
-const browserToolNames = [
-  "click",
-  "hover",
-  "type",
-  "fill",
-  "check",
-  "uncheck",
-  "select_option",
-  "fill_form",
-  "press_key",
-  "generate_locator",
-  "navigate",
-  "navigate_back",
-  "navigate_forward",
-  "reload",
-];
-
 const initialToolNames = [
-  "snapshot",
   "page_objects",
-  ...browserToolNames,
   "ListPage.addItem",
   "ListItem.archive",
   "ListItem.rename",
@@ -253,57 +202,6 @@ test("runs the WebMCP POM source through real Playwright", async ({ page }) => {
   );
 });
 
-test("publishes the current page as ref-bearing ARIA state", async ({
-  page,
-}) => {
-  await page.goto("/");
-  // The Inspector is open on the page, so leaving it out is observable.
-  await new Inspector(page).open();
-  await expect
-    .poll(async () => (await recordedToolNames(page)).includes("snapshot"))
-    .toBe(true);
-
-  const result = await page.evaluate(async () => {
-    const tool = (
-      document.modelContext as unknown as RecordingDriver
-    ).tools.find((candidate) => candidate.name === "snapshot");
-    if (!tool) throw new Error("snapshot WebMCP tool was not published.");
-    return {
-      hasPomIdentity: "pomId" in tool,
-      context: await tool.execute({}),
-    };
-  });
-
-  expect(result.hasPomIdentity).toBe(false);
-  const context = result.context;
-  expect(context).toBeTruthy();
-  if (!context || typeof context !== "object" || Array.isArray(context))
-    throw new Error("Expected snapshot to return an object payload.");
-  const payload = context as {
-    pomDefinitions?: unknown;
-    structure?: unknown;
-  };
-  expect(typeof payload.pomDefinitions).toBe("string");
-  if (typeof payload.pomDefinitions !== "string")
-    throw new Error("Expected page context POM definitions to be a string.");
-  expect(payload.pomDefinitions).toMatch(/^ListPage\b/m);
-  expect(payload.pomDefinitions).toContain("newItemInput");
-  const snapshot = payload.structure;
-  expect(typeof snapshot).toBe("string");
-  if (typeof snapshot !== "string")
-    throw new Error("Expected page context structure to be a string.");
-
-  const archiveRefs = [
-    ...snapshot.matchAll(/- (e\d+) button "Archive item-[12]"/g),
-  ].map((match) => match[1]);
-  expect(archiveRefs).toHaveLength(2);
-  expect(new Set(archiveRefs).size).toBe(2);
-  // The panel is titled and labelled "ayme", and so is the site header,
-  // which `ignore` keeps out; the app never says it.
-  expect(snapshot).not.toMatch(/\bayme\b/);
-  expect(normalizeAppSubtree(snapshot)).toMatchSnapshot("page-state.yml");
-});
-
 test("scrolls the app back into view when a tool acts on it from the code view", async ({
   page,
 }) => {
@@ -343,44 +241,6 @@ test("loads the code view when a swipe reaches it", async ({ page }) => {
   await expect(page.getByRole("tabpanel")).toContainText(
     "export class ListPage"
   );
-});
-
-test("resolves every ref of a snapshot taken after the archive dialog closes", async ({
-  page,
-}) => {
-  await openWithInspectorCollapsed(page);
-  const snapshot = () =>
-    page.evaluate(async () => {
-      const tool = (
-        document.modelContext as unknown as RecordingDriver
-      ).tools.find((candidate) => candidate.name === "snapshot");
-      if (!tool) throw new Error("snapshot WebMCP tool was not published.");
-      return ((await tool.execute({})) as { structure: string }).structure;
-    });
-
-  const archive = /- (e\d+) button "Archive item-1"/.exec(await snapshot());
-  if (!archive) throw new Error("No ref for the Archive item-1 button.");
-  await executePublishedTool(page, "click", { target: archive[1] });
-  await executePublishedTool(page, "press_key", { key: "Escape" });
-
-  // The dialog's portal wrapped the page's root and then left again.
-  const refs = [...new Set((await snapshot()).match(/\be\d+\b/g))];
-  expect(refs.length).toBeGreaterThan(0);
-  const refused = await page.evaluate(async (refs) => {
-    const hover = (
-      document.modelContext as unknown as RecordingDriver
-    ).tools.find((candidate) => candidate.name === "hover");
-    if (!hover) throw new Error("hover WebMCP tool was not published.");
-    const failures: string[] = [];
-    for (const target of refs) {
-      const result = (await hover.execute({ target })) as {
-        isError?: boolean;
-      };
-      if (result.isError) failures.push(target);
-    }
-    return failures;
-  }, refs);
-  expect(refused).toEqual([]);
 });
 
 test("runs the same POM behavior through registered WebMCP tools", async ({
@@ -432,13 +292,7 @@ test("publishes collection tools only while a component root is live", async ({
   });
   await expect
     .poll(async () => await recordedToolNames(page))
-    .toEqual([
-      "snapshot",
-      "page_objects",
-      ...browserToolNames,
-      "ListPage.addItem",
-      ...goalToolNames,
-    ]);
+    .toEqual(["page_objects", "ListPage.addItem", ...goalToolNames]);
 
   await executePublishedTool(page, "ListPage.addItem", {
     text: "Restore live component tools",
@@ -458,30 +312,9 @@ test("demonstrates the list app and invokes the generated POM tools", async ({
     .poll(async () => await recordedToolNames(page))
     .toEqual(initialToolNames);
 
-  // The ayme package pins the Browser Tools' schemas; here they are only named.
-  const tools = (await recordedTools(page)).filter(
-    ({ name }) => !browserToolNames.includes(name)
-  );
+  const tools = await recordedTools(page);
 
   expect(tools).toEqual([
-    {
-      name: "snapshot",
-      description:
-        "Return the current live structural page state together with compact POM capability definitions known to ayme. `structure` is the current page snapshot. Each definition starts with its class name and an optional // description, then lists the POM's declared children and its actions. A bare member is a Locator and member: ChildPom a child POM; [] marks a collection, so member[] is a collection of Locators and member: ChildPom[] a collection of child POMs. A // comment after a member is its authored description, as is one above an action. action(args): this | OtherPom is an action with possible next POMs, and this means the current POM. Definitions can include POMs or actions that are not currently visible or callable; action return POMs describe possible next surfaces, not guarantees. The client's currently registered tool schemas remain authoritative for what can be called now.",
-      inputSchema: {
-        type: "object",
-        properties: {
-          names: {
-            type: "array",
-            items: { type: "string" },
-            description:
-              "Page Object class names whose definitions to include in pomDefinitions. Omitted or empty: every known one. The structure is always the whole page.",
-          },
-        },
-        required: [],
-        additionalProperties: false,
-      },
-    },
     {
       name: "page_objects",
       description:
@@ -675,13 +508,7 @@ test("demonstrates the list app and invokes the generated POM tools", async ({
   ).toBeVisible();
   await expect
     .poll(async () => await recordedToolNames(page))
-    .toEqual([
-      "snapshot",
-      "page_objects",
-      ...browserToolNames,
-      "ListPage.addItem",
-      ...goalToolNames,
-    ]);
+    .toEqual(["page_objects", "ListPage.addItem", ...goalToolNames]);
   await page.getByRole("button", { name: "Confirm archive" }).click();
   await expect(page.locator("[data-archived-label]")).toHaveCount(3);
   await expect
