@@ -6,7 +6,6 @@ import { toolAnswer, type Agent as FixtureAgent } from "../agent";
 import type { FixturePage } from "../fixtures";
 import { settledPillName } from "../settledPill";
 import { AppView } from "./appView";
-import { panelTexts } from "./panel";
 import { Tab, type On } from "./tab";
 
 export { callAsAgent, INSPECTOR } from "../agent";
@@ -41,17 +40,21 @@ export async function movePointerTo(element: On) {
  * In plain code, never a goal: no test is about where it starts.
  */
 async function settledStart(page: Tab) {
-  // The legend's items, such as "3 refs".
+  // The Page lens's "Page objects" tree lists more than its "Page /" row.
   await expect
     .poll(async () =>
       (
-        await panelTexts(
-          page,
-          'nav[aria-label="Navigator"] [aria-label="Legend"] > span'
-        )
-      ).some((item) => /^[1-9]\d* refs$/.test(item))
+        await page
+          .on((screen) =>
+            screen
+              .getByRole("complementary", "ayme")
+              .getByRole("tree", "Page objects")
+              .getByRole("treeitem")
+          )
+          .front()
+      ).count()
     )
-    .toBe(true);
+    .toBeGreaterThan(1);
   const publication = async () => {
     await page.front();
     return page.browser.evaluate(
