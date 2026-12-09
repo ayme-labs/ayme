@@ -1,0 +1,3747 @@
+diff --git a/apps/inspector-fixture/.e2e/goals-cache/0108d147888127462f561827c0a48967b2c0b172b207099a729c7a2f2f596229.json b/apps/inspector-fixture/.e2e/goals-cache/0108d147888127462f561827c0a48967b2c0b172b207099a729c7a2f2f596229.json
+index c13339d..7f3a0b0 100644
+--- a/apps/inspector-fixture/.e2e/goals-cache/0108d147888127462f561827c0a48967b2c0b172b207099a729c7a2f2f596229.json
++++ b/apps/inspector-fixture/.e2e/goals-cache/0108d147888127462f561827c0a48967b2c0b172b207099a729c7a2f2f596229.json
+@@ -1,6 +1,6 @@
+ {
+   "schemaVersion": "trace-1",
+-  "createdAt": "2026-12-03T16:58:33.103Z",
++  "createdAt": "2026-12-09T14:57:26.408Z",
+   "payload": {
+     "actions": [
+       {
+@@ -24,7 +24,7 @@
+       "callIndex": 0,
+       "agent": "default"
+     },
+-    "summary": "Clicked the \"Open ayme\" logo button; the panel reopened, still \"Layout: Dock left\" and \"Theme: Light. Switch to Dark.\"",
++    "summary": "Opened the panel via the \"Open ayme\" logo button with the mouse; the ayme panel is expanded (Collapse inspector button [expanded], Navigator, Selected, Runs visible), still docked left with Light theme.",
+     "startPath": "/",
+     "endPath": "/",
+     "endAnchors": [
+@@ -56,24 +56,25 @@
+       },
+       {
+         "role": "searchbox",
+-        "name": "Search page objects, actions, members and refs",
+-        "placeholder": "Search objects, actions, refs"
++        "name": "Search objects, actions",
++        "placeholder": "Search objects, actions"
+       },
+       {
+         "role": "button",
+-        "name": "Model",
+-        "states": [
+-          "pressed"
+-        ]
++        "name": "View: Page Objects. Switch to Page Structure."
+       }
+     ],
+     "goneAnchors": [
+       {
+         "role": "button",
+         "name": "Open ayme"
++      },
++      {
++        "role": "tooltip",
++        "name": "Drag to move. Click to open."
+       }
+     ],
+-    "endWaitMs": 12470,
++    "endWaitMs": 10111,
+     "keyedBy": {
+       "cacheSchema": "trace-1",
+       "policyVersion": "conservative/6",
+diff --git a/apps/inspector-fixture/.e2e/goals-cache/037cdac7c85e7cfa870de4e6b828a26837c7042935f110c26b6ddd089e9bdc8d.json b/apps/inspector-fixture/.e2e/goals-cache/037cdac7c85e7cfa870de4e6b828a26837c7042935f110c26b6ddd089e9bdc8d.json
+index 5e2ae2e..99589b5 100644
+--- a/apps/inspector-fixture/.e2e/goals-cache/037cdac7c85e7cfa870de4e6b828a26837c7042935f110c26b6ddd089e9bdc8d.json
++++ b/apps/inspector-fixture/.e2e/goals-cache/037cdac7c85e7cfa870de4e6b828a26837c7042935f110c26b6ddd089e9bdc8d.json
+@@ -1,15 +1,15 @@
+ {
+   "schemaVersion": "trace-1",
+-  "createdAt": "2026-12-03T19:59:11.303Z",
++  "createdAt": "2026-12-09T15:10:04.166Z",
+   "payload": {
+     "actions": [
+       {
+         "name": "tap",
+-        "summary": "tap button \"Tools\" in \"Model\"",
++        "summary": "tap button \"Tools\" in \"Page\"",
+         "target": {
+           "role": "button",
+           "name": "Tools",
+-          "within": "Model"
++          "within": "Page"
+         }
+       },
+       {
+@@ -34,13 +34,13 @@
+       "callIndex": 0,
+       "agent": "default"
+     },
+-    "summary": "The Tools lens is pressed and ListPage.addItem is open in the Selected pane, showing a \"Page Object Tool\" form with a \"text\" textbox and a Run button. Runs shows 0.",
++    "summary": "In the Tools lens I tapped ListPage.addItem. The panel now shows its detail article, \"Page Object Tool\", with an addItem form (text argument) and a Run button.",
+     "startPath": "/",
+     "endPath": "/",
+     "endAnchors": [
+       {
+         "role": "button",
+-        "name": "Model"
++        "name": "Page"
+       },
+       {
+         "role": "button",
+@@ -73,7 +73,11 @@
+     "goneAnchors": [
+       {
+         "role": "button",
+-        "name": "Model",
++        "name": "View: Page Objects. Switch to Page Structure."
++      },
++      {
++        "role": "button",
++        "name": "Page",
+         "states": [
+           "pressed"
+         ]
+@@ -82,18 +86,11 @@
+         "role": "button",
+         "name": "Tools"
+       },
+-      {
+-        "role": "button",
+-        "name": "On this page · 1",
+-        "states": [
+-          "expanded"
+-        ]
+-      },
+       {
+         "name": "/"
+       },
+       {
+-        "text": "127.0.0.1:54455"
++        "text": "127.0.0.1:63459"
+       },
+       {
+         "text": "page"
+@@ -105,7 +102,7 @@
+         "text": "ListItem[0]"
+       }
+     ],
+-    "endWaitMs": 10114,
++    "endWaitMs": 12836,
+     "keyedBy": {
+       "cacheSchema": "trace-1",
+       "policyVersion": "conservative/6",
+diff --git a/apps/inspector-fixture/.e2e/goals-cache/0bc40a365e8ebbf86a07a5d82207f51e3525aa9739eb51c45ec22a9fd62e07ed.json b/a/apps/inspector-fixture/.e2e/goals-cache/0bc40a365e8ebbf86a07a5d82207f51e3525aa9739eb51c45ec22a9fd62e07ed.json
+deleted file mode 100644
+index 8eb7bb9..0000000
+--- a/apps/inspector-fixture/.e2e/goals-cache/0bc40a365e8ebbf86a07a5d82207f51e3525aa9739eb51c45ec22a9fd62e07ed.json
++++ /dev/null
+@@ -1,110 +0,0 @@
+-{
+-  "schemaVersion": "trace-1",
+-  "createdAt": "2026-12-03T16:56:05.728Z",
+-  "payload": {
+-    "actions": [
+-      {
+-        "name": "tap",
+-        "summary": "tap button \"Structure\" in \"Model\"",
+-        "target": {
+-          "role": "button",
+-          "name": "Structure",
+-          "within": "Model"
+-        }
+-      }
+-    ],
+-    "executor": {
+-      "name": "claude-code",
+-      "version": "1"
+-    },
+-    "recordedFor": {
+-      "testId": "tests/goals/detailRuns.goal.ts::a%20checked%20checkbox%20reads%20as%20checked%20in%20its%20node%27s%20What%20the%20model%20sees%2C%20as%20in%20the%20page%20state%20snapshot%20gives",
+-      "targetId": "chromium",
+-      "instructionDigest": "425c310f80b361ee9b81d40c3249d58293d4f36530a6743062ed02b33f8bc788",
+-      "paramsDigest": "471148f3b63b56e887bee4a5303315c1fe71f58d75c3634e3b00643d18c26c4d",
+-      "callIndex": 0,
+-      "agent": "default"
+-    },
+-    "summary": "Tapped the Structure lens button in the ayme panel; it is now pressed and the navigator shows the \"Page structure\" tree (e2 main through e10 list \"Items\").",
+-    "startPath": "/",
+-    "endPath": "/",
+-    "endAnchors": [
+-      {
+-        "role": "button",
+-        "name": "Model"
+-      },
+-      {
+-        "role": "button",
+-        "name": "Structure",
+-        "states": [
+-          "pressed"
+-        ]
+-      },
+-      {
+-        "text": "e2"
+-      },
+-      {
+-        "text": "main"
+-      },
+-      {
+-        "text": "e3"
+-      },
+-      {
+-        "text": "heading"
+-      },
+-      {
+-        "name": "Groceries",
+-        "text": "\"Groceries\""
+-      },
+-      {
+-        "text": "e4"
+-      }
+-    ],
+-    "goneAnchors": [
+-      {
+-        "role": "button",
+-        "name": "Model",
+-        "states": [
+-          "pressed"
+-        ]
+-      },
+-      {
+-        "role": "button",
+-        "name": "Structure"
+-      },
+-      {
+-        "role": "button",
+-        "name": "On this page · 1",
+-        "states": [
+-          "expanded"
+-        ]
+-      },
+-      {
+-        "name": "/"
+-      },
+-      {
+-        "text": "127.0.0.1:52921"
+-      },
+-      {
+-        "text": "page"
+-      },
+-      {
+-        "name": "entries"
+-      },
+-      {
+-        "text": "ListItem[0]"
+-      }
+-    ],
+-    "endWaitMs": 12777,
+-    "keyedBy": {
+-      "cacheSchema": "trace-1",
+-      "policyVersion": "conservative/6",
+-      "project": "4c2e8554f14286b9c2ab01127de1621e8acb3379fd8edc98c12634eefe359a90",
+-      "platform": "web",
+-      "engineName": "web",
+-      "engineSpiVersion": 1,
+-      "appIdentity": "435bad2af97595ae68915ffbe9b6349ee5f250bdbb3d4af6b2e40418e2433956",
+-      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+-    }
+-  }
+-}
+diff --git a/apps/inspector-fixture/.e2e/goals-cache/1c88d5437a7d1f5ea762e230d4af76417072ec36f178bacdd7c443fc5dbcc52e.json b/apps/inspector-fixture/.e2e/goals-cache/1c88d5437a7d1f5ea762e230d4af76417072ec36f178bacdd7c443fc5dbcc52e.json
+index 648b88b..376b521 100644
+--- a/apps/inspector-fixture/.e2e/goals-cache/1c88d5437a7d1f5ea762e230d4af76417072ec36f178bacdd7c443fc5dbcc52e.json
++++ b/apps/inspector-fixture/.e2e/goals-cache/1c88d5437a7d1f5ea762e230d4af76417072ec36f178bacdd7c443fc5dbcc52e.json
+@@ -1,6 +1,6 @@
+ {
+   "schemaVersion": "trace-1",
+-  "createdAt": "2026-12-03T17:00:32.000Z",
++  "createdAt": "2026-12-09T15:01:57.113Z",
+   "payload": {
+     "actions": [
+       {
+@@ -25,13 +25,10 @@
+       "callIndex": 0,
+       "agent": "default"
+     },
+-    "summary": "Tapped \"All\" in the Runs scope; it is now pressed and \"This page\" is not. The Runs timeline lists one run (snapshot, Succeeded, Run by the app) and the header read \"Runs · 1\" before the switch.",
++    "summary": "Runs scope \"All\" is pressed (focused); the Runs timeline lists the snapshot run (Runs · 1).",
+     "startPath": "/",
+     "endPath": "/",
+     "endAnchors": [
+-      {
+-        "text": "10 refs"
+-      },
+       {
+         "role": "button",
+         "name": "This page"
+@@ -45,9 +42,6 @@
+       }
+     ],
+     "goneAnchors": [
+-      {
+-        "text": "9 refs"
+-      },
+       {
+         "role": "button",
+         "name": "This page",
+@@ -60,7 +54,7 @@
+         "name": "All"
+       }
+     ],
+-    "endWaitMs": 12976,
++    "endWaitMs": 10112,
+     "keyedBy": {
+       "cacheSchema": "trace-1",
+       "policyVersion": "conservative/6",
+diff --git a/apps/inspector-fixture/.e2e/goals-cache/261ba5c7f5c678fe3df1d60341c163e215ad93690062461092392219d8c878ef.json b/apps/inspector-fixture/.e2e/goals-cache/261ba5c7f5c678fe3df1d60341c163e215ad93690062461092392219d8c878ef.json
+index b45a6ae..522ae0b 100644
+--- a/apps/inspector-fixture/.e2e/goals-cache/261ba5c7f5c678fe3df1d60341c163e215ad93690062461092392219d8c878ef.json
++++ b/apps/inspector-fixture/.e2e/goals-cache/261ba5c7f5c678fe3df1d60341c163e215ad93690062461092392219d8c878ef.json
+@@ -1,6 +1,6 @@
+ {
+   "schemaVersion": "trace-1",
+-  "createdAt": "2026-12-03T19:54:29.214Z",
++  "createdAt": "2026-12-09T15:07:00.908Z",
+   "payload": {
+     "actions": [
+       {
+@@ -35,7 +35,7 @@
+       "callIndex": 0,
+       "agent": "default"
+     },
+-    "summary": "Ran ListPage.addItem with text \"Milk\" from the panel. Last result reads \"Succeeded · 324 ms · 2 interactions\", Runs · 1, and the page's Items list now shows \"Milk\".",
++    "summary": "ListPage.addItem ran with text \"Milk\". The panel shows \"Succeeded · 322 ms · 2 interactions\", and the Runs timeline has a ListPage.addItem entry with arguments {\"text\":\"Milk\"}. The page now lists \"Milk\" under Items.",
+     "startPath": "/unpublished.html",
+     "endPath": "/unpublished.html",
+     "endAnchors": [
+@@ -47,9 +47,6 @@
+         "role": "listitem",
+         "name": "Milk"
+       },
+-      {
+-        "text": "10 refs"
+-      },
+       {
+         "role": "heading",
+         "name": "Page Object Tools · 5"
+@@ -68,12 +65,16 @@
+       {
+         "role": "button",
+         "name": "Show in runs"
++      },
++      {
++        "role": "button",
++        "name": "Runs · 1",
++        "states": [
++          "expanded"
++        ]
+       }
+     ],
+     "goneAnchors": [
+-      {
+-        "text": "9 refs"
+-      },
+       {
+         "role": "heading",
+         "name": "Page Object Tools · 4"
+@@ -97,7 +98,7 @@
+         "name": "Page Object Tools · 4"
+       }
+     ],
+-    "endWaitMs": 13662,
++    "endWaitMs": 10115,
+     "keyedBy": {
+       "cacheSchema": "trace-1",
+       "policyVersion": "conservative/6",
+diff --git a/apps/inspector-fixture/.e2e/goals-cache/2791307275a8b95dfc6144876923508d80f7dc52cddf25046fcf6d3ddde5c11c.json b/apps/inspector-fixture/.e2e/goals-cache/2791307275a8b95dfc6144876923508d80f7dc52cddf25046fcf6d3ddde5c11c.json
+index ad9a9cb..6d9336a 100644
+--- a/apps/inspector-fixture/.e2e/goals-cache/2791307275a8b95dfc6144876923508d80f7dc52cddf25046fcf6d3ddde5c11c.json
++++ b/apps/inspector-fixture/.e2e/goals-cache/2791307275a8b95dfc6144876923508d80f7dc52cddf25046fcf6d3ddde5c11c.json
+@@ -1,15 +1,24 @@
+ {
+   "schemaVersion": "trace-1",
+-  "createdAt": "2026-12-03T19:46:08.842Z",
++  "createdAt": "2026-12-09T14:59:54.819Z",
+   "payload": {
+     "actions": [
+       {
+         "name": "tap",
+-        "summary": "tap treeitem \"TodoPage\" in \"On this page · 3\"",
++        "summary": "tap button \"Model\" in \"Page\"",
+         "target": {
+-          "role": "treeitem",
++          "role": "button",
++          "name": "Model",
++          "within": "Page"
++        }
++      },
++      {
++        "name": "tap",
++        "summary": "tap button \"TodoPage\" in \"On this page · 1\"",
++        "target": {
++          "role": "button",
+           "name": "TodoPage",
+-          "within": "On this page · 3"
++          "within": "On this page · 1"
+         }
+       }
+     ],
+@@ -25,69 +34,75 @@
+       "callIndex": 0,
+       "agent": "default"
+     },
+-    "summary": "The Model lens is active and TodoPage is selected under \"On this page\"; the Selected region shows \"TodoPage: TodoPage\" with action addItem and 4 children. The replayed tap had already done this, so I took no further action.",
++    "summary": "Switched to the Model lens, then tapped TodoPage under \"On this page\". The Selected region now shows \"TodoPage: TodoPage\" with its Actions (addItem) and 4 Children.",
+     "startPath": "/models.html",
+     "endPath": "/models.html",
+     "endAnchors": [
+       {
+-        "role": "heading",
+-        "name": "Actions · 1"
++        "role": "button",
++        "name": "Page"
+       },
+       {
+-        "name": "addItem"
++        "role": "button",
++        "name": "Model",
++        "states": [
++          "pressed"
++        ]
+       },
+       {
+-        "text": "(text: string)"
++        "name": "ArchiveDialog"
+       },
+       {
+-        "role": "heading",
+-        "name": "Children · 4"
++        "name": "TodoItem"
+       },
+       {
+-        "role": "image",
+-        "name": "Page object"
++        "role": "heading",
++        "name": "Actions · 1"
+       },
+       {
+-        "role": "image",
+-        "name": "Locator"
++        "name": "addItem"
+       },
+       {
+-        "name": "newItemInput"
++        "text": "(text: string)"
+       },
+       {
+-        "text": "1 match"
++        "role": "heading",
++        "name": "Children · 4"
+       }
+     ],
+     "goneAnchors": [
+       {
+-        "role": "heading",
+-        "name": "Page /"
++        "role": "button",
++        "name": "View: Page Objects. Switch to Page Structure."
+       },
+       {
+-        "name": "127.0.0.1:54455 · 3 page object models"
++        "role": "button",
++        "name": "Page",
++        "states": [
++          "pressed"
++        ]
+       },
+       {
+-        "role": "heading",
+-        "name": "On this page · 1"
++        "role": "button",
++        "name": "Model"
+       },
+       {
+-        "name": "page"
++        "name": "/"
+       },
+       {
+-        "role": "heading",
+-        "name": "Tools · 3"
++        "text": "127.0.0.1:63459"
+       },
+       {
+-        "name": "snapshot"
++        "text": "page"
+       },
+       {
+-        "text": "(names?: string[])"
++        "text": "ArchiveDialog"
+       },
+       {
+-        "text": "Return the current live structural page state together with compact POM capability definitions known to ayme. `structure` is the current page snapshot. Each definition starts with its class name and an optional // description, then lists the POM's declared children and its actions. A bare member is…"
++        "text": "TodoItem[2]"
+       }
+     ],
+-    "endWaitMs": 10116,
++    "endWaitMs": 13163,
+     "keyedBy": {
+       "cacheSchema": "trace-1",
+       "policyVersion": "conservative/6",
+diff --git a/apps/inspector-fixture/.e2e/goals-cache/30ae37bdd792a45bcefb8e35d13b6f8c8731af906c23a720d3825ce187d1eda7.json b/apps/inspector-fixture/.e2e/goals-cache/30ae37bdd792a45bcefb8e35d13b6f8c8731af906c23a720d3825ce187d1eda7.json
+index 5dc7674..c5c37dd 100644
+--- a/apps/inspector-fixture/.e2e/goals-cache/30ae37bdd792a45bcefb8e35d13b6f8c8731af906c23a720d3825ce187d1eda7.json
++++ b/apps/inspector-fixture/.e2e/goals-cache/30ae37bdd792a45bcefb8e35d13b6f8c8731af906c23a720d3825ce187d1eda7.json
+@@ -1,15 +1,14 @@
+ {
+   "schemaVersion": "trace-1",
+-  "createdAt": "2026-12-03T16:58:10.762Z",
++  "createdAt": "2026-12-09T14:56:59.516Z",
+   "payload": {
+     "actions": [
+       {
+         "name": "tap",
+-        "summary": "tap button \"Structure\" in \"Model\"",
++        "summary": "tap button \"View: Page Objects. Switch to Page Stru…\"",
+         "target": {
+           "role": "button",
+-          "name": "Structure",
+-          "within": "Model"
++          "name": "View: Page Objects. Switch to Page Structure."
+         }
+       }
+     ],
+@@ -25,23 +24,18 @@
+       "callIndex": 0,
+       "agent": "default"
+     },
+-    "summary": "Tapped the \"Structure\" lens button in the ayme panel. It is now pressed, and the navigator shows the \"Page structure\" tree (e1 generic … e12 status, \"Saved\").",
++    "summary": "The Lens group has only Page, Model and Tools, with no \"Structure\" button. I switched the navigator view with the View toggle, which now reads \"View: Page Structure\", and the tree \"Page structure\" (e1 generic, e2 main, ...) is showing.",
+     "startPath": "/",
+     "endPath": "/",
+     "endAnchors": [
+       {
+-        "role": "button",
+-        "name": "Model"
++        "role": "searchbox",
++        "name": "Search objects, actions, refs",
++        "placeholder": "Search objects, actions, refs"
+       },
+       {
+         "role": "button",
+-        "name": "Structure",
+-        "states": [
+-          "pressed"
+-        ]
+-      },
+-      {
+-        "text": "11 refs"
++        "name": "View: Page Structure. Switch to Page Objects."
+       },
+       {
+         "text": "e1"
+@@ -57,44 +51,42 @@
+       },
+       {
+         "text": "e3"
++      },
++      {
++        "text": "heading"
+       }
+     ],
+     "goneAnchors": [
+       {
+-        "role": "button",
+-        "name": "Model",
+-        "states": [
+-          "pressed"
+-        ]
++        "role": "searchbox",
++        "name": "Search objects, actions",
++        "placeholder": "Search objects, actions"
+       },
+       {
+         "role": "button",
+-        "name": "Structure"
++        "name": "View: Page Objects. Switch to Page Structure."
+       },
+       {
+-        "text": "9 refs"
++        "name": "/"
+       },
+       {
+-        "role": "button",
+-        "name": "On this page · 1",
+-        "states": [
+-          "expanded"
+-        ]
++        "text": "127.0.0.1:63459"
+       },
+       {
+-        "name": "/"
++        "text": "page"
+       },
+       {
+-        "text": "127.0.0.1:52921"
++        "name": "entries"
+       },
+       {
+-        "text": "page"
++        "text": "ListItem[0]"
+       },
+       {
+-        "name": "entries"
++        "role": "tree",
++        "name": "Page objects"
+       }
+     ],
+-    "endWaitMs": 12697,
++    "endWaitMs": 12872,
+     "keyedBy": {
+       "cacheSchema": "trace-1",
+       "policyVersion": "conservative/6",
+diff --git a/apps/inspector-fixture/.e2e/goals-cache/365732b644bd8bfeab132bb17cbec36a5e49a3f170fcea4be9c659ae49fca8d6.json b/apps/inspector-fixture/.e2e/goals-cache/365732b644bd8bfeab132bb17cbec36a5e49a3f170fcea4be9c659ae49fca8d6.json
+index e9bc143..43e2425 100644
+--- a/apps/inspector-fixture/.e2e/goals-cache/365732b644bd8bfeab132bb17cbec36a5e49a3f170fcea4be9c659ae49fca8d6.json
++++ b/apps/inspector-fixture/.e2e/goals-cache/365732b644bd8bfeab132bb17cbec36a5e49a3f170fcea4be9c659ae49fca8d6.json
+@@ -1,15 +1,15 @@
+ {
+   "schemaVersion": "trace-1",
+-  "createdAt": "2026-12-03T19:51:01.282Z",
++  "createdAt": "2026-12-09T15:04:10.217Z",
+   "payload": {
+     "actions": [
+       {
+         "name": "tap",
+-        "summary": "tap button \"Tools\" in \"Model\"",
++        "summary": "tap button \"Tools\" in \"Page\"",
+         "target": {
+           "role": "button",
+           "name": "Tools",
+-          "within": "Model"
++          "within": "Page"
+         }
+       },
+       {
+@@ -33,7 +33,7 @@
+       "callIndex": 0,
+       "agent": "default"
+     },
+-    "summary": "In the Tools lens (Tools pressed), the \"goal\" tool is open: the Selected pane shows the \"goal\" article (Browser Tool) with its arguments form (goal, maxSteps, values, Run).",
++    "summary": "I switched to the Tools lens and opened the goal tool from the Browser Tools list. Its detail view now shows a \"goal\" article with the Form editor and goal, maxSteps and values fields, plus a Run button. I did not run it.",
+     "startPath": "/",
+     "endPath": "/",
+     "endAnchors": [
+@@ -44,7 +44,7 @@
+       },
+       {
+         "role": "button",
+-        "name": "Model"
++        "name": "Page"
+       },
+       {
+         "role": "button",
+@@ -53,9 +53,6 @@
+           "pressed"
+         ]
+       },
+-      {
+-        "text": "10 refs"
+-      },
+       {
+         "role": "heading",
+         "name": "Page Object Tools · 5"
+@@ -68,12 +65,19 @@
+       },
+       {
+         "text": ".countItems"
++      },
++      {
++        "text": ".clear"
+       }
+     ],
+     "goneAnchors": [
+       {
+         "role": "button",
+-        "name": "Model",
++        "name": "View: Page Objects. Switch to Page Structure."
++      },
++      {
++        "role": "button",
++        "name": "Page",
+         "states": [
+           "pressed"
+         ]
+@@ -82,30 +86,23 @@
+         "role": "button",
+         "name": "Tools"
+       },
+-      {
+-        "text": "9 refs"
+-      },
+-      {
+-        "role": "button",
+-        "name": "On this page · 2",
+-        "states": [
+-          "expanded"
+-        ]
+-      },
+       {
+         "name": "/"
+       },
+       {
+-        "text": "127.0.0.1:54455"
++        "text": "127.0.0.1:63459"
+       },
+       {
+         "name": "ListPage"
+       },
+       {
+         "text": "page"
++      },
++      {
++        "name": "entries"
+       }
+     ],
+-    "endWaitMs": 10116,
++    "endWaitMs": 12449,
+     "keyedBy": {
+       "cacheSchema": "trace-1",
+       "policyVersion": "conservative/6",
+diff --git a/apps/inspector-fixture/.e2e/goals-cache/38556f8f89c6a7cf5d69b1baf59a9a7d53e8d4ca2fff254fe088b8c10d1a7187.json b/apps/inspector-fixture/.e2e/goals-cache/38556f8f89c6a7cf5d69b1baf59a9a7d53e8d4ca2fff254fe088b8c10d1a7187.json
+index 429fa0c..4922514 100644
+--- a/apps/inspector-fixture/.e2e/goals-cache/38556f8f89c6a7cf5d69b1baf59a9a7d53e8d4ca2fff254fe088b8c10d1a7187.json
++++ b/apps/inspector-fixture/.e2e/goals-cache/38556f8f89c6a7cf5d69b1baf59a9a7d53e8d4ca2fff254fe088b8c10d1a7187.json
+@@ -1,15 +1,15 @@
+ {
+   "schemaVersion": "trace-1",
+-  "createdAt": "2026-12-03T19:56:07.684Z",
++  "createdAt": "2026-12-09T15:08:52.929Z",
+   "payload": {
+     "actions": [
+       {
+         "name": "tap",
+-        "summary": "tap button \"Tools\" in \"Model\"",
++        "summary": "tap button \"Tools\" in \"Page\"",
+         "target": {
+           "role": "button",
+           "name": "Tools",
+-          "within": "Model"
++          "within": "Page"
+         }
+       }
+     ],
+@@ -25,13 +25,13 @@
+       "callIndex": 0,
+       "agent": "default"
+     },
+-    "summary": "The Tools lens is shown: the \"Tools\" lens button is pressed and the navigator lists Page Object Tools (4), Custom Tools (1) and Browser Tools (16).",
++    "summary": "Tapped the Tools lens button in the Inspector. It's now pressed, and the navigator lists Page Object Tools (4), Custom Tools (1) and Browser Tools (16).",
+     "startPath": "/",
+     "endPath": "/",
+     "endAnchors": [
+       {
+         "role": "button",
+-        "name": "Model"
++        "name": "Page"
+       },
+       {
+         "role": "button",
+@@ -64,7 +64,11 @@
+     "goneAnchors": [
+       {
+         "role": "button",
+-        "name": "Model",
++        "name": "View: Page Objects. Switch to Page Structure."
++      },
++      {
++        "role": "button",
++        "name": "Page",
+         "states": [
+           "pressed"
+         ]
+@@ -73,18 +77,11 @@
+         "role": "button",
+         "name": "Tools"
+       },
+-      {
+-        "role": "button",
+-        "name": "On this page · 1",
+-        "states": [
+-          "expanded"
+-        ]
+-      },
+       {
+         "name": "/"
+       },
+       {
+-        "text": "127.0.0.1:54455"
++        "text": "127.0.0.1:63459"
+       },
+       {
+         "text": "page"
+@@ -96,7 +93,7 @@
+         "text": "ListItem[0]"
+       }
+     ],
+-    "endWaitMs": 10120,
++    "endWaitMs": 12969,
+     "keyedBy": {
+       "cacheSchema": "trace-1",
+       "policyVersion": "conservative/6",
+diff --git a/apps/inspector-fixture/.e2e/goals-cache/444d76286eea246e07f5adf35a5feecf9beca02e0f6c3d0c659d5b3d96d3ae88.json b/apps/inspector-fixture/.e2e/goals-cache/444d76286eea246e07f5adf35a5feecf9beca02e0f6c3d0c659d5b3d96d3ae88.json
+index acdf6f3..473c5c3 100644
+--- a/apps/inspector-fixture/.e2e/goals-cache/444d76286eea246e07f5adf35a5feecf9beca02e0f6c3d0c659d5b3d96d3ae88.json
++++ b/apps/inspector-fixture/.e2e/goals-cache/444d76286eea246e07f5adf35a5feecf9beca02e0f6c3d0c659d5b3d96d3ae88.json
+@@ -1,6 +1,6 @@
+ {
+   "schemaVersion": "trace-1",
+-  "createdAt": "2026-12-03T19:51:01.283Z",
++  "createdAt": "2026-12-09T15:04:10.218Z",
+   "payload": {
+     "actions": [
+       {
+@@ -44,7 +44,7 @@
+       "callIndex": 0,
+       "agent": "default"
+     },
+-    "summary": "The goal tool ran with goal \"Empty the list\", maxSteps 3 (done by the cached replay; not rerun). Last result: \"Succeeded · 334 ms · 1 interaction\"; Runs shows one goal run with a ListPage.clear child run clicking clearButton. The page's Items list is no longer shown.",
++    "summary": "The goal tool ran with goal \"Empty the list\" and maxSteps 3. Last result: \"Succeeded · 329 ms · 1 interaction\". The Runs timeline lists the goal run with child run ListPage.clear, which clicked the Clear button. The Milk item is no longer on the page.",
+     "startPath": "/",
+     "endPath": "/",
+     "endAnchors": [
+@@ -52,9 +52,6 @@
+         "role": "status",
+         "name": "Last result"
+       },
+-      {
+-        "text": "9 refs"
+-      },
+       {
+         "role": "heading",
+         "name": "Page Object Tools · 4"
+@@ -83,6 +80,10 @@
+       {
+         "role": "image",
+         "name": "Succeeded"
++      },
++      {
++        "role": "image",
++        "name": "Run by you from the Inspector"
+       }
+     ],
+     "goneAnchors": [
+@@ -90,9 +91,6 @@
+         "role": "listitem",
+         "name": "Milk"
+       },
+-      {
+-        "text": "10 refs"
+-      },
+       {
+         "role": "heading",
+         "name": "Page Object Tools · 5"
+@@ -117,9 +115,12 @@
+         "states": [
+           "expanded"
+         ]
++      },
++      {
++        "text": "No runs for this selection yet. Switch to All to see every run."
+       }
+     ],
+-    "endWaitMs": 10118,
++    "endWaitMs": 10106,
+     "keyedBy": {
+       "cacheSchema": "trace-1",
+       "policyVersion": "conservative/6",
+diff --git a/b/apps/inspector-fixture/.e2e/goals-cache/4accb1ae8d548b7bbe7d6aed555aee6fbd76e4dc4522ef72f11c90ece16b5e92.json b/apps/inspector-fixture/.e2e/goals-cache/4accb1ae8d548b7bbe7d6aed555aee6fbd76e4dc4522ef72f11c90ece16b5e92.json
+new file mode 100644
+index 0000000..60e1f00
+--- /dev/null
++++ b/apps/inspector-fixture/.e2e/goals-cache/4accb1ae8d548b7bbe7d6aed555aee6fbd76e4dc4522ef72f11c90ece16b5e92.json
+@@ -0,0 +1,92 @@
++{
++  "schemaVersion": "trace-1",
++  "createdAt": "2026-12-09T15:07:18.271Z",
++  "payload": {
++    "actions": [
++      {
++        "name": "tap",
++        "summary": "tap button \"Run\" in \"snapshot\"",
++        "target": {
++          "role": "button",
++          "name": "Run",
++          "within": "snapshot"
++        }
++      }
++    ],
++    "executor": {
++      "name": "claude-code",
++      "version": "1"
++    },
++    "recordedFor": {
++      "testId": "tests/goals/runs.goal.ts::snapshot%20runs%20from%20the%20panel%20and%20shows%20its%20result",
++      "targetId": "chromium",
++      "instructionDigest": "9dc5c61d793b51ed7b77d8439715a2569ea086d16288e95d7ffe0798225560aa",
++      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
++      "callIndex": 0,
++      "agent": "default"
++    },
++    "summary": "Tapped Run on the snapshot tool. The panel shows \"Succeeded · 9 ms · 0 interactions\", and Runs now reads 1 with a snapshot entry in the timeline.",
++    "startPath": "/",
++    "endPath": "/",
++    "endAnchors": [
++      {
++        "role": "status",
++        "name": "Last result"
++      },
++      {
++        "role": "button",
++        "name": "Show in runs"
++      },
++      {
++        "role": "button",
++        "name": "Runs · 1",
++        "states": [
++          "expanded"
++        ]
++      },
++      {
++        "role": "image",
++        "name": "Succeeded"
++      },
++      {
++        "role": "image",
++        "name": "Run by you from the Inspector"
++      },
++      {
++        "role": "button",
++        "name": "Result"
++      },
++      {
++        "role": "button",
++        "name": "Copy"
++      },
++      {
++        "role": "list",
++        "name": "Runs timeline"
++      }
++    ],
++    "goneAnchors": [
++      {
++        "role": "button",
++        "name": "Runs · 0",
++        "states": [
++          "expanded"
++        ]
++      },
++      {
++        "text": "No runs for this selection yet. Switch to All to see every run."
++      }
++    ],
++    "endWaitMs": 12260,
++    "keyedBy": {
++      "cacheSchema": "trace-1",
++      "policyVersion": "conservative/6",
++      "project": "4c2e8554f14286b9c2ab01127de1621e8acb3379fd8edc98c12634eefe359a90",
++      "platform": "web",
++      "engineName": "web",
++      "engineSpiVersion": 1,
++      "appIdentity": "435bad2af97595ae68915ffbe9b6349ee5f250bdbb3d4af6b2e40418e2433956",
++      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    }
++  }
++}
+diff --git a/apps/inspector-fixture/.e2e/goals-cache/4b57b34cf001e9a6a6d63ae944a02bfd847ce2ff4574518b6b7eb3ffbbb78cf0.json b/apps/inspector-fixture/.e2e/goals-cache/4b57b34cf001e9a6a6d63ae944a02bfd847ce2ff4574518b6b7eb3ffbbb78cf0.json
+index 7374099..3b28118 100644
+--- a/apps/inspector-fixture/.e2e/goals-cache/4b57b34cf001e9a6a6d63ae944a02bfd847ce2ff4574518b6b7eb3ffbbb78cf0.json
++++ b/apps/inspector-fixture/.e2e/goals-cache/4b57b34cf001e9a6a6d63ae944a02bfd847ce2ff4574518b6b7eb3ffbbb78cf0.json
+@@ -1,15 +1,15 @@
+ {
+   "schemaVersion": "trace-1",
+-  "createdAt": "2026-12-03T19:46:51.355Z",
++  "createdAt": "2026-12-09T15:00:39.299Z",
+   "payload": {
+     "actions": [
+       {
+         "name": "tap",
+-        "summary": "tap button \"Tools\" in \"Model\"",
++        "summary": "tap button \"Tools\" in \"Page\"",
+         "target": {
+           "role": "button",
+           "name": "Tools",
+-          "within": "Model"
++          "within": "Page"
+         }
+       },
+       {
+@@ -34,13 +34,13 @@
+       "callIndex": 0,
+       "agent": "default"
+     },
+-    "summary": "In the Tools lens (pressed), the ListPage.addItem tool is open in the Selected region: heading \"ListPage.addItem\", labeled Page Object Tool, with a \"text\" string argument field and a Run button. Runs shows 0.",
++    "summary": "In the Tools lens I opened ListPage.addItem. The detail panel now shows the \"ListPage.addItem\" article with an Arguments editor (text: string) and a Run button.",
+     "startPath": "/late.html",
+     "endPath": "/late.html",
+     "endAnchors": [
+       {
+         "role": "button",
+-        "name": "Model"
++        "name": "Page"
+       },
+       {
+         "role": "button",
+@@ -73,7 +73,11 @@
+     "goneAnchors": [
+       {
+         "role": "button",
+-        "name": "Model",
++        "name": "View: Page Objects. Switch to Page Structure."
++      },
++      {
++        "role": "button",
++        "name": "Page",
+         "states": [
+           "pressed"
+         ]
+@@ -82,18 +86,11 @@
+         "role": "button",
+         "name": "Tools"
+       },
+-      {
+-        "role": "button",
+-        "name": "On this page · 1",
+-        "states": [
+-          "expanded"
+-        ]
+-      },
+       {
+         "name": "/"
+       },
+       {
+-        "text": "127.0.0.1:54455"
++        "text": "127.0.0.1:63459"
+       },
+       {
+         "text": "page"
+@@ -105,7 +102,7 @@
+         "text": "ListItem[0]"
+       }
+     ],
+-    "endWaitMs": 10116,
++    "endWaitMs": 12263,
+     "keyedBy": {
+       "cacheSchema": "trace-1",
+       "policyVersion": "conservative/6",
+diff --git a/apps/inspector-fixture/.e2e/goals-cache/4c43298d5a387ca213744a86a32a83b77adde72558b592e1432330039825185b.json b/apps/inspector-fixture/.e2e/goals-cache/4c43298d5a387ca213744a86a32a83b77adde72558b592e1432330039825185b.json
+index 014d01c..166d2b9 100644
+--- a/apps/inspector-fixture/.e2e/goals-cache/4c43298d5a387ca213744a86a32a83b77adde72558b592e1432330039825185b.json
++++ b/apps/inspector-fixture/.e2e/goals-cache/4c43298d5a387ca213744a86a32a83b77adde72558b592e1432330039825185b.json
+@@ -1,15 +1,14 @@
+ {
+   "schemaVersion": "trace-1",
+-  "createdAt": "2026-12-03T16:55:49.580Z",
++  "createdAt": "2026-12-09T14:54:09.585Z",
+   "payload": {
+     "actions": [
+       {
+         "name": "tap",
+-        "summary": "tap button \"Structure\" in \"Model\"",
++        "summary": "tap button \"View: Page Objects. Switch to Page Stru…\"",
+         "target": {
+           "role": "button",
+-          "name": "Structure",
+-          "within": "Model"
++          "name": "View: Page Objects. Switch to Page Structure."
+         }
+       }
+     ],
+@@ -25,20 +24,18 @@
+       "callIndex": 0,
+       "agent": "default"
+     },
+-    "summary": "Tapped the \"Structure\" lens button in the ayme Navigator; it is now pressed and the \"Page structure\" tree is shown (main, heading \"Groceries\", textbox \"New item\", checkbox \"Urgent\", Add item, Clear, list \"Items\").",
++    "summary": "The lens group only has Page, Model and Tools, so I used the view toggle. Tapping it switched the navigator to \"View: Page Structure\" and a \"Page structure\" tree of the page's elements now shows (e2 main, e3 heading and so on). I took that to be the Structure lens.",
+     "startPath": "/",
+     "endPath": "/",
+     "endAnchors": [
+       {
+-        "role": "button",
+-        "name": "Model"
++        "role": "searchbox",
++        "name": "Search objects, actions, refs",
++        "placeholder": "Search objects, actions, refs"
+       },
+       {
+         "role": "button",
+-        "name": "Structure",
+-        "states": [
+-          "pressed"
+-        ]
++        "name": "View: Page Structure. Switch to Page Objects."
+       },
+       {
+         "text": "e2"
+@@ -62,28 +59,19 @@
+     ],
+     "goneAnchors": [
+       {
+-        "role": "button",
+-        "name": "Model",
+-        "states": [
+-          "pressed"
+-        ]
++        "role": "searchbox",
++        "name": "Search objects, actions",
++        "placeholder": "Search objects, actions"
+       },
+       {
+         "role": "button",
+-        "name": "Structure"
+-      },
+-      {
+-        "role": "button",
+-        "name": "On this page · 1",
+-        "states": [
+-          "expanded"
+-        ]
++        "name": "View: Page Objects. Switch to Page Structure."
+       },
+       {
+         "name": "/"
+       },
+       {
+-        "text": "127.0.0.1:52921"
++        "text": "127.0.0.1:63459"
+       },
+       {
+         "text": "page"
+@@ -93,9 +81,13 @@
+       },
+       {
+         "text": "ListItem[0]"
++      },
++      {
++        "role": "tree",
++        "name": "Page objects"
+       }
+     ],
+-    "endWaitMs": 12746,
++    "endWaitMs": 13187,
+     "keyedBy": {
+       "cacheSchema": "trace-1",
+       "policyVersion": "conservative/6",
+diff --git a/apps/inspector-fixture/.e2e/goals-cache/51777e12a1622ee0a0ec9dfa9ebd1434b6864a79a8b2ca0c09071d7ea743e7b8.json b/apps/inspector-fixture/.e2e/goals-cache/51777e12a1622ee0a0ec9dfa9ebd1434b6864a79a8b2ca0c09071d7ea743e7b8.json
+index e508374..14d39a5 100644
+--- a/apps/inspector-fixture/.e2e/goals-cache/51777e12a1622ee0a0ec9dfa9ebd1434b6864a79a8b2ca0c09071d7ea743e7b8.json
++++ b/apps/inspector-fixture/.e2e/goals-cache/51777e12a1622ee0a0ec9dfa9ebd1434b6864a79a8b2ca0c09071d7ea743e7b8.json
+@@ -1,6 +1,6 @@
+ {
+   "schemaVersion": "trace-1",
+-  "createdAt": "2026-12-03T19:46:08.843Z",
++  "createdAt": "2026-12-09T14:59:54.823Z",
+   "payload": {
+     "actions": [
+       {
+@@ -25,7 +25,7 @@
+       "callIndex": 0,
+       "agent": "default"
+     },
+-    "summary": "Tapped the newItemInput child of TodoPage. The Selected region now shows \"TodoPage.newItemInput\" (Locator, owner TodoPage, declared as newItemInput, 1 match on the page).",
++    "summary": "newItemInput is selected. The Selected region heading reads \"TodoPage.newItemInput\" (Locator, owner TodoPage, 1 match on the page).",
+     "startPath": "/models.html",
+     "endPath": "/models.html",
+     "endAnchors": [
+@@ -52,11 +52,8 @@
+         "text": "locator('ayme-ref=e5')"
+       },
+       {
+-        "role": "treeitem",
+-        "name": "TodoPage",
+-        "states": [
+-          "expanded"
+-        ]
++        "role": "group",
++        "name": "Owner"
+       }
+     ],
+     "goneAnchors": [
+@@ -83,14 +80,14 @@
+         "name": "Page object"
+       },
+       {
+-        "role": "image",
+-        "name": "Locator"
++        "name": "archiveDialog"
+       },
+       {
+-        "name": "newItemInput"
++        "role": "image",
++        "name": "Locator"
+       }
+     ],
+-    "endWaitMs": 12536,
++    "endWaitMs": 10105,
+     "keyedBy": {
+       "cacheSchema": "trace-1",
+       "policyVersion": "conservative/6",
+diff --git a/apps/inspector-fixture/.e2e/goals-cache/52de746b31f8a08c945f05c312f19b5e31508bec77817197bbccb494914858bc.json b/apps/inspector-fixture/.e2e/goals-cache/52de746b31f8a08c945f05c312f19b5e31508bec77817197bbccb494914858bc.json
+index 337c228..37b79a3 100644
+--- a/apps/inspector-fixture/.e2e/goals-cache/52de746b31f8a08c945f05c312f19b5e31508bec77817197bbccb494914858bc.json
++++ b/apps/inspector-fixture/.e2e/goals-cache/52de746b31f8a08c945f05c312f19b5e31508bec77817197bbccb494914858bc.json
+@@ -1,15 +1,15 @@
+ {
+   "schemaVersion": "trace-1",
+-  "createdAt": "2026-12-03T19:52:43.089Z",
++  "createdAt": "2026-12-09T15:05:30.524Z",
+   "payload": {
+     "actions": [
+       {
+         "name": "tap",
+-        "summary": "tap button \"Tools\" in \"Model\"",
++        "summary": "tap button \"Tools\" in \"Page\"",
+         "target": {
+           "role": "button",
+           "name": "Tools",
+-          "within": "Model"
++          "within": "Page"
+         }
+       },
+       {
+@@ -33,7 +33,7 @@
+       "callIndex": 0,
+       "agent": "default"
+     },
+-    "summary": "In the Tools lens, fill_form is open in the Selected region (Browser Tool), showing a form with fields \"New item\" (textbox) and \"Urgent\" (checkbox, unchecked), \"0 changed\", and a Run button. No runs yet.",
++    "summary": "Opened the Tools lens and selected fill_form. The detail pane now shows the fill_form tool (Browser Tool) with its Fields form and a Run button.",
+     "startPath": "/",
+     "endPath": "/",
+     "endAnchors": [
+@@ -44,7 +44,7 @@
+       },
+       {
+         "role": "button",
+-        "name": "Model"
++        "name": "Page"
+       },
+       {
+         "role": "button",
+@@ -73,7 +73,11 @@
+     "goneAnchors": [
+       {
+         "role": "button",
+-        "name": "Model",
++        "name": "View: Page Objects. Switch to Page Structure."
++      },
++      {
++        "role": "button",
++        "name": "Page",
+         "states": [
+           "pressed"
+         ]
+@@ -82,18 +86,11 @@
+         "role": "button",
+         "name": "Tools"
+       },
+-      {
+-        "role": "button",
+-        "name": "On this page · 1",
+-        "states": [
+-          "expanded"
+-        ]
+-      },
+       {
+         "name": "/"
+       },
+       {
+-        "text": "127.0.0.1:54455"
++        "text": "127.0.0.1:63459"
+       },
+       {
+         "name": "ListPage"
+@@ -105,7 +102,7 @@
+         "name": "entries"
+       }
+     ],
+-    "endWaitMs": 10121,
++    "endWaitMs": 12466,
+     "keyedBy": {
+       "cacheSchema": "trace-1",
+       "policyVersion": "conservative/6",
+diff --git a/apps/inspector-fixture/.e2e/goals-cache/5b50656d60261e951e60333ae20083df89f31bb3cff6f9bf403f6c6a75b2966a.json b/apps/inspector-fixture/.e2e/goals-cache/5b50656d60261e951e60333ae20083df89f31bb3cff6f9bf403f6c6a75b2966a.json
+index 219d528..e73da54 100644
+--- a/apps/inspector-fixture/.e2e/goals-cache/5b50656d60261e951e60333ae20083df89f31bb3cff6f9bf403f6c6a75b2966a.json
++++ b/apps/inspector-fixture/.e2e/goals-cache/5b50656d60261e951e60333ae20083df89f31bb3cff6f9bf403f6c6a75b2966a.json
+@@ -1,15 +1,15 @@
+ {
+   "schemaVersion": "trace-1",
+-  "createdAt": "2026-12-03T19:58:30.518Z",
++  "createdAt": "2026-12-09T15:09:16.845Z",
+   "payload": {
+     "actions": [
+       {
+         "name": "tap",
+-        "summary": "tap button \"Tools\" in \"Model\"",
++        "summary": "tap button \"Tools\" in \"Page\"",
+         "target": {
+           "role": "button",
+           "name": "Tools",
+-          "within": "Model"
++          "within": "Page"
+         }
+       }
+     ],
+@@ -25,13 +25,13 @@
+       "callIndex": 0,
+       "agent": "default"
+     },
+-    "summary": "The Tools lens is shown in the ayme panel: the \"Tools\" button is pressed and the navigator lists Page Object Tools (4), Custom Tools (1) and Browser Tools (16). The earlier replayed tap did this; I took no further action.",
++    "summary": "Tapped the Tools lens button in the Inspector. It is now pressed, and the navigator lists Page Object Tools (4), Custom Tools (1) and Browser Tools (16).",
+     "startPath": "/",
+     "endPath": "/",
+     "endAnchors": [
+       {
+         "role": "button",
+-        "name": "Model"
++        "name": "Page"
+       },
+       {
+         "role": "button",
+@@ -64,7 +64,11 @@
+     "goneAnchors": [
+       {
+         "role": "button",
+-        "name": "Model",
++        "name": "View: Page Objects. Switch to Page Structure."
++      },
++      {
++        "role": "button",
++        "name": "Page",
+         "states": [
+           "pressed"
+         ]
+@@ -73,18 +77,11 @@
+         "role": "button",
+         "name": "Tools"
+       },
+-      {
+-        "role": "button",
+-        "name": "On this page · 1",
+-        "states": [
+-          "expanded"
+-        ]
+-      },
+       {
+         "name": "/"
+       },
+       {
+-        "text": "127.0.0.1:54455"
++        "text": "127.0.0.1:63459"
+       },
+       {
+         "text": "page"
+@@ -96,7 +93,7 @@
+         "text": "ListItem[0]"
+       }
+     ],
+-    "endWaitMs": 10111,
++    "endWaitMs": 12439,
+     "keyedBy": {
+       "cacheSchema": "trace-1",
+       "policyVersion": "conservative/6",
+diff --git a/apps/inspector-fixture/.e2e/goals-cache/5f775282f4e38794796a53169910e901295c43973ed846d5612c0614387ba28b.json b/apps/inspector-fixture/.e2e/goals-cache/5f775282f4e38794796a53169910e901295c43973ed846d5612c0614387ba28b.json
+index c5b6e41..481425a 100644
+--- a/apps/inspector-fixture/.e2e/goals-cache/5f775282f4e38794796a53169910e901295c43973ed846d5612c0614387ba28b.json
++++ b/apps/inspector-fixture/.e2e/goals-cache/5f775282f4e38794796a53169910e901295c43973ed846d5612c0614387ba28b.json
+@@ -1,15 +1,15 @@
+ {
+   "schemaVersion": "trace-1",
+-  "createdAt": "2026-12-03T19:48:40.055Z",
++  "createdAt": "2026-12-09T15:02:37.704Z",
+   "payload": {
+     "actions": [
+       {
+         "name": "tap",
+-        "summary": "tap button \"Tools\" in \"Model\"",
++        "summary": "tap button \"Tools\" in \"Page\"",
+         "target": {
+           "role": "button",
+           "name": "Tools",
+-          "within": "Model"
++          "within": "Page"
+         }
+       },
+       {
+@@ -34,13 +34,13 @@
+       "callIndex": 0,
+       "agent": "default"
+     },
+-    "summary": "The Tools lens is active and ListPage.addItem is open in the Selected pane: a \"Page Object Tool\" with a form holding a \"text\" string field and a Run button. Runs shows 0.",
++    "summary": "In the Tools lens I tapped ListPage.addItem. Its detail panel is now open, showing the \"ListPage.addItem\" heading, a \"Page Object Tool\" label, and an addItem form with a text argument and a Run button. I did not press Run.",
+     "startPath": "/",
+     "endPath": "/",
+     "endAnchors": [
+       {
+         "role": "button",
+-        "name": "Model"
++        "name": "Page"
+       },
+       {
+         "role": "button",
+@@ -73,7 +73,11 @@
+     "goneAnchors": [
+       {
+         "role": "button",
+-        "name": "Model",
++        "name": "View: Page Objects. Switch to Page Structure."
++      },
++      {
++        "role": "button",
++        "name": "Page",
+         "states": [
+           "pressed"
+         ]
+@@ -82,18 +86,11 @@
+         "role": "button",
+         "name": "Tools"
+       },
+-      {
+-        "role": "button",
+-        "name": "On this page · 1",
+-        "states": [
+-          "expanded"
+-        ]
+-      },
+       {
+         "name": "/"
+       },
+       {
+-        "text": "127.0.0.1:54455"
++        "text": "127.0.0.1:63459"
+       },
+       {
+         "text": "page"
+@@ -105,7 +102,7 @@
+         "text": "ListItem[0]"
+       }
+     ],
+-    "endWaitMs": 10111,
++    "endWaitMs": 12408,
+     "keyedBy": {
+       "cacheSchema": "trace-1",
+       "policyVersion": "conservative/6",
+diff --git a/apps/inspector-fixture/.e2e/goals-cache/69dea7e222d47b982d00c9f2de6c4b8400d1b20ab8213f6bb1231b1e8b4d1deb.json b/apps/inspector-fixture/.e2e/goals-cache/69dea7e222d47b982d00c9f2de6c4b8400d1b20ab8213f6bb1231b1e8b4d1deb.json
+index c5ed70c..185a3b7 100644
+--- a/apps/inspector-fixture/.e2e/goals-cache/69dea7e222d47b982d00c9f2de6c4b8400d1b20ab8213f6bb1231b1e8b4d1deb.json
++++ b/apps/inspector-fixture/.e2e/goals-cache/69dea7e222d47b982d00c9f2de6c4b8400d1b20ab8213f6bb1231b1e8b4d1deb.json
+@@ -1,6 +1,6 @@
+ {
+   "schemaVersion": "trace-1",
+-  "createdAt": "2026-12-03T19:44:15.294Z",
++  "createdAt": "2026-12-09T14:56:12.326Z",
+   "payload": {
+     "actions": [
+       {
+@@ -35,7 +35,7 @@
+       "callIndex": 0,
+       "agent": "default"
+     },
+-    "summary": "Ran ListPage.addItem with text \"Milk\" from the Inspector. Last result: \"Succeeded · 322 ms · 2 interactions\" (fill newItemInput, click addItemButton). The page now lists \"Milk\" under Items, and Runs shows 1.",
++    "summary": "ListPage.addItem ran with text \"Milk\". The panel shows \"Succeeded · 327 ms · 2 interactions\", and the Runs timeline has one entry with arguments {\"text\":\"Milk\"}. The page's Items list now contains \"Milk\".",
+     "startPath": "/",
+     "endPath": "/",
+     "endAnchors": [
+@@ -47,9 +47,6 @@
+         "role": "listitem",
+         "name": "Milk"
+       },
+-      {
+-        "text": "10 refs"
+-      },
+       {
+         "role": "heading",
+         "name": "Page Object Tools · 5"
+@@ -68,12 +65,16 @@
+       {
+         "role": "button",
+         "name": "Show in runs"
++      },
++      {
++        "role": "button",
++        "name": "Runs · 1",
++        "states": [
++          "expanded"
++        ]
+       }
+     ],
+     "goneAnchors": [
+-      {
+-        "text": "9 refs"
+-      },
+       {
+         "role": "heading",
+         "name": "Page Object Tools · 4"
+@@ -97,7 +98,7 @@
+         "name": "Page Object Tools · 4"
+       }
+     ],
+-    "endWaitMs": 14217,
++    "endWaitMs": 10109,
+     "keyedBy": {
+       "cacheSchema": "trace-1",
+       "policyVersion": "conservative/6",
+diff --git a/apps/inspector-fixture/.e2e/goals-cache/6fca415c98b5f0a7bd8ce65076c3a283e83dc495b21e3a42a02e9a0a91ae7956.json b/apps/inspector-fixture/.e2e/goals-cache/6fca415c98b5f0a7bd8ce65076c3a283e83dc495b21e3a42a02e9a0a91ae7956.json
+index c2a9ab2..c88441a 100644
+--- a/apps/inspector-fixture/.e2e/goals-cache/6fca415c98b5f0a7bd8ce65076c3a283e83dc495b21e3a42a02e9a0a91ae7956.json
++++ b/apps/inspector-fixture/.e2e/goals-cache/6fca415c98b5f0a7bd8ce65076c3a283e83dc495b21e3a42a02e9a0a91ae7956.json
+@@ -1,15 +1,14 @@
+ {
+   "schemaVersion": "trace-1",
+-  "createdAt": "2026-12-03T16:58:04.488Z",
++  "createdAt": "2026-12-09T14:56:38.161Z",
+   "payload": {
+     "actions": [
+       {
+         "name": "tap",
+-        "summary": "tap button \"Structure\" in \"Model\"",
++        "summary": "tap button \"View: Page Objects. Switch to Page Stru…\"",
+         "target": {
+           "role": "button",
+-          "name": "Structure",
+-          "within": "Model"
++          "name": "View: Page Objects. Switch to Page Structure."
+         }
+       }
+     ],
+@@ -25,20 +24,18 @@
+       "callIndex": 0,
+       "agent": "default"
+     },
+-    "summary": "Tapped the Structure lens button in the ayme Navigator. It is now pressed, and the \"Page structure\" tree is shown (main, heading \"Groceries\", textbox \"New item\", checkbox, buttons, list \"Items\").",
++    "summary": "The panel has no \"Structure\" button in the Lens group, which holds only Page, Model and Tools. I tapped the view toggle instead, and the navigator now shows the \"Page structure\" tree. The toggle reads \"View: Page Structure\". The Page lens is still pressed.",
+     "startPath": "/",
+     "endPath": "/",
+     "endAnchors": [
+       {
+-        "role": "button",
+-        "name": "Model"
++        "role": "searchbox",
++        "name": "Search objects, actions, refs",
++        "placeholder": "Search objects, actions, refs"
+       },
+       {
+         "role": "button",
+-        "name": "Structure",
+-        "states": [
+-          "pressed"
+-        ]
++        "name": "View: Page Structure. Switch to Page Objects."
+       },
+       {
+         "text": "e2"
+@@ -62,28 +59,19 @@
+     ],
+     "goneAnchors": [
+       {
+-        "role": "button",
+-        "name": "Model",
+-        "states": [
+-          "pressed"
+-        ]
++        "role": "searchbox",
++        "name": "Search objects, actions",
++        "placeholder": "Search objects, actions"
+       },
+       {
+         "role": "button",
+-        "name": "Structure"
+-      },
+-      {
+-        "role": "button",
+-        "name": "On this page · 1",
+-        "states": [
+-          "expanded"
+-        ]
++        "name": "View: Page Objects. Switch to Page Structure."
+       },
+       {
+         "name": "/"
+       },
+       {
+-        "text": "127.0.0.1:52921"
++        "text": "127.0.0.1:63459"
+       },
+       {
+         "text": "page"
+@@ -93,9 +81,13 @@
+       },
+       {
+         "text": "ListItem[0]"
++      },
++      {
++        "role": "tree",
++        "name": "Page objects"
+       }
+     ],
+-    "endWaitMs": 13040,
++    "endWaitMs": 13717,
+     "keyedBy": {
+       "cacheSchema": "trace-1",
+       "policyVersion": "conservative/6",
+diff --git a/apps/inspector-fixture/.e2e/goals-cache/765fb715af7c83cfa660bec63eadd918afc653b934809ce2cedfcee367c3116e.json b/apps/inspector-fixture/.e2e/goals-cache/765fb715af7c83cfa660bec63eadd918afc653b934809ce2cedfcee367c3116e.json
+index 70ee066..415696f 100644
+--- a/apps/inspector-fixture/.e2e/goals-cache/765fb715af7c83cfa660bec63eadd918afc653b934809ce2cedfcee367c3116e.json
++++ b/apps/inspector-fixture/.e2e/goals-cache/765fb715af7c83cfa660bec63eadd918afc653b934809ce2cedfcee367c3116e.json
+@@ -1,15 +1,15 @@
+ {
+   "schemaVersion": "trace-1",
+-  "createdAt": "2026-12-03T19:58:50.222Z",
++  "createdAt": "2026-12-09T15:09:39.302Z",
+   "payload": {
+     "actions": [
+       {
+         "name": "tap",
+-        "summary": "tap button \"Tools\" in \"Model\"",
++        "summary": "tap button \"Tools\" in \"Page\"",
+         "target": {
+           "role": "button",
+           "name": "Tools",
+-          "within": "Model"
++          "within": "Page"
+         }
+       },
+       {
+@@ -34,13 +34,13 @@
+       "callIndex": 0,
+       "agent": "default"
+     },
+-    "summary": "The Tools lens is pressed and ListPage.addItem is open in the Selected region, showing its \"addItem\" form with a \"text\" string field and a Run button. Runs shows 0.",
++    "summary": "Opened the Tools lens and selected ListPage.addItem. The detail pane now shows the \"ListPage.addItem\" Page Object Tool with its form (text argument) and Run button.",
+     "startPath": "/",
+     "endPath": "/",
+     "endAnchors": [
+       {
+         "role": "button",
+-        "name": "Model"
++        "name": "Page"
+       },
+       {
+         "role": "button",
+@@ -49,9 +49,6 @@
+           "pressed"
+         ]
+       },
+-      {
+-        "text": "11 refs"
+-      },
+       {
+         "role": "heading",
+         "name": "Page Object Tools · 4"
+@@ -67,12 +64,20 @@
+       },
+       {
+         "text": ".clear"
++      },
++      {
++        "role": "heading",
++        "name": "Custom Tools · 1"
+       }
+     ],
+     "goneAnchors": [
+       {
+         "role": "button",
+-        "name": "Model",
++        "name": "View: Page Objects. Switch to Page Structure."
++      },
++      {
++        "role": "button",
++        "name": "Page",
+         "states": [
+           "pressed"
+         ]
+@@ -81,30 +86,23 @@
+         "role": "button",
+         "name": "Tools"
+       },
+-      {
+-        "text": "9 refs"
+-      },
+-      {
+-        "role": "button",
+-        "name": "On this page · 1",
+-        "states": [
+-          "expanded"
+-        ]
+-      },
+       {
+         "name": "/"
+       },
+       {
+-        "text": "127.0.0.1:54455"
++        "text": "127.0.0.1:63459"
+       },
+       {
+         "text": "page"
+       },
+       {
+         "name": "entries"
++      },
++      {
++        "text": "ListItem[0]"
+       }
+     ],
+-    "endWaitMs": 10111,
++    "endWaitMs": 12873,
+     "keyedBy": {
+       "cacheSchema": "trace-1",
+       "policyVersion": "conservative/6",
+diff --git a/apps/inspector-fixture/.e2e/goals-cache/7d1b6955dd401c5f3c403134bd258622c0569d83d0e743d93a256c6ecbc803d4.json b/apps/inspector-fixture/.e2e/goals-cache/7d1b6955dd401c5f3c403134bd258622c0569d83d0e743d93a256c6ecbc803d4.json
+index ca913ba..03dc1ab 100644
+--- a/apps/inspector-fixture/.e2e/goals-cache/7d1b6955dd401c5f3c403134bd258622c0569d83d0e743d93a256c6ecbc803d4.json
++++ b/apps/inspector-fixture/.e2e/goals-cache/7d1b6955dd401c5f3c403134bd258622c0569d83d0e743d93a256c6ecbc803d4.json
+@@ -1,6 +1,6 @@
+ {
+   "schemaVersion": "trace-1",
+-  "createdAt": "2026-12-03T19:46:51.356Z",
++  "createdAt": "2026-12-09T15:00:39.314Z",
+   "payload": {
+     "actions": [
+       {
+@@ -35,7 +35,7 @@
+       "callIndex": 0,
+       "agent": "default"
+     },
+-    "summary": "Ran ListPage.addItem with text \"Milk\" from the Inspector. Last result: \"Succeeded · 1.5 s · 2 interactions\" (fill newItemInput, click addItemButton). The page now lists \"Milk\" under Items, Runs shows 1, and a ListItem.mark tool appeared (Page Object Tools · 5).",
++    "summary": "ListPage.addItem ran with text \"Milk\". The panel shows \"Succeeded · 1.5 s · 2 interactions\", Runs shows 1 entry, and the page list now contains \"Milk\".",
+     "startPath": "/late.html",
+     "endPath": "/late.html",
+     "endAnchors": [
+@@ -47,9 +47,6 @@
+         "role": "listitem",
+         "name": "Milk"
+       },
+-      {
+-        "text": "10 refs"
+-      },
+       {
+         "role": "heading",
+         "name": "Page Object Tools · 5"
+@@ -68,12 +65,16 @@
+       {
+         "role": "button",
+         "name": "Show in runs"
++      },
++      {
++        "role": "button",
++        "name": "Runs · 1",
++        "states": [
++          "expanded"
++        ]
+       }
+     ],
+     "goneAnchors": [
+-      {
+-        "text": "9 refs"
+-      },
+       {
+         "role": "heading",
+         "name": "Page Object Tools · 4"
+@@ -97,7 +98,7 @@
+         "name": "Page Object Tools · 4"
+       }
+     ],
+-    "endWaitMs": 15416,
++    "endWaitMs": 10160,
+     "keyedBy": {
+       "cacheSchema": "trace-1",
+       "policyVersion": "conservative/6",
+diff --git a/apps/inspector-fixture/.e2e/goals-cache/7e2b29c1a4ee6faa18c20ae28c230a29acd12918d24442161410132311b90c82.json b/apps/inspector-fixture/.e2e/goals-cache/7e2b29c1a4ee6faa18c20ae28c230a29acd12918d24442161410132311b90c82.json
+index 3a96fe9..b70060b 100644
+--- a/apps/inspector-fixture/.e2e/goals-cache/7e2b29c1a4ee6faa18c20ae28c230a29acd12918d24442161410132311b90c82.json
++++ b/apps/inspector-fixture/.e2e/goals-cache/7e2b29c1a4ee6faa18c20ae28c230a29acd12918d24442161410132311b90c82.json
+@@ -1,15 +1,15 @@
+ {
+   "schemaVersion": "trace-1",
+-  "createdAt": "2026-12-03T19:49:02.398Z",
++  "createdAt": "2026-12-09T15:03:01.703Z",
+   "payload": {
+     "actions": [
+       {
+         "name": "tap",
+-        "summary": "tap button \"Tools\" in \"Model\"",
++        "summary": "tap button \"Tools\" in \"Page\"",
+         "target": {
+           "role": "button",
+           "name": "Tools",
+-          "within": "Model"
++          "within": "Page"
+         }
+       },
+       {
+@@ -33,13 +33,13 @@
+       "callIndex": 0,
+       "agent": "default"
+     },
+-    "summary": "The Tools lens is active and mark_element is open in the Selected region: Custom Tool, \"Mark one element on the page.\", with an Arguments form (ref: \"Choose an element\", Pick button, Run). Runs shows 0.",
++    "summary": "In the Tools lens, I tapped the mark_element tool. Its detail panel is now open: a \"Custom Tool\" article titled mark_element with a ref picker and a Run button.",
+     "startPath": "/",
+     "endPath": "/",
+     "endAnchors": [
+       {
+         "role": "button",
+-        "name": "Model"
++        "name": "Page"
+       },
+       {
+         "role": "button",
+@@ -72,7 +72,11 @@
+     "goneAnchors": [
+       {
+         "role": "button",
+-        "name": "Model",
++        "name": "View: Page Objects. Switch to Page Structure."
++      },
++      {
++        "role": "button",
++        "name": "Page",
+         "states": [
+           "pressed"
+         ]
+@@ -81,18 +85,11 @@
+         "role": "button",
+         "name": "Tools"
+       },
+-      {
+-        "role": "button",
+-        "name": "On this page · 1",
+-        "states": [
+-          "expanded"
+-        ]
+-      },
+       {
+         "name": "/"
+       },
+       {
+-        "text": "127.0.0.1:54455"
++        "text": "127.0.0.1:63459"
+       },
+       {
+         "name": "ListPage"
+@@ -104,7 +101,7 @@
+         "name": "entries"
+       }
+     ],
+-    "endWaitMs": 10119,
++    "endWaitMs": 12230,
+     "keyedBy": {
+       "cacheSchema": "trace-1",
+       "policyVersion": "conservative/6",
+diff --git a/b/apps/inspector-fixture/.e2e/goals-cache/8978b24e6f9f34054be2ec95f067f2c5ec5e301d38b591b0fbb962eb637223bd.json b/apps/inspector-fixture/.e2e/goals-cache/8978b24e6f9f34054be2ec95f067f2c5ec5e301d38b591b0fbb962eb637223bd.json
+new file mode 100644
+index 0000000..39fe5e0
+--- /dev/null
++++ b/apps/inspector-fixture/.e2e/goals-cache/8978b24e6f9f34054be2ec95f067f2c5ec5e301d38b591b0fbb962eb637223bd.json
+@@ -0,0 +1,116 @@
++{
++  "schemaVersion": "trace-1",
++  "createdAt": "2026-12-09T15:07:18.270Z",
++  "payload": {
++    "actions": [
++      {
++        "name": "tap",
++        "summary": "tap button \"Tools\" in \"Page\"",
++        "target": {
++          "role": "button",
++          "name": "Tools",
++          "within": "Page"
++        }
++      },
++      {
++        "name": "tap",
++        "summary": "tap button \"snapshot\"",
++        "target": {
++          "role": "button",
++          "name": "snapshot"
++        }
++      }
++    ],
++    "executor": {
++      "name": "claude-code",
++      "version": "1"
++    },
++    "recordedFor": {
++      "testId": "tests/goals/runs.goal.ts::snapshot%20runs%20from%20the%20panel%20and%20shows%20its%20result",
++      "targetId": "chromium",
++      "instructionDigest": "6d62ed3de9467190cc7f358fe2d0041a17119d640f55752ab0560d90d95d4d4e",
++      "paramsDigest": "b851673cfcbd9c8ef0f10cd28dcf372435c83ef01b22f16200091887ec0905d4",
++      "callIndex": 0,
++      "agent": "default"
++    },
++    "summary": "Switched to the Tools lens and opened the snapshot tool. The detail pane now shows a \"snapshot\" article labelled Browser Tool, with its arguments form and a Run button.",
++    "startPath": "/",
++    "endPath": "/",
++    "endAnchors": [
++      {
++        "role": "button",
++        "name": "Page"
++      },
++      {
++        "role": "button",
++        "name": "Tools",
++        "states": [
++          "pressed"
++        ]
++      },
++      {
++        "role": "heading",
++        "name": "Page Object Tools · 4"
++      },
++      {
++        "text": "ListPage"
++      },
++      {
++        "text": ".addItem"
++      },
++      {
++        "text": ".countItems"
++      },
++      {
++        "text": ".clear"
++      },
++      {
++        "role": "heading",
++        "name": "Custom Tools · 1"
++      }
++    ],
++    "goneAnchors": [
++      {
++        "role": "button",
++        "name": "View: Page Objects. Switch to Page Structure."
++      },
++      {
++        "role": "button",
++        "name": "Page",
++        "states": [
++          "pressed"
++        ]
++      },
++      {
++        "role": "button",
++        "name": "Tools"
++      },
++      {
++        "name": "/"
++      },
++      {
++        "text": "127.0.0.1:63459"
++      },
++      {
++        "name": "ListPage"
++      },
++      {
++        "text": "page"
++      },
++      {
++        "name": "entries"
++      }
++    ],
++    "endWaitMs": 12222,
++    "keyedBy": {
++      "cacheSchema": "trace-1",
++      "policyVersion": "conservative/6",
++      "project": "4c2e8554f14286b9c2ab01127de1621e8acb3379fd8edc98c12634eefe359a90",
++      "platform": "web",
++      "engineName": "web",
++      "engineSpiVersion": 1,
++      "appIdentity": "435bad2af97595ae68915ffbe9b6349ee5f250bdbb3d4af6b2e40418e2433956",
++      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    }
++  }
++}
+diff --git a/b/apps/inspector-fixture/.e2e/goals-cache/8dc944edabdc2142e925e8cbe71b051afec01c04e0e0c2bed17bd32a49f52b05.json b/apps/inspector-fixture/.e2e/goals-cache/8dc944edabdc2142e925e8cbe71b051afec01c04e0e0c2bed17bd32a49f52b05.json
+new file mode 100644
+index 0000000..ad392b1
+--- /dev/null
++++ b/apps/inspector-fixture/.e2e/goals-cache/8dc944edabdc2142e925e8cbe71b051afec01c04e0e0c2bed17bd32a49f52b05.json
+@@ -0,0 +1,65 @@
++{
++  "schemaVersion": "trace-1",
++  "createdAt": "2026-12-09T15:07:18.271Z",
++  "payload": {
++    "actions": [
++      {
++        "name": "tap",
++        "summary": "tap button \"Result\" in \"snapshot\"",
++        "target": {
++          "role": "button",
++          "name": "Result",
++          "within": "snapshot"
++        }
++      }
++    ],
++    "executor": {
++      "name": "claude-code",
++      "version": "1"
++    },
++    "recordedFor": {
++      "testId": "tests/goals/runs.goal.ts::snapshot%20runs%20from%20the%20panel%20and%20shows%20its%20result",
++      "targetId": "chromium",
++      "instructionDigest": "7e9426a6d7b3ef2738954a964b091dd82a9f81a0c735cb2ae6083c9a49c399d3",
++      "paramsDigest": "b851673cfcbd9c8ef0f10cd28dcf372435c83ef01b22f16200091887ec0905d4",
++      "callIndex": 0,
++      "agent": "default"
++    },
++    "summary": "Tapped Result on the snapshot run in Runs. It expanded and shows a Result figure with the snapshot output: the page structure and the ListPage and ListItem definitions.",
++    "startPath": "/",
++    "endPath": "/",
++    "endAnchors": [
++      {
++        "role": "button",
++        "name": "Result",
++        "states": [
++          "expanded"
++        ]
++      },
++      {
++        "text": "{ \"structure\": - e2 main: - e3 heading \"Groceries\" [level=1] - e4: - text: New item - e5 textbox \"New item\" - e6: - e7 checkbox \"Urgent\" - text: Urgent - e8 button \"Add item\" - e9 button \"Clear\" - e10 list \"Items\" \"pomDefinitions\": ListPage newItemInput addItemButton clearButton items[] newItemFiel…"
++      },
++      {
++        "role": "figure",
++        "name": "Result"
++      }
++    ],
++    "goneAnchors": [
++      {
++        "role": "button",
++        "name": "Result"
++      }
++    ],
++    "endWaitMs": 12363,
++    "keyedBy": {
++      "cacheSchema": "trace-1",
++      "policyVersion": "conservative/6",
++      "project": "4c2e8554f14286b9c2ab01127de1621e8acb3379fd8edc98c12634eefe359a90",
++      "platform": "web",
++      "engineName": "web",
++      "engineSpiVersion": 1,
++      "appIdentity": "435bad2af97595ae68915ffbe9b6349ee5f250bdbb3d4af6b2e40418e2433956",
++      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    }
++  }
++}
+diff --git a/apps/inspector-fixture/.e2e/goals-cache/902430d4f6b9070e9888b8c4b99556b4d06f724adc36d7cfc9367e22f43a06c5.json b/a/apps/inspector-fixture/.e2e/goals-cache/902430d4f6b9070e9888b8c4b99556b4d06f724adc36d7cfc9367e22f43a06c5.json
+deleted file mode 100644
+index 396f5e1..0000000
+--- a/apps/inspector-fixture/.e2e/goals-cache/902430d4f6b9070e9888b8c4b99556b4d06f724adc36d7cfc9367e22f43a06c5.json
++++ /dev/null
+@@ -1,48 +0,0 @@
+-{
+-  "schemaVersion": "trace-1",
+-  "createdAt": "2026-12-03T16:59:15.779Z",
+-  "payload": {
+-    "actions": [
+-      {
+-        "name": "hover",
+-        "summary": "hover over treeitem \"TodoPage.items[1]\" in \"On this page · 3\"",
+-        "target": {
+-          "role": "treeitem",
+-          "name": "TodoPage.items[1]",
+-          "within": "On this page · 3"
+-        }
+-      }
+-    ],
+-    "executor": {
+-      "name": "claude-code",
+-      "version": "1"
+-    },
+-    "recordedFor": {
+-      "testId": "tests/goals/modelLens.goal.ts::hovering%20a%20Page%20Object%20highlights%20it%20dashed%20on%20the%20page%2C%20and%20selecting%20it%20highlights%20it%20solid",
+-      "targetId": "chromium",
+-      "instructionDigest": "edbfcda32ac00263822bb158bc31c018844832cc746664a1e9eb967ffa084094",
+-      "paramsDigest": "9bc7e674ad7ccf93968f180dc991c2ff5057c91724231eaade13524ed0e103cb",
+-      "callIndex": 0,
+-      "agent": "default"
+-    },
+-    "summary": "Hovered the \"[1]\" row (TodoPage.items[1], #n57) under On this page in the Model lens. A highlight box and the label \"locator('ayme-ref=e10')\" appeared.",
+-    "startPath": "/models.html",
+-    "endPath": "/models.html",
+-    "endAnchors": [
+-      {
+-        "text": "locator('ayme-ref=e10')"
+-      }
+-    ],
+-    "endWaitMs": 12817,
+-    "keyedBy": {
+-      "cacheSchema": "trace-1",
+-      "policyVersion": "conservative/6",
+-      "project": "4c2e8554f14286b9c2ab01127de1621e8acb3379fd8edc98c12634eefe359a90",
+-      "platform": "web",
+-      "engineName": "web",
+-      "engineSpiVersion": 1,
+-      "appIdentity": "435bad2af97595ae68915ffbe9b6349ee5f250bdbb3d4af6b2e40418e2433956",
+-      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+-    }
+-  }
+-}
+diff --git a/apps/inspector-fixture/.e2e/goals-cache/90716cb208ac4ecdfc89e6ce83a9790f1918fc33871189ecac86d3113ff027fc.json b/apps/inspector-fixture/.e2e/goals-cache/90716cb208ac4ecdfc89e6ce83a9790f1918fc33871189ecac86d3113ff027fc.json
+index a96c823..8d92ae0 100644
+--- a/apps/inspector-fixture/.e2e/goals-cache/90716cb208ac4ecdfc89e6ce83a9790f1918fc33871189ecac86d3113ff027fc.json
++++ b/apps/inspector-fixture/.e2e/goals-cache/90716cb208ac4ecdfc89e6ce83a9790f1918fc33871189ecac86d3113ff027fc.json
+@@ -1,15 +1,15 @@
+ {
+   "schemaVersion": "trace-1",
+-  "createdAt": "2026-12-03T19:59:52.951Z",
++  "createdAt": "2026-12-09T15:10:28.673Z",
+   "payload": {
+     "actions": [
+       {
+         "name": "tap",
+-        "summary": "tap button \"Tools\" in \"Model\"",
++        "summary": "tap button \"Tools\" in \"Page\"",
+         "target": {
+           "role": "button",
+           "name": "Tools",
+-          "within": "Model"
++          "within": "Page"
+         }
+       },
+       {
+@@ -34,13 +34,13 @@
+       "callIndex": 0,
+       "agent": "default"
+     },
+-    "summary": "The ListPage.clear tool is open in the Tools lens: the Selected pane shows \"ListPage.clear\" (Destructive, Page Object Tool), with Run unavailable because \"Nothing to clear\". Runs lists one earlier failed app run of it.",
++    "summary": "Opened the Tools lens and selected ListPage.clear. Its detail panel is showing with the Destructive tag, the description, a Run button, and the note \"Nothing to clear\" as the reason it is unavailable.",
+     "startPath": "/",
+     "endPath": "/",
+     "endAnchors": [
+       {
+         "role": "button",
+-        "name": "Model"
++        "name": "Page"
+       },
+       {
+         "role": "button",
+@@ -74,7 +74,11 @@
+     "goneAnchors": [
+       {
+         "role": "button",
+-        "name": "Model",
++        "name": "View: Page Objects. Switch to Page Structure."
++      },
++      {
++        "role": "button",
++        "name": "Page",
+         "states": [
+           "pressed"
+         ]
+@@ -83,18 +87,11 @@
+         "role": "button",
+         "name": "Tools"
+       },
+-      {
+-        "role": "button",
+-        "name": "On this page · 1",
+-        "states": [
+-          "expanded"
+-        ]
+-      },
+       {
+         "name": "/"
+       },
+       {
+-        "text": "127.0.0.1:54455"
++        "text": "127.0.0.1:63459"
+       },
+       {
+         "text": "page"
+@@ -106,7 +103,7 @@
+         "text": "ListItem[0]"
+       }
+     ],
+-    "endWaitMs": 10118,
++    "endWaitMs": 12156,
+     "keyedBy": {
+       "cacheSchema": "trace-1",
+       "policyVersion": "conservative/6",
+diff --git a/apps/inspector-fixture/.e2e/goals-cache/91197f625bb67a15fad108843231c73264bc1677653065c66b03324002a77eb3.json b/apps/inspector-fixture/.e2e/goals-cache/91197f625bb67a15fad108843231c73264bc1677653065c66b03324002a77eb3.json
+index aead382..80d75fa 100644
+--- a/apps/inspector-fixture/.e2e/goals-cache/91197f625bb67a15fad108843231c73264bc1677653065c66b03324002a77eb3.json
++++ b/apps/inspector-fixture/.e2e/goals-cache/91197f625bb67a15fad108843231c73264bc1677653065c66b03324002a77eb3.json
+@@ -1,15 +1,15 @@
+ {
+   "schemaVersion": "trace-1",
+-  "createdAt": "2026-12-03T19:44:15.291Z",
++  "createdAt": "2026-12-09T14:56:12.325Z",
+   "payload": {
+     "actions": [
+       {
+         "name": "tap",
+-        "summary": "tap button \"Tools\" in \"Model\"",
++        "summary": "tap button \"Tools\" in \"Page\"",
+         "target": {
+           "role": "button",
+           "name": "Tools",
+-          "within": "Model"
++          "within": "Page"
+         }
+       },
+       {
+@@ -34,13 +34,13 @@
+       "callIndex": 0,
+       "agent": "default"
+     },
+-    "summary": "In the Tools lens (pressed), ListPage.addItem is open in the Selected panel as a Page Object Tool, with a form containing a \"text\" string field (empty) and a Run button. Runs shows 0.",
++    "summary": "Opened the Tools lens and selected ListPage.addItem. The detail pane now shows the \"ListPage.addItem\" Page Object Tool with a Form/JSON arguments editor (text field) and a Run button. I did not run it.",
+     "startPath": "/",
+     "endPath": "/",
+     "endAnchors": [
+       {
+         "role": "button",
+-        "name": "Model"
++        "name": "Page"
+       },
+       {
+         "role": "button",
+@@ -73,7 +73,11 @@
+     "goneAnchors": [
+       {
+         "role": "button",
+-        "name": "Model",
++        "name": "View: Page Objects. Switch to Page Structure."
++      },
++      {
++        "role": "button",
++        "name": "Page",
+         "states": [
+           "pressed"
+         ]
+@@ -82,18 +86,11 @@
+         "role": "button",
+         "name": "Tools"
+       },
+-      {
+-        "role": "button",
+-        "name": "On this page · 1",
+-        "states": [
+-          "expanded"
+-        ]
+-      },
+       {
+         "name": "/"
+       },
+       {
+-        "text": "127.0.0.1:54455"
++        "text": "127.0.0.1:63459"
+       },
+       {
+         "text": "page"
+@@ -105,7 +102,7 @@
+         "text": "ListItem[0]"
+       }
+     ],
+-    "endWaitMs": 10116,
++    "endWaitMs": 12829,
+     "keyedBy": {
+       "cacheSchema": "trace-1",
+       "policyVersion": "conservative/6",
+diff --git a/apps/inspector-fixture/.e2e/goals-cache/9a0b450adc3378c67f9481927d9d0a5ca75d8369f79b00836f00a2f073f38140.json b/apps/inspector-fixture/.e2e/goals-cache/9a0b450adc3378c67f9481927d9d0a5ca75d8369f79b00836f00a2f073f38140.json
+index 9258ed2..539286c 100644
+--- a/apps/inspector-fixture/.e2e/goals-cache/9a0b450adc3378c67f9481927d9d0a5ca75d8369f79b00836f00a2f073f38140.json
++++ b/apps/inspector-fixture/.e2e/goals-cache/9a0b450adc3378c67f9481927d9d0a5ca75d8369f79b00836f00a2f073f38140.json
+@@ -1,15 +1,15 @@
+ {
+   "schemaVersion": "trace-1",
+-  "createdAt": "2026-12-03T19:47:52.542Z",
++  "createdAt": "2026-12-09T15:01:31.419Z",
+   "payload": {
+     "actions": [
+       {
+         "name": "tap",
+-        "summary": "tap button \"Tools\" in \"Model\"",
++        "summary": "tap button \"Tools\" in \"Page\"",
+         "target": {
+           "role": "button",
+           "name": "Tools",
+-          "within": "Model"
++          "within": "Page"
+         }
+       },
+       {
+@@ -33,13 +33,13 @@
+       "callIndex": 0,
+       "agent": "default"
+     },
+-    "summary": "The Tools lens is pressed and the \"fill\" Browser Tool is open in the Selected region, showing its arguments form (target, text, Run).",
++    "summary": "Opened the Tools lens and selected the \"fill\" browser tool. Its detail panel is now showing, with the Arguments form (target, text) and a Run button.",
+     "startPath": "/",
+     "endPath": "/",
+     "endAnchors": [
+       {
+         "role": "button",
+-        "name": "Model"
++        "name": "Page"
+       },
+       {
+         "role": "button",
+@@ -72,7 +72,11 @@
+     "goneAnchors": [
+       {
+         "role": "button",
+-        "name": "Model",
++        "name": "View: Page Objects. Switch to Page Structure."
++      },
++      {
++        "role": "button",
++        "name": "Page",
+         "states": [
+           "pressed"
+         ]
+@@ -81,18 +85,11 @@
+         "role": "button",
+         "name": "Tools"
+       },
+-      {
+-        "role": "button",
+-        "name": "On this page · 1",
+-        "states": [
+-          "expanded"
+-        ]
+-      },
+       {
+         "name": "/"
+       },
+       {
+-        "text": "127.0.0.1:54455"
++        "text": "127.0.0.1:63459"
+       },
+       {
+         "name": "ListPage"
+@@ -104,7 +101,7 @@
+         "name": "entries"
+       }
+     ],
+-    "endWaitMs": 10120,
++    "endWaitMs": 12607,
+     "keyedBy": {
+       "cacheSchema": "trace-1",
+       "policyVersion": "conservative/6",
+diff --git a/apps/inspector-fixture/.e2e/goals-cache/9bb18ac45e6f3addbdf95bfd7d9b36705788de10c041932d731d881a70bbaf45.json b/apps/inspector-fixture/.e2e/goals-cache/9bb18ac45e6f3addbdf95bfd7d9b36705788de10c041932d731d881a70bbaf45.json
+index de46fd4..252f504 100644
+--- a/apps/inspector-fixture/.e2e/goals-cache/9bb18ac45e6f3addbdf95bfd7d9b36705788de10c041932d731d881a70bbaf45.json
++++ b/apps/inspector-fixture/.e2e/goals-cache/9bb18ac45e6f3addbdf95bfd7d9b36705788de10c041932d731d881a70bbaf45.json
+@@ -1,6 +1,6 @@
+ {
+   "schemaVersion": "trace-1",
+-  "createdAt": "2026-12-03T19:45:08.326Z",
++  "createdAt": "2026-12-09T14:58:15.493Z",
+   "payload": {
+     "actions": [
+       {
+@@ -35,7 +35,7 @@
+       "callIndex": 0,
+       "agent": "default"
+     },
+-    "summary": "Ran ListPage.addItem with text \"Eggs\" from the Inspector. It shows \"Succeeded · 324 ms · 2 interactions\", an \"Eggs\" item is now in the page's Items list, and Runs reads 1.",
++    "summary": "ListPage.addItem ran with text \"Eggs\". The panel shows \"Succeeded · 324 ms · 2 interactions\" and a run in the Runs timeline with arguments {\"text\":\"Eggs\"}. The page's Items list now contains \"Eggs\".",
+     "startPath": "/react.html",
+     "endPath": "/react.html",
+     "endAnchors": [
+@@ -47,9 +47,6 @@
+         "role": "listitem",
+         "name": "Eggs"
+       },
+-      {
+-        "text": "8 refs"
+-      },
+       {
+         "role": "heading",
+         "name": "Page Object Tools · 5"
+@@ -68,12 +65,16 @@
+       {
+         "role": "button",
+         "name": "Show in runs"
++      },
++      {
++        "role": "button",
++        "name": "Runs · 1",
++        "states": [
++          "expanded"
++        ]
+       }
+     ],
+     "goneAnchors": [
+-      {
+-        "text": "7 refs"
+-      },
+       {
+         "role": "heading",
+         "name": "Page Object Tools · 4"
+@@ -97,7 +98,7 @@
+         "name": "Page Object Tools · 4"
+       }
+     ],
+-    "endWaitMs": 13666,
++    "endWaitMs": 10114,
+     "keyedBy": {
+       "cacheSchema": "trace-1",
+       "policyVersion": "conservative/6",
+diff --git a/apps/inspector-fixture/.e2e/goals-cache/9d38604548b615929fb1f8b13e8cef4cdc6dc3cf1f182ea358295625bd721c73.json b/apps/inspector-fixture/.e2e/goals-cache/9d38604548b615929fb1f8b13e8cef4cdc6dc3cf1f182ea358295625bd721c73.json
+index fa85b07..4f12c60 100644
+--- a/apps/inspector-fixture/.e2e/goals-cache/9d38604548b615929fb1f8b13e8cef4cdc6dc3cf1f182ea358295625bd721c73.json
++++ b/apps/inspector-fixture/.e2e/goals-cache/9d38604548b615929fb1f8b13e8cef4cdc6dc3cf1f182ea358295625bd721c73.json
+@@ -1,15 +1,15 @@
+ {
+   "schemaVersion": "trace-1",
+-  "createdAt": "2026-12-03T19:51:58.913Z",
++  "createdAt": "2026-12-09T15:04:37.155Z",
+   "payload": {
+     "actions": [
+       {
+         "name": "tap",
+-        "summary": "tap button \"Tools\" in \"Model\"",
++        "summary": "tap button \"Tools\" in \"Page\"",
+         "target": {
+           "role": "button",
+           "name": "Tools",
+-          "within": "Model"
++          "within": "Page"
+         }
+       },
+       {
+@@ -34,13 +34,13 @@
+       "callIndex": 0,
+       "agent": "default"
+     },
+-    "summary": "In the Tools lens, ListPage.countItems is open: the Selected region shows the article \"ListPage.countItems\" (Page Object Tool) with a \"countItems\" form and Run button. Runs shows \"Runs · 0\" for This tool.",
++    "summary": "Opened Tools lens and selected ListPage.countItems; detail article \"ListPage.countItems\" (Page Object Tool) with Run form now shows.",
+     "startPath": "/",
+     "endPath": "/",
+     "endAnchors": [
+       {
+         "role": "button",
+-        "name": "Model"
++        "name": "Page"
+       },
+       {
+         "role": "button",
+@@ -73,7 +73,11 @@
+     "goneAnchors": [
+       {
+         "role": "button",
+-        "name": "Model",
++        "name": "View: Page Objects. Switch to Page Structure."
++      },
++      {
++        "role": "button",
++        "name": "Page",
+         "states": [
+           "pressed"
+         ]
+@@ -82,18 +86,11 @@
+         "role": "button",
+         "name": "Tools"
+       },
+-      {
+-        "role": "button",
+-        "name": "On this page · 1",
+-        "states": [
+-          "expanded"
+-        ]
+-      },
+       {
+         "name": "/"
+       },
+       {
+-        "text": "127.0.0.1:54455"
++        "text": "127.0.0.1:63459"
+       },
+       {
+         "text": "page"
+@@ -105,7 +102,7 @@
+         "text": "ListItem[0]"
+       }
+     ],
+-    "endWaitMs": 10117,
++    "endWaitMs": 12789,
+     "keyedBy": {
+       "cacheSchema": "trace-1",
+       "policyVersion": "conservative/6",
+diff --git a/apps/inspector-fixture/.e2e/goals-cache/a12c9d06f1dd53aedc3352378ce52e17d8c51e13e5b2880014eb7e6c6e9bd4ee.json b/apps/inspector-fixture/.e2e/goals-cache/a12c9d06f1dd53aedc3352378ce52e17d8c51e13e5b2880014eb7e6c6e9bd4ee.json
+index 691bac8..c6960ef 100644
+--- a/apps/inspector-fixture/.e2e/goals-cache/a12c9d06f1dd53aedc3352378ce52e17d8c51e13e5b2880014eb7e6c6e9bd4ee.json
++++ b/apps/inspector-fixture/.e2e/goals-cache/a12c9d06f1dd53aedc3352378ce52e17d8c51e13e5b2880014eb7e6c6e9bd4ee.json
+@@ -1,15 +1,15 @@
+ {
+   "schemaVersion": "trace-1",
+-  "createdAt": "2026-12-03T19:53:50.552Z",
++  "createdAt": "2026-12-09T15:06:21.840Z",
+   "payload": {
+     "actions": [
+       {
+         "name": "tap",
+-        "summary": "tap button \"Tools\" in \"Model\"",
++        "summary": "tap button \"Tools\" in \"Page\"",
+         "target": {
+           "role": "button",
+           "name": "Tools",
+-          "within": "Model"
++          "within": "Page"
+         }
+       },
+       {
+@@ -34,13 +34,13 @@
+       "callIndex": 0,
+       "agent": "default"
+     },
+-    "summary": "The Tools lens is active and ListPage.addItem is open in the Selected pane as a Page Object Tool, with an empty \"text\" argument field and a Run button. The Runs panel also shows an earlier failed ListPage.addItem run.",
++    "summary": "In the Tools lens I selected ListPage.addItem. The detail pane now shows the \"ListPage.addItem\" Page Object Tool with a form for its `text` argument and a Run button. I did not run it.",
+     "startPath": "/",
+     "endPath": "/",
+     "endAnchors": [
+       {
+         "role": "button",
+-        "name": "Model"
++        "name": "Page"
+       },
+       {
+         "role": "button",
+@@ -74,7 +74,11 @@
+     "goneAnchors": [
+       {
+         "role": "button",
+-        "name": "Model",
++        "name": "View: Page Objects. Switch to Page Structure."
++      },
++      {
++        "role": "button",
++        "name": "Page",
+         "states": [
+           "pressed"
+         ]
+@@ -83,18 +87,11 @@
+         "role": "button",
+         "name": "Tools"
+       },
+-      {
+-        "role": "button",
+-        "name": "On this page · 1",
+-        "states": [
+-          "expanded"
+-        ]
+-      },
+       {
+         "name": "/"
+       },
+       {
+-        "text": "127.0.0.1:54455"
++        "text": "127.0.0.1:63459"
+       },
+       {
+         "text": "page"
+@@ -106,7 +103,7 @@
+         "text": "ListItem[0]"
+       }
+     ],
+-    "endWaitMs": 10115,
++    "endWaitMs": 12324,
+     "keyedBy": {
+       "cacheSchema": "trace-1",
+       "policyVersion": "conservative/6",
+diff --git a/apps/inspector-fixture/.e2e/goals-cache/a13d58ff861e21744810999a240f81bb7734ea33eae90f9ff92ea9cf02dc5e7e.json b/a/apps/inspector-fixture/.e2e/goals-cache/a13d58ff861e21744810999a240f81bb7734ea33eae90f9ff92ea9cf02dc5e7e.json
+deleted file mode 100644
+index f5c8f94..0000000
+--- a/apps/inspector-fixture/.e2e/goals-cache/a13d58ff861e21744810999a240f81bb7734ea33eae90f9ff92ea9cf02dc5e7e.json
++++ /dev/null
+@@ -1,113 +0,0 @@
+-{
+-  "schemaVersion": "trace-1",
+-  "createdAt": "2026-12-03T16:57:39.569Z",
+-  "payload": {
+-    "actions": [
+-      {
+-        "name": "tap",
+-        "summary": "tap button \"Ref e8 button \\\"Add item\\\" ListPage.addIt…\" in \"Ref\"",
+-        "target": {
+-          "role": "button",
+-          "name": "Ref e8 button \"Add item\" ListPage.addItemButton",
+-          "within": "Ref"
+-        }
+-      }
+-    ],
+-    "executor": {
+-      "name": "claude-code",
+-      "version": "1"
+-    },
+-    "recordedFor": {
+-      "testId": "tests/goals/inspector.goal.ts::the%20app%27s%20DOM%20gains%20no%20attribute%20while%20an%20element%20is%20highlighted",
+-      "targetId": "chromium",
+-      "instructionDigest": "31308b4255eaac49354f1dcf4b504ee2e48dfc15aab9059cbe7a73c9658782e4",
+-      "paramsDigest": "40aa004b24037a63ae1c8d0744d8bc6f32f35ac497d824281e9eb116441f5de8",
+-      "callIndex": 0,
+-      "agent": "default"
+-    },
+-    "summary": "Tapped the search result. The Structure lens is now active with tree item e8 button \"Add item\" selected, and the detail pane shows it (ref e8, member ListPage.addItemButton, tools click, hover, mark_element).",
+-    "startPath": "/",
+-    "endPath": "/",
+-    "endAnchors": [
+-      {
+-        "role": "searchbox",
+-        "name": "Search page objects, actions, members and refs",
+-        "placeholder": "Search objects, actions, refs"
+-      },
+-      {
+-        "role": "button",
+-        "name": "Model"
+-      },
+-      {
+-        "role": "button",
+-        "name": "Structure",
+-        "states": [
+-          "pressed"
+-        ]
+-      },
+-      {
+-        "text": "e2"
+-      },
+-      {
+-        "text": "main"
+-      },
+-      {
+-        "text": "e3"
+-      },
+-      {
+-        "text": "heading"
+-      },
+-      {
+-        "name": "Groceries",
+-        "text": "\"Groceries\""
+-      }
+-    ],
+-    "goneAnchors": [
+-      {
+-        "role": "searchbox",
+-        "name": "Search page objects, actions, members and refs",
+-        "placeholder": "Search objects, actions, refs",
+-        "value": "Add item"
+-      },
+-      {
+-        "role": "button",
+-        "name": "Model",
+-        "states": [
+-          "pressed"
+-        ]
+-      },
+-      {
+-        "role": "button",
+-        "name": "Structure"
+-      },
+-      {
+-        "text": "Ref"
+-      },
+-      {
+-        "role": "heading",
+-        "name": "Page /"
+-      },
+-      {
+-        "name": "127.0.0.1:52921 · 2 page object models"
+-      },
+-      {
+-        "role": "heading",
+-        "name": "On this page · 1"
+-      },
+-      {
+-        "name": "ListPage"
+-      }
+-    ],
+-    "endWaitMs": 13144,
+-    "keyedBy": {
+-      "cacheSchema": "trace-1",
+-      "policyVersion": "conservative/6",
+-      "project": "4c2e8554f14286b9c2ab01127de1621e8acb3379fd8edc98c12634eefe359a90",
+-      "platform": "web",
+-      "engineName": "web",
+-      "engineSpiVersion": 1,
+-      "appIdentity": "435bad2af97595ae68915ffbe9b6349ee5f250bdbb3d4af6b2e40418e2433956",
+-      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+-    }
+-  }
+-}
+diff --git a/apps/inspector-fixture/.e2e/goals-cache/a98b54feb939c1ae51415796fa9c56af4d1f46a8f03aa4dc85c642608f39ba41.json b/apps/inspector-fixture/.e2e/goals-cache/a98b54feb939c1ae51415796fa9c56af4d1f46a8f03aa4dc85c642608f39ba41.json
+index 1337c96..ef33d53 100644
+--- a/apps/inspector-fixture/.e2e/goals-cache/a98b54feb939c1ae51415796fa9c56af4d1f46a8f03aa4dc85c642608f39ba41.json
++++ b/apps/inspector-fixture/.e2e/goals-cache/a98b54feb939c1ae51415796fa9c56af4d1f46a8f03aa4dc85c642608f39ba41.json
+@@ -1,15 +1,15 @@
+ {
+   "schemaVersion": "trace-1",
+-  "createdAt": "2026-12-03T20:00:31.015Z",
++  "createdAt": "2026-12-09T15:10:52.830Z",
+   "payload": {
+     "actions": [
+       {
+         "name": "tap",
+-        "summary": "tap button \"Tools\" in \"Model\"",
++        "summary": "tap button \"Tools\" in \"Page\"",
+         "target": {
+           "role": "button",
+           "name": "Tools",
+-          "within": "Model"
++          "within": "Page"
+         }
+       }
+     ],
+@@ -25,13 +25,13 @@
+       "callIndex": 0,
+       "agent": "default"
+     },
+-    "summary": "The Tools lens is showing: the \"Tools\" button in the Lens group is pressed, and the navigator lists Page Object Tools (5), Peek Tools (1), Custom Tools (1) and Browser Tools (16).",
++    "summary": "Tapped the Tools lens button in the Inspector. It is now pressed, and the navigator lists Page Object, Peek, Custom and Browser Tools.",
+     "startPath": "/session.html",
+     "endPath": "/session.html",
+     "endAnchors": [
+       {
+         "role": "button",
+-        "name": "Model"
++        "name": "Page"
+       },
+       {
+         "role": "button",
+@@ -40,9 +40,6 @@
+           "pressed"
+         ]
+       },
+-      {
+-        "text": "10 refs"
+-      },
+       {
+         "role": "heading",
+         "name": "Page Object Tools · 5"
+@@ -58,12 +55,19 @@
+       },
+       {
+         "text": ".clear"
++      },
++      {
++        "text": ".mark"
+       }
+     ],
+     "goneAnchors": [
+       {
+         "role": "button",
+-        "name": "Model",
++        "name": "View: Page Objects. Switch to Page Structure."
++      },
++      {
++        "role": "button",
++        "name": "Page",
+         "states": [
+           "pressed"
+         ]
+@@ -72,30 +76,23 @@
+         "role": "button",
+         "name": "Tools"
+       },
+-      {
+-        "text": "9 refs"
+-      },
+-      {
+-        "role": "button",
+-        "name": "On this page · 2",
+-        "states": [
+-          "expanded"
+-        ]
+-      },
+       {
+         "name": "/"
+       },
+       {
+-        "text": "127.0.0.1:54455"
++        "text": "127.0.0.1:63459"
+       },
+       {
+         "text": "page"
+       },
+       {
+         "name": "entries"
++      },
++      {
++        "text": "ListItem[1]"
+       }
+     ],
+-    "endWaitMs": 10122,
++    "endWaitMs": 12860,
+     "keyedBy": {
+       "cacheSchema": "trace-1",
+       "policyVersion": "conservative/6",
+diff --git a/apps/inspector-fixture/.e2e/goals-cache/b4aaec46c544347cb08ccc3d324f104bac6fb22c100f3ee3c40e2bec54993dc9.json b/a/apps/inspector-fixture/.e2e/goals-cache/b4aaec46c544347cb08ccc3d324f104bac6fb22c100f3ee3c40e2bec54993dc9.json
+deleted file mode 100644
+index 62bd91e..0000000
+--- a/apps/inspector-fixture/.e2e/goals-cache/b4aaec46c544347cb08ccc3d324f104bac6fb22c100f3ee3c40e2bec54993dc9.json
++++ /dev/null
+@@ -1,120 +0,0 @@
+-{
+-  "schemaVersion": "trace-1",
+-  "createdAt": "2026-12-03T19:47:31.094Z",
+-  "payload": {
+-    "actions": [
+-      {
+-        "name": "tap",
+-        "summary": "tap button \"Tools\" in \"Model\"",
+-        "target": {
+-          "role": "button",
+-          "name": "Tools",
+-          "within": "Model"
+-        }
+-      },
+-      {
+-        "name": "tap",
+-        "summary": "tap button \"ListPage.addItem\" in \"ListPage\"",
+-        "target": {
+-          "role": "button",
+-          "name": "ListPage.addItem",
+-          "within": "ListPage"
+-        }
+-      }
+-    ],
+-    "executor": {
+-      "name": "claude-code",
+-      "version": "1"
+-    },
+-    "recordedFor": {
+-      "testId": "tests/goals/mounting.goal.ts::with%20the%20inspector%20option%20on%2C%20without%20demo::adds%20no%20click%20cue%20to%20an%20agent%27s%20call%20or%20a%20run%2C%20and%20records%20the%20run",
+-      "targetId": "chromium",
+-      "instructionDigest": "6d62ed3de9467190cc7f358fe2d0041a17119d640f55752ab0560d90d95d4d4e",
+-      "paramsDigest": "45c2bfa25d5d0aafc4fea9d4e4757908daf13e46c65cc2e4d66003942724d65a",
+-      "callIndex": 0,
+-      "agent": "default"
+-    },
+-    "summary": "The Tools lens is pressed and ListPage.addItem is open in the Selected region: Page Object Tool, a form with a \"text\" string textbox and a Run button. Runs shows one earlier run of this tool.",
+-    "startPath": "/session.html",
+-    "endPath": "/session.html",
+-    "endAnchors": [
+-      {
+-        "role": "button",
+-        "name": "Model"
+-      },
+-      {
+-        "role": "button",
+-        "name": "Tools",
+-        "states": [
+-          "pressed"
+-        ]
+-      },
+-      {
+-        "role": "heading",
+-        "name": "Page Object Tools · 5"
+-      },
+-      {
+-        "text": ".countItems"
+-      },
+-      {
+-        "text": ".clear"
+-      },
+-      {
+-        "text": ".mark"
+-      },
+-      {
+-        "role": "heading",
+-        "name": "Peek Tools · 1"
+-      },
+-      {
+-        "text": "peek"
+-      }
+-    ],
+-    "goneAnchors": [
+-      {
+-        "role": "button",
+-        "name": "Model",
+-        "states": [
+-          "pressed"
+-        ]
+-      },
+-      {
+-        "role": "button",
+-        "name": "Tools"
+-      },
+-      {
+-        "role": "button",
+-        "name": "On this page · 2",
+-        "states": [
+-          "expanded"
+-        ]
+-      },
+-      {
+-        "name": "/"
+-      },
+-      {
+-        "text": "127.0.0.1:54455"
+-      },
+-      {
+-        "text": "page"
+-      },
+-      {
+-        "name": "entries"
+-      },
+-      {
+-        "text": "ListItem[1]"
+-      }
+-    ],
+-    "endWaitMs": 10116,
+-    "keyedBy": {
+-      "cacheSchema": "trace-1",
+-      "policyVersion": "conservative/6",
+-      "project": "4c2e8554f14286b9c2ab01127de1621e8acb3379fd8edc98c12634eefe359a90",
+-      "platform": "web",
+-      "engineName": "web",
+-      "engineSpiVersion": 1,
+-      "appIdentity": "435bad2af97595ae68915ffbe9b6349ee5f250bdbb3d4af6b2e40418e2433956",
+-      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+-    }
+-  }
+-}
+diff --git a/apps/inspector-fixture/.e2e/goals-cache/bd75ef426b6b7b59a49ee811894bb3d69b75f847351a9421ec6f53d3d415df8b.json b/apps/inspector-fixture/.e2e/goals-cache/bd75ef426b6b7b59a49ee811894bb3d69b75f847351a9421ec6f53d3d415df8b.json
+index adaee6b..de95e0e 100644
+--- a/apps/inspector-fixture/.e2e/goals-cache/bd75ef426b6b7b59a49ee811894bb3d69b75f847351a9421ec6f53d3d415df8b.json
++++ b/apps/inspector-fixture/.e2e/goals-cache/bd75ef426b6b7b59a49ee811894bb3d69b75f847351a9421ec6f53d3d415df8b.json
+@@ -1,15 +1,15 @@
+ {
+   "schemaVersion": "trace-1",
+-  "createdAt": "2026-12-03T19:52:20.860Z",
++  "createdAt": "2026-12-09T15:05:02.978Z",
+   "payload": {
+     "actions": [
+       {
+         "name": "tap",
+-        "summary": "tap button \"Tools\" in \"Model\"",
++        "summary": "tap button \"Tools\" in \"Page\"",
+         "target": {
+           "role": "button",
+           "name": "Tools",
+-          "within": "Model"
++          "within": "Page"
+         }
+       },
+       {
+@@ -33,13 +33,13 @@
+       "callIndex": 0,
+       "agent": "default"
+     },
+-    "summary": "The press_key tool is open in the Tools lens: Tools is pressed, and the Selected pane shows the press_key Browser Tool with a \"key\" combobox and a Run button. No runs yet.",
++    "summary": "Opened Tools lens and selected press_key under Browser Tools; its detail panel (article \"press_key\", Browser Tool, key argument form, Run button) is now showing.",
+     "startPath": "/",
+     "endPath": "/",
+     "endAnchors": [
+       {
+         "role": "button",
+-        "name": "Model"
++        "name": "Page"
+       },
+       {
+         "role": "button",
+@@ -72,7 +72,11 @@
+     "goneAnchors": [
+       {
+         "role": "button",
+-        "name": "Model",
++        "name": "View: Page Objects. Switch to Page Structure."
++      },
++      {
++        "role": "button",
++        "name": "Page",
+         "states": [
+           "pressed"
+         ]
+@@ -81,18 +85,11 @@
+         "role": "button",
+         "name": "Tools"
+       },
+-      {
+-        "role": "button",
+-        "name": "On this page · 1",
+-        "states": [
+-          "expanded"
+-        ]
+-      },
+       {
+         "name": "/"
+       },
+       {
+-        "text": "127.0.0.1:54455"
++        "text": "127.0.0.1:63459"
+       },
+       {
+         "name": "ListPage"
+@@ -104,7 +101,7 @@
+         "name": "entries"
+       }
+     ],
+-    "endWaitMs": 10117,
++    "endWaitMs": 12724,
+     "keyedBy": {
+       "cacheSchema": "trace-1",
+       "policyVersion": "conservative/6",
+diff --git a/apps/inspector-fixture/.e2e/goals-cache/bffad6fdbbe725a7fa6e146f2e525901c19ae1a6abfa50669f8b9f198ccd40c5.json b/a/apps/inspector-fixture/.e2e/goals-cache/bffad6fdbbe725a7fa6e146f2e525901c19ae1a6abfa50669f8b9f198ccd40c5.json
+deleted file mode 100644
+index 64584e4..0000000
+--- a/apps/inspector-fixture/.e2e/goals-cache/bffad6fdbbe725a7fa6e146f2e525901c19ae1a6abfa50669f8b9f198ccd40c5.json
++++ /dev/null
+@@ -1,106 +0,0 @@
+-{
+-  "schemaVersion": "trace-1",
+-  "createdAt": "2026-12-03T16:57:39.568Z",
+-  "payload": {
+-    "actions": [
+-      {
+-        "name": "type",
+-        "summary": "type \"Add item\" into searchbox \"Search page objects, actions, members a…\"",
+-        "target": {
+-          "role": "searchbox",
+-          "name": "Search page objects, actions, members and refs",
+-          "placeholder": "Search objects, actions, refs"
+-        },
+-        "value": "Add item"
+-      }
+-    ],
+-    "executor": {
+-      "name": "claude-code",
+-      "version": "1"
+-    },
+-    "recordedFor": {
+-      "testId": "tests/goals/inspector.goal.ts::the%20app%27s%20DOM%20gains%20no%20attribute%20while%20an%20element%20is%20highlighted",
+-      "targetId": "chromium",
+-      "instructionDigest": "8fe855c9cc3fe54df24016e9fbb6efe5bf5401eb157d4c881113a0c621c066a3",
+-      "paramsDigest": "cce228c8419d2ee5d10eaa934fe47b2d02aab3b72a4b6654afedab84c0d6d1b2",
+-      "callIndex": 0,
+-      "agent": "default"
+-    },
+-    "summary": "Typed \"Add item\" into the navigator search box. Search results show one entry: Ref e8 button \"Add item\", ListPage.addItemButton.",
+-    "startPath": "/",
+-    "endPath": "/",
+-    "endAnchors": [
+-      {
+-        "role": "searchbox",
+-        "name": "Search page objects, actions, members and refs",
+-        "placeholder": "Search objects, actions, refs",
+-        "value": "Add item"
+-      },
+-      {
+-        "text": "Ref"
+-      },
+-      {
+-        "name": "e8 button \"Add item\""
+-      },
+-      {
+-        "text": "ListPage.addItemButton"
+-      },
+-      {
+-        "role": "list",
+-        "name": "Search results"
+-      },
+-      {
+-        "role": "listitem",
+-        "name": "Ref e8 button \"Add item\" ListPage.addItemButton"
+-      },
+-      {
+-        "role": "button",
+-        "name": "Ref e8 button \"Add item\" ListPage.addItemButton"
+-      }
+-    ],
+-    "goneAnchors": [
+-      {
+-        "role": "searchbox",
+-        "name": "Search page objects, actions, members and refs",
+-        "placeholder": "Search objects, actions, refs"
+-      },
+-      {
+-        "role": "button",
+-        "name": "On this page · 1",
+-        "states": [
+-          "expanded"
+-        ]
+-      },
+-      {
+-        "name": "/"
+-      },
+-      {
+-        "text": "127.0.0.1:52921"
+-      },
+-      {
+-        "text": "page"
+-      },
+-      {
+-        "name": "entries"
+-      },
+-      {
+-        "text": "ListItem[0]"
+-      },
+-      {
+-        "role": "separator",
+-        "name": "Resize the two lists"
+-      }
+-    ],
+-    "endWaitMs": 12632,
+-    "keyedBy": {
+-      "cacheSchema": "trace-1",
+-      "policyVersion": "conservative/6",
+-      "project": "4c2e8554f14286b9c2ab01127de1621e8acb3379fd8edc98c12634eefe359a90",
+-      "platform": "web",
+-      "engineName": "web",
+-      "engineSpiVersion": 1,
+-      "appIdentity": "435bad2af97595ae68915ffbe9b6349ee5f250bdbb3d4af6b2e40418e2433956",
+-      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+-    }
+-  }
+-}
+diff --git a/apps/inspector-fixture/.e2e/goals-cache/c0b4cab3e31e66c07063907dc450745d0ae716aa1beda27fc75504055982671e.json b/apps/inspector-fixture/.e2e/goals-cache/c0b4cab3e31e66c07063907dc450745d0ae716aa1beda27fc75504055982671e.json
+index 572fb46..662b50e 100644
+--- a/apps/inspector-fixture/.e2e/goals-cache/c0b4cab3e31e66c07063907dc450745d0ae716aa1beda27fc75504055982671e.json
++++ b/apps/inspector-fixture/.e2e/goals-cache/c0b4cab3e31e66c07063907dc450745d0ae716aa1beda27fc75504055982671e.json
+@@ -1,6 +1,6 @@
+ {
+   "schemaVersion": "trace-1",
+-  "createdAt": "2026-12-03T19:48:40.056Z",
++  "createdAt": "2026-12-09T15:02:37.706Z",
+   "payload": {
+     "actions": [
+       {
+@@ -35,7 +35,7 @@
+       "callIndex": 0,
+       "agent": "default"
+     },
+-    "summary": "Ran ListPage.addItem with text \"Milk\" from the Inspector. Last result reads \"Succeeded · 323 ms · 2 interactions\" (fill newItemInput, click addItemButton), \"Milk\" appears in the page's Items list, and Runs shows 1.",
++    "summary": "ListPage.addItem ran with text \"Milk\". The panel shows \"Succeeded · 321 ms · 2 interactions\", the Runs timeline has a new entry with arguments {\"text\":\"Milk\"}, and \"Milk\" now appears in the page's Items list.",
+     "startPath": "/",
+     "endPath": "/",
+     "endAnchors": [
+@@ -47,9 +47,6 @@
+         "role": "listitem",
+         "name": "Milk"
+       },
+-      {
+-        "text": "10 refs"
+-      },
+       {
+         "role": "heading",
+         "name": "Page Object Tools · 5"
+@@ -68,12 +65,16 @@
+       {
+         "role": "button",
+         "name": "Show in runs"
++      },
++      {
++        "role": "button",
++        "name": "Runs · 1",
++        "states": [
++          "expanded"
++        ]
+       }
+     ],
+     "goneAnchors": [
+-      {
+-        "text": "9 refs"
+-      },
+       {
+         "role": "heading",
+         "name": "Page Object Tools · 4"
+@@ -97,7 +98,7 @@
+         "name": "Page Object Tools · 4"
+       }
+     ],
+-    "endWaitMs": 14148,
++    "endWaitMs": 10118,
+     "keyedBy": {
+       "cacheSchema": "trace-1",
+       "policyVersion": "conservative/6",
+diff --git a/apps/inspector-fixture/.e2e/goals-cache/d20b77c297b08fe429cba24f2aad01bd8e7a9595338da8bda990c2f6787e0b52.json b/a/apps/inspector-fixture/.e2e/goals-cache/d20b77c297b08fe429cba24f2aad01bd8e7a9595338da8bda990c2f6787e0b52.json
+deleted file mode 100644
+index 7912953..0000000
+--- a/apps/inspector-fixture/.e2e/goals-cache/d20b77c297b08fe429cba24f2aad01bd8e7a9595338da8bda990c2f6787e0b52.json
++++ /dev/null
+@@ -1,110 +0,0 @@
+-{
+-  "schemaVersion": "trace-1",
+-  "createdAt": "2026-12-03T17:07:04.011Z",
+-  "payload": {
+-    "actions": [
+-      {
+-        "name": "tap",
+-        "summary": "tap button \"Structure\" in \"Model\"",
+-        "target": {
+-          "role": "button",
+-          "name": "Structure",
+-          "within": "Model"
+-        }
+-      }
+-    ],
+-    "executor": {
+-      "name": "claude-code",
+-      "version": "1"
+-    },
+-    "recordedFor": {
+-      "testId": "tests/goals/structure.goal.ts::a%20text%20field%27s%20node%20offers%20fill%2C%20and%20a%20button%27s%20does%20not",
+-      "targetId": "chromium",
+-      "instructionDigest": "425c310f80b361ee9b81d40c3249d58293d4f36530a6743062ed02b33f8bc788",
+-      "paramsDigest": "471148f3b63b56e887bee4a5303315c1fe71f58d75c3634e3b00643d18c26c4d",
+-      "callIndex": 0,
+-      "agent": "default"
+-    },
+-    "summary": "Tapped the \"Structure\" lens button in the ayme panel. It is now pressed, and the navigator shows the \"Page structure\" tree (e2 main through e10 list \"Items\").",
+-    "startPath": "/",
+-    "endPath": "/",
+-    "endAnchors": [
+-      {
+-        "role": "button",
+-        "name": "Model"
+-      },
+-      {
+-        "role": "button",
+-        "name": "Structure",
+-        "states": [
+-          "pressed"
+-        ]
+-      },
+-      {
+-        "text": "e2"
+-      },
+-      {
+-        "text": "main"
+-      },
+-      {
+-        "text": "e3"
+-      },
+-      {
+-        "text": "heading"
+-      },
+-      {
+-        "name": "Groceries",
+-        "text": "\"Groceries\""
+-      },
+-      {
+-        "text": "e4"
+-      }
+-    ],
+-    "goneAnchors": [
+-      {
+-        "role": "button",
+-        "name": "Model",
+-        "states": [
+-          "pressed"
+-        ]
+-      },
+-      {
+-        "role": "button",
+-        "name": "Structure"
+-      },
+-      {
+-        "role": "button",
+-        "name": "On this page · 1",
+-        "states": [
+-          "expanded"
+-        ]
+-      },
+-      {
+-        "name": "/"
+-      },
+-      {
+-        "text": "127.0.0.1:52921"
+-      },
+-      {
+-        "text": "page"
+-      },
+-      {
+-        "name": "entries"
+-      },
+-      {
+-        "text": "ListItem[0]"
+-      }
+-    ],
+-    "endWaitMs": 12567,
+-    "keyedBy": {
+-      "cacheSchema": "trace-1",
+-      "policyVersion": "conservative/6",
+-      "project": "4c2e8554f14286b9c2ab01127de1621e8acb3379fd8edc98c12634eefe359a90",
+-      "platform": "web",
+-      "engineName": "web",
+-      "engineSpiVersion": 1,
+-      "appIdentity": "435bad2af97595ae68915ffbe9b6349ee5f250bdbb3d4af6b2e40418e2433956",
+-      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+-    }
+-  }
+-}
+diff --git a/apps/inspector-fixture/.e2e/goals-cache/dfd20c731ec937f79b84d9b5bec5b37ec2b682926fbcbdd3061c3d68db8b3e6d.json b/apps/inspector-fixture/.e2e/goals-cache/dfd20c731ec937f79b84d9b5bec5b37ec2b682926fbcbdd3061c3d68db8b3e6d.json
+index e0c3360..bbdf00f 100644
+--- a/apps/inspector-fixture/.e2e/goals-cache/dfd20c731ec937f79b84d9b5bec5b37ec2b682926fbcbdd3061c3d68db8b3e6d.json
++++ b/apps/inspector-fixture/.e2e/goals-cache/dfd20c731ec937f79b84d9b5bec5b37ec2b682926fbcbdd3061c3d68db8b3e6d.json
+@@ -1,15 +1,15 @@
+ {
+   "schemaVersion": "trace-1",
+-  "createdAt": "2026-12-03T19:45:08.325Z",
++  "createdAt": "2026-12-09T14:58:15.491Z",
+   "payload": {
+     "actions": [
+       {
+         "name": "tap",
+-        "summary": "tap button \"Tools\" in \"Model\"",
++        "summary": "tap button \"Tools\" in \"Page\"",
+         "target": {
+           "role": "button",
+           "name": "Tools",
+-          "within": "Model"
++          "within": "Page"
+         }
+       },
+       {
+@@ -34,13 +34,13 @@
+       "callIndex": 0,
+       "agent": "default"
+     },
+-    "summary": "The ListPage.addItem tool is open in the Tools lens. The Selected pane shows its \"text\" argument textbox and Run button, and Runs reads 0.",
++    "summary": "Switched to the Tools lens and tapped ListPage.addItem. The detail pane now shows the \"ListPage.addItem\" Page Object Tool article, with an addItem form and a \"text\" string argument.",
+     "startPath": "/react.html",
+     "endPath": "/react.html",
+     "endAnchors": [
+       {
+         "role": "button",
+-        "name": "Model"
++        "name": "Page"
+       },
+       {
+         "role": "button",
+@@ -73,7 +73,11 @@
+     "goneAnchors": [
+       {
+         "role": "button",
+-        "name": "Model",
++        "name": "View: Page Objects. Switch to Page Structure."
++      },
++      {
++        "role": "button",
++        "name": "Page",
+         "states": [
+           "pressed"
+         ]
+@@ -82,18 +86,11 @@
+         "role": "button",
+         "name": "Tools"
+       },
+-      {
+-        "role": "button",
+-        "name": "On this page · 1",
+-        "states": [
+-          "expanded"
+-        ]
+-      },
+       {
+         "name": "/"
+       },
+       {
+-        "text": "127.0.0.1:54455"
++        "text": "127.0.0.1:63459"
+       },
+       {
+         "text": "page"
+@@ -105,7 +102,7 @@
+         "text": "ListItem[0]"
+       }
+     ],
+-    "endWaitMs": 10118,
++    "endWaitMs": 12176,
+     "keyedBy": {
+       "cacheSchema": "trace-1",
+       "policyVersion": "conservative/6",
+diff --git a/apps/inspector-fixture/.e2e/goals-cache/e42cc5c68b40e14df1e0d172f642dda179239c86d08b4efc91cdfd164cb0f1b1.json b/a/apps/inspector-fixture/.e2e/goals-cache/e42cc5c68b40e14df1e0d172f642dda179239c86d08b4efc91cdfd164cb0f1b1.json
+deleted file mode 100644
+index b7dcaea..0000000
+--- a/apps/inspector-fixture/.e2e/goals-cache/e42cc5c68b40e14df1e0d172f642dda179239c86d08b4efc91cdfd164cb0f1b1.json
++++ /dev/null
+@@ -1,110 +0,0 @@
+-{
+-  "schemaVersion": "trace-1",
+-  "createdAt": "2026-12-03T17:06:47.281Z",
+-  "payload": {
+-    "actions": [
+-      {
+-        "name": "tap",
+-        "summary": "tap button \"Structure\" in \"Model\"",
+-        "target": {
+-          "role": "button",
+-          "name": "Structure",
+-          "within": "Model"
+-        }
+-      }
+-    ],
+-    "executor": {
+-      "name": "claude-code",
+-      "version": "1"
+-    },
+-    "recordedFor": {
+-      "testId": "tests/goals/structure.goal.ts::hovering%20a%20structure%20node%20highlights%20it%20on%20the%20page%2C%20and%20selecting%20it%20keeps%20it%20highlighted",
+-      "targetId": "chromium",
+-      "instructionDigest": "425c310f80b361ee9b81d40c3249d58293d4f36530a6743062ed02b33f8bc788",
+-      "paramsDigest": "471148f3b63b56e887bee4a5303315c1fe71f58d75c3634e3b00643d18c26c4d",
+-      "callIndex": 0,
+-      "agent": "default"
+-    },
+-    "summary": "Tapped the \"Structure\" lens button in the ayme panel. It is now pressed, and the navigator shows the \"Page structure\" tree (e2 main through e10 list \"Items\").",
+-    "startPath": "/",
+-    "endPath": "/",
+-    "endAnchors": [
+-      {
+-        "role": "button",
+-        "name": "Model"
+-      },
+-      {
+-        "role": "button",
+-        "name": "Structure",
+-        "states": [
+-          "pressed"
+-        ]
+-      },
+-      {
+-        "text": "e2"
+-      },
+-      {
+-        "text": "main"
+-      },
+-      {
+-        "text": "e3"
+-      },
+-      {
+-        "text": "heading"
+-      },
+-      {
+-        "name": "Groceries",
+-        "text": "\"Groceries\""
+-      },
+-      {
+-        "text": "e4"
+-      }
+-    ],
+-    "goneAnchors": [
+-      {
+-        "role": "button",
+-        "name": "Model",
+-        "states": [
+-          "pressed"
+-        ]
+-      },
+-      {
+-        "role": "button",
+-        "name": "Structure"
+-      },
+-      {
+-        "role": "button",
+-        "name": "On this page · 1",
+-        "states": [
+-          "expanded"
+-        ]
+-      },
+-      {
+-        "name": "/"
+-      },
+-      {
+-        "text": "127.0.0.1:52921"
+-      },
+-      {
+-        "text": "page"
+-      },
+-      {
+-        "name": "entries"
+-      },
+-      {
+-        "text": "ListItem[0]"
+-      }
+-    ],
+-    "endWaitMs": 12543,
+-    "keyedBy": {
+-      "cacheSchema": "trace-1",
+-      "policyVersion": "conservative/6",
+-      "project": "4c2e8554f14286b9c2ab01127de1621e8acb3379fd8edc98c12634eefe359a90",
+-      "platform": "web",
+-      "engineName": "web",
+-      "engineSpiVersion": 1,
+-      "appIdentity": "435bad2af97595ae68915ffbe9b6349ee5f250bdbb3d4af6b2e40418e2433956",
+-      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+-    }
+-  }
+-}
+diff --git a/apps/inspector-fixture/.e2e/goals-cache/e7fdfdcfef30859b7f81d6e82c91028f369f18404bd9d23ee93df63c72e3a7b4.json b/apps/inspector-fixture/.e2e/goals-cache/e7fdfdcfef30859b7f81d6e82c91028f369f18404bd9d23ee93df63c72e3a7b4.json
+index f32cbf3..fb12f2a 100644
+--- a/apps/inspector-fixture/.e2e/goals-cache/e7fdfdcfef30859b7f81d6e82c91028f369f18404bd9d23ee93df63c72e3a7b4.json
++++ b/apps/inspector-fixture/.e2e/goals-cache/e7fdfdcfef30859b7f81d6e82c91028f369f18404bd9d23ee93df63c72e3a7b4.json
+@@ -1,15 +1,15 @@
+ {
+   "schemaVersion": "trace-1",
+-  "createdAt": "2026-12-03T19:53:05.134Z",
++  "createdAt": "2026-12-09T15:05:55.635Z",
+   "payload": {
+     "actions": [
+       {
+         "name": "tap",
+-        "summary": "tap button \"Tools\" in \"Model\"",
++        "summary": "tap button \"Tools\" in \"Page\"",
+         "target": {
+           "role": "button",
+           "name": "Tools",
+-          "within": "Model"
++          "within": "Page"
+         }
+       },
+       {
+@@ -33,13 +33,13 @@
+       "callIndex": 0,
+       "agent": "default"
+     },
+-    "summary": "The Tools lens is pressed and the generate_locator tool is open in the Selected region, showing its heading, \"Browser Tool\" label, arguments form and Run button. Nothing was run.",
++    "summary": "Opened the Tools lens and selected generate_locator. The Selected panel now shows the generate_locator Browser Tool with its arguments form.",
+     "startPath": "/",
+     "endPath": "/",
+     "endAnchors": [
+       {
+         "role": "button",
+-        "name": "Model"
++        "name": "Page"
+       },
+       {
+         "role": "button",
+@@ -72,7 +72,11 @@
+     "goneAnchors": [
+       {
+         "role": "button",
+-        "name": "Model",
++        "name": "View: Page Objects. Switch to Page Structure."
++      },
++      {
++        "role": "button",
++        "name": "Page",
+         "states": [
+           "pressed"
+         ]
+@@ -81,18 +85,11 @@
+         "role": "button",
+         "name": "Tools"
+       },
+-      {
+-        "role": "button",
+-        "name": "On this page · 1",
+-        "states": [
+-          "expanded"
+-        ]
+-      },
+       {
+         "name": "/"
+       },
+       {
+-        "text": "127.0.0.1:54455"
++        "text": "127.0.0.1:63459"
+       },
+       {
+         "name": "ListPage"
+@@ -104,7 +101,7 @@
+         "name": "entries"
+       }
+     ],
+-    "endWaitMs": 10114,
++    "endWaitMs": 12454,
+     "keyedBy": {
+       "cacheSchema": "trace-1",
+       "policyVersion": "conservative/6",
+diff --git a/apps/inspector-fixture/.e2e/goals-cache/ed18e0919de198beb5c84e050ee6125ecdc9b8156683d69342284fca5a1889ac.json b/apps/inspector-fixture/.e2e/goals-cache/ed18e0919de198beb5c84e050ee6125ecdc9b8156683d69342284fca5a1889ac.json
+index 6c9fedf..76beb81 100644
+--- a/apps/inspector-fixture/.e2e/goals-cache/ed18e0919de198beb5c84e050ee6125ecdc9b8156683d69342284fca5a1889ac.json
++++ b/apps/inspector-fixture/.e2e/goals-cache/ed18e0919de198beb5c84e050ee6125ecdc9b8156683d69342284fca5a1889ac.json
+@@ -1,15 +1,15 @@
+ {
+   "schemaVersion": "trace-1",
+-  "createdAt": "2026-12-03T19:50:21.102Z",
++  "createdAt": "2026-12-09T15:03:28.259Z",
+   "payload": {
+     "actions": [
+       {
+         "name": "tap",
+-        "summary": "tap button \"Tools\" in \"Model\"",
++        "summary": "tap button \"Tools\" in \"Page\"",
+         "target": {
+           "role": "button",
+           "name": "Tools",
+-          "within": "Model"
++          "within": "Page"
+         }
+       },
+       {
+@@ -34,13 +34,13 @@
+       "callIndex": 0,
+       "agent": "default"
+     },
+-    "summary": "The Tools lens is pressed and the ListItem.mark tool is open in the Selected panel: Page Object Tool, instances [0] Milk (checked) and [1] Eggs, state combobox (done/todo), and a Run button.",
++    "summary": "In the Tools lens, tapped ListItem.mark. The detail panel now shows the \"ListItem.mark\" Page Object Tool, with a mark form (Instance radios, state select, Run).",
+     "startPath": "/",
+     "endPath": "/",
+     "endAnchors": [
+       {
+         "role": "button",
+-        "name": "Model"
++        "name": "Page"
+       },
+       {
+         "role": "button",
+@@ -49,9 +49,6 @@
+           "pressed"
+         ]
+       },
+-      {
+-        "text": "11 refs"
+-      },
+       {
+         "role": "heading",
+         "name": "Page Object Tools · 5"
+@@ -67,12 +64,19 @@
+       },
+       {
+         "text": ".clear"
++      },
++      {
++        "text": ".mark"
+       }
+     ],
+     "goneAnchors": [
+       {
+         "role": "button",
+-        "name": "Model",
++        "name": "View: Page Objects. Switch to Page Structure."
++      },
++      {
++        "role": "button",
++        "name": "Page",
+         "states": [
+           "pressed"
+         ]
+@@ -81,30 +85,23 @@
+         "role": "button",
+         "name": "Tools"
+       },
+-      {
+-        "text": "9 refs"
+-      },
+-      {
+-        "role": "button",
+-        "name": "On this page · 3",
+-        "states": [
+-          "expanded"
+-        ]
+-      },
+       {
+         "name": "/"
+       },
+       {
+-        "text": "127.0.0.1:54455"
++        "text": "127.0.0.1:63459"
+       },
+       {
+         "name": "ListPage"
+       },
+       {
+         "text": "page"
++      },
++      {
++        "name": "entries"
+       }
+     ],
+-    "endWaitMs": 10118,
++    "endWaitMs": 12696,
+     "keyedBy": {
+       "cacheSchema": "trace-1",
+       "policyVersion": "conservative/6",
+diff --git a/apps/inspector-fixture/.e2e/goals-cache/f25bd20f039c0c3c59bc3b058d7a1c728a1aa4bd089c35c4ff4c9c8c1384dc30.json b/apps/inspector-fixture/.e2e/goals-cache/f25bd20f039c0c3c59bc3b058d7a1c728a1aa4bd089c35c4ff4c9c8c1384dc30.json
+index e3c140b..82e4f5a 100644
+--- a/apps/inspector-fixture/.e2e/goals-cache/f25bd20f039c0c3c59bc3b058d7a1c728a1aa4bd089c35c4ff4c9c8c1384dc30.json
++++ b/apps/inspector-fixture/.e2e/goals-cache/f25bd20f039c0c3c59bc3b058d7a1c728a1aa4bd089c35c4ff4c9c8c1384dc30.json
+@@ -1,15 +1,15 @@
+ {
+   "schemaVersion": "trace-1",
+-  "createdAt": "2026-12-03T19:54:29.212Z",
++  "createdAt": "2026-12-09T15:07:00.904Z",
+   "payload": {
+     "actions": [
+       {
+         "name": "tap",
+-        "summary": "tap button \"Tools\" in \"Model\"",
++        "summary": "tap button \"Tools\" in \"Page\"",
+         "target": {
+           "role": "button",
+           "name": "Tools",
+-          "within": "Model"
++          "within": "Page"
+         }
+       },
+       {
+@@ -34,13 +34,13 @@
+       "callIndex": 0,
+       "agent": "default"
+     },
+-    "summary": "The Tools lens is active and the ListPage.addItem tool is open in the Selected panel, showing its \"text\" argument field, a Run button and \"Runs · 0\".",
++    "summary": "In the Tools lens, opened ListPage.addItem. The detail view now shows the \"ListPage.addItem\" Page Object Tool with a form that has a text argument and a Run button.",
+     "startPath": "/unpublished.html",
+     "endPath": "/unpublished.html",
+     "endAnchors": [
+       {
+         "role": "button",
+-        "name": "Model"
++        "name": "Page"
+       },
+       {
+         "role": "button",
+@@ -66,14 +66,13 @@
+         "text": ".clear"
+       },
+       {
+-        "role": "heading",
+-        "name": "Custom Tools · 1"
++        "text": "Page Object Tool"
+       }
+     ],
+     "goneAnchors": [
+       {
+         "role": "button",
+-        "name": "Model",
++        "name": "Page",
+         "states": [
+           "pressed"
+         ]
+@@ -82,18 +81,11 @@
+         "role": "button",
+         "name": "Tools"
+       },
+-      {
+-        "role": "button",
+-        "name": "On this page · 1",
+-        "states": [
+-          "expanded"
+-        ]
+-      },
+       {
+         "name": "/"
+       },
+       {
+-        "text": "127.0.0.1:54455"
++        "text": "127.0.0.1:63459"
+       },
+       {
+         "text": "page"
+@@ -103,9 +95,13 @@
+       },
+       {
+         "text": "ListItem[0]"
++      },
++      {
++        "role": "heading",
++        "name": "Page /"
+       }
+     ],
+-    "endWaitMs": 10110,
++    "endWaitMs": 12554,
+     "keyedBy": {
+       "cacheSchema": "trace-1",
+       "policyVersion": "conservative/6",
