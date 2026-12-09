@@ -444,7 +444,7 @@ it("while a dialog is open, a window's requests that need no page are answered a
   const window = await windowOn(session);
   dialogOpens(browser);
 
-  for (const method of ["getState", "recordedPageState", "pomDefinitionText"])
+  for (const method of ["getState", "pomDefinitionText"])
     expect(await window.ask(method)).toMatchObject({ ok: true });
   expect(await window.ask("look")).toEqual({
     ok: false,
@@ -452,7 +452,6 @@ it("while a dialog is open, a window's requests that need no page are answered a
   });
   expect(browser.inspectorCalls.map(({ method }) => method)).toEqual([
     "getState",
-    "recordedPageState",
     "pomDefinitionText",
   ]);
 });

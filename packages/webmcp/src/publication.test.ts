@@ -285,12 +285,11 @@ describe("startWebMcpPublication", () => {
     expect(await driver.call("click")).toEqual(failure("Timeout 1000ms."));
     tools.source.run.mockRejectedValueOnce(
       Object.assign(new Error("Timeout 1000ms."), {
-        page_changed: true,
-        changes_before: "- e2 status: Saved",
+        changes: "ListPage\n  + Toast po4",
       })
     );
     expect(await driver.call("click")).toEqual(
-      failure("Timeout 1000ms.\n\nchanges_before:\n- e2 status: Saved")
+      failure("Timeout 1000ms.\n\nchanges:\nListPage\n  + Toast po4")
     );
     tools.source.run.mockRejectedValueOnce("plain");
     expect(await driver.call("click")).toEqual(failure("plain"));

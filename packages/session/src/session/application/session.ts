@@ -749,9 +749,9 @@ const Answered = Context.Reference<{ answered: boolean; started: boolean }>(
 );
 
 // The window's requests its Tab's Host answers from what it already holds,
-// without the page a dialog holds: the Runs, the recorded page state and
-// the Page Objects' definitions.
-const offPage = new Set(["getState", "recordedPageState", "pomDefinitionText"]);
+// without the page a dialog holds: the Runs and the Page Objects'
+// definitions.
+const offPage = new Set(["getState", "pomDefinitionText"]);
 
 const isOpen = (now: TabDialog): now is { readonly open: Dialog } =>
   typeof now === "object";
