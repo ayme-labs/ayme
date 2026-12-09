@@ -11,7 +11,7 @@ import type { On, Tab } from "../tab";
 // name or label, and fall back to `Tab.css` only where nothing else tells
 // the parts apart.
 
-export type LensName = "Model" | "Structure" | "Tools";
+export type LensName = "Page" | "Model" | "Tools";
 
 /** `text` as a pattern that matches it literally. */
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -118,7 +118,7 @@ async function panelText(tab: Tab, selector: string): Promise<string | null> {
   return (await panelTexts(tab, selector))[0] ?? null;
 }
 
-/** The Structure lens's tree, in the navigator. */
+/** The Page Structure tree, in the navigator. */
 export class StructureLens extends Part {
   private treeOf(root: Locator) {
     return root.getByRole("tree", "Page structure");
@@ -162,34 +162,39 @@ export class StructureLens extends Part {
   }
 }
 
-export type ModelPaneName = "On this page" | "Page object models";
+/** The Page lens's two trees, as its switch names them. */
+export type PageTreeName = "Page Objects" | "Page Structure";
 
 /**
- * The Model lens's tree in the navigator: the Page Objects on this page and
- * the Page Object Models the page knows, in two collapsible panes.
+ * The Page lens in the navigator: the Page Objects on the page as a tree,
+ * or, while WebMCP is on, the page's structure. The switch beside search
+ * flips between the two.
  */
-export class ModelLens extends Part {
-  /** The object tree, "On this page". */
+export class PageLens extends Part {
+  /** The object tree. */
   get objectTree(): On {
     return this.on((root) => root.getByRole("tree", "Page objects"));
   }
 
-  /** The Page Object Model list, "Page object models". */
-  get modelList(): On {
-    return this.on((root) => root.getByRole("list", "Page object models"));
+  /** The switch between the two trees; there is none while WebMCP is off. */
+  get treeSwitch(): On {
+    return this.on((root) => root.getByRole("button", { name: /^View: / }));
   }
 
-  /** The button that collapses or expands a pane. */
-  paneToggle(name: ModelPaneName): On {
-    return this.on((root) =>
-      root
-        .getByRole("region", name)
-        .getByRole("button", { name: new RegExp(`^${name} · \\d+$`) })
-    );
+  /**
+   * The tree that shows, as the switch names it: the Page Objects while
+   * there is no switch.
+   */
+  async shownTree(): Promise<PageTreeName> {
+    if ((await this.treeSwitch.count()) === 0) return "Page Objects";
+    const name = (await this.treeSwitch.getAttribute("aria-label")) ?? "";
+    return name.startsWith("View: Page Structure.")
+      ? "Page Structure"
+      : "Page Objects";
   }
 
-  async togglePane(name: ModelPaneName) {
-    await this.paneToggle(name).click();
+  async showTree(name: PageTreeName) {
+    if ((await this.shownTree()) !== name) await this.treeSwitch.click();
   }
 
   /** An object in the tree, by its path, e.g. "ListPage.items[1]". */
@@ -197,6 +202,14 @@ export class ModelLens extends Part {
     return this.on((root) =>
       root.getByRole("tree", "Page objects").getByRole("treeitem", path)
     );
+  }
+}
+
+/** The Model lens's tree in the navigator: the Page Object Models the page knows. */
+export class ModelLens extends Part {
+  /** The Page Object Model list. */
+  get modelList(): On {
+    return this.on((root) => root.getByRole("list", "Page object models"));
   }
 
   /** The class names in the model list, in order. */
@@ -213,18 +226,13 @@ export class ModelLens extends Part {
 
 /** How the Tools lens labels its groups. */
 export type ToolGroupLabel =
-  | "Page object tools"
-  | "Custom tools"
-  | "Browser tools"
-  | "Peek tools"
-  | "Agent tools";
+  "Page Object Tools" | "Peek Tools" | "Custom Tools" | "Browser Tools";
 
 const toolGroupLabels: readonly ToolGroupLabel[] = [
-  "Page object tools",
-  "Custom tools",
-  "Browser tools",
-  "Peek tools",
-  "Agent tools",
+  "Page Object Tools",
+  "Peek Tools",
+  "Custom Tools",
+  "Browser Tools",
 ];
 
 /** The Tools lens's tree: the live tools, grouped. */
@@ -232,25 +240,6 @@ export class ToolsLens extends Part {
   /** A tool's entry, by name. Pressing it opens the tool's page. */
   tool(name: string): On {
     return this.on((root) => root.getByRole("button", name));
-  }
-
-  /** A tool's row in its group's list. */
-  row(name: string): On {
-    return this.on((root) =>
-      root
-        .getByRole("listitem")
-        .filter({ has: this.tab.screen.getByRole("button", name) })
-    );
-  }
-
-  /** Whether a tool's row shows the destructive icon in place of the tool icon. */
-  async markedDestructive(name: string): Promise<boolean> {
-    const icon = this.tab.browser.locator("[data-destructive-icon]");
-    return (
-      (await this.row(name)
-        .within((row) => row.filter({ has: icon }))
-        .count()) > 0
-    );
   }
 
   /** The listed tools' names, by group, for the groups that list any. */
@@ -285,17 +274,12 @@ export class Navigator extends Part {
     return new StructureLens(this.tab, this.root);
   }
 
-  get model(): ModelLens {
-    return new ModelLens(this.tab, this.root);
+  get page(): PageLens {
+    return new PageLens(this.tab, this.root);
   }
 
-  /** The legend's counts: live, not on page, refs. */
-  /** The legend's items as the DOM has them, such as "3 live". */
-  legendItems(): Promise<string[]> {
-    return panelTexts(
-      this.tab,
-      'nav[aria-label="Navigator"] [aria-label="Legend"] > span'
-    );
+  get model(): ModelLens {
+    return new ModelLens(this.tab, this.root);
   }
 
   get searchBox(): On {
@@ -331,6 +315,12 @@ export class Navigator extends Part {
 
   async showLens(name: LensName) {
     await this.lens(name).click();
+  }
+
+  /** Shows the Page lens's Page Structure tree, while WebMCP is on. */
+  async showStructure() {
+    await this.showLens("Page");
+    await this.page.showTree("Page Structure");
   }
 
   async search(query: string) {
@@ -781,7 +771,7 @@ export class ToolPage extends Part {
   }
 }
 
-/** The Model lens's detail: the page, a Page Object or a Page Object Model. */
+/** The detail of what the Page or the Model lens selects: the page, a Page Object or a Page Object Model. */
 export class ModelDetailView extends Part {
   get title(): On {
     return this.on((root) => root.getByRole("heading", { level: 3 }));
@@ -801,7 +791,7 @@ export class ModelDetailView extends Part {
   /** A member, by name: it highlights while hovered, and selects on click. */
   member(name: string): On {
     return this.on((root) =>
-      root.getByRole("region", "Members").getByLabel(name)
+      root.getByRole("region", "Children").getByLabel(name)
     );
   }
 }
@@ -1293,7 +1283,7 @@ export class Inspector {
     );
   }
 
-  /** The Structure lens's tree, in the navigator. */
+  /** The Page Structure tree, in the navigator. */
   get structure(): StructureLens {
     return this.navigator.structure;
   }
