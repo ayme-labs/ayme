@@ -25,11 +25,10 @@ const withInspectorOption = testIn("/session.html");
 
 /** How the Tools lens labels its groups. */
 const toolGroupLabels = [
-  "Page object tools",
-  "Custom tools",
-  "Browser tools",
-  "Peek tools",
-  "Agent tools",
+  "Page Object Tools",
+  "Peek Tools",
+  "Custom Tools",
+  "Browser Tools",
 ];
 /** The buttons of one of the Tools lens's groups, each named by its tool. */
 const groupButtons = (page: Tab, label: string) =>
@@ -169,22 +168,18 @@ describe("connected to an agent", () => {
         );
         const destructive = tool.destructive === true;
         expect(await destructiveMark.count()).toBe(destructive ? 1 : 0);
-        // The tool's row in the Tools lens shows the destructive icon in
-        // place of the tool icon.
+        // The tool's row in the Tools lens is described as Destructive, and
+        // no other row is.
         expect(
-          (await page
+          await page
             .on((screen) =>
               screen
                 .getByRole("complementary", "ayme")
                 .getByRole("navigation", "Navigator")
-                .getByRole("listitem")
-                .filter({ has: screen.getByRole("button", tool.name) })
-                .filter({
-                  has: page.browser.locator("[data-destructive-icon]"),
-                })
+                .getByRole("button", tool.name)
             )
-            .count()) > 0
-        ).toBe(destructive);
+            .getAttribute("aria-description")
+        ).toBe(destructive ? "Destructive" : null);
       }
       // The fixture's ListPage.clear is the one marked.
       expect(
@@ -383,7 +378,7 @@ describe("with the inspector option on", () => {
         params: { lens: "Tools" },
       });
       // The tools the Peek group lists, by the names of its buttons.
-      const peekButtons = groupButtons(page, "Peek tools");
+      const peekButtons = groupButtons(page, "Peek Tools");
       await expect
         .poll(async () => {
           const names: string[] = [];

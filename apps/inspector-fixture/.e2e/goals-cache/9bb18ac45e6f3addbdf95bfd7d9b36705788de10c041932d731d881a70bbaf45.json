@@ -1,25 +1,25 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T16:59:03.138Z",
+  "createdAt": "2026-12-09T17:40:38.156Z",
   "payload": {
     "actions": [
       {
         "name": "type",
-        "summary": "type \"Eggs\" into textbox \"text\" in \"ListPage.addItem\"",
+        "summary": "type \"Eggs\" into textbox \"text\" in \"ListPage\"",
         "target": {
           "role": "textbox",
           "name": "text",
-          "within": "ListPage.addItem"
+          "within": "ListPage"
         },
         "value": "Eggs"
       },
       {
         "name": "tap",
-        "summary": "tap button \"Run\" in \"ListPage.addItem\"",
+        "summary": "tap button \"Run\" in \"ListPage\"",
         "target": {
           "role": "button",
           "name": "Run",
-          "within": "ListPage.addItem"
+          "within": "ListPage"
         }
       }
     ],
@@ -35,7 +35,7 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Ran ListPage.addItem with text \"Eggs\" from the panel. Last result reads \"Succeeded · 323 ms · 2 interactions\", the page's Items list now shows \"Eggs\", and Runs shows 1 entry (fill newItemInput, click addItemButton).",
+    "summary": "Entered \"Eggs\" in the text field and pressed Run once. The run succeeded (325 ms, 2 interactions), a run entry appeared in Runs, and \"Eggs\" was added to the page's Items list.",
     "startPath": "/react.html",
     "endPath": "/react.html",
     "endAnchors": [
@@ -52,7 +52,7 @@
       },
       {
         "role": "heading",
-        "name": "Page object tools · 4"
+        "name": "Page Object Tools · 5"
       },
       {
         "text": "ListItem"
@@ -76,7 +76,7 @@
       },
       {
         "role": "heading",
-        "name": "Page object tools · 3"
+        "name": "Page Object Tools · 4"
       },
       {
         "role": "textbox",
@@ -94,10 +94,10 @@
       },
       {
         "role": "region",
-        "name": "Page object tools · 3"
+        "name": "Page Object Tools · 4"
       }
     ],
-    "endWaitMs": 14660,
+    "endWaitMs": 13602,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

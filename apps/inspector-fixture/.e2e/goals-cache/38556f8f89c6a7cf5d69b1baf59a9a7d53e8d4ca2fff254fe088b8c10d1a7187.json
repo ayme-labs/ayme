@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T17:07:11.326Z",
+  "createdAt": "2026-12-09T17:51:53.004Z",
   "payload": {
     "actions": [
       {
@@ -25,7 +25,7 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Tapped the \"Tools\" lens button; it is now pressed and the navigator lists Page object tools (3), Custom tools (1), Browser tools (14) and Agent tools (3).",
+    "summary": "Tools lens is active: the \"Tools\" button in the Lens group is pressed. The navigator lists Page Object Tools, Custom Tools and Browser Tools.",
     "startPath": "/",
     "endPath": "/",
     "endAnchors": [
@@ -42,7 +42,7 @@
       },
       {
         "role": "heading",
-        "name": "Page object tools · 3"
+        "name": "Page Object Tools · 4"
       },
       {
         "text": "ListPage"
@@ -54,10 +54,11 @@
         "text": ".countItems"
       },
       {
-        "name": "Destructive"
+        "text": ".clear"
       },
       {
-        "text": ".clear"
+        "role": "heading",
+        "name": "Custom Tools · 1"
       }
     ],
     "goneAnchors": [
@@ -83,7 +84,7 @@
         "name": "/"
       },
       {
-        "text": "127.0.0.1:52921"
+        "text": "127.0.0.1:54172"
       },
       {
         "text": "page"
@@ -95,7 +96,7 @@
         "text": "ListItem[0]"
       }
     ],
-    "endWaitMs": 12533,
+    "endWaitMs": 10110,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T17:08:51.204Z",
+  "createdAt": "2026-12-09T17:54:14.228Z",
   "payload": {
     "actions": [
       {
@@ -24,7 +24,7 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Selected \"click\" under Browser tools. The Selected pane shows the click article (\"Browser tool\") with args target (ref, required), doubleClick, button, modifiers and a Run button; \"What the model sees\" is still expanded with the click input schema.",
+    "summary": "The \"click\" tool is selected in the Tools lens. The Selected panel now shows a \"click\" article labeled \"Browser Tool\", with its arguments form and a Run button. \"What the model sees\" is still expanded and shows the click input schema.",
     "startPath": "/",
     "endPath": "/",
     "endAnchors": [
@@ -33,7 +33,7 @@
         "name": "click"
       },
       {
-        "text": "Browser tool"
+        "text": "Browser Tool"
       },
       {
         "text": "Click one element. The result's changes_before lists what changed on the page since you last received it, before this action; changes lists what the action changed, anything that changed while the page settled after it included."
@@ -65,7 +65,7 @@
         "name": "page_objects"
       },
       {
-        "text": "Agent tool"
+        "text": "Page Object Tool"
       },
       {
         "text": "Returns the Page Objects on the page now as a tree: each one's class, its declared children with their values, and the id (po<n>) of each one that has a root."
@@ -85,7 +85,7 @@
         "name": "page_objects input schema"
       }
     ],
-    "endWaitMs": 13257,
+    "endWaitMs": 10116,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

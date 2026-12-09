@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T16:59:45.416Z",
+  "createdAt": "2026-12-09T17:42:37.406Z",
   "payload": {
     "actions": [
       {
@@ -34,7 +34,7 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "In the Tools lens I opened ListPage.addItem. The panel now shows its tool view (Page object tool) with an Arguments form containing a \"text\" string field and a Run button; nothing was run.",
+    "summary": "Tools lens is active; ListPage.addItem is open in the Selected panel (article \"ListPage.addItem\", Page Object Tool, form with text argument and Run button).",
     "startPath": "/late.html",
     "endPath": "/late.html",
     "endAnchors": [
@@ -51,7 +51,7 @@
       },
       {
         "role": "heading",
-        "name": "Page object tools · 3"
+        "name": "Page Object Tools · 4"
       },
       {
         "text": "ListPage"
@@ -63,10 +63,11 @@
         "text": ".countItems"
       },
       {
-        "name": "Destructive"
+        "text": ".clear"
       },
       {
-        "text": ".clear"
+        "role": "heading",
+        "name": "Custom Tools · 1"
       }
     ],
     "goneAnchors": [
@@ -92,7 +93,7 @@
         "name": "/"
       },
       {
-        "text": "127.0.0.1:52921"
+        "text": "127.0.0.1:54172"
       },
       {
         "text": "page"
@@ -104,7 +105,7 @@
         "text": "ListItem[0]"
       }
     ],
-    "endWaitMs": 12656,
+    "endWaitMs": 10111,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

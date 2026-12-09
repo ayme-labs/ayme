@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T17:01:55.241Z",
+  "createdAt": "2026-12-09T17:46:50.506Z",
   "payload": {
     "actions": [
       {
@@ -44,7 +44,7 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Ran the goal tool with goal \"Empty the list\" and maxSteps 3. It shows \"Succeeded · 331 ms · 1 interaction\", with one child run ListPage.clear (click ListPage.clearButton); the \"Items\" list with \"Milk\" is gone from the page. Runs panel shows \"Runs · 1\".",
+    "summary": "Ran goal with \"Empty the list\", maxSteps 3. Last result: \"Succeeded · 330 ms · 1 interaction\". The Runs timeline shows a goal run with child ListPage.clear, which clicked the Clear button. The Milk list item is gone.",
     "startPath": "/",
     "endPath": "/",
     "endAnchors": [
@@ -57,7 +57,7 @@
       },
       {
         "role": "heading",
-        "name": "Page object tools · 3"
+        "name": "Page Object Tools · 4"
       },
       {
         "role": "textbox",
@@ -95,7 +95,7 @@
       },
       {
         "role": "heading",
-        "name": "Page object tools · 4"
+        "name": "Page Object Tools · 5"
       },
       {
         "text": "ListItem"
@@ -119,7 +119,7 @@
         ]
       }
     ],
-    "endWaitMs": 15073,
+    "endWaitMs": 10123,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",
