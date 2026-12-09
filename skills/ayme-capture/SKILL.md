@@ -79,15 +79,15 @@ url: https://…                  # where the recording started
 tracePath: ayme/recordings/rec_…/trace.zip   # relative to where ayme capture ran
 visits:                         # one per page: where recording started, a tab that opened, or a navigation to another site or path
   - visitId, url, cause
-    baselineTree:               # the page just before the first interaction; with none, the last read
+    baselineTree:               # the page just before the first `interaction` entry; with none, the last read
     timelineEntries:            # in order
       - kind: interaction       # or `change`
         timestamp               # see Timestamps below
         discarded: true         # a stub only; absent on a kept entry
         interaction:            # stub: id, type. Kept adds targetRef, values
         changeTree:             # a kept entry, only when something changed
-traceActionPoints:              # where the trace holds each interaction
-  - interactionId, pageId, beforeSnapshotId, afterSnapshotId, startedAt, endedAt
+traceActionPoints:              # where the trace holds each `interaction` entry
+  - interactionId, pageId, beforeSnapshotId, afterSnapshotId, startedAt, endedAt   # either snapshot id can be absent
 ```
 
 Timestamps are milliseconds on the monotonic clock of the Recorder's Node
@@ -257,8 +257,8 @@ A stub has no target, entered value or `changeTree`. When a kept step depends
 on one, ask the user how the flow should reach it.
 
 A kept `targetRef` can name an element a discarded entry added. The trace
-still has the page before and after a discarded interaction: find its
-`interactionId` in `traceActionPoints` and open those position numbers, as
+still has the page around a discarded interaction: find its `interactionId`
+in `traceActionPoints` and open the position numbers it has, as
 [Use the trace](#use-the-trace) describes. A discarded `kind: change` has no
 entry there: open the `afterSnapshotId` of the interaction before it, or the
 `beforeSnapshotId` of the one after it.
@@ -352,9 +352,10 @@ matters to the flow.
 
 ## Use the trace
 
-The recording's trace holds a DOM snapshot of the page before and after each
-recorded interaction, with the real elements and their attributes. Read it
-when a tree does not settle what a step did, or to find a locator for an
+The recording's trace holds DOM snapshots of the page, as a rule one before
+and one after each recorded interaction, with the real elements and their
+attributes. Read it when a tree does not settle what a step did, or to find a
+locator for an
 element. Open it with the project's own Playwright, `npx playwright trace`,
 run in the project's folder. The tool keeps the trace it opened in that
 folder, so run every command of one lookup from there. It also writes its
@@ -370,8 +371,8 @@ shows its full URL.
 
 `traceActionPoints` says where each interaction is in the trace. Its
 `beforeSnapshotId` and `afterSnapshotId` are position numbers, the numbers the
-tool's `trace actions` list prints. Pass them to `trace snapshot`. Open both
-with the `after` phase: each number points at a small step the Recorder made
+tool's `trace actions` list prints. Pass them to `trace snapshot`. Open each
+one the entry has with the `after` phase: each number points at a small step the Recorder made
 just after reading the page, so its `after` is the page at that moment. The
 flag that picks the phase is `--phase` from Playwright 1.63 and `--name`
 on 1.62; check the version with `npx playwright --version`.

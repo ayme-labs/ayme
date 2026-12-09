@@ -561,7 +561,7 @@ A `Run` is one tool call in the log. Say your code removes Launch plan from [Act
 | `durationMs`   | Absent while the Run is running.                                                                        |
 | `interactions` | The Interactions the Run performed itself on the runtime's Page, in order.                              |
 
-An `Interaction` is one input the Run gave the page. It is a click, fill, key press, hover or selection on an element, or a keyboard or mouse input.
+An `Interaction` is one input the Run gave the page. It is an input on an element, such as a click, fill, key press, hover, selection or drag, or a keyboard or mouse input.
 
 | Field       | Value                                                                        |
 | ----------- | ---------------------------------------------------------------------------- |
@@ -570,7 +570,7 @@ An `Interaction` is one input the Run gave the page. It is a click, fill, key pr
 | `ref`       | The element's Structural Ref before the input, when the page state knows it. |
 | `value`     | The value it was given, such as a fill's text or a pressed key.              |
 
-Waits, assertions, scrolls, focus changes and navigations are not Interactions. A child Run's Interactions are its own, not its parent's. So a `goal` Run lists none, and each step's child Run lists its own.
+Waits, assertions, focus changes, navigations and `scrollIntoViewIfNeeded` are not Interactions. A `mouse.wheel` call is one, as a mouse input. A child Run's Interactions are its own, not its parent's. So a `goal` Run lists none, and each step's child Run lists its own.
 
 A failed Run is still recorded, and `run` still throws. A failed WebMCP call is still an error result. This includes a call whose tool does not exist or is unavailable, and one made while the runtime is not started. Only an empty `by` throws without recording a Run, because there is no Caller to record.
 

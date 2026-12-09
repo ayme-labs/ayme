@@ -50,7 +50,7 @@ async function runTool(name: string, input: object) {
 }
 ```
 
-The list holds `snapshot`, your Page Object Tools, the Browser Tools and your [Custom Tools](custom-tools.md). It also holds `goal` when the Goal Loop is configured. The entry for the quickstart's `createProject` reads:
+The list holds `snapshot`, `page_objects`, your Page Object Tools, the Browser Tools and your [Custom Tools](custom-tools.md). It also holds `goal` when the Goal Loop is configured. The entry for the quickstart's `createProject` reads:
 
 ```ts
 {
