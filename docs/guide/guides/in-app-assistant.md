@@ -52,7 +52,7 @@ async function runTool(name: string, input: object) {
 }
 ```
 
-The list holds `snapshot`, `page_objects`, your Page Object Tools, the Browser Tools and your [Custom Tools](custom-tools.md). It also holds `goal` when the Goal Loop is configured, and the Peek Tools while the Inspector is on, which `assistantTools` leaves out. The entry for the quickstart's `createProject` reads:
+The list holds `snapshot`, `page_objects`, your Page Object Tools, the Browser Tools and your [Custom Tools](custom-tools.md). It also holds the Peek Tools while the Inspector is on, which `assistantTools` leaves out. The entry for the quickstart's `createProject` reads:
 
 ```ts
 {
@@ -72,16 +72,3 @@ The list holds `snapshot`, `page_objects`, your Page Object Tools, the Browser T
 - `ayme.tools.subscribe(listener)` tells you when the list changes, such as when a Page Object appears or a tool becomes available.
 
 A Custom Tool that highlights an element suits an assistant well: it can point at things before it acts on them.
-
-## Let Jev do the steps
-
-For a request such as "create a project called Launch plan", the assistant can hand the whole task to the Goal Loop instead of choosing every step:
-
-```ts
-const handover = await ayme.tools.run("goal", {
-  goal: "create a project called Launch plan",
-  maxSteps: 8,
-});
-```
-
-Jev picks one action per step until the goal is met, and the Handover says what it did and what is left. [Goals with Jev](goals-with-jev.md) sets up the Decision Endpoint it needs.

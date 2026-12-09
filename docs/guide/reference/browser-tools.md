@@ -76,21 +76,20 @@ They reach an agent that runs in the page through [WebMCP publication](experimen
 - An option a tool does not declare is rejected with an error naming it; it is never ignored.
 - Every Browser Tool except `generate_locator` returns the action result: `page_changed`, `settled`, `changes_before` and `changes` when they have a change, and, when it has one, the action's own `result`. [Page state](../guides/page-state.md) explains the two parts of the Change Record. An action that starts a [full page load](../guides/page-state.md#full-page-loads) answers with `loading` and `next` as well, and leaves `page_changed` out when what it changed before the load could not be read.
 
-## snapshot, page_objects and goal
+## snapshot and page_objects
 
-| Tool           | Input                         |
-| -------------- | ----------------------------- |
-| `snapshot`     | `names?`                      |
-| `page_objects` | none                          |
-| `goal`         | `goal`, `maxSteps`, `values?` |
+| Tool           | Input    |
+| -------------- | -------- |
+| `snapshot`     | `names?` |
+| `page_objects` | none     |
 
-`snapshot` returns the page state, as [Page state](../guides/page-state.md) describes; `names` limits the Page Object Model definitions it includes. `page_objects` returns the Page Objects on the page as a tree with their ids, as [Page Object ids](../guides/page-state.md#page-object-ids) shows. `goal` runs the Goal Loop and is published only when the Goal Loop is configured.
+`snapshot` returns the page state, as [Page state](../guides/page-state.md) describes; `names` limits the Page Object Model definitions it includes. `page_objects` returns the Page Objects on the page as a tree with their ids, as [Page Object ids](../guides/page-state.md#page-object-ids) shows.
 
-## In the Goal Loop
+## The elements each tool takes
 
-The single-element Browser Tools are operations the Goal Loop may choose, each for the elements its filter keeps:
+Each single-element Browser Tool takes the elements its filter keeps, which the [Inspector](../guides/inspector.md) offers as its targets:
 
-| Tool             | Elements offered                                            |
+| Tool             | Elements taken                                              |
 | ---------------- | ----------------------------------------------------------- |
 | `click`, `hover` | Not disabled, with an interactive role or a pointer cursor. |
 | `type`, `fill`   | Elements text can actually be entered into.                 |
@@ -98,6 +97,6 @@ The single-element Browser Tools are operations the Goal Loop may choose, each f
 | `uncheck`        | Checkboxes and switches.                                    |
 | `select_option`  | Select elements.                                            |
 
-Each tool is offered only the elements its input would reach, by the same rule a call is refused by: a click for `click`, `hover`, `check` and `uncheck`, focus for `type`, `fill` and `select_option`. The loop picks the element from the page. It fills text, such as `fill`'s `text` or `select_option`'s `values`, only from the [Goal Values](../guides/goals-with-jev.md#goal-values) the calling agent passed; with none that fits a required field, choosing the tool ends the run with `needs_value`. `navigate` is an operation the loop may choose as well, with its `url` from the Goal Values in the same way. `navigate_back`, `navigate_forward` and `reload` take no input, so the loop runs them when it chooses them. `fill_form`, `press_key` and `generate_locator` are published only.
+Each tool takes only the elements its input would reach, by the same rule a call is refused by: a click for `click`, `hover`, `check` and `uncheck`, focus for `type`, `fill` and `select_option`.
 
 The tools act through playwright-lite inside the page; [Playwright in the browser](playwright-in-the-browser.md#synthetic-input) says how that differs from a real browser.
