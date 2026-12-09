@@ -1,8 +1,6 @@
 import { rootId } from "../../../testing/agentCalls.testSupport";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { DecisionRequest } from "../../goal-loop/domain";
-import type { GoalLoopDecisionFunction } from "../../goal-loop/application";
 import type { ToolManifest } from "../../shared";
 import { ayme as model } from "../../page-objects/domain";
 import { createPage } from "../../page-objects/infrastructure";
@@ -374,40 +372,6 @@ describe("the dev gate", () => {
       name: "gate",
       instances: [{ values: 1 }],
     });
-  });
-});
-
-describe("where Peek Tools appear", () => {
-  it("never offers them to the Goal Loop", async () => {
-    const offered: string[][] = [];
-    const goalLoop: GoalLoopDecisionFunction = async (
-      request: DecisionRequest
-    ) => {
-      const { operation } = request.questions as {
-        operation: { criteria: Record<string, string> };
-      };
-      offered.push(Object.keys(operation.criteria));
-      return {
-        model: "fake",
-        answers: {
-          operation: {
-            type: "choice",
-            choice: "none",
-            confidence: 1,
-            probabilities: { none: 1 },
-          },
-          goal_met: { type: "noul", noul: 0.9 },
-        },
-      };
-    };
-    const ayme = started({ inspector: true, goalLoop });
-    peek(ayme, () => 1, "counter");
-
-    await ayme.tools.run("goal", { goal: "Read the counter.", maxSteps: 1 });
-
-    expect(offered).toHaveLength(1);
-    expect(offered[0]).toContain("click");
-    expect(offered[0]!.filter((key) => key.startsWith("peek."))).toEqual([]);
   });
 });
 

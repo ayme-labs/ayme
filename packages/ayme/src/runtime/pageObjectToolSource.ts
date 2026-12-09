@@ -2,8 +2,8 @@
 // commands, run a tool: each builds its source with
 // `pageObjectToolSource` over its own Caller, so a Page Object Tool's answer
 // cannot differ between them.
-// `ayme.tools.run` keeps answering the full record, which application code,
-// the Inspector and the Goal Loop read.
+// `ayme.tools.run` keeps answering the full record, which application code
+// and the Inspector read.
 import {
   renderPageObjectTreeChanges,
   type PageObjectTreeRead,

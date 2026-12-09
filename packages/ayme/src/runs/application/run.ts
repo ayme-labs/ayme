@@ -87,13 +87,9 @@ export type RunContext = {
  * Package-internal: starts the live tool `name` as a child Run of the
  * current Run, inside its turn, after the child Runs it started before: it
  * never waits on the page's queue. Its Change Record reads from and moves
- * `cursor`, the parent Run's by default.
+ * the parent Run's cursor.
  */
-export type StartChildRun = (
-  name: string,
-  input: unknown,
-  cursor?: Cursor
-) => Promise<unknown>;
+export type StartChildRun = (name: string, input: unknown) => Promise<unknown>;
 
 /**
  * Package-internal: the Caller `options` names, `app` when it names none.
@@ -166,7 +162,7 @@ export function markFailedAfterFullLoad(error: unknown): void {
 export const failedAfterFullLoad = (error: unknown): boolean =>
   typeof error === "object" && error !== null && afterFullLoad.has(error);
 
-/** Whether an answer, an action result or a Handover, names a loading URL. */
+/** Whether an answer, such as an action result, names a loading URL. */
 function startedFullLoad(answer: unknown): boolean {
   return (
     typeof answer === "object" &&

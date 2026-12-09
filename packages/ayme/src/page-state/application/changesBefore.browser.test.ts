@@ -10,7 +10,6 @@ import {
   type Run,
 } from "../..";
 import { ACTION_RESULT_NOTE } from "../domain/actionResult";
-import { listElementTools } from "../../tools/infrastructure";
 import { renderChangeRecord } from "../domain/changeRecord";
 import { getInteractionHistory } from "../infrastructure/pageState";
 import { agentTools } from "../../../testing/publication.testSupport";
@@ -336,11 +335,6 @@ describe("The two parts of a Change Record, in Chromium", () => {
     expect(description("highlight_element")).toBe(
       "Highlight one element on the page."
     );
-    // The Goal Loop offers its model the Browser Tool's own description.
-    expect(
-      listElementTools().find(({ tool }) => tool.name === "click")!.tool
-        .description
-    ).not.toContain(ACTION_RESULT_NOTE);
   });
 
   it("gives an agent's WebMCP call the same two parts, and the before capture no Run or Interaction", async () => {

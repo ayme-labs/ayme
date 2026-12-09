@@ -7,7 +7,6 @@ import {
   type CustomTool,
   type Run,
 } from "../../index";
-import type { GoalLoopDecisionFunction } from "../../goal-loop/application";
 
 // Runtime object seam: a tool starts child Runs through the `run` in its
 // context; `ayme.runs` lists them under the Run that started them.
@@ -209,89 +208,4 @@ describe("child Runs, in Chromium", () => {
     expect(runs).toHaveLength(200);
     expect(runs.every((run) => run.tool === "snapshot")).toBe(true);
   });
-
-  it("lists the Runs a goal Run's steps executed as its children", async () => {
-    start({
-      goalLoop: decideSteps([
-        { operation: "click", target: 'button "Save"' },
-        { operation: "click", target: 'button "Save"' },
-        { operation: "none", goalMet: 0.9 },
-      ]),
-    });
-    const before = ayme.runs.list();
-
-    const handover = await ayme.tools.run("goal", {
-      goal: "save twice",
-      maxSteps: 5,
-    });
-
-    expect(handover).toMatchObject({ reason: "done" });
-    const [goal, ...steps] = runsSince(before);
-    expect(goal).toMatchObject({
-      tool: "goal",
-      by: callers.app,
-      status: "succeeded",
-    });
-    expect(steps).toEqual([
-      expect.objectContaining({
-        tool: "click",
-        parent: goal!.id,
-        status: "succeeded",
-      }),
-      expect.objectContaining({
-        tool: "click",
-        parent: goal!.id,
-        status: "succeeded",
-      }),
-    ]);
-    for (const step of steps) {
-      expect(step).not.toHaveProperty("by");
-      expect(step.input).toMatchObject({ target: expect.any(String) });
-    }
-  });
 });
-
-type Step = { operation: string; target?: string; goalMet?: number };
-
-/**
- * A fake Decision Endpoint: each step chooses `operation`, and the option
- * described as `target` for its target, and scores the goal as met by
- * `goalMet` (0.1 when absent).
- */
-function decideSteps(steps: Step[]): GoalLoopDecisionFunction {
-  let step = 0;
-  const choice = (criteria: Record<string, string>, wanted: string) => {
-    const key = Object.keys(criteria).find(
-      (candidate) => candidate === wanted || criteria[candidate] === wanted
-    );
-    if (key === undefined)
-      throw new Error(`No option ${wanted} among ${JSON.stringify(criteria)}`);
-    return { type: "choice", choice: key, confidence: 1 };
-  };
-  return async (request) => {
-    const questions = request.questions as Record<
-      string,
-      { criteria: Record<string, string> }
-    >;
-    if (!questions.operation) {
-      const { target } = steps[step - 1]!;
-      return {
-        model: "fake",
-        answers: Object.fromEntries(
-          Object.entries(questions).map(([id, { criteria }]) => [
-            id,
-            choice(criteria, target!),
-          ])
-        ),
-      };
-    }
-    const { operation, goalMet = 0.1 } = steps[step++]!;
-    return {
-      model: "fake",
-      answers: {
-        operation: choice(questions.operation.criteria, operation),
-        goal_met: { type: "noul", noul: goalMet },
-      },
-    };
-  };
-}

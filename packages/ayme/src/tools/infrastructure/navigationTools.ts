@@ -9,7 +9,7 @@ import { navigateTool } from "../application/navigateTool";
 /**
  * Package-internal: the Browser Tools that move the page to another URL or
  * history entry, in publication order. They take no element; each is
- * published and the Goal Loop may choose it. `navigate` hands its URL to the
+ * published. `navigate` hands its URL to the
  * router function its Run carries, if any. Computed once, so each resolves to
  * the same object across publications.
  */

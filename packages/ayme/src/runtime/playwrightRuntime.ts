@@ -170,8 +170,6 @@ function playwrightTarget(
       pageObjectIds,
     });
   const sources: ToolSources = {
-    // The Goal Loop reads the document: a Node host offers none.
-    goalTool: () => null,
     pomTools: () => registry().listRegisteredPomTools(),
     customTools: (): readonly RegisteredElementTool[] =>
       listCustomToolsOf(page),

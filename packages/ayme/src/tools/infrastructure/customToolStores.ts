@@ -32,8 +32,7 @@ export function listCustomToolsOf(
 
 /**
  * Package-internal: the single-element Browser Tools and the session's Custom
- * Tools on `page`, in publication order. Each is published and the Goal Loop
- * may choose it (ADR-0023).
+ * Tools on `page`, in publication order. Each is published (ADR-0023).
  */
 export function listElementToolsOf(
   page: Page

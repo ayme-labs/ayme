@@ -6,7 +6,6 @@ import type {
 } from "../shared";
 
 export type { PublishedToolGroup, PublishedToolInfo, ToolInfo };
-import { type GoalTool } from "../goal-loop/application";
 import {
   getPageContextTool,
   pageObjectsTool,
@@ -30,16 +29,14 @@ export type PublishedTool =
   | typeof getPageContextTool
   | typeof pageObjectsTool
   | PublishedElementTool
-  | PeekTool
-  | GoalTool;
+  | PeekTool;
 
 /**
- * Where a session's tools come from: its Goal Loop, its page's Page Objects,
- * its Custom Tools and its Peeks. The browser runtime's are its document's;
+ * Where a session's tools come from: its page's Page Objects, its Custom
+ * Tools and its Peeks. The browser runtime's are its document's;
  * a Node host's are those of the Page it was handed.
  */
 export type ToolSources = {
-  goalTool(): GoalTool | null;
   pomTools(): ReturnType<typeof listRegisteredPomTools>;
   customTools(): readonly RegisteredElementTool[];
   peekTools(): PeekTool[];
@@ -64,7 +61,6 @@ const always = (): Pick<ResolvedTool, "present" | "available"> => ({
 function resolveRegisteredTools(
   sources: ToolSources
 ): Map<string, ResolvedTool> {
-  const pursueGoal = sources.goalTool();
   const pomTools = sources.pomTools();
   const tools = new Map<string, ResolvedTool>([
     [
@@ -76,10 +72,7 @@ function resolveRegisteredTools(
       { tool: pageObjectsTool, group: "agent", ...always() },
     ],
   ]);
-  const takenElsewhere = new Set([
-    ...pomTools.map(({ tool }) => tool.name),
-    ...(pursueGoal ? [pursueGoal.name] : []),
-  ]);
+  const takenElsewhere = new Set(pomTools.map(({ tool }) => tool.name));
   const ownTools = [
     ...listPublishedBrowserTools().map((tool) => ({
       tool,
@@ -99,12 +92,6 @@ function resolveRegisteredTools(
   }
   for (const { tool, ...availability } of pomTools)
     tools.set(tool.name, { tool, group: "pageObject", ...availability });
-  if (pursueGoal)
-    tools.set(pursueGoal.name, {
-      tool: pursueGoal,
-      group: "agent",
-      ...always(),
-    });
   return tools;
 }
 

@@ -462,7 +462,7 @@ describe("the absent entry of a specifier", () => {
 
   it("maps nothing else", () => {
     for (const untouched of [
-      "@ayme-dev/ayme/server",
+      "@ayme-dev/ayme/playwright",
       "@ayme-dev/ayme/absent",
       "@ayme-dev/ayme/internal/x",
       "@ayme-dev/vue/absent",

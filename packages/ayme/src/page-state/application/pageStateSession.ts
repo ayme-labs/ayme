@@ -251,7 +251,7 @@ export class PageStateSession {
    * then moves.
    *
    * A Caller's state is what it received: `snapshot` and the Settled Page of
-   * its previous action; each step's tree for the Goal Loop's fork. Captures
+   * its previous action. Captures
    * ayme makes for itself move no cursor: the before capture, taken right
    * before `perform` and recorded only when the page differs from the latest
    * observation, is one. A change that happened on its own since the Caller

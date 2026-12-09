@@ -5,10 +5,10 @@ import { createPage, listRegisteredPoms } from "../page-objects/infrastructure";
 import { registerCompiledPom } from "../page-objects/application";
 import { cursors, getPageStateSession } from "../page-state/infrastructure";
 import { callers, RuntimeStateError } from "../shared";
-import * as goalLoopModule from "../goal-loop/infrastructure";
 import { loadInspector } from "./inspector";
 import { DEMO_PAUSE_MS, demoModeOptions } from "../runs/infrastructure";
-import * as navigateToolModule from "../tools/infrastructure";
+import * as toolsModule from "../tools/infrastructure";
+import type { RegisteredElementTool } from "../tools/application";
 import * as pageState from "../page-state/infrastructure";
 import {
   createAyme,
@@ -101,7 +101,6 @@ afterEach(() => {
   for (const stop of stops.splice(0)) stop();
   sessions.length = 0;
   pageState.configurePageStateIgnore(undefined);
-  goalLoopModule.configureGoalLoop(undefined);
   vi.unstubAllGlobals();
 });
 
@@ -229,30 +228,9 @@ it("threads ignore to page state capture for the session lifetime", () => {
   }
 });
 
-it("threads goalLoop to the goal loop configuration for the session lifetime", () => {
-  const configureGoalLoop = vi.spyOn(goalLoopModule, "configureGoalLoopOf");
-  try {
-    const goalLoop = vi.fn();
-    const runtime = createAyme({ pageFactory: () => page, goalLoop });
-    expect(configureGoalLoop).not.toHaveBeenCalled();
-    const stop = start(runtime);
-    expect(configureGoalLoop).toHaveBeenLastCalledWith(
-      expect.anything(),
-      goalLoop
-    );
-    stop();
-    expect(configureGoalLoop).toHaveBeenLastCalledWith(
-      expect.anything(),
-      undefined
-    );
-  } finally {
-    configureGoalLoop.mockRestore();
-  }
-});
-
 it("threads navigate to the navigate tool for the session lifetime", () => {
   const configureRouterNavigate = vi.spyOn(
-    navigateToolModule,
+    toolsModule,
     "configureRouterNavigateOf"
   );
   try {
@@ -377,15 +355,13 @@ it("calls the page factory at most once, lazily, on first use", () => {
 
 it("rejects a run before start, after stop and for a tool that does not exist", async () => {
   const runtime = session(false);
-  await expect(
-    runtime.tools.run("goal", { goal: "save", maxSteps: 1 })
-  ).rejects.toThrow(
-    'Cannot run the tool "goal": the ayme runtime session is not started.'
+  await expect(runtime.tools.run("Missing.tool", {})).rejects.toThrow(
+    'Cannot run the tool "Missing.tool": the ayme runtime session is not started.'
   );
   const stop = start(runtime);
-  await expect(
-    runtime.tools.run("goal", { goal: "save", maxSteps: 1 })
-  ).rejects.toThrow('There is no tool "goal".');
+  await expect(runtime.tools.run("Missing.tool", {})).rejects.toThrow(
+    'There is no tool "Missing.tool".'
+  );
   stop();
   await expect(runtime.tools.run("Unknown.tool", {})).rejects.toBeInstanceOf(
     RuntimeStateError
@@ -404,21 +380,19 @@ it("exposes publication status and retry only under its webMCP member", () => {
     "construct",
     "register",
     "page",
-    "goalLoop",
-    "pursueGoal",
   ])
     expect(runtime).not.toHaveProperty(member);
 });
 
 it("lists the live tools while started, keeping the array until the set changes", () => {
-  const runtime = createAyme({ pageFactory: () => page, goalLoop: vi.fn() });
+  const runtime = createAyme({ pageFactory: () => page });
   sessions.push(runtime);
   const listener = vi.fn();
   runtime.tools.subscribe(listener);
   expect(runtime.tools.list()).toEqual([]);
   const stop = start(runtime);
   const tools = runtime.tools.list();
-  expect(tools.map(({ name }) => name)).toContain("goal");
+  expect(tools.map(({ name }) => name)).toContain("page_objects");
   expect(tools.find(({ name }) => name === "click")?.group).toBe("browser");
   expect(listener).toHaveBeenCalledExactlyOnceWith(tools);
   runtime.pom.register(Model);
@@ -430,20 +404,8 @@ it("lists the live tools while started, keeping the array until the set changes"
   expect(listener).toHaveBeenCalledTimes(2);
 });
 
-it("runs goal as the application while publication is unavailable", async () => {
-  const handover = { reason: "done" as const, next: "Continue.", history: [] };
-  const execute = vi.fn(async () => handover);
-  const goalTool = vi
-    .spyOn(goalLoopModule, "getPursueGoalTool")
-    .mockReturnValue({
-      name: "goal",
-      description: "Drive the page toward a goal.",
-      inputSchema: {
-        type: "object",
-        properties: { goal: { type: "string" }, maxSteps: { type: "integer" } },
-      },
-      execute,
-    });
+it("runs a tool as the application while publication is unavailable", async () => {
+  const { execute, restore } = recordingTool();
   try {
     const runtime = session();
     start(runtime);
@@ -453,8 +415,8 @@ it("runs goal as the application while publication is unavailable", async () => 
       message: "The WebMCP driver is unavailable.",
     });
     expect(runtime.webMCP.publicationStatus.state).toBe("unavailable");
-    const input = { goal: "save", maxSteps: 3 };
-    await expect(runtime.tools.run("goal", input)).resolves.toBe(handover);
+    const input = { ref: "e1" };
+    await expect(runtime.tools.run("record", input)).resolves.toBe("recorded");
     expect(execute).toHaveBeenCalledExactlyOnceWith(input, {
       cursor: cursors.of(callers.app),
       run: expect.any(Function),
@@ -468,7 +430,7 @@ it("runs goal as the application while publication is unavailable", async () => 
       outlivesFullLoads: false,
     });
   } finally {
-    goalTool.mockRestore();
+    restore();
   }
 });
 
@@ -480,39 +442,46 @@ it("lists the element tools' targets only while a session is started", async () 
 });
 
 it("hands its Runs the Reach a test handed the session", async () => {
-  const execute = vi.fn(async () => ({
-    reason: "done" as const,
-    next: "Continue.",
-    history: [],
-  }));
-  const goalTool = vi
-    .spyOn(goalLoopModule, "getPursueGoalTool")
-    .mockReturnValue({
-      name: "goal",
-      description: "Drive the page toward a goal.",
-      inputSchema: {
-        type: "object",
-        properties: { goal: { type: "string" }, maxSteps: { type: "integer" } },
-      },
-      execute,
-    });
+  const { execute, restore } = recordingTool();
   try {
     const runtime = session(false);
     const reach = alwaysReaches();
     measureReachWith(runtime, reach);
     expect(sessionReach(runtime)).toBe(reach);
     start(runtime);
-    const input = { goal: "save", maxSteps: 3 };
-    await runtime.tools.run("goal", input);
+    const input = { ref: "e1" };
+    await runtime.tools.run("record", input);
     expect(execute).toHaveBeenCalledExactlyOnceWith(
       input,
       expect.objectContaining({ reach })
     );
     expect(sessionReach(session(false))).toBe(pageState.geometryReach);
   } finally {
-    goalTool.mockRestore();
+    restore();
   }
 });
+
+/**
+ * A tool `record` among the document's Custom Tools, whose `execute` records
+ * what its Run hands it and answers `"recorded"`.
+ */
+function recordingTool() {
+  const execute = vi.fn(async () => "recorded");
+  const tool = {
+    name: "record",
+    description: "Records what its Run hands it.",
+    inputSchema: {
+      type: "object",
+      properties: { ref: { type: "string" } },
+      required: ["ref"],
+    },
+    execute,
+  } as unknown as RegisteredElementTool["tool"];
+  const listed = vi
+    .spyOn(toolsModule, "listCustomTools")
+    .mockReturnValue([{ tool } as RegisteredElementTool]);
+  return { execute, restore: () => listed.mockRestore() };
+}
 
 it("registers the pageObjects option for the session's lifetime", () => {
   const runtime = createAyme({ pageFactory: () => page, pageObjects: [Model] });

@@ -1,6 +1,6 @@
 // generate_locator: the Browser Tool that turns Structural Refs into Locator
 // Recommendations for Page Object Model code. It reads and never acts, so it
-// records no Structural Action and leaves the Goal Loop's operations alone.
+// records no Structural Action.
 import {
   parseStructuralRef,
   refFromSelector,

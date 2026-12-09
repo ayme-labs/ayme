@@ -27,8 +27,6 @@ import {
   type RegisteredElementTool,
   type PeekRead,
 } from "../tools/application";
-import { configureGoalLoopOf } from "../goal-loop/infrastructure";
-import { type GoalLoopDecisionFunction } from "../goal-loop/application";
 import { assertAvailable, movesUntil, type Cursor } from "../page-state/domain";
 import {
   configurePageStateIgnoreOf,
@@ -213,8 +211,6 @@ export type AymeOptions = {
    */
   pageObjects?: readonly PageObjectConstructor[];
   /** @experimental */
-  goalLoop?: GoalLoopDecisionFunction;
-  /** @experimental */
   webMCP?: AymeWebMcpOptions;
   /**
    * Turns the Inspector on while the session is started in the browser. Off
@@ -238,7 +234,7 @@ export type AymeWebMcpOptions = {
   enabled?: boolean;
   /**
    * Prepended to every published tool name; `""` by default. Applies at
-   * publication only: the Goal Loop and the registry use unprefixed names.
+   * publication only: the registry uses unprefixed names.
    */
   toolNamePrefix?: string;
 };
@@ -658,7 +654,6 @@ export function createAymeOn(
     configureStartedPageOf(key, undefined);
     configurePageStateIgnoreOf(key, undefined);
     configureCustomToolsOf(key, undefined, undefined);
-    configureGoalLoopOf(key, undefined);
     configureRouterNavigateOf(key, undefined);
     if (started === ayme) setStarted(undefined);
     refreshTools();
@@ -780,10 +775,9 @@ export function createAymeOn(
    * tool it names inside the parent's turn, never on the page's queue, and
    * starts its own children the same way. The parent's children run one
    * after the other, in the order it starts them, so two started together
-   * never act on the page at once. Like a Goal Loop step before it, a child
-   * Run adds no settle wait of its own; the parent's turn ends with the
-   * parent's. A child Run reads from and moves its parent's cursor unless
-   * the parent hands it another, as the goal Run hands its steps its fork.
+   * never act on the page at once. A child Run adds no settle wait of its
+   * own; the parent's turn ends with the parent's. A child Run reads from
+   * and moves its parent's cursor.
    */
   async function executeWithChildRuns<T>(
     id: string,
@@ -792,14 +786,14 @@ export function createAymeOn(
   ): Promise<T> {
     const routerNavigate = routerNavigateOf(target.key());
     const takeChildTurn = createRunQueue();
-    const run: StartChildRun = (name, input, childCursor = cursor) =>
+    const run: StartChildRun = (name, input) =>
       takeChildTurn(() =>
         runLog().record(
           name,
           input,
           { parent: id },
           (childId) =>
-            executeWithChildRuns(childId, childCursor, (context) => {
+            executeWithChildRuns(childId, cursor, (context) => {
               const { tool, checkedInput } = lookUpRun(name, input);
               return tool.execute(checkedInput, context);
             }),
@@ -909,7 +903,6 @@ export function createAymeOn(
       void target.pageState().session.history;
       configurePageStateIgnoreOf(key, prepared.ignore);
       configureCustomToolsOf(key, prepared.customTools, prepared.customFilters);
-      configureGoalLoopOf(key, options.goalLoop);
       configureRouterNavigateOf(key, options.navigate);
       controller = new AbortController();
       try {

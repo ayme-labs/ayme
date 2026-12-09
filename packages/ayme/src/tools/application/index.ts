@@ -6,7 +6,6 @@ export type {
   PublishedElementTool,
   RegisteredElementTool,
   ReachOn,
-  TargetField,
 } from "./elementTools";
 export { getPageContextTool, pageContextFor } from "./pageContext";
 export { pageObjectsTool } from "./pageObjectsTool";
