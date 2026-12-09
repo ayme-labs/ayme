@@ -1,6 +1,6 @@
 # Build an in-app assistant
 
-How to give the assistant inside your app, such as an onboarding helper, your Page Object Actions and the page state as its tools.
+How to give the assistant inside your app, such as an onboarding helper, your Page Object Actions and the Page Objects on the page as its tools.
 
 ## Your Page Objects are its tools
 
@@ -19,17 +19,16 @@ export function OnboardingAssistant() {
     await projects.createProject(name);
   }
 
-  async function getPageState() {
-    const { structure } = await ayme.tools.run("snapshot", {});
-    return structure;
+  async function getPageObjects() {
+    return ayme.tools.run("page_objects", {});
   }
 
-  // Hand createProject and getPageState to your assistant framework as tools.
+  // Hand createProject and getPageObjects to your assistant framework as tools.
 }
 ```
 
 - `usePageObject` returns the same `ProjectsPage` instance the rest of your app uses, so the assistant's actions go through the page's own `Page`. Vue and Svelte use the same names, and Angular uses `injectAyme` and `injectPageObject`.
-- `snapshot` returns the Structural Page State, the same view of the page an agent in the browser gets through WebMCP; [Page state](page-state.md) describes it.
+- `page_objects` returns the [Page Objects on the page as a tree](page-state.md#page-object-ids), the same view an agent in the browser gets through WebMCP.
 
 ## Hand it every tool
 
@@ -52,7 +51,7 @@ async function runTool(name: string, input: object) {
 }
 ```
 
-The list holds `snapshot`, `page_objects`, your Page Object Tools, the Browser Tools and your [Custom Tools](custom-tools.md). It also holds `goal` when the Goal Loop is configured, and the Peek Tools while the Inspector is on, which `assistantTools` leaves out. The entry for the quickstart's `createProject` reads:
+The list holds `page_objects` and your Page Object Tools. It also holds `goal` when the Goal Loop is configured, and the Peek Tools while the Inspector is on, which `assistantTools` leaves out. The entry for the quickstart's `createProject` reads:
 
 ```ts
 {
@@ -70,8 +69,6 @@ The list holds `snapshot`, `page_objects`, your Page Object Tools, the Browser T
 - To write your own wording, read `authorDescription`, which holds what the author wrote, and `returnPoms`.
 - A tool whose action cannot run now has `available: false`, and a `reason` when there is one. `assistantTools` leaves those out, and `runTool` refuses them. A tool can still become unavailable between the check and the Run, so handle a refusal from `ayme.tools.run` too. An assistant that shows its tools can show the reason instead.
 - `ayme.tools.subscribe(listener)` tells you when the list changes, such as when a Page Object appears or a tool becomes available.
-
-A Custom Tool that highlights an element suits an assistant well: it can point at things before it acts on them.
 
 ## Let Jev do the steps
 

@@ -108,7 +108,6 @@ An app with a typed router calls the router's matcher from the predicate instead
 `root` is a root predicate, `(self) => Locator | Promise<Locator>` (`RootPredicate`). The Locator it answers names the Page Object Root.
 
 - The Page Object is present while the Locator resolves to one rendered element.
-- The page state marks that element with the Page Object's class.
 - The Page Object gets a [Page Object id](../guides/page-state.md#page-object-ids), and every tool of the class takes it as `id`.
 - Availability is measured at that element.
 
@@ -167,20 +166,16 @@ export class ProjectsPage extends AppPage {
 }
 ```
 
-The page state marks each row's root with its class, in place of its role, and its Page Object id:
+[`page_objects`](../guides/page-state.md#page-object-ids) lists each row with its class and its Page Object id:
 
 ```text
-- e5 list:
-  - e6 ProjectRow po1:
-    - text: Launch plan
-    - e7 button "Archive"
-    - e8 button "Rename"
-    - e9 button "Remove"
-  - e10 ProjectRow po2:
-    - text: Q4 survey
-    - e11 button "Archive"
-    - e12 button "Rename"
-    - e13 button "Remove"
+ProjectsPage
+  searchbox: searchbox
+  projects:
+    - ProjectRow po1
+        removeButton: button "Remove"
+    - ProjectRow po2
+        removeButton: button "Remove"
 ```
 
 There is one `ProjectRow.remove` tool for both rows. Your code calls it through the runtime that [`createAyme`](#createayme) returns. Create it in your app's entry file, apart from the models, so its name does not clash with the `ayme` decorator:
@@ -212,7 +207,7 @@ An `id` that is not a `ProjectRow` on the page is refused before anything runs:
 RefResolutionError: Cannot call ProjectRow.remove on Page Object "po3": it is not a ProjectRow on the page.
 ```
 
-An `id` that is not written `po<n>`, a Structural Ref included, is refused with a `ToolInputError`, as is a call that gives `ref`.
+An `id` that is not written `po<n>` is refused with a `ToolInputError`, as is a call that gives `ref`.
 
 `ProjectsPage` declares no `root`, because `AppPage` gives it only `present`. A root-less class's tool takes the action's arguments directly, with no `id`:
 
@@ -230,7 +225,7 @@ A root predicate that throws makes the Page Object absent. The console gets the 
 
 Only the `root` option anchors a model. A model whose class chain declares no `root` option is root-less, even when it has a member named `root`. To anchor it, give the option to the model or to its base class.
 
-A root-less model has no mark in the page state. Its tools are never unavailable because something covers it. Its presence depends on where it sits:
+A root-less model's tools are never unavailable because something covers it. Its presence depends on where it sits:
 
 | Root-less model                               | Present while                                     |
 | --------------------------------------------- | ------------------------------------------------- |
@@ -377,7 +372,7 @@ The mark only informs. ayme still lists and runs the tool like any other: it nev
 
 A tool without the mark carries no annotations at all, so ayme never says a tool is safe.
 
-The build reads `destructive` from source, as it reads `description`, so it must be written as `true` or `false`. `false` is the same as leaving it out. A value from a variable, a spread, options held in a variable, or a computed key the build cannot resolve fails the build; see [Build plugin errors](./build-plugin.md#errors). A subclass inherits the mark with the action. A [Custom Tool](../guides/custom-tools.md#mark-a-destructive-custom-tool) takes the same option.
+The build reads `destructive` from source, as it reads `description`, so it must be written as `true` or `false`. `false` is the same as leaving it out. A value from a variable, a spread, options held in a variable, or a computed key the build cannot resolve fails the build; see [Build plugin errors](./build-plugin.md#errors). A subclass inherits the mark with the action.
 
 ## createAyme
 
@@ -386,21 +381,13 @@ The build reads `destructive` from source, as it reads `description`, so it must
 | Option        | Type                                                          | Meaning                                                                                                                                                                                                                                                                     |
 | ------------- | ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `pageFactory` | `() => Page`                                                  | Builds the browser Page the runtime drives. Never called during server rendering. Defaults to `createPage()`.                                                                                                                                                               |
-| `ignore`      | `ElementFilter`: a CSS selector, or `(page: Page) => Locator` | Drops matching elements and their descendants from the Structural Page State. A function gets the runtime's Page and returns a Locator. An element that matches later is dropped too. See [Page state](../guides/page-state.md).                                            |
-| `customTools` | `CustomTool[]`                                                | Operations on one element. See [Custom Tools](../guides/custom-tools.md).                                                                                                                                                                                                   |
+| `ignore`      | `ElementFilter`: a CSS selector, or `(page: Page) => Locator` | Drops matching elements and their descendants from the page state. A function gets the runtime's Page and returns a Locator. An element that matches later is dropped too. See [Page state](../guides/page-state.md).                                                       |
 | `pageObjects` | `PageObjectConstructor[]`                                     | Page Object classes registered for the runtime's lifetime, one [`pom.register`](#aymepom) each when the runtime is created. See [Register Page Objects](../guides/publish-tools.md#register-page-objects).                                                                  |
 | `goalLoop`    | `GoalLoopDecisionFunction`                                    | [Experimental](experimental-apis.md). The decision function the Goal Loop calls, usually `decisionEndpoint(url)`. The `goal` tool exists only when it is set. See [Goals with Jev](../guides/goals-with-jev.md).                                                            |
 | `webMCP`      | `AymeWebMcpOptions`                                           | `{ enabled, toolNamePrefix }`. See [Publish tools](../guides/publish-tools.md).                                                                                                                                                                                             |
 | `inspector`   | `boolean \| { demo?: boolean }`                               | Turns on the [Inspector](../guides/inspector.md), a panel in the page, when the runtime starts in the browser. It loads the optional `@ayme-dev/inspector` package on demand. Off unless set. `{ demo: true }` also turns on [demo mode](../guides/inspector.md#demo-mode). |
-| `navigate`    | `(url: string) => unknown`                                    | Your client router's navigation, which the [`navigate` Browser Tool](browser-tools.md) calls instead of loading a new document. See below.                                                                                                                                  |
 
-`ignore`, `customTools`, `goalLoop` and `navigate` take effect on `start()` and are cleared when the runtime stops.
-
-With `navigate`, the `navigate` tool moves through your router, so your app keeps its in-memory state. The function gets the absolute URL of a page on the document's own origin; the tool refuses other origins, and protocols other than `http:` and `https:`, before calling it. When it returns a promise, the tool waits for it and ignores its value, then waits for a Settled Page and answers with the Change Record; a rejection fails the call. If it starts a full load after all, the call answers as a [full page load](../guides/page-state.md#full-page-loads). A router that takes a path, such as Vue Router, gets the URL without its origin:
-
-```ts
-navigate: (url) => router.push(url.slice(location.origin.length)),
-```
+`ignore` and `goalLoop` take effect on `start()` and are cleared when the runtime stops.
 
 `ayme.start()` makes the runtime the owner of the place it runs and turns on what its options ask for, and returns the function that stops it. That place is the document, which has one owner at a time: a start while the document already has one throws a `RuntimeStateError` with `code: "active-owner"`; once that owner stops, a runtime can start again. In Node, `start()` starts nothing, so server rendering needs no guard.
 
@@ -416,11 +403,11 @@ Presence decides whether a Page Object Tool is listed. It is listed while any in
 | Goal Loop          | Not offered.                                  |
 | Inspector          | Shown dimmed, with its reason.                |
 
-| Member                      | Behavior                                                                                                                                                                                                                                                                                                                                                                                             |
-| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `run(name, input, { by }?)` | Runs the tool as a Run for the Caller `by` names, `"app"` by default, the way an agent's call runs it. Browser Tools resolve with an `ActionResult`, except `generate_locator`, which resolves with its locators; `snapshot` with a `PageContextPayload`, `page_objects` with its text, `goal` with a `Handover`. Page Object Tools and Custom Tools resolve with an action result, typed `unknown`. |
-| `list()`                    | Every tool, in publication order, as [`ToolInfo`](#toolinfo) objects. Returns the same array until the list changes, and `[]` while the runtime is not started.                                                                                                                                                                                                                                      |
-| `subscribe(listener)`       | Calls `listener` with the new list after it changes: the runtime starts or stops, a class is registered for the first time or unregistered for the last, a Page Object appears on the page or leaves it, a tool becomes available or unavailable or its reason changes, or a Peek Tool appears or goes. Returns the function that unsubscribes.                                                      |
+| Member                      | Behavior                                                                                                                                                                                                                                                                                                                                        |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `run(name, input, { by }?)` | Runs the tool as a Run for the Caller `by` names, `"app"` by default, the way an agent's call runs it. `page_objects` resolves with its text, `goal` with a `Handover`. Page Object Tools resolve with an action result, typed `unknown`.                                                                                                       |
+| `list()`                    | Every tool, in publication order, as [`ToolInfo`](#toolinfo) objects. Returns the same array until the list changes, and `[]` while the runtime is not started.                                                                                                                                                                                 |
+| `subscribe(listener)`       | Calls `listener` with the new list after it changes: the runtime starts or stops, a class is registered for the first time or unregistered for the last, a Page Object appears on the page or leaves it, a tool becomes available or unavailable or its reason changes, or a Peek Tool appears or goes. Returns the function that unsubscribes. |
 
 `run` checks a call in this order. Nothing runs until every check passes. Child Runs are checked the same way.
 
@@ -434,18 +421,9 @@ Presence decides whether a Page Object Tool is listed. It is listed while any in
 
 Errors from the browser Page pass through unchanged. `BuiltInTools` maps each built-in tool name to its input and result. `ToolInput<Name>` and `ToolResult<Name>` read them.
 
-Every Caller starts its Runs through `run`: WebMCP publication as `"webmcp"`, the Inspector as `"inspector"`, and your code as `"app"` unless it passes another name, such as `{ by: "support-assistant" }` for an in-app assistant. A Caller name is any non-empty string; use lowercase kebab-case, which is not enforced. `callers` holds the built-in names (`callers.app`, `callers.webmcp`, `callers.inspector`); `BuiltInCaller` is one of them, and `Caller` is any name. Each Caller name has its own Change Record cursor, the page that Caller last received, so a Run's Change Record starts at its Caller's own last page: `changes_before` up to the action, `changes` from there; two Callers under one name share one cursor.
+Every Caller starts its Runs through `run`: WebMCP publication as `"webmcp"`, the Inspector as `"inspector"`, and your code as `"app"` unless it passes another name, such as `{ by: "support-assistant" }` for an in-app assistant. A Caller name is any non-empty string; use lowercase kebab-case, which is not enforced. `callers` holds the built-in names (`callers.app`, `callers.webmcp`, `callers.inspector`); `BuiltInCaller` is one of them, and `Caller` is any name.
 
 Runs take turns: the page runs one at a time, in the order they were started, whatever their Callers. After an action, the next Run starts once the page has settled. A failed Run ends its turn like any other.
-
-A tool starts other tools through the `run` it is handed, never through `ayme.tools.run`. In a [Custom Tool](../guides/custom-tools.md#use-other-tools-from-a-custom-tool):
-
-```ts
-async execute({ ref }, { run }) {
-  await ayme.tools.run("click", { target: ref }); // never resolves: it waits for this tool's turn to end
-  await run("click", { target: ref }); // a child Run, inside this tool's turn
-}
-```
 
 A child Run runs inside its parent's turn, so it doesn't wait behind other Runs. A parent's child Runs run one after the other, in the order it starts them. So two started together never act on the page at once. The `goal` tool runs each step's tool as a child Run of the goal Run.
 
@@ -472,12 +450,12 @@ A child Run runs inside its parent's turn, so it doesn't wait behind other Runs.
 | `authorDescription` | What the tool's author wrote. Absent when there is none.                                                                                                                                                                                                       |
 | `agentDescription`  | The text ayme's own adapters give agents. Hand this one to an agent of your own. On a Page Object Tool it adds the Page Objects the page shows afterwards; see [Action descriptions](#action-descriptions). On every other tool it equals `authorDescription`. |
 | `inputSchema`       | The JSON Schema of the input. A rooted class's tools take `id` and `args`; see [Page Object root](#page-object-root).                                                                                                                                          |
-| `group`             | `"browser"`, `"custom"`, `"pageObject"`, `"peek"` or `"agent"`.                                                                                                                                                                                                |
+| `group`             | `"pageObject"`, `"peek"` or `"agent"`.                                                                                                                                                                                                                         |
 | `available`         | Whether `run` can run it now. Only a Page Object Tool can be `false`. That happens while its Page Object is unavailable, or while its [availability predicate](#action-availability) fails for every instance.                                                 |
 | `reason`            | The Availability Reason, when the tool is unavailable and has one. See [Availability Reasons](#availability-reasons).                                                                                                                                          |
 | `className`         | Page Object Tools only: the declaring class.                                                                                                                                                                                                                   |
 | `returnPoms`        | Page Object Tools only: the other Page Objects the action may return. Absent when there are none.                                                                                                                                                              |
-| `destructive`       | `true` on a Page Object Tool or Custom Tool marked destructive. Absent otherwise. See [Destructive actions](#destructive-actions).                                                                                                                             |
+| `destructive`       | `true` on a Page Object Tool marked destructive. Absent otherwise. See [Destructive actions](#destructive-actions).                                                                                                                                            |
 
 When no row shows a Remove button, the `ProjectRow.remove` entry from [Action availability](#action-availability) has `available: false, reason: "Only admins can remove projects"`.
 
@@ -485,30 +463,7 @@ When no row shows a Remove button, the `ProjectRow.remove` entry from [Action av
 
 A `reason` comes from one of two places.
 
-**The runtime** writes one when the Page Object Root is on the page but a click would not reach it. Say the New project dialog is open and covers the list from [Action availability](#action-availability). The agent's latest page state shows:
-
-```text
-- e1:
-  - e2 main:
-    - e3 heading "Projects" [level=1]
-    - e4 button "New project"
-    - e5 list:
-      - e6 ProjectRow po1:
-        - text: Launch plan
-        - e7 button "Archive"
-        - e8 button "Rename"
-        - e9 button "Remove"
-      - e10 ProjectRow po2:
-        - text: Q4 survey
-        - e11 button "Archive"
-        - e12 button "Rename"
-  - e14 dialog "New project":
-    - e15 textbox "Project name"
-    - e16 button "Create"
-    - e17 button "Cancel"
-```
-
-The dialog covers both rows. So `ayme.tools.list()` has `{ name: "ProjectRow.remove", available: false, reason: 'a click would not reach it; dialog "New project" is in the way', … }`. A call on Launch plan is refused with `ProjectRow "po1" is unavailable: a click would not reach it; dialog "New project" is in the way.`
+**The runtime** writes one when the Page Object Root is on the page but a click would not reach it. Say the New project dialog is open and covers the list from [Action availability](#action-availability). The dialog covers both rows. So `ayme.tools.list()` has `{ name: "ProjectRow.remove", available: false, reason: 'a click would not reach it; dialog "New project" is in the way', … }`. A call on Launch plan is refused with `ProjectRow "po1" is unavailable: a click would not reach it; dialog "New project" is in the way.`
 
 The reason names what the click would hit instead, by its role and accessible name, as a Playwright snapshot of the page shows them:
 
@@ -531,7 +486,7 @@ An element with no accessible name is named by its role alone, such as `dialog`.
 | `list()`              | The newest 200 top-level Runs with their child Runs, oldest first, as `Run` objects; an older top-level Run is dropped with its children. Returns the same array until a Run starts, gains an Interaction, or ends. A new document starts an empty log. |
 | `subscribe(listener)` | Calls `listener` with the new list when a Run starts, gains an Interaction, or ends. Returns the function that unsubscribes.                                                                                                                            |
 
-A `Run` is one tool call in the log. Say your code removes Launch plan from [Action availability](#action-availability) with `await ayme.tools.run("ProjectRow.remove", { id: "po1" })`. The action clicks the Remove button, `e9`. The last entry of `ayme.runs.list()` is then:
+A `Run` is one tool call in the log. Say your code removes Launch plan from [Action availability](#action-availability) with `await ayme.tools.run("ProjectRow.remove", { id: "po1" })`. The action clicks the row's Remove button. The last entry of `ayme.runs.list()` is then:
 
 ```ts
 {
@@ -540,10 +495,10 @@ A `Run` is one tool call in the log. Say your code removes Launch plan from [Act
   input: { id: "po1" },
   by: "app",
   status: "succeeded",
-  result: { page_changed: true, settled: true, changes: "…" },
+  result: { settled: true },
   startedAt: 1794147726312,
   durationMs: 388,
-  interactions: [{ operation: "click", locator: "…", ref: "e9" }],
+  interactions: [{ operation: "click", locator: "…" }],
 }
 ```
 
@@ -563,12 +518,11 @@ A `Run` is one tool call in the log. Say your code removes Launch plan from [Act
 
 An `Interaction` is one input the Run gave the page. It is an input on an element, such as a click, fill, key press, hover, selection or drag, or a keyboard or mouse input.
 
-| Field       | Value                                                                        |
-| ----------- | ---------------------------------------------------------------------------- |
-| `operation` | The method, such as `"click"`, or `"keyboard.press"` for the keyboard.       |
-| `locator`   | The locator it acted on. Absent for the keyboard and the mouse.              |
-| `ref`       | The element's Structural Ref before the input, when the page state knows it. |
-| `value`     | The value it was given, such as a fill's text or a pressed key.              |
+| Field       | Value                                                                  |
+| ----------- | ---------------------------------------------------------------------- |
+| `operation` | The method, such as `"click"`, or `"keyboard.press"` for the keyboard. |
+| `locator`   | The locator it acted on. Absent for the keyboard and the mouse.        |
+| `value`     | The value it was given, such as a fill's text or a pressed key.        |
 
 Waits, assertions, focus changes, navigations and `scrollIntoViewIfNeeded` are not Interactions. A `mouse.wheel` call is one, as a mouse input. A child Run's Interactions are its own, not its parent's. So a `goal` Run lists none, and each step's child Run lists its own.
 

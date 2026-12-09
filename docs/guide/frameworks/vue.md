@@ -66,39 +66,6 @@ useAyme({
 
 Both take the [`createAyme` options](../reference/ayme.md#createayme); on the provider they are props, such as `:page-factory`, `:ignore`, `:pageObjects` and `:inspector`. Your coding agent then reaches your Page Objects once you finish [Set up your project](../guides/connect-an-agent.md#set-up-your-project), which also installs Playwright at a version the `ayme` command supports. Keep them fixed while the owner is mounted, and remount the provider and its consumers to change them.
 
-The `navigate` tool loads a new document by default. To make it move through Vue Router instead, pass a `navigate` function. It gets the absolute URL, and Vue Router's `push` takes the path:
-
-```vue
-<!-- src/Root.vue -->
-<script setup lang="ts">
-import { useRouter } from "vue-router";
-import { AymeProvider } from "@ayme-dev/vue";
-import App from "./App.vue";
-
-const router = useRouter();
-const navigate = (url: string) =>
-  router.push(url.slice(location.origin.length));
-const dev = import.meta.env.DEV;
-</script>
-
-<template>
-  <AymeProvider :navigate="navigate" :inspector="dev">
-    <App />
-  </AymeProvider>
-</template>
-```
-
-```ts
-// src/main.ts
-import { createApp } from "vue";
-import Root from "./Root.vue";
-import { router } from "./router";
-
-createApp(Root).use(router).mount("#app");
-```
-
-Define `navigate` once in `<script setup>`, as above. An inline arrow in the template is a new function on every render. The provider treats a new function as changed options and throws.
-
 ## Root ownership
 
 One owner runs ayme for the document: a provider or a standalone `useAyme(options?)`. A second active owner is rejected, including a provider nested in another. Only the owner disposes the runtime.

@@ -19,14 +19,7 @@ A Page Object Tool answers the agent with its result, whether the page settled, 
 
 While you develop, the [Inspector](../guides/inspector.md) also shows app state the page does not, such as unsaved edits or a store, through the [Peeks](../reference/ayme.md#aymepeek) your app adds in the page. No agent reads them.
 
-An agent that runs in the browser gets its tools through WebMCP, the browser's standard for offering tools on a page to agents, when you turn on publication, which is experimental. It has no browser automation of its own, so beside the Page Object Tools and `page_objects` it also sees:
-
-- `snapshot`, which reads the page state;
-- Browser Tools, built-in operations on the page itself, such as clicking an element or filling a field;
-- Custom Tools your app registers for single elements;
-- `goal`, which runs the Goal Loop, when you configure one.
-
-The Structural Page State `snapshot` reads is a model-facing view of what the page presents and which Page Objects it holds, with Structural Refs the agent passes back to act on a node. After each action, the agent learns what changed.
+An agent that runs in the browser gets its tools through WebMCP, the browser's standard for offering tools on a page to agents, when you turn on publication, which is experimental. It sees the Page Object Tools, `page_objects`, and `goal`, which runs the Goal Loop, when you configure one.
 
 ## The Goal Loop
 
@@ -43,7 +36,7 @@ Your own code runs the same Page Object Actions, through the Page Object or by t
 ayme runs entirely in your app: in its page, and in its own Node processes where you start it. It has no backend and no account, and it sends nothing to ayme. Your app's content leaves it in three ways, all set up by you:
 
 - A coding agent reads the page through the `ayme` command, which runs on your machine.
-- With WebMCP publication on, an in-browser agent calls your Page Object, Browser and Custom Tools. It never gets Peeks.
+- With WebMCP publication on, an in-browser agent calls your Page Object Tools. It never gets Peeks.
 - Each Goal Loop step goes from your own Decision Endpoint, with your key, to the model provider you chose.
 
 ## The Inspector

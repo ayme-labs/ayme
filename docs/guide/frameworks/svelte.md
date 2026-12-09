@@ -59,15 +59,7 @@ Call `useAyme(options)` in the root `+layout.svelte`, or `App.svelte` without Sv
 
 Svelte 3 and 4, or Svelte 5 without runes, render `<slot />` instead; the `useAyme` call is the same. On SvelteKit 3, import `dev` from `$app/env`. Without SvelteKit, use `import.meta.env.DEV` for `dev`.
 
-The options are the [`createAyme` options](../reference/ayme.md#createayme), passed through unchanged. To make the `navigate` tool move through SvelteKit's router, pass `goto`:
-
-```ts
-import { goto } from "$app/navigation";
-
-useAyme({ navigate: (url) => goto(url), inspector: dev });
-```
-
-The options are read once; to change them, remount the owner. Your coding agent then reaches your Page Objects once you finish [Set up your project](../guides/connect-an-agent.md#set-up-your-project), which also installs Playwright at a version the `ayme` command supports.
+The options are the [`createAyme` options](../reference/ayme.md#createayme), passed through unchanged. They are read once; to change them, remount the owner. Your coding agent then reaches your Page Objects once you finish [Set up your project](../guides/connect-an-agent.md#set-up-your-project), which also installs Playwright at a version the `ayme` command supports.
 
 ## Root ownership
 

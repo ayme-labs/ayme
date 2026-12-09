@@ -96,7 +96,7 @@ Your own code runs the same loop with `ayme.tools.run("goal", { goal, maxSteps, 
 
 ## Goal Values
 
-Text the page does not hold, such as the name to type into `fill`, the URL for `navigate` or the options for `select_option`, comes from the calling agent. It passes it with the goal as `values`: strings or numbers, each labelled in its own words.
+Text the page does not hold, such as the name a Page Object Action types into a field, comes from the calling agent. It passes it with the goal as `values`: strings or numbers, each labelled in its own words.
 
 ```ts
 goal({
@@ -137,79 +137,42 @@ Each step sends the page state, the Page Object Model definitions, the goal, the
     chosen: Record<string, { key: string, description: string }>,
     result: string,      // "ok", or the error the action failed with
     page_changed?: boolean, // absent when the step started a full load whose changes could not be read
-    changes?: string,    // what the step changed, cut to 400 characters; absent when nothing
     returned?: JsonValue, // what the tool returned, its JSON cut to 200 characters; absent when nothing
     did: string,         // operation(description, …), for a human skimming
   }[],
   needs?:  { tool: string, parameters: string[] },  // only with needs_value or no_progress
   loading?: string,    // only with page_loading: the URL the load started for
-  changes?: string,    // what the whole run changed; absent when nothing did
 }
 ```
 
-| Reason              | Meaning                                                                                                                                                                                                                                            |
-| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `done`              | The model chose no further operation and judged the goal achieved on the page (goal_met ≥ 0.7), or, after a step that ran ok, no step of it still outstanding (goal_remaining ≤ 0.3). A goal may end in an effect the page never shows.            |
-| `unverified`        | The model chose no further operation but could not tell whether the goal holds (goal_met from 0.3 up to 0.7), as when the page does not show it. Check the page with `snapshot`, or call `goal` again with the goal phrased as the action to take. |
-| `no_fitting_option` | The model chose "none" and judged the goal not achieved (goal_met < 0.3), as no available operation fits, or answered "none of these" to a collection item or in every chunk of a ref.                                                             |
-| `needs_value`       | The chosen operation needs values the loop cannot fill, from the page or the Goal Values. `needs` names the tool and its parameters.                                                                                                               |
-| `action_failed`     | Two operations failed in a row.                                                                                                                                                                                                                    |
-| `no_progress`       | The loop stopped before repeating its last step to no effect. `needs` names the tool and its parameters.                                                                                                                                           |
-| `step_budget`       | `maxSteps` ran out before the goal was achieved.                                                                                                                                                                                                   |
-| `decide_failed`     | The decision function failed (network, no endpoint mounted, rejected or malformed), its answer could not be used, or the page offers more operations than one decision can choose from. `next` advises a retry only when one can help.             |
-| `page_loading`      | The last step started a [full page load](page-state.md#full-page-loads) of the URL in `loading`; call `snapshot` once it has loaded.                                                                                                               |
+| Reason              | Meaning                                                                                                                                                                                                                                                |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `done`              | The model chose no further operation and judged the goal achieved on the page (goal_met ≥ 0.7), or, after a step that ran ok, no step of it still outstanding (goal_remaining ≤ 0.3). A goal may end in an effect the page never shows.                |
+| `unverified`        | The model chose no further operation but could not tell whether the goal holds (goal_met from 0.3 up to 0.7), as when the page does not show it. Check the page with `page_objects`, or call `goal` again with the goal phrased as the action to take. |
+| `no_fitting_option` | The model chose "none" and judged the goal not achieved (goal_met < 0.3), as no available operation fits, or answered "none of these" to a collection item or in every chunk of a ref.                                                                 |
+| `needs_value`       | The chosen operation needs values the loop cannot fill, from the page or the Goal Values. `needs` names the tool and its parameters.                                                                                                                   |
+| `action_failed`     | Two operations failed in a row.                                                                                                                                                                                                                        |
+| `no_progress`       | The loop stopped before repeating its last step to no effect. `needs` names the tool and its parameters.                                                                                                                                               |
+| `step_budget`       | `maxSteps` ran out before the goal was achieved.                                                                                                                                                                                                       |
+| `decide_failed`     | The decision function failed (network, no endpoint mounted, rejected or malformed), its answer could not be used, or the page offers more operations than one decision can choose from. `next` advises a retry only when one can help.                 |
+| `page_loading`      | The last step started a [full page load](page-state.md#full-page-loads) of the URL in `loading`; call `page_objects` once it has loaded.                                                                                                               |
 
 A step repeats to no effect when it has the same operation and chosen arguments as the step before, and that step did not change the page, or when it would be the third in a row even though the page changed. The loop does not run it again: `next` names the step, and tells the calling agent to perform it itself or to call `goal` again with a goal that names the element.
 
-`history` has one entry per operation the loop ran, with the fields typed above. A step that hands over before acting records nothing. `chosen` holds, for each parameter the model was asked about, the key and description of the option it picked. That includes a choice to leave the parameter unset. Where `changes` or `returned` was cut, it ends in `… (cut)`. A cut `returned` is a string: the start of the value's JSON. `returned` is the only trace of an effect the page does not show. `did` is a one-line label for a human, such as `click(button "Add item")`.
+`history` has one entry per operation the loop ran, with the fields typed above. A step that hands over before acting records nothing. `chosen` holds, for each parameter the model was asked about, the key and description of the option it picked. That includes a choice to leave the parameter unset. Where `returned` was cut, it ends in `… (cut)`. A cut `returned` is a string: the start of the value's JSON. `returned` is the only trace of an effect the page does not show. `did` is a one-line label for a human: the operation, then the description of each chosen option.
 
-`changes` is one Change Record for the whole run: the page the calling agent last received against the page after the run, which becomes the agent's page for its next Change Record.
-
-Take `ProjectsPage` and `ProjectRow` from [Page Object Models](ayme-page-objects.md#aymeaction). Say the goal is "archive the Q4 survey project". The run opens the New project dialog by mistake. It closes the dialog with its Cancel button. Then it archives Q4 survey. The Handover's `changes` carries only the net result: Q4 survey removed. The dialog that came and went shows only in `history`.
+Take `ProjectsPage` and `ProjectRow` from [Page Object Models](ayme-page-objects.md#aymeaction). Say the goal is "archive the Q4 survey project":
 
 ```ts
 {
   reason: "done",
   next: "The goal has been achieved. Continue with your next task.",
   history: [
-    { operation: "ProjectsPage.openNewProjectDialog", chosen: {}, result: "ok",
-      page_changed: true,
-      changes: `- e2 main:
-  - e4 <changed> button "New project" [active]
-  - e14 <added> dialog "New project":
-    - e15 <added> textbox "Project name"
-    - e16 <added> button "Create"
-    - e17 <added> button "Cancel"`,
-      did: "ProjectsPage.openNewProjectDialog()" },
-    { operation: "click",
-      chosen: { target: { key: "e17", description: 'button "Cancel"' } },
-      result: "ok", page_changed: true,
-      changes: `- e2 main:
-  - e4 <changed> button "New project"
-  - e14 <removed> dialog "New project":
-    - e15 <removed> textbox "Project name"
-    - e16 <removed> button "Create"
-    - e17 <removed> button "Cancel"`,
-      did: 'click(button "Cancel")' },
     { operation: "ProjectRow.archive",
       chosen: { id: { key: "e10",
         description: 'ProjectRow on ref "e10" (listitem): Q4 survey · Archive · Rename · Remove' } },
       result: "ok", page_changed: true,
-      changes: `- e2 main:
-  - e5 list:
-    - e10 ProjectRow <removed>:
-      - text: Q4 survey
-      - e11 <removed> button "Archive"
-      - e12 <removed> button "Rename"
-      - e13 <removed> button "Remove"`,
       did: 'ProjectRow.archive(ProjectRow on ref "e10" (listitem): Q4 survey · Archive · Rename · Remove)' },
   ],
-  changes: `- e2 main:
-  - e5 list:
-    - e10 ProjectRow <removed>:
-      - text: Q4 survey
-      - e11 <removed> button "Archive"
-      - e12 <removed> button "Rename"
-      - e13 <removed> button "Remove"`,
 }
 ```
