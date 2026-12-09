@@ -10,8 +10,6 @@ The recorder now uses the Playwright the project already has installed. Nothing 
 
 Part of what the recorder needs is not public API: starting Playwright's recorder without its window, reading and switching its mode, and reading which element a ref belongs to. The recorder may use a private part of Playwright when three things hold: it is reachable without changing Playwright, all use of it sits behind one adapter, and an integration test exercises it against every supported Playwright version. A new Playwright version joins the supported range only once those tests pass on it.
 
-Outside the supported range the recorder warns and still records if it finds Playwright's recorder, and otherwise stops and names the range.
-
 Considered and rejected: keeping the fork, for its upkeep on every release and the version it forces on users; and capturing interactions ourselves, because Playwright already does it and keeps it current. Vendoring Playwright's generated recorder script was not needed; it remains the fallback if the private recorder API disappears.
 
 What this gives up: the page structure is Playwright's, so an element Playwright leaves out of its snapshot is absent from the recording, and refs are not stamped into the trace.
