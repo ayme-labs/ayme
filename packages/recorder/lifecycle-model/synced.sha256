@@ -1,4 +1,4 @@
-2d24a668c2782378e08543374414d660c55c6930d49dc6a7241fd24fefbf6b07  packages/recorder/src/session/domain/lifecycle.ts
+e7b4ea41e08a87ffb1989850efb8991bd90c6344629e9c61a9b8802525db027e  packages/recorder/src/session/domain/lifecycle.ts
 775258fa4c34cb0e703c62adf6cf28d38affbd4fef3502cf95505bf1a8a568b9  packages/recorder/src/playwright/infrastructure/live/stockBrowser.ts
 c7cd26bce1546884ff47ebbf82b00e897585a9b90d0d2220607ea833aa6e5829  packages/recorder/src/playwright/infrastructure/in-page/gate.ts
 d9625138185d3aceb574ef886835ef9cc3be487a99adb103565efe64dedc308f  packages/recorder/src/playwright/infrastructure/in-page/drawing.ts
