@@ -83,32 +83,6 @@ it("C1: passes the page factory and ignore to the runtime session", async () => 
   expect(createAyme).toHaveBeenCalledWith({
     pageFactory,
     ignore,
-    customTools: undefined,
-    goalLoop: undefined,
-  });
-});
-
-it("C1: passes customTools to the runtime session", async () => {
-  const customTools = [
-    {
-      name: "highlight_element",
-      description: "Highlight one element on the page.",
-      execute: async () => null,
-    },
-  ];
-  await act(() =>
-    root().render(
-      h(
-        AymeProvider,
-        { pageFactory, customTools },
-        h(() => null)
-      )
-    )
-  );
-  expect(createAyme).toHaveBeenCalledWith({
-    pageFactory,
-    ignore: undefined,
-    customTools,
     goalLoop: undefined,
   });
 });
@@ -127,7 +101,6 @@ it("C1: passes goalLoop to the runtime session", async () => {
   expect(createAyme).toHaveBeenCalledWith({
     pageFactory,
     ignore: undefined,
-    customTools: undefined,
     goalLoop,
   });
 });
@@ -146,7 +119,6 @@ it("C1, C4: passes webMCP to the runtime session and accepts an equal object on 
   expect(createAyme).toHaveBeenCalledWith({
     pageFactory,
     ignore: undefined,
-    customTools: undefined,
     goalLoop: undefined,
     webMCP: { enabled: false, toolNamePrefix: "ayme_" },
   });
@@ -366,20 +338,6 @@ it("C1, C4: passes inspector to the runtime session and rejects changing it", as
   await expect(
     act(async () =>
       app.render(h(AymeProvider, { pageFactory, inspector: false }))
-    )
-  ).rejects.toThrow("provider options changed while the provider was mounted");
-});
-
-it("C1, C4: passes navigate to the runtime session and rejects changing it", async () => {
-  const navigate = vi.fn();
-  const app = root();
-  await act(() => app.render(h(AymeProvider, { pageFactory, navigate })));
-  expect(createAyme).toHaveBeenCalledWith(
-    expect.objectContaining({ navigate })
-  );
-  await expect(
-    act(async () =>
-      app.render(h(AymeProvider, { pageFactory, navigate: vi.fn() }))
     )
   ).rejects.toThrow("provider options changed while the provider was mounted");
 });

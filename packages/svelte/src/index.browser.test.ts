@@ -126,10 +126,8 @@ it("C1: passes the options to the runtime session unchanged", () => {
     pageFactory,
     // The stand-in Page has no Locators: the filter returns one of Playwright Lite's.
     ignore: () => createPage().locator(".assistant"),
-    customTools: [],
     goalLoop: vi.fn(),
     webMCP: { enabled: false, toolNamePrefix: "ayme_" },
-    navigate: vi.fn(),
   };
   let result: UseAymeResult | undefined;
   mount(Owner, { options, onInit: (value) => (result = value) });
@@ -149,7 +147,7 @@ it("C2: starts the runtime before descendants mount and stops it on destroy", ()
         (liveInDescendant = liveTools(value)),
     },
   });
-  expect(liveInDescendant).toContain("snapshot");
+  expect(liveInDescendant).toContain("page_objects");
   const { ayme } = result!;
   expect(ayme.webMCP.publicationStatus.state).toBe("disabled");
   destroy(owner);
@@ -209,7 +207,7 @@ it("C3: accepts a new owner after the first is destroyed", () => {
     options: { pageFactory },
     onInit: (value) => (result = value),
   });
-  expect(liveTools(result!)).toContain("snapshot");
+  expect(liveTools(result!)).toContain("page_objects");
 });
 
 // C3's nested-owner text is n/a: useAyme is both owner and consumer, and its

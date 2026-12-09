@@ -70,15 +70,7 @@ it("C1: passes every runtime option to the session unchanged", async () => {
   const options: AymeOptions = {
     pageFactory,
     ignore: ".assistant",
-    customTools: [
-      {
-        name: "highlight_element",
-        description: "Highlight one element on the page.",
-        execute: async () => null,
-      },
-    ],
     goalLoop: vi.fn(),
-    navigate: vi.fn(),
     webMCP: { enabled: false, toolNamePrefix: "ayme_" },
     inspector: true,
   };

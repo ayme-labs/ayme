@@ -9,7 +9,6 @@ import type {
   AymeOptions,
   AymePage,
   AymeWebMcpOptions,
-  CustomTool,
   ElementFilter,
   GoalLoopDecisionFunction,
 } from "@ayme-dev/ayme";
@@ -25,7 +24,6 @@ export const providerProps = {
     type: [String, Function] as PropType<ElementFilter>,
     required: false,
   },
-  customTools: { type: Array as PropType<CustomTool[]>, required: false },
   pageObjects: {
     type: Array as PropType<AymeOptions["pageObjects"]>,
     required: false,
@@ -44,9 +42,5 @@ export const providerProps = {
   inspector: {
     type: [Boolean, Object] as PropType<AymeOptions["inspector"]>,
     default: undefined,
-  },
-  navigate: {
-    type: Function as PropType<NonNullable<AymeOptions["navigate"]>>,
-    required: false,
   },
 } satisfies Record<keyof AymeOptions, unknown>;

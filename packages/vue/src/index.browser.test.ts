@@ -82,26 +82,6 @@ it("C1: passes the page factory and ignore to the runtime session", () => {
   expect(createAyme).toHaveBeenCalledWith({
     pageFactory,
     ignore,
-    customTools: undefined,
-    goalLoop: undefined,
-  });
-});
-
-it("C1: passes customTools to the runtime session", () => {
-  const customTools = [
-    {
-      name: "highlight_element",
-      description: "Highlight one element on the page.",
-      execute: async () => null,
-    },
-  ];
-  const scope = effectScope();
-  scopes.push(scope);
-  scope.run(() => useAyme({ pageFactory, customTools }));
-  expect(createAyme).toHaveBeenCalledWith({
-    pageFactory,
-    ignore: undefined,
-    customTools,
     goalLoop: undefined,
   });
 });
@@ -114,7 +94,6 @@ it("C1: passes goalLoop to the runtime session", () => {
   expect(createAyme).toHaveBeenCalledWith({
     pageFactory,
     ignore: undefined,
-    customTools: undefined,
     goalLoop,
   });
 });
@@ -131,7 +110,6 @@ it("C1: passes webMCP to the runtime session", () => {
   expect(createAyme).toHaveBeenCalledWith({
     pageFactory,
     ignore: undefined,
-    customTools: undefined,
     goalLoop: undefined,
     webMCP: { enabled: false, toolNamePrefix: "ayme_" },
   });
@@ -154,14 +132,6 @@ it("C1: passes inspector to the runtime session", async () => {
   scope.run(() => useAyme({ pageFactory, inspector: true }));
   expect(createAyme).toHaveBeenCalledWith(
     expect.objectContaining({ inspector: true })
-  );
-});
-
-it("C1: passes navigate from the provider to the runtime session", () => {
-  const navigate = vi.fn();
-  mount({ render: () => h(AymeProvider, { pageFactory, navigate }) });
-  expect(createAyme).toHaveBeenCalledWith(
-    expect.objectContaining({ navigate })
   );
 });
 
@@ -789,12 +759,10 @@ describe("AymeProvider props", () => {
   it.each([
     "pageFactory",
     "ignore",
-    "customTools",
     "pageObjects",
     "goalLoop",
     "webMCP",
     "inspector",
-    "navigate",
   ])("warns, naming the provider, when %s has the wrong type", (prop) => {
     // A string is a valid `ignore`, a CSS selector.
     const wrong = prop === "ignore" ? 42 : "wrong";
