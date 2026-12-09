@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T17:09:31.314Z",
+  "createdAt": "2026-12-09T17:10:18.581Z",
   "payload": {
     "actions": [
       {
@@ -34,7 +34,7 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Switched to the Tools lens and opened ListPage.clear. Its detail article shows \"Destructive\", \"Page object tool\", an unavailable note \"Nothing to clear\" and a Run button.",
+    "summary": "The ListPage.clear tool is open in the Tools lens. The Selected region shows its detail: Destructive, Page Object Tool, a Run button, and a note that it is unavailable (\"Nothing to clear\"). The Runs list has one failed entry for ListPage.clear, run by the app (RuntimeStateError: unavailable, Nothin…",
     "startPath": "/",
     "endPath": "/",
     "endAnchors": [
@@ -51,7 +51,7 @@
       },
       {
         "role": "heading",
-        "name": "Page object tools · 3"
+        "name": "Page Object Tools · 4"
       },
       {
         "text": ".addItem"
@@ -60,14 +60,15 @@
         "text": ".countItems"
       },
       {
-        "name": "Destructive"
-      },
-      {
         "role": "heading",
-        "name": "Custom tools · 1"
+        "name": "Custom Tools · 1"
       },
       {
         "name": "mark_element"
+      },
+      {
+        "role": "heading",
+        "name": "Browser Tools · 16"
       }
     ],
     "goneAnchors": [
@@ -93,7 +94,7 @@
         "name": "/"
       },
       {
-        "text": "127.0.0.1:52921"
+        "text": "127.0.0.1:49810"
       },
       {
         "text": "page"
@@ -105,7 +106,7 @@
         "text": "ListItem[0]"
       }
     ],
-    "endWaitMs": 12805,
+    "endWaitMs": 10108,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

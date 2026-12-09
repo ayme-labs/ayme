@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T17:02:59.818Z",
+  "createdAt": "2026-12-09T17:20:29.182Z",
   "payload": {
     "actions": [
       {
@@ -33,7 +33,7 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "In the Tools lens I opened press_key. The Selected pane now shows the \"press_key\" browser tool with its arguments form (a \"key\" combobox, Form/JSON toggle) and a Run button; nothing was run.",
+    "summary": "Tools lens is active and press_key is open in the Selected region (heading \"press_key\", Browser Tool, key argument form with Run button).",
     "startPath": "/",
     "endPath": "/",
     "endAnchors": [
@@ -50,7 +50,7 @@
       },
       {
         "role": "heading",
-        "name": "Page object tools · 3"
+        "name": "Page Object Tools · 4"
       },
       {
         "text": "ListPage"
@@ -62,10 +62,11 @@
         "text": ".countItems"
       },
       {
-        "name": "Destructive"
+        "text": ".clear"
       },
       {
-        "text": ".clear"
+        "role": "heading",
+        "name": "Custom Tools · 1"
       }
     ],
     "goneAnchors": [
@@ -91,7 +92,7 @@
         "name": "/"
       },
       {
-        "text": "127.0.0.1:52921"
+        "text": "127.0.0.1:50321"
       },
       {
         "name": "ListPage"
@@ -103,7 +104,7 @@
         "name": "entries"
       }
     ],
-    "endWaitMs": 12839,
+    "endWaitMs": 10112,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

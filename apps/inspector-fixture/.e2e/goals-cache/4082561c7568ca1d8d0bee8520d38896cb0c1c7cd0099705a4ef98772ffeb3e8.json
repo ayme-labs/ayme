@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T17:08:51.209Z",
+  "createdAt": "2026-12-09T17:08:57.689Z",
   "payload": {
     "actions": [
       {
@@ -25,20 +25,21 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Selected \"ListPage.countItems\" under Page object tools. The Selected pane shows its article (\"Page object tool\") with a Run button and no arguments, plus the expanded ListPage definition and countItems input schema (empty properties). The tool was not run.",
+    "summary": "Selected ListPage.countItems in the Tools lens; the Selected panel shows the \"ListPage.countItems\" article (Page Object Tool) with a Run button, no arguments, and its input schema. The tool was not run.",
     "startPath": "/",
     "endPath": "/",
     "endAnchors": [
-      {
-        "role": "heading",
-        "name": "ListPage.countItems"
-      },
       {
         "text": "ListPage.countItems"
       },
       {
         "role": "article",
         "name": "ListPage.countItems"
+      },
+      {
+        "role": "heading",
+        "name": "ListPage .countItems",
+        "text": "ListPage.countItems"
       },
       {
         "role": "form",
@@ -49,10 +50,6 @@
       }
     ],
     "goneAnchors": [
-      {
-        "role": "heading",
-        "name": "ListPage.addItem"
-      },
       {
         "text": "Arguments"
       },
@@ -79,9 +76,13 @@
       },
       {
         "text": "\"string\""
+      },
+      {
+        "role": "article",
+        "name": "ListPage.addItem"
       }
     ],
-    "endWaitMs": 13022,
+    "endWaitMs": 10115,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

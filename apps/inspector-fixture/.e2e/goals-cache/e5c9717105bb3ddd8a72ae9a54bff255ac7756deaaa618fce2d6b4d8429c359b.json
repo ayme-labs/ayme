@@ -1,15 +1,15 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T17:01:32.236Z",
+  "createdAt": "2026-12-09T17:18:29.583Z",
   "payload": {
     "actions": [
       {
         "name": "tap",
-        "summary": "tap button \"Run\" in \"ListItem.mark\"",
+        "summary": "tap button \"Run\" in \"ListItem\"",
         "target": {
           "role": "button",
           "name": "Run",
-          "within": "ListItem.mark"
+          "within": "ListItem"
         }
       }
     ],
@@ -25,7 +25,7 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Pressed Run once on ListItem.mark (entries[1], state \"todo\"). Last result reads \"Succeeded · 319 ms · 0 interactions\", and Runs shows 1 run with args {\"state\":\"todo\"}.",
+    "summary": "Pressed Run once for ListItem.mark (entries[1], state todo). Last result reads \"Succeeded · 324 ms · 0 interactions\" and Runs shows 1 run.",
     "startPath": "/",
     "endPath": "/",
     "endAnchors": [
@@ -80,7 +80,7 @@
         "text": "locator('ayme-ref=e13')"
       }
     ],
-    "endWaitMs": 14746,
+    "endWaitMs": 13183,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

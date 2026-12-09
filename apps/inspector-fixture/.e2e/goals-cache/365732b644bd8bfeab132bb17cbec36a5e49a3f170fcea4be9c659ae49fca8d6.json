@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T17:01:55.240Z",
+  "createdAt": "2026-12-09T17:19:09.647Z",
   "payload": {
     "actions": [
       {
@@ -33,7 +33,7 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Switched to the Tools lens and opened the \"goal\" agent tool. The detail pane shows its \"goal\" article with an arguments form (goal textbox, maxSteps spinbutton, optional values), a Run button, and \"What the model sees\". Nothing was run.",
+    "summary": "Tools lens active; goal tool selected, Selected region shows \"goal\" article with Browser Tool label and form (goal, maxSteps, values, Run).",
     "startPath": "/",
     "endPath": "/",
     "endAnchors": [
@@ -58,7 +58,7 @@
       },
       {
         "role": "heading",
-        "name": "Page object tools · 4"
+        "name": "Page Object Tools · 5"
       },
       {
         "text": "ListPage"
@@ -96,7 +96,7 @@
         "name": "/"
       },
       {
-        "text": "127.0.0.1:52921"
+        "text": "127.0.0.1:50321"
       },
       {
         "name": "ListPage"
@@ -105,7 +105,7 @@
         "text": "page"
       }
     ],
-    "endWaitMs": 13392,
+    "endWaitMs": 10135,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

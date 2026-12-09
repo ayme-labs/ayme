@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T17:01:32.233Z",
+  "createdAt": "2026-12-09T17:18:29.578Z",
   "payload": {
     "actions": [
       {
@@ -34,7 +34,7 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Switched to the Tools lens and opened ListItem.mark. The Selected panel shows its form: Instance radios \"[0] Milk\" (checked) and \"[1] Eggs\", a \"state\" combobox (done selected; also todo), and a Run button. Nothing was run.",
+    "summary": "Tools lens is active; ListItem.mark is open in the Selected panel, showing its mark form (Instance and state fields, Run button).",
     "startPath": "/",
     "endPath": "/",
     "endAnchors": [
@@ -54,7 +54,7 @@
       },
       {
         "role": "heading",
-        "name": "Page object tools · 4"
+        "name": "Page Object Tools · 5"
       },
       {
         "text": "ListPage"
@@ -66,7 +66,7 @@
         "text": ".countItems"
       },
       {
-        "name": "Destructive"
+        "text": ".clear"
       }
     ],
     "goneAnchors": [
@@ -95,7 +95,7 @@
         "name": "/"
       },
       {
-        "text": "127.0.0.1:52921"
+        "text": "127.0.0.1:50321"
       },
       {
         "name": "ListPage"
@@ -104,7 +104,7 @@
         "text": "page"
       }
     ],
-    "endWaitMs": 13273,
+    "endWaitMs": 10109,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

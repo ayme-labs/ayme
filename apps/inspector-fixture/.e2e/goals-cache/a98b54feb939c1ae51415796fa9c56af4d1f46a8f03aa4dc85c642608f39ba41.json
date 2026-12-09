@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T17:09:51.917Z",
+  "createdAt": "2026-12-09T17:24:38.364Z",
   "payload": {
     "actions": [
       {
@@ -25,7 +25,7 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Tapped the Tools lens button in the Navigator; it is now pressed and the navigator lists Page object tools (4), Custom tools (1), Browser tools (14), Peek tools (1) and Agent tools (3).",
+    "summary": "Tapped the Tools lens button in the Inspector. It's now pressed, and the navigator lists Page Object, Peek, Custom and Browser tool groups.",
     "startPath": "/session.html",
     "endPath": "/session.html",
     "endAnchors": [
@@ -45,7 +45,7 @@
       },
       {
         "role": "heading",
-        "name": "Page object tools · 4"
+        "name": "Page Object Tools · 5"
       },
       {
         "text": "ListPage"
@@ -57,7 +57,7 @@
         "text": ".countItems"
       },
       {
-        "name": "Destructive"
+        "text": ".clear"
       }
     ],
     "goneAnchors": [
@@ -86,7 +86,7 @@
         "name": "/"
       },
       {
-        "text": "127.0.0.1:52921"
+        "text": "127.0.0.1:50321"
       },
       {
         "text": "page"
@@ -95,7 +95,7 @@
         "name": "entries"
       }
     ],
-    "endWaitMs": 12910,
+    "endWaitMs": 12973,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

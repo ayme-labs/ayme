@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T17:08:51.202Z",
+  "createdAt": "2026-12-09T17:08:57.679Z",
   "payload": {
     "actions": [
       {
@@ -25,7 +25,7 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Tapped the Tools lens button in the ayme panel; it is now pressed and the navigator lists Page object tools (3), Custom tools (1), Browser tools (14) and Agent tools (3).",
+    "summary": "Tools lens is active (Tools button pressed); navigator shows Page Object Tools · 4, Custom Tools · 1, Browser Tools · 16.",
     "startPath": "/",
     "endPath": "/",
     "endAnchors": [
@@ -42,7 +42,7 @@
       },
       {
         "role": "heading",
-        "name": "Page object tools · 3"
+        "name": "Page Object Tools · 4"
       },
       {
         "text": "ListPage"
@@ -54,10 +54,11 @@
         "text": ".countItems"
       },
       {
-        "name": "Destructive"
+        "text": ".clear"
       },
       {
-        "text": ".clear"
+        "role": "heading",
+        "name": "Custom Tools · 1"
       }
     ],
     "goneAnchors": [
@@ -83,7 +84,7 @@
         "name": "/"
       },
       {
-        "text": "127.0.0.1:52921"
+        "text": "127.0.0.1:49810"
       },
       {
         "text": "page"
@@ -95,7 +96,7 @@
         "text": "ListItem[0]"
       }
     ],
-    "endWaitMs": 12492,
+    "endWaitMs": 10107,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

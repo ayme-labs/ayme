@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T17:05:02.238Z",
+  "createdAt": "2026-12-09T17:23:13.648Z",
   "payload": {
     "actions": [
       {
@@ -33,7 +33,7 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Switched to the Tools lens and opened the \"snapshot\" agent tool. The detail pane now shows its article with description, Arguments form (optional names string[]), and a Run button; nothing was run.",
+    "summary": "Tools lens is active and the snapshot Browser Tool is open in the Selected region (heading \"snapshot\", Arguments form, Run button). Runs shows 0 for this tool.",
     "startPath": "/unpublished.html",
     "endPath": "/unpublished.html",
     "endAnchors": [
@@ -50,7 +50,7 @@
       },
       {
         "role": "heading",
-        "name": "Page object tools · 3"
+        "name": "Page Object Tools · 4"
       },
       {
         "text": "ListPage"
@@ -62,10 +62,11 @@
         "text": ".countItems"
       },
       {
-        "name": "Destructive"
+        "text": ".clear"
       },
       {
-        "text": ".clear"
+        "role": "heading",
+        "name": "Custom Tools · 1"
       }
     ],
     "goneAnchors": [
@@ -91,7 +92,7 @@
         "name": "/"
       },
       {
-        "text": "127.0.0.1:52921"
+        "text": "127.0.0.1:50321"
       },
       {
         "name": "ListPage"
@@ -103,7 +104,7 @@
         "name": "entries"
       }
     ],
-    "endWaitMs": 13107,
+    "endWaitMs": 10109,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

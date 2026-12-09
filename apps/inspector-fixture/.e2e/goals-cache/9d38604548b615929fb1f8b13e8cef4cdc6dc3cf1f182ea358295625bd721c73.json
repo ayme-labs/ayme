@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T17:02:28.449Z",
+  "createdAt": "2026-12-09T17:20:06.224Z",
   "payload": {
     "actions": [
       {
@@ -34,7 +34,7 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Switched to the Tools lens and opened ListPage.countItems. The Selected region now shows its article with the \"Page object tool\" label, a countItems form with a Run button, and a \"What the model sees\" section.",
+    "summary": "Tools lens is active; ListPage.countItems is selected and its detail (Page Object Tool, Run button) shows in the Selected region.",
     "startPath": "/",
     "endPath": "/",
     "endAnchors": [
@@ -51,7 +51,7 @@
       },
       {
         "role": "heading",
-        "name": "Page object tools · 3"
+        "name": "Page Object Tools · 4"
       },
       {
         "text": "ListPage"
@@ -63,10 +63,11 @@
         "text": ".countItems"
       },
       {
-        "name": "Destructive"
+        "text": ".clear"
       },
       {
-        "text": ".clear"
+        "role": "heading",
+        "name": "Custom Tools · 1"
       }
     ],
     "goneAnchors": [
@@ -92,7 +93,7 @@
         "name": "/"
       },
       {
-        "text": "127.0.0.1:52921"
+        "text": "127.0.0.1:50321"
       },
       {
         "text": "page"
@@ -104,7 +105,7 @@
         "text": "ListItem[0]"
       }
     ],
-    "endWaitMs": 12929,
+    "endWaitMs": 10111,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

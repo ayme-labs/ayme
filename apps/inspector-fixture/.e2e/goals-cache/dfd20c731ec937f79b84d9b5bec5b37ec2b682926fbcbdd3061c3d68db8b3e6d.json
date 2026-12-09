@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T16:59:03.137Z",
+  "createdAt": "2026-12-09T17:12:59.890Z",
   "payload": {
     "actions": [
       {
@@ -34,7 +34,7 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Switched to the Tools lens and opened ListPage.addItem. The Selected pane shows the article \"ListPage.addItem\" with an Arguments form (textbox \"text\", string) and a Run button.",
+    "summary": "ListPage.addItem tool is open in the Tools lens; Selected region shows its detail with Arguments form (text field) and Run button.",
     "startPath": "/react.html",
     "endPath": "/react.html",
     "endAnchors": [
@@ -51,7 +51,7 @@
       },
       {
         "role": "heading",
-        "name": "Page object tools · 3"
+        "name": "Page Object Tools · 4"
       },
       {
         "text": "ListPage"
@@ -63,10 +63,11 @@
         "text": ".countItems"
       },
       {
-        "name": "Destructive"
+        "text": ".clear"
       },
       {
-        "text": ".clear"
+        "role": "heading",
+        "name": "Custom Tools · 1"
       }
     ],
     "goneAnchors": [
@@ -92,7 +93,7 @@
         "name": "/"
       },
       {
-        "text": "127.0.0.1:52921"
+        "text": "127.0.0.1:50321"
       },
       {
         "text": "page"
@@ -104,7 +105,7 @@
         "text": "ListItem[0]"
       }
     ],
-    "endWaitMs": 12896,
+    "endWaitMs": 10113,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

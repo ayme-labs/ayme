@@ -1,15 +1,15 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T17:01:32.234Z",
+  "createdAt": "2026-12-09T17:18:29.580Z",
   "payload": {
     "actions": [
       {
         "name": "tap",
-        "summary": "tap radio \"[1] Eggs\" in \"ListItem.mark\"",
+        "summary": "tap radio \"[1] Eggs\" in \"ListItem\"",
         "target": {
           "role": "radio",
           "name": "[1] Eggs",
-          "within": "ListItem.mark"
+          "within": "ListItem"
         }
       }
     ],
@@ -25,7 +25,7 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Clicked the \"[1] Eggs\" radio in the ListItem.mark Instance group; it is now checked and Milk is unchecked. A box with \"locator('ayme-ref=e13')\" appeared. Run was not pressed.",
+    "summary": "Tapped the \"[1] Eggs\" radio in the Instance group of ListItem.mark; it is now checked and Milk is unchecked.",
     "startPath": "/",
     "endPath": "/",
     "endAnchors": [
@@ -57,7 +57,7 @@
         "name": "[1] Eggs"
       }
     ],
-    "endWaitMs": 13149,
+    "endWaitMs": 12283,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

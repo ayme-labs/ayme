@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T17:08:51.210Z",
+  "createdAt": "2026-12-09T17:08:57.691Z",
   "payload": {
     "actions": [
       {
@@ -24,7 +24,7 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Selected \"goal\" under Agent tools. The Selected pane shows the goal article (\"Agent tool\") with goal (string), maxSteps (integer) and optional values arguments, a Run button, and the expanded goal input schema. The tool was not run.",
+    "summary": "Selected goal in the Tools lens; the Selected panel shows the \"goal\" article (Browser Tool) with goal, maxSteps and values arguments, a Run button and its input schema. The tool was not run.",
     "startPath": "/",
     "endPath": "/",
     "endAnchors": [
@@ -38,7 +38,7 @@
         "name": "goal"
       },
       {
-        "text": "Agent tool"
+        "text": "Browser Tool"
       },
       {
         "text": "Drive the page toward a goal in steps. In each step a fast model chooses at most one operation to run. Pass in values anything the goal needs typed in, such as a name or a URL, each under a label of your own; the loop picks among them and never makes up a value. Returns a Handover: why the loop sto…"
@@ -63,17 +63,14 @@
     ],
     "goneAnchors": [
       {
-        "role": "heading",
-        "name": "ListPage.clear"
+        "role": "button",
+        "name": "ListPage"
       },
       {
         "text": "Destructive"
       },
       {
-        "name": "ListPage"
-      },
-      {
-        "text": "Page object tool"
+        "text": "Page Object Tool"
       },
       {
         "text": "Remove every item from the list."
@@ -86,9 +83,12 @@
       },
       {
         "text": "newItemInput"
+      },
+      {
+        "text": "addItemButton"
       }
     ],
-    "endWaitMs": 13180,
+    "endWaitMs": 10133,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

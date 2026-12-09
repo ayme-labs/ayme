@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T17:09:51.918Z",
+  "createdAt": "2026-12-09T17:24:38.366Z",
   "payload": {
     "actions": [
       {
@@ -25,7 +25,7 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Tapped peek.list under Peek tools; the detail pane now shows the \"peek.list\" article (Peek tool, \"Read the current values of the Peek \\\"list\\\" from each live instance.\") with a Run button (#n36278), not yet run.",
+    "summary": "The peek.list tool is open in the Tools lens. The Selected pane shows an article \"peek.list\" labelled \"Peek Tool\", with a Run button, and the Runs scope has switched to \"This tool\".",
     "startPath": "/session.html",
     "endPath": "/session.html",
     "endAnchors": [
@@ -34,7 +34,7 @@
         "name": "peek.list"
       },
       {
-        "text": "Peek tool"
+        "text": "Peek Tool"
       },
       {
         "text": "Read the current values of the Peek \"list\" from each live instance."
@@ -67,7 +67,7 @@
         "name": "Page /"
       },
       {
-        "name": "127.0.0.1:52921 · 2 page object models"
+        "name": "127.0.0.1:50321 · 2 page object models"
       },
       {
         "role": "heading",
@@ -90,7 +90,7 @@
         "text": "Return the current live structural page state together with compact POM capability definitions known to ayme. `structure` is the current page snapshot. Each definition starts with its class name and an optional // description, then lists the POM's declared children and its actions. A bare member is…"
       }
     ],
-    "endWaitMs": 12759,
+    "endWaitMs": 10108,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",
