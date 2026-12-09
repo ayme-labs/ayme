@@ -109,7 +109,7 @@ _Avoid_: tool call, invocation
 Whoever starts a top-level Run from outside: an agent through WebMCP or the `ayme` commands, a developer through the Inspector, or the app's own code. A Caller names itself. A Run started inside another Run has a parent instead.
 
 **Interaction**:
-One input given to the page: a click, fill, key press, hover or selection on one element, or a keyboard or mouse input that names no element. A Run gives it, or a person does while being recorded. A Run's Interactions are the ones it performed itself; its child Runs have their own.
+One input given to the page: a click, fill, key press, hover, selection or drag on an element, or a keyboard or mouse input that names no element. A Run gives it, or a person does while being recorded. A Run's Interactions are the ones it performed itself; its child Runs have their own.
 _Avoid_: step, page operation, action (on its own)
 
 **ayme inspect**:
@@ -122,7 +122,11 @@ The product that records a person driving a page: the `ayme capture` command, th
 The tool that listens while a person drives a page in a browser, and writes what it saw to a Recording Package.
 
 **Recording Package**:
-What the Recorder writes for one recording: the page structure at the start of each Visit, the Interactions in order, a Change Tree for what each one changed, and the Playwright trace of the whole session.
+What the Recorder writes for one recording: the page structure at the start of each Visit, the Interactions in order with a Change Tree for what each one changed, the Recorded Assertions, and the Playwright trace of the whole session.
+
+**Recorded Assertion**:
+A mark a person makes while being recorded: that an element they pick must be visible at that point. It gives the page no input, so it is not an Interaction. A Recording Package writes it in the list of Interactions, with no Change Tree.
+_Avoid_: assertion interaction
 
 **Change Tree**:
 The page structure after a change, with every node that was added, removed or changed marked. The Recorder writes one for what an Interaction changed, and one for a change it could not tie to an Interaction.

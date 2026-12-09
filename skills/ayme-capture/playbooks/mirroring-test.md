@@ -44,7 +44,7 @@ Turn the timeline into assertions:
 - Leave out the acted element's own change, such as a filled value, focus or a
   checked box, what the page already showed, and changes unrelated to the
   flow, such as animations or clocks.
-- An `assert*` interaction, such as `assertVisible`, marks a point where the
+- A Recorded Assertion, such as `assertVisible`, marks a point where the
   user checked something: from its `targetSelector` and the changes around
   it, work out what they meant to check, and assert that.
 - Each assertion checks one fact. An `<added>` node can take the place of a
