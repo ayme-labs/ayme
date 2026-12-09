@@ -1,6 +1,6 @@
 {
   "name": "@ayme-dev/mcp",
-  "version": "0.3.4",
+  "version": "0.4.0",
   "description": "Installs the ayme command of @ayme-dev/cli, under the package name that provided ayme mcp before 0.4.",
   "keywords": [
     "ai-agent",
