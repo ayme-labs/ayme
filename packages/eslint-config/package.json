@@ -10,7 +10,8 @@
     "./package-folder": "./package-folder.js",
     "./react": "./react.js",
     "./testing-entries": "./testing-entries.js",
-    "./vue-class-rules": "./vue-class-rules.js"
+    "./vue-class-rules": "./vue-class-rules.js",
+    "./watching": "./watching.js"
   },
   "scripts": {
     "test": "node --test"

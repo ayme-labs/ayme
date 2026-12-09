@@ -161,6 +161,7 @@ export async function synchronizeWebMcpTools(
       if (!registration.runningCalls && registration.keptForCall) {
         registration.keptForCall = false;
         // A timer, so the driver has taken the result before the tool goes.
+        // eslint-disable-next-line watching/no-restricted-globals -- runs once and watches nothing
         setTimeout(() => void synchronize().catch(failPublication), 0);
       }
     }

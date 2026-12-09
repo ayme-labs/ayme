@@ -116,6 +116,7 @@ export function usePageObject<T extends object>(
   const runtime =
     inheritedRuntime() ??
     getStartedAyme() ??
+    // eslint-disable-next-line watching/no-restricted-globals -- asks only whether this is the server
     (typeof window === "undefined"
       ? (inertSession ??= createAyme())
       : undefined);
@@ -141,6 +142,7 @@ export function usePeek(values: unknown, name: string, id?: string): void {
     throw new Error("usePeek must be called in a component's setup");
   // The server never mounts, so it needs no session.
   const runtime = inheritedRuntime() ?? getStartedAyme();
+  // eslint-disable-next-line watching/no-restricted-globals -- asks only whether this is the server
   if (!runtime && typeof window !== "undefined")
     throw new Error(
       "usePeek requires useAyme() or an AymeProvider in this component or an ancestor."
