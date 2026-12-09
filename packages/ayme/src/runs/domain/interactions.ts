@@ -16,8 +16,7 @@ export type { CallSubject } from "./playwrightCalls";
  * One input a Run gave the page through the runtime's Page: an input on an
  * element, such as a click, fill, key press, hover, selection or drag, or a
  * keyboard or mouse input, `mouse.wheel` included. Waits, assertions, focus
- * changes, navigations and scrolling an element into view are not
- * Interactions.
+ * changes, navigations and `scrollIntoViewIfNeeded` are not Interactions.
  */
 export type Interaction = Readonly<{
   /** The method, e.g. "click", or "keyboard.press" for the keyboard's. */

@@ -570,7 +570,7 @@ An `Interaction` is one input the Run gave the page. It is an input on an elemen
 | `ref`       | The element's Structural Ref before the input, when the page state knows it. |
 | `value`     | The value it was given, such as a fill's text or a pressed key.              |
 
-Waits, assertions, focus changes, navigations and scrolling an element into view are not Interactions. A `mouse.wheel` call is one, as a mouse input. A child Run's Interactions are its own, not its parent's. So a `goal` Run lists none, and each step's child Run lists its own.
+Waits, assertions, focus changes, navigations and `scrollIntoViewIfNeeded` are not Interactions. A `mouse.wheel` call is one, as a mouse input. A child Run's Interactions are its own, not its parent's. So a `goal` Run lists none, and each step's child Run lists its own.
 
 A failed Run is still recorded, and `run` still throws. A failed WebMCP call is still an error result. This includes a call whose tool does not exist or is unavailable, and one made while the runtime is not started. Only an empty `by` throws without recording a Run, because there is no Caller to record.
 

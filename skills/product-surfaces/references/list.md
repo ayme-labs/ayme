@@ -102,9 +102,10 @@ Each part is proposed to the user and written once they agree. Skip a part that 
   > surface, propose the update to the user and edit the file once they agree. After editing it,
   > run `node ayme/product-surfaces/check.mjs`.
 
-- **Type check.** The project's type check must cover the folder, so a mistake in the list shows in
-  the editor and in the project's own checks. When no `tsconfig.json` includes it, propose adding
-  `"ayme/**/*.ts"` to the `include` of the one that fits. In a project without TypeScript, say so:
-  the check script still verifies the consumer names and the sources.
+- **Type check.** The project's type check must cover the folder: it shows a mistake in the editor,
+  and refuses a field the list's types do not have, which the check script lets through. When no
+  `tsconfig.json` includes it, propose adding `"ayme/**/*.ts"` to the `include` of the one that
+  fits. In a project without TypeScript, say so: the check script still verifies the consumer names
+  and the sources.
 
 The check loads `surfaces.ts` directly, which needs Node 22.18 or newer.
