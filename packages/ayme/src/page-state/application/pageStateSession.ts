@@ -54,9 +54,7 @@ export type PageAction = {
  */
 export class PageStateSession {
   // The synthetic refs this session's trees mint for themselves.
-  private refFactory = treeRefAllocator();
-  // The document the session's captures are of, once it has taken one.
-  private document: Capture["document"] | undefined;
+  private readonly refFactory = treeRefAllocator();
 
   constructor(
     private readonly captureDocument: CapturePage,
@@ -65,12 +63,6 @@ export class PageStateSession {
 
   /** `capture` as the session reads it: its tree and marks. */
   private read(capture: Capture): PageCapture {
-    // Another document, which a full load replaced the old one with, mints
-    // its own synthetic refs.
-    if (this.document !== capture.document) {
-      this.document = capture.document;
-      this.refFactory = treeRefAllocator();
-    }
     const { tree, pomRootMarks } = structureCapture(capture, this.refFactory);
     return {
       tree,
