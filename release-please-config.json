@@ -4,7 +4,6 @@
   "initial-version": "0.1.0",
   "bump-minor-pre-major": true,
   "bump-patch-for-minor-pre-major": true,
-  "bootstrap-sha": "9a3dae41154dd54a4bd49ef326ed5bb48b2189ca",
   "group-pull-request-title-pattern": "chore: release ${branch}",
   "plugins": [
     {

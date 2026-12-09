@@ -40,7 +40,9 @@ export type RecorderPhase =
  */
 export type EntryId = string & { readonly __brand: "EntryId" };
 
-/** One Interaction as it is recorded, and as the Recording Package lists it. */
+/** One Interaction as it is recorded, and as the Recording Package lists it.
+ * A Recorded Assertion (GLOSSARY.md) is listed the same way, so this
+ * package's types and comments call both an Interaction. */
 export type InteractionDetails = {
   /** Its entry's id. */
   readonly id: EntryId;
