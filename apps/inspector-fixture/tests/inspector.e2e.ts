@@ -86,6 +86,8 @@ test("the app's DOM gains no attribute while an element is highlighted", async (
     );
   const before = await attributes();
 
+  // Refs are found only while Page Structure shows.
+  await inspector.navigator.page.showTree("Page Structure");
   await inspector.navigator.search("Add item");
   await inspector.navigator.result('button "Add item"').click();
   await inspector.navigator.search("New item");
@@ -126,7 +128,8 @@ test("the Structure view follows typing and text changes on the page", async ({
   listPage,
 }) => {
   const structure = () => inspector.structure.treeText();
-  await inspector.navigator.showLens("Structure");
+  await inspector.navigator.showLens("Page");
+  await inspector.navigator.page.showTree("Page Structure");
 
   await listPage.newItemInput.fill("Oat milk");
   await expect.poll(structure).toContain("Oat milk");
@@ -164,7 +167,8 @@ describe("connected to an agent", () => {
         document.body.append(toast);
         return null;
       });
-      await inspector.navigator.showLens("Structure");
+      await inspector.navigator.showLens("Page");
+      await inspector.navigator.page.showTree("Page Structure");
       await expect
         .poll(() => inspector.structure.treeText())
         .toContain("Saved");
