@@ -12,7 +12,7 @@ import {
   type PublicationStatus,
   type Tone,
 } from "../domain/connections";
-import { focusRing, pressable, pressableIcon } from "../../shared/view";
+import { focusRing, pressable, pressableIcon, Tip } from "../../shared/view";
 
 const DOCS =
   "https://github.com/ayme-labs/ayme/blob/main/docs/guide/guides/publish-tools.md";
@@ -156,23 +156,24 @@ function Row({
           <code className="flex-1 rounded-md bg-muted px-1.5 py-0.5 font-mono text-[11px] select-all">
             {row.snippet}
           </code>
-          <button
-            type="button"
-            aria-label={`Copy ${row.snippet}`}
-            title={copied === row.snippet ? "Copied" : "Copy"}
-            className={cn(
-              "inline-grid size-6 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground",
-              focusRing,
-              pressableIcon
-            )}
-            onClick={() => onCopy(row.snippet!)}
-          >
-            {copied === row.snippet ? (
-              <CheckIcon className="size-3.5" />
-            ) : (
-              <CopyIcon className="size-3.5" />
-            )}
-          </button>
+          <Tip label={copied === row.snippet ? "Copied" : "Copy"}>
+            <button
+              type="button"
+              aria-label={`Copy ${row.snippet}`}
+              className={cn(
+                "inline-grid size-6 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground",
+                focusRing,
+                pressableIcon
+              )}
+              onClick={() => onCopy(row.snippet!)}
+            >
+              {copied === row.snippet ? (
+                <CheckIcon className="size-3.5" />
+              ) : (
+                <CopyIcon className="size-3.5" />
+              )}
+            </button>
+          </Tip>
         </div>
       )}
     </section>

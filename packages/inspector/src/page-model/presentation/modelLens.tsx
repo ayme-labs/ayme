@@ -187,7 +187,7 @@ function findMember(
           ? {}
           : { description: member.description }),
         live: member.live,
-        state: member.live ? member.state : "not on the page",
+        ...(member.state === undefined ? {} : { state: member.state }),
         owner: { kind: "object", path: node.path },
         ...(member.objectPath === undefined
           ? {}
@@ -220,9 +220,11 @@ function findMember(
         ? {}
         : { description: member.description }),
       live: onInstances > 0,
-      state: onInstances
-        ? `on ${onInstances} of ${model.instancePaths.length} ${model.className} objects`
-        : "not on the page",
+      ...(onInstances
+        ? {
+            state: `on ${onInstances} of ${model.instancePaths.length} ${model.className} objects`,
+          }
+        : {}),
       owner: { kind: "model", className: model.className },
     };
   }
@@ -240,7 +242,7 @@ function searchEntries(
     description:
       node.kind === "collection"
         ? `${node.className}[] · ${node.itemCount ?? 0} items`
-        : `${node.className} · ${node.live ? "Live" : "Not on page"}`,
+        : `${node.className}${node.live ? "" : " · Not present"}`,
     selection: { kind: "object", path: node.path },
     ...(node.live ? { highlightPath: node.path } : {}),
   }));
@@ -252,30 +254,27 @@ function searchEntries(
         key: `model:${model.className}`,
         kind: "POM",
         label: model.className,
-        description: `Page object · ${onPage ? `${onPage} on page` : "not on page"}`,
+        description: `Page object · ${onPage ? `${onPage} on page` : "not present"}`,
         selection,
       },
       ...model.actions.map((action) => ({
         key: `action:${model.className}.${action.name}`,
         kind: "Action",
         label: `${model.className}.${action.name}`,
-        description: [action.description, !action.live && "Not on page."]
+        description: [action.description, !action.live && "Not present."]
           .filter(Boolean)
           .join(" "),
         selection,
       })),
       ...model.members.map((member) => ({
         key: `member:${model.className}.${member.name}`,
-        kind: "Member",
+        kind: "Child",
         label: `${model.className}.${member.name}`,
         description:
           member.kind === "locator"
-            ? "locator"
+            ? `locator${member.collection ? "[]" : ""}`
             : `${member.className}${member.collection ? "[]" : ""}`,
-        // A member selection needs the member on the page.
-        selection: onPage
-          ? ({ kind: "member", path: member.path } as const)
-          : selection,
+        selection: { kind: "member", path: member.path } as const,
         ...(onPage ? { highlightPath: member.path } : {}),
       })),
     ];
