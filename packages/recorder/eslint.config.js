@@ -80,7 +80,7 @@ function ownFrontDoors(slice) {
 const playwright = {
   regex: "^(@playwright/|playwright(-core)?(/|$)|@ayme-dev/browser$)",
   message:
-    "Only the playwright slice imports Playwright (docs/adr/0052-the-recorder-runs-on-stock-playwright-and-uses-its-private-parts-only-under-test.md).",
+    "Only the playwright slice imports Playwright (docs/adr/0077-the-recorder-runs-on-stock-playwright-adds-only-the-presses-playwright-misses-and-uses-its-private-parts-only-under-test.md).",
 };
 const anyEffect = {
   regex: "^(@effect/|effect(/|$))",

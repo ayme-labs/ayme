@@ -7,7 +7,6 @@ A replaced or deprecated ADR lives in [retired/](retired/), its text unchanged.
 
 - [ADR-0006: Separate POM compilation from live activation](0006-separate-pom-compilation-from-live-activation.md)
 - [ADR-0009: Let ayme own live Page Object observation](0009-let-ayme-own-live-page-object-observation.md)
-- [ADR-0011: Capture only the top-level document](0011-capture-only-the-top-level-document.md)
 - [ADR-0017: Keep framework integration APIs closely aligned](0017-keep-framework-integration-apis-closely-aligned.md)
 - [ADR-0021: Pin Playwright Lite to immutable fork tags](0021-pin-playwright-lite-to-immutable-fork-tags.md)
 - [ADR-0022: Build decision requests in the browser; the Decision Endpoint adds the key, provider and model](0022-build-decision-requests-in-the-browser.md)
@@ -24,7 +23,6 @@ A replaced or deprecated ADR lives in [retired/](retired/), its text unchanged.
 - [ADR-0046: The layer order holds across slices, through one front door per layer](0046-the-layer-order-holds-across-slices-through-one-front-door-per-layer.md)
 - [ADR-0047: The Goal Loop hands back success only when the model is confident the goal holds](0047-the-goal-loop-hands-back-success-only-when-the-model-is-confident-the-goal-holds.md)
 - [ADR-0049: One In-page Module per document](0049-one-in-page-module-per-document.md)
-- [ADR-0052: The recorder runs on stock Playwright and uses its private parts only under test](0052-the-recorder-runs-on-stock-playwright-and-uses-its-private-parts-only-under-test.md)
 - [ADR-0053: A change is breaking when something a developer wrote stops working](0053-a-change-is-breaking-when-something-a-developer-wrote-stops-working.md)
 - [ADR-0057: Test support lives beside src and is never published](0057-test-support-lives-beside-src-and-is-never-published.md)
 - [ADR-0060: A project keeps everything ayme in one `ayme` folder, without a dot](0060-a-project-keeps-everything-ayme-in-one-ayme-folder-without-a-dot.md)
@@ -41,3 +39,4 @@ A replaced or deprecated ADR lives in [retired/](retired/), its text unchanged.
 - [ADR-0074: A coding agent reaches Page Objects only through a Session; the ayme a page ships is reached by the app's own code and through WebMCP](0074-a-coding-agent-reaches-page-objects-only-through-a-session-and-the-ayme-a-page-ships-is-reached-by-the-apps-own-code-and-through-webmcp.md)
 - [ADR-0075: A shared ayme package ships the engine and the Page Object compiler, and one package ships the `ayme` command](0075-a-shared-ayme-package-ships-the-engine-and-the-page-object-compiler-and-one-package-ships-the-ayme-command.md)
 - [ADR-0076: Peeks show only in the Inspector, and only while it is on](0076-peeks-show-only-in-the-inspector-and-only-while-it-is-on.md)
+- [ADR-0077: The recorder runs on stock Playwright, adds only the presses Playwright misses, and uses its private parts only under test](0077-the-recorder-runs-on-stock-playwright-adds-only-the-presses-playwright-misses-and-uses-its-private-parts-only-under-test.md)

@@ -14,7 +14,7 @@ const playwrightTypesOnly = {
   regex: "^(@playwright/|playwright(-core)?(/|$))",
   allowTypeImports: true,
   message:
-    "The browser package loads the project's own Playwright and imports Playwright's types only (docs/adr/0052-the-recorder-runs-on-stock-playwright-and-uses-its-private-parts-only-under-test.md).",
+    "The browser package loads the project's own Playwright and imports Playwright's types only (docs/adr/0077-the-recorder-runs-on-stock-playwright-adds-only-the-presses-playwright-misses-and-uses-its-private-parts-only-under-test.md).",
 };
 const otherEffectPackages = {
   regex: "^(@effect/|effect/unstable(/|$))",

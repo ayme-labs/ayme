@@ -54,7 +54,7 @@ const playwrightTypesOnly = {
   regex: "^(@playwright/|playwright(-core)?(/|$))",
   allowTypeImports: true,
   message:
-    "The Session loads the project's own Playwright through @ayme-dev/browser and imports Playwright's types only (docs/adr/0052-the-recorder-runs-on-stock-playwright-and-uses-its-private-parts-only-under-test.md).",
+    "The Session loads the project's own Playwright through @ayme-dev/browser and imports Playwright's types only (docs/adr/0077-the-recorder-runs-on-stock-playwright-adds-only-the-presses-playwright-misses-and-uses-its-private-parts-only-under-test.md).",
 };
 const playwrightOutsideItsSlice = {
   regex: "^(@playwright/|playwright(-core)?(/|$)|@ayme-dev/browser$)",

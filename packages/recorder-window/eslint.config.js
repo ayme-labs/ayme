@@ -49,7 +49,7 @@ const patterns = [
   {
     regex: "^(@playwright/|playwright(-core)?(/|$))",
     message:
-      "Only the engine's playwright slice imports Playwright (docs/adr/0052-the-recorder-runs-on-stock-playwright-and-uses-its-private-parts-only-under-test.md).",
+      "Only the engine's playwright slice imports Playwright (docs/adr/0077-the-recorder-runs-on-stock-playwright-adds-only-the-presses-playwright-misses-and-uses-its-private-parts-only-under-test.md).",
   },
   {
     regex: "^(@effect/|effect(/|$))",

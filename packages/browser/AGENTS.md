@@ -1,6 +1,6 @@
 # Browser package
 
-Gets ayme a browser: finds the project's installed Playwright, holds the supported Playwright range, starts Chromium or joins a running one over the DevTools protocol without Playwright's defaults, and releases it. A headless join still sets Playwright's font families on its pages; ayme cannot stop that. Private: the recorder bundles it, so `@ayme-dev/cli` carries it. Why it has no Playwright of its own: [ADR-0052](../../docs/adr/0052-the-recorder-runs-on-stock-playwright-and-uses-its-private-parts-only-under-test.md).
+Gets ayme a browser: finds the project's installed Playwright, holds the supported Playwright range, starts Chromium or joins a running one over the DevTools protocol without Playwright's defaults, and releases it. A headless join still sets Playwright's font families on its pages; ayme cannot stop that. Private: the recorder bundles it, so `@ayme-dev/cli` carries it. Why it has no Playwright of its own: [ADR-0077](../../docs/adr/0077-the-recorder-runs-on-stock-playwright-adds-only-the-presses-playwright-misses-and-uses-its-private-parts-only-under-test.md).
 
 `src/index.ts` is the front door. Getting and releasing a browser drives a real one, so it sits in [`infrastructure/live/`](src/infrastructure/live/browser.ts), which the [compatibility suite measures](../../docs/testing.md#code-a-real-browser-runs); unit tests measure the plain logic.
 
