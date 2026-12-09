@@ -7,7 +7,7 @@ export type LiveTool = {
   agentDescription?: string;
   inputSchema: unknown;
   destructive?: true;
-  /** Its group in the Tools lens, such as `pageObject` or `peek`. */
+  /** Its group in the Tools lens, such as `pageObject` or `custom`. */
   group: string;
   /** Whether a call can run it now; when not, `reason` says why. */
   available: boolean;

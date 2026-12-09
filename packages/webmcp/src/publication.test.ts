@@ -33,12 +33,11 @@ const schema = { type: "object", properties: {} };
 const tool = (
   name: string,
   description = `${name}.`,
-  reading: Partial<Pick<WebMcpTool, "group" | "destructive">> = {}
+  reading: Partial<Pick<WebMcpTool, "destructive">> = {}
 ): WebMcpTool => ({
   name,
   description,
   inputSchema: schema,
-  group: "pageObject",
   ...reading,
 });
 
@@ -132,17 +131,6 @@ describe("startWebMcpPublication", () => {
     expect(source.run).toHaveBeenCalledExactlyOnceWith("Todo.add", {
       title: "Milk",
     });
-  });
-
-  it("publishes every listed tool but Peek Tools", async () => {
-    const tools = toolSource([
-      tool("snapshot", undefined, { group: "agent" }),
-      tool("peek.cart", undefined, { group: "peek" }),
-      tool("Dialog.close"),
-    ]);
-    await publish(tools.source).retry();
-
-    expect(driver.names()).toEqual(["snapshot", "Dialog.close"]);
   });
 
   it("follows the source: withdraws what it stops listing and registers what it adds", async () => {

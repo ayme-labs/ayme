@@ -11,5 +11,3 @@ export type {
 export { getPageContextTool, pageContextFor } from "./pageContext";
 export { pageObjectsTool } from "./pageObjectsTool";
 export type { PageContext } from "./pageContext";
-export { peekToolName } from "./peek";
-export type { PeekRead, PeekResult, PeekTool } from "./peek";

@@ -33,15 +33,13 @@ export function OnboardingAssistant() {
 
 ## Hand it every tool
 
-To give the assistant every tool it may use instead of picking a few, read them from `ayme.tools`, and leave out the Peek Tools. A Peek shows you app state in the Inspector while you develop, and ayme sends it to no agent; [What a Peek exposes](../reference/ayme.md#what-a-peek-exposes) says why.
+To give the assistant every tool it may use instead of picking a few, read them from `ayme.tools`.
 
 ```ts
 // The tools the assistant may use now. Call it again for each model turn:
 // the list changes with the page.
 const assistantTools = () =>
-  ayme.tools
-    .list()
-    .filter(({ available, group }) => available && group !== "peek");
+  ayme.tools.list().filter(({ available }) => available);
 // each has name, agentDescription and inputSchema
 
 // Call this when the assistant's model picks a tool, with the input it chose:
@@ -52,7 +50,7 @@ async function runTool(name: string, input: object) {
 }
 ```
 
-The list holds `snapshot`, your Page Object Tools, the Browser Tools and your [Custom Tools](custom-tools.md). It also holds `goal` when the Goal Loop is configured, and the Peek Tools while the Inspector is on, which `assistantTools` leaves out. The entry for the quickstart's `createProject` reads:
+The list holds `snapshot`, your Page Object Tools, the Browser Tools and your [Custom Tools](custom-tools.md). It also holds `goal` when the Goal Loop is configured. The entry for the quickstart's `createProject` reads:
 
 ```ts
 {

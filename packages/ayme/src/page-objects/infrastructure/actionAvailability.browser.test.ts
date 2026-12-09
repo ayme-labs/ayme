@@ -51,7 +51,7 @@ function withAvailability(
 const listed = (name: string) =>
   listRegisteredPomTools().find(({ tool }) => tool.name === name);
 const published = (name: string) =>
-  listTools({ peeks: false }).find((tool) => tool.name === name);
+  listTools().find((tool) => tool.name === name);
 
 describe("Action Availability", () => {
   let page: Page;

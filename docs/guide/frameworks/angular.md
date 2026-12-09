@@ -104,7 +104,7 @@ provideAyme({
 });
 ```
 
-`injectAyme`, `injectPageObject` and the experimental [`injectPeek`](#api) need an injection context, such as a field initializer or a constructor. They also need `provideAyme` in an ancestor injector. Each throws when either is missing.
+`injectAyme` and `injectPageObject` need an injection context, such as a field initializer or a constructor. They also need `provideAyme` in an ancestor injector. Each throws when either is missing.
 
 ## Optional: publish with WebMCP
 
@@ -169,7 +169,7 @@ const serverConfig: ApplicationConfig = {
 export const config = mergeApplicationConfig(appConfig, serverConfig);
 ```
 
-On the server, `provideAyme` creates a runtime per request but never starts it, and hydration creates the real Page Objects. `injectPeek` adds its Peek in `afterNextRender`. `afterNextRender` never runs on the server. The [Angular example](https://github.com/ayme-labs/ayme/blob/main/apps/example-angular/README.md) runs this setup, and [Server rendering](../guides/server-rendering.md) says what runs where.
+On the server, `provideAyme` creates a runtime per request but never starts it, and hydration creates the real Page Objects. The [Angular example](https://github.com/ayme-labs/ayme/blob/main/apps/example-angular/README.md) runs this setup, and [Server rendering](../guides/server-rendering.md) says what runs where.
 
 ## Bundle size
 
@@ -212,9 +212,8 @@ The supported Angular versions are on [Install](../start/install.md#supported-ve
 
 ## API
 
-| Function                        | Returns                | Behavior                                                                                                                                                                                                                         |
-| ------------------------------- | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `provideAyme(options?)`         | `EnvironmentProviders` | Starts ayme with the environment injector that receives it, before the root component is created, and stops it when that injector is destroyed.                                                                                  |
-| `injectAyme()`                  | `{ ayme, webMCP }`     | `ayme` is the [runtime](../reference/ayme.md). `webMCP.publicationStatus` is a read-only signal.                                                                                                                                 |
-| `injectPageObject(Model)`       | the Page Object        | Registers the class with the runtime and returns its instance; its Page Object Tools stay registered until the caller is destroyed: component destruction, `@if` removal and router navigation all end it.                       |
-| `injectPeek(values, name, id?)` | `void`                 | [Experimental](../reference/experimental-apis.md). Adds the caller's instance of the Peek `name` after its first render, until the caller is destroyed. The Inspector reads `values`, with its signals, when its Peek Tool runs. |
+| Function                  | Returns                | Behavior                                                                                                                                                                                                   |
+| ------------------------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `provideAyme(options?)`   | `EnvironmentProviders` | Starts ayme with the environment injector that receives it, before the root component is created, and stops it when that injector is destroyed.                                                            |
+| `injectAyme()`            | `{ ayme, webMCP }`     | `ayme` is the [runtime](../reference/ayme.md). `webMCP.publicationStatus` is a read-only signal.                                                                                                           |
+| `injectPageObject(Model)` | the Page Object        | Registers the class with the runtime and returns its instance; its Page Object Tools stay registered until the caller is destroyed: component destruction, `@if` removal and router navigation all end it. |

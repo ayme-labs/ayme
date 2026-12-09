@@ -58,9 +58,3 @@ export function injectPageObject<T extends object>(
 ): T {
   return injectAyme().ayme.pom.register(model);
 }
-
-export function injectPeek(values: unknown, name: string, id?: string): void {
-  void values;
-  void name;
-  void id;
-}

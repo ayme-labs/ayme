@@ -123,8 +123,7 @@ test.describe("with WebMCP publication off", () => {
     // Object Tools.
     const shown = (await new AppView(page).tools())
       .filter(
-        ({ group, name }) =>
-          group === "pageObject" || group === "peek" || name === "page_objects"
+        ({ group, name }) => group === "pageObject" || name === "page_objects"
       )
       .map(({ name }) => name);
 
@@ -166,38 +165,4 @@ test("a tool that can't run now shows dimmed with its reason, and Run gives the 
   await expect.poll(() => run.caller()).toEqual(INSPECTOR);
   await expect.poll(() => run.status()).toBe("Failed");
   await expect(run.error).toHaveText(refusal);
-});
-
-test.describe("with the inspector option on", () => {
-  // The session's inspector option turns the page's Peeks on; the other
-  // fixture pages mount the panel themselves.
-  test.use({ fixturePath: "/session.html" });
-
-  test("the page's own Peek lists under Peek Tools, and its tool page reads it", async ({
-    page,
-    inspector,
-    listPage,
-  }) => {
-    const app = new AppView(page);
-    const peeks = (await app.tools())
-      .filter(({ group }) => group === "peek")
-      .map(({ name }) => name);
-    // Only /session.html's runtime registers a Peek: its list's.
-    expect(peeks).toEqual(["peek.list"]);
-    await listPage.addItem("Milk");
-
-    await inspector.navigator.showLens("Tools");
-    await expect
-      .poll(
-        async () => (await inspector.navigator.tools.listed())["Peek Tools"]
-      )
-      .toEqual(peeks);
-    await (await inspector.tool("peek.list")).runButton.click();
-
-    const run = inspector.runs.latest("peek.list");
-    await expect.poll(() => run.status()).toBe("Succeeded");
-    expect(JSON.parse((await run.resultText()) ?? "")).toEqual(
-      await app.run("peek.list")
-    );
-  });
 });

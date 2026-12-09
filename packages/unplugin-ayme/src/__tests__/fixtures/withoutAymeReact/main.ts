@@ -1,15 +1,14 @@
 import { createElement, type ReactElement } from "react";
-import { AymeProvider, useAyme, usePageObject, usePeek } from "@ayme-dev/react";
+import { AymeProvider, useAyme, usePageObject } from "@ayme-dev/react";
 
 // An app that uses a framework integration as the quickstarts do: the
-// provider at the root, and a component that reads the status, takes a Page
-// Object and adds a Peek.
+// provider at the root, and a component that reads the status and takes a
+// Page Object.
 class ListPage {}
 
 function List(): ReactElement {
   const { webMCP } = useAyme();
-  const page = usePageObject(ListPage);
-  usePeek({ page }, "list");
+  usePageObject(ListPage);
   return createElement("output", null, webMCP.publicationStatus.state);
 }
 

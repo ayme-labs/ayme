@@ -55,13 +55,6 @@ const pageContext: LiveTool = {
   inputSchema: { type: "object", properties: {} },
   group: "agent",
 };
-const cartPeek: LiveTool = {
-  name: "peek.cart",
-  agentDescription:
-    'Read the current values of the Peek "cart" from each live instance.',
-  inputSchema: { type: "object", properties: {}, additionalProperties: false },
-  group: "peek",
-};
 const listPageDefinition =
   "ListPage\n  newItemInput\n\n  // Add an item to the list.\n  addItem(text: string)";
 /** The runtime's definitions: only ListPage is known. */
@@ -119,25 +112,6 @@ it("lists the live tools as Page Object Tools and Browser Tools, with snapshot a
       "Page Object Tools": ["ListPage.addItem"],
       "Browser Tools": ["snapshot", "click"],
     });
-});
-
-it("lists Peek Tools in their own group, after the Page Object Tools", async () => {
-  renderTools({ tools: [pageContext, click, addItem, cartPeek] });
-
-  await expect
-    .poll(async () => Object.keys(await navigator.tools.listed()))
-    .toEqual(["Page Object Tools", "Peek Tools", "Browser Tools"]);
-  expect((await navigator.tools.listed())["Peek Tools"]).toEqual(["peek.cart"]);
-  await navigator.tools.tool("peek.cart").click();
-  await expect
-    .poll(() => detail.toolPage.title.textContent())
-    .toBe("peek.cart");
-  expect(await detail.toolPage.kind.textContent()).toBe("Peek Tool");
-  expect(
-    await detail.toolPage.root
-      .getByRole("form", { name: "Run peek.cart" })
-      .count()
-  ).toBe(1);
 });
 
 it("marks only the tool whose page is open as the current one", async () => {
