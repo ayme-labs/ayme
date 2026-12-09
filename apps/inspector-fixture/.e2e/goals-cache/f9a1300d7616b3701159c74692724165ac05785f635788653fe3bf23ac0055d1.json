@@ -1,0 +1,102 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-09T19:04:50.908Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap button \"View: Page Objects. Switch to Page Stru…\"",
+        "target": {
+          "role": "button",
+          "name": "View: Page Objects. Switch to Page Structure."
+        }
+      }
+    ],
+    "executor": {
+      "name": "claude-code",
+      "version": "1"
+    },
+    "recordedFor": {
+      "testId": "tests/goals/detailRuns.goal.ts::a%20structure%20node%27s%20Browser%20tool%20runs%20on%20that%20node%2C%20and%20Runs%20shows%20the%20run%20as%20yours",
+      "targetId": "chromium",
+      "instructionDigest": "f563985a97aefc2138d6dd5cfb378fa3e24adcbffa1a59571d8df62a32af2f91",
+      "paramsDigest": "09d2a9da3c4e15e6db6ac20cd401de33405725bc6682af52cb947b42c71ab5da",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "summary": "Tapped the view toggle in the Page lens. It now reads \"View: Page Structure\" and the navigator shows the \"Page structure\" tree (e2 main, e3 heading, and so on).",
+    "startPath": "/",
+    "endPath": "/",
+    "endAnchors": [
+      {
+        "role": "searchbox",
+        "name": "Search objects, actions, refs",
+        "placeholder": "Search objects, actions, refs"
+      },
+      {
+        "role": "button",
+        "name": "View: Page Structure. Switch to Page Objects."
+      },
+      {
+        "text": "e2"
+      },
+      {
+        "text": "main"
+      },
+      {
+        "text": "e3"
+      },
+      {
+        "text": "heading"
+      },
+      {
+        "name": "Groceries",
+        "text": "\"Groceries\""
+      },
+      {
+        "text": "e4"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "searchbox",
+        "name": "Search objects, actions",
+        "placeholder": "Search objects, actions"
+      },
+      {
+        "role": "button",
+        "name": "View: Page Objects. Switch to Page Structure."
+      },
+      {
+        "name": "/"
+      },
+      {
+        "text": "127.0.0.1:64515"
+      },
+      {
+        "text": "page"
+      },
+      {
+        "name": "entries"
+      },
+      {
+        "text": "ListItem[0]"
+      },
+      {
+        "role": "tree",
+        "name": "Page objects"
+      }
+    ],
+    "endWaitMs": 13361,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "4c2e8554f14286b9c2ab01127de1621e8acb3379fd8edc98c12634eefe359a90",
+      "platform": "web",
+      "engineName": "web",
+      "engineSpiVersion": 1,
+      "appIdentity": "435bad2af97595ae68915ffbe9b6349ee5f250bdbb3d4af6b2e40418e2433956",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

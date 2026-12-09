@@ -1,15 +1,15 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T19:47:31.094Z",
+  "createdAt": "2026-12-09T19:12:29.230Z",
   "payload": {
     "actions": [
       {
         "name": "tap",
-        "summary": "tap button \"Tools\" in \"Model\"",
+        "summary": "tap button \"Tools\" in \"Page\"",
         "target": {
           "role": "button",
           "name": "Tools",
-          "within": "Model"
+          "within": "Page"
         }
       },
       {
@@ -34,13 +34,13 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "The Tools lens is pressed and ListPage.addItem is open in the Selected region: Page Object Tool, a form with a \"text\" string textbox and a Run button. Runs shows one earlier run of this tool.",
+    "summary": "In the Tools lens I opened ListPage.addItem. The detail panel now shows a \"ListPage.addItem\" article with the heading \"Page Object Tool\", an addItem form with a text argument, and a Run button.",
     "startPath": "/session.html",
     "endPath": "/session.html",
     "endAnchors": [
       {
         "role": "button",
-        "name": "Model"
+        "name": "Page"
       },
       {
         "role": "button",
@@ -73,7 +73,11 @@
     "goneAnchors": [
       {
         "role": "button",
-        "name": "Model",
+        "name": "View: Page Objects. Switch to Page Structure."
+      },
+      {
+        "role": "button",
+        "name": "Page",
         "states": [
           "pressed"
         ]
@@ -83,17 +87,10 @@
         "name": "Tools"
       },
       {
-        "role": "button",
-        "name": "On this page · 2",
-        "states": [
-          "expanded"
-        ]
-      },
-      {
         "name": "/"
       },
       {
-        "text": "127.0.0.1:54455"
+        "text": "127.0.0.1:65155"
       },
       {
         "text": "page"
@@ -105,7 +102,7 @@
         "text": "ListItem[1]"
       }
     ],
-    "endWaitMs": 10116,
+    "endWaitMs": 12417,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

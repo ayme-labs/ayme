@@ -1,15 +1,15 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T19:44:15.291Z",
+  "createdAt": "2026-12-09T19:09:07.990Z",
   "payload": {
     "actions": [
       {
         "name": "tap",
-        "summary": "tap button \"Tools\" in \"Model\"",
+        "summary": "tap button \"Tools\" in \"Page\"",
         "target": {
           "role": "button",
           "name": "Tools",
-          "within": "Model"
+          "within": "Page"
         }
       },
       {
@@ -34,13 +34,13 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "In the Tools lens (pressed), ListPage.addItem is open in the Selected panel as a Page Object Tool, with a form containing a \"text\" string field (empty) and a Run button. Runs shows 0.",
+    "summary": "Switched to the Tools lens and tapped ListPage.addItem. The detail pane now shows the \"ListPage.addItem\" Page Object Tool with a text argument field and a Run button. I did not run the tool.",
     "startPath": "/",
     "endPath": "/",
     "endAnchors": [
       {
         "role": "button",
-        "name": "Model"
+        "name": "Page"
       },
       {
         "role": "button",
@@ -73,7 +73,11 @@
     "goneAnchors": [
       {
         "role": "button",
-        "name": "Model",
+        "name": "View: Page Objects. Switch to Page Structure."
+      },
+      {
+        "role": "button",
+        "name": "Page",
         "states": [
           "pressed"
         ]
@@ -83,17 +87,10 @@
         "name": "Tools"
       },
       {
-        "role": "button",
-        "name": "On this page · 1",
-        "states": [
-          "expanded"
-        ]
-      },
-      {
         "name": "/"
       },
       {
-        "text": "127.0.0.1:54455"
+        "text": "127.0.0.1:65155"
       },
       {
         "text": "page"
@@ -105,7 +102,7 @@
         "text": "ListItem[0]"
       }
     ],
-    "endWaitMs": 10116,
+    "endWaitMs": 12705,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",
