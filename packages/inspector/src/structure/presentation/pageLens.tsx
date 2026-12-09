@@ -56,7 +56,7 @@ export type ElementToolSummary = {
   name: string;
   /** Its input schema, as an agent receives it. */
   inputSchema: unknown;
-  /** The refs it can take now, as the Goal Loop would offer them. */
+  /** The refs it can take now. */
   refs: readonly string[];
 };
 

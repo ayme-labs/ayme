@@ -58,11 +58,11 @@ const failedOnItem: Run = {
   children: [],
 };
 
-const goal: Run = {
+const parent: Run = {
   id: "3@2000",
-  toolName: "goal",
+  toolName: "save_draft",
   by: "webmcp",
-  arguments: { goal: "Add milk" },
+  arguments: { ref: "e1" },
   status: "succeeded",
   startedAt: 2_000,
   durationMs: 900,
@@ -97,13 +97,13 @@ it("still shows the runs of every Caller, newest first, with their results and I
 });
 
 it("still shows the runs nested under a run, with their Interactions", () => {
-  expect(reloaded([goal])).toEqual([before(goal)]);
+  expect(reloaded([parent])).toEqual([before(parent)]);
 });
 
 it("shows a nested run that was still running as failed with the reload", () => {
-  const [child] = goal.children;
+  const [child] = parent.children;
   const running: Run = {
-    ...goal,
+    ...parent,
     status: "running",
     durationMs: undefined,
     children: [{ ...child!, status: "running", durationMs: undefined }],
@@ -165,7 +165,7 @@ it("leaves out a malformed run", () => {
       { ...succeeded, status: "done" },
       { ...succeeded, by: "" },
       { ...succeeded, interactions: [{ operation: "click", member: 42 }] },
-      { ...goal, children: [{ ...goal.children[0], toolName: 7 }] },
+      { ...parent, children: [{ ...parent.children[0], toolName: 7 }] },
       succeeded,
     ])
   ).toEqual([before(succeeded)]);

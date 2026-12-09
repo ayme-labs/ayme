@@ -163,7 +163,7 @@ function renderLens({
     const objects = pageObjects({
       host: "localhost:5173",
       pageModel: shownModel,
-      pageTools: ["snapshot", "goal"],
+      pageTools: ["snapshot", "page_objects"],
       selection,
       onSelect: select,
       onHover,
@@ -571,9 +571,9 @@ it("runs the page-wide tools from the page's detail through the run slot", async
 
   await expect
     .poll(() => detail.section("Tools").textContent())
-    .toBe("Tools · 2Run snapshotRun goal");
+    .toBe("Tools · 2Run snapshotRun page_objects");
   expect(renderRun).toHaveBeenCalledWith({ toolName: "snapshot" });
-  expect(renderRun).toHaveBeenCalledWith({ toolName: "goal" });
+  expect(renderRun).toHaveBeenCalledWith({ toolName: "page_objects" });
 });
 
 it("runs an object's actions through the run slot", async () => {

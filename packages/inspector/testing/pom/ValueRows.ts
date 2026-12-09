@@ -4,7 +4,7 @@ import type { Locator } from "@playwright/test";
 import { PanelPart } from "./PanelPart";
 
 /**
- * A run card's map of labelled values, such as `goal`'s `values`: one row
+ * A run card's map of labelled values, such as a `Record<string, string>` parameter's entries: one row
  * per value, with its label, its value and its type. Rows count from 1.
  */
 export class ValueRows extends PanelPart {

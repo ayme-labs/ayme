@@ -18,8 +18,8 @@ export type LiveTool = {
 
 /**
  * The groups the Tools lens lists. The runtime's Agent tools join the
- * others: `page_objects` the Page Object Tools, the rest, `snapshot` and
- * `goal`, the Browser Tools, since they work on the page in the browser.
+ * others: `page_objects` the Page Object Tools, the rest, `snapshot`, the
+ * Browser Tools, since they work on the page in the browser.
  */
 export type ListedGroup = Exclude<ToolGroup, "agent">;
 
@@ -85,8 +85,8 @@ export type ToolGroupListing = {
 /**
  * The live tools, grouped in a fixed order and keeping the runtime's order
  * within a group. That order puts `page_objects` first among the Page Object
- * Tools, `snapshot` first among the Browser Tools and `goal` last. A group
- * without tools is left out.
+ * Tools and `snapshot` first among the Browser Tools. A group without tools
+ * is left out.
  */
 export function listTools(tools: readonly LiveTool[]): ToolGroupListing[] {
   return groupOrder
