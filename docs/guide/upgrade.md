@@ -35,7 +35,7 @@ From your app's code:
 
 - **`agentConnection`**, wherever ayme starts: `createAyme`, `AymeProvider`, `useAyme` or `provideAyme`.
 - **`placement`** in the `inspector` option. `inspector: true` turns on the panel in the page, and `inspector: { demo: true }` turns on Demo Mode. Where you used `{ placement: "external" }`, use the panel, or [`ayme inspect`](guides/inspector.md#on-a-session-ayme-inspect) on a Session. Left in code that TypeScript does not check, `{ placement: "external" }` now turns on the panel in the page.
-- **ayme on your server, for Peeks**: a `createAyme({ agentConnection: true }).start()` in Next.js's `instrumentation.ts` or in a Nuxt server plugin, and every module that adds a Peek. On the server, `createAyme().start()` from `@ayme-dev/ayme` now starts nothing. `@ayme-dev/ayme/playwright` in your tests stays.
+- **ayme on your server, for Peeks**: a `createAyme({ agentConnection: true }).start()` in Next.js's `instrumentation.ts` or in a Nuxt server plugin, and every module that adds a Peek on the server. On the server, `createAyme().start()` from `@ayme-dev/ayme` now starts nothing, and `ayme.peek` adds nothing. Peeks you add in components stay, and so does `@ayme-dev/ayme/playwright` in your tests.
 - **`callers.aymeMcp`**, if your code compares a Run's Caller with it. No Run has that Caller now, and `"ayme-mcp"` is no longer a `BuiltInCaller`.
 - **Imports from `@ayme-dev/mcp/client` and `@ayme-dev/mcp/process`**, and the `startAgentConnection` calls they provided.
 - **`AgentConnectionOptions`**, a type `@ayme-dev/ayme` no longer exports.
@@ -67,6 +67,7 @@ To start, open a Session as [Connect an agent](guides/connect-an-agent.md#connec
 ### 4. What has no replacement
 
 - **Pairing with a page that ships ayme.** No coding agent reaches the ayme inside your app. It reaches your Page Objects through a Session, which runs them itself. An agent that runs in the page reaches the page's tools through [WebMCP publication](guides/publish-tools.md).
+- **Peeks for an agent.** A Peek exists only while `inspector` is on where ayme starts: you run it in the Inspector, and your app's code can run it through `ayme.tools`. ayme gives it to no agent.
 - **Reading your server's state.** App Processes are gone: no Node process of your app offers anything to an agent.
 
 ### 5. What works differently

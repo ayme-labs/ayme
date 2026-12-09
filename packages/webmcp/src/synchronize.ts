@@ -9,6 +9,7 @@ export type WebMcpTool = Readonly<{
   name: string;
   description: string;
   inputSchema: object;
+  group: string;
   /** Its author marked it destructive: a call cannot be undone. */
   destructive?: boolean;
 }>;

@@ -38,6 +38,7 @@ const tool = (
   name,
   description,
   inputSchema: schema,
+  group: "pageObject",
   ...reading,
 });
 

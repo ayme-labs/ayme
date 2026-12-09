@@ -34,13 +34,11 @@ export const browserToolSources: ToolSources = {
   customTools: () => listCustomTools(),
 };
 
-/** Package-internal: the tools of the session, by name, from `sources` (the document's by default). */
-export const resolveTools = (sources: ToolSources = browserToolSources) =>
-  resolveToolsFrom(sources);
+/** Package-internal: the tools of the document's session, by name. */
+export const resolveTools = () => resolveToolsFrom(browserToolSources);
 
-/** Package-internal: the tools offered, with their availability, from `sources` (the document's by default). */
-export const listTools = (sources: ToolSources = browserToolSources) =>
-  listToolsFrom(sources);
+/** Package-internal: the tools the document's session offers, with their availability. */
+export const listTools = () => listToolsFrom(browserToolSources);
 
 /**
  * The refs each available single-element tool can take in `capture` (a look at the current

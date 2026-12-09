@@ -550,7 +550,7 @@ export function createAymeOn(
   /**
    * The session's tools as the `@ayme-dev/webmcp` package reaches them, its
    * calls as `webmcp` Runs, a Page Object Tool's answered as the agent
-   * channels answer it. The package decides which of them it publishes.
+   * channels answer it. The package publishes every one of them.
    */
   const webMcpPageObjectTools = pageObjectToolsFor(callers.webmcp);
   const webMcpTools = {

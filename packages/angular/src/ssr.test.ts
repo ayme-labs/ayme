@@ -84,7 +84,6 @@ describe.each([false, true])(
                   provideAyme({
                     pageFactory,
                     webMCP: { enabled },
-                    inspector: true,
                   }),
                 ],
               },
