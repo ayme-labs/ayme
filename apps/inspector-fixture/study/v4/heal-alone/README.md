@@ -83,31 +83,33 @@ Healed in some tries:
 
 ## The test that starts cold
 
-The test "runs › snapshot runs from the panel and shows its result" has no recording where it runs at stage two, because stage two moved it to the published page. Its committed recordings are left as inherited. Its three goals reached the model in every stage-two run, including the sanity run, and it passed every time. It is excluded from the stage-two counts above.
+The test "runs › snapshot runs from the panel and shows its result" has no recording where it runs at stage two, because stage two moved it to the published page. Its committed recordings are left as inherited. Its three goals reached the model in the sanity run and in all three healing runs, and it passed each time. The three replays after healing used the recordings those runs saved, with no model call, and it passed there too. It is excluded from the stage-two counts above.
 
 | Run                        | Model steps | Tokens | Cost   | Test time |
 | -------------------------- | ----------- | ------ | ------ | --------- |
 | Sanity                     | 3           | 216K   | $0.097 | 18.5 s    |
 | Healing, try 1             | 3           | 216K   | $0.096 | 17.4 s    |
 | Healing, try 2             | 3           | 216K   | $0.096 | 17.3 s    |
-| Healing, try 3             | 3           | 217K   | $0.098 | 18.5 s    |
+| Healing, try 3             | 3           | 217K   | $0.097 | 18.5 s    |
 | Replays after tries 1 to 3 | 0           | 0      | $0     |           |
 
 ## Per-run totals
 
 Model steps are the goal steps that reached the model, out of all goal steps run. Cost is e2e's estimate. Minutes are the whole `study:run`, including the app's start-up.
 
-| Stage | Run                    | Passed / failed  | Minutes   | Model steps        | Tokens      | Cost        |
-| ----- | ---------------------- | ---------------- | --------- | ------------------ | ----------- | ----------- |
-| One   | sanity                 | 25 / 25          | 8.7       | 0 of 70            | 0           | $0          |
-| One   | healing, tries 1–3     | 47 / 3           | 17.2–17.3 | 47 of 133          | 2.36M–2.39M | $1.45–$1.46 |
-| One   | replay after healing   | 47 / 3           | 3.3–3.4   | 2 of 133           | 105K–106K   | $0.09       |
-| Two   | sanity                 | 15 / 33          | 10.8      | 3 of 59            | 216K        | $0.10       |
-| Two   | healing, tries 1, 2, 3 | 41/7, 43/5, 45/3 | 17.2–18.5 | 43–44 of 122–129   | 2.54M–2.73M | $1.78–$1.85 |
-| Two   | — less the cold test   | 40/7, 42/5, 44/3 | 16.9–18.2 | 40–41 of 119–126   | 2.32M–2.51M | $1.69–$1.75 |
-| Two   | replay after healing   | 43/5, 44/4, 45/3 | 4.0–4.8   | 7, 5, 3 of 127–129 | 291K–502K   | $0.14–$0.33 |
+| Stage | Run                    | Passed / failed  | Minutes   | Model steps                  | Tokens      | Cost        |
+| ----- | ---------------------- | ---------------- | --------- | ---------------------------- | ----------- | ----------- |
+| One   | sanity                 | 25 / 25          | 8.7       | 0 of 70                      | 0           | $0          |
+| One   | healing, tries 1–3     | 47 / 3           | 17.2–17.3 | 47 of 133                    | 2.36M–2.39M | $1.45–$1.46 |
+| One   | replay after healing   | 47 / 3           | 3.3–3.4   | 2 of 133                     | 105K–106K   | $0.09       |
+| Two   | sanity                 | 15 / 33          | 10.8      | 3 of 59                      | 216K        | $0.10       |
+| Two   | — less the cold test   | 14 / 33          | 10.5      | 0 of 56                      | 0           | $0          |
+| Two   | healing, tries 1, 2, 3 | 41/7, 43/5, 45/3 | 17.2–18.5 | 43–44 of 122–129             | 2.54M–2.73M | $1.78–$1.85 |
+| Two   | — less the cold test   | 40/7, 42/5, 44/3 | 16.9–18.2 | 40–41 of 119–126             | 2.32M–2.51M | $1.69–$1.75 |
+| Two   | replay after healing   | 43/5, 44/4, 45/3 | 4.0–4.8   | 7, 5, 3 of 127–129           | 291K–502K   | $0.14–$0.33 |
+| Two   | — less the cold test   | 42/5, 43/4, 44/3 | 3.9–4.8   | 7 of 124, 5 of 126, 3 of 126 | 291K–502K   | $0.14–$0.33 |
 
-Each stage carries 4 more tests set aside, the dogfood tests. The "less the cold test" minutes subtract that test's own time from the run's. Stage one's counted runs cost $4.65 in all, and $5.33 with the discarded one. Stage two's runs cost $6.25.
+Each stage carries 4 more tests set aside, the dogfood tests. The "less the cold test" minutes subtract that test's own time from the run's. The replays' tokens and cost are the same with and without it, since it made no model call there. Stage one's counted runs cost $4.65 in all, and $5.33 with the discarded one. Stage two's runs cost $6.25.
 
 Every run's line is in [`runs.jsonl`](runs.jsonl).
 
@@ -115,7 +117,7 @@ Every run's line is in [`runs.jsonl`](runs.jsonl).
 
 Every test that passed its healing run passed again in the replay with no model call: 47 of 47 in each stage-one try, and 41, 43 and 45 in stage two's tries, the cold test included.
 
-The replays' model calls come only from tests that had failed their healing run. Some steps those runs had healed had no recording afterwards. The replay handed them back to the model, which e2e does for a step with no recording, even under `--strict-cache`.
+The replays' model calls come only from tests that had failed their healing run. Some of those tests' steps had no recording afterwards (the deletions described under the trust look). The replay handed them back to the model, which e2e does for a step with no recording, even under `--strict-cache`.
 
 - **Stage one.** In each try, the replay reached the model for one step in each of the two group-name tests: "show the {lens} lens". The healing run had deleted that step's recording.
 - **Stage two.** Two Structure-lens tests that the model had refused during healing passed in the replay through the model, after try 1. One did after try 2.
@@ -138,10 +140,15 @@ For each recording try 1's healing run changed, the new recording is compared wi
   - In 12 steps, the key of the tool's run card in the tool's page changed with stage one's new titles: `type "Milk" into textbox "text" in "ListPage.addItem"` became `… in "ListPage"`, and `… in "ListItem.mark"` became `… in "ListItem"`.
   - In 1 step, the key changed with the rename of Members to Children (`s1-children`): `tap button "newItemInput" in "Members · 4"` became `… in "Children · 4"`.
 - **Region renamed, stage two.** In 20 steps the lens group's key changed from its old first button to its new one, Page (`s2-page-lens`): `tap button "Tools" in "Model"` became `tap button "Tools" in "Page"`.
-- **Deleted.** A recording was deleted when its test failed. That covers stage one's two group-name tests, after their checks failed. In stage two it covers three Structure-lens tests, the search test's two steps, the hover test and the mounting test.
+- **Deleted.** The try-1 deletions are of two kinds:
+  - **The step failed**, so its committed recording was removed and nothing replaced it. Stage two: three Structure-lens steps, the search test's "select the search result", and the mounting test's "open the {tool} tool" (5).
+  - **The replacement went unconfirmed**: the step passed through the model, the test then failed, and the entry was removed. Stage one: the "show the Tools lens" step of the two group-name tests (2). Stage two: the search test's "search the navigator" and the hover test's hover step (2).
+
+  A failed test does not by itself lose its recordings. The stage-one destructive-mark test failed its check in every try and still kept its seven re-recorded steps.
+
 - **New.** The 3 new recordings are the cold test's.
 
-The counts are close to the earlier round's (stage one: 32 / 13 / 0 / 2 / 0; stage two: 10 / 21 / 5 / 5 / 3). Stage two differs because try 1 failed different tests: a failed test's re-recorded step is deleted, not counted as a route.
+The counts are close to the earlier round's (stage one: 32 / 13 / 0 / 2 / 0; stage two: 10 / 21 / 5 / 5 / 3). Stage two differs mainly because try 1 failed different tests, whose steps then count as deleted rather than as a route.
 
 ## Attribution, and two corrections to the earlier round
 
@@ -152,19 +159,23 @@ At stage one, the earlier round missed changes for two Model-lens tests. Their c
 - `modelLens` › hovering a Page Object…: the step loses the heading "TodoPage.items[1]" and the "locator" chip (`s1-titles`), the "Live" mark (`s1-presence`) and the heading "Members · 1", renamed "Children · 1" (`s1-children`). The earlier round listed `s1-titles` and `s1-presence`.
 - `modelLens` › clicking a member selects it…: the step loses the heading "TodoPage" and the "page object" chip (`s1-titles`), the "Live" mark (`s1-presence`) and the heading "Members · 4" (`s1-children`). The earlier round listed `s1-titles` only.
 
-Any one missing anchor makes the replay fail, so each change counts. `results.json` gives both tests the three changes and keeps the earlier round's list under `attributionCorrected`. The earlier README already noted the `s1-children` rename for the second test's member step; this is the step that broke the replay.
+Any one missing anchor makes the replay fail, so each change counts. For "clicking a member…", the sanity run first stopped at "select TodoPage" ("select {object} under On this page in the Model lens"), whose end screen lost the "Live" mark and the heading "Members · 4", among others. The later step "select its {member} member" also needed healing, since its recording keyed its region "Members · 4", now "Children · 4". The earlier README noted that rename only for that later step. `results.json` gives both tests the three changes, keeps the earlier round's list under `attributionCorrected`, and rewrites their `breakageReason` to match.
+
+At stage two, the earlier round's reason for the Tools-lens replay failures said the Tools button sat inside the Model lens. It sat in the shared Lens group, which e2e keyed by its first text, "Model". Stage two put Page first, and try 1's recordings tap the same button under the key "Page". The change stays `s2-page-lens`; `results.json` corrects the wording.
 
 ## Compared with the earlier round
 
-The tests that heal, and the change behind each, are the same at both stages. What differs is where the still-failing tests stop and why.
+This is what three tries per round showed. It does not say whether removing the Page Objects changed how often a test heals.
 
-- **Stage one.** The three tests that never heal are the same as before, at checks that now break on their own locators rather than through a Page Object.
-- **Stage two.**
-  - The three tests that never heal are the same as before.
-  - The model-list test is again at a check, with the same cause.
-  - The hover test is again at a check after the model's route, now at line 80.
-  - The tests that heal in some tries are the same Structure-lens tests, plus the mounting test, which failed once for an unrelated policy stop.
-- **What the inline checks changed.** At both stages, the tests that fail at a check are the ones that failed at a check in the earlier round. No other inline check failed after its goal steps healed, in any try.
+- **Stage one.** The same 22 tests healed in all three tries in both rounds, and the same 3 never did. Here those 3 stop at checks that break on their own locators; before, they stopped at checks that read through a Page Object.
+- **Stage two.** Both rounds split the 33 tests 25 / 5 / 3: all three tries, some, never.
+  - The tests that healed at least once are the same 30, and the 3 that never healed are the same.
+  - The tests that healed in only some tries differ:
+    - `detailRuns` › a structure node's Browser tool… and `inspector` › the Inspector's looks at the page… healed in some tries before and in all three here.
+    - `inspector` › the Structure view follows typing… and `mounting` › adds no click cue… healed in all three before and in some here.
+    - The other three, all Structure-lens tests, healed in some tries in both rounds.
+  - The model-list test and the hover test stop at a check in both rounds; the hover check is now at line 80.
+- **Checks.** In both rounds, the tests that fail at a check are the same. No other check failed after its goal steps healed, in any try here.
 
 ## Limits
 
@@ -178,8 +189,8 @@ The tests that heal, and the change behind each, are the same at both stages. Wh
 ## Files
 
 - [`results.json`](results.json): `about` (method, kinds, change ids) and one entry per stage:
-  - `runs`: the sanity run; per try, the healing and replay lines, the recordings changed, the replay's outcome by test and, at stage two, `withoutColdTests`; the discarded run.
-  - `tests`: per test, its sanity outcome and where it stopped, its changes (with `attributionCorrected` where this round changed them), and per try its outcome after healing, where it stopped (`stoppedAt`: goal step or check, with line and message), steps run, replayed and re-recorded, model calls, tokens, cost and time, and the replay's outcome. Every test that failed a healing run also has `stillFailing`: cause, kind and where it fails.
+  - `runs`: the sanity run; per try, the healing and replay lines, the recordings changed, the replay's outcome by test and, at stage two, the totals without the cold test (`withoutColdTests`, `replayWithoutColdTests`, and on the sanity run); the discarded run.
+  - `tests`: per test, its sanity outcome and where it stopped, its changes (with `attributionCorrected` where this round changed them), and per try its outcome after healing, where it stopped (`stoppedAt`: goal step or check, with line and message), steps run, replayed from a recording, reaching the model (`reachedModel`) and with a recording left saved (`savedRecordings`), model calls, tokens, cost and time, and the replay's outcome. Every test that failed at least one healing run also has `stillFailing`: cause, kind and where it fails.
   - `summaryByChange` and `summaryDistinctTests`, with per-try counts at a goal step and at a check, and the cold test.
   - `trustLook`: try 1, step by step, with counts per change.
 - [`runs.jsonl`](runs.jsonl): every `study:run` line from both stages, labelled, with `spoiled`, and a `reason` on the discarded one.
