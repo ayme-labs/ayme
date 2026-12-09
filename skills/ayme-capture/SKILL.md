@@ -210,8 +210,10 @@ click on the text or an icon inside a link or a button, the link or the
 button. They can name different elements when that element is not in the
 tree, such as a decoration with no role: `targetRef` is then its nearest
 ancestor the tree lists, while `targetSelector` still names the element
-itself. An `assert*` interaction
-names the element the user picked in the same way. `targetRef` is `null` with
+itself. A Recorded Assertion, a `kind: interaction` entry whose `type` is
+`assertVisible`, names the element the user picked in the same way: they
+marked an element that must be visible, and the click that picked it did not
+reach the app. `targetRef` is `null` with
 the selector present when a key was pressed while nothing on the page had
 focus, as the key then goes to the page's body, which the tree does not list.
 
@@ -455,8 +457,8 @@ A click that leaves the page shows its result in the next visit's baseline.
 It has no `afterSnapshotId` when the page left before the Recorder read it
 again. When the page was slower to leave, as an app that loads the next page
 in the background is, the click has an `afterSnapshotId`: that snapshot is of
-the page it was on, not of where it led. An `assert*`
-interaction has the same number in both. A pause is still part of the trace:
+the page it was on, not of where it led. A Recorded
+Assertion has the same number in both, when the trace holds its snapshot. A pause is still part of the trace:
 the trace has DOM snapshots of the page throughout, also of what was on the page
 while recording was stopped, and what the user did then, typing included, can
 show in them. The trace has no screenshots.
