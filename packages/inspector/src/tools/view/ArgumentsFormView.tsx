@@ -7,7 +7,6 @@ import { cn } from "@ayme-dev/design-system/lib/utils";
 import type { ToolArguments } from "../../runs/domain";
 import { focusRing, pressable, pressableIcon } from "../../shared/view";
 import { initialValues, type Field, type FieldGroup } from "../domain/fields";
-import type { RefSource } from "../domain/refTree";
 import type { ValueType } from "../domain/valueRows";
 
 export const inputClass =
@@ -21,18 +20,7 @@ type Validity = (path: string, valid: boolean) => void;
 
 const alwaysValid: Validity = () => {};
 
-const noRefs: RefSource = { roots: [] };
-
-/** A control the form takes for a field kind it doesn't render itself. */
-type ControlProps = {
-  id?: string;
-  "aria-label": string;
-  className?: string;
-  value: string;
-  onChange: (value: string | undefined) => void;
-};
-
-/** The controls of a ref field, a key field, a map of values, and a value typed as JSON. */
+/** The controls of a map of values, and of a value typed as JSON. */
 export type FieldControls = {
   map: ComponentType<{
     name: string;
@@ -44,8 +32,6 @@ export type FieldControls = {
     onChange: (value: JsonValue | undefined) => void;
     onValidity: (valid: boolean) => void;
   }>;
-  ref: ComponentType<ControlProps & { source: RefSource }>;
-  key: ComponentType<ControlProps>;
   json: ComponentType<{
     id?: string;
     "aria-label": string;
@@ -67,7 +53,6 @@ export function ArgumentsFormView({
   fields,
   values,
   onChange,
-  refSource = noRefs,
   controls,
   onValidity = alwaysValid,
 }: {
@@ -76,8 +61,6 @@ export function ArgumentsFormView({
   onChange: Change;
   /** Reports a field that can't be sent as it is, such as a map with a bad row. */
   onValidity?: Validity;
-  /** Where a ref field chooses its ref from. */
-  refSource?: RefSource;
   controls: FieldControls;
 }) {
   const rows = (rowFields: readonly Field[]) =>
@@ -89,7 +72,6 @@ export function ArgumentsFormView({
         value={values[field.name]}
         onChange={onChange}
         onValidity={onValidity}
-        refSource={refSource}
         controls={controls}
       />
     ));
@@ -141,7 +123,6 @@ function FieldRow({
   value,
   onChange,
   onValidity,
-  refSource,
   controls,
 }: {
   field: Field;
@@ -149,7 +130,6 @@ function FieldRow({
   value: JsonValue | undefined;
   onChange: Change;
   onValidity: Validity;
-  refSource: RefSource;
   controls: FieldControls;
 }) {
   const id = useId();
@@ -243,7 +223,6 @@ function FieldRow({
               value={entries[child.name]}
               onChange={onChange}
               onValidity={onValidity}
-              refSource={refSource}
               controls={controls}
             />
           ))}
@@ -319,50 +298,30 @@ function FieldRow({
         name={name}
         value={value}
         onChange={set}
-        refSource={refSource}
         controls={controls}
       />
     </div>
   );
 }
 
-/** The control of a single value: text, a ref, a key, a number, a choice or JSON. */
+/** The control of a single value: text, a number, a choice or JSON. */
 function ScalarControl({
   field,
   id,
   name,
   value,
   onChange,
-  refSource = noRefs,
-  controls: { ref: RefField, key: KeyField, json: JsonControl },
+  controls: { json: JsonControl },
 }: {
   field: Field;
   id?: string;
   name: string;
   value: JsonValue | undefined;
   onChange: (value: JsonValue | undefined) => void;
-  refSource?: RefSource;
   controls: FieldControls;
 }) {
   const shared = { id, "aria-label": name, className: inputClass };
   switch (field.kind) {
-    case "ref":
-      return (
-        <RefField
-          {...shared}
-          value={typeof value === "string" ? value : ""}
-          onChange={onChange}
-          source={refSource}
-        />
-      );
-    case "key":
-      return (
-        <KeyField
-          {...shared}
-          value={typeof value === "string" ? value : ""}
-          onChange={onChange}
-        />
-      );
     case "text":
       return (
         <input

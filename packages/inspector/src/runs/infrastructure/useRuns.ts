@@ -3,7 +3,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   callers,
   type Run as LogRun,
-  type Interaction,
   type JsonValue,
 } from "@ayme-dev/ayme/inspector";
 
@@ -20,7 +19,6 @@ import type {
   Run,
   ToolArguments,
 } from "../domain/run";
-import { recordedTargetName } from "../domain/recordedTarget";
 import { decodeRuns, encodeRuns, runsKey } from "../domain/storedRuns";
 import { interactionMembers } from "./interactionMembers";
 
@@ -52,15 +50,10 @@ type PendingRun = {
 export function useRuns({
   onSettled,
   itemOf,
-  describeInteraction,
 }: {
   onSettled: () => void;
   /** The item of the rooted tool `toolName` that the Page Object id `id` names now. */
   itemOf: (toolName: string, id: string) => CollectionItem | undefined;
-  /** Reads the latest look synchronously, before an interaction changes the page. */
-  describeInteraction: (
-    interaction: Interaction
-  ) => Omit<InteractionDescription, "target">;
 }) {
   const [stored, setStored] = useTabState(runsKey, decodeRuns, encodeRuns);
   // The rows kept from before the panel mounted, read once.
@@ -115,40 +108,12 @@ export function useRuns({
     const seen = new Set<string>();
     const descriptions = new Map<string, InteractionDescription[]>();
     const described = new Set<string>();
-    // The Interactions named a ref, not yet named from the recorded page
-    // state, by row id and place in the Run.
-    let unnamed: { rowId: string; index: number; ref: string }[] = [];
+    // One description per Interaction, named once its Run ends.
     const captureInputs = (run: LogRun, rowId: string) => {
       const captured = descriptions.get(rowId) ?? [];
-      for (const interaction of run.interactions.slice(captured.length)) {
-        if (interaction.ref)
-          unnamed.push({
-            rowId,
-            index: captured.length,
-            ref: interaction.ref,
-          });
-        captured.push(describeInteraction(interaction));
-      }
+      for (let at = captured.length; at < run.interactions.length; at++)
+        captured.push({});
       descriptions.set(rowId, captured);
-    };
-    // Names the new Interactions from the page state the runtime recorded
-    // for them, read as soon as they are seen: a target a Run added or
-    // removed is named before the Inspector's own look catches up.
-    const nameTargets = async () => {
-      const waiting = unnamed;
-      unnamed = [];
-      if (!waiting.length) return;
-      const recorded = await client.recordedPageState().catch(() => undefined);
-      for (const { rowId, index, ref } of waiting) {
-        const target = recordedTargetName(recorded, ref);
-        const captured = descriptions.get(rowId);
-        if (!target || !captured?.[index]) continue;
-        const named = captured.map((description, place) =>
-          place === index ? { ...description, target } : description
-        );
-        descriptions.set(rowId, named);
-        note(rowId, { descriptions: named });
-      }
     };
     const resolveMembers = async (run: LogRun, rowId: string) => {
       const members = await interactionMembers(run.interactions);
@@ -195,7 +160,6 @@ export function useRuns({
       });
       for (const rowId of descriptions.keys())
         if (!listed.has(rowId)) descriptions.delete(rowId);
-      void nameTargets();
       for (const run of runs) {
         const rowId = rowIdOf(run);
         if (run.status === "running" || described.has(rowId)) continue;
@@ -217,7 +181,7 @@ export function useRuns({
     const unsubscribeFromLog = client.subscribe(follow);
     follow();
     return unsubscribeFromLog;
-  }, [itemOf, describeInteraction]);
+  }, [itemOf]);
 
   const runs = useMemo(
     () =>

@@ -1,16 +1,12 @@
 import type { Caller, Interaction, JsonValue } from "@ayme-dev/ayme/inspector";
 
-/** Captured identity of an Interaction's target. */
+/** What names an Interaction's target. */
 export type InteractionDescription = {
   /**
    * The Page Object member it acted on, e.g. "ListPage.addItemButton",
-   * captured before the input when known, otherwise resolved when the Run ends.
+   * resolved when the Run ends from the locator it acted on.
    */
   member?: string;
-  /** Captured role and accessible name, or direct text, for an unregistered element. */
-  target?: string;
-  /** The nearest containing Page Object, without claiming its root was acted on. */
-  context?: string;
 };
 
 /** An Interaction of a Run, from the Run log, as Runs shows it. */
@@ -78,9 +74,8 @@ export type Run = ChildRun & {
   /** Its Caller: who started it. */
   by: Caller;
   /**
-   * Made before the page last loaded, so the refs it names (its item's, its
-   * `ref` or `target` argument) named elements of that document, not this
-   * one.
+   * Made before the page last loaded, so the ref its item names named an
+   * element of that document, not this one.
    */
   earlierDocument?: true;
 };

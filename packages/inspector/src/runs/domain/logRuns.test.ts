@@ -4,13 +4,9 @@ import type { Run as LogRun } from "@ayme-dev/ayme";
 import { anInteraction, aRun } from "../../../testing/runs/runs";
 import { shownRuns } from "./logRuns";
 
-it("keeps a captured target when the Inspector remounts after the element disappeared", () => {
-  const interaction = anInteraction({ ref: "e7" });
-  const captured = {
-    ...interaction,
-    target: 'button "Dismiss"',
-    context: "ListPage",
-  };
+it("keeps a captured member when the Inspector remounts after the element disappeared", () => {
+  const interaction = anInteraction();
+  const captured = { ...interaction, member: "ListPage.dismissButton" };
   const earlier = aRun({
     id: "1@1000",
     toolName: "click",
@@ -52,8 +48,10 @@ it("uses current descriptions when nothing was kept, and still shows older notes
     show(new Map([["1@1000", { target: { className: "Editor" } }]]))
   ).toEqual([interaction]);
   expect(
-    show(new Map([["1@1000", { descriptions: [{ target: 'button "Save"' }] }]]))
-  ).toEqual([{ ...interaction, target: 'button "Save"' }]);
+    show(
+      new Map([["1@1000", { descriptions: [{ member: "Editor.saveButton" }] }]])
+    )
+  ).toEqual([{ ...interaction, member: "Editor.saveButton" }]);
 });
 
 it("keeps nested captured members on remount, while filling in descriptions that were not known before", () => {

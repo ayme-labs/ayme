@@ -48,7 +48,6 @@ const client = createInspectorClient(
       return () => {};
     },
     highlights: { set: async () => {} },
-    pick: async () => undefined,
     registry: {
       pageObjects: () => [],
       pomDefinitions: () => [],
@@ -58,7 +57,6 @@ const client = createInspectorClient(
       throw new Error("No look in this test.");
     },
     pomDefinitionText: () => "",
-    recordedPageState: async () => undefined,
     demo: () => {},
   })
 );

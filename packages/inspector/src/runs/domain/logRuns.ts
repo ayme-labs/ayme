@@ -111,7 +111,7 @@ export function shownRuns({
       descriptions:
         current?.descriptions?.map((description, index) => {
           const captured = kept?.descriptions?.[index];
-          return captured?.member || captured?.target ? captured : description;
+          return captured?.member ? captured : description;
         }) ?? kept?.descriptions,
     };
   };
@@ -140,11 +140,7 @@ function noteTree(
   notes.set(id, {
     ...(className !== undefined ? { target: { className, objectPath } } : {}),
     ...(item ? { item } : {}),
-    descriptions: interactions.map(({ member, target, context }) => ({
-      member,
-      target,
-      context,
-    })),
+    descriptions: interactions.map(({ member }) => ({ member })),
   });
   for (const child of children) noteTree(child, notes);
 }

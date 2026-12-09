@@ -7,8 +7,9 @@ import {
   type LiveTool,
 } from "./toolGroups";
 
-// Unit: what the Tools lens lists, from the runtime's live tools. The expected groups come from the runtime's grouping,
-// with its Agent tools moved: page_objects to the Page Object Tools, snapshot and goal to the Browser Tools.
+// Unit: what the Tools lens lists, from the runtime's live tools. The expected
+// groups come from the runtime's grouping, with page_objects moved to the Page
+// Object Tools.
 
 function tool(name: string, group: LiveTool["group"]): LiveTool {
   return { name, agentDescription: "", inputSchema: {}, group };
@@ -16,11 +17,7 @@ function tool(name: string, group: LiveTool["group"]): LiveTool {
 
 // The runtime's order.
 const live = [
-  tool("snapshot", "agent"),
   tool("page_objects", "agent"),
-  tool("click", "browser"),
-  tool("fill", "browser"),
-  tool("highlight", "custom"),
   tool("ListPage.addItem", "pageObject"),
   tool("ListItem.rename", "pageObject"),
   tool("peek.cart", "peek"),
@@ -30,7 +27,7 @@ const live = [
 const names = (tools: readonly LiveTool[]) => tools.map((t) => t.name);
 
 describe("listTools", () => {
-  it("groups the tools as Page Object, Peek, Custom and Browser Tools, in the runtime's order", () => {
+  it("groups the tools as Page Object, Peek and Agent Tools, in the runtime's order", () => {
     expect(
       listTools(live).map(({ label, tools }) => [label, names(tools)])
     ).toEqual([
@@ -39,25 +36,19 @@ describe("listTools", () => {
         ["page_objects", "ListPage.addItem", "ListItem.rename"],
       ],
       ["Peek Tools", ["peek.cart"]],
-      ["Custom Tools", ["highlight"]],
-      ["Browser Tools", ["snapshot", "click", "fill", "goal"]],
+      ["Agent Tools", ["goal"]],
     ]);
   });
 
   it("leaves out a group with no tools", () => {
-    expect(listTools([tool("snapshot", "agent")])).toEqual([
-      {
-        group: "browser",
-        label: "Browser Tools",
-        tools: [tool("snapshot", "agent")],
-      },
+    expect(listTools([tool("goal", "agent")])).toEqual([
+      { group: "agent", label: "Agent Tools", tools: [tool("goal", "agent")] },
     ]);
   });
 
-  it("lists the runtime's Agent tools with the Page Object or Browser Tools", () => {
+  it("lists page_objects with the Page Object Tools, and the other Agent tools apart", () => {
     expect(listedGroup(tool("page_objects", "agent"))).toBe("pageObject");
-    expect(listedGroup(tool("snapshot", "agent"))).toBe("browser");
-    expect(listedGroup(tool("goal", "agent"))).toBe("browser");
+    expect(listedGroup(tool("goal", "agent"))).toBe("agent");
     expect(listedGroup(tool("ListItem.rename", "pageObject"))).toBe(
       "pageObject"
     );
@@ -73,7 +64,7 @@ describe("shownTools", () => {
     expect(names(shownTools(live, true))).toEqual(names(live));
   });
 
-  it("hides the Custom and Browser Tools, snapshot and goal among them, while WebMCP is off", () => {
+  it("hides the Agent tools but page_objects, goal among them, while WebMCP is off", () => {
     expect(names(shownTools(live, false))).toEqual([
       "page_objects",
       "ListPage.addItem",

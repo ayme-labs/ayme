@@ -408,14 +408,6 @@ describe("the Inspector", () => {
     );
   });
 
-  it("shows the page state an agent receives as the Page lens's Page Structure", async () => {
-    renderApp();
-
-    await inspector.navigator.showStructure();
-
-    await expect.poll(() => inspector.structure.node("e2").count()).toBe(1);
-  });
-
   it("lists the page's Peek tool among the Peek tools and runs it in the page", async () => {
     startedAyme.tools.list.mockReturnValue([peekTool("peek.cart")]);
     startedAyme.tools.run.mockResolvedValue({
@@ -596,19 +588,6 @@ describe("the Inspector", () => {
 
     await expect.poll(() => inspector.logo.root.isVisible()).toBe(true);
     expect(await inspector.panel.count()).toBe(0);
-  });
-
-  it("remembers the Page lens's tree across a reload", async () => {
-    renderApp();
-    const { navigator } = inspector;
-    await expect.poll(() => navigator.page.shownTree()).toBe("Page Objects");
-    await navigator.showStructure();
-    await expect.poll(() => inspector.structure.tree.count()).toBe(1);
-
-    remountApp();
-
-    await expect.poll(() => inspector.structure.tree.count()).toBe(1);
-    expect(await navigator.page.shownTree()).toBe("Page Structure");
   });
 
   it("follows the system's colour scheme as it changes", async () => {

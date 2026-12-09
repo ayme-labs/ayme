@@ -25,10 +25,6 @@ export type Field = {
 
 export type FieldKind =
   | { kind: "text"; inputType: TextInputType }
-  /** A Structural Ref, e.g. e12, chosen from the page structure or on the page. */
-  | { kind: "ref" }
-  /** A key or combo for press_key, e.g. ControlOrMeta+C, recorded or searched. */
-  | { kind: "key" }
   | { kind: "number"; integer: boolean }
   | { kind: "boolean" }
   | { kind: "choice"; options: readonly JsonPrimitive[] }
@@ -80,28 +76,18 @@ const inputTypes: Partial<Record<string, TextInputType>> = {
 
 /**
  * The fields of an object schema, one per property, in schema order.
- * `ref` names the property that takes a Structural Ref, and `key` the one
- * that takes a key to press, if any. `typeOf` labels a field edited as JSON
+ * `typeOf` labels a field edited as JSON
  * with its type, e.g. `[number, string]`; without it, the label is the
  * schema's `type`.
  */
 export function fieldsOf(
   schema: JsonSchema,
-  {
-    ref,
-    key,
-    typeOf,
-  }: { ref?: string; key?: string; typeOf?: SchemaText["type"] } = {}
+  { typeOf }: { typeOf?: SchemaText["type"] } = {}
 ): Field[] {
   const required = new Set(schema.required ?? []);
-  return Object.entries(schema.properties ?? {}).map(([name, property]) => {
-    const optional = !required.has(name);
-    if (property.type === "string" && (name === ref || name === key)) {
-      const kind = name === ref ? "ref" : "key";
-      return { name, optional, kind, typeLabel: kind };
-    }
-    return fieldOf(name, property, optional, typeOf);
-  });
+  return Object.entries(schema.properties ?? {}).map(([name, property]) =>
+    fieldOf(name, property, !required.has(name), typeOf)
+  );
 }
 
 /**

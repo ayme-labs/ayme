@@ -1,9 +1,9 @@
 /** Where a tool comes from, as the runtime groups it. */
-export type ToolGroup = "pageObject" | "browser" | "custom" | "peek" | "agent";
+export type ToolGroup = "pageObject" | "peek" | "agent";
 
 /**
- * A live tool: one the panel can run now, because its Page Object or
- * element is on the page. Published to WebMCP or not.
+ * A live tool: one the panel can run now, because its Page Object is on the
+ * page. Published to WebMCP or not.
  */
 export type LiveTool = {
   name: string;
@@ -17,45 +17,37 @@ export type LiveTool = {
 };
 
 /**
- * The groups the Tools lens lists. The runtime's Agent tools join the
- * others: `page_objects` the Page Object Tools, the rest, `snapshot` and
- * `goal`, the Browser Tools, since they work on the page in the browser.
+ * The groups the Tools lens lists. `page_objects` joins the Page Object
+ * Tools; the other Agent tool, `goal`, keeps a group of its own.
  */
-export type ListedGroup = Exclude<ToolGroup, "agent">;
+export type ListedGroup = ToolGroup;
 
 /** The runtime's name for the tool that lists the page's Page Objects. */
 const pageObjectsToolName = "page_objects";
 
 /** The group the Tools lens lists a tool in. */
 export function listedGroup(tool: Pick<LiveTool, "name" | "group">) {
-  if (tool.group !== "agent") return tool.group;
-  return tool.name === pageObjectsToolName ? "pageObject" : "browser";
+  return tool.group === "agent" && tool.name === pageObjectsToolName
+    ? "pageObject"
+    : tool.group;
 }
 
 /**
  * The tools the panel shows: all of them while WebMCP is on, and otherwise
- * none of the Custom and Browser Tools, which only WebMCP's agents call.
+ * none of the Agent tools but `page_objects`, which only WebMCP's agents call.
  */
 export function shownTools(
   tools: readonly LiveTool[],
   webMcpOn: boolean
 ): LiveTool[] {
-  return tools.filter(
-    (tool) => webMcpOn || !webMcpOnlyGroups.has(listedGroup(tool))
-  );
+  return tools.filter((tool) => webMcpOn || listedGroup(tool) !== "agent");
 }
-
-const webMcpOnlyGroups: ReadonlySet<ListedGroup> = new Set([
-  "custom",
-  "browser",
-]);
 
 /** The Inspector's label for each group. They are UI labels, not glossary terms. */
 export const toolGroupLabels: Record<ListedGroup, string> = {
   pageObject: "Page Object Tools",
   peek: "Peek Tools",
-  custom: "Custom Tools",
-  browser: "Browser Tools",
+  agent: "Agent Tools",
 };
 
 // Stryker disable StringLiteral: display labels, a lookup table.
@@ -63,17 +55,11 @@ export const toolGroupLabels: Record<ListedGroup, string> = {
 export const toolKindLabels: Record<ListedGroup, string> = {
   pageObject: "Page Object Tool",
   peek: "Peek Tool",
-  custom: "Custom Tool",
-  browser: "Browser Tool",
+  agent: "Agent Tool",
 };
 // Stryker restore StringLiteral
 
-const groupOrder: readonly ListedGroup[] = [
-  "pageObject",
-  "peek",
-  "custom",
-  "browser",
-];
+const groupOrder: readonly ListedGroup[] = ["pageObject", "peek", "agent"];
 
 /** One group of the Tools lens. */
 export type ToolGroupListing = {
@@ -85,8 +71,7 @@ export type ToolGroupListing = {
 /**
  * The live tools, grouped in a fixed order and keeping the runtime's order
  * within a group. That order puts `page_objects` first among the Page Object
- * Tools, `snapshot` first among the Browser Tools and `goal` last. A group
- * without tools is left out.
+ * Tools. A group without tools is left out.
  */
 export function listTools(tools: readonly LiveTool[]): ToolGroupListing[] {
   return groupOrder

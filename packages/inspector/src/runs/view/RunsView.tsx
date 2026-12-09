@@ -332,7 +332,7 @@ function RunEntryCard({
   onHover: OnHover;
   canHighlight: RunsViewProps["canHighlight"];
 }) {
-  const { primary, value, arguments: args } = runPresentation(run);
+  const { arguments: args } = runPresentation(run);
   return (
     <div
       data-run-card=""
@@ -358,12 +358,6 @@ function RunEntryCard({
         <QualifiedName
           name={run.toolName}
           className="font-mono text-xs font-semibold"
-        />
-        <RunInput
-          primary={primary}
-          value={value}
-          onHover={onHover}
-          canHighlight={canHighlight}
         />
         {run.item && (
           <span
@@ -403,7 +397,7 @@ function RunEntryCard({
               {run.error}
             </p>
           )}
-          {!primary && run.interactions.length > 0 && (
+          {run.interactions.length > 0 && (
             <ol
               aria-label="Interactions"
               className="m-0 flex flex-col gap-0.5 px-2.5 pb-2"
@@ -430,35 +424,6 @@ function RunEntryCard({
         </>
       )}
     </div>
-  );
-}
-
-/** The compact input in a browser tool's heading. */
-function RunInput({
-  primary,
-  value,
-  onHover,
-  canHighlight,
-}: Pick<ReturnType<typeof runPresentation>, "primary" | "value"> &
-  Pick<RunsViewProps, "onHover" | "canHighlight">) {
-  if (!primary) return null;
-  return (
-    <>
-      <InteractionTarget
-        interaction={primary}
-        onHover={onHover}
-        canHighlight={canHighlight}
-        passive
-      />
-      {value !== undefined && (
-        <span
-          className="min-w-0 truncate font-mono text-xs"
-          title={typeof value === "string" ? value : JSON.stringify(value)}
-        >
-          {JSON.stringify(value)}
-        </span>
-      )}
-    </>
   );
 }
 
@@ -646,30 +611,27 @@ function InteractionRow({
   );
 }
 
-/** The same target chip in a browser input's heading and a custom tool's steps. */
+/** An Interaction's target: the member it acted on, else its locator. */
 function InteractionTarget({
   interaction,
   onHover,
   canHighlight,
-  passive = false,
 }: {
   interaction: RunInteraction;
   onHover: OnHover;
   canHighlight: RunsViewProps["canHighlight"];
-  passive?: boolean;
 }) {
-  const { member, target, context, locator, ref } = interaction;
+  const { member, locator } = interaction;
   if (locator === undefined) return null;
-  const label = member ?? target ?? ref ?? locator;
+  const label = member ?? locator;
   const highlight = highlightOf(interaction, canHighlight);
   const title = highlight
     ? `${label}: ${locator}. Hover to highlight it on the page.`
     : `Not available to highlight: ${locator}`;
-  const Tag = passive ? "span" : "button";
   return (
     <>
-      <Tag
-        {...(passive ? {} : { type: "button" as const })}
+      <button
+        type="button"
         data-gone={!highlight || undefined}
         aria-label={label}
         title={title}
@@ -680,24 +642,16 @@ function InteractionTarget({
         onBlur={() => highlight && onHover(undefined)}
       >
         {member ? <QualifiedName name={member} title={title} /> : label}
-      </Tag>
-      {!member && context && (
-        <small
-          className="min-w-0 truncate text-xs text-muted-foreground"
-          title={context}
-        >
-          within {context}
-        </small>
-      )}
+      </button>
     </>
   );
 }
 
-/** Prefer the captured element over its member path, which may now name another element. */
+/** The member's element, while the page shows it. */
 function highlightOf(
-  { ref, member }: RunInteraction,
+  { member }: RunInteraction,
   canHighlight: RunsViewProps["canHighlight"]
 ): HighlightTarget | undefined {
-  const candidate = ref ? { ref } : member ? { path: member } : undefined;
+  const candidate = member ? { path: member } : undefined;
   return candidate && canHighlight(candidate) ? candidate : undefined;
 }

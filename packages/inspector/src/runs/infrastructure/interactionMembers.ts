@@ -11,8 +11,7 @@ import {
 /**
  * The Page Object member each Interaction acted on, by place: the member
  * whose locator or alias it names (including a Locator collection's `last()`
- * or sole element), or whose element has its captured Structural Ref in an
- * unrecorded look, while that member's element is on the page. Read from the
+ * or sole element), while that member's element is on the page. Read from the
  * registry as it is now, so a member a Run added, such as a new item, is
  * named too.
  */
@@ -23,14 +22,10 @@ export async function interactionMembers(
   if (interactions.every(({ locator }) => locator === undefined))
     return interactions.map(() => undefined);
   let targets: Awaited<ReturnType<InspectorClient["look"]>>["targets"] = [];
-  let targetsByRef: ReadonlyMap<string, readonly string[]> = new Map();
   try {
-    // Without the look's targets, Interactions keep their locators.
-    const look = await client.look();
-    targets = look.targets;
-    targetsByRef = new Map(Object.entries(look.targetsByRef));
+    targets = (await client.look()).targets;
   } catch {
-    // Without the targets' refs, a ref locator names no member.
+    // Without the look's targets, Interactions keep their locators.
   }
   const members = indexMembers(
     buildPageModel(
@@ -41,16 +36,14 @@ export async function interactionMembers(
     ),
     rootTargetPath
   );
-  return interactions.map(({ locator, ref }) => {
+  return interactions.map(({ locator }) => {
     if (locator === undefined) return undefined;
-    const paths = ref
-      ? (targetsByRef.get(ref) ?? [])
-      : targets
-          .filter(
-            (target) =>
-              target.locator === locator || target.aliases?.includes(locator)
-          )
-          .map(({ path }) => path);
+    const paths = targets
+      .filter(
+        (target) =>
+          target.locator === locator || target.aliases?.includes(locator)
+      )
+      .map(({ path }) => path);
     return paths
       .map((path) => members.member(path)?.path)
       .find((path) => path !== undefined);

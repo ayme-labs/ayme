@@ -20,7 +20,6 @@ import {
 import {
   type InspectorLook,
   type InspectorPageObject,
-  type InspectorRecordedPageState,
   type PomDefinition,
 } from "@ayme-dev/ayme/inspector";
 
@@ -142,7 +141,6 @@ export type PageFixture = {
     element: Element;
     aliases?: readonly string[];
   }[];
-  elementToolTargets?: Readonly<Record<string, readonly string[]>>;
   rootedInstances?: Readonly<
     Record<
       string,
@@ -161,7 +159,6 @@ export function lookOf({
   projected,
   elementsByRef = new Map(),
   targets = [],
-  elementToolTargets = {},
   rootedInstances = {},
 }: PageFixture): InspectorLook {
   const refOf = (element: Element) => {
@@ -186,8 +183,6 @@ export function lookOf({
     refs: [...elementsByRef.keys()],
     targets: plainTargets,
     targetsByRef,
-    elementToolTargets,
-    controls: {},
     rootedInstances: Object.fromEntries(
       Object.entries(rootedInstances).map(([name, instances]) => [
         name,
@@ -211,8 +206,6 @@ const EMPTY_LOOK: InspectorLook = Object.freeze({
   refs: [],
   targets: [],
   targetsByRef: {},
-  elementToolTargets: {},
-  controls: {},
   rootedInstances: {},
 });
 
@@ -230,15 +223,10 @@ export const startedAyme = {
     pomDefinitions: [] as readonly PomDefinition[],
   },
   /**
-   * What one unrecorded look at the page gives, as the contract's `look`
-   * does: tests set it to the page state they stand in.
+   * What one look at the page gives, as the contract's `look` does: tests
+   * set it to the page state they stand in.
    */
   look: (async () => EMPTY_LOOK) as () => Promise<InspectorLook>,
-  /**
-   * The page state the runtime last recorded, as the contract reads it: none
-   * until a test records one.
-   */
-  recordedPage: undefined as InspectorRecordedPageState | undefined,
   /** Whether the Inspector asked the stand-in's runtime for Demo Mode. */
   demo: false,
   /**
@@ -298,7 +286,6 @@ export const startedAyme = {
   reset() {
     startedAyme.registry = { pageObjects: [], pomDefinitions: [] };
     startedAyme.look = async () => EMPTY_LOOK;
-    startedAyme.recordedPage = undefined;
     startedAyme.demo = false;
     startedAyme.tools.list.mockReset().mockReturnValue(NO_TOOLS);
     startedAyme.tools.run.mockReset();
@@ -342,12 +329,10 @@ replaceInspectorTransport(
       },
     },
     look: () => startedAyme.look(),
-    recordedPageState: async () => startedAyme.recordedPage,
     demo: (on) => void (startedAyme.demo = on),
     pomDefinitionText: () => "",
     started: () => session as unknown as InspectorSession,
     subscribeToStarted: () => () => {},
     highlights: createHighlights((ref) => startedAyme.locate(ref)),
-    pick: async () => undefined,
   })
 );
