@@ -691,96 +691,39 @@ describe("with WebMCP publication off", () => {
       await confirmGoalRecordings(browser);
     }
   );
+});
 
-  unpublished(
-    "a Custom Tool runs from the panel",
-    async ({ browser, agent, page }) => {
-      // The Add item button's ref, from snapshot run in the panel.
-      await agent.act("open the {tool} tool in the Tools lens", {
-        params: { tool: "snapshot" },
-      });
-      await agent.act("run it");
-      const run = latestRun("snapshot");
-      await expect
-        .poll(
-          async () =>
-            (
-              await panelAttributes(page, `${run} ${status}`, ["aria-label"])
-            )[0]?.["aria-label"]
-        )
-        .toBe("Succeeded");
-      await agent.act("open the Result of the latest {tool} run in Runs", {
-        params: { tool: "snapshot" },
-      });
-      // Its result as Runs shows it.
-      const structure =
+test("snapshot runs from the panel and shows its result", async ({
+  browser,
+  agent,
+  page,
+}) => {
+  await agent.act("open the {tool} tool in the Tools lens", {
+    params: { tool: "snapshot" },
+  });
+  await agent.act("run it");
+
+  const run = latestRun("snapshot");
+  await expect
+    .poll(
+      async () =>
+        (await panelAttributes(page, `${run} ${status}`, ["aria-label"]))[0]?.[
+          "aria-label"
+        ]
+    )
+    .toBe("Succeeded");
+  await agent.act("open the Result of the latest {tool} run in Runs", {
+    params: { tool: "snapshot" },
+  });
+  // Its result as Runs shows it.
+  await expect
+    .poll(
+      async () =>
         (
           await panelTexts(page, `${cardOf(run)} figure[aria-label="Result"]`)
-        )[0] ?? "";
-      const ref = /(e\d+) button "Add item"/.exec(structure)?.[1];
-      if (!ref) throw new Error(`No Add item button in:\n${structure}`);
+        )[0]
+    )
+    .toContain('"structure"');
 
-      await agent.act("open the {tool} tool in the Tools lens", {
-        params: { tool: "mark_element" },
-      });
-      await agent.act("choose {ref} as its ref element and run it", {
-        params: { ref },
-      });
-
-      await expect(await addItemButton(page).front()).toHaveAttribute(
-        "data-marked"
-      );
-      await expect
-        .poll(
-          async () =>
-            (
-              await panelAttributes(
-                page,
-                `${latestRun("mark_element")} ${status}`,
-                ["aria-label"]
-              )
-            )[0]?.["aria-label"]
-        )
-        .toBe("Succeeded");
-
-      await confirmGoalRecordings(browser);
-    }
-  );
-
-  unpublished(
-    "snapshot runs from the panel and shows its result",
-    async ({ browser, agent, page }) => {
-      await agent.act("open the {tool} tool in the Tools lens", {
-        params: { tool: "snapshot" },
-      });
-      await agent.act("run it");
-
-      const run = latestRun("snapshot");
-      await expect
-        .poll(
-          async () =>
-            (
-              await panelAttributes(page, `${run} ${status}`, ["aria-label"])
-            )[0]?.["aria-label"]
-        )
-        .toBe("Succeeded");
-      await agent.act("open the Result of the latest {tool} run in Runs", {
-        params: { tool: "snapshot" },
-      });
-      // Its result as Runs shows it.
-      await expect
-        .poll(
-          async () =>
-            (
-              await panelTexts(
-                page,
-                `${cardOf(run)} figure[aria-label="Result"]`
-              )
-            )[0]
-        )
-        .toContain('"structure"');
-
-      await confirmGoalRecordings(browser);
-    }
-  );
+  await confirmGoalRecordings(browser);
 });

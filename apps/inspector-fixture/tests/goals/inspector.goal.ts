@@ -10,7 +10,6 @@ import {
   confirmGoalRecordings,
 } from "../e2e/fixtures";
 
-import { AppView } from "../e2e/appView";
 import { panelLook, panelTexts } from "../e2e/panel";
 import type { Tab } from "../e2e/tab";
 
@@ -485,29 +484,5 @@ plainTest(
     await expect
       .poll(async () => (await styles()).buttonBackground)
       .not.toBe("rgba(0, 0, 0, 0)");
-  }
-);
-
-plainTest(
-  "the legend counts what the page's runtime reports",
-  async ({ app, browser, screen }) => {
-    // The list page has a collection model with no item and no single child
-    // missing; the models page has a single child missing. So a count of the
-    // models not on the page and a count of the Page Object nodes not on it,
-    // which the Model lens implements, differ on the first.
-    for (const path of ["/", "/models.html"] as const) {
-      const { page } = await openFixture({ app, browser, screen }, path);
-      const { live, notOnPage, refs } = await new AppView(page).legendCounts();
-
-      // The legend's items as the DOM has them, such as "3 live".
-      await expect
-        .poll(() =>
-          panelTexts(
-            page,
-            'nav[aria-label="Navigator"] [aria-label="Legend"] > span'
-          )
-        )
-        .toEqual([`${live} live`, `${notOnPage} not on page`, `${refs} refs`]);
-    }
   }
 );

@@ -82,11 +82,11 @@ describe(
         .poll(async () => {
           const listed: string[] = [];
           for (const label of [
-          "Page Object Tools",
-          "Peek Tools",
-          "Custom Tools",
-          "Browser Tools",
-        ]) {
+            "Page Object Tools",
+            "Peek Tools",
+            "Custom Tools",
+            "Browser Tools",
+          ]) {
             const buttons = navigator(page).within((nav) =>
               nav.getByRole("list", label).getByRole("button")
             );
