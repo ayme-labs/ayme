@@ -4,6 +4,10 @@ import {
   boundariesPlugin,
   horizontalBoundaries,
 } from "@ayme-dev/eslint-config/horizontal-boundaries";
+import {
+  browserGlobals,
+  noFileWatching,
+} from "@ayme-dev/eslint-config/watching";
 
 // The source layout's rules; this file is the source of truth.
 // packages/ayme/AGENTS.md holds the rules lint cannot see.
@@ -61,18 +65,6 @@ const layeredSlices = [
   "page-objects",
   "goal-loop",
   "tools",
-];
-// The globals that reach the browser, or another copy of the bundle.
-const browserGlobals = [
-  "document",
-  "window",
-  "globalThis",
-  "location",
-  "history",
-  "navigator",
-  "self",
-  "localStorage",
-  "sessionStorage",
 ];
 const sourceFiles = "src/**/*.ts";
 // The in-page module's host part. Its page part runs in the document and
@@ -349,6 +341,7 @@ export default [
   // The compiler's fixtures are Page Object Models as a project writes them,
   // importing ayme by its package name. The compiler's tests read them.
   { ignores: ["src/compiler/**/fixtures/**"] },
+  ...noFileWatching({ files: ["src/compiler/**", "src/compiler.ts"] }),
   ...horizontalBoundaries({
     packageRoot,
     enforcedSlices: layeredSlices,
