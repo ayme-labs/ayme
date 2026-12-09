@@ -4,9 +4,9 @@ import type { AppView } from "./e2e/appView";
 import { outline, reloadFixture, testIn } from "./e2e/fixtures";
 import type { Tab } from "./e2e/tab";
 
-// E2E: the Model lens on a fixture page whose Page Object has child Page
-// Objects, a collection, and a child that is not on the page, with the ayme
-// runtime.
+// E2E: the Model and Page lenses on a fixture page whose Page Object has
+// child Page Objects, a collection, and a child that is not on the page, with
+// the ayme runtime.
 
 /** The Page Object Models snapshot describes, run by the page's runtime. */
 async function modelsSnapshotDescribes(appView: AppView, page: Tab) {
@@ -35,6 +35,7 @@ test("the model list shows every Page Object Model snapshot describes, including
   inspector,
 }) => {
   const described = await modelsSnapshotDescribes(appView, page);
+  await inspector.navigator.showLens("Model");
 
   await expect
     .poll(() => inspector.navigator.model.modelNames())
@@ -50,7 +51,7 @@ test("hovering a Page Object highlights it dashed on the page, and selecting it 
     page.locator("#todo-items > li").within((rows) => rows.nth(1)),
     browser
   );
-  const object = inspector.navigator.model.object("TodoPage.items[1]");
+  const object = inspector.navigator.page.object("TodoPage.items[1]");
 
   // The list can still be settling under a resting pointer, which then
   // hovers another row: hover again until it is this one.
@@ -83,7 +84,7 @@ test("hovering a member highlights it dashed, beside the selected Page Object's 
     page.locator("#todo-items > li >> nth=1 >> .todo-archive"),
     browser
   );
-  await inspector.navigator.model.object("TodoPage.items[1]").click();
+  await inspector.navigator.page.object("TodoPage.items[1]").click();
 
   await inspector.detail.model.member("archiveButton").hover();
 
@@ -101,7 +102,7 @@ test("clicking a member selects it: the page highlights it solid and the panel s
 }) => {
   const input = outline(page.locator("#todo-new"), browser);
   const { model: detail } = inspector.detail;
-  await inspector.navigator.model.object("TodoPage").click();
+  await inspector.navigator.page.object("TodoPage").click();
 
   await detail.member("newItemInput").click();
   await inspector.header.title.hover();
@@ -111,16 +112,17 @@ test("clicking a member selects it: the page highlights it solid and the panel s
   await expect(await detail.fact("On the page").front()).toHaveText("1 match");
 });
 
-test("the Model lens's panes stay as they were left after a reload", async ({
+test("the Page lens's tree stays as it was left after a reload", async ({
   page,
   inspector,
 }) => {
-  const lens = inspector.navigator.model;
-  await lens.togglePane("Page object models");
-  await expect(await lens.modelList.front()).toHaveCount(0);
+  await inspector.navigator.showStructure();
+  await expect(await inspector.structure.tree.front()).toBeVisible();
 
   await reloadFixture(page, "/models.html");
 
-  await expect(await lens.objectTree.front()).toBeVisible();
-  await expect(await lens.modelList.front()).toHaveCount(0);
+  await expect(await inspector.structure.tree.front()).toBeVisible();
+  await expect(await inspector.navigator.page.objectTree.front()).toHaveCount(
+    0
+  );
 });

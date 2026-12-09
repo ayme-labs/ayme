@@ -68,9 +68,6 @@ describe("connected to an agent", () => {
         expect(await toolPage.destructiveMark.count()).toBe(
           destructive ? 1 : 0
         );
-        expect(
-          await inspector.navigator.tools.markedDestructive(tool.name)
-        ).toBe(destructive);
       }
       // The fixture's ListPage.clear is the one marked.
       expect(
@@ -127,9 +124,16 @@ test("a Page Object tool's page shows its model's definition as snapshot returns
 
 describe("with WebMCP publication off", () => {
   unpublished(
-    "the Tools lens still lists the live tools",
+    "the Tools lens lists the live tools, but not the Custom and Browser Tools",
     async ({ appView, inspector }) => {
-      const liveTools = await appView.tools();
+      // With WebMCP off the panel leaves out the Custom and Browser Tools.
+      // The runtime's Agent tools list with them, but for page_objects, which
+      // lists with the Page Object Tools.
+      const shown = (await appView.tools())
+        .filter(
+          ({ group, name }) => group === "pageObject" || name === "page_objects"
+        )
+        .map(({ name }) => name);
 
       await inspector.navigator.showLens("Tools");
 
@@ -139,7 +143,7 @@ describe("with WebMCP publication off", () => {
             .flat()
             .sort()
         )
-        .toEqual(liveTools.map(({ name }) => name).sort());
+        .toEqual(shown.sort());
     }
   );
 });
