@@ -516,7 +516,7 @@ test("demonstrates the list app and invokes the generated POM tools", async ({
           id: {
             type: "string",
             description:
-              "The Page Object's id, written po<n>. The page state shows it on the Page Object Root.",
+              "The Page Object's id, written po<n>, as shown with the Page Object.",
           },
           args: {
             type: "object",
@@ -538,7 +538,7 @@ test("demonstrates the list app and invokes the generated POM tools", async ({
           id: {
             type: "string",
             description:
-              "The Page Object's id, written po<n>. The page state shows it on the Page Object Root.",
+              "The Page Object's id, written po<n>, as shown with the Page Object.",
           },
           args: {
             type: "object",
