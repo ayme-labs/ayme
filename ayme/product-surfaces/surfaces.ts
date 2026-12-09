@@ -53,9 +53,9 @@ export const surfaces = {
     what: "The core package a developer installs into their app, which marks page objects and their actions and starts ayme",
     consumers: {
       appDeveloper:
-        "Marks page objects and their actions, starts ayme with the options they want, adds Peeks and Custom Tools, and reads the errors it reports",
+        "Marks page objects and their actions, starts ayme with the options they want, adds Peeks, and reads the errors it reports",
       browserAgent:
-        "Gets the page's tools and page state when the developer's own assistant is built on this package",
+        "Gets the page's tools and Page Objects when the developer's own assistant is built on this package",
     },
     sources: ["packages/ayme", "docs/guide/reference/ayme.md"],
   },
@@ -66,7 +66,7 @@ export const surfaces = {
       appDeveloper:
         "Starts ayme in their Vue app with the options they want and uses page objects from their components",
       browserAgent:
-        "Gets the page's tools and page state when the developer's own assistant is built on this package",
+        "Gets the page's tools and Page Objects when the developer's own assistant is built on this package",
     },
     sources: [
       "packages/vue",
@@ -81,7 +81,7 @@ export const surfaces = {
       appDeveloper:
         "Starts ayme in their React app with the options they want and uses page objects from their components",
       browserAgent:
-        "Gets the page's tools and page state when the developer's own assistant is built on this package",
+        "Gets the page's tools and Page Objects when the developer's own assistant is built on this package",
     },
     sources: [
       "packages/react",
@@ -96,7 +96,7 @@ export const surfaces = {
       appDeveloper:
         "Starts ayme in their Svelte app with the options they want and uses page objects from their components",
       browserAgent:
-        "Gets the page's tools and page state when the developer's own assistant is built on this package",
+        "Gets the page's tools and Page Objects when the developer's own assistant is built on this package",
     },
     sources: [
       "packages/svelte",
@@ -111,7 +111,7 @@ export const surfaces = {
       appDeveloper:
         "Runs the setup command once or wires ayme by hand, starts it with the options they want and uses page objects from their components",
       browserAgent:
-        "Gets the page's tools and page state when the developer's own assistant is built on this package",
+        "Gets the page's tools and Page Objects when the developer's own assistant is built on this package",
     },
     sources: [
       "packages/angular",
@@ -155,17 +155,13 @@ export const surfaces = {
       appDeveloper:
         "Turns publication on and checks whether the tools are published",
       browserAgent:
-        "Calls the page's actions, the built-in clicking and typing tools and Custom Tools, and hands the page a goal",
+        "Calls the page's actions, reads its Page Objects, and hands the page a goal",
     },
-    sources: [
-      "packages/webmcp",
-      "docs/guide/guides/publish-tools.md",
-      "docs/guide/reference/browser-tools.md",
-    ],
+    sources: ["packages/webmcp", "docs/guide/guides/publish-tools.md"],
   },
   inspector: {
     name: "Inspector",
-    what: "The panel that shows the page's page objects and tools, inside the page, in a separate window or in an agent app's chat; inside the page, while WebMCP is on, it also shows what an agent sees and the Custom and Browser Tools",
+    what: "The panel that shows the page's page objects and tools, inside the page, in a separate window or in an agent app's chat; inside the page, while WebMCP is on, it also shows what an agent sees",
     consumers: {
       appDeveloper:
         "Looks at what the agent sees, runs tools by hand, and shows others what an agent does in demo mode",
