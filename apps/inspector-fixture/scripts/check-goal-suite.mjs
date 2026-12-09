@@ -39,15 +39,35 @@ const has = (node, test) =>
 const isFunction = (node) =>
   node && (ts.isArrowFunction(node) || ts.isFunctionExpression(node));
 
-/** A test or describe registration with a string title: its function. */
+/** The names of a callee: `test`, `test.describe`, `describe.skip`. */
+const names = (e) =>
+  ts.isIdentifier(e)
+    ? [e.text]
+    : ts.isPropertyAccessExpression(e)
+      ? [...names(e.expression), e.name.text]
+      : [];
+
+/**
+ * A test or describe registration, whatever its title: its function. A
+ * registration is a call statement whose last argument is a function, on a
+ * name (`test`, `connected`) or a `.describe`, `.skip` or `.only` of one.
+ */
 function registered(statement) {
   if (!ts.isExpressionStatement(statement)) return undefined;
   const call = statement.expression;
   if (!ts.isCallExpression(call)) return undefined;
-  const [title] = call.arguments;
+  const chain = names(call.expression);
   const fn = call.arguments.at(-1);
-  if (!title || !ts.isStringLiteralLike(title) || !isFunction(fn)) return;
-  return ts.isBlock(fn.body) ? fn : undefined;
+  if (
+    call.arguments.length < 2 ||
+    !isFunction(fn) ||
+    !(
+      chain.length === 1 ||
+      ["describe", "skip", "only"].includes(chain.at(-1) ?? "")
+    )
+  )
+    return undefined;
+  return fn;
 }
 
 /** The problems of the goal files under `root`/tests/goals. */
@@ -183,6 +203,16 @@ export function check({
         problems.push(
           `${where(node)}: reads agent.${name.text}, an agentic check`
         );
+      // A call of an agentic check, however its callee is written:
+      // `agent[method](…)` with `const method = "assert"`, a destructured
+      // `{ "assert": check }`.
+      const called =
+        ts.isCallExpression(node) &&
+        target(checker.getResolvedSignature(node)?.declaration?.symbol);
+      if (called && agentMember(called, AGENTIC))
+        problems.push(
+          `${where(node)}: reads agent.${called.name}, an agentic check`
+        );
       ts.forEachChild(node, visit);
     })(file);
 
@@ -191,6 +221,14 @@ export function check({
     (function visit(node) {
       const fn = ts.isStatement(node) && registered(node);
       if (!fn) return ts.forEachChild(node, visit);
+      // An expression body has no last statement to confirm its goals.
+      if (!ts.isBlock(fn.body)) {
+        if (has(fn.body, isGoal))
+          problems.push(
+            `${where(node)}: its goals need a block body whose last statement is ${CONFIRM}`
+          );
+        return;
+      }
       const body = fn.body.statements;
       if (body.some(registered)) return ts.forEachChild(fn.body, visit);
       if (!has(fn.body, isGoal)) return;
@@ -207,7 +245,8 @@ export function check({
         );
     })(file);
   }
-  return problems;
+  // A call reported by its name and by its signature is one problem.
+  return [...new Set(problems)];
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

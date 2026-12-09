@@ -28,15 +28,17 @@ function walk(dir, suffix) {
   });
 }
 
-/** Where two files' titles differ, by count, as problems. */
-function compareTitles(a, aTitles, b, bTitles) {
+/** Where two files' titles differ, by count, as problems; `show` prints one. */
+function compareTitles(a, aTitles, b, bTitles, show = (title) => title) {
   const problems = [];
   // Counted, so a title twice in one file needs it twice in the other.
   const count = (titles, title) => titles.filter((t) => t === title).length;
   for (const title of new Set([...aTitles, ...bTitles])) {
     const [inA, inB] = [count(aTitles, title), count(bTitles, title)];
-    if (inA > inB) problems.push(`${a} has "${title}", and ${b} does not`);
-    if (inB > inA) problems.push(`${b} has "${title}", and ${a} does not`);
+    if (inA > inB)
+      problems.push(`${a} has "${show(title)}", and ${b} does not`);
+    if (inB > inA)
+      problems.push(`${b} has "${show(title)}", and ${a} does not`);
   }
   return problems;
 }
@@ -64,12 +66,22 @@ export function check({
       );
       continue;
     }
+    const [goalTitles, twinTitles] = [goal, twin].map((path) => {
+      const unreadable = [];
+      const titles = testTitles(path, read(path), { paths: true, unreadable });
+      for (const line of unreadable)
+        problems.push(
+          `${relative(tests, path)}:${line}: a test or describe whose title cannot be read`
+        );
+      return titles;
+    });
     problems.push(
       ...compareTitles(
         relative(tests, goal),
-        testTitles(goal, read(goal), { paths: true }),
+        goalTitles,
         relative(tests, twin),
-        testTitles(twin, read(twin), { paths: true })
+        twinTitles,
+        (title) => JSON.parse(title).join(" › ")
       )
     );
   }
@@ -94,13 +106,48 @@ export const SPEC_ONLY = new Map([
 
 /**
  * The titles of the tests `text` registers, or with `paths` their title
- * paths: the titles of the describes around a test and its own, joined by
- * " › ". A goal's recording is keyed by the whole path, so a goal test moved
- * out of its describe is another test.
+ * paths: the titles of the describes around a test and its own, as a JSON
+ * array, so a title holding " › " is still one segment. A goal's recording
+ * is keyed by the whole path, so a goal test moved out of its describe is
+ * another test. A title is a string literal, a `const` of the file bound
+ * to one, or a template literal of those; with `paths`, a registration with
+ * any other title is in `unreadable`, by line: its path cannot be read.
  */
-function testTitles(path, text, { paths = false } = {}) {
+function testTitles(path, text, { paths = false, unreadable = [] } = {}) {
   const file = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true);
   const titles = [];
+  /** The file's top-level `const` names bound to a string or a number. */
+  const constants = new Map();
+  for (const statement of file.statements)
+    if (
+      ts.isVariableStatement(statement) &&
+      statement.declarationList.flags & ts.NodeFlags.Const
+    )
+      for (const d of statement.declarationList.declarations)
+        if (ts.isIdentifier(d.name) && d.initializer)
+          constants.set(d.name.text, d.initializer);
+  /** The title `node` reads as, or undefined when it cannot be read. */
+  const titleOf = (node, seen = new Set()) => {
+    if (!node) return undefined;
+    if (ts.isStringLiteralLike(node) || ts.isNumericLiteral(node))
+      return node.text;
+    if (
+      ts.isIdentifier(node) &&
+      constants.has(node.text) &&
+      !seen.has(node.text)
+    )
+      return titleOf(constants.get(node.text), new Set([...seen, node.text]));
+    if (ts.isTemplateExpression(node)) {
+      let text = node.head.text;
+      for (const span of node.templateSpans) {
+        const part = titleOf(span.expression, seen);
+        if (part === undefined) return undefined;
+        text += part + span.literal.text;
+      }
+      return text;
+    }
+    return undefined;
+  };
   /** The names of a callee: `test`, `test.describe`, `describe.skip`. */
   const names = (e) =>
     ts.isIdentifier(e)
@@ -122,16 +169,24 @@ function testTitles(path, text, { paths = false } = {}) {
           : chain.length === 1 || ["skip", "only"].includes(chain.at(-1))
             ? "test"
             : undefined;
+    const read = titleOf(title);
     const registers =
+      kind && read !== undefined && isFunction(node.arguments.at(-1));
+    if (
+      paths &&
       kind &&
-      title &&
-      ts.isStringLiteralLike(title) &&
-      isFunction(node.arguments.at(-1));
+      !registers &&
+      node.arguments.length >= 2 &&
+      isFunction(node.arguments.at(-1))
+    )
+      unreadable.push(
+        file.getLineAndCharacterOfPosition(node.getStart()).line + 1
+      );
     if (registers && kind === "test")
-      titles.push(paths ? [...describes, title.text].join(" › ") : title.text);
+      titles.push(paths ? JSON.stringify([...describes, read]) : read);
     else if (registers)
       ts.forEachChild(node.arguments.at(-1), (child) =>
-        visit(child, [...describes, title.text])
+        visit(child, [...describes, read])
       );
     else ts.forEachChild(node, (child) => visit(child, describes));
   })(file, []);

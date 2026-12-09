@@ -16,6 +16,7 @@ import { fileURLToPath, URL } from "node:url";
 import { check, checkSpecs } from "./check-goal-mirror.mjs";
 
 const root = fileURLToPath(new URL("goal-mirror-fixture", import.meta.url));
+const twin = join(root, "tests", "pair.e2e.ts");
 const goal = join(root, "tests", "goals", "pair.goal.ts");
 const spec = join(root, "tests", "pair.spec.ts");
 
@@ -94,6 +95,51 @@ test("rejects a goal test moved out of its describe", () => {
   assert.match(
     moved,
     /^pair\.e2e\.ts has "adds an item", and goals\/pair\.goal\.ts does not$/m
+  );
+});
+
+test("reads a describe titled by a constant, and rejects one it cannot read", () => {
+  const nested = (title) => [
+    [
+      goal,
+      'test("adds an item", async ({ browser, agent }) => {',
+      `const group = "group";\nconst named = () => "group";\ndescribe(${title}, () => {\ntest("adds an item", async ({ browser, agent }) => {`,
+    ],
+    [
+      goal,
+      "await confirmGoalRecordings(browser);\n});",
+      "await confirmGoalRecordings(browser);\n});\n});",
+    ],
+  ];
+  assert.match(
+    problemsWith(...nested("group")),
+    /^goals\/pair\.goal\.ts has "group › adds an item", and pair\.e2e\.ts does not$/m
+  );
+  assert.match(
+    problemsWith(...nested("`${group}`")),
+    /^goals\/pair\.goal\.ts has "group › adds an item", and pair\.e2e\.ts does not$/m
+  );
+  assert.match(
+    problemsWith(...nested("named()")),
+    /^goals\/pair\.goal\.ts:9: a test or describe whose title cannot be read$/m
+  );
+});
+
+test("tells a title holding the separator from a describe and a title", () => {
+  const nested = [
+    twin,
+    'test("adds an item", async ({ browser, inspector }) => {',
+    'describe("group", () => {\ntest("adds an item", async ({ browser, inspector }) => {',
+  ];
+  const closed = [
+    twin,
+    "await confirmGoalRecordings(browser);\n});",
+    "await confirmGoalRecordings(browser);\n});\n});",
+  ];
+  const flat = [goal, '"adds an item"', '"group › adds an item"'];
+  assert.match(
+    problemsWith(nested, closed, flat),
+    /^goals\/pair\.goal\.ts has "group › adds an item", and pair\.e2e\.ts does not$/m
   );
 });
 
