@@ -9,7 +9,7 @@ import {
 } from "./e2e/pom/fixtures";
 import type { Tab } from "./e2e/tab";
 
-// E2E: the Model lens on a fixture page whose Page Object has child Page
+// E2E: the Model and Page lenses on a fixture page whose Page Object has child Page
 // Objects, a collection, and a child that is not on the page, with the ayme
 // runtime.
 
@@ -41,6 +41,8 @@ test("the model list shows every Page Object Model snapshot describes, including
 }) => {
   const described = await modelsSnapshotDescribes(appView, page);
 
+  await inspector.navigator.showLens("Model");
+
   await expect
     .poll(() => inspector.navigator.model.modelNames())
     .toEqual(described);
@@ -56,12 +58,12 @@ test("hovering a Page Object highlights it dashed on the page, and selecting it 
     browser
   );
 
-  await inspector.navigator.model.object("TodoPage.items[1]").hover();
+  await inspector.navigator.page.objects.object("TodoPage.items[1]").hover();
   await expect.poll(secondItem).toBe("dashed");
   await movePointerTo(inspector.header.title);
   await expect.poll(secondItem).toBe("none");
 
-  await inspector.navigator.model.object("TodoPage.items[1]").click();
+  await inspector.navigator.page.objects.object("TodoPage.items[1]").click();
   await movePointerTo(inspector.header.title);
 
   await expect.poll(secondItem).toBe("solid");
@@ -76,7 +78,7 @@ test("clicking a member selects it: the page highlights it solid and the panel s
 }) => {
   const input = outline(page.locator("#todo-new"), browser);
   const { model: detail } = inspector.detail;
-  await inspector.navigator.model.object("TodoPage").click();
+  await inspector.navigator.page.objects.object("TodoPage").click();
 
   await detail.member("newItemInput").click();
   await movePointerTo(inspector.header.title);
