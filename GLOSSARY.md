@@ -109,7 +109,7 @@ _Avoid_: tool call, invocation
 Whoever starts a top-level Run from outside: an agent through WebMCP or the `ayme` commands, a developer through the Inspector, or the app's own code. A Caller names itself. A Run started inside another Run has a parent instead.
 
 **Interaction**:
-One input given to the page: a click, fill, key press, hover or selection on one element. A Run gives it, or a person does while being recorded. A Run's Interactions are the ones it performed itself; its child Runs have their own.
+One input given to the page: a click, fill, key press, hover or selection on one element, or a keyboard or mouse input that names no element. A Run gives it, or a person does while being recorded. A Run's Interactions are the ones it performed itself; its child Runs have their own.
 _Avoid_: step, page operation, action (on its own)
 
 **ayme inspect**:
