@@ -66,6 +66,16 @@ suite through `pnpm test:e2e`.
 the Playwright specs to the e2e suite's test titles; `pnpm test` runs its own
 tests.
 
-The study's baselines, each arm's numbers before the Inspector's redesign,
-and the one command per arm that measures them are in
-[`study/baseline/`](study/baseline/README.md).
+Study v4 runs this branch's suite through `pnpm study:run`, which logs
+every run to this branch's `study/v4/` log; its starting point was checked
+with ([`study/v4/README.md`](study/v4/README.md)):
+
+```sh
+pnpm study:run arm2 --workers 1 --retries 0
+```
+
+The older study commands (`pnpm study:baseline`, `study/baseline/`) expect
+suites this branch no longer holds. The e2e suite's shared fixtures,
+`tests/e2e/fixtures.ts`, `tests/e2e/tab.ts` and `tests/e2e/panel.ts`, know
+nothing in the panel but what `settledStart` waits for: setup, the same for
+both suites at each stage of the study.
