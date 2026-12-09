@@ -15,7 +15,7 @@ export function pomToolFacts(
           schema: {
             type: "string",
             description:
-              "The Page Object's id, written po<n>, as the Page Object Tree gives it.",
+              "The Page Object's id, written po<n>, as shown with the Page Object.",
           } satisfies JsonSchema,
         },
         {

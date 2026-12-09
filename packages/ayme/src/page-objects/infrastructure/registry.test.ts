@@ -2120,11 +2120,11 @@ describe("live Page Object registry", () => {
       expect(tool.parameters.map(({ name }) => name)).toEqual(["id", "args"]);
     });
 
-    it("says where the id comes from, and tells the agent nothing to do", async () => {
+    it("says the id is the one shown with the Page Object, and tells the agent nothing to do", async () => {
       const { tool } = await twoItems();
 
       expect(tool.inputSchema.properties?.id?.description).toBe(
-        "The Page Object's id, written po<n>, as the Page Object Tree gives it."
+        "The Page Object's id, written po<n>, as shown with the Page Object."
       );
     });
 
