@@ -1,6 +1,7 @@
 import { ayme } from "@ayme-dev/ayme";
 import { expect, type Locator, type Screen } from "e2e";
 
+import { panelLook, panelTexts } from "../panel";
 import type { On, Tab } from "../tab";
 
 // The Inspector's Page Objects on e2e's `screen`, for the e2e suite: copies
@@ -74,34 +75,6 @@ abstract class Part {
 const panelOf: Root = (screen) => screen.getByRole("complementary", "ayme");
 
 /**
- * The text of every element `selector` matches inside the Inspector, as the
- * DOM has it: e2e's text reads give the rendered text, which collapses
- * whitespace and spaces apart the pieces of a qualified name such as
- * `ListPage.addItem`. It reads through the hook the Inspector's mount keeps
- * for tests, the closed root on its host under
- * `Symbol.for("@ayme-dev/inspector/shadow-root")`
- * (`packages/inspector/src/shared/infrastructure/shadowRootHook.ts`), which
- * Playwright's `ayme-inspector=` selector engine reads too.
- */
-async function panelTexts(tab: Tab, selector: string): Promise<string[]> {
-  await tab.front();
-  return tab.browser.evaluate((selector: string) => {
-    const key = Symbol.for("@ayme-dev/inspector/shadow-root");
-    return [...document.querySelectorAll("[data-ayme-inspector-host]")].flatMap(
-      (host) => {
-        // The dogfood page mounts the Inspector in an open root.
-        const root =
-          (host as unknown as Record<symbol, ShadowRoot | undefined>)[key] ??
-          host.shadowRoot;
-        return [...(root?.querySelectorAll(selector) ?? [])].map(
-          (match) => match.textContent ?? ""
-        );
-      }
-    );
-  }, selector);
-}
-
-/**
  * Drags `handle` by a distance in pixels with the mouse. The Playwright Page
  * Objects dispatch pointer events on the handle; e2e's `swipe` moves the real
  * mouse, which the panel's pointer handlers receive the same way.
@@ -114,37 +87,6 @@ async function dragBy(handle: On, deltaX: number, deltaY: number, tab: Tab) {
     from,
     to: { x: from.x + deltaX, y: from.y + deltaY },
   });
-}
-
-/** Computed styles host CSS would change if it leaked in, of one element inside the Inspector. */
-export type Look = Record<string, string>;
-
-/** The computed `look` of the first element `selector` matches inside the Inspector, read through its mount's test hook. */
-export async function panelLook(
-  tab: Tab,
-  selector: string,
-  properties: readonly string[]
-): Promise<Look | null> {
-  await tab.front();
-  return tab.browser.evaluate(
-    ({ selector, properties }: { selector: string; properties: string[] }) => {
-      const key = Symbol.for("@ayme-dev/inspector/shadow-root");
-      for (const host of document.querySelectorAll(
-        "[data-ayme-inspector-host]"
-      )) {
-        const match = (
-          host as unknown as Record<symbol, ShadowRoot | undefined>
-        )[key]?.querySelector(selector);
-        if (!match) continue;
-        const style = getComputedStyle(match);
-        return Object.fromEntries(
-          properties.map((name) => [name, style.getPropertyValue(name)])
-        );
-      }
-      return null;
-    },
-    { selector, properties: [...properties] }
-  );
 }
 
 /** The text of the first element `selector` matches, as `panelTexts` reads it. */

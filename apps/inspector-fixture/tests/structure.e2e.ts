@@ -5,7 +5,7 @@ import {
   testIn,
   confirmGoalRecordings,
   movePointerTo,
-} from "./e2e/fixtures";
+} from "./e2e/pom/fixtures";
 
 // E2E: the Structure lens and its tool offers on the fixture page.
 

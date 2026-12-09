@@ -1,6 +1,5 @@
 import { expect } from "e2e";
 
-import type { AppView } from "../e2e/appView";
 import {
   outline,
   testIn,
@@ -9,43 +8,56 @@ import {
 } from "../e2e/fixtures";
 import type { Tab } from "../e2e/tab";
 
-// The goal-driven twin of ../modelLens.e2e.ts: the same tests, with each
-// action on the panel an agent goal.
+// The goal suite's tests of the Model lens: each action on the panel is an
+// agent goal, and each check reads the panel with locators.
 //
 // E2E: the Model lens on a fixture page whose Page Object has child Page
 // Objects, a collection, and a child that is not on the page, with the ayme
 // runtime.
 
-/** The Page Object Models snapshot describes, run by the page's runtime. */
-async function modelsSnapshotDescribes(appView: AppView, page: Tab) {
+const test = testIn("/models.html");
+
+/** The panel's header title, where the pointer rests off what it hovered. */
+const headerTitle = (page: Tab) =>
+  page.on((screen) =>
+    screen.getByRole("complementary", "ayme").getByRole("heading", "ayme")
+  );
+
+test("the model list shows every Page Object Model snapshot describes, including those not on the page", async ({
+  appView,
+  page,
+}) => {
+  // The Page Object Models snapshot describes, run by the page's runtime.
   const { pomDefinitions } = (await appView.run("snapshot")) as {
     pomDefinitions: string;
   };
-  const names = [...pomDefinitions.matchAll(/^(\S+)/gm)].map(
+  const described = [...pomDefinitions.matchAll(/^(\S+)/gm)].map(
     (match) => match[1]!
   );
   // The fixture's point: one model is described but not on the page.
   if (
-    !names.includes("ArchiveDialog") ||
+    !described.includes("ArchiveDialog") ||
     (await page.locator("#todo-archive").count()) !== 0
   )
     throw new Error(
       "The model fixture needs an ArchiveDialog that is described but not on the page."
     );
-  return names;
-}
 
-const test = testIn("/models.html");
-
-test("the model list shows every Page Object Model snapshot describes, including those not on the page", async ({
-  appView,
-  page,
-  inspector,
-}) => {
-  const described = await modelsSnapshotDescribes(appView, page);
-
+  // The class names in the Model lens's model list, in order.
+  const models = page.on((screen) =>
+    screen
+      .getByRole("complementary", "ayme")
+      .getByRole("navigation", "Navigator")
+      .getByRole("list", "Page object models")
+      .getByRole("button")
+  );
   await expect
-    .poll(() => inspector.navigator.model.modelNames())
+    .poll(async () => {
+      const names = [];
+      for (const model of await (await models.front()).all())
+        names.push((await model.getAttribute("aria-label")) ?? "");
+      return names;
+    })
     .toEqual(described);
 });
 
@@ -53,7 +65,6 @@ test("hovering a Page Object highlights it dashed on the page, and selecting it 
   agent,
   browser,
   page,
-  inspector,
 }) => {
   const secondItem = outline(
     page.locator("#todo-items > li").within((rows) => rows.nth(1)),
@@ -67,7 +78,7 @@ test("hovering a Page Object highlights it dashed on the page, and selecting it 
     }
   );
   await expect.poll(secondItem).toBe("dashed");
-  await movePointerTo(inspector.header.title);
+  await movePointerTo(headerTitle(page));
   await expect.poll(secondItem).toBe("none");
 
   await agent.act(
@@ -76,7 +87,7 @@ test("hovering a Page Object highlights it dashed on the page, and selecting it 
       params: { item: "[1]", ordinal: "second", collection: "items" },
     }
   );
-  await movePointerTo(inspector.header.title);
+  await movePointerTo(headerTitle(page));
 
   await expect.poll(secondItem).toBe("solid");
 
@@ -87,10 +98,11 @@ test("clicking a member selects it: the page highlights it solid and the panel s
   agent,
   browser,
   page,
-  inspector,
 }) => {
   const input = outline(page.locator("#todo-new"), browser);
-  const { model: detail } = inspector.detail;
+  const detail = page.on((screen) =>
+    screen.getByRole("complementary", "ayme").getByRole("region", "Selected")
+  );
   await agent.act("select {object} under On this page in the Model lens", {
     params: { object: "TodoPage" },
   });
@@ -98,11 +110,23 @@ test("clicking a member selects it: the page highlights it solid and the panel s
   await agent.act("select its {member} member", {
     params: { member: "newItemInput" },
   });
-  await movePointerTo(inspector.header.title);
+  await movePointerTo(headerTitle(page));
 
   await expect.poll(input).toBe("solid");
-  await expect(await detail.title.front()).toHaveText("TodoPage.newItemInput");
-  await expect(await detail.fact("On the page").front()).toHaveText("1 match");
+  await expect(
+    await detail
+      .within((view) => view.getByRole("heading", { level: 3 }))
+      .front()
+  ).toHaveText("TodoPage.newItemInput");
+  // The fact's value, the `<dd>`: e2e's role type leaves out `definition`,
+  // which its engine matches as Playwright does.
+  await expect(
+    await detail
+      .within((view) =>
+        view.getByRole("group", "On the page").getByRole("definition" as never)
+      )
+      .front()
+  ).toHaveText("1 match");
 
   await confirmGoalRecordings(browser);
 });

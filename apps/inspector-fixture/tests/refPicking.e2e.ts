@@ -1,6 +1,6 @@
 import { expect } from "e2e";
 
-import { testIn, confirmGoalRecordings, INSPECTOR } from "./e2e/fixtures";
+import { testIn, confirmGoalRecordings, INSPECTOR } from "./e2e/pom/fixtures";
 import type { ListPage } from "./e2e/pom/ListPage";
 
 // E2E: picking a ref by pointing at the fixture page, with the real ListPage

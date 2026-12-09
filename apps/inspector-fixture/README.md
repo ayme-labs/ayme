@@ -12,9 +12,10 @@ Vite plugin, the way an app's are. The tests live here rather than in
 app/         the fixture pages, their startup code and the Vite config
 ayme/pom/    the fixture app's Page Objects
 tests/            Playwright specs and fixtures
-tests/e2e/        the e2e port's fixtures and Page Objects; its tests are tests/*.e2e.ts
+tests/e2e/        the e2e suites' shared fixtures; the Page Object suite's tests are tests/*.e2e.ts
+tests/e2e/pom/    the Page Object suite's Page Objects and the fixtures that hand them out
 tests/e2e/tools/  the Page Object study's third arm: its tool entry and its check
-tests/goals/      the goal-driven twins of the *.e2e.ts tests
+tests/goals/      the goal suite: the *.e2e.ts tests' titles, with goals and its own locators
 ```
 
 The pages:
@@ -58,12 +59,14 @@ Page Objects in [`tests/e2e/pom/`](tests/e2e/pom/) and call published tools
 through the e2e adapter of the recording WebMCP driver. CI runs the Playwright
 suite through `pnpm test:e2e`.
 
-`pnpm test:goals` runs the goal-driven tests (`tests/goals/**/*.goal.ts`,
-with `e2e.goals.config.ts`), e2e's telemetry off: their `*.e2e.ts` twins'
-tests, with each Page Object action a goal that Claude Code carries out on
-this machine's own login. What may differ from the twin is
-[`scripts/check-goal-mirror.mjs`](scripts/check-goal-mirror.mjs)'s to say,
-and why moving the pointer is no goal is
+`pnpm test:goals` runs the goal suite (`tests/goals/**/*.goal.ts`, with
+`e2e.goals.config.ts`), e2e's telemetry off: the `*.e2e.ts` tests' titles,
+with each action on the panel a goal that Claude Code carries out on this
+machine's own login, and each check a locator with `expect` in the test, as
+[`study/v4/README.md`](study/v4/README.md) says. It shares no Page Object
+with the e2e suite: the shared fixtures, `tests/e2e/fixtures.ts`,
+`tests/e2e/tab.ts` and `tests/e2e/panel.ts`, start the app and reach into
+the panel, and know nothing in it. Why moving the pointer is no goal is
 [`movePointerTo`](tests/e2e/fixtures.ts)'s. They never run in CI, for the
 reason beside the `CI` guard in `e2e.goals.config.ts`. Every test starts
 after what the panel shows on its own once the page opens, as
@@ -74,8 +77,12 @@ lacks, so it needs the login only when a step reaches the model, as a step
 that changes no control does on every run, since e2e saves nothing for it.
 The recordings of the Inspector before `feat/ayme-command` could not replay
 on it and are deleted; until they are recorded again, a run records every
-goal. `pnpm lint` also runs the mirror check (alone:
-`pnpm check:goal-mirror`), and `pnpm test` runs its own tests.
+goal. `pnpm lint` also runs
+[`scripts/check-goal-mirror.mjs`](scripts/check-goal-mirror.mjs), which keeps
+the suites to one list of test titles, and
+[`scripts/check-goal-suite.mjs`](scripts/check-goal-suite.mjs), which keeps
+the goal suite off the Page Objects and agentic checks; `pnpm test` runs
+their own tests.
 
 The same goal files are the Page Object study's third arm, with the e2e
 suite's Page Objects as tools: `pnpm test:goals:tools`, with its model-free
@@ -86,7 +93,7 @@ The study's baselines, each arm's numbers before the Inspector's redesign,
 and the one command per arm that measures them are in
 [`study/baseline/`](study/baseline/README.md).
 
-Known costs of keeping the goal files to their twins' shape:
+Known costs of keeping the goal files to the e2e suite's tests:
 
 - A long test costs more in the agent arms: each tool's page (toolsLens)
   runs a goal per live tool in one agent session.

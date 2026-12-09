@@ -1,9 +1,10 @@
 import { expect } from "e2e";
 
 import { INSPECTOR, testIn, confirmGoalRecordings } from "../e2e/fixtures";
+import { panelAttributes, panelTexts } from "../e2e/panel";
 
-// The goal-driven twin of ../detailRuns.e2e.ts: the same tests, with each
-// action on the panel an agent goal.
+// The goal suite's tests of a detail view's runs: each action on the panel
+// is an agent goal, and each check reads the panel with locators.
 //
 // E2E: the lenses, the run card, Runs and What the model sees working
 // together on the fixture page with its runtime. Expected values come from
@@ -14,8 +15,7 @@ const test = testIn();
 test("a structure node's Browser tool runs on that node, and Runs shows the run as yours", async ({
   browser,
   agent,
-  inspector,
-  listPage,
+  page,
 }) => {
   await agent.act("show the {lens} lens", {
     params: { lens: "Structure" },
@@ -31,10 +31,35 @@ test("a structure node's Browser tool runs on that node, and Runs shows the run 
     }
   );
 
-  await expect(await listPage.newItemInput.front()).toHaveValue("Bread");
-  const run = inspector.runs.latest("fill");
-  await expect.poll(() => run.status()).toBe("Succeeded");
-  expect(await run.caller()).toEqual(INSPECTOR);
+  await expect(
+    await page
+      .on((screen) => screen.getByRole("main").getByRole("textbox", "New item"))
+      .front()
+  ).toHaveValue("Bread");
+  // The newest fill run in Runs, and its own card.
+  const run =
+    '[aria-label="Runs timeline"] > li:nth-child(1 of [aria-label="fill"])';
+  await expect
+    .poll(
+      async () =>
+        (
+          await panelAttributes(
+            page,
+            `${run} [role="img"]:is([aria-label="Running"], [aria-label="Succeeded"], [aria-label="Failed"])`,
+            ["aria-label"]
+          )
+        )[0]?.["aria-label"]
+    )
+    .toBe("Succeeded");
+  expect(
+    (
+      await panelAttributes(
+        page,
+        `${run} > * > [data-run-card] [title^="Run by "]`,
+        ["role", "aria-label"]
+      )
+    )[0]
+  ).toEqual({ role: "img", "aria-label": INSPECTOR.icon });
 
   await confirmGoalRecordings(browser);
 });
@@ -43,8 +68,7 @@ test("a checked checkbox reads as checked in its node's What the model sees, as 
   browser,
   agent,
   appView,
-  inspector,
-  listPage,
+  page,
 }) => {
   await agent.act("show the {lens} lens", {
     params: { lens: "Structure" },
@@ -52,15 +76,31 @@ test("a checked checkbox reads as checked in its node's What the model sees, as 
   await agent.act("select the {role} {name} node in the Structure lens", {
     params: { role: "checkbox", name: "Urgent" },
   });
-  const { modelSees } = inspector.detail.node;
   await agent.act("open What the model sees");
 
-  await listPage.urgentCheckbox.check();
+  await page
+    .on((screen) => screen.getByRole("main").getByRole("checkbox", "Urgent"))
+    .check();
 
-  await expect(await modelSees.pageState.front()).toContainText("[checked]");
+  // The node's own lines of the page state, in What the model sees.
+  await expect(
+    await page
+      .on((screen) =>
+        screen
+          .getByRole("complementary", "ayme")
+          .getByRole("region", "Selected")
+          .getByRole("region", "What the model sees")
+          .getByLabel("Page state")
+      )
+      .front()
+  ).toContainText("[checked]");
   const structure = await appView.structure();
   const snapshotLines = structure.split("\n").map((line) => line.trim());
-  const [nodeLine] = (await modelSees.pageStateText())!.split("\n");
+  const [pageState] = await panelTexts(
+    page,
+    'section[aria-label="Selected"] section[aria-label="What the model sees"] [aria-label="Page state"]'
+  );
+  const [nodeLine] = pageState!.split("\n");
   expect(snapshotLines).toContain(nodeLine);
 
   await confirmGoalRecordings(browser);

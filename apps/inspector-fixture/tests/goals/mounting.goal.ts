@@ -2,10 +2,11 @@ import { describe } from "@e2e-dev/web";
 import { expect } from "e2e";
 
 import { testIn, confirmGoalRecordings } from "../e2e/fixtures";
+import { panelAttributes, panelTexts } from "../e2e/panel";
 import type { Tab } from "../e2e/tab";
 
-// The goal-driven twin of ../mounting.e2e.ts: the same tests, with each
-// action on the panel an agent goal.
+// The goal suite's tests of mounting: each action on the panel is an agent
+// goal, and each check reads the panel with locators.
 //
 // E2E: when the Inspector mounts relative to the runtime session, and what
 // its demo mode adds to the calls it sees.
@@ -32,6 +33,17 @@ async function countClickCues(page: Tab) {
 
 /** The page's `<html>`, which carries the click cue count. */
 const html = (page: Tab) => page.locator("html");
+/** The panel's title, in its header. */
+const headerTitle = (page: Tab) =>
+  page.on((screen) =>
+    screen.getByRole("complementary", "ayme").getByRole("heading", "ayme")
+  );
+/** The fixture page's list items. */
+const items = (page: Tab) =>
+  page.on((screen) => screen.getByRole("list", "Items").getByRole("listitem"));
+/** The newest top-level ListPage.addItem run in Runs, as CSS. */
+const addItemRun =
+  '[aria-label="Runs timeline"] > li:nth-child(1 of [aria-label="ListPage.addItem"])';
 
 describe("mounted after the runtime started", () => {
   const test = testIn("/late.html");
@@ -40,7 +52,6 @@ describe("mounted after the runtime started", () => {
     browser,
     agent,
     page,
-    inspector,
   }) => {
     await countClickCues(page);
 
@@ -51,10 +62,42 @@ describe("mounted after the runtime started", () => {
       params: { text: "Milk" },
     });
 
-    const run = inspector.runs.latest("ListPage.addItem");
-    await expect.poll(() => run.status()).toBe("Succeeded");
     await expect
-      .poll(() => run.interactionList())
+      .poll(
+        async () =>
+          (
+            await panelAttributes(
+              page,
+              `${addItemRun} [role="img"]:is([aria-label="Running"], [aria-label="Succeeded"], [aria-label="Failed"])`,
+              ["aria-label"]
+            )
+          )[0]?.["aria-label"]
+      )
+      .toBe("Succeeded");
+    // The run's own Interactions, each its operation, its target and its
+    // value, if any.
+    const interaction = `${addItemRun} > * > [data-run-card] ol[aria-label="Interactions"] > li`;
+    await expect
+      .poll(async () => {
+        const interactions = [];
+        const count = (await panelTexts(page, interaction)).length;
+        for (let nth = 1; nth <= count; nth += 1) {
+          const [operation = "", value] = await panelTexts(
+            page,
+            `${interaction}:nth-child(${nth}) > span`
+          );
+          const [target = ""] = await panelTexts(
+            page,
+            `${interaction}:nth-child(${nth}) button`
+          );
+          interactions.push({
+            operation,
+            target,
+            ...(value === undefined ? {} : { value }),
+          });
+        }
+        return interactions;
+      })
       .toEqual([
         { operation: "fill", target: "ListPage.newItemInput", value: '"Milk"' },
         { operation: "click", target: "ListPage.addItemButton" },
@@ -74,10 +117,9 @@ describe("mounted by the session's inspector option", () => {
   test("unmounts when the session stops and mounts afresh on the next start", async ({
     browser,
     page,
-    inspector,
   }) => {
     const hosts = page.locator("ayme-inspector");
-    await expect(await inspector.header.title.front()).toBeVisible();
+    await expect(await headerTitle(page).front()).toBeVisible();
     await expect(await hosts.front()).toHaveCount(1);
 
     await browser.evaluate(() => {
@@ -91,7 +133,7 @@ describe("mounted by the session's inspector option", () => {
       return null;
     });
     await expect(await hosts.front()).toHaveCount(1);
-    await expect(await inspector.header.title.front()).toBeVisible();
+    await expect(await headerTitle(page).front()).toBeVisible();
   });
 });
 
@@ -103,13 +145,11 @@ describe("with the inspector option on, without demo", () => {
     agent,
     webMcp,
     page,
-    inspector,
-    listPage,
   }) => {
     await countClickCues(page);
 
     await webMcp!.call("ListPage.addItem", { text: "Eggs" });
-    await expect(await listPage.items.front()).toHaveText(["Eggs"]);
+    await expect(await items(page).front()).toHaveText(["Eggs"]);
     await agent.act("open the {tool} tool in the Tools lens", {
       params: { tool: "ListPage.addItem" },
     });
@@ -117,9 +157,19 @@ describe("with the inspector option on, without demo", () => {
       params: { text: "Milk" },
     });
 
-    const run = inspector.runs.latest("ListPage.addItem");
-    await expect.poll(() => run.status()).toBe("Succeeded");
-    await expect(await listPage.items.front()).toHaveText(["Eggs", "Milk"]);
+    await expect
+      .poll(
+        async () =>
+          (
+            await panelAttributes(
+              page,
+              `${addItemRun} [role="img"]:is([aria-label="Running"], [aria-label="Succeeded"], [aria-label="Failed"])`,
+              ["aria-label"]
+            )
+          )[0]?.["aria-label"]
+      )
+      .toBe("Succeeded");
+    await expect(await items(page).front()).toHaveText(["Eggs", "Milk"]);
     await expect(await html(page).front()).toHaveAttribute(
       "data-click-cues",
       "0"
@@ -132,16 +182,12 @@ describe("with the inspector option on, without demo", () => {
 describe("with the inspector option in demo mode", () => {
   const test = testIn("/session.html?demo", { connected: true });
 
-  test("shows the click cue of an agent's call", async ({
-    webMcp,
-    page,
-    listPage,
-  }) => {
+  test("shows the click cue of an agent's call", async ({ webMcp, page }) => {
     await countClickCues(page);
 
     await webMcp!.call("ListPage.addItem", { text: "Eggs" });
 
-    await expect(await listPage.items.front()).toHaveText(["Eggs"]);
+    await expect(await items(page).front()).toHaveText(["Eggs"]);
     await expect(await html(page).front()).toHaveAttribute(
       "data-click-cues",
       "1"

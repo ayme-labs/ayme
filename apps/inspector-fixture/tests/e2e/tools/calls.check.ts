@@ -1,6 +1,6 @@
 import { expect } from "e2e";
 
-import { testIn } from "../fixtures";
+import { testIn } from "../pom/fixtures";
 import { pageObjects } from "./pageObjects";
 
 // Run by `e2e.tools-check.config.ts`, not by the e2e suite: each `agent.act`

@@ -1,7 +1,7 @@
 import { describe, type Browser } from "@e2e-dev/web";
 import { expect } from "e2e";
 
-import { testIn, confirmGoalRecordings } from "./e2e/fixtures";
+import { testIn, confirmGoalRecordings } from "./e2e/pom/fixtures";
 import type { LayoutChoice } from "./e2e/pom/Inspector";
 import type { On, Tab } from "./e2e/tab";
 

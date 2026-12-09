@@ -6,7 +6,7 @@ import {
   INSPECTOR,
   testIn,
   confirmGoalRecordings,
-} from "./e2e/fixtures";
+} from "./e2e/pom/fixtures";
 
 // E2E: the panel shows the page's live tools as the runtime lists them, and a
 // Page Object Tool as an agent gets it through WebMCP. The expected values
