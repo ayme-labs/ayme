@@ -79,14 +79,14 @@ url: https://…                  # where the recording started
 tracePath: ayme/recordings/rec_…/trace.zip   # relative to where ayme capture ran
 visits:                         # one per page: where recording started, a tab that opened, or a navigation to another site or path
   - visitId, url, cause
-    baselineTree:               # the page just before the first interaction; with none, the last read
+    baselineTree:               # the page just before the first `interaction` entry; with none, the last read
     timelineEntries:            # in order
       - kind: interaction       # or `change`
         timestamp               # see Timestamps below
         discarded: true         # a stub only; absent on a kept entry
         interaction:            # stub: id, type. Kept adds targetRef, values
         changeTree:             # a kept entry, only when something changed
-traceActionPoints:              # where the trace holds each interaction
+traceActionPoints:              # where the trace holds each `interaction` entry
   - interactionId, pageId, beforeSnapshotId, afterSnapshotId, startedAt, endedAt
 ```
 
@@ -352,9 +352,10 @@ matters to the flow.
 
 ## Use the trace
 
-The recording's trace holds a DOM snapshot of the page before and after each
-recorded interaction, with the real elements and their attributes. Read it
-when a tree does not settle what a step did, or to find a locator for an
+The recording's trace holds DOM snapshots of the page, as a rule one before
+and one after each recorded interaction, with the real elements and their
+attributes. Read it when a tree does not settle what a step did, or to find a
+locator for an
 element. Open it with the project's own Playwright, `npx playwright trace`,
 run in the project's folder. The tool keeps the trace it opened in that
 folder, so run every command of one lookup from there. It also writes its

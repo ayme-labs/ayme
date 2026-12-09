@@ -13,9 +13,10 @@ import {
 export type { CallSubject } from "./playwrightCalls";
 
 /**
- * One input a Run gave the page through the runtime's Page: a click, fill,
- * key press, hover or selection on one element, or a keyboard or mouse
- * input. Waits, assertions, scrolls, focus changes and navigations are not
+ * One input a Run gave the page through the runtime's Page: an input on an
+ * element, such as a click, fill, key press, hover, selection or drag, or a
+ * keyboard or mouse input, `mouse.wheel` included. Waits, assertions, focus
+ * changes, navigations and scrolling an element into view are not
  * Interactions.
  */
 export type Interaction = Readonly<{
