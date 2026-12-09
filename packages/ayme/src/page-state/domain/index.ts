@@ -1,4 +1,4 @@
-export { ACTION_RESULT_NOTE, readRenderedChange } from "./actionResult";
+export { ACTION_RESULT_NOTE } from "./actionResult";
 export type { ActionFailure, ActionResult } from "./actionResult";
 export { renderChangeRecord } from "./changeRecord";
 export type { PomRootMarks } from "./pomRootMarks";
