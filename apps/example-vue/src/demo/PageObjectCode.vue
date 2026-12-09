@@ -92,30 +92,35 @@ watchEffect(async () => {
       >
       method becomes a tool you can run from the inspector.
     </p>
-    <Tabs v-model="selected" class="mt-4 min-h-0 flex-1 gap-0">
-      <TabsList
-        aria-label="Files"
-        class="mx-3 mb-3 max-w-[calc(100%-1.5rem)] justify-start overflow-x-auto sm:mx-5"
-      >
-        <TabsTrigger
-          v-for="f in files"
-          :key="f.name"
-          :value="f.name"
-          class="flex-none font-mono text-xs"
-        >
-          {{ f.name
-          }}<span v-if="'note' in f" class="font-sans text-muted-foreground"
-            >· {{ f.note }}</span
+    <Tabs v-model="selected" class="mt-4 min-h-0 flex-1">
+      <!-- The tab list scrolls inside the side padding. -->
+      <div class="mb-1 flex px-3 sm:px-5">
+        <TabsList aria-label="Files" class="justify-start overflow-x-auto">
+          <TabsTrigger
+            v-for="f in files"
+            :key="f.name"
+            :value="f.name"
+            class="flex-none"
           >
-        </TabsTrigger>
-      </TabsList>
+            <span class="font-mono text-xs">{{ f.name }}</span
+            ><span v-if="'note' in f" class="text-xs text-muted-foreground"
+              >· {{ f.note }}</span
+            >
+          </TabsTrigger>
+        </TabsList>
+      </div>
+      <!-- The panel Tab focuses is the one that scrolls, so the arrow keys
+           scroll the code. Its top rule stays put while the code scrolls. -->
       <TabsContent
         v-for="f in files"
         :key="f.name"
         :value="f.name"
-        class="min-h-0 overflow-y-auto border-t bg-muted/30 text-[13px] leading-relaxed"
+        class="min-h-0 overflow-y-auto"
       >
-        <div v-html="html" />
+        <div class="min-h-full bg-muted/30 text-code leading-relaxed">
+          <div class="sticky top-0 border-t" />
+          <div v-html="html" />
+        </div>
       </TabsContent>
     </Tabs>
   </section>

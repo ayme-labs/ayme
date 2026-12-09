@@ -1,4 +1,4 @@
-import { useRef, type Ref } from "react";
+import { useRef, type CSSProperties, type Ref } from "react";
 
 import { cn } from "@ayme-dev/design-system/lib/utils";
 
@@ -40,8 +40,13 @@ export function Fab({
       data-state={presence.state}
       inert={presence.state === "closed"}
       aria-hidden={presence.state === "closed" || undefined}
-      className={cn("absolute size-12", presence.className)}
-      style={{ left: position.x, top: position.y }}
+      className={cn(
+        "absolute top-(--y) left-(--x) size-12",
+        presence.className
+      )}
+      style={
+        { "--x": `${position.x}px`, "--y": `${position.y}px` } as CSSProperties
+      }
     >
       <Tip label="Drag to move. Click to open.">
         <button

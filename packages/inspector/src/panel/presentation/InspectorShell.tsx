@@ -2,6 +2,7 @@ import {
   useEffect,
   useRef,
   useState,
+  type CSSProperties,
   type PointerEvent,
   type ReactNode,
 } from "react";
@@ -60,6 +61,16 @@ const handleClass: Record<Handle, string> = {
 };
 
 // Stryker restore StringLiteral,ObjectLiteral
+
+// Places a box from the custom properties its style sets, one per side and
+// size; a side it does not hold to is `auto`, as if unset.
+// Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
+const boxClass =
+  "top-(--box-top) right-(--box-right) bottom-(--box-bottom) left-(--box-left) h-(--box-height) w-(--box-width)";
+
+function px(value: number | undefined) {
+  return value === undefined ? "auto" : `${value}px`;
+}
 
 /** The handles each layout resizes from: a floating panel from every side. */
 const resizeHandles: Record<Layout, readonly Handle[]> = {
@@ -220,6 +231,7 @@ export function InspectorShell({
   // The panel scales about the logo's centre, so it grows out of the logo
   // and shrinks back into it.
   const origin = growOrigin(layout, sizes, logoPosition, viewport);
+  const box = placement(layout, sizes);
 
   return (
     <>
@@ -243,7 +255,8 @@ export function InspectorShell({
           inert={collapsed}
           aria-hidden={collapsed || undefined}
           className={cn(
-            "@container pointer-events-auto absolute border bg-background",
+            "@container pointer-events-auto absolute origin-(--grow-origin) border bg-background",
+            boxClass,
             // Stryker disable StringLiteral,ObjectLiteral: Tailwind classes are styling, which no test reads.
             {
               float: "rounded-xl shadow-2xl",
@@ -254,10 +267,17 @@ export function InspectorShell({
             // Stryker restore StringLiteral,ObjectLiteral
             panel.className
           )}
-          style={{
-            ...placement(layout, sizes),
-            transformOrigin: `${origin.x}px ${origin.y}px`,
-          }}
+          style={
+            {
+              "--box-top": px(box.top),
+              "--box-right": px(box.right),
+              "--box-bottom": px(box.bottom),
+              "--box-left": px(box.left),
+              "--box-width": px(box.width),
+              "--box-height": px(box.height),
+              "--grow-origin": `${origin.x}px ${origin.y}px`,
+            } as CSSProperties
+          }
         >
           {resizeHandles[layout].map((handle) => (
             <div
@@ -337,16 +357,27 @@ function SnapPreview({
   /** Where the panel sits docked there. */
   placement: Placement;
 }) {
+  // Drawn in from the dock, so the page shows around it.
+  const box = inset(placement, 8);
   return (
     <div
       // It grows from the edge it docks to.
       className={cn(
         // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
         "pointer-events-none absolute grid place-items-center rounded-xl border-2 border-dashed border-primary bg-accent/55 transition-[opacity,scale] duration-(--duration-fast) ease-(--ease-out) starting:opacity-0 motion-safe:starting:scale-[0.97]",
-        growsFrom[dock]
+        growsFrom[dock],
+        boxClass
       )}
-      // Drawn in from the dock, so the page shows around it.
-      style={inset(placement, 8)}
+      style={
+        {
+          "--box-top": px(box.top),
+          "--box-right": px(box.right),
+          "--box-bottom": px(box.bottom),
+          "--box-left": px(box.left),
+          "--box-width": px(box.width),
+          "--box-height": px(box.height),
+        } as CSSProperties
+      }
     >
       <span className="inline-flex h-8 items-center rounded-full bg-primary px-3.5 text-sm font-semibold text-primary-foreground">
         {layoutNames[dock]}

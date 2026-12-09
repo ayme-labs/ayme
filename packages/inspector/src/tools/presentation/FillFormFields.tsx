@@ -9,6 +9,7 @@ import {
 } from "react";
 import { GripVerticalIcon, RotateCcwIcon } from "lucide-react";
 
+import { SegmentedControl } from "@ayme-dev/design-system/components/segmented-control";
 import { cn } from "@ayme-dev/design-system/lib/utils";
 
 import type { Run } from "../../runs/domain";
@@ -313,30 +314,14 @@ function FieldControl({
   const { options, range } = row;
   if (row.type === "radio")
     return (
-      <div
-        id={id}
-        role="radiogroup"
+      <SegmentedControl
         aria-label={name}
-        className="flex flex-wrap gap-0.5 self-start rounded-md bg-muted p-0.5"
-      >
-        {options!.map((option) => (
-          <button
-            key={option.value}
-            type="button"
-            role="radio"
-            aria-checked={option.value === value}
-            className={cn(
-              // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
-              "rounded-sm px-2.5 py-1 text-xs text-muted-foreground hover:text-foreground aria-checked:bg-card aria-checked:text-foreground aria-checked:shadow-xs dark:aria-checked:bg-neutral-700",
-              focusRing,
-              pressable
-            )}
-            onClick={() => onChange(option.value)}
-          >
-            {option.label}
-          </button>
-        ))}
-      </div>
+        className="flex-wrap self-start"
+        value={value}
+        onValueChange={onChange}
+        options={options!}
+        wrap
+      />
     );
   if (row.type === "checkbox")
     return (

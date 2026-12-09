@@ -221,7 +221,7 @@ export function ModelDetail({
     <div className="grid grid-cols-1 gap-4.5">
       <DetailHead title={model.className} missing={!onPage} />
       {(model.description || !onPage) && (
-        <p className="-mt-2 text-xs leading-normal text-muted-foreground [overflow-wrap:anywhere]">
+        <p className="-mt-2 text-xs leading-normal text-muted-foreground wrap-anywhere">
           {[
             model.description,
             !onPage &&
@@ -342,7 +342,7 @@ export function MemberDetail({
       {member.description && (
         <p
           data-description
-          className="-mt-2 text-xs leading-normal text-muted-foreground [overflow-wrap:anywhere]"
+          className="-mt-2 text-xs leading-normal text-muted-foreground wrap-anywhere"
         >
           {member.description}
         </p>
@@ -376,7 +376,7 @@ export function MemberDetail({
           </button>
         </Fact>
         <Fact term="Declared as">
-          <code className="font-mono [overflow-wrap:anywhere]">
+          <code className="font-mono wrap-anywhere">
             {locator
               ? `${member.name}${member.collection ? "[]" : ""}`
               : `${member.name}: ${kind}`}
@@ -445,7 +445,7 @@ function DetailHead({
   return (
     <div className="flex items-start gap-2.5">
       <div className="grid min-w-0 flex-1 grid-cols-1 gap-1">
-        <h3 className="font-mono text-sm font-semibold [overflow-wrap:anywhere]">
+        <h3 className="font-mono text-sm font-semibold wrap-anywhere">
           {title}
           {model && (
             <>
@@ -467,7 +467,11 @@ function DetailHead({
         )}
       </div>
       {missing && (
-        <Badge variant="outline" className="text-muted-foreground">
+        <Badge
+          variant="outline"
+          // eslint-disable-next-line shadcn/no-restyle -- the only muted outline Badge, a status rather than a label; a variant waits for a second one.
+          className="text-muted-foreground"
+        >
           Not present
         </Badge>
       )}
@@ -557,7 +561,7 @@ function OffPageAction({ action }: { action: ObjectAction }) {
         )}
       </div>
       {action.description && (
-        <p className="text-xs leading-normal text-muted-foreground [overflow-wrap:anywhere]">
+        <p className="text-xs leading-normal text-muted-foreground wrap-anywhere">
           {action.description}
         </p>
       )}

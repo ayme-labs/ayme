@@ -153,7 +153,7 @@ function Row({
           <span role="status" className="sr-only">
             {copied === row.snippet ? "Copied" : ""}
           </span>
-          <code className="flex-1 rounded-md bg-muted px-1.5 py-0.5 font-mono text-[11px] select-all">
+          <code className="flex-1 rounded-md bg-muted px-1.5 py-0.5 font-mono text-2xs select-all">
             {row.snippet}
           </code>
           <Tip label={copied === row.snippet ? "Copied" : "Copy"}>

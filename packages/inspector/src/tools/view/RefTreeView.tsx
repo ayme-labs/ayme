@@ -1,4 +1,4 @@
-import type { KeyboardEvent } from "react";
+import type { CSSProperties, KeyboardEvent } from "react";
 import { SearchIcon } from "lucide-react";
 
 import { cn } from "@ayme-dev/design-system/lib/utils";
@@ -6,8 +6,7 @@ import { cn } from "@ayme-dev/design-system/lib/utils";
 import type { RefTreeRow } from "../domain/refTree";
 
 // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
-/** A ref as the Inspector shows it: purple, light enough to read on dark. */
-export const refText = "text-primary dark:text-purple-300";
+export const refText = "text-syntax-ref";
 
 /**
  * A searchable tree of the page's structure: each node with a ref, by its
@@ -72,11 +71,11 @@ export function RefTreeView({
             aria-selected={selected(node.ref)}
             disabled={!usable}
             className={cn(
-              "flex w-full flex-none items-baseline gap-1.5 rounded py-1 pr-1.5 text-left font-mono text-xs whitespace-nowrap hover:bg-muted aria-selected:bg-primary/10",
+              "flex w-full flex-none items-baseline gap-1.5 rounded py-1 pr-1.5 pl-(--indent) text-left font-mono text-xs whitespace-nowrap hover:bg-muted aria-selected:bg-primary/10",
               !match && "opacity-55",
               "disabled:cursor-default disabled:bg-transparent disabled:opacity-45"
             )}
-            style={{ paddingLeft: 6 + depth * 12 }}
+            style={{ "--indent": `${6 + depth * 12}px` } as CSSProperties}
             onClick={() => choose(node.ref)}
             onMouseEnter={() => onPreview?.(node.ref)}
             onMouseLeave={onPreviewEnd}
@@ -87,9 +86,7 @@ export function RefTreeView({
               <span
                 className={cn(
                   "min-w-0 truncate",
-                  node.name
-                    ? "text-green-700 dark:text-green-300"
-                    : "text-muted-foreground"
+                  node.name ? "text-syntax-string" : "text-muted-foreground"
                 )}
               >
                 {node.name ? JSON.stringify(node.name) : text}

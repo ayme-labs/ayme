@@ -32,8 +32,8 @@ export class Inspector {
   async runTool(name: string) {
     const navigator = this.panel.getByRole("navigation", "Navigator");
     await navigator
-      .getByRole("group", "Lens")
-      .getByRole("button", "Tools")
+      .getByRole("radiogroup", "Lens")
+      .getByRole("radio", "Tools")
       .click();
     await navigator.getByRole("searchbox").fill("");
     await navigator.getByRole("button", name).click();

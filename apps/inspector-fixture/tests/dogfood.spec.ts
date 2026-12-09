@@ -38,7 +38,7 @@ test("an agent drives the panel through the Inspector's Page Object Tools", asyn
   });
 
   await expect(inspector.navigator.lens("Tools")).toHaveAttribute(
-    "aria-pressed",
+    "aria-checked",
     "true"
   );
   await expect

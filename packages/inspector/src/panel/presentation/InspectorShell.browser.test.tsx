@@ -1057,7 +1057,7 @@ describe("motion", () => {
 
     expect(
       await inspector.panel.evaluate(
-        (panel) => (panel as HTMLElement).style.transformOrigin
+        (panel) => getComputedStyle(panel).transformOrigin
       )
     ).toBe("344px 624px");
   });

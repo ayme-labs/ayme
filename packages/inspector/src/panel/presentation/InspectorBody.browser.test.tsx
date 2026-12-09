@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { afterEach, expect, it } from "vitest";
 import { createPage } from "@ayme-dev/playwright-lite";
 
@@ -47,7 +47,15 @@ function Body({ layout }: { layout: Layout }) {
 function renderBody(layout: Layout, size: { width: number; height: number }) {
   unmounts.push(
     renderPart(
-      <div className="flex flex-col" style={size}>
+      <div
+        className="flex h-(--height) w-(--width) flex-col"
+        style={
+          {
+            "--width": `${size.width}px`,
+            "--height": `${size.height}px`,
+          } as CSSProperties
+        }
+      >
         <Body layout={layout} />
       </div>
     )

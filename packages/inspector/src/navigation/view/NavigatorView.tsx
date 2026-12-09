@@ -1,14 +1,9 @@
 import { SearchIcon } from "lucide-react";
 
+import { SegmentedControl } from "@ayme-dev/design-system/components/segmented-control";
 import { cn } from "@ayme-dev/design-system/lib/utils";
 
-import {
-  focusRing,
-  pressable,
-  QualifiedName,
-  rowFocusRing,
-  rowPress,
-} from "../../shared/view";
+import { QualifiedName, rowFocusRing, rowPress } from "../../shared/view";
 import { INSPECTOR_PAGE_RENDERING_ATTRIBUTE } from "../../shared/domain";
 
 import type { HighlightTarget, OnHover } from "../domain/highlight";
@@ -72,28 +67,18 @@ export function NavigatorView({
           </label>
           {active?.control}
         </div>
-        <div
-          role="group"
+        <SegmentedControl
           aria-label="Lens"
-          className="flex gap-0.5 rounded-lg bg-muted p-0.75"
-        >
-          {lenses.map((lens) => (
-            <button
-              key={lens.id}
-              type="button"
-              aria-pressed={lens.id === activeLens}
-              className={cn(
-                // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
-                "h-6.5 flex-1 rounded-md text-xs font-medium text-muted-foreground hover:text-foreground aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:shadow-xs dark:aria-pressed:bg-neutral-700",
-                focusRing,
-                pressable
-              )}
-              onClick={() => onLensChange(lens.id)}
-            >
-              {lens.label}
-            </button>
-          ))}
-        </div>
+          size="lg"
+          // Equal columns across the navigator's width.
+          className="grid auto-cols-fr grid-flow-col"
+          value={activeLens}
+          onValueChange={onLensChange}
+          options={lenses.map((lens) => ({
+            value: lens.id,
+            label: lens.label,
+          }))}
+        />
       </div>
       <div className="min-h-0 flex-1 overflow-auto p-1.5">
         {searching ? (

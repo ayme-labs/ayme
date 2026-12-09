@@ -7,7 +7,7 @@ consume it from a git subtree of this repository at `vendor/ayme`, and never edi
 it there. A change lands here first.
 
 The ayme name and logos are not covered by the code license. See
-[TRADEMARKS.md](TRADEMARKS.md). The components and `cn()` are derived from
+[TRADEMARKS.md](TRADEMARKS.md). The shadcn components and `cn()` derive from
 shadcn/ui; their upstream MIT notice is in
 [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt).
 
@@ -17,9 +17,9 @@ shadcn/ui; their upstream MIT notice is in
 | ---------------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | `globals.css`          | The stylesheet for a page that owns its document: Tailwind, `theme.css`, and base styles for `*` and `body`                |
 | `theme.css`            | The design system without Tailwind's import or base styles, for a shadow root or another Tailwind entry                    |
-| `palette.css`          | The palette as a Tailwind `@theme`: 10 families, 50 to 950, in OKLCH. Tailwind's other default colours are disabled        |
+| `palette.css`          | The palette as variables outside the theme, so it has no classes: 10 families, 50 to 950, in OKLCH                         |
 | `tokens.css`           | shadcn's semantic tokens (`--background`, `--primary`, …) plus `--success`, `--warning`, motion and radius, light and dark |
-| `components/*`         | shadcn components: `badge`, `button`, `card`, `marker`, `popover`, `resizable`, `separator`, `tooltip`                     |
+| `components/*`         | shadcn's `badge`, `button`, `card`, `marker`, `popover`, `resizable`, `separator`, `tooltip`; ours: `segmented-control`    |
 | `lib/utils`            | `cn()`                                                                                                                     |
 | `lib/portal-container` | `PortalContainerProvider`: where popovers and other portalled content mount                                                |
 | `logo`                 | The ayme mark as path data, for drawing it inline                                                                          |

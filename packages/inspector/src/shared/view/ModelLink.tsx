@@ -23,7 +23,7 @@ export function ModelLink({
         aria-description="Open in Model"
         className={cn(
           // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
-          "cursor-pointer rounded-sm font-[inherit] text-muted-foreground underline decoration-input underline-offset-3 transition-colors duration-(--duration-fast) ease-(--ease-out) hover:text-primary hover:decoration-current",
+          "cursor-pointer rounded-sm text-muted-foreground underline decoration-input underline-offset-3 transition-colors duration-(--duration-fast) ease-(--ease-out) hover:text-primary hover:decoration-current",
           focusRing
         )}
         onClick={onOpen}

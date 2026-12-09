@@ -319,7 +319,7 @@ export class Navigator extends Part {
 
   lens(name: LensName): On {
     return this.on((root) =>
-      root.getByRole("group", "Lens").getByRole("button", name)
+      root.getByRole("radiogroup", "Lens").getByRole("radio", name)
     );
   }
 
@@ -611,13 +611,17 @@ export class RunCard extends Part {
 
   get jsonSwitch(): On {
     return this.on((root) =>
-      root.getByRole("group", "Arguments editor").getByRole("button", "JSON")
+      root
+        .getByRole("radiogroup", "Arguments editor")
+        .getByRole("radio", "JSON")
     );
   }
 
   get formSwitch(): On {
     return this.on((root) =>
-      root.getByRole("group", "Arguments editor").getByRole("button", "Form")
+      root
+        .getByRole("radiogroup", "Arguments editor")
+        .getByRole("radio", "Form")
     );
   }
 
@@ -1094,13 +1098,13 @@ export class RunsView extends Part {
   /** Shows the selection's runs, e.g. "This object". */
   async showSelection() {
     await this.on((root) =>
-      root.getByRole("group", "Runs scope").getByRole("button").first()
+      root.getByRole("radiogroup", "Runs scope").getByRole("radio").first()
     ).click();
   }
 
   async showAll() {
     await this.on((root) =>
-      root.getByRole("group", "Runs scope").getByRole("button", "All")
+      root.getByRole("radiogroup", "Runs scope").getByRole("radio", "All")
     ).click();
   }
 }

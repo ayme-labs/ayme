@@ -119,7 +119,14 @@ function confirmArchive() {
         >
           Demo application
         </p>
-        <CardTitle as="h2" class="text-xl tracking-tight">My list</CardTitle>
+        <!--
+          The heading sits inside CardTitle, not as its child: as-child joins
+          classes without merging them, so CardTitle's leading-none would beat
+          the heading size's line height.
+        -->
+        <CardTitle>
+          <h2 class="text-xl tracking-tight">My list</h2>
+        </CardTitle>
         <CardAction>
           <Badge variant="secondary">{{ activeItems.length }} active</Badge>
         </CardAction>
@@ -154,8 +161,8 @@ function confirmArchive() {
 
     <Card>
       <CardHeader>
-        <CardTitle id="active-items-heading" as="h3" class="text-base">
-          Active items
+        <CardTitle>
+          <h3 id="active-items-heading" class="text-base">Active items</h3>
         </CardTitle>
         <CardAction>
           <Badge variant="secondary">{{ activeItems.length }}</Badge>
@@ -181,16 +188,16 @@ function confirmArchive() {
                 @blur="renameItem(item.id)"
                 @keyup.enter="renameItem(item.id)"
               />
-              <Button
+              <!-- The item's name, as text that renames it on click: no Button size is unpadded. -->
+              <button
                 v-else
-                variant="link"
                 data-action="rename"
                 type="button"
-                class="h-auto justify-start p-0 font-medium text-foreground"
+                class="inline-flex shrink-0 items-center justify-start rounded-md text-sm font-medium whitespace-nowrap text-foreground underline-offset-4 transition-all outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
                 @click="startRenaming(item.id)"
               >
                 {{ item.text }}
-              </Button>
+              </button>
               <code class="text-xs text-muted-foreground">{{ item.id }}</code>
             </div>
             <Button
@@ -211,10 +218,11 @@ function confirmArchive() {
       </CardContent>
     </Card>
 
-    <Card class="bg-muted/40">
+    <!-- Set apart from the active list on a muted card: Card has no variant for it. -->
+    <Card style="--card: var(--card-muted)">
       <CardHeader>
-        <CardTitle id="archived-items-heading" as="h3" class="text-base">
-          Archived items
+        <CardTitle>
+          <h3 id="archived-items-heading" class="text-base">Archived items</h3>
         </CardTitle>
         <CardAction>
           <Badge variant="secondary">{{ archivedItems.length }}</Badge>
