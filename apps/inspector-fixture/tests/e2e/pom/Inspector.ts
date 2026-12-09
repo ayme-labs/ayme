@@ -859,129 +859,96 @@ export type RunSnapshot = {
   result: string | null;
   /** Whether it ran before the page last loaded. */
   earlierPage: boolean;
-  /** The tools of the runs it started, in order. */
-  childTools: string[];
 };
-
-/** Which match of a run's CSS path is the run. */
-type Pick = "first" | "last";
 
 /**
  * Reads one run's card through the Inspector mount's test hook (see
  * `panelTexts`): the Playwright Page Objects read these parts with
  * `evaluate` and DOM text, which e2e's locators do not give.
  */
-/**
- * One step from the timeline to a run: the CSS that matches it and which
- * match to take. A step after the first matches only the runs its previous
- * step's run started.
- */
-type RunStep = { selector: string; pick: Pick };
-
 async function readRun(
   tab: Tab,
-  steps: readonly RunStep[]
+  selector: string
 ): Promise<RunSnapshot | null> {
   await tab.front();
   // As a JSON string: e2e's evaluate types its result as JSON, and a
   // snapshot's optional parts don't fit that type.
-  const json = await tab.browser.evaluate(
-    (steps: RunStep[]) => {
-      const key = Symbol.for("@ayme-dev/inspector/shadow-root");
-      const [first, ...rest] = steps;
-      const roots = [
-        ...document.querySelectorAll("[data-ayme-inspector-host]"),
-      ].flatMap((host) => {
-        const root = (
-          host as unknown as Record<symbol, ShadowRoot | undefined>
-        )[key];
-        return root ? [root] : [];
-      });
-      const take = (matches: Element[], pick: Pick) =>
-        pick === "first" ? matches[0] : matches.at(-1);
-      let run = take(
-        roots.flatMap((root) => [...root.querySelectorAll(first!.selector)]),
-        first!.pick
-      );
-      for (const step of rest) {
-        const parent = run;
-        // The runs this one started, not those its children started.
-        run = take(
-          [...(parent?.querySelectorAll(step.selector) ?? [])].filter(
-            (child) => child.parentElement?.closest("li") === parent
-          ),
-          step.pick
-        );
-      }
-      // An ancestor comes first in document order: the run's own card.
-      const card = run?.querySelector("[data-run-card]");
-      if (!run || !card) return "null";
-      const text = (element: Element | null | undefined) =>
-        element ? (element.textContent ?? "") : null;
-      const toggle = card.querySelector("button[aria-expanded]");
-      const callerMark = card.querySelector('[title^="Run by "]');
-      const childRuns = run.querySelector('[aria-label="Child runs"]');
-      return JSON.stringify({
-        status:
-          run
-            .querySelector(
-              '[role="img"][aria-label="Running"], [role="img"][aria-label="Succeeded"], [role="img"][aria-label="Failed"]'
-            )
-            ?.getAttribute("aria-label") ?? null,
-        caller: callerMark
-          ? callerMark.getAttribute("role") === "img"
-            ? { icon: callerMark.getAttribute("aria-label") ?? "" }
-            : { text: callerMark.textContent ?? "" }
-          : null,
-        toggle: text(toggle) ?? "",
-        targetGone:
-          toggle
-            ?.querySelector('[title^="Not available to highlight:"]')
-            ?.getAttribute("data-gone") === "true",
-        arguments: text(card.querySelector('figure[aria-label="Arguments"]')),
-        interactions: [
-          ...card.querySelectorAll('ol[aria-label="Interactions"] > li'),
-        ].map((item) => {
-          const [operation = "", value] = [
-            ...item.querySelectorAll(":scope > span"),
-          ].map((span) => span.textContent ?? "");
-          return {
-            operation,
-            target: item.querySelector("button")?.textContent ?? "",
-            ...(value === undefined ? {} : { value }),
-          };
-        }),
-        error: text(card.querySelector('[role="note"][aria-label="Error"]')),
-        result: text(card.querySelector('figure[aria-label="Result"]')),
-        earlierPage: [...card.querySelectorAll("*")].some(
-          (element) => element.textContent === "Earlier page"
-        ),
-        childTools: [...(childRuns?.querySelectorAll(":scope > li") ?? [])].map(
-          (item) => item.getAttribute("aria-label") ?? ""
-        ),
-      });
-    },
-    [...steps]
-  );
+  const json = await tab.browser.evaluate((selector: string) => {
+    const key = Symbol.for("@ayme-dev/inspector/shadow-root");
+    const roots = [
+      ...document.querySelectorAll("[data-ayme-inspector-host]"),
+    ].flatMap((host) => {
+      const root = (host as unknown as Record<symbol, ShadowRoot | undefined>)[
+        key
+      ];
+      return root ? [root] : [];
+    });
+    const run = roots.flatMap((root) => [
+      ...root.querySelectorAll(selector),
+    ])[0];
+    // An ancestor comes first in document order: the run's own card.
+    const card = run?.querySelector("[data-run-card]");
+    if (!run || !card) return "null";
+    const text = (element: Element | null | undefined) =>
+      element ? (element.textContent ?? "") : null;
+    const toggle = card.querySelector("button[aria-expanded]");
+    const callerMark = card.querySelector('[title^="Run by "]');
+    return JSON.stringify({
+      status:
+        run
+          .querySelector(
+            '[role="img"][aria-label="Running"], [role="img"][aria-label="Succeeded"], [role="img"][aria-label="Failed"]'
+          )
+          ?.getAttribute("aria-label") ?? null,
+      caller: callerMark
+        ? callerMark.getAttribute("role") === "img"
+          ? { icon: callerMark.getAttribute("aria-label") ?? "" }
+          : { text: callerMark.textContent ?? "" }
+        : null,
+      toggle: text(toggle) ?? "",
+      targetGone:
+        toggle
+          ?.querySelector('[title^="Not available to highlight:"]')
+          ?.getAttribute("data-gone") === "true",
+      arguments: text(card.querySelector('figure[aria-label="Arguments"]')),
+      interactions: [
+        ...card.querySelectorAll('ol[aria-label="Interactions"] > li'),
+      ].map((item) => {
+        const [operation = "", value] = [
+          ...item.querySelectorAll(":scope > span"),
+        ].map((span) => span.textContent ?? "");
+        return {
+          operation,
+          target: item.querySelector("button")?.textContent ?? "",
+          ...(value === undefined ? {} : { value }),
+        };
+      }),
+      error: text(card.querySelector('[role="note"][aria-label="Error"]')),
+      result: text(card.querySelector('figure[aria-label="Result"]')),
+      earlierPage: [...card.querySelectorAll("*")].some(
+        (element) => element.textContent === "Earlier page"
+      ),
+    });
+  }, selector);
   return JSON.parse(json) as RunSnapshot | null;
 }
 
 /**
- * One run in the Runs timeline, top-level or nested under the run that
- * started it, by its CSS path in the panel: the parts that tell runs apart
- * (a list's own items, a run's own card) have no role or name.
+ * One top-level run in the Runs timeline, by its CSS path in the panel: the
+ * parts that tell runs apart (a list's own items, a run's own card) have no
+ * role or name.
  */
 export class RunEntry {
   constructor(
     private readonly tab: Tab,
-    private readonly steps: readonly RunStep[],
+    private readonly selector: string,
     /** The run's element, for pressing or hovering something in it. */
     private readonly root: On
   ) {}
 
   /** What its card shows now, or null while it is not in the timeline. */
   read(): Promise<RunSnapshot | null> {
-    return readRun(this.tab, this.steps);
+    return readRun(this.tab, this.selector);
   }
 
   /** Running, Succeeded or Failed. */
@@ -997,11 +964,6 @@ export class RunEntry {
   /** Its own Interactions, in order. */
   async interactionList(): Promise<RunInteraction[]> {
     return (await this.read())?.interactions ?? [];
-  }
-
-  /** Its child runs' tools, in the order it started them. */
-  async childTools(): Promise<string[]> {
-    return (await this.read())?.childTools ?? [];
   }
 
   /** What an Interaction acted on; hovering it highlights that element. */
@@ -1037,27 +999,6 @@ export class RunEntry {
       await this.resultToggle.click();
     return (await this.read())?.result ?? null;
   }
-
-  /** The newest child run of one tool, among the runs this one started. */
-  child(toolName: string): RunEntry {
-    return new RunEntry(
-      this.tab,
-      [
-        ...this.steps,
-        {
-          selector: `[aria-label="Child runs"] > li[aria-label=${JSON.stringify(toolName)}]`,
-          pick: "last",
-        },
-      ],
-      this.root.within((run) =>
-        run
-          .getByRole("list", "Child runs")
-          .first()
-          .getByRole("listitem", toolName)
-          .last()
-      )
-    );
-  }
 }
 
 /** Runs: the timeline of the page's Runs, by any Caller, newest first. */
@@ -1072,7 +1013,7 @@ export class RunsView extends Part {
     const selector = `[aria-label="Runs timeline"] > li[aria-label=${JSON.stringify(toolName)}]`;
     return new RunEntry(
       this.tab,
-      [{ selector, pick: "first" }],
+      selector,
       this.tab.css(selector).within((runs) => runs.first())
     );
   }

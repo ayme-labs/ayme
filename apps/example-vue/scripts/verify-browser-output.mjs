@@ -1,10 +1,12 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { decisionEndpointPath } from "../vite/decisionEndpointPath.ts";
-import { appRoot, readModelKeys } from "./appEnvironment.ts";
+import { fileURLToPath } from "node:url";
 
-const openRouterKeyPrefix = "sk-or-v1-";
+const appRoot = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  ".."
+);
 
 // The code view (src/demo/PageObjectCode.vue) shows these Page Objects as
 // text, so their source appears in the output verbatim, naming Playwright.
@@ -53,17 +55,14 @@ function findMarkers(directory, markers) {
   return hits;
 }
 
-function verifyBrowserOutput(directory, mode) {
+function verifyBrowserOutput(directory) {
   const serverOnlyMarkers = [
     "@playwright/test",
     "playwright.config",
     "tests/upstream/",
     ".spec.ts",
     ".test.ts",
-    decisionEndpointPath,
-    openRouterKeyPrefix,
-    ...readModelKeys(mode).map(({ apiKey }) => apiKey),
-  ].filter(Boolean);
+  ];
   const hits = findMarkers(directory, serverOnlyMarkers);
   if (hits.length > 0)
     throw new Error(
@@ -79,9 +78,9 @@ function verifyBuildWithoutAyme(directory) {
 
 // Publication is decided at runtime setup (ADR-0030), so one build covers
 // publication on and off.
-verifyBrowserOutput(path.join(appRoot, "dist"), "production");
+verifyBrowserOutput(path.join(appRoot, "dist"));
 // The build without ayme (`vite build --mode without-ayme`) proves on a real
 // consumer what the build plugin promises for `include: false`, and leaks
 // no server-only code either.
-verifyBrowserOutput(path.join(appRoot, "dist-without-ayme"), "without-ayme");
+verifyBrowserOutput(path.join(appRoot, "dist-without-ayme"));
 verifyBuildWithoutAyme(path.join(appRoot, "dist-without-ayme"));
