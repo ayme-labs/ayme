@@ -4,9 +4,10 @@ import { builtinRules } from "eslint/use-at-your-own-risk";
 
 // Two decisions say who may watch: only ayme's Page Object registry watches
 // the page (ADR-0009), and the Page Object compiler watches no file, because
-// its bundler adapter tells it what changed (ADR-0036). Watching takes a
-// timer, an observer, a listener or a watcher, so code that may use none of
-// them cannot watch by another route either.
+// its bundler adapter tells it what changed (ADR-0036). These rules refuse
+// the direct ways to watch: a timer, an observer, a listener, a watcher. They
+// prove nothing, since a promise loop or a framework's own effect still
+// passes: they stop the first thing one reaches for and name the decision.
 
 export const plugin = "watching";
 
@@ -38,19 +39,26 @@ const pageWatchers = [
   "IntersectionObserver",
   "PerformanceObserver",
 ];
-const fileWatchers = [
-  "watch",
-  "watchFile",
-  "unwatchFile",
-  // TypeScript's watch API, which ADR-0036 rejects by name.
+// What reaches the page from an element a framework hands over.
+const pageFromAnElement = ["ownerDocument", "defaultView"];
+const fileSystemWatchers = ["watch", "watchFile", "unwatchFile"];
+// TypeScript's watch API, which ADR-0036 rejects by name.
+const typescriptWatchers = [
   "createWatchProgram",
   "createWatchCompilerHost",
   "createSolutionBuilderWithWatch",
   "createSolutionBuilderWithWatchHost",
 ];
+const fileWatchers = [
+  ...fileSystemWatchers,
+  ...typescriptWatchers,
+  // On TypeScript's `sys`, beside its `watchFile`.
+  "watchDirectory",
+];
 const fileSystems = ["fs", "node:fs", "fs/promises", "node:fs/promises"];
 const watcherModules = [
   "chokidar",
+  "@parcel/watcher",
   "timers",
   "node:timers",
   "timers/promises",
@@ -59,6 +67,9 @@ const watcherModules = [
 // esquery reads `/` as the end of a regex, so selectors match it as `\x2F`.
 const selectorPattern = (names) =>
   `/^(${names.join("|").replaceAll("/", String.raw`\x2F`)})$/`;
+/** `object.name` and `object["name"]`, for each of `names`. */
+const member = (names) =>
+  `MemberExpression:matches([property.name=${selectorPattern(names)}], [property.value=${selectorPattern(names)}])`;
 
 // Tests and their fixtures drive the page and the clock to check the code.
 const testCode = [
@@ -95,6 +106,23 @@ export function noPageWatching({ ignores = [] } = {}) {
           "error",
           ...refused([...browserGlobals, ...pageWatchers], pageMessage),
         ],
+        [`${plugin}/no-restricted-syntax`]: [
+          "error",
+          // `element.ownerDocument.defaultView.setInterval(…)`.
+          {
+            selector: member([
+              ...pageFromAnElement,
+              ...pageWatchers.filter((name) => name !== "addEventListener"),
+            ]),
+            message: pageMessage,
+          },
+          // A listener on an element. One for "abort" is on a signal, which
+          // ends work and watches no page.
+          {
+            selector: `CallExpression[callee.property.name="addEventListener"][arguments.0.value!="abort"]`,
+            message: pageMessage,
+          },
+        ],
       },
     },
   ];
@@ -120,22 +148,27 @@ export function noFileWatching({ files } = {}) {
               ...refused(watcherModules, fileMessage),
               ...fileSystems.map((name) => ({
                 name,
-                importNames: fileWatchers,
+                importNames: fileSystemWatchers,
                 message: fileMessage,
               })),
+              {
+                name: "typescript",
+                importNames: typescriptWatchers,
+                message: fileMessage,
+              },
             ],
           },
         ],
         [`${plugin}/no-restricted-syntax`]: [
           "error",
-          // `fs.watch(…)`, `ts.createWatchProgram(…)`.
+          // `fs.watch(…)`, `ts.sys.watchDirectory(…)`, `globalThis.setInterval(…)`.
           {
-            selector: `MemberExpression[property.name=${selectorPattern(fileWatchers)}]`,
+            selector: member([...fileWatchers, ...timers]),
             message: fileMessage,
           },
-          // `const { watch } = fs`.
+          // `const { watch } = fs`, `const { "watch": observe } = fs`.
           {
-            selector: `ObjectPattern > Property[key.name=${selectorPattern(fileWatchers)}]`,
+            selector: `ObjectPattern > Property:matches([key.name=${selectorPattern(fileWatchers)}], [key.value=${selectorPattern(fileWatchers)}])`,
             message: fileMessage,
           },
           {

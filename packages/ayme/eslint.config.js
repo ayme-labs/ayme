@@ -341,7 +341,7 @@ export default [
   // The compiler's fixtures are Page Object Models as a project writes them,
   // importing ayme by its package name. The compiler's tests read them.
   { ignores: ["src/compiler/**/fixtures/**"] },
-  ...noFileWatching({ files: ["src/compiler/**/*.ts", "src/compiler.ts"] }),
+  ...noFileWatching({ files: ["src/compiler/**", "src/compiler.ts"] }),
   ...horizontalBoundaries({
     packageRoot,
     enforcedSlices: layeredSlices,

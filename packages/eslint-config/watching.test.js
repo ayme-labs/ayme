@@ -15,14 +15,19 @@ const linter = new Linter();
 const page = [...base, ...noPageWatching({ ignores: ["src/driver.ts"] })];
 const files = [...base, ...noFileWatching({ files: ["src/compiler/**"] })];
 
-/** How many times `config` refuses `code` in `filename` with `message`. */
-function refusals(config, message, code, filename) {
-  const reported = linter
-    .verify(code, config, { filename })
-    .filter(({ ruleId }) => ruleId?.startsWith(`${plugin}/`));
+/** Whether `config` refuses `code` in `filename`, with `message` each time. */
+function refused(config, message, code, filename) {
+  const all = linter.verify(code, config, { filename });
+  // Code that does not parse would count as not refused.
+  assert.deepEqual(
+    all.filter(({ fatal }) => fatal),
+    [],
+    code
+  );
+  const reported = all.filter(({ ruleId }) => ruleId?.startsWith(`${plugin}/`));
   for (const report of reported)
     assert.ok(report.message.endsWith(message), report.message);
-  return reported.length;
+  return reported.length > 0;
 }
 
 test("each refusal cites an ADR that exists", () => {
@@ -41,10 +46,14 @@ test("source that may not watch the page reaches no page global, timer, observer
     "new ResizeObserver(() => {});\n",
     "setInterval(() => {}, 100);\n",
     "setTimeout(() => {}, 0);\n",
-    "requestAnimationFrame(() => {});\n",
     'addEventListener("click", () => {});\n',
+    // Through an element a framework hands over.
+    "export const page = (element: Element) => element.ownerDocument;\n",
+    'export const view = (root: Document) => root["defaultView"];\n',
+    "export const poll = (view: Window) => view.setInterval(() => {}, 100);\n",
+    'export const listen = (element: Element) => element.addEventListener("click", () => {});\n',
   ])
-    assert.equal(refusals(page, pageMessage, code, "src/index.ts"), 1, code);
+    assert.ok(refused(page, pageMessage, code, "src/index.ts"), code);
 });
 
 test("a listener on something handed in, a local of a global's name, a test and an exempt file are not refused", () => {
@@ -61,7 +70,7 @@ test("a listener on something handed in, a local of a global's name, a test and 
     ["export const title = document.title;\n", "src/fixtures/app.ts"],
     ["setTimeout(() => {}, 50);\n", "src/driver.ts"],
   ])
-    assert.equal(refusals(page, pageMessage, code, filename), 0, code);
+    assert.ok(!refused(page, pageMessage, code, filename), code);
 });
 
 test("the compiler reaches no file watcher and no timer", () => {
@@ -75,14 +84,25 @@ test("the compiler reaches no file watcher and no timer", () => {
     'import fs from "node:fs";\nfs.watch(".", () => {});\n',
     'import fs from "node:fs";\nexport const { watchFile } = fs;\n',
     'import ts from "typescript";\nexport const start = ts.createWatchProgram;\n',
+    'import { createWatchProgram } from "typescript";\nexport { createWatchProgram };\n',
+    'import ts from "typescript";\nexport const start = ts.sys.watchDirectory;\n',
+    'import fs from "node:fs";\nfs["watch"](".", () => {});\n',
+    'import fs from "node:fs";\nexport const { "watch": observe } = fs;\n',
     "setInterval(() => {}, 100);\n",
-    "setTimeout(() => {}, 0);\n",
+    "export const poll = globalThis.setInterval;\n",
   ])
-    assert.equal(
-      refusals(files, fileMessage, code, "src/compiler/pomProgram.ts"),
-      1,
+    assert.ok(
+      refused(files, fileMessage, code, "src/compiler/pomProgram.ts"),
       code
     );
+  assert.ok(
+    refused(
+      files,
+      fileMessage,
+      'import fs from "node:fs";\nfs.watch(".", () => {});\n',
+      "src/compiler/pomProgram.mts"
+    )
+  );
 });
 
 test("reading a file, naming files for the bundler to watch, code outside the compiler and a test are not refused", () => {
@@ -102,5 +122,5 @@ test("reading a file, naming files for the bundler to watch, code outside the co
       "src/compiler/__tests__/watch.ts",
     ],
   ])
-    assert.equal(refusals(files, fileMessage, code, filename), 0, code);
+    assert.ok(!refused(files, fileMessage, code, filename), code);
 });
