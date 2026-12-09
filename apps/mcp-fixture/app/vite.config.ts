@@ -1,7 +1,8 @@
 import { fileURLToPath } from "node:url";
 
-import { ayme } from "@ayme-dev/unplugin-ayme/vite";
 import { defineConfig } from "vite";
+
+import { compilePageObjects } from "./compilePageObjects";
 
 /**
  * Serves the fixture pages with the built runtime: the workspace packages
@@ -9,8 +10,7 @@ import { defineConfig } from "vite";
  */
 export default defineConfig({
   root: fileURLToPath(new URL(".", import.meta.url)),
-  // ayme stays in every build: the e2e suite drives the fixture's tools.
-  plugins: [ayme({ include: true })],
+  plugins: [compilePageObjects()],
   // The runtime imports WebMCP publication only once the session starts.
   // Found that late, Vite would optimize its dependencies and reload the
   // page. Forced, so a rebuilt package is never served from a stale cache.

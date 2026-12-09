@@ -1,8 +1,0 @@
-{
-  "extends": "@ayme-dev/typescript-config/library.json",
-  "compilerOptions": {
-    "noEmit": true,
-    "types": ["node"]
-  },
-  "include": ["playwright*.config.ts"]
-}

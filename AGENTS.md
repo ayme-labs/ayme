@@ -10,14 +10,12 @@
 - [packages/](packages/): the ayme product. A published package's README is its npm entry point; the consumer docs in [docs/guide/](docs/guide/) own its API and setup.
 - Before adding or moving a package's source file, read its AGENTS.md: [ayme](packages/ayme/AGENTS.md), [browser](packages/browser/AGENTS.md), [design-system](packages/design-system/AGENTS.md), [inspector](packages/inspector/AGENTS.md), [recorder](packages/recorder/AGENTS.md), [recorder-window](packages/recorder-window/AGENTS.md), [session](packages/session/AGENTS.md).
 - [skills/](skills/): skills shipped to consumers for use in their own project. Read [skills/AGENTS.md](skills/AGENTS.md) before editing one.
-- [apps/example-vue/](apps/example-vue/): the hosted playground where visitors try ayme before integrating it. Agents reach it only through WebMCP. Read [its README](apps/example-vue/README.md) before changing the app.
 - [docs/testing.md](docs/testing.md): the test lanes and where test-only code lives. Read it before adding tests or test helpers, and read its [Local runs and CI](docs/testing.md#local-runs-and-ci) section before running anything beyond one package's tests.
 - Before a pull request goes ready, follow the [change-analysis guidance](docs/testing.md#change-analysis).
 - Before a pull request goes ready, review it with the [product-surfaces skill](skills/product-surfaces/SKILL.md), with evidence, and post the review on it: a reviewer sees what each consumer will notice without reading the code.
-- [docs/framework-integrations.md](docs/framework-integrations.md): what a framework integration ships, its behaviour contract and the files a new framework touches. Read it before adding or changing a framework integration.
 - [docs/releasing.md](docs/releasing.md): how the published packages are versioned and released.
 - [Experimental APIs](docs/guide/reference/experimental-apis.md): the APIs whose shape is not settled yet. Read [ADR-0037](docs/adr/0037-unsettled-apis-ship-marked-experimental.md) before marking an API experimental or graduating one.
-- To move the supported `@playwright/test` range, edit [playwright-range.json](playwright-range.json) and run [playwrightRange.test.ts](packages/unplugin-ayme/src/playwrightRange.test.ts): it names every place that still states the old range.
+- To move the supported `@playwright/test` range, edit [playwright-range.json](playwright-range.json) and run [playwrightRange.test.ts](packages/browser/src/playwrightRange.test.ts): it names every place that still states the old range.
 
 ## Agent skills
 

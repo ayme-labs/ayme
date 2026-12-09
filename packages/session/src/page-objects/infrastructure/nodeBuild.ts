@@ -87,6 +87,8 @@ const pageObjectModels = (
 ): esbuild.Plugin => ({
   name: "ayme-page-object-models",
   setup(build) {
+    // A project's @ayme-dev/ayme up to 0.4 compiles each Page Object Model
+    // to a stand-in without `include: true`; later ones have no such option.
     const compiler = createPomCompiler({ include: true });
     build.onLoad({ filter: /\.ts$/ }, async ({ path }) => {
       if (installed(path)) return undefined;

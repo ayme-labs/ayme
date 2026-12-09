@@ -5,7 +5,6 @@
   "exports": {
     "./base.json": "./base.json",
     "./library.json": "./library.json",
-    "./react-library.json": "./react-library.json",
-    "./vue.json": "./vue.json"
+    "./react-library.json": "./react-library.json"
   }
 }

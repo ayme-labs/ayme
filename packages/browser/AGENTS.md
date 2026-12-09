@@ -19,7 +19,7 @@ Nothing checks these:
 
 ## The supported Playwright range
 
-[`playwright-range.json`](playwright-range.json) here states the range: the oldest Playwright ayme gets a browser with, and the newest verified. This package, CI's per-version job, the packed-consumer test and the recorder's sentences read it; the root one is the published packages' `@playwright/test` range. Below it, finding the project's Playwright fails; above it, it succeeds and a caller may warn.
+[`playwright-range.json`](playwright-range.json) here states the range: the oldest Playwright ayme gets a browser with, and the newest verified. This package, CI's per-version job, the packed-consumer test and the recorder's sentences read it; the root one is the published packages' `@playwright/test` range. [`playwrightRange.test.ts`](src/playwrightRange.test.ts) names every place that states either one. Below it, finding the project's Playwright fails; above it, it succeeds and a caller may warn.
 
 To verify a new Playwright minor, run this package's compatibility suite, the recorder's and the recorder's main end-to-end test on it, then move `lastVerified`.
 

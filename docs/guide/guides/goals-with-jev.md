@@ -64,13 +64,13 @@ function decisionEndpoint(apiKey: string): Plugin {
 
 export default defineConfig(({ mode }) => ({
   plugins: [
-    // ...your framework's plugin and ayme()
+    // ...your other plugins
     decisionEndpoint(loadEnv(mode, process.cwd(), "").TYPESAFE_API_KEY),
   ],
 }));
 ```
 
-Put `TYPESAFE_API_KEY` in your `.env` file; with an OpenRouter key, set `provider: "openrouter"`. `apply: "serve"` keeps it out of production builds, and `authorize() {}` lets every request through, which is fine on your own machine only. The [Vue example](https://github.com/ayme-labs/ayme/blob/main/apps/example-vue/README.md) runs this setup.
+Put `TYPESAFE_API_KEY` in your `.env` file; with an OpenRouter key, set `provider: "openrouter"`. `apply: "serve"` keeps it out of production builds, and `authorize() {}` lets every request through, which is fine on your own machine only.
 
 ### In production
 

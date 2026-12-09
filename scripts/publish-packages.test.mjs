@@ -102,13 +102,10 @@ async function run(t, packages, { answers = {}, npmFails, version } = {}) {
 
 // The published set.
 const RELEASE = [
-  "@ayme-dev/angular",
   "@ayme-dev/ayme",
+  "@ayme-dev/cli",
   "@ayme-dev/inspector",
-  "@ayme-dev/react",
-  "@ayme-dev/svelte",
-  "@ayme-dev/unplugin-ayme",
-  "@ayme-dev/vue",
+  "@ayme-dev/mcp",
   "@ayme-dev/webmcp",
 ].map((name) => ({ name, version: "0.2.0" }));
 
@@ -120,12 +117,9 @@ test("publishes the main package first, then the rest by name", async (t) => {
   assert.equal(result.code, 0, result.stderr);
   assert.deepEqual(tarballNames(result), [
     "ayme-dev-ayme",
-    "ayme-dev-angular",
+    "ayme-dev-cli",
     "ayme-dev-inspector",
-    "ayme-dev-react",
-    "ayme-dev-svelte",
-    "ayme-dev-unplugin-ayme",
-    "ayme-dev-vue",
+    "ayme-dev-mcp",
     "ayme-dev-webmcp",
   ]);
 });
@@ -147,14 +141,14 @@ test("skips versions the registry already has and publishes the others", async (
   const result = await run(t, RELEASE, {
     answers: {
       "@ayme-dev/ayme/0.2.0": 200,
-      "@ayme-dev/react/0.2.0": 200,
+      "@ayme-dev/mcp/0.2.0": 200,
     },
   });
   assert.equal(result.code, 0, result.stderr);
   const names = tarballNames(result);
   assert.equal(names.length, RELEASE.length - 2);
   assert.ok(!names.includes("ayme-dev-ayme"));
-  assert.ok(!names.includes("ayme-dev-react"));
+  assert.ok(!names.includes("ayme-dev-mcp"));
   assert.match(result.stdout, /Skipping @ayme-dev\/ayme@0\.2\.0/);
 });
 
@@ -169,17 +163,17 @@ test("succeeds without publishing when the registry has every version", async (t
 
 test("fails on any other registry answer and publishes nothing further", async (t) => {
   const result = await run(t, RELEASE, {
-    answers: { "@ayme-dev/angular/0.2.0": 500 },
+    answers: { "@ayme-dev/cli/0.2.0": 500 },
   });
   assert.notEqual(result.code, 0);
-  assert.match(result.stderr, /answered 500 for @ayme-dev\/angular@0\.2\.0/);
+  assert.match(result.stderr, /answered 500 for @ayme-dev\/cli@0\.2\.0/);
   assert.deepEqual(tarballNames(result), ["ayme-dev-ayme"]);
 });
 
 test("fails when a publish fails and stops there", async (t) => {
-  const result = await run(t, RELEASE, { npmFails: "ayme-dev-angular.tgz" });
+  const result = await run(t, RELEASE, { npmFails: "ayme-dev-cli.tgz" });
   assert.notEqual(result.code, 0);
-  assert.deepEqual(tarballNames(result), ["ayme-dev-ayme", "ayme-dev-angular"]);
+  assert.deepEqual(tarballNames(result), ["ayme-dev-ayme", "ayme-dev-cli"]);
 });
 
 test("refuses tarballs at another version before publishing anything", async (t) => {

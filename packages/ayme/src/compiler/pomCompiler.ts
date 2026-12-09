@@ -6,14 +6,7 @@ import {
   derivePomManifests,
   type SkippedPomMethod,
 } from "./derivePomManifests";
-import {
-  absentEntryFor,
-  createPomTransform,
-  includeLine,
-  includeOption,
-  injectedImport,
-  type PomPrograms,
-} from "./transformPomModule";
+import { createPomTransform, type PomPrograms } from "./transformPomModule";
 import { PomCompileError } from "./pomCompileError";
 import { transpilePomModule } from "./transpilePomModule";
 import { assertSupportedTypeScript } from "./typescriptPeer";
@@ -24,12 +17,6 @@ export type PomCompilerOptions = {
    * the nearest tsconfig.
    */
   tsconfigPath?: string;
-  /**
-   * Whether the build includes ayme. Defaults to false: the runtime's entries
-   * then resolve to its absent entry and each Page Object Model compiles to a
-   * stand-in. A value that is not a boolean throws a `TypeError`.
-   */
-  include?: boolean;
   /**
    * Receives, for each compiled file, the public methods of its Page Object
    * Models and their Page Object Children that are neither actions nor
@@ -68,10 +55,6 @@ export type PomCompileOptions = {
  * when its inputs may have changed (ADR-0036).
  */
 export type PomCompiler = {
-  /** The one line a build prints saying whether ayme is in it and why. */
-  readonly includeLine: string;
-  /** The bare specifier a compiled module imports. */
-  readonly injectedImport: string;
   /**
    * The Page Object Model module `fileName` compiled from `source`, or null
    * when it declares no Page Object Model. `fileName` may carry a query.
@@ -83,11 +66,6 @@ export type PomCompiler = {
   ): CompiledPom | null;
   /** Any module transpiled to JavaScript, as `compile` emits it. */
   transpile(fileName: string, source: string): string;
-  /**
-   * What a build without ayme resolves `specifier` to, or undefined when the
-   * specifier does not leave such a build.
-   */
-  absentEntry(specifier: string): string | undefined;
   /** Drops the cached Programs: a build started or ended, or a file changed. */
   invalidate(): void;
   /** The manifests of each Page Object Model in `fileName`, read afresh. */
@@ -98,17 +76,10 @@ export function createPomCompiler(
   options: PomCompilerOptions = {}
 ): PomCompiler {
   assertSupportedTypeScript(typeScriptVersion);
-  const include = includeOption(options.include);
   const { tsconfigPath, onSkipped } = options;
   const programs: PomPrograms = new Map();
-  const transform = createPomTransform(
-    { tsconfigPath, include },
-    onSkipped,
-    programs
-  );
+  const transform = createPomTransform({ tsconfigPath }, onSkipped, programs);
   return {
-    includeLine: includeLine(options.include),
-    injectedImport: injectedImport(include),
     compile(fileName, source, { emit, onDependencies }) {
       const transformed = transform(source, fileName, onDependencies);
       if (!transformed) return null;
@@ -125,7 +96,6 @@ export function createPomCompiler(
       };
     },
     transpile: (fileName, source) => transpilePomModule(source, fileName),
-    absentEntry: absentEntryFor,
     invalidate: () => programs.clear(),
     derivePomManifests: (fileName) =>
       derivePomManifests(fileName, { tsconfigPath }),

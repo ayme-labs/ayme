@@ -6,14 +6,13 @@ How to give the assistant inside your app, such as an onboarding helper, your Pa
 
 An assistant in your app needs two things: actions it can take on the page, and a way to see what the page shows. Your Page Object Models already provide the first, and ayme provides the second. The assistant works on the same page the user is looking at, so the user watches it act. The `#pom/*` import below is the alias that [The `ayme` folder](ayme-folder.md#set-the-folder-up-for-page-objects) sets up.
 
-```tsx
-// OnboardingAssistant.tsx
-import { useAyme, usePageObject } from "@ayme-dev/react";
-import { ProjectsPage } from "#pom/ProjectsPage"; // the model from the quickstart
+```ts
+// onboardingAssistant.ts
+import type { Ayme } from "@ayme-dev/ayme";
+import { ProjectsPage } from "#pom/ProjectsPage";
 
-export function OnboardingAssistant() {
-  const { ayme } = useAyme();
-  const projects = usePageObject(ProjectsPage);
+export function onboardingAssistant(ayme: Ayme) {
+  const projects = ayme.pom.get(ProjectsPage);
 
   async function createProject(name: string) {
     await projects.createProject(name);
@@ -28,7 +27,7 @@ export function OnboardingAssistant() {
 }
 ```
 
-- `usePageObject` returns the same `ProjectsPage` instance the rest of your app uses, so the assistant's actions go through the page's own `Page`. Vue and Svelte use the same names, and Angular uses `injectAyme` and `injectPageObject`.
+- `ayme.pom.get` returns the same `ProjectsPage` instance the rest of your app uses, so the assistant's actions go through the page's own `Page`.
 - `snapshot` returns the Structural Page State, the same view of the page an agent in the browser gets through WebMCP; [Page state](page-state.md) describes it.
 
 ## Hand it every tool
@@ -52,7 +51,7 @@ async function runTool(name: string, input: object) {
 }
 ```
 
-The list holds `snapshot`, `page_objects`, your Page Object Tools, the Browser Tools and your [Custom Tools](custom-tools.md). It also holds `goal` when the Goal Loop is configured, and the Peek Tools while the Inspector is on, which `assistantTools` leaves out. The entry for the quickstart's `createProject` reads:
+The list holds `snapshot`, `page_objects`, your Page Object Tools, the Browser Tools and your [Custom Tools](custom-tools.md). It also holds `goal` when the Goal Loop is configured, and the Peek Tools while the Inspector is on, which `assistantTools` leaves out. The entry for `ProjectsPage.createProject` reads:
 
 ```ts
 {

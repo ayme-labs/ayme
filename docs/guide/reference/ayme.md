@@ -9,9 +9,7 @@ The decorators, `createAyme` and the runtime it returns, and the other exports o
 | `@ayme-dev/ayme`        | Your app: the decorators, `createAyme`, `createPage`, `decisionEndpoint`, the errors and their types. |
 | `@ayme-dev/ayme/server` | Your backend: `createDecisionEndpoint`, the Decision Endpoint handler.                                |
 
-Three more entries serve ayme itself: `@ayme-dev/ayme/internal`, `@ayme-dev/ayme/inspector` and `@ayme-dev/ayme/absent`. Applications import none of them, and they may change in any release.
-
-A build without ayme resolves `@ayme-dev/ayme` and `@ayme-dev/ayme/internal` to `@ayme-dev/ayme/absent`; see [Include ayme in a build](build-plugin.md#include-ayme-in-a-build). Such a build publishes nothing, so its `createAyme` logs an error when `webMCP.enabled` is on.
+Two more entries serve ayme itself: `@ayme-dev/ayme/internal` and `@ayme-dev/ayme/inspector`. Applications import none of them, and they may change in any release.
 
 ## Decorators
 
@@ -377,7 +375,7 @@ The mark only informs. ayme still lists and runs the tool like any other: it nev
 
 A tool without the mark carries no annotations at all, so ayme never says a tool is safe.
 
-The build reads `destructive` from source, as it reads `description`, so it must be written as `true` or `false`. `false` is the same as leaving it out. A value from a variable, a spread, options held in a variable, or a computed key the build cannot resolve fails the build; see [Build plugin errors](./build-plugin.md#errors). A subclass inherits the mark with the action. A [Custom Tool](../guides/custom-tools.md#mark-a-destructive-custom-tool) takes the same option.
+The build reads `destructive` from source, as it reads `description`, so it must be written as `true` or `false`. `false` is the same as leaving it out. A value from a variable, a spread, options held in a variable, or a computed key the build cannot resolve fails the build. A subclass inherits the mark with the action. A [Custom Tool](../guides/custom-tools.md#mark-a-destructive-custom-tool) takes the same option.
 
 ## createAyme
 
@@ -623,7 +621,7 @@ ayme.peek(() => ({ id: user.id, name: user.name }), "user"); // not the whole us
 
 ## createPage
 
-`createPage(options?)` builds the browser Page the runtime drives by default. Its options are `testIdAttribute`, `actionTimeout` and `navigationTimeout`. Each one resolves on its own. The value you pass wins. Next come the Playwright settings the [build plugin](build-plugin.md) compiled in, then the built-in default. The built-in defaults are 1 second for `actionTimeout` and 30 seconds for `navigationTimeout`. `createPage()` with no options is the runtime's default Page. `actionTimeout` also bounds element reads such as `boundingBox`, so an action on a locator that matches nothing fails instead of waiting forever. Navigation keeps its own default whatever `actionTimeout` is; pass `navigationTimeout` to change it. Pass a factory as `pageFactory` to own page construction: without the Vite plugin, with a timeout that differs from your build, or wrapped in your own instrumentation.
+`createPage(options?)` builds the browser Page the runtime drives by default. Its options are `testIdAttribute`, `actionTimeout` and `navigationTimeout`. Each one resolves on its own. The value you pass wins, then the built-in default. The built-in defaults are 1 second for `actionTimeout` and 30 seconds for `navigationTimeout`. `createPage()` with no options is the runtime's default Page. `actionTimeout` also bounds element reads such as `boundingBox`, so an action on a locator that matches nothing fails instead of waiting forever. Navigation keeps its own default whatever `actionTimeout` is; pass `navigationTimeout` to change it. Pass a factory as `pageFactory` to own page construction: with a timeout of your own, or wrapped in your own instrumentation.
 
 ```ts
 createAyme({ pageFactory: () => createPage({ actionTimeout: 500 }) });

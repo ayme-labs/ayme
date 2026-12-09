@@ -10,10 +10,10 @@ Install `@ayme-dev/inspector` beside `@ayme-dev/ayme`, which declares it as an o
 npm install -D @ayme-dev/inspector
 ```
 
-Then pass `inspector: true` where ayme starts: `useAyme` or `AymeProvider` in Vue, `AymeProvider` in React, `useAyme` in Svelte, `provideAyme` in Angular, or `createAyme`. Most apps turn it on in development only, with their framework's [development flag](#the-development-flag-per-framework):
+Then pass `inspector: true` to `createAyme`. Most apps turn it on in development only, with their bundler's development flag:
 
 ```ts
-useAyme({ inspector: import.meta.env.DEV });
+createAyme({ inspector: import.meta.env.DEV });
 ```
 
 - The option is off unless set, and there is no production guard: you decide when it is on.
@@ -23,18 +23,6 @@ useAyme({ inspector: import.meta.env.DEV });
 - The Inspector reaches Page Objects constructed before it loaded.
 - It works whether WebMCP publication is on or off.
 - It turns the page's [Peeks](../reference/ayme.md#aymepeek) on. You run them in the Inspector, and your app's code can through `ayme.tools`; ayme gives them to no agent.
-
-### The development flag per framework
-
-| Framework                | Development flag                                            | Setup                                                                                                                                                                |
-| ------------------------ | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Vite: React, Vue, Svelte | `import.meta.env.DEV`                                       | [React](../frameworks/react.md#start-ayme-at-the-root), [Vue](../frameworks/vue.md#start-ayme-at-the-root), [Svelte](../frameworks/svelte.md#start-ayme-at-the-root) |
-| Angular                  | `isDevMode()` from `@angular/core`                          | [Angular](../frameworks/angular.md#start-ayme-in-the-application-config)                                                                                             |
-| SvelteKit                | `dev` from `$app/environment`, or `$app/env` on SvelteKit 3 | [Svelte](../frameworks/svelte.md#start-ayme-at-the-root)                                                                                                             |
-| Next.js                  | `process.env.NODE_ENV === "development"`                    | [React: Server rendering](../frameworks/react.md#server-rendering)                                                                                                   |
-| Nuxt                     | `import.meta.dev`                                           | [Vue: Server rendering](../frameworks/vue.md#server-rendering)                                                                                                       |
-
-With Vite, a development build you serve without a dev server, such as static files, comes from `NODE_ENV=development vite build`. `vite build --mode development` alone still builds with `NODE_ENV=production`, so `import.meta.env.DEV` is `false` and the Inspector stays off.
 
 ## In a window of its own
 
@@ -89,7 +77,7 @@ Then ask the agent to show you the Inspector. It calls `ayme_inspect`, and the A
 To show people what an agent does, pass `inspector: { demo: true }`:
 
 ```ts
-useAyme({ inspector: { demo: true } });
+createAyme({ inspector: { demo: true } });
 ```
 
 It pauses briefly before each action, though not before `scrollIntoViewIfNeeded`, and shows a cue where each click lands. It applies to every call while it is on, whether it comes from the panel, an agent or WebMCP. `inspector: true` turns the Inspector on without it, so calls run at full speed; Runs records them either way.

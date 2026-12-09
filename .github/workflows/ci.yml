@@ -29,9 +29,7 @@ jobs:
     outputs:
       package_checks: ${{ steps.detect.outputs.package_checks }}
       affected: ${{ steps.detect.outputs.affected }}
-      uncached_builds: ${{ steps.detect.outputs.uncached_builds }}
       e2e_suites: ${{ steps.detect.outputs.e2e_suites }}
-      live_goals: ${{ steps.detect.outputs.live_goals }}
       recorder_playwright: ${{ steps.detect.outputs.recorder_playwright }}
       docs_checks: ${{ steps.compatibility.outputs.docs_checks }}
       compatibility_matrix: ${{ steps.compatibility.outputs.matrix }}
@@ -54,18 +52,9 @@ jobs:
             echo "Running all package checks."
             affected=
           fi
-          # The packed-consumer test type-checks the quickstarts' Page Object
-          # Models, which --affected misses since they live outside the package.
-          if [ -n "$affected" ] \
-            && ! git diff --quiet "$TURBO_SCM_BASE...$TURBO_SCM_HEAD" -- 'docs/guide/start/quickstart-*.md'; then
-            echo "A quickstart changed, so running all package checks."
-            affected=
-          fi
           echo "affected=$affected" >> "$GITHUB_OUTPUT"
 
-          # Run live goals when the Vue example or a dependency is affected.
           packages=$(pnpm exec turbo ls $affected --output=json)
-          echo "live_goals=$(jq -r '[.packages.items[].name] | index("@ayme-dev/example-vue") != null' <<< "$packages")" >> "$GITHUB_OUTPUT"
           # Run the recorder on each supported Playwright when it, its browser
           # package, its CLI or its fixture app is affected.
           echo "recorder_playwright=$(jq -r '[.packages.items[].name] | index("@ayme-dev/recorder-fixture") != null' <<< "$packages")" >> "$GITHUB_OUTPUT"
@@ -81,13 +70,6 @@ jobs:
             | {name: (.directory | split("/") | last), package, dir: .directory}]' <<< "$tasks")
           echo "E2E suites: $suites"
           echo "e2e_suites=$suites" >> "$GITHUB_OUTPUT"
-
-          # Builds Turbo does not cache, such as Next's, only run again on the
-          # jobs that need them, so Build leaves them out.
-          uncached=$(jq -r '[.[] | select(.task == "build" and .resolvedTaskDefinition.cache == false)
-            | "--filter=!\(.package)"] | join(" ")' <<< "$tasks")
-          echo "Builds left out of Build: $uncached"
-          echo "uncached_builds=$uncached" >> "$GITHUB_OUTPUT"
       # A lane runs when a change reaches its package: the package itself or
       # anything it depends on. A change to this workflow runs every lane, so
       # an edited lane is tested before it merges.
@@ -95,113 +77,18 @@ jobs:
         id: compatibility
         env:
           LANES: |
-            - name: Vue 3.2 compatibility
-              package: "@ayme-dev/vue"
-              dir: packages/vue
-              version: "3.2.0"
-              pins: vue @vue/server-renderer
-              build: "@ayme-dev/ayme... --filter=@ayme-dev/inspector... --filter=@ayme-dev/webmcp"
-              browser: true
-            - name: Svelte 3.54.0 compatibility
-              package: "@ayme-dev/svelte"
-              dir: packages/svelte
-              version: "3.54.0"
-              pins: svelte
-              build: "@ayme-dev/ayme --filter=@ayme-dev/webmcp"
-              browser: true
-            - name: Svelte 4.2.20 compatibility
-              package: "@ayme-dev/svelte"
-              dir: packages/svelte
-              version: "4.2.20"
-              pins: svelte
-              build: "@ayme-dev/ayme --filter=@ayme-dev/webmcp"
-              browser: true
-            # @angular/animations 19.0.0, which @angular/platform-server loads,
-            # imports @angular/common without declaring it, so it would reach the
-            # workspace's hoisted Angular 22. The extension links it to 19.0.0.
-            - name: Angular 19.0 compatibility
-              package: "@ayme-dev/angular"
-              dir: packages/angular
-              version: "19.0.0"
-              pins: >-
-                @angular/core @angular/common @angular/compiler
-                @angular/platform-browser @angular/platform-server
-                @angular-devkit/schematics @schematics/angular
-              build: "@ayme-dev/angular..."
-              workspace: |
-                packageExtensions:
-                  "@angular/animations@19.0.0":
-                    peerDependencies:
-                      "@angular/common": 19.0.0
-              browser: true
-            # React 18.0.0's own @types/react needs an old @types/scheduler, so
-            # the lane pairs the runtime with the 18.3 type packages.
-            - name: React 18.0.0 compatibility
-              package: "@ayme-dev/react"
-              dir: packages/react
-              version: "18.0.0"
-              pins: react react-dom @types/react@18.3.31 @types/react-dom@18.3.7
-              build: "@ayme-dev/ayme... --filter=@ayme-dev/inspector... --filter=@ayme-dev/webmcp"
-              browser: true
             # The app installs @typescript/typescript6 beside TypeScript 7, as
-            # a consumer does. Pin ayme too because the workspace compiler
-            # resolves both from packages/ayme.
+            # a consumer does, and its Session and its pages' plugin compile
+            # its Page Object Models with it. Pin ayme too because the
+            # workspace compiler resolves both from packages/ayme.
             - name: TypeScript 7 compatibility
-              package: "@ayme-dev/example-react"
-              dir: apps/example-react
+              package: "@ayme-dev/mcp-fixture"
+              dir: apps/mcp-fixture
               version: "7.0.2"
               pins: typescript @typescript/typescript6@^6.0.2
               linked: packages/ayme
-              build: "@ayme-dev/example-react^..."
+              build: "@ayme-dev/mcp-fixture^..."
               compiler: true
-              e2e: true
-            # The Next, Nuxt and SvelteKit minima run the example apps' build,
-            # typecheck and E2E suites, with every framework process on the Node
-            # floor.
-            - name: Next 16.0 compatibility
-              package: "@ayme-dev/example-next"
-              dir: apps/example-next
-              version: "16.0.0"
-              pins: next
-              build: "@ayme-dev/example-next^..."
-              node: "20.19.0"
-              e2e: true
-            - name: Nuxt 4.0.1 compatibility
-              package: "@ayme-dev/example-nuxt"
-              dir: apps/example-nuxt
-              version: "4.0.1"
-              pins: nuxt
-              build: "@ayme-dev/example-nuxt^..."
-              node: "20.19.0"
-              e2e: true
-            # SvelteKit 2.53.0 is the first release that accepts Vite 8 and
-            # vite-plugin-svelte 7, which the example runs on.
-            - name: SvelteKit 2.53.0 compatibility
-              package: "@ayme-dev/example-sveltekit"
-              dir: apps/example-sveltekit
-              version: "2.53.0"
-              pins: "@sveltejs/kit"
-              build: "@ayme-dev/example-sveltekit^..."
-              node: "20.19.0"
-              e2e: true
-            # The Angular example uses APIs and an angular.json setting from
-            # Angular 21 and @angular/build 21.1.5, so its floor is above the
-            # package's. @ayme-dev/angular resolves Angular from its own
-            # devDependencies, so `linked` pins them too, or the app would load
-            # two Angular cores.
-            - name: Angular 21.0 example compatibility
-              package: "@ayme-dev/example-angular"
-              dir: apps/example-angular
-              version: "21.0.0"
-              pins: >-
-                @angular/common @angular/compiler @angular/core
-                @angular/platform-browser @angular/platform-server
-                @angular/router @angular/ssr @angular/cli @angular/compiler-cli
-                @angular/build@21.1.5 @angular-builders/custom-esbuild@21.1.0
-                typescript@5.9.3
-              linked: packages/angular
-              build: "@ayme-dev/example-angular^..."
-              node: "20.19.0"
               e2e: true
         shell: bash
         run: |
@@ -251,7 +138,7 @@ jobs:
         with:
           fetch-depth: 0
       - uses: ./.github/actions/setup
-      - run: pnpm exec turbo run build ${{ needs.changes.outputs.affected }} ${{ needs.changes.outputs.uncached_builds }}
+      - run: pnpm exec turbo run build ${{ needs.changes.outputs.affected }}
 
   # Reads every tracked file, so no change is outside it.
   name:
@@ -290,7 +177,7 @@ jobs:
       # Docs and workflows state the supported Playwright range outside any
       # package, so --affected and Turbo's cache would miss a change to them.
       - name: Check the supported Playwright range
-        run: pnpm --filter @ayme-dev/unplugin-ayme exec vitest run src/playwrightRange.test.ts
+        run: pnpm --filter @ayme-dev/browser exec vitest run src/playwrightRange.test.ts
       - run: pnpm exec turbo run lint typecheck ${{ needs.changes.outputs.affected }} --continue=dependencies-successful
       - run: pnpm run format:check
 
@@ -447,29 +334,6 @@ jobs:
           FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
         run: test "$FAILED" = false
 
-  live-goals:
-    name: Live goals
-    needs: changes
-    if: needs.changes.outputs.live_goals == 'true'
-    runs-on: ubuntu-latest
-    container:
-      image: mcr.microsoft.com/playwright:v1.65.0-noble
-    env:
-      PLAYWRIGHT_BROWSERS_PATH: /ms-playwright
-      TURBO_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-      TURBO_TEAM: ${{ vars.TURBO_TEAM }}
-    steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/setup
-      # The lane skips itself with a visible message when no secret is set,
-      # as for a pull request from a fork, and uses the TypeSafe key when both
-      # are. Keys are only ever passed through the environment, never echoed.
-      - name: Run the live goal lane
-        env:
-          AYME_TYPESAFE_API_KEY: ${{ secrets.AYME_TYPESAFE_API_KEY }}
-          AYME_OPENROUTER_API_KEY: ${{ secrets.AYME_OPENROUTER_API_KEY }}
-        run: pnpm exec turbo run test:goals --filter=@ayme-dev/example-vue
-
   compatibility:
     name: ${{ matrix.name }}
     needs: changes
@@ -502,7 +366,6 @@ jobs:
           LINKED: ${{ matrix.linked }}
           PINS: ${{ matrix.pins }}
           VERSION: ${{ matrix.version }}
-          WORKSPACE: ${{ matrix.workspace }}
         run: |
           # A pin is a package name, set to the lane's version, or name@version.
           for pin in $PINS; do
@@ -522,9 +385,6 @@ jobs:
               fi
             done
           done
-          if [ -n "$WORKSPACE" ]; then
-            printf '%s' "$WORKSPACE" >> pnpm-workspace.yaml
-          fi
           pnpm install --no-frozen-lockfile
       - name: Build ${{ matrix.build }}
         run: pnpm exec turbo run build --filter=${{ matrix.build }}
@@ -536,31 +396,8 @@ jobs:
           test "$(pnpm -C packages/ayme exec node -p 'require("typescript").version')" = "$VERSION"
           pnpm -C packages/ayme exec vitest run src/compiler --no-file-parallelism
       - name: Install Chromium
-        if: (matrix.e2e || matrix.browser)
-        run: pnpm --filter ${{ matrix.package }} exec playwright install --with-deps chromium
-      # pnpm 11 needs Node 22.13, so pnpm stays on this Node 24 while the
-      # scripts it starts resolve `node` from PATH, which becomes the floor.
-      - name: Keep pnpm on Node 24
-        if: matrix.node
-        run: |
-          shim="$RUNNER_TEMP/pnpm-node24"
-          mkdir -p "$shim"
-          printf '#!/bin/sh\nexec "%s" "%s" "$@"\n' "$(command -v node)" "$(readlink -f "$(command -v pnpm)")" > "$shim/pnpm"
-          chmod +x "$shim/pnpm"
-      - uses: actions/setup-node@v7
-        if: matrix.node
-        with:
-          node-version: ${{ matrix.node }}
-      - name: Run the framework on Node ${{ matrix.node }}
-        if: matrix.node
-        env:
-          NODE_FLOOR: ${{ matrix.node }}
-        run: |
-          echo "$RUNNER_TEMP/pnpm-node24" >> "$GITHUB_PATH"
-          test "$(node --version)" = "v$NODE_FLOOR"
-      - name: Build ${{ matrix.package }}
         if: matrix.e2e
-        run: pnpm --filter ${{ matrix.package }} build
+        run: pnpm --filter ${{ matrix.package }} exec playwright install --with-deps chromium
       - name: Typecheck ${{ matrix.package }}
         run: pnpm --filter ${{ matrix.package }} typecheck
       - name: Test ${{ matrix.package }}

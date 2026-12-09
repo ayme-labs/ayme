@@ -23,10 +23,6 @@ export const GLOBAL_FILES = new Set([
   "pnpm-workspace.yaml",
 ]);
 
-/** Their typecheck needs an uncached production build. */
-const HEAVY_APPS = ["@ayme-dev/example-next", "@ayme-dev/example-nuxt"];
-
-const QUICKSTART = /^docs\/guide\/start\/quickstart-[^/]*\.md$/;
 const WORKSPACE_DIR = /^(?:packages|apps)\/[^/]+(?=\/.)/;
 const POLICY = "docs/testing.md#local-runs-and-ci";
 
@@ -42,10 +38,8 @@ export function planSelection(staged, workspaces) {
   const selected = new Set();
   const removed = new Set();
   let all = false;
-  let quickstart = false;
   for (const file of staged) {
     if (GLOBAL_FILES.has(file)) all = true;
-    if (QUICKSTART.test(file)) quickstart = true;
     const dir = WORKSPACE_DIR.exec(file)?.[0];
     if (dir === undefined) continue;
     if (current.has(dir)) selected.add(dir);
@@ -55,18 +49,13 @@ export function planSelection(staged, workspaces) {
     all,
     workspaces: all ? [] : [...selected].sort(),
     removed: [...removed].sort(),
-    quickstart,
   };
 }
 
 /** Turbo filters for a plan, or undefined when it selects nothing. */
 export function filtersFor(plan) {
   if (!plan.all && plan.workspaces.length === 0) return undefined;
-  const selection = plan.workspaces.map((dir) => `--filter=...{./${dir}}`);
-  return {
-    selection,
-    run: [...selection, ...HEAVY_APPS.map((name) => `--filter=!${name}`)],
-  };
+  return plan.workspaces.map((dir) => `--filter=...{./${dir}}`);
 }
 
 /** The test tasks Turbo would run, from `turbo run test --dry=json`. */
@@ -128,14 +117,6 @@ export function indexedWorkspaces(staged, cwd = ROOT) {
   return dirs.filter((dir) => indexed.has(`${dir}/package.json`));
 }
 
-function packageNames(lsJson) {
-  const { packages } = JSON.parse(lsJson);
-  if (!Array.isArray(packages?.items)) {
-    throw new Error("turbo ls --output=json printed no packages");
-  }
-  return packages.items;
-}
-
 /** Whether HEAD has `dir` as a workspace, that is, the change deletes it. */
 function wasWorkspace(dir) {
   const result = spawnSync(
@@ -168,37 +149,18 @@ function main() {
   for (const dir of plan.removed.filter(wasWorkspace)) {
     console.log(`${dir} is deleted; CI checks it.`);
   }
-  if (plan.quickstart) {
-    console.log(
-      `A quickstart changed. Its check, the packed-consumer test in packages/ayme, is heavy and left to CI. See ${POLICY}.`
-    );
-  }
 
   const filters = filtersFor(plan);
   if (filters === undefined) return;
 
-  const selected = new Set(
-    packageNames(turbo("ls", ...filters.selection, "--output=json")).map(
-      (workspace) => workspace.name
-    )
-  );
-  const heavy = HEAVY_APPS.filter((name) => selected.has(name));
-  if (heavy.length > 0) {
-    console.log(
-      `Left to CI, since their typecheck needs a production build: ${heavy.join(", ")}.`
-    );
-  }
-
-  const count = countTestTasks(
-    turbo("run", "test", ...filters.run, "--dry=json")
-  );
+  const count = countTestTasks(turbo("run", "test", ...filters, "--dry=json"));
   if (count > TEST_TASK_CAP) {
     console.log(skipMessage(count));
     return;
   }
 
   for (const task of ["typecheck", "test"]) {
-    const args = ["run", task, ...filters.run, "--concurrency=50%"];
+    const args = ["run", task, ...filters, "--concurrency=50%"];
     if (dry) {
       console.log(`turbo ${args.join(" ")}`);
       continue;

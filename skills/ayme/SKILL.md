@@ -52,5 +52,5 @@ Follow the project's existing Page Object Model (POM) conventions.
 
 The
 [ayme documentation](https://github.com/ayme-labs/ayme/blob/main/docs/guide/README.md)
-owns the APIs and the framework wiring. Read the page for the project's
-framework before you edit that integration.
+owns the APIs and the setup. Read the page for what you change before you
+edit it.

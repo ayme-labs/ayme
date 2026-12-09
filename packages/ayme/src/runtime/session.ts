@@ -247,8 +247,6 @@ type Registration = {
   active?: { dispose(): void };
 };
 
-export { sameRuntimeOptions, snapshotRuntimeOptions } from "./runtimeOptions";
-
 /** The names of the registered tools, available or not; none while they clash. */
 function registeredToolNames(sources: ToolSources): Set<string> {
   try {

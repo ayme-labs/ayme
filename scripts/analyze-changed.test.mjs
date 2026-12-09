@@ -38,12 +38,12 @@ diff --git a/packages/core/src/a.test.ts b/packages/core/src/a.test.ts
 `;
 
 test("changedLines keeps added lines of production source only", () => {
-  const changes = changedLines(DIFF, [["packages/vue/src/new.ts", 3]]);
+  const changes = changedLines(DIFF, [["packages/session/src/new.ts", 3]]);
   assert.deepEqual(
     [...changes].map(([file, lines]) => [file, [...lines]]),
     [
       ["packages/core/src/a.ts", [4, 5, 12]],
-      ["packages/vue/src/new.ts", [1, 2, 3]],
+      ["packages/session/src/new.ts", [1, 2, 3]],
     ]
   );
 });
@@ -114,7 +114,7 @@ test("changedLines drops every kind of non-production source", () => {
     "packages/core/src/fixtures/a.ts",
     "packages/core/src/__tests__/a.ts",
     "packages/core/testing/a.ts",
-    "apps/example-vue/src/a.ts",
+    "apps/mcp-fixture/src/a.ts",
   ]
     .map((file) => `+++ b/${file}\n@@ -0,0 +1 @@\n+x\n`)
     .join("");
