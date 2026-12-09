@@ -104,6 +104,42 @@ for (const [name, edits, reason] of [
     /reads agent\.extract, an agentic check/,
   ],
   [
+    "assert by a computed name",
+    [
+      before(
+        '  const method = "assert";\n  await agent[method]("one item shows");'
+      ),
+    ],
+    /reads agent\.assert, an agentic check/,
+  ],
+  [
+    "assert destructured under a string name",
+    [
+      before(
+        '  const { "assert": checkIt } = agent;\n  await checkIt("one item shows");'
+      ),
+    ],
+    /reads agent\.assert, an agentic check/,
+  ],
+  [
+    "a test with an expression body that holds a goal",
+    [
+      [
+        'test("reads", async ({ page }) => {\n  expect(page).toBeTruthy();\n});',
+        'test("acts", async ({ agent }) => void (await agent.act("run it")));',
+      ],
+    ],
+    /lint-case\.goal\.ts:\d+: its goals need a block body whose last statement is await confirmGoalRecordings/,
+  ],
+  [
+    "a test with a title the lint cannot read, and no confirmation",
+    [
+      ['test("adds an item",', 'const title = "adds an item";\ntest(title,'],
+      ["  await confirmGoalRecordings(browser);\n", ""],
+    ],
+    /its last statement must be await confirmGoalRecordings/,
+  ],
+  [
     "a test with a goal that does not end with confirmGoalRecordings",
     [["  await confirmGoalRecordings(browser);\n", ""]],
     /lint-case\.goal\.ts:8: its last statement must be await confirmGoalRecordings\(browser\);/,

@@ -70,8 +70,8 @@ test("a non-POM target keeps its accessible name after clicking removes it and a
   await expect
     .poll(async () => (await panelTexts(page, toggle))[0])
     .toContain('button "Dismiss notice"');
-  // Its card shows no arguments and no Interactions, read at once.
-  const [shown] = await panelFields(page, card, {
+  // Its one card shows no arguments and no Interactions, read at once.
+  const shown = await panelFields(page, card, {
     arguments: { selector: 'figure[aria-label="Arguments"]', read: "text" },
     interactions: {
       selector: 'ol[aria-label="Interactions"] > li',
@@ -79,8 +79,9 @@ test("a non-POM target keeps its accessible name after clicking removes it and a
       all: true,
     },
   });
-  expect(shown?.arguments).toBeNull();
-  expect(shown?.interactions).toEqual([]);
+  expect(shown).toHaveLength(1);
+  expect(shown[0]!.arguments).toBeNull();
+  expect(shown[0]!.interactions).toEqual([]);
   // The toggle marks its target gone from the page.
   await expect
     .poll(
