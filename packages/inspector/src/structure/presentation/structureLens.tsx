@@ -437,7 +437,7 @@ function NodeDetail({
       {members.length ? (
         <div
           role="group"
-          aria-label="Page object members"
+          aria-label="Page object children"
           className="flex flex-wrap gap-1.5"
         >
           {members.map(({ member, owner }) => {
@@ -462,7 +462,7 @@ function NodeDetail({
         </div>
       ) : (
         <p className="text-xs text-muted-foreground">
-          No page object member maps to this node. Agents can still act on it by
+          No page object child maps to this node. Agents can still act on it by
           ref.
         </p>
       )}

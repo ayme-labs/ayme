@@ -5,12 +5,7 @@
 // branch holds the goal suite alone (study/v4/README.md on study/v4/baseline).
 import { spawnSync } from "node:child_process";
 import console from "node:console";
-import {
-  appendFileSync,
-  existsSync,
-  mkdirSync,
-  readFileSync,
-} from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { performance } from "node:perf_hooks";
 import process from "node:process";
@@ -38,13 +33,7 @@ const reportPath = join(here, output, "report.json");
 const started = performance.now();
 const { status } = spawnSync(
   "pnpm",
-  [
-    "run",
-    SCRIPTS[arm],
-    "--output",
-    output,
-    ...args,
-  ],
+  ["run", SCRIPTS[arm], "--output", output, ...args],
   { cwd: here, stdio: "inherit" }
 );
 const wallMs = Math.round(performance.now() - started);

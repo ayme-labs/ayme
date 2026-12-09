@@ -5,6 +5,8 @@ import type {
   ToolParameter,
 } from "@ayme-dev/ayme/inspector";
 
+import type { CollectionItem } from "../../runs/domain";
+
 /** A tool as the run card runs it. */
 export type RunnableTool = {
   name: string;
@@ -181,5 +183,24 @@ function schemaOf(parameters: RegisteredPomTool["parameters"]): JsonSchema {
     required: parameters
       .filter((parameter) => !parameter.optional)
       .map((parameter) => parameter.name),
+  };
+}
+
+/**
+ * A rooted tool as it stands on the item a card runs on: that item's own
+ * availability and reason, once the registry has observed it, in place of
+ * the tool's, which speaks for every item and gives the first one's reason.
+ */
+export function onItem(
+  tool: RunnableTool,
+  item: Pick<CollectionItem, "available" | "reason"> | undefined
+): RunnableTool {
+  if (!tool.rooted || item?.available === undefined) return tool;
+  const rest = { ...tool };
+  delete rest.reason;
+  return {
+    ...rest,
+    available: item.available,
+    ...(item.reason === undefined ? {} : { reason: item.reason }),
   };
 }
