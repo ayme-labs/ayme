@@ -59,8 +59,9 @@ that driver.
 `e2e.goals.config.ts`), e2e's telemetry off: each action on the panel a goal that Claude Code carries out on this
 machine's own login, and each check a locator with `expect` in the test, as
 `study/v4/README.md` on `study/v4/baseline` says. Its fixtures, `tests/e2e/fixtures.ts`,
-`tests/e2e/tab.ts` and `tests/e2e/panel.ts`, start the app and reach into
-the panel, and know nothing in it. Why moving the pointer is no goal is
+`tests/e2e/tab.ts` and `tests/e2e/panel.ts`, start the app and reach into the panel, and know nothing in it but what
+[`settledStart`](tests/e2e/fixtures.ts) waits for: setup, the same for both
+suites at each stage of the study. Why moving the pointer is no goal is
 [`movePointerTo`](tests/e2e/fixtures.ts)'s. They never run in CI, for the
 reason beside the `CI` guard in `e2e.goals.config.ts`. Every test starts
 after what the panel shows on its own once the page opens, as
@@ -76,9 +77,16 @@ goal. `pnpm lint` also runs
 the goal suite off the Page Objects and agentic checks; `pnpm test` runs its
 own tests.
 
-The study's baselines, each arm's numbers before the Inspector's redesign,
-and the one command per arm that measures them are in
-[`study/baseline/`](study/baseline/README.md).
+Study v4 runs this branch's suite through `pnpm study:run`, which logs
+every run to this branch's `study/v4/` log; its starting point was checked
+with ([`study/v4/README.md`](study/v4/README.md)):
+
+```sh
+pnpm study:run arm1 --strict-cache --workers 1 --retries 0
+```
+
+The older study commands (`pnpm study:baseline`, `study/baseline/`) expect
+suites this branch no longer holds.
 
 Known costs of keeping the goal files to the e2e suite's tests:
 

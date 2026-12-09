@@ -45,7 +45,7 @@ test("a structure node's Browser tool runs on that node, and Runs shows the run 
         (
           await panelAttributes(
             page,
-            `${run} [role="img"]:is([aria-label="Running"], [aria-label="Succeeded"], [aria-label="Failed"])`,
+            `${run}:has(> * > [data-run-card]) [role="img"]:is([aria-label="Running"], [aria-label="Succeeded"], [aria-label="Failed"])`,
             ["aria-label"]
           )
         )[0]?.["aria-label"]
