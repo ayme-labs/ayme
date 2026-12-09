@@ -1,15 +1,15 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T19:54:29.212Z",
+  "createdAt": "2026-12-09T20:17:53.478Z",
   "payload": {
     "actions": [
       {
         "name": "tap",
-        "summary": "tap button \"Tools\" in \"Model\"",
+        "summary": "tap button \"Tools\" in \"Page\"",
         "target": {
           "role": "button",
           "name": "Tools",
-          "within": "Model"
+          "within": "Page"
         }
       },
       {
@@ -34,13 +34,13 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "The Tools lens is active and the ListPage.addItem tool is open in the Selected panel, showing its \"text\" argument field, a Run button and \"Runs · 0\".",
+    "summary": "Selected the Tools lens and opened ListPage.addItem. The panel now shows its Page Object Tool detail with an addItem form, a \"text\" argument field and a Run button. I did not run the tool.",
     "startPath": "/unpublished.html",
     "endPath": "/unpublished.html",
     "endAnchors": [
       {
         "role": "button",
-        "name": "Model"
+        "name": "Page"
       },
       {
         "role": "button",
@@ -66,14 +66,13 @@
         "text": ".clear"
       },
       {
-        "role": "heading",
-        "name": "Custom Tools · 1"
+        "text": "Page Object Tool"
       }
     ],
     "goneAnchors": [
       {
         "role": "button",
-        "name": "Model",
+        "name": "Page",
         "states": [
           "pressed"
         ]
@@ -83,17 +82,10 @@
         "name": "Tools"
       },
       {
-        "role": "button",
-        "name": "On this page · 1",
-        "states": [
-          "expanded"
-        ]
-      },
-      {
         "name": "/"
       },
       {
-        "text": "127.0.0.1:54455"
+        "text": "127.0.0.1:56140"
       },
       {
         "text": "page"
@@ -103,9 +95,13 @@
       },
       {
         "text": "ListItem[0]"
+      },
+      {
+        "role": "heading",
+        "name": "Page /"
       }
     ],
-    "endWaitMs": 10110,
+    "endWaitMs": 12726,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

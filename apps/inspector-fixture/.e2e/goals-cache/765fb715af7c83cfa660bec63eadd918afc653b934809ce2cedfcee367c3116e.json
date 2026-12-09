@@ -1,15 +1,15 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T19:58:50.222Z",
+  "createdAt": "2026-12-09T20:19:34.898Z",
   "payload": {
     "actions": [
       {
         "name": "tap",
-        "summary": "tap button \"Tools\" in \"Model\"",
+        "summary": "tap button \"Tools\" in \"Page\"",
         "target": {
           "role": "button",
           "name": "Tools",
-          "within": "Model"
+          "within": "Page"
         }
       },
       {
@@ -34,13 +34,13 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "The Tools lens is pressed and ListPage.addItem is open in the Selected region, showing its \"addItem\" form with a \"text\" string field and a Run button. Runs shows 0.",
+    "summary": "Opened the Tools lens and selected ListPage.addItem. The panel now shows the \"ListPage.addItem\" Page Object Tool detail with its text argument form and a Run button.",
     "startPath": "/",
     "endPath": "/",
     "endAnchors": [
       {
         "role": "button",
-        "name": "Model"
+        "name": "Page"
       },
       {
         "role": "button",
@@ -48,9 +48,6 @@
         "states": [
           "pressed"
         ]
-      },
-      {
-        "text": "11 refs"
       },
       {
         "role": "heading",
@@ -67,12 +64,20 @@
       },
       {
         "text": ".clear"
+      },
+      {
+        "role": "heading",
+        "name": "Custom Tools · 1"
       }
     ],
     "goneAnchors": [
       {
         "role": "button",
-        "name": "Model",
+        "name": "View: Page Objects. Switch to Page Structure."
+      },
+      {
+        "role": "button",
+        "name": "Page",
         "states": [
           "pressed"
         ]
@@ -82,29 +87,22 @@
         "name": "Tools"
       },
       {
-        "text": "9 refs"
-      },
-      {
-        "role": "button",
-        "name": "On this page · 1",
-        "states": [
-          "expanded"
-        ]
-      },
-      {
         "name": "/"
       },
       {
-        "text": "127.0.0.1:54455"
+        "text": "127.0.0.1:56140"
       },
       {
         "text": "page"
       },
       {
         "name": "entries"
+      },
+      {
+        "text": "ListItem[0]"
       }
     ],
-    "endWaitMs": 10111,
+    "endWaitMs": 12294,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

@@ -1,15 +1,15 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T20:00:31.015Z",
+  "createdAt": "2026-12-09T20:20:47.266Z",
   "payload": {
     "actions": [
       {
         "name": "tap",
-        "summary": "tap button \"Tools\" in \"Model\"",
+        "summary": "tap button \"Tools\" in \"Page\"",
         "target": {
           "role": "button",
           "name": "Tools",
-          "within": "Model"
+          "within": "Page"
         }
       }
     ],
@@ -25,13 +25,13 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "The Tools lens is showing: the \"Tools\" button in the Lens group is pressed, and the navigator lists Page Object Tools (5), Peek Tools (1), Custom Tools (1) and Browser Tools (16).",
+    "summary": "Tapped the Tools lens button in the Inspector. It is now pressed, and the navigator lists Page Object, Peek, Custom and Browser tool groups.",
     "startPath": "/session.html",
     "endPath": "/session.html",
     "endAnchors": [
       {
         "role": "button",
-        "name": "Model"
+        "name": "Page"
       },
       {
         "role": "button",
@@ -39,9 +39,6 @@
         "states": [
           "pressed"
         ]
-      },
-      {
-        "text": "10 refs"
       },
       {
         "role": "heading",
@@ -58,12 +55,19 @@
       },
       {
         "text": ".clear"
+      },
+      {
+        "text": ".mark"
       }
     ],
     "goneAnchors": [
       {
         "role": "button",
-        "name": "Model",
+        "name": "View: Page Objects. Switch to Page Structure."
+      },
+      {
+        "role": "button",
+        "name": "Page",
         "states": [
           "pressed"
         ]
@@ -73,29 +77,22 @@
         "name": "Tools"
       },
       {
-        "text": "9 refs"
-      },
-      {
-        "role": "button",
-        "name": "On this page · 2",
-        "states": [
-          "expanded"
-        ]
-      },
-      {
         "name": "/"
       },
       {
-        "text": "127.0.0.1:54455"
+        "text": "127.0.0.1:56140"
       },
       {
         "text": "page"
       },
       {
         "name": "entries"
+      },
+      {
+        "text": "ListItem[1]"
       }
     ],
-    "endWaitMs": 10122,
+    "endWaitMs": 12946,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",
