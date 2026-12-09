@@ -213,7 +213,7 @@ describe("with the inspector option on", () => {
       await inspector.navigator.showLens("Tools");
       await expect
         .poll(
-          async () => (await inspector.navigator.tools.listed())["Peek tools"]
+          async () => (await inspector.navigator.tools.listed())["Peek Tools"]
         )
         .toEqual(peeks);
       await inspector.tool("peek.list");
