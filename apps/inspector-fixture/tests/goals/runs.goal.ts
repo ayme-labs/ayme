@@ -7,7 +7,7 @@ import {
   testIn,
   confirmGoalRecordings,
 } from "../e2e/fixtures";
-import { panelAttributes, panelTexts } from "../e2e/panel";
+import { panelAttributes, panelFields, panelTexts } from "../e2e/panel";
 import type { Tab } from "../e2e/tab";
 
 // The goal suite's tests of running tools: each action on the panel is an
@@ -28,9 +28,12 @@ const latestRun = (tool: string) =>
   `[aria-label="Runs timeline"] > li:nth-child(1 of [aria-label=${JSON.stringify(tool)}])`;
 /** A run's own card, under the CSS of its run: a child run's card sits deeper, in the Child runs list. */
 const cardOf = (run: string) => `${run} > * > [data-run-card]`;
-/** A run's status mark, under the CSS of its run. */
-const status =
-  '[role="img"]:is([aria-label="Running"], [aria-label="Succeeded"], [aria-label="Failed"])';
+/**
+ * A run's status mark, under the CSS of its run, on a run that shows its own
+ * card: the Page Object read no run without one.
+ */
+const statusOf = (run: string) =>
+  `${run}:has(> * > [data-run-card]) [role="img"]:is([aria-label="Running"], [aria-label="Succeeded"], [aria-label="Failed"])`;
 /** The runs Runs shows, newest first. */
 const timeline = (page: Tab) => page.css('[aria-label="Runs timeline"] > li');
 /** The fixture page's list items. */
@@ -67,15 +70,17 @@ test("a non-POM target keeps its accessible name after clicking removes it and a
   await expect
     .poll(async () => (await panelTexts(page, toggle))[0])
     .toContain('button "Dismiss notice"');
-  // Its card shows no arguments and no Interactions.
-  expect(await panelTexts(page, card)).toHaveLength(1);
-  expect(
-    (await panelTexts(page, `${card} figure[aria-label="Arguments"]`))[0] ??
-      null
-  ).toBeNull();
-  expect(
-    await panelTexts(page, `${card} ol[aria-label="Interactions"] > li`)
-  ).toEqual([]);
+  // Its card shows no arguments and no Interactions, read at once.
+  const [shown] = await panelFields(page, card, {
+    arguments: { selector: 'figure[aria-label="Arguments"]', read: "text" },
+    interactions: {
+      selector: 'ol[aria-label="Interactions"] > li',
+      read: "text",
+      all: true,
+    },
+  });
+  expect(shown?.arguments).toBeNull();
+  expect(shown?.interactions).toEqual([]);
   // The toggle marks its target gone from the page.
   await expect
     .poll(
@@ -113,7 +118,7 @@ test("a Page Object Tool run from the panel shows in Runs as the Inspector's, wi
   await expect
     .poll(
       async () =>
-        (await panelAttributes(page, `${run} ${status}`, ["aria-label"]))[0]?.[
+        (await panelAttributes(page, statusOf(run), ["aria-label"]))[0]?.[
           "aria-label"
         ]
     )
@@ -129,28 +134,23 @@ test("a Page Object Tool run from the panel shows in Runs as the Inspector's, wi
   // ListPage.addItem fills the new item's text, then presses Add item.
   // Its own Interactions, each its operation, its target and its value, if
   // any.
-  const interaction = `${cardOf(run)} ol[aria-label="Interactions"] > li`;
+  const interactions = `${cardOf(run)} ol[aria-label="Interactions"] > li`;
   await expect
-    .poll(async () => {
-      const interactions = [];
-      const count = (await panelTexts(page, interaction)).length;
-      for (let nth = 1; nth <= count; nth += 1) {
-        const [operation = "", value] = await panelTexts(
-          page,
-          `${interaction}:nth-child(${nth}) > span`
-        );
-        const [target = ""] = await panelTexts(
-          page,
-          `${interaction}:nth-child(${nth}) button`
-        );
-        interactions.push({
+    .poll(async () =>
+      (
+        await panelFields(page, interactions, {
+          spans: { selector: ":scope > span", read: "text", all: true },
+          target: { selector: "button", read: "text" },
+        })
+      ).map(({ spans, target }) => {
+        const [operation = "", value] = spans as string[];
+        return {
           operation,
-          target,
+          target: target ?? "",
           ...(value === undefined ? {} : { value }),
-        });
-      }
-      return interactions;
-    })
+        };
+      })
+    )
     .toEqual([
       {
         operation: "fill",
@@ -192,7 +192,7 @@ test("a Custom Tool runs from the panel and shows in Runs", async ({
   await expect
     .poll(
       async () =>
-        (await panelAttributes(page, `${run} ${status}`, ["aria-label"]))[0]?.[
+        (await panelAttributes(page, statusOf(run), ["aria-label"]))[0]?.[
           "aria-label"
         ]
     )
@@ -267,7 +267,7 @@ test("goal runs from the panel and shows in Runs with the Runs its steps execute
   await expect
     .poll(
       async () =>
-        (await panelAttributes(page, `${run} ${status}`, ["aria-label"]))[0]?.[
+        (await panelAttributes(page, statusOf(run), ["aria-label"]))[0]?.[
           "aria-label"
         ]
     )
@@ -286,7 +286,7 @@ test("goal runs from the panel and shows in Runs with the Runs its steps execute
     (
       await panelAttributes(
         page,
-        `${run} > * > ol[aria-label="Child runs"] > li`,
+        `${run}:has(> * > [data-run-card]) > * > ol[aria-label="Child runs"] > li`,
         ["aria-label"]
       )
     ).map((child) => child["aria-label"])
@@ -295,28 +295,23 @@ test("goal runs from the panel and shows in Runs with the Runs its steps execute
   const child = `${run} > * > ol[aria-label="Child runs"] > li:nth-last-child(1 of [aria-label="ListPage.clear"])`;
   // Its own Interactions, each its operation, its target and its value, if
   // any.
-  const interaction = `${cardOf(child)} ol[aria-label="Interactions"] > li`;
+  const interactions = `${cardOf(child)} ol[aria-label="Interactions"] > li`;
   await expect
-    .poll(async () => {
-      const interactions = [];
-      const count = (await panelTexts(page, interaction)).length;
-      for (let nth = 1; nth <= count; nth += 1) {
-        const [operation = "", value] = await panelTexts(
-          page,
-          `${interaction}:nth-child(${nth}) > span`
-        );
-        const [target = ""] = await panelTexts(
-          page,
-          `${interaction}:nth-child(${nth}) button`
-        );
-        interactions.push({
+    .poll(async () =>
+      (
+        await panelFields(page, interactions, {
+          spans: { selector: ":scope > span", read: "text", all: true },
+          target: { selector: "button", read: "text" },
+        })
+      ).map(({ spans, target }) => {
+        const [operation = "", value] = spans as string[];
+        return {
           operation,
-          target,
+          target: target ?? "",
           ...(value === undefined ? {} : { value }),
-        });
-      }
-      return interactions;
-    })
+        };
+      })
+    )
     .toEqual([{ operation: "click", target: "ListPage.clearButton" }]);
   await expect(await items(page).front()).toHaveCount(0);
   await agent.act("open the Result of the latest {tool} run in Runs", {
@@ -366,7 +361,7 @@ test("Clear empties Runs, and the run after it is the only one shown", async ({
     .poll(
       async () =>
         (
-          await panelAttributes(page, `${latestRun(newest.tool)} ${status}`, [
+          await panelAttributes(page, statusOf(latestRun(newest.tool)), [
             "aria-label",
           ])
         )[0]?.["aria-label"]
@@ -421,7 +416,7 @@ test("the fill_form editor fills only the fields still changed after an undo", a
   await expect
     .poll(
       async () =>
-        (await panelAttributes(page, `${run} ${status}`, ["aria-label"]))[0]?.[
+        (await panelAttributes(page, statusOf(run), ["aria-label"]))[0]?.[
           "aria-label"
         ]
     )
@@ -482,11 +477,9 @@ test("generate_locator offers the locator of each target in each group", async (
     .poll(
       async () =>
         (
-          await panelAttributes(
-            page,
-            `${latestRun("generate_locator")} ${status}`,
-            ["aria-label"]
-          )
+          await panelAttributes(page, statusOf(latestRun("generate_locator")), [
+            "aria-label",
+          ])
         )[0]?.["aria-label"]
     )
     .toBe("Succeeded");
@@ -520,9 +513,9 @@ describe("connected to an agent", () => {
       await expect
         .poll(
           async () =>
-            (
-              await panelAttributes(page, `${run} ${status}`, ["aria-label"])
-            )[0]?.["aria-label"]
+            (await panelAttributes(page, statusOf(run), ["aria-label"]))[0]?.[
+              "aria-label"
+            ]
         )
         .toBe("Succeeded");
       expect(
@@ -546,28 +539,23 @@ describe("connected to an agent", () => {
       ).toBe('{"text":"Milk"}');
       // Its own Interactions, each its operation, its target and its value, if
       // any.
-      const interaction = `${cardOf(run)} ol[aria-label="Interactions"] > li`;
+      const interactions = `${cardOf(run)} ol[aria-label="Interactions"] > li`;
       await expect
-        .poll(async () => {
-          const interactions = [];
-          const count = (await panelTexts(page, interaction)).length;
-          for (let nth = 1; nth <= count; nth += 1) {
-            const [operation = "", value] = await panelTexts(
-              page,
-              `${interaction}:nth-child(${nth}) > span`
-            );
-            const [target = ""] = await panelTexts(
-              page,
-              `${interaction}:nth-child(${nth}) button`
-            );
-            interactions.push({
+        .poll(async () =>
+          (
+            await panelFields(page, interactions, {
+              spans: { selector: ":scope > span", read: "text", all: true },
+              target: { selector: "button", read: "text" },
+            })
+          ).map(({ spans, target }) => {
+            const [operation = "", value] = spans as string[];
+            return {
               operation,
-              target,
+              target: target ?? "",
               ...(value === undefined ? {} : { value }),
-            });
-          }
-          return interactions;
-        })
+            };
+          })
+        )
         .toEqual([
           {
             operation: "fill",
@@ -633,9 +621,9 @@ describe("connected to an agent", () => {
       await expect
         .poll(
           async () =>
-            (
-              await panelAttributes(page, `${run} ${status}`, ["aria-label"])
-            )[0]?.["aria-label"]
+            (await panelAttributes(page, statusOf(run), ["aria-label"]))[0]?.[
+              "aria-label"
+            ]
         )
         .toBe("Failed");
       // The panel shows the error an agent gets for the same call. Its call
@@ -682,9 +670,9 @@ describe("with WebMCP publication off", () => {
       await expect
         .poll(
           async () =>
-            (
-              await panelAttributes(page, `${run} ${status}`, ["aria-label"])
-            )[0]?.["aria-label"]
+            (await panelAttributes(page, statusOf(run), ["aria-label"]))[0]?.[
+              "aria-label"
+            ]
         )
         .toBe("Succeeded");
 
@@ -707,7 +695,7 @@ test("snapshot runs from the panel and shows its result", async ({
   await expect
     .poll(
       async () =>
-        (await panelAttributes(page, `${run} ${status}`, ["aria-label"]))[0]?.[
+        (await panelAttributes(page, statusOf(run), ["aria-label"]))[0]?.[
           "aria-label"
         ]
     )

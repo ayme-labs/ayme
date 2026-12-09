@@ -2,7 +2,7 @@ import { describe } from "@e2e-dev/web";
 import { expect } from "e2e";
 
 import { testIn, confirmGoalRecordings } from "../e2e/fixtures";
-import { panelAttributes, panelTexts } from "../e2e/panel";
+import { panelAttributes, panelFields } from "../e2e/panel";
 import type { Tab } from "../e2e/tab";
 
 // The goal suite's tests of mounting: each action on the panel is an agent
@@ -68,7 +68,7 @@ describe("mounted after the runtime started", () => {
           (
             await panelAttributes(
               page,
-              `${addItemRun} [role="img"]:is([aria-label="Running"], [aria-label="Succeeded"], [aria-label="Failed"])`,
+              `${addItemRun}:has(> * > [data-run-card]) [role="img"]:is([aria-label="Running"], [aria-label="Succeeded"], [aria-label="Failed"])`,
               ["aria-label"]
             )
           )[0]?.["aria-label"]
@@ -76,28 +76,23 @@ describe("mounted after the runtime started", () => {
       .toBe("Succeeded");
     // The run's own Interactions, each its operation, its target and its
     // value, if any.
-    const interaction = `${addItemRun} > * > [data-run-card] ol[aria-label="Interactions"] > li`;
+    const interactions = `${addItemRun} > * > [data-run-card] ol[aria-label="Interactions"] > li`;
     await expect
-      .poll(async () => {
-        const interactions = [];
-        const count = (await panelTexts(page, interaction)).length;
-        for (let nth = 1; nth <= count; nth += 1) {
-          const [operation = "", value] = await panelTexts(
-            page,
-            `${interaction}:nth-child(${nth}) > span`
-          );
-          const [target = ""] = await panelTexts(
-            page,
-            `${interaction}:nth-child(${nth}) button`
-          );
-          interactions.push({
+      .poll(async () =>
+        (
+          await panelFields(page, interactions, {
+            spans: { selector: ":scope > span", read: "text", all: true },
+            target: { selector: "button", read: "text" },
+          })
+        ).map(({ spans, target }) => {
+          const [operation = "", value] = spans as string[];
+          return {
             operation,
-            target,
+            target: target ?? "",
             ...(value === undefined ? {} : { value }),
-          });
-        }
-        return interactions;
-      })
+          };
+        })
+      )
       .toEqual([
         { operation: "fill", target: "ListPage.newItemInput", value: '"Milk"' },
         { operation: "click", target: "ListPage.addItemButton" },
@@ -163,7 +158,7 @@ describe("with the inspector option on, without demo", () => {
           (
             await panelAttributes(
               page,
-              `${addItemRun} [role="img"]:is([aria-label="Running"], [aria-label="Succeeded"], [aria-label="Failed"])`,
+              `${addItemRun}:has(> * > [data-run-card]) [role="img"]:is([aria-label="Running"], [aria-label="Succeeded"], [aria-label="Failed"])`,
               ["aria-label"]
             )
           )[0]?.["aria-label"]
