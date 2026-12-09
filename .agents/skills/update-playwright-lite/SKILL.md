@@ -66,6 +66,14 @@ can disappear, while the fork's ruleset keeps `ayme-*` tags immutable
    to the artifact's. The build refuses the artifact until they match, so
    those two values say that someone read it.
 
+   Then review the Playwright runtime entry in
+   [THIRD_PARTY_NOTICES.txt](../../../packages/ayme/THIRD_PARTY_NOTICES.txt)
+   against the new tag. The script moves only the playwright-lite links, so
+   check the fork commit, the Playwright version and the stated changes by
+   hand: a new tag can be built from another fork commit or Playwright version.
+   Compare the embedded playwright-lite notice with the new tag's
+   `THIRD_PARTY_NOTICES.txt` and copy it again, unchanged, if it differs.
+
 4. **Read the upstream changelog** between the old tag and the new one for
    behaviour changes that affect Page Objects, then open the pull request. CI
    checks the affected packages.
