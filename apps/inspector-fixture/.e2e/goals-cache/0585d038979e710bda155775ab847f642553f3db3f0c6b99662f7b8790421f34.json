@@ -1,15 +1,15 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T17:01:32.235Z",
+  "createdAt": "2026-12-09T16:40:13.742Z",
   "payload": {
     "actions": [
       {
         "name": "select",
-        "summary": "select \"todo\" in combobox \"state\" in \"ListItem.mark\"",
+        "summary": "select \"todo\" in combobox \"state\" in \"ListItem\"",
         "target": {
           "role": "combobox",
           "name": "state",
-          "within": "ListItem.mark"
+          "within": "ListItem"
         },
         "value": "todo"
       }
@@ -26,7 +26,7 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Set the \"state\" combobox in the ListItem.mark form to \"todo\"; it is now selected, with the \"[1] Eggs\" instance still chosen. Run was not pressed.",
+    "summary": "Selected \"todo\" in the state combobox of the ListItem.mark form; it now shows value 1 with \"todo\" selected.",
     "startPath": "/",
     "endPath": "/",
     "endAnchors": [
@@ -65,7 +65,7 @@
         "value": "0"
       }
     ],
-    "endWaitMs": 12655,
+    "endWaitMs": 12255,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

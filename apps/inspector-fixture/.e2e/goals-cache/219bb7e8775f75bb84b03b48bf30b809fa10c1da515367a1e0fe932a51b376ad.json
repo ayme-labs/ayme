@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T17:08:51.209Z",
+  "createdAt": "2026-12-09T16:30:20.389Z",
   "payload": {
     "actions": [
       {
@@ -24,7 +24,7 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Selected \"mark_element\" under Custom tools. The Selected pane shows the mark_element article (\"Custom tool\", \"Mark one element on the page.\") with a ref argument, a Run button, and the expanded mark_element input schema. The tool was not run.",
+    "summary": "Selected \"mark_element\" under Custom Tools in the Tools lens. The Selected pane shows the mark_element article, labeled \"Custom Tool\", with a required ref argument and a Run button. \"What the model sees\" is expanded with the mark_element input schema. The tool was not run.",
     "startPath": "/",
     "endPath": "/",
     "endAnchors": [
@@ -33,7 +33,7 @@
         "name": "mark_element"
       },
       {
-        "text": "Custom tool"
+        "text": "Custom Tool"
       },
       {
         "text": "Mark one element on the page."
@@ -65,7 +65,7 @@
         "name": "reload"
       },
       {
-        "text": "Browser tool"
+        "text": "Browser Tool"
       },
       {
         "text": "Reload the current page. The result's changes_before lists what changed on the page since you last received it, before this action; changes lists what the action changed, anything that changed while the page settled after it included."
@@ -85,7 +85,7 @@
         "name": "reload input schema"
       }
     ],
-    "endWaitMs": 12937,
+    "endWaitMs": 10112,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

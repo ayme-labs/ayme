@@ -1,25 +1,25 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T17:04:18.792Z",
+  "createdAt": "2026-12-09T16:43:40.508Z",
   "payload": {
     "actions": [
       {
         "name": "type",
-        "summary": "type \"Milk\" into textbox \"text\" in \"ListPage.addItem\"",
+        "summary": "type \"Milk\" into textbox \"text\" in \"ListPage\"",
         "target": {
           "role": "textbox",
           "name": "text",
-          "within": "ListPage.addItem"
+          "within": "ListPage"
         },
         "value": "Milk"
       },
       {
         "name": "tap",
-        "summary": "tap button \"Run\" in \"ListPage.addItem\"",
+        "summary": "tap button \"Run\" in \"ListPage\"",
         "target": {
           "role": "button",
           "name": "Run",
-          "within": "ListPage.addItem"
+          "within": "ListPage"
         }
       }
     ],
@@ -35,7 +35,7 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Ran ListPage.addItem from the Inspector with text \"Milk\". The run finished as \"Failed · 1.3 s\" (06:04:12 PM): TimeoutError, no element found for the \"Add item\" button in main. Runs now shows 2; the new entry is \"Run by you from the Inspector\".",
+    "summary": "Entered \"Milk\" in the text field and pressed Run once. The run finished as \"Failed · 1.3 s\" with a TimeoutError: no \"Add item\" button was found on the page. A new run from the Inspector is listed in Runs.",
     "startPath": "/",
     "endPath": "/",
     "endAnchors": [
@@ -73,7 +73,7 @@
         ]
       }
     ],
-    "endWaitMs": 16148,
+    "endWaitMs": 14804,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

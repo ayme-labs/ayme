@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T17:03:28.082Z",
+  "createdAt": "2026-12-09T16:42:35.102Z",
   "payload": {
     "actions": [
       {
@@ -33,7 +33,7 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Switched to the Tools lens and opened fill_form. The detail pane shows the \"fill_form\" Browser tool form with fields \"New item\" (textbox) and \"Urgent\" (checkbox, unchecked), \"0 changed\", and a Run button. Nothing was run.",
+    "summary": "fill_form tool is open in the Tools lens; Selected region shows fill_form detail with Fields form and Run button.",
     "startPath": "/",
     "endPath": "/",
     "endAnchors": [
@@ -55,7 +55,7 @@
       },
       {
         "role": "heading",
-        "name": "Page object tools · 3"
+        "name": "Page Object Tools · 4"
       },
       {
         "text": "ListPage"
@@ -67,7 +67,7 @@
         "text": ".countItems"
       },
       {
-        "name": "Destructive"
+        "text": ".clear"
       }
     ],
     "goneAnchors": [
@@ -93,7 +93,7 @@
         "name": "/"
       },
       {
-        "text": "127.0.0.1:52921"
+        "text": "127.0.0.1:63068"
       },
       {
         "name": "ListPage"
@@ -105,7 +105,7 @@
         "name": "entries"
       }
     ],
-    "endWaitMs": 12891,
+    "endWaitMs": 10110,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

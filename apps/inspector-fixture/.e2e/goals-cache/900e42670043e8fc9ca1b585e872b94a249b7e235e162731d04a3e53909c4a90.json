@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T17:08:51.203Z",
+  "createdAt": "2026-12-09T16:30:20.382Z",
   "payload": {
     "actions": [
       {
@@ -24,7 +24,7 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Selected \"snapshot\" under Agent tools in the Tools lens. The Selected pane now shows the snapshot article (\"Agent tool\") with an arguments editor (optional names string[]), a Run button and \"What the model sees · 1 tool schema\".",
+    "summary": "Selected the \"snapshot\" browser tool in the Tools lens. The Selected panel now shows the \"snapshot\" article, labeled \"Browser Tool\", with its arguments form. The Runs scope reads \"This tool\".",
     "startPath": "/",
     "endPath": "/",
     "endAnchors": [
@@ -33,7 +33,7 @@
         "name": "snapshot"
       },
       {
-        "text": "Agent tool"
+        "text": "Browser Tool"
       },
       {
         "text": "Arguments"
@@ -65,7 +65,7 @@
         "name": "Page /"
       },
       {
-        "name": "127.0.0.1:52921 · 2 page object models"
+        "name": "127.0.0.1:62363 · 2 page object models"
       },
       {
         "role": "heading",
@@ -88,7 +88,7 @@
         "text": "Returns the Page Objects on the page now as a tree: each one's class, its declared children with their values, and the id (po<n>) of each one that has a root."
       }
     ],
-    "endWaitMs": 12940,
+    "endWaitMs": 10109,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

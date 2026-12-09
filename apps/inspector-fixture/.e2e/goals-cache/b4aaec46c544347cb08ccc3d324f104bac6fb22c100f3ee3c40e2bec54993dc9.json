@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T16:59:59.639Z",
+  "createdAt": "2026-12-09T16:37:22.319Z",
   "payload": {
     "actions": [
       {
@@ -34,7 +34,7 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Switched the Inspector to the Tools lens and opened ListPage.addItem. The Selected pane now shows its article: \"Page object tool\", an arguments form with a \"text\" string textbox, and a Run button. The tool was not run.",
+    "summary": "Tools lens is active and ListPage.addItem is selected; the Selected region shows its Page Object Tool form with a text argument and a Run button.",
     "startPath": "/session.html",
     "endPath": "/session.html",
     "endAnchors": [
@@ -51,13 +51,10 @@
       },
       {
         "role": "heading",
-        "name": "Page object tools · 4"
+        "name": "Page Object Tools · 5"
       },
       {
         "text": ".countItems"
-      },
-      {
-        "name": "Destructive"
       },
       {
         "text": ".clear"
@@ -67,7 +64,10 @@
       },
       {
         "role": "heading",
-        "name": "Custom tools · 1"
+        "name": "Peek Tools · 1"
+      },
+      {
+        "text": "peek"
       }
     ],
     "goneAnchors": [
@@ -93,7 +93,7 @@
         "name": "/"
       },
       {
-        "text": "127.0.0.1:52921"
+        "text": "127.0.0.1:63068"
       },
       {
         "text": "page"
@@ -105,7 +105,7 @@
         "text": "ListItem[1]"
       }
     ],
-    "endWaitMs": 13167,
+    "endWaitMs": 10116,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

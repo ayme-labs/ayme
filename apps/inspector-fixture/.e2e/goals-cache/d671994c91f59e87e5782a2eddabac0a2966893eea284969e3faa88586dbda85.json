@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T17:05:02.240Z",
+  "createdAt": "2026-12-09T16:44:55.687Z",
   "payload": {
     "actions": [
       {
@@ -24,7 +24,7 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Opened the \"mark_element\" custom tool in the Tools lens. The detail pane shows \"Mark one element on the page.\" with a \"ref\" argument (\"Choose an element\", button \"ref\" and \"Pick an element on the page\") and a Run button; nothing was run.",
+    "summary": "mark_element is open in the Tools lens. The Selected region shows heading \"mark_element\", \"Custom Tool\", and its Arguments form (ref picker, Run button).",
     "startPath": "/unpublished.html",
     "endPath": "/unpublished.html",
     "endAnchors": [
@@ -33,7 +33,7 @@
         "name": "mark_element"
       },
       {
-        "text": "Custom tool"
+        "text": "Custom Tool"
       },
       {
         "text": "Mark one element on the page."
@@ -69,7 +69,7 @@
         "name": "snapshot"
       },
       {
-        "text": "Agent tool"
+        "text": "Browser Tool"
       },
       {
         "text": "Return the current live structural page state together with compact POM capability definitions known to ayme. `structure` is the current page snapshot. Each definition starts with its class name and an optional // description, then lists the POM's declared children and its actions. A bare member is…"
@@ -89,7 +89,7 @@
         "text": "+ Add"
       }
     ],
-    "endWaitMs": 12603,
+    "endWaitMs": 10112,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

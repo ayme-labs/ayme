@@ -1,25 +1,25 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T16:59:59.640Z",
+  "createdAt": "2026-12-09T16:37:22.321Z",
   "payload": {
     "actions": [
       {
         "name": "type",
-        "summary": "type \"Milk\" into textbox \"text\" in \"ListPage.addItem\"",
+        "summary": "type \"Milk\" into textbox \"text\" in \"ListPage\"",
         "target": {
           "role": "textbox",
           "name": "text",
-          "within": "ListPage.addItem"
+          "within": "ListPage"
         },
         "value": "Milk"
       },
       {
         "name": "tap",
-        "summary": "tap button \"Run\" in \"ListPage.addItem\"",
+        "summary": "tap button \"Run\" in \"ListPage\"",
         "target": {
           "role": "button",
           "name": "Run",
-          "within": "ListPage.addItem"
+          "within": "ListPage"
         }
       }
     ],
@@ -35,7 +35,7 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Ran ListPage.addItem from the Inspector with text \"Milk\". The panel shows \"Succeeded · 320 ms · 2 interactions\", the Items list now includes \"Milk\", and Runs shows 2 entries.",
+    "summary": "Ran ListPage.addItem with text \"Milk\" from the Inspector. The run shows \"Succeeded · 320 ms · 2 interactions\" and \"Milk\" was added to the Items list.",
     "startPath": "/session.html",
     "endPath": "/session.html",
     "endAnchors": [
@@ -92,7 +92,7 @@
         ]
       }
     ],
-    "endWaitMs": 13778,
+    "endWaitMs": 13734,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

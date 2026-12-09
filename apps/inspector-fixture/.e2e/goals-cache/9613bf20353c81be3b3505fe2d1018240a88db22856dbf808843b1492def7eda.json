@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T17:08:51.209Z",
+  "createdAt": "2026-12-09T16:30:20.390Z",
   "payload": {
     "actions": [
       {
@@ -25,19 +25,16 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Selected \"ListPage.addItem\" under Page object tools. The Selected pane shows its article (\"Page object tool\") with a text (string) argument and a Run button, plus \"What the model sees · definition and 1 tool schema\" expanded with the ListPage definition and input schema.",
+    "summary": "Selected \"ListPage.addItem\" under Page Object Tools. The Selected pane shows the ListPage.addItem article, labeled \"Page Object Tool\", with a text (string) argument and a Run button. \"What the model sees\" is expanded with the page object definitions and the input schema. The tool was not run.",
     "startPath": "/",
     "endPath": "/",
     "endAnchors": [
       {
-        "role": "heading",
-        "name": "ListPage.addItem"
-      },
-      {
+        "role": "button",
         "name": "ListPage"
       },
       {
-        "text": "Page object tool"
+        "text": "Page Object Tool"
       },
       {
         "text": "text"
@@ -54,6 +51,9 @@
       },
       {
         "text": "newItemInput"
+      },
+      {
+        "text": "addItemButton"
       }
     ],
     "goneAnchors": [
@@ -62,7 +62,7 @@
         "name": "mark_element"
       },
       {
-        "text": "Custom tool"
+        "text": "Custom Tool"
       },
       {
         "text": "Mark one element on the page."
@@ -84,7 +84,7 @@
         "text": "mark_element"
       }
     ],
-    "endWaitMs": 13110,
+    "endWaitMs": 10122,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T17:02:28.451Z",
+  "createdAt": "2026-12-09T16:41:50.196Z",
   "payload": {
     "actions": [
       {
@@ -24,16 +24,13 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Opened page_objects in the Tools lens. The Selected region shows its article labelled \"Agent tool\", with its description, a page_objects form and a Run button.",
+    "summary": "page_objects is now selected in the Tools lens; the Selected region shows its heading, \"Page Object Tool\", description and a Run button.",
     "startPath": "/",
     "endPath": "/",
     "endAnchors": [
       {
         "role": "heading",
         "name": "page_objects"
-      },
-      {
-        "text": "Agent tool"
       },
       {
         "text": "Returns the Page Objects on the page now as a tree: each one's class, its declared children with their values, and the id (po<n>) of each one that has a root."
@@ -57,14 +54,8 @@
     ],
     "goneAnchors": [
       {
-        "role": "heading",
-        "name": "ListPage.countItems"
-      },
-      {
+        "role": "button",
         "name": "ListPage"
-      },
-      {
-        "text": "Page object tool"
       },
       {
         "text": "definition and 1 tool schema"
@@ -74,8 +65,9 @@
         "name": "ListPage.countItems"
       },
       {
-        "role": "button",
-        "name": "Open the ListPage page object model"
+        "role": "heading",
+        "name": "ListPage .countItems",
+        "text": "ListPage.countItems"
       },
       {
         "role": "form",
@@ -87,7 +79,7 @@
         "text": "What the model sees ·"
       }
     ],
-    "endWaitMs": 12652,
+    "endWaitMs": 10109,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

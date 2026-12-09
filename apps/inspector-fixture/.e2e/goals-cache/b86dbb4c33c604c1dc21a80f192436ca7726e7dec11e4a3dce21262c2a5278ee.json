@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T16:59:15.780Z",
+  "createdAt": "2026-12-09T16:35:19.699Z",
   "payload": {
     "actions": [
       {
@@ -25,17 +25,10 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Selected the \"[1]\" row (#n57). It is now marked selected, and the Selected pane shows heading \"TodoPage.items[1]\" (TodoItem, Live) with an archive action and an archiveButton member.",
+    "summary": "Selected the \"[1]\" row (TodoPage.items[1]) under On this page in the Model lens; it shows [selected] and the Selected region heading reads \"TodoPage.items[1]: TodoItem\".",
     "startPath": "/models.html",
     "endPath": "/models.html",
     "endAnchors": [
-      {
-        "role": "heading",
-        "name": "TodoPage.items[1]"
-      },
-      {
-        "text": "Live"
-      },
       {
         "role": "heading",
         "name": "Actions · 1"
@@ -45,7 +38,7 @@
       },
       {
         "role": "heading",
-        "name": "Members · 1"
+        "name": "Children · 1"
       },
       {
         "role": "image",
@@ -55,7 +48,17 @@
         "name": "archiveButton"
       },
       {
-        "name": "locator"
+        "text": "1 match"
+      },
+      {
+        "role": "button",
+        "name": "This object",
+        "states": [
+          "pressed"
+        ]
+      },
+      {
+        "text": "No runs for this selection yet. Switch to All to see every run."
       }
     ],
     "goneAnchors": [
@@ -64,7 +67,7 @@
         "name": "Page /"
       },
       {
-        "name": "127.0.0.1:52921 · 3 page object models"
+        "name": "127.0.0.1:63068 · 3 page object models"
       },
       {
         "role": "heading",
@@ -87,7 +90,7 @@
         "text": "Return the current live structural page state together with compact POM capability definitions known to ayme. `structure` is the current page snapshot. Each definition starts with its class name and an optional // description, then lists the POM's declared children and its actions. A bare member is…"
       }
     ],
-    "endWaitMs": 12784,
+    "endWaitMs": 10106,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",
