@@ -19,7 +19,7 @@ The commands are written `npx ayme`, for a project that has `@ayme-dev/cli` in i
 The Recorder needs Playwright 1.62 or newer, and is verified on 1.62 to 1.65.
 
 - **Older than 1.62:** the Recorder does not start, and tells you the range.
-- **Newer than 1.65:** it records, and warns that it may miss or misread an input.
+- **Newer than 1.65:** it records if that version still has Playwright's own recorder, and warns that it may miss or misread an input.
 - **No Playwright installed:** it does not start, and tells you how to install it.
 
 ## Hand a flow to your coding agent
