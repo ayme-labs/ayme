@@ -129,9 +129,9 @@ describe("with WebMCP publication off", () => {
   unpublished(
     "the Tools lens lists the live tools, but not the Custom and Browser Tools",
     async ({ appView, inspector }) => {
-      // Only WebMCP's agents call Custom and Browser Tools. The runtime's
-      // Agent tools list with them, but for page_objects, which lists with
-      // the Page Object Tools.
+      // With WebMCP off the panel leaves out the Custom and Browser Tools.
+      // The runtime's Agent tools list with them, but for page_objects, which
+      // lists with the Page Object Tools.
       const shown = (await appView.tools())
         .filter(
           ({ group, name }) =>

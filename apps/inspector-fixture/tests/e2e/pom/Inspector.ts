@@ -242,15 +242,6 @@ export class ToolsLens extends Part {
     return this.on((root) => root.getByRole("button", name));
   }
 
-  /** A tool's row in its group's list. */
-  row(name: string): On {
-    return this.on((root) =>
-      root
-        .getByRole("listitem")
-        .filter({ has: this.tab.screen.getByRole("button", name) })
-    );
-  }
-
   /** The listed tools' names, by group, for the groups that list any. */
   async listed(): Promise<Partial<Record<ToolGroupLabel, string[]>>> {
     const listed: Partial<Record<ToolGroupLabel, string[]>> = {};
@@ -780,7 +771,7 @@ export class ToolPage extends Part {
   }
 }
 
-/** The Model lens's detail: the page, a Page Object or a Page Object Model. */
+/** The detail of what the Page or the Model lens selects: the page, a Page Object or a Page Object Model. */
 export class ModelDetailView extends Part {
   get title(): On {
     return this.on((root) => root.getByRole("heading", { level: 3 }));

@@ -163,7 +163,7 @@ test("a host member named like one of the panel's controls stays one match, and 
   await expect(listPage.items).toHaveCount(0);
 });
 
-test("the Structure view follows typing and text changes on the page", async ({
+test("the Page Structure follows typing and text changes on the page", async ({
   page,
   inspector,
   listPage,
