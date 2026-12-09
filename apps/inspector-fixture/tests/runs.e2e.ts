@@ -1,13 +1,13 @@
 import { describe } from "@e2e-dev/web";
 import { expect } from "e2e";
-import type { Agent } from "./e2e/fixtures";
+import type { Agent } from "./e2e/pom/fixtures";
 
 import {
   INSPECTOR,
   reloadFixture,
   testIn,
   confirmGoalRecordings,
-} from "./e2e/fixtures";
+} from "./e2e/pom/fixtures";
 
 // E2E: running tools from the panel, on the fixture page with the real
 // ListPage Page Object and the ayme runtime. The app runs Browser Tools
@@ -52,7 +52,7 @@ test("a non-POM target keeps its accessible name after clicking removes it and a
   expect(shown?.arguments).toBeNull();
   expect(shown?.interactions).toEqual([]);
   await expect.poll(async () => (await run.read())?.targetGone).toBe(true);
-  await reloadFixture(page, "/", inspector);
+  await reloadFixture(page, "/");
   await expect
     .poll(async () => (await inspector.runs.latest("click").read())?.toggle)
     .toContain('button "Dismiss notice"');

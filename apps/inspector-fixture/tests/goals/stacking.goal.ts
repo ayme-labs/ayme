@@ -1,12 +1,11 @@
-import { describe, type Browser } from "@e2e-dev/web";
+import { describe } from "@e2e-dev/web";
 import { expect } from "e2e";
 
 import { testIn, confirmGoalRecordings } from "../e2e/fixtures";
-import type { LayoutChoice } from "../e2e/pom/Inspector";
 import type { On, Tab } from "../e2e/tab";
 
-// The goal-driven twin of ../stacking.e2e.ts: the same tests, with each
-// action on the panel an agent goal.
+// The goal suite's tests of stacking: each action on the panel is an agent
+// goal, and each check reads the panel with locators.
 //
 // E2E: the Inspector stays above, and operable over, the page's own
 // positioned UI, while the rest of the page keeps its pointer. The click
@@ -40,18 +39,6 @@ async function centreOf(element: On) {
   const box = await (await element.front()).boundingBox();
   if (!box) throw new Error("The element is not visible.");
   return { box, x: box.x + box.width / 2, y: box.y + box.height / 2 };
-}
-
-/** Whether the Inspector is what the pointer meets at the element's centre. */
-async function inspectorIsOnTopAt(browser: Browser, element: On) {
-  const { x, y } = await centreOf(element);
-  return browser.evaluate(
-    ([x, y]: number[]) =>
-      document
-        .elementFromPoint(x!, y!)
-        ?.hasAttribute("data-ayme-inspector-host") ?? false,
-    [x, y]
-  );
 }
 
 /** Clicks a corner of the viewport that the element does not cover. */
@@ -105,12 +92,21 @@ async function placeButtonUnder(page: Tab, element: On, zIndex: number) {
   return page.on((screen) => screen.getByRole("button", "Covered button"));
 }
 
-const layouts: LayoutChoice[] = [
-  "Dock left",
-  "Dock right",
-  "Dock to bottom",
-  "Floating",
-];
+const layouts = ["Dock left", "Dock right", "Dock to bottom", "Floating"];
+
+/** The panel. */
+const panel = (page: Tab) =>
+  page.on((screen) => screen.getByRole("complementary", "ayme"));
+/** The layout menu's trigger, named after the layout, e.g. "Layout: Floating". */
+const layoutTrigger = (page: Tab) =>
+  page.on((screen) =>
+    screen
+      .getByRole("complementary", "ayme")
+      .getByRole("button", { name: /^Layout: / })
+  );
+/** The collapsed Inspector's logo. */
+const logo = (page: Tab) =>
+  page.on((screen) => screen.getByRole("button", "Open ayme"));
 
 // One z-index is enough: the Inspector's host takes the highest z-index
 // there is (packages/inspector/src/app/inspector.css), so a page widget at
@@ -122,17 +118,34 @@ describe(`over a page widget at z-index ${zIndex}`, () => {
     agent,
     browser,
     page,
-    inspector,
   }) => {
     await coverPage(page, zIndex);
-    const { header } = inspector;
+    const title = page.on((screen) =>
+      screen.getByRole("complementary", "ayme").getByRole("heading", "ayme")
+    );
 
     for (const layout of layouts) {
       await agent.act("set the layout to {layout}", { params: { layout } });
-      await expect.poll(() => header.layoutMenu.current()).toBe(layout);
-      expect(await inspectorIsOnTopAt(browser, header.title), layout).toBe(
-        true
-      );
+      await expect
+        .poll(async () =>
+          (
+            (await layoutTrigger(page).getAttribute("aria-label")) ?? ""
+          ).replace(/^Layout: /, "")
+        )
+        .toBe(layout);
+      // The Inspector is what the pointer meets at the title's centre.
+      const box = await (await title.front()).boundingBox();
+      if (!box) throw new Error("The element is not visible.");
+      expect(
+        await browser.evaluate(
+          ([x, y]: number[]) =>
+            document
+              .elementFromPoint(x!, y!)
+              ?.hasAttribute("data-ayme-inspector-host") ?? false,
+          [box.x + box.width / 2, box.y + box.height / 2]
+        ),
+        layout
+      ).toBe(true);
     }
 
     await confirmGoalRecordings(browser);
@@ -142,15 +155,25 @@ describe(`over a page widget at z-index ${zIndex}`, () => {
     agent,
     browser,
     page,
-    inspector,
   }) => {
     await coverPage(page, zIndex);
 
     await agent.act("collapse the panel");
-    expect(await inspectorIsOnTopAt(browser, inspector.logo.root)).toBe(true);
+    // The Inspector is what the pointer meets at the logo's centre.
+    const box = await (await logo(page).front()).boundingBox();
+    if (!box) throw new Error("The element is not visible.");
+    expect(
+      await browser.evaluate(
+        ([x, y]: number[]) =>
+          document
+            .elementFromPoint(x!, y!)
+            ?.hasAttribute("data-ayme-inspector-host") ?? false,
+        [box.x + box.width / 2, box.y + box.height / 2]
+      )
+    ).toBe(true);
     await agent.act("open the panel from the ayme logo");
 
-    await expect(await inspector.panel.front()).toBeVisible();
+    await expect(await panel(page).front()).toBeVisible();
 
     await confirmGoalRecordings(browser);
   });
@@ -159,7 +182,6 @@ describe(`over a page widget at z-index ${zIndex}`, () => {
     browser,
     agent,
     page,
-    inspector,
   }) => {
     const widget = await coverPage(page, zIndex);
     let clicks = 0;
@@ -174,14 +196,23 @@ describe(`over a page widget at z-index ${zIndex}`, () => {
 
     for (const layout of layouts) {
       await agent.act("set the layout to {layout}", { params: { layout } });
-      await expect(await inspector.header.layoutMenu.menu.front()).toBeHidden();
+      // The layout menu, named after its trigger, e.g. "Layout: Floating".
+      await expect(
+        await page
+          .on((screen) => screen.getByRole("menu", { name: /layout/i }))
+          .front()
+      ).toBeHidden();
       await expect
-        .poll(() => inspector.header.layoutMenu.current())
+        .poll(async () =>
+          (
+            (await layoutTrigger(page).getAttribute("aria-label")) ?? ""
+          ).replace(/^Layout: /, "")
+        )
         .toBe(layout);
-      await clickOutside(inspector.panel);
+      await clickOutside(panel(page));
     }
     await agent.act("collapse the panel");
-    await clickOutside(inspector.logo.root);
+    await clickOutside(logo(page));
 
     await confirmGoalRecordings(browser);
   });
@@ -191,22 +222,48 @@ describe(`over a page widget at z-index ${zIndex}`, () => {
     appView,
     browser,
     page,
-    inspector,
   }) => {
-    const button = await placeButtonUnder(page, inspector.panel, zIndex);
-    expect(await inspectorIsOnTopAt(browser, button)).toBe(true);
+    const button = await placeButtonUnder(page, panel(page), zIndex);
+    // The Inspector is what the pointer meets at the button's centre.
+    const box = await (await button.front()).boundingBox();
+    if (!box) throw new Error("The element is not visible.");
+    const centre = [box.x + box.width / 2, box.y + box.height / 2];
+    expect(
+      await browser.evaluate(
+        ([x, y]: number[]) =>
+          document
+            .elementFromPoint(x!, y!)
+            ?.hasAttribute("data-ayme-inspector-host") ?? false,
+        centre
+      )
+    ).toBe(true);
 
     await appView.run("click", {
       target: await appView.ref('button "Covered button"'),
     });
 
     await expect(await button.front()).toHaveAttribute("data-clicks", "1");
-    expect(await inspectorIsOnTopAt(browser, button)).toBe(true);
+    const after = await (await button.front()).boundingBox();
+    if (!after) throw new Error("The element is not visible.");
+    expect(
+      await browser.evaluate(
+        ([x, y]: number[]) =>
+          document
+            .elementFromPoint(x!, y!)
+            ?.hasAttribute("data-ayme-inspector-host") ?? false,
+        [after.x + after.width / 2, after.y + after.height / 2]
+      )
+    ).toBe(true);
     await agent.act("set the layout to {layout}", {
       params: { layout: "Dock left" },
     });
     await expect
-      .poll(() => inspector.header.layoutMenu.current())
+      .poll(async () =>
+        ((await layoutTrigger(page).getAttribute("aria-label")) ?? "").replace(
+          /^Layout: /,
+          ""
+        )
+      )
       .toBe("Dock left");
 
     await confirmGoalRecordings(browser);

@@ -2,15 +2,32 @@ import { describe } from "@e2e-dev/web";
 import { expect } from "e2e";
 
 import { testIn, confirmGoalRecordings, type Agent } from "../e2e/fixtures";
+import type { Tab } from "../e2e/tab";
 
-// The goal-driven twin of ../dogfood.e2e.ts: the same tests, with each
-// action on the panel an agent goal.
+// The goal suite's tests of dogfooding: each action on the panel is an
+// agent goal, and each check reads the panel with locators.
 //
 // E2E: on the dogfood page the Inspector's own Page Object is a Page Object
 // Model like any other: an agent lists its tools through WebMCP, drives the
 // panel through them, and the panel shows in the page state.
 
 const test = testIn("/dogfood.html", { connected: true });
+
+/** The panel's navigator: search, the lens switcher and the active lens's tree. */
+const navigator = (page: Tab) =>
+  page.on((screen) =>
+    screen
+      .getByRole("complementary", "ayme")
+      .getByRole("navigation", "Navigator")
+  );
+/** A tool's page in the detail pane: an article named after the tool, not a Structure node's. */
+const toolPage = (page: Tab) =>
+  page.on((screen) =>
+    screen
+      .getByRole("complementary", "ayme")
+      .getByRole("region", "Selected")
+      .getByRole("article", { name: /^(?!Structure node$)/ })
+  );
 
 /** Fails on a rejected WebMCP call so later reads can't hide it. */
 async function call(
@@ -34,7 +51,7 @@ describe(
     test("an agent drives the panel through the Inspector's Page Object Tools", async ({
       appView,
       webMcp,
-      inspector,
+      page,
     }) => {
       const agent = webMcp!;
       const names = await agent.toolNames();
@@ -53,12 +70,35 @@ describe(
       });
 
       await expect(
-        await inspector.navigator.lens("Tools").front()
+        await navigator(page)
+          .within((nav) =>
+            nav.getByRole("group", "Lens").getByRole("button", "Tools")
+          )
+          .front()
       ).toHaveAttribute("aria-pressed", "true");
+      // The tools every group of the Tools lens lists, by the names of their
+      // buttons.
       await expect
-        .poll(async () =>
-          Object.values(await inspector.navigator.tools.listed()).flat()
-        )
+        .poll(async () => {
+          const listed: string[] = [];
+          for (const label of [
+          "Page Object Tools",
+          "Peek Tools",
+          "Custom Tools",
+          "Browser Tools",
+        ]) {
+            const buttons = navigator(page).within((nav) =>
+              nav.getByRole("list", label).getByRole("button")
+            );
+            for (let index = 0; index < (await buttons.count()); index += 1)
+              listed.push(
+                (await buttons
+                  .within((all) => all.nth(index))
+                  .getAttribute("aria-label")) ?? ""
+              );
+          }
+          return listed;
+        })
         .toContain("Navigator.showLens");
 
       // A search in progress does not stop the agent from opening a run card,
@@ -68,9 +108,11 @@ describe(
         args: { query: "addItem" },
       });
       await call(agent, "Inspector.tool", { name: "ListPage.addItem" });
-      await expect(await inspector.detail.toolPage.title.front()).toHaveText(
-        "ListPage.addItem"
-      );
+      await expect(
+        await toolPage(page)
+          .within((article) => article.getByRole("heading", { level: 2 }))
+          .front()
+      ).toHaveText("ListPage.addItem");
       await expect.poll(() => agent.toolNames()).toContain("RunCard.fillJson");
     });
 
@@ -79,7 +121,7 @@ describe(
       agent,
       appView,
       webMcp,
-      inspector,
+      page,
     }) => {
       // The WebMCP agent; `agent` is e2e's own.
       const mcp = webMcp!;
@@ -100,15 +142,22 @@ describe(
       // The panel settles before the agent's 1 s action timeout applies.
       await agent.act("show the {lens} lens", { params: { lens: "Tools" } });
       await openForm("fill_form", `FillForm.set`);
-      const form = inspector.detail.toolPage.card.fillForm;
-      await expect(await form.control("Urgent").front()).not.toBeChecked();
+      // fill_form's Urgent field, in its form's list of fields.
+      const urgent = toolPage(page).within((article) =>
+        article
+          .getByRole("form")
+          .getByRole("list", "Form fields")
+          .getByRole("listitem")
+          .getByLabel("Urgent")
+      );
+      await expect(await urgent.front()).not.toBeChecked();
       // The editor's root surrounds the list that stays out of page state.
       const editorId = await appView.id("FillForm");
       await call(mcp, `FillForm.set`, {
         id: editorId,
         args: { name: "Urgent", value: true },
       });
-      await expect(await form.control("Urgent").front()).toBeChecked();
+      await expect(await urgent.front()).toBeChecked();
 
       await openForm("generate_locator", `LocatorGroups.toggleFromTree`);
       await openForm("goal", `ValueRows.fill`);
@@ -118,9 +167,13 @@ describe(
 
     test("the page state snapshot gives includes the panel", async ({
       appView,
-      inspector,
+      page,
     }) => {
-      await expect(await inspector.panel.front()).toBeVisible();
+      await expect(
+        await page
+          .on((screen) => screen.getByRole("complementary", "ayme"))
+          .front()
+      ).toBeVisible();
       const structure = await appView.structure();
       expect(structure).toMatch(/PanelShell po\d+ "ayme"/);
     });
@@ -129,14 +182,18 @@ describe(
       browser,
       agent,
       appView,
-      inspector,
+      page,
     }) => {
       const snapshot = () => appView.structure();
 
       await agent.act("show the {lens} lens", {
         params: { lens: "Structure" },
       });
-      await expect(await inspector.structure.tree.front()).toBeVisible();
+      await expect(
+        await navigator(page)
+          .within((nav) => nav.getByRole("tree", "Page structure"))
+          .front()
+      ).toBeVisible();
       let structure = await snapshot();
       expect(structure).toContain('button "Structure"');
       expect(structure).not.toContain('tree "Page structure"');
@@ -147,7 +204,9 @@ describe(
       await agent.act("search the navigator for {query}", {
         params: { query: "Groceries" },
       });
-      const results = inspector.navigator.searchResults;
+      const results = navigator(page).within((nav) =>
+        nav.getByRole("list", "Search results").getByRole("button")
+      );
       await expect(await results.front()).toHaveCount(1);
       structure = await snapshot();
       expect(structure).not.toContain('list "Search results"');

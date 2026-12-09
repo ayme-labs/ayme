@@ -8,10 +8,11 @@ import {
   reloadFixture,
   testIn,
   confirmGoalRecordings,
-} from "./e2e/fixtures";
+} from "./e2e/pom/fixtures";
 
 import { AppView } from "./e2e/appView";
-import { panelLook, type Inspector } from "./e2e/pom/Inspector";
+import { panelLook } from "./e2e/panel";
+import type { Inspector } from "./e2e/pom/Inspector";
 
 // E2E: the built Inspector on fixture pages with a real Page Object and the
 // ayme runtime. Each test has one reason to fail;
@@ -31,7 +32,7 @@ test("the layout and its sizes survive a reload", async ({
   await header.layoutMenu.choose("Dock to bottom");
   const dockedBottom = await shell.box();
 
-  await reloadFixture(page, "/", inspector);
+  await reloadFixture(page, "/");
 
   await expect.poll(() => header.layoutMenu.current()).toBe("Dock to bottom");
   expect(await shell.box()).toEqual(dockedBottom);

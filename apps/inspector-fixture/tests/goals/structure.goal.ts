@@ -6,19 +6,34 @@ import {
   confirmGoalRecordings,
   movePointerTo,
 } from "../e2e/fixtures";
+import type { Tab } from "../e2e/tab";
 
-// The goal-driven twin of ../structure.e2e.ts: the same tests, with each
-// action on the panel an agent goal.
+// The goal suite's tests of the Structure lens: each action on the panel is
+// an agent goal, and each check reads the panel with locators.
 //
 // E2E: the Structure lens and its tool offers on the fixture page.
 
 const test = testIn();
 
+/** The fixture page's New item field: the one in main, not fill_form's. */
+const newItemInput = (page: Tab) =>
+  page.on((screen) =>
+    screen.getByRole("main").getByRole("textbox", "New item")
+  );
+/** The run slot of one tool the selected node offers, by the tool's name. */
+const nodeTool = (page: Tab, name: string) =>
+  page.on((screen) =>
+    screen
+      .getByRole("complementary", "ayme")
+      .getByRole("region", "Selected")
+      .getByRole("region", "Tools")
+      .getByRole("group", name)
+  );
+
 test("hovering a structure node highlights it on the page, and selecting it keeps it highlighted", async ({
   agent,
   browser,
-  inspector,
-  listPage,
+  page,
 }) => {
   await agent.act("show the {lens} lens", {
     params: { lens: "Structure" },
@@ -27,13 +42,20 @@ test("hovering a structure node highlights it on the page, and selecting it keep
   await agent.act("hover the node tagged {tag} in the Structure lens", {
     params: { tag: ".newItemInput" },
   });
-  await expect.poll(outline(listPage.newItemInput, browser)).toBe("dashed");
+  await expect.poll(outline(newItemInput(page), browser)).toBe("dashed");
 
   await agent.act("select the node tagged {tag} in the Structure lens", {
     params: { tag: ".newItemInput" },
   });
-  await movePointerTo(inspector.navigator.searchBox);
-  await expect.poll(outline(listPage.newItemInput, browser)).toBe("solid");
+  await movePointerTo(
+    page.on((screen) =>
+      screen
+        .getByRole("complementary", "ayme")
+        .getByRole("navigation", "Navigator")
+        .getByRole("searchbox")
+    )
+  );
+  await expect.poll(outline(newItemInput(page), browser)).toBe("solid");
 
   await confirmGoalRecordings(browser);
 });
@@ -41,7 +63,7 @@ test("hovering a structure node highlights it on the page, and selecting it keep
 test("a text field's node offers fill, and a button's does not", async ({
   browser,
   agent,
-  inspector,
+  page,
 }) => {
   await agent.act("show the {lens} lens", {
     params: { lens: "Structure" },
@@ -50,15 +72,13 @@ test("a text field's node offers fill, and a button's does not", async ({
   await agent.act("select the node tagged {tag} in the Structure lens", {
     params: { tag: ".newItemInput" },
   });
-  await expect(await inspector.detail.node.tool("fill").front()).toHaveCount(1);
+  await expect(await nodeTool(page, "fill").front()).toHaveCount(1);
 
   await agent.act("select the node tagged {tag} in the Structure lens", {
     params: { tag: ".addItemButton" },
   });
-  await expect(await inspector.detail.node.tool("click").front()).toHaveCount(
-    1
-  );
-  await expect(await inspector.detail.node.tool("fill").front()).toHaveCount(0);
+  await expect(await nodeTool(page, "click").front()).toHaveCount(1);
+  await expect(await nodeTool(page, "fill").front()).toHaveCount(0);
 
   await confirmGoalRecordings(browser);
 });

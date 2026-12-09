@@ -1,24 +1,14 @@
 import { expect } from "e2e";
 
 import { testIn, confirmGoalRecordings, INSPECTOR } from "../e2e/fixtures";
+import { panelAttributes } from "../e2e/panel";
 
-import type { ListPage } from "../e2e/pom/ListPage";
-
-// The goal-driven twin of ../refPicking.e2e.ts: the same tests, with each
-// action on the panel an agent goal.
+// The goal suite's tests of picking a ref: each action on the panel is an
+// agent goal, and each check reads the panel with locators.
 //
 // E2E: picking a ref by pointing at the fixture page, with the real ListPage
 // Page Object and the ayme runtime. The run card is the single-element
 // Browser Tools' own view.
-
-/**
- * Waits until the page picks too, once picking started in the panel. The
- * panel shows picking at once; the page starts when the request reaches it.
- */
-async function untilThePagePicks(listPage: ListPage) {
-  // The page's crosshair cursor.
-  await expect.poll(() => listPage.newItemInputCursor()).toBe("crosshair");
-}
 
 const test = testIn();
 
@@ -26,32 +16,61 @@ test("a ref picked by clicking the page is the element the tool acts on", async 
   browser,
   appView,
   agent,
-  inspector,
-  listPage,
+  page,
 }) => {
+  // The fixture page's New item field: the one in main, not fill_form's.
+  const newItemInput = page.on((screen) =>
+    screen.getByRole("main").getByRole("textbox", "New item")
+  );
   await agent.act("open the {tool} tool in the Tools lens", {
     params: { tool: "fill" },
   });
-  const fill = inspector.detail.runCard();
+  // The ref chosen, as the target field's chooser in the run card shows it.
+  const chooser = page.on((screen) =>
+    screen
+      .getByRole("complementary", "ayme")
+      .getByRole("region", "Selected")
+      .getByRole("form")
+      .getByRole("button", "target")
+  );
 
   await agent.act("start picking the {field} element on the page", {
     params: { field: "target" },
   });
-  await untilThePagePicks(listPage);
-  await listPage.newItemInput.click();
+  // The page picks too once the request reaches it, after the panel shows
+  // picking: the field's crosshair cursor, as the page computes it.
   await expect
-    .poll(() => fill.refField("target").value())
+    .poll(async () => {
+      await page.front();
+      return page.browser.evaluate(
+        () =>
+          getComputedStyle(document.querySelector("main label input")!).cursor
+      );
+    })
+    .toBe("crosshair");
+  await newItemInput.click();
+  await expect
+    .poll(async () => {
+      const text = await chooser.textContent();
+      return text === "Choose an element" ? undefined : (text ?? undefined);
+    })
     .toMatch(/textbox "New item"$/);
   await agent.act("run it with the text {text}", {
     params: { text: "Milk" },
   });
 
-  await expect(await listPage.newItemInput.front()).toHaveValue("Milk");
+  await expect(await newItemInput.front()).toHaveValue("Milk");
 
-  // The panel's own run, on the element picked.
+  // The panel's own run, on the element picked: who started the newest fill
+  // run in Runs, by the caller mark of its own card.
+  const callerMark =
+    '[aria-label="Runs timeline"] > li:nth-child(1 of [aria-label="fill"]) > * > [data-run-card] [title^="Run by "]';
   await expect
-    .poll(() => inspector.runs.latest("fill").caller())
-    .toEqual(INSPECTOR);
+    .poll(
+      async () =>
+        (await panelAttributes(page, callerMark, ["role", "aria-label"]))[0]
+    )
+    .toEqual({ role: "img", "aria-label": INSPECTOR.icon });
   const { tool, input } = (await appView.runs()).at(-1)!;
   expect(tool).toBe("fill");
   expect(input).toEqual({

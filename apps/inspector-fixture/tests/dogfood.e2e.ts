@@ -1,7 +1,7 @@
 import { describe } from "@e2e-dev/web";
 import { expect } from "e2e";
 
-import { testIn, confirmGoalRecordings, type Agent } from "./e2e/fixtures";
+import { testIn, confirmGoalRecordings, type Agent } from "./e2e/pom/fixtures";
 
 // E2E: on the dogfood page the Inspector's own Page Object is a Page Object
 // Model like any other: an agent lists its tools through WebMCP, drives the

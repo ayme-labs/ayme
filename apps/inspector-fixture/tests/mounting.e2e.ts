@@ -1,7 +1,7 @@
 import { describe } from "@e2e-dev/web";
 import { expect } from "e2e";
 
-import { testIn, confirmGoalRecordings } from "./e2e/fixtures";
+import { testIn, confirmGoalRecordings } from "./e2e/pom/fixtures";
 import type { Tab } from "./e2e/tab";
 
 // E2E: when the Inspector mounts relative to the runtime session, and what

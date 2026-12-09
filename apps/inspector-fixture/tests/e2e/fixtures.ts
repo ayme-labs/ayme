@@ -6,8 +6,7 @@ import { toolAnswer, type Agent as FixtureAgent } from "../agent";
 import type { FixturePage } from "../fixtures";
 import { settledPillName } from "../settledPill";
 import { AppView } from "./appView";
-import { Inspector } from "./pom/Inspector";
-import { ListPage } from "./pom/ListPage";
+import { panelTexts } from "./panel";
 import { Tab, type On } from "./tab";
 
 export { callAsAgent, INSPECTOR } from "../agent";
@@ -41,12 +40,16 @@ export async function movePointerTo(element: On) {
  * page opens, as `settledStart` of `../fixtures.ts` waits for and says why.
  * In plain code, never a goal: no test is about where it starts.
  */
-async function settledStart(page: Tab, inspector: Inspector) {
+async function settledStart(page: Tab) {
+  // The legend's items, such as "3 refs".
   await expect
     .poll(async () =>
-      (await inspector.navigator.legendItems()).some((item) =>
-        /^[1-9]\d* refs$/.test(item)
-      )
+      (
+        await panelTexts(
+          page,
+          'nav[aria-label="Navigator"] [aria-label="Legend"] > span'
+        )
+      ).some((item) => /^[1-9]\d* refs$/.test(item))
     )
     .toBe(true);
   const publication = async () => {
@@ -57,9 +60,12 @@ async function settledStart(page: Tab, inspector: Inspector) {
   };
   await expect.poll(publication).not.toBe("waiting");
   const settled = settledPillName(await publication());
-  await expect
-    .poll(() => inspector.header.connections.pill.getAttribute("aria-label"))
-    .toBe(settled);
+  const pill = page.on((screen) =>
+    screen
+      .getByRole("complementary", "ayme")
+      .getByRole("button", { name: /^Connections: / })
+  );
+  await expect.poll(() => pill.getAttribute("aria-label")).toBe(settled);
 }
 
 /**
@@ -131,15 +137,11 @@ async function fixtureReady(browser: Browser, path: FixturePage) {
 }
 
 /** Reloads the fixture page and waits for it as `openFixture` does. */
-export async function reloadFixture(
-  page: Tab,
-  path: FixturePage,
-  inspector: Inspector
-) {
+export async function reloadFixture(page: Tab, path: FixturePage) {
   await page.front();
   await page.browser.reload();
   await fixtureReady(page.browser, path);
-  await settledStart(page, inspector);
+  await settledStart(page);
 }
 
 /**
@@ -177,9 +179,8 @@ export async function openFixture(
     : undefined;
   if (agent)
     await expect.poll(() => agent.toolNames()).toContain("page_objects");
-  const inspector = new Inspector(page);
-  await settledStart(page, inspector);
-  return { agent, page, inspector, listPage: new ListPage(page) };
+  await settledStart(page);
+  return { agent, page };
 }
 
 /** Opens an in-page Inspector fixture on demand, like the Playwright fixtures. */
@@ -194,15 +195,11 @@ export function testIn(path: FixturePage = "/", { connected = false } = {}) {
     })
     .extend<{
       webMcp: Agent | undefined;
-      inspector: Inspector;
-      listPage: ListPage;
       appView: AppView;
       page: Tab;
     }>({
       // e2e reserves `agent` for its model-driven fixture.
       webMcp: async ({ opened }, use) => use(opened.agent),
-      inspector: async ({ opened }, use) => use(opened.inspector),
-      listPage: async ({ opened }, use) => use(opened.listPage),
       appView: async ({ opened }, use) => use(new AppView(opened.page)),
       page: async ({ opened }, use) => use(opened.page),
     });

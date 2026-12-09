@@ -6,7 +6,7 @@ import {
   testIn,
   confirmGoalRecordings,
   movePointerTo,
-} from "./e2e/fixtures";
+} from "./e2e/pom/fixtures";
 import type { Tab } from "./e2e/tab";
 
 // E2E: the Model lens on a fixture page whose Page Object has child Page

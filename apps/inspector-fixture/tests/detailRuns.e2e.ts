@@ -1,6 +1,6 @@
 import { expect } from "e2e";
 
-import { INSPECTOR, testIn, confirmGoalRecordings } from "./e2e/fixtures";
+import { INSPECTOR, testIn, confirmGoalRecordings } from "./e2e/pom/fixtures";
 
 // E2E: the lenses, the run card, Runs and What the model sees working
 // together on the fixture page with its runtime. Expected values come from
