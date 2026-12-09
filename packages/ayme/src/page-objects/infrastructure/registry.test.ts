@@ -2124,7 +2124,7 @@ describe("live Page Object registry", () => {
       const { tool } = await twoItems();
 
       expect(tool.inputSchema.properties?.id?.description).toBe(
-        "The Page Object's id, written po<n>. The page state shows it on the Page Object Root."
+        "The Page Object's id, written po<n>, as the Page Object Tree gives it."
       );
     });
 
