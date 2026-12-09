@@ -522,9 +522,10 @@ export class Timeline {
     );
   }
 
-  /** An Interaction: a new one waits in the Visit it started in, and
-   * everything up to it is produced. A keyed update or a later report of
-   * the same click gesture replaces the entry it belongs to. */
+  /** An Interaction or a Recorded Assertion: a new one waits in the Visit
+   * it started in, and everything up to it is produced. A keyed update or
+   * a later report of the same click gesture replaces the entry it belongs
+   * to. */
   private async addInteraction(
     addition: Extract<TimelineAddition, { kind: "interaction" }>
   ) {
@@ -1600,10 +1601,10 @@ export class Timeline {
   /**
    * The Recording Package's text, or null when the recording is empty:
    * there is nothing to write then. A recording is empty until an
-   * Interaction is recorded, as in the released recorder: a Visit alone,
-   * and what the page changed by itself, make no recording. Making the
-   * package ends the recording: what changed after the last Interaction of
-   * each Visit becomes a change of its own.
+   * Interaction or a Recorded Assertion is recorded, as in the released
+   * recorder: a Visit alone, and what the page changed by itself, make no
+   * recording. Making the package ends the recording: what changed after
+   * the last Interaction of each Visit becomes a change of its own.
    *
    * `positions` says where each snapshot is in the recording's trace, by the
    * snapshot's id; without a trace it is empty, and so is the list of where

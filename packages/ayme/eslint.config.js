@@ -224,9 +224,9 @@ function restrictedImports(files, ownPatterns, ignored = [], values = []) {
 // The layer order holds across slices as inside one (ADR-0046), so a layer
 // reaches another slice only through the front doors of the layers it may
 // use. These files still break it: each may use one layer's front door,
-// until the issues named with it are done. src/layout.test.ts fails when one no longer needs
-// to, so it leaves the list then. New code that needs an exception before its
-// issue is done adds one naming that issue. A "follow-up" has no issue yet.
+// until the work named with it is done. src/layout.test.ts fails when one no
+// longer needs to, so it leaves the list then. New code that needs an
+// exception adds one naming the work that removes it.
 const layerOrderExceptions = [
   {
     file: "src/page-objects/application/pomRegistry.ts",
