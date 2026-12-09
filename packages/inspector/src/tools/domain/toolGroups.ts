@@ -27,9 +27,8 @@ const pageObjectsToolName = "page_objects";
 
 /** The group the Tools lens lists a tool in. */
 export function listedGroup(tool: Pick<LiveTool, "name" | "group">) {
-  return tool.group === "agent" && tool.name === pageObjectsToolName
-    ? "pageObject"
-    : tool.group;
+  // Tool names are unique, so only the agent tool can be named page_objects.
+  return tool.name === pageObjectsToolName ? "pageObject" : tool.group;
 }
 
 /**
