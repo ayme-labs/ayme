@@ -11,7 +11,7 @@ import {
 } from "../e2e/fixtures";
 
 import { AppView } from "../e2e/appView";
-import { panelLook, panelTexts } from "../e2e/panel";
+import { panelLook, panelTexts, type Look } from "../e2e/panel";
 import type { Tab } from "../e2e/tab";
 
 // The goal suite's tests of the Inspector as a whole: each action on the
@@ -414,41 +414,49 @@ const lookProperties = [
 plainTest(
   "host CSS does not reach the panel",
   async ({ app, browser, screen }) => {
-    /** How the panel looks: the styles host CSS would change if it leaked in. */
-    const looks = async (page: Tab) => {
-      // Waits for each part, as Playwright's `evaluate` on a locator does; a
-      // part the hook can't reach reads null, which must not compare equal.
-      const look = async (selector: string) => {
-        const read = () => panelLook(page, selector, lookProperties);
-        await expect
-          .poll(read, {
-            message: `Nothing in the Inspector matches ${selector}.`,
-          })
-          .not.toBeNull();
-        return (await read())!;
-      };
-      return {
-        panel: await look('[aria-label="ayme"]'),
-        title: await look("header h2"),
-        button: await look('button[aria-label="Collapse inspector"]'),
-      };
-    };
-    const box = async (page: Tab) => {
-      const box = await (await panel(page).front()).boundingBox();
-      if (!box) throw new Error("The panel is not visible.");
-      return box;
+    // How the panel looks: the styles host CSS would change if it leaked
+    // in, of its frame, its title and a button.
+    const parts = {
+      panel: '[aria-label="ayme"]',
+      title: "header h2",
+      button: 'button[aria-label="Collapse inspector"]',
     };
 
     const plain = await openFixture({ app, browser, screen }, "/");
-    const unstyled = await looks(plain.page);
-    const unstyledBox = await box(plain.page);
+    const unstyled: Record<string, Look> = {};
+    for (const [part, selector] of Object.entries(parts)) {
+      // Waits for each part, as Playwright's `evaluate` on a locator does; a
+      // part the hook can't reach reads null, which must not compare equal.
+      const read = () => panelLook(plain.page, selector, lookProperties);
+      await expect
+        .poll(read, {
+          message: `Nothing in the Inspector matches ${selector}.`,
+        })
+        .not.toBeNull();
+      unstyled[part] = (await read())!;
+    }
+    const unstyledBox = await (await panel(plain.page).front()).boundingBox();
+    if (!unstyledBox) throw new Error("The panel is not visible.");
 
     const styled = await openFixture({ app, browser, screen }, "/react.html");
 
-    expect(await looks(styled.page)).toEqual(unstyled);
-    expect(await box(styled.page)).toEqual(unstyledBox);
+    const styledLooks: Record<string, Look> = {};
+    for (const [part, selector] of Object.entries(parts)) {
+      const read = () => panelLook(styled.page, selector, lookProperties);
+      await expect
+        .poll(read, {
+          message: `Nothing in the Inspector matches ${selector}.`,
+        })
+        .not.toBeNull();
+      styledLooks[part] = (await read())!;
+    }
+    expect(styledLooks).toEqual(unstyled);
+    expect(await (await panel(styled.page).front()).boundingBox()).toEqual(
+      unstyledBox
+    );
     // The element the pointer meets at the centre of the panel.
-    const centre = await box(styled.page);
+    const centre = await (await panel(styled.page).front()).boundingBox();
+    if (!centre) throw new Error("The panel is not visible.");
     expect(
       await browser.evaluate(
         ([x, y]: number[]) =>

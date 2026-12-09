@@ -54,9 +54,12 @@ const inModelSees =
 /** The newest top-level run of a tool in Runs, as CSS. */
 const latestRun = (tool: string) =>
   `[aria-label="Runs timeline"] > li:nth-child(1 of [aria-label=${JSON.stringify(tool)}])`;
-/** A run's status mark, under the CSS of its run. */
-const status =
-  '[role="img"]:is([aria-label="Running"], [aria-label="Succeeded"], [aria-label="Failed"])';
+/**
+ * A run's status mark, under the CSS of its run, on a run that shows its own
+ * card: the Page Object read no run without one.
+ */
+const statusOf = (run: string) =>
+  `${run}:has(> * > [data-run-card]) [role="img"]:is([aria-label="Running"], [aria-label="Succeeded"], [aria-label="Failed"])`;
 
 test("the Tools lens lists every live tool of the page", async ({
   browser,
@@ -338,7 +341,7 @@ test("a tool that can't run now shows dimmed with its reason, and Run gives the 
   await expect
     .poll(
       async () =>
-        (await panelAttributes(page, `${run} ${status}`, ["aria-label"]))[0]?.[
+        (await panelAttributes(page, statusOf(run), ["aria-label"]))[0]?.[
           "aria-label"
         ]
     )
@@ -402,9 +405,9 @@ describe("with the inspector option on", () => {
       await expect
         .poll(
           async () =>
-            (
-              await panelAttributes(page, `${run} ${status}`, ["aria-label"])
-            )[0]?.["aria-label"]
+            (await panelAttributes(page, statusOf(run), ["aria-label"]))[0]?.[
+              "aria-label"
+            ]
         )
         .toBe("Succeeded");
       await agent.act("open the Result of the latest {tool} run in Runs", {

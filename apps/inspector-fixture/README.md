@@ -66,7 +66,9 @@ machine's own login, and each check a locator with `expect` in the test, as
 [`study/v4/README.md`](study/v4/README.md) says. It shares no Page Object
 with the e2e suite: the shared fixtures, `tests/e2e/fixtures.ts`,
 `tests/e2e/tab.ts` and `tests/e2e/panel.ts`, start the app and reach into
-the panel, and know nothing in it. Why moving the pointer is no goal is
+the panel, and know nothing in it but what
+[`settledStart`](tests/e2e/fixtures.ts) waits for: setup, the same for both
+suites at each stage of the study. Why moving the pointer is no goal is
 [`movePointerTo`](tests/e2e/fixtures.ts)'s. They never run in CI, for the
 reason beside the `CI` guard in `e2e.goals.config.ts`. Every test starts
 after what the panel shows on its own once the page opens, as
@@ -79,7 +81,7 @@ The recordings of the Inspector before `feat/ayme-command` could not replay
 on it and are deleted; until they are recorded again, a run records every
 goal. `pnpm lint` also runs
 [`scripts/check-goal-mirror.mjs`](scripts/check-goal-mirror.mjs), which keeps
-the suites to one list of test titles, and
+the suites to one list of tests, by title path, and
 [`scripts/check-goal-suite.mjs`](scripts/check-goal-suite.mjs), which keeps
 the goal suite off the Page Objects and agentic checks; `pnpm test` runs
 their own tests.
@@ -91,7 +93,11 @@ runs and what keeps the arms apart in
 
 The study's baselines, each arm's numbers before the Inspector's redesign,
 and the one command per arm that measures them are in
-[`study/baseline/`](study/baseline/README.md).
+[`study/baseline/`](study/baseline/README.md). Study v4 runs each suite
+through `pnpm study:run`, one worker and no retries, and logs every run:
+`pnpm study:run arm1 --strict-cache --workers 1 --retries 0` for the goal
+suite, `pnpm study:run arm2 --workers 1 --retries 0` for the Page Object
+suite ([`study/v4/README.md`](study/v4/README.md)).
 
 Known costs of keeping the goal files to the e2e suite's tests:
 

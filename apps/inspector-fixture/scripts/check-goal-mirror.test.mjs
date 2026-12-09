@@ -66,6 +66,37 @@ test("rejects a goal file with a test its twin lacks", () => {
   );
 });
 
+test("rejects a goal test moved out of its describe", () => {
+  assert.match(
+    problemsWith([
+      goal,
+      'test("adds an item", async ({ browser, agent }) => {',
+      'describe("in a group", () => {});\n\ntest("adds an item", async ({ browser, agent }) => {',
+    ]),
+    /^$/
+  );
+  const moved = problemsWith(
+    [
+      goal,
+      'test("adds an item", async ({ browser, agent }) => {',
+      'describe("in a group", () => {\ntest("adds an item", async ({ browser, agent }) => {',
+    ],
+    [
+      goal,
+      "await confirmGoalRecordings(browser);\n});",
+      "await confirmGoalRecordings(browser);\n});\n});",
+    ]
+  );
+  assert.match(
+    moved,
+    /^goals\/pair\.goal\.ts has "in a group › adds an item", and pair\.e2e\.ts does not$/m
+  );
+  assert.match(
+    moved,
+    /^pair\.e2e\.ts has "adds an item", and goals\/pair\.goal\.ts does not$/m
+  );
+});
+
 test("rejects an e2e file with no goal file", () => {
   const copy = mkdtempSync(join(tmpdir(), "goal-mirror-"));
   try {

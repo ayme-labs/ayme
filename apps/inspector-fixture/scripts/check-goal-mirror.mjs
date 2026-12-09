@@ -1,6 +1,7 @@
 // Fails when two suites hold other test titles, by file and by count:
 // - a goal file (tests/goals/<name>.goal.ts) and its e2e twin
-//   (tests/<name>.e2e.ts); each has the other;
+//   (tests/<name>.e2e.ts), by title path, describes included; each has the
+//   other;
 // - a Playwright spec (tests/<name>.spec.ts) and its e2e twin; SPEC_ONLY
 //   names the specs with no twin.
 // So the e2e, goal and Playwright suites, SPEC_ONLY aside, hold one list of
@@ -66,9 +67,9 @@ export function check({
     problems.push(
       ...compareTitles(
         relative(tests, goal),
-        testTitles(goal, read(goal)),
+        testTitles(goal, read(goal), { paths: true }),
         relative(tests, twin),
-        testTitles(twin, read(twin))
+        testTitles(twin, read(twin), { paths: true })
       )
     );
   }
@@ -91,27 +92,49 @@ export const SPEC_ONLY = new Map([
   ["twoHosts.spec.ts", "it drives ayme's Playwright integration itself"],
 ]);
 
-/** The titles of the tests `text` registers, its describes left out. */
-function testTitles(path, text) {
+/**
+ * The titles of the tests `text` registers, or with `paths` their title
+ * paths: the titles of the describes around a test and its own, joined by
+ * " › ". A goal's recording is keyed by the whole path, so a goal test moved
+ * out of its describe is another test.
+ */
+function testTitles(path, text, { paths = false } = {}) {
   const file = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true);
   const titles = [];
-  (function visit(node) {
+  /** The names of a callee: `test`, `test.describe`, `describe.skip`. */
+  const names = (e) =>
+    ts.isIdentifier(e)
+      ? [e.text]
+      : ts.isPropertyAccessExpression(e)
+        ? [...names(e.expression), e.name.text]
+        : [];
+  (function visit(node, describes) {
     const callee = ts.isCallExpression(node) && node.expression;
     const [title] = callee ? node.arguments : [];
-    const name = !callee
-      ? undefined
-      : ts.isPropertyAccessExpression(callee)
-        ? ts.isIdentifier(callee.expression) && callee.name.text
-        : ts.isIdentifier(callee) &&
-          (callee.text === "describe" ? "describe" : "test");
+    const chain = callee ? names(callee) : [];
+    // `describe` anywhere in the chain is a describe; any other name, or
+    // one of them with `.skip` or `.only`, registers a test.
+    const kind =
+      chain.length === 0
+        ? undefined
+        : chain.includes("describe")
+          ? "describe"
+          : chain.length === 1 || ["skip", "only"].includes(chain.at(-1))
+            ? "test"
+            : undefined;
     const registers =
-      ["test", "skip", "only", "describe"].includes(name) &&
+      kind &&
       title &&
       ts.isStringLiteralLike(title) &&
       isFunction(node.arguments.at(-1));
-    if (registers && name !== "describe") titles.push(title.text);
-    else ts.forEachChild(node, visit);
-  })(file);
+    if (registers && kind === "test")
+      titles.push(paths ? [...describes, title.text].join(" › ") : title.text);
+    else if (registers)
+      ts.forEachChild(node.arguments.at(-1), (child) =>
+        visit(child, [...describes, title.text])
+      );
+    else ts.forEachChild(node, (child) => visit(child, describes));
+  })(file, []);
   return titles;
 }
 
@@ -162,6 +185,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     testTitles(path, readFileSync(path, "utf8"))
   ).length;
   console.log(
-    `The goal files and the Playwright specs, SPEC_ONLY aside, hold their e2e twins' test titles: ${count} tests in each suite.`
+    `The goal files hold their e2e twins' test title paths, and the Playwright specs, SPEC_ONLY aside, their titles: ${count} tests in each suite.`
   );
 }

@@ -66,6 +66,71 @@ export async function panelAttributes(
   );
 }
 
+/**
+ * What `panelFields` reads of each element `selector` matches: per field,
+ * the CSS of its part inside that element (the element itself without one),
+ * and its text or one of its attributes (`@name`), of the first such part or,
+ * with `all`, of every one.
+ */
+export type PanelField = {
+  selector?: string;
+  read: "text" | `@${string}`;
+  all?: boolean;
+};
+
+/**
+ * The `fields` of every element `selector` matches inside the Inspector,
+ * read in one evaluation, as `panelTexts` reaches them: a field with no part
+ * there reads null, or [] with `all`.
+ */
+export async function panelFields<Name extends string>(
+  tab: Tab,
+  selector: string,
+  fields: Record<Name, PanelField>
+): Promise<Record<Name, string | null | string[]>[]> {
+  await tab.front();
+  return tab.browser.evaluate(
+    ({
+      selector,
+      fields,
+    }: {
+      selector: string;
+      fields: Record<string, PanelField>;
+    }) => {
+      const key = Symbol.for("@ayme-dev/inspector/shadow-root");
+      const value = (element: Element, read: string) =>
+        read === "text"
+          ? (element.textContent ?? "")
+          : element.getAttribute(read.slice(1));
+      return [
+        ...document.querySelectorAll("[data-ayme-inspector-host]"),
+      ].flatMap((host) => {
+        const root =
+          (host as unknown as Record<symbol, ShadowRoot | undefined>)[key] ??
+          host.shadowRoot;
+        return [...(root?.querySelectorAll(selector) ?? [])].map((match) =>
+          Object.fromEntries(
+            Object.entries(fields).map(([name, field]) => {
+              const parts = field.selector
+                ? [...match.querySelectorAll(field.selector)]
+                : [match];
+              return [
+                name,
+                field.all
+                  ? parts.map((part) => value(part, field.read) ?? "")
+                  : parts[0]
+                    ? value(parts[0], field.read)
+                    : null,
+              ];
+            })
+          )
+        );
+      });
+    },
+    { selector, fields }
+  ) as Promise<Record<Name, string | null | string[]>[]>;
+}
+
 /** Computed styles host CSS would change if it leaked in, of one element inside the Inspector. */
 export type Look = Record<string, string>;
 
