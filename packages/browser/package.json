@@ -1,6 +1,6 @@
 {
   "name": "@ayme-dev/browser",
-  "version": "0.3.4",
+  "version": "0.4.0",
   "private": true,
   "description": "Gets ayme a browser: finds the project's own Playwright, starts Chromium or joins a running browser, and releases it",
   "license": "FSL-1.1-ALv2",

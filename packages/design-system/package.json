@@ -1,6 +1,6 @@
 {
   "name": "@ayme-dev/design-system",
-  "version": "0.3.4",
+  "version": "0.4.0",
   "description": "ayme's design system: palette, tokens, logos and React components shared across ayme surfaces.",
   "license": "FSL-1.1-ALv2",
   "private": true,
