@@ -1,5 +1,6 @@
 import {
   EyeIcon,
+  GlobeIcon,
   PuzzleIcon,
   WrenchIcon,
   ZapIcon,
@@ -25,6 +26,7 @@ import {
 /** Each group's icon, once on its title rather than on every row. */
 const groupIcons: Record<ListedGroup, LucideIcon> = {
   pageObject: ZapIcon,
+  webmcp: GlobeIcon,
   peek: EyeIcon,
   custom: PuzzleIcon,
   browser: WrenchIcon,

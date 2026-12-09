@@ -7,6 +7,7 @@ import { inPage } from "../in-page";
 import { renderPomDefinitions } from "../page-objects/domain";
 import { getPomDefinitionsOf } from "../page-objects/infrastructure";
 import { existingPageState } from "../page-state/infrastructure";
+import { runLogOf } from "../runs/application";
 import { callers, type ToolInfo } from "../shared";
 import {
   createInspectorContract,
@@ -23,6 +24,7 @@ import {
   registeredPageObjects,
   registeredPomDefinitions,
 } from "./pageInspectorLook";
+import { pageWebMcpToolsOf, type PageWebMcpTools } from "./nodeHostWebMcp";
 import { nodeHostTargets } from "./playwrightRuntime";
 import { pageObjectCallerOf } from "./session";
 
@@ -58,6 +60,60 @@ function pageObjectToolsOf(ayme: InspectorSession): InspectorSession {
 }
 
 /**
+ * Spike: `session` with the page's own WebMCP tools listed after its Page
+ * Object Tools and run on the page. A name both have is the Page Object
+ * Tool's.
+ */
+function withPageWebMcpTools(
+  session: InspectorSession,
+  webMcp: PageWebMcpTools
+): InspectorSession {
+  let own: readonly ToolInfo[] | undefined;
+  let external: readonly ToolInfo[] | undefined;
+  let all: readonly ToolInfo[] = [];
+  let externalNames = new Set<string>();
+  const list = () => {
+    const ownNow = session.tools.list();
+    const externalNow = webMcp.list();
+    if (ownNow !== own || externalNow !== external) {
+      own = ownNow;
+      external = externalNow;
+      const ownNames = new Set(ownNow.map(({ name }) => name));
+      const added = externalNow.filter(({ name }) => !ownNames.has(name));
+      externalNames = new Set(added.map(({ name }) => name));
+      all = [...ownNow, ...added];
+    }
+    return all;
+  };
+  return {
+    ...session,
+    tools: {
+      ...session.tools,
+      list,
+      subscribe(listener) {
+        const stops = [
+          session.tools.subscribe(listener),
+          webMcp.subscribe(() => listener(list())),
+        ];
+        return () => stops.forEach((stop) => stop());
+      },
+      run: ((name: string, input: unknown, options?: { by?: string }) => {
+        list();
+        return externalNames.has(name)
+          ? webMcp.run(name, input, options?.by ?? callers.inspector)
+          : (
+              session.tools.run as (
+                name: string,
+                input: unknown,
+                options?: { by?: string }
+              ) => Promise<unknown>
+            )(name, input, options);
+      }) as InspectorSession["tools"]["run"],
+    },
+  };
+}
+
+/**
  * The Inspector contract of the Node Host `ayme`, as plain data for a
  * window outside its page: the same contract as the page's own runtime
  * serves, read from the Page the Host drives, with its Page Object Tools
@@ -69,7 +125,10 @@ export function inspectorPortOf(ayme: InspectorSession): InspectorPort {
   const target = nodeHostTargets.get(ayme.tools);
   if (!target) throw new Error("This is not a Node Host's session.");
   const page = target.rawPage();
-  const session = pageObjectToolsOf(ayme);
+  const session = withPageWebMcpTools(
+    pageObjectToolsOf(ayme),
+    pageWebMcpToolsOf(page, runLogOf(target.key()))
+  );
   return inspectorChannelPort(
     createInspectorContract({
       started: () => session,

@@ -19,11 +19,12 @@ import type {
 
 /**
  * Where a tool comes from: a Page Object (Page Object Tool), ayme's
- * Browser Tools, the app's Custom Tools, the app's Peeks (Peek Tools), or the
- * agent's own tools (`snapshot`, `goal`).
+ * Browser Tools, the app's Custom Tools, the app's Peeks (Peek Tools), the
+ * agent's own tools (`snapshot`, `goal`), or, in a Session's Inspector, the
+ * page's own WebMCP registrations (`webmcp`, a spike).
  */
 export type PublishedToolGroup =
-  "pageObject" | "browser" | "custom" | "peek" | "agent";
+  "pageObject" | "browser" | "custom" | "peek" | "agent" | "webmcp";
 
 /**
  * A published tool, for reading only, with two descriptions: what its

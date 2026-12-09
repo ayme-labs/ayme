@@ -1,5 +1,6 @@
 /** Where a tool comes from, as the runtime groups it. */
-export type ToolGroup = "pageObject" | "browser" | "custom" | "peek" | "agent";
+export type ToolGroup =
+  "pageObject" | "browser" | "custom" | "peek" | "agent" | "webmcp";
 
 /**
  * A live tool: one the panel can run now, because its Page Object or
@@ -53,6 +54,7 @@ const webMcpOnlyGroups: ReadonlySet<ListedGroup> = new Set([
 /** The Inspector's label for each group. They are UI labels, not glossary terms. */
 export const toolGroupLabels: Record<ListedGroup, string> = {
   pageObject: "Page Object Tools",
+  webmcp: "WebMCP Tools",
   peek: "Peek Tools",
   custom: "Custom Tools",
   browser: "Browser Tools",
@@ -62,6 +64,7 @@ export const toolGroupLabels: Record<ListedGroup, string> = {
 /** What one tool of each group is called on its page. */
 export const toolKindLabels: Record<ListedGroup, string> = {
   pageObject: "Page Object Tool",
+  webmcp: "WebMCP Tool",
   peek: "Peek Tool",
   custom: "Custom Tool",
   browser: "Browser Tool",
@@ -70,6 +73,8 @@ export const toolKindLabels: Record<ListedGroup, string> = {
 
 const groupOrder: readonly ListedGroup[] = [
   "pageObject",
+  // Spike: the page's own WebMCP registrations, in a Session's Inspector.
+  "webmcp",
   "peek",
   "custom",
   "browser",
