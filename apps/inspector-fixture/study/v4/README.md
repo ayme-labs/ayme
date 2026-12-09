@@ -24,13 +24,15 @@ Every `agent.act` instruction, its params and every test title are as study v2 l
 
 ## The branches
 
-| Branch                          | Head                           | What it is                                                                                                                                                                                                                               |
-| ------------------------------- | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `study/v4/baseline`             | the commit that adds this file | `study/v2/baseline` (`11408967d`) with the goal suite rewritten: both suites, both passing.                                                                                                                                              |
-| `study/v4/stage-1/goals/broken` | `925f9b528`                    | The goal suite as at baseline, stage one's product on top, the dogfood tests set aside, as `study/v2/stage-1/broken` (`83ce9a27b`) has them.                                                                                             |
-| `study/v4/stage-1/pom/broken`   | `5b8af4fc5`                    | The Page Object suite, likewise.                                                                                                                                                                                                         |
-| `study/v4/stage-2/goals/broken` | `83919f28a`                    | The goal suite as repaired for stage one, with study v2's stage-two test changes, on stage one's product (`f7ecd987d`), then stage two's product, as `study/v2/stage-2/broken` (`b74630c03`) has them. Its recordings are that branch's. |
-| `study/v4/stage-2/pom/broken`   | `534add3a6`                    | The Page Object suite, likewise (`cbbb96540` on stage one's product).                                                                                                                                                                    |
+| Branch                          | Starting point | What it is                                                                                                                                                                                                                               |
+| ------------------------------- | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `study/v4/baseline`             | `3f9eb3080`    | `study/v2/baseline` (`11408967d`) with the goal suite rewritten: both suites, both passing.                                                                                                                                              |
+| `study/v4/stage-1/goals/broken` | `d917e28b7`    | The goal suite as at baseline, stage one's product on top, the dogfood tests set aside, as `study/v2/stage-1/broken` (`83ce9a27b`) has them.                                                                                             |
+| `study/v4/stage-1/pom/broken`   | `1fb1552f3`    | The Page Object suite, likewise.                                                                                                                                                                                                         |
+| `study/v4/stage-2/goals/broken` | `bdfb98c8f`    | The goal suite as repaired for stage one, with study v2's stage-two test changes, on stage one's product (`43438d1cd`), then stage two's product, as `study/v2/stage-2/broken` (`b74630c03`) has them. Its recordings are that branch's. |
+| `study/v4/stage-2/pom/broken`   | `dc7e412e2`    | The Page Object suite, likewise (`cbbb96540` on stage one's product).                                                                                                                                                                    |
+
+A starting point is the commit its last check ran on. After it, a branch adds only its run log and merges of this file; a `pom` branch also takes `panelFields` into `tests/e2e/panel.ts` (`07bc02063`, `f05201fad`), which its suite does not call.
 
 A `goals` branch has no `tests/*.e2e.ts`, `tests/e2e/pom/` or `check-goal-mirror`; a `pom` branch has no `tests/goals/`, goal recordings, `e2e.goals.config.ts` or `check-goal-suite`. Neither has the Page Object study's third arm (`tests/e2e/tools/`, its configs and recordings): it runs the goal files with the Page Objects as tools. The Playwright specs stay on every branch, untouched. `study:run` logs each branch's runs to `study/v4/<stage>/<suite>/runs.jsonl`.
 
@@ -39,6 +41,8 @@ The stage-two goal checks carry stage one's repair of the Page Objects (`tests/e
 ## How the starting points were checked
 
 Every run went through `pnpm study:run`, one at a time, with one worker and no retries; its line is in the branch's `study/v4/.../runs.jsonl` (the baseline's in [`baseline/runs.jsonl`](baseline/runs.jsonl)). Each goal run replayed in strict mode (`--strict-cache`) with Claude Code's login pointed at an empty directory (`CLAUDE_CONFIG_DIR`), so a step without a usable recording fails instead of reaching a model: `--strict-cache` alone still hands a step with no recording to the agent. No run called a model. The fixture's dependencies were built from each branch, and `lint`, `typecheck` and `test` pass on every branch.
+
+The first round, before an independent review of the rewrite:
 
 | Branch                                                  | Commit      | Suite       | Passed | Failed | Set aside | Goal steps run / replayed |
 | ------------------------------------------------------- | ----------- | ----------- | ------ | ------ | --------- | ------------------------- |
@@ -51,7 +55,18 @@ Every run went through `pnpm study:run`, one at a time, with one worker and no r
 | `study/v4/stage-2/goals/broken`                         | `4a453f2fc` | goal        | 14     | 34     | 4         | 57 / 24                   |
 | `study/v4/stage-2/pom/broken`                           | `dc7e412e2` | Page Object | 40     | 8      | 4         | none                      |
 
-The baseline's two suites hold the same 54 test titles (`check-goal-mirror`), as the Playwright specs do, `SPEC_ONLY` aside. The 4 set aside are the dogfood tests, as in study v2.
+After the review's fixes (the run status read only with its card, the Interactions read in one evaluation, the host CSS test's reads in its body, the lint resolving names), the goal suite ran again on every goal branch; the Page Object suite runs nothing that changed:
+
+| Branch                                                  | Commit      | Suite | Passed | Failed | Set aside | Goal steps run / replayed |
+| ------------------------------------------------------- | ----------- | ----- | ------ | ------ | --------- | ------------------------- |
+| `study/v4/baseline`                                     | `3f9eb3080` | goal  | 54     | 0      | 0         | 140 / 140                 |
+| `study/v4/stage-1/goals/broken`                         | `d917e28b7` | goal  | 25     | 25     | 4         | 70 / 45                   |
+| `study/v4/stage-2/goals/broken`, on stage one's product | `43438d1cd` | goal  | 47     | 1      | 4         | 130 / 129                 |
+| `study/v4/stage-2/goals/broken`                         | `bdfb98c8f` | goal  | 14     | 34     | 4         | 57 / 24                   |
+
+Each failed the same tests as in the first round, at the same goal steps or check.
+
+The baseline's two suites hold the same 54 test title paths, describe names included (`check-goal-mirror`), and the Playwright specs, `SPEC_ONLY` aside, the same titles. The 4 set aside are the dogfood tests, as in study v2.
 
 **The stage-two goal suite on stage one's product fails one test:** runs › snapshot runs from the panel and shows its result. Study v2's stage two moved it from the page with WebMCP publication off to the published page. A recording is keyed by its test's title path and the page, and all three of this test's committed recordings name the old describe and `/unpublished.html`, so none of its three goals has a recording where it now runs: with no model the first one stops. Every other goal replays. The inherited recordings stay as they are, so the goal suite pays for recording this test, as in study v2, whose breakage run gave the same three steps to the model. The measurement reports this test's cold recording apart from healing.
 
