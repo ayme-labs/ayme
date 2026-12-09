@@ -50,11 +50,19 @@ export type InteractionDetails = {
    * page's structure. */
   readonly targetRef: string | null;
   readonly targetSelector?: string;
-  /** A press of the left button the page acted on that no click followed,
-   * as when the page took the pressed element away on the press, or left.
+  /** A press of the left button the page acted on that no click on the
+   * pressed element followed, as when the page took the pressed element
+   * away on the press, or left, or the browser gave the click to an element
+   * above it, as after a press, drag and release on a menu.
    * It is the recorder's, not Playwright's, and comes with no selector: its
    * element is known by `targetRef` alone. Absent for any other. */
   readonly pressOnly?: true;
+  /** A press no click followed with no `targetRef`, in the words the page
+   * gave its element, such as `option "Paris"`: no read lists the element,
+   * as one the page took away with its whole list, or two elements fit it
+   * alike. With no selector either, it is how a reader finds the element.
+   * Absent for any other. */
+  readonly pressedElement?: string;
   /** Whatever else Playwright said of it: the button, the modifiers and so on. */
   readonly [value: string]: unknown;
 };
@@ -103,7 +111,7 @@ export type PropertyChange = {
 export type TimelineEntry = (
   | {
       readonly kind: "interaction";
-      /** Milliseconds on the recorded browser's monotonic clock. */
+      /** Milliseconds on the monotonic clock of the Recorder's process. */
       readonly timestamp: number;
       readonly interaction: InteractionDetails;
       /** The target in the words of the page's structure, its label, such

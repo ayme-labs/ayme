@@ -4,8 +4,8 @@ import type { Locator } from "@playwright/test";
 import { PanelPart } from "./PanelPart";
 
 /**
- * The Structure lens in the navigator: the page's structure as a tree of
- * nodes, each tagged with the Page Object member it maps to.
+ * The Page Structure in the navigator: the page's structure as a tree of
+ * nodes, tagged with the Page Object member a node maps to.
  */
 export class StructureLens extends PanelPart {
   constructor(navigator: Locator) {

@@ -56,25 +56,37 @@ importers:
       "@ayme-dev/ayme":
         specifier: workspace:*
         version: link:../../packages/ayme
+      "@ayme-dev/eslint-config":
+        specifier: workspace:*
+        version: link:../../packages/eslint-config
+      "@ayme-dev/typescript-config":
+        specifier: workspace:*
+        version: link:../../packages/typescript-config
       "@playwright/test":
-        specifier: ^1.64.0
-        version: 1.64.0
+        specifier: ^1.65.0
+        version: 1.65.0
+      "@types/node":
+        specifier: ^24.0.0
+        version: 24.13.3
+      eslint:
+        specifier: ^10.9.1
+        version: 10.9.1(jiti@2.7.0)(supports-color@10.2.2)
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: ^5.1.0
+        version: 5.1.0(@types/node@24.13.3)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(jsdom@30.0.1(@noble/hashes@1.8.0))(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.1))
 
   apps/eval-formbricks:
     devDependencies:
       "@ayme-dev/eslint-config":
         specifier: workspace:*
         version: link:../../packages/eslint-config
-      "@ayme-dev/mcp":
-        specifier: workspace:*
-        version: link:../../packages/mcp
       "@ayme-dev/typescript-config":
         specifier: workspace:*
         version: link:../../packages/typescript-config
       "@modelcontextprotocol/client":
-        specifier: ^2.4.0
-        version: 2.4.0
-      "@modelcontextprotocol/server":
         specifier: ^2.4.0
         version: 2.4.0
       "@playwright/cli":
@@ -131,9 +143,6 @@ importers:
       "@ayme-dev/inspector":
         specifier: workspace:*
         version: link:../../packages/inspector
-      "@ayme-dev/mcp":
-        specifier: workspace:*
-        version: link:../../packages/mcp
       "@ayme-dev/webmcp":
         specifier: workspace:*
         version: link:../../packages/webmcp
@@ -172,8 +181,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/unplugin-ayme
       "@playwright/test":
-        specifier: ~1.64.0
-        version: 1.64.0
+        specifier: ~1.65.0
+        version: 1.65.0
       "@types/express":
         specifier: ^5.0.1
         version: 5.0.6
@@ -184,8 +193,8 @@ importers:
         specifier: ^10.9.1
         version: 10.9.1(jiti@2.7.0)(supports-color@10.2.2)
       playwright:
-        specifier: ~1.64.0
-        version: 1.64.0
+        specifier: ~1.65.0
+        version: 1.65.0
       typescript:
         specifier: ~6.0.2
         version: 6.0.3
@@ -195,9 +204,6 @@ importers:
       "@ayme-dev/ayme":
         specifier: workspace:*
         version: link:../../packages/ayme
-      "@ayme-dev/mcp":
-        specifier: workspace:*
-        version: link:../../packages/mcp
       "@ayme-dev/webmcp":
         specifier: workspace:*
         version: link:../../packages/webmcp
@@ -212,8 +218,8 @@ importers:
         specifier: 0.17.0
         version: 0.17.0(@e2e-dev/core@0.25.0)(e2e@0.25.0)
       "@playwright/test":
-        specifier: ~1.64.0
-        version: 1.64.0
+        specifier: ~1.65.0
+        version: 1.65.0
       "@types/node":
         specifier: ^24.0.0
         version: 24.13.3
@@ -235,9 +241,6 @@ importers:
       "@ayme-dev/inspector":
         specifier: workspace:*
         version: link:../../packages/inspector
-      "@ayme-dev/mcp":
-        specifier: workspace:*
-        version: link:../../packages/mcp
       "@ayme-dev/react":
         specifier: workspace:*
         version: link:../../packages/react
@@ -246,7 +249,7 @@ importers:
         version: link:../../packages/webmcp
       next:
         specifier: 16.3.4
-        version: 16.3.4(@babel/core@8.0.5)(@playwright/test@1.64.0)(@types/node@24.13.3)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)(sass@1.104.1)
+        version: 16.3.4(@babel/core@8.0.5)(@playwright/test@1.65.0)(@types/node@24.13.3)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)(sass@1.104.1)
       react:
         specifier: ^19.0.0
         version: 19.2.8
@@ -267,8 +270,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/unplugin-ayme
       "@playwright/test":
-        specifier: ~1.64.0
-        version: 1.64.0
+        specifier: ~1.65.0
+        version: 1.65.0
       "@types/node":
         specifier: ^24.0.0
         version: 24.13.3
@@ -282,8 +285,8 @@ importers:
         specifier: ^10.9.1
         version: 10.9.1(jiti@2.7.0)(supports-color@10.2.2)
       playwright:
-        specifier: ~1.64.0
-        version: 1.64.0
+        specifier: ~1.65.0
+        version: 1.65.0
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
@@ -296,9 +299,6 @@ importers:
       "@ayme-dev/inspector":
         specifier: workspace:*
         version: link:../../packages/inspector
-      "@ayme-dev/mcp":
-        specifier: workspace:*
-        version: link:../../packages/mcp
       "@ayme-dev/vue":
         specifier: workspace:*
         version: link:../../packages/vue
@@ -325,8 +325,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/unplugin-ayme
       "@playwright/test":
-        specifier: ~1.64.0
-        version: 1.64.0
+        specifier: ~1.65.0
+        version: 1.65.0
       "@types/node":
         specifier: ^24.0.0
         version: 24.13.3
@@ -334,8 +334,8 @@ importers:
         specifier: ^10.9.1
         version: 10.9.1(jiti@2.7.0)(supports-color@10.2.2)
       playwright:
-        specifier: ~1.64.0
-        version: 1.64.0
+        specifier: ~1.65.0
+        version: 1.65.0
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
@@ -351,9 +351,6 @@ importers:
       "@ayme-dev/inspector":
         specifier: workspace:*
         version: link:../../packages/inspector
-      "@ayme-dev/mcp":
-        specifier: workspace:*
-        version: link:../../packages/mcp
       "@ayme-dev/react":
         specifier: workspace:*
         version: link:../../packages/react
@@ -383,8 +380,8 @@ importers:
         specifier: 0.17.0
         version: 0.17.0(@e2e-dev/core@0.25.0)(e2e@0.25.0)
       "@playwright/test":
-        specifier: ^1.64.0
-        version: 1.64.0
+        specifier: ^1.65.0
+        version: 1.65.0
       "@types/react":
         specifier: ^19.0.0
         version: 19.2.18
@@ -401,8 +398,8 @@ importers:
         specifier: ^10.9.1
         version: 10.9.1(jiti@2.7.0)(supports-color@10.2.2)
       playwright:
-        specifier: ^1.64.0
-        version: 1.64.0
+        specifier: ^1.65.0
+        version: 1.65.0
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
@@ -418,9 +415,6 @@ importers:
       "@ayme-dev/inspector":
         specifier: workspace:*
         version: link:../../packages/inspector
-      "@ayme-dev/mcp":
-        specifier: workspace:*
-        version: link:../../packages/mcp
       "@ayme-dev/svelte":
         specifier: workspace:*
         version: link:../../packages/svelte
@@ -441,8 +435,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/unplugin-ayme
       "@playwright/test":
-        specifier: ~1.64.0
-        version: 1.64.0
+        specifier: ~1.65.0
+        version: 1.65.0
       "@sveltejs/adapter-node":
         specifier: ^5.5.7
         version: 5.5.7(@sveltejs/kit@2.70.3(@sveltejs/vite-plugin-svelte@7.3.1(svelte@5.57.1(@typescript-eslint/types@8.68.0))(vite@8.2.2(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.0)))(svelte@5.57.1(@typescript-eslint/types@8.68.0))(typescript@6.0.3)(vite@8.2.2(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.0)))
@@ -459,8 +453,8 @@ importers:
         specifier: ^10.9.1
         version: 10.9.1(jiti@2.7.0)(supports-color@10.2.2)
       playwright:
-        specifier: ~1.64.0
-        version: 1.64.0
+        specifier: ~1.65.0
+        version: 1.65.0
       svelte:
         specifier: ^5.57.1
         version: 5.57.1(@typescript-eslint/types@8.68.0)
@@ -482,12 +476,9 @@ importers:
       "@ayme-dev/inspector":
         specifier: workspace:*
         version: link:../../packages/inspector
-      "@ayme-dev/mcp":
-        specifier: workspace:*
-        version: link:../../packages/mcp
       "@ayme-dev/playwright-lite":
         specifier: github:ayme-labs/playwright-lite#2b8849cfb31714353d94e6a33095ac3aa5b898bb
-        version: https://codeload.github.com/ayme-labs/playwright-lite/tar.gz/2b8849cfb31714353d94e6a33095ac3aa5b898bb(@playwright/test@1.64.0)
+        version: https://codeload.github.com/ayme-labs/playwright-lite/tar.gz/2b8849cfb31714353d94e6a33095ac3aa5b898bb(@playwright/test@1.65.0)
       "@ayme-dev/vue":
         specifier: workspace:*
         version: link:../../packages/vue
@@ -538,8 +529,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/unplugin-ayme
       "@playwright/test":
-        specifier: ^1.64.0
-        version: 1.64.0
+        specifier: ^1.65.0
+        version: 1.65.0
       "@tailwindcss/vite":
         specifier: ^4.3.3
         version: 4.3.3(vite@8.2.2(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.0))
@@ -556,8 +547,8 @@ importers:
         specifier: ^30.0.1
         version: 30.0.1(@noble/hashes@1.8.0)
       playwright:
-        specifier: ^1.64.0
-        version: 1.64.0
+        specifier: ^1.65.0
+        version: 1.65.0
       tailwindcss:
         specifier: ^4.3.3
         version: 4.3.3
@@ -585,9 +576,6 @@ importers:
       "@ayme-dev/inspector":
         specifier: workspace:*
         version: link:../../packages/inspector
-      "@ayme-dev/mcp":
-        specifier: workspace:*
-        version: link:../../packages/mcp
       "@ayme-dev/webmcp":
         specifier: workspace:*
         version: link:../../packages/webmcp
@@ -611,8 +599,8 @@ importers:
         specifier: 0.17.0
         version: 0.17.0(@e2e-dev/core@0.25.0)(e2e@0.25.0)
       "@playwright/test":
-        specifier: ^1.64.0
-        version: 1.64.0
+        specifier: ^1.65.0
+        version: 1.65.0
       "@types/node":
         specifier: ^24.0.0
         version: 24.13.3
@@ -629,8 +617,8 @@ importers:
         specifier: ^10.9.1
         version: 10.9.1(jiti@2.7.0)(supports-color@10.2.2)
       playwright:
-        specifier: ^1.64.0
-        version: 1.64.0
+        specifier: ^1.65.0
+        version: 1.65.0
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
@@ -643,9 +631,9 @@ importers:
       "@ayme-dev/ayme":
         specifier: workspace:*
         version: link:../../packages/ayme
-      "@ayme-dev/mcp":
+      "@ayme-dev/cli":
         specifier: workspace:*
-        version: link:../../packages/mcp
+        version: link:../../packages/cli
     devDependencies:
       "@ayme-dev/eslint-config":
         specifier: workspace:*
@@ -654,8 +642,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/typescript-config
       "@playwright/test":
-        specifier: ^1.64.0
-        version: 1.64.0
+        specifier: ^1.65.0
+        version: 1.65.0
       "@types/node":
         specifier: ^24.0.0
         version: 24.13.3
@@ -674,13 +662,13 @@ importers:
       "@ayme-dev/inspector":
         specifier: workspace:*
         version: link:../../packages/inspector
-      "@ayme-dev/mcp":
-        specifier: workspace:*
-        version: link:../../packages/mcp
       "@ayme-dev/webmcp":
         specifier: workspace:*
         version: link:../../packages/webmcp
     devDependencies:
+      "@ayme-dev/cli":
+        specifier: workspace:*
+        version: link:../../packages/cli
       "@ayme-dev/eslint-config":
         specifier: workspace:*
         version: link:../../packages/eslint-config
@@ -697,8 +685,8 @@ importers:
         specifier: ^2.0.4
         version: 2.0.4(@modelcontextprotocol/client@2.4.0)(@modelcontextprotocol/core@2.4.0)(@modelcontextprotocol/server@2.4.0)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)(zod@4.6.5)
       "@playwright/test":
-        specifier: ^1.64.0
-        version: 1.64.0
+        specifier: ^1.65.0
+        version: 1.65.0
       "@types/node":
         specifier: ^24.0.0
         version: 24.13.3
@@ -706,8 +694,8 @@ importers:
         specifier: ^10.9.1
         version: 10.9.1(jiti@2.7.0)(supports-color@10.2.2)
       playwright:
-        specifier: ^1.64.0
-        version: 1.64.0
+        specifier: ^1.65.0
+        version: 1.65.0
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
@@ -726,9 +714,6 @@ importers:
       "@ayme-dev/eslint-config":
         specifier: workspace:*
         version: link:../../packages/eslint-config
-      "@ayme-dev/mcp":
-        specifier: workspace:*
-        version: link:../../packages/mcp
       "@ayme-dev/recorder":
         specifier: workspace:*
         version: link:../../packages/recorder
@@ -739,8 +724,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/typescript-config
       "@playwright/test":
-        specifier: ^1.64.0
-        version: 1.64.0
+        specifier: ^1.65.0
+        version: 1.65.0
       "@types/node":
         specifier: ^24.0.0
         version: 24.13.3
@@ -798,7 +783,7 @@ importers:
         version: 10.1.1(patch_hash=0714969f239a85f89ab5ffe558558ad7a5ddacd44e82a86c4a8f1e01040b1e45)(@stryker-mutator/core@10.1.1(@types/node@24.13.3))(vitest@5.1.0)
       "@vitest/browser-playwright":
         specifier: ^5.1.0
-        version: 5.1.0(playwright@1.64.0)(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.1))(vitest@5.1.0)
+        version: 5.1.0(playwright@1.65.0)(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.1))(vitest@5.1.0)
       "@vitest/coverage-v8":
         specifier: ^5.1.0
         version: 5.1.0(@vitest/browser@5.1.0)(vitest@5.1.0)
@@ -806,8 +791,8 @@ importers:
         specifier: ^10.9.1
         version: 10.9.1(jiti@2.7.0)(supports-color@10.2.2)
       playwright:
-        specifier: ^1.64.0
-        version: 1.64.0
+        specifier: ^1.65.0
+        version: 1.65.0
       rxjs:
         specifier: ^7.8.2
         version: 7.8.2
@@ -842,12 +827,9 @@ importers:
       "@ayme-dev/eslint-config":
         specifier: workspace:*
         version: link:../eslint-config
-      "@ayme-dev/mcp":
-        specifier: workspace:*
-        version: link:../mcp
       "@ayme-dev/playwright-lite":
         specifier: github:ayme-labs/playwright-lite#2b8849cfb31714353d94e6a33095ac3aa5b898bb
-        version: https://codeload.github.com/ayme-labs/playwright-lite/tar.gz/2b8849cfb31714353d94e6a33095ac3aa5b898bb(@playwright/test@1.64.0)
+        version: https://codeload.github.com/ayme-labs/playwright-lite/tar.gz/2b8849cfb31714353d94e6a33095ac3aa5b898bb(@playwright/test@1.65.0)
       "@ayme-dev/test-config":
         specifier: workspace:*
         version: link:../test-config
@@ -855,8 +837,8 @@ importers:
         specifier: workspace:*
         version: link:../typescript-config
       "@playwright/test":
-        specifier: ^1.64.0
-        version: 1.64.0
+        specifier: ^1.65.0
+        version: 1.65.0
       "@stryker-mutator/core":
         specifier: ^10.1.1
         version: 10.1.1(@types/node@24.13.3)
@@ -871,7 +853,7 @@ importers:
         version: 6.0.2
       "@vitest/browser-playwright":
         specifier: ^5.1.0
-        version: 5.1.0(playwright@1.64.0)(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.1))(vitest@5.1.0)
+        version: 5.1.0(playwright@1.65.0)(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.1))(vitest@5.1.0)
       "@vitest/coverage-v8":
         specifier: ^5.1.0
         version: 5.1.0(@vitest/browser@5.1.0)(vitest@5.1.0)
@@ -879,8 +861,8 @@ importers:
         specifier: ^10.9.1
         version: 10.9.1(jiti@2.7.0)(supports-color@10.2.2)
       playwright:
-        specifier: ^1.64.0
-        version: 1.64.0
+        specifier: ^1.65.0
+        version: 1.65.0
       tsdown:
         specifier: ^0.22.14
         version: 0.22.14(@volar/typescript@2.4.28(typescript@6.0.3))(tsx@4.23.13)(typescript@6.0.3)(vue-tsc@3.3.11(typescript@6.0.3))
@@ -894,27 +876,82 @@ importers:
         specifier: ^5.1.0
         version: 5.1.0(@types/node@24.13.3)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(jsdom@30.0.1(@noble/hashes@1.8.0))(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.1))
 
-  packages/cli:
+  packages/browser:
     dependencies:
-      "@playwright/test":
-        specifier: ">=1.62"
-        version: 1.64.0
+      effect:
+        specifier: ^4.1.4
+        version: 4.1.4
     devDependencies:
       "@ayme-dev/eslint-config":
         specifier: workspace:*
         version: link:../eslint-config
-      "@ayme-dev/recorder":
-        specifier: workspace:*
-        version: link:../recorder
-      "@ayme-dev/recorder-window":
-        specifier: workspace:*
-        version: link:../recorder-window
       "@ayme-dev/test-config":
         specifier: workspace:*
         version: link:../test-config
       "@ayme-dev/typescript-config":
         specifier: workspace:*
         version: link:../typescript-config
+      "@stryker-mutator/core":
+        specifier: ^10.1.1
+        version: 10.1.1(@types/node@24.13.3)
+      "@stryker-mutator/vitest-runner":
+        specifier: ^10.1.1
+        version: 10.1.1(patch_hash=0714969f239a85f89ab5ffe558558ad7a5ddacd44e82a86c4a8f1e01040b1e45)(@stryker-mutator/core@10.1.1(@types/node@24.13.3))(vitest@5.1.0)
+      "@types/node":
+        specifier: ^24.0.0
+        version: 24.13.3
+      "@vitest/coverage-v8":
+        specifier: ^5.1.0
+        version: 5.1.0(@vitest/browser@5.1.0)(vitest@5.1.0)
+      eslint:
+        specifier: ^10.9.1
+        version: 10.9.1(jiti@2.7.0)(supports-color@10.2.2)
+      playwright-core:
+        specifier: ^1.65.0
+        version: 1.65.0
+      tsdown:
+        specifier: ^0.22.14
+        version: 0.22.14(@volar/typescript@2.4.28(typescript@6.0.3))(tsx@4.23.13)(typescript@6.0.3)(vue-tsc@3.3.11(typescript@6.0.3))
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: ^5.1.0
+        version: 5.1.0(@types/node@24.13.3)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(jsdom@30.0.1(@noble/hashes@1.8.0))(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.1))
+
+  packages/cli:
+    dependencies:
+      "@playwright/test":
+        specifier: ">=1.62"
+        version: 1.65.0
+      esbuild:
+        specifier: ^0.28.2
+        version: 0.28.2
+    devDependencies:
+      "@ayme-dev/eslint-config":
+        specifier: workspace:*
+        version: link:../eslint-config
+      "@ayme-dev/inspector":
+        specifier: workspace:*
+        version: link:../inspector
+      "@ayme-dev/recorder":
+        specifier: workspace:*
+        version: link:../recorder
+      "@ayme-dev/recorder-window":
+        specifier: workspace:*
+        version: link:../recorder-window
+      "@ayme-dev/session":
+        specifier: workspace:*
+        version: link:../session
+      "@ayme-dev/test-config":
+        specifier: workspace:*
+        version: link:../test-config
+      "@ayme-dev/typescript-config":
+        specifier: workspace:*
+        version: link:../typescript-config
+      "@modelcontextprotocol/server":
+        specifier: ^2.4.0
+        version: 2.4.0
       "@stryker-mutator/core":
         specifier: ^10.1.1
         version: 10.1.1(@types/node@24.13.3)
@@ -1110,7 +1147,7 @@ importers:
         version: link:../eslint-config
       "@ayme-dev/playwright-lite":
         specifier: github:ayme-labs/playwright-lite#2b8849cfb31714353d94e6a33095ac3aa5b898bb
-        version: https://codeload.github.com/ayme-labs/playwright-lite/tar.gz/2b8849cfb31714353d94e6a33095ac3aa5b898bb(@playwright/test@1.64.0)
+        version: https://codeload.github.com/ayme-labs/playwright-lite/tar.gz/2b8849cfb31714353d94e6a33095ac3aa5b898bb(@playwright/test@1.65.0)
       "@ayme-dev/test-config":
         specifier: workspace:*
         version: link:../test-config
@@ -1121,8 +1158,8 @@ importers:
         specifier: ^2.0.4
         version: 2.0.4(@modelcontextprotocol/client@2.4.0)(@modelcontextprotocol/core@2.4.0)(@modelcontextprotocol/server@2.4.0)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)(zod@4.6.5)
       "@playwright/test":
-        specifier: ^1.64.0
-        version: 1.64.0
+        specifier: ^1.65.0
+        version: 1.65.0
       "@stryker-mutator/core":
         specifier: ^10.1.1
         version: 10.1.1(@types/node@24.13.3)
@@ -1140,7 +1177,7 @@ importers:
         version: 19.2.7(@types/react@19.2.18)
       "@vitest/browser-playwright":
         specifier: ^5.1.0
-        version: 5.1.0(playwright@1.64.0)(vite@8.2.2(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.0))(vitest@5.1.0)
+        version: 5.1.0(playwright@1.65.0)(vite@8.2.2(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.0))(vitest@5.1.0)
       "@vitest/coverage-v8":
         specifier: ^5.1.0
         version: 5.1.0(@vitest/browser@5.1.0)(vitest@5.1.0)
@@ -1154,8 +1191,8 @@ importers:
         specifier: ^1.0.0
         version: 1.48.0(react@19.2.8)
       playwright:
-        specifier: ^1.64.0
-        version: 1.64.0
+        specifier: ^1.65.0
+        version: 1.65.0
       sugar-high:
         specifier: ^2.4.1
         version: 2.5.0
@@ -1177,64 +1214,19 @@ importers:
 
   packages/mcp:
     dependencies:
-      "@ayme-dev/inspector":
+      "@ayme-dev/cli":
         specifier: workspace:*
-        version: link:../inspector
-      "@modelcontextprotocol/ext-apps":
-        specifier: ^2.0.4
-        version: 2.0.4(@modelcontextprotocol/client@2.4.0)(@modelcontextprotocol/core@2.4.0)(@modelcontextprotocol/server@2.4.0)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)(zod@4.6.5)
-      "@modelcontextprotocol/server":
-        specifier: ^2.4.0
-        version: 2.4.0
-      "@trpc/client":
-        specifier: ^11.19.0
-        version: 11.19.0(@trpc/server@11.19.0(typescript@6.0.3))(typescript@6.0.3)
-      "@trpc/server":
-        specifier: ^11.19.0
-        version: 11.19.0(typescript@6.0.3)
-      esbuild:
-        specifier: ^0.28.2
-        version: 0.28.2
-      ws:
-        specifier: ^8.22.0
-        version: 8.22.0
-      zod:
-        specifier: ^4.5.4
-        version: 4.6.5
+        version: link:../cli
     devDependencies:
-      "@ayme-dev/core":
-        specifier: workspace:*
-        version: link:../core
       "@ayme-dev/eslint-config":
         specifier: workspace:*
         version: link:../eslint-config
-      "@ayme-dev/test-config":
-        specifier: workspace:*
-        version: link:../test-config
       "@ayme-dev/typescript-config":
         specifier: workspace:*
         version: link:../typescript-config
-      "@modelcontextprotocol/client":
-        specifier: ^2.4.0
-        version: 2.4.0
-      "@playwright/test":
-        specifier: ^1.64.0
-        version: 1.64.0
-      "@stryker-mutator/core":
-        specifier: ^10.1.1
-        version: 10.1.1(@types/node@24.13.3)
-      "@stryker-mutator/vitest-runner":
-        specifier: ^10.1.1
-        version: 10.1.1(patch_hash=0714969f239a85f89ab5ffe558558ad7a5ddacd44e82a86c4a8f1e01040b1e45)(@stryker-mutator/core@10.1.1(@types/node@24.13.3))(vitest@5.1.0)
       "@types/node":
         specifier: ^24.0.0
         version: 24.13.3
-      "@types/ws":
-        specifier: ^8.18.2
-        version: 8.18.2
-      "@vitest/coverage-v8":
-        specifier: ^5.1.0
-        version: 5.1.0(@vitest/browser@5.1.0)(vitest@5.1.0)
       eslint:
         specifier: ^10.9.1
         version: 10.9.1(jiti@2.7.0)(supports-color@10.2.2)
@@ -1244,12 +1236,6 @@ importers:
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
-      vite:
-        specifier: ~8.2.2
-        version: 8.2.2(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.0)
-      vitest:
-        specifier: ^5.1.0
-        version: 5.1.0(@types/node@24.13.3)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(jsdom@30.0.1(@noble/hashes@1.8.0))(vite@8.2.2(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.0))
 
   packages/react:
     dependencies:
@@ -1283,7 +1269,7 @@ importers:
         version: 19.2.7(@types/react@19.2.18)
       "@vitest/browser-playwright":
         specifier: ^5.1.0
-        version: 5.1.0(playwright@1.64.0)(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.1))(vitest@5.1.0)
+        version: 5.1.0(playwright@1.65.0)(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.1))(vitest@5.1.0)
       "@vitest/coverage-v8":
         specifier: ^5.1.0
         version: 5.1.0(@vitest/browser@5.1.0)(vitest@5.1.0)
@@ -1291,8 +1277,8 @@ importers:
         specifier: ^10.9.1
         version: 10.9.1(jiti@2.7.0)(supports-color@10.2.2)
       playwright:
-        specifier: ^1.64.0
-        version: 1.64.0
+        specifier: ^1.65.0
+        version: 1.65.0
       react:
         specifier: ^19.0.0
         version: 19.2.8
@@ -1330,6 +1316,9 @@ importers:
         specifier: ^4.5.4
         version: 4.6.5
     devDependencies:
+      "@ayme-dev/browser":
+        specifier: workspace:*
+        version: link:../browser
       "@ayme-dev/eslint-config":
         specifier: workspace:*
         version: link:../eslint-config
@@ -1361,8 +1350,8 @@ importers:
         specifier: ^10.9.1
         version: 10.9.1(jiti@2.7.0)(supports-color@10.2.2)
       playwright-core:
-        specifier: ^1.64.0
-        version: 1.64.0
+        specifier: ^1.65.0
+        version: 1.65.0
       tsdown:
         specifier: ^0.22.14
         version: 0.22.14(@volar/typescript@2.4.28(typescript@6.0.3))(tsx@4.23.13)(typescript@6.0.3)(vue-tsc@3.3.11(typescript@6.0.3))
@@ -1386,7 +1375,7 @@ importers:
         version: link:../eslint-config
       "@ayme-dev/playwright-lite":
         specifier: github:ayme-labs/playwright-lite#2b8849cfb31714353d94e6a33095ac3aa5b898bb
-        version: https://codeload.github.com/ayme-labs/playwright-lite/tar.gz/2b8849cfb31714353d94e6a33095ac3aa5b898bb(@playwright/test@1.64.0)
+        version: https://codeload.github.com/ayme-labs/playwright-lite/tar.gz/2b8849cfb31714353d94e6a33095ac3aa5b898bb(@playwright/test@1.65.0)
       "@ayme-dev/recorder":
         specifier: workspace:*
         version: link:../recorder
@@ -1397,8 +1386,8 @@ importers:
         specifier: workspace:*
         version: link:../typescript-config
       "@playwright/test":
-        specifier: ^1.64.0
-        version: 1.64.0
+        specifier: ^1.65.0
+        version: 1.65.0
       "@stryker-mutator/core":
         specifier: ^10.1.1
         version: 10.1.1(@types/node@24.13.3)
@@ -1425,7 +1414,7 @@ importers:
         version: 8.18.2
       "@vitest/browser-playwright":
         specifier: ^5.1.0
-        version: 5.1.0(playwright@1.64.0)(vite@8.2.2(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.0))(vitest@5.1.0)
+        version: 5.1.0(playwright@1.65.0)(vite@8.2.2(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.0))(vitest@5.1.0)
       "@vitest/coverage-v8":
         specifier: ^5.1.0
         version: 5.1.0(@vitest/browser@5.1.0)(vitest@5.1.0)
@@ -1436,8 +1425,8 @@ importers:
         specifier: ^1.0.0
         version: 1.48.0(react@19.2.8)
       playwright:
-        specifier: ^1.64.0
-        version: 1.64.0
+        specifier: ^1.65.0
+        version: 1.65.0
       radix-ui:
         specifier: ^1.6.7
         version: 1.6.7(@types/react-dom@19.2.7(@types/react@19.2.18))(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
@@ -1466,6 +1455,64 @@ importers:
         specifier: ^8.22.0
         version: 8.22.0
 
+  packages/session:
+    dependencies:
+      effect:
+        specifier: ^4.1.4
+        version: 4.1.4
+      esbuild:
+        specifier: ^0.28.2
+        version: 0.28.2
+      ws:
+        specifier: ^8.22.0
+        version: 8.22.0
+    devDependencies:
+      "@ayme-dev/ayme":
+        specifier: workspace:*
+        version: link:../ayme
+      "@ayme-dev/browser":
+        specifier: workspace:*
+        version: link:../browser
+      "@ayme-dev/eslint-config":
+        specifier: workspace:*
+        version: link:../eslint-config
+      "@ayme-dev/test-config":
+        specifier: workspace:*
+        version: link:../test-config
+      "@ayme-dev/typescript-config":
+        specifier: workspace:*
+        version: link:../typescript-config
+      "@stryker-mutator/core":
+        specifier: ^10.1.1
+        version: 10.1.1(@types/node@24.13.3)
+      "@stryker-mutator/vitest-runner":
+        specifier: ^10.1.1
+        version: 10.1.1(patch_hash=0714969f239a85f89ab5ffe558558ad7a5ddacd44e82a86c4a8f1e01040b1e45)(@stryker-mutator/core@10.1.1(@types/node@24.13.3))(vitest@5.1.0)
+      "@types/node":
+        specifier: ^24.0.0
+        version: 24.13.3
+      "@types/ws":
+        specifier: ^8.18.2
+        version: 8.18.2
+      "@vitest/coverage-v8":
+        specifier: ^5.1.0
+        version: 5.1.0(@vitest/browser@5.1.0)(vitest@5.1.0)
+      eslint:
+        specifier: ^10.9.1
+        version: 10.9.1(jiti@2.7.0)(supports-color@10.2.2)
+      playwright-core:
+        specifier: ^1.65.0
+        version: 1.65.0
+      tsdown:
+        specifier: ^0.22.14
+        version: 0.22.14(@volar/typescript@2.4.28(typescript@6.0.3))(tsx@4.23.13)(typescript@6.0.3)(vue-tsc@3.3.11(typescript@6.0.3))
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: ^5.1.0
+        version: 5.1.0(@types/node@24.13.3)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(jsdom@30.0.1(@noble/hashes@1.8.0))(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.1))
+
   packages/svelte:
     dependencies:
       "@ayme-dev/ayme":
@@ -1492,7 +1539,7 @@ importers:
         version: 10.1.1(patch_hash=0714969f239a85f89ab5ffe558558ad7a5ddacd44e82a86c4a8f1e01040b1e45)(@stryker-mutator/core@10.1.1(@types/node@24.13.3))(vitest@5.1.0)
       "@vitest/browser-playwright":
         specifier: ^5.1.0
-        version: 5.1.0(playwright@1.64.0)(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.1))(vitest@5.1.0)
+        version: 5.1.0(playwright@1.65.0)(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.1))(vitest@5.1.0)
       "@vitest/coverage-v8":
         specifier: ^5.1.0
         version: 5.1.0(@vitest/browser@5.1.0)(vitest@5.1.0)
@@ -1500,8 +1547,8 @@ importers:
         specifier: ^10.9.1
         version: 10.9.1(jiti@2.7.0)(supports-color@10.2.2)
       playwright:
-        specifier: ^1.64.0
-        version: 1.64.0
+        specifier: ^1.65.0
+        version: 1.65.0
       svelte:
         specifier: ^5.57.1
         version: 5.57.1(@typescript-eslint/types@8.68.0)
@@ -1539,6 +1586,9 @@ importers:
         specifier: ^3.3.0
         version: 3.3.0(esbuild@0.28.2)(rolldown@1.2.8)(rollup@4.63.1)(vite@8.2.2(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.0))
     devDependencies:
+      "@ayme-dev/browser":
+        specifier: workspace:*
+        version: link:../browser
       "@ayme-dev/eslint-config":
         specifier: workspace:*
         version: link:../eslint-config
@@ -1552,8 +1602,8 @@ importers:
         specifier: workspace:*
         version: link:../typescript-config
       "@playwright/test":
-        specifier: ~1.64.0
-        version: 1.64.0
+        specifier: ~1.65.0
+        version: 1.65.0
       "@stryker-mutator/core":
         specifier: ^10.1.1
         version: 10.1.1(@types/node@24.13.3)
@@ -1573,8 +1623,8 @@ importers:
         specifier: ^10.9.1
         version: 10.9.1(jiti@2.7.0)(supports-color@10.2.2)
       playwright:
-        specifier: ~1.64.0
-        version: 1.64.0
+        specifier: ~1.65.0
+        version: 1.65.0
       react:
         specifier: ^19.0.0
         version: 19.2.8
@@ -1617,7 +1667,7 @@ importers:
         version: 10.1.1(patch_hash=0714969f239a85f89ab5ffe558558ad7a5ddacd44e82a86c4a8f1e01040b1e45)(@stryker-mutator/core@10.1.1(@types/node@24.13.3))(vitest@5.1.0)
       "@vitest/browser-playwright":
         specifier: ^5.1.0
-        version: 5.1.0(playwright@1.64.0)(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.1))(vitest@5.1.0)
+        version: 5.1.0(playwright@1.65.0)(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.1))(vitest@5.1.0)
       "@vitest/coverage-v8":
         specifier: ^5.1.0
         version: 5.1.0(@vitest/browser@5.1.0)(vitest@5.1.0)
@@ -1628,8 +1678,8 @@ importers:
         specifier: ^10.9.1
         version: 10.9.1(jiti@2.7.0)(supports-color@10.2.2)
       playwright:
-        specifier: ^1.64.0
-        version: 1.64.0
+        specifier: ^1.65.0
+        version: 1.65.0
       tsdown:
         specifier: ^0.22.14
         version: 0.22.14(@volar/typescript@2.4.28(typescript@6.0.3))(tsx@4.23.13)(typescript@6.0.3)(vue-tsc@3.3.11(typescript@6.0.3))
@@ -1665,8 +1715,8 @@ importers:
         specifier: 0.17.0
         version: 0.17.0(@e2e-dev/core@0.25.0)(e2e@0.25.0)
       "@playwright/test":
-        specifier: ^1.64.0
-        version: 1.64.0
+        specifier: ^1.65.0
+        version: 1.65.0
       "@stryker-mutator/core":
         specifier: ^10.1.1
         version: 10.1.1(@types/node@24.13.3)
@@ -1675,7 +1725,7 @@ importers:
         version: 10.1.1(patch_hash=0714969f239a85f89ab5ffe558558ad7a5ddacd44e82a86c4a8f1e01040b1e45)(@stryker-mutator/core@10.1.1(@types/node@24.13.3))(vitest@5.1.0)
       "@vitest/browser-playwright":
         specifier: ^5.1.0
-        version: 5.1.0(playwright@1.64.0)(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.1))(vitest@5.1.0)
+        version: 5.1.0(playwright@1.65.0)(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.1))(vitest@5.1.0)
       "@vitest/coverage-v8":
         specifier: ^5.1.0
         version: 5.1.0(@vitest/browser@5.1.0)(vitest@5.1.0)
@@ -1686,8 +1736,8 @@ importers:
         specifier: ^10.9.1
         version: 10.9.1(jiti@2.7.0)(supports-color@10.2.2)
       playwright:
-        specifier: ^1.64.0
-        version: 1.64.0
+        specifier: ^1.65.0
+        version: 1.65.0
       tsdown:
         specifier: ^0.22.14
         version: 0.22.14(@volar/typescript@2.4.28(typescript@6.0.3))(tsx@4.23.13)(typescript@6.0.3)(vue-tsc@3.3.11(typescript@6.0.3))
@@ -5384,10 +5434,10 @@ packages:
     engines: { node: ">=18" }
     hasBin: true
 
-  "@playwright/test@1.64.0":
+  "@playwright/test@1.65.0":
     resolution:
       {
-        integrity: sha512-oTN9FNYuN6bqQMwiho6jJKLCG2/QOYCixGXuCjRmzOq23eODeukuY2XiAVoVpAECbuezMt1MHQjAiQxK8F+Y+g==,
+        integrity: sha512-iGURLGuKDLakSEl7Pgfv8h7f+XLT+V861Wfhz0zlEl5nyFuKUopdkFBPKqTllTUp06aOwPuH8iuUEb3yp3MpbQ==,
       }
     engines: { node: ">=20" }
     hasBin: true
@@ -12727,18 +12777,18 @@ packages:
         integrity: sha512-j/lCFdcppV0JxWpCEITdbDltBxPP6cHT+yNJ6Go2OgoSA9518X847X9z0p6LtA4Nc16+eQzCZjRrWanTGvHJ5w==,
       }
 
-  playwright-core@1.64.0:
-    resolution:
-      {
-        integrity: sha512-T9r+MZkTECl2+oUcZ26YgZzTrYidTsIhYYkJix+6iDOymOb1FB2RLLSOxRGnZGv5DStt+aduIVbt+E8WygXYpg==,
-      }
-    engines: { node: ">=20" }
-    hasBin: true
-
   playwright-core@1.64.0-alpha-1790635538000:
     resolution:
       {
         integrity: sha512-pNwaXirhXMRLaRQs4NQ18EpTdtDoFwyPH9FOaaDC7YXG4hpwE2xmwCic/1srbuExVQC7zT9LJSJpDBAru+Vo9A==,
+      }
+    engines: { node: ">=20" }
+    hasBin: true
+
+  playwright-core@1.65.0:
+    resolution:
+      {
+        integrity: sha512-vNSKgH6YqtN7cdT/L334zo0a+YwkrpicyrHJlWWPIm/Q+Nn2SWInil01oT0mbu96U4GgoRtCYQD9CzJQgju+lA==,
       }
     engines: { node: ">=20" }
     hasBin: true
@@ -12751,18 +12801,18 @@ packages:
     engines: { node: ">=20" }
     hasBin: true
 
-  playwright@1.64.0:
-    resolution:
-      {
-        integrity: sha512-kVzTnYFYEyQ9RGzBjNCd2+yEqWmVbxl3AHPynv3qQ6JTjv4a+kwRcnqQwIpuP3NnrnIrE/Q6wWAIAvMfIE2/Yg==,
-      }
-    engines: { node: ">=20" }
-    hasBin: true
-
   playwright@1.64.0-alpha-1790635538000:
     resolution:
       {
         integrity: sha512-/5XDUMxpOd/9AojJtWDFIRV3EJZNQ0AwvK69wgt3CPzy8wTgiBG9pX45VfxtqtvIRGwfWzMhrvawNKreG69Snw==,
+      }
+    engines: { node: ">=20" }
+    hasBin: true
+
+  playwright@1.65.0:
+    resolution:
+      {
+        integrity: sha512-F3AMWcR44qMBt4kq+6Kb6mX7bjGXshktKFOPULd7reED6ZJWevjbNRqysP7q+AATE9kdPEZBibex1BYsvpVoeA==,
       }
     engines: { node: ">=20" }
     hasBin: true
@@ -15846,7 +15896,7 @@ snapshots:
       "@angular/compiler-cli": 22.2.1(@angular/compiler@22.2.1)(typescript@6.0.3)
       "@schematics/angular": 22.2.1(chokidar@5.0.0)
       rxjs: 7.8.2
-      vitest: 5.1.0(@types/node@24.13.3)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(jsdom@30.0.1(@noble/hashes@1.8.0))(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.1))
+      vitest: 5.1.0(@types/node@24.13.3)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(jsdom@30.0.1(@noble/hashes@1.8.0))(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.0))
     transitivePeerDependencies:
       - "@angular/compiler"
       - "@angular/core"
@@ -15913,7 +15963,7 @@ snapshots:
       "@babel/core": 8.0.5
       "@inquirer/confirm": 6.3.2(@types/node@24.13.3)
       "@parcel/watcher": 2.6.0
-      "@vitejs/plugin-basic-ssl": 2.3.0(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.1))
+      "@vitejs/plugin-basic-ssl": 2.3.0(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.0))
       beasties: 0.5.4
       browserslist: 4.28.9
       chokidar: 5.0.0
@@ -15946,7 +15996,7 @@ snapshots:
       postcss: 8.5.26
       rollup: 4.63.1
       tailwindcss: 4.3.3
-      vitest: 5.1.0(@types/node@24.13.3)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(jsdom@30.0.1(@noble/hashes@1.8.0))(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.1))
+      vitest: 5.1.0(@types/node@24.13.3)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(jsdom@30.0.1(@noble/hashes@1.8.0))(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.0))
     transitivePeerDependencies:
       - "@types/node"
       - "@vitejs/devtools"
@@ -16060,9 +16110,9 @@ snapshots:
       is-potential-custom-element-name: 1.0.1
       lru-cache: 11.5.2
 
-  "@ayme-dev/playwright-lite@https://codeload.github.com/ayme-labs/playwright-lite/tar.gz/2b8849cfb31714353d94e6a33095ac3aa5b898bb(@playwright/test@1.64.0)":
+  "@ayme-dev/playwright-lite@https://codeload.github.com/ayme-labs/playwright-lite/tar.gz/2b8849cfb31714353d94e6a33095ac3aa5b898bb(@playwright/test@1.65.0)":
     dependencies:
-      "@playwright/test": 1.64.0
+      "@playwright/test": 1.65.0
 
   "@babel/code-frame@7.29.7":
     dependencies:
@@ -17595,7 +17645,7 @@ snapshots:
 
   "@nuxt/devtools-wizard@3.4.2":
     dependencies:
-      "@clack/prompts": 1.9.0
+      "@clack/prompts": 1.8.0
       consola: 3.4.2
       diff: 8.0.4
       execa: 8.0.1
@@ -18218,9 +18268,9 @@ snapshots:
       playwright: 1.64.0-alpha-1790635538000
       playwright-core: 1.64.0-alpha-1790635538000
 
-  "@playwright/test@1.64.0":
+  "@playwright/test@1.65.0":
     dependencies:
-      playwright: 1.64.0
+      playwright: 1.65.0
 
   "@polka/url@1.0.0-next.29": {}
 
@@ -19883,9 +19933,9 @@ snapshots:
       - rollup
       - supports-color
 
-  "@vitejs/plugin-basic-ssl@2.3.0(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.1))":
+  "@vitejs/plugin-basic-ssl@2.3.0(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.0))":
     dependencies:
-      vite: 8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.1)
+      vite: 8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.0)
 
   "@vitejs/plugin-react@6.1.1(vite@8.2.2(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.0))":
     dependencies:
@@ -19910,11 +19960,11 @@ snapshots:
       vite: 8.2.2(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.0)
       vue: 3.5.42(typescript@6.0.3)
 
-  "@vitest/browser-playwright@5.1.0(playwright@1.64.0)(vite@8.2.2(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.0))(vitest@5.1.0)":
+  "@vitest/browser-playwright@5.1.0(playwright@1.65.0)(vite@8.2.2(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.0))(vitest@5.1.0)":
     dependencies:
       "@vitest/browser": 5.1.0(vite@8.2.2(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.0))(vitest@5.1.0)
       "@vitest/mocker": 5.1.0(vite@8.2.2(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.0))
-      playwright: 1.64.0
+      playwright: 1.65.0
       tinyrainbow: 3.2.0
       vitest: 5.1.0(@types/node@24.13.3)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(jsdom@30.0.1(@noble/hashes@1.8.0))(vite@8.2.2(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.0))
     transitivePeerDependencies:
@@ -19923,11 +19973,11 @@ snapshots:
       - utf-8-validate
       - vite
 
-  "@vitest/browser-playwright@5.1.0(playwright@1.64.0)(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.0))(vitest@5.1.0)":
+  "@vitest/browser-playwright@5.1.0(playwright@1.65.0)(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.0))(vitest@5.1.0)":
     dependencies:
       "@vitest/browser": 5.1.0(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.0))(vitest@5.1.0)
       "@vitest/mocker": 5.1.0(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.0))
-      playwright: 1.64.0
+      playwright: 1.65.0
       tinyrainbow: 3.2.0
       vitest: 5.1.0(@types/node@24.13.3)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(jsdom@30.0.1(@noble/hashes@1.8.0))(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.0))
     transitivePeerDependencies:
@@ -19937,11 +19987,11 @@ snapshots:
       - vite
     optional: true
 
-  "@vitest/browser-playwright@5.1.0(playwright@1.64.0)(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.1))(vitest@5.1.0)":
+  "@vitest/browser-playwright@5.1.0(playwright@1.65.0)(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.1))(vitest@5.1.0)":
     dependencies:
       "@vitest/browser": 5.1.0(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.1))(vitest@5.1.0)
       "@vitest/mocker": 5.1.0(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.1))
-      playwright: 1.64.0
+      playwright: 1.65.0
       tinyrainbow: 3.2.0
       vitest: 5.1.0(@types/node@24.13.3)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(jsdom@30.0.1(@noble/hashes@1.8.0))(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.1))
     transitivePeerDependencies:
@@ -22518,7 +22568,7 @@ snapshots:
 
   neo-async@2.6.2: {}
 
-  next@16.3.4(@babel/core@8.0.5)(@playwright/test@1.64.0)(@types/node@24.13.3)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)(sass@1.104.1):
+  next@16.3.4(@babel/core@8.0.5)(@playwright/test@1.65.0)(@types/node@24.13.3)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)(sass@1.104.1):
     dependencies:
       "@next/env": 16.3.4
       "@swc/helpers": 0.5.23
@@ -22537,7 +22587,7 @@ snapshots:
       "@next/swc-linux-x64-musl": 16.3.4
       "@next/swc-win32-arm64-msvc": 16.3.4
       "@next/swc-win32-x64-msvc": 16.3.4
-      "@playwright/test": 1.64.0
+      "@playwright/test": 1.65.0
       sass: 1.104.1
       sharp: 0.35.4(@types/node@24.13.3)
     transitivePeerDependencies:
@@ -23161,19 +23211,19 @@ snapshots:
       exsolve: 1.1.1
       pathe: 2.0.3
 
-  playwright-core@1.64.0: {}
-
   playwright-core@1.64.0-alpha-1790635538000: {}
 
-  playwright-core@1.65.1: {}
+  playwright-core@1.65.0: {}
 
-  playwright@1.64.0:
-    dependencies:
-      playwright-core: 1.64.0
+  playwright-core@1.65.1: {}
 
   playwright@1.64.0-alpha-1790635538000:
     dependencies:
       playwright-core: 1.64.0-alpha-1790635538000
+
+  playwright@1.65.0:
+    dependencies:
+      playwright-core: 1.65.0
 
   pluralize@8.0.0: {}
 
@@ -24874,7 +24924,7 @@ snapshots:
       why-is-node-running: 3.2.1
     optionalDependencies:
       "@types/node": 24.13.3
-      "@vitest/browser-playwright": 5.1.0(playwright@1.64.0)(vite@8.2.2(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.0))(vitest@5.1.0)
+      "@vitest/browser-playwright": 5.1.0(playwright@1.65.0)(vite@8.2.2(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.0))(vitest@5.1.0)
       "@vitest/coverage-v8": 5.1.0(@vitest/browser@5.1.0)(vitest@5.1.0)
       "@vitest/ui": 5.1.0(vitest@5.1.0)
       jsdom: 30.0.1(@noble/hashes@1.8.0)
@@ -24899,7 +24949,7 @@ snapshots:
       why-is-node-running: 3.2.1
     optionalDependencies:
       "@types/node": 24.13.3
-      "@vitest/browser-playwright": 5.1.0(playwright@1.64.0)(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.0))(vitest@5.1.0)
+      "@vitest/browser-playwright": 5.1.0(playwright@1.65.0)(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.0))(vitest@5.1.0)
       "@vitest/coverage-v8": 5.1.0(@vitest/browser@5.1.0)(vitest@5.1.0)
       "@vitest/ui": 5.1.0(vitest@5.1.0)
       jsdom: 30.0.1(@noble/hashes@1.8.0)
@@ -24924,7 +24974,7 @@ snapshots:
       why-is-node-running: 3.2.1
     optionalDependencies:
       "@types/node": 24.13.3
-      "@vitest/browser-playwright": 5.1.0(playwright@1.64.0)(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.1))(vitest@5.1.0)
+      "@vitest/browser-playwright": 5.1.0(playwright@1.65.0)(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.1))(vitest@5.1.0)
       "@vitest/coverage-v8": 5.1.0(@vitest/browser@5.1.0)(vitest@5.1.0)
       "@vitest/ui": 5.1.0(vitest@5.1.0)
       jsdom: 30.0.1(@noble/hashes@1.8.0)

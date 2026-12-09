@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { afterEach, expect, it, vi } from "vitest";
+import { userEvent } from "vitest/browser";
 import { createPage } from "@ayme-dev/playwright-lite";
 
 import { renderPart } from "../../../testing/renderPart";
@@ -26,7 +27,6 @@ function lens(id: LensId, label: string, extra: Partial<Lens> = {}): Lens {
     label,
     tree: <p>The {label} tree</p>,
     searchEntries: [],
-    legend: {},
     detail: () => undefined,
     ...extra,
   };
@@ -35,6 +35,18 @@ function lens(id: LensId, label: string, extra: Partial<Lens> = {}): Lens {
 const addItem: Selection = { kind: "tool", name: "ListPage.addItem" };
 
 const lenses = [
+  lens("page", "Page", {
+    control: <button type="button">Page control</button>,
+    searchEntries: [
+      {
+        key: "node:e4",
+        kind: "Ref",
+        label: 'e4 button "Add item"',
+        description: "ListPage.addItemButton",
+        selection: { kind: "node", ref: "e4" },
+      },
+    ],
+  }),
   lens("model", "Model", {
     searchEntries: [
       {
@@ -45,19 +57,6 @@ const lenses = [
         selection: { kind: "model", className: "ListPage" },
       },
     ],
-    legend: { live: 3, notOnPage: 1 },
-  }),
-  lens("structure", "Structure", {
-    searchEntries: [
-      {
-        key: "node:e4",
-        kind: "Ref",
-        label: 'e4 button "Add item"',
-        description: "ListPage.addItemButton",
-        selection: { kind: "node", ref: "e4" },
-      },
-    ],
-    legend: { refs: 14 },
   }),
   lens("tools", "Tools", {
     searchEntries: [
@@ -95,15 +94,35 @@ it("shows the active lens's tree and switches lenses", async () => {
     .poll(() => navigator.root.textContent())
     .toContain("The Model tree");
 
-  await navigator.showLens("Structure");
+  await navigator.showLens("Page");
 
   await expect
-    .poll(() => navigator.lens("Structure").getAttribute("aria-pressed"))
+    .poll(() => navigator.lens("Page").getAttribute("aria-checked"))
     .toBe("true");
   await expect
     .poll(() => navigator.root.textContent())
-    .toContain("The Structure tree");
+    .toContain("The Page tree");
   expect(await navigator.root.textContent()).not.toContain("The Model tree");
+});
+
+it("is one Tab stop that enters at the active lens, and moves one lens per arrow press", async () => {
+  renderNavigator();
+  // Focus inside the panel's shadow root shows on the root, not the document.
+  const focused = () =>
+    document.activeElement?.shadowRoot?.activeElement?.textContent;
+  await navigator.searchBox.focus();
+
+  await userEvent.keyboard("{Tab}");
+  expect(focused()).toBe("Model");
+
+  await userEvent.keyboard("{ArrowRight}");
+  await expect
+    .poll(() => navigator.lens("Tools").getAttribute("aria-checked"))
+    .toBe("true");
+  expect(focused()).toBe("Tools");
+  await expect
+    .poll(() => navigator.root.textContent())
+    .toContain("The Tools tree");
 });
 
 it("searches every lens at once", async () => {
@@ -128,7 +147,7 @@ it("selects a result and shows it in its lens", async () => {
 
   expect(onSelect).toHaveBeenCalledExactlyOnceWith(addItem);
   await expect
-    .poll(() => navigator.lens("Tools").getAttribute("aria-pressed"))
+    .poll(() => navigator.lens("Tools").getAttribute("aria-checked"))
     .toBe("true");
   await expect.poll(() => navigator.searchBox.inputValue()).toBe("");
   await expect
@@ -144,10 +163,15 @@ it("says so when nothing matches", async () => {
   await expect.poll(() => navigator.noResults.isVisible()).toBe(true);
 });
 
-it("counts what every lens knows in the legend", async () => {
+it("shows the active lens's control beside search, and no other lens's", async () => {
   renderNavigator();
-
+  const control = navigator.root.getByRole("button", { name: "Page control" });
   await expect
-    .poll(() => navigator.legend.textContent())
-    .toBe("3 live1 not on page14 refs");
+    .poll(() => navigator.root.textContent())
+    .toContain("The Model tree");
+  expect(await control.count()).toBe(0);
+
+  await navigator.showLens("Page");
+
+  await expect.poll(() => control.count()).toBe(1);
 });

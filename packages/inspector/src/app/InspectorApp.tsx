@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { useInspectorRuntime } from "./useInspectorRuntime";
 import { Empty } from "../shared/view";
@@ -16,7 +16,11 @@ import {
   WindowShell,
 } from "../panel/presentation";
 import { useHostReservation, usePreferences } from "../panel/infrastructure";
-import { type WindowFullscreen } from "../panel/domain";
+import {
+  type PageTree,
+  webMcpOn,
+  type WindowFullscreen,
+} from "../panel/domain";
 import {
   type Lens,
   type LensId,
@@ -26,10 +30,12 @@ import {
 } from "../navigation/domain";
 import { Navigator } from "../navigation/presentation";
 import { isStaleSelection } from "../structure/application";
-import { structureLens } from "../structure/presentation";
+import { pageLens } from "../structure/presentation";
 import { unfoldedOnPage } from "../structure/domain";
 import { modelLens } from "../page-model/presentation";
+import { knowsMember } from "../page-model/domain";
 import { toolsLens } from "../tools/presentation";
+import { shownTools } from "../tools/domain";
 import { useRunning } from "./useRunning";
 import { decodeViewState, viewStateKey, withSelection } from "./viewState";
 
@@ -37,8 +43,10 @@ import { decodeViewState, viewStateKey, withSelection } from "./viewState";
  * The Inspector: the runtime's data wired into the panel. It owns
  * the one selection the navigator, the detail pane and Runs share, and
  * keeps where the person was in it for the tab. `windowed` fills a window of
- * the Inspector's own, outside the page it shows, in place of the dockable
+ * the Inspector's own, which a Session serves, in place of the dockable
  * panel; `fullscreen` is what an Agent App that shows that window offers.
+ * No agent reaches a Session through WebMCP, so a window's header leaves out
+ * the Connections pill that tells of it.
  */
 export function InspectorApp({
   windowed = false,
@@ -60,25 +68,38 @@ export function InspectorApp({
     () => new Set()
   );
   const { copied, copy } = useCopy();
-  // A window that has heard nothing from a page has no page serving the
-  // contract: none is paired, or its session is inline.
+  // A window whose Session told it no Tab, or nothing yet, holds no state.
   const client = inspectorClient();
-  const heardNothing = useInspectorState(client).revision === 0;
+  const state = useInspectorState(client);
+  const heardNothing = state.revision === 0;
   const unserved = windowed && client.external && heardNothing;
+  // WebMCP decides what the panel shows of what only its agents use: the
+  // Browser and Custom Tools, the element tools among them, and the Page
+  // Structure. With no page yet, none of it shows.
+  const withWebMcp = !heardNothing && webMcpOn(state.publication);
+  const pageTree: PageTree = withWebMcp ? preferences.pageTree : "objects";
   const runtime = useInspectorRuntime({
     structureVisible:
-      activeLens === "structure" && (windowed || !preferences.collapsed),
+      activeLens === "page" &&
+      pageTree === "structure" &&
+      (windowed || !preferences.collapsed),
   });
   const dark = useDarkTheme(preferences.theme);
   const { renderRun, runsRegion } = useRunning(runtime, selection, {
     view: viewState.runs,
     onViewChange: (runs) => setViewState((current) => ({ ...current, runs })),
   });
-  const { live, appProcess } = runtime.tools;
-  const tools = useMemo(() => [...live, ...appProcess], [live, appProcess]);
+  const live = shownTools(runtime.tools.live, withWebMcp);
 
   const lenses: Lens[] = [
-    modelLens({
+    pageLens({
+      tree: pageTree,
+      ...(withWebMcp
+        ? {
+            onTreeChange: (tree: PageTree) =>
+              updatePreferences({ pageTree: tree }),
+          }
+        : {}),
       // A window of its own is not on the page it shows, and does not know
       // its host.
       host: windowed ? "page" : window.location.host,
@@ -86,29 +107,28 @@ export function InspectorApp({
       pageTools: live
         .filter((tool) => tool.group === "agent")
         .map((tool) => tool.name),
-      panes: preferences.modelPanes,
-      onPanesChange: (modelPanes) => updatePreferences({ modelPanes }),
       objectTree: viewState.objectTree,
       onObjectTreeChange: (objectTree) =>
         setViewState((current) => ({ ...current, objectTree })),
-      selection,
-      onSelect: setSelection,
-      onHover: runtime.highlight.hover,
-      renderRun,
-    }),
-    structureLens({
       structure: runtime.pageState.structure,
       capture: runtime.pageState,
       selection,
       onSelect: setSelection,
       onHover: runtime.highlight.hover,
-      elementTools: runtime.elementTools,
+      elementTools: withWebMcp ? runtime.elementTools : [],
       renderRun,
       unfoldedChains,
       onUnfoldedChainsChange: setUnfoldedChains,
     }),
+    modelLens({
+      pageModel: runtime.pageModel,
+      selection,
+      onSelect: setSelection,
+      onHover: runtime.highlight.hover,
+      renderRun,
+    }),
     toolsLens({
-      tools,
+      tools: live,
       definitionText: runtime.definitionText,
       selection,
       onSelect: setSelection,
@@ -142,6 +162,7 @@ export function InspectorApp({
     structure: runtime.pageState.structure,
     pageStateRead,
     within: (path) => runtime.members.within(path),
+    known: (path) => knowsMember(runtime.pageModel, path),
   });
   useEffect(() => {
     if (stale && pageStateRead)
@@ -149,12 +170,8 @@ export function InspectorApp({
   }, [stale, pageStateRead, setViewState]);
   const detail = unserved ? (
     <Empty>
-      No page is serving the Inspector. Pair a page with this ayme mcp, and
-      start that page&apos;s ayme session with{" "}
-      <code>
-        inspector: {"{"} placement: &quot;external&quot; {"}"}
-      </code>
-      .
+      This Session has no Tab open. Once a tab is open in its browser, the
+      Inspector shows it.
     </Empty>
   ) : (
     ((stale ? viewOf(pageSelection) : view) ?? (
@@ -162,21 +179,17 @@ export function InspectorApp({
     ))
   );
 
-  const status = (
-    <Connections
-      agent={runtime.tools.agentConnection}
-      webMCP={runtime.tools.publication}
-      tools={live}
-      onCopy={copy}
-      copied={copied}
-    />
-  );
   const inspectorBody = (
     <InspectorBody
       layout={windowed ? "bottom" : preferences.layout}
       navigator={
         <Navigator
           lenses={lenses}
+          searchPlaceholder={
+            pageTree === "structure"
+              ? "Search objects, actions, refs"
+              : "Search objects, actions"
+          }
           activeLens={activeLens}
           onLensChange={setActiveLens}
           onSelect={setSelection}
@@ -196,7 +209,6 @@ export function InspectorApp({
         <WindowShell
           theme={preferences.theme}
           onThemeChange={(theme) => updatePreferences({ theme })}
-          status={status}
           fullscreen={fullscreen}
         >
           {inspectorBody}
@@ -206,7 +218,14 @@ export function InspectorApp({
           preferences={preferences}
           onPreferencesChange={updatePreferences}
           reserveHost={reserveHost}
-          status={status}
+          status={
+            <Connections
+              webMCP={runtime.tools.publication}
+              tools={live}
+              onCopy={copy}
+              copied={copied}
+            />
+          }
         >
           {inspectorBody}
         </InspectorShell>

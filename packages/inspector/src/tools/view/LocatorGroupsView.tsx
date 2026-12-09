@@ -15,6 +15,7 @@ import {
   NodeDetail,
   pressable,
   pressableIcon,
+  Tip,
 } from "../../shared/view";
 import type { StructureNode } from "../../structure/domain";
 import type { GroupOutcome, LocatorGroup } from "../domain/locatorGroups";
@@ -181,29 +182,30 @@ export function LocatorGroupsView({
                           <span className="flex min-w-0 items-center gap-1">
                             <code
                               aria-label={`Locator for ${ref}`}
-                              className="min-w-0 flex-1 truncate rounded-sm bg-background px-1.5 py-0.5 text-xs text-green-700 dark:text-green-300"
+                              className="min-w-0 flex-1 truncate rounded-sm bg-background px-1.5 py-0.5 text-xs text-syntax-string"
                               title={target.locator}
                             >
                               {target.locator}
                             </code>
-                            <button
-                              type="button"
-                              aria-label={`Copy the locator for ${ref}`}
-                              title="Copy"
-                              className={cn(
-                                // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
-                                "rounded-sm p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground",
-                                focusRing,
-                                pressableIcon
-                              )}
-                              onClick={() => copy(target.locator)}
-                            >
-                              {copied === target.locator ? (
-                                <CheckIcon className="size-3" aria-hidden />
-                              ) : (
-                                <CopyIcon className="size-3" aria-hidden />
-                              )}
-                            </button>
+                            <Tip label="Copy">
+                              <button
+                                type="button"
+                                aria-label={`Copy the locator for ${ref}`}
+                                className={cn(
+                                  // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
+                                  "rounded-sm p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground",
+                                  focusRing,
+                                  pressableIcon
+                                )}
+                                onClick={() => copy(target.locator)}
+                              >
+                                {copied === target.locator ? (
+                                  <CheckIcon className="size-3" aria-hidden />
+                                ) : (
+                                  <CopyIcon className="size-3" aria-hidden />
+                                )}
+                              </button>
+                            </Tip>
                           </span>
                         )}
                         {target && "error" in target && (

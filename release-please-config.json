@@ -13,6 +13,7 @@
       "components": [
         "angular",
         "ayme",
+        "browser",
         "cli",
         "core",
         "design-system",
@@ -21,6 +22,7 @@
         "react",
         "recorder",
         "recorder-window",
+        "session",
         "svelte",
         "unplugin-ayme",
         "vue",
@@ -32,6 +34,7 @@
   "packages": {
     "packages/angular": { "component": "angular" },
     "packages/ayme": { "component": "ayme" },
+    "packages/browser": { "component": "browser" },
     "packages/cli": { "component": "cli" },
     "packages/core": { "component": "core" },
     "packages/design-system": { "component": "design-system" },
@@ -40,6 +43,7 @@
     "packages/react": { "component": "react" },
     "packages/recorder": { "component": "recorder" },
     "packages/recorder-window": { "component": "recorder-window" },
+    "packages/session": { "component": "session" },
     "packages/svelte": { "component": "svelte" },
     "packages/unplugin-ayme": { "component": "unplugin-ayme" },
     "packages/vue": { "component": "vue" },

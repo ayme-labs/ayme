@@ -69,7 +69,7 @@ function editor(
   };
 }
 
-/** A Peek tool, as the session or an App Process lists it. */
+/** A Peek tool, as the session lists it. */
 function peekTool(name: string) {
   return {
     name,
@@ -155,7 +155,7 @@ afterEach(() => {
 });
 
 describe("the Inspector", () => {
-  it("shows a Page Object's members as the page probe found them", async () => {
+  it("shows a Page Object's children as the page probe found them", async () => {
     const tool = saveTool("editor");
     mockRegistry([editor("editor", tool)], [tool]);
     renderApp();
@@ -163,7 +163,7 @@ describe("the Inspector", () => {
 
     // The file's first test renders the whole panel cold, which can take
     // longer than playwright-lite's 1 s action timeout on a loaded CI runner.
-    await inspector.navigator.model.object("Editor").click({ timeout: 5_000 });
+    await inspector.navigator.page.object("Editor").click({ timeout: 5_000 });
     await expect
       .poll(() => detail.memberDescription("saveButton"))
       .toBe("locator · 1 match");
@@ -350,9 +350,9 @@ describe("the Inspector", () => {
     renderApp();
 
     await expect
-      .poll(() => inspector.navigator.model.object("Editor").count())
+      .poll(() => inspector.navigator.page.object("Editor").count())
       .toBe(2);
-    await inspector.navigator.model.object("Editor").last().click();
+    await inspector.navigator.page.object("Editor").last().click();
     await inspector.detail.runCard("save").run({ copies: 1, title: "Notes" });
 
     await expect.poll(() => startedAyme.tools.run).toHaveBeenCalledOnce();
@@ -408,82 +408,34 @@ describe("the Inspector", () => {
     );
   });
 
-  it("shows the page state an agent receives in the Structure lens", async () => {
+  it("shows the page state an agent receives as the Page lens's Page Structure", async () => {
     renderApp();
 
-    await inspector.navigator.showLens("Structure");
+    await inspector.navigator.showStructure();
 
     await expect.poll(() => inspector.structure.node("e2").count()).toBe(1);
-    await expect
-      .poll(() => inspector.navigator.legend.textContent())
-      .toContain("2 refs");
   });
 
-  it("lists an App Process's Peek tool in the Node section, beside the page's, and runs it through the agent's server", async () => {
+  it("lists the page's Peek tool among the Peek tools and runs it in the page", async () => {
     startedAyme.tools.list.mockReturnValue([peekTool("peek.cart")]);
-    startedAyme.appProcessTools.list.mockReturnValue([
-      peekTool("peek.node.jobs"),
-    ]);
-    startedAyme.appProcessTools.run.mockResolvedValue({
-      name: "jobs",
-      instances: [{ values: { value: "server" } }],
+    startedAyme.tools.run.mockResolvedValue({
+      name: "cart",
+      instances: [{ values: { items: 2 } }],
     });
     renderApp();
     await inspector.navigator.showLens("Tools");
     await expect
-      .poll(() => inspector.navigator.tools.peekSections())
-      .toEqual({ Browser: ["peek.cart"], Node: ["peek.node.jobs"] });
+      .poll(() => inspector.navigator.tools.listed())
+      .toMatchObject({ "Peek Tools": ["peek.cart"] });
 
-    await (await inspector.tool("peek.node.jobs")).run();
+    await (await inspector.tool("peek.cart")).run();
 
-    const run = inspector.runs.latest("peek.node.jobs");
+    const run = inspector.runs.latest("peek.cart");
     await expect.poll(() => run.status()).toBe("Succeeded");
-    expect(JSON.parse((await run.resultText()) ?? "")).toEqual({
-      name: "jobs",
-      instances: [{ values: { value: "server" } }],
-    });
-    expect(startedAyme.appProcessTools.run).toHaveBeenCalledExactlyOnceWith(
-      "peek.node.jobs",
+    expect(startedAyme.tools.run).toHaveBeenCalledExactlyOnceWith(
+      "peek.cart",
       {}
     );
-    expect(startedAyme.tools.run).not.toHaveBeenCalled();
-  });
-
-  it("shows an App Process's Peek tool failure as a failed run", async () => {
-    startedAyme.appProcessTools.list.mockReturnValue([
-      peekTool("peek.node.jobs"),
-    ]);
-    startedAyme.appProcessTools.run.mockRejectedValue(
-      new Error("The App Process exited before it answered.")
-    );
-    renderApp();
-
-    await (await inspector.tool("peek.node.jobs")).run();
-
-    const run = inspector.runs.latest("peek.node.jobs");
-    await expect.poll(() => run.status()).toBe("Failed");
-    expect(await run.error.textContent()).toBe(
-      "The App Process exited before it answered."
-    );
-  });
-
-  it("drops the Node section once no App Process offers a Peek tool", async () => {
-    startedAyme.tools.list.mockReturnValue([peekTool("peek.cart")]);
-    startedAyme.appProcessTools.list.mockReturnValue([
-      peekTool("peek.node.jobs"),
-    ]);
-    renderApp();
-    await inspector.navigator.showLens("Tools");
-    await expect
-      .poll(() => inspector.navigator.tools.peekSections())
-      .toEqual({ Browser: ["peek.cart"], Node: ["peek.node.jobs"] });
-
-    startedAyme.appProcessTools.list.mockReturnValue([]);
-    startedAyme.announce();
-
-    await expect
-      .poll(() => inspector.navigator.tools.peekSections())
-      .toEqual({ Browser: ["peek.cart"] });
   });
 
   it("lists the live tools when nothing is published", async () => {
@@ -496,7 +448,7 @@ describe("the Inspector", () => {
 
     await expect
       .poll(() => inspector.navigator.tools.listed())
-      .toEqual({ "Page object tools": ["Editor.save"] });
+      .toEqual({ "Page Object Tools": ["Editor.save"] });
   });
 
   it("drops an open tool that stops being live and shows the page", async () => {
@@ -530,7 +482,7 @@ describe("the Inspector", () => {
 
     await expect
       .poll(() =>
-        inspector.navigator.lens("Tools").getAttribute("aria-pressed")
+        inspector.navigator.lens("Tools").getAttribute("aria-checked")
       )
       .toBe("true");
     await expect
@@ -540,6 +492,35 @@ describe("the Inspector", () => {
       .toBe("true");
     await expect.poll(() => inspector.detail.runCard().root.count()).toBe(1);
   });
+
+  it.each(["object", "model"] as const)(
+    "goes back to the page when the %s selected before a reload is gone",
+    async (kind) => {
+      const tool = saveTool("editor");
+      mockRegistry([editor("editor", tool)], [tool]);
+      // The Model lens lists the models snapshot describes.
+      startedAyme.setRegistry({
+        pageObjects: [editor("editor", tool)],
+        pomDefinitions: [{ name: "Editor", children: [], actions: [] }],
+      });
+      renderApp();
+      const detail = inspector.detail.model;
+      if (kind === "object")
+        await inspector.navigator.page
+          .object("Editor")
+          .click({ timeout: 5_000 });
+      else {
+        await inspector.navigator.showLens("Model");
+        await inspector.navigator.model.model("Editor").click();
+      }
+      await expect.poll(() => detail.title.textContent()).toMatch(/^Editor/);
+
+      mockRegistry([], []);
+      remountApp();
+
+      await expect.poll(() => detail.title.textContent()).toBe("Page /");
+    }
+  );
 
   it("comes back to the lens, the open tool and its runs after a reload", async () => {
     const tool = saveTool("editor");
@@ -556,7 +537,7 @@ describe("the Inspector", () => {
 
     await expect
       .poll(() =>
-        inspector.navigator.lens("Tools").getAttribute("aria-pressed")
+        inspector.navigator.lens("Tools").getAttribute("aria-checked")
       )
       .toBe("true");
     await expect
@@ -617,19 +598,17 @@ describe("the Inspector", () => {
     expect(await inspector.panel.count()).toBe(0);
   });
 
-  it("keeps the Model lens's panes as they were left after a reload", async () => {
-    const tool = saveTool("editor");
-    mockRegistry([editor("editor", tool)], [tool]);
+  it("remembers the Page lens's tree across a reload", async () => {
     renderApp();
     const { navigator } = inspector;
-    await navigator.showLens("Model");
-    await navigator.model.togglePane("Page object models");
-    await expect.poll(() => navigator.model.modelList.count()).toBe(0);
+    await expect.poll(() => navigator.page.shownTree()).toBe("Page Objects");
+    await navigator.showStructure();
+    await expect.poll(() => inspector.structure.tree.count()).toBe(1);
 
     remountApp();
 
-    await expect.poll(() => navigator.model.objectTree.isVisible()).toBe(true);
-    expect(await navigator.model.modelList.count()).toBe(0);
+    await expect.poll(() => inspector.structure.tree.count()).toBe(1);
+    expect(await navigator.page.shownTree()).toBe("Page Structure");
   });
 
   it("follows the system's colour scheme as it changes", async () => {
@@ -659,15 +638,18 @@ describe("the Inspector", () => {
   it("names the connected agent in the header, as the runtime reports it", async () => {
     renderApp();
     await expect
-      .poll(() => inspector.header.connections.pill.textContent())
-      .toBe("No agent");
+      .poll(() => inspector.header.connections.pill.getAttribute("aria-label"))
+      .toBe("Connections: WebMCP published");
 
-    startedAyme.agentConnection = { state: "connected", agent: "claude-code" };
+    startedAyme.webMCP.publicationStatus = {
+      state: "failed",
+      message: "WebMCP publication failed: boom.",
+    };
     startedAyme.announce();
 
     await expect
-      .poll(() => inspector.header.connections.pill.textContent())
-      .toBe("Claude Code");
+      .poll(() => inspector.header.connections.pill.getAttribute("aria-label"))
+      .toBe("Connections: WebMCP failed");
   });
 
   it("copies an option's snippet, and keeps going when the page denies the clipboard", async () => {
@@ -675,24 +657,34 @@ describe("the Inspector", () => {
       .spyOn(navigator.clipboard, "writeText")
       .mockRejectedValueOnce(new Error("Denied."))
       .mockResolvedValue();
+    startedAyme.webMCP.publicationStatus = { state: "disabled", message: "" };
     renderApp();
     const { connections } = inspector.header;
     await connections.open();
+    const { webMCP } = connections;
+    // What the copy button says when pointed at again.
+    const tooltip = page
+      .locator("[data-ayme-inspector-root]")
+      .getByRole("tooltip");
+    const copyLabel = async () => {
+      await webMCP.dot.hover();
+      await webMCP.copyButton.hover();
+      // The tooltip opens after half a second, which a loaded CI runner
+      // can stretch past the poll's default second.
+      await expect.poll(() => tooltip.count(), { timeout: 5_000 }).toBe(1);
+      return tooltip.textContent();
+    };
 
-    await connections.agent.copyButton.click();
-    expect(await connections.agent.copyButton.getAttribute("title")).toBe(
-      "Copy"
-    );
-    expect(await connections.agent.checkIcon.count()).toBe(0);
-    await connections.agent.copyButton.click();
+    await webMCP.copyButton.click();
+    expect(await webMCP.checkIcon.count()).toBe(0);
+    expect(await copyLabel()).toBe("Copy");
+    await webMCP.copyButton.click();
 
     expect(writeText).toHaveBeenCalledTimes(2);
-    expect(writeText).toHaveBeenLastCalledWith("agentConnection: true");
+    expect(writeText).toHaveBeenLastCalledWith("webMCP: { enabled: true }");
     // Only a copy that went through says so.
-    await expect
-      .poll(() => connections.agent.copyButton.getAttribute("title"))
-      .toBe("Copied");
-    await expect.poll(() => connections.agent.checkIcon.count()).toBe(1);
+    await expect.poll(() => webMCP.checkIcon.count()).toBe(1);
+    expect(await copyLabel()).toBe("Copied");
     writeText.mockRestore();
   });
 

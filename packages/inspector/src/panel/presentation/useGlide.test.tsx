@@ -21,6 +21,7 @@ it("moves the panel at once where the browser can't say whether motion is reduce
       glide.from();
       setLeft(100);
     };
+    // eslint-disable-next-line shadcn/no-inline-styles -- jsdom applies no stylesheet, so an inline left is how this test moves the panel and reads where it went.
     return <div ref={panel} style={{ left }} />;
   }
   const container = document.createElement("div");

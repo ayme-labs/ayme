@@ -184,19 +184,19 @@ export class RunsView extends PanelPart {
 
   @ayme.child
   get scope(): Locator {
-    return this.root.getByRole("group", { name: "Runs scope" });
+    return this.root.getByRole("radiogroup", { name: "Runs scope" });
   }
 
   /** Shows the selection's runs, e.g. "This object". */
   @ayme.child
   get selectionScope(): Locator {
-    return this.scope.getByRole("button").first();
+    return this.scope.getByRole("radio").first();
   }
 
   /** Shows every run. */
   @ayme.child
   get allScope(): Locator {
-    return this.scope.getByRole("button", { name: "All", exact: true });
+    return this.scope.getByRole("radio", { name: "All", exact: true });
   }
 
   @ayme.child

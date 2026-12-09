@@ -37,6 +37,7 @@ const CLICK = {
   lbox: { verb: "click a checkbox", name: "click" },
   mbox: { verb: "middle-click a checkbox", name: "middle click" },
   press: { verb: "press", name: "press" },
+  stray: { verb: "press", name: "press" },
 };
 const clicked = (to, i) =>
   `you ${CLICK[to.kind[i]].verb} (${CLICK[to.kind[i]].name} ${i})`;
@@ -69,7 +70,7 @@ const thing = (v, i, n) => {
     lost: "pressed, no click came; the adapter kept a later press",
   }[v.at[i]];
   const acted =
-    k === "press"
+    k === "press" || k === "stray"
       ? v.made[i].acts
         ? ", the page acted on it"
         : ", it moved only the focus"
@@ -194,7 +195,7 @@ export const step = (action, from, to) => {
       return `${clicked(to, i)}: it reaches the page untouched${to.navFlying && !from.navFlying ? " and starts a navigation" : ""}`;
     }
     case "ClickUntouched":
-      return `${clicked(to, changed(from, to, "at"))}, on an element the page put under the pointer on the press: the gate lets it reach the page untouched, and tells the recorder`;
+      return `${clicked(to, changed(from, to, "at"))}, released on an element inside the one pressed: the gate lets it reach the page untouched, and tells the recorder`;
     case "PressActs": {
       const i = changed(from, to, "at");
       return `you press (press ${i}): the page ${to.made[i].acts ? "acts on it" : "only moves the focus"}${to.navFlying && !from.navFlying ? " and starts a navigation" : ""}; the gate tells the adapter`;
@@ -202,6 +203,10 @@ export const step = (action, from, to) => {
     case "PressReleased": {
       const i = changed(from, to, "at");
       return `you release press ${i} with no click after it: ${{ page: "the recorder is told", pressed: "the gate's message is on its way", untold: "the gate no longer holds clicks, and tells nothing" }[to.at[i]]}`;
+    }
+    case "StrayClick": {
+      const i = changed(from, to, "at");
+      return `you let go of press ${i} on another element: the browser gives the click to an element around both, ${to.hits[i] ? "and it reaches the page untouched" : "and the gate swallows it"}; the recorder is told of the press`;
     }
     case "PressHeard":
       return `the gate's message that no click came of press ${changed(from, to, "at")} reaches the recorder`;

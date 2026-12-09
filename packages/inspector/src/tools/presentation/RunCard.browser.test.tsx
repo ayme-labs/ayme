@@ -501,9 +501,11 @@ describe("the typed form", () => {
         JSON.parse((await card.jsonEditor.inputValue()) || "{}")
       )
       .toEqual({ text: "Milk" });
+    expect(await card.jsonSwitch.getAttribute("aria-checked")).toBe("true");
     await card.jsonEditor.fill('{ "text": "Eggs" }');
     await card.formSwitch.click();
     expect(await card.field("text").inputValue()).toBe("Eggs");
+    expect(await card.formSwitch.getAttribute("aria-checked")).toBe("true");
   });
 });
 
@@ -819,6 +821,22 @@ it.each([undefined, "child"])(
 );
 
 describe("a rooted action", () => {
+  it("says what stands in the way of the item it runs on, not of another item", async () => {
+    // The tool's own reason is the first item's, as the registry gives it.
+    const tool = { ...rename, available: false, reason: "Item 0 is covered." };
+    const covered = { ...milk, available: false, reason: "Item 0 is covered." };
+    const locked = { ...eggs, available: false, reason: "Item 1 is locked." };
+    const { card } = renderCard({
+      tool,
+      item: locked,
+      items: [covered, locked],
+    });
+
+    await expect
+      .poll(() => card.reason.textContent())
+      .toBe("Item 1 is locked.");
+  });
+
   it("runs on the item picked", async () => {
     const { card, onRun } = renderCard({ tool: rename, items: [milk, eggs] });
 

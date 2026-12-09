@@ -1,6 +1,7 @@
 {
   "packages/angular": "0.3.4",
   "packages/ayme": "0.3.4",
+  "packages/browser": "0.3.4",
   "packages/cli": "0.3.4",
   "packages/core": "0.3.4",
   "packages/design-system": "0.3.4",
@@ -9,6 +10,7 @@
   "packages/react": "0.3.4",
   "packages/recorder": "0.3.4",
   "packages/recorder-window": "0.3.4",
+  "packages/session": "0.3.4",
   "packages/svelte": "0.3.4",
   "packages/unplugin-ayme": "0.3.4",
   "packages/vue": "0.3.4",

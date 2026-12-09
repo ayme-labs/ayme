@@ -14,7 +14,6 @@ import {
   MousePointerIcon,
   MoveIcon,
   SquareCheckIcon,
-  SquareTerminalIcon,
   TypeIcon,
   UploadIcon,
   UserIcon,
@@ -22,6 +21,7 @@ import {
 } from "lucide-react";
 
 import { Button } from "@ayme-dev/design-system/components/button";
+import { SegmentedControl } from "@ayme-dev/design-system/components/segmented-control";
 import { cn } from "@ayme-dev/design-system/lib/utils";
 
 import type { HighlightTarget, OnHover } from "../../navigation/domain";
@@ -88,7 +88,7 @@ export function RunsView({
           // Narrower than its controls, as Runs' narrowest column, the scope
           // and Clear wrap below the title.
           // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
-          "flex min-h-region-header flex-none flex-wrap items-center gap-2 py-1 pr-2.5 pl-3.5 text-xs font-semibold tracking-wider text-muted-foreground uppercase",
+          "flex min-h-region-header flex-none flex-wrap items-center gap-2 py-1 pr-2.5 pl-3.5 text-xs font-semibold text-muted-foreground",
           open && "border-b"
         )}
       >
@@ -97,7 +97,7 @@ export function RunsView({
           aria-expanded={open}
           className={cn(
             // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
-            "inline-flex cursor-pointer items-center gap-1.5 rounded-sm uppercase",
+            "inline-flex cursor-pointer items-center gap-1.5 rounded-sm tracking-wider uppercase",
             focusRing
           )}
           onClick={() => onOpenChange(!open)}
@@ -113,35 +113,18 @@ export function RunsView({
         <span className="flex-1" />
         {open && (
           <>
-            <div
-              role="group"
+            <SegmentedControl
               aria-label="Runs scope"
-              className="flex gap-0.5 rounded-md bg-muted p-0.5 tracking-normal normal-case"
-            >
-              {[
-                { label: scopeLabel, all: false },
-                { label: "All", all: true },
-              ].map(({ label, all }) => (
-                <button
-                  key={label}
-                  type="button"
-                  aria-pressed={allRuns === all}
-                  className={cn(
-                    // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
-                    "h-5.5 rounded-sm px-2 text-xs font-medium text-muted-foreground hover:text-foreground aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:shadow-xs dark:aria-pressed:bg-neutral-700",
-                    focusRing,
-                    pressable
-                  )}
-                  onClick={() => onAllRunsChange(all)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+              value={allRuns ? "all" : "selection"}
+              onValueChange={(scope) => onAllRunsChange(scope === "all")}
+              options={[
+                { value: "selection", label: scopeLabel },
+                { value: "all", label: "All" },
+              ]}
+            />
             <Button
               variant="ghost"
-              size="sm"
-              className="h-6 px-2 text-xs tracking-normal text-muted-foreground normal-case"
+              size="xs"
               disabled={!runs.length}
               onClick={onClear}
             >
@@ -406,7 +389,7 @@ function RunEntryCard({
           {Object.keys(args).length > 0 && (
             <figure
               aria-label="Arguments"
-              className="mx-2.5 mt-0 mb-1.5 rounded-md bg-muted px-2 py-1.25 font-mono text-xs [overflow-wrap:anywhere]"
+              className="mx-2.5 mt-0 mb-1.5 rounded-md bg-muted px-2 py-1.25 font-mono text-xs wrap-anywhere"
             >
               {JSON.stringify(args)}
             </figure>
@@ -415,7 +398,7 @@ function RunEntryCard({
             <p
               role="note"
               aria-label="Error"
-              className="mx-2.5 mt-0 mb-2 font-mono text-xs text-destructive [overflow-wrap:anywhere]"
+              className="mx-2.5 mt-0 mb-2 font-mono text-xs text-destructive wrap-anywhere"
             >
               {run.error}
             </p>
@@ -494,10 +477,6 @@ const callerIcons = {
   inspector: { Icon: UserIcon, label: "Run by you from the Inspector" },
   app: { Icon: AppWindowIcon, label: "Run by the app" },
   webmcp: { Icon: BotIcon, label: "Run by an agent through WebMCP" },
-  "ayme-mcp": {
-    Icon: SquareTerminalIcon,
-    label: "Run by an agent through ayme MCP",
-  },
 } satisfies Record<BuiltInCaller, { Icon: typeof UserIcon; label: string }>;
 
 /** Who started a run: an icon for ayme's own Callers, the name for another. */
@@ -568,8 +547,9 @@ function RunResult({
         </span>
         <Button
           variant="ghost"
-          size="sm"
-          className="h-6 px-2 text-xs text-muted-foreground"
+          size="xs"
+          // eslint-disable-next-line shadcn/no-restyle -- the only ghost Button that is muted until hovered; a variant waits for a second one.
+          className="text-muted-foreground"
           onClick={() => onCopy(text)}
         >
           {copied ? (

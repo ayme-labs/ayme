@@ -21,10 +21,11 @@ import type {
 } from "../domain/pageModel";
 import type { OnHover, RenderRun } from "../../navigation/domain";
 import { hoverHandlers } from "./hover";
-import { LiveMark } from "./LiveMark";
+import { Missing } from "./Missing";
 import {
   chip,
   DestructiveMark,
+  ModelLink,
   rowFocusRing,
   rowPress,
 } from "../../shared/view";
@@ -92,17 +93,24 @@ export function PageDetail({
 
 /**
  * A Page Object on the page: its model, its actions through the run slot,
- * and its members as found on the page now.
+ * and its children as found on the page now. Selected by its root
+ * element's ref, it names that ref under its title, and its `children`,
+ * what the element offers, follow.
  */
 export function ObjectDetail({
   node,
+  elementRef,
   onHover,
   renderRun,
   onOpenModel,
   onOpenObject,
   onSelectMember,
+  children,
 }: {
   node: PageObjectNode;
+  /** Its root element's ref, when that is what was selected. */
+  elementRef?: string;
+  children?: ReactNode;
   /** Called with what the pointer is over, for the page's dashed highlight. */
   onHover: OnHover;
   renderRun: RenderRun;
@@ -117,19 +125,17 @@ export function ObjectDetail({
       <DetailHead
         title={node.path}
         model={node.className}
+        collection={node.kind === "collection"}
         onOpenModel={onOpenModel}
         kind={
-          node.kind === "page"
-            ? "page object"
-            : node.kind === "collection"
-              ? `collection · ${plural(count, "item", "items")}`
-              : undefined
+          [
+            node.kind === "collection" && plural(count, "item", "items"),
+            elementRef && `ref ${elementRef}`,
+          ]
+            .filter(Boolean)
+            .join(" · ") || undefined
         }
-        status={
-          node.kind === "collection"
-            ? { label: count ? `${count} live` : "None", live: count > 0 }
-            : { label: node.live ? "Live" : "Not on page", live: node.live }
-        }
+        missing={!node.live}
       />
       {node.kind === "collection" && node.actions.length > 0 && (
         <p className="-mt-2 text-xs leading-normal text-muted-foreground">
@@ -143,7 +149,7 @@ export function ObjectDetail({
       />
       {node.members.length > 0 && (
         <DetailSection
-          title="Members"
+          title="Children"
           count={node.members.length}
           icon={ListTreeIcon}
         >
@@ -152,7 +158,7 @@ export function ObjectDetail({
               <LinkRow
                 key={member.name}
                 name={member.name}
-                kind={member.className ?? ""}
+                kind={member.className}
                 state={member.state}
                 live={member.live}
                 icon={BoxIcon}
@@ -170,7 +176,7 @@ export function ObjectDetail({
                 locator={member.kind === "locator"}
                 state={member.state}
                 live={member.live}
-                path={member.live ? member.path : undefined}
+                path={member.path}
                 onHover={onHover}
                 onSelect={onSelectMember}
               />
@@ -178,6 +184,7 @@ export function ObjectDetail({
           )}
         </DetailSection>
       )}
+      {children}
     </div>
   );
 }
@@ -212,17 +219,13 @@ export function ModelDetail({
   const onPage = instances.length > 0;
   return (
     <div className="grid grid-cols-1 gap-4.5">
-      <DetailHead
-        title={model.className}
-        kind="Page object model"
-        {...(onPage ? {} : { status: { label: "Not on page", live: false } })}
-      />
+      <DetailHead title={model.className} missing={!onPage} />
       {(model.description || !onPage) && (
-        <p className="-mt-2 text-xs leading-normal text-muted-foreground [overflow-wrap:anywhere]">
+        <p className="-mt-2 text-xs leading-normal text-muted-foreground wrap-anywhere">
           {[
             model.description,
             !onPage &&
-              `Not on this page. Its actions become tools when a ${model.className} is on the page.`,
+              `Its actions become tools when a ${model.className} is on the page.`,
           ]
             .filter(Boolean)
             .join(" ")}
@@ -248,32 +251,34 @@ export function ModelDetail({
       <Actions actions={actions} renderRun={renderRun} />
       {model.members.length > 0 && (
         <DetailSection
-          title="Members"
+          title="Children"
           count={model.members.length}
           icon={ListTreeIcon}
         >
-          {model.members.map((member) =>
-            // Off the page, a child Page Object member still leads to its model.
-            !onPage && member.className ? (
-              <LinkRow
-                key={member.name}
-                name={member.name}
-                kind={memberKind(member)}
-                icon={BoxIcon}
-                onClick={() => onOpenModel(member.className!)}
-              />
-            ) : (
-              <MemberRow
-                key={member.name}
-                name={member.name}
-                kind={memberKind(member)}
-                locator={member.kind === "locator"}
-                path={onPage ? member.path : undefined}
-                onHover={onHover}
-                onSelect={onSelectMember}
-              />
-            )
-          )}
+          {model.members.map((member) => (
+            // One row whether the model is on the page or not, so it keeps
+            // its focus as the model's first Page Object comes.
+            <MemberRow
+              key={member.name}
+              name={member.name}
+              kind={memberKind(member)}
+              locator={member.kind === "locator"}
+              // There when it is there on one of the model's Page Objects.
+              live={instances.some((instance) =>
+                instance.members.some(
+                  (candidate) =>
+                    candidate.name === member.name && candidate.live
+                )
+              )}
+              path={member.path}
+              onHover={onHover}
+              onSelect={onSelectMember}
+              // Off the page, a child Page Object leads to its model.
+              {...(!onPage && member.className
+                ? { onOpen: () => onOpenModel(member.className!) }
+                : {})}
+            />
+          ))}
         </DetailSection>
       )}
     </div>
@@ -291,8 +296,8 @@ export type MemberView = {
   /** The description its child declaration gives. */
   description?: string;
   live: boolean;
-  /** What the page has of it now, e.g. "2 matches" or "not on the page". */
-  state: string;
+  /** What the page has of it beyond its presence, e.g. "2 matches". */
+  state?: string;
   /** The Page Object it belongs to, or the model for a model's member. */
   owner:
     { kind: "object"; path: string } | { kind: "model"; className: string };
@@ -324,17 +329,20 @@ export function MemberDetail({
     <div className="grid grid-cols-1 gap-4.5">
       <DetailHead
         title={member.path}
-        kind={`${locator ? "Locator" : "Child page object"} · ${kind}`}
-        {...(member.className ? { model: member.className, onOpenModel } : {})}
-        status={{
-          label: member.live ? "Live" : "Not on page",
-          live: member.live,
-        }}
+        kind={locator ? "Locator" : "Child page object"}
+        {...(member.className
+          ? {
+              model: member.className,
+              collection: member.collection === true,
+              onOpenModel,
+            }
+          : {})}
+        missing={!member.live}
       />
       {member.description && (
         <p
           data-description
-          className="-mt-2 text-xs leading-normal text-muted-foreground [overflow-wrap:anywhere]"
+          className="-mt-2 text-xs leading-normal text-muted-foreground wrap-anywhere"
         >
           {member.description}
         </p>
@@ -368,13 +376,15 @@ export function MemberDetail({
           </button>
         </Fact>
         <Fact term="Declared as">
-          <code className="font-mono [overflow-wrap:anywhere]">
+          <code className="font-mono wrap-anywhere">
             {locator
               ? `${member.name}${member.collection ? "[]" : ""}`
               : `${member.name}: ${kind}`}
           </code>
         </Fact>
-        <Fact term="On the page">{member.state}</Fact>
+        {member.state !== undefined && (
+          <Fact term="On the page">{member.state}</Fact>
+        )}
         {member.objectPath !== undefined && (
           <Fact term="Page object">
             <button
@@ -410,59 +420,59 @@ function Fact({ term, children }: { term: string; children: ReactNode }) {
   );
 }
 
+/**
+ * A detail's head: its title, which links its class name to the model, such
+ * as `ListPage.items[0]: ListItem`, then its kind. Only something not on the
+ * page is marked, once, as not present.
+ */
 function DetailHead({
   title,
   kind,
   model,
+  collection = false,
   onOpenModel,
-  status,
+  missing = false,
 }: {
   title: string;
   kind?: string;
   /** The Page Object Model to link to. */
   model?: string;
+  /** Whether it is a collection of the model's Page Objects. */
+  collection?: boolean;
   onOpenModel?: (className: string) => void;
-  status?: { label: string; live: boolean };
+  missing?: boolean;
 }) {
   return (
     <div className="flex items-start gap-2.5">
       <div className="grid min-w-0 flex-1 grid-cols-1 gap-1">
-        <h3 className="font-mono text-sm font-semibold [overflow-wrap:anywhere]">
+        <h3 className="font-mono text-sm font-semibold wrap-anywhere">
           {title}
+          {model && (
+            <>
+              <span className="font-normal text-muted-foreground">: </span>
+              <ModelLink model={model} onOpen={() => onOpenModel?.(model)} />
+              {collection && (
+                <span className="font-normal text-muted-foreground">[]</span>
+              )}
+            </>
+          )}
         </h3>
-        {(model || kind) && (
-          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-            {model && (
-              <button
-                type="button"
-                aria-label={`Open the ${model} page object model`}
-                // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
-                className={cn(chip, "text-foreground")}
-                onClick={() => onOpenModel?.(model)}
-              >
-                <BracesIcon className="size-3" aria-hidden />
-                <span className="min-w-0 truncate font-mono" title={model}>
-                  {model}
-                </span>
-                <ChevronRightIcon className="size-3" aria-hidden />
-              </button>
-            )}
-            {kind && (
-              <span className="min-w-0 truncate" title={kind}>
-                {kind}
-              </span>
-            )}
-          </div>
+        {kind && (
+          <span
+            className="min-w-0 truncate text-xs text-muted-foreground"
+            title={kind}
+          >
+            {kind}
+          </span>
         )}
       </div>
-      {status && (
+      {missing && (
         <Badge
-          variant={status.live ? "secondary" : "outline"}
-          className={cn(
-            status.live ? "bg-success/15 text-success" : "text-muted-foreground"
-          )}
+          variant="outline"
+          // eslint-disable-next-line shadcn/no-restyle -- the only muted outline Badge, a status rather than a label; a variant waits for a second one.
+          className="text-muted-foreground"
         >
-          {status.label}
+          Not present
         </Badge>
       )}
     </div>
@@ -521,7 +531,7 @@ function Actions({
 
 /**
  * An action whose tool isn't live, since its Page Object isn't on the page:
- * shown, but not runnable.
+ * shown, but not runnable. The model's head says it is not present.
  */
 function OffPageAction({ action }: { action: ObjectAction }) {
   return (
@@ -531,13 +541,9 @@ function OffPageAction({ action }: { action: ObjectAction }) {
       aria-disabled
       className="grid grid-cols-1 gap-1 rounded-lg border border-dashed px-3 py-2.5 opacity-60"
     >
-      {/* The badges wrap below the name together when the pane is narrow. */}
+      {/* The badge wraps below the name when the pane is narrow. */}
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="flex min-w-0 grow items-center gap-1.5">
-          <ZapIcon
-            className="size-3.5 flex-none text-muted-foreground"
-            aria-hidden
-          />
           <span
             className="min-w-0 truncate font-mono text-xs font-semibold"
             title={action.name}
@@ -548,15 +554,14 @@ function OffPageAction({ action }: { action: ObjectAction }) {
             {action.signature}
           </span>
         </span>
-        <span className="ml-auto flex flex-none items-center gap-1.5">
-          {action.destructive && <DestructiveMark />}
-          <Badge variant="outline" className="text-muted-foreground">
-            Not on page
-          </Badge>
-        </span>
+        {action.destructive && (
+          <span className="ml-auto flex flex-none items-center">
+            <DestructiveMark />
+          </span>
+        )}
       </div>
       {action.description && (
-        <p className="text-xs leading-normal text-muted-foreground [overflow-wrap:anywhere]">
+        <p className="text-xs leading-normal text-muted-foreground wrap-anywhere">
           {action.description}
         </p>
       )}
@@ -585,42 +590,45 @@ function LinkRow({
   name: string;
   kind?: string;
   state?: string;
-  /** Undefined on a model's members, which are on no page. */
+  /** Undefined where presence doesn't apply. */
   live?: boolean;
   icon?: LucideIcon;
   onClick: () => void;
   onMouseEnter?: () => void;
   onMouseLeave?: () => void;
 }) {
+  const description = describe(kind, state, live);
   return (
-    <button
-      type="button"
-      aria-label={name}
-      aria-description={describe(kind, state)}
-      className={rowClass}
-      onClick={onClick}
-      onMouseEnter={onMouseEnter}
-      onMouseLeave={onMouseLeave}
-    >
-      <MemberName
-        name={name}
-        kind={kind}
-        state={state}
-        live={live}
-        icon={Icon}
-      />
-      <ChevronRightIcon
-        className="size-3.5 flex-none text-muted-foreground"
-        aria-hidden
-      />
-    </button>
+    <Missing live={live} description={description}>
+      <button
+        type="button"
+        aria-label={name}
+        aria-description={description}
+        className={rowClass}
+        onClick={onClick}
+        onMouseEnter={onMouseEnter}
+        onMouseLeave={onMouseLeave}
+      >
+        <MemberName
+          name={name}
+          kind={kind}
+          state={state}
+          live={live}
+          icon={Icon}
+        />
+        <ChevronRightIcon
+          className="size-3.5 flex-none text-muted-foreground"
+          aria-hidden
+        />
+      </button>
+    </Missing>
   );
 }
 
 /**
- * A member of a Page Object or model: hovering it highlights it on the page
- * (dashed), and clicking selects it (solid). A member not on the page can't
- * be selected.
+ * A child of a Page Object or model: hovering it highlights it on the page
+ * (dashed) while it is there, and clicking selects it (solid), there or not,
+ * or with `onOpen`, goes where that leads.
  */
 function MemberRow({
   name,
@@ -631,50 +639,66 @@ function MemberRow({
   path,
   onHover,
   onSelect,
+  onOpen,
 }: {
   name: string;
-  kind: string;
+  kind?: string;
   /** A locator, or a child Page Object. */
   locator: boolean;
   state?: string;
   live?: boolean;
-  /** Its path, when it is on the page now. */
-  path: string | undefined;
+  /** Its path, which selects it. */
+  path: string;
   onHover: OnHover;
   onSelect: (path: string) => void;
+  /** Where it leads in place of selecting it, e.g. a child's model. */
+  onOpen?: () => void;
 }) {
+  // Its icon shows a plain locator is one; assistive technology hears it.
+  const description = describe(
+    kind ?? (locator ? "locator" : undefined),
+    state,
+    live
+  );
   return (
-    <button
-      type="button"
-      aria-label={name}
-      aria-description={describe(kind, state)}
-      disabled={path === undefined}
-      title={path === undefined ? "Not on the page" : undefined}
-      className={cn(
-        rowClass,
-        "disabled:cursor-default disabled:hover:bg-transparent"
-      )}
-      onClick={() => path !== undefined && onSelect(path)}
-      {...hoverHandlers(onHover, path === undefined ? undefined : { path })}
-    >
-      <MemberName
-        name={name}
-        kind={kind}
-        state={state}
-        live={live}
-        icon={locator ? CrosshairIcon : BoxIcon}
-      />
-    </button>
+    <Missing live={live} description={description}>
+      <button
+        type="button"
+        aria-label={name}
+        aria-description={description}
+        className={rowClass}
+        onClick={() => (onOpen ? onOpen() : onSelect(path))}
+        {...hoverHandlers(onHover, live === false ? undefined : { path })}
+      >
+        <MemberName
+          name={name}
+          kind={kind}
+          state={state}
+          live={live}
+          icon={locator ? CrosshairIcon : BoxIcon}
+        />
+        {onOpen && (
+          <ChevronRightIcon
+            className="size-3.5 flex-none text-muted-foreground"
+            aria-hidden
+          />
+        )}
+      </button>
+    </Missing>
   );
 }
 
-/** A member's kind: "locator", or its child Page Object's model. */
+/**
+ * A child's kind: its child Page Object's model, or for a locator nothing,
+ * since its icon says so, but `locator[]` for a collection of them.
+ */
 function memberKind(member: {
   kind: "locator" | "component";
   className?: string;
   collection?: boolean;
 }) {
-  if (member.kind === "locator") return "locator";
+  if (member.kind === "locator")
+    return member.collection ? "locator[]" : undefined;
   return `${member.className}${member.collection ? "[]" : ""}`;
 }
 
@@ -691,19 +715,22 @@ function MemberName({
   live?: boolean;
   icon?: LucideIcon;
 }) {
+  // What isn't on the page is muted throughout: its name to the colour
+  // of a present row's kind, the rest further.
+  const missing = live === false;
+  const muted = missing && "text-muted-foreground/60";
   return (
     <>
-      {live !== undefined && <LiveMark live={live} />}
       {Icon && (
         <Icon
-          className="size-3.5 flex-none text-muted-foreground"
+          className={cn("size-3.5 flex-none text-muted-foreground", muted)}
           aria-label={Icon === CrosshairIcon ? "Locator" : "Page object"}
         />
       )}
       <span
         className={cn(
           "truncate font-mono text-xs",
-          live === false && "text-muted-foreground"
+          missing && "text-muted-foreground"
         )}
         title={name}
       >
@@ -712,7 +739,10 @@ function MemberName({
       {kind && (
         // Past the row's width the kind gives way before the name.
         <span
-          className="min-w-0 shrink-[1000] truncate text-xs text-muted-foreground"
+          className={cn(
+            "min-w-0 shrink-[1000] truncate text-xs text-muted-foreground",
+            muted
+          )}
           title={kind}
         >
           {kind}
@@ -720,7 +750,12 @@ function MemberName({
       )}
       <span className="flex-1" />
       {state && (
-        <span className="text-xs whitespace-nowrap text-muted-foreground">
+        <span
+          className={cn(
+            "text-xs whitespace-nowrap text-muted-foreground",
+            muted
+          )}
+        >
           {state}
         </span>
       )}
@@ -728,8 +763,16 @@ function MemberName({
   );
 }
 
-function describe(kind: string | undefined, state: string | undefined) {
-  return [kind, state].filter(Boolean).join(" · ") || undefined;
+function describe(
+  kind: string | undefined,
+  state: string | undefined,
+  live: boolean | undefined
+) {
+  return (
+    [kind, state, live === false && "Not present"]
+      .filter(Boolean)
+      .join(" · ") || undefined
+  );
 }
 
 function plural(count: number, singular: string, pluralForm: string) {

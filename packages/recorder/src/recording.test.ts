@@ -200,6 +200,41 @@ describe("a recording", () => {
     expect(late).toEqual([updates.at(-1)]);
   });
 
+  // Issue #1537: a read counts as one before a press only when it ended
+  // before the press was heard, two times on one clock.
+  it("records a press no click followed, told after the page's last read, from that read, with what it changed", async () => {
+    const { recorder, browser } = await start();
+    browser.showPage(idle);
+    await recorder.send({ type: "record" });
+    await recordClick(browser);
+    await browser.asks({
+      kind: "takeSnapshot",
+      snapshot: "snapshot_2",
+      page: "page_1",
+    });
+    browser.showPage(saved);
+    browser.holdInput({
+      kind: "click",
+      count: 1,
+      pressed: { elements: [{ role: "button", name: "Save" }], modifiers: 0 },
+    });
+    await browser.asks({ ...waitForSettled, input: "input_2" });
+    browser.settle();
+
+    await recorder.send({ type: "finish" });
+    const outcome = await recorder.done;
+    if (outcome.kind !== "saved") throw new Error(outcome.kind);
+    const text = await readFile(join(outcome.folder, "package.yaml"), "utf8");
+    expect(text).toContain(
+      [
+        `          pressOnly: true`,
+        `        changeTree:`,
+        `          - [ref=e1]:`,
+        `            - <added> [ref=e3] status: Saved`,
+      ].join("\n")
+    );
+  });
+
   it("saves a click on Finish as a Recording Package in the released location", async () => {
     const { recorder, browser } = await start();
     browser.showPage(idle);

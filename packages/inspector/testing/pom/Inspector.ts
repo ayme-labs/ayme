@@ -70,7 +70,7 @@ export class Inspector {
     return new RunsView(this.panel.getByRole("region", { name: "Runs" }));
   }
 
-  /** The Structure lens's tree, in the navigator. */
+  /** The Page Structure's tree, in the navigator. */
   @ayme.child
   get structure(): StructureLens {
     return new StructureLens(this.navigator.root);

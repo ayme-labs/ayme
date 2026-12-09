@@ -124,10 +124,12 @@ function highlights() {
   );
 }
 
-const objects = inspector.navigator.model;
+const objects = inspector.navigator.page;
 const member = (name: string) => inspector.detail.model.member(name);
 
 it("highlights what the pointer is over, until it leaves", async () => {
+  // Search finds refs while the Page lens shows the page's structure.
+  await inspector.navigator.showStructure();
   await inspector.navigator.search("saveButton");
   await inspector.navigator.result("Editor.saveButton").hover();
 
@@ -148,6 +150,7 @@ it("highlights the selection, and moves the highlight with it", async () => {
     .poll(highlights)
     .toEqual({ e1: "selection", e2: "none", e3: "none" });
 
+  await inspector.navigator.showStructure();
   await inspector.navigator.search("title");
   await inspector.navigator.result('e2 textbox "Title"').click();
 

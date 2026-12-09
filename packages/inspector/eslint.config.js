@@ -1,6 +1,7 @@
 import config from "@ayme-dev/eslint-config/base";
+import { packageFolder } from "@ayme-dev/eslint-config/package-folder";
 import react from "@ayme-dev/eslint-config/react";
-import classRules from "@ayme-dev/eslint-config/class-rules";
+import classRules, { frozen } from "@ayme-dev/eslint-config/class-rules";
 import {
   boundariesPlugin,
   horizontalBoundaries,
@@ -27,7 +28,8 @@ const allowedSlices = {
   navigation: ["shared"],
   // The Page Object tree and the Model lens.
   "page-model": ["navigation", "panel", "shared"],
-  // The page state tree, member selection and the Structure lens.
+  // The page state tree, member selection and the Page lens, which shows it
+  // beside the Page Objects.
   structure: ["page-model", "navigation", "panel", "shared"],
   // Running a tool, and the Runs of the page's Run log.
   runs: ["structure", "page-model", "navigation", "panel", "shared"],
@@ -118,10 +120,9 @@ function restrictedImports(files, patterns, ignores = []) {
             `TSImportType[source.value=${value}]`,
           ].map((selector) => ({ selector, message }));
         }),
-        // A module in backticks, which the selectors above do not read.
+        // A module that is not a quoted string, which the selectors above do not read.
         {
-          selector:
-            'ImportExpression[source.type="TemplateLiteral"][source.expressions.length=0]',
+          selector: "ImportExpression[source.type!=Literal]",
           message:
             "Write the module in import() as a quoted string, so lint can check it.",
         },
@@ -132,8 +133,22 @@ function restrictedImports(files, patterns, ignores = []) {
 
 export default [
   ...config,
+  packageFolder({ packageRoot }),
   ...react,
   ...classRules,
+  ...frozen,
+  {
+    // The panel's region sizes are computed at run time, so no class can
+    // hold them. Allowed here and not in the shared preset, where an object
+    // named `sizes` would pass in any package.
+    files: ["src/**/*.{ts,tsx}"],
+    rules: {
+      "shadcn/no-inline-styles": [
+        "error",
+        { allowDynamicIdentifiers: ["sizes"] },
+      ],
+    },
+  },
   ...horizontalBoundaries({ packageRoot, enforcedSlices: layeredSlices }),
   // Every production file under src/, in a slice or not; the blocks below
   // add their own patterns.

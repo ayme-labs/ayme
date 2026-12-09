@@ -80,7 +80,7 @@ function withoutPageStateLines(nodes: readonly StructureNode[]): unknown[] {
 }
 
 it("builds the tree of nodes with their refs, roles and names", () => {
-  const { roots, refCount } = buildStructureTree(pageState, new Map());
+  const { roots } = buildStructureTree(pageState, new Map());
 
   expect(withoutPageStateLines(roots)).toEqual([
     {
@@ -163,7 +163,6 @@ it("builds the tree of nodes with their refs, roles and names", () => {
       ],
     },
   ]);
-  expect(refCount).toBe(9);
 });
 
 it("keeps what an agent reads of each node alone: its line, its properties and how many entries nest under it", () => {
@@ -340,6 +339,26 @@ describe("when several members locate the same elements", () => {
       },
     ]);
   });
+});
+
+it("records the Page Object a node is the root of, though a locator inside it tags the node", () => {
+  // A ListItem whose Locator collection holds its own root element: the
+  // locator is the more specific member, so it is the tag.
+  const button = nodeOf(
+    ["ListPage.items[0].@root", "ListPage.items[0].parts"],
+    [
+      page("ListPage", {
+        children: [
+          collection("items", "ListItem", [
+            { locatorCollections: { parts: 1 } },
+          ]),
+        ],
+      }),
+    ]
+  );
+
+  expect(button.member).not.toBe("ListPage.items[0]");
+  expect(button.root).toBe("ListPage.items[0]");
 });
 
 /** The node a single ref's targets make of a button e1, with its links. */

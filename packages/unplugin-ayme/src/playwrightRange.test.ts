@@ -7,14 +7,19 @@ import { describe, expect, it } from "vitest";
 import playwrightRange from "../../../playwright-range.json";
 
 // The repo root's playwright-range.json is the one source of the supported
-// @playwright/test range. Code imports it; this test checks every statement
-// that cannot import it, so a Playwright bump is one edit to that file plus
-// the statements named here.
+// @playwright/test range for the types and config loader. This test checks
+// the places that spell out its bounds because they can drift from the data.
 const { typesFloor, configLoaderFloor, lastSupported } = playwrightRange;
 const repoRoot = fileURLToPath(new URL("../../../", import.meta.url));
 const read = (file: string) => readFileSync(repoRoot + file, "utf8");
+// Read through the repo root, not imported: Stryker's sandbox resolves a path
+// that climbs to the root, but not one into a sibling package.
+const { floor: sessionFloor } = JSON.parse(
+  read("packages/browser/playwright-range.json")
+) as { floor: string };
 const minorOf = (version: string) => Number(version.split(".")[1]);
-const peerRange = `>=${typesFloor} <1.${minorOf(lastSupported) + 1}`;
+const upperBound = `1.${minorOf(lastSupported) + 1}`;
+const peerRange = `>=${typesFloor} <${upperBound}`;
 
 /** Every "X.Y to X.Z" a file states after one of the given lead-ins. */
 function statedRanges(file: string, leadIn: string): string[] {
@@ -42,17 +47,13 @@ describe(`the supported @playwright/test range (${peerRange})`, () => {
     );
   });
 
-  it.each([
-    "docs/guide/start/install.md",
-    "packages/ayme/README.md",
-    "packages/inspector/README.md",
-  ])("is spelled out in %s", (file) => {
+  it("is spelled out in docs/guide/start/install.md", () => {
+    const file = "docs/guide/start/install.md";
     for (const stated of statedRanges(file, "`@playwright/test`"))
       expect.soft(stated, file).toBe(`${typesFloor} to ${lastSupported}`);
   });
 
   it.each([
-    "packages/unplugin-ayme/README.md",
     "docs/guide/reference/build-plugin.md",
     "docs/guide/troubleshooting.md",
   ])("bounds the config loader in %s", (file) => {
@@ -60,6 +61,29 @@ describe(`the supported @playwright/test range (${peerRange})`, () => {
       expect
         .soft(stated, file)
         .toBe(`${configLoaderFloor} to ${lastSupported}`);
+  });
+
+  it("states the Session's supported range in the guide", () => {
+    const file = "docs/guide/guides/connect-an-agent.md";
+    for (const stated of statedRanges(file, "supports Playwright"))
+      expect.soft(stated, file).toBe(`${sessionFloor} to ${lastSupported}`);
+  });
+
+  it.each(["docs/guide/guides/connect-an-agent.md", "packages/cli/README.md"])(
+    "bounds the Session's install command in %s",
+    (file) => {
+      expect(read(file), file).toContain(
+        `npm install -D @ayme-dev/cli "@playwright/test@>=${sessionFloor} <${upperBound}"`
+      );
+    }
+  );
+
+  it("bounds the Session's upgrade command in its start error", () => {
+    const file =
+      "packages/session/src/playwright/infrastructure/startErrors.ts";
+    expect(read(file), file).toContain(
+      `npm install -D "@playwright/test@>=\${SUPPORTED_PLAYWRIGHT.floor} <${upperBound}"`
+    );
   });
 
   it("is what Angular ng add installs", () => {

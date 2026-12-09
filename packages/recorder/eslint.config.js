@@ -1,4 +1,5 @@
 import config from "@ayme-dev/eslint-config/base";
+import { packageFolder } from "@ayme-dev/eslint-config/package-folder";
 import {
   boundariesPlugin,
   horizontalBoundaries,
@@ -74,8 +75,10 @@ function ownFrontDoors(slice) {
   };
 }
 // Types included: no Playwright type leaves the slice either (ADR-0052).
+// The browser package's front door hands out Playwright's objects, so it
+// counts as Playwright; its range file does not.
 const playwright = {
-  regex: "^(@playwright/|playwright(-core)?(/|$))",
+  regex: "^(@playwright/|playwright(-core)?(/|$)|@ayme-dev/browser$)",
   message:
     "Only the playwright slice imports Playwright (docs/adr/0052-the-recorder-runs-on-stock-playwright-and-uses-its-private-parts-only-under-test.md).",
 };
@@ -155,10 +158,9 @@ function restrictedImports(files, ownPatterns, { ignores, typesOnly } = {}) {
         ]),
         typesOnly
           ? { selector: "ImportExpression", message: typesOnlyMessage }
-          : // A module in backticks, which the selectors above do not read.
+          : // A module that is not a quoted string, which the selectors above do not read.
             {
-              selector:
-                'ImportExpression[source.type="TemplateLiteral"][source.expressions.length=0]',
+              selector: "ImportExpression[source.type!=Literal]",
               message:
                 "Write the module in import() as a quoted string, so lint can check it.",
             },
@@ -236,6 +238,7 @@ function sliceRestrictions(slice) {
 
 export default [
   ...config,
+  packageFolder({ packageRoot }),
   ...horizontalBoundaries({ packageRoot, enforcedSlices: layeredSlices }),
   {
     files: [sourceFiles],

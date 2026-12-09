@@ -2,17 +2,25 @@ import { ayme } from "@ayme-dev/ayme";
 import type { Locator } from "@playwright/test";
 
 import { ModelLens } from "./ModelLens";
+import { PageLens } from "./PageLens";
 import { PanelPart } from "./PanelPart";
 import { ToolsLens } from "./ToolsLens";
 
-export type LensName = "Model" | "Structure" | "Tools";
+export type LensName = "Page" | "Model" | "Tools";
 
 /**
- * The navigator: search, the lens switcher, the legend and the active lens's
- * tree. Each lens's own page object works inside {@link Navigator.root}.
+ * The navigator: search, the active lens's control beside it, the lens
+ * switcher and the active lens's tree. Each lens's own page object works
+ * inside {@link Navigator.root}.
  */
 export class Navigator extends PanelPart {
-  /** The Model lens's tree. */
+  /** The Page lens's tree, while that lens is shown. */
+  @ayme.child
+  get page(): PageLens {
+    return new PageLens(this.root);
+  }
+
+  /** The Model lens's tree, while that lens is shown. */
   @ayme.child
   get model(): ModelLens {
     return new ModelLens(this.root);
@@ -29,11 +37,6 @@ export class Navigator extends PanelPart {
     return this.root.getByRole("searchbox");
   }
 
-  @ayme.child
-  get legend(): Locator {
-    return this.root.getByRole("group", { name: "Legend" });
-  }
-
   @ayme.collection
   get searchResults(): Locator {
     return this.root
@@ -48,16 +51,34 @@ export class Navigator extends PanelPart {
 
   lens(name: LensName): Locator {
     return this.root
-      .getByRole("group", { name: "Lens" })
-      .getByRole("button", { name, exact: true });
+      .getByRole("radiogroup", { name: "Lens" })
+      .getByRole("radio", { name, exact: true });
   }
 
-  @ayme.action({ description: "Shows a lens: Model, Structure or Tools." })
+  @ayme.action({ description: "Shows a lens: Page, Model or Tools." })
   async showLens(name: LensName) {
     await this.lens(name).click();
   }
 
-  @ayme.action({ description: "Searches the active lens." })
+  @ayme.action({
+    description:
+      "Shows the page's structure: the Page lens's Page Structure tree, while WebMCP is on.",
+  })
+  async showStructure() {
+    await this.showLens("Page");
+    await this.page.showTree("Page Structure");
+  }
+
+  @ayme.action({
+    description:
+      "Shows the Page Objects on the page: the Page lens's Page Objects tree.",
+  })
+  async showObjects() {
+    await this.showLens("Page");
+    await this.page.showTree("Page Objects");
+  }
+
+  @ayme.action({ description: "Searches every lens." })
   async search(query: string) {
     await this.searchBox.fill(query);
   }

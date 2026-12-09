@@ -18,6 +18,11 @@ async function lint(path: string, code: string) {
 // Each import the layout refuses: the file, its code and the message.
 const refusals: [path: string, code: string, message: string][] = [
   [
+    "src/shared/misplaced.ts",
+    'export * from "../../../core/src";',
+    "A relative path may not leave the package",
+  ],
+  [
     "src/goal-loop/domain/misplaced.ts",
     'export { configureGoalLoop } from "../application/goalLoop";',
     "domain may only depend on the allowed horizontal layers",
@@ -769,7 +774,7 @@ it(
       await refusesItsDoor(
         all,
         exception,
-        'export { listRegisteredPoms } from "../../page-objects/infrastructure";\nexport { addPeek } from "../infrastructure/peekRegistry";\n'
+        'export { listRegisteredPoms } from "../../page-objects/infrastructure";\nexport { peeksOf } from "../infrastructure/peekRegistry";\n'
       )
     ).toBe(false);
   }

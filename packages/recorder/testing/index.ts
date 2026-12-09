@@ -36,6 +36,17 @@ import {
 const shows = (tree: string, find: ElementLookup) =>
   find.by !== "ref" || tree.includes(`[ref=${find.ref}]`);
 
+/** A held input as a test writes it: a click that reached the page
+ * untouched says so, as a press no click followed does by what it pressed.
+ * The browser gives it its times as it tells of it, pressed and reached at
+ * once, on the clock of its reads, so that no read it takes later passes for
+ * one taken before the press. */
+export type ScriptedHeldInput =
+  | Exclude<HeldInput, { kind: "click" }>
+  | (Omit<Extract<HeldInput, { kind: "click" }>, "reachedAt" | "pressedAt"> & {
+      readonly untouched?: true;
+    });
+
 /** A report as the test wrote it: the browser hands its refs over here, so
  * they are the report's own from here on. */
 const reportAsWritten = (report: Written<InteractionReport>) =>
@@ -101,7 +112,7 @@ export interface ScriptedBrowser {
   /** The page holds an input back: a click of some count, a key press, or
    * a key typed while an earlier input was held. Numbered as `holdClick`
    * numbers. */
-  holdInput(held: HeldInput): void;
+  holdInput(held: ScriptedHeldInput): void;
   /** The browser warns of something a person should know. */
   warn(warning: RecorderWarning): void;
   /** The person picks an element while Playwright is in its picking mode:
@@ -191,6 +202,15 @@ export async function startScriptedRecorder(
     Queue.offerUnsafe(signals!, signal);
   };
 
+  /** A held input with the times the browser gives it. */
+  const stamped = (held: ScriptedHeldInput): HeldInput => {
+    if (held.kind !== "click") return held;
+    const { untouched, ...click } = held;
+    if (!untouched && !click.pressed) return click;
+    const at = ++now;
+    return { ...click, reachedAt: at, pressedAt: at };
+  };
+
   /** Tells what came of a trace request, now or when a test lets it. */
   const answerTrace = (told: () => void) => {
     if (traceAnswersHeld) traceAnswersHeld.push(told);
@@ -214,15 +234,18 @@ export async function startScriptedRecorder(
         const address = url;
         const take = () => {
           taken.push(request.snapshot);
+          const at = ++now;
           tell({
             kind: "snapshotTaken",
             snapshot: {
               id: request.snapshot,
               page: request.page,
               url: address,
-              at: ++now,
+              at,
               tree,
             },
+            // A stand-in reads in no time.
+            endedAt: at,
           });
         };
         if (snapshotsHeld) snapshotsHeld.push(take);
@@ -463,10 +486,10 @@ export async function startScriptedRecorder(
         tell({ kind: "pageNavigated", page, url });
       },
       passedOn,
-      holdInput: (held) => {
+      holdInput: (scripted) => {
         const input = `input_${++inputs}` as InputId;
         heldIn.set(input, documents);
-        tell({ kind: "inputHeld", input, page, held });
+        tell({ kind: "inputHeld", input, page, held: stamped(scripted) });
       },
       warn: (warning) => tell({ kind: "browserWarned", warning }),
       pick: (report) => {

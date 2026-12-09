@@ -93,8 +93,8 @@ export function legendCounts(
 
 /**
  * The fixture page's own runtime, read and run as the app does through
- * `ayme.tools`: its live tool list, and the Browser Tools and snapshot that
- * no agent's ayme MCP server lists. A run through here is the app's. The e2e
+ * `ayme.tools`: its live tool list, and the Browser Tools and snapshot. A
+ * run through here is the app's. The e2e
  * tests take their expected values from here or from the agent, never from
  * the panel.
  */
@@ -149,19 +149,6 @@ export class AppView {
         .fixtureAyme!.runs.list()
         .filter((run) => run.parent === undefined)
         .map(({ tool, input, result }) => ({ tool, input, result }))
-    );
-  }
-
-  /** The navigator legend's counts, from `page_objects` and `snapshot`. */
-  async legendCounts(): Promise<LegendCounts> {
-    // One snapshot, so its definitions and structure describe one moment.
-    const { pomDefinitions, structure } = (await this.run("snapshot", {
-      names: [],
-    })) as { pomDefinitions: string; structure: string };
-    return legendCounts(
-      (await this.run("page_objects")) as string,
-      pomDefinitions,
-      structure
     );
   }
 

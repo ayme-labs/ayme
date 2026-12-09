@@ -120,9 +120,9 @@ function FieldLabel({ field, htmlFor }: { field: Field; htmlFor?: string }) {
       htmlFor={htmlFor}
       className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 text-xs font-semibold"
     >
-      <span className="min-w-0 [overflow-wrap:anywhere]">{field.name}</span>
+      <span className="min-w-0 wrap-anywhere">{field.name}</span>
       {field.typeLabel && (
-        <span className="min-w-0 font-mono text-xs font-medium text-muted-foreground [overflow-wrap:anywhere]">
+        <span className="min-w-0 font-mono text-xs font-medium text-muted-foreground wrap-anywhere">
           {field.typeLabel}
         </span>
       )}
@@ -178,7 +178,7 @@ function FieldRow({
         />
         {/* The name and its type wrap beside the box. */}
         <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-          <span className="min-w-0 [overflow-wrap:anywhere]">{field.name}</span>
+          <span className="min-w-0 wrap-anywhere">{field.name}</span>
           <span className="font-mono text-xs font-medium text-muted-foreground">
             boolean
           </span>
@@ -220,9 +220,7 @@ function FieldRow({
               onChange={() => set(on ? undefined : initialValues(field.fields))}
             />
             <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-              <span className="min-w-0 [overflow-wrap:anywhere]">
-                {field.name}
-              </span>
+              <span className="min-w-0 wrap-anywhere">{field.name}</span>
               <span className="font-mono text-xs font-medium text-muted-foreground">
                 object
               </span>

@@ -18,6 +18,9 @@
  * - the README of a published package (one under `packages/` that is not
  *   private) contains a bare issue reference, a relative link or a banned
  *   phrase, since npm shows it without the repository around it,
+ * - the README of a published package is over `PUBLISHED_README_WORDS` words
+ *   or has no link to the docs site, or a docs-site link names no page under
+ *   `docs/guide/`,
  * - a published package's source marks an API experimental that the
  *   Experimental APIs page does not list, or the page lists one that no
  *   published package marks (ADR-0037). A declaration is marked by the TSDoc
@@ -27,8 +30,8 @@
  *   list item that opens with a code span, by its last name, or a flag by the
  *   flag without its argument, in each package the item names in a later code
  *   span: ``- `ayme.peek(...)` in `@ayme-dev/ayme` `` lists `peek` in
- *   `@ayme-dev/ayme`, and ``- `--page-objects <file>` of `ayme mcp` in
- *   `@ayme-dev/mcp` `` lists `--page-objects` in `@ayme-dev/mcp`. An item
+ *   `@ayme-dev/ayme`, and ``- `--flag <value>` of `ayme capture` in
+ *   `@ayme-dev/cli` `` lists `--flag` in `@ayme-dev/cli`. An item
  *   that names no package fails.
  * - a skill under `skills/` lacks a copy of a shared reference in
  *   `skills/shared/` in its `references/`, or a skill's copy of a guide page
@@ -94,6 +97,10 @@ const EXPERIMENTAL_PAGE = `${GUIDE_DIR}/reference/experimental-apis.md`;
 const SKIPPED_DIRS = new Set(["node_modules", "dist", "build", "build-spa"]);
 const REPOSITORY_URL =
   /^https?:\/\/github\.com\/ayme-labs\/ayme\/(?:blob|tree)\/main(?:\/([^?#]*))?/;
+/** The docs site, which serves `docs/guide/` with each `.md` page as `.html`. */
+const DOCS_SITE = "https://ayme-labs.github.io/ayme/docs/";
+/** npm shows a README as it was published, and the docs site deploys from main, so a published README keeps to what stays true for its version and links to the site for the rest. */
+const PUBLISHED_README_WORDS = 120;
 const BANNED_PHRASES = [
   "not published yet",
   "prototype does not certify",
@@ -427,6 +434,18 @@ function linkedPath(root, file, target) {
   const repository = REPOSITORY_URL.exec(target);
   if (repository)
     return path.join(root, decodeURIComponent(repository[1] ?? ""));
+  if (target.startsWith(DOCS_SITE)) {
+    const page = decodeURIComponent(
+      target.slice(DOCS_SITE.length).replace(/[?#].*$/, "")
+    );
+    return path.join(
+      root,
+      GUIDE_DIR,
+      page === "" || page.endsWith("/")
+        ? `${page}README.md`
+        : page.replace(/\.html$/, ".md")
+    );
+  }
   return undefined;
 }
 
@@ -950,6 +969,15 @@ export function checkDocs(root) {
       if (problem) report(file, 1, problem);
     }
     if (isPublished) {
+      const words = raw.split(/\s+/).filter(Boolean).length;
+      if (words > PUBLISHED_README_WORDS)
+        report(
+          file,
+          1,
+          `published README has ${words} words, over ${PUBLISHED_README_WORDS}; npm keeps it until the next release, so link to the docs site instead`
+        );
+      if (!links(text).some(({ target }) => target.startsWith(DOCS_SITE)))
+        report(file, 1, `published README does not link to ${DOCS_SITE}`);
       for (const match of text.matchAll(/(?<![\w&/])#\d+\b/g))
         report(
           file,

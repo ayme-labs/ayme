@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createPage } from "@ayme-dev/playwright-lite";
 
@@ -73,7 +73,14 @@ function renderRuns(props: Partial<RunsProps> = {}, width?: number) {
     const [focus, setFocus] = useState<RunFocus>();
     focusRun = (runId) => setFocus({ runId, at: Date.now() });
     return (
-      <div className="flex h-[600px] flex-col" style={{ width }}>
+      <div
+        className="flex h-150 w-(--width) flex-col"
+        style={
+          {
+            "--width": width === undefined ? "auto" : `${width}px`,
+          } as CSSProperties
+        }
+      >
         <RunsRegion collapsed={!open}>
           <Runs
             scopeLabel="This object"
@@ -146,20 +153,18 @@ describe("Runs", () => {
         aRun({ by: "inspector" }),
         aRun({ by: "app" }),
         aRun({ by: "webmcp" }),
-        aRun({ by: "ayme-mcp" }),
         aRun({ by: "support-assistant" }),
       ],
     });
 
-    await expect.poll(() => runsView.runs.count()).toBe(5);
+    await expect.poll(() => runsView.runs.count()).toBe(4);
     const callers = [];
-    for (let index = 0; index < 5; index++)
+    for (let index = 0; index < 4; index++)
       callers.push(await runsView.run(index).caller());
     expect(callers).toEqual([
       { icon: "Run by you from the Inspector" },
       { icon: "Run by the app" },
       { icon: "Run by an agent through WebMCP" },
-      { icon: "Run by an agent through ayme MCP" },
       { text: "support-assistant" },
     ]);
   });
@@ -258,7 +263,7 @@ describe("Runs", () => {
     renderRuns({
       runs: [
         aRun({ by: "inspector" }),
-        aRun({ by: "ayme-mcp", earlierDocument: true }),
+        aRun({ by: "webmcp", earlierDocument: true }),
       ],
     });
 
@@ -266,7 +271,7 @@ describe("Runs", () => {
     expect(await runsView.run(0).earlierPage.count()).toBe(0);
     expect(await runsView.run(1).earlierPage.count()).toBe(1);
     expect(await runsView.run(1).caller()).toEqual({
-      icon: "Run by an agent through ayme MCP",
+      icon: "Run by an agent through WebMCP",
     });
   });
 
@@ -290,7 +295,7 @@ describe("Runs", () => {
       runs: [
         aRun({
           toolName: "goal",
-          by: "ayme-mcp",
+          by: "webmcp",
           status: "running",
           children: [
             aChildRun({ interactions: [fillText, clickAdd] }),
@@ -379,12 +384,19 @@ describe("Runs", () => {
     const { onAllRunsChange } = renderRuns();
 
     expect(await runsView.selectionScope.textContent()).toBe("This object");
+    expect(await runsView.selectionScope.getAttribute("aria-checked")).toBe(
+      "true"
+    );
     await runsView.showAll();
 
     expect(onAllRunsChange).toHaveBeenCalledExactlyOnceWith(true);
     await expect
-      .poll(() => runsView.allScope.getAttribute("aria-pressed"))
+      .poll(() => runsView.allScope.getAttribute("aria-checked"))
       .toBe("true");
+
+    await runsView.showSelection();
+
+    expect(onAllRunsChange).toHaveBeenLastCalledWith(false);
   });
 
   it("collapses to its header", async () => {

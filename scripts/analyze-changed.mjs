@@ -2,7 +2,8 @@
  * Scores what a change touched: CRAP for the touched functions and Stryker
  * mutants on the changed lines, in the packages that own the changed source.
  *
- *   pnpm analyze:changed                  compare the working tree with main
+ *   pnpm analyze:changed                  compare the working tree with the
+ *                                         merge base of HEAD and origin/dev
  *   pnpm analyze:changed --base <ref>     compare with another ref
  *   pnpm analyze:changed --skip-mutation  CRAP only
  *   pnpm analyze:changed --incremental    reuse Stryker's last results for
@@ -407,7 +408,7 @@ export function render({
 
 function main() {
   const args = parseArgs(process.argv.slice(2));
-  const base = args.base ?? git("merge-base", "origin/main", "HEAD").trim();
+  const base = args.base ?? git("merge-base", "origin/dev", "HEAD").trim();
   const untracked = git("ls-files", "--others", "--exclude-standard")
     .split("\n")
     .filter(isProductionSource)

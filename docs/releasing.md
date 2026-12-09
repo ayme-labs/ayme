@@ -4,7 +4,7 @@ Maintainer instructions for releasing ayme. [`release-please-config.json`](../re
 
 ## Release
 
-Release Please opens or updates the release pull request when `main` has changes to release.
+Release Please opens or updates the release pull request when `main` has changes to release. The [branching skill](../.agents/skills/branching/SKILL.md) says how a change reaches `main`, and what follows the release on `dev`.
 
 1. Review the version and the changelogs in the release pull request.
 2. Approve the CI run GitHub holds on the release pull request, with **Approve and run** on its checks or on the run in the Actions tab. If no run appears, close the pull request and reopen it to create one.
@@ -63,7 +63,7 @@ Add a release component under `packages` and in the linked group's `components` 
 
 A public package needs the [first publish](#first-publish) steps. A bundled private package joins so a fix or feature in its code can ship in the public packages that bundle it. It keeps `"private": true` and gets its own GitHub release notes.
 
-Remove the current top-level `bootstrap-sha` once the first release has created the four bundled components' tags and GitHub releases, because it exists to start their initial changelogs after 0.3.3.
+Remove the current top-level `bootstrap-sha` once the first release has created the six bundled components' tags and GitHub releases, because it exists to start their initial changelogs after 0.3.3.
 
 ## A package that is built but held back
 

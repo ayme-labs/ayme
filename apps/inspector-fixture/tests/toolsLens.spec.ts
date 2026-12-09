@@ -1,8 +1,8 @@
 import { AppView } from "./appView";
-import { callOverMcp, expect, INSPECTOR, test } from "./fixtures";
+import { callAsAgent, expect, INSPECTOR, test } from "./fixtures";
 
 // E2E: the panel shows the page's live tools as the runtime lists them, and a
-// Page Object Tool as an agent gets it over ayme MCP. The expected values
+// Page Object Tool as an agent gets it through WebMCP. The expected values
 // come from the page's runtime and the agent, never from the panel.
 
 test("the Tools lens lists every live tool of the page", async ({
@@ -31,23 +31,23 @@ test.describe("connected to an agent", () => {
     agent,
   }) => {
     const liveTools = await new AppView(page).tools();
-    // The Page Object Tools reach the agent as the runtime lists them.
-    const { tools: agentTools } = await agent!.client.listTools();
+    // The Page Object Tools reach the agent as the runtime lists them; WebMCP
+    // needs a description, so a tool without one is named by its action.
     const pageObjectTools = liveTools.filter(({ name }) =>
       name.startsWith("ListPage.")
     );
-    expect(
-      agentTools.filter(({ name }) => name.startsWith("ListPage."))
-    ).toEqual(
-      pageObjectTools.map(
-        ({ name, agentDescription, inputSchema, destructive }) => ({
-          name,
-          ...(agentDescription && { description: agentDescription }),
-          inputSchema,
-          ...(destructive && { annotations: { destructiveHint: true } }),
-        })
-      )
-    );
+    for (const {
+      name,
+      agentDescription,
+      inputSchema,
+      destructive,
+    } of pageObjectTools)
+      expect(await agent!.tool(name)).toEqual({
+        name,
+        description: agentDescription ?? `Run ${name.split(".").at(-1)}.`,
+        inputSchema,
+        ...(destructive && { annotations: { consequentialHint: true } }),
+      });
     const { toolPage } = inspector.detail;
     await inspector.navigator.showLens("Tools");
 
@@ -64,9 +64,6 @@ test.describe("connected to an agent", () => {
       );
       const destructive = tool.destructive === true;
       expect(await toolPage.destructiveMark.count()).toBe(destructive ? 1 : 0);
-      expect(await inspector.navigator.tools.markedDestructive(tool.name)).toBe(
-        destructive
-      );
     }
     // The fixture's ListPage.clear is the one marked.
     expect(
@@ -93,7 +90,7 @@ test.describe("connected to an agent", () => {
       toast.textContent = "Saved";
       document.body.append(toast);
     });
-    const result = await callOverMcp(agent!, "ListPage.countItems");
+    const result = await callAsAgent(agent!, "ListPage.countItems");
 
     expect(result).not.toHaveProperty("changes");
   });
@@ -117,11 +114,19 @@ test("a Page Object tool's page shows its model's definition as snapshot returns
 test.describe("with WebMCP publication off", () => {
   test.use({ fixturePath: "/unpublished.html" });
 
-  test("the Tools lens still lists the live tools", async ({
+  test("the Tools lens lists the live tools, but not the Custom and Browser Tools", async ({
     page,
     inspector,
   }) => {
-    const liveTools = await new AppView(page).tools();
+    // Only WebMCP's agents call Custom and Browser Tools. The runtime's Agent
+    // tools list with them, but for page_objects, which lists with the Page
+    // Object Tools.
+    const shown = (await new AppView(page).tools())
+      .filter(
+        ({ group, name }) =>
+          group === "pageObject" || group === "peek" || name === "page_objects"
+      )
+      .map(({ name }) => name);
 
     await inspector.navigator.showLens("Tools");
 
@@ -131,7 +136,7 @@ test.describe("with WebMCP publication off", () => {
           .flat()
           .sort()
       )
-      .toEqual(liveTools.map(({ name }) => name).sort());
+      .toEqual(shown.sort());
   });
 });
 
@@ -168,7 +173,7 @@ test.describe("with the inspector option on", () => {
   // fixture pages mount the panel themselves.
   test.use({ fixturePath: "/session.html" });
 
-  test("the page's own Peek lists under Peek tools, and its tool page reads it", async ({
+  test("the page's own Peek lists under Peek Tools, and its tool page reads it", async ({
     page,
     inspector,
     listPage,
@@ -183,8 +188,10 @@ test.describe("with the inspector option on", () => {
 
     await inspector.navigator.showLens("Tools");
     await expect
-      .poll(() => inspector.navigator.tools.peekSections())
-      .toEqual({ Browser: peeks });
+      .poll(
+        async () => (await inspector.navigator.tools.listed())["Peek Tools"]
+      )
+      .toEqual(peeks);
     await (await inspector.tool("peek.list")).runButton.click();
 
     const run = inspector.runs.latest("peek.list");

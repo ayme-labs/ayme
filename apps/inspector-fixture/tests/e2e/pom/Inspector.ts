@@ -227,9 +227,6 @@ const toolGroupLabels: readonly ToolGroupLabel[] = [
   "Agent tools",
 ];
 
-/** The sections of the Peek tools group: the page's and the App Processes'. */
-export type PeekSideLabel = "Browser" | "Node";
-
 /** The Tools lens's tree: the live tools, grouped. */
 export class ToolsLens extends Part {
   /** A tool's entry, by name. Pressing it opens the tool's page. */
@@ -254,33 +251,6 @@ export class ToolsLens extends Part {
         .within((row) => row.filter({ has: icon }))
         .count()) > 0
     );
-  }
-
-  /** The Peek tools' names, by the side each row's badge shows. */
-  async peekSections(): Promise<Partial<Record<PeekSideLabel, string[]>>> {
-    await this.tab.front();
-    // Read through the mount's test hook, as `panelTexts` does: a row's name
-    // and its badge are two texts e2e would read as one.
-    const rows = await this.tab.browser.evaluate(() => {
-      const key = Symbol.for("@ayme-dev/inspector/shadow-root");
-      return [...document.querySelectorAll("[data-ayme-inspector-host]")]
-        .flatMap((host) => {
-          const root =
-            (host as unknown as Record<symbol, ShadowRoot | undefined>)[key] ??
-            host.shadowRoot;
-          return [
-            ...(root?.querySelectorAll('[aria-label="Peek tools"] > li') ?? []),
-          ];
-        })
-        .map((item) => ({
-          name: item.querySelector("button")?.textContent ?? "",
-          side: item.querySelector("[data-peek-side]")?.textContent ?? "",
-        }));
-    });
-    const sections: Partial<Record<PeekSideLabel, string[]>> = {};
-    for (const { name, side } of rows)
-      (sections[side as PeekSideLabel] ??= []).push(name);
-    return sections;
   }
 
   /** The listed tools' names, by group, for the groups that list any. */
@@ -349,7 +319,7 @@ export class Navigator extends Part {
 
   lens(name: LensName): On {
     return this.on((root) =>
-      root.getByRole("group", "Lens").getByRole("button", name)
+      root.getByRole("radiogroup", "Lens").getByRole("radio", name)
     );
   }
 
@@ -641,13 +611,17 @@ export class RunCard extends Part {
 
   get jsonSwitch(): On {
     return this.on((root) =>
-      root.getByRole("group", "Arguments editor").getByRole("button", "JSON")
+      root
+        .getByRole("radiogroup", "Arguments editor")
+        .getByRole("radio", "JSON")
     );
   }
 
   get formSwitch(): On {
     return this.on((root) =>
-      root.getByRole("group", "Arguments editor").getByRole("button", "Form")
+      root
+        .getByRole("radiogroup", "Arguments editor")
+        .getByRole("radio", "Form")
     );
   }
 
@@ -1124,13 +1098,13 @@ export class RunsView extends Part {
   /** Shows the selection's runs, e.g. "This object". */
   async showSelection() {
     await this.on((root) =>
-      root.getByRole("group", "Runs scope").getByRole("button").first()
+      root.getByRole("radiogroup", "Runs scope").getByRole("radio").first()
     ).click();
   }
 
   async showAll() {
     await this.on((root) =>
-      root.getByRole("group", "Runs scope").getByRole("button", "All")
+      root.getByRole("radiogroup", "Runs scope").getByRole("radio", "All")
     ).click();
   }
 }
@@ -1237,10 +1211,6 @@ export class ConnectionRow {
 
 /** The Connections pill in the header, and the popover it opens. */
 export class Connections extends Part {
-  get agent(): ConnectionRow {
-    return new ConnectionRow(this.tab, "Agent");
-  }
-
   get webMCP(): ConnectionRow {
     return new ConnectionRow(this.tab, "WebMCP");
   }

@@ -38,28 +38,34 @@ can disappear, while the fork's ruleset keeps `ayme-*` tags immutable
    [tag](https://github.com/ayme-labs/playwright-lite/tags): the fork's `main`
    mirrors upstream and does not hold it. Done when the new `ayme-<date>` tag
    exists and you have its commit SHA.
-2. **Replace the old SHA and reinstall.**
+2. **Move the pin.**
 
    ```sh
-   git grep -l <old-sha> -- ':!pnpm-lock.yaml' | xargs perl -pi -e 's/<old-sha>/<new-sha>/g'
-   pnpm install
-   pnpm exec prettier --write pnpm-lock.yaml
+   pnpm -w run playwright-lite:repin <new-sha>
    ```
 
-   The first command rewrites the four `package.json` files, `allowBuilds` in
-   [pnpm-workspace.yaml](../../../pnpm-workspace.yaml), the ledger link in
+   [The script](../../../scripts/repin-playwright-lite.mjs) puts the new SHA
+   wherever a file pins the fork: the four `package.json` files, `allowBuilds`
+   in [pnpm-workspace.yaml](../../../pnpm-workspace.yaml), the ledger link in
    [Playwright in the browser](../../../docs/guide/reference/playwright-in-the-browser.md)
    and [THIRD_PARTY_NOTICES.txt](../../../packages/ayme/THIRD_PARTY_NOTICES.txt).
-   pnpm writes the lockfile unformatted, so Prettier runs after it. Done when
-   `git grep <old-sha>` finds nothing and the lockfile diff is a few lines.
+   It reinstalls and copies the new tag's generated InjectedScript into
+   `packages/ayme/build/generated/`, where the in-page module's build reads
+   it. Done when it prints `Pinned <new-sha>` and the lockfile diff is a few
+   lines; run it again if it stopped earlier.
 
-3. **Copy the new InjectedScript.** Run
-   `pnpm --filter @ayme-dev/ayme sync:injected`. It copies the new tag's
-   generated InjectedScript into `packages/ayme/build/generated/`, where the
-   in-page module's build reads it, and prints its size and SHA-256. Review the
-   artifact's diff, then set `expectedBytes` and `expectedSha256` in
+3. **Review the new InjectedScript, then accept it.** Read the diff the script
+   printed the command for, then run
+
+   ```sh
+   pnpm -w run playwright-lite:repin --accept
+   ```
+
+   It sets `expectedBytes` and `expectedSha256` in
    [pinnedAriaSnapshot.ts](../../../packages/ayme/build/pinnedAriaSnapshot.ts)
-   to the printed values. Done when both values match the printed ones.
+   to the artifact's. The build refuses the artifact until they match, so
+   those two values say that someone read it.
+
 4. **Read the upstream changelog** between the old tag and the new one for
    behaviour changes that affect Page Objects, then open the pull request. CI
    checks the affected packages.

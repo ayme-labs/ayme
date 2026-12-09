@@ -12,6 +12,9 @@ after(() => {
 });
 
 const PAGE = "# A page\n\nWhat this page is for, in one sentence.\n";
+/** The docs-site link every published README needs. */
+const SITE =
+  "\n[Docs](https://ayme-labs.github.io/ayme/docs/start/page.html)\n";
 
 /** A repository that passes the check, with `changes` written over it. */
 function fixture(changes = {}) {
@@ -21,7 +24,7 @@ function fixture(changes = {}) {
     "docs/guide/README.md": `# Guide\n\nEvery page, in sidebar order.\n\n- [A page](start/page.md)\n`,
     "docs/guide/start/page.md": `${PAGE}\nSee [the index](../README.md), [a section](#a-page) and [npm](https://www.npmjs.com/).\n`,
     "packages/lib/package.json": `{ "name": "lib" }`,
-    "packages/lib/README.md": `# lib\n\nSee [the guide](https://github.com/ayme-labs/ayme/blob/main/docs/guide/start/page.md), [the package](https://github.com/ayme-labs/ayme/tree/main/packages/lib) and [usage](#usage).\n\nIssue https://github.com/ayme-labs/ayme/issues/12 is fine.\n\n\`[not a link](gone.md) #12\` in code:\n\n\`\`\`sh\n#12 and [no link](gone.md)\n# Not a heading\n\`\`\`\n\n## Usage\n`,
+    "packages/lib/README.md": `# lib\n\nSee [the guide](https://github.com/ayme-labs/ayme/blob/main/docs/guide/start/page.md), [the package](https://github.com/ayme-labs/ayme/tree/main/packages/lib) and [usage](#usage).\n\nIssue https://github.com/ayme-labs/ayme/issues/12 is fine.\n\n\`[not a link](gone.md) #12\` in code:\n\n\`\`\`sh\n#12 and [no link](gone.md)\n# Not a heading\n\`\`\`\n\n## Usage\n${SITE}`,
     "packages/internal/package.json": `{ "name": "internal", "private": true }`,
     "packages/internal/README.md": `# internal\n\nSee [the license](../../LICENSE) and #12.\n`,
     LICENSE: "license\n",
@@ -156,7 +159,7 @@ test("treats a fence line with an info string as code, not as a closing fence", 
     checkDocs(
       fixture({
         "packages/lib/README.md":
-          "# lib\n\n```md\n```js\n#12 [no link](gone.md)\n```\n",
+          "# lib\n\n```md\n```js\n#12 [no link](gone.md)\n```\n" + SITE,
       })
     ),
     []
@@ -198,7 +201,8 @@ test("fails on a repository link that does not resolve", () => {
   assertOneProblem(
     {
       "packages/lib/README.md":
-        "# lib\n\n[Gone](https://github.com/ayme-labs/ayme/blob/main/docs/gone.md)\n",
+        "# lib\n\n[Gone](https://github.com/ayme-labs/ayme/blob/main/docs/gone.md)\n" +
+        SITE,
     },
     /^packages\/lib\/README\.md:3: link does not resolve: https:\/\/github\.com\/ayme-labs\/ayme\/blob\/main\/docs\/gone\.md$/
   );
@@ -224,7 +228,8 @@ test("fails on a repository link to a heading the page does not have", () => {
   assertOneProblem(
     {
       "packages/lib/README.md":
-        "# lib\n\n[Gone](https://github.com/ayme-labs/ayme/blob/main/docs/guide/start/page.md#gone)\n",
+        "# lib\n\n[Gone](https://github.com/ayme-labs/ayme/blob/main/docs/guide/start/page.md#gone)\n" +
+        SITE,
     },
     /^packages\/lib\/README\.md:3: link names no heading in its target: https:\/\/github\.com\/ayme-labs\/ayme\/blob\/main\/docs\/guide\/start\/page\.md#gone$/
   );
@@ -293,7 +298,7 @@ test("fails on a description of more than one sentence", () => {
 
 test("fails on a bare issue reference in a published README", () => {
   assertOneProblem(
-    { "packages/lib/README.md": "# lib\n\nFixed in #12.\n" },
+    { "packages/lib/README.md": "# lib\n\nFixed in #12.\n" + SITE },
     /^packages\/lib\/README\.md:3: bare issue reference in a published README: #12$/
   );
 });
@@ -301,7 +306,7 @@ test("fails on a bare issue reference in a published README", () => {
 test("fails on a relative link in a published README", () => {
   assertOneProblem(
     {
-      "packages/lib/README.md": "# lib\n\n[License](../../LICENSE)\n",
+      "packages/lib/README.md": "# lib\n\n[License](../../LICENSE)\n" + SITE,
     },
     /^packages\/lib\/README\.md:3: relative link in a published README, npm cannot resolve it: \.\.\/\.\.\/LICENSE$/
   );
@@ -311,10 +316,37 @@ test("fails on a banned phrase in a published README", () => {
   assertOneProblem(
     {
       "packages/lib/README.md":
-        "# lib\n\nThis prototype does not certify edge deployment.\n",
+        "# lib\n\nThis prototype does not certify edge deployment.\n" + SITE,
     },
     /^packages\/lib\/README\.md:3: banned phrase in a published README: "prototype does not certify"$/
   );
+});
+
+test("fails on a published README over its word limit", () => {
+  assertOneProblem(
+    { "packages/lib/README.md": `# lib\n\n${"word ".repeat(120)}\n` + SITE },
+    /^packages\/lib\/README\.md:1: published README has 123 words, over 120; npm keeps it until the next release, so link to the docs site instead$/
+  );
+});
+
+test("fails on a published README without a link to the docs site", () => {
+  assertOneProblem(
+    { "packages/lib/README.md": "# lib\n\nA library.\n" },
+    /^packages\/lib\/README\.md:1: published README does not link to https:\/\/ayme-labs\.github\.io\/ayme\/docs\/$/
+  );
+});
+
+test("fails on a docs-site link that names no guide page or heading", () => {
+  const problems = checkDocs(
+    fixture({
+      "packages/lib/README.md":
+        "# lib\n\n[Home](https://ayme-labs.github.io/ayme/docs/), [gone](https://ayme-labs.github.io/ayme/docs/start/gone.html) and [no heading](https://ayme-labs.github.io/ayme/docs/start/page.html#gone)\n",
+    })
+  );
+  assert.deepEqual(problems, [
+    "packages/lib/README.md:3: link does not resolve: https://ayme-labs.github.io/ayme/docs/start/gone.html",
+    "packages/lib/README.md:3: link names no heading in its target: https://ayme-labs.github.io/ayme/docs/start/page.html#gone",
+  ]);
 });
 
 const EXPERIMENTAL = "docs/guide/reference/experimental-apis.md";
@@ -534,7 +566,9 @@ test("passes a TypeScript example that declares the field and assigns it", () =>
     checkDocs(
       fixture({
         "docs/guide/start/page.md": `# A page\n\nWhat this page is for, in one sentence.\n\n\`\`\`ts\nclass AppPage {\n  readonly page: Page;\n  constructor(page: Page) {\n    this.page = page;\n  }\n}\nclass Row {\n  constructor(page: Readonly<Page>, options: { readonly id: string }) {}\n}\nconst sample = "constructor(readonly page: Page)";\n// constructor(readonly page: Page)\n\`\`\`\n\n\`constructor(readonly page: Page)\` in a span.\n\n\`\`\`text\nconstructor(private readonly page: Page) {}\n\`\`\`\n`,
-        "packages/lib/README.md": `# lib\n\n\`\`\`ts\nclass ProjectsPage {\n  private readonly page: Page;\n  constructor(page: Page) {\n    this.page = page;\n  }\n}\n\`\`\`\n\n## Usage\n`,
+        "packages/lib/README.md":
+          `# lib\n\n\`\`\`ts\nclass ProjectsPage {\n  private readonly page: Page;\n  constructor(page: Page) {\n    this.page = page;\n  }\n}\n\`\`\`\n\n## Usage\n` +
+          SITE,
         "skills/ayme/references/model.md":
           '```ts\nclass LoginPage {\n  private readonly page: Page;\n  constructor(page: Page) {\n    this.page = page;\n  }\n  get submit() {\n    return this.page.getByRole("button");\n  }\n}\n```\n',
       })
@@ -547,7 +581,9 @@ test("fails on a constructor parameter property in a published README and the ay
   assert.deepEqual(
     checkDocs(
       fixture({
-        "packages/lib/README.md": `# lib\n\n\`\`\`ts\nclass Page {\n  constructor(public page: Page) {}\n}\n\`\`\`\n\n## Usage\n`,
+        "packages/lib/README.md":
+          `# lib\n\n\`\`\`ts\nclass Page {\n  constructor(public page: Page) {}\n}\n\`\`\`\n\n## Usage\n` +
+          SITE,
         "skills/ayme/references/model.md":
           "```ts\nclass LoginPage {\n  constructor(private readonly page: Page) {}\n}\n```\n",
       })
@@ -587,7 +623,7 @@ test("ignores a constructor parameter property outside the checked docs", () => 
           "# Readme\n\n```ts\nconstructor(readonly page: Page) {}\n```\n",
         "packages/internal/README.md":
           "# internal\n\n```ts\nconstructor(readonly page: Page) {}\n```\n",
-        "skills/ayme-recorder/references/model.md":
+        "skills/ayme-capture/references/model.md":
           "```ts\nconstructor(readonly page: Page) {}\n```\n",
         "docs/notes.md":
           "# Notes\n\n```ts\nconstructor(readonly page: Page) {}\n```\n",

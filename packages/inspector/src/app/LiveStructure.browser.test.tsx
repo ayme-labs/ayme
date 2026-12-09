@@ -69,7 +69,7 @@ afterEach(() => {
 const structure = () => inspector.structure.rows.allTextContents();
 
 async function showStructure() {
-  await inspector.navigator.showLens("Structure");
+  await inspector.navigator.showStructure();
   await expect.poll(structure).toContain('"Draft"');
 }
 

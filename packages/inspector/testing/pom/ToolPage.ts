@@ -42,16 +42,19 @@ export class ToolPage extends PanelPart {
     return this.root.locator(":scope > p");
   }
 
-  /** What kind of tool it is, e.g. "Browser tool" or "Node Peek tool". */
+  /** What kind of tool it is, e.g. "Browser Tool" or "Peek Tool". */
   @ayme.child
   get kind(): Locator {
     return this.root.locator("[data-tool-kind]");
   }
 
-  /** A Page object tool's link to its Page Object Model. */
+  /**
+   * A Page Object Tool's link to its Page Object Model: the class name its
+   * title starts with, e.g. the `ListItem` of `ListItem.archive`.
+   */
   @ayme.child
   get modelLink(): Locator {
-    return this.root.getByRole("button", { name: /page object model$/ });
+    return this.title.getByRole("button");
   }
 
   /** Its description's text, or "" for a tool without one. */

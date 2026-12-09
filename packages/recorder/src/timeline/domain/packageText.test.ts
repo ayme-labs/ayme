@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { pressedWords } from "./packageText";
 import type { TimelineAddition } from "./recorded";
 import { Timeline, type PackageHeader } from "./timeline";
 import { entryId, pageId, snapshotId } from "../../../testing/ids";
@@ -203,5 +204,31 @@ describe("the Recording Package's text", () => {
         `traceActionPoints: []`
       )
     );
+  });
+});
+
+describe("a press no click followed, in words", () => {
+  it("is the nearest pressed element the page gave a role, by that role and its name", () => {
+    expect(
+      pressedWords([
+        { role: null, name: "Paris" },
+        { role: "option", name: "Paris" },
+        { role: "listbox", name: "Cities" },
+      ])
+    ).toBe('option "Paris"');
+  });
+
+  it("passes over a pressed element whose role says nothing of it, as an empty presentation span in a button", () => {
+    expect(
+      pressedWords([
+        { role: "presentation", name: "" },
+        { role: "button", name: "Save" },
+      ])
+    ).toBe('button "Save"');
+  });
+
+  it("is none for an input that was no such press, and for a press the page gave no role", () => {
+    expect(pressedWords()).toBeUndefined();
+    expect(pressedWords([{ role: null, name: "Paris" }])).toBeUndefined();
   });
 });

@@ -15,10 +15,11 @@ import type {
   TimelineEntry,
 } from "../../contract";
 import type { InteractionReport, PageId, TracePosition } from "./recorded";
+import { roleWords } from "./elementNames";
 import type { FirstRef } from "./refs";
 
 // The text of a Recording Package, in the released format: the layout the
-// `ayme-recorder` skill and the 0.1 recorder's readers know. Trees are core's
+// `ayme-capture` skill and the 0.1 recorder's readers know. Trees are core's
 // compact notation; everything else is written as YAML.
 
 /** What a recording is filed under. */
@@ -59,7 +60,7 @@ export type TracePoint = {
   readonly beforeSnapshotId?: TracePosition;
   /** Absent when the Interaction left its page. */
   readonly afterSnapshotId?: TracePosition;
-  /** Milliseconds on the recorded browser's monotonic clock. */
+  /** Milliseconds on the monotonic clock of the Recorder's process. */
   readonly startedAt: number;
   readonly endedAt: number;
 };
@@ -97,7 +98,22 @@ export function interactionDetails(
   // The recorder's own mark, not Playwright's: no click followed the press
   // (#1529).
   if (report.pressed) details["pressOnly"] = true;
+  // With no ref and no selector, the press's own words are all a reader has
+  // to find its element by, as whoever shows the entry names it (#1537).
+  const pressed = targetRef === null ? pressedWords(report.pressed) : undefined;
+  if (pressed) details["pressedElement"] = pressed;
   return details as InteractionDetails;
+}
+
+/** A press no click followed in words: the nearest pressed element the page
+ * gave a role that says something of it, by that role and its name, or a
+ * paragraph's own text, as a read's label names one with no name (#1552). */
+export function pressedWords(pressed: InteractionReport["pressed"] = []) {
+  for (const { role, name, text } of pressed) {
+    const words = role === null ? "" : roleWords(role, name || (text ?? ""));
+    if (words) return words;
+  }
+  return undefined;
 }
 
 const fields = (value: object) =>

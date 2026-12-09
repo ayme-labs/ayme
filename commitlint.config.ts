@@ -77,7 +77,25 @@ const scopeRules: UserConfig["rules"] =
         "scope-enum": [RuleConfigSeverity.Error, "always", workspaceScopes],
       };
 
+// GitHub adds " (#1614)" to a title when it squashes a pull request, which
+// no author can shorten afterwards, so the limit leaves that number out.
+const HEADER_LIMIT = 100;
+const pullRequestNumber = / \(#\d+\)$/;
+
 const config: UserConfig = {
+  plugins: [
+    {
+      rules: {
+        "header-max-length-before-pull-request-number": ({ header }) => {
+          const length = (header ?? "").replace(pullRequestNumber, "").length;
+          return [
+            length <= HEADER_LIMIT,
+            `header must not be longer than ${HEADER_LIMIT} characters, the pull request number at its end aside; it has ${length}`,
+          ];
+        },
+      },
+    },
+  ],
   parserPreset: {
     parserOpts: {
       headerCorrespondence: ["type", "scope", "breaking", "subject"],
@@ -85,7 +103,10 @@ const config: UserConfig = {
     },
   },
   rules: {
-    "header-max-length": [RuleConfigSeverity.Error, "always", 100],
+    "header-max-length-before-pull-request-number": [
+      RuleConfigSeverity.Error,
+      "always",
+    ],
     "header-trim": [RuleConfigSeverity.Error, "always"],
     "scope-case": [RuleConfigSeverity.Error, "always", "kebab-case"],
     ...scopeRules,

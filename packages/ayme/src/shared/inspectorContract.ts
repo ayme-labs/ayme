@@ -1,5 +1,4 @@
 import type { ProjectedStructuralNodeForest } from "@ayme-dev/core/structural-observation";
-import type { NotConnectedReason } from "@ayme-dev/mcp/client";
 
 import type { Caller } from "./callers";
 import type {
@@ -66,30 +65,6 @@ export type PublishedToolInfo = Readonly<{
 export type ToolInfo = PublishedToolInfo &
   Readonly<{ available: boolean; reason?: string }>;
 
-/**
- * Whether the session's page is connected to a coding agent through the
- * agent's ayme MCP server, for the Inspector: `off` without the
- * `agentConnection` option, else as the page client reports it.
- * `not-connected` says why once the tab knows, `no-client` when the page
- * client failed to load; `connected` names the agent when its MCP client
- * gave a name, such as `claude-code`.
- */
-export type AgentConnectionStatus = Readonly<
-  | { state: "off" }
-  | {
-      state: "not-connected";
-      reason?: NotConnectedReason | "no-client";
-    }
-  | { state: "connected"; agent?: string }
->;
-
-/** A tool of an App Process paired beside the page, read in Node. */
-export type AppProcessTool = Readonly<{
-  name: string;
-  description?: string;
-  inputSchema: Readonly<Record<string, unknown>>;
-}>;
-
 /** A session's WebMCP publication status. */
 export type InspectorPublication = Readonly<{
   state:
@@ -121,7 +96,7 @@ export type InspectorRun = Readonly<
 >;
 
 /**
- * A registered Page Object, as the Model and Structure lenses read it: its
+ * A registered Page Object, as the Model and Page lenses read it: its
  * manifest, what its last observation found by path, and its tools as agents
  * read them. Its instance never crosses the contract.
  */
@@ -180,7 +155,7 @@ export type InspectorRootedInstance = Readonly<{
 }>;
 
 /**
- * What the Model and Structure lenses read of one unrecorded look at the
+ * What the Model and Page lenses read of one unrecorded look at the
  * page: the projected Structural Page State (its refs are the page's), the
  * refs each Page Object member and tool can take, and the controls' state.
  * Plain data by ref and path: no element crosses it.
@@ -221,9 +196,7 @@ export type InspectorState = Readonly<{
   revision: number;
   /** Every tool the session lists, in publication order. */
   tools: readonly ToolInfo[];
-  appProcessTools: readonly AppProcessTool[];
   publication: InspectorPublication;
-  agentConnection: AgentConnectionStatus;
   /** The document's Run log, oldest first. */
   runs: readonly InspectorRun[];
   /** The registered Page Objects, whether or not they are on the page. */
@@ -287,7 +260,7 @@ export type InspectorContract = Readonly<{
   cancelPick(request: { id: string }): Promise<InspectorCommandResult>;
   /**
    * One unrecorded look at the page: the Structural Page State and what the
-   * Model and Structure lenses map onto it. Records nothing.
+   * Model and Page lenses map onto it. Records nothing.
    */
   look(): Promise<InspectorLook>;
   /**

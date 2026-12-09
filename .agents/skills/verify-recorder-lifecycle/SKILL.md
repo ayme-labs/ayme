@@ -33,8 +33,9 @@ Words used here:
   (L1 and L2, in `Progress`), the path ends in a loop the run can repeat
   forever without it happening; the report names the loop, and replaying the
   path includes the loop.
-- **The sync commit**: the engine commit at which the model was last confirmed
-  to describe the code, below.
+- **The stamp**: a hash of each covered file as it was when the model was last
+  confirmed to describe it, below. The sync commit is the last commit that
+  changed it.
 
 ## When a change touches the verified code
 
@@ -48,7 +49,7 @@ each function named in a comment beside the operator that models it (search
   `clearPaused`, `traceGone`, `saved`, `cannotStart` (after Record),
   `brokeDown` (while the storage state is saved), `saveFailed`, `ending` and `ended` (the storage
   save, with `storageNotSaved`), through `proceed`, `startNext` (with
-  `reachedAt`),
+  `reachedAt`, `pressedAt` and `startsBeforeItsPress`),
   `inputHeld` (with `startOf`, `pressedOf` and `pressReport`), `inputPassedOn`,
   `pageSettled`, `snapshotTaken` (with `arrived` and `arrivingRead`), `arrive`,
   `askSnapshot`, `giveSnapshot`, `interactionReported`, `reportOfHeld` (with `buttonOf`,
@@ -73,21 +74,25 @@ each function named in a comment beside the operator that models it (search
   `inModeOrder`, `takeSnapshot`, `settle`, `letGo`, the page opened blank to
   start recording (`opening`, which goes to its address in `holdInputs`), and
   the order of reports (`inReportOrder`, `reportFrom`, `withAncestors`,
-  `withPickedRef`, `actionAdded`, `actionUpdated`, `clickReported`).
+  `withPickedRef`, `actionAdded`, `actionUpdated`, `clickReported` with
+  `reportedClick`, `strayUnreported`).
 - `packages/recorder/src/playwright/infrastructure/in-page/gate.ts` (`gateIn`,
   `startGate`, and the gate's `set`, `open`, `arrived`, `passUntouched`,
-  `onPress`, `onRelease`, `onClick` clearing a press, its picking start and
-  `endPicking`),
-  `drawing.ts` (`startPicking`), and `pageRules.ts` (`mouseRoute`,
-  `keyRoute`, `keyHeld`, `clickHeld`, `clickUntouched`, `heldButton`, the
-  "press" and "release" routes,
+  `onPress`, `onRelease`, `onClick` clearing a press, `stray`,
+  `tellIfUnreported`, its picking start and `endPicking`),
+  `packages/recorder/src/playwright/infrastructure/in-page/drawing.ts`
+  (`startPicking`), and
+  `packages/recorder/src/playwright/infrastructure/pageRules.ts` (`mouseRoute`,
+  `keyRoute`, `keyHeld`, `clickHeld`, `clickUntouched`, `clickOnPressed`,
+  `strayClickUntouched`, `heldButton`, the "press" and "release" routes,
   `arrivingEvent`): which buttons the gate holds, which clicks it lets reach
-  the page untouched, and which clicks picking leaves to Playwright.
+  the page untouched, which it tells of as their press, and which clicks
+  picking leaves to Playwright.
 - `packages/recorder/src/timeline/domain/timeline.ts` (`add`, `keepRead`,
-  `replace`, `retext`, `produce`, `writeInteraction`, `pressedAfter`, `beforeItsPress`, `readAfterItsPress`, `measure`,
+  `replace`, `retext`, `produce`, `writeInteraction`, `pressedAfter`, `beforeItsPress`, `readAfterItsPress`, `unmeasuredPress`, `measure`,
   `acted`,
   `changedBefore`, `tell`, `package`) and
-  `recorded.ts` (`TimelineAddition`).
+  `packages/recorder/src/timeline/domain/recorded.ts` (`TimelineAddition`).
 - `packages/recorder/src/session/application/recorderSession.ts`
   (`publishEntries`, the package write telling `saveFailed` in `instead`, the time limit,
   and a read's time running out, `limit`),
@@ -96,18 +101,26 @@ each function named in a comment beside the operator that models it (search
   `packages/recorder/src/server/infrastructure/toolbarBridge.ts`,
   `packages/recorder/src/server/infrastructure/windowChannelRouter.ts`.
 
-**Sync commit: `4a310aae`** (`main`, #1555). To see what changed in
-covered code since, from any folder of the repository (the procedure below
-runs in the model's):
+The stamp is [`synced.sha256`](../../../packages/recorder/lifecycle-model/synced.sha256):
+a hash of each file named above by its full path, so name a file that way
+when the model starts to cover it, and correct its path when it moves. While
+the stamp differs from those files, `pnpm test:scripts` fails
+([`lifecycle-stamp.test.mjs`](../../../scripts/lifecycle-stamp.test.mjs)), so
+a change to covered code fails CI until its author has stamped it. CI checks
+the hashes only: reading the change against the model first is the author's
+part. Commit the stamp with the change it confirms, or after it. To see what changed in the Recorder's source since the sync commit, from
+any folder of the repository (the procedure below runs in the model's):
 
 ```sh
-git log --oneline 4a310aae..HEAD -- ':(top)packages/recorder/src'
+git log --oneline "$(git log -1 --format=%H -- ':(top)packages/recorder/lifecycle-model/synced.sha256')"..HEAD -- ':(top)packages/recorder/src'
 ```
 
 A change touches the model when it adds, removes or reorders a step of the
 covered functions, changes what one of them waits for, or changes what a
 rule in `Recorder.tla` promises. A rename, a comment, or code the README lists
-as left out does not.
+as left out does not: correct any path above and any function name in
+`Recorder.tla`'s comments that it changed, run `pnpm -w run lifecycle:stamp`,
+and you are done.
 
 ## Procedure
 
@@ -164,8 +177,8 @@ machine run one at a time.
 5. **Update what the change made stale**: the rule comments in
    `Recorder.tla`, `expected.txt`, the README's known limits, races,
    assumptions and what the model leaves out, the coverage above, and the
-   sync commit above. Move the sync commit only after the model describes
-   the code at the new commit. When this step changes a line of
+   stamp: run `pnpm -w run lifecycle:stamp` only after the model describes the code
+   as it is. When this step changes a line of
    `expected.txt`, run that config again with `./run.sh <config>`.
    Put the model's update in a commit of its own, apart from any engine fix.
 

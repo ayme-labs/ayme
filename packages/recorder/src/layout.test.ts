@@ -142,6 +142,33 @@ it("lint lets only the playwright slice import Playwright", slow, async () => {
 });
 
 it(
+  "lint lets only the playwright slice get a browser from the browser package, and any file read its range",
+  slow,
+  async () => {
+    expect(
+      await lint(
+        "src/engine/misplaced.ts",
+        'export { projectPlaywright } from "@ayme-dev/browser";\n'
+      )
+    ).toEqual([
+      expect.stringContaining("Only the playwright slice imports Playwright"),
+    ]);
+    expect(
+      await lint(
+        "src/playwright/infrastructure/placed.ts",
+        'export { projectPlaywright } from "@ayme-dev/browser";\n'
+      )
+    ).toEqual([]);
+    expect(
+      await lint(
+        "src/placed.test.ts",
+        'import range from "@ayme-dev/browser/playwright-range.json";\nexport { range };\n'
+      )
+    ).toEqual([]);
+  }
+);
+
+it(
   "lint keeps Effect out of the pure rules, the contract and the front door",
   slow,
   async () => {
@@ -295,6 +322,11 @@ const noWindow = "The engine imports nothing of the window";
 // Each import the layout refuses, in a form beyond a static import: the file,
 // its code and the message.
 const refusals: [path: string, code: string, message: string][] = [
+  [
+    "src/engine/misplaced.ts",
+    'export const load = () => import("../../../recorder-window/src/app/main");',
+    "A relative path may not leave the package",
+  ],
   // A type written as import("…").
   [
     "src/engine/misplaced.ts",
@@ -372,6 +404,12 @@ const refusals: [path: string, code: string, message: string][] = [
   [
     "testing/misplaced.ts",
     "export const load = () => import(`../src/session/domain/lifecycle`);",
+    quoted,
+  ],
+  // A module known only at run time, which no selector can read.
+  [
+    "src/engine/misplaced.ts",
+    "export const load = (name: string) => import(name);",
     quoted,
   ],
   // Inside a slice, a front door of the slice's own.

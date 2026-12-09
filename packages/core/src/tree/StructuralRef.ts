@@ -84,7 +84,9 @@ export function syntheticRefsAbsentFrom(
 /** The ref a fragment that wraps several snapshot roots carries. */
 export const SYNTHETIC_ROOT_REF = syntheticRef("root");
 
-export function selectorForRef(ref: AriaRef): string {
+/** The selector that acts on `ref`. It takes any string, since a ref that
+ * crossed the Inspector's channel is one. */
+export function selectorForRef(ref: string): string {
   return `ayme-ref=${ref}`;
 }
 

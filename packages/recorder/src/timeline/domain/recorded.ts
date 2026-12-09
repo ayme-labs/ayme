@@ -29,10 +29,14 @@ export type PageSnapshot = {
   readonly page: PageId;
   /** The page's address at that moment. */
   readonly url: string;
-  /** When it was read, in milliseconds on the browser's monotonic clock. */
+  /** When it was read, in milliseconds on the Recorder process's monotonic clock. */
   readonly at: number;
   /** The structure, in the notation of Playwright's AI-mode snapshot. */
   readonly tree: string;
+};
+
+export type ClickDocumentId = string & {
+  readonly __clickDocumentId: unique symbol;
 };
 
 /** An element as a page named it when it was pressed: the role its markup
@@ -40,6 +44,8 @@ export type PageSnapshot = {
 export type PressedElement = {
   readonly role: string | null;
   readonly name: string;
+  /** A paragraph's own text: it has no name to tell it by. */
+  readonly text?: string;
 };
 
 /** What Playwright reported about one Interaction. */
@@ -67,8 +73,8 @@ export type InteractionReport = {
    */
   readonly snapshotTarget?: SnapshotRef;
   /**
-   * For a press no click followed, which Playwright never reports
-   * (`pressOnly`): the pressed element and each element above it that the
+   * For a press no click on the pressed element followed, which Playwright
+   * never reports as one (`pressOnly`): the pressed element and each element above it that the
    * page could name, nearest first, read off the page at the press. Its
    * target is the nearest of them that the read before it lists once.
    */
@@ -77,6 +83,12 @@ export type InteractionReport = {
    * writes them, as `getByText('Saved')`: for whoever shows a step whose
    * element is not known. */
   readonly locator?: string;
+  /** The original click's identity and count, so a split gesture keeps one entry. */
+  readonly heldClick?: {
+    readonly document: ClickDocumentId;
+    readonly seq: number;
+    readonly count: number;
+  };
   /** Everything else Playwright said: the button, the modifiers and so on. */
   readonly values: Readonly<Record<string, unknown>>;
 };
@@ -94,12 +106,16 @@ export type ElementLookup =
 export type RecordedInteraction = {
   readonly page: PageId;
   readonly report: InteractionReport;
+  /** Earlier clicks whose reports Playwright folded into this one, so a late report can join an already written prefix. */
+  readonly coveredClicks?: number;
   /** The snapshot just before the input reached the page. */
   readonly before: SnapshotId;
   /** The snapshot of the Settled Page after it; null when the page was gone
    * before one could be taken. */
   readonly after: SnapshotId | null;
-  /** When the input reached the page, on the browser's monotonic clock. */
+  /** When the input reached the page, or, for an input the gate never held,
+   * when the page was last read before it: milliseconds on the Recorder
+   * process's monotonic clock. */
   readonly at: number;
   /**
    * For an input the gate never holds, as typing: `before` is the latest
@@ -108,13 +124,11 @@ export type RecordedInteraction = {
    */
   readonly beforeFromReport?: boolean;
   /**
-   * Its `before` is no read taken after its press, so the timeline gives it
-   * no focus change against the read before (`pressedAfter`): that change
-   * is the step before's. It is the page's latest snapshot when a click
-   * reached its page untouched while nothing of its page was under way, or
-   * when a held input's own read could not be had in time; that snapshot
-   * can be a read the timeline was told was lost. A held click's `before`
-   * is otherwise read after its press.
+   * Its `before` was read before its press, so the timeline gives it no
+   * focus change against the read before (`pressedAfter`): that change is
+   * the step before's. That read can be one the timeline was told was
+   * lost. Without it, its `before` may be a read taken after its press, as
+   * a held click's is, and may show what the press did.
    */
   readonly startsBeforeItsPress?: true;
   /**
