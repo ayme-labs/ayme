@@ -1,10 +1,11 @@
-// pnpm study:run <arm1|arm2|arm3|pw> [run options and files]: runs the arm's
+// pnpm study:run <arm2|pw> [run options and files]: runs the arm's
 // own pnpm script as it is, then appends that run's totals, read as the
 // baselines read them (study-report.mjs), to the stage's append-only log,
 // so every run and every model call made during a repair is counted. The pw
 // arm, the Playwright suite, adds a JSON report and logs its counts, and
 // leaves out the Playwright-only specs (SPEC_ONLY), so every arm runs the
-// one test list check-goal-mirror.mjs holds.
+// one test list check-goal-mirror.mjs holds. This branch holds no goal suite
+// (study/v4/README.md on study/v4/baseline).
 import { spawnSync } from "node:child_process";
 import console from "node:console";
 import {
@@ -24,18 +25,13 @@ import { runTotals } from "./study-report.mjs";
 
 const here = fileURLToPath(new URL("..", import.meta.url));
 /** The stage this log belongs to: one file per stage, never rewritten. */
-const STAGE = "v4/baseline";
+const STAGE = "v4/stage-1/pom";
 const LOG = join(here, `study/${STAGE}/runs.jsonl`);
-const SCRIPTS = {
-  arm1: "test:goals",
-  arm2: "e2e",
-  arm3: "test:goals:tools",
-  pw: "test:e2e",
-};
+const SCRIPTS = { arm2: "e2e", pw: "test:e2e" };
 
 const [arm, ...args] = process.argv.slice(2);
 if (!SCRIPTS[arm]) {
-  console.error("usage: pnpm study:run <arm1|arm2|arm3|pw> [run options]");
+  console.error("usage: pnpm study:run <arm2|pw> [run options]");
   process.exit(2);
 }
 const git = (...a) =>
