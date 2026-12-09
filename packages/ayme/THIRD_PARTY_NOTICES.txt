@@ -1,7 +1,7 @@
 Playwright browser runtime
-Source: https://github.com/ayme-labs/playwright/tree/b25d782e3fbdf21abdae60e974e49b78ca07e828
+Source: https://github.com/ayme-labs/playwright-lite/blob/2b8849cfb31714353d94e6a33095ac3aa5b898bb/build/generated/injectedScriptSource.ts
 
-ayme labs maintains this fork as the canonical source for the pinned runtime and compatibility corpus.
+The runtime is the InjectedScript that playwright-lite commits at the Source above, as Playwright's own build generates it. It is generated from Playwright v1.62.1 (https://github.com/microsoft/playwright/tree/26a9e470a7b3c7822084b09fb7f13902c5f37b51) plus ayme labs' changes for dual ARIA capture, which Playwright does not have.
 This package includes browser runtime code from Playwright, adapted and bundled by ayme.
 The upstream license and notice follow unchanged.
 

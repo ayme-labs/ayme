@@ -66,6 +66,13 @@ can disappear, while the fork's ruleset keeps `ayme-*` tags immutable
    to the artifact's. The build refuses the artifact until they match, so
    those two values say that someone read it.
 
+   Also read the first paragraph of the Playwright runtime entry in
+   [THIRD_PARTY_NOTICES.txt](../../../packages/ayme/THIRD_PARTY_NOTICES.txt):
+   the script moves its Source link with the pin, but the Playwright version
+   and the changes it states are written by hand, so they go stale when the new
+   tag is built from another Playwright version or carries other changes to
+   the InjectedScript.
+
 4. **Read the upstream changelog** between the old tag and the new one for
    behaviour changes that affect Page Objects, then open the pull request. CI
    checks the affected packages.
