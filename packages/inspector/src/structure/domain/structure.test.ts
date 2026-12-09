@@ -156,6 +156,8 @@ it("tags each node with the Page Object members it maps to", () => {
     new Map([
       ["e2", ["ListPage.newItemInput"]],
       ["e74", ["ListPage.items[0].@root"]],
+      // A target the page model does not know is no member.
+      ["e3", ["ListPage.addItemButton"]],
     ]),
     indexMembers(
       {
