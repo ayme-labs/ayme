@@ -88,7 +88,6 @@ export function createAyme(options: AymeOptions = {}): Ayme {
       register: (model) => session.pom.get(model),
       unregister: noop,
     },
-    peek: unsubscribed,
     start: unsubscribed,
   };
   return session;

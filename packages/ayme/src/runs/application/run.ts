@@ -127,7 +127,7 @@ export function createRunQueue(): RunQueue {
 /**
  * Package-internal: `execute` a top-level Run, then `settle` before
  * resolving, whether it succeeded or failed; a child Run adds no settle wait
- * of its own. A read (`snapshot`, `page_objects`, a Peek Tool: the caller says which) skips
+ * of its own. A read (`snapshot`, `page_objects`: the caller says which) skips
  * the settle, and so does an answer saying a full page load started: it goes
  * out at once, before the document goes away.
  */

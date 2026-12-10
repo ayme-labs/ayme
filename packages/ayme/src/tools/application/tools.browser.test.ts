@@ -129,7 +129,7 @@ class ListPage {
           // Return only once the session lists the tool unavailable, so it
           // goes unavailable while its own call is still running.
           while (
-            listTools({ peeks: false }).some(
+            listTools().some(
               ({ name, available }) => name === "ListItem.archive" && available
             )
           )

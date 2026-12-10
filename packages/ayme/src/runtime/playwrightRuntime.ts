@@ -173,7 +173,6 @@ function playwrightTarget(
     pomTools: () => registry().listRegisteredPomTools(),
     customTools: (): readonly RegisteredElementTool[] =>
       listCustomToolsOf(page),
-    peekTools: () => [],
   };
   return {
     kind: "playwright",
@@ -184,7 +183,6 @@ function playwrightTarget(
     pageState,
     registry,
     navigation: () => pageNavigation(page),
-    peeks: () => undefined,
     toolSources: sources,
     claim: () => ({ dispose: registry().claim() }),
     prepare: () => prepared(),

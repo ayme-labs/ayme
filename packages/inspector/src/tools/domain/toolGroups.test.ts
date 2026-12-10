@@ -23,13 +23,12 @@ const live = [
   tool("highlight", "custom"),
   tool("ListPage.addItem", "pageObject"),
   tool("ListItem.rename", "pageObject"),
-  tool("peek.cart", "peek"),
 ];
 
 const names = (tools: readonly LiveTool[]) => tools.map((t) => t.name);
 
 describe("listTools", () => {
-  it("groups the tools as Page Object, Peek, Custom and Browser Tools, in the runtime's order", () => {
+  it("groups the tools as Page Object, Custom and Browser Tools, in the runtime's order", () => {
     expect(
       listTools(live).map(({ label, tools }) => [label, names(tools)])
     ).toEqual([
@@ -37,7 +36,6 @@ describe("listTools", () => {
         "Page Object Tools",
         ["page_objects", "ListPage.addItem", "ListItem.rename"],
       ],
-      ["Peek Tools", ["peek.cart"]],
       ["Custom Tools", ["highlight"]],
       ["Browser Tools", ["snapshot", "click", "fill"]],
     ]);
@@ -76,7 +74,6 @@ describe("shownTools", () => {
       "page_objects",
       "ListPage.addItem",
       "ListItem.rename",
-      "peek.cart",
     ]);
   });
 });

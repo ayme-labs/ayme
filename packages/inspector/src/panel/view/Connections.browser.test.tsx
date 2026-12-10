@@ -27,7 +27,7 @@ function renderConnections({
   copied,
 }: {
   webMCP?: PublicationStatus;
-  tools?: readonly { name: string; group?: string }[];
+  tools?: readonly { name: string }[];
   onCopy?: (text: string) => void;
   copied?: string;
 } = {}) {
@@ -90,15 +90,14 @@ it.each(Object.keys(publications) as (keyof typeof publications)[])(
   }
 );
 
-it("counts the tools WebMCP publishes, which leaves out Peek tools", async () => {
+it("counts the tools WebMCP publishes", async () => {
   renderConnections({
     webMCP: publications.active,
     tools: [
-      { name: "ListPage.addItem", group: "pageObject" },
-      { name: "ListPage.clear", group: "pageObject" },
-      { name: "snapshot", group: "agent" },
-      { name: "click", group: "browser" },
-      { name: "peek.jobs", group: "peek" },
+      { name: "ListPage.addItem" },
+      { name: "ListPage.clear" },
+      { name: "snapshot" },
+      { name: "click" },
     ],
   });
 

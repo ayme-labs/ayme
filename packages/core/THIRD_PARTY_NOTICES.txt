@@ -1,5 +1,5 @@
 ARIA input types
-Source: https://github.com/ayme-labs/playwright/blob/b25d782e3fbdf21abdae60e974e49b78ca07e828/packages/isomorphic/ariaSnapshot.ts
+Source: https://github.com/microsoft/playwright/blob/26a9e470a7b3c7822084b09fb7f13902c5f37b51/packages/isomorphic/ariaSnapshot.ts (Playwright v1.62.1)
 
 StructuralTypes.ts retains the compatible ARIA type definitions already used by this repository. Runtime Playwright code is not included.
 

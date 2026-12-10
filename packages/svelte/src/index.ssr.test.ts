@@ -15,7 +15,6 @@ import {
   Owner,
   OwnerAndPageObject,
   PageObjectUser,
-  PeekUser,
   Status,
 } from "./fixtures/components.js";
 import type { UseAymeOptions, UseAymeResult } from "./index";
@@ -97,26 +96,5 @@ it("C9: lets the owner use a Page Object in its own component", () => {
 it("C7: requires an owner for a Page Object", () => {
   expect(() => PageObjectUser.render({ model: ServerModel }).html).toThrow(
     "usePageObject requires useAyme() in an ancestor component."
-  );
-});
-
-it("C12: adds no Peek instance during server rendering", () => {
-  const peeks: unknown[] = [];
-  void Owner.render({
-    options: { inspector: true },
-    onInit: ({ ayme }) => {
-      vi.spyOn(ayme, "peek").mockImplementation((...args) => {
-        peeks.push(args);
-        return () => {};
-      });
-    },
-    child: PeekUser,
-  }).html;
-  expect(peeks).toEqual([]);
-});
-
-it("requires an owner for a Peek", () => {
-  expect(() => PeekUser.render({}).html).toThrow(
-    "peek requires useAyme() in an ancestor component."
   );
 });
