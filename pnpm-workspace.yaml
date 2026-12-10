@@ -8,12 +8,7 @@ allowBuilds:
   agent-browser: false
   esbuild: true
   lefthook: true
-  lmdb: false
-  msgpackr-extract: false
-  # Next before 16.3 brings sharp 0.34, whose install script is not needed.
-  sharp: false
   unrs-resolver: false
-  vue-demi: false
 patchedDependencies:
   # The runner reports module-load mutants as runtime errors. Keep them in the
   # mutation score by reporting a failed test file, so they count as killed.
