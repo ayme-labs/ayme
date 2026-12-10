@@ -1,6 +1,8 @@
 // The `./playwright` entry in Node, over real Playwright Chromium and against
 // the built package: ayme over a Page a Node host was handed (ADR-0049).
 import { AsyncLocalStorage } from "node:async_hooks";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -746,5 +748,37 @@ describe("a Session's Node Host, through the internal entry", () => {
       url: "http://app.test/home",
     });
     expect(await next).toMatchObject({ result: "pressed" });
+  });
+
+  it("lists a member the document renders once it is parsed, to a read started while it was still loading", async () => {
+    // The response holds back the tail that renders the member, so the
+    // document is still parsing when the read starts.
+    const server = createServer((_request, response) => {
+      response.writeHead(200, { "content-type": "text/html" });
+      response.write(
+        '<!doctype html><title>Slow</title><section id="counter">'
+      );
+      setTimeout(() => {
+        response.end(
+          "</section><script>document.querySelector('#counter').innerHTML = '<button>Add</button>'</script>"
+        );
+      }, 1_000);
+    });
+    await new Promise<void>((resolve) =>
+      server.listen(0, "127.0.0.1", resolve)
+    );
+    stops.push(() => server.close());
+    const { port } = server.address() as AddressInfo;
+    const page = await browser.newPage();
+    const ayme = await hostOn(page, [
+      pageObjectRootedAt("Counter", "#counter"),
+    ]);
+
+    await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: "commit" });
+    const listing = await internal
+      .pageObjectCallerOf(ayme, "ayme-command")
+      .listing();
+
+    expect(listing.pageObjectTree).toContain('button: button "Add"');
   });
 });

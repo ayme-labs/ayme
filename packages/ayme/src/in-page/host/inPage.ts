@@ -109,8 +109,9 @@ export type InPage = {
    */
   refresh(): void;
   /**
-   * Resolves once no probe run is due: the running one and at most one
-   * follow-up, so a page that never rests can still be read. Rejects with
+   * Resolves once the document has finished parsing and no probe run is due:
+   * the running one and at most one follow-up, so a page that never rests
+   * can still be read. Rejects with
    * what a run it awaited failed with. Without a watch it resolves at once.
    */
   probed(): Promise<void>;
@@ -479,7 +480,12 @@ export function createInPageHost(version = packageVersion): InPageHost {
         });
       },
       refresh: () => watcher.refresh(),
-      probed: () => watcher.probed(),
+      async probed() {
+        // A read can start while the document is still parsing, before the
+        // app renders; past the page's navigation timeout it reads anyway.
+        await page.waitForLoadState("domcontentloaded").catch(() => {});
+        return watcher.probed();
+      },
       async cue(target) {
         await throughModule<void>(() =>
           target.evaluateAll(callOnInPage, {
