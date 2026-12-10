@@ -112,11 +112,6 @@ const stores = new WeakMap<Page, PageStateStore>();
 // The host each store reaches its page through, which handed its matches.
 const hosts = new WeakMap<Page, PageStateHost>();
 
-/** The page's store, if its Page State Session was created. */
-export function existingPageState(page: Page): PageStateStore | undefined {
-  return stores.get(page);
-}
-
 /**
  * The page's store, created on first use over `host`. Creating its session
  * installs the page's in-page module, or binds to the one there.

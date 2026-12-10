@@ -153,8 +153,6 @@ export type Slot = {
   ): ({ key: string; ref: string } | undefined)[];
   /** The ref the element each of `keys` names has now; none once it left the document. */
   keyedRefs(host: HostKey, keys: readonly string[]): (string | undefined)[];
-  /** The Structural Ref each element has in the document, if it was ever captured. */
-  refs(host: HostKey, elements: readonly Element[]): (string | undefined)[];
   /** The connected element under `root` that `ref` names: the `ayme-ref` engine's query. */
   queryRef(ref: string, root?: Node): Element[];
   /** Shows Demo Mode's click cue on the one element `matched` holds, and answers when it has gone. */
@@ -331,8 +329,6 @@ function createSlot(version: string, installedBy: HostKey): Slot {
     },
     begin: actions.begin,
     settle: actions.settle,
-    refs: (_host: HostKey, elements: readonly Element[]) =>
-      elements.map(refs.lastRefOf),
     queryRef: refs.queryRef,
     currentRefs: (_host: HostKey, asked: readonly string[]) =>
       asked.map(refs.currentRefOf),

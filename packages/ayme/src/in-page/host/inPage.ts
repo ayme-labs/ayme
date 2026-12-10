@@ -116,7 +116,7 @@ export type InPage = {
   probed(): Promise<void>;
   /**
    * The Structural Ref of each element `target` matches, one the module has
-   * not named yet named now (unlike `elements.refs`, which names nothing).
+   * not named yet named now.
    */
   mint(target: Locator): Promise<string[]>;
   /**
@@ -170,8 +170,6 @@ export type InPage = {
    * call into the page.
    */
   begin(): Promise<InPageAction>;
-  /** Reads of the elements a Locator matches, in the page. */
-  readonly elements: ElementReads;
 };
 
 /** An action begun on a document. */
@@ -185,15 +183,6 @@ export type InPageAction = {
    * throws: that comes back as `threw`, once the page settled.
    */
   perform<T>(perform: () => T | Promise<T>): Promise<ActionOutcome<T>>;
-};
-
-export type ElementReads = {
-  /**
-   * The Structural Ref each element `target` matches has in its document,
-   * undefined for one never captured. Never installs the module: a document
-   * without one has no refs.
-   */
-  refs(target: Locator): Promise<(string | undefined)[]>;
 };
 
 export type CaptureOptions = {
@@ -511,19 +500,6 @@ export function createInPageHost(version = packageVersion): InPageHost {
       },
       async passThroughExcluded(on) {
         await call<void>("passThrough", [on]);
-      },
-      elements: {
-        async refs(target) {
-          const result = await target.evaluateAll(callOnInPage, {
-            version,
-            host,
-            name: "refs" as const,
-          });
-          if (result.kind === "version") throw versionError(result.found);
-          return result.kind === "ok"
-            ? (result.value as (string | undefined)[])
-            : Array.from({ length: result.matched }, () => undefined);
-        },
       },
     };
     return inPage;

@@ -14,7 +14,6 @@ export {
 } from "./pageState";
 export {
   configurePageStateIgnoreOf,
-  existingPageState,
   pageStateOf,
   providePageObjectProbeOf,
 } from "./pageStates";

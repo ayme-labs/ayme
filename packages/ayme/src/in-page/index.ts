@@ -16,7 +16,6 @@ export type {
   Capture,
   CaptureOptions,
   ElementInputs,
-  ElementReads,
   InPage,
   InPageAction,
   InPageHost,
