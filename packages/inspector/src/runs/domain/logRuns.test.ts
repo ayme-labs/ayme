@@ -76,3 +76,28 @@ it("shows what a Run's Caller received besides an error: a succeeded Run's resul
     undefined
   );
 });
+
+it("keeps the error a failed Run's action failed with, when its Caller was told another", () => {
+  const [shown] = shownRuns({
+    log: [
+      {
+        id: "1",
+        tool: "Cart.add",
+        by: "ayme-command",
+        status: "failed",
+        error: "The page started loading.",
+        cause: "Execution context was destroyed.",
+        startedAt: 1000,
+        interactions: [],
+      } as LogRun,
+    ],
+    earlier: [],
+    notes: new Map(),
+    clearedAt: 0,
+  });
+
+  expect(shown).toMatchObject({
+    error: "The page started loading.",
+    cause: "Execution context was destroyed.",
+  });
+});

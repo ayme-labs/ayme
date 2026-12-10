@@ -44,6 +44,11 @@ type RunFields = {
    * error its Caller received carries it. Absent when it did not change.
    */
   changes?: string;
+  /**
+   * Failed Runs only, when its Host told its Caller another error than the
+   * one it failed with, such as that the page started loading: that one.
+   */
+  cause?: string;
   /** When it started, in epoch milliseconds. */
   startedAt: number;
   /** How long it took; absent while it runs. */
@@ -152,9 +157,10 @@ function createRunLog() {
   const log: AymeRuns & {
     /**
      * Records `execute` as a Run of `tool`, started by `origin`, and returns
-     * its answer. `execute` is handed the Run's id. A Run its Host stopped is
-     * recorded failed with why the moment `stopped` fails, and what it
-     * answers later is not recorded: its Caller never received it.
+     * its answer. `execute` is handed the Run's id. When `stopped` fails, the
+     * Run is recorded failed with what its Host told its Caller: at once
+     * while it runs, so what it answers later is never recorded, and in
+     * place of how it ended once it has ended.
      */
     record<T>(
       tool: string,
@@ -214,9 +220,29 @@ function createRunLog() {
           )
         );
       };
-      stopped?.catch((why: unknown) =>
-        end({ status: "failed", error: errorText(why) })
-      );
+      // What the Host told the Caller instead ends a running Run, and
+      // corrects an ended one, keeping the error it failed with beside it.
+      stopped?.catch((why: unknown) => {
+        const told = {
+          status: "failed",
+          error: errorText(why),
+          ...changesOf(why),
+        } as const;
+        if (!over) return end(told);
+        publish(
+          runs.map((run) => {
+            if (run.id !== id || run.error === told.error) return run;
+            const amended: Partial<RunFields> = {
+              ...run,
+              ...told,
+              ...(run.error === undefined ? {} : { cause: run.error }),
+            };
+            // Its Caller never received what it returned.
+            delete amended.result;
+            return Object.freeze(amended) as Run;
+          })
+        );
+      });
       let answer;
       try {
         answer = await execute(id);

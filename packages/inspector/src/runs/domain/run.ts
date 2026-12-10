@@ -55,6 +55,11 @@ export type ChildRun = {
    */
   result?: string;
   error?: string;
+  /**
+   * The error its action failed with, when its Caller was told another,
+   * such as that the page started loading.
+   */
+  cause?: string;
   /** When it started, in epoch milliseconds. */
   startedAt: number;
   durationMs?: number;

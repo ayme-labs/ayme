@@ -241,6 +241,30 @@ test("a Run from the window whose action waits on a callback that threw is answe
     .toContain("The timer the action waits on failed.");
 });
 
+test("a Run of ayme call whose code left an error uncaught ends failed in the window with the error the command printed, though its action goes on", async ({
+  ayme,
+  baseURL,
+  browser,
+}) => {
+  await ayme("open", `${baseURL}/account.html`);
+  const { inspector } = await openWindow(
+    browser,
+    windowIn((await ayme("inspect")).stdout)!
+  );
+  await expect
+    .poll(() => inspector.navigator.page.objectPaths())
+    .toContain("AccountPage");
+
+  expect(await ayme("call", "AccountPage.throwInTimer")).toMatchObject({
+    code: 1,
+    stderr: "The timer the action waits on failed.\n",
+  });
+
+  const run = runOf(inspector, "AccountPage.throwInTimer");
+  await expect.poll(() => run.status()).toBe("Failed");
+  await expect(run.error).toHaveText("The timer the action waits on failed.");
+});
+
 test("hovering a Page Object in the window highlights it on the Session's page", async ({
   ayme,
   baseURL,

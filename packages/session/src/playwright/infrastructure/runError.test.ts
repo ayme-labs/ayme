@@ -87,3 +87,13 @@ it("tells an error left uncaught before the Run's action started apart too", () 
 
   expect(error).toBeInstanceOf(ActionNotStarted);
 });
+
+it("carries how to record in the Run what its Caller is answered", () => {
+  const tell = () => {};
+
+  expect(runErrorOf(new Error("x"), true, tell).tell).toBe(tell);
+  expect(
+    runErrorOf(new LeftUncaught(new Error("x"), Promise.resolve()), false, tell)
+      .tell
+  ).toBe(tell);
+});

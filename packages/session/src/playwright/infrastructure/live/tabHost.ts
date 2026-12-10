@@ -208,15 +208,19 @@ const dialogsOf = (page: Page): Watch => {
   // the Session, whose end closes its connection and so every page of it;
   // one that failed to start is forgotten too, so the next command watches
   // the page again.
+  const closed = () => {
+    dialogs.tabClosed();
+    end();
+  };
   const end = () => {
     dialogs.end();
     page.off("dialog", told);
-    page.off("close", end);
+    page.off("close", closed);
     unlisten();
     if (watched.get(page) === watch) watched.delete(page);
   };
   page.on("dialog", told);
-  page.once("close", end);
+  page.once("close", closed);
   const started = devtools(page)
     .then((made) => {
       made.once("close", end);
@@ -356,13 +360,15 @@ const hostedTab = (
   call: (tool, input) =>
     Effect.suspend(() => {
       let acted = () => true;
+      let tell: (told: Error) => void = () => {};
       return Effect.tryPromise({
         try: () =>
-          dialogs.request((inRequest) => {
+          dialogs.request((inRequest, tellRun) => {
             acted = inRequest;
+            tell = tellRun;
             return failingOnItsUncaught(() => caller.run(tool, input));
           }),
-        catch: (cause) => runErrorOf(cause, acted()),
+        catch: (cause) => runErrorOf(cause, acted(), tell),
       });
     }),
   document: Effect.tryPromise({
@@ -378,11 +384,13 @@ const hostedTab = (
     ...inspector,
     request: (method, params) =>
       method === "runTool"
-        ? dialogs.request(() =>
+        ? dialogs.request((_, tell) =>
             failingOnItsUncaught(() => inspector.request(method, params)).catch(
               (cause: unknown) => {
                 if (!(cause instanceof LeftUncaught)) throw cause;
-                throw new TabReadError(reason(cause.error), cause.ended);
+                const told = new TabReadError(reason(cause.error), cause.ended);
+                tell(told);
+                throw told;
               }
             )
           )

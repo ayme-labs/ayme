@@ -66,6 +66,25 @@ it("a call whose read before its action the Tab's new document cut short says th
   ).toEqual({ ok: false, text: LOADING });
 });
 
+it("a call the Tab's new document cut short records in its Run that the page started loading, beside the error it failed with", async () => {
+  const { session, browser } = await startScriptedSession(opening);
+  browser.show(signIn);
+  const told: string[] = [];
+  browser.answerRuns(async () => {
+    browser.load(DASHBOARD);
+    throw new ActionNotStarted(
+      "page.evaluate: Execution context was destroyed, most likely because of a navigation",
+      undefined,
+      undefined,
+      (error) => told.push(error.message)
+    );
+  });
+
+  await session.ask({ call: { tool: "SignInPage.submit", input: {} } });
+
+  expect(told).toEqual([LOADING]);
+});
+
 it("a call that failed once its action started keeps its error, though a new document started: the action may have changed the page", async () => {
   const { session, browser } = await startScriptedSession(opening);
   browser.show(signIn);
@@ -82,6 +101,24 @@ it("a call that failed once its action started keeps its error, though a new doc
     ok: false,
     text: "page.evaluate: Execution context was destroyed, most likely because of a navigation",
   });
+});
+
+it("a call that failed records in its Run the error its Caller got", async () => {
+  const { session, browser } = await startScriptedSession(opening);
+  const told: string[] = [];
+  browser.answerRuns(async () => {
+    throw new RunError(
+      "An error nothing caught.",
+      undefined,
+      undefined,
+      (error) => told.push(error.message)
+    );
+  });
+
+  expect(
+    await session.ask({ call: { tool: "Basket.add", input: { id: "po1" } } })
+  ).toEqual({ ok: false, text: "An error nothing caught." });
+  expect(told).toEqual(["An error nothing caught."]);
 });
 
 it("a call that failed before its action on the document it began on keeps its error", async () => {

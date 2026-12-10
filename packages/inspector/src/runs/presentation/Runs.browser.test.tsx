@@ -358,6 +358,25 @@ describe("Runs", () => {
     );
   });
 
+  it("shows beside a failed run's error the error its action failed with, when its Caller was told another", async () => {
+    renderRuns({
+      runs: [
+        aRun({
+          toolName: "SignInPage.submit",
+          status: "failed",
+          error: "The page started loading.",
+          cause: "Execution context was destroyed.",
+        }),
+      ],
+    });
+    const run = runsView.latest("SignInPage.submit");
+
+    await expect.poll(() => run.status()).toBe("Failed");
+    expect(await run.cause.textContent()).toBe(
+      "Its action failed with: Execution context was destroyed."
+    );
+  });
+
   it("highlights an Interaction's element while it's hovered", async () => {
     const { onHover } = renderRuns();
 

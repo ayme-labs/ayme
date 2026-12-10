@@ -69,6 +69,12 @@ export class RunEntry extends PanelPart {
     return this.card.getByRole("note", { name: "Error" });
   }
 
+  /** The error its action failed with, when its Caller was told another. */
+  @ayme.child
+  get cause(): Locator {
+    return this.card.getByRole("note", { name: "Cause" });
+  }
+
   /** The Interactions it performed itself, in order. */
   @ayme.collection
   get interactions(): Locator {

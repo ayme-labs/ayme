@@ -397,6 +397,15 @@ function RunEntryCard({
               {run.error}
             </p>
           )}
+          {run.cause && (
+            <p
+              role="note"
+              aria-label="Cause"
+              className="mx-2.5 mt-0 mb-2 font-mono text-xs text-muted-foreground wrap-anywhere"
+            >
+              Its action failed with: {run.cause}
+            </p>
+          )}
           {run.interactions.length > 0 && (
             <ol
               aria-label="Interactions"

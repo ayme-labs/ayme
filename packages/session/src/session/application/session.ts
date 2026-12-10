@@ -645,13 +645,16 @@ function atLoads(hosted: HostedTab, tab: BrowserTab, id: string): HostedTab {
       (_, url) => new TabLoading(id, tab.url(), url)
     ),
     // A Run whose action started may have changed the page, so its error
-    // stays: running it again could repeat the action.
+    // stays: running it again could repeat the action. The error its Caller
+    // gets is the one its Run records.
     call: (tool, input) =>
       loading(
         hosted.call(tool, input),
         (error) => !(error instanceof ActionNotStarted),
         (error, url) =>
-          new RunError(pageLoading(url), error.changes, error.going)
+          new RunError(pageLoading(url), error.changes, error.going, error.tell)
+      ).pipe(
+        Effect.tapError((error) => Effect.sync(() => error.tell?.(error)))
       ),
   };
 }
