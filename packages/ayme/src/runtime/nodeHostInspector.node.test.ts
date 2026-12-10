@@ -131,3 +131,79 @@ it("offers only the Page Object Tools: page_objects is not listed, and a call of
   ]);
   expect(await page.locator("output").textContent()).toBe("0");
 });
+
+it("names in each look the element a collection element's call acted on, wherever the Run moved it, and nothing once it is gone", async () => {
+  const page = await browser.newPage();
+  onTestFinished(() => page.close());
+  // A click pins a row to the top; Delete removes it.
+  await page.setContent(
+    '<!doctype html><title>Errands</title><ul><li tabindex="0">Milk</li><li tabindex="0">Eggs</li><li tabindex="0">Bread</li></ul>' +
+      "<script>const list = document.querySelector('ul'); list.onclick = (event) => list.prepend(event.target.closest('li')); list.onkeydown = (event) => event.key === 'Delete' && event.target.closest('li').remove();</script>"
+  );
+  class Errands {
+    constructor(readonly page: Page) {}
+    get rows(): ReturnType<Page["locator"]> {
+      return this.page.locator("li");
+    }
+    async pinSecond() {
+      await this.rows.nth(1).click();
+    }
+    async removeSecond() {
+      await this.rows.nth(1).press("Delete");
+    }
+  }
+  built.ayme()(Errands);
+  // The collection mark, applied as a Session's legacy-mode build applies it.
+  const rows = Object.getOwnPropertyDescriptor(Errands.prototype, "rows")!;
+  built.ayme.collection(Errands.prototype, "rows", rows);
+  Object.defineProperty(Errands.prototype, "rows", rows);
+  built.registerCompiledPom(Errands, {
+    className: "Errands",
+    members: [
+      {
+        memberName: "rows",
+        kind: "locator",
+        access: "getter",
+        collection: true,
+      },
+    ],
+    tools: ["pinSecond", "removeSecond"].map((methodName) => ({
+      methodName,
+      toolName: `Errands.${methodName}`,
+      description: methodName,
+      parameters: [],
+    })),
+    components: [],
+  });
+  const ayme = internal.createNodeHost(
+    { page, pageObjects: [Errands] },
+    selectors
+  );
+  onTestFinished(await ayme.start());
+  const caller = internal.pageObjectCallerOf(ayme, "ayme-command");
+  await caller.listing();
+  const port = internal.inspectorPortOf(ayme);
+  const look = async () =>
+    (
+      (await port.request("look", undefined)) as {
+        interactionRefs: Record<string, string>;
+      }
+    ).interactionRefs;
+  const textOf = (ref: string | undefined) =>
+    page.locator(`ayme-ref=${ref}`).textContent();
+
+  await caller.run("Errands.pinSecond", {});
+  await caller.run("Errands.removeSecond", {});
+  const [pinned, removed] = ayme.runs
+    .list()
+    .filter(({ tool }) => tool.startsWith("Errands."))
+    .map(({ interactions: [step] }) => step!);
+
+  expect(pinned).toMatchObject({ member: "Errands.rows[1]" });
+  expect(removed).toMatchObject({ member: "Errands.rows[1]" });
+  // Eggs, which the first Run pinned, is on top; Milk, then second, is gone.
+  expect(await page.locator("li").allTextContents()).toEqual(["Eggs", "Bread"]);
+  const now = await look();
+  expect(await textOf(now[pinned!.ref!])).toBe("Eggs");
+  expect(now[removed!.ref!]).toBeUndefined();
+});
