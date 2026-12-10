@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: deprecated
 ---
 
 # The Goal Loop hands back success only when the model is confident the goal holds

@@ -78,3 +78,39 @@ To start, open a Session as [Connect an agent](guides/connect-an-agent.md#connec
 - **Over Playwright in Node, a call that starts a full load answers later.** It lasts until its action returns, and answers with what the action returned or fails with what it threw, as in a Session. [What a call waits for](guides/page-state.md#what-a-call-waits-for) says more.
 - **`@ayme-dev/inspector/external` shows a Session's Inspector**, as `ayme inspect` and `ayme mcp` serve it, and no longer a paired page's. If you hosted the old external Inspector yourself, use `ayme inspect` or `ayme mcp` instead.
 - **An edit to your Page Objects takes effect without a restart.** The Session rebuilds them and swaps them in between Runs. See the Edits item in [Sessions](guides/connect-an-agent.md#sessions).
+
+## From 0.4 to 0.5
+
+0.5 removes Peeks, the Goal Loop, and the packages that put ayme into your app through its framework or its bundler. A coding agent reaches your Page Objects through a Session, as in 0.4: [Connect an agent](guides/connect-an-agent.md) shows the setup.
+
+### 1. Change the packages
+
+1. Uninstall the framework package and the build plugin, if your project has them. Their last versions are 0.4.0, and each depends on `@ayme-dev/ayme` 0.4.0 exactly:
+
+   ```sh
+   npm uninstall @ayme-dev/vue @ayme-dev/react @ayme-dev/svelte @ayme-dev/angular @ayme-dev/unplugin-ayme
+   ```
+
+   A Session refuses a page that still runs ayme 0.4 through one of them: `This document runs ayme's in-page module 0.4.0; this host is 0.5.0.`
+
+2. Bring every other `@ayme-dev/*` package your project has to 0.5 at once: `@ayme-dev/cli`, `@ayme-dev/ayme`, `@ayme-dev/inspector`, `@ayme-dev/webmcp` and `@ayme-dev/mcp`. Keep each in the dependency section it is in: `npm install <package>@<version>`, without `-D`.
+
+### 2. Delete what no longer works
+
+From your app's code and build:
+
+- **The framework packages' calls**: `AymeProvider` (Vue, React), `useAyme` and `usePageObject` (Vue, React, Svelte), and `provideAyme`, `injectAyme` and `injectPageObject` (Angular).
+- **The build plugin**: `ayme()` from `@ayme-dev/unplugin-ayme/vite` in your Vite config, the `@ayme-dev/unplugin-ayme/angular` plugin in your Angular build, and the `@ayme-dev/unplugin-ayme/turbopack-loader` rule in your Next.js config. It compiled your Page Object Models into your app's build; registering an uncompiled one there throws `<Class> has no compiler-derived ayme metadata.`
+- **Imports of `@ayme-dev/ayme/absent`**, which 0.5 no longer has. To keep ayme out of a build, leave it out of your app's code.
+- **Peeks**: every `ayme.peek`, `usePeek` (React, Vue), `peek` (Svelte) and `injectPeek` (Angular), and the `PeekRead` and `PeekResult` types. A filter on `group !== "peek"` over `ayme.tools.list()` stops compiling, because no tool has that group now: drop the condition.
+- **The Goal Loop**: the `goalLoop` option, wherever ayme starts, and `decisionEndpoint`, `DecisionEndpointError` and the types `Handover`, `DecisionRequest`, `DecisionResponse`, `DecisionEndpointErrorCode`, `DecisionEndpointOptions` and `GoalLoopDecisionFunction`. No runtime lists the `goal` tool: an agent that ran it calls your Page Object Tools itself.
+
+From your server:
+
+- **The Decision Endpoint**: the route or dev-server plugin that mounts `createDecisionEndpoint` from `@ayme-dev/ayme/server`, an entry 0.5 no longer has, and the TypeSafe or OpenRouter key it read, if nothing else uses it.
+
+### 3. What has no replacement
+
+- **ayme in your app through its framework or its bundler.** The framework packages and the build plugin stay at 0.4.0. A Session builds and runs your Page Objects itself, so nothing of ayme has to be in your app for a coding agent to reach them.
+- **Peeks**, the views of your app's state in the Inspector.
+- **The Goal Loop**, which drove the page toward a goal with a decision model.
