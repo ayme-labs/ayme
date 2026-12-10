@@ -1,0 +1,97 @@
+/**
+ * Test support: a Node Host over real Chromium, as a Session starts one. The
+ * test writes the page, registers its Page Objects through the host's
+ * `pageObjects` option with the manifests a compiled Page Object carries, and
+ * gets back the started engine at the internal entry, the Session's front
+ * door. One browser per test file; each test's pages and hosts end with it.
+ */
+import { chromium, selectors, type Browser, type Page } from "@playwright/test";
+import { afterAll, beforeAll, onTestFinished } from "vitest";
+
+import {
+  createNodeHost,
+  inspectorPortOf,
+  pageObjectCallerOf,
+  registerCompiledPom,
+  type PageObjectConstructor,
+  type PomManifest,
+} from "../src/internal";
+import type { ElementFilter } from "../src/shared";
+
+let browser: Browser | undefined;
+
+/** Launches Chromium for this test file and closes it after its last test. */
+export function useChromium(): void {
+  beforeAll(async () => {
+    browser = await chromium.launch();
+  }, 120_000);
+  afterAll(async () => {
+    await browser?.close();
+    browser = undefined;
+  });
+}
+
+/** The origin `pageShowing` serves a page from when the test needs a URL. */
+export const testOrigin = "http://ayme.test";
+
+/**
+ * A page of a context of its own showing `body`, closed when the test ends.
+ * With `url`, the page is served from `url` on {@link testOrigin}, for a test
+ * that needs a URL of its own (history, URL predicates); every other address
+ * there answers 204.
+ */
+export async function pageShowing(
+  body: string,
+  { url }: { url?: string } = {}
+): Promise<Page> {
+  if (!browser) throw new Error("Call useChromium() in the test file.");
+  const page = await browser.newPage();
+  onTestFinished(() => page.context().close());
+  const html = `<!doctype html><title>ayme</title>${body}`;
+  if (url === undefined) {
+    await page.setContent(html);
+    return page;
+  }
+  const address = new URL(url, testOrigin).href;
+  await page.route(`${testOrigin}/**`, (route) =>
+    route.request().url() === address
+      ? route.fulfill({ contentType: "text/html", body: html })
+      : route.fulfill({ status: 204 })
+  );
+  await page.goto(address);
+  return page;
+}
+
+/** `Model` registered with the manifest the compiler writes for it. */
+export function compiled<Model extends PageObjectConstructor>(
+  Model: Model,
+  manifest: PomManifest
+): Model {
+  registerCompiledPom(Model, manifest);
+  return Model;
+}
+
+/** A started Node Host over `page`, stopped when the test ends. */
+export async function hostOn(
+  page: Page,
+  pageObjects: readonly PageObjectConstructor[],
+  options: { ignore?: ElementFilter } = {}
+) {
+  const ayme = createNodeHost({ page, pageObjects, ...options }, selectors);
+  onTestFinished(await ayme.start());
+  return ayme;
+}
+
+export type NodeHost = Awaited<ReturnType<typeof hostOn>>;
+
+/** The Page Object Tree an agent reads: `page_objects`' answer. */
+export async function pageObjectTree(ayme: NodeHost): Promise<string> {
+  return String(await ayme.tools.run("page_objects", {}));
+}
+
+/** The Session's caller of `ayme`'s Page Object Tools, named `by`. */
+export const callerOf = (ayme: NodeHost, by = "ayme-command") =>
+  pageObjectCallerOf(ayme, by);
+
+/** `ayme`'s Inspector contract, as a Session serves it to its window. */
+export const inspectorOf = (ayme: NodeHost) => inspectorPortOf(ayme);
