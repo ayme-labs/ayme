@@ -30,8 +30,13 @@ export type InspectorContractPorts = {
     /** Calls `listener` when a Page Object is registered or unregistered. */
     subscribe(listener: () => void): () => void;
   };
-  /** One look at the page, as plain data. */
-  look(): Promise<InspectorLook>;
+  /** One look at the page, as plain data, but for its `interactionRefs`. */
+  look(): Promise<Omit<InspectorLook, "interactionRefs">>;
+  /**
+   * The ref each of `refs` names its element by now, in the order given;
+   * undefined for one whose element left the document.
+   */
+  currentRefs(refs: readonly string[]): Promise<(string | undefined)[]>;
   /** Asks for Demo Mode (or no longer) for the Inspector: it pauses and cues the actions. */
   demo(on: boolean): void;
   /** The definition text of `names`, or of every known one when none are given. */
@@ -194,7 +199,25 @@ export function createInspectorContract(
       await ports.highlights.set(layer, refs);
       return answer();
     },
-    look: () => ports.look(),
+    async look() {
+      const recorded = [
+        ...new Set(
+          (ports.started()?.runs.list() ?? []).flatMap(({ interactions }) =>
+            interactions.flatMap(({ ref }) => (ref === undefined ? [] : [ref]))
+          )
+        ),
+      ];
+      const [look, now] = await Promise.all([
+        ports.look(),
+        ports.currentRefs(recorded),
+      ]);
+      const interactionRefs: Record<string, string> = {};
+      recorded.forEach((ref, index) => {
+        const current = now[index];
+        if (current !== undefined) interactionRefs[ref] = current;
+      });
+      return { ...look, interactionRefs };
+    },
     async demo({ on }) {
       ports.demo(on);
       return answer();

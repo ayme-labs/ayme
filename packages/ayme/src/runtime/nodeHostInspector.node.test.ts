@@ -94,10 +94,10 @@ type State = {
   revision: number;
   tools: { name: string; group: string }[];
   pageObjects: { manifest: { className: string } }[];
-  runs: { tool: string; by: string; status: string }[];
+  runs: { tool: string; by: string; status: string; error?: string }[];
 };
 
-it("offers only the Page Object Tools: page_objects is neither listed nor run", async () => {
+it("offers only the Page Object Tools: page_objects is not listed, and a call of it is refused in a failed Run", async () => {
   const { page, ayme, port } = await counterHost();
   await internal.pageObjectCallerOf(ayme, "ayme-command").listing();
   expect(ayme.tools.list().some(({ group }) => group === "agent")).toBe(true);
@@ -114,8 +114,20 @@ it("offers only the Page Object Tools: page_objects is neither listed nor run", 
     new Set(["pageObject"])
   );
   expect(answer.error).toBe('There is no tool "page_objects".');
-  expect(answer.state.runs.slice(before).map(({ tool }) => tool)).not.toContain(
-    "page_objects"
-  );
+  // The log records the refusal as the Caller got it, as for any tool
+  // there is not.
+  expect(
+    answer.state.runs.slice(before).map(({ tool, status, error }) => ({
+      tool,
+      status,
+      error,
+    }))
+  ).toEqual([
+    {
+      tool: "page_objects",
+      status: "failed",
+      error: 'RuntimeStateError: There is no tool "page_objects".',
+    },
+  ]);
   expect(await page.locator("output").textContent()).toBe("0");
 });

@@ -31,7 +31,7 @@ export type LookSources = {
 export async function lookAtInspectorStateOf({
   look,
   registry,
-}: LookSources): Promise<InspectorLook> {
+}: LookSources): Promise<Omit<InspectorLook, "interactionRefs">> {
   const state = await look();
   const [targets, rooted] = await Promise.all([
     registry.listRegisteredPomTargets(),

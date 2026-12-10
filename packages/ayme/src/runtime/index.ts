@@ -4,6 +4,7 @@ export {
   createAyme,
   getStartedAyme,
   measureReachWith,
+  runtimeInspectorContract,
   sessionReach,
   subscribeToStartedAyme,
 } from "./runtime";

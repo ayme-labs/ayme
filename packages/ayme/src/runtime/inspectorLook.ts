@@ -17,7 +17,9 @@ import {
  * reads the page once the runtime's running page actions have settled, as
  * they need the main thread it holds.
  */
-export function lookAtInspectorState(): Promise<InspectorLook> {
+export function lookAtInspectorState(): Promise<
+  Omit<InspectorLook, "interactionRefs">
+> {
   return lookAtInspectorStateOf({
     look: () =>
       lookAtPageStateForDocument(document, () => actionsSettled(document)),

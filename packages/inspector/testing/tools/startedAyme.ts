@@ -28,6 +28,9 @@ import {
 // eslint-disable-next-line no-restricted-imports
 import { replaceInspectorTransport } from "../../src/shared/infrastructure/inspectorClient";
 
+/** A look as the runtime's port answers it, before the contract adds the recorded elements. */
+type PageLook = Omit<InspectorLook, "interactionRefs">;
+
 // One list until a test sets another, as the session keeps it until it changes.
 const NO_TOOLS: readonly ToolInfo[] = Object.freeze([]);
 const listeners = new Set<(tools: readonly ToolInfo[]) => void>();
@@ -159,7 +162,7 @@ export function lookOf({
   elementsByRef = new Map(),
   targets = [],
   rootedInstances = {},
-}: PageFixture): InspectorLook {
+}: PageFixture): PageLook {
   const refOf = (element: Element) => {
     const refs = [...elementsByRef]
       .filter(([, candidate]) => candidate === element)
@@ -200,7 +203,7 @@ export function lookOf({
 }
 
 /** The look a fresh stand-in gives: the page state of nothing. */
-const EMPTY_LOOK: InspectorLook = Object.freeze({
+const EMPTY_LOOK: PageLook = Object.freeze({
   projected: { roots: [] },
   refs: [],
   targets: [],
@@ -225,7 +228,14 @@ export const startedAyme = {
    * What one look at the page gives, as the contract's `look` does: tests
    * set it to the page state they stand in.
    */
-  look: (async () => EMPTY_LOOK) as () => Promise<InspectorLook>,
+  look: (async () => EMPTY_LOOK) as () => Promise<PageLook>,
+  /**
+   * The ref each of `refs` names its element by now, as the contract's
+   * `currentRefs` does: tests set it to the elements they stand in.
+   */
+  currentRefs: (async (refs) => refs.map(() => undefined)) as (
+    refs: readonly string[]
+  ) => Promise<(string | undefined)[]>,
   /** Whether the Inspector asked the stand-in's runtime for Demo Mode. */
   demo: false,
   /**
@@ -285,6 +295,7 @@ export const startedAyme = {
   reset() {
     startedAyme.registry = { pageObjects: [], pomDefinitions: [] };
     startedAyme.look = async () => EMPTY_LOOK;
+    startedAyme.currentRefs = async (refs) => refs.map(() => undefined);
     startedAyme.demo = false;
     startedAyme.tools.list.mockReset().mockReturnValue(NO_TOOLS);
     startedAyme.tools.run.mockReset();
@@ -328,6 +339,7 @@ replaceInspectorTransport(
       },
     },
     look: () => startedAyme.look(),
+    currentRefs: (refs) => startedAyme.currentRefs(refs),
     demo: (on) => void (startedAyme.demo = on),
     pomDefinitionText: () => "",
     started: () => session as unknown as InspectorSession,

@@ -2,6 +2,7 @@
 // stores of the Page it drives: what a Session serves to its Inspector
 // window, one contract per Tab.
 import { selectorForRef } from "@ayme-dev/core/structural-observation";
+import { inPage } from "../in-page";
 
 import { renderPomDefinitions } from "../page-objects/domain";
 import { getPomDefinitionsOf } from "../page-objects/infrastructure";
@@ -82,6 +83,7 @@ export function inspectorPortOf(ayme: InspectorSession): InspectorPort {
           look: () => target.pageState().look(),
           registry: target.registry(),
         }),
+      currentRefs: (refs) => inPage(page).currentRefs(refs),
       demo: () => {},
       pomDefinitionText: (names) =>
         renderPomDefinitions(

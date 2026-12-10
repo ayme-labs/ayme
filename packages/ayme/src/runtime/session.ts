@@ -17,6 +17,7 @@ import { assertAvailable } from "../page-state/domain";
 import {
   configurePageStateIgnoreOf,
   geometryReach,
+  refsOfLocator,
   type PageStateStore,
 } from "../page-state/infrastructure";
 import { type Reach } from "../page-state/application";
@@ -432,7 +433,11 @@ export function createAymeOn(
     (resolvedPage ??= instrumentedPage(
       target.rawPage(),
       runLog().interact,
-      target.actionCalls
+      target.actionCalls,
+      async (locator) => {
+        const refs = await refsOfLocator(target.rawPage(), locator);
+        return refs.length === 1 ? refs[0] : undefined;
+      }
     ));
   // Publication is decided once, when the session is created.
   const enabled = options.webMCP?.enabled === true;

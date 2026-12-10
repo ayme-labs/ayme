@@ -2,6 +2,7 @@ import type { Locator, Page } from "@playwright/test";
 
 import {
   interactionOf,
+  isCollectionElement,
   type CallSubject,
   type Interaction,
 } from "../domain/interactions";
@@ -39,13 +40,15 @@ export function installRuntimePageInstrumentation(
  * and so does a saved keyboard or mouse.
  *
  * `onInteraction` hears each call that is an Interaction, before it runs,
- * with the member that handed out its locator, when one did.
+ * with the member that handed out its locator, when one did, and for a
+ * member read from a collection, the ref `refOf` gives its element then.
  * `actionCalls`, a Host's, decides when each call starts, or refuses it.
  */
 export function instrumentedPage(
   page: Page,
   onInteraction: ((interaction: Interaction) => void) | undefined,
-  actionCalls?: ActionCalls
+  actionCalls?: ActionCalls,
+  refOf?: (locator: Locator) => Promise<string | undefined>
 ): Page {
   const derivePage = () => {
     let instrumented = page;
@@ -232,11 +235,27 @@ export function instrumentedPage(
             );
           const interaction =
             onInteraction && interactionOf(subject, target, property, args);
-          if (interaction) {
-            const member = subject === "locator" && memberPathOf(proxy);
-            onInteraction!(member ? { ...interaction, member } : interaction);
+          if (!interaction) return run();
+          const member = subject === "locator" && memberPathOf(proxy);
+          const recorded = member ? { ...interaction, member } : interaction;
+          if (!member || !refOf || !isCollectionElement(member)) {
+            onInteraction!(recorded);
+            return run();
           }
-          return run();
+          // An index names another element once the page reorders, so the
+          // element is named as the call starts, before it acts.
+          return refOf(target as Locator).then(
+            (ref) => {
+              onInteraction!(
+                ref === undefined ? recorded : { ...recorded, ref }
+              );
+              return run();
+            },
+            () => {
+              onInteraction!(recorded);
+              return run();
+            }
+          );
         };
         if (!actionCalls) return (...args: unknown[]) => perform(args);
         if (!mayHold(subject, property))

@@ -2,9 +2,10 @@ import type { Selection } from "./selection";
 
 /**
  * Something to highlight on the page: a Page Object or member by its path,
- * e.g. "ListPage.items[1]" or "ListItem.nameButton".
+ * e.g. "ListPage.items[1]" or "ListItem.nameButton", or the element a Run's
+ * Interaction acted on, by the ref it recorded.
  */
-export type HighlightTarget = { path: string };
+export type HighlightTarget = { path: string } | { recordedRef: string };
 
 /**
  * What a lens calls while the pointer is over something in the panel: the

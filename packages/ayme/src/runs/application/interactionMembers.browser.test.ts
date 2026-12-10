@@ -5,6 +5,7 @@ import type { PomManifest, ToolManifest } from "../../shared";
 import { ayme as model } from "../../page-objects/domain";
 import { registerCompiledPom } from "../../page-objects/application";
 import { createAyme, createPage, type Ayme, type Run } from "../../index";
+import { runtimeInspectorContract } from "../../runtime";
 import { rootOf } from "../../../testing/pomRoot.testSupport";
 import { idInTree, rootId } from "../../../testing/agentCalls.testSupport";
 
@@ -185,6 +186,7 @@ describe("the member an Interaction acted on, in Chromium", () => {
         operation: "click",
         locator: `locator('li').nth(1).locator('[data-action="archive"]')`,
         member: "ListPage.items[1].archiveButton",
+        ref: expect.any(String),
       },
     ]);
     // Bread is the second item now; the same call names the same place.
@@ -215,8 +217,43 @@ describe("the member an Interaction acted on, in Chromium", () => {
         operation: "click",
         locator: "locator('li').nth(1)",
         member: "ListPage.rows[1]",
+        ref: expect.any(String),
       },
     ]);
+  });
+
+  it("names the element a collection element's call acted on, which a look finds wherever the Run moved it, and nothing once it is gone", async () => {
+    await start();
+    // A click on a row moves it to the top, as pinning it would.
+    const pin = (event: Event) => {
+      const row = (event.target as HTMLElement).closest("li");
+      if (row && row === event.target) row.parentElement!.prepend(row);
+    };
+    document.addEventListener("click", pin);
+    const contract = runtimeInspectorContract();
+    const textNow = async (ref: string | undefined) => {
+      const now = (await contract.look()).interactionRefs[ref!];
+      return now === undefined
+        ? undefined
+        : createPage()
+            .locator(`ayme-ref=${now}`)
+            .evaluate((element) => element.textContent);
+    };
+    try {
+      const [picked] = await interactionsOf("ListPage.pickSecondRow");
+      // Eggs moved to the top, and Milk is the second row now.
+      expect(document.querySelector("li")!.textContent).toContain("Eggs");
+      expect(await textNow(picked!.ref)).toContain("Eggs");
+
+      const [archived] = await interactionsOf("ListPage.archiveSecond");
+      // The archive button of Milk, the second row then, left with its row;
+      // the second row's button now is Bread's.
+      expect(document.body.textContent).not.toContain("Milk");
+      expect(archived!.ref).toEqual(expect.any(String));
+      expect(await textNow(archived!.ref)).toBeUndefined();
+    } finally {
+      document.removeEventListener("click", pin);
+    }
   });
 
   it("names each of two members that share a locator by its own name", async () => {

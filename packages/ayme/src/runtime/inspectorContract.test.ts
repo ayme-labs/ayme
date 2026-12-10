@@ -56,7 +56,7 @@ const cartDefinition = {
   members: [],
   actions: [],
 } as unknown as PomDefinition;
-const look: InspectorLook = {
+const look: Omit<InspectorLook, "interactionRefs"> = {
   projected: { roots: [] },
   refs: ["e3"],
   targets: [{ path: "Cart.save", locator: "button", ref: "e3" }],
@@ -100,6 +100,8 @@ function setup() {
     } as unknown as InspectorSession["webMCP"],
   };
   const highlighted: unknown[] = [];
+  // The ref each element in the document has now, by any ref it was given.
+  const elements = new Map<string, string>();
   const registry = {
     poms: [cartPom] as readonly InspectorPageObject[],
     definitions: [cartDefinition] as readonly PomDefinition[],
@@ -115,6 +117,7 @@ function setup() {
       },
     },
     look: async () => look,
+    currentRefs: async (refs) => refs.map((ref) => elements.get(ref)),
     demo: (on) => void demoRequests.push(on),
     pomDefinitionText: (names) => `text:${names.join(",")}`,
     started: () => session,
@@ -132,6 +135,7 @@ function setup() {
     calls,
     demoRequests,
     highlighted,
+    elements,
   };
 }
 
@@ -169,10 +173,27 @@ describe("the Inspector contract the runtime serves", () => {
 
   it("answers one look at the page, and the definition text", async () => {
     const { contract } = setup();
-    expect(await contract.look()).toEqual(look);
+    expect(await contract.look()).toEqual({ ...look, interactionRefs: {} });
     expect(await contract.pomDefinitionText({ names: ["Cart", "Page"] })).toBe(
       "text:Cart,Page"
     );
+  });
+
+  it("names in each look the element each recorded Interaction acted on by its ref now, while it is in the document", async () => {
+    const { contract, current, elements } = setup();
+    const acted = (ref: string) => ({
+      operation: "click",
+      locator: "getByRole('button').nth(1)",
+      member: "Cart.items[1].remove",
+      ref,
+    });
+    current.runs = [
+      { ...run, interactions: [acted("s_4"), acted("e7")] },
+      { ...run, id: "2", interactions: [acted("e7")] },
+    ];
+    elements.set("s_4", "e9");
+
+    expect((await contract.look()).interactionRefs).toEqual({ s_4: "e9" });
   });
 
   it("turns Demo Mode on and off as the Inspector asks, and answers the state", async () => {
@@ -275,6 +296,7 @@ describe("the Inspector contract the runtime serves", () => {
       look: async () => {
         throw new Error("unused");
       },
+      currentRefs: async () => [],
       pomDefinitionText: () => "",
       demo: () => {},
     });

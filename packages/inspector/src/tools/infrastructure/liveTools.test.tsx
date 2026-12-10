@@ -56,6 +56,7 @@ const client = createInspectorClient(
     look: async () => {
       throw new Error("No look in this test.");
     },
+    currentRefs: async () => [],
     pomDefinitionText: () => "",
     demo: () => {},
   })

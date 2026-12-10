@@ -92,7 +92,7 @@ function isInteraction(value: unknown): value is RunInteraction {
   return (
     isRecord(value) &&
     typeof value.operation === "string" &&
-    ["locator", "value", "member"].every(
+    ["locator", "value", "member", "ref"].every(
       (key) => value[key] === undefined || typeof value[key] === "string"
     )
   );

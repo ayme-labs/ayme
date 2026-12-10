@@ -25,9 +25,23 @@ export type Interaction = Readonly<{
    * "ListPage.items[1].nameButton"; absent for a locator no member handed out.
    */
   member?: string;
+  /**
+   * For a member read from a collection, such as `items[1]`, the Structural
+   * Ref of the one element its locator matched as the call started: the
+   * element it acted on, whichever place that element has since.
+   */
+  ref?: string;
   /** The value it was given, e.g. a fill's text or a pressed key. */
   value?: string;
 }>;
+
+/**
+ * Package-internal: whether `member` was read from a collection, whose
+ * index names its element only as the member was read.
+ */
+export function isCollectionElement(member: string): boolean {
+  return /\[\d+\]/.test(member);
+}
 
 /**
  * Package-internal: the Interaction a call on the runtime's Page is, or

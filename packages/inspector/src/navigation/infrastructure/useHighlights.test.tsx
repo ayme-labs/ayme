@@ -17,7 +17,10 @@ import { useHighlights } from "./useHighlights";
 ).IS_REACT_ACT_ENVIRONMENT = true;
 
 /** A look in which each ref is the element of the target of the same path. */
-function lookOf(elementsByRef: Record<string, Element>): Look {
+function lookOf(
+  elementsByRef: Record<string, Element>,
+  interactionRefs: Record<string, string> = {}
+): Look {
   const refs = Object.keys(elementsByRef);
   const targets = refs.map((ref) => ({ path: ref, locator: ref, ref }));
   return {
@@ -27,6 +30,7 @@ function lookOf(elementsByRef: Record<string, Element>): Look {
       targets,
       targetsByRef: {},
       rootedInstances: {},
+      interactionRefs,
     },
     refs: new Set(refs),
     targets,
@@ -82,6 +86,7 @@ function mountHighlights(page = fakePage()) {
           look: async () => {
             throw new Error("No session.");
           },
+          currentRefs: async () => [],
           pomDefinitionText: () => "",
           demo: () => {},
         })
@@ -118,6 +123,26 @@ it("moves both highlights to the target's element in each new look", async () =>
   highlights.hover(undefined);
   await settle();
   expect(shown(page)).toEqual({ e2: "pinned" });
+  unmount();
+});
+
+it("highlights the element an Interaction acted on by its ref in each look, and nothing once it is gone", async () => {
+  const { highlights, page, settle, unmount } = mountHighlights();
+  const recorded = { recordedRef: "s_4" };
+  // The element the Interaction recorded as `s_4` is `e9` in this look.
+  highlights.onLook(
+    lookOf({ e9: document.createElement("li") }, { s_4: "e9" })
+  );
+  expect(highlights.canHighlight(recorded)).toBe(true);
+
+  highlights.hover(recorded);
+  await settle();
+  expect(shown(page)).toEqual({ e9: "hover" });
+
+  highlights.onLook(lookOf({ e9: document.createElement("li") }));
+  await settle();
+  expect(highlights.canHighlight(recorded)).toBe(false);
+  expect(shown(page)).toEqual({});
   unmount();
 });
 

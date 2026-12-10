@@ -719,23 +719,41 @@ describe("a run's arguments", () => {
     await target.hover();
     expect(onHover).not.toHaveBeenCalled();
   });
-  it("names a collection element's member as recorded, without a highlight, since the Run may have moved its element", async () => {
+  it("highlights a collection element's member by the element its call acted on, and nothing once that element is gone", async () => {
+    // Only `e7`, the element the first call acted on, is still on the page.
     const { onHover } = renderRuns({
-      canHighlight: () => true,
+      canHighlight: (target) =>
+        "recordedRef" in target && target.recordedRef === "e7",
       runs: [
         aRun({
           interactions: [
-            anInteraction({ member: "ListPage.items[1].archiveButton" }),
+            anInteraction({
+              member: "ListPage.items[1].archiveButton",
+              ref: "e7",
+            }),
+            anInteraction({
+              member: "ListPage.items[1].archiveButton",
+              ref: "e9",
+            }),
+            anInteraction({ member: "ListPage.items[2].archiveButton" }),
           ],
         }),
       ],
     });
-    const target = runsView.run(0).interactionTarget(0);
+    const target = (index: number) => runsView.run(0).interactionTarget(index);
     await expect
-      .poll(() => target.textContent())
+      .poll(() => target(0).textContent())
       .toBe("ListPage.items[1].archiveButton");
-    expect(await target.getAttribute("data-gone")).toBe("true");
-    await target.hover();
+    expect(await target(0).getAttribute("data-gone")).toBeNull();
+    await target(0).hover();
+    expect(onHover).toHaveBeenLastCalledWith({ recordedRef: "e7" });
+    await runsView.header.hover();
+    onHover.mockClear();
+
+    for (const gone of [1, 2]) {
+      expect(await target(gone).getAttribute("data-gone")).toBe("true");
+      await target(gone).hover();
+    }
     expect(onHover).not.toHaveBeenCalled();
   });
   it("aren't shown when there are none", async () => {
