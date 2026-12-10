@@ -139,7 +139,6 @@ export type PageFixture = {
     path: string;
     locator: string;
     element: Element;
-    aliases?: readonly string[];
   }[];
   rootedInstances?: Readonly<
     Record<

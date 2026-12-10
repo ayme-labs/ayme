@@ -47,18 +47,18 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-it("names a target's element by its ref only when the look holds that ref, and keeps its aliases", async () => {
+it("names a target's element by its ref only when the look holds that ref", async () => {
   const look = await lookAtInspectorStateOf(
     sources({
       targets: [
-        { path: "Cart.add", locator: "button", ref: "e1", aliases: ["plus"] },
+        { path: "Cart.add", locator: "button", ref: "e1" },
         { path: "Cart.gone", locator: "#gone", ref: "e9" },
       ] as never,
     })
   );
 
   expect(look.targets).toStrictEqual([
-    { path: "Cart.add", locator: "button", aliases: ["plus"], ref: "e1" },
+    { path: "Cart.add", locator: "button", ref: "e1" },
     { path: "Cart.gone", locator: "#gone" },
   ]);
   expect(look.targetsByRef).toStrictEqual({ e1: ["Cart.add"] });

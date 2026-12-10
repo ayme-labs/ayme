@@ -9,11 +9,13 @@ import {
 } from "../../shared/infrastructure";
 
 /**
- * The Page Object member each Interaction acted on, by place: the member
- * whose locator or alias it names (including a Locator collection's `last()`
- * or sole element), while that member's element is on the page. Read from the
- * registry as it is now, so a member a Run added, such as a new item, is
- * named too.
+ * The Page Object member each Interaction acted on: the one member whose
+ * locator it names, read from the registry as it is now, so a member a Run
+ * added, such as a new item, is named too. The page has changed since the
+ * Interaction, so a member found by its place in a collection, such as
+ * `items[1]` or the one a `last()` locator names now, may not be the element
+ * it acted on: such an Interaction, and one whose locator several members
+ * share, keeps its locator.
  */
 export async function interactionMembers(
   interactions: readonly Interaction[],
@@ -38,14 +40,15 @@ export async function interactionMembers(
   );
   return interactions.map(({ locator }) => {
     if (locator === undefined) return undefined;
-    const paths = targets
-      .filter(
-        (target) =>
-          target.locator === locator || target.aliases?.includes(locator)
-      )
-      .map(({ path }) => path);
-    return paths
-      .map((path) => members.member(path)?.path)
-      .find((path) => path !== undefined);
+    const named = new Set(
+      targets
+        .filter((target) => target.locator === locator)
+        .flatMap(({ path }) => members.member(path)?.path ?? [])
+    );
+    const [member] = named;
+    return named.size === 1 && !inCollection(member!) ? member : undefined;
   });
 }
+
+/** Whether a member path goes through a collection's element, e.g. `ListPage.items[1].rename`. */
+const inCollection = (path: string) => /\[\d+\]/.test(path);

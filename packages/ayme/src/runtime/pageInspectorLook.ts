@@ -44,12 +44,11 @@ export async function lookAtInspectorStateOf({
     inLook.has(ref) ? ref : undefined;
 
   const plainTargets: InspectorTarget[] = targets.map(
-    ({ ref, path, locator, aliases }) => {
+    ({ ref, path, locator }) => {
       const named = refOf(ref);
       return {
         path,
         locator,
-        ...(aliases === undefined ? {} : { aliases: [...aliases] }),
         ...(named === undefined ? {} : { ref: named }),
       };
     }

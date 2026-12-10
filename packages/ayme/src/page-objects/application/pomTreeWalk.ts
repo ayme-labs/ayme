@@ -29,9 +29,7 @@ import {
  * Package-internal: the elements `sources` hold now, named by Structural
  * Ref, in their order. A locator that cannot be resolved holds none; its
  * observation says why. Each element of a Locator collection is at its index
- * and named by its `nth` locator, as an Interaction on that element names it;
- * the last element is also named by its `last()` locator, and the one element
- * of a collection that holds one by the collection's locator.
+ * and named by its `nth` locator.
  */
 export async function resolveTargets(
   driver: PageDriver,
@@ -51,18 +49,12 @@ export async function resolveTargets(
     sources.map(async ({ path, locator, root, collection }) => {
       const refs = await refsOf(locator);
       if (root && isRootRef(refs, await refsOf(root))) return [];
-      if (collection) {
-        const last = refs.length - 1;
+      if (collection)
         return refs.map((ref, index) => ({
           path: `${path}[${index}]`,
           ref,
           locator: locator.nth(index).toString(),
-          aliases: [
-            ...(last === 0 ? [locator.toString()] : []),
-            ...(index === last ? [locator.last().toString()] : []),
-          ],
         }));
-      }
       const name = locator.toString();
       return refs.map((ref) => ({ path, ref, locator: name }));
     })

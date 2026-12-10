@@ -207,8 +207,11 @@ it("names each Interaction by the member whose locator it names, for any Caller"
   await expect.poll(() => run.interactionList()).toEqual(shown);
 });
 
-it("names an Interaction on a Locator collection holding one element by that element", async () => {
+it("shows the locator of an Interaction on a Locator collection's element, which the Run may have moved", async () => {
   registerEditor();
+  // The Run clicked the second of three buttons, then the last, and each
+  // click removed its button: the page now holds two, and the one at each
+  // place is not the one clicked there.
   startedAyme.setRegistry({
     pageObjects: [
       {
@@ -216,51 +219,7 @@ it("names an Interaction on a Locator collection holding one element by that ele
         manifest: {
           ...editor.manifest,
           members: [
-            {
-              memberName: "buttons",
-              kind: "locator",
-              access: "field",
-              collection: true,
-            },
-          ],
-        },
-        memberObservations: [
-          { memberName: "buttons", kind: "locator", access: "field", count: 1 },
-        ],
-      },
-    ],
-  });
-  setTargets([
-    {
-      path: "Editor.buttons[0]",
-      element: document.body,
-      locator: "locator('button').first()",
-      aliases: ["locator('button')", "locator('button').last()"],
-    },
-  ]);
-  const save = startedAyme.runs.start("Editor.save", {}, "webmcp");
-  save.interact({ operation: "click", locator: "locator('button')" });
-  save.interact({ operation: "click", locator: "locator('button').first()" });
-  save.succeed();
-  renderApp();
-
-  await expect
-    .poll(() => inspector.runs.latest("Editor.save").interactionList())
-    .toEqual([
-      { operation: "click", target: "Editor.buttons[0]" },
-      { operation: "click", target: "Editor.buttons[0]" },
-    ]);
-});
-
-it("names an Interaction on a Locator collection's last element by that element", async () => {
-  registerEditor();
-  startedAyme.setRegistry({
-    pageObjects: [
-      {
-        ...editor,
-        manifest: {
-          ...editor.manifest,
-          members: [
+            ...editor.manifest.members,
             {
               memberName: "buttons",
               kind: "locator",
@@ -277,29 +236,89 @@ it("names an Interaction on a Locator collection's last element by that element"
   });
   setTargets([
     {
+      path: "Editor.saveButton",
+      element: document.body,
+      locator: "getByRole('button', { name: 'Save' })",
+    },
+    {
       path: "Editor.buttons[0]",
       element: document.body,
       locator: "locator('button').first()",
-      aliases: [],
     },
     {
       path: "Editor.buttons[1]",
       element: document.body,
       locator: "locator('button').nth(1)",
-      aliases: ["locator('button').last()"],
     },
   ]);
   const save = startedAyme.runs.start("Editor.save", {}, "webmcp");
-  save.interact({ operation: "click", locator: "locator('button').last()" });
   save.interact({ operation: "click", locator: "locator('button').nth(1)" });
+  save.interact({ operation: "click", locator: "locator('button').last()" });
+  save.interact({
+    operation: "click",
+    locator: "getByRole('button', { name: 'Save' })",
+  });
+  save.succeed();
+  renderApp();
+
+  // Named once the members are resolved: the Save button's names it.
+  await expect
+    .poll(() => inspector.runs.latest("Editor.save").interactionList())
+    .toEqual([
+      { operation: "click", target: "locator('button').nth(1)" },
+      { operation: "click", target: "locator('button').last()" },
+      { operation: "click", target: "Editor.saveButton" },
+    ]);
+});
+
+it("shows the locator of an Interaction whose locator two members share", async () => {
+  registerEditor();
+  startedAyme.setRegistry({
+    pageObjects: [
+      {
+        ...editor,
+        manifest: {
+          ...editor.manifest,
+          members: [
+            ...editor.manifest.members,
+            { memberName: "confirmButton", kind: "locator", access: "field" },
+            { memberName: "closeButton", kind: "locator", access: "field" },
+          ],
+        },
+      },
+    ],
+  });
+  setTargets([
+    {
+      path: "Editor.saveButton",
+      element: document.body,
+      locator: "getByRole('button', { name: 'Save' })",
+    },
+    {
+      path: "Editor.confirmButton",
+      element: document.body,
+      locator: "getByRole('button')",
+    },
+    {
+      path: "Editor.closeButton",
+      element: document.body,
+      locator: "getByRole('button')",
+    },
+  ]);
+  const save = startedAyme.runs.start("Editor.save", {}, "webmcp");
+  save.interact({ operation: "click", locator: "getByRole('button')" });
+  save.interact({
+    operation: "click",
+    locator: "getByRole('button', { name: 'Save' })",
+  });
   save.succeed();
   renderApp();
 
   await expect
     .poll(() => inspector.runs.latest("Editor.save").interactionList())
     .toEqual([
-      { operation: "click", target: "Editor.buttons[1]" },
-      { operation: "click", target: "Editor.buttons[1]" },
+      { operation: "click", target: "getByRole('button')" },
+      { operation: "click", target: "Editor.saveButton" },
     ]);
 });
 
