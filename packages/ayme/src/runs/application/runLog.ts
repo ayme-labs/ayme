@@ -39,6 +39,11 @@ type RunFields = {
   result?: JsonValue;
   /** Why it failed: the error's message, prefixed with its name unless that is plain "Error". */
   error?: string;
+  /**
+   * Failed Runs only: how the Page Object Tree changed while it ran, as the
+   * error its Caller received carries it. Absent when it did not change.
+   */
+  changes?: string;
   /** When it started, in epoch milliseconds. */
   startedAt: number;
   /** How long it took; absent while it runs. */
@@ -74,6 +79,15 @@ export type AymeRuns = {
 const KEPT_RUNS = 200;
 
 const NO_RUNS: readonly Run[] = Object.freeze([]);
+
+/** The Page Object Tree change a failed Run's error carries, when it carries one. */
+function changesOf(error: unknown): Pick<RunFields, "changes"> {
+  const changes =
+    typeof error === "object" && error !== null
+      ? (error as { changes?: unknown }).changes
+      : undefined;
+  return typeof changes === "string" && changes !== "" ? { changes } : {};
+}
 const NO_INTERACTIONS: readonly Interaction[] = Object.freeze([]);
 
 export type RunLog = ReturnType<typeof createRunLog>;
@@ -207,7 +221,7 @@ function createRunLog() {
       try {
         answer = await execute(id);
       } catch (error) {
-        end({ status: "failed", error: errorText(error) });
+        end({ status: "failed", error: errorText(error), ...changesOf(error) });
         throw error;
       }
       end(withJson({ status: "succeeded" }, "result", answer));

@@ -871,9 +871,14 @@ export function createAymeOn(
   });
   pageObjectCallers.set(ayme.tools, (by) => ({
     run(name, input) {
-      // A Session offers Page Object Tools alone.
+      // A Session offers Page Object Tools alone: any other is refused in
+      // a Run of its own, as a tool there is not is.
       if (resolveTools(sources).get(name)?.group === "agent")
-        return Promise.reject(noSuchTool(name));
+        return takeTurn(() =>
+          runLog().record(name, input, { by }, () =>
+            Promise.reject(noSuchTool(name))
+          )
+        );
       return queueTopLevelRun(name, input, by, { readsFirst: true });
     },
     listing: () =>

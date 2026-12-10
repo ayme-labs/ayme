@@ -45,3 +45,34 @@ it("shows the Interactions as the log recorded them, members included, also for 
     unnamed,
   ]);
 });
+
+it("shows what a Run's Caller received besides an error: a succeeded Run's result, a failed one's Page Object Tree change", () => {
+  const run = (fields: Partial<LogRun>): LogRun =>
+    ({
+      id: "1",
+      tool: "Basket.add",
+      by: "webmcp",
+      status: "succeeded",
+      startedAt: 1000,
+      interactions: [],
+      ...fields,
+    }) as LogRun;
+  const shown = (fields: Partial<LogRun>) =>
+    shownRuns({
+      log: [run(fields)],
+      earlier: [],
+      notes: new Map(),
+      clearedAt: 0,
+    })[0]?.result;
+  const changes = "Basket po1\n  items:\n    + - listitem: Eggs";
+
+  expect(shown({ result: { settled: true, changes } })).toBe(
+    JSON.stringify({ settled: true, changes }, null, 2)
+  );
+  expect(
+    shown({ status: "failed", error: "The basket is full.", changes })
+  ).toBe(JSON.stringify({ changes }, null, 2));
+  expect(shown({ status: "failed", error: "The basket is full." })).toBe(
+    undefined
+  );
+});

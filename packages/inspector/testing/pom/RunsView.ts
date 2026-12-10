@@ -46,7 +46,7 @@ export class RunEntry extends PanelPart {
     return this.card.getByRole("figure", { name: "Arguments" });
   }
 
-  /** Shows or hides its result, on a successful run that returned one. */
+  /** Shows or hides its result: what its Caller received besides an error. */
   @ayme.child
   get resultToggle(): Locator {
     return this.card.getByRole("button", { name: "Result", exact: true });

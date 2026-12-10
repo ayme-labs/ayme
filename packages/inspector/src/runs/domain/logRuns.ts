@@ -30,6 +30,22 @@ export function rowIdOf(run: Pick<LogRun, "id" | "startedAt">): string {
   return `${run.id}@${run.startedAt}`;
 }
 
+/**
+ * What its Caller received besides the error, as formatted JSON: a
+ * succeeded Run's result, a failed one's Page Object Tree change.
+ */
+function resultOf(run: LogRun): { result?: string } {
+  const received =
+    run.status === "failed"
+      ? run.changes === undefined
+        ? undefined
+        : { changes: run.changes }
+      : run.result;
+  return received === undefined
+    ? {}
+    : { result: JSON.stringify(received, null, 2) };
+}
+
 /** A top-level Run: one a Caller started, not a tool. */
 type TopLevelRun = Extract<LogRun, { by: unknown }>;
 
@@ -50,9 +66,7 @@ function nodeOf(
     ...(notes.item ? { item: notes.item, objectPath: notes.item.path } : {}),
     arguments: isArguments(run.input) ? run.input : {},
     status: run.status,
-    ...(run.result === undefined
-      ? {}
-      : { result: JSON.stringify(run.result, null, 2) }),
+    ...resultOf(run),
     ...(run.error === undefined ? {} : { error: run.error }),
     startedAt: run.startedAt,
     ...(run.durationMs === undefined

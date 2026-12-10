@@ -87,6 +87,7 @@ export type InspectorRun = Readonly<
     status: "running" | "succeeded" | "failed";
     result?: JsonValue;
     error?: string;
+    changes?: string;
     startedAt: number;
     durationMs?: number;
     interactions: readonly InspectorInteraction[];

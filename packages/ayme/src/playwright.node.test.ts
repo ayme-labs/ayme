@@ -686,13 +686,19 @@ describe("a Session's Node Host, through the internal entry", () => {
     });
   });
 
-  it("refuses a tool that is not a Page Object Tool as one there is not", async () => {
+  it("refuses a tool that is not a Page Object Tool as one there is not, in a Run the log records", async () => {
     const page = await pageShowing("<button>Save</button>");
     const ayme = await hostOn(page, []);
 
     await expect(
       internal.pageObjectCallerOf(ayme, "ayme-command").run("page_objects", {})
     ).rejects.toThrow('There is no tool "page_objects".');
+    expect(ayme.runs.list().at(-1)).toMatchObject({
+      tool: "page_objects",
+      by: "ayme-command",
+      status: "failed",
+      error: 'RuntimeStateError: There is no tool "page_objects".',
+    });
   });
 
   it("keeps a Run whose action started a full load until the action returns, answers with the URL it loads and no Page Object Tree, and starts the next Run after it", async () => {

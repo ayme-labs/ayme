@@ -48,9 +48,10 @@ export type ChildRun = {
   arguments: ToolArguments;
   status: "running" | "succeeded" | "failed";
   /**
-   * What the tool returned, as formatted JSON captured as it returned, so a
-   * later change to the returned value doesn't change it. Absent when it
-   * returned `undefined`.
+   * What its Caller received, as formatted JSON captured as it returned, so
+   * a later change to the returned value doesn't change it: a succeeded
+   * Run's result, or the Page Object Tree change a failed Run's error
+   * carried. Absent when there is neither.
    */
   result?: string;
   error?: string;

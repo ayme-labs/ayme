@@ -242,14 +242,36 @@ describe("a Page Object Tool's answer through WebMCP", () => {
         },
         (error: unknown) => error
       );
+    const changes = [
+      "ShoppingListPage",
+      "  title:",
+      '    - heading "Groceries" [level=1] (removed)',
+      '    + - heading "Errands" [level=1]',
+    ].join("\n");
     expect(errorText(failure)).toBe("The list cannot be renamed.");
-    expect({ ...(failure as object) }).toEqual({
-      changes: [
-        "ShoppingListPage",
-        "  title:",
-        '    - heading "Groceries" [level=1] (removed)',
-        '    + - heading "Errands" [level=1]',
-      ].join("\n"),
+    expect({ ...(failure as object) }).toEqual({ changes });
+    // The Run log records what the agent got: the refusal alone, and the
+    // failure with how the Page Object Tree changed.
+    const [refused, failed] = ayme.runs
+      .list()
+      .slice(-2)
+      .map(({ tool, status, error, changes }) => ({
+        tool,
+        status,
+        error,
+        changes,
+      }));
+    expect(refused).toEqual({
+      tool: "Item.archive",
+      status: "failed",
+      error: gone,
+      changes: undefined,
+    });
+    expect(failed).toEqual({
+      tool: "ShoppingListPage.rename",
+      status: "failed",
+      error: "The list cannot be renamed.",
+      changes,
     });
   });
 

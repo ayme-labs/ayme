@@ -793,11 +793,12 @@ it("does not highlight an unavailable target on focus or blur", async () => {
   expect(onHover).not.toHaveBeenCalled();
 });
 
-it("omits an empty interaction list and results on unfinished or failed runs", async () => {
+it("omits an empty interaction list and the result of an unfinished run, and shows what a failed run's Caller received besides its error", async () => {
+  const changes = JSON.stringify({ changes: "Basket po1" }, null, 2);
   renderRuns({
     runs: [
       aRun({ result: '"Done"' }),
-      aRun({ status: "failed", result: '"Partial"' }),
+      aRun({ status: "failed", error: "The basket is full.", result: changes }),
       aRun({ status: "running", result: '"Partial"' }),
     ],
   });
@@ -808,6 +809,9 @@ it("omits an empty interaction list and results on unfinished or failed runs", a
       .card.getByRole("list", { name: "Interactions" })
       .count()
   ).toBe(0);
-  expect(await runsView.run(1).resultToggle.count()).toBe(0);
+  expect(await runsView.run(1).error.textContent()).toBe("The basket is full.");
+  expect(await runsView.run(1).resultText()).toBe(
+    '{\n  "changes": "Basket po1"\n}'
+  );
   expect(await runsView.run(2).resultToggle.count()).toBe(0);
 });

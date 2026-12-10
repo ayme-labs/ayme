@@ -510,6 +510,7 @@ A `Run` is one tool call in the log. Say your code removes Launch plan from [Act
 | `status`       | `"running"`, `"succeeded"` or `"failed"`.                                                                                                                                                    |
 | `result`       | Succeeded Runs only: what its Caller received, as JSON captured when it returned: a Page Object Tool's [answer](../guides/page-state.md#a-page-object-tools-answer). Absent for `undefined`. |
 | `error`        | Failed Runs only: the error's message, prefixed with its name unless that is plain `Error`.                                                                                                  |
+| `changes`      | Failed Runs only: how the Page Object Tree changed while it ran, as the error its Caller received carries it. Absent when it did not change.                                                 |
 | `startedAt`    | Epoch milliseconds.                                                                                                                                                                          |
 | `durationMs`   | Absent while the Run is running.                                                                                                                                                             |
 | `interactions` | The Interactions the Run performed itself on the runtime's Page, in order.                                                                                                                   |

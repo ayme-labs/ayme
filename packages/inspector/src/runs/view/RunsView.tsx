@@ -412,7 +412,7 @@ function RunEntryCard({
               ))}
             </ol>
           )}
-          {run.status === "succeeded" && run.result !== undefined && (
+          {run.status !== "running" && run.result !== undefined && (
             <RunResult
               text={run.result}
               open={resultOpen}
