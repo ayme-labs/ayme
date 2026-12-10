@@ -114,24 +114,24 @@ describe("a tool call that starts a full page load, in Chromium", () => {
     document.body.innerHTML = "";
   });
 
-  it("answers a click on a link to another document with the loading URL", async () => {
+  it("answers a click on a link to another document with the URL it loads", async () => {
     await expect(call("Links.away", {})).resolves.toEqual({
       settled: false,
-      loading: NO_CONTENT,
+      url: NO_CONTENT,
     });
   });
 
   it("answers a redirecting form submit the same way", async () => {
     await expect(call("Links.signIn", {})).resolves.toEqual({
       settled: false,
-      loading: REDIRECT,
+      url: REDIRECT,
     });
   });
 
   it("answers an action that starts the load from script the same way", async () => {
     await expect(ayme.tools.run("Leaver.leave", {})).resolves.toEqual({
       settled: false,
-      loading: NO_CONTENT,
+      url: NO_CONTENT,
     });
   });
 
@@ -140,7 +140,7 @@ describe("a tool call that starts a full page load, in Chromium", () => {
 
     const result = await ayme.tools.run("Leaver.leaveAndLinger", {});
 
-    expect(result).toMatchObject({ settled: false, loading: NO_CONTENT });
+    expect(result).toMatchObject({ settled: false, url: NO_CONTENT });
     expect(result).not.toHaveProperty("result");
     expect(Date.now() - started).toBeLessThan(LINGER_MS);
   });
@@ -150,7 +150,7 @@ describe("a tool call that starts a full page load, in Chromium", () => {
     await Promise.all([
       ayme.tools.run("Leaver.leave", {}).then((result) => {
         answered.push("leave");
-        expect(result).toMatchObject({ loading: NO_CONTENT });
+        expect(result).toMatchObject({ url: NO_CONTENT });
       }),
       ayme.tools
         .run("page_objects", {})
@@ -161,8 +161,7 @@ describe("a tool call that starts a full page load, in Chromium", () => {
 
   it("settles as before on a fragment navigation", async () => {
     const result = await call("Links.section", {});
-    expect(result).toMatchObject({ settled: true });
-    expect(result).not.toHaveProperty("loading");
+    expect(result).toEqual({ settled: true, url: location.href });
     expect(location.hash).toBe("#section");
   });
 
@@ -184,7 +183,10 @@ describe("a tool call that starts a full page load, in Chromium", () => {
       navigation.addEventListener("navigate", router);
       try {
         const result = await call("Links.route", {});
-        expect(result).toEqual({ settled: true });
+        expect(result).toEqual({
+          settled: true,
+          url: new URL("/route", location.href).href,
+        });
         expect(document.querySelector("main")!.textContent).toContain(
           "Routed page"
         );

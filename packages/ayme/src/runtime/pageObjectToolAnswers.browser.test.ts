@@ -7,7 +7,8 @@ import { callers, errorText, type ToolInfo } from "../shared";
 import { createAyme } from "./runtime";
 
 // Runtime seam: a Page Object Tool as an agent calls it through WebMCP
-// publication, reached through the source the session hands that package.
+// publication, reached through the source the session hands that package,
+// and as application code calls it.
 
 type Source = {
   list(): readonly ToolInfo[];
@@ -406,15 +407,34 @@ describe("a Page Object Tool's answer through WebMCP", () => {
     });
   });
 
-  it("leaves ayme.tools.run's answer as the action gave it", async () => {
-    const { ayme } = await shoppingList("Milk");
+  it("answers application code as it answers WebMCP, and records that answer as the Run's result", async () => {
+    const { ayme, webMcp } = await shoppingList("Milk");
 
-    const record = await ayme.tools.run(
-      "ShoppingListPage.add",
-      { name: "Eggs" },
-      { by: callers.webmcp }
-    );
+    const app = await ayme.tools.run("ShoppingListPage.add", { name: "Eggs" });
+    const eggs = await idOf(ayme, "Eggs");
+    const agent = await webMcp.run("ShoppingListPage.add", { name: "Tea" });
+    const tea = await idOf(ayme, "Tea");
 
-    expect(record).toEqual({ settled: true, result: 2 });
+    const added = (id: string, name: string, count: number) => ({
+      settled: true,
+      result: count,
+      changes: [
+        "ShoppingListPage",
+        "  items:",
+        `    + Item ${id}`,
+        `        name: text: ${name}`,
+      ].join("\n"),
+    });
+    expect(app).toEqual(added(eggs, "Eggs", 2));
+    expect(agent).toEqual(added(tea, "Tea", 3));
+    const recorded = ayme.runs
+      .list()
+      .filter(({ tool }) => tool === "ShoppingListPage.add")
+      .slice(-2)
+      .map(({ by, result }) => ({ by, result }));
+    expect(recorded).toEqual([
+      { by: callers.app, result: app },
+      { by: callers.webmcp, result: agent },
+    ]);
   });
 });

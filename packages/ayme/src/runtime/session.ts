@@ -40,11 +40,8 @@ import {
 } from "../runs/application";
 import { instrumentedPage } from "../runs/infrastructure";
 import type { loadWebMcpPublication } from "./webMcp";
-import {
-  pageObjectToolSource,
-  type PageObjectToolSource,
-  type PageObjectToolSourceOptions,
-} from "./pageObjectToolSource";
+import { answerPageObjectTool } from "./pageObjectToolAnswer";
+import type { ActionResult } from "../page-state/domain";
 import {
   callers,
   checkedToolInput,
@@ -238,10 +235,10 @@ function createServerPageObject<T extends object>(
  */
 export type PageObjectCaller = {
   /**
-   * Runs the Page Object Tool `name`, answered as the agent channels answer
-   * it. Any other tool is refused as one there is not.
+   * Runs the Page Object Tool `name`, answered as every Caller is answered.
+   * Any other tool is refused as one there is not.
    */
-  run: PageObjectToolSource["run"];
+  run(name: string, input: unknown): Promise<unknown>;
   /**
    * Reads what a listing shows in one turn on the page's queue, so it waits
    * for the Run under way and no Run starts before it is complete: the Page
@@ -479,36 +476,9 @@ export function createAymeOn(
       .registry()
       .readPageObjectTree((keep) => target.pageState().session.look({ keep }));
   /**
-   * How the agent channels run the session's tools, their calls made by
-   * `by`: the one source WebMCP publication and a Session share.
-   */
-  const pageObjectToolsFor = (
-    by: Caller,
-    sourceOptions?: PageObjectToolSourceOptions
-  ) =>
-    pageObjectToolSource(
-      {
-        list: () => ayme.tools.list(),
-        run: (name, input) => ayme.tools.run(name, input as never, { by }),
-        inTurn: (turn) =>
-          takeTurn(() =>
-            turn({
-              run: (name, input) =>
-                recordTopLevelRun(name, input, by, probeAfterAction),
-              readPageObjectTree: readPageObjectTreeNow,
-              url: () => target.rawPage().url(),
-            })
-          ),
-      },
-      sourceOptions
-    );
-
-  /**
    * The session's tools as the `@ayme-dev/webmcp` package reaches them, its
-   * calls as `webmcp` Runs, a Page Object Tool's answered as the agent
-   * channels answer it. The package publishes every one of them.
+   * calls as `webmcp` Runs. The package publishes every one of them.
    */
-  const webMcpPageObjectTools = pageObjectToolsFor(callers.webmcp);
   const webMcpTools = {
     list: () =>
       ayme.tools.list().map((tool) => ({
@@ -516,7 +486,8 @@ export function createAymeOn(
         description: requiredDescription(tool),
       })),
     subscribe: (listener: () => void) => ayme.tools.subscribe(listener),
-    run: webMcpPageObjectTools.run,
+    run: (name: string, input: unknown) =>
+      ayme.tools.run(name, input as never, { by: callers.webmcp }),
   };
 
   /**
@@ -652,16 +623,29 @@ export function createAymeOn(
       input,
       { by },
       (id) => {
-        const { tool, checkedInput } = lookUpRun(name, input);
-        return executeTopLevelRun(
+        const execute = () => {
+          const { tool, checkedInput } = lookUpRun(name, input);
+          return executeTopLevelRun(
+            {
+              reads: tool === pageObjectsTool,
+            },
+            () =>
+              executeWithChildRuns(id, (context): Promise<unknown> =>
+                tool.execute(checkedInput, context)
+              ),
+            settle
+          );
+        };
+        // A Page Object Tool's Run answers, and records, how the Page Object
+        // Tree changed, so every Caller and the Run log get one answer.
+        if (!owner || resolveTools(sources).get(name)?.group !== "pageObject")
+          return execute();
+        return answerPageObjectTool(
           {
-            reads: tool === pageObjectsTool,
+            readPageObjectTree: readPageObjectTreeNow,
+            url: () => target.rawPage().url(),
           },
-          () =>
-            executeWithChildRuns(id, (context): Promise<unknown> =>
-              tool.execute(checkedInput, context)
-            ),
-          settle
+          execute as () => Promise<ActionResult>
         );
       },
       stopped ? { stopped } : undefined
@@ -869,7 +853,12 @@ export function createAymeOn(
     observe: () => target.registry().probeRegisteredPomMembers(),
   });
   pageObjectCallers.set(ayme.tools, (by) => ({
-    run: pageObjectToolsFor(by, { pageObjectToolsOnly: true }).run,
+    run(name, input) {
+      // A Session offers Page Object Tools alone.
+      if (resolveTools(sources).get(name)?.group === "agent")
+        return Promise.reject(noSuchTool(name));
+      return ayme.tools.run(name, input as never, { by });
+    },
     listing: () =>
       takeTurn(async () => {
         const pageObjectTree = String(

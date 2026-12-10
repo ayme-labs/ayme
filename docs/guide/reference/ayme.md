@@ -400,7 +400,7 @@ Presence decides whether a Page Object Tool is listed. It is listed while any in
 
 | Member                      | Behavior                                                                                                                                                                                                                                                                                                           |
 | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `run(name, input, { by }?)` | Runs the tool as a Run for the Caller `by` names, `"app"` by default, the way an agent's call runs it. `page_objects` resolves with its text. Page Object Tools resolve with an action result, typed `unknown`.                                                                                                    |
+| `run(name, input, { by }?)` | Runs the tool as a Run for the Caller `by` names, `"app"` by default, the way an agent's call runs it. `page_objects` resolves with its text. A Page Object Tool resolves with [its answer](../guides/page-state.md#a-page-object-tools-answer), the one an agent gets, typed `unknown`.                           |
 | `list()`                    | Every tool, in publication order, as [`ToolInfo`](#toolinfo) objects. Returns the same array until the list changes, and `[]` while the runtime is not started.                                                                                                                                                    |
 | `subscribe(listener)`       | Calls `listener` with the new list after it changes: the runtime starts or stops, a class is registered for the first time or unregistered for the last, a Page Object appears on the page or leaves it, or a tool becomes available or unavailable or its reason changes. Returns the function that unsubscribes. |
 
@@ -490,26 +490,29 @@ A `Run` is one tool call in the log. Say your code removes Launch plan from [Act
   input: { id: "po1" },
   by: "app",
   status: "succeeded",
-  result: { settled: true },
+  result: {
+    settled: true,
+    changes: "ProjectsPage\n  projects:\n    - ProjectRow po1 (removed)",
+  },
   startedAt: 1794147726312,
   durationMs: 388,
   interactions: [{ operation: "click", locator: "…" }],
 }
 ```
 
-| Field          | Value                                                                                                   |
-| -------------- | ------------------------------------------------------------------------------------------------------- |
-| `id`           | Unique within the document.                                                                             |
-| `tool`         | The tool's unprefixed name.                                                                             |
-| `input`        | The input, as JSON. Absent for `undefined`.                                                             |
-| `by`           | Top-level Runs only: the Caller.                                                                        |
-| `parent`       | Child Runs only: the `id` of the Run that started it. A child Run has no `by`.                          |
-| `status`       | `"running"`, `"succeeded"` or `"failed"`.                                                               |
-| `result`       | Succeeded Runs only: what the tool returned, as JSON captured when it returned. Absent for `undefined`. |
-| `error`        | Failed Runs only: the error's message, prefixed with its name unless that is plain `Error`.             |
-| `startedAt`    | Epoch milliseconds.                                                                                     |
-| `durationMs`   | Absent while the Run is running.                                                                        |
-| `interactions` | The Interactions the Run performed itself on the runtime's Page, in order.                              |
+| Field          | Value                                                                                                                                                                                        |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`           | Unique within the document.                                                                                                                                                                  |
+| `tool`         | The tool's unprefixed name.                                                                                                                                                                  |
+| `input`        | The input, as JSON. Absent for `undefined`.                                                                                                                                                  |
+| `by`           | Top-level Runs only: the Caller.                                                                                                                                                             |
+| `parent`       | Child Runs only: the `id` of the Run that started it. A child Run has no `by`.                                                                                                               |
+| `status`       | `"running"`, `"succeeded"` or `"failed"`.                                                                                                                                                    |
+| `result`       | Succeeded Runs only: what its Caller received, as JSON captured when it returned: a Page Object Tool's [answer](../guides/page-state.md#a-page-object-tools-answer). Absent for `undefined`. |
+| `error`        | Failed Runs only: the error's message, prefixed with its name unless that is plain `Error`.                                                                                                  |
+| `startedAt`    | Epoch milliseconds.                                                                                                                                                                          |
+| `durationMs`   | Absent while the Run is running.                                                                                                                                                             |
+| `interactions` | The Interactions the Run performed itself on the runtime's Page, in order.                                                                                                                   |
 
 An `Interaction` is one input the Run gave the page. It is an input on an element, such as a click, fill, key press, hover, selection or drag, or a keyboard or mouse input.
 

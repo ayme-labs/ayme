@@ -116,7 +116,11 @@ describe("ayme over a Playwright Page", () => {
 
     const result = await ayme.tools.run("Counter.press", { id } as never);
 
-    expect(result).toEqual({ settled: true });
+    // The answer an agent gets: the click focused the button.
+    expect(result).toEqual({
+      settled: true,
+      changes: `Counter ${id}\n  button: button "Add" → button "Add" [active]`,
+    });
     expect(await page.locator("output").textContent()).toBe("1");
   });
 
@@ -348,10 +352,10 @@ describe("ayme over a Playwright Page", () => {
     expect(id, tree).toBeDefined();
 
     const result = (await ayme.tools.run("Next.press", { id } as never)) as {
-      loading?: string;
+      url?: string;
     };
 
-    expect(result.loading).toBe("http://app.test/two");
+    expect(result.url).toBe("http://app.test/two");
     expect(JSON.stringify(result)).not.toContain("Second document");
   });
 
@@ -454,7 +458,7 @@ describe("ayme over a Playwright Page", () => {
       const { ayme } = await signingIn(async () => "signed in");
 
       expect(await ayme.tools.run("SignIn.logIn", {})).toMatchObject({
-        loading: "http://app.test/next",
+        url: "http://app.test/next",
         result: "signed in",
       });
     });
@@ -691,7 +695,7 @@ describe("a Session's Node Host, through the internal entry", () => {
     ).rejects.toThrow('There is no tool "page_objects".');
   });
 
-  it("keeps a Run whose action started a full load until the action returns, answers with the loading URL and no Page Object Tree, and starts the next Run after it", async () => {
+  it("keeps a Run whose action started a full load until the action returns, answers with the URL it loads and no Page Object Tree, and starts the next Run after it", async () => {
     const page = await browser.newPage();
     await page.route("http://app.test/**", (route) =>
       route.fulfill({

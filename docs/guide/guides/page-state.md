@@ -76,16 +76,16 @@ The attribute needs no `ignore`, and it works in a build that leaves ayme out.
 
 ## Full page loads
 
-A Page Object Tool call whose action starts loading a new document, such as a click on a plain link or on a form's submit button, answers at once when ayme sees the load start, before the old document goes away and ayme with it. The answer has `settled: false` and the URL the navigation started for in `loading`. For a form submit, `loading` is the form's `action`: where the server redirects is not known yet when the answer goes out.
+A Page Object Tool call whose action starts loading a new document, such as a click on a plain link or on a form's submit button, answers at once when ayme sees the load start, before the old document goes away and ayme with it. The answer has `settled: false` and the URL the navigation started for in `url`. For a form submit, `url` is the form's `action`: where the server redirects is not known yet when the answer goes out.
 
 ```ts
 {
   settled: false,
-  loading: "http://localhost:5173/session",
+  url: "http://localhost:5173/session",
 }
 ```
 
-An agent reads it as [its short answer](#a-page-object-tools-answer-to-an-agent). Over Playwright in Node, as in a Session of the `ayme` command, a Page Object Tool's call answers only once its action has returned: see [What a call waits for](#what-a-call-waits-for). A navigation that stays in the document, such as your client router's route change, a fragment change, or going back to an entry of the same document, waits for a Settled Page like any other action.
+[A Page Object Tool's answer](#a-page-object-tools-answer) has its other fields. Over Playwright in Node, as in a Session of the `ayme` command, a Page Object Tool's call answers only once its action has returned: see [What a call waits for](#what-a-call-waits-for). A navigation that stays in the document, such as your client router's route change, a fragment change, or going back to an entry of the same document, waits for a Settled Page like any other action.
 
 ## What a call waits for
 
@@ -94,9 +94,9 @@ A call answers once its action has returned and the page has settled after it. a
 - In the browser, where a full load ends ayme with the document, a call that starts one answers at once, before its action returns.
 - Over Playwright in Node, as in a Session of the `ayme` command, ayme outlives the load. A call that starts one lasts until its action returns, however long after the load that is: it answers with what the action returned, or fails with what it threw. ayme puts no time limit on the call, and the next call on the page waits until it ends.
 
-## A Page Object Tool's answer to an agent
+## A Page Object Tool's answer
 
-An agent that calls a Page Object Tool through WebMCP or with `ayme call` through a Session of the [`ayme` command](connect-an-agent.md) gets a short answer instead of the action result, with the same fields in each:
+Every call of a Page Object Tool gets the same answer: your code's `ayme.tools.run`, an agent's call through WebMCP, and `ayme call` through a Session of the [`ayme` command](connect-an-agent.md). The Run log records it as the Run's `result`, which the Inspector shows:
 
 ```ts
 {
@@ -120,4 +120,4 @@ An agent that calls a Page Object Tool through WebMCP or with `ayme call` throug
 }
 ```
 
-A refused call answers with its reason alone, such as `RuntimeStateError: Item.archive is unavailable: The item is archived.`, and a failed one with its error and, when the Page Object Tree changed while it ran, `changes:` and that change in the same tree. ayme adds no wait of its own after the action beyond its Settled Page wait: see [What a call waits for](#what-a-call-waits-for). `ayme.tools.run` in your code and the Inspector keep reading the full action result.
+A refused call answers with its reason alone, such as `RuntimeStateError: Item.archive is unavailable: The item is archived.`, and a failed one with its error and, when the Page Object Tree changed while it ran, `changes:` and that change in the same tree. ayme adds no wait of its own after the action beyond its Settled Page wait: see [What a call waits for](#what-a-call-waits-for).
