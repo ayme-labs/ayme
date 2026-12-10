@@ -100,17 +100,21 @@ To start, open a Session as [Connect an agent](guides/connect-an-agent.md#connec
 From your app's code and build:
 
 - **The framework packages' calls**: `AymeProvider` (Vue, React), `useAyme` and `usePageObject` (Vue, React, Svelte), and `provideAyme`, `injectAyme` and `injectPageObject` (Angular).
-- **The build plugin**: `ayme()` from `@ayme-dev/unplugin-ayme/vite` in your Vite config, the `@ayme-dev/unplugin-ayme/angular` plugin in your Angular build, and the `@ayme-dev/unplugin-ayme/turbopack-loader` rule in your Next.js config. It compiled your Page Object Models into your app's build; registering an uncompiled one there throws `<Class> has no compiler-derived ayme metadata.`
-- **Imports of `@ayme-dev/ayme/absent`**, which 0.5 no longer has. To keep ayme out of a build, leave it out of your app's code.
+- **The build plugin**, which compiled your Page Object Models into your app's build. To keep ayme out of a build, leave it out of your app's code; registering an uncompiled Page Object Model throws `<Class> has no compiler-derived ayme metadata.`
+  - Vite: `ayme()` from `@ayme-dev/unplugin-ayme/vite` in `vite.config.ts`, or in `vite.plugins` of `nuxt.config.ts`. With Nuxt, also delete `@ayme-dev/vue` from `build.transpile`.
+  - Next.js: the `@ayme-dev/unplugin-ayme/turbopack-loader` rule, and the `turbopack.resolveAlias` entries for `@ayme-dev/ayme`, `@ayme-dev/ayme/internal` and `@ayme-dev/react`, which point at `absent` entries.
+  - Angular: `ayme.plugin.mjs`, and its two entries in `angular.json`: in the `plugins` of the build target's `options` and in the `plugins` of its `development` configuration. `ng add` also installed `@angular-builders/custom-esbuild` and switched the build and serve targets to its `application` and `dev-server` builders. If no other plugin is left, uninstall it and switch the targets back to the builders they had, such as `@angular/build:application` and `@angular/build:dev-server`.
+- **Imports of `@ayme-dev/ayme/absent`**, an entry 0.5 no longer has.
+- **The `include` option of `createPomCompiler`** from `@ayme-dev/ayme/compiler`, and the `absentEntry`, `includeLine` and `injectedImport` of the compiler it returns. It now always compiles a Page Object Model to code that registers it, where 0.4 compiled a stand-in unless `include` was `true`. A build that should carry no ayme must not import your Page Object Models.
 - **Peeks**: every `ayme.peek`, `usePeek` (React, Vue), `peek` (Svelte) and `injectPeek` (Angular), and the `PeekRead` and `PeekResult` types. A filter on `group !== "peek"` over `ayme.tools.list()` stops compiling, because no tool has that group now: drop the condition.
-- **The Goal Loop**: the `goalLoop` option, wherever ayme starts, and `decisionEndpoint`, `DecisionEndpointError` and the types `Handover`, `DecisionRequest`, `DecisionResponse`, `DecisionEndpointErrorCode`, `DecisionEndpointOptions` and `GoalLoopDecisionFunction`. No runtime lists the `goal` tool: an agent that ran it calls your Page Object Tools itself.
+- **The Goal Loop**: the `goalLoop` option, wherever ayme starts, and `decisionEndpoint`, `DecisionEndpointError` and the types `Handover`, `DecisionRequest`, `DecisionResponse`, `DecisionEndpointErrorCode`, `DecisionEndpointOptions`, `GoalLoopDecisionFunction` and `BuiltInTools["goal"]`. No runtime lists the `goal` tool: an agent that ran it calls your Page Object Tools itself.
 
 From your server:
 
-- **The Decision Endpoint**: the route or dev-server plugin that mounts `createDecisionEndpoint` from `@ayme-dev/ayme/server`, an entry 0.5 no longer has, and the TypeSafe or OpenRouter key it read, if nothing else uses it.
+- **The Decision Endpoint**: the route or dev-server plugin that mounts `createDecisionEndpoint` from `@ayme-dev/ayme/server`, an entry 0.5 no longer has, the `CreateDecisionEndpointOptions` type, and the TypeSafe or OpenRouter key it read, if nothing else uses it.
 
 ### 3. What has no replacement
 
-- **ayme in your app through its framework or its bundler.** The framework packages and the build plugin stay at 0.4.0. A Session builds and runs your Page Objects itself, so nothing of ayme has to be in your app for a coding agent to reach them.
+- **Integrating ayme into your app through its framework or its bundler.**
 - **Peeks**, the views of your app's state in the Inspector.
 - **The Goal Loop**, which drove the page toward a goal with a decision model.

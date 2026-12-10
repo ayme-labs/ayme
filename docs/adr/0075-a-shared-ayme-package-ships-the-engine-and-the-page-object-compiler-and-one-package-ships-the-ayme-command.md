@@ -19,7 +19,7 @@ A developer installs one package and gets one `ayme` command, so they never have
 - WebMCP publication and the Inspector stay in packages of their own, as optional peers of `@ayme-dev/ayme`: each carries dependencies the main package must not impose on every consumer.
 - `@ayme-dev/cli` ships the `ayme` command, for ayme capture and ayme inspect alike, and nothing else: it exports no library.
 - The structural observation engine and the design system stay internal packages, bundled into the published packages that use them. The Session, the Recorder and the code that finds the project's Playwright and starts or joins a browser stay private too, bundled into `@ayme-dev/cli`: a developer reaches them only through the command. Repository tooling ships in no package.
-- Package names within the `@ayme-dev` scope carry no blanket `ayme-` prefix, and the repository's apps stay private.
+- Package names within the `@ayme-dev` scope carry no blanket `ayme-` prefix.
 
 ## Considered and rejected
 

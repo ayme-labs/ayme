@@ -36,5 +36,3 @@ browser output.
 ## Consequences
 
 One place starts ayme, stops it and decides publication.
-
-Publication can no longer be compiled out through a build setting.

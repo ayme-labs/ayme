@@ -8,7 +8,8 @@ supersedes: ADR-0025
 ADR-0025 made the runtime session the public browser interface and kept
 an internal entry for ayme's own packages. It recorded the session's names and
 options, which have since changed. This decision keeps what future work
-must respect and leaves names and signatures to the package README.
+must respect and leaves names and signatures to the
+[`@ayme-dev/ayme` reference](../guide/reference/ayme.md).
 
 This decision supersedes ADR-0025.
 
@@ -38,4 +39,5 @@ and ayme's own packages move off it as public interfaces appear.
 
 ## Consequences
 
-The interface's names and signatures live in the package README.
+The interface's names and signatures live in the
+[`@ayme-dev/ayme` reference](../guide/reference/ayme.md).
