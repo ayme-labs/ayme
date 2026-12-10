@@ -6,7 +6,13 @@
       "dependsOn": ["^typecheck", "^build"]
     },
     "test": {
-      "dependsOn": ["build", "^build"],
+      "dependsOn": [
+        "build",
+        "^build",
+        "@ayme-dev/cli#build",
+        "@ayme-dev/mcp#build",
+        "@ayme-dev/webmcp#build"
+      ],
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/docs/guide/**/*.md",

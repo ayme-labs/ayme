@@ -535,7 +535,7 @@ function RunResult({
           <pre
             // Focusable, so a keyboard can scroll a long result.
             tabIndex={0}
-            className="m-0 max-h-55 overflow-auto rounded-md bg-muted px-2.5 py-2 font-mono text-xs leading-normal outline-none focus-visible:outline-2 focus-visible:outline-ring"
+            className="m-0 max-h-55 overflow-auto rounded-md bg-muted px-2.5 py-2 font-mono text-xs leading-normal focus-visible:outline-2 focus-visible:outline-ring"
           >
             {readableResult(text)}
           </pre>
