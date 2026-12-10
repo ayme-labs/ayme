@@ -173,6 +173,7 @@ On Next.js, the config function computes `include` from the phase Next passes it
 import { fileURLToPath } from "node:url";
 import { PHASE_DEVELOPMENT_SERVER } from "next/constants.js";
 
+/** @param {string} phase */
 export default function nextConfig(phase) {
   const include = phase === PHASE_DEVELOPMENT_SERVER;
   return {
