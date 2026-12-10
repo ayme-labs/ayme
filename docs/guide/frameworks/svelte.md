@@ -62,7 +62,9 @@ Svelte 3 and 4, or Svelte 5 without runes, render `<slot />` instead; the `useAy
 The options are the [`createAyme` options](../reference/ayme.md#createayme), passed through unchanged. To make the `navigate` tool move through SvelteKit's router, pass `goto`:
 
 ```ts
+import { dev } from "$app/environment";
 import { goto } from "$app/navigation";
+import { useAyme } from "@ayme-dev/svelte";
 
 useAyme({ navigate: (url) => goto(url), inspector: dev });
 ```
