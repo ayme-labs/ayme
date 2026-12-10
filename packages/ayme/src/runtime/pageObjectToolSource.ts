@@ -104,9 +104,10 @@ export function pageObjectToolSource(
         const result = await page
           .run(name, input)
           .catch(async (error: unknown) => {
-            if (failedAfterFullLoad(error)) throw error;
+            const failure = withoutChanges(error);
+            if (failedAfterFullLoad(error)) throw failure;
             throw withTreeChanges(
-              error,
+              failure,
               before,
               await page.readPageObjectTree().catch(() => undefined)
             );
@@ -115,6 +116,16 @@ export function pageObjectToolSource(
       });
     },
   };
+}
+
+/**
+ * A failed action's error without the `changes` it already carried, such as
+ * one an earlier call left on an error the action threw again: what this
+ * call's error says changed is this call's alone.
+ */
+function withoutChanges(error: unknown): unknown {
+  if (error instanceof Error) delete (error as { changes?: string }).changes;
+  return error;
 }
 
 /**

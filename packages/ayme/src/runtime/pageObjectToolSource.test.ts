@@ -272,6 +272,35 @@ describe("a Page Object Tool's answer to an agent", () => {
     expect({ ...(error as object) }).toEqual({});
   });
 
+  it("fails without the changes an earlier call left on its error, when this call changed nothing", async () => {
+    const reused = Object.assign(new Error("Timeout 5000ms exceeded."), {
+      changes: "ListPage\n  - Item po9",
+    });
+    const { stub } = session({ answer: () => Promise.reject(reused) });
+
+    const error = await pageObjectToolSource(stub)
+      .run("ListPage.add", {})
+      .catch((caught: unknown) => caught);
+
+    expect(error).toBe(reused);
+    expect(error).not.toHaveProperty("changes");
+  });
+
+  it("fails without the changes an earlier call left on its error, after the full load it started", async () => {
+    const reused = Object.assign(new Error("The next page refused."), {
+      changes: "ListPage\n  - Item po9",
+    });
+    markFailedAfterFullLoad(reused);
+    const { stub } = session({ answer: () => Promise.reject(reused) });
+
+    const error = await pageObjectToolSource(stub)
+      .run("ListPage.add", {})
+      .catch((caught: unknown) => caught);
+
+    expect(error).toBe(reused);
+    expect(error).not.toHaveProperty("changes");
+  });
+
   it("leaves every other tool's answer as the session gives it", async () => {
     const failure = Object.assign(new Error("No element."), {
       changes: "- dialog",
