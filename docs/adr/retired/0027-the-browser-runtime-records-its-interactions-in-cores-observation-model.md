@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: deprecated
 ---
 
 # The browser runtime records its interactions in core's observation model

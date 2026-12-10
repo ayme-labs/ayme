@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: deprecated
 ---
 
 # A tool on a Structural Ref is one registration, visible to agents and to the Goal Loop
