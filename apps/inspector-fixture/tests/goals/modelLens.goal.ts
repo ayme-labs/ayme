@@ -11,9 +11,9 @@ import type { Tab } from "../e2e/tab";
 // The goal suite's tests of the Model lens: each action on the panel is an
 // agent goal, and each check reads the panel with locators.
 //
-// E2E: the Model lens on a fixture page whose Page Object has child Page
-// Objects, a collection, and a child that is not on the page, with the ayme
-// runtime.
+// E2E: the Model lens, and the Page lens's Page Objects tree, on a fixture
+// page whose Page Object has child Page Objects, a collection, and a child
+// that is not on the page, with the ayme runtime.
 
 const test = testIn("/models.html");
 
@@ -24,7 +24,9 @@ const headerTitle = (page: Tab) =>
   );
 
 test("the model list shows every Page Object Model snapshot describes, including those not on the page", async ({
+  agent,
   appView,
+  browser,
   page,
 }) => {
   // The Page Object Models snapshot describes, run by the page's runtime.
@@ -43,6 +45,8 @@ test("the model list shows every Page Object Model snapshot describes, including
       "The model fixture needs an ArchiveDialog that is described but not on the page."
     );
 
+  // The panel opens on the Page lens.
+  await agent.act("show the {lens} lens", { params: { lens: "Model" } });
   // The class names in the Model lens's model list, in order.
   const models = page.on((screen) =>
     screen
@@ -59,6 +63,8 @@ test("the model list shows every Page Object Model snapshot describes, including
       return names;
     })
     .toEqual(described);
+
+  await confirmGoalRecordings(browser);
 });
 
 test("hovering a Page Object highlights it dashed on the page, and selecting it highlights it solid", async ({
@@ -72,7 +78,7 @@ test("hovering a Page Object highlights it dashed on the page, and selecting it 
   );
 
   await agent.act(
-    'hover the row labelled "{item}", the {ordinal} row of the {collection} collection, under On this page in the Model lens',
+    'hover the row labelled "{item}", the {ordinal} row of the {collection} collection, in the Page Objects tree of the Page lens',
     {
       params: { item: "[1]", ordinal: "second", collection: "items" },
     }
@@ -82,7 +88,7 @@ test("hovering a Page Object highlights it dashed on the page, and selecting it 
   await expect.poll(secondItem).toBe("none");
 
   await agent.act(
-    'select the row labelled "{item}", the {ordinal} row of the {collection} collection, under On this page in the Model lens',
+    'select the row labelled "{item}", the {ordinal} row of the {collection} collection, in the Page Objects tree of the Page lens',
     {
       params: { item: "[1]", ordinal: "second", collection: "items" },
     }
@@ -103,7 +109,7 @@ test("clicking a member selects it: the page highlights it solid and the panel s
   const detail = page.on((screen) =>
     screen.getByRole("complementary", "ayme").getByRole("region", "Selected")
   );
-  await agent.act("select {object} under On this page in the Model lens", {
+  await agent.act("select {object} in the Page Objects tree of the Page lens", {
     params: { object: "TodoPage" },
   });
 

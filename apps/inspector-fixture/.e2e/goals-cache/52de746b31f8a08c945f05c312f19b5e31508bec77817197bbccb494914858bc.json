@@ -1,15 +1,15 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T19:52:43.089Z",
+  "createdAt": "2026-12-10T12:04:22.604Z",
   "payload": {
     "actions": [
       {
         "name": "tap",
-        "summary": "tap button \"Tools\" in \"Model\"",
+        "summary": "tap button \"Tools\" in \"Page\"",
         "target": {
           "role": "button",
           "name": "Tools",
-          "within": "Model"
+          "within": "Page"
         }
       },
       {
@@ -33,7 +33,7 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "In the Tools lens, fill_form is open in the Selected region (Browser Tool), showing a form with fields \"New item\" (textbox) and \"Urgent\" (checkbox, unchecked), \"0 changed\", and a Run button. No runs yet.",
+    "summary": "In the Tools lens I tapped fill_form under Browser Tools. Its detail panel is now open, showing the \"fill_form\" heading, a \"Browser Tool\" label, a Form fields list (New item, Urgent) and a Run button. I did not press Run.",
     "startPath": "/",
     "endPath": "/",
     "endAnchors": [
@@ -44,7 +44,7 @@
       },
       {
         "role": "button",
-        "name": "Model"
+        "name": "Page"
       },
       {
         "role": "button",
@@ -73,7 +73,11 @@
     "goneAnchors": [
       {
         "role": "button",
-        "name": "Model",
+        "name": "View: Page Objects. Switch to Page Structure."
+      },
+      {
+        "role": "button",
+        "name": "Page",
         "states": [
           "pressed"
         ]
@@ -83,17 +87,10 @@
         "name": "Tools"
       },
       {
-        "role": "button",
-        "name": "On this page · 1",
-        "states": [
-          "expanded"
-        ]
-      },
-      {
         "name": "/"
       },
       {
-        "text": "127.0.0.1:54455"
+        "text": "127.0.0.1:59706"
       },
       {
         "name": "ListPage"
@@ -105,7 +102,7 @@
         "name": "entries"
       }
     ],
-    "endWaitMs": 10121,
+    "endWaitMs": 12708,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

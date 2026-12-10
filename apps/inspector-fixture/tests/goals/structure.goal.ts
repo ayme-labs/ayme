@@ -8,10 +8,10 @@ import {
 } from "../e2e/fixtures";
 import type { Tab } from "../e2e/tab";
 
-// The goal suite's tests of the Structure lens: each action on the panel is
-// an agent goal, and each check reads the panel with locators.
+// The goal suite's tests of the Page lens's Page Structure view: each action
+// on the panel is an agent goal, and each check reads the panel with locators.
 //
-// E2E: the Structure lens and its tool offers on the fixture page.
+// E2E: the Page Structure view and its tool offers on the fixture page.
 
 const test = testIn();
 
@@ -35,18 +35,24 @@ test("hovering a structure node highlights it on the page, and selecting it keep
   browser,
   page,
 }) => {
-  await agent.act("show the {lens} lens", {
-    params: { lens: "Structure" },
+  await agent.act("show the {view} view in the Page lens", {
+    params: { view: "Page Structure" },
   });
 
-  await agent.act("hover the node tagged {tag} in the Structure lens", {
-    params: { tag: ".newItemInput" },
-  });
+  await agent.act(
+    "hover the node tagged {tag} in the Page Structure view of the Page lens",
+    {
+      params: { tag: ".newItemInput" },
+    }
+  );
   await expect.poll(outline(newItemInput(page), browser)).toBe("dashed");
 
-  await agent.act("select the node tagged {tag} in the Structure lens", {
-    params: { tag: ".newItemInput" },
-  });
+  await agent.act(
+    "select the node tagged {tag} in the Page Structure view of the Page lens",
+    {
+      params: { tag: ".newItemInput" },
+    }
+  );
   await movePointerTo(
     page.on((screen) =>
       screen
@@ -65,18 +71,24 @@ test("a text field's node offers fill, and a button's does not", async ({
   agent,
   page,
 }) => {
-  await agent.act("show the {lens} lens", {
-    params: { lens: "Structure" },
+  await agent.act("show the {view} view in the Page lens", {
+    params: { view: "Page Structure" },
   });
 
-  await agent.act("select the node tagged {tag} in the Structure lens", {
-    params: { tag: ".newItemInput" },
-  });
+  await agent.act(
+    "select the node tagged {tag} in the Page Structure view of the Page lens",
+    {
+      params: { tag: ".newItemInput" },
+    }
+  );
   await expect(await nodeTool(page, "fill").front()).toHaveCount(1);
 
-  await agent.act("select the node tagged {tag} in the Structure lens", {
-    params: { tag: ".addItemButton" },
-  });
+  await agent.act(
+    "select the node tagged {tag} in the Page Structure view of the Page lens",
+    {
+      params: { tag: ".addItemButton" },
+    }
+  );
   await expect(await nodeTool(page, "click").front()).toHaveCount(1);
   await expect(await nodeTool(page, "fill").front()).toHaveCount(0);
 

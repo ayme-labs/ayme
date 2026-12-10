@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T16:57:39.569Z",
+  "createdAt": "2026-12-10T11:55:37.762Z",
   "payload": {
     "actions": [
       {
@@ -25,25 +25,14 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Tapped the search result. The Structure lens is now active with tree item e8 button \"Add item\" selected, and the detail pane shows it (ref e8, member ListPage.addItemButton, tools click, hover, mark_element).",
+    "summary": "The search result for button \"Add item\" is selected. The e8 button \"Add item\" row is selected in the Page structure tree, and the Selected panel shows the \"Structure node\" for ref e8 with its tools.",
     "startPath": "/",
     "endPath": "/",
     "endAnchors": [
       {
         "role": "searchbox",
-        "name": "Search page objects, actions, members and refs",
+        "name": "Search objects, actions, refs",
         "placeholder": "Search objects, actions, refs"
-      },
-      {
-        "role": "button",
-        "name": "Model"
-      },
-      {
-        "role": "button",
-        "name": "Structure",
-        "states": [
-          "pressed"
-        ]
       },
       {
         "text": "e2"
@@ -60,25 +49,20 @@
       {
         "name": "Groceries",
         "text": "\"Groceries\""
+      },
+      {
+        "text": "e4"
+      },
+      {
+        "text": "generic"
       }
     ],
     "goneAnchors": [
       {
         "role": "searchbox",
-        "name": "Search page objects, actions, members and refs",
+        "name": "Search objects, actions, refs",
         "placeholder": "Search objects, actions, refs",
         "value": "Add item"
-      },
-      {
-        "role": "button",
-        "name": "Model",
-        "states": [
-          "pressed"
-        ]
-      },
-      {
-        "role": "button",
-        "name": "Structure"
       },
       {
         "text": "Ref"
@@ -88,7 +72,7 @@
         "name": "Page /"
       },
       {
-        "name": "127.0.0.1:52921 · 2 page object models"
+        "name": "127.0.0.1:59706 · 2 page object models"
       },
       {
         "role": "heading",
@@ -96,9 +80,15 @@
       },
       {
         "name": "ListPage"
+      },
+      {
+        "name": "page"
+      },
+      {
+        "name": "snapshot"
       }
     ],
-    "endWaitMs": 13144,
+    "endWaitMs": 10120,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

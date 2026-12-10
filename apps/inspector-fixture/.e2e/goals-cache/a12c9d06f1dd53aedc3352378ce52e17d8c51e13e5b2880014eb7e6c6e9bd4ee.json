@@ -1,15 +1,15 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T19:53:50.552Z",
+  "createdAt": "2026-12-10T12:05:13.599Z",
   "payload": {
     "actions": [
       {
         "name": "tap",
-        "summary": "tap button \"Tools\" in \"Model\"",
+        "summary": "tap button \"Tools\" in \"Page\"",
         "target": {
           "role": "button",
           "name": "Tools",
-          "within": "Model"
+          "within": "Page"
         }
       },
       {
@@ -34,13 +34,13 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "The Tools lens is active and ListPage.addItem is open in the Selected pane as a Page Object Tool, with an empty \"text\" argument field and a Run button. The Runs panel also shows an earlier failed ListPage.addItem run.",
+    "summary": "Switched to the Tools lens and opened ListPage.addItem. The detail pane now shows the \"ListPage.addItem\" Page Object Tool with a Form/JSON arguments editor, a \"text\" field and a Run button. I did not run it.",
     "startPath": "/",
     "endPath": "/",
     "endAnchors": [
       {
         "role": "button",
-        "name": "Model"
+        "name": "Page"
       },
       {
         "role": "button",
@@ -74,7 +74,11 @@
     "goneAnchors": [
       {
         "role": "button",
-        "name": "Model",
+        "name": "View: Page Objects. Switch to Page Structure."
+      },
+      {
+        "role": "button",
+        "name": "Page",
         "states": [
           "pressed"
         ]
@@ -84,17 +88,10 @@
         "name": "Tools"
       },
       {
-        "role": "button",
-        "name": "On this page · 1",
-        "states": [
-          "expanded"
-        ]
-      },
-      {
         "name": "/"
       },
       {
-        "text": "127.0.0.1:54455"
+        "text": "127.0.0.1:59706"
       },
       {
         "text": "page"
@@ -106,7 +103,7 @@
         "text": "ListItem[0]"
       }
     ],
-    "endWaitMs": 10115,
+    "endWaitMs": 12539,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",
