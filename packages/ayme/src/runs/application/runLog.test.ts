@@ -71,3 +71,31 @@ it("records a succeeded Run failed, without its result, when its Host told its C
   expect(log.list()[0]).not.toHaveProperty("result");
   expect(log.list()[0]).not.toHaveProperty("cause");
 });
+
+it("keeps a child Run that returned as it ended when its parent's Caller is told an error", async () => {
+  const log = runLogOf({} as Page);
+  let tell: (why: Error) => void = () => {};
+  const stopped = new Promise<never>((_, reject) => (tell = reject));
+
+  await log
+    .record(
+      "Cart.checkout",
+      {},
+      { by },
+      (id) =>
+        log
+          .record("Cart.add", {}, { parent: id }, async () => "added", {
+            stopped,
+          })
+          .then(() => Promise.reject(new Error("Checkout failed."))),
+      { stopped }
+    )
+    .catch(() => {});
+  tell(new Error("Checkout failed."));
+  await Promise.resolve();
+
+  expect(log.list()).toMatchObject([
+    { tool: "Cart.checkout", status: "failed", error: "Checkout failed." },
+    { tool: "Cart.add", status: "succeeded", result: "added" },
+  ]);
+});

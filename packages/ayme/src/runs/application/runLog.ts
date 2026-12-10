@@ -45,8 +45,8 @@ type RunFields = {
    */
   changes?: string;
   /**
-   * Failed Runs only, when its Host told its Caller another error than the
-   * one it failed with, such as that the page started loading: that one.
+   * Failed Runs only: the error the Run itself failed with, when its Host
+   * told its Caller another one, such as that the page started loading.
    */
   cause?: string;
   /** When it started, in epoch milliseconds. */
@@ -160,7 +160,7 @@ function createRunLog() {
      * its answer. `execute` is handed the Run's id. When `stopped` fails, the
      * Run is recorded failed with what its Host told its Caller: at once
      * while it runs, so what it answers later is never recorded, and in
-     * place of how it ended once it has ended.
+     * place of how it ended once a top-level Run has ended.
      */
     record<T>(
       tool: string,
@@ -221,7 +221,8 @@ function createRunLog() {
         );
       };
       // What the Host told the Caller instead ends a running Run, and
-      // corrects an ended one, keeping the error it failed with beside it.
+      // corrects an ended top-level one, keeping the error it failed with
+      // beside it. An ended child Run answered its parent, not the Caller.
       stopped?.catch((why: unknown) => {
         const told = {
           status: "failed",
@@ -229,6 +230,7 @@ function createRunLog() {
           ...changesOf(why),
         } as const;
         if (!over) return end(told);
+        if ("parent" in origin) return;
         publish(
           runs.map((run) => {
             if (run.id !== id || run.error === told.error) return run;
