@@ -69,21 +69,6 @@ function editor(
   };
 }
 
-/** A Peek tool, as the session lists it. */
-function peekTool(name: string) {
-  return {
-    name,
-    description: "Read the current values of a Peek.",
-    inputSchema: {
-      type: "object" as const,
-      properties: {},
-      additionalProperties: false,
-    },
-    group: "peek" as const,
-    available: true,
-  };
-}
-
 function mockRegistry(
   poms: InspectorPageObject[],
   activeTools: RegisteredPomTool[]
@@ -405,28 +390,6 @@ describe("the Inspector", () => {
     await expect.poll(() => run.status()).toBe("Failed");
     expect(await run.error.textContent()).toBe(
       'There is no tool "Editor.save".'
-    );
-  });
-
-  it("lists the page's Peek tool among the Peek tools and runs it in the page", async () => {
-    startedAyme.tools.list.mockReturnValue([peekTool("peek.cart")]);
-    startedAyme.tools.run.mockResolvedValue({
-      name: "cart",
-      instances: [{ values: { items: 2 } }],
-    });
-    renderApp();
-    await inspector.navigator.showLens("Tools");
-    await expect
-      .poll(() => inspector.navigator.tools.listed())
-      .toMatchObject({ "Peek Tools": ["peek.cart"] });
-
-    await (await inspector.tool("peek.cart")).run();
-
-    const run = inspector.runs.latest("peek.cart");
-    await expect.poll(() => run.status()).toBe("Succeeded");
-    expect(startedAyme.tools.run).toHaveBeenCalledExactlyOnceWith(
-      "peek.cart",
-      {}
     );
   });
 

@@ -153,7 +153,6 @@ function playwrightTarget(
     // The Goal Loop reads the document: a Node host offers none.
     goalTool: () => null,
     pomTools: () => registry().listRegisteredPomTools(),
-    peekTools: () => [],
   };
   return {
     kind: "playwright",
@@ -163,7 +162,6 @@ function playwrightTarget(
     rawPage: () => page,
     pageState,
     registry,
-    peeks: () => undefined,
     toolSources: sources,
     claim: () => ({ dispose: registry().claim() }),
     prepare: () => prepared(),

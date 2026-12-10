@@ -49,9 +49,3 @@ export function usePageObject<T extends object>(
 ): T {
   return useRuntime().pom.register(model);
 }
-
-export function usePeek(values: unknown, name: string, id?: string): void {
-  void values;
-  void name;
-  void id;
-}

@@ -12,12 +12,7 @@ import {
   renderPageObjectTree,
   requiredDescription,
 } from "../page-objects/domain";
-import type { peeksOf } from "../tools/infrastructure";
-import {
-  pageObjectsTool,
-  peekToolName,
-  type PeekRead,
-} from "../tools/application";
+import { pageObjectsTool } from "../tools/application";
 import { configureGoalLoopOf } from "../goal-loop/infrastructure";
 import { type GoalLoopDecisionFunction } from "../goal-loop/application";
 import { assertAvailable } from "../page-state/domain";
@@ -150,18 +145,6 @@ export type Ayme = {
   readonly runs: AymeRuns;
   readonly pom: AymePom;
   /**
-   * Adds a Peek: `read` returns the values of state the Inspector shows, and
-   * may be async. Its Peek Tool, `peek.<name>`, reads every live instance
-   * when called. There is one instance per (`name`, `id`): a later call with
-   * the same id gives that instance the new `read`, and without an id a later
-   * call replaces the earlier one. Returns what removes the instance. Throws
-   * `RuntimeStateError` when `name` is empty, or when another tool
-   * already uses the Peek Tool's name. Does nothing unless the session has
-   * `inspector` on in the browser.
-   * @experimental
-   */
-  peek(read: PeekRead, name: string, id?: string): () => void;
-  /**
    * Makes the session the owner of the document and turns on what its
    * options ask for; returns the function that stops it. One session owns
    * the document at a time: a second start while one is started throws
@@ -226,11 +209,6 @@ type Registration = {
 };
 
 export { sameRuntimeOptions, snapshotRuntimeOptions } from "./runtimeOptions";
-
-/** The names of the registered tools, available or not. */
-function registeredToolNames(sources: ToolSources): Set<string> {
-  return new Set(resolveTools({ peeks: false }, sources).keys());
-}
 
 // The key a session on the server stores its Runs under.
 export const serverKey = {} as Page;
@@ -404,8 +382,6 @@ export type SessionTarget = {
   pageState(): PageStateStore;
   /** The Page Object registry of the key's page. */
   registry(): PomRegistry;
-  /** The Peeks the session keeps; none for a session that offers none. */
-  peeks(): ReturnType<typeof peeksOf> | undefined;
   readonly toolSources: ToolSources;
   /** Makes the session the registry's owner; throws while another is. */
   claim(page: Page): { dispose(): void };
@@ -467,8 +443,6 @@ export function createAymeOn(
     ));
   // Publication is decided once, when the session is created.
   const enabled = options.webMCP?.enabled === true;
-  // Peeks reach the Inspector only, which mounts only in the browser.
-  const peeks = inspectorSetting(options).on && !onServer();
   const initialStatus: AymeWebMcpPublicationStatus = {
     state: enabled ? "waiting" : "disabled",
     message: enabled
@@ -483,7 +457,6 @@ export function createAymeOn(
   let toolsKey = "[]";
   const toolListeners = new Set<(tools: readonly ToolInfo[]) => void>();
   let unsubscribeFromPoms: (() => void) | undefined;
-  let unsubscribeFromPeeks: (() => void) | undefined;
   let owner: { dispose(): void } | undefined;
   // The Reach the started session measures with, picked on start.
   let reach: Reach = geometryReach;
@@ -501,7 +474,7 @@ export function createAymeOn(
     for (const listener of subscribers) listener(status);
   };
   const refreshTools = () => {
-    const next = owner ? listTools({ peeks }, sources) : NO_TOOLS;
+    const next = owner ? listTools(sources) : NO_TOOLS;
     const key = JSON.stringify(next);
     if (key === toolsKey) return;
     tools = next;
@@ -544,7 +517,7 @@ export function createAymeOn(
   /**
    * The session's tools as the `@ayme-dev/webmcp` package reaches them, its
    * calls as `webmcp` Runs, a Page Object Tool's answered as the agent
-   * channels answer it. The package decides which of them it publishes.
+   * channels answer it. The package publishes every one of them.
    */
   const webMcpPageObjectTools = pageObjectToolsFor(callers.webmcp);
   const webMcpTools = {
@@ -611,8 +584,6 @@ export function createAymeOn(
     retryingLoad = undefined;
     unsubscribeFromPoms?.();
     unsubscribeFromPoms = undefined;
-    unsubscribeFromPeeks?.();
-    unsubscribeFromPeeks = undefined;
     for (const registration of registrations.values()) {
       registration.active?.dispose();
       registration.active = undefined;
@@ -696,9 +667,7 @@ export function createAymeOn(
         const { tool, checkedInput } = lookUpRun(name, input);
         return executeTopLevelRun(
           {
-            reads:
-              tool === pageObjectsTool ||
-              (target.peeks()?.isPeekTool(tool) ?? false),
+            reads: tool === pageObjectsTool,
           },
           () =>
             executeWithChildRuns(id, (context) =>
@@ -723,7 +692,7 @@ export function createAymeOn(
       throw new RuntimeStateError(
         `Cannot run the tool "${name}": the ayme runtime session is not started.`
       );
-    const entry = resolveTools({ peeks }, sources).get(name);
+    const entry = resolveTools(sources).get(name);
     if (!entry) throw noSuchTool(name);
     const checkedInput = checkedToolInput(entry.tool.inputSchema, input);
     if (!(
@@ -835,17 +804,6 @@ export function createAymeOn(
       subscribe: (listener) => runLog().subscribe(listener),
     },
     pom,
-    peek(read, name, id) {
-      if (typeof name !== "string" || name === "")
-        throw new RuntimeStateError("A Peek needs a name.");
-      if (!peeks) return () => {};
-      const toolName = peekToolName(name);
-      if (registeredToolNames(sources).has(toolName))
-        throw new RuntimeStateError(
-          `Cannot add the Peek "${name}": another tool already uses the name ${toolName}.`
-        );
-      return target.peeks()!.addPeek(read, name, id);
-    },
     start() {
       if (onServer()) return () => {};
       if (owner)
@@ -871,10 +829,6 @@ export function createAymeOn(
             pom.get(model)
           );
         unsubscribeFromPoms = registry.subscribeToRegisteredPoms(refreshTools);
-        if (peeks)
-          unsubscribeFromPeeks = target
-            .peeks()!
-            .subscribeToPeekTools(refreshTools);
         refreshTools();
         setStatus(initialStatus);
         if (target.kind === "browser") setStarted(ayme);

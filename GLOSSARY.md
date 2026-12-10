@@ -149,9 +149,3 @@ _Avoid_: slow mode, demo trace
 **Agent App**:
 The program a developer runs an agent in: Cursor, Claude Desktop, T3 Code, Claude Code. It can start `ayme mcp` and connect to it over MCP, and some then show an MCP App, a page the server gives them, inside the chat.
 _Avoid_: host, MCP host (the MCP standard's words for it; Host means something else here), MCP client
-
-**Peek**:
-A named view of application state that the page does not show, declared by the app. A developer reads it on demand in the Inspector while the app runs. Reading it changes nothing.
-
-**Peek Tool**:
-The tool through which one Peek is read, from every live instance of it. It shows in the Inspector and reaches no agent.

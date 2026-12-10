@@ -3,13 +3,10 @@ import {
   getCurrentInstance,
   getCurrentScope,
   inject,
-  onMounted,
   onScopeDispose,
-  onUnmounted,
   provide,
   shallowReactive,
   shallowReadonly,
-  unref,
   watch,
   type DefineComponent,
   type InjectionKey,
@@ -127,45 +124,6 @@ export function usePageObject<T extends object>(
   const instance = runtime.pom.register(model);
   onScopeDispose(() => runtime.pom.unregister(model));
   return instance;
-}
-
-/**
- * Adds this component's instance of the Peek `name` while it is mounted,
- * through `ayme.peek`. `values` may be a ref, a reactive object or an object
- * of refs; the agent reads their current values. `id` defaults to one per
- * component instance.
- * @experimental
- */
-export function usePeek(values: unknown, name: string, id?: string): void {
-  const component = getCurrentInstance();
-  if (!component)
-    throw new Error("usePeek must be called in a component's setup");
-  // The server never mounts, so it needs no session.
-  const runtime = inheritedRuntime() ?? getStartedAyme();
-  // eslint-disable-next-line watching/no-restricted-globals -- asks only whether this is the server
-  if (!runtime && typeof window !== "undefined")
-    throw new Error(
-      "usePeek requires useAyme() or an AymeProvider in this component or an ancestor."
-    );
-  let remove: (() => void) | undefined;
-  onMounted(() => {
-    remove = runtime?.peek(
-      () => read(values),
-      name,
-      id ?? String(component.uid)
-    );
-  });
-  onUnmounted(() => remove?.());
-}
-
-function read(values: unknown) {
-  const value = unref(values);
-  if (value === null || typeof value !== "object") return value;
-  const prototype: unknown = Object.getPrototypeOf(value);
-  if (prototype !== Object.prototype && prototype !== null) return value;
-  return Object.fromEntries(
-    Object.entries(value).map(([key, entry]) => [key, unref(entry)])
-  );
 }
 
 let inertSession: Ayme | undefined;

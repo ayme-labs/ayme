@@ -32,16 +32,6 @@ export type ConnectionRow = Readonly<{
   snippet?: string;
 }>;
 
-/**
- * How many of the session's tools WebMCP publishes: every one but a Peek
- * Tool, as `@ayme-dev/webmcp` decides.
- */
-export function webMcpToolCount(
-  tools: readonly Readonly<{ name: string; group?: string }>[]
-): number {
-  return tools.filter((tool) => tool.group !== "peek").length;
-}
-
 /** WebMCP's row; `tools` is how many tools it publishes. */
 export function webMcpRow(
   status: PublicationStatus,

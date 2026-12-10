@@ -7,7 +7,6 @@ import {
   createPage,
   probeRegisteredPomMembers,
 } from "../page-objects/infrastructure";
-import { peeksOf } from "../tools/infrastructure";
 import { browserPageState, pageOfDocument } from "../page-state/infrastructure";
 import { registerFilter } from "../in-page";
 import {
@@ -63,8 +62,6 @@ function browserTarget(options: AymeOptions): SessionTarget {
       ...browserRegistry(),
       probeRegisteredPomMembers: () => probeRegisteredPomMembers(),
     }),
-    // A server renders without Peeks: they reach the Inspector only.
-    peeks: () => (typeof window === "undefined" ? undefined : peeksOf(key())),
     toolSources: browserToolSources,
     claim: (page) => createAymeRuntime(page),
     // The filter is registered here, by this synchronous start: the

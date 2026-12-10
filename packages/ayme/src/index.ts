@@ -62,6 +62,5 @@ export type { GoalLoopDecisionFunction } from "./goal-loop/application";
 export type { AymeRuns, Run, ToolRunOptions } from "./runs/application";
 export type { Interaction } from "./runs/domain";
 export type { BuiltInTools, ToolInput, ToolResult } from "./tools/domain";
-export type { PeekRead, PeekResult } from "./tools/application";
 export type { ActionResult } from "./page-state/domain";
 export type { ElementFilter } from "./shared";

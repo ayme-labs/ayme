@@ -3,11 +3,10 @@ import type { Locator } from "@playwright/test";
 import { PanelPart } from "./PanelPart";
 
 /** How the Tools lens labels its groups. */
-export type ToolGroupLabel = "Page Object Tools" | "Peek Tools" | "Agent Tools";
+export type ToolGroupLabel = "Page Object Tools" | "Agent Tools";
 
 const groupLabels: readonly ToolGroupLabel[] = [
   "Page Object Tools",
-  "Peek Tools",
   "Agent Tools",
 ];
 

@@ -34,7 +34,7 @@ const refusals: [path: string, code: string, message: string][] = [
   ],
   [
     "src/tools/application/misplaced.ts",
-    'export { listPeekTools } from "../infrastructure/peekRegistry";',
+    'export { getPomDefinitionText } from "../infrastructure/documentPageContext";',
     "application may only depend on the allowed horizontal layers",
   ],
   [
@@ -774,7 +774,7 @@ it(
       await refusesItsDoor(
         all,
         exception,
-        'export { listRegisteredPoms } from "../../page-objects/infrastructure";\nexport { peeksOf } from "../infrastructure/peekRegistry";\n'
+        'export { listRegisteredPoms } from "../../page-objects/infrastructure";\nexport { getPomDefinitionText } from "../infrastructure/documentPageContext";\n'
       )
     ).toBe(false);
   }

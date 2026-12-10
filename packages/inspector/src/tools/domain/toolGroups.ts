@@ -1,5 +1,5 @@
 /** Where a tool comes from, as the runtime groups it. */
-export type ToolGroup = "pageObject" | "peek" | "agent";
+export type ToolGroup = "pageObject" | "agent";
 
 /**
  * A live tool: one the panel can run now, because its Page Object is on the
@@ -45,7 +45,6 @@ export function shownTools(
 /** The Inspector's label for each group. They are UI labels, not glossary terms. */
 export const toolGroupLabels: Record<ListedGroup, string> = {
   pageObject: "Page Object Tools",
-  peek: "Peek Tools",
   agent: "Agent Tools",
 };
 
@@ -53,12 +52,11 @@ export const toolGroupLabels: Record<ListedGroup, string> = {
 /** What one tool of each group is called on its page. */
 export const toolKindLabels: Record<ListedGroup, string> = {
   pageObject: "Page Object Tool",
-  peek: "Peek Tool",
   agent: "Agent Tool",
 };
 // Stryker restore StringLiteral
 
-const groupOrder: readonly ListedGroup[] = ["pageObject", "peek", "agent"];
+const groupOrder: readonly ListedGroup[] = ["pageObject", "agent"];
 
 /** One group of the Tools lens. */
 export type ToolGroupListing = {

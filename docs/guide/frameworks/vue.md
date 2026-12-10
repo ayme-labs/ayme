@@ -159,7 +159,7 @@ const { webMCP } = useAyme();
 
 ## Server rendering
 
-The provider and composables render on the server without starting anything, and hydration constructs the real Page Objects. The experimental [`usePeek`](#api) composable adds its Peek in `onMounted`. `onMounted` never runs on the server. With Nuxt, add the Vite plugin and decorators in `nuxt.config.ts`:
+The provider and composables render on the server without starting anything, and hydration constructs the real Page Objects. With Nuxt, add the Vite plugin and decorators in `nuxt.config.ts`:
 
 ```ts
 // nuxt.config.ts
@@ -215,14 +215,11 @@ A build includes ayme only with the plugin's `include: true`. The config above k
 | `useAyme(options) received options beneath an existing AymeProvider or useAyme owner.`        | `useAyme(options)` beneath an owner.                            |
 | `useAyme must be called within an active Vue effect scope`, and the same for `usePageObject`  | Called outside `setup` or an effect scope.                      |
 | `usePageObject requires useAyme() or an AymeProvider in this scope or an ancestor component.` | No owner above.                                                 |
-| `usePeek must be called in a component's setup`                                               | `usePeek` called outside a component's `setup`.                 |
-| `usePeek requires useAyme() or an AymeProvider in this component or an ancestor.`             | No owner above.                                                 |
 
 ## API
 
-| Export                       | Kind       | Does                                                                                                                                                                   |
-| ---------------------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `AymeProvider`               | Component  | Starts and owns ayme for its subtree. Props are the `createAyme` options.                                                                                              |
-| `useAyme(options?)`          | Composable | Without an owner above, starts and owns ayme. Returns `{ ayme, webMCP }`.                                                                                              |
-| `usePageObject(Model)`       | Composable | Registers the class for the current scope and returns its instance.                                                                                                    |
-| `usePeek(values, name, id?)` | Composable | [Experimental](../reference/experimental-apis.md). Adds the component's instance of the Peek `name` while it is mounted, reading the current values of `values`' refs. |
+| Export                 | Kind       | Does                                                                      |
+| ---------------------- | ---------- | ------------------------------------------------------------------------- |
+| `AymeProvider`         | Component  | Starts and owns ayme for its subtree. Props are the `createAyme` options. |
+| `useAyme(options?)`    | Composable | Without an owner above, starts and owns ayme. Returns `{ ayme, webMCP }`. |
+| `usePageObject(Model)` | Composable | Registers the class for the current scope and returns its instance.       |

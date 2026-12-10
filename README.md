@@ -48,8 +48,6 @@ You mark a Page Object Model and the actions to expose. A coding agent runs them
 
 - **Page Object Tools**: your marked actions, such as `ProjectsPage.createProject`, with `page_objects`, which reads the Page Objects on the page. Both kinds of agent get them; a coding agent reads the Page Objects with `ayme page-objects`.
 
-While you develop, the Inspector also shows **Peeks**: app state the page does not show, such as a store. No agent reads them. See [`ayme.peek`](docs/guide/reference/ayme.md#aymepeek).
-
 The **Goal Loop** runs on top of them: `goal` takes a goal in natural language and lets Jev pick one operation per step until the goal is met or it needs the agent. Jev is reached through a **Decision Endpoint**, one route in your backend, or in your dev server while you develop, that adds your TypeSafe or OpenRouter key.
 
 The **Inspector** shows your Page Objects, what the agent sees and the tools it can call, and runs them by hand: as a panel in your page, or in a window of its own for the `ayme` command.
@@ -94,7 +92,7 @@ Read the docs at [ayme-labs.github.io/ayme/docs](https://ayme-labs.github.io/aym
 
 ## Your data stays with you
 
-ayme runs in your app and on your machine. It has no backend and no account, and it sends nothing to ayme. Your app's content leaves it in three ways, all set up by you: a coding agent you connect reads the page's Page Objects through the `ayme` command, which runs on your machine; with WebMCP publication on, an in-browser agent calls your Page Object Tools (never Peeks); and each Goal Loop step goes from your own Decision Endpoint, with your key, to the model provider you chose.
+ayme runs in your app and on your machine. It has no backend and no account, and it sends nothing to ayme. Your app's content leaves it in three ways, all set up by you: a coding agent you connect reads the page's Page Objects through the `ayme` command, which runs on your machine; with WebMCP publication on, an in-browser agent calls your Page Object Tools; and each Goal Loop step goes from your own Decision Endpoint, with your key, to the model provider you chose.
 
 ## License
 

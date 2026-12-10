@@ -76,18 +76,12 @@ const changesText = (error: Error) => {
     : "";
 };
 
-/**
- * Whether WebMCP publishes a tool: every listed one but a Peek Tool, whose
- * reads of app state show in the Inspector alone (ADR-0076).
- */
-const publishable = (tool: WebMcpTool) => tool.group !== "peek";
-
 /** What makes a published tool stale: its description, schema or mark changed. */
 const versionOf = (tool: WebMcpTool) =>
   JSON.stringify([tool.description, tool.inputSchema, !!tool.destructive]);
 
 /**
- * Keep the driver's tool set in sync with the source's publishable tools. A
+ * Keep the driver's tool set in sync with the source's tools. A
  * call of a published tool resolves only once the published set reflects the
  * page it changed, so an agent's next call sees the tools listed now; the
  * called tool itself is withdrawn just after its call, if the call made the
@@ -173,12 +167,7 @@ export async function synchronizeWebMcpTools(
     try {
       do {
         syncAgain = false;
-        const listed = new Map(
-          tools
-            .list()
-            .filter(publishable)
-            .map((tool) => [tool.name, tool])
-        );
+        const listed = new Map(tools.list().map((tool) => [tool.name, tool]));
         for (const [name, registration] of published) {
           const tool = listed.get(name);
           if (tool && versionOf(tool) === registration.version) continue;

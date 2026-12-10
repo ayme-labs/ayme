@@ -21,7 +21,6 @@ vi.mock("@ayme-dev/ayme/absent", async (importOriginal) => {
     ...original,
     createAyme: (...args: Parameters<typeof original.createAyme>) => {
       const session = original.createAyme(...args);
-      vi.spyOn(session, "peek");
       sessions.push(session);
       return session;
     },
@@ -31,7 +30,6 @@ import * as absent from "./absent";
 import {
   injectAyme,
   injectPageObject,
-  injectPeek,
   provideAyme,
   type AymeSetup,
 } from "./absent";
@@ -70,7 +68,7 @@ it("exports every name of the index, with its types", async () => {
   void surface;
 });
 
-it("provides an inert session with a disabled status, a Page Object of the model's class and no Peek", async () => {
+it("provides an inert session with a disabled status, a Page Object of the model's class", async () => {
   // Vitest's transform has no decorators, so the component is decorated by call.
   const Counter = Component({
     selector: "test-counter",
@@ -79,9 +77,6 @@ it("provides an inert session with a disabled status, a Page Object of the model
     class {
       readonly setup: AymeSetup = injectAyme();
       readonly model: object = injectPageObject(Model);
-      constructor() {
-        injectPeek({ count: 0 }, "counter");
-      }
     }
   );
   const { instance, element } = await mount(Counter, {
@@ -92,8 +87,6 @@ it("provides an inert session with a disabled status, a Page Object of the model
   expect(element.innerHTML).toBe("<output>disabled</output>");
   expect(instance.setup.ayme.tools.list()).toEqual([]);
   expect(instance.model).toBeInstanceOf(Model);
-  expect(sessions.length).toBeGreaterThan(0);
-  for (const session of sessions) expect(session.peek).not.toHaveBeenCalled();
 });
 
 it("injects the provider's session, and one shared inert session where nothing provides one", async () => {

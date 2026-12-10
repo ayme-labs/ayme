@@ -18,10 +18,10 @@ import type {
 // state events that carry a revision.
 
 /**
- * Where a tool comes from: a Page Object (Page Object Tool), the app's Peeks
- * (Peek Tools), or the agent's own tools (`page_objects`, `goal`).
+ * Where a tool comes from: a Page Object (Page Object Tool), or the agent's own
+ * tools (`page_objects`, `goal`).
  */
-export type PublishedToolGroup = "pageObject" | "peek" | "agent";
+export type PublishedToolGroup = "pageObject" | "agent";
 
 /**
  * A published tool, for reading only, with two descriptions: what its

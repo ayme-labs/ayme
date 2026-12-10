@@ -10,9 +10,6 @@ import { INSPECTOR, testIn } from "./e2e/fixtures";
 const test = testIn();
 const connected = testIn("/", { connected: true });
 const unpublished = testIn("/unpublished.html");
-// The session's inspector option turns the page's Peeks on; the other
-// fixture pages mount the panel themselves.
-const withInspectorOption = testIn("/session.html");
 
 test("the Tools lens lists every live tool of the page", async ({
   appView,
@@ -105,10 +102,7 @@ describe("with WebMCP publication off", () => {
       // page_objects, which lists with the Page Object Tools.
       const shown = (await appView.tools())
         .filter(
-          ({ group, name }) =>
-            group === "pageObject" ||
-            group === "peek" ||
-            name === "page_objects"
+          ({ group, name }) => group === "pageObject" || name === "page_objects"
         )
         .map(({ name }) => name);
 
@@ -151,32 +145,4 @@ test("a tool that can't run now shows dimmed with its reason, and Run gives the 
   await expect.poll(() => run.caller()).toEqual(INSPECTOR);
   await expect.poll(() => run.status()).toBe("Failed");
   await expect.poll(async () => (await run.read())?.error).toBe(refusal);
-});
-
-describe("with the inspector option on", () => {
-  withInspectorOption(
-    "the page's own Peek lists under Peek Tools, and its tool page reads it",
-    async ({ appView, inspector, listPage }) => {
-      const peeks = (await appView.tools())
-        .filter(({ group }) => group === "peek")
-        .map(({ name }) => name);
-      // Only /session.html's runtime registers a Peek: its list's.
-      expect(peeks).toEqual(["peek.list"]);
-      await listPage.addItem("Milk");
-
-      await inspector.navigator.showLens("Tools");
-      await expect
-        .poll(
-          async () => (await inspector.navigator.tools.listed())["Peek Tools"]
-        )
-        .toEqual(peeks);
-      await (await inspector.tool("peek.list")).runButton.click();
-
-      const run = inspector.runs.latest("peek.list");
-      await expect.poll(() => run.status()).toBe("Succeeded");
-      expect(JSON.parse((await run.resultText()) ?? "")).toEqual(
-        await appView.run("peek.list")
-      );
-    }
-  );
 });

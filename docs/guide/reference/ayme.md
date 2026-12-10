@@ -403,11 +403,11 @@ Presence decides whether a Page Object Tool is listed. It is listed while any in
 | Goal Loop          | Not offered.                                  |
 | Inspector          | Shown dimmed, with its reason.                |
 
-| Member                      | Behavior                                                                                                                                                                                                                                                                                                                                        |
-| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `run(name, input, { by }?)` | Runs the tool as a Run for the Caller `by` names, `"app"` by default, the way an agent's call runs it. `page_objects` resolves with its text, `goal` with a `Handover`. Page Object Tools resolve with an action result, typed `unknown`.                                                                                                       |
-| `list()`                    | Every tool, in publication order, as [`ToolInfo`](#toolinfo) objects. Returns the same array until the list changes, and `[]` while the runtime is not started.                                                                                                                                                                                 |
-| `subscribe(listener)`       | Calls `listener` with the new list after it changes: the runtime starts or stops, a class is registered for the first time or unregistered for the last, a Page Object appears on the page or leaves it, a tool becomes available or unavailable or its reason changes, or a Peek Tool appears or goes. Returns the function that unsubscribes. |
+| Member                      | Behavior                                                                                                                                                                                                                                                                                                           |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `run(name, input, { by }?)` | Runs the tool as a Run for the Caller `by` names, `"app"` by default, the way an agent's call runs it. `page_objects` resolves with its text, `goal` with a `Handover`. Page Object Tools resolve with an action result, typed `unknown`.                                                                          |
+| `list()`                    | Every tool, in publication order, as [`ToolInfo`](#toolinfo) objects. Returns the same array until the list changes, and `[]` while the runtime is not started.                                                                                                                                                    |
+| `subscribe(listener)`       | Calls `listener` with the new list after it changes: the runtime starts or stops, a class is registered for the first time or unregistered for the last, a Page Object appears on the page or leaves it, or a tool becomes available or unavailable or its reason changes. Returns the function that unsubscribes. |
 
 `run` checks a call in this order. Nothing runs until every check passes. Child Runs are checked the same way.
 
@@ -450,7 +450,7 @@ A child Run runs inside its parent's turn, so it doesn't wait behind other Runs.
 | `authorDescription` | What the tool's author wrote. Absent when there is none.                                                                                                                                                                                                       |
 | `agentDescription`  | The text ayme's own adapters give agents. Hand this one to an agent of your own. On a Page Object Tool it adds the Page Objects the page shows afterwards; see [Action descriptions](#action-descriptions). On every other tool it equals `authorDescription`. |
 | `inputSchema`       | The JSON Schema of the input. A rooted class's tools take `id` and `args`; see [Page Object root](#page-object-root).                                                                                                                                          |
-| `group`             | `"pageObject"`, `"peek"` or `"agent"`.                                                                                                                                                                                                                         |
+| `group`             | `"pageObject"` or `"agent"`.                                                                                                                                                                                                                                   |
 | `available`         | Whether `run` can run it now. Only a Page Object Tool can be `false`. That happens while its Page Object is unavailable, or while its [availability predicate](#action-availability) fails for every instance.                                                 |
 | `reason`            | The Availability Reason, when the tool is unavailable and has one. See [Availability Reasons](#availability-reasons).                                                                                                                                          |
 | `className`         | Page Object Tools only: the declaring class.                                                                                                                                                                                                                   |
@@ -543,27 +543,6 @@ Every registration of a class shares one instance, so a Page Object should keep 
 ### Classes with one name
 
 ayme tells classes apart by name. Say `ProjectsPage` is registered, and its `accountMenu` child is the `AccountMenu` in `projects/AccountMenu.ts`. Now you register `SettingsPage`, whose `accountMenu` is a different `AccountMenu`, in `settings/AccountMenu.ts`. `SettingsPage` is not registered, and nothing throws. The console gets a `RuntimeStateError` with `code: "same-named-class"`, and `SettingsPage`'s tools are not listed. Once `ProjectsPage` is unregistered, `SettingsPage` is registered without another call.
-
-## ayme.peek
-
-> **Experimental:** this may change in any release. See [Experimental APIs](experimental-apis.md).
-
-`ayme.peek(read, name, id?)` adds a Peek: a named view of app state that the [Inspector](../guides/inspector.md) shows. It returns the function that removes it.
-
-- `read` returns the values when its Peek Tool runs, and may be async. The values go out as JSON: a property whose value is `undefined` is left out, so the reader cannot tell it from one the Peek does not have; a `Date` becomes its ISO string; and an instance whose `read` returns `undefined` reads `null`.
-- `name` is required; an empty name throws `RuntimeStateError`, and so does a name whose Peek Tool name another tool already uses. A tool that takes the name later wins, and the console warns that the Peek Tool is hidden. Each name has one Peek Tool, `peek.<name>`, with characters outside `[A-Za-z0-9_.-]` replaced by `_`. It takes no input and returns `{ name, instances }`: per live instance, its `id` and either its `values` or the `error` its read threw.
-- There is one instance per (`name`, `id`). A later call with the same `id` updates that instance's `read`. Without an `id` there is one instance per name, and a later call replaces the earlier one, so a module that runs again replaces its Peek.
-- The tool goes when its last instance is removed. An instance removed and added again in one go, such as by React StrictMode's remount, keeps it.
-
-Peek Tools are in `ayme.tools`, and the Inspector lists and runs them. No coding agent reaches them: WebMCP never publishes them, the Goal Loop never offers them, and a Session of the `ayme` command lists Page Object Tools only. A call answers at once, without waiting for a Settled Page. `ayme.peek` does nothing unless the runtime has `inspector` on, and does nothing in Node.
-
-### What a Peek exposes
-
-The Inspector shows you whatever `read` returns; ayme sends it nowhere else. A Peek is live only while the Inspector is on, which you turn on in development only; there is no production guard. Pick the fields rather than handing over a whole record, and a class with a `toJSON` method controls its own shape:
-
-```ts
-ayme.peek(() => ({ id: user.id, name: user.name }), "user"); // not the whole user, with its email and token
-```
 
 ## ayme.webMCP
 

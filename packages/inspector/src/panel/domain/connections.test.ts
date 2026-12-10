@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import {
   webMcpPill,
   webMcpRow,
-  webMcpToolCount,
   type PublicationStatus,
   type Tone,
 } from "./connections";
@@ -69,18 +68,6 @@ describe("webMcpRow", () => {
     expect(webMcpRow({ state: "disabled", message: "" }, 0).snippet).toBe(
       "webMCP: { enabled: true }"
     );
-  });
-});
-
-describe("webMcpToolCount", () => {
-  it("counts the tools WebMCP publishes, leaving out Peek tools", () => {
-    expect(
-      webMcpToolCount([
-        { name: "ListPage.addItem", group: "pageObject" },
-        { name: "snapshot", group: "agent" },
-        { name: "peek.jobs", group: "peek" },
-      ])
-    ).toBe(2);
   });
 });
 

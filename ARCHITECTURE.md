@@ -21,8 +21,7 @@ in-browser agents and the app's own code call on the running page.
 ### Actors
 
 - **App developers**: the team integrating ayme into their app
-  - Goal: expose their Page Object Actions as tools, inspect what agents see, and read app
-    state through Peeks in the Inspector while developing
+  - Goal: expose their Page Object Actions as tools and inspect what agents see
   - Evidence: verified: [docs/guide/start/install.md](docs/guide/start/install.md), [packages/inspector/README.md](packages/inspector/README.md)
 - **Coding agents**: Claude Code, Codex, Cursor or any agent the developer runs with a shell
   - Goal: drive the developer's running app with their own browser automation, and run the
@@ -67,7 +66,7 @@ in-browser agents and the app's own code call on the running page.
 ### Browser runtime
 
 - Responsibility: the ayme session in the host app's page: the Page Object registry,
-  Structural Page State and interaction history, the Browser, Custom, Page Object and Peek
+  Structural Page State and interaction history, the Browser, Custom and Page Object
   tools, the Goal Loop, and the optional modules it loads on demand: WebMCP publication
   and the Inspector panel. It captures the page and
   runs its actions through the document's In-page Module, which it installs unless another
@@ -236,8 +235,7 @@ in-browser agents and the app's own code call on the running page.
 - **Host app code → Browser runtime**
   - Flows:
     - → Page Object registrations through the `pageObjects` setup option and
-      `usePageObject`, `ayme.tools.list()` and `ayme.tools.run()` calls,
-      Peek registrations
+      `usePageObject`, `ayme.tools.list()` and `ayme.tools.run()` calls
     - ← tool definitions and results
   - Evidence: verified: [docs/guide/guides/in-app-assistant.md](docs/guide/guides/in-app-assistant.md), [packages/ayme/src/runtime/runtime.ts](packages/ayme/src/runtime/runtime.ts)
 - **App developers → Session**
@@ -418,10 +416,9 @@ hosting its playground.
 - Containers:
   - **Browser runtime**: the production bundle, only when it was built with
     `include: true`, otherwise it is a build without ayme and none of it runs; WebMCP
-    publication as the app's setup decides, the Inspector off, Peeks inert
+    publication as the app's setup decides, the Inspector off
     - Deployment node: the host app's page in its users' browsers
-    - Evidence: verified: [docs/adr/0076-peeks-show-only-in-the-inspector-and-only-while-it-is-on.md](docs/adr/0076-peeks-show-only-in-the-inspector-and-only-while-it-is-on.md),
-      [docs/guide/guides/connect-an-agent.md](docs/guide/guides/connect-an-agent.md), [docs/guide/reference/build-plugin.md](docs/guide/reference/build-plugin.md)
+    - Evidence: verified: [docs/guide/guides/connect-an-agent.md](docs/guide/guides/connect-an-agent.md), [docs/guide/reference/build-plugin.md](docs/guide/reference/build-plugin.md)
   - **Build plugin**: ran once at build time; nothing of it runs in production
     - Evidence: verified: [docs/guide/guides/server-rendering.md](docs/guide/guides/server-rendering.md)
   - **Node host runtime**: does not run here; a Node host drives a browser it launches, as a
