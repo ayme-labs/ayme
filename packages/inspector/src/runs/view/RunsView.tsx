@@ -647,11 +647,16 @@ function InteractionTarget({
   );
 }
 
-/** The member's element, while the page shows it. */
+/**
+ * The member's element, while the page shows it. A member read from a
+ * collection, such as `items[1]`, is not highlighted: the Run may have moved
+ * its element, and nothing now names the element it acted on.
+ */
 function highlightOf(
   { member }: RunInteraction,
   canHighlight: RunsViewProps["canHighlight"]
 ): HighlightTarget | undefined {
-  const candidate = member ? { path: member } : undefined;
+  const candidate =
+    member && !/\[\d+\]/.test(member) ? { path: member } : undefined;
   return candidate && canHighlight(candidate) ? candidate : undefined;
 }

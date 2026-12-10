@@ -19,6 +19,12 @@ export type Interaction = Readonly<{
   operation: string;
   /** The locator it acted on; absent for the keyboard and the mouse. */
   locator?: string;
+  /**
+   * The Page Object member whose locator it acted on, by its path from the
+   * registered Page Object as the member was read for the call, e.g.
+   * "ListPage.items[1].nameButton"; absent for a locator no member handed out.
+   */
+  member?: string;
   /** The value it was given, e.g. a fill's text or a pressed key. */
   value?: string;
 }>;

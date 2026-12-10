@@ -10,6 +10,7 @@ import type {
 import { instanceLabel } from "../domain/observationReport";
 import { modelOption } from "../domain/decorators";
 import { errorText, RuntimeStateError } from "../../shared";
+import { noteMemberRead, noteRegisteredPageObject } from "../../runs/domain";
 import {
   absentPomRoot,
   type ObservedPomRoot,
@@ -73,6 +74,8 @@ export async function observePageObject(
   instance: object,
   manifest: PomManifest
 ): Promise<PageObjectObservation> {
+  // An Interaction names its member from the Page Object it was read from.
+  noteRegisteredPageObject(instance, manifest.className);
   const walk: Walk = {
     driver,
     label: manifest.className,
@@ -256,7 +259,14 @@ async function walkMembers(
     const memberPath = joinPath(place.path, member.memberName);
     let diagnostic = false;
     try {
-      const value = await readMember(instance, member);
+      // Noted as a call's read would be: a field's value, which its
+      // decorator cannot reach in legacy mode, stays the same object.
+      const value = noteMemberRead(
+        instance,
+        member.memberName,
+        member.collection === true,
+        await readMember(instance, member)
+      );
       if (member.kind === "locator") {
         if (!walk.driver.isLocator(value)) {
           diagnostic = true;

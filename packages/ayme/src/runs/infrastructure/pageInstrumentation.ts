@@ -6,6 +6,7 @@ import {
   type Interaction,
 } from "../domain/interactions";
 import { mayHold } from "../domain/playwrightCalls";
+import { memberPathOf, noteCollectionElement } from "../domain/memberReads";
 import type { ActionCalls } from "../application/run";
 
 type PageInstrumentation = (page: Page) => Page;
@@ -37,7 +38,8 @@ export function installRuntimePageInstrumentation(
  * locator resolves its target when it is called, so a saved method does too,
  * and so does a saved keyboard or mouse.
  *
- * `onInteraction` hears each call that is an Interaction, before it runs.
+ * `onInteraction` hears each call that is an Interaction, before it runs,
+ * with the member that handed out its locator, when one did.
  * `actionCalls`, a Host's, decides when each call starts, or refuses it.
  */
 export function instrumentedPage(
@@ -167,23 +169,38 @@ export function instrumentedPage(
       ).apply(target, args);
     const bindLocator = (locator: object, rederive: () => object) =>
       lateBound("locator", rederive, { generation, target: locator }).proxy;
+    // An element taken from a member's Locator collection is that member's
+    // element at its index.
+    const element = (locator: object, index: number) => {
+      noteCollectionElement(proxy, locator, index);
+      return locator;
+    };
     const bindResult = (
       result: unknown,
       property: string | symbol,
       args: unknown[]
     ): unknown => {
       if (isPage(result)) return proxyPage;
-      if (isLocator(result))
-        return bindLocator(
+      if (isLocator(result)) {
+        const bound = bindLocator(
           result as object,
           () => call(resolve(), property, args) as object
         );
+        const [index] = args;
+        if (property === "first") return element(bound, 0);
+        if (property === "nth" && typeof index === "number" && index >= 0)
+          return element(bound, index);
+        return bound;
+      }
       if (result instanceof Promise && property === "all")
         return result.then((locators: unknown[]) =>
           locators.map((locator, index) =>
-            bindLocator(
-              locator as object,
-              () => call(resolve(), "nth", [index]) as object
+            element(
+              bindLocator(
+                locator as object,
+                () => call(resolve(), "nth", [index]) as object
+              ),
+              index
             )
           )
         );
@@ -215,7 +232,10 @@ export function instrumentedPage(
             );
           const interaction =
             onInteraction && interactionOf(subject, target, property, args);
-          if (interaction) onInteraction!(interaction);
+          if (interaction) {
+            const member = subject === "locator" && memberPathOf(proxy);
+            onInteraction!(member ? { ...interaction, member } : interaction);
+          }
           return run();
         };
         if (!actionCalls) return (...args: unknown[]) => perform(args);

@@ -1,12 +1,6 @@
 import type { Run as LogRun, callers } from "@ayme-dev/ayme/inspector";
 
-import type {
-  ChildRun,
-  CollectionItem,
-  InteractionDescription,
-  Run,
-  ToolArguments,
-} from "./run";
+import type { ChildRun, CollectionItem, Run, ToolArguments } from "./run";
 
 /** The Caller the panel's own runs name, as `callers` exports it. */
 export const inspectorCaller: (typeof callers)["inspector"] = "inspector";
@@ -20,13 +14,12 @@ export type RunTarget = { className: string; objectPath?: string };
 
 /**
  * What the panel knows of a Run beyond the log: the Page Object its tool
- * was on when the panel first saw it, the item a run made from the panel
- * ran on, and the member each of its Interactions acted on, by place.
+ * was on when the panel first saw it, and the item a run made from the
+ * panel ran on.
  */
 export type RunNotes = {
   target?: RunTarget;
   item?: CollectionItem;
-  descriptions?: readonly InteractionDescription[];
 };
 
 /**
@@ -65,10 +58,7 @@ function nodeOf(
     ...(run.durationMs === undefined
       ? {}
       : { durationMs: Math.round(run.durationMs) }),
-    interactions: run.interactions.map((interaction, index) => ({
-      ...interaction,
-      ...notes.descriptions?.[index],
-    })),
+    interactions: run.interactions,
     children: (childrenOf.get(run.id) ?? []).map((child) =>
       nodeOf(child, notesOf, childrenOf)
     ),
@@ -102,19 +92,10 @@ export function shownRuns({
   for (const run of log)
     if (run.parent !== undefined)
       childrenOf.set(run.parent, [...(childrenOf.get(run.parent) ?? []), run]);
-  const notesOf: Notes = (rowId) => {
-    const kept = keptNotes.get(rowId);
-    const current = notes.get(rowId);
-    return {
-      ...kept,
-      ...current,
-      descriptions:
-        current?.descriptions?.map((description, index) => {
-          const captured = kept?.descriptions?.[index];
-          return captured?.member ? captured : description;
-        }) ?? kept?.descriptions,
-    };
-  };
+  const notesOf: Notes = (rowId) => ({
+    ...keptNotes.get(rowId),
+    ...notes.get(rowId),
+  });
   const live = log
     .filter(
       (run): run is TopLevelRun =>
@@ -134,13 +115,12 @@ export function shownRuns({
 
 /** The notes a kept row and the rows nested in it were kept with. */
 function noteTree(
-  { id, className, objectPath, item, interactions, children }: ChildRun,
+  { id, className, objectPath, item, children }: ChildRun,
   notes: Map<string, RunNotes>
 ) {
   notes.set(id, {
     ...(className !== undefined ? { target: { className, objectPath } } : {}),
     ...(item ? { item } : {}),
-    descriptions: interactions.map(({ member }) => ({ member })),
   });
   for (const child of children) noteTree(child, notes);
 }

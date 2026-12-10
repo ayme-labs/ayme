@@ -74,6 +74,7 @@ export type InspectorPublication = Readonly<{
 export type InspectorInteraction = Readonly<{
   operation: string;
   locator?: string;
+  member?: string;
   value?: string;
 }>;
 

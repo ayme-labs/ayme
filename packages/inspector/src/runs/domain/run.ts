@@ -1,16 +1,10 @@
 import type { Caller, Interaction, JsonValue } from "@ayme-dev/ayme/inspector";
 
-/** What names an Interaction's target. */
-export type InteractionDescription = {
-  /**
-   * The Page Object member it acted on, e.g. "ListPage.addItemButton",
-   * resolved when the Run ends from the locator it acted on.
-   */
-  member?: string;
-};
-
-/** An Interaction of a Run, from the Run log, as Runs shows it. */
-export type RunInteraction = Interaction & InteractionDescription;
+/**
+ * An Interaction of a Run, from the Run log, as Runs shows it: by the
+ * member the runtime recorded it acted on, else by its locator.
+ */
+export type RunInteraction = Interaction;
 
 export type ToolArguments = Record<string, JsonValue>;
 

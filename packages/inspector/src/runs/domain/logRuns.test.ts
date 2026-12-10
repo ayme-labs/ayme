@@ -4,58 +4,9 @@ import type { Run as LogRun } from "@ayme-dev/ayme";
 import { anInteraction, aRun } from "../../../testing/runs/runs";
 import { shownRuns } from "./logRuns";
 
-it("keeps a captured member when the Inspector remounts after the element disappeared", () => {
-  const interaction = anInteraction();
-  const captured = { ...interaction, member: "ListPage.dismissButton" };
-  const earlier = aRun({
-    id: "1@1000",
-    toolName: "click",
-    startedAt: 1000,
-    interactions: [captured],
-  });
-  const log: LogRun = {
-    id: "1",
-    tool: "click",
-    by: "inspector",
-    status: "succeeded",
-    startedAt: 1000,
-    interactions: [interaction],
-  };
-  const [run] = shownRuns({
-    log: [log],
-    earlier: [earlier],
-    notes: new Map([["1@1000", { descriptions: [{}] }]]),
-    clearedAt: 0,
-  });
-  expect(run?.interactions).toEqual([captured]);
-});
-
-it("uses current descriptions when nothing was kept, and still shows older notes without descriptions", () => {
-  const interaction = anInteraction();
-  const log: LogRun = {
-    id: "1",
-    tool: "click",
-    by: "webmcp",
-    status: "succeeded",
-    startedAt: 1000,
-    interactions: [interaction],
-  };
-  const show = (notes: Parameters<typeof shownRuns>[0]["notes"]) =>
-    shownRuns({ log: [log], notes, earlier: [], clearedAt: 0 })[0]
-      ?.interactions;
-  expect(show(new Map())).toEqual([interaction]);
-  expect(
-    show(new Map([["1@1000", { target: { className: "Editor" } }]]))
-  ).toEqual([interaction]);
-  expect(
-    show(
-      new Map([["1@1000", { descriptions: [{ member: "Editor.saveButton" }] }]])
-    )
-  ).toEqual([{ ...interaction, member: "Editor.saveButton" }]);
-});
-
-it("keeps nested captured members on remount, while filling in descriptions that were not known before", () => {
-  const interaction = anInteraction();
+it("shows the Interactions as the log recorded them, members included, also for a kept row the log still lists", () => {
+  const named = anInteraction({ member: "Editor.saveButton" });
+  const unnamed = anInteraction({ locator: "locator('#save')" });
   const parent: LogRun = {
     id: "1",
     tool: "save_draft",
@@ -70,50 +21,27 @@ it("keeps nested captured members on remount, while filling in descriptions that
     tool: "Editor.save",
     status: "succeeded",
     startedAt: 1001,
-    interactions: [interaction, interaction],
+    interactions: [named, unnamed],
   };
-  const earlier = aRun({
-    id: "1@1000",
-    toolName: "save_draft",
-    children: [
-      {
-        ...aRun({
-          id: "2@1001",
-          interactions: [
-            { ...interaction, member: "Editor.saveButton" },
-            interaction,
-          ],
-        }),
-      },
-    ],
-  });
   const options: Parameters<typeof shownRuns>[0] = {
     log: [parent, child],
-    earlier: [earlier],
+    earlier: [],
     notes: new Map(),
     clearedAt: 0,
   };
-  expect(shownRuns(options)[0]?.children[0]?.interactions).toEqual(
-    earlier.children[0]?.interactions
-  );
-  options.notes = new Map([
-    [
-      "2@1001",
-      {
-        descriptions: [
-          { member: "Changed.button" },
-          { target: 'textbox "Body"' },
-        ],
-      },
-    ],
-  ]);
   expect(shownRuns(options)[0]?.children[0]?.interactions).toEqual([
-    {
-      ...interaction,
-      member: "Editor.saveButton",
-      target: undefined,
-      context: undefined,
-    },
-    { ...interaction, target: 'textbox "Body"' },
+    named,
+    unnamed,
+  ]);
+  options.earlier = [
+    aRun({
+      id: "1@1000",
+      toolName: "save_draft",
+      children: [aRun({ id: "2@1001", interactions: [named, unnamed] })],
+    }),
+  ];
+  expect(shownRuns(options)[0]?.children[0]?.interactions).toEqual([
+    named,
+    unnamed,
   ]);
 });

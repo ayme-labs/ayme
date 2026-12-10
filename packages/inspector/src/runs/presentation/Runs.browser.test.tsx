@@ -719,6 +719,25 @@ describe("a run's arguments", () => {
     await target.hover();
     expect(onHover).not.toHaveBeenCalled();
   });
+  it("names a collection element's member as recorded, without a highlight, since the Run may have moved its element", async () => {
+    const { onHover } = renderRuns({
+      canHighlight: () => true,
+      runs: [
+        aRun({
+          interactions: [
+            anInteraction({ member: "ListPage.items[1].archiveButton" }),
+          ],
+        }),
+      ],
+    });
+    const target = runsView.run(0).interactionTarget(0);
+    await expect
+      .poll(() => target.textContent())
+      .toBe("ListPage.items[1].archiveButton");
+    expect(await target.getAttribute("data-gone")).toBe("true");
+    await target.hover();
+    expect(onHover).not.toHaveBeenCalled();
+  });
   it("aren't shown when there are none", async () => {
     renderRuns({ runs: [aRun({ arguments: {} })] });
 
