@@ -1,0 +1,51 @@
+{
+  "name": "@ayme-dev/playground",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#pom/*": "./ayme/pom/*.ts"
+  },
+  "scripts": {
+    "build": "vite build",
+    "dev": "vite",
+    "lint": "eslint . --max-warnings 0",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "typecheck": "vue-tsc --noEmit -p tsconfig.json && tsc --noEmit -p ayme"
+  },
+  "dependencies": {
+    "@ayme-dev/ayme": "workspace:*",
+    "@ayme-dev/inspector": "workspace:*",
+    "@ayme-dev/playwright-lite": "github:ayme-labs/playwright-lite#2b8849cfb31714353d94e6a33095ac3aa5b898bb",
+    "@lucide/vue": "^1.47.0",
+    "@vueuse/core": "^15.0.0",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "reka-ui": "^2.10.4",
+    "shiki": "^4.5.0",
+    "tailwind-merge": "^3.7.0",
+    "urlpattern-polyfill": "^10.1.0",
+    "vue": "^3.5.42"
+  },
+  "devDependencies": {
+    "@ayme-dev/eslint-config": "workspace:*",
+    "@ayme-dev/typescript-config": "workspace:*",
+    "@playwright/test": "^1.65.0",
+    "@tailwindcss/vite": "^4.3.3",
+    "@types/node": "^24.0.0",
+    "@vitejs/plugin-vue": "^6.0.8",
+    "@vue/test-utils": "^2.4.11",
+    "eslint": "^10.9.1",
+    "jsdom": "^30.0.1",
+    "playwright": "^1.65.0",
+    "tailwindcss": "^4.3.3",
+    "tw-animate-css": "^1.4.0",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.68.0",
+    "vite": "^8.2.2",
+    "vitest": "^5.1.0",
+    "vue-eslint-parser": "^10.5.1",
+    "vue-tsc": "^3.3.11"
+  }
+}
