@@ -1,8 +1,7 @@
 // Stryker disable all
 // The Browser Tools' element predicates, which run in the document (the
 // in-page module's page part): which elements click, hover, type, fill, check,
-// uncheck and select_option take. Rules over an element handed in; the Goal
-// Loop offers a tool only the elements its predicate keeps.
+// uncheck and select_option take. Rules over an element handed in.
 import type { Predicate } from "../../shared";
 
 const INTERACTIVE_ROLE_SELECTOR = [

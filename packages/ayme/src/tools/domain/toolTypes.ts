@@ -1,6 +1,5 @@
 import type { PlaywrightLocatorString } from "@ayme-dev/core/structural-observation";
 import type { ActionResult } from "../../page-state/domain";
-import type { GoalInput, Handover } from "../../shared";
 
 /** A Structural Ref from the page snapshot, or a selector that matches exactly one element. */
 type Target = { target: string };
@@ -13,8 +12,8 @@ export type PageContextPayload = {
 };
 
 /**
- * The input and result of each built-in tool, by name: the Browser Tools,
- * `snapshot` and `goal`. Mirrors the tools' input schemas.
+ * The input and result of each built-in tool, by name: the Browser Tools
+ * and `snapshot`. Mirrors the tools' input schemas.
  */
 export type BuiltInTools = {
   click: {
@@ -67,7 +66,6 @@ export type BuiltInTools = {
   navigate_forward: { input: Record<string, never>; result: ActionResult };
   reload: { input: Record<string, never>; result: ActionResult };
   snapshot: { input: { names?: string[] }; result: PageContextPayload };
-  goal: { input: GoalInput; result: Handover };
 };
 
 /** A tool's input: typed for a built-in tool, any object for the others. */

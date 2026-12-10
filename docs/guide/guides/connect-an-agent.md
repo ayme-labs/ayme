@@ -200,6 +200,6 @@ ayme cannot stop everything at the dialog:
 - An action gets no `baseURL`, fixtures or login from your Playwright Test config. Navigate with absolute URLs, and set up the browser state an action needs, such as a login, with your browser automation.
 - In a Session, a Playwright call in your action that names no timeout gives up after your config's `actionTimeout`, and a navigation after its `navigationTimeout`. Without them, it gives up after 5 seconds, and a navigation after 60 seconds, as in Playwright MCP and Playwright CLI. Pass `timeout` to a call that needs longer.
 - A Session turns focus emulation on for each Tab it works on, so that an action works the same on a Tab in the background. While a Session is connected, an app that reacts to being hidden does not react.
-- A Session offers your Page Object Tools only. It has no Browser Tools, Custom Tools or Goal Loop: the agent's browser automation does the rest.
+- A Session offers your Page Object Tools only. It has no Browser Tools or Custom Tools: the agent's browser automation does the rest.
 
 [Troubleshooting](../troubleshooting.md#the-agent-cannot-reach-the-page) covers the common problems.

@@ -129,9 +129,9 @@ it("leaves a run from before the page loaded off a node its old refs named", () 
 });
 
 it("shows a tree of runs when a run nested in it belongs to the selection", () => {
-  const goal = aRun({
+  const parent = aRun({
     id: "4",
-    toolName: "goal",
+    toolName: "save_draft",
     children: [
       aChildRun({
         toolName: "fill",
@@ -144,12 +144,12 @@ it("shows a tree of runs when a run nested in it belongs to the selection", () =
     ],
   });
   const shownOf = (selection: Parameters<typeof runScope>[0]) =>
-    [goal, addItem]
+    [parent, addItem]
       .filter(runScope(selection, memberOf).includes)
       .map((shownRun) => shownRun.id);
 
   expect(shownOf({ kind: "tool", name: "fill" })).toEqual(["4"]);
-  expect(shownOf({ kind: "tool", name: "goal" })).toEqual(["4"]);
+  expect(shownOf({ kind: "tool", name: "save_draft" })).toEqual(["4"]);
   expect(shownOf({ kind: "member", path: "ListPage.addItemButton" })).toEqual([
     "4",
   ]);
@@ -157,15 +157,15 @@ it("shows a tree of runs when a run nested in it belongs to the selection", () =
 });
 
 it("leaves a run nested in a tree from before the page loaded off a node its old refs named", () => {
-  const goal = aRun({
-    toolName: "goal",
+  const parent = aRun({
+    toolName: "save_draft",
     earlierDocument: true,
     children: [aChildRun({ toolName: "fill", arguments: { target: "e12" } })],
   });
 
-  expect(runScope({ kind: "node", ref: "e12" }, memberOf).includes(goal)).toBe(
-    false
-  );
+  expect(
+    runScope({ kind: "node", ref: "e12" }, memberOf).includes(parent)
+  ).toBe(false);
 });
 
 it("shows a tool's runs", () => {

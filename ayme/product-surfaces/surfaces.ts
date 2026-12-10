@@ -35,7 +35,7 @@ export const consumers = {
   browserAgent: {
     name: "In-browser agent",
     who: "An AI agent that runs inside the browser page, such as a browser's own agent or an assistant the developer built into the app",
-    goal: "Work the page for its user by calling the tools the page offers, or hand it a goal to reach",
+    goal: "Work the page for its user by calling the tools the page offers",
     sources: [
       "docs/guide/guides/publish-tools.md",
       "docs/guide/guides/in-app-assistant.md",
@@ -81,7 +81,7 @@ export const surfaces = {
       appDeveloper:
         "Turns publication on and checks whether the tools are published",
       browserAgent:
-        "Calls the page's actions, the built-in clicking and typing tools and Custom Tools, and hands the page a goal",
+        "Calls the page's actions, the built-in clicking and typing tools and Custom Tools",
     },
     sources: [
       "packages/webmcp",
@@ -99,31 +99,6 @@ export const surfaces = {
         "Hands the developer the Inspector's window address or shows it in the chat",
     },
     sources: ["packages/inspector", "docs/guide/guides/inspector.md"],
-  },
-  decisionEndpoint: {
-    name: "Decision Endpoint",
-    what: "The experimental route the developer mounts in their backend so the Goal Loop can ask a decision model for each step with the developer's key",
-    consumers: {
-      appDeveloper:
-        "Mounts the route, adds their model key and decides who may use it",
-    },
-    sources: [
-      "docs/guide/reference/decision-endpoint.md",
-      "docs/guide/guides/goals-with-jev.md",
-    ],
-  },
-  modelProvider: {
-    name: "Decision model provider (TypeSafe or OpenRouter)",
-    what: "The outside service that runs the decision model behind the Goal Loop, reached with the developer's own key",
-    consumers: {
-      appDeveloper:
-        "Gets a key from the provider and chooses which provider the Decision Endpoint forwards to",
-    },
-    sources: [
-      "https://api.typesafe.ai/v1/systemone",
-      "https://openrouter.ai/api/v1/systemone",
-      "docs/guide/reference/decision-endpoint.md",
-    ],
   },
   browserAutomation: {
     name: "The agent's own browser automation",

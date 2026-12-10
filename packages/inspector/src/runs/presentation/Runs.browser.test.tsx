@@ -294,7 +294,7 @@ describe("Runs", () => {
     renderRuns({
       runs: [
         aRun({
-          toolName: "goal",
+          toolName: "save_draft",
           by: "webmcp",
           status: "running",
           children: [
@@ -308,17 +308,17 @@ describe("Runs", () => {
         }),
       ],
     });
-    const goal = runsView.latest("goal");
+    const parent = runsView.latest("save_draft");
 
     await expect.poll(() => runsView.runs.count()).toBe(1);
     expect(await runsView.header.textContent()).toBe("Runs · 1");
-    expect(await goal.status()).toBe("Running");
-    expect(await goal.interactions.count()).toBe(0);
-    expect(await goal.childTools()).toEqual([
+    expect(await parent.status()).toBe("Running");
+    expect(await parent.interactions.count()).toBe(0);
+    expect(await parent.childTools()).toEqual([
       "ListPage.addItem",
       "ListItem.archive",
     ]);
-    const addItem = goal.child("ListPage.addItem");
+    const addItem = parent.child("ListPage.addItem");
     expect(await addItem.status()).toBe("Succeeded");
     // A child run names no Caller: its parent's started it.
     expect(await addItem.card.getByTitle(/^Run by /).count()).toBe(0);
@@ -330,7 +330,7 @@ describe("Runs", () => {
       },
       { operation: "click", target: "ListPage.addItemButton" },
     ]);
-    const archive = goal.child("ListItem.archive");
+    const archive = parent.child("ListItem.archive");
     expect(await archive.status()).toBe("Failed");
     expect(await archive.error.textContent()).toBe("No such item.");
     expect(await archive.interactions.count()).toBe(0);
@@ -338,14 +338,14 @@ describe("Runs", () => {
 
   it("hides the runs a run started while it's collapsed", async () => {
     renderRuns({
-      runs: [aRun({ toolName: "goal", children: [aChildRun()] })],
+      runs: [aRun({ toolName: "save_draft", children: [aChildRun()] })],
     });
-    const goal = runsView.latest("goal");
-    await expect.poll(() => goal.childRuns.count()).toBe(1);
+    const parent = runsView.latest("save_draft");
+    await expect.poll(() => parent.childRuns.count()).toBe(1);
 
-    await goal.toggle.click();
+    await parent.toggle.click();
 
-    await expect.poll(() => goal.childRuns.count()).toBe(0);
+    await expect.poll(() => parent.childRuns.count()).toBe(0);
   });
 
   it("shows a failed run's error", async () => {
@@ -437,7 +437,7 @@ describe("Runs", () => {
   it("fades in a run that starts while it shows, not the runs it opened with", async () => {
     const opened = aRun({
       id: "1",
-      toolName: "goal",
+      toolName: "save_draft",
       children: [aChildRun()],
     });
     const { showRuns } = renderRuns({ runs: [opened] });

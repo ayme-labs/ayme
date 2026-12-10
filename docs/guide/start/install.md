@@ -6,7 +6,7 @@ Which packages ayme publishes, what each one owns, and which versions of Node.js
 
 | Package               | Owns                                                                                                                                                                   | Install                       |
 | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
-| `@ayme-dev/ayme`      | The decorators, the runtime and `createAyme`, and `@ayme-dev/ayme/server` for the Decision Endpoint. See [`@ayme-dev/ayme`](../reference/ayme.md).                     | Always                        |
+| `@ayme-dev/ayme`      | The decorators, the runtime and `createAyme`. See [`@ayme-dev/ayme`](../reference/ayme.md).                                                                            | Always                        |
 | `@ayme-dev/webmcp`    | Publishing the tools through WebMCP, for agents that run in the browser. See [Publish tools](../guides/publish-tools.md).                                              | With the `webMCP` option      |
 | `@ayme-dev/inspector` | The in-page panel. See [Inspector](../guides/inspector.md).                                                                                                            | Optional, as a dev dependency |
 | `@ayme-dev/cli`       | The `ayme` command: your Page Object Tools for a coding agent, beside its browser automation, and ayme capture. See [Connect an agent](../guides/connect-an-agent.md). | Optional, as a dev dependency |

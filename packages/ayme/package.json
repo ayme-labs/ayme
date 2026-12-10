@@ -1,7 +1,7 @@
 {
   "name": "@ayme-dev/ayme",
   "version": "0.4.0",
-  "description": "ayme's decorators, runtime and createAyme, and @ayme-dev/ayme/server for the Decision Endpoint.",
+  "description": "ayme's decorators, runtime and createAyme.",
   "keywords": [
     "ai-agent",
     "coding-agent",
@@ -42,11 +42,6 @@
       "types": "./dist/inspector.d.mts",
       "import": "./dist/inspector.mjs",
       "default": "./dist/inspector.mjs"
-    },
-    "./server": {
-      "types": "./dist/server.d.mts",
-      "import": "./dist/server.mjs",
-      "default": "./dist/server.mjs"
     },
     "./playwright": {
       "types": "./dist/playwright.d.mts",

@@ -3,21 +3,15 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { AriaRefSchema } from "@ayme-dev/core/structural-observation";
 
 import type { PomManifest, ToolManifest } from "../../shared";
-import type { DecisionResponse } from "../../goal-loop/domain";
 import { ayme as model } from "../../page-objects/domain";
 import {
   createPage,
   probeRegisteredPomMembers,
 } from "../../page-objects/infrastructure";
 import { registerCompiledPom } from "../../page-objects/application";
-import { configureGoalLoop } from "../../goal-loop/infrastructure";
-import { type GoalLoopDecisionFunction } from "../../goal-loop/application";
 import { refsOfSelectors } from "../../../testing/elementRefs.testSupport";
 import { rootOf } from "../../../testing/pomRoot.testSupport";
-import {
-  agentTools,
-  firstChoices,
-} from "../../../testing/publication.testSupport";
+import { agentTools } from "../../../testing/publication.testSupport";
 import { createAyme } from "../../runtime";
 
 type ActionResultShape = {
@@ -41,18 +35,17 @@ describe("Change Record baseline in Chromium", () => {
   afterEach(() => {
     stop?.();
     stop = undefined;
-    configureGoalLoop(undefined);
     document.body.innerHTML = "";
   });
 
-  function startRuntime(goalLoop?: GoalLoopDecisionFunction) {
-    const runtime = createAyme({ pageFactory: () => page, goalLoop });
+  function startRuntime() {
+    const runtime = createAyme({ pageFactory: () => page });
     stop = runtime.start();
     return runtime;
   }
 
   /** Register a Page Object whose only action leaves the page untouched. */
-  async function startWithNoopPom(goalLoop?: GoalLoopDecisionFunction) {
+  async function startWithNoopPom() {
     document.body.innerHTML = '<main><button id="act">Act</button></main>';
     const currentPage = page;
     class App {
@@ -61,7 +54,7 @@ describe("Change Record baseline in Chromium", () => {
     }
     model({ root: rootOf })(App);
     registerCompiledPom(App, manifest("App", [action("noop", "App.noop")]));
-    startRuntime(goalLoop).pom.register(App);
+    startRuntime().pom.register(App);
     // Its tool is published once a probe finds the Page Object available.
     await probeRegisteredPomMembers();
   }
@@ -186,39 +179,6 @@ describe("Change Record baseline in Chromium", () => {
 
     expect(result.page_changed).toBe(false);
     expect(result.changes).toBeUndefined();
-  });
-
-  it("counts a change made while the decision function is pending into that step's page_changed", async () => {
-    let step = 0;
-    const decide: GoalLoopDecisionFunction = async (
-      request
-    ): Promise<DecisionResponse> => {
-      if (!("operation" in request.questions))
-        return firstChoices(request.questions);
-      const first = step++ === 0;
-      if (first) document.body.insertAdjacentHTML("beforeend", TOAST);
-      return {
-        model: "typesafe/jev-1.13",
-        answers: {
-          operation: {
-            type: "choice",
-            choice: first ? "App.noop" : "none",
-            confidence: 1,
-          },
-          goal_met: { type: "noul", noul: first ? 0.1 : 0.9 },
-        },
-      };
-    };
-
-    await startWithNoopPom(decide);
-
-    const handover = (await agentTools().call("goal", {
-      goal: "do the thing",
-      maxSteps: 3,
-    })) as { history: { page_changed: boolean }[] };
-
-    expect(handover.history).toHaveLength(1);
-    expect(handover.history[0]!.page_changed).toBe(true);
   });
 });
 

@@ -92,7 +92,6 @@ test("an agent finds the forms' actions, and sets a fill_form field to a boolean
   await expect(form.control("Urgent")).toBeChecked();
 
   await openForm("generate_locator", `LocatorGroups.toggleFromTree`);
-  await openForm("goal", `ValueRows.fill`);
 });
 
 test("a rooted single instance is preselected and runs from the panel", async ({

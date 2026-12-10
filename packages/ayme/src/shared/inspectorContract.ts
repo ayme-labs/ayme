@@ -20,7 +20,7 @@ import type {
 /**
  * Where a tool comes from: a Page Object (Page Object Tool), ayme's
  * Browser Tools, the app's Custom Tools, or the agent's own tools
- * (`snapshot`, `goal`).
+ * (`snapshot`, `page_objects`).
  */
 export type PublishedToolGroup = "pageObject" | "browser" | "custom" | "agent";
 

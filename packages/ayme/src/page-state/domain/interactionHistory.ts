@@ -45,7 +45,7 @@ export type RecordedAction = ToolCall & {
  *
  * ponytail: everything is kept for the document's life, so memory has no
  * ceiling: it grows by one StructuralTree per observation (two per single-element tool
- * action, one per read or Goal Loop step), 7 to 41 KB each on the example
+ * action, one per read), 7 to 41 KB each on the example
  * apps. A retention rule replaces this.
  */
 export class InteractionHistory {

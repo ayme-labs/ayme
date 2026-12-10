@@ -752,10 +752,6 @@ function completeGuideBlocks(ts: {
   return blocks;
 }
 
-// What the guide's blocks import besides the packed packages, at the version
-// the workspace uses.
-const GUIDE_DEPENDENCIES = { vite: "8.2.2" };
-
 it(
   "the consumer guide's complete code blocks type-check against the packed packages",
   { timeout: 240_000 },
@@ -773,7 +769,6 @@ it(
         type: "module",
         dependencies: {
           ...tarballs,
-          ...GUIDE_DEPENDENCIES,
           "@playwright/test": lastPlaywright,
           "@types/node": "24.13.3",
           typescript: "6.0.3",

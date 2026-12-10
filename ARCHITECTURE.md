@@ -40,15 +40,10 @@ in-browser agents and the app's own code call on the running page.
 
 - **Host application**
   - Provides: the page ayme observes and acts on, the Page Object Models it compiles, the
-    backend that mounts the Decision Endpoint,
-    the Playwright installation the Recorder and a Session load, and the project folder a
+    Playwright installation the Recorder and a Session load, and the project folder a
     recording is saved in
   - Evidence: verified: [docs/guide/reference/ayme.md](docs/guide/reference/ayme.md),
     [packages/browser/src/projectPlaywright.ts](packages/browser/src/projectPlaywright.ts)
-- **Decision model provider**
-  - Provides: Jev, the System One decision model the Goal Loop asks at each step, served by
-    TypeSafe directly or through OpenRouter
-  - Evidence: verified: [packages/ayme/src/goal-loop/infrastructure/decisionEndpointHandler.ts](packages/ayme/src/goal-loop/infrastructure/decisionEndpointHandler.ts)
 - **WebMCP driver**
   - Provides: `document.modelContext`, the page's tool registry for in-browser agents, from
     Chrome's WebMCP flag or a polyfill the app loads
@@ -64,7 +59,7 @@ in-browser agents and the app's own code call on the running page.
 
 - Responsibility: the ayme session in the host app's page: the Page Object registry,
   Structural Page State and interaction history, the Browser, Custom and Page Object
-  tools, the Goal Loop, and the optional modules it loads on demand: WebMCP publication
+  tools, and the optional modules it loads on demand: WebMCP publication
   and the Inspector panel. It captures the page and
   runs its actions through the document's In-page Module, which it installs unless another
   host already has
@@ -87,15 +82,6 @@ in-browser agents and the app's own code call on the running page.
   Playwright `Page` (`@playwright/test`)
 - Evidence: verified: [packages/ayme/src/playwright.ts](packages/ayme/src/playwright.ts), [packages/ayme/src/runtime/playwrightRuntime.ts](packages/ayme/src/runtime/playwrightRuntime.ts),
   [docs/adr/0049-one-in-page-module-per-document.md](docs/adr/0049-one-in-page-module-per-document.md)
-
-### Decision Endpoint
-
-- Responsibility: the one route in the host app's backend that gates each Goal Loop decision
-  request, adds the provider key and Jev model, forwards it to the provider and relays the
-  answer; ayme ships the handler, the app mounts and gates it
-- Technology: Fetch-API request handler from `@ayme-dev/ayme/server`
-- Evidence: verified: [packages/ayme/src/goal-loop/infrastructure/decisionEndpointHandler.ts](packages/ayme/src/goal-loop/infrastructure/decisionEndpointHandler.ts), [docs/guide/reference/decision-endpoint.md](docs/guide/reference/decision-endpoint.md),
-  [docs/adr/0022-build-decision-requests-in-the-browser.md](docs/adr/0022-build-decision-requests-in-the-browser.md)
 
 ### Recorder
 
@@ -240,11 +226,6 @@ in-browser agents and the app's own code call on the running page.
     - → `execute` of a published tool
     - ← the tool's result or error
   - Evidence: verified: [packages/webmcp/src/publication.ts](packages/webmcp/src/publication.ts)
-- **Browser runtime → Decision Endpoint**
-  - Flows:
-    - → `POST { state, questions }` per Goal Loop step
-    - ← the provider's decision, or an `{ error }` body
-  - Evidence: verified: [packages/ayme/src/goal-loop/infrastructure/decisionEndpoint.ts](packages/ayme/src/goal-loop/infrastructure/decisionEndpoint.ts), [packages/ayme/src/goal-loop/application/goalLoop.ts](packages/ayme/src/goal-loop/application/goalLoop.ts)
 - **Browser runtime → WebMCP driver**
   - Flows:
     - → `registerTool` for each active tool, kept in step with the registry
@@ -315,11 +296,6 @@ in-browser agents and the app's own code call on the running page.
     - ← each Page Object Id the Tab's Host gives, with the class of its Page Object, and each
       it forgets
   - Evidence: verified: [packages/session/src/playwright/infrastructure/live/tabHost.ts](packages/session/src/playwright/infrastructure/live/tabHost.ts), [packages/session/src/page-objects/infrastructure/projectAyme.ts](packages/session/src/page-objects/infrastructure/projectAyme.ts), [packages/session/src/playwright/infrastructure/tabDialogs.ts](packages/session/src/playwright/infrastructure/tabDialogs.ts), [packages/ayme/src/runs/infrastructure/pageInstrumentation.ts](packages/ayme/src/runs/infrastructure/pageInstrumentation.ts)
-- **Decision Endpoint → Decision model provider**
-  - Flows:
-    - → the decision request with the bearer key and the pinned Jev model
-    - ← the provider's status and body
-  - Evidence: verified: [packages/ayme/src/goal-loop/infrastructure/decisionEndpointHandler.ts](packages/ayme/src/goal-loop/infrastructure/decisionEndpointHandler.ts)
 
 ## Environments
 
@@ -341,10 +317,6 @@ serving its users. The ayme environments are ayme's own: developing it and check
     over the Playwright `Page` it launched; optional
     - Deployment node: a Node process on the developer's machine
     - Evidence: verified: [packages/ayme/src/playwright.ts](packages/ayme/src/playwright.ts)
-  - **Decision Endpoint**: mounted in the dev server with the developer's own key, so the
-    Goal Loop needs no backend while the app is developed
-    - Deployment node: the host app's dev server process
-    - Evidence: verified: [docs/guide/guides/goals-with-jev.md](docs/guide/guides/goals-with-jev.md)
   - **Recorder**: `npx ayme capture <url>` from `@ayme-dev/cli`, run by the
     developer or their coding agent in the project's folder, with the project's own
     Playwright; optional
@@ -359,8 +331,6 @@ serving its users. The ayme environments are ayme's own: developing it and check
 - External systems:
   - **Host application**: the developer's own app, served by its dev server
     - Evidence: verified: [docs/guide/start/install.md](docs/guide/start/install.md)
-  - **Decision model provider**: the live TypeSafe or OpenRouter API, with the developer's key
-    - Evidence: verified: [docs/guide/reference/decision-endpoint.md](docs/guide/reference/decision-endpoint.md)
   - **WebMCP driver**: Chrome's flag or a polyfill the app loads before its entry module
     - Evidence: verified: [docs/guide/guides/publish-tools.md](docs/guide/guides/publish-tools.md)
   - **Browser automation**: Playwright MCP, Playwright CLI or agent-browser, the coding
@@ -380,10 +350,6 @@ serving its users. The ayme environments are ayme's own: developing it and check
   - **Node host runtime**: does not run here; a Node host drives a browser it launches, as a
     development and test tool
     - Evidence: inferred: nothing in the app's production build reaches `@ayme-dev/ayme/playwright`
-  - **Decision Endpoint**: the handler mounted on a route of the app's backend, gated by the
-    app's `authorize`
-    - Deployment node: the host app's backend
-    - Evidence: verified: [docs/guide/reference/decision-endpoint.md](docs/guide/reference/decision-endpoint.md)
   - **Recorder**: does not run here; recording is a development tool
     - Evidence: inferred: nothing of the recorder is part of an app's build
   - **Session**: does not run here; a Session is a development tool
@@ -391,8 +357,6 @@ serving its users. The ayme environments are ayme's own: developing it and check
 - External systems:
   - **Host application**: the app itself, in production
     - Evidence: verified: [docs/guide/guides/publish-tools.md](docs/guide/guides/publish-tools.md)
-  - **Decision model provider**: the live API, reached only through the Decision Endpoint
-    - Evidence: verified: [packages/ayme/src/goal-loop/infrastructure/decisionEndpointHandler.ts](packages/ayme/src/goal-loop/infrastructure/decisionEndpointHandler.ts)
   - **WebMCP driver**: whatever the user's browser or the app's polyfill supplies
     - Evidence: verified: [docs/guide/guides/publish-tools.md](docs/guide/guides/publish-tools.md)
   - **Browser automation**: not used; it works beside a Session, which does not run here
@@ -415,9 +379,6 @@ serving its users. The ayme environments are ayme's own: developing it and check
     - Deployment node: a Node process on the contributor's machine
     - Evidence: verified: [packages/session/src/playwright/infrastructure/live/tabHost.ts](packages/session/src/playwright/infrastructure/live/tabHost.ts), [apps/inspector-fixture/tests/twoHosts.spec.ts](apps/inspector-fixture/tests/twoHosts.spec.ts),
       [packages/ayme/src/playwright.node.test.ts](packages/ayme/src/playwright.node.test.ts)
-  - **Decision Endpoint**: does not run here; the Inspector fixture stubs the Goal Loop's
-    decisions in the page
-    - Evidence: verified: [apps/inspector-fixture/app/startAyme.ts](apps/inspector-fixture/app/startAyme.ts)
   - **Recorder**: the workspace build, `node packages/cli/dist/cli.mjs capture <url>`,
     started in a folder with Playwright installed, such as `apps/recorder-fixture`
     - Deployment node: a Node process on the contributor's machine, and the Chromium it
@@ -431,8 +392,6 @@ serving its users. The ayme environments are ayme's own: developing it and check
 - External systems:
   - **Host application**: the fixture apps' pages in [apps/](apps/)
     - Evidence: verified: [apps/inspector-fixture/README.md](apps/inspector-fixture/README.md), [apps/mcp-fixture/README.md](apps/mcp-fixture/README.md)
-  - **Decision model provider**: not reached
-    - Evidence: verified: [apps/inspector-fixture/app/startAyme.ts](apps/inspector-fixture/app/startAyme.ts)
   - **WebMCP driver**: a recording driver from `@ayme-dev/webmcp/testing`, which the Inspector
     fixture's tests install
     - Evidence: verified: [apps/inspector-fixture/tests/fixtures.ts](apps/inspector-fixture/tests/fixtures.ts)
@@ -455,9 +414,6 @@ serving its users. The ayme environments are ayme's own: developing it and check
     - Deployment node: a Playwright container on a GitHub Actions runner
     - Evidence: verified: [packages/ayme/src/playwright.node.test.ts](packages/ayme/src/playwright.node.test.ts), [packages/ayme/src/in-page/host/inPage.node.test.ts](packages/ayme/src/in-page/host/inPage.node.test.ts),
       [apps/inspector-fixture/tests/twoHosts.spec.ts](apps/inspector-fixture/tests/twoHosts.spec.ts)
-  - **Decision Endpoint**: does not run here; the Inspector fixture stubs the Goal Loop's
-    decisions in the page
-    - Evidence: verified: [apps/inspector-fixture/app/startAyme.ts](apps/inspector-fixture/app/startAyme.ts)
   - **Recorder**: started by the recorder fixture's end-to-end tests, as a child process
     and, to record, in the test's own process, with a headless Chromium
     - Deployment node: a Playwright container on a GitHub Actions runner
@@ -470,8 +426,6 @@ serving its users. The ayme environments are ayme's own: developing it and check
 - External systems:
   - **Host application**: the fixture apps in [apps/](apps/)
     - Evidence: verified: [docs/testing.md](docs/testing.md)
-  - **Decision model provider**: not reached
-    - Evidence: verified: [apps/inspector-fixture/app/startAyme.ts](apps/inspector-fixture/app/startAyme.ts)
   - **WebMCP driver**: a recording driver from `@ayme-dev/webmcp/testing`, which the Inspector
     fixture's end-to-end tests install; the MCP fixture's tests of a Session use none
     - Evidence: verified: [packages/webmcp/testing/index.ts](packages/webmcp/testing/index.ts), [apps/inspector-fixture/tests/fixtures.ts](apps/inspector-fixture/tests/fixtures.ts)

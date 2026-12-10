@@ -2,7 +2,7 @@ import { ValueRowsView } from "../view/ValueRowsView";
 import { useValueRows, type ValueRowsProps } from "./useValueRows";
 
 /**
- * A map of labelled values, such as `goal`'s `values`, edited as rows. Each
+ * A map of labelled values, such as a `Record<string, string>` parameter's entries, edited as rows. Each
  * value's type is guessed from what is typed until the person fixes it.
  */
 export function ValueRows(

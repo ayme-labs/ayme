@@ -1,12 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createPage } from "../../page-objects/infrastructure";
-import { getPageStateSession } from "../../page-state/infrastructure";
 import { registerCompiledPom } from "../../page-objects/application";
-import {
-  agentTools,
-  operations,
-} from "../../../testing/publication.testSupport";
+import { agentTools } from "../../../testing/publication.testSupport";
 import { createAyme, type Ayme } from "../../runtime";
 
 // The test server answers `/__no-content` with 204 and `/__redirect` with a
@@ -84,7 +80,6 @@ describe("a tool call that starts a full page load, in Chromium", () => {
           },
         },
       ],
-      goalLoop: operations(["Leaver.leave"]),
     });
     stop = ayme.start();
     ayme.pom.register(Leaver);
@@ -155,50 +150,6 @@ describe("a tool call that starts a full page load, in Chromium", () => {
       ayme.tools.run("snapshot", {}).then(() => answered.push("snapshot")),
     ]);
     expect(answered).toEqual(["leave", "snapshot"]);
-  });
-
-  it("ends a goal with a Handover naming the loading URL", async () => {
-    await expect(
-      call("goal", { goal: "leave the page", maxSteps: 3 })
-    ).resolves.toEqual({
-      reason: "page_loading",
-      next: `Leaver.leave() started loading ${NO_CONTENT}. Call snapshot next to read the new page.`,
-      history: [
-        {
-          operation: "Leaver.leave",
-          chosen: {},
-          result: "ok",
-          page_changed: false,
-          did: "Leaver.leave()",
-        },
-      ],
-      loading: NO_CONTENT,
-    });
-  });
-
-  it("ends a goal with a Handover whose step leaves page_changed out when the load's changes could not be read", async () => {
-    // Over Playwright in Node, the old document's last capture can be lost
-    // when the next document commits at once; the session then answers so.
-    vi.spyOn(getPageStateSession(document), "runAction").mockResolvedValueOnce({
-      settled: false,
-      loading: NO_CONTENT,
-      next: `The page is loading ${NO_CONTENT}. What the action changed before the load could not be read. Call snapshot next to read the new page.`,
-    });
-
-    const handover = (await call("goal", {
-      goal: "leave the page",
-      maxSteps: 3,
-    })) as { reason: string; history: object[] };
-
-    expect(handover.reason).toBe("page_loading");
-    expect(handover.history).toStrictEqual([
-      {
-        operation: "Leaver.leave",
-        chosen: {},
-        result: "ok",
-        did: "Leaver.leave()",
-      },
-    ]);
   });
 
   it("settles as before on a fragment navigation", async () => {

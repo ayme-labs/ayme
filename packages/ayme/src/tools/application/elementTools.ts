@@ -31,8 +31,8 @@ import {
 
 /**
  * A Custom Tool: an operation an app registers that applies to one element.
- * One registration publishes it as a WebMCP Tool for the calling agent and
- * makes it an operation the Goal Loop may choose (ADR-0023).
+ * One registration publishes it as a WebMCP Tool for the calling agent
+ * (ADR-0023).
  */
 export type CustomTool = {
   name: string;
@@ -47,9 +47,10 @@ export type CustomTool = {
    */
   destructive?: boolean;
   /**
-   * The elements the Goal Loop may offer: a CSS selector, or a function the
-   * session calls once with its Page, returning the Locator of them (see
-   * `ElementFilter`). Omitted = every node with a ref.
+   * The elements the tool takes, which the Inspector shows as its targets:
+   * a CSS selector, or a function the session calls once with its Page,
+   * returning the Locator of them (see `ElementFilter`). Omitted = every
+   * node with a ref.
    */
   filter?: ElementFilter;
   /**
@@ -90,21 +91,17 @@ export type PublishedElementTool = ToolDescriptor & {
 
 /**
  * Package-internal: a tool that acts on one element, ready to publish, with
- * the filter it offers the Goal Loop: a Custom Tool or a single-element
- * Browser Tool (ADR-0023).
+ * the elements it takes: a Custom Tool or a single-element Browser Tool
+ * (ADR-0023).
  */
 export type RegisteredElementTool = {
-  /** As published; the Goal Loop executes it too. */
+  /** As published. */
   readonly tool: PublishedElementTool;
-  /** The input field that addresses the element: `ref` or `target`. */
-  readonly targetField: TargetField;
-  /** The input the Goal Loop fills; publication-only options are left out. */
-  readonly loopInputSchema: JsonSchema;
   /**
-   * Which elements the Goal Loop may offer this tool; not enforced on direct
-   * calls. For a tool that needs reach, it offers only those its input would
-   * reach on the page, as `reach` measures it, which a direct call does
-   * enforce.
+   * Which elements the tool takes, which the Inspector shows as its
+   * targets; not enforced on direct calls. For a tool that needs reach, it
+   * takes only those its input would reach on the page, as `reach`
+   * measures it, which a direct call does enforce.
    */
   readonly takes: ElementTake;
   /** The input the tool sends its element, which must reach it. */
@@ -158,7 +155,7 @@ export type ElementToolDefinition = {
   targetField: TargetField;
   /**
    * The input the tool sends its element, which must reach it (ADR-0062):
-   * the Goal Loop and the Inspector offer only those elements, and a call
+   * the Inspector offers only those elements, and a call
    * on another is refused with its Availability Reason.
    */
   needsReach?: ElementInput;
@@ -220,7 +217,7 @@ function elementToolExecution(
   };
 }
 
-/** Package-internal: register a tool so it is published and the Goal Loop may choose it. */
+/** Package-internal: register a tool so it is published. */
 export function registerElementTool(
   definition: ElementToolDefinition,
   takes: ElementTake
@@ -232,28 +229,8 @@ export function registerElementTool(
       inputSchema: definition.inputSchema,
       execute: elementToolExecution(definition),
     },
-    targetField: definition.targetField,
-    loopInputSchema: requiredInputOnly(definition.inputSchema),
     takes,
     ...(definition.needsReach ? { needsReach: definition.needsReach } : {}),
-  };
-}
-
-/**
- * A tool's input as the Goal Loop fills it: its required fields. The options
- * Playwright MCP adds to Browser Tools (double click, modifiers, typing
- * slowly) stay with the calling agent, so a loop step asks what it asked
- * before them. A Custom Tool's only field, `ref`, is required.
- */
-function requiredInputOnly(schema: JsonSchema): JsonSchema {
-  const required = new Set(schema.required ?? []);
-  return {
-    ...schema,
-    properties: Object.fromEntries(
-      Object.entries(schema.properties ?? {}).filter(([name]) =>
-        required.has(name)
-      )
-    ),
   };
 }
 
@@ -329,9 +306,9 @@ export async function resolveElementTarget(
 
 /**
  * Package-internal: register a Custom Tool. It takes a Structural Ref as
- * `ref`, acts on its element through a Locator on the Run's page, and the
- * Goal Loop may offer it the elements its filter keeps, or every node with a
- * ref when it has no filter.
+ * `ref`, acts on its element through a Locator on the Run's page, and takes
+ * the elements its filter keeps, or every node with a ref when it has no
+ * filter.
  */
 export function registerCustomTool(
   customTool: CustomTool
@@ -359,30 +336,22 @@ export function registerCustomTool(
     : registered;
 }
 
-/** The nodes a tool takes and the subset its input would reach. */
-export type ElementToolTargets = {
-  /** Every node of the capture, in tree order, the tool takes before reach. */
-  readonly matched: readonly StructuralNode[];
-  /** Those of them its input would reach: the tool's closed set. */
-  readonly nodes: readonly StructuralNode[];
-};
-
 /**
- * The closed set a single-element tool's ref comes from (ADR-0023): every
+ * The elements a single-element tool's ref comes from (ADR-0023): every
  * node of the capture, in tree order, the tool takes, measured for reach in
- * one batch in the page when the tool needs it. The Goal Loop offers these as
- * options; the Inspector shows them as the tool's targets. A predicate's
- * nodes come from the refs the capture carries for it.
+ * one batch in the page when the tool needs it. The Inspector shows them as
+ * the tool's targets. A predicate's nodes come from the refs the capture
+ * carries for it.
  */
 export async function elementToolTargets(
   tool: Pick<RegisteredElementTool, "takes" | "needsReach">,
   { page, reach }: ReachOn,
   capture: PageStateCapture
-): Promise<ElementToolTargets> {
+): Promise<readonly StructuralNode[]> {
   const matched = [...walkNodes(capture.tree)].filter(
     takenBy(tool.takes, capture)
   );
-  if (!tool.needsReach) return { matched, nodes: matched };
+  if (!tool.needsReach) return matched;
   const reached = new Set(
     await reach.reachable(
       page,
@@ -390,7 +359,7 @@ export async function elementToolTargets(
       tool.needsReach
     )
   );
-  return { matched, nodes: matched.filter(({ ref }) => reached.has(ref)) };
+  return matched.filter(({ ref }) => reached.has(ref));
 }
 
 function takenBy(

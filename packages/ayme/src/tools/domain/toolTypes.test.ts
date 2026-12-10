@@ -1,6 +1,5 @@
 import { expectTypeOf, it } from "vitest";
 import type { ActionResult } from "../../page-state/domain";
-import type { Handover } from "../../shared";
 import type { PageContextPayload } from "./toolTypes";
 import type { Ayme } from "../../runtime";
 import type { BuiltInCaller, Caller, CustomToolContext } from "../../index";
@@ -18,22 +17,8 @@ it("checks built-in tool inputs and results by name", () => {
   expectTypeOf(run("snapshot", {})).toEqualTypeOf<
     Promise<PageContextPayload>
   >();
-  expectTypeOf(run("goal", { goal: "Save", maxSteps: 3 })).toEqualTypeOf<
-    Promise<Handover>
-  >();
   // @ts-expect-error fill requires its text.
   void run("fill", { target: "e1" });
-  expectTypeOf(
-    run("goal", {
-      goal: "Add an item called Milk",
-      maxSteps: 3,
-      values: { "item name": "Milk", quantity: 2 },
-    })
-  ).toEqualTypeOf<Promise<Handover>>();
-  // @ts-expect-error a Goal Value is a string or a number, not a boolean.
-  void run("goal", { goal: "Save", maxSteps: 3, values: { confirm: true } });
-  // @ts-expect-error goal requires maxSteps.
-  void run("goal", { goal: "Save" });
   // @ts-expect-error click takes a target, not a ref.
   void run("click", { ref: "e1" });
 });

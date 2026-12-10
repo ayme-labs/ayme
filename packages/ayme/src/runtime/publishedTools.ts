@@ -1,7 +1,6 @@
 // The browser runtime's door to its tools: the sources of its document, and
 // what reads the started session outside any Run. The resolution of the
 // tools, which a Node host shares, is `toolResolution.ts`.
-import { getPursueGoalTool } from "../goal-loop/infrastructure";
 import { elementToolTargets } from "../tools/application";
 import { listCustomTools, listElementTools } from "../tools/infrastructure";
 import {
@@ -22,14 +21,12 @@ export {
   configureStartedPageOf,
   type PublishedTool,
   type PublishedToolGroup,
-  type PublishedToolInfo,
   type ToolInfo,
   type ToolSources,
 } from "./toolResolution";
 
 /** The browser runtime's tool sources: its document's. */
 export const browserToolSources: ToolSources = {
-  goalTool: () => getPursueGoalTool(),
   pomTools: () => listRegisteredPomTools(),
   customTools: () => listCustomTools(),
 };
@@ -42,8 +39,7 @@ export const listTools = () => listToolsFrom(browserToolSources);
 
 /**
  * The refs each available single-element tool can take in `capture` (a look at the current
- * page when absent), by tool name, in tree order: the same closed set the Goal
- * Loop offers for that tool's ref. Pass the look the Inspector shows,
+ * page when absent), by tool name, in tree order. Pass the look the Inspector shows,
  * so the refs match its structure. Reach is measured on the started
  * session's page, with the Reach it picked.
  */
@@ -58,11 +54,7 @@ export async function listElementToolTargets(
   return new Map(
     await Promise.all(
       elementTools.map(async (registered) => {
-        const { nodes } = await elementToolTargets(
-          registered,
-          started,
-          current
-        );
+        const nodes = await elementToolTargets(registered, started, current);
         return [registered.tool.name, nodes.map(({ ref }) => ref)] as const;
       })
     )

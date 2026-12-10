@@ -7,7 +7,6 @@ import {
   RuntimeStateError,
   ToolInputError,
 } from "./errors";
-import { DecisionEndpointError } from "../goal-loop/domain";
 import * as publicEntry from "../index";
 
 describe("ayme errors", () => {
@@ -37,7 +36,6 @@ describe("ayme errors", () => {
     expect(publicEntry.ToolInputError).toBe(ToolInputError);
     expect(publicEntry.RefResolutionError).toBe(RefResolutionError);
     expect(publicEntry.RuntimeStateError).toBe(RuntimeStateError);
-    expect(publicEntry.DecisionEndpointError).toBe(DecisionEndpointError);
   });
 
   it.each([

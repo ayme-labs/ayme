@@ -27,6 +27,8 @@ vi.mock("@ayme-dev/core/structural-observation", async (importOriginal) => ({
 import {
   AriaRefSchema,
   refFromSelector,
+  StructuralTree,
+  SyntheticAriaRefFactory,
 } from "@ayme-dev/core/structural-observation";
 import { RefResolutionError } from "../../shared";
 import {
@@ -34,6 +36,7 @@ import {
   getPageStateSession,
 } from "../../page-state/infrastructure";
 import { listPublishedBrowserTools } from "../infrastructure/publishedBrowserTools";
+import { elementToolTargets } from "./elementTools";
 import { ayme, runContext } from "../../../testing/agentCalls.testSupport";
 import { alwaysReaches } from "../../../testing/reach.testSupport";
 import type { AriaRef } from "../../page-state/domain";
@@ -298,3 +301,29 @@ function mockCapture(
     refsByElement: new Map(refs),
   });
 }
+
+describe("elementToolTargets", () => {
+  const capture = {
+    tree: StructuralTree.fromAriaSnapshotYaml(
+      '- button "Save" [ref=e1]\n- button "Archive" [ref=e2]',
+      new SyntheticAriaRefFactory()
+    ),
+  };
+  // A layout where an overlay covers every element: no click reaches one.
+  const on = {
+    page: {} as Page,
+    reach: alwaysReaches({ reachable: async () => [] }),
+  };
+  const refsOf = async (tool: Parameters<typeof elementToolTargets>[0]) =>
+    (await elementToolTargets(tool, on, capture)).map(({ ref }) => ref);
+
+  it("takes every element it keeps when its input needs no reach", async () => {
+    expect(await refsOf({ takes: { every: true } })).toEqual(["e1", "e2"]);
+  });
+
+  it("takes only the elements its input would reach when it needs reach", async () => {
+    expect(
+      await refsOf({ takes: { every: true }, needsReach: "click" })
+    ).toEqual([]);
+  });
+});

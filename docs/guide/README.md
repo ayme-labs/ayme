@@ -16,7 +16,6 @@ How to turn your app's Page Object Models into tools that coding agents and your
 - [Page state](guides/page-state.md): the Structural Page State, Structural Refs and interaction history an agent works with.
 - [Custom Tools](guides/custom-tools.md): register operations of your own on one element.
 - [Build an in-app assistant](guides/in-app-assistant.md): give the assistant inside your app your Page Object Actions and the page state as its tools.
-- [Goals with Jev](guides/goals-with-jev.md): let a decision model drive your page toward a goal, and read the Handover it returns.
 - [Inspector](guides/inspector.md): turn on the in-page panel that shows your Page Objects, the page state and the tools, and run them by hand.
 - [Coding agent skills](guides/coding-agent-skill.md): the skills ayme ships for your coding agent, what each is for and how to install it.
 - [ayme capture](guides/recorder.md): record a flow in your app for your coding agent to turn into page objects and a test, with the commands, warnings and limits.
@@ -25,7 +24,6 @@ How to turn your app's Page Object Models into tools that coding agents and your
 
 - [`@ayme-dev/ayme`](reference/ayme.md): the decorators, `createAyme`, the runtime's tools, Page Objects and publication, and the package entries.
 - [Browser Tools](reference/browser-tools.md): every built-in tool ayme publishes, with its input.
-- [Decision Endpoint](reference/decision-endpoint.md): the contract of the route that adds your key to each decision model request.
 - [Experimental APIs](reference/experimental-apis.md): the APIs whose shape is not settled yet, and what that means for code that uses them.
 - [Errors](reference/errors.md): the errors ayme's packages throw and how an agent sees a failure.
 - [Playwright in the browser](reference/playwright-in-the-browser.md): which Playwright calls a Page Object Model can make when ayme runs it in your app.

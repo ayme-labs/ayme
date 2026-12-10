@@ -16,4 +16,4 @@ Lint cannot see the rules below:
 - Keep a test beside the module it is about, in its layer folder, even when it starts a whole runtime; lint lets tests use any slice so they can.
 - Name the module's own file in `vi.mock` and `vi.importActual`, past the front door, since mocking a front door leaves the slice's own imports of that module alone.
 - In a mock factory that keeps the rest of the module, spread the awaited original it is handed, typed as `object`, as [`registry.test.ts`](src/page-objects/infrastructure/registry.test.ts) does, since lint refuses a type import of a path past a front door.
-- Put a harness several slices share at the top of [`testing/`](testing/index.ts), and one slice's harness in the folder named after that slice, which lint lets use the slice's own files ([ADR-0057](../../docs/adr/0057-test-support-lives-beside-src-and-is-never-published.md)).
+- Put a harness several slices share at the top of [`testing/`](testing/), and one slice's harness in the folder named after that slice, which lint lets use the slice's own files ([ADR-0057](../../docs/adr/0057-test-support-lives-beside-src-and-is-never-published.md)).

@@ -49,16 +49,6 @@ export {
   ToolInputError,
 } from "./errors";
 export type { AymeErrorKind, RuntimeStateErrorCode } from "./errors";
-export type {
-  ChosenOption,
-  GoalInput,
-  GoalLoopStepRecord,
-  GoalValues,
-  Handover,
-  HandoverHistoryEntry,
-  HandoverNeeds,
-  HandoverReason,
-} from "./handover";
 export {
   EXCLUDE_ATTRIBUTE,
   EXCLUDED_SUBTREE_SELECTOR,
