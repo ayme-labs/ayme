@@ -222,7 +222,7 @@ describe("ayme over a Playwright Page", () => {
       expect(await snapshot(ayme)).not.toContain("Saved");
     });
 
-    // The page state covers the top-level document only: a frame's refs would share one namespace with the page's until rules for composing frames exist.
+    // The page state covers the top-level document only: each document numbers its own refs, and no rule yet composes one document's refs with another's.
     it("matches nothing inside a frame, whose document no capture reads, and the snapshot is still taken", async () => {
       const page = await pageShowing(
         '<main><button>Save</button></main><iframe srcdoc="<button>Inside the frame</button><div class=private>Secret</div>"></iframe>'
