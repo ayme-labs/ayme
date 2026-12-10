@@ -11,7 +11,7 @@ for people reading the repository; visitors follow the text on the page.
 
 ```
 ayme/pom/    the demo's Page Objects: ListPage, ListItem, ArchiveDialog and
-             their base classes
+             their base class
 src/demo/    the list app and the view of its Page Object source
 src/host/    the page as the Host of its own document, and the wire to the
              Inspector's frame
@@ -23,25 +23,26 @@ tests/       the end-to-end test, and the server of the builds it loads
 
 ## How it works
 
-The page hosts ayme itself, on the engine a Session runs: `src/host/host.ts`
+The playground Host reuses the engine a Session uses: `src/host/host.ts`
 starts ayme's Node Host over a Playwright Lite page of the document, with
-Playwright Lite's `selectors`, and the demo's Page Objects. It ignores
-everything that is not the demo, the Inspector's frame included, by its
-`data-site-chrome` attribute.
+Playwright Lite's `selectors`, and the demo's Page Objects. The header, the
+code view and the Inspector's frame carry ayme's excluded-subtree attribute,
+`data-ayme-exclude`, so ayme reads and acts on the demo alone.
 
 The Inspector is the Inspector's external build, the page a Session serves to
 its window, unchanged, in a frame (`inspector.html`). That build talks to a
 Session's process over a WebSocket; here the frame's `WebSocket` is a pipe to
 the Host in the parent window (`src/host/inspectorWire.ts`), which speaks the
 same frames, and a Run from it is started as the Inspector's Caller, as a
-Session's is. The playground depends on no framework package, build plugin,
-in-page Inspector panel or WebMCP publication: Vue is the demo's own
-framework, and `vite/compilePageObjects.ts` compiles the Page Objects with
-ayme's Page Object compiler.
+Session's is. When the Host cannot start, the pipe never opens, so the
+Inspector shows that it lost its connection, and the page says why.
 
-What the page needs from ayme that is not public API, `@ayme-dev/ayme/internal`
-and `@ayme-dev/inspector/external`, is the case a later public API for a page
-that hosts the engine itself rests on.
+The page imports `@ayme-dev/ayme/internal` at runtime and replaces the frame's
+`WebSocket`, which [the reference](../../docs/guide/reference/ayme.md#entries)
+tells applications not to do. The playground is ayme's own first-party page,
+released with the packages from the same commit, so it may: no public API yet
+starts a Host on a page the caller supplies or serves the Inspector without a
+Session's process, and what this page needs is what such an API would offer.
 
 The switch above the app shows its Page Object source, the files in
 `ayme/pom` as they are. The app stays on the page beside the code, a scroll
@@ -57,26 +58,25 @@ theme in light mode. The one exception is an item's name, a plain button that
 renames it, since no Button size is text with no padding. The app carries no
 custom CSS: `src/style.css` holds only the Tailwind import and the theme
 tokens. Add components with the shadcn-vue CLI or by copying the upstream
-source; do not hand-write new ones.
+source, so each stays upstream's and can be updated by copying it again.
 
 ## Running
 
-Run from the repository root inside its Devbox shell. The page reads the
-built `@ayme-dev/ayme` and `@ayme-dev/inspector`, so build them first:
+From the repository root, inside its Devbox shell. The page reads the built
+`@ayme-dev/ayme` and `@ayme-dev/inspector`; this builds them, then serves the
+playground at <http://127.0.0.1:4190/>:
 
 ```sh
-pnpm exec turbo run build --filter=@ayme-dev/playground^...
-pnpm -C apps/playground dev
+pnpm exec turbo run dev --filter=@ayme-dev/playground
 ```
 
-`pnpm dev` serves it at <http://127.0.0.1:4190/>. After a change to ayme or
-the Inspector, build them again and reload.
+After a change to ayme or the Inspector, run it again.
 
-`pnpm test` runs the unit tests: the list app, the view switch and the
-analytics. `pnpm test:e2e` builds the playground for each address it is
-deployed to, `/ayme/` and `/playground/`, serves the builds there, and drives
-the page and the Inspector's frame through the Inspector's page objects; CI
-runs it in the E2E lane.
+`pnpm -C apps/playground test` runs the unit tests: the list app, the view
+switch and the analytics. `pnpm -C apps/playground test:e2e` builds the
+playground for each address it is deployed to, `/ayme/` and `/playground/`,
+serves the builds there, and drives the page and the Inspector's frame through
+the Inspector's page objects; CI runs it in the E2E lane.
 
 ## Deploy
 

@@ -90,10 +90,10 @@ in-browser agents and the app's own code call on the running page.
 
 ### Playground
 
-- Responsibility: the hosted demo: a small list app that is the Host of its own document,
-  on the engine a Session runs, with the Inspector beside it in a frame, unchanged: it
-  lists the demo's Page Objects, runs their Page Object Tools as Runs of the Inspector and
-  shows each Run. No agent reaches it. The rendered documentation is served beside it
+- Responsibility: the hosted demo: a small list app whose playground Host reuses the
+  engine a Session uses, with the Inspector beside it in a frame, unchanged: it lists the
+  demo's Page Objects, runs their Page Object Tools as Runs of the Inspector and shows each
+  Run. No agent reaches it. The rendered documentation is served beside it
 - Technology: Vue single-page app built from [apps/playground](apps/playground), which
   runs the Node host runtime's session in its own page: `createNodeHost` from
   `@ayme-dev/ayme/internal`, over a Playwright Lite page of the document and Playwright
@@ -231,7 +231,7 @@ in-browser agents and the app's own code call on the running page.
   - Flows:
     - → list edits by hand, and tool runs, highlights and lens navigation in the Inspector
     - ← the demo page, its Page Object Tree and Page Object Tools, and each Run with its
-      steps and its result
+      Interactions and its result
   - Evidence: verified: [apps/playground/src/App.vue](apps/playground/src/App.vue), [apps/playground/tests/playground.spec.ts](apps/playground/tests/playground.spec.ts)
 - **App developers → Recorder**
   - Flows:
