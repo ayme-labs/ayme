@@ -43,7 +43,7 @@ export type PageStateCapture = {
   /**
    * For each predicate the capture was asked, and each Custom Tool's filter
    * under its name, the refs of the elements it keeps, as the in-page module
-   * evaluated it: the closed sets the Goal Loop's options come from. Absent
+   * evaluated it: the elements each tool takes. Absent
    * when the capture was asked for none.
    */
   readonly accepted?: Readonly<Record<string, ReadonlySet<string>>>;

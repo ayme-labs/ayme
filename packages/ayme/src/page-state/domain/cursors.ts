@@ -28,21 +28,12 @@ export function createCursors(): Cursors {
     of(by) {
       let cursor = byCaller.get(by);
       if (!cursor) {
-        cursor = cursorAt(undefined);
+        cursor = newCursor();
         byCaller.set(by, cursor);
       }
       return cursor;
     },
   };
-}
-
-/**
- * A fork of `from`: a temporary cursor that starts where `from` is, for a
- * reader that reads on a Caller's behalf for a while, as the Goal Loop does
- * for the length of a goal Run.
- */
-export function forkCursor(from: Cursor): Cursor {
-  return cursorAt(from.current());
 }
 
 /**
@@ -65,8 +56,8 @@ export function movesUntil(
   };
 }
 
-function cursorAt(start: StructuralObservationEntry | undefined): Cursor {
-  let current = start;
+function newCursor(): Cursor {
+  let current: StructuralObservationEntry | undefined;
   return {
     current: () => current,
     move: (to) => {

@@ -6,10 +6,8 @@ import {
   useTemplateRef,
   watch,
 } from "vue";
-import { decisionEndpoint } from "@ayme-dev/ayme";
 import { useAyme } from "@ayme-dev/vue";
 import { ListPage } from "#pom/ListPage";
-import { decisionEndpointPath } from "../vite/decisionEndpointPath";
 import { track, trackToolRuns } from "./analytics";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import ListDemo from "./demo/ListDemo.vue";
@@ -25,12 +23,6 @@ const notPlayground = "[data-site-chrome]";
 const { ayme } = useAyme({
   pageObjects: [ListPage],
   ignore: notPlayground,
-  // Only the dev server mounts a Decision Endpoint, and only when it has a
-  // model key, so the page publishes `goal` only then: never in the deployed
-  // build, nor on a dev server started without a key.
-  goalLoop: import.meta.env.AYME_DECISION_ENDPOINT
-    ? decisionEndpoint(decisionEndpointPath)
-    : undefined,
   webMCP: { enabled: true },
   // The hosted playground shows the Inspector in demo mode, so visitors can
   // follow each action; `--mode inspector-disabled` builds it without it.

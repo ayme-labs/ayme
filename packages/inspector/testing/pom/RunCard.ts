@@ -33,7 +33,7 @@ export class RunCard extends PanelPart {
     return new LocatorGroups(this.root);
   }
 
-  /** `goal`'s map of values. */
+  /** The map of labelled values of a tool whose input is called `values`. */
   @ayme.child
   get values(): ValueRows {
     return this.valueRows("values");

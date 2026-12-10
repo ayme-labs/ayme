@@ -21,16 +21,9 @@ An agent that runs in the browser gets its tools through WebMCP, the browser's s
 
 - `snapshot`, which reads the page state;
 - Browser Tools, built-in operations on the page itself, such as clicking an element or filling a field;
-- Custom Tools your app registers for single elements;
-- `goal`, which runs the Goal Loop, when you configure one.
+- Custom Tools your app registers for single elements.
 
 The Structural Page State `snapshot` reads is a model-facing view of what the page presents and which Page Objects it holds, with Structural Refs the agent passes back to act on a node. After each action, the agent learns what changed.
-
-## The Goal Loop
-
-> **Experimental:** this may change in any release. See [Experimental APIs](../reference/experimental-apis.md).
-
-The calling agent can hand ayme a goal in natural language instead of choosing every step itself. The Goal Loop drives the page toward that goal in steps, and in each step Jev, TypeSafe's System One model, chooses at most one operation to run, not the calling agent's LLM. When it stops, the Goal Loop returns a Handover: why it stopped, what it did and what to do next. Requests to the model go through the Decision Endpoint, a route in your own backend that adds your key to each request.
 
 ## Your app calls the same actions
 
@@ -38,11 +31,10 @@ Your own code runs the same Page Object Actions, through the Page Object or by t
 
 ## Your data stays with you
 
-ayme runs entirely in your app: in its page, and in its own Node processes where you start it. It has no backend and no account, and it sends nothing to ayme. Your app's content leaves it in three ways, all set up by you:
+ayme runs entirely in your app: in its page, and in its own Node processes where you start it. It has no backend and no account, and it sends nothing to ayme. Your app's content leaves it in two ways, both set up by you:
 
 - A coding agent reads the page through the `ayme` command, which runs on your machine.
 - With WebMCP publication on, an in-browser agent calls your Page Object, Browser and Custom Tools.
-- Each Goal Loop step goes from your own Decision Endpoint, with your key, to the model provider you chose.
 
 ## The Inspector
 

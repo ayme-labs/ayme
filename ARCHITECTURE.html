@@ -795,18 +795,9 @@
     "externals": [
       {
         "name": "Host application",
-        "provides": "the page ayme observes and acts on, the Page Object Models it compiles, the bundler that runs the build plugin, the backend that mounts the Decision Endpoint, the Playwright installation the Recorder and a Session load, and the project folder a recording is saved in",
+        "provides": "the page ayme observes and acts on, the Page Object Models it compiles, the bundler that runs the build plugin, the Playwright installation the Recorder and a Session load, and the project folder a recording is saved in",
         "evidence": {
           "text": "verified: `docs/guide/reference/ayme.md`, `docs/guide/guides/server-rendering.md`, `packages/browser/src/projectPlaywright.ts`",
-          "inferred": false,
-          "mixed": false
-        }
-      },
-      {
-        "name": "Decision model provider",
-        "provides": "Jev, the System One decision model the Goal Loop asks at each step, served by TypeSafe directly or through OpenRouter",
-        "evidence": {
-          "text": "verified: `packages/ayme/src/goal-loop/infrastructure/decisionEndpointHandler.ts`",
           "inferred": false,
           "mixed": false
         }
@@ -833,7 +824,7 @@
     "containers": [
       {
         "name": "Browser runtime",
-        "responsibility": "the ayme session in the host app's page: the Page Object registry, Structural Page State and interaction history, the Browser, Custom and Page Object tools, the Goal Loop, and the optional modules it loads on demand: WebMCP publication and the Inspector panel. It captures the page and runs its actions through the document's In-page Module, which it installs unless another host already has",
+        "responsibility": "the ayme session in the host app's page: the Page Object registry, Structural Page State and interaction history, the Browser, Custom and Page Object tools, and the optional modules it loads on demand: WebMCP publication and the Inspector panel. It captures the page and runs its actions through the document's In-page Module, which it installs unless another host already has",
         "technology": "TypeScript library (`@ayme-dev/ayme` with `@ayme-dev/webmcp` and `@ayme-dev/inspector`), started by a framework package (`@ayme-dev/vue`, `react`, `svelte`, `angular`) or by `createAyme`; bundles Playwright Lite, the team's pinned fork of Playwright that runs Page Object Models against the live DOM",
         "evidence": {
           "text": "verified: `packages/ayme/src/runtime/runtime.ts`, `packages/ayme/src/runtime/webMcp.ts`, `packages/ayme/src/runtime/inspector.ts`, `packages/ayme/src/page-objects/infrastructure/browserPage.ts`, `packages/ayme/src/page-state/infrastructure/browserInPage.ts`, `packages/ayme/src/in-page/`, `docs/adr/0021-pin-playwright-lite-to-immutable-fork-tags.md`",
@@ -857,16 +848,6 @@
         "technology": "`createAyme({ page })` from `@ayme-dev/ayme/playwright`, over a real Playwright `Page` (`@playwright/test`)",
         "evidence": {
           "text": "verified: `packages/ayme/src/playwright.ts`, `packages/ayme/src/runtime/playwrightRuntime.ts`, `docs/adr/0049-one-in-page-module-per-document.md`",
-          "inferred": false,
-          "mixed": false
-        }
-      },
-      {
-        "name": "Decision Endpoint",
-        "responsibility": "the one route in the host app's backend that gates each Goal Loop decision request, adds the provider key and Jev model, forwards it to the provider and relays the answer; ayme ships the handler, the app mounts and gates it",
-        "technology": "Fetch-API request handler from `@ayme-dev/ayme/server`",
-        "evidence": {
-          "text": "verified: `packages/ayme/src/goal-loop/infrastructure/decisionEndpointHandler.ts`, `docs/guide/reference/decision-endpoint.md`, `docs/adr/0022-build-decision-requests-in-the-browser.md`",
           "inferred": false,
           "mixed": false
         }
@@ -1092,25 +1073,6 @@
       },
       {
         "from": "Browser runtime",
-        "to": "Decision Endpoint",
-        "flows": [
-          {
-            "dir": "→",
-            "text": "`POST { state, questions }` per Goal Loop step"
-          },
-          {
-            "dir": "←",
-            "text": "the provider's decision, or an `{ error }` body"
-          }
-        ],
-        "evidence": {
-          "text": "verified: `packages/ayme/src/goal-loop/infrastructure/decisionEndpoint.ts`, `packages/ayme/src/goal-loop/application/goalLoop.ts`",
-          "inferred": false,
-          "mixed": false
-        }
-      },
-      {
-        "from": "Browser runtime",
         "to": "WebMCP driver",
         "flows": [
           {
@@ -1241,25 +1203,6 @@
           "inferred": false,
           "mixed": false
         }
-      },
-      {
-        "from": "Decision Endpoint",
-        "to": "Decision model provider",
-        "flows": [
-          {
-            "dir": "→",
-            "text": "the decision request with the bearer key and the pinned Jev model"
-          },
-          {
-            "dir": "←",
-            "text": "the provider's status and body"
-          }
-        ],
-        "evidence": {
-          "text": "verified: `packages/ayme/src/goal-loop/infrastructure/decisionEndpointHandler.ts`",
-          "inferred": false,
-          "mixed": false
-        }
       }
     ],
     "environments": [
@@ -1314,19 +1257,6 @@
               "mixed": false
             }
           },
-          "Decision Endpoint": {
-            "how": "mounted in the dev server with the developer's own key, so the Goal Loop needs no backend while the app is developed",
-            "node": "the host app's dev server process",
-            "nodeKey": "the host app's dev server process",
-            "runs": true,
-            "nodeKnown": true,
-            "optional": true,
-            "evidence": {
-              "text": "verified: `docs/guide/guides/goals-with-jev.md`",
-              "inferred": false,
-              "mixed": false
-            }
-          },
           "Playground": {
             "how": "does not run here; it is ayme's own app",
             "node": "",
@@ -1372,14 +1302,6 @@
             "how": "the developer's own app, served by its dev server",
             "evidence": {
               "text": "verified: `docs/guide/start/install.md`",
-              "inferred": false,
-              "mixed": false
-            }
-          },
-          "Decision model provider": {
-            "how": "the live TypeSafe or OpenRouter API, with the developer's key",
-            "evidence": {
-              "text": "verified: `docs/guide/reference/decision-endpoint.md`",
               "inferred": false,
               "mixed": false
             }
@@ -1454,19 +1376,6 @@
               "mixed": false
             }
           },
-          "Decision Endpoint": {
-            "how": "the handler mounted on a route of the app's backend, gated by the app's `authorize`",
-            "node": "the host app's backend",
-            "nodeKey": "the host app's backend",
-            "runs": true,
-            "nodeKnown": true,
-            "optional": false,
-            "evidence": {
-              "text": "verified: `docs/guide/reference/decision-endpoint.md`",
-              "inferred": false,
-              "mixed": false
-            }
-          },
           "Playground": {
             "how": "does not run here",
             "node": "",
@@ -1516,14 +1425,6 @@
               "mixed": false
             }
           },
-          "Decision model provider": {
-            "how": "the live API, reached only through the Decision Endpoint",
-            "evidence": {
-              "text": "verified: `packages/ayme/src/goal-loop/infrastructure/decisionEndpointHandler.ts`",
-              "inferred": false,
-              "mixed": false
-            }
-          },
           "WebMCP driver": {
             "how": "whatever the user's browser or the app's polyfill supplies",
             "evidence": {
@@ -1555,7 +1456,7 @@
         },
         "containers": {
           "Browser runtime": {
-            "how": "the playground's and the examples' development builds; the playground has WebMCP publication and the Inspector in demo mode, and a `goal` only when its dev server has a model key",
+            "how": "the playground's and the examples' development builds; the playground has WebMCP publication and the Inspector in demo mode",
             "node": "the example's page in the contributor's browser",
             "nodeKey": "the example's page in the contributor's browser",
             "runs": true,
@@ -1589,19 +1490,6 @@
             "optional": false,
             "evidence": {
               "text": "verified: `packages/session/src/playwright/infrastructure/live/tabHost.ts`, `apps/inspector-fixture/tests/twoHosts.spec.ts`, `packages/ayme/src/playwright.node.test.ts`",
-              "inferred": false,
-              "mixed": false
-            }
-          },
-          "Decision Endpoint": {
-            "how": "the playground's Vite plugin, mounted only when `.env.local` holds a TypeSafe or OpenRouter key",
-            "node": "the playground's Vite dev server",
-            "nodeKey": "the playground's Vite dev server",
-            "runs": true,
-            "nodeKnown": true,
-            "optional": true,
-            "evidence": {
-              "text": "verified: `apps/example-vue/vite/decisionEndpoint.dev.ts`, `apps/example-vue/scripts/appEnvironment.ts`, `apps/example-vue/.env.example`",
               "inferred": false,
               "mixed": false
             }
@@ -1655,14 +1543,6 @@
               "mixed": false
             }
           },
-          "Decision model provider": {
-            "how": "the live TypeSafe or OpenRouter API, with the contributor's key; not reached without one",
-            "evidence": {
-              "text": "verified: `apps/example-vue/scripts/appEnvironment.ts`",
-              "inferred": false,
-              "mixed": false
-            }
-          },
           "WebMCP driver": {
             "how": "the `@mcp-b/webmcp-polyfill` the playground initializes before the Vue app",
             "evidence": {
@@ -1686,7 +1566,7 @@
         "group": "ayme",
         "label": "ci",
         "sub": "GitHub Actions",
-        "purpose": "the checks on every pull request and on `main`, including the live goal lane",
+        "purpose": "the checks on every pull request and on `main`",
         "evidence": {
           "text": "verified: `.github/workflows/ci.yml`",
           "inferred": false,
@@ -1728,19 +1608,6 @@
             "optional": false,
             "evidence": {
               "text": "verified: `packages/ayme/src/playwright.node.test.ts`, `packages/ayme/src/in-page/host/inPage.node.test.ts`, `apps/inspector-fixture/tests/twoHosts.spec.ts`",
-              "inferred": false,
-              "mixed": false
-            }
-          },
-          "Decision Endpoint": {
-            "how": "the playground's dev-server mount, only in the live goal lane with a repository secret",
-            "node": "a Playwright container on a GitHub Actions runner",
-            "nodeKey": "a Playwright container on a GitHub Actions runner",
-            "runs": true,
-            "nodeKnown": true,
-            "optional": true,
-            "evidence": {
-              "text": "verified: `.github/workflows/ci.yml`",
               "inferred": false,
               "mixed": false
             }
@@ -1794,14 +1661,6 @@
               "mixed": false
             }
           },
-          "Decision model provider": {
-            "how": "the live API in the live goal lane, skipped without a key",
-            "evidence": {
-              "text": "verified: `.github/workflows/ci.yml`",
-              "inferred": false,
-              "mixed": false
-            }
-          },
           "WebMCP driver": {
             "how": "a recording driver from `@ayme-dev/webmcp/testing`, which the Inspector fixture's and the examples' end-to-end tests install; the MCP fixture's tests of a Session use none",
             "evidence": {
@@ -1833,7 +1692,7 @@
         },
         "containers": {
           "Browser runtime": {
-            "how": "the playground's production build with `webMCP` and `inspector` in demo mode, and no `goal` since no Decision Endpoint exists",
+            "how": "the playground's production build with `webMCP` and `inspector` in demo mode",
             "node": "the ayme-labs.github.io/ayme GitHub Pages site, and its `/playground/` copy that ayme.dev/playground/ proxies to",
             "nodeKey": "the ayme-labs.github.io/ayme GitHub Pages site, and its `/playground/` copy that ayme.dev/playground/ proxies to",
             "runs": true,
@@ -1867,19 +1726,6 @@
             "optional": false,
             "evidence": {
               "text": "verified: `.github/workflows/deploy-example-vue.yml`",
-              "inferred": false,
-              "mixed": false
-            }
-          },
-          "Decision Endpoint": {
-            "how": "does not run here; the deployed build publishes no `goal`",
-            "node": "",
-            "nodeKey": "",
-            "runs": false,
-            "nodeKnown": false,
-            "optional": false,
-            "evidence": {
-              "text": "verified: `apps/example-vue/README.md`",
               "inferred": false,
               "mixed": false
             }
@@ -1927,14 +1773,6 @@
         "externals": {
           "Host application": {
             "how": "the playground's own list app",
-            "evidence": {
-              "text": "verified: `apps/example-vue/README.md`",
-              "inferred": false,
-              "mixed": false
-            }
-          },
-          "Decision model provider": {
-            "how": "not reached",
             "evidence": {
               "text": "verified: `apps/example-vue/README.md`",
               "inferred": false,

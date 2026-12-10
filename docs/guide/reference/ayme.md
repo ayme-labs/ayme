@@ -4,10 +4,9 @@ The decorators, `createAyme` and the runtime it returns, and the other exports o
 
 ## Entries
 
-| Entry                   | For                                                                                                   |
-| ----------------------- | ----------------------------------------------------------------------------------------------------- |
-| `@ayme-dev/ayme`        | Your app: the decorators, `createAyme`, `createPage`, `decisionEndpoint`, the errors and their types. |
-| `@ayme-dev/ayme/server` | Your backend: `createDecisionEndpoint`, the Decision Endpoint handler.                                |
+| Entry            | For                                                                               |
+| ---------------- | --------------------------------------------------------------------------------- |
+| `@ayme-dev/ayme` | Your app: the decorators, `createAyme`, `createPage`, the errors and their types. |
 
 Three more entries serve ayme itself: `@ayme-dev/ayme/internal`, `@ayme-dev/ayme/inspector` and `@ayme-dev/ayme/absent`. Applications import none of them, and they may change in any release.
 
@@ -389,12 +388,11 @@ The build reads `destructive` from source, as it reads `description`, so it must
 | `ignore`      | `ElementFilter`: a CSS selector, or `(page: Page) => Locator` | Drops matching elements and their descendants from the Structural Page State. A function gets the runtime's Page and returns a Locator. An element that matches later is dropped too. See [Page state](../guides/page-state.md).                                            |
 | `customTools` | `CustomTool[]`                                                | Operations on one element. See [Custom Tools](../guides/custom-tools.md).                                                                                                                                                                                                   |
 | `pageObjects` | `PageObjectConstructor[]`                                     | Page Object classes registered for the runtime's lifetime, one [`pom.register`](#aymepom) each when the runtime is created. See [Register Page Objects](../guides/publish-tools.md#register-page-objects).                                                                  |
-| `goalLoop`    | `GoalLoopDecisionFunction`                                    | [Experimental](experimental-apis.md). The decision function the Goal Loop calls, usually `decisionEndpoint(url)`. The `goal` tool exists only when it is set. See [Goals with Jev](../guides/goals-with-jev.md).                                                            |
 | `webMCP`      | `AymeWebMcpOptions`                                           | `{ enabled, toolNamePrefix }`. See [Publish tools](../guides/publish-tools.md).                                                                                                                                                                                             |
 | `inspector`   | `boolean \| { demo?: boolean }`                               | Turns on the [Inspector](../guides/inspector.md), a panel in the page, when the runtime starts in the browser. It loads the optional `@ayme-dev/inspector` package on demand. Off unless set. `{ demo: true }` also turns on [demo mode](../guides/inspector.md#demo-mode). |
 | `navigate`    | `(url: string) => unknown`                                    | Your client router's navigation, which the [`navigate` Browser Tool](browser-tools.md) calls instead of loading a new document. See below.                                                                                                                                  |
 
-`ignore`, `customTools`, `goalLoop` and `navigate` take effect on `start()` and are cleared when the runtime stops.
+`ignore`, `customTools` and `navigate` take effect on `start()` and are cleared when the runtime stops.
 
 With `navigate`, the `navigate` tool moves through your router, so your app keeps its in-memory state. The function gets the absolute URL of a page on the document's own origin; the tool refuses other origins, and protocols other than `http:` and `https:`, before calling it. When it returns a promise, the tool waits for it and ignores its value, then waits for a Settled Page and answers with the Change Record; a rejection fails the call. If it starts a full load after all, the call answers as a [full page load](../guides/page-state.md#full-page-loads). A router that takes a path, such as Vue Router, gets the URL without its origin:
 
@@ -413,14 +411,13 @@ Presence decides whether a Page Object Tool is listed. It is listed while any in
 | Consumer           | An unavailable tool is                        |
 | ------------------ | --------------------------------------------- |
 | WebMCP publication | Published. A call is refused with its reason. |
-| Goal Loop          | Not offered.                                  |
 | Inspector          | Shown dimmed, with its reason.                |
 
-| Member                      | Behavior                                                                                                                                                                                                                                                                                                                                                                                             |
-| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `run(name, input, { by }?)` | Runs the tool as a Run for the Caller `by` names, `"app"` by default, the way an agent's call runs it. Browser Tools resolve with an `ActionResult`, except `generate_locator`, which resolves with its locators; `snapshot` with a `PageContextPayload`, `page_objects` with its text, `goal` with a `Handover`. Page Object Tools and Custom Tools resolve with an action result, typed `unknown`. |
-| `list()`                    | Every tool, in publication order, as [`ToolInfo`](#toolinfo) objects. Returns the same array until the list changes, and `[]` while the runtime is not started.                                                                                                                                                                                                                                      |
-| `subscribe(listener)`       | Calls `listener` with the new list after it changes: the runtime starts or stops, a class is registered for the first time or unregistered for the last, a Page Object appears on the page or leaves it, or a tool becomes available or unavailable or its reason changes. Returns the function that unsubscribes.                                                                                   |
+| Member                      | Behavior                                                                                                                                                                                                                                                                                                                                                                   |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `run(name, input, { by }?)` | Runs the tool as a Run for the Caller `by` names, `"app"` by default, the way an agent's call runs it. Browser Tools resolve with an `ActionResult`, except `generate_locator`, which resolves with its locators; `snapshot` with a `PageContextPayload`, `page_objects` with its text. Page Object Tools and Custom Tools resolve with an action result, typed `unknown`. |
+| `list()`                    | Every tool, in publication order, as [`ToolInfo`](#toolinfo) objects. Returns the same array until the list changes, and `[]` while the runtime is not started.                                                                                                                                                                                                            |
+| `subscribe(listener)`       | Calls `listener` with the new list after it changes: the runtime starts or stops, a class is registered for the first time or unregistered for the last, a Page Object appears on the page or leaves it, or a tool becomes available or unavailable or its reason changes. Returns the function that unsubscribes.                                                         |
 
 `run` checks a call in this order. Nothing runs until every check passes. Child Runs are checked the same way.
 
@@ -447,7 +444,7 @@ async execute({ ref }, { run }) {
 }
 ```
 
-A child Run runs inside its parent's turn, so it doesn't wait behind other Runs. A parent's child Runs run one after the other, in the order it starts them. So two started together never act on the page at once. The `goal` tool runs each step's tool as a child Run of the goal Run.
+A child Run runs inside its parent's turn, so it doesn't wait behind other Runs. A parent's child Runs run one after the other, in the order it starts them. So two started together never act on the page at once.
 
 ### ToolInfo
 
@@ -570,7 +567,7 @@ An `Interaction` is one input the Run gave the page. It is an input on an elemen
 | `ref`       | The element's Structural Ref before the input, when the page state knows it. |
 | `value`     | The value it was given, such as a fill's text or a pressed key.              |
 
-Waits, assertions, focus changes, navigations and `scrollIntoViewIfNeeded` are not Interactions. A `mouse.wheel` call is one, as a mouse input. A child Run's Interactions are its own, not its parent's. So a `goal` Run lists none, and each step's child Run lists its own.
+Waits, assertions, focus changes, navigations and `scrollIntoViewIfNeeded` are not Interactions. A `mouse.wheel` call is one, as a mouse input. A child Run's Interactions are its own, not its parent's.
 
 A failed Run is still recorded, and `run` still throws. A failed WebMCP call is still an error result. This includes a call whose tool does not exist or is unavailable, and one made while the runtime is not started. Only an empty `by` throws without recording a Run, because there is no Caller to record.
 
@@ -608,12 +605,6 @@ ayme tells classes apart by name. Say `ProjectsPage` is registered, and its `acc
 createAyme({ pageFactory: () => createPage({ actionTimeout: 500 }) });
 ```
 
-## decisionEndpoint
-
-> **Experimental:** this may change in any release. See [Experimental APIs](experimental-apis.md).
-
-`decisionEndpoint(url, options?)` returns a decision function for `goalLoop` that posts each `DecisionRequest` to your Decision Endpoint. It resolves function `headers`, passes `credentials`, and throws a `DecisionEndpointError` on a non-2xx response or a body that is not a decision response; its `code` says which. The [Decision Endpoint reference](decision-endpoint.md) has the route contract and `createDecisionEndpoint`.
-
 ## Errors
 
-ayme's own failures are `AymeError` subclasses: `ToolInputError`, `RefResolutionError`, `RuntimeStateError` and `DecisionEndpointError`. [Errors](errors.md) says what each means and lists the messages.
+ayme's own failures are `AymeError` subclasses: `ToolInputError`, `RefResolutionError` and `RuntimeStateError`. [Errors](errors.md) says what each means and lists the messages.

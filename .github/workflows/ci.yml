@@ -31,7 +31,6 @@ jobs:
       affected: ${{ steps.detect.outputs.affected }}
       uncached_builds: ${{ steps.detect.outputs.uncached_builds }}
       e2e_suites: ${{ steps.detect.outputs.e2e_suites }}
-      live_goals: ${{ steps.detect.outputs.live_goals }}
       recorder_playwright: ${{ steps.detect.outputs.recorder_playwright }}
       docs_checks: ${{ steps.compatibility.outputs.docs_checks }}
       compatibility_matrix: ${{ steps.compatibility.outputs.matrix }}
@@ -66,9 +65,7 @@ jobs:
           fi
           echo "affected=$affected" >> "$GITHUB_OUTPUT"
 
-          # Run live goals when the Vue example or a dependency is affected.
           packages=$(pnpm exec turbo ls $affected --output=json)
-          echo "live_goals=$(jq -r '[.packages.items[].name] | index("@ayme-dev/example-vue") != null' <<< "$packages")" >> "$GITHUB_OUTPUT"
           # Run the recorder on each supported Playwright when it, its browser
           # package, its CLI or its fixture app is affected.
           echo "recorder_playwright=$(jq -r '[.packages.items[].name] | index("@ayme-dev/recorder-fixture") != null' <<< "$packages")" >> "$GITHUB_OUTPUT"
@@ -449,29 +446,6 @@ jobs:
         env:
           FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
         run: test "$FAILED" = false
-
-  live-goals:
-    name: Live goals
-    needs: changes
-    if: needs.changes.outputs.live_goals == 'true'
-    runs-on: ubuntu-latest
-    container:
-      image: mcr.microsoft.com/playwright:v1.65.0-noble
-    env:
-      PLAYWRIGHT_BROWSERS_PATH: /ms-playwright
-      TURBO_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-      TURBO_TEAM: ${{ vars.TURBO_TEAM }}
-    steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/setup
-      # The lane skips itself with a visible message when no secret is set,
-      # as for a pull request from a fork, and uses the TypeSafe key when both
-      # are. Keys are only ever passed through the environment, never echoed.
-      - name: Run the live goal lane
-        env:
-          AYME_TYPESAFE_API_KEY: ${{ secrets.AYME_TYPESAFE_API_KEY }}
-          AYME_OPENROUTER_API_KEY: ${{ secrets.AYME_OPENROUTER_API_KEY }}
-        run: pnpm exec turbo run test:goals --filter=@ayme-dev/example-vue
 
   compatibility:
     name: ${{ matrix.name }}

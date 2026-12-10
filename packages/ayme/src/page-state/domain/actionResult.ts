@@ -70,7 +70,7 @@ export type ChangeRecordStarts = {
  * Read the Change Record from observation `from` to `to` through core,
  * rendered with each side's Page Object Root Marks. Absent when nothing changed.
  */
-export async function readRenderedChange(
+async function readRenderedChange(
   history: InteractionHistory,
   from: StructuralObservationEntry,
   to: StructuralObservationEntry

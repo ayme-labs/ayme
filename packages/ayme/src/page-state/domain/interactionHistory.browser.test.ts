@@ -5,18 +5,14 @@ import {
   type StructuralActionId,
   type StructuralTree,
 } from "@ayme-dev/core/structural-observation";
-import { agentCursor } from "../../../testing/agentCalls.testSupport";
 
 import type { PomManifest, ToolManifest } from "../../shared";
-import type { DecisionResponse } from "../../goal-loop/domain";
 import { ayme as model } from "../../page-objects/domain";
 import {
   createPage,
   probeRegisteredPomMembers,
 } from "../../page-objects/infrastructure";
 import { registerCompiledPom } from "../../page-objects/application";
-import { configureGoalLoop } from "../../goal-loop/infrastructure";
-import { type GoalLoopDecisionFunction } from "../../goal-loop/application";
 import {
   getInteractionHistory,
   getPageStateSession,
@@ -24,10 +20,7 @@ import {
 import { refsOfSelectors } from "../../../testing/elementRefs.testSupport";
 import { pageOfDocument } from "../infrastructure";
 import { rootOf } from "../../../testing/pomRoot.testSupport";
-import {
-  agentTools,
-  firstChoices,
-} from "../../../testing/publication.testSupport";
+import { agentTools } from "../../../testing/publication.testSupport";
 import { createAyme } from "../../runtime";
 
 type ActionResultShape = {
@@ -52,7 +45,6 @@ describe("Interaction history in Chromium", () => {
   afterEach(() => {
     stop?.();
     stop = undefined;
-    configureGoalLoop(undefined);
     document.body.innerHTML = "";
   });
 
@@ -60,14 +52,14 @@ describe("Interaction history in Chromium", () => {
     window.history.replaceState(null, "", LOADED_URL);
   });
 
-  function startRuntime(goalLoop?: GoalLoopDecisionFunction) {
-    const ayme = createAyme({ pageFactory: () => page, goalLoop });
+  function startRuntime() {
+    const ayme = createAyme({ pageFactory: () => page });
     stop = ayme.start();
     return ayme;
   }
 
   /** A Page Object whose one action appends a paragraph. */
-  async function startWithAddingPom(goalLoop?: GoalLoopDecisionFunction) {
+  async function startWithAddingPom() {
     document.body.innerHTML = "<main><h1>List</h1></main>";
     const currentPage = page;
     class App {
@@ -80,7 +72,7 @@ describe("Interaction history in Chromium", () => {
     }
     model({ root: rootOf })(App);
     registerCompiledPom(App, manifest("App", [action("add", "App.add")]));
-    startRuntime(goalLoop).pom.register(App);
+    startRuntime().pom.register(App);
     // Its tool is published once a probe finds the Page Object available.
     await probeRegisteredPomMembers();
   }
@@ -317,123 +309,6 @@ describe("Interaction history in Chromium", () => {
 
     expect(history().observations.getVisits()).toHaveLength(visitsBefore + 1);
     expect(result.changes).toContain("Orders page");
-  });
-
-  it("records one action per executed Goal Loop step and keeps the agent's cursor until the Handover", async () => {
-    let step = 0;
-    let agentCursorDuringRun: unknown;
-    const decide: GoalLoopDecisionFunction = async (
-      request
-    ): Promise<DecisionResponse> => {
-      if (!("operation" in request.questions))
-        return firstChoices(request.questions);
-      const first = step++ === 0;
-      if (!first) agentCursorDuringRun = agentCursor().current();
-      return {
-        model: "typesafe/jev-1.13",
-        answers: {
-          operation: {
-            type: "choice",
-            choice: first ? "App.add" : "none",
-            confidence: 1,
-          },
-          goal_met: { type: "noul", noul: first ? 0.1 : 0.9 },
-        },
-      };
-    };
-    await startWithAddingPom(decide);
-    await readStructure();
-    const agentPage = agentCursor().current();
-    const actionsBefore = history().actions().size;
-
-    const handover = (await agentTools().call("goal", {
-      goal: "add one",
-      maxSteps: 3,
-    })) as { history: { page_changed: boolean }[] };
-
-    expect(handover.history).toEqual([
-      expect.objectContaining({ page_changed: true }),
-    ]);
-    expect(history().actions().size).toBe(actionsBefore + 1);
-    const actionId = lastActionId();
-    expect(history().actions().get(actionId)).toMatchObject({
-      tool: "App.add",
-    });
-    await expectBeforeChangeAfter(actionId);
-
-    // Step two ran after the step's action: the agent's cursor had not moved.
-    expect(agentCursorDuringRun).toBe(agentPage);
-    // The Handover gives the agent the page the model last received.
-    expect(agentCursor().current()).not.toBe(agentPage);
-    expect(names(await agentCursor().current()!.tree.resolve())).toContain(
-      "Added by the action"
-    );
-  });
-
-  it("renders the agent's first action after a Handover against the Handover's page", async () => {
-    let step = 0;
-    let agentCall: Promise<ActionResultShape> | undefined;
-    const decide: GoalLoopDecisionFunction = async (
-      request
-    ): Promise<DecisionResponse> => {
-      if (!("operation" in request.questions))
-        return firstChoices(request.questions);
-      const first = step++ === 0;
-      // An agent tool call while the run is pending stays the agent's. It
-      // waits for the Handover: one top-level Run at a time.
-      if (!first)
-        agentCall = act("App.noop", { id: await rootId("App"), args: {} });
-      return {
-        model: "typesafe/jev-1.13",
-        answers: {
-          operation: {
-            type: "choice",
-            choice: first ? "App.add" : "none",
-            confidence: 1,
-          },
-          goal_met: { type: "noul", noul: first ? 0.1 : 0.9 },
-        },
-      };
-    };
-    document.body.innerHTML =
-      '<main><h1>List</h1><button id="mark">Mark</button></main>';
-    document.querySelector("#mark")!.addEventListener("click", () => {
-      document
-        .querySelector("main")!
-        .insertAdjacentHTML("beforeend", "<p>Marked by the agent</p>");
-    });
-    const currentPage = page;
-    class App {
-      root = currentPage.locator("main");
-      add() {
-        document
-          .querySelector("main")!
-          .insertAdjacentHTML("beforeend", "<p>Added by the action</p>");
-      }
-      noop() {}
-    }
-    model({ root: rootOf })(App);
-    registerCompiledPom(
-      App,
-      manifest("App", [action("add", "App.add"), action("noop", "App.noop")])
-    );
-    startRuntime(decide).pom.register(App);
-    await probeRegisteredPomMembers();
-    await readStructure();
-
-    await agentTools().call("goal", { goal: "add one", maxSteps: 3 });
-    // The waiting call is the agent's first action after the Handover.
-    expect(await agentCall).toEqual({ page_changed: false, settled: true });
-    expect(history().actions().get(lastActionId())).toMatchObject({
-      tool: "App.noop",
-    });
-
-    // A capture ayme makes for itself: it finds the ref and moves no cursor.
-    const [markRef] = await refsOfSelectors("#mark");
-    const result = await act("click", { target: markRef });
-
-    expect(result.changes).toContain("Marked by the agent");
-    expect(result.changes).not.toContain("Added by the action");
   });
 });
 

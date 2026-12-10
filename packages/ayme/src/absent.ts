@@ -29,7 +29,6 @@ export {
   ToolInputError,
 } from "./shared";
 export { ayme } from "./page-objects/domain";
-export { DecisionEndpointError } from "./goal-loop/domain";
 export { sameRuntimeOptions, snapshotRuntimeOptions } from "./runtime";
 
 const REMOVED = "ayme was removed from this build.";
@@ -49,11 +48,6 @@ const unsubscribed = () => noop;
 /** Throws: a build without ayme drives no page. */
 export function createPage(): never {
   throw removed("The browser page");
-}
-
-/** A decision function that rejects: a build without ayme runs no Goal Loop. */
-export function decisionEndpoint(): () => Promise<never> {
-  return () => Promise.reject(removed("The Decision Endpoint"));
 }
 
 const PUBLICATION_ENABLED =

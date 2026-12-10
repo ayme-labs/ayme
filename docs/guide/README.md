@@ -20,7 +20,6 @@ How to turn your app's Page Object Models into tools that coding agents and your
 - [Page state](guides/page-state.md): the Structural Page State, Structural Refs and interaction history an agent works with.
 - [Custom Tools](guides/custom-tools.md): register operations of your own on one element.
 - [Build an in-app assistant](guides/in-app-assistant.md): give the assistant inside your app your Page Object Actions and the page state as its tools.
-- [Goals with Jev](guides/goals-with-jev.md): let a decision model drive your page toward a goal, and read the Handover it returns.
 - [Inspector](guides/inspector.md): turn on the in-page panel that shows your Page Objects, the page state and the tools, and run them by hand.
 - [Server rendering](guides/server-rendering.md): what ayme does on the server and in the browser with Next.js, Nuxt, SvelteKit and Angular SSR.
 - [Coding agent skills](guides/coding-agent-skill.md): the skills ayme ships for your coding agent, what each is for and how to install it.
@@ -37,7 +36,6 @@ How to turn your app's Page Object Models into tools that coding agents and your
 
 - [`@ayme-dev/ayme`](reference/ayme.md): the decorators, `createAyme`, the runtime's tools, Page Objects and publication, and the package entries.
 - [Browser Tools](reference/browser-tools.md): every built-in tool ayme publishes, with its input.
-- [Decision Endpoint](reference/decision-endpoint.md): the contract of the route that adds your key to each decision model request.
 - [Build plugin](reference/build-plugin.md): the options of `@ayme-dev/unplugin-ayme` and how its Playwright settings resolve.
 - [Experimental APIs](reference/experimental-apis.md): the APIs whose shape is not settled yet, and what that means for code that uses them.
 - [Errors](reference/errors.md): the errors ayme's packages throw and how an agent sees a failure.

@@ -123,5 +123,4 @@ To call it from your coding agent, finish [Set up your project](../guides/connec
 
 - [Vue](../frameworks/vue.md): the provider, root ownership, composables and Nuxt.
 - [Page Object Models](../guides/ayme-page-objects.md): tool names, inputs and Page Object Children.
-- [Goals with Jev](../guides/goals-with-jev.md): hand the page a goal instead of single calls.
 - [Publish tools](../guides/publish-tools.md): publish the same tools through WebMCP for agents that run in the browser.

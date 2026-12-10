@@ -1,8 +1,7 @@
-export { ACTION_RESULT_NOTE, readRenderedChange } from "./actionResult";
+export { ACTION_RESULT_NOTE } from "./actionResult";
 export type { ActionFailure, ActionResult } from "./actionResult";
-export { renderChangeRecord } from "./changeRecord";
 export type { PomRootMarks } from "./pomRootMarks";
-export { forkCursor, movesUntil } from "./cursors";
+export { movesUntil } from "./cursors";
 export type { Cursor } from "./cursors";
 export { refFailure, refHint, selectorFailure } from "./refFailures";
 export { pageStateNodeEntry, renderPageState } from "./structuralPageState";

@@ -163,7 +163,7 @@ describe("ayme Vite integration", () => {
 
     it("leaves every other specifier to Vite", async () => {
       for (const untouched of [
-        "@ayme-dev/ayme/server",
+        "@ayme-dev/ayme/playwright",
         "@ayme-dev/ayme/absent",
         "@ayme-dev/vue/absent",
         "@ayme-dev/angular/package.json",

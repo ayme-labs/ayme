@@ -54,7 +54,7 @@ export type Capture = {
   /**
    * For each predicate the host asked, under its name, and each Custom Tool's
    * filter it was given, under `tool:<name>`, the refs of the captured elements it keeps,
-   * in capture order: the closed sets the Goal Loop's options come from.
+   * in capture order: the elements each tool takes.
    * Absent when the host asked for none.
    */
   accepted?: Record<string, string[]>;

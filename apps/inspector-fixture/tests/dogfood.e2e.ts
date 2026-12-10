@@ -99,7 +99,6 @@ describe("dogfood", { timeout: 90_000 }, () => {
     await expect(await form.control("Urgent").front()).toBeChecked();
 
     await openForm("generate_locator", `LocatorGroups.toggleFromTree`);
-    await openForm("goal", `ValueRows.fill`);
   });
 
   test("a rooted single instance is preselected and runs from the panel", async ({

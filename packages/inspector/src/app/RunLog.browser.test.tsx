@@ -149,12 +149,12 @@ it("lists every Caller's Runs from the page's Run log, newest first, as they sta
   );
 });
 
-it("nests a goal Run's child Runs under it, each with its own Interactions", async () => {
-  const goal = startedAyme.runs.start("goal", { goal: "Save" }, "webmcp");
+it("nests a Run's child Runs under it, each with its own Interactions", async () => {
+  const parent = startedAyme.runs.start("save_draft", { ref: "e1" }, "webmcp");
   const fill = startedAyme.runs.start(
     "fill",
     { target: "e3", text: "Draft" },
-    { parent: goal.id }
+    { parent: parent.id }
   );
   fill.interact({
     operation: "fill",
@@ -165,18 +165,18 @@ it("nests a goal Run's child Runs under it, each with its own Interactions", asy
   const click = startedAyme.runs.start(
     "click",
     { target: "e2" },
-    { parent: goal.id }
+    { parent: parent.id }
   );
   click.interact({
     operation: "click",
     locator: "getByRole('button', { name: 'Save' })",
   });
   click.succeed();
-  goal.succeed({ reason: "done" });
+  parent.succeed();
   renderApp();
 
   await expect.poll(() => inspector.runs.runs.count()).toBe(1);
-  const run = inspector.runs.latest("goal");
+  const run = inspector.runs.latest("save_draft");
   expect(await run.caller()).toEqual({
     icon: "Run by an agent through WebMCP",
   });
@@ -520,9 +520,9 @@ it("does not invent a generic name for an unnamed target", async () => {
 
 it("shows a tree of Runs in the selection's scope when a child Run is in it", async () => {
   registerEditor();
-  const goal = startedAyme.runs.start("goal", { goal: "Save" }, "webmcp");
-  startedAyme.runs.start("Editor.save", {}, { parent: goal.id }).succeed();
-  goal.succeed({ reason: "done" });
+  const parent = startedAyme.runs.start("save_draft", { ref: "e1" }, "webmcp");
+  startedAyme.runs.start("Editor.save", {}, { parent: parent.id }).succeed();
+  parent.succeed();
   startedAyme.runs.start("click", { target: "e2" }, "webmcp").succeed();
   renderApp();
   await inspector.navigator.showObjects();
@@ -531,7 +531,7 @@ it("shows a tree of Runs in the selection's scope when a child Run is in it", as
 
   await expect.poll(() => inspector.runs.runs.count()).toBe(1);
   const shown = inspector.runs.run(0);
-  expect(await shown.root.getAttribute("aria-label")).toBe("goal");
+  expect(await shown.root.getAttribute("aria-label")).toBe("save_draft");
   expect(await shown.childTools()).toEqual(["Editor.save"]);
 });
 

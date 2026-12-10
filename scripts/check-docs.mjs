@@ -29,8 +29,8 @@
  *   line or the next, opens with `Experimental:`. The page lists an API as a
  *   list item that opens with a code span, by its last name, or a flag by the
  *   flag without its argument, in each package the item names in a later code
- *   span: ``- `decisionEndpoint(...)` in `@ayme-dev/ayme` `` lists
- *   `decisionEndpoint` in `@ayme-dev/ayme`, and ``- `--flag <value>` of `ayme capture` in
+ *   span: ``- `ayme.thing(...)` in `@ayme-dev/ayme` `` lists `thing` in
+ *   `@ayme-dev/ayme`, and ``- `--flag <value>` of `ayme capture` in
  *   `@ayme-dev/cli` `` lists `--flag` in `@ayme-dev/cli`. An item
  *   that names no package fails.
  * - a skill under `skills/` lacks a copy of a shared reference in
@@ -264,7 +264,7 @@ function experimentalListing(root) {
       const name = span.startsWith("--")
         ? span.split(/\s/)[0]
         : span.replace(/\(.*$/s, "").split(".").pop().trim();
-      // A subpath export such as `@ayme-dev/ayme/server` is its package.
+      // A subpath export such as `@ayme-dev/ayme/playwright` is its package.
       const packages = published.filter((pkg) =>
         rest.some((other) => other === pkg || other.startsWith(`${pkg}/`))
       );

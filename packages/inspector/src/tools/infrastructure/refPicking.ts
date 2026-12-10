@@ -3,7 +3,7 @@ import type { StructureNode } from "../../structure/domain";
 
 /**
  * Which nodes of the structure a tool can use: the refs the tool can take
- * in the page state, as the runtime offers them to the Goal Loop. A tool
+ * in the page state, as the runtime lists them. A tool
  * the runtime lists no targets for, such as one that isn't a single-element tool, can
  * use every node: then it's undefined.
  *

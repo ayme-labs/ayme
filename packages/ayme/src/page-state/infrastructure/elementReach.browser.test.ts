@@ -5,8 +5,6 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createPage } from "../../page-objects/infrastructure";
 import { assertReachable, refsOfLocator } from "./elementReach";
 import { errorText } from "../../shared";
-import { toolOptionsOf } from "../../../testing/toolOptions.testSupport";
-import { planArguments } from "../../goal-loop/domain";
 import { lookAtPageStateForDocument } from "./pageState";
 import { agentTools } from "../../../testing/publication.testSupport";
 import { createAyme, listElementToolTargets } from "../../runtime";
@@ -603,21 +601,11 @@ describe("Element reach timing in Chromium", () => {
     ["behind an open modal", "modal"],
     ["under a fixed overlay", "overlay"],
   ] as const)(
-    "lists and plans the click targets of 200 buttons %s",
+    "lists the click targets of 200 buttons %s",
     async (kind, cover) => {
       longList(cover);
       const capture = await lookAtPageStateForDocument(document);
-      const click = (await toolOptionsOf(page)).find(
-        ({ key }) => key === "click"
-      )!;
-      const targetOnly = {
-        ...click.tool,
-        args: click.tool.args.filter((arg) => arg.name === "target"),
-        requiredParams: ["target"],
-      };
-
       const listing = await medianMs(() => listElementToolTargets(capture));
-      const planning = await medianMs(() => planArguments(targetOnly, capture));
       const measuring = await medianMs(() =>
         geometryReach.reachable(page, capture.tree.getAllRefs(), "click")
       );
@@ -625,7 +613,6 @@ describe("Element reach timing in Chromium", () => {
 
       console.log(
         `${BUTTONS} buttons ${kind}: listElementToolTargets ${listing.toFixed(1)}ms, ` +
-          `planArguments(click) ${planning.toFixed(1)}ms, ` +
           `reaches over all ${capture.tree.getAllRefs().length} refs ${measuring.toFixed(1)}ms, ` +
           `median of 5; ${offered.length} click targets`
       );
@@ -656,7 +643,6 @@ describe("Element reach timing in Chromium", () => {
       );
       // Loose, so a slow CI runner does not fail it.
       expect(listing).toBeLessThan(5000);
-      expect(planning).toBeLessThan(5000);
       expect(measuring).toBeLessThan(5000);
     },
     60_000

@@ -6,7 +6,6 @@ import { createPage } from "../../page-objects/infrastructure";
 import { registerCompiledPom } from "../../page-objects/application";
 import type { PomManifest } from "../../shared";
 import { RuntimeStateError, ToolInputError } from "../../shared";
-import { toolOptionsOf } from "../../../testing/toolOptions.testSupport";
 import { getInteractionHistory } from "../../page-state/infrastructure";
 import { shapeOf } from "../../../testing/tools/playwrightMcp.testSupport";
 import { agentTools } from "../../../testing/publication.testSupport";
@@ -418,16 +417,13 @@ describe("generate_locator in Chromium", () => {
     );
   });
 
-  it("never acts: no Structural Action, and it is not a Goal Loop operation", async () => {
+  it("never acts: no Structural Action", async () => {
     const heading = await ref("heading", "Orders");
     const actionsBefore = getInteractionHistory(document).actions().size;
 
     await run({ groups: [{ targets: [heading, "#icon"] }] });
 
     expect(getInteractionHistory(document).actions().size).toBe(actionsBefore);
-    expect(
-      (await toolOptionsOf(page)).map((option) => option.key)
-    ).not.toContain("generate_locator");
   });
 
   it("rejects input that does not fit its schema", async () => {

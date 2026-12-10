@@ -15,7 +15,6 @@ import {
   type Run,
 } from "../../index";
 import { rootOf } from "../../../testing/pomRoot.testSupport";
-import { operations } from "../../../testing/publication.testSupport";
 
 // Runtime object seam: each Run in `ayme.runs` lists the Interactions it
 // performed itself on the runtime's Page.
@@ -284,30 +283,6 @@ describe("a Run's Interactions, in Chromium", () => {
       ["running", 1],
       ["running", 2],
       ["succeeded", 2],
-    ]);
-  });
-
-  it("lists no Interactions for a goal Run, and its steps' Interactions under its child Runs", async () => {
-    await start({
-      goalLoop: operations(["ListPage.save"]),
-    });
-    const before = ayme.runs.list();
-
-    await ayme.tools.run("goal", { goal: "save twice", maxSteps: 2 });
-
-    const [goal, ...steps] = runsSince(before);
-    expect(goal).toMatchObject({ tool: "goal", interactions: [] });
-    expect(steps).toEqual([
-      expect.objectContaining({
-        tool: "ListPage.save",
-        parent: goal!.id,
-        interactions: [{ operation: "click", locator: SAVE, ref: saveRef }],
-      }),
-      expect.objectContaining({
-        tool: "ListPage.save",
-        parent: goal!.id,
-        interactions: [{ operation: "click", locator: SAVE, ref: saveRef }],
-      }),
     ]);
   });
 });

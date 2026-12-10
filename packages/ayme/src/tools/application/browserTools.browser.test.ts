@@ -5,7 +5,6 @@ import { createPage } from "../../page-objects/infrastructure";
 import { registerCompiledPom } from "../../page-objects/application";
 import type { PomManifest } from "../../shared";
 import { errorText } from "../../shared";
-import { toolOptionsOf } from "../../../testing/toolOptions.testSupport";
 import {
   FILL_SCHEMA,
   PLAYWRIGHT_MCP_COUNTERPARTS,
@@ -548,7 +547,7 @@ describe("Browser Tools in Chromium", () => {
     }
   );
 
-  it("offers each single-element tool to the Goal Loop only for the elements its filter keeps", async () => {
+  it("lists each single-element tool's targets as only the elements its filter keeps", async () => {
     const targets = await listElementToolTargets();
     const refs = Object.fromEntries(
       await Promise.all(
@@ -571,17 +570,6 @@ describe("Browser Tools in Chromium", () => {
     expect(offered("fill")).toEqual(["Name", "Email"]);
     for (const tool of ["click", "hover"])
       expect(offered(tool)).toEqual(["Name", "Email", "Agree", "Size", "Save"]);
-
-    const options = await toolOptionsOf(page);
-    const loopTools = options.map((option) => option.key);
-    expect(loopTools).not.toContain("fill_form");
-    expect(loopTools).not.toContain("press_key");
-    // The loop fills the element and the required fields only.
-    expect(
-      options
-        .find((option) => option.key === "type")!
-        .tool.args.map((arg) => arg.name)
-    ).toEqual(["target", "text"]);
   });
 
   it("offers a Page Object Root's synthetic ref by the tool's filter alone", async () => {

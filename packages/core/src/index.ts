@@ -39,23 +39,11 @@ export {
 } from "./projection/StructuralProjection";
 export { renderCompactStructuralNodeForest } from "./projection/CompactStructuralTreeRenderer";
 export {
-  renderJsonStructuralNodeForest,
-  type JsonStructuralNode,
-  type JsonStructuralNodeForest,
-} from "./projection/JsonStructuralTreeRenderer";
-export {
   StructuralNodeForest,
   structuralNodeForest,
   type StructuralNodeForestAdapter,
   type StructuralNodePredicate,
 } from "./projection/StructuralNodeForest";
-export {
-  renderTree,
-  type Projection,
-  type Renderer,
-  type Serializer,
-  type TreeRendering,
-} from "./projection/TreeRendering";
 export { PageIdSchema } from "./capture/PageId";
 export type { PageId } from "./capture/PageId";
 export { MonotonicTimeMsSchema } from "./capture/MonotonicTimeMs";

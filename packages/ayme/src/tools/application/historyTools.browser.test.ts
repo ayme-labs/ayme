@@ -2,17 +2,11 @@ import type { Page } from "@playwright/test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createPage } from "../../page-objects/infrastructure";
-import {
-  agentTools,
-  operations,
-} from "../../../testing/publication.testSupport";
+import { agentTools } from "../../../testing/publication.testSupport";
 import { createAyme, type Ayme } from "../../runtime";
 
 // The test document's first history entry: no test can go back from it.
 const firstEntry = navigation.currentEntry!;
-
-/** The operations the Goal Loop last offered its model. */
-let offered: string[] = [];
 
 describe("navigate_back, navigate_forward and reload, in Chromium", () => {
   let ayme: Ayme;
@@ -41,17 +35,8 @@ describe("navigate_back, navigate_forward and reload, in Chromium", () => {
       },
       { signal: listening.signal }
     );
-    const decide = operations(["navigate_back", "navigate_forward"]);
     page = createPage({ actionTimeout: 500 });
-    ayme = createAyme({
-      pageFactory: () => page,
-      goalLoop: (request) => {
-        offered = Object.keys(
-          (request.questions.operation as { criteria: object }).criteria
-        );
-        return decide(request);
-      },
-    });
+    ayme = createAyme({ pageFactory: () => page });
     stop = ayme.start();
     ({ call } = agentTools());
   });
@@ -142,20 +127,5 @@ describe("navigate_back, navigate_forward and reload, in Chromium", () => {
       expect(ayme.tools.list()).toContainEqual(
         expect.objectContaining({ name, group: "browser" })
       );
-  });
-
-  it("offers all three to the Goal Loop, which runs them", async () => {
-    open("Settings");
-    await expect(
-      call("goal", { goal: "go back, then forward again", maxSteps: 2 })
-    ).resolves.toMatchObject({
-      history: [
-        { operation: "navigate_back", result: "ok", page_changed: true },
-        { operation: "navigate_forward", result: "ok", page_changed: true },
-      ],
-    });
-    expect(heading()).toBe("Settings");
-    for (const name of ["navigate_back", "navigate_forward", "reload"])
-      expect(offered).toContain(name);
   });
 });

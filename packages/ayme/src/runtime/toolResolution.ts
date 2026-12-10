@@ -5,8 +5,7 @@ import type {
   ToolInfo,
 } from "../shared";
 
-export type { PublishedToolGroup, PublishedToolInfo, ToolInfo };
-import { type GoalTool } from "../goal-loop/application";
+export type { PublishedToolGroup, ToolInfo };
 import {
   getPageContextTool,
   pageObjectsTool,
@@ -28,16 +27,14 @@ export type PublishedTool =
   | CallerAwarePomTool
   | typeof getPageContextTool
   | typeof pageObjectsTool
-  | PublishedElementTool
-  | GoalTool;
+  | PublishedElementTool;
 
 /**
- * Where a session's tools come from: its Goal Loop, its page's Page Objects
- * and its Custom Tools. The browser runtime's are its document's;
+ * Where a session's tools come from: its page's Page Objects and its Custom
+ * Tools. The browser runtime's are its document's;
  * a Node host's are those of the Page it was handed.
  */
 export type ToolSources = {
-  goalTool(): GoalTool | null;
   pomTools(): ReturnType<typeof listRegisteredPomTools>;
   customTools(): readonly RegisteredElementTool[];
 };
@@ -59,7 +56,6 @@ const always = (): Pick<ResolvedTool, "present" | "available"> => ({
  * publication order. Throws when two of them would share a name.
  */
 export function resolveTools(sources: ToolSources): Map<string, ResolvedTool> {
-  const pursueGoal = sources.goalTool();
   const pomTools = sources.pomTools();
   const tools = new Map<string, ResolvedTool>([
     [
@@ -71,10 +67,7 @@ export function resolveTools(sources: ToolSources): Map<string, ResolvedTool> {
       { tool: pageObjectsTool, group: "agent", ...always() },
     ],
   ]);
-  const takenElsewhere = new Set([
-    ...pomTools.map(({ tool }) => tool.name),
-    ...(pursueGoal ? [pursueGoal.name] : []),
-  ]);
+  const takenElsewhere = new Set(pomTools.map(({ tool }) => tool.name));
   const ownTools = [
     ...listPublishedBrowserTools().map((tool) => ({
       tool,
@@ -94,12 +87,6 @@ export function resolveTools(sources: ToolSources): Map<string, ResolvedTool> {
   }
   for (const { tool, ...availability } of pomTools)
     tools.set(tool.name, { tool, group: "pageObject", ...availability });
-  if (pursueGoal)
-    tools.set(pursueGoal.name, {
-      tool: pursueGoal,
-      group: "agent",
-      ...always(),
-    });
   return tools;
 }
 

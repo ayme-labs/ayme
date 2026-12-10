@@ -12,12 +12,6 @@ declare module "*.vue" {
 }
 
 declare global {
-  interface ImportMetaEnv {
-    /** Whether the dev server mounted the Decision Endpoint; set by
-     *  `vite.config.ts`. */
-    readonly AYME_DECISION_ENDPOINT?: boolean;
-  }
-
   interface Window {
     __AYME_VUE_ACTIONS__: string[];
   }
