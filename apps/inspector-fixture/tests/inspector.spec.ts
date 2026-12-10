@@ -116,7 +116,7 @@ test("the app's DOM gains no attribute while an element is highlighted", async (
 
   await navigator.page.object("ListPage").click();
   await inspector.detail.model.member("addItemButton").click();
-  await navigator.page.object("ListPage.items[0]").hover();
+  await navigator.page.object("ListPage.entries[0]").hover();
 
   // Both highlights are showing.
   await expect.poll(outline(listPage.addItemButton)).toBe("solid");
