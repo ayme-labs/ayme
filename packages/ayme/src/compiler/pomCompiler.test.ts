@@ -182,6 +182,27 @@ describe("createPomCompiler", () => {
     }
   });
 
+  it("compiles with the tsconfig it is given, not the one it would find", () => {
+    const missing = path.join(path.dirname(tsconfigPath), "missing.json");
+    const fileName = fixture("twoPagesPom");
+    expect(
+      diagnosticsOf(() =>
+        createPomCompiler({ tsconfigPath: missing }).compile(
+          fileName,
+          source(fileName),
+          { emit: "ts" }
+        )
+      )
+    ).toEqual([
+      {
+        text: expect.stringMatching(
+          /^Could not read TypeScript project configuration: /
+        ),
+        file: missing,
+      },
+    ]);
+  });
+
   it("leaves a module that declares no Page Object Model alone", () => {
     expect(
       createPomCompiler().compile(
