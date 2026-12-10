@@ -71,10 +71,10 @@ export default [
   ...config,
   packageFolder({ packageRoot: import.meta.dirname }),
   // The Playwright config loader reads the repository's playwright-range.json,
-  // the build plugin's range for it, which the build bundles in: data in no
-  // package this one depends on.
+  // the config loader's range, which the build bundles in, and the range's
+  // check reads it too: data in no package this one depends on.
   {
-    files: ["src/playwrightConfig.ts"],
+    files: ["src/playwrightConfig.ts", "src/playwrightRange.test.ts"],
     rules: { "package-folder/imports": "off" },
   },
   restricted(

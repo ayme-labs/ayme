@@ -135,10 +135,6 @@ The page structure after a change, with every node that was added, removed or ch
 The panel that shows a page's Page Objects, its Structural Page State and its tools, and lets a developer run those tools by hand. It runs inline in a page that ships ayme, and for a Session in a window of its own or in an Agent App's chat.
 _Avoid_: debug panel, debugger, POM inspector
 
-**Build without ayme**:
-A browser build that contains no ayme runtime and no Page Object Model implementation. Application code that imports ayme still loads; what it would call is not there.
-_Avoid_: stripped build, removed build, production build (a production build may include ayme)
-
 **Demo Mode**:
 The Inspector's setting for showing people what an agent does: it pauses briefly before each action and shows a cue where each click lands, whoever makes the call (the panel, an agent or WebMCP). Off by default, so calls run at full speed.
 _Avoid_: slow mode, demo trace

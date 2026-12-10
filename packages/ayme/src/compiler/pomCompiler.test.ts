@@ -59,27 +59,9 @@ const tsconfigPath = fileURLToPath(
 );
 
 describe("createPomCompiler", () => {
-  it("says whether ayme is in the build and why", () => {
-    expect(createPomCompiler().includeLine).toBe(
-      "[ayme] ayme is not in this build: include is not set."
-    );
-    expect(createPomCompiler({ include: false }).includeLine).toBe(
-      "[ayme] ayme is not in this build: include is false."
-    );
-    expect(createPomCompiler({ include: true }).includeLine).toBe(
-      "[ayme] ayme is in this build: include is true."
-    );
-  });
-
-  it("refuses an include that is not a boolean", () => {
-    expect(() =>
-      createPomCompiler({ include: "yes" as unknown as boolean })
-    ).toThrow(new TypeError("include must be a boolean"));
-  });
-
   it("compiles a Page Object Model to TypeScript that registers it, and names the files it read", () => {
     const fileName = fixture("twoPagesPom");
-    const compiled = createPomCompiler({ include: true, tsconfigPath }).compile(
+    const compiled = createPomCompiler({ tsconfigPath }).compile(
       fileName,
       source(fileName),
       { emit: "ts" }
@@ -94,7 +76,7 @@ describe("createPomCompiler", () => {
 
   it("compiles to JavaScript when asked", () => {
     const fileName = fixture("twoPagesPom");
-    const compiled = createPomCompiler({ include: true, tsconfigPath }).compile(
+    const compiled = createPomCompiler({ tsconfigPath }).compile(
       fileName,
       source(fileName),
       { emit: "js" }
@@ -105,25 +87,11 @@ describe("createPomCompiler", () => {
     expect(compiled?.code).not.toMatch(/^\s*@ayme/m);
   });
 
-  it("compiles a Page Object Model to its stand-in in a build without ayme", () => {
-    const fileName = fixture("twoPagesPom");
-    const compiled = createPomCompiler({ tsconfigPath }).compile(
-      fileName,
-      source(fileName),
-      { emit: "ts" }
-    );
-
-    expect(compiled?.code).toContain(
-      "import { absentPageObject } from '@ayme-dev/ayme/absent';"
-    );
-    expect(compiled?.code).not.toContain("registerCompiledPom");
-  });
-
   it("locates an unsupported parameter where it is declared in the source", () => {
     const fileName = fixture("unsupportedShapes/callablePom");
     expect(
       diagnosticsOf(() =>
-        createPomCompiler({ include: true, tsconfigPath }).compile(
+        createPomCompiler({ tsconfigPath }).compile(
           fileName,
           source(fileName),
           { emit: "js" }
@@ -143,11 +111,9 @@ describe("createPomCompiler", () => {
     const child = fixture("importedUnsupportedChild/child");
     expect(
       diagnosticsOf(() =>
-        createPomCompiler({ include: true, tsconfigPath }).compile(
-          page,
-          source(page),
-          { emit: "js" }
-        )
+        createPomCompiler({ tsconfigPath }).compile(page, source(page), {
+          emit: "js",
+        })
       )
     ).toEqual([
       {
@@ -158,19 +124,6 @@ describe("createPomCompiler", () => {
     ]);
   });
 
-  it("compiles a Page Object Model whose Child's action takes a type no schema describes to its stand-in in a build without ayme", () => {
-    const page = fixture("importedUnsupportedChild/page");
-    const compiled = createPomCompiler({ tsconfigPath }).compile(
-      page,
-      source(page),
-      { emit: "ts" }
-    );
-
-    expect(compiled?.code).toContain(
-      'export class CalendarPage extends absentPageObject("CalendarPage", {"actions":[],"properties":["scheduler"],"methods":[]}) {}'
-    );
-  });
-
   it("locates a syntax error where it is in the source, not in the compiled module", () => {
     const fileName = fixture("twoPagesPom");
     const broken = source(fileName).replace(
@@ -179,11 +132,9 @@ describe("createPomCompiler", () => {
     );
 
     const thrown = diagnosticsOf(() =>
-      createPomCompiler({ include: true, tsconfigPath }).compile(
-        fileName,
-        broken,
-        { emit: "js" }
-      )
+      createPomCompiler({ tsconfigPath }).compile(fileName, broken, {
+        emit: "js",
+      })
     );
 
     expect(thrown).toEqual([
@@ -203,7 +154,7 @@ describe("createPomCompiler", () => {
     try {
       expect(
         diagnosticsOf(() =>
-          createPomCompiler({ include: true, tsconfigPath }).compile(
+          createPomCompiler({ tsconfigPath }).compile(
             fileName,
             source(fileName),
             { emit: "js" }
@@ -220,7 +171,7 @@ describe("createPomCompiler", () => {
     generated.suffix = `\n${failsTranspile}\n`;
     try {
       expect(() =>
-        createPomCompiler({ include: true, tsconfigPath }).compile(
+        createPomCompiler({ tsconfigPath }).compile(
           fileName,
           source(fileName),
           { emit: "js" }
@@ -231,9 +182,30 @@ describe("createPomCompiler", () => {
     }
   });
 
+  it("compiles with the tsconfig it is given, not the one it would find", () => {
+    const missing = path.join(path.dirname(tsconfigPath), "missing.json");
+    const fileName = fixture("twoPagesPom");
+    expect(
+      diagnosticsOf(() =>
+        createPomCompiler({ tsconfigPath: missing }).compile(
+          fileName,
+          source(fileName),
+          { emit: "ts" }
+        )
+      )
+    ).toEqual([
+      {
+        text: expect.stringMatching(
+          /^Could not read TypeScript project configuration: /
+        ),
+        file: missing,
+      },
+    ]);
+  });
+
   it("leaves a module that declares no Page Object Model alone", () => {
     expect(
-      createPomCompiler({ include: true }).compile(
+      createPomCompiler().compile(
         "/project/src/page.ts",
         "export const page = 1;\n",
         { emit: "js" }
@@ -250,26 +222,10 @@ describe("createPomCompiler", () => {
     ).toBe("export const page = 1;\n");
   });
 
-  it("names the absent entry a build without ayme resolves a specifier to", () => {
-    const compiler = createPomCompiler();
-    expect(compiler.absentEntry("@ayme-dev/ayme")).toBe(
-      "@ayme-dev/ayme/absent"
-    );
-    expect(compiler.absentEntry("@ayme-dev/vue")).toBe("@ayme-dev/vue/absent");
-    expect(compiler.absentEntry("@ayme-dev/webmcp")).toBeUndefined();
-  });
-
-  it("names the import a compiled module adds", () => {
-    expect(createPomCompiler({ include: true }).injectedImport).toBe(
-      "@ayme-dev/ayme/internal"
-    );
-    expect(createPomCompiler().injectedImport).toBe("@ayme-dev/ayme/absent");
-  });
-
   it("hands each file's methods that are not tools to onSkipped", () => {
     const fileName = fixture("annotatedChildrenPom");
     const onSkipped = vi.fn();
-    createPomCompiler({ include: true, tsconfigPath, onSkipped }).compile(
+    createPomCompiler({ tsconfigPath, onSkipped }).compile(
       fileName,
       source(fileName),
       { emit: "ts" }
@@ -314,7 +270,7 @@ describe("createPomCompiler", () => {
 
     it("reads an edited dependency only after invalidate", () => {
       const page = writeProject("save");
-      const compiler = createPomCompiler({ include: true, tsconfigPath });
+      const compiler = createPomCompiler({ tsconfigPath });
       const compile = () =>
         compiler.compile(page, source(page), { emit: "ts" })?.code;
       expect(compile()).toContain('"toolName":"Page.save"');

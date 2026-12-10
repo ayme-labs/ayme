@@ -1,11 +1,7 @@
 import { createPage as createBrowserPage } from "@ayme-dev/playwright-lite";
 import type { Page } from "@playwright/test";
 
-declare const __AYME_PLAYWRIGHT_TEST_ID_ATTRIBUTE__: string | undefined;
-declare const __AYME_PLAYWRIGHT_ACTION_TIMEOUT__: number | undefined;
-declare const __AYME_PLAYWRIGHT_NAVIGATION_TIMEOUT__: number | undefined;
-
-/** The page settings the compiler defines cover; each one is optional. */
+/** The settings of the browser Page; each one is optional. */
 export type CreatePageOptions = {
   testIdAttribute?: string;
   actionTimeout?: number;
@@ -21,27 +17,13 @@ const DEFAULT_ACTION_TIMEOUT = 1_000;
 const DEFAULT_NAVIGATION_TIMEOUT = 30_000;
 
 /**
- * Create the browser Page the runtime session drives by default. The compiler
- * settings are the defaults, over ayme's own timeouts; an option the caller
- * gives wins for that option.
- * Resolve compiler settings at browser Page creation, never during SSR import.
+ * Create the browser Page the runtime session drives by default. An option
+ * the caller gives wins for that option, over ayme's own timeouts.
  */
 export function createPage(options: CreatePageOptions = {}): Page {
   return createBrowserPage({
-    testIdAttribute:
-      options.testIdAttribute ??
-      (typeof __AYME_PLAYWRIGHT_TEST_ID_ATTRIBUTE__ === "string"
-        ? __AYME_PLAYWRIGHT_TEST_ID_ATTRIBUTE__
-        : undefined),
-    actionTimeout:
-      options.actionTimeout ??
-      (typeof __AYME_PLAYWRIGHT_ACTION_TIMEOUT__ === "number"
-        ? __AYME_PLAYWRIGHT_ACTION_TIMEOUT__
-        : DEFAULT_ACTION_TIMEOUT),
-    navigationTimeout:
-      options.navigationTimeout ??
-      (typeof __AYME_PLAYWRIGHT_NAVIGATION_TIMEOUT__ === "number"
-        ? __AYME_PLAYWRIGHT_NAVIGATION_TIMEOUT__
-        : DEFAULT_NAVIGATION_TIMEOUT),
+    testIdAttribute: options.testIdAttribute,
+    actionTimeout: options.actionTimeout ?? DEFAULT_ACTION_TIMEOUT,
+    navigationTimeout: options.navigationTimeout ?? DEFAULT_NAVIGATION_TIMEOUT,
   });
 }

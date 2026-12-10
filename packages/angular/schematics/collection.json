@@ -1,9 +1,0 @@
-{
-  "schematics": {
-    "ng-add": {
-      "description": "Set ayme up in an Angular application.",
-      "factory": "../dist/schematics/ng-add.cjs#ngAdd",
-      "schema": "./ng-add/schema.json"
-    }
-  }
-}

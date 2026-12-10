@@ -52,22 +52,17 @@
     "tags": {
       "tooling": {
         "dependencies": {
-          "deny": ["core", "adapter", "app"]
+          "deny": ["core", "app"]
         }
       },
       "core": {
-        "dependencies": {
-          "deny": ["adapter", "app"]
-        }
-      },
-      "adapter": {
         "dependencies": {
           "deny": ["app"]
         }
       },
       "design-system": {
         "dependencies": {
-          "deny": ["core", "adapter", "app"]
+          "deny": ["core", "app"]
         }
       }
     }

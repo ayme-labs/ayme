@@ -6,4 +6,4 @@ An experimental API belongs to a feature ayme keeps but whose shape is not settl
 
 ## WebMCP publication
 
-- `webMCP` in `@ayme-dev/ayme` and `@ayme-dev/vue`: the runtime option that publishes the runtime's tools through WebMCP, to an agent that runs in the browser, in [Publish tools](../guides/publish-tools.md).
+- `webMCP` in `@ayme-dev/ayme`: the runtime option that publishes the runtime's tools through WebMCP, to an agent that runs in the browser, in [Publish tools](../guides/publish-tools.md).

@@ -43,11 +43,6 @@
       "import": "./dist/inspector.mjs",
       "default": "./dist/inspector.mjs"
     },
-    "./absent": {
-      "types": "./dist/absent.d.mts",
-      "import": "./dist/absent.mjs",
-      "default": "./dist/absent.mjs"
-    },
     "./playwright": {
       "types": "./dist/playwright.d.mts",
       "import": "./dist/playwright.mjs",

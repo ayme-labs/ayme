@@ -21,11 +21,7 @@ export const consumers = {
     name: "Prospect",
     who: "A developer who has not adopted ayme yet",
     goal: "See what ayme does and decide whether it fits their app",
-    sources: [
-      "README.md",
-      "docs/guide/start/what-is-ayme.md",
-      "https://ayme.dev/playground/",
-    ],
+    sources: ["README.md", "docs/guide/start/what-is-ayme.md"],
   },
   codingAgent: {
     name: "Coding agent",
@@ -58,76 +54,6 @@ export const surfaces = {
         "Gets the page's tools and page state when the developer's own assistant is built on this package",
     },
     sources: ["packages/ayme", "docs/guide/reference/ayme.md"],
-  },
-  vuePackage: {
-    name: "Vue package",
-    what: "The package that starts ayme in a Vue app and ties page objects to its components",
-    consumers: {
-      appDeveloper:
-        "Starts ayme in their Vue app with the options they want and uses page objects from their components",
-      browserAgent:
-        "Gets the page's tools and page state when the developer's own assistant is built on this package",
-    },
-    sources: [
-      "packages/vue",
-      "docs/guide/frameworks/vue.md",
-      "docs/guide/start/quickstart-vue.md",
-    ],
-  },
-  reactPackage: {
-    name: "React package",
-    what: "The package that starts ayme in a React app and ties page objects to its components",
-    consumers: {
-      appDeveloper:
-        "Starts ayme in their React app with the options they want and uses page objects from their components",
-      browserAgent:
-        "Gets the page's tools and page state when the developer's own assistant is built on this package",
-    },
-    sources: [
-      "packages/react",
-      "docs/guide/frameworks/react.md",
-      "docs/guide/start/quickstart-react.md",
-    ],
-  },
-  sveltePackage: {
-    name: "Svelte package",
-    what: "The package that starts ayme in a Svelte app and ties page objects to its components",
-    consumers: {
-      appDeveloper:
-        "Starts ayme in their Svelte app with the options they want and uses page objects from their components",
-      browserAgent:
-        "Gets the page's tools and page state when the developer's own assistant is built on this package",
-    },
-    sources: [
-      "packages/svelte",
-      "docs/guide/frameworks/svelte.md",
-      "docs/guide/start/quickstart-svelte.md",
-    ],
-  },
-  angularPackage: {
-    name: "Angular package",
-    what: "The package that starts ayme in an Angular app and ties page objects to its components, with a setup command (ng add) that installs and wires ayme in one go",
-    consumers: {
-      appDeveloper:
-        "Runs the setup command once or wires ayme by hand, starts it with the options they want and uses page objects from their components",
-      browserAgent:
-        "Gets the page's tools and page state when the developer's own assistant is built on this package",
-    },
-    sources: [
-      "packages/angular",
-      "packages/angular/schematics",
-      "docs/guide/frameworks/angular.md",
-      "docs/guide/start/quickstart-angular.md",
-    ],
-  },
-  buildPlugin: {
-    name: "Build plugin",
-    what: "The plugin added to the app's build that compiles the marked page objects into the app",
-    consumers: {
-      appDeveloper:
-        "Adds it to the build setup and sets its options, such as where Playwright settings come from",
-    },
-    sources: ["packages/unplugin-ayme", "docs/guide/reference/build-plugin.md"],
   },
   aymeCommand: {
     name: "`ayme` command's Sessions",
@@ -244,7 +170,7 @@ export const surfaces = {
     what: "The ayme documentation site and the same pages on GitHub, plus the repository's readme",
     consumers: {
       appDeveloper:
-        "Follows the install steps and quickstarts, the guides and the reference, and looks up problems",
+        "Follows the install steps, the guides and the reference, and looks up problems",
       appTester:
         "Reads how to record a flow and turn it into page objects and a test",
       prospect: "Reads what ayme is and what it does",
@@ -254,6 +180,7 @@ export const surfaces = {
     sources: [
       "docs/guide",
       "README.md",
+      ".github/workflows/deploy-example-vue.yml",
       "https://ayme-labs.github.io/ayme/docs/",
     ],
   },
@@ -274,28 +201,10 @@ export const surfaces = {
       ".github/workflows/release.yml",
       "scripts/publish-packages.mjs",
       "packages/ayme/README.md",
-      "packages/vue/README.md",
-      "packages/react/README.md",
-      "packages/svelte/README.md",
-      "packages/angular/README.md",
-      "packages/unplugin-ayme/README.md",
       "packages/inspector/README.md",
       "packages/webmcp/README.md",
       "packages/cli/README.md",
       "packages/mcp/README.md",
-    ],
-  },
-  playground: {
-    name: "Playground",
-    what: "The Vue example app, deployed publicly from the main branch, with the Inspector in demo mode",
-    consumers: {
-      prospect:
-        "Tries the example app and watches in the Inspector what an agent sees and does",
-    },
-    sources: [
-      "apps/example-vue",
-      ".github/workflows/deploy-example-vue.yml",
-      "https://ayme.dev/playground/",
     ],
   },
 } satisfies Surfaces<keyof typeof consumers>;

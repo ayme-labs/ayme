@@ -39,7 +39,7 @@ Measured on 2026-11-29 on GitHub-hosted Ubuntu runners, at [`22fb731`](https://g
 
 ## How it works
 
-You mark a Page Object Model and the actions to expose. A coding agent runs them with the `ayme` command, which runs your Page Objects in Node on your project's Playwright, beside the agent's browser automation, with nothing of ayme in your app. Built into your app with the build plugin, they also reach agents in the browser, as an experiment, through WebMCP, the browser's way of offering tools on a page:
+You mark a Page Object Model and the actions to expose. A coding agent runs them with the `ayme` command, which runs your Page Objects in Node on your project's Playwright, beside the agent's browser automation, with nothing of ayme in your app. Shipped in your app, they also reach agents in the browser, as an experiment, through WebMCP, the browser's way of offering tools on a page:
 
 - **Page Object Tools**: your marked actions, such as `ProjectsPage.createProject`, with `page_objects`, which reads the Page Objects on the page. Both kinds of agent get them; a coding agent reads the Page Objects with `ayme page-objects`.
 - **Browser Tools**: built-in operations on the page, such as `click` and `fill`, aimed at what `snapshot` shows. Only agents in the browser get them: a coding agent drives the page with its own browser automation.
@@ -52,11 +52,10 @@ The **Inspector** shows your Page Objects, what the agent sees and the tools it 
 ## Install
 
 ```sh
-npm install @ayme-dev/ayme @ayme-dev/vue # or react, svelte
-npm install -D @ayme-dev/unplugin-ayme @playwright/test
+npm install -D @ayme-dev/cli @ayme-dev/ayme @playwright/test
 ```
 
-On Angular, `ng add @ayme-dev/angular` sets everything up. Then mark a Page Object Model:
+Then mark a Page Object Model:
 
 ```ts
 import { ayme } from "@ayme-dev/ayme";
@@ -79,11 +78,11 @@ export class ProjectsPage {
 }
 ```
 
-The quickstart for [Vue](docs/guide/start/quickstart-vue.md), [React](docs/guide/start/quickstart-react.md), [Svelte](docs/guide/start/quickstart-svelte.md) or [Angular](docs/guide/start/quickstart-angular.md) takes it from there to your agent calling `ProjectsPage.createProject`. A coding agent can do the setup for you with the `ayme` skill, one of the [coding agent skills](docs/guide/guides/coding-agent-skill.md) ayme ships.
+[Connect an agent](docs/guide/guides/connect-an-agent.md) takes it from there to your agent calling `ProjectsPage.createProject`. A coding agent can do the setup for you with the `ayme` skill, one of the [coding agent skills](docs/guide/guides/coding-agent-skill.md) ayme ships.
 
 ## Documentation
 
-Read the docs at [ayme-labs.github.io/ayme/docs](https://ayme-labs.github.io/ayme/docs/), or here on GitHub, starting from the [documentation index](docs/guide/README.md). The index lists every page in reading order: what ayme is, install and the quickstarts first, then the guides, one page per framework, the reference and troubleshooting. GitHub renders the pages in place, and the links between them work.
+Read the docs at [ayme-labs.github.io/ayme/docs](https://ayme-labs.github.io/ayme/docs/), or here on GitHub, starting from the [documentation index](docs/guide/README.md). The index lists every page in reading order: what ayme is and install first, then the guides, the reference and troubleshooting. GitHub renders the pages in place, and the links between them work.
 
 ## Your data stays with you
 

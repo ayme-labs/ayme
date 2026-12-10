@@ -228,8 +228,6 @@ type Registration = {
   active?: { dispose(): void };
 };
 
-export { sameRuntimeOptions, snapshotRuntimeOptions } from "./runtimeOptions";
-
 // The key a session on the server stores its Runs under.
 export const serverKey = {} as Page;
 
@@ -364,7 +362,7 @@ function setStarted(ayme: Ayme | undefined) {
   for (const listener of startedListeners) listener(ayme);
 }
 
-/** The session started in this document, if any, for the Inspector and the Vue integration. */
+/** The session started in this document, if any, for the Inspector. */
 export function getStartedAyme(): Ayme | undefined {
   return started;
 }
