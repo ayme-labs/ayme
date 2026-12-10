@@ -226,6 +226,56 @@ describe("a Page Object Tool's answer", () => {
     expect(error).not.toHaveProperty("changes");
   });
 
+  it("fails with a thrown value that is no Error as its text, with how the Page Object Tree changed, keeping the value as the cause", async () => {
+    const { stub } = session({
+      trees: [list("Milk"), list("Milk", "Eggs")],
+      answer: () => Promise.reject("Weekly summaries are managed by your team"),
+    });
+
+    const error = await answerOf(stub).catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(Error);
+    expect(error).toMatchObject({
+      message: "Weekly summaries are managed by your team",
+      cause: "Weekly summaries are managed by your team",
+      changes: expect.stringContaining("+ Item po2"),
+    });
+  });
+
+  it("fails with a frozen error as itself to every reader, carrying how the Page Object Tree changed", async () => {
+    class Locked extends Error {
+      override name = "Locked";
+    }
+    const failure = Object.freeze(new Locked("Settings are locked."));
+    const { stub } = session({
+      trees: [list("Milk"), list("Milk", "Eggs")],
+      answer: () => Promise.reject(failure),
+    });
+
+    const error = await answerOf(stub).catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(Locked);
+    expect(error).toMatchObject({
+      name: "Locked",
+      message: "Settings are locked.",
+      changes: expect.stringContaining("+ Item po2"),
+    });
+  });
+
+  it("fails with a frozen error that carried changes before without them, when this call changed nothing", async () => {
+    const failure = Object.freeze(
+      Object.assign(new Error("Settings are locked."), {
+        changes: "ListPage\n  - Item po9",
+      })
+    );
+    const { stub } = session({ answer: () => Promise.reject(failure) });
+
+    const error = await answerOf(stub).catch((caught: unknown) => caught);
+
+    expect(error).toMatchObject({ message: "Settings are locked." });
+    expect((error as { changes?: string }).changes).toBeUndefined();
+  });
+
   it.each([undefined, null])(
     "fails with what the action rejected with when it is %s",
     async (rejected) => {

@@ -11,7 +11,7 @@ import { failedAfterFullLoad } from "../runs/application";
 import type { JsonValue } from "../shared";
 
 /** The page as a Page Object Tool's Run reaches it, inside the Run's turn. */
-export type PageObjectToolPage = {
+type PageObjectToolPage = {
   /** The Page Object Tree now, and the capture of the page it was read from. */
   readPageObjectTree(): Promise<PageObjectTreeRead>;
   url(): string;
@@ -51,41 +51,39 @@ export async function answerPageObjectTool(
   });
   const url = page.url();
   const result = await act().catch(async (error: unknown) => {
-    const failure = withoutChanges(error);
-    if (failedAfterFullLoad(error)) throw failure;
-    throw withTreeChanges(
-      failure,
-      before,
-      await page.readPageObjectTree().catch(() => undefined)
+    if (failedAfterFullLoad(error)) throw withChanges(error, undefined);
+    const after = await page.readPageObjectTree().catch(() => undefined);
+    throw withChanges(
+      error,
+      (before && after && renderPageObjectTreeChanges(before, after)) ||
+        undefined
     );
   });
   return answerOf(page, result, before, url);
 }
 
 /**
- * A failed action's error without the `changes` it already carried, such as
- * one an earlier call left on an error the action threw again: what this
- * call's error says changed is this call's alone.
- */
-function withoutChanges(error: unknown): unknown {
-  if (error instanceof Error) delete (error as { changes?: string }).changes;
-  return error;
-}
-
-/**
  * A failed action's error with how the Page Object Tree changed while it
- * ran, when it changed, as a successful call's answer carries it: a Caller
- * sees what a half-run action did.
+ * ran, as a successful call's answer carries it, so a Caller sees what a
+ * half-run action did; without `changes`, the error has none, not even
+ * one an earlier call left on an error the action threw again. A thrown
+ * value that is no Error becomes one with its text, keeping the value as
+ * its `cause`, and a frozen Error is carried by one that inherits from it.
  */
-function withTreeChanges(
-  error: unknown,
-  before: PageObjectTreeRead | undefined,
-  after: PageObjectTreeRead | undefined
-): unknown {
-  const changes = before && after && renderPageObjectTreeChanges(before, after);
-  if (changes && error instanceof Error)
-    (error as Error & { changes?: string }).changes = changes;
-  return error;
+function withChanges(error: unknown, changes: string | undefined): unknown {
+  if (!(error instanceof Error))
+    return changes === undefined
+      ? error
+      : Object.assign(new Error(String(error), { cause: error }), { changes });
+  try {
+    if (changes === undefined) delete (error as { changes?: string }).changes;
+    else Object.assign(error, { changes });
+    return error;
+  } catch {
+    return Object.create(error, {
+      changes: { value: changes, enumerable: changes !== undefined },
+    }) as Error;
+  }
 }
 
 async function answerOf(
