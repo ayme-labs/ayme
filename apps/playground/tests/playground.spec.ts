@@ -65,16 +65,20 @@ test("a Run of ListPage.addItem from the Inspector adds the item, shows its Inte
   );
   const run = inspector.runs.latest("ListPage.addItem");
   await expect.poll(() => run.status()).toBe("Succeeded");
-  expect(await run.caller()).toEqual({ icon: "Run by you from the Inspector" });
-  expect(await run.interactionList()).toEqual([
-    { operation: "fill", target: "ListPage.newItemInput", value: '""' },
-    {
-      operation: "pressSequentially",
-      target: "ListPage.newItemInput",
-      value: '"Added from the Inspector"',
-    },
-    { operation: "click", target: "ListPage.addItemButton" },
-  ]);
+  await expect
+    .poll(() => run.caller())
+    .toEqual({ icon: "Run by you from the Inspector" });
+  await expect
+    .poll(() => run.interactionList())
+    .toEqual([
+      { operation: "fill", target: "ListPage.newItemInput", value: '""' },
+      {
+        operation: "pressSequentially",
+        target: "ListPage.newItemInput",
+        value: '"Added from the Inspector"',
+      },
+      { operation: "click", target: "ListPage.addItemButton" },
+    ]);
   // What the ayme.dev copy's tag manager reads.
   await expect
     .poll(() => page.evaluate(() => window.dataLayer))
@@ -183,13 +187,17 @@ test("after the Inspector's frame reloads, a Run shows once and no highlight fro
     .poll(() => inspector.runs.latest("ListPage.addItem").status())
     .toBe("Succeeded");
   await expect(inspector.runs.runs).toHaveCount(1);
-  expect(
-    await page.evaluate(() =>
-      window.dataLayer?.filter(
-        (event) => (event as { event?: string }).event === "playground_tool_run"
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          window.dataLayer?.filter(
+            (event) =>
+              (event as { event?: string }).event === "playground_tool_run"
+          ).length
       )
     )
-  ).toHaveLength(1);
+    .toBe(1);
 });
 
 test("when ayme cannot start in the page, the page says why and the Inspector shows it lost its connection", async ({
