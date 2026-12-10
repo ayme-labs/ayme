@@ -1,6 +1,6 @@
 # Recorder engine source layout
 
-The engine of the Recorder: it starts a recorder on the Playwright the project has installed, records every kind of input as Interactions, and ends with a Recording Package or with "empty". It is internal; [the CLI](../cli/README.md) starts it, and [the window](../recorder-window/AGENTS.md) knows only its `./contract` entry. Why it runs on stock Playwright: [ADR-0052](../../docs/adr/0052-the-recorder-runs-on-stock-playwright-and-uses-its-private-parts-only-under-test.md).
+The engine of the Recorder: it starts a recorder on the Playwright the project has installed, records every kind of input as Interactions, and ends with a Recording Package or with "empty". It is internal; [the CLI](../cli/README.md) starts it, and [the window](../recorder-window/AGENTS.md) knows only its `./contract` entry. Why it runs on stock Playwright: [ADR-0077](../../docs/adr/0077-the-recorder-runs-on-stock-playwright-and-records-itself-only-the-presses-playwright-gets-wrong.md).
 
 The slices of `src/`, from the bottom up:
 

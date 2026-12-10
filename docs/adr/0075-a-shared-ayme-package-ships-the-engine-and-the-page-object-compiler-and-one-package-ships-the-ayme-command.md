@@ -15,7 +15,7 @@ A developer installs one package and gets one `ayme` command, so they never have
 
 ## Decision
 
-- `@ayme-dev/ayme` is the shared package: the engine, the main consumer library and the Page Object compiler. The compiler sits behind an entry that no browser entry carries (ADR-0006), and runs on the project's own TypeScript, an optional peer, so a consumer that never compiles Page Object Models installs nothing for it.
+- `@ayme-dev/ayme` is the shared package: the engine, the main consumer library and the Page Object compiler. The compiler sits behind an entry that no browser entry carries (ADR-0006), and runs on the TypeScript compiler API the project installs, an optional peer, so a consumer that never compiles Page Object Models installs nothing for it.
 - Each framework integration is a package of its own, so it declares its framework's requirements. The bundler integrations are one Unplugin package, with an entry per bundler. Further integrations are added when they are implemented and supported.
 - WebMCP publication and the Inspector stay in packages of their own, as optional peers of `@ayme-dev/ayme`: each carries dependencies the main package must not impose on every consumer.
 - `@ayme-dev/cli` ships the `ayme` command, for ayme capture and ayme inspect alike, and nothing else: it exports no library.
@@ -31,4 +31,4 @@ A developer installs one package and gets one `ayme` command, so they never have
 
 ## Cost
 
-A project that builds Page Object Models installs TypeScript itself, in a version the compiler can run on. Runtime consumers do not depend on compiler or bundler tooling: the compiler is an entry of the shared package that they do not import, and TypeScript is an optional peer. `@ayme-dev/cli` carries the Session and the Recorder together, so a developer who uses only one of them installs both.
+A project that builds Page Object Models installs the TypeScript compiler API itself, in a version the compiler can run on. Runtime consumers do not depend on compiler or bundler tooling: the compiler is an entry of the shared package that they do not import, and TypeScript is an optional peer. `@ayme-dev/cli` carries the Session and the Recorder together, so a developer who uses only one of them installs both.
