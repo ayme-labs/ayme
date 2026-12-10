@@ -701,6 +701,18 @@ describe("a Session's Node Host, through the internal entry", () => {
     });
   });
 
+  it("names a page of another in-page version before it refuses a tool that is not a Page Object Tool, as for one", async () => {
+    const page = await pageShowing("<button>Save</button>");
+    await built.createInPageHost("0.0.0-other").inPage(page).bound();
+    const ayme = await hostOn(page, []);
+    const caller = internal.pageObjectCallerOf(ayme, "ayme-command");
+
+    for (const name of ["page_objects", "Nothing.here"])
+      await expect(caller.run(name, {})).rejects.toThrow(
+        "This document runs ayme's in-page module 0.0.0-other"
+      );
+  });
+
   it("keeps a Run whose action started a full load until the action returns, answers with the URL it loads and no Page Object Tree, and starts the next Run after it", async () => {
     const page = await browser.newPage();
     await page.route("http://app.test/**", (route) =>

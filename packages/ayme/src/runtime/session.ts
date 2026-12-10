@@ -41,6 +41,7 @@ import {
 } from "../runs/application";
 import { instrumentedPage } from "../runs/infrastructure";
 import type { loadWebMcpPublication } from "./webMcp";
+import { InPageVersionError } from "../in-page";
 import {
   answerPageObjectTool,
   type PageObjectToolAnswer,
@@ -103,7 +104,8 @@ export type AymeTools = {
    * without a settle wait. Throws ayme's errors, and `RuntimeStateError`
    * for an empty `by`, while the session is not started, when no tool has
    * the name, or when the tool is not available. `page_objects` resolves
-   * with its text, a Page Object Tool with its answer.
+   * with its text, a Page Object Tool, whose name is `Class.member`, with
+   * its answer.
    */
   run(
     name: "page_objects",
@@ -111,10 +113,15 @@ export type AymeTools = {
     options?: ToolRunOptions
   ): Promise<string>;
   run(
-    name: string,
+    name: `${string}.${string}`,
     input: object,
     options?: ToolRunOptions
   ): Promise<PageObjectToolAnswer>;
+  run(
+    name: string,
+    input: object,
+    options?: ToolRunOptions
+  ): Promise<string | PageObjectToolAnswer>;
 };
 
 /** The session's Page Objects: one instance per class. */
@@ -619,9 +626,7 @@ export function createAymeOn(
     by: Caller,
     options?: TopLevelRunOptions
   ): Promise<unknown> {
-    return takeTurn(() =>
-      recordTopLevelRun(name, input, by, probeAfterAction, options)
-    );
+    return takeTurn(() => recordTopLevelRun(name, input, by, options));
   }
 
   /** The Run log's options for a Run its Host may stop. */
@@ -646,7 +651,6 @@ export function createAymeOn(
     name: string,
     input: unknown,
     by: Caller,
-    settle: () => Promise<void>,
     { readsFirst = false }: TopLevelRunOptions = {}
   ): Promise<unknown> {
     const stopped = target.actionCalls?.stopped();
@@ -664,7 +668,7 @@ export function createAymeOn(
               executeWithChildRuns(id, (context): Promise<unknown> =>
                 tool.execute(checkedInput, context)
               ),
-            settle
+            probeAfterAction
           );
         };
         // A Page Object Tool's Run answers, and records, how the Page Object
@@ -674,7 +678,7 @@ export function createAymeOn(
         // The read before the action probes the page. Application code's
         // call goes by the last observation, so it looks its tool up first;
         // an agent channel's goes by the page as that read finds it.
-        const lookedUp = readsFirst ? undefined : lookUpRun(name, input);
+        const lookedUp = readsFirst ? undefined : observedNow(name, input);
         return answerPageObjectTool(
           {
             readPageObjectTree: readPageObjectTreeNow,
@@ -685,6 +689,18 @@ export function createAymeOn(
       },
       stopped ? { stopped } : undefined
     );
+  }
+
+  /**
+   * The tool `name` looked up for a Run of application code, which judges
+   * the call by the observation as it is before the Run's first read.
+   */
+  function observedNow(name: string, input: unknown) {
+    const { tool, checkedInput } = lookUpRun(name, input);
+    return {
+      tool: (tool as CallerAwarePomTool).observedNow(),
+      checkedInput,
+    };
   }
 
   /**
@@ -889,20 +905,31 @@ export function createAymeOn(
   });
   pageObjectCallers.set(ayme.tools, (by) => ({
     run(name, input) {
+      if (resolveTools(sources).get(name)?.group === "pageObject")
+        return queueTopLevelRun(name, input, by, { readsFirst: true });
       // A Session offers Page Object Tools alone: any other is refused in
-      // a Run of its own, as a tool there is not is.
-      if (resolveTools(sources).get(name)?.group === "agent")
-        return takeTurn(() =>
-          runLog().record(name, input, { by }, () =>
-            Promise.reject(noSuchTool(name))
-          )
-        );
-      return queueTopLevelRun(name, input, by, { readsFirst: true });
+      // a Run of its own, as a tool there is not is, after the read a Page
+      // Object Tool's Run starts with, so a page of another in-page version
+      // is named first, as it is for one.
+      return takeTurn(() =>
+        runLog().record(
+          name,
+          input,
+          { by },
+          async () => {
+            await readPageObjectTreeNow().catch((error: unknown) => {
+              if (error instanceof InPageVersionError) throw error;
+            });
+            throw noSuchTool(name);
+          },
+          stoppedRun()
+        )
+      );
     },
     listing: () =>
       takeTurn(async () => {
         const pageObjectTree = String(
-          await recordTopLevelRun("page_objects", {}, by, probeAfterAction)
+          await recordTopLevelRun("page_objects", {}, by)
         );
         const page = target.rawPage();
         return {

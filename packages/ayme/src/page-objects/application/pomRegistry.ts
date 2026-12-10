@@ -72,6 +72,11 @@ import {
  */
 export type CallerAwarePomTool = RegisteredPomTool & {
   execute(input: unknown, context: RunContext): Promise<ActionResult>;
+  /**
+   * This tool, judging its call by the observation of the page as it is
+   * now, however a read of the page before the call changes it.
+   */
+  observedNow(): CallerAwarePomTool;
 };
 
 export type RegisteredPom = {
@@ -673,10 +678,20 @@ function createTool(
   facts: RegisteredPomTool,
   action: ToolManifest,
   instancesOf: (tool: RegisteredPomTool) => readonly PomInstanceObservation[],
-  pageObjectIds: PageObjectIds
+  pageObjectIds: PageObjectIds,
+  observedBefore?: readonly PomInstanceObservation[]
 ): CallerAwarePomTool {
   const tool: CallerAwarePomTool = {
     ...facts,
+    observedNow: () =>
+      createTool(
+        driver,
+        facts,
+        action,
+        instancesOf,
+        pageObjectIds,
+        instancesOf(tool)
+      ),
     execute: async (input, context) => {
       let args = input;
       let targetName = tool.name;
@@ -693,7 +708,7 @@ function createTool(
               input as Record<string, unknown>
             )
       );
-      const instances = instancesOf(tool);
+      const instances = observedBefore ?? instancesOf(tool);
       let observed: PomInstanceObservation | undefined = instances[0];
       if (tool.rooted) {
         const { id: given, args: actionArgs = {} } = input as {

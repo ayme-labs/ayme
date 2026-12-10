@@ -673,8 +673,13 @@ const registered: Pom = session.pom.register(ctor);
 // A Page Object Tool resolves with its answer, page_objects with its text.
 const acted: Promise<PageObjectToolAnswer> = session.tools.run('Pom.act', { value: 'Ada' });
 const listed: Promise<string> = session.tools.run('page_objects', {});
+// A name known only as a string may be page_objects, so it resolves with either.
+const named: string = 'Pom.act';
+const either: Promise<string | PageObjectToolAnswer> = session.tools.run(named, {});
+// @ts-expect-error a name known only as a string may name page_objects
+const narrowed: Promise<PageObjectToolAnswer> = session.tools.run(named, {});
 const answer: ActionResult = { settled: true, result: 'done' };
-void [registered, acted, listed, answer];
+void [registered, acted, listed, either, narrowed, answer];
 `
     : ""
 }

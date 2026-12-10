@@ -814,6 +814,36 @@ describe("Action Availability", () => {
     });
   });
 
+  it("decides application code's call by the last observation, though its Run reads the page before the action", async () => {
+    document.body.innerHTML = '<section id="panel">Panel</section>';
+    let verdict: boolean | string = true;
+    class Panel {
+      get root() {
+        return page.locator("#panel");
+      }
+      removed = 0;
+      remove() {
+        this.removed += 1;
+      }
+    }
+    ayme({ root: rootOf })(Panel);
+    withAvailability(Panel, "remove", () => verdict);
+    registerCompiledPom(Panel, {
+      className: "Panel",
+      members: [root],
+      tools: [action("Panel.remove", "Panel.remove")],
+      components: [],
+    });
+    const panel = session.pom.register(Panel);
+    await probeRegisteredPomMembers();
+    const panelId = await rootId("Panel");
+
+    verdict = "Nothing is selected";
+    await session.tools.run("Panel.remove", { id: panelId });
+
+    expect(panel.removed).toBe(1);
+  });
+
   it("makes an action whose predicate throws unavailable, with the error as its reason", async () => {
     document.body.innerHTML = '<section id="panel">Panel</section>';
     class Panel {
