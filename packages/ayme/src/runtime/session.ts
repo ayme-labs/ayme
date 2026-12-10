@@ -199,6 +199,13 @@ type Registration = {
 // The key a session on the server stores its Runs under.
 export const serverKey = {} as Page;
 
+/** How a top-level Run of a Page Object Tool looks its tool up. */
+type TopLevelRunOptions = {
+  /** Look the tool up after the Run's first read of the page, as an agent
+   * channel's call does, rather than by the last observation. */
+  readsFirst?: boolean;
+};
+
 const noSuchTool = (name: string) =>
   new RuntimeStateError(`There is no tool "${name}".`);
 
@@ -487,7 +494,10 @@ export function createAymeOn(
       })),
     subscribe: (listener: () => void) => ayme.tools.subscribe(listener),
     run: (name: string, input: unknown) =>
-      ayme.tools.run(name, input as never, { by: callers.webmcp }),
+      // A Page Object Tool's call looks its tool up as an agent's does.
+      resolveTools(sources).get(name)?.group === "pageObject"
+        ? queueTopLevelRun(name, input, callers.webmcp, { readsFirst: true })
+        : ayme.tools.run(name, input as never, { by: callers.webmcp }),
   };
 
   /**
@@ -588,9 +598,12 @@ export function createAymeOn(
   function queueTopLevelRun(
     name: string,
     input: unknown,
-    by: Caller
+    by: Caller,
+    options?: TopLevelRunOptions
   ): Promise<unknown> {
-    return takeTurn(() => recordTopLevelRun(name, input, by, probeAfterAction));
+    return takeTurn(() =>
+      recordTopLevelRun(name, input, by, probeAfterAction, options)
+    );
   }
 
   /** The Run log's options for a Run its Host may stop. */
@@ -615,7 +628,8 @@ export function createAymeOn(
     name: string,
     input: unknown,
     by: Caller,
-    settle: () => Promise<void>
+    settle: () => Promise<void>,
+    { readsFirst = false }: TopLevelRunOptions = {}
   ): Promise<unknown> {
     const stopped = target.actionCalls?.stopped();
     return runLog().record(
@@ -623,8 +637,7 @@ export function createAymeOn(
       input,
       { by },
       (id) => {
-        const execute = () => {
-          const { tool, checkedInput } = lookUpRun(name, input);
+        const execute = ({ tool, checkedInput } = lookUpRun(name, input)) => {
           return executeTopLevelRun(
             {
               reads: tool === pageObjectsTool,
@@ -640,12 +653,16 @@ export function createAymeOn(
         // Tree changed, so every Caller and the Run log get one answer.
         if (!owner || resolveTools(sources).get(name)?.group !== "pageObject")
           return execute();
+        // The read before the action probes the page. Application code's
+        // call goes by the last observation, so it looks its tool up first;
+        // an agent channel's goes by the page as that read finds it.
+        const lookedUp = readsFirst ? undefined : lookUpRun(name, input);
         return answerPageObjectTool(
           {
             readPageObjectTree: readPageObjectTreeNow,
             url: () => target.rawPage().url(),
           },
-          execute as () => Promise<ActionResult>
+          () => execute(lookedUp) as Promise<ActionResult>
         );
       },
       stopped ? { stopped } : undefined
@@ -857,7 +874,7 @@ export function createAymeOn(
       // A Session offers Page Object Tools alone.
       if (resolveTools(sources).get(name)?.group === "agent")
         return Promise.reject(noSuchTool(name));
-      return ayme.tools.run(name, input as never, { by });
+      return queueTopLevelRun(name, input, by, { readsFirst: true });
     },
     listing: () =>
       takeTurn(async () => {

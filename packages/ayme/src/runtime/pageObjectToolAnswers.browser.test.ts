@@ -1,7 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { registerCompiledPom } from "../page-objects/application";
-import { createPage } from "../page-objects/infrastructure";
+import { ayme as aymeModel } from "../page-objects/domain";
+import {
+  createPage,
+  probeRegisteredPomMembers,
+} from "../page-objects/infrastructure";
 import { rooted } from "../../testing/pomRoot.testSupport";
 import { callers, errorText, type ToolInfo } from "../shared";
 import { createAyme } from "./runtime";
@@ -436,5 +440,41 @@ describe("a Page Object Tool's answer through WebMCP", () => {
       { by: callers.app, result: app },
       { by: callers.webmcp, result: agent },
     ]);
+  });
+  it("looks the tool up by the last observation for application code, and by the page as the Run's first read finds it for an agent", async () => {
+    class ListPage {
+      onPage = true;
+      opened = 0;
+      open() {
+        this.opened += 1;
+      }
+    }
+    aymeModel({ present: (self: ListPage) => self.onPage })(ListPage);
+    registerCompiledPom(ListPage, {
+      className: "ListPage",
+      members: [],
+      tools: [action("ListPage.open")],
+      components: [],
+    });
+    const page = createPage();
+    const runtime = createAyme({
+      pageFactory: () => page,
+      webMCP: { enabled: true },
+    });
+    stop = runtime.start();
+    const list = runtime.pom.register(ListPage);
+    await vi.waitFor(() => expect(handed.webMcp).toBeDefined());
+    await probeRegisteredPomMembers();
+
+    // The page does not change, so no observation runs when the predicate
+    // changes its mind: application code's call goes by the last one.
+    list.onPage = false;
+    await runtime.tools.run("ListPage.open", {});
+    expect(list.opened).toBe(1);
+
+    // That Run's reads observed it absent; an agent's call reads first.
+    list.onPage = true;
+    await handed.webMcp!.run("ListPage.open", {});
+    expect(list.opened).toBe(2);
   });
 });
