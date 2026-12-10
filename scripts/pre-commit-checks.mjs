@@ -26,7 +26,7 @@ export const GLOBAL_FILES = new Set([
 /** Their typecheck needs an uncached production build. */
 const HEAVY_APPS = ["@ayme-dev/example-next", "@ayme-dev/example-nuxt"];
 
-const QUICKSTART = /^docs\/guide\/start\/quickstart-[^/]*\.md$/;
+const GUIDE_PAGE = /^docs\/guide\/.*\.md$/;
 const WORKSPACE_DIR = /^(?:packages|apps)\/[^/]+(?=\/.)/;
 const POLICY = "docs/testing.md#local-runs-and-ci";
 
@@ -42,10 +42,10 @@ export function planSelection(staged, workspaces) {
   const selected = new Set();
   const removed = new Set();
   let all = false;
-  let quickstart = false;
+  let guide = false;
   for (const file of staged) {
     if (GLOBAL_FILES.has(file)) all = true;
-    if (QUICKSTART.test(file)) quickstart = true;
+    if (GUIDE_PAGE.test(file)) guide = true;
     const dir = WORKSPACE_DIR.exec(file)?.[0];
     if (dir === undefined) continue;
     if (current.has(dir)) selected.add(dir);
@@ -55,7 +55,7 @@ export function planSelection(staged, workspaces) {
     all,
     workspaces: all ? [] : [...selected].sort(),
     removed: [...removed].sort(),
-    quickstart,
+    guide,
   };
 }
 
@@ -168,9 +168,9 @@ function main() {
   for (const dir of plan.removed.filter(wasWorkspace)) {
     console.log(`${dir} is deleted; CI checks it.`);
   }
-  if (plan.quickstart) {
+  if (plan.guide) {
     console.log(
-      `A quickstart changed. Its check, the packed-consumer test in packages/ayme, is heavy and left to CI. See ${POLICY}.`
+      `A guide page changed. Its check, the packed-consumer test in packages/ayme, is heavy and left to CI. See ${POLICY}.`
     );
   }
 

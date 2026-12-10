@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: superseded by ADR-0077
 ---
 
 # The recorder runs on stock Playwright and uses its private parts only under test

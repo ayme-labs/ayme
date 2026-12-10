@@ -93,6 +93,7 @@ The Angular plugin sets no Playwright settings. To set them, pass a `pageFactory
 
 ```ts
 import { createPage } from "@ayme-dev/ayme";
+import { provideAyme } from "@ayme-dev/angular";
 
 provideAyme({
   pageFactory: () =>

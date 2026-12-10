@@ -33,7 +33,7 @@ test("planSelection selects the workspaces staged paths are in, once each", () =
     all: false,
     workspaces: ["apps/example-vue", "packages/vue"],
     removed: [],
-    quickstart: false,
+    guide: false,
   });
 });
 
@@ -76,17 +76,11 @@ test("planSelection treats a workspace's own turbo.json as that workspace", () =
   assert.deepEqual(plan.workspaces, ["apps/example-vue"]);
 });
 
-test("planSelection notes a staged quickstart without selecting anything", () => {
-  const plan = planSelection(
-    ["docs/guide/start/quickstart-react.md"],
-    WORKSPACES
-  );
-  assert.equal(plan.quickstart, true);
+test("planSelection notes a staged guide page without selecting anything", () => {
+  const plan = planSelection(["docs/guide/upgrade.md"], WORKSPACES);
+  assert.equal(plan.guide, true);
   assert.equal(filtersFor(plan), undefined);
-  assert.equal(
-    planSelection(["docs/guide/start/index.md"], WORKSPACES).quickstart,
-    false
-  );
+  assert.equal(planSelection(["docs/testing.md"], WORKSPACES).guide, false);
 });
 
 test("filtersFor selects each workspace with its dependents and leaves out the heavy apps", () => {
