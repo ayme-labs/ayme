@@ -31,6 +31,8 @@
  *     records a flow once and lists its Page Objects in a Session.
  * 12. A clean project that installs only the packed `@ayme-dev/mcp` gets
  *     the CLI's `ayme` command.
+ * 13. Every complete TypeScript or JavaScript block of the consumer guide
+ *     type-checks against the packed packages.
  *
  * With `AYME_PACKED_DIR` set, the tarballs are packed into that empty
  * directory and kept, so the release workflow publishes exactly the
@@ -1187,6 +1189,120 @@ for (const floor of FRAMEWORK_FLOORS)
       exec("pnpm", ["exec", "tsc", "--pretty", "false"], consumer);
     }
   );
+
+// The guide blocks that stand on their own: they import something, and nothing
+// from the reader's own project. `vue` and `svelte` blocks are left out because
+// tsc cannot read single-file components.
+function completeGuideBlocks() {
+  const guide = path.join(repoRoot, "docs/guide");
+  const blocks: { page: string; line: number; lang: string; code: string }[] =
+    [];
+  for (const page of fs.readdirSync(guide, {
+    recursive: true,
+    encoding: "utf8",
+  })) {
+    if (!page.endsWith(".md")) continue;
+    const markdown = fs.readFileSync(path.join(guide, page), "utf8");
+    for (const match of markdown.matchAll(
+      /^([ \t]*)```(ts|tsx|js)\b.*\n([\s\S]*?)^[ \t]*```/gm
+    )) {
+      const [, indent, lang, body] = match as unknown as string[];
+      const code = body!.replace(new RegExp(`^${indent}`, "gm"), "");
+      const imports = [
+        ...code.matchAll(
+          /^(?:import|export)\b(?:[^'"=();]*?\bfrom)?\s*["']([^"']+)["']/gm
+        ),
+      ].map(([, specifier]) => specifier!);
+      if (imports.length === 0 || imports.some((s) => /^(\.|#|@\/)/.test(s)))
+        continue;
+      const line = markdown.slice(0, match.index).split("\n").length;
+      blocks.push({ page, line, lang: lang!, code });
+    }
+  }
+  return blocks;
+}
+
+// What the guide's blocks import besides the packed packages, at the versions
+// the example apps use.
+const GUIDE_DEPENDENCIES = {
+  "@angular/core": "22.2.1",
+  rxjs: "7.8.2",
+  "@sveltejs/kit": "2.70.3",
+  "@sveltejs/vite-plugin-svelte": "7.3.1",
+  svelte: "5.57.1",
+  "@vitejs/plugin-react": "6.1.1",
+  "@vitejs/plugin-vue": "6.0.8",
+  vue: "3.5.42",
+  react: "19.2.8",
+  "@types/react": "19.2.18",
+  next: "16.3.4",
+  nuxt: "4.5.2",
+  vite: "8.2.2",
+};
+
+it(
+  "the consumer guide's complete code blocks type-check against the packed packages",
+  { timeout: 240_000 },
+  () => {
+    const consumer = path.join(tmp, "guide-consumer");
+    fs.mkdirSync(consumer);
+    const { tarballs, workspaceYaml } = tarballDependencies(
+      Object.keys(packed)
+    );
+    fs.writeFileSync(
+      path.join(consumer, "package.json"),
+      JSON.stringify({
+        name: "ayme-guide-consumer",
+        private: true,
+        type: "module",
+        dependencies: {
+          ...tarballs,
+          ...GUIDE_DEPENDENCIES,
+          "@playwright/test": lastPlaywright,
+          "@types/node": "24.13.3",
+          typescript: "6.0.3",
+        },
+      })
+    );
+    fs.writeFileSync(path.join(consumer, "pnpm-workspace.yaml"), workspaceYaml);
+    exec("pnpm", ["install", "--ignore-scripts", "--no-lockfile"], consumer);
+
+    // Each block's path names its page and line, so tsc's errors do too.
+    const files = completeGuideBlocks().map(({ page, line, lang, code }) => {
+      const file = `docs/guide/${page}/line-${line}.${lang}`;
+      fs.mkdirSync(path.dirname(path.join(consumer, file)), {
+        recursive: true,
+      });
+      fs.writeFileSync(path.join(consumer, file), code);
+      return file;
+    });
+    expect(files).not.toHaveLength(0);
+    fs.writeFileSync(
+      path.join(consumer, "tsconfig.json"),
+      JSON.stringify({
+        compilerOptions: {
+          strict: true,
+          noImplicitAny: false, // A `js` block has nowhere to write a parameter's type.
+          experimentalDecorators: true,
+          // The tests above check the published declarations.
+          skipLibCheck: true,
+          noEmit: true,
+          allowJs: true,
+          checkJs: true,
+          jsx: "react-jsx",
+          target: "ES2022",
+          lib: ["ES2022", "DOM", "DOM.Iterable"],
+          module: "preserve",
+          moduleResolution: "bundler",
+          // SvelteKit declares `$app/*` as ambient modules.
+          types: ["node", "@sveltejs/kit"],
+        },
+        files,
+      })
+    );
+    exec("pnpm", ["exec", "tsc", "--pretty", "false"], consumer);
+  }
+);
 
 it(
   "packed @ayme-dev/ayme contains no private workspace leaks and is importable",
