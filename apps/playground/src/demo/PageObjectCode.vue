@@ -6,7 +6,6 @@ import listPage from "../../ayme/pom/ListPage.ts?raw";
 import listItem from "../../ayme/pom/ListItem.ts?raw";
 import archiveDialog from "../../ayme/pom/ArchiveDialog.ts?raw";
 import appComponent from "../../ayme/pom/AppComponent.ts?raw";
-import appPage from "../../ayme/pom/AppPage.ts?raw";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 // The Page Object files are shown as they are in the repository.
@@ -15,7 +14,6 @@ const files = [
   { name: "ListItem.ts", code: listItem },
   { name: "ArchiveDialog.ts", code: archiveDialog },
   { name: "AppComponent.ts", code: appComponent },
-  { name: "AppPage.ts", code: appPage },
 ] as const;
 
 const highlighter = createHighlighterCore({
@@ -36,12 +34,10 @@ const lineClass =
   "inline-block w-full pr-6 before:inline-block before:w-11 before:pr-4 before:text-right before:text-muted-foreground/60 before:content-[counter(line)] before:[counter-increment:line]";
 const aymeLineClass = "bg-accent shadow-[inset_2px_0_0_var(--ring)]";
 
-let latest = 0;
 watchEffect(async () => {
   const { code } = files.find((f) => f.name === selected.value)!;
-  const request = ++latest;
   const lines = code.trimEnd().split("\n");
-  const rendered = (await highlighter).codeToHtml(lines.join("\n"), {
+  html.value = (await highlighter).codeToHtml(lines.join("\n"), {
     lang: "typescript",
     theme: "github-light",
     transformers: [
@@ -60,8 +56,6 @@ watchEffect(async () => {
       },
     ],
   });
-  // A slower earlier file doesn't overwrite the one chosen since.
-  if (request === latest) html.value = rendered;
 });
 </script>
 

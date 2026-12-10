@@ -73,26 +73,20 @@ function addItem() {
   inputError.value = "";
 }
 
-function openArchive(itemId: string) {
-  const item = items.value.find((candidate) => candidate.id === itemId);
-  if (!item || item.archived) return;
-  archiveTargetId.value = itemId;
+function openArchive(item: ListItem) {
+  archiveTargetId.value = item.id;
   archiveTargetText.value = item.text;
 }
 
-function startRenaming(itemId: string) {
-  const item = items.value.find((candidate) => candidate.id === itemId);
-  if (!item || item.archived) return;
+function startRenaming(item: ListItem) {
   editingItemId.value = item.id;
   editingItemText.value = item.text;
 }
 
-function renameItem(itemId: string) {
-  const item = items.value.find((candidate) => candidate.id === itemId);
+// A blank name leaves the item's name as it was.
+function renameItem(item: ListItem) {
   const text = editingItemText.value.trim();
-  if (!item || !text) return;
-
-  item.text = text;
+  if (text) item.text = text;
   editingItemId.value = undefined;
   editingItemText.value = "";
 }
@@ -185,8 +179,8 @@ function confirmArchive() {
                 v-if="editingItemId === item.id"
                 v-model="editingItemText"
                 aria-label="Item name"
-                @blur="renameItem(item.id)"
-                @keyup.enter="renameItem(item.id)"
+                @blur="renameItem(item)"
+                @keyup.enter="renameItem(item)"
               />
               <!-- The item's name, as text that renames it on click: no Button size is unpadded. -->
               <button
@@ -194,7 +188,7 @@ function confirmArchive() {
                 data-action="rename"
                 type="button"
                 class="inline-flex shrink-0 items-center justify-start rounded-md text-sm font-medium whitespace-nowrap text-foreground underline-offset-4 transition-all outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
-                @click="startRenaming(item.id)"
+                @click="startRenaming(item)"
               >
                 {{ item.text }}
               </button>
@@ -206,7 +200,7 @@ function confirmArchive() {
               data-action="archive"
               type="button"
               :aria-label="`Archive ${item.id}`"
-              @click="openArchive(item.id)"
+              @click="openArchive(item)"
             >
               Archive
             </Button>

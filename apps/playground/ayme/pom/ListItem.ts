@@ -35,11 +35,16 @@ export class ListItem extends AppComponent {
     await this.archiveDialog.confirm();
   }
 
-  @ayme.action
+  @ayme.action({ description: "The new name replaces the item's whole name." })
   async rename(text: string) {
+    const before = await this.nameButton.innerText();
     await this.nameButton.click();
     await this.nameInput.fill("");
     await this.nameInput.pressSequentially(text);
     await this.nameInput.press("Enter");
+    // The app keeps the name it had when it refuses the new one.
+    const after = await this.nameButton.innerText();
+    if (after === before && after !== text.trim())
+      throw new Error(`The item kept its name "${before}".`);
   }
 }

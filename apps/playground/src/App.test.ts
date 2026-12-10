@@ -20,7 +20,7 @@ describe("The playground's view switch", () => {
     await vi.waitFor(async () => {
       await flushPromises();
       expect(wrapper.get('[role="tabpanel"]').text()).toContain(
-        "export class ListPage extends AppPage"
+        "export class ListPage {"
       );
     });
     await item("App").trigger("click");

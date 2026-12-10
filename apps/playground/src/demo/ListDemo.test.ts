@@ -29,4 +29,17 @@ describe("The demo list app", () => {
 
     wrapper.unmount();
   });
+
+  it("keeps an item's name when its new name is left blank", async () => {
+    const wrapper = mount(ListDemo);
+
+    await wrapper.get('[data-action="rename"]').trigger("click");
+    await wrapper.get('[aria-label="Item name"]').setValue("   ");
+    await wrapper.get('[aria-label="Item name"]').trigger("blur");
+
+    expect(wrapper.find('[aria-label="Item name"]').exists()).toBe(false);
+    expect(wrapper.get('[data-action="rename"]').text()).toBe(
+      "Prepare launch notes"
+    );
+  });
 });

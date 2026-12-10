@@ -3,8 +3,6 @@ import type { HTMLAttributes } from "vue";
 import { Label, type LabelProps } from "reka-ui";
 import { cn } from "@/lib/utils";
 
-// Upstream shadcn-vue strips `class` with @vueuse/core's reactiveOmit. The
-// props are forwarded explicitly here so the app does not depend on @vueuse.
 const props = defineProps<LabelProps & { class?: HTMLAttributes["class"] }>();
 </script>
 
