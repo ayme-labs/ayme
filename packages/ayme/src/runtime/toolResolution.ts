@@ -10,7 +10,6 @@ import { type GoalTool } from "../goal-loop/application";
 import {
   getPageContextTool,
   pageObjectsTool,
-  type PeekTool,
   type PublishedElementTool,
   type RegisteredElementTool,
   type ReachOn,
@@ -30,19 +29,17 @@ export type PublishedTool =
   | typeof getPageContextTool
   | typeof pageObjectsTool
   | PublishedElementTool
-  | PeekTool
   | GoalTool;
 
 /**
- * Where a session's tools come from: its Goal Loop, its page's Page Objects,
- * its Custom Tools and its Peeks. The browser runtime's are its document's;
+ * Where a session's tools come from: its Goal Loop, its page's Page Objects
+ * and its Custom Tools. The browser runtime's are its document's;
  * a Node host's are those of the Page it was handed.
  */
 export type ToolSources = {
   goalTool(): GoalTool | null;
   pomTools(): ReturnType<typeof listRegisteredPomTools>;
   customTools(): readonly RegisteredElementTool[];
-  peekTools(): PeekTool[];
 };
 
 /** A tool, offered while `present`: a Page Object Tool's Page Object is. */
@@ -58,12 +55,10 @@ const always = (): Pick<ResolvedTool, "present" | "available"> => ({
 });
 
 /**
- * Every registered tool but the Peek Tools, by name, in publication order.
- * Throws when two of them would share a name.
+ * Package-internal: every tool of the session by name, available or not, in
+ * publication order. Throws when two of them would share a name.
  */
-function resolveRegisteredTools(
-  sources: ToolSources
-): Map<string, ResolvedTool> {
+export function resolveTools(sources: ToolSources): Map<string, ResolvedTool> {
   const pursueGoal = sources.goalTool();
   const pomTools = sources.pomTools();
   const tools = new Map<string, ResolvedTool>([
@@ -108,50 +103,16 @@ function resolveRegisteredTools(
   return tools;
 }
 
-// The Peek Tools already warned about, so a clash is logged once.
-const warnedClashes = new WeakSet<PeekTool>();
-
-/**
- * Package-internal: every tool of the session by name, available or not:
- * the registered tools and, when `peeks` is on, the Peek Tools after them.
- * A Peek Tool whose name a tool that came after it uses is left out with a
- * console warning, so a Peek never hides one of the app's tools;
- * `ayme.peek` refuses a clash that exists when it is called. Throws when two
- * registered tools would share a name.
- */
-export function resolveTools(
-  { peeks }: { peeks: boolean },
-  sources: ToolSources
-): Map<string, ResolvedTool> {
-  const tools = resolveRegisteredTools(sources);
-  if (peeks)
-    for (const tool of sources.peekTools())
-      if (!tools.has(tool.name))
-        tools.set(tool.name, { tool, group: "peek", ...always() });
-      else if (!warnedClashes.has(tool)) {
-        warnedClashes.add(tool);
-        console.warn(
-          `[ayme] ${tool.name} is hidden: another tool uses that name.`
-        );
-      }
-  return tools;
-}
-
 /**
  * Package-internal: every tool of the session that is offered, with its
  * availability, in publication order: a Page Object Tool while its Page
  * Object is present, available or not (ADR-0062); empty when a tool name
  * clash leaves the set unresolvable.
  */
-export function listTools(
-  options: { peeks: boolean },
-  sources: ToolSources
-): readonly ToolInfo[] {
+export function listTools(sources: ToolSources): readonly ToolInfo[] {
   try {
     return toInfo(
-      [...resolveTools(options, sources).values()].filter(
-        ({ present }) => present
-      )
+      [...resolveTools(sources).values()].filter(({ present }) => present)
     );
   } catch {
     return Object.freeze([]);

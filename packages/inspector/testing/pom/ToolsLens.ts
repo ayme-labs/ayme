@@ -4,11 +4,10 @@ import { PanelPart } from "./PanelPart";
 
 /** How the Tools lens labels its groups. */
 export type ToolGroupLabel =
-  "Page Object Tools" | "Peek Tools" | "Custom Tools" | "Browser Tools";
+  "Page Object Tools" | "Custom Tools" | "Browser Tools";
 
 const groupLabels: readonly ToolGroupLabel[] = [
   "Page Object Tools",
-  "Peek Tools",
   "Custom Tools",
   "Browser Tools",
 ];

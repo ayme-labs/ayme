@@ -71,8 +71,6 @@ export type {
   CustomTool,
   CustomToolContext,
   PageContext,
-  PeekRead,
-  PeekResult,
 } from "./tools/application";
 export type {
   ActionFailure,

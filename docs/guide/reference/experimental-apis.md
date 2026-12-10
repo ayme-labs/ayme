@@ -4,10 +4,6 @@ The APIs whose shape is not settled yet, and what that means for code that uses 
 
 An experimental API belongs to a feature ayme keeps but whose shape is not settled yet: its names, options and behaviour may change in any release, without a migration note. Its declaration carries the TSDoc `@experimental` tag, which your editor shows; an experimental CLI flag is marked in its command's usage text instead. Its documentation opens with a note that links here.
 
-## Peeks
-
-- `ayme.peek(read, name, id?)` in `@ayme-dev/ayme`: adds a Peek, in [`ayme.peek`](ayme.md#aymepeek).
-
 ## The Goal Loop
 
 - `goalLoop` in `@ayme-dev/ayme`: the runtime option that turns the Goal Loop and its `goal` tool on, in [Goals with Jev](../guides/goals-with-jev.md).

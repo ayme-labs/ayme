@@ -49,7 +49,7 @@ export const surfaces = {
     what: "The core package a developer installs into their app, which marks page objects and their actions and starts ayme",
     consumers: {
       appDeveloper:
-        "Marks page objects and their actions, starts ayme with the options they want, adds Peeks and Custom Tools, and reads the errors it reports",
+        "Marks page objects and their actions, starts ayme with the options they want, adds Custom Tools, and reads the errors it reports",
       browserAgent:
         "Gets the page's tools and page state when the developer's own assistant is built on this package",
     },

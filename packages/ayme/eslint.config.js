@@ -33,7 +33,7 @@ const allowedSlices = {
   runs: ["page-state", "in-page", "shared"],
   // The @ayme marks, the Page Object registry and tree, and createPage.
   "page-objects": ["runs", "page-state", "in-page", "shared"],
-  // The Browser Tools, Custom Tools, Peek Tools and page context.
+  // The Browser Tools, Custom Tools and page context.
   tools: ["page-objects", "runs", "page-state", "in-page", "shared"],
   // The Goal Loop and its Decision Endpoint.
   "goal-loop": [
