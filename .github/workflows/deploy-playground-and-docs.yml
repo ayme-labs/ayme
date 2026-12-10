@@ -1,0 +1,133 @@
+name: Deploy the playground and the docs
+
+on:
+  push:
+    branches:
+      - main
+  # Builds the site on pull requests that change it, without deploying.
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-${{ github.event_name == 'pull_request' && github.ref || 'deploy' }}
+  cancel-in-progress: true
+
+jobs:
+  # The site changed when turbo finds the playground or a package it builds
+  # from affected, or when the docs or this workflow changed. A manual run
+  # always builds and deploys.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      site: ${{ steps.detect.outputs.site }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - name: Detect whether the site changed
+        id: detect
+        shell: bash
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -eo pipefail
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            echo "site=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          playground=$(TURBO_SCM_BASE="$BASE" TURBO_SCM_HEAD="$HEAD" pnpm exec turbo run build \
+            --filter=@ayme-dev/playground... --affected --dry=json \
+            | jq '[.tasks[] | select(.command != "<NONEXISTENT>")] | length')
+          docs=$(git diff --name-only "$BASE" "$HEAD" -- docs/guide .github/workflows/deploy-playground-and-docs.yml | wc -l)
+          echo "Affected playground tasks: $playground, changed docs files: $docs"
+          echo "site=$([ "$playground" -gt 0 ] || [ "$docs" -gt 0 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: changes
+    if: needs.changes.outputs.site == 'true'
+    runs-on: ubuntu-latest
+    env:
+      TURBO_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      TURBO_TEAM: ${{ vars.TURBO_TEAM }}
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Enable pnpm
+        run: corepack enable
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      # Turbo hashes the VITE_* variables into every Vite package's build, so
+      # the packages are built without them first and come from the builds
+      # CI already cached. Only the playground is built with them, and it skips
+      # the cache: with --only its hash leaves out the packages, so a cached
+      # playground could carry packages older than the ones just built.
+      - name: Build the packages the playground uses
+        run: pnpm exec turbo run build --filter=@ayme-dev/playground^... --env-mode=strict
+      # The Pages artifact's root is the playground, at /ayme/.
+      - name: Build the playground for GitHub Pages
+        run: |
+          pnpm exec turbo run build --filter=@ayme-dev/playground --only --cache="local:,remote:" --env-mode=strict
+          mv apps/playground/dist site
+        env:
+          VITE_BASE_PATH: /ayme/
+      # ayme.dev proxies /playground/ to this copy, so the playground runs on
+      # the landing's domain. The base path is baked into the build, so it is
+      # built once for each place it is served from. Only this copy loads the
+      # landing's Google Tag Manager container, so its analytics cover
+      # ayme.dev alone.
+      - name: Build the playground for ayme.dev/playground/
+        run: |
+          pnpm exec turbo run build --filter=@ayme-dev/playground --only --cache="local:,remote:" --env-mode=strict
+          mv apps/playground/dist site/playground
+        env:
+          VITE_BASE_PATH: /playground/
+          VITE_GTM_ID: GTM-T3H5D4DX
+      - name: Check each copy's base path and that only ayme.dev's loads the tag manager
+        run: |
+          grep -q 'src="/ayme/assets/' site/index.html
+          grep -q 'src="/playground/assets/' site/playground/index.html
+          grep -q 'GTM-T3H5D4DX' site/playground/index.html
+          if grep -q 'googletagmanager' site/index.html site/inspector.html site/playground/inspector.html; then exit 1; fi
+      # The docs keep their address under /ayme/docs.
+      - name: Build the docs into the Pages artifact
+        uses: actions/jekyll-build-pages@v1
+        with:
+          source: ./docs/guide
+          destination: ./site/docs
+      - name: Check the docs links point at /ayme/docs
+        run: grep -q 'href="/ayme/docs/start/what-is-ayme.html"' site/docs/index.html
+      - name: Configure Pages
+        if: github.event_name != 'pull_request'
+        uses: actions/configure-pages@v5
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
