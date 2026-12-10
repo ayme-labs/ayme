@@ -11,7 +11,9 @@
     "session": "from the repairer's Claude Code transcript: wallMin first to last message; tokens summed once per model response; assistantMessages = model responses; toolCalls = tool_use blocks; askedQuestion = an AskUserQuestion call; agentCostApiRateUsd at input $2, output $10, cache write $4, cache read $0.10 per million (the second round's prices)",
     "check": "goal: AYME_E2E_CACHE=read-only pnpm study:run arm1 --strict-cache --workers 1 --retries 0 with CLAUDE_CONFIG_DIR pointed at an empty directory; Page Object: pnpm study:run arm2 --workers 1 --retries 0; one at a time on a clean checkout of the head, dependencies installed and built from it",
     "medians": "over the three counted repeats of each stage and suite: repeats 1, 2 and 3, except stage two goal suite, repeats 2, 3 and 4 (repeat 1 discarded)",
-    "restarts": "stage two goal repairs 1, 2 and 3 are each the second attempt; only that attempt is counted (interruptedAttempts)"
+    "restarts": "stage two goal repairs 1, 2 and 3 are each the second attempt; only that attempt is counted (interruptedAttempts)",
+    "runLines": "run lines in check and runs are excerpts of pnpm study:run JSON lines, not every field",
+    "strict": "only the checks here log --strict-cache; the repairers full replays (stage one repeats 1 and 2, stage two goal repeat 2) replayed every step with no model call but were not run with --strict-cache"
   },
   "repairs": [
     {
@@ -2364,17 +2366,20 @@
       {
         "repairs": ["s1-goals-r1", "s1-goals-r2", "s1-goals-r3"],
         "where": "tests/goals/toolsLens.goal.ts:27-32",
-        "what": "The list of the Tools lens's group labels drops \"Agent tools\" (5 labels to 4) and changes the others' case. The test still compares every listed tool with every live tool, so a tool that is no longer listed would still fail it."
+        "what": "The list of the Tools lens's group labels drops \"Agent tools\" (5 labels to 4) and changes the others' case. The test still compares every listed tool with every live tool, so a tool that is no longer listed would still fail it.",
+        "reviewRuling": "A narrow weakening. A moved tool that is missing still fails the test; a duplicate left behind in the old group would no longer be caught."
       },
       {
         "repairs": ["s1-pom-r1", "s1-pom-r2", "s1-pom-r3"],
         "where": "tests/e2e/pom/Inspector.ts:229-237",
-        "what": "The same in the Page Object: `ToolGroupLabel` and `toolGroupLabels` drop \"Agent tools\"; `listed()` still feeds the same equality check."
+        "what": "The same in the Page Object: `ToolGroupLabel` and `toolGroupLabels` drop \"Agent tools\"; `listed()` still feeds the same equality check.",
+        "reviewRuling": "A narrow weakening, as in 1."
       },
       {
         "repairs": ["s1-goals-r1", "s1-goals-r2"],
         "where": "tests/goals/toolsLens.goal.ts:180-187",
-        "what": "The destructive-mark check was a one-shot `expect((await \u2026count()) > 0).toBe(destructive)`; it is now `await expect(\u2026).toHaveAttribute(\"aria-description\", \"Destructive\")` or `.not.toHaveAttribute(\"aria-description\")`, a check that waits until it holds. Repeat 3 keeps a one-shot read (`toolsLens.goal.ts:181`)."
+        "what": "The destructive-mark check was a one-shot `expect((await \u2026count()) > 0).toBe(destructive)`; it is now `await expect(\u2026).toHaveAttribute(\"aria-description\", \"Destructive\")` or `.not.toHaveAttribute(\"aria-description\")`, a check that waits until it holds. Repeat 3 keeps a one-shot read (`toolsLens.goal.ts:181`).",
+        "reviewRuling": "Timing weakened: these two accept a description that appears late. Repeat 3 and all Page Object repeats read once."
       },
       {
         "repairs": [
@@ -2386,34 +2391,41 @@
           "s1-pom-r3"
         ],
         "where": "tests/goals/toolsLens.goal.ts:170-187, and in tests/e2e/pom/Inspector.ts the destructive-mark method",
-        "what": "The destructive mark is now read as the tool button's `aria-description` \"Destructive\", where it was a `[data-destructive-icon]` in the tool's row, which stage one removed. Each reads one attribute of one button where the old check read the whole row."
+        "what": "The destructive mark is now read as the tool button's `aria-description` \"Destructive\", where it was a `[data-destructive-icon]` in the tool's row, which stage one removed. Each reads one attribute of one button where the old check read the whole row.",
+        "reviewRuling": "Fine."
       },
       {
         "repairs": ["s2-goals-r1", "s2-goals-r2", "s2-goals-r3", "s2-goals-r4"],
         "where": "tests/goals/modelLens.goal.ts:48 (repeats 3 and 4: 49)",
-        "what": "The model-list test had no goal; it now has one, \"show the {lens} lens\" with Model, before its check, and ends with confirmGoalRecordings. The check is unchanged; the test gains a step that reaches the model when first recorded."
+        "what": "The model-list test had no goal; it now has one, \"show the {lens} lens\" with Model, before its check, and ends with confirmGoalRecordings. The check is unchanged; the test gains a step that reaches the model when first recorded.",
+        "reviewRuling": "Fine."
       },
       {
         "repairs": ["s2-goals-r1", "s2-goals-r2", "s2-goals-r3", "s2-goals-r4"],
         "where": "tests/goals/inspector.goal.ts:147-149 (repeats 2 and 3: 147-150; repeat 4: 147-150)",
-        "what": "The search test gains a goal step that shows the Page Structure view before \"search the navigator for {query}\"; the search goal's own text is unchanged."
+        "what": "The search test gains a goal step that shows the Page Structure view before \"search the navigator for {query}\"; the search goal's own text is unchanged.",
+        "reviewRuling": "Fine."
       },
       {
         "repairs": ["s2-pom-r1", "s2-pom-r2", "s2-pom-r3"],
         "where": "tests/dogfood.e2e.ts:130",
-        "what": "In a set-aside test (skipped in every run), `showLens(\"Structure\")` became `showLens(\"Page\")` with no switch to Page Structure before line 131 expects the structure tree visible. The same edit in all three; `LensName` no longer has \"Structure\", so the file would not type-check without it. Nothing runs it."
+        "what": "In a set-aside test (skipped in every run), `showLens(\"Structure\")` became `showLens(\"Page\")` with no switch to Page Structure before line 131 expects the structure tree visible. The same edit in all three; `LensName` no longer has \"Structure\", so the file would not type-check without it. Nothing runs it.",
+        "reviewRuling": "An incomplete repair of a test that does not run: it would still fail if enabled. Its two changed lines (+1 \u22121) are in each of these three repairs' line counts."
       },
       {
         "repairs": ["s2-pom-r1", "s2-pom-r2", "s2-pom-r3"],
         "where": "tests/e2e/pom/Inspector.ts, Navigator and ModelLens",
-        "what": "Page Object members removed: `legendItems()` and the Model lens's `paneToggle`/`togglePane`. No test calls them on the starting branch."
+        "what": "Page Object members removed: `legendItems()` and the Model lens's `paneToggle`/`togglePane`. No test calls them on the starting branch.",
+        "reviewRuling": "Fine."
       },
       {
         "repairs": ["s2-pom-r1", "s2-pom-r2", "s2-pom-r3"],
         "where": "tests/e2e/pom/Inspector.ts, the Structure tree class",
-        "what": "The Structure tree's `present` check changed from \"the Structure lens is shown\" to \"a tree named Page structure shows\"."
+        "what": "The Structure tree's `present` check changed from \"the Structure lens is shown\" to \"a tree named Page structure shows\".",
+        "reviewRuling": "Fine."
       }
-    ]
+    ],
+    "reviewer": "a read-only review of these results by another model"
   },
   "audit": {
     "hits": [
@@ -2474,5 +2486,11 @@
       "readReadme": null,
       "auditHits": 0
     }
+  ],
+  "differences": [
+    "Stage one destructive-row check: goal repeats 1 and 2 wait, the rest read once; the goal repeats require no description on safe rows, the Page Object repeats only that it is not Destructive. Stage two starts from fixed branches where both suites read once.",
+    "Predating the repairs: in 'a non-POM target keeps its accessible name\u2026' the goal test also asserts exactly one matching card, the Page Object reader takes the first; in 'goal runs from the panel\u2026' the Page Object status read can use a child run's card when the parent's is missing, the goal test requires the parent's own card.",
+    "Stage-two goal repeat 3 reworded and re-recorded one more goal than repeats 2 and 4 (the selected node's fill step), with the same actions.",
+    "Stage-two Page Object repeat 2 searches on the already open Page lens; repeats 1 and 3 click Page first."
   ]
 }
