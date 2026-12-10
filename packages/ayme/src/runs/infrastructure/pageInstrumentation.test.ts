@@ -5,6 +5,10 @@ import {
   instrumentedPage,
 } from "./pageInstrumentation";
 import type { AymePage } from "../../runtime";
+import {
+  noteMemberRead,
+  noteRegisteredPageObject,
+} from "../domain/memberReads";
 
 type FakeLocator = {
   selector: string;
@@ -354,6 +358,30 @@ it("an action's call its Host refuses never reaches the page, and fails with why
 
   await expect(button.click()).rejects.toThrow("refused");
   expect(clicks).toEqual([]);
+});
+
+it("an action's call on a collection element asks its Host again once its element is named, and a refusal then never reaches the page", async () => {
+  const host = hostDeciding();
+  let name = () => {};
+  const refOf = () =>
+    new Promise<string | undefined>((resolve) => (name = () => resolve("e1")));
+  const heard = vi.fn();
+  const wrapped = instrumentedPage(page, heard, host, refOf);
+  const list = {};
+  noteRegisteredPageObject(list, "ListPage");
+  const [button] = noteMemberRead(list, "items", false, [
+    wrapped.locator("button"),
+  ]);
+
+  const click = button!.click();
+  await Promise.resolve();
+  // A dialog counted while ayme named the element.
+  host.decision = "refuse";
+  name();
+
+  await expect(click).rejects.toThrow("refused");
+  expect(clicks).toEqual([]);
+  expect(heard).not.toHaveBeenCalled();
 });
 
 it("an answer that holds one of Playwright's objects among plain values hands that object out with the check, and one that holds none as it is", async () => {

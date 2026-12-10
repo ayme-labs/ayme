@@ -225,6 +225,14 @@ export function instrumentedPage(
         if (typeof property === "string" && property.startsWith("_"))
           return member;
         if (typeof member !== "function") return gated(member);
+        // Starts `call` once the Host lets this call start, as it is asked
+        // before the call is made.
+        const asked = <T>(call: () => T): T | Promise<T> => {
+          if (!actionCalls) return call();
+          if (mayHold(subject, property)) return afterAsking(call);
+          actionCalls.before(true);
+          return call();
+        };
         const perform = (args: unknown[]) => {
           const target = resolve();
           const run = () =>
@@ -243,27 +251,19 @@ export function instrumentedPage(
             return run();
           }
           // An index names another element once the page reorders, so the
-          // element is named as the call starts, before it acts.
-          return refOf(target as Locator).then(
-            (ref) => {
+          // element is named as the call starts, before it acts. A dialog may
+          // count meanwhile, so the Host is asked again before the call goes
+          // on: an action never goes on past a dialog it did not answer.
+          const named = (ref: string | undefined) =>
+            asked(() => {
               onInteraction!(
                 ref === undefined ? recorded : { ...recorded, ref }
               );
               return run();
-            },
-            () => {
-              onInteraction!(recorded);
-              return run();
-            }
-          );
+            });
+          return refOf(target as Locator).then(named, () => named(undefined));
         };
-        if (!actionCalls) return (...args: unknown[]) => perform(args);
-        if (!mayHold(subject, property))
-          return (...args: unknown[]) => {
-            actionCalls.before(true);
-            return perform(args);
-          };
-        return (...args: unknown[]) => afterAsking(() => perform(args));
+        return (...args: unknown[]) => asked(() => perform(args));
       },
     });
     return { proxy, resolve };
