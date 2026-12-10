@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T19:45:08.326Z",
+  "createdAt": "2026-12-10T10:49:28.971Z",
   "payload": {
     "actions": [
       {
@@ -35,7 +35,7 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Ran ListPage.addItem with text \"Eggs\" from the Inspector. It shows \"Succeeded · 324 ms · 2 interactions\", an \"Eggs\" item is now in the page's Items list, and Runs reads 1.",
+    "summary": "Ran ListPage.addItem with text \"Eggs\" from the Inspector. The panel shows \"Succeeded · 323 ms · 2 interactions\" and a Runs entry with arguments {\"text\":\"Eggs\"} (fill, then click Add item). The page list now contains \"Eggs\".",
     "startPath": "/react.html",
     "endPath": "/react.html",
     "endAnchors": [
@@ -46,9 +46,6 @@
       {
         "role": "listitem",
         "name": "Eggs"
-      },
-      {
-        "text": "8 refs"
       },
       {
         "role": "heading",
@@ -68,12 +65,16 @@
       {
         "role": "button",
         "name": "Show in runs"
+      },
+      {
+        "role": "button",
+        "name": "Runs · 1",
+        "states": [
+          "expanded"
+        ]
       }
     ],
     "goneAnchors": [
-      {
-        "text": "7 refs"
-      },
       {
         "role": "heading",
         "name": "Page Object Tools · 4"
@@ -97,7 +98,7 @@
         "name": "Page Object Tools · 4"
       }
     ],
-    "endWaitMs": 13666,
+    "endWaitMs": 10107,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

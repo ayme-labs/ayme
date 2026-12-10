@@ -1,15 +1,15 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T19:59:52.951Z",
+  "createdAt": "2026-12-10T11:00:39.617Z",
   "payload": {
     "actions": [
       {
         "name": "tap",
-        "summary": "tap button \"Tools\" in \"Model\"",
+        "summary": "tap button \"Tools\" in \"Page\"",
         "target": {
           "role": "button",
           "name": "Tools",
-          "within": "Model"
+          "within": "Page"
         }
       },
       {
@@ -34,13 +34,13 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "The ListPage.clear tool is open in the Tools lens: the Selected pane shows \"ListPage.clear\" (Destructive, Page Object Tool), with Run unavailable because \"Nothing to clear\". Runs lists one earlier failed app run of it.",
+    "summary": "In the Tools lens, I opened ListPage.clear. The detail panel shows the \"ListPage.clear\" heading, the Destructive and Page Object Tool badges, a \"clear\" form, and the note \"Nothing to clear\".",
     "startPath": "/",
     "endPath": "/",
     "endAnchors": [
       {
         "role": "button",
-        "name": "Model"
+        "name": "Page"
       },
       {
         "role": "button",
@@ -74,7 +74,11 @@
     "goneAnchors": [
       {
         "role": "button",
-        "name": "Model",
+        "name": "View: Page Objects. Switch to Page Structure."
+      },
+      {
+        "role": "button",
+        "name": "Page",
         "states": [
           "pressed"
         ]
@@ -84,17 +88,10 @@
         "name": "Tools"
       },
       {
-        "role": "button",
-        "name": "On this page · 1",
-        "states": [
-          "expanded"
-        ]
-      },
-      {
         "name": "/"
       },
       {
-        "text": "127.0.0.1:54455"
+        "text": "127.0.0.1:62296"
       },
       {
         "text": "page"
@@ -106,7 +103,7 @@
         "text": "ListItem[0]"
       }
     ],
-    "endWaitMs": 10118,
+    "endWaitMs": 12575,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

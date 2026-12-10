@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T19:51:01.283Z",
+  "createdAt": "2026-12-10T10:54:45.860Z",
   "payload": {
     "actions": [
       {
@@ -44,16 +44,13 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "The goal tool ran with goal \"Empty the list\", maxSteps 3 (done by the cached replay; not rerun). Last result: \"Succeeded · 334 ms · 1 interaction\"; Runs shows one goal run with a ListPage.clear child run clicking clearButton. The page's Items list is no longer shown.",
+    "summary": "The goal tool ran with goal \"Empty the list\" and maxSteps 3. The result reads \"Succeeded · 330 ms · 1 interaction\". The Runs timeline has one run with a child run, ListPage.clear, which clicked the Clear button. The Milk item no longer appears in the page's list.",
     "startPath": "/",
     "endPath": "/",
     "endAnchors": [
       {
         "role": "status",
         "name": "Last result"
-      },
-      {
-        "text": "9 refs"
       },
       {
         "role": "heading",
@@ -83,15 +80,16 @@
       {
         "role": "image",
         "name": "Succeeded"
+      },
+      {
+        "role": "image",
+        "name": "Run by you from the Inspector"
       }
     ],
     "goneAnchors": [
       {
         "role": "listitem",
         "name": "Milk"
-      },
-      {
-        "text": "10 refs"
       },
       {
         "role": "heading",
@@ -117,9 +115,12 @@
         "states": [
           "expanded"
         ]
+      },
+      {
+        "text": "No runs for this selection yet. Switch to All to see every run."
       }
     ],
-    "endWaitMs": 10118,
+    "endWaitMs": 10114,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

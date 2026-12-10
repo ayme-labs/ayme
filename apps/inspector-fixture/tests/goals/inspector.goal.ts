@@ -50,7 +50,7 @@ const webMcpState = (page: Tab) =>
   page.css('section[aria-label="WebMCP"] > div > span:last-child');
 /** The Inspector's themed container inside its shadow root, with no role or name. */
 const container = (page: Tab) => page.css("[data-ayme-inspector-root]");
-/** The Structure lens's tree, as CSS for `panelTexts`. */
+/** The Page lens's Page Structure tree, as CSS for `panelTexts`. */
 const structureTree = '[role="tree"][aria-label="Page structure"]';
 
 test("the layout and its sizes survive a reload", async ({
@@ -144,6 +144,10 @@ test("the app's DOM gains no attribute while an element is highlighted", async (
     );
   const before = await attributes();
 
+  // Search finds refs only while Page Structure shows.
+  await agent.act("show the {view} view of the {lens} lens", {
+    params: { view: "Page Structure", lens: "Page" },
+  });
   await agent.act("search the navigator for {query}", {
     params: { query: "Add item" },
   });
@@ -213,7 +217,9 @@ test("the Structure view follows typing and text changes on the page", async ({
   // The tree's text, as the DOM has it.
   const structure = async () =>
     (await panelTexts(page, structureTree))[0] ?? "";
-  await agent.act("show the {lens} lens", { params: { lens: "Structure" } });
+  await agent.act("show the {view} view of the {lens} lens", {
+    params: { view: "Page Structure", lens: "Page" },
+  });
 
   await newItemInput(page).fill("Oat milk");
   await expect.poll(structure).toContain("Oat milk");
@@ -251,8 +257,8 @@ describe("connected to an agent", () => {
         document.body.append(toast);
         return null;
       });
-      await agent.act("show the {lens} lens", {
-        params: { lens: "Structure" },
+      await agent.act("show the {view} view of the {lens} lens", {
+        params: { view: "Page Structure", lens: "Page" },
       });
       await expect
         .poll(async () => (await panelTexts(page, structureTree))[0] ?? "")

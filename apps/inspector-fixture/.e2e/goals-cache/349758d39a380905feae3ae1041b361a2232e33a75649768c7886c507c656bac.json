@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-03T19:47:31.095Z",
+  "createdAt": "2026-12-10T10:51:37.447Z",
   "payload": {
     "actions": [
       {
@@ -35,7 +35,7 @@
       "callIndex": 0,
       "agent": "default"
     },
-    "summary": "Ran ListPage.addItem with text \"Milk\" from the Inspector. Last result reads \"Succeeded · 320 ms · 2 interactions\", the page's Items list now includes \"Milk\", and Runs shows 2 entries.",
+    "summary": "The addItem tool ran with text \"Milk\" and the Inspector shows \"Succeeded · 320 ms · 2 interactions\". \"Milk\" now appears in the Items list after \"Eggs\". Runs timeline has a new entry with arguments {\"text\":\"Milk\"}.",
     "startPath": "/session.html",
     "endPath": "/session.html",
     "endAnchors": [
@@ -46,9 +46,6 @@
       {
         "role": "listitem",
         "name": "Milk"
-      },
-      {
-        "text": "11 refs"
       },
       {
         "role": "textbox",
@@ -74,12 +71,13 @@
         "role": "figure",
         "name": "Arguments",
         "text": "{\"text\":\"Milk\"}"
+      },
+      {
+        "name": "Milk",
+        "text": "\"Milk\""
       }
     ],
     "goneAnchors": [
-      {
-        "text": "10 refs"
-      },
       {
         "role": "textbox",
         "name": "text"
@@ -92,7 +90,7 @@
         ]
       }
     ],
-    "endWaitMs": 14132,
+    "endWaitMs": 10115,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",
