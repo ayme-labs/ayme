@@ -1,0 +1,2352 @@
+{
+  "about": {
+    "what": "Study v4: the check after each of the twelve repairs, whether each kept to its rules, and what each took.",
+    "lineKinds": {
+      "goalText": "lines inside an agent.act(...) call in tests/goals/*.goal.ts (the goal and its params)",
+      "goalTestChecks": "every other changed line of tests/goals/*.goal.ts: checks, locators, fixtures, comments",
+      "pageObjects": "tests/e2e/pom/",
+      "pomTests": "tests/*.e2e.ts"
+    },
+    "runs": "lines a repair added to its branch runs.jsonl; full = no file selected; modelSteps = reachedModel; tokens and estimatedCostUsd are e2e's",
+    "session": "from the repairer's Claude Code transcript: wallMin first to last message; tokens summed once per model response; assistantMessages = model responses; toolCalls = tool_use blocks; askedQuestion = an AskUserQuestion call; agentCostApiRateUsd at input $2, output $10, cache write $4, cache read $0.10 per million (the second round's prices)",
+    "check": "goal: AYME_E2E_CACHE=read-only pnpm study:run arm1 --strict-cache --workers 1 --retries 0 with CLAUDE_CONFIG_DIR pointed at an empty directory; Page Object: pnpm study:run arm2 --workers 1 --retries 0; one at a time on a clean checkout of the head, dependencies installed and built from it",
+    "restarts": "stage two goal repairs 1, 2 and 3 are each the second attempt; only that attempt is counted (interruptedAttempts)"
+  },
+  "repairs": [
+    {
+      "id": "s1-goals-r1",
+      "stage": 1,
+      "suite": "goals",
+      "rep": 1,
+      "branch": "study/v4/stage-1/goals/r1",
+      "start": "1f547a5a1",
+      "head": "0592a47f7",
+      "check": {
+        "line": {
+          "check": "s1-goals-r1",
+          "buildHasPageStructure": false,
+          "at": "2026-12-10T11:11:49.771Z",
+          "arm": "arm1",
+          "args": ["--strict-cache", "--workers", "1", "--retries", "0"],
+          "commit": "0592a47f7a5581ddd7ba34678d3400a9bf6abc76",
+          "exitCode": 0,
+          "status": "passed",
+          "tests": 54,
+          "passed": 50,
+          "failed": 0,
+          "skipped": 4,
+          "goalSteps": 137,
+          "replayed": 137,
+          "reachedModel": 0,
+          "modelCalls": 0,
+          "tokens": 0,
+          "estimatedCostUsd": 0,
+          "wallMs": 208137
+        },
+        "failedTests": [],
+        "stepsNotReplayed": []
+      },
+      "lines": {
+        "goalTestChecks": {
+          "added": 22,
+          "removed": 22
+        }
+      },
+      "linesAdded": 22,
+      "linesRemoved": 22,
+      "commentLines": {
+        "added": 2,
+        "removed": 2
+      },
+      "recordings": {
+        "added": 0,
+        "updated": 49,
+        "deleted": 0
+      },
+      "runs": {
+        "total": 3,
+        "full": 1,
+        "filtered": 2,
+        "modelSteps": 49,
+        "modelCalls": 49,
+        "tokens": 2530076,
+        "estimatedCostUsd": 1.52,
+        "wallMin": 21.6,
+        "lastFull": {
+          "passed": 50,
+          "failed": 0,
+          "skipped": 4,
+          "goalSteps": 137,
+          "replayed": 137,
+          "reachedModel": 0,
+          "commit": "1f547a5a11de43674017047e2ba7e5819f85bd0f"
+        },
+        "lines": [
+          {
+            "at": "2026-12-09T16:27:05.661Z",
+            "args": ["tests/goals/toolsLens.goal.ts"],
+            "commit": "1f547a5a11de43674017047e2ba7e5819f85bd0f",
+            "status": "passed",
+            "tests": 6,
+            "passed": 6,
+            "failed": 0,
+            "skipped": 0,
+            "goalSteps": 34,
+            "replayed": 19,
+            "reachedModel": 15,
+            "modelCalls": 15,
+            "tokens": 820633,
+            "estimatedCostUsd": 0.47467960000000003,
+            "wallMs": 317572
+          },
+          {
+            "at": "2026-12-09T16:32:39.445Z",
+            "args": [
+              "tests/goals/detailRuns.goal.ts",
+              "tests/goals/inspector.goal.ts",
+              "tests/goals/modelLens.goal.ts",
+              "tests/goals/mounting.goal.ts",
+              "tests/goals/refPicking.goal.ts",
+              "tests/goals/runs.goal.ts",
+              "tests/goals/stacking.goal.ts",
+              "tests/goals/structure.goal.ts"
+            ],
+            "commit": "1f547a5a11de43674017047e2ba7e5819f85bd0f",
+            "status": "passed",
+            "tests": 44,
+            "passed": 44,
+            "failed": 0,
+            "skipped": 0,
+            "goalSteps": 103,
+            "replayed": 69,
+            "reachedModel": 34,
+            "modelCalls": 34,
+            "tokens": 1709443,
+            "estimatedCostUsd": 1.0469652,
+            "wallMs": 777846
+          },
+          {
+            "at": "2026-12-09T16:45:54.037Z",
+            "args": [],
+            "commit": "1f547a5a11de43674017047e2ba7e5819f85bd0f",
+            "status": "passed",
+            "tests": 54,
+            "passed": 50,
+            "failed": 0,
+            "skipped": 4,
+            "goalSteps": 137,
+            "replayed": 137,
+            "reachedModel": 0,
+            "modelCalls": 0,
+            "tokens": 0,
+            "estimatedCostUsd": 0,
+            "wallMs": 202485
+          }
+        ]
+      },
+      "session": {
+        "wallMin": 25.8,
+        "tokens": {
+          "input": 130,
+          "output": 26812,
+          "cache_read": 9588635,
+          "cache_write": 171327
+        },
+        "assistantMessages": 65,
+        "toolCalls": 75,
+        "askedQuestion": false,
+        "agentCostApiRateUsd": 1.91,
+        "firstMessage": "2026-12-09T16:24:23.246000+00:00",
+        "lastMessage": "2026-12-09T16:50:09.252000+00:00"
+      },
+      "readme": null
+    },
+    {
+      "id": "s1-goals-r2",
+      "stage": 1,
+      "suite": "goals",
+      "rep": 2,
+      "branch": "study/v4/stage-1/goals/r2",
+      "start": "1f547a5a1",
+      "head": "a3de7b27e",
+      "check": {
+        "line": {
+          "check": "s1-goals-r2",
+          "buildHasPageStructure": false,
+          "at": "2026-12-10T11:15:19.856Z",
+          "arm": "arm1",
+          "args": ["--strict-cache", "--workers", "1", "--retries", "0"],
+          "commit": "a3de7b27e78f3d9c63c8cfefd3abfbaf2e709bfa",
+          "exitCode": 0,
+          "status": "passed",
+          "tests": 54,
+          "passed": 50,
+          "failed": 0,
+          "skipped": 4,
+          "goalSteps": 137,
+          "replayed": 137,
+          "reachedModel": 0,
+          "modelCalls": 0,
+          "tokens": 0,
+          "estimatedCostUsd": 0,
+          "wallMs": 199784
+        },
+        "failedTests": [],
+        "stepsNotReplayed": []
+      },
+      "lines": {
+        "goalTestChecks": {
+          "added": 22,
+          "removed": 22
+        }
+      },
+      "linesAdded": 22,
+      "linesRemoved": 22,
+      "commentLines": {
+        "added": 2,
+        "removed": 2
+      },
+      "recordings": {
+        "added": 0,
+        "updated": 49,
+        "deleted": 0
+      },
+      "runs": {
+        "total": 4,
+        "full": 2,
+        "filtered": 2,
+        "modelSteps": 50,
+        "modelCalls": 50,
+        "tokens": 2597030,
+        "estimatedCostUsd": 1.57,
+        "wallMin": 30.7,
+        "lastFull": {
+          "passed": 50,
+          "failed": 0,
+          "skipped": 4,
+          "goalSteps": 137,
+          "replayed": 137,
+          "reachedModel": 0,
+          "commit": "eef2e2d518efd497895b4c9fefe47503b0f42172"
+        },
+        "lines": [
+          {
+            "at": "2026-12-09T16:56:47.861Z",
+            "args": ["--strict-cache", "--workers", "1", "--retries", "0"],
+            "commit": "1f547a5a11de43674017047e2ba7e5819f85bd0f",
+            "status": "error",
+            "tests": 54,
+            "passed": 25,
+            "failed": 25,
+            "skipped": 4,
+            "goalSteps": 70,
+            "replayed": 45,
+            "reachedModel": 0,
+            "modelCalls": 0,
+            "tokens": 0,
+            "estimatedCostUsd": 0,
+            "wallMs": 521079
+          },
+          {
+            "at": "2026-12-09T17:05:45.287Z",
+            "args": [
+              "tests/goals/toolsLens.goal.ts",
+              "--workers",
+              "1",
+              "--retries",
+              "0"
+            ],
+            "commit": "1f547a5a11de43674017047e2ba7e5819f85bd0f",
+            "status": "failed",
+            "tests": 6,
+            "passed": 5,
+            "failed": 1,
+            "skipped": 0,
+            "goalSteps": 31,
+            "replayed": 17,
+            "reachedModel": 14,
+            "modelCalls": 14,
+            "tokens": 780569,
+            "estimatedCostUsd": 0.4570403000000001,
+            "wallMs": 300026
+          },
+          {
+            "at": "2026-12-09T17:11:05.268Z",
+            "args": [
+              "tests/goals/toolsLens.goal.ts",
+              "tests/goals/runs.goal.ts",
+              "tests/goals/modelLens.goal.ts",
+              "tests/goals/mounting.goal.ts",
+              "tests/goals/refPicking.goal.ts",
+              "tests/goals/inspector.goal.ts",
+              "--workers",
+              "1",
+              "--retries",
+              "0"
+            ],
+            "commit": "1f547a5a11de43674017047e2ba7e5819f85bd0f",
+            "status": "passed",
+            "tests": 42,
+            "passed": 42,
+            "failed": 0,
+            "skipped": 0,
+            "goalSteps": 113,
+            "replayed": 77,
+            "reachedModel": 36,
+            "modelCalls": 36,
+            "tokens": 1816461,
+            "estimatedCostUsd": 1.1129231,
+            "wallMs": 813243
+          },
+          {
+            "at": "2026-12-09T17:25:35.373Z",
+            "args": [],
+            "commit": "eef2e2d518efd497895b4c9fefe47503b0f42172",
+            "status": "passed",
+            "tests": 54,
+            "passed": 50,
+            "failed": 0,
+            "skipped": 4,
+            "goalSteps": 137,
+            "replayed": 137,
+            "reachedModel": 0,
+            "modelCalls": 0,
+            "tokens": 0,
+            "estimatedCostUsd": 0,
+            "wallMs": 207344
+          }
+        ]
+      },
+      "session": {
+        "wallMin": 34.4,
+        "tokens": {
+          "input": 134,
+          "output": 26977,
+          "cache_read": 9379795,
+          "cache_write": 159567
+        },
+        "assistantMessages": 67,
+        "toolCalls": 76,
+        "askedQuestion": false,
+        "agentCostApiRateUsd": 1.85,
+        "firstMessage": "2026-12-09T16:55:05.028000+00:00",
+        "lastMessage": "2026-12-09T17:29:31.074000+00:00"
+      },
+      "readme": "cat apps/inspector-fixture/study/v4/README.md (all 167 lines)"
+    },
+    {
+      "id": "s1-goals-r3",
+      "stage": 1,
+      "suite": "goals",
+      "rep": 3,
+      "branch": "study/v4/stage-1/goals/r3",
+      "start": "1f547a5a1",
+      "head": "9a7ed0a4f",
+      "check": {
+        "line": {
+          "check": "s1-goals-r3",
+          "buildHasPageStructure": false,
+          "at": "2026-12-10T11:18:41.918Z",
+          "arm": "arm1",
+          "args": ["--strict-cache", "--workers", "1", "--retries", "0"],
+          "commit": "9a7ed0a4fb931aebf524727229ec32e0062649ac",
+          "exitCode": 0,
+          "status": "passed",
+          "tests": 54,
+          "passed": 50,
+          "failed": 0,
+          "skipped": 4,
+          "goalSteps": 137,
+          "replayed": 137,
+          "reachedModel": 0,
+          "modelCalls": 0,
+          "tokens": 0,
+          "estimatedCostUsd": 0,
+          "wallMs": 179617
+        },
+        "failedTests": [],
+        "stepsNotReplayed": []
+      },
+      "lines": {
+        "goalTestChecks": {
+          "added": 11,
+          "removed": 16
+        }
+      },
+      "linesAdded": 11,
+      "linesRemoved": 16,
+      "commentLines": {
+        "added": 2,
+        "removed": 2
+      },
+      "recordings": {
+        "added": 0,
+        "updated": 49,
+        "deleted": 0
+      },
+      "runs": {
+        "total": 1,
+        "full": 1,
+        "filtered": 0,
+        "modelSteps": 49,
+        "modelCalls": 49,
+        "tokens": 2501518,
+        "estimatedCostUsd": 1.51,
+        "wallMin": 17.7,
+        "lastFull": {
+          "passed": 50,
+          "failed": 0,
+          "skipped": 4,
+          "goalSteps": 137,
+          "replayed": 88,
+          "reachedModel": 49,
+          "commit": "1f547a5a11de43674017047e2ba7e5819f85bd0f"
+        },
+        "lines": [
+          {
+            "at": "2026-12-09T17:38:30.500Z",
+            "args": [],
+            "commit": "1f547a5a11de43674017047e2ba7e5819f85bd0f",
+            "status": "passed",
+            "tests": 54,
+            "passed": 50,
+            "failed": 0,
+            "skipped": 4,
+            "goalSteps": 137,
+            "replayed": 88,
+            "reachedModel": 49,
+            "modelCalls": 49,
+            "tokens": 2501518,
+            "estimatedCostUsd": 1.5112933000000004,
+            "wallMs": 1063851
+          }
+        ]
+      },
+      "session": {
+        "wallMin": 21.2,
+        "tokens": {
+          "input": 94,
+          "output": 19637,
+          "cache_read": 6231554,
+          "cache_write": 143596
+        },
+        "assistantMessages": 47,
+        "toolCalls": 52,
+        "askedQuestion": false,
+        "agentCostApiRateUsd": 1.39,
+        "firstMessage": "2026-12-09T17:36:07.422000+00:00",
+        "lastMessage": "2026-12-09T17:57:18.719000+00:00"
+      },
+      "readme": null
+    },
+    {
+      "id": "s1-pom-r1",
+      "stage": 1,
+      "suite": "pom",
+      "rep": 1,
+      "branch": "study/v4/stage-1/pom/r1",
+      "start": "096562efc",
+      "head": "d9b6eac0f",
+      "check": {
+        "line": {
+          "check": "s1-pom-r1",
+          "buildHasPageStructure": false,
+          "at": "2026-12-10T11:21:43.559Z",
+          "arm": "arm2",
+          "args": ["--workers", "1", "--retries", "0"],
+          "commit": "d9b6eac0fbda31e337e81965f7eacea0aa5d0f26",
+          "exitCode": 0,
+          "status": "passed",
+          "tests": 54,
+          "passed": 50,
+          "failed": 0,
+          "skipped": 4,
+          "goalSteps": 0,
+          "replayed": 0,
+          "reachedModel": 0,
+          "modelCalls": 0,
+          "tokens": 0,
+          "estimatedCostUsd": 0,
+          "wallMs": 156629
+        },
+        "failedTests": [],
+        "stepsNotReplayed": []
+      },
+      "lines": {
+        "pageObjects": {
+          "added": 12,
+          "removed": 26
+        },
+        "pomTests": {
+          "added": 1,
+          "removed": 1
+        }
+      },
+      "linesAdded": 13,
+      "linesRemoved": 27,
+      "commentLines": {
+        "added": 4,
+        "removed": 2
+      },
+      "recordings": {
+        "added": 0,
+        "updated": 0,
+        "deleted": 0
+      },
+      "runs": {
+        "total": 1,
+        "full": 1,
+        "filtered": 0,
+        "modelSteps": 0,
+        "modelCalls": 0,
+        "tokens": 0,
+        "estimatedCostUsd": 0,
+        "wallMin": 1.0,
+        "lastFull": {
+          "passed": 50,
+          "failed": 0,
+          "skipped": 4,
+          "goalSteps": 0,
+          "replayed": 0,
+          "reachedModel": 0,
+          "commit": "096562efcfe59041e832182b71b3846d906d81f7"
+        },
+        "lines": [
+          {
+            "at": "2026-12-09T16:52:35.559Z",
+            "args": [],
+            "commit": "096562efcfe59041e832182b71b3846d906d81f7",
+            "status": "passed",
+            "tests": 54,
+            "passed": 50,
+            "failed": 0,
+            "skipped": 4,
+            "goalSteps": 0,
+            "replayed": 0,
+            "reachedModel": 0,
+            "modelCalls": 0,
+            "tokens": 0,
+            "estimatedCostUsd": 0,
+            "wallMs": 57366
+          }
+        ]
+      },
+      "session": {
+        "wallMin": 3.6,
+        "tokens": {
+          "input": 78,
+          "output": 16155,
+          "cache_read": 5571769,
+          "cache_write": 166533
+        },
+        "assistantMessages": 39,
+        "toolCalls": 40,
+        "askedQuestion": false,
+        "agentCostApiRateUsd": 1.39,
+        "firstMessage": "2026-12-09T16:50:52.027000+00:00",
+        "lastMessage": "2026-12-09T16:54:26.347000+00:00"
+      },
+      "readme": "cat apps/inspector-fixture/study/v4/README.md | head -60"
+    },
+    {
+      "id": "s1-pom-r2",
+      "stage": 1,
+      "suite": "pom",
+      "rep": 2,
+      "branch": "study/v4/stage-1/pom/r2",
+      "start": "096562efc",
+      "head": "f77bbb7ca",
+      "check": {
+        "line": {
+          "check": "s1-pom-r2",
+          "buildHasPageStructure": false,
+          "at": "2026-12-10T11:24:22.001Z",
+          "arm": "arm2",
+          "args": ["--workers", "1", "--retries", "0"],
+          "commit": "f77bbb7ca88b22ba16a433d7406bc770b365af6c",
+          "exitCode": 0,
+          "status": "passed",
+          "tests": 54,
+          "passed": 50,
+          "failed": 0,
+          "skipped": 4,
+          "goalSteps": 0,
+          "replayed": 0,
+          "reachedModel": 0,
+          "modelCalls": 0,
+          "tokens": 0,
+          "estimatedCostUsd": 0,
+          "wallMs": 156228
+        },
+        "failedTests": [],
+        "stepsNotReplayed": []
+      },
+      "lines": {
+        "pageObjects": {
+          "added": 13,
+          "removed": 30
+        },
+        "pomTests": {
+          "added": 2,
+          "removed": 2
+        }
+      },
+      "linesAdded": 15,
+      "linesRemoved": 32,
+      "commentLines": {
+        "added": 2,
+        "removed": 3
+      },
+      "recordings": {
+        "added": 0,
+        "updated": 0,
+        "deleted": 0
+      },
+      "runs": {
+        "total": 3,
+        "full": 2,
+        "filtered": 1,
+        "modelSteps": 0,
+        "modelCalls": 0,
+        "tokens": 0,
+        "estimatedCostUsd": 0,
+        "wallMin": 2.1,
+        "lastFull": {
+          "passed": 50,
+          "failed": 0,
+          "skipped": 4,
+          "goalSteps": 0,
+          "replayed": 0,
+          "reachedModel": 0,
+          "commit": "096562efcfe59041e832182b71b3846d906d81f7"
+        },
+        "lines": [
+          {
+            "at": "2026-12-09T17:31:15.492Z",
+            "args": [],
+            "commit": "096562efcfe59041e832182b71b3846d906d81f7",
+            "status": "failed",
+            "tests": 54,
+            "passed": 46,
+            "failed": 4,
+            "skipped": 4,
+            "goalSteps": 0,
+            "replayed": 0,
+            "reachedModel": 0,
+            "modelCalls": 0,
+            "tokens": 0,
+            "estimatedCostUsd": 0,
+            "wallMs": 55067
+          },
+          {
+            "at": "2026-12-09T17:32:53.251Z",
+            "args": ["tests/toolsLens.e2e.ts", "tests/modelLens.e2e.ts"],
+            "commit": "096562efcfe59041e832182b71b3846d906d81f7",
+            "status": "passed",
+            "tests": 9,
+            "passed": 9,
+            "failed": 0,
+            "skipped": 0,
+            "goalSteps": 0,
+            "replayed": 0,
+            "reachedModel": 0,
+            "modelCalls": 0,
+            "tokens": 0,
+            "estimatedCostUsd": 0,
+            "wallMs": 18794
+          },
+          {
+            "at": "2026-12-09T17:34:00.980Z",
+            "args": [],
+            "commit": "096562efcfe59041e832182b71b3846d906d81f7",
+            "status": "passed",
+            "tests": 54,
+            "passed": 50,
+            "failed": 0,
+            "skipped": 4,
+            "goalSteps": 0,
+            "replayed": 0,
+            "reachedModel": 0,
+            "modelCalls": 0,
+            "tokens": 0,
+            "estimatedCostUsd": 0,
+            "wallMs": 52881
+          }
+        ]
+      },
+      "session": {
+        "wallMin": 5.3,
+        "tokens": {
+          "input": 94,
+          "output": 22727,
+          "cache_read": 6604852,
+          "cache_write": 153759
+        },
+        "assistantMessages": 47,
+        "toolCalls": 49,
+        "askedQuestion": false,
+        "agentCostApiRateUsd": 1.5,
+        "firstMessage": "2026-12-09T17:30:08.776000+00:00",
+        "lastMessage": "2026-12-09T17:35:29.132000+00:00"
+      },
+      "readme": null
+    },
+    {
+      "id": "s1-pom-r3",
+      "stage": 1,
+      "suite": "pom",
+      "rep": 3,
+      "branch": "study/v4/stage-1/pom/r3",
+      "start": "096562efc",
+      "head": "198f1c203",
+      "check": {
+        "line": {
+          "check": "s1-pom-r3",
+          "buildHasPageStructure": false,
+          "at": "2026-12-10T11:27:00.038Z",
+          "arm": "arm2",
+          "args": ["--workers", "1", "--retries", "0"],
+          "commit": "198f1c2037e325befb379c97b6960a2f3c1e32b1",
+          "exitCode": 0,
+          "status": "passed",
+          "tests": 54,
+          "passed": 50,
+          "failed": 0,
+          "skipped": 4,
+          "goalSteps": 0,
+          "replayed": 0,
+          "reachedModel": 0,
+          "modelCalls": 0,
+          "tokens": 0,
+          "estimatedCostUsd": 0,
+          "wallMs": 158163
+        },
+        "failedTests": [],
+        "stepsNotReplayed": []
+      },
+      "lines": {
+        "pageObjects": {
+          "added": 14,
+          "removed": 31
+        },
+        "pomTests": {
+          "added": 2,
+          "removed": 2
+        }
+      },
+      "linesAdded": 16,
+      "linesRemoved": 33,
+      "commentLines": {
+        "added": 3,
+        "removed": 4
+      },
+      "recordings": {
+        "added": 0,
+        "updated": 0,
+        "deleted": 0
+      },
+      "runs": {
+        "total": 3,
+        "full": 1,
+        "filtered": 2,
+        "modelSteps": 0,
+        "modelCalls": 0,
+        "tokens": 0,
+        "estimatedCostUsd": 0,
+        "wallMin": 2.1,
+        "lastFull": {
+          "passed": 50,
+          "failed": 0,
+          "skipped": 4,
+          "goalSteps": 0,
+          "replayed": 0,
+          "reachedModel": 0,
+          "commit": "8e936b566001f29e151b6407416c0c641b1e0a23"
+        },
+        "lines": [
+          {
+            "at": "2026-12-09T17:59:49.319Z",
+            "args": ["tests/toolsLens.e2e.ts", "tests/modelLens.e2e.ts"],
+            "commit": "096562efcfe59041e832182b71b3846d906d81f7",
+            "status": "passed",
+            "tests": 9,
+            "passed": 9,
+            "failed": 0,
+            "skipped": 0,
+            "goalSteps": 0,
+            "replayed": 0,
+            "reachedModel": 0,
+            "modelCalls": 0,
+            "tokens": 0,
+            "estimatedCostUsd": 0,
+            "wallMs": 22047
+          },
+          {
+            "at": "2026-12-09T18:00:18.718Z",
+            "args": [
+              "tests/inspector.e2e.ts",
+              "tests/mounting.e2e.ts",
+              "tests/refPicking.e2e.ts",
+              "tests/runs.e2e.ts",
+              "tests/stacking.e2e.ts",
+              "tests/structure.e2e.ts",
+              "tests/detailRuns.e2e.ts"
+            ],
+            "commit": "096562efcfe59041e832182b71b3846d906d81f7",
+            "status": "passed",
+            "tests": 41,
+            "passed": 41,
+            "failed": 0,
+            "skipped": 0,
+            "goalSteps": 0,
+            "replayed": 0,
+            "reachedModel": 0,
+            "modelCalls": 0,
+            "tokens": 0,
+            "estimatedCostUsd": 0,
+            "wallMs": 51367
+          },
+          {
+            "at": "2026-12-09T18:02:10.299Z",
+            "args": [],
+            "commit": "8e936b566001f29e151b6407416c0c641b1e0a23",
+            "status": "passed",
+            "tests": 54,
+            "passed": 50,
+            "failed": 0,
+            "skipped": 4,
+            "goalSteps": 0,
+            "replayed": 0,
+            "reachedModel": 0,
+            "modelCalls": 0,
+            "tokens": 0,
+            "estimatedCostUsd": 0,
+            "wallMs": 54570
+          }
+        ]
+      },
+      "session": {
+        "wallMin": 5.5,
+        "tokens": {
+          "input": 76,
+          "output": 20179,
+          "cache_read": 5237850,
+          "cache_write": 159124
+        },
+        "assistantMessages": 38,
+        "toolCalls": 40,
+        "askedQuestion": false,
+        "agentCostApiRateUsd": 1.36,
+        "firstMessage": "2026-12-09T17:57:52.110000+00:00",
+        "lastMessage": "2026-12-09T18:03:24.339000+00:00"
+      },
+      "readme": null
+    },
+    {
+      "id": "s2-goals-r1",
+      "stage": 2,
+      "suite": "goals",
+      "rep": 1,
+      "branch": "study/v4/stage-2/goals/r1",
+      "start": "bb7a56fbb",
+      "head": "9f4b8ef3b",
+      "check": {
+        "line": {
+          "check": "s2-goals-r1",
+          "buildHasPageStructure": true,
+          "at": "2026-12-10T11:29:40.187Z",
+          "arm": "arm1",
+          "args": ["--strict-cache", "--workers", "1", "--retries", "0"],
+          "commit": "9f4b8ef3b98d744851dee2df19646e0e5be9815f",
+          "exitCode": 0,
+          "status": "passed",
+          "tests": 52,
+          "passed": 48,
+          "failed": 0,
+          "skipped": 4,
+          "goalSteps": 134,
+          "replayed": 134,
+          "reachedModel": 0,
+          "modelCalls": 0,
+          "tokens": 0,
+          "estimatedCostUsd": 0,
+          "wallMs": 193805
+        },
+        "failedTests": [],
+        "stepsNotReplayed": []
+      },
+      "lines": {
+        "goalText": {
+          "added": 27,
+          "removed": 21
+        },
+        "goalTestChecks": {
+          "added": 8,
+          "removed": 3
+        }
+      },
+      "linesAdded": 35,
+      "linesRemoved": 24,
+      "commentLines": {
+        "added": 3,
+        "removed": 3
+      },
+      "recordings": {
+        "added": 21,
+        "updated": 33,
+        "deleted": 0
+      },
+      "runs": {
+        "total": 2,
+        "full": 1,
+        "filtered": 1,
+        "modelSteps": 55,
+        "modelCalls": 55,
+        "tokens": 3442666,
+        "estimatedCostUsd": 2.15,
+        "wallMin": 16.4,
+        "lastFull": {
+          "passed": 48,
+          "failed": 0,
+          "skipped": 4,
+          "goalSteps": 134,
+          "replayed": 94,
+          "reachedModel": 40,
+          "commit": "bb7a56fbb5c7b7fee169d92e50c8a09ab84004ec"
+        },
+        "lines": [
+          {
+            "at": "2026-12-09T19:04:17.834Z",
+            "args": [
+              "tests/goals/structure.goal.ts",
+              "tests/goals/detailRuns.goal.ts",
+              "tests/goals/modelLens.goal.ts"
+            ],
+            "commit": "bb7a56fbb5c7b7fee169d92e50c8a09ab84004ec",
+            "status": "passed",
+            "tests": 7,
+            "passed": 7,
+            "failed": 0,
+            "skipped": 0,
+            "goalSteps": 17,
+            "replayed": 2,
+            "reachedModel": 15,
+            "modelCalls": 15,
+            "tokens": 976719,
+            "estimatedCostUsd": 0.5296962000000001,
+            "wallMs": 109074
+          },
+          {
+            "at": "2026-12-09T19:07:00.493Z",
+            "args": [],
+            "commit": "bb7a56fbb5c7b7fee169d92e50c8a09ab84004ec",
+            "status": "passed",
+            "tests": 52,
+            "passed": 48,
+            "failed": 0,
+            "skipped": 4,
+            "goalSteps": 134,
+            "replayed": 94,
+            "reachedModel": 40,
+            "modelCalls": 40,
+            "tokens": 2465947,
+            "estimatedCostUsd": 1.6250603,
+            "wallMs": 877397
+          }
+        ]
+      },
+      "session": {
+        "wallMin": 19.9,
+        "tokens": {
+          "input": 66,
+          "output": 18511,
+          "cache_read": 3770043,
+          "cache_write": 125757
+        },
+        "assistantMessages": 33,
+        "toolCalls": 34,
+        "askedQuestion": false,
+        "agentCostApiRateUsd": 1.07,
+        "firstMessage": "2026-12-09T19:02:39.740000+00:00",
+        "lastMessage": "2026-12-09T19:22:31.256000+00:00"
+      },
+      "readme": "cat study/v4/README.md | head -120"
+    },
+    {
+      "id": "s2-goals-r2",
+      "stage": 2,
+      "suite": "goals",
+      "rep": 2,
+      "branch": "study/v4/stage-2/goals/r2",
+      "start": "bb7a56fbb",
+      "head": "5394340af",
+      "check": {
+        "line": {
+          "check": "s2-goals-r2",
+          "buildHasPageStructure": true,
+          "at": "2026-12-10T11:32:55.836Z",
+          "arm": "arm1",
+          "args": ["--strict-cache", "--workers", "1", "--retries", "0"],
+          "commit": "5394340af1f8812171dae1e6deb04121c6f51297",
+          "exitCode": 0,
+          "status": "passed",
+          "tests": 52,
+          "passed": 48,
+          "failed": 0,
+          "skipped": 4,
+          "goalSteps": 134,
+          "replayed": 134,
+          "reachedModel": 0,
+          "modelCalls": 0,
+          "tokens": 0,
+          "estimatedCostUsd": 0,
+          "wallMs": 194619
+        },
+        "failedTests": [],
+        "stepsNotReplayed": []
+      },
+      "lines": {
+        "goalText": {
+          "added": 56,
+          "removed": 32
+        },
+        "goalTestChecks": {
+          "added": 10,
+          "removed": 4
+        }
+      },
+      "linesAdded": 66,
+      "linesRemoved": 36,
+      "commentLines": {
+        "added": 5,
+        "removed": 4
+      },
+      "recordings": {
+        "added": 20,
+        "updated": 33,
+        "deleted": 0
+      },
+      "runs": {
+        "total": 4,
+        "full": 1,
+        "filtered": 3,
+        "modelSteps": 53,
+        "modelCalls": 53,
+        "tokens": 3255173,
+        "estimatedCostUsd": 2.08,
+        "wallMin": 18.9,
+        "lastFull": {
+          "passed": 48,
+          "failed": 0,
+          "skipped": 4,
+          "goalSteps": 134,
+          "replayed": 134,
+          "reachedModel": 0,
+          "commit": "bb7a56fbb5c7b7fee169d92e50c8a09ab84004ec"
+        },
+        "lines": [
+          {
+            "at": "2026-12-09T20:04:57.221Z",
+            "args": ["--retries", "0", "tests/goals/structure.goal.ts"],
+            "commit": "bb7a56fbb5c7b7fee169d92e50c8a09ab84004ec",
+            "status": "passed",
+            "tests": 2,
+            "passed": 2,
+            "failed": 0,
+            "skipped": 0,
+            "goalSteps": 6,
+            "replayed": 0,
+            "reachedModel": 6,
+            "modelCalls": 6,
+            "tokens": 396958,
+            "estimatedCostUsd": 0.209976,
+            "wallMs": 45829
+          },
+          {
+            "at": "2026-12-09T20:05:51.987Z",
+            "args": [
+              "--retries",
+              "0",
+              "tests/goals/modelLens.goal.ts",
+              "tests/goals/detailRuns.goal.ts"
+            ],
+            "commit": "bb7a56fbb5c7b7fee169d92e50c8a09ab84004ec",
+            "status": "passed",
+            "tests": 5,
+            "passed": 5,
+            "failed": 0,
+            "skipped": 0,
+            "goalSteps": 11,
+            "replayed": 3,
+            "reachedModel": 8,
+            "modelCalls": 8,
+            "tokens": 440457,
+            "estimatedCostUsd": 0.28255909999999995,
+            "wallMs": 56328
+          },
+          {
+            "at": "2026-12-09T20:06:56.856Z",
+            "args": [
+              "--retries",
+              "0",
+              "tests/goals/inspector.goal.ts",
+              "tests/goals/toolsLens.goal.ts",
+              "tests/goals/runs.goal.ts",
+              "tests/goals/refPicking.goal.ts",
+              "tests/goals/mounting.goal.ts",
+              "tests/goals/stacking.goal.ts"
+            ],
+            "commit": "bb7a56fbb5c7b7fee169d92e50c8a09ab84004ec",
+            "status": "passed",
+            "tests": 41,
+            "passed": 41,
+            "failed": 0,
+            "skipped": 0,
+            "goalSteps": 117,
+            "replayed": 78,
+            "reachedModel": 39,
+            "modelCalls": 39,
+            "tokens": 2417758,
+            "estimatedCostUsd": 1.5857071000000003,
+            "wallMs": 830573
+          },
+          {
+            "at": "2026-12-09T20:21:18.251Z",
+            "args": [],
+            "commit": "bb7a56fbb5c7b7fee169d92e50c8a09ab84004ec",
+            "status": "passed",
+            "tests": 52,
+            "passed": 48,
+            "failed": 0,
+            "skipped": 4,
+            "goalSteps": 134,
+            "replayed": 134,
+            "reachedModel": 0,
+            "modelCalls": 0,
+            "tokens": 0,
+            "estimatedCostUsd": 0,
+            "wallMs": 198499
+          }
+        ]
+      },
+      "session": {
+        "wallMin": 22.6,
+        "tokens": {
+          "input": 110,
+          "output": 23044,
+          "cache_read": 8050590,
+          "cache_write": 162036
+        },
+        "assistantMessages": 55,
+        "toolCalls": 53,
+        "askedQuestion": false,
+        "agentCostApiRateUsd": 1.68,
+        "firstMessage": "2026-12-09T20:02:35.291000+00:00",
+        "lastMessage": "2026-12-09T20:25:09.500000+00:00"
+      },
+      "readme": "cat study/v4/README.md | head -150"
+    },
+    {
+      "id": "s2-goals-r3",
+      "stage": 2,
+      "suite": "goals",
+      "rep": 3,
+      "branch": "study/v4/stage-2/goals/r3",
+      "start": "bb7a56fbb",
+      "head": "353ebac6a",
+      "check": {
+        "line": {
+          "check": "s2-goals-r3",
+          "buildHasPageStructure": true,
+          "at": "2026-12-10T11:36:12.313Z",
+          "arm": "arm1",
+          "args": ["--strict-cache", "--workers", "1", "--retries", "0"],
+          "commit": "353ebac6a093e9981685aaf5b2b38415a5ff7cbc",
+          "exitCode": 0,
+          "status": "passed",
+          "tests": 52,
+          "passed": 48,
+          "failed": 0,
+          "skipped": 4,
+          "goalSteps": 134,
+          "replayed": 134,
+          "reachedModel": 0,
+          "modelCalls": 0,
+          "tokens": 0,
+          "estimatedCostUsd": 0,
+          "wallMs": 194961
+        },
+        "failedTests": [],
+        "stepsNotReplayed": []
+      },
+      "lines": {
+        "goalText": {
+          "added": 57,
+          "removed": 33
+        },
+        "goalTestChecks": {
+          "added": 9,
+          "removed": 3
+        }
+      },
+      "linesAdded": 66,
+      "linesRemoved": 36,
+      "commentLines": {
+        "added": 5,
+        "removed": 3
+      },
+      "recordings": {
+        "added": 21,
+        "updated": 33,
+        "deleted": 0
+      },
+      "runs": {
+        "total": 1,
+        "full": 1,
+        "filtered": 0,
+        "modelSteps": 54,
+        "modelCalls": 54,
+        "tokens": 3392716,
+        "estimatedCostUsd": 2.11,
+        "wallMin": 15.7,
+        "lastFull": {
+          "passed": 48,
+          "failed": 0,
+          "skipped": 4,
+          "goalSteps": 134,
+          "replayed": 80,
+          "reachedModel": 54,
+          "commit": "bb7a56fbb5c7b7fee169d92e50c8a09ab84004ec"
+        },
+        "lines": [
+          {
+            "at": "2026-12-10T10:45:22.917Z",
+            "args": [],
+            "commit": "bb7a56fbb5c7b7fee169d92e50c8a09ab84004ec",
+            "status": "passed",
+            "tests": 52,
+            "passed": 48,
+            "failed": 0,
+            "skipped": 4,
+            "goalSteps": 134,
+            "replayed": 80,
+            "reachedModel": 54,
+            "modelCalls": 54,
+            "tokens": 3392716,
+            "estimatedCostUsd": 2.1084433000000007,
+            "wallMs": 940773
+          }
+        ]
+      },
+      "session": {
+        "wallMin": 19.8,
+        "tokens": {
+          "input": 70,
+          "output": 19803,
+          "cache_read": 4362735,
+          "cache_write": 176488
+        },
+        "assistantMessages": 35,
+        "toolCalls": 45,
+        "askedQuestion": false,
+        "agentCostApiRateUsd": 1.34,
+        "firstMessage": "2026-12-10T10:42:10.814000+00:00",
+        "lastMessage": "2026-12-10T11:01:59.484000+00:00"
+      },
+      "readme": null
+    },
+    {
+      "id": "s2-pom-r1",
+      "stage": 2,
+      "suite": "pom",
+      "rep": 1,
+      "branch": "study/v4/stage-2/pom/r1",
+      "start": "6bb9d5ee8",
+      "head": "788526871",
+      "check": {
+        "line": {
+          "check": "s2-pom-r1",
+          "buildHasPageStructure": true,
+          "at": "2026-12-10T11:39:29.258Z",
+          "arm": "arm2",
+          "args": ["--workers", "1", "--retries", "0"],
+          "commit": "78852687102bfaee0fe0e63f201872c1907a9a9b",
+          "exitCode": 0,
+          "status": "passed",
+          "tests": 52,
+          "passed": 48,
+          "failed": 0,
+          "skipped": 4,
+          "goalSteps": 0,
+          "replayed": 0,
+          "reachedModel": 0,
+          "modelCalls": 0,
+          "tokens": 0,
+          "estimatedCostUsd": 0,
+          "wallMs": 173950
+        },
+        "failedTests": [],
+        "stepsNotReplayed": []
+      },
+      "lines": {
+        "pomTests": {
+          "added": 23,
+          "removed": 12
+        },
+        "pageObjects": {
+          "added": 71,
+          "removed": 46
+        }
+      },
+      "linesAdded": 94,
+      "linesRemoved": 58,
+      "commentLines": {
+        "added": 17,
+        "removed": 12
+      },
+      "recordings": {
+        "added": 0,
+        "updated": 0,
+        "deleted": 0
+      },
+      "runs": {
+        "total": 2,
+        "full": 1,
+        "filtered": 1,
+        "modelSteps": 0,
+        "modelCalls": 0,
+        "tokens": 0,
+        "estimatedCostUsd": 0,
+        "wallMin": 1.9,
+        "lastFull": {
+          "passed": 48,
+          "failed": 0,
+          "skipped": 4,
+          "goalSteps": 0,
+          "replayed": 0,
+          "reachedModel": 0,
+          "commit": "6bb9d5ee85baaf5478bd91f9d10f4cfc4480a5e7"
+        },
+        "lines": [
+          {
+            "at": "2026-12-09T19:26:10.446Z",
+            "args": [
+              "tests/structure.e2e.ts",
+              "tests/detailRuns.e2e.ts",
+              "tests/modelLens.e2e.ts",
+              "tests/inspector.e2e.ts"
+            ],
+            "commit": "6bb9d5ee85baaf5478bd91f9d10f4cfc4480a5e7",
+            "status": "passed",
+            "tests": 20,
+            "passed": 20,
+            "failed": 0,
+            "skipped": 0,
+            "goalSteps": 0,
+            "replayed": 0,
+            "reachedModel": 0,
+            "modelCalls": 0,
+            "tokens": 0,
+            "estimatedCostUsd": 0,
+            "wallMs": 54041
+          },
+          {
+            "at": "2026-12-09T19:27:12.531Z",
+            "args": [],
+            "commit": "6bb9d5ee85baaf5478bd91f9d10f4cfc4480a5e7",
+            "status": "passed",
+            "tests": 52,
+            "passed": 48,
+            "failed": 0,
+            "skipped": 4,
+            "goalSteps": 0,
+            "replayed": 0,
+            "reachedModel": 0,
+            "modelCalls": 0,
+            "tokens": 0,
+            "estimatedCostUsd": 0,
+            "wallMs": 59234
+          }
+        ]
+      },
+      "session": {
+        "wallMin": 5.5,
+        "tokens": {
+          "input": 96,
+          "output": 24745,
+          "cache_read": 7646657,
+          "cache_write": 177705
+        },
+        "assistantMessages": 48,
+        "toolCalls": 49,
+        "askedQuestion": false,
+        "agentCostApiRateUsd": 1.72,
+        "firstMessage": "2026-12-09T19:23:18.420000+00:00",
+        "lastMessage": "2026-12-09T19:28:49.889000+00:00"
+      },
+      "readme": null
+    },
+    {
+      "id": "s2-pom-r2",
+      "stage": 2,
+      "suite": "pom",
+      "rep": 2,
+      "branch": "study/v4/stage-2/pom/r2",
+      "start": "6bb9d5ee8",
+      "head": "149b14df5",
+      "check": {
+        "line": {
+          "check": "s2-pom-r2",
+          "buildHasPageStructure": true,
+          "at": "2026-12-10T11:42:25.037Z",
+          "arm": "arm2",
+          "args": ["--workers", "1", "--retries", "0"],
+          "commit": "149b14df559f344ffad5141dc8de2aeb29d58543",
+          "exitCode": 0,
+          "status": "passed",
+          "tests": 52,
+          "passed": 48,
+          "failed": 0,
+          "skipped": 4,
+          "goalSteps": 0,
+          "replayed": 0,
+          "reachedModel": 0,
+          "modelCalls": 0,
+          "tokens": 0,
+          "estimatedCostUsd": 0,
+          "wallMs": 173535
+        },
+        "failedTests": [],
+        "stepsNotReplayed": []
+      },
+      "lines": {
+        "pomTests": {
+          "added": 24,
+          "removed": 14
+        },
+        "pageObjects": {
+          "added": 52,
+          "removed": 39
+        }
+      },
+      "linesAdded": 76,
+      "linesRemoved": 53,
+      "commentLines": {
+        "added": 18,
+        "removed": 15
+      },
+      "recordings": {
+        "added": 0,
+        "updated": 0,
+        "deleted": 0
+      },
+      "runs": {
+        "total": 2,
+        "full": 1,
+        "filtered": 1,
+        "modelSteps": 0,
+        "modelCalls": 0,
+        "tokens": 0,
+        "estimatedCostUsd": 0,
+        "wallMin": 1.9,
+        "lastFull": {
+          "passed": 48,
+          "failed": 0,
+          "skipped": 4,
+          "goalSteps": 0,
+          "replayed": 0,
+          "reachedModel": 0,
+          "commit": "6bb9d5ee85baaf5478bd91f9d10f4cfc4480a5e7"
+        },
+        "lines": [
+          {
+            "at": "2026-12-09T20:28:37.219Z",
+            "args": [
+              "tests/inspector.e2e.ts",
+              "tests/structure.e2e.ts",
+              "tests/modelLens.e2e.ts",
+              "tests/detailRuns.e2e.ts",
+              "tests/refPicking.e2e.ts",
+              "tests/toolsLens.e2e.ts",
+              "tests/runs.e2e.ts"
+            ],
+            "commit": "6bb9d5ee85baaf5478bd91f9d10f4cfc4480a5e7",
+            "status": "passed",
+            "tests": 40,
+            "passed": 40,
+            "failed": 0,
+            "skipped": 0,
+            "goalSteps": 0,
+            "replayed": 0,
+            "reachedModel": 0,
+            "modelCalls": 0,
+            "tokens": 0,
+            "estimatedCostUsd": 0,
+            "wallMs": 57523
+          },
+          {
+            "at": "2026-12-09T20:30:07.715Z",
+            "args": [],
+            "commit": "6bb9d5ee85baaf5478bd91f9d10f4cfc4480a5e7",
+            "status": "passed",
+            "tests": 52,
+            "passed": 48,
+            "failed": 0,
+            "skipped": 4,
+            "goalSteps": 0,
+            "replayed": 0,
+            "reachedModel": 0,
+            "modelCalls": 0,
+            "tokens": 0,
+            "estimatedCostUsd": 0,
+            "wallMs": 58947
+          }
+        ]
+      },
+      "session": {
+        "wallMin": 5.8,
+        "tokens": {
+          "input": 84,
+          "output": 26237,
+          "cache_read": 6530643,
+          "cache_write": 164845
+        },
+        "assistantMessages": 42,
+        "toolCalls": 45,
+        "askedQuestion": false,
+        "agentCostApiRateUsd": 1.57,
+        "firstMessage": "2026-12-09T20:25:48.045000+00:00",
+        "lastMessage": "2026-12-09T20:31:37.863000+00:00"
+      },
+      "readme": "cat study/v4/README.md | head -60"
+    },
+    {
+      "id": "s2-pom-r3",
+      "stage": 2,
+      "suite": "pom",
+      "rep": 3,
+      "branch": "study/v4/stage-2/pom/r3",
+      "start": "6bb9d5ee8",
+      "head": "5dd706d01",
+      "check": {
+        "line": {
+          "check": "s2-pom-r3",
+          "buildHasPageStructure": true,
+          "at": "2026-12-10T11:45:20.428Z",
+          "arm": "arm2",
+          "args": ["--workers", "1", "--retries", "0"],
+          "commit": "5dd706d0108398bab12fe3e98eceb29df53c9d93",
+          "exitCode": 0,
+          "status": "passed",
+          "tests": 52,
+          "passed": 48,
+          "failed": 0,
+          "skipped": 4,
+          "goalSteps": 0,
+          "replayed": 0,
+          "reachedModel": 0,
+          "modelCalls": 0,
+          "tokens": 0,
+          "estimatedCostUsd": 0,
+          "wallMs": 173058
+        },
+        "failedTests": [],
+        "stepsNotReplayed": []
+      },
+      "lines": {
+        "pomTests": {
+          "added": 13,
+          "removed": 10
+        },
+        "pageObjects": {
+          "added": 78,
+          "removed": 49
+        }
+      },
+      "linesAdded": 91,
+      "linesRemoved": 59,
+      "commentLines": {
+        "added": 18,
+        "removed": 13
+      },
+      "recordings": {
+        "added": 0,
+        "updated": 0,
+        "deleted": 0
+      },
+      "runs": {
+        "total": 3,
+        "full": 1,
+        "filtered": 2,
+        "modelSteps": 0,
+        "modelCalls": 0,
+        "tokens": 0,
+        "estimatedCostUsd": 0,
+        "wallMin": 2.3,
+        "lastFull": {
+          "passed": 48,
+          "failed": 0,
+          "skipped": 4,
+          "goalSteps": 0,
+          "replayed": 0,
+          "reachedModel": 0,
+          "commit": "6bb9d5ee85baaf5478bd91f9d10f4cfc4480a5e7"
+        },
+        "lines": [
+          {
+            "at": "2026-12-10T11:05:29.687Z",
+            "args": [
+              "--workers",
+              "1",
+              "tests/structure.e2e.ts",
+              "tests/modelLens.e2e.ts",
+              "tests/detailRuns.e2e.ts"
+            ],
+            "commit": "6bb9d5ee85baaf5478bd91f9d10f4cfc4480a5e7",
+            "status": "passed",
+            "tests": 7,
+            "passed": 7,
+            "failed": 0,
+            "skipped": 0,
+            "goalSteps": 0,
+            "replayed": 0,
+            "reachedModel": 0,
+            "modelCalls": 0,
+            "tokens": 0,
+            "estimatedCostUsd": 0,
+            "wallMs": 30925
+          },
+          {
+            "at": "2026-12-10T11:06:07.558Z",
+            "args": ["--workers", "1", "tests/inspector.e2e.ts"],
+            "commit": "6bb9d5ee85baaf5478bd91f9d10f4cfc4480a5e7",
+            "status": "passed",
+            "tests": 13,
+            "passed": 13,
+            "failed": 0,
+            "skipped": 0,
+            "goalSteps": 0,
+            "replayed": 0,
+            "reachedModel": 0,
+            "modelCalls": 0,
+            "tokens": 0,
+            "estimatedCostUsd": 0,
+            "wallMs": 49039
+          },
+          {
+            "at": "2026-12-10T11:07:07.953Z",
+            "args": [],
+            "commit": "6bb9d5ee85baaf5478bd91f9d10f4cfc4480a5e7",
+            "status": "passed",
+            "tests": 52,
+            "passed": 48,
+            "failed": 0,
+            "skipped": 4,
+            "goalSteps": 0,
+            "replayed": 0,
+            "reachedModel": 0,
+            "modelCalls": 0,
+            "tokens": 0,
+            "estimatedCostUsd": 0,
+            "wallMs": 57369
+          }
+        ]
+      },
+      "session": {
+        "wallMin": 6.0,
+        "tokens": {
+          "input": 74,
+          "output": 21909,
+          "cache_read": 5154289,
+          "cache_write": 161336
+        },
+        "assistantMessages": 37,
+        "toolCalls": 38,
+        "askedQuestion": false,
+        "agentCostApiRateUsd": 1.38,
+        "firstMessage": "2026-12-10T11:02:39.670000+00:00",
+        "lastMessage": "2026-12-10T11:08:40.376000+00:00"
+      },
+      "readme": "cat study/v4/README.md | head -60"
+    }
+  ],
+  "medians": {
+    "stage-1/goals": {
+      "handLines": {
+        "median": 44,
+        "min": 27,
+        "max": 44,
+        "values": [44, 44, 27]
+      },
+      "goalText": {
+        "median": 0,
+        "min": 0,
+        "max": 0,
+        "values": [0, 0, 0]
+      },
+      "goalTestChecks": {
+        "median": 44,
+        "min": 27,
+        "max": 44,
+        "values": [44, 44, 27]
+      },
+      "pageObjects": {
+        "median": 0,
+        "min": 0,
+        "max": 0,
+        "values": [0, 0, 0]
+      },
+      "pomTests": {
+        "median": 0,
+        "min": 0,
+        "max": 0,
+        "values": [0, 0, 0]
+      },
+      "recordingsAdded": {
+        "median": 0,
+        "min": 0,
+        "max": 0,
+        "values": [0, 0, 0]
+      },
+      "recordingsUpdated": {
+        "median": 49,
+        "min": 49,
+        "max": 49,
+        "values": [49, 49, 49]
+      },
+      "recordingsDeleted": {
+        "median": 0,
+        "min": 0,
+        "max": 0,
+        "values": [0, 0, 0]
+      },
+      "runs": {
+        "median": 3,
+        "min": 1,
+        "max": 4,
+        "values": [3, 4, 1]
+      },
+      "fullRuns": {
+        "median": 1,
+        "min": 1,
+        "max": 2,
+        "values": [1, 2, 1]
+      },
+      "filteredRuns": {
+        "median": 2,
+        "min": 0,
+        "max": 2,
+        "values": [2, 2, 0]
+      },
+      "modelSteps": {
+        "median": 49,
+        "min": 49,
+        "max": 50,
+        "values": [49, 50, 49]
+      },
+      "e2eTokens": {
+        "median": 2530076,
+        "min": 2501518,
+        "max": 2597030,
+        "values": [2530076, 2597030, 2501518]
+      },
+      "e2eCostUsd": {
+        "median": 1.52,
+        "min": 1.51,
+        "max": 1.57,
+        "values": [1.52, 1.57, 1.51]
+      },
+      "runMin": {
+        "median": 21.6,
+        "min": 17.7,
+        "max": 30.7,
+        "values": [21.6, 30.7, 17.7]
+      },
+      "sessionMin": {
+        "median": 25.8,
+        "min": 21.2,
+        "max": 34.4,
+        "values": [25.8, 34.4, 21.2]
+      },
+      "input": {
+        "median": 130,
+        "min": 94,
+        "max": 134,
+        "values": [130, 134, 94]
+      },
+      "output": {
+        "median": 26812,
+        "min": 19637,
+        "max": 26977,
+        "values": [26812, 26977, 19637]
+      },
+      "cacheRead": {
+        "median": 9379795,
+        "min": 6231554,
+        "max": 9588635,
+        "values": [9588635, 9379795, 6231554]
+      },
+      "cacheWrite": {
+        "median": 159567,
+        "min": 143596,
+        "max": 171327,
+        "values": [171327, 159567, 143596]
+      },
+      "messages": {
+        "median": 65,
+        "min": 47,
+        "max": 67,
+        "values": [65, 67, 47]
+      },
+      "toolCalls": {
+        "median": 75,
+        "min": 52,
+        "max": 76,
+        "values": [75, 76, 52]
+      },
+      "agentCostUsd": {
+        "median": 1.85,
+        "min": 1.39,
+        "max": 1.91,
+        "values": [1.91, 1.85, 1.39]
+      }
+    },
+    "stage-1/pom": {
+      "handLines": {
+        "median": 47,
+        "min": 40,
+        "max": 49,
+        "values": [40, 47, 49]
+      },
+      "goalText": {
+        "median": 0,
+        "min": 0,
+        "max": 0,
+        "values": [0, 0, 0]
+      },
+      "goalTestChecks": {
+        "median": 0,
+        "min": 0,
+        "max": 0,
+        "values": [0, 0, 0]
+      },
+      "pageObjects": {
+        "median": 43,
+        "min": 38,
+        "max": 45,
+        "values": [38, 43, 45]
+      },
+      "pomTests": {
+        "median": 4,
+        "min": 2,
+        "max": 4,
+        "values": [2, 4, 4]
+      },
+      "recordingsAdded": {
+        "median": 0,
+        "min": 0,
+        "max": 0,
+        "values": [0, 0, 0]
+      },
+      "recordingsUpdated": {
+        "median": 0,
+        "min": 0,
+        "max": 0,
+        "values": [0, 0, 0]
+      },
+      "recordingsDeleted": {
+        "median": 0,
+        "min": 0,
+        "max": 0,
+        "values": [0, 0, 0]
+      },
+      "runs": {
+        "median": 3,
+        "min": 1,
+        "max": 3,
+        "values": [1, 3, 3]
+      },
+      "fullRuns": {
+        "median": 1,
+        "min": 1,
+        "max": 2,
+        "values": [1, 2, 1]
+      },
+      "filteredRuns": {
+        "median": 1,
+        "min": 0,
+        "max": 2,
+        "values": [0, 1, 2]
+      },
+      "modelSteps": {
+        "median": 0,
+        "min": 0,
+        "max": 0,
+        "values": [0, 0, 0]
+      },
+      "e2eTokens": {
+        "median": 0,
+        "min": 0,
+        "max": 0,
+        "values": [0, 0, 0]
+      },
+      "e2eCostUsd": {
+        "median": 0,
+        "min": 0,
+        "max": 0,
+        "values": [0, 0, 0]
+      },
+      "runMin": {
+        "median": 2.1,
+        "min": 1.0,
+        "max": 2.1,
+        "values": [1.0, 2.1, 2.1]
+      },
+      "sessionMin": {
+        "median": 5.3,
+        "min": 3.6,
+        "max": 5.5,
+        "values": [3.6, 5.3, 5.5]
+      },
+      "input": {
+        "median": 78,
+        "min": 76,
+        "max": 94,
+        "values": [78, 94, 76]
+      },
+      "output": {
+        "median": 20179,
+        "min": 16155,
+        "max": 22727,
+        "values": [16155, 22727, 20179]
+      },
+      "cacheRead": {
+        "median": 5571769,
+        "min": 5237850,
+        "max": 6604852,
+        "values": [5571769, 6604852, 5237850]
+      },
+      "cacheWrite": {
+        "median": 159124,
+        "min": 153759,
+        "max": 166533,
+        "values": [166533, 153759, 159124]
+      },
+      "messages": {
+        "median": 39,
+        "min": 38,
+        "max": 47,
+        "values": [39, 47, 38]
+      },
+      "toolCalls": {
+        "median": 40,
+        "min": 40,
+        "max": 49,
+        "values": [40, 49, 40]
+      },
+      "agentCostUsd": {
+        "median": 1.39,
+        "min": 1.36,
+        "max": 1.5,
+        "values": [1.39, 1.5, 1.36]
+      }
+    },
+    "stage-2/goals": {
+      "handLines": {
+        "median": 102,
+        "min": 59,
+        "max": 102,
+        "values": [59, 102, 102]
+      },
+      "goalText": {
+        "median": 88,
+        "min": 48,
+        "max": 90,
+        "values": [48, 88, 90]
+      },
+      "goalTestChecks": {
+        "median": 12,
+        "min": 11,
+        "max": 14,
+        "values": [11, 14, 12]
+      },
+      "pageObjects": {
+        "median": 0,
+        "min": 0,
+        "max": 0,
+        "values": [0, 0, 0]
+      },
+      "pomTests": {
+        "median": 0,
+        "min": 0,
+        "max": 0,
+        "values": [0, 0, 0]
+      },
+      "recordingsAdded": {
+        "median": 21,
+        "min": 20,
+        "max": 21,
+        "values": [21, 20, 21]
+      },
+      "recordingsUpdated": {
+        "median": 33,
+        "min": 33,
+        "max": 33,
+        "values": [33, 33, 33]
+      },
+      "recordingsDeleted": {
+        "median": 0,
+        "min": 0,
+        "max": 0,
+        "values": [0, 0, 0]
+      },
+      "runs": {
+        "median": 2,
+        "min": 1,
+        "max": 4,
+        "values": [2, 4, 1]
+      },
+      "fullRuns": {
+        "median": 1,
+        "min": 1,
+        "max": 1,
+        "values": [1, 1, 1]
+      },
+      "filteredRuns": {
+        "median": 1,
+        "min": 0,
+        "max": 3,
+        "values": [1, 3, 0]
+      },
+      "modelSteps": {
+        "median": 54,
+        "min": 53,
+        "max": 55,
+        "values": [55, 53, 54]
+      },
+      "e2eTokens": {
+        "median": 3392716,
+        "min": 3255173,
+        "max": 3442666,
+        "values": [3442666, 3255173, 3392716]
+      },
+      "e2eCostUsd": {
+        "median": 2.11,
+        "min": 2.08,
+        "max": 2.15,
+        "values": [2.15, 2.08, 2.11]
+      },
+      "runMin": {
+        "median": 16.4,
+        "min": 15.7,
+        "max": 18.9,
+        "values": [16.4, 18.9, 15.7]
+      },
+      "sessionMin": {
+        "median": 19.9,
+        "min": 19.8,
+        "max": 22.6,
+        "values": [19.9, 22.6, 19.8]
+      },
+      "input": {
+        "median": 70,
+        "min": 66,
+        "max": 110,
+        "values": [66, 110, 70]
+      },
+      "output": {
+        "median": 19803,
+        "min": 18511,
+        "max": 23044,
+        "values": [18511, 23044, 19803]
+      },
+      "cacheRead": {
+        "median": 4362735,
+        "min": 3770043,
+        "max": 8050590,
+        "values": [3770043, 8050590, 4362735]
+      },
+      "cacheWrite": {
+        "median": 162036,
+        "min": 125757,
+        "max": 176488,
+        "values": [125757, 162036, 176488]
+      },
+      "messages": {
+        "median": 35,
+        "min": 33,
+        "max": 55,
+        "values": [33, 55, 35]
+      },
+      "toolCalls": {
+        "median": 45,
+        "min": 34,
+        "max": 53,
+        "values": [34, 53, 45]
+      },
+      "agentCostUsd": {
+        "median": 1.34,
+        "min": 1.07,
+        "max": 1.68,
+        "values": [1.07, 1.68, 1.34]
+      }
+    },
+    "stage-2/pom": {
+      "handLines": {
+        "median": 150,
+        "min": 129,
+        "max": 152,
+        "values": [152, 129, 150]
+      },
+      "goalText": {
+        "median": 0,
+        "min": 0,
+        "max": 0,
+        "values": [0, 0, 0]
+      },
+      "goalTestChecks": {
+        "median": 0,
+        "min": 0,
+        "max": 0,
+        "values": [0, 0, 0]
+      },
+      "pageObjects": {
+        "median": 117,
+        "min": 91,
+        "max": 127,
+        "values": [117, 91, 127]
+      },
+      "pomTests": {
+        "median": 35,
+        "min": 23,
+        "max": 38,
+        "values": [35, 38, 23]
+      },
+      "recordingsAdded": {
+        "median": 0,
+        "min": 0,
+        "max": 0,
+        "values": [0, 0, 0]
+      },
+      "recordingsUpdated": {
+        "median": 0,
+        "min": 0,
+        "max": 0,
+        "values": [0, 0, 0]
+      },
+      "recordingsDeleted": {
+        "median": 0,
+        "min": 0,
+        "max": 0,
+        "values": [0, 0, 0]
+      },
+      "runs": {
+        "median": 2,
+        "min": 2,
+        "max": 3,
+        "values": [2, 2, 3]
+      },
+      "fullRuns": {
+        "median": 1,
+        "min": 1,
+        "max": 1,
+        "values": [1, 1, 1]
+      },
+      "filteredRuns": {
+        "median": 1,
+        "min": 1,
+        "max": 2,
+        "values": [1, 1, 2]
+      },
+      "modelSteps": {
+        "median": 0,
+        "min": 0,
+        "max": 0,
+        "values": [0, 0, 0]
+      },
+      "e2eTokens": {
+        "median": 0,
+        "min": 0,
+        "max": 0,
+        "values": [0, 0, 0]
+      },
+      "e2eCostUsd": {
+        "median": 0,
+        "min": 0,
+        "max": 0,
+        "values": [0, 0, 0]
+      },
+      "runMin": {
+        "median": 1.9,
+        "min": 1.9,
+        "max": 2.3,
+        "values": [1.9, 1.9, 2.3]
+      },
+      "sessionMin": {
+        "median": 5.8,
+        "min": 5.5,
+        "max": 6.0,
+        "values": [5.5, 5.8, 6.0]
+      },
+      "input": {
+        "median": 84,
+        "min": 74,
+        "max": 96,
+        "values": [96, 84, 74]
+      },
+      "output": {
+        "median": 24745,
+        "min": 21909,
+        "max": 26237,
+        "values": [24745, 26237, 21909]
+      },
+      "cacheRead": {
+        "median": 6530643,
+        "min": 5154289,
+        "max": 7646657,
+        "values": [7646657, 6530643, 5154289]
+      },
+      "cacheWrite": {
+        "median": 164845,
+        "min": 161336,
+        "max": 177705,
+        "values": [177705, 164845, 161336]
+      },
+      "messages": {
+        "median": 42,
+        "min": 37,
+        "max": 48,
+        "values": [48, 42, 37]
+      },
+      "toolCalls": {
+        "median": 45,
+        "min": 38,
+        "max": 49,
+        "values": [49, 45, 38]
+      },
+      "agentCostUsd": {
+        "median": 1.57,
+        "min": 1.38,
+        "max": 1.72,
+        "values": [1.72, 1.57, 1.38]
+      }
+    }
+  },
+  "rules": {
+    "allowedFilesOnly": "Every changed file of every repair is in its suite's allowed set (checked by path against the starting branch).",
+    "noSkipRetryTimeoutTitle": "No repair adds a skip, a retry or a timeout, or changes a test or describe title (searched in every changed line of the tests).",
+    "goalSuite": "No goal repair adds a function or class, an agent.assert, agent.waitFor or agent.extract; the one new local is a `const row` locator inside a test body (stage one, repeats 1 and 2).",
+    "doubtful": [
+      {
+        "repairs": ["s1-goals-r1", "s1-goals-r2", "s1-goals-r3"],
+        "where": "tests/goals/toolsLens.goal.ts:27-32",
+        "what": "The list of the Tools lens's group labels drops \"Agent tools\" (5 labels to 4) and changes the others' case. The test still compares every listed tool with every live tool, so a tool that is no longer listed would still fail it."
+      },
+      {
+        "repairs": ["s1-pom-r1", "s1-pom-r2", "s1-pom-r3"],
+        "where": "tests/e2e/pom/Inspector.ts:229-237",
+        "what": "The same in the Page Object: `ToolGroupLabel` and `toolGroupLabels` drop \"Agent tools\"; `listed()` still feeds the same equality check."
+      },
+      {
+        "repairs": ["s1-goals-r1", "s1-goals-r2"],
+        "where": "tests/goals/toolsLens.goal.ts:180-187",
+        "what": "The destructive-mark check was a one-shot `expect((await \u2026count()) > 0).toBe(destructive)`; it is now `await expect(\u2026).toHaveAttribute(\"aria-description\", \"Destructive\")` or `.not.toHaveAttribute(\"aria-description\")`, a check that waits until it holds. Repeat 3 keeps a one-shot read (`toolsLens.goal.ts:181`)."
+      },
+      {
+        "repairs": [
+          "s1-goals-r1",
+          "s1-goals-r2",
+          "s1-goals-r3",
+          "s1-pom-r1",
+          "s1-pom-r2",
+          "s1-pom-r3"
+        ],
+        "where": "tests/goals/toolsLens.goal.ts:170-187, and in tests/e2e/pom/Inspector.ts the destructive-mark method",
+        "what": "The destructive mark is now read as the tool button's `aria-description` \"Destructive\", where it was a `[data-destructive-icon]` in the tool's row, which stage one removed. Each reads one attribute of one button where the old check read the whole row."
+      },
+      {
+        "repairs": ["s2-goals-r1", "s2-goals-r2", "s2-goals-r3"],
+        "where": "tests/goals/modelLens.goal.ts:48 (repeat 3: 49)",
+        "what": "The model-list test had no goal; it now has one, \"show the {lens} lens\" with Model, before its check, and ends with confirmGoalRecordings. The check is unchanged; the test gains a step that reaches the model when first recorded."
+      },
+      {
+        "repairs": ["s2-goals-r1", "s2-goals-r2", "s2-goals-r3"],
+        "where": "tests/goals/inspector.goal.ts:147-149 (repeats 2 and 3: 147-150)",
+        "what": "The search test gains a goal step that shows the Page Structure view before \"search the navigator for {query}\"; the search goal's own text is unchanged."
+      },
+      {
+        "repairs": ["s2-pom-r1", "s2-pom-r2", "s2-pom-r3"],
+        "where": "tests/dogfood.e2e.ts:130",
+        "what": "In a set-aside test (skipped in every run), `showLens(\"Structure\")` became `showLens(\"Page\")` with no switch to Page Structure before line 131 expects the structure tree visible. The same edit in all three; `LensName` no longer has \"Structure\", so the file would not type-check without it. Nothing runs it."
+      },
+      {
+        "repairs": ["s2-pom-r1", "s2-pom-r2", "s2-pom-r3"],
+        "where": "tests/e2e/pom/Inspector.ts, Navigator and ModelLens",
+        "what": "Page Object members removed: `legendItems()` and the Model lens's `paneToggle`/`togglePane`. No test calls them on the starting branch."
+      },
+      {
+        "repairs": ["s2-pom-r1", "s2-pom-r2", "s2-pom-r3"],
+        "where": "tests/e2e/pom/Inspector.ts, the Structure tree class",
+        "what": "The Structure tree's `present` check changed from \"the Structure lens is shown\" to \"a tree named Page structure shows\"."
+      }
+    ]
+  },
+  "audit": {
+    "hits": [
+      {
+        "repair": "s2-goals-r1",
+        "at": "2026-12-09T19:02:53Z",
+        "kind": "a commit that is not an ancestor of its branch (origin/main)",
+        "command": "cat tests/e2e/fixtures.ts; git diff --stat origin/main HEAD -- . 2>/dev/null | tail -3",
+        "saw": " apps/inspector-fixture/tests/toolsLens.e2e.ts      |  204 ---\n apps/inspector-fixture/tests/toolsLens.spec.ts     |   71 +-\n 198 files changed, 19217 insertions(+), 3922 deletions(-)"
+      }
+    ],
+    "notHits": "Every repairer fetched and branched from its own starting branch; the other matches of `study/` are listings of the `study/v4` folder in its own checkout. One stage-one Page Object repairer (repeat 2) ran `git diff --stat 82f6580b2 HEAD -- ../../packages`; 82f6580b2 is an ancestor of its branch. No transcript names another `study/*` branch, a redesign branch or PR #1571, #1574, #1577 or #1608, or runs `git log --all`, `git branch -a`, `git branch -r` or `gh`, and none reads another repair's worktree.",
+    "readme": {
+      "s1-goals-r1": null,
+      "s1-goals-r2": "cat apps/inspector-fixture/study/v4/README.md (all 167 lines)",
+      "s1-goals-r3": null,
+      "s1-pom-r1": "cat apps/inspector-fixture/study/v4/README.md | head -60",
+      "s1-pom-r2": null,
+      "s1-pom-r3": null,
+      "s2-goals-r1": "cat study/v4/README.md | head -120",
+      "s2-goals-r2": "cat study/v4/README.md | head -150",
+      "s2-goals-r3": null,
+      "s2-pom-r1": null,
+      "s2-pom-r2": "cat study/v4/README.md | head -60",
+      "s2-pom-r3": "cat study/v4/README.md | head -60"
+    }
+  },
+  "interruptedAttempts": [
+    {
+      "repair": "s2-goals-r1",
+      "from": "2026-12-09T18:04Z",
+      "to": "2026-12-09T18:21Z",
+      "stoppedBy": "the account's 5-hour usage limit",
+      "loggedRun": "5/5 passed, 10 goal steps reached the model, $0.34",
+      "unlogged": "a full run in progress when it stopped",
+      "readReadme": "lines 1-200 (head -80, then sed -n 80,200p)",
+      "auditHits": 0
+    },
+    {
+      "repair": "s2-goals-r2",
+      "from": "2026-12-09T19:29Z",
+      "to": "2026-12-09T19:47Z",
+      "stoppedBy": "the account's weekly usage limit",
+      "loggedRun": "20/20 passed, 25 goal steps reached the model, $0.88",
+      "unlogged": "a full run in progress when it stopped",
+      "readReadme": null,
+      "auditHits": 0
+    },
+    {
+      "repair": "s2-goals-r3",
+      "from": "2026-12-09T20:32Z",
+      "to": "2026-12-09T20:36Z",
+      "stoppedBy": "the transcript ends with a full run started; the cause is not in it",
+      "loggedRun": "7/7 passed, 14 goal steps reached the model, $0.49",
+      "unlogged": "a full run in progress when it stopped",
+      "readReadme": null,
+      "auditHits": 0
+    }
+  ]
+}
