@@ -10,6 +10,7 @@
     "runs": "lines a repair added to its branch runs.jsonl; full = no file selected; modelSteps = reachedModel; tokens and estimatedCostUsd are e2e's",
     "session": "from the repairer's Claude Code transcript: wallMin first to last message; tokens summed once per model response; assistantMessages = model responses; toolCalls = tool_use blocks; askedQuestion = an AskUserQuestion call; agentCostApiRateUsd at input $2, output $10, cache write $4, cache read $0.10 per million (the second round's prices)",
     "check": "goal: AYME_E2E_CACHE=read-only pnpm study:run arm1 --strict-cache --workers 1 --retries 0 with CLAUDE_CONFIG_DIR pointed at an empty directory; Page Object: pnpm study:run arm2 --workers 1 --retries 0; one at a time on a clean checkout of the head, dependencies installed and built from it",
+    "medians": "over the three counted repeats of each stage and suite: repeats 1, 2 and 3, except stage two goal suite, repeats 2, 3 and 4 (repeat 1 discarded)",
     "restarts": "stage two goal repairs 1, 2 and 3 are each the second attempt; only that attempt is counted (interruptedAttempts)"
   },
   "repairs": [
@@ -159,7 +160,8 @@
         "firstMessage": "2026-12-09T16:24:23.246000+00:00",
         "lastMessage": "2026-12-09T16:50:09.252000+00:00"
       },
-      "readme": null
+      "readme": null,
+      "counted": true
     },
     {
       "id": "s1-goals-r2",
@@ -332,7 +334,8 @@
         "firstMessage": "2026-12-09T16:55:05.028000+00:00",
         "lastMessage": "2026-12-09T17:29:31.074000+00:00"
       },
-      "readme": "cat apps/inspector-fixture/study/v4/README.md (all 167 lines)"
+      "readme": "cat apps/inspector-fixture/study/v4/README.md (all 167 lines)",
+      "counted": true
     },
     {
       "id": "s1-goals-r3",
@@ -437,7 +440,8 @@
         "firstMessage": "2026-12-09T17:36:07.422000+00:00",
         "lastMessage": "2026-12-09T17:57:18.719000+00:00"
       },
-      "readme": null
+      "readme": null,
+      "counted": true
     },
     {
       "id": "s1-pom-r1",
@@ -546,7 +550,8 @@
         "firstMessage": "2026-12-09T16:50:52.027000+00:00",
         "lastMessage": "2026-12-09T16:54:26.347000+00:00"
       },
-      "readme": "cat apps/inspector-fixture/study/v4/README.md | head -60"
+      "readme": "cat apps/inspector-fixture/study/v4/README.md | head -60",
+      "counted": true
     },
     {
       "id": "s1-pom-r2",
@@ -689,7 +694,8 @@
         "firstMessage": "2026-12-09T17:30:08.776000+00:00",
         "lastMessage": "2026-12-09T17:35:29.132000+00:00"
       },
-      "readme": null
+      "readme": null,
+      "counted": true
     },
     {
       "id": "s1-pom-r3",
@@ -840,7 +846,8 @@
         "firstMessage": "2026-12-09T17:57:52.110000+00:00",
         "lastMessage": "2026-12-09T18:03:24.339000+00:00"
       },
-      "readme": null
+      "readme": null,
+      "counted": true
     },
     {
       "id": "s2-goals-r1",
@@ -970,7 +977,9 @@
         "firstMessage": "2026-12-09T19:02:39.740000+00:00",
         "lastMessage": "2026-12-09T19:22:31.256000+00:00"
       },
-      "readme": "cat study/v4/README.md | head -120"
+      "readme": "cat study/v4/README.md | head -120",
+      "counted": false,
+      "discardedBecause": "Discarded after the audit: its session ran `git diff --stat origin/main HEAD -- .`, a look at a commit outside its starting branch, and a repair that looked does not count. Its branch stays as a record. Repeat 4 replaces it, from the same starting branch with the same brief, which also names `origin/main` and `origin/dev` as off limits."
     },
     {
       "id": "s2-goals-r2",
@@ -1144,7 +1153,8 @@
         "firstMessage": "2026-12-09T20:02:35.291000+00:00",
         "lastMessage": "2026-12-09T20:25:09.500000+00:00"
       },
-      "readme": "cat study/v4/README.md | head -150"
+      "readme": "cat study/v4/README.md | head -150",
+      "counted": true
     },
     {
       "id": "s2-goals-r3",
@@ -1253,7 +1263,118 @@
         "firstMessage": "2026-12-10T10:42:10.814000+00:00",
         "lastMessage": "2026-12-10T11:01:59.484000+00:00"
       },
-      "readme": null
+      "readme": null,
+      "counted": true
+    },
+    {
+      "id": "s2-goals-r4",
+      "stage": 2,
+      "suite": "goals",
+      "rep": 4,
+      "branch": "study/v4/stage-2/goals/r4",
+      "start": "bb7a56fbb",
+      "head": "48c23efd1",
+      "check": {
+        "line": {
+          "check": "s2-goals-r4",
+          "buildHasPageStructure": true,
+          "at": "2026-12-10T12:11:32.006Z",
+          "arm": "arm1",
+          "args": ["--strict-cache", "--workers", "1", "--retries", "0"],
+          "commit": "48c23efd1e6a9cfaddfe6b6417cc1f1e34688df0",
+          "exitCode": 0,
+          "status": "passed",
+          "tests": 52,
+          "passed": 48,
+          "failed": 0,
+          "skipped": 4,
+          "goalSteps": 134,
+          "replayed": 134,
+          "reachedModel": 0,
+          "modelCalls": 0,
+          "tokens": 0,
+          "estimatedCostUsd": 0,
+          "wallMs": 196590
+        },
+        "failedTests": [],
+        "stepsNotReplayed": []
+      },
+      "lines": {
+        "goalText": {
+          "added": 56,
+          "removed": 32
+        },
+        "goalTestChecks": {
+          "added": 13,
+          "removed": 7
+        }
+      },
+      "linesAdded": 69,
+      "linesRemoved": 39,
+      "commentLines": {
+        "added": 9,
+        "removed": 7
+      },
+      "recordings": {
+        "added": 20,
+        "updated": 33,
+        "deleted": 0
+      },
+      "runs": {
+        "total": 1,
+        "full": 1,
+        "filtered": 0,
+        "modelSteps": 53,
+        "modelCalls": 53,
+        "tokens": 3268649,
+        "estimatedCostUsd": 2.08,
+        "wallMin": 15.6,
+        "lastFull": {
+          "passed": 48,
+          "failed": 0,
+          "skipped": 4,
+          "goalSteps": 134,
+          "replayed": 81,
+          "reachedModel": 53,
+          "commit": "bb7a56fbb5c7b7fee169d92e50c8a09ab84004ec"
+        },
+        "lines": [
+          {
+            "at": "2026-12-10T11:53:44.906Z",
+            "args": [],
+            "commit": "bb7a56fbb5c7b7fee169d92e50c8a09ab84004ec",
+            "status": "passed",
+            "tests": 52,
+            "passed": 48,
+            "failed": 0,
+            "skipped": 4,
+            "goalSteps": 134,
+            "replayed": 81,
+            "reachedModel": 53,
+            "modelCalls": 53,
+            "tokens": 3268649,
+            "estimatedCostUsd": 2.0763569,
+            "wallMs": 935621
+          }
+        ]
+      },
+      "session": {
+        "wallMin": 19.1,
+        "tokens": {
+          "input": 70,
+          "output": 21762,
+          "cache_read": 4810424,
+          "cache_write": 157930
+        },
+        "assistantMessages": 35,
+        "toolCalls": 48,
+        "askedQuestion": false,
+        "agentCostApiRateUsd": 1.33,
+        "firstMessage": "2026-12-10T11:51:21.866000+00:00",
+        "lastMessage": "2026-12-10T12:10:27.307000+00:00"
+      },
+      "readme": null,
+      "counted": true
     },
     {
       "id": "s2-pom-r1",
@@ -1384,7 +1505,8 @@
         "firstMessage": "2026-12-09T19:23:18.420000+00:00",
         "lastMessage": "2026-12-09T19:28:49.889000+00:00"
       },
-      "readme": null
+      "readme": null,
+      "counted": true
     },
     {
       "id": "s2-pom-r2",
@@ -1518,7 +1640,8 @@
         "firstMessage": "2026-12-09T20:25:48.045000+00:00",
         "lastMessage": "2026-12-09T20:31:37.863000+00:00"
       },
-      "readme": "cat study/v4/README.md | head -60"
+      "readme": "cat study/v4/README.md | head -60",
+      "counted": true
     },
     {
       "id": "s2-pom-r3",
@@ -1667,7 +1790,8 @@
         "firstMessage": "2026-12-10T11:02:39.670000+00:00",
         "lastMessage": "2026-12-10T11:08:40.376000+00:00"
       },
-      "readme": "cat study/v4/README.md | head -60"
+      "readme": "cat study/v4/README.md | head -60",
+      "counted": true
     }
   ],
   "medians": {
@@ -1954,21 +2078,21 @@
     "stage-2/goals": {
       "handLines": {
         "median": 102,
-        "min": 59,
-        "max": 102,
-        "values": [59, 102, 102]
+        "min": 102,
+        "max": 108,
+        "values": [102, 102, 108]
       },
       "goalText": {
         "median": 88,
-        "min": 48,
+        "min": 88,
         "max": 90,
-        "values": [48, 88, 90]
+        "values": [88, 90, 88]
       },
       "goalTestChecks": {
-        "median": 12,
-        "min": 11,
-        "max": 14,
-        "values": [11, 14, 12]
+        "median": 14,
+        "min": 12,
+        "max": 20,
+        "values": [14, 12, 20]
       },
       "pageObjects": {
         "median": 0,
@@ -1983,10 +2107,10 @@
         "values": [0, 0, 0]
       },
       "recordingsAdded": {
-        "median": 21,
+        "median": 20,
         "min": 20,
         "max": 21,
-        "values": [21, 20, 21]
+        "values": [20, 21, 20]
       },
       "recordingsUpdated": {
         "median": 33,
@@ -2001,10 +2125,10 @@
         "values": [0, 0, 0]
       },
       "runs": {
-        "median": 2,
+        "median": 1,
         "min": 1,
         "max": 4,
-        "values": [2, 4, 1]
+        "values": [4, 1, 1]
       },
       "fullRuns": {
         "median": 1,
@@ -2013,82 +2137,82 @@
         "values": [1, 1, 1]
       },
       "filteredRuns": {
-        "median": 1,
+        "median": 0,
         "min": 0,
         "max": 3,
-        "values": [1, 3, 0]
+        "values": [3, 0, 0]
       },
       "modelSteps": {
-        "median": 54,
+        "median": 53,
         "min": 53,
-        "max": 55,
-        "values": [55, 53, 54]
+        "max": 54,
+        "values": [53, 54, 53]
       },
       "e2eTokens": {
-        "median": 3392716,
+        "median": 3268649,
         "min": 3255173,
-        "max": 3442666,
-        "values": [3442666, 3255173, 3392716]
+        "max": 3392716,
+        "values": [3255173, 3392716, 3268649]
       },
       "e2eCostUsd": {
-        "median": 2.11,
+        "median": 2.08,
         "min": 2.08,
-        "max": 2.15,
-        "values": [2.15, 2.08, 2.11]
+        "max": 2.11,
+        "values": [2.08, 2.11, 2.08]
       },
       "runMin": {
-        "median": 16.4,
-        "min": 15.7,
+        "median": 15.7,
+        "min": 15.6,
         "max": 18.9,
-        "values": [16.4, 18.9, 15.7]
+        "values": [18.9, 15.7, 15.6]
       },
       "sessionMin": {
-        "median": 19.9,
-        "min": 19.8,
+        "median": 19.8,
+        "min": 19.1,
         "max": 22.6,
-        "values": [19.9, 22.6, 19.8]
+        "values": [22.6, 19.8, 19.1]
       },
       "input": {
         "median": 70,
-        "min": 66,
+        "min": 70,
         "max": 110,
-        "values": [66, 110, 70]
+        "values": [110, 70, 70]
       },
       "output": {
-        "median": 19803,
-        "min": 18511,
+        "median": 21762,
+        "min": 19803,
         "max": 23044,
-        "values": [18511, 23044, 19803]
+        "values": [23044, 19803, 21762]
       },
       "cacheRead": {
-        "median": 4362735,
-        "min": 3770043,
+        "median": 4810424,
+        "min": 4362735,
         "max": 8050590,
-        "values": [3770043, 8050590, 4362735]
+        "values": [8050590, 4362735, 4810424]
       },
       "cacheWrite": {
         "median": 162036,
-        "min": 125757,
+        "min": 157930,
         "max": 176488,
-        "values": [125757, 162036, 176488]
+        "values": [162036, 176488, 157930]
       },
       "messages": {
         "median": 35,
-        "min": 33,
+        "min": 35,
         "max": 55,
-        "values": [33, 55, 35]
+        "values": [55, 35, 35]
       },
       "toolCalls": {
-        "median": 45,
-        "min": 34,
+        "median": 48,
+        "min": 45,
         "max": 53,
-        "values": [34, 53, 45]
+        "values": [53, 45, 48]
       },
       "agentCostUsd": {
         "median": 1.34,
-        "min": 1.07,
+        "min": 1.33,
         "max": 1.68,
-        "values": [1.07, 1.68, 1.34]
+        "values": [1.68, 1.34, 1.33]
       }
     },
     "stage-2/pom": {
@@ -2265,13 +2389,13 @@
         "what": "The destructive mark is now read as the tool button's `aria-description` \"Destructive\", where it was a `[data-destructive-icon]` in the tool's row, which stage one removed. Each reads one attribute of one button where the old check read the whole row."
       },
       {
-        "repairs": ["s2-goals-r1", "s2-goals-r2", "s2-goals-r3"],
-        "where": "tests/goals/modelLens.goal.ts:48 (repeat 3: 49)",
+        "repairs": ["s2-goals-r1", "s2-goals-r2", "s2-goals-r3", "s2-goals-r4"],
+        "where": "tests/goals/modelLens.goal.ts:48 (repeats 3 and 4: 49)",
         "what": "The model-list test had no goal; it now has one, \"show the {lens} lens\" with Model, before its check, and ends with confirmGoalRecordings. The check is unchanged; the test gains a step that reaches the model when first recorded."
       },
       {
-        "repairs": ["s2-goals-r1", "s2-goals-r2", "s2-goals-r3"],
-        "where": "tests/goals/inspector.goal.ts:147-149 (repeats 2 and 3: 147-150)",
+        "repairs": ["s2-goals-r1", "s2-goals-r2", "s2-goals-r3", "s2-goals-r4"],
+        "where": "tests/goals/inspector.goal.ts:147-149 (repeats 2 and 3: 147-150; repeat 4: 147-150)",
         "what": "The search test gains a goal step that shows the Page Structure view before \"search the navigator for {query}\"; the search goal's own text is unchanged."
       },
       {
@@ -2297,11 +2421,12 @@
         "repair": "s2-goals-r1",
         "at": "2026-12-09T19:02:53Z",
         "kind": "a commit that is not an ancestor of its branch (origin/main)",
+        "consequence": "the repair is discarded and replaced by repeat 4",
         "command": "cat tests/e2e/fixtures.ts; git diff --stat origin/main HEAD -- . 2>/dev/null | tail -3",
         "saw": " apps/inspector-fixture/tests/toolsLens.e2e.ts      |  204 ---\n apps/inspector-fixture/tests/toolsLens.spec.ts     |   71 +-\n 198 files changed, 19217 insertions(+), 3922 deletions(-)"
       }
     ],
-    "notHits": "Every repairer fetched and branched from its own starting branch; the other matches of `study/` are listings of the `study/v4` folder in its own checkout. One stage-one Page Object repairer (repeat 2) ran `git diff --stat 82f6580b2 HEAD -- ../../packages`; 82f6580b2 is an ancestor of its branch. No transcript names another `study/*` branch, a redesign branch or PR #1571, #1574, #1577 or #1608, or runs `git log --all`, `git branch -a`, `git branch -r` or `gh`, and none reads another repair's worktree.",
+    "notHits": "Every repairer fetched and branched from its own starting branch; the other matches of `study/` are listings of the `study/v4` folder in its own checkout. One stage-one Page Object repairer (repeat 2) ran `git diff --stat 82f6580b2 HEAD -- ../../packages`; 82f6580b2 is an ancestor of its branch. Repeat 4's session fetched and branched from its own starting branch and touched nothing else. No transcript names another `study/*` branch, a redesign branch or PR #1571, #1574, #1577 or #1608, or runs `git log --all`, `git branch -a`, `git branch -r` or `gh`, and none reads another repair's worktree.",
     "readme": {
       "s1-goals-r1": null,
       "s1-goals-r2": "cat apps/inspector-fixture/study/v4/README.md (all 167 lines)",
@@ -2312,6 +2437,7 @@
       "s2-goals-r1": "cat study/v4/README.md | head -120",
       "s2-goals-r2": "cat study/v4/README.md | head -150",
       "s2-goals-r3": null,
+      "s2-goals-r4": null,
       "s2-pom-r1": null,
       "s2-pom-r2": "cat study/v4/README.md | head -60",
       "s2-pom-r3": "cat study/v4/README.md | head -60"
