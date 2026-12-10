@@ -3,11 +3,7 @@ export {
   listCustomTools,
   listElementTools,
 } from "./customToolStore";
-export {
-  configureCustomToolsOf,
-  listCustomToolsOf,
-  listElementToolsOf,
-} from "./customToolStores";
+export { configureCustomToolsOf, listCustomToolsOf } from "./customToolStores";
 export { listPublishedBrowserTools } from "./publishedBrowserTools";
 export { configureRouterNavigate, routerNavigate } from "./routerStore";
 export { configureRouterNavigateOf, routerNavigateOf } from "./routerStores";

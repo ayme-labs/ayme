@@ -336,11 +336,6 @@ export function registerCustomTool(
     : registered;
 }
 
-/** The nodes a tool takes that its input would reach. */
-export type ElementToolTargets = {
-  readonly nodes: readonly StructuralNode[];
-};
-
 /**
  * The elements a single-element tool's ref comes from (ADR-0023): every
  * node of the capture, in tree order, the tool takes, measured for reach in
@@ -352,11 +347,11 @@ export async function elementToolTargets(
   tool: Pick<RegisteredElementTool, "takes" | "needsReach">,
   { page, reach }: ReachOn,
   capture: PageStateCapture
-): Promise<ElementToolTargets> {
+): Promise<readonly StructuralNode[]> {
   const matched = [...walkNodes(capture.tree)].filter(
     takenBy(tool.takes, capture)
   );
-  if (!tool.needsReach) return { nodes: matched };
+  if (!tool.needsReach) return matched;
   const reached = new Set(
     await reach.reachable(
       page,
@@ -364,7 +359,7 @@ export async function elementToolTargets(
       tool.needsReach
     )
   );
-  return { nodes: matched.filter(({ ref }) => reached.has(ref)) };
+  return matched.filter(({ ref }) => reached.has(ref));
 }
 
 function takenBy(

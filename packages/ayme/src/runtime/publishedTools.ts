@@ -21,7 +21,6 @@ export {
   configureStartedPageOf,
   type PublishedTool,
   type PublishedToolGroup,
-  type PublishedToolInfo,
   type ToolInfo,
   type ToolSources,
 } from "./toolResolution";
@@ -55,11 +54,7 @@ export async function listElementToolTargets(
   return new Map(
     await Promise.all(
       elementTools.map(async (registered) => {
-        const { nodes } = await elementToolTargets(
-          registered,
-          started,
-          current
-        );
+        const nodes = await elementToolTargets(registered, started, current);
         return [registered.tool.name, nodes.map(({ ref }) => ref)] as const;
       })
     )

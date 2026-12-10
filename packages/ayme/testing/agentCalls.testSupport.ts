@@ -96,12 +96,12 @@ export function runContext(
     },
     reach,
     outlivesFullLoads: false,
-    run: async (name, input, childCursor = cursor) => {
+    run: async (name, input) => {
       const entry = resolveTools().get(name);
       if (!entry?.available) throw new Error(`No available tool "${name}".`);
       return entry.tool.execute(
         input,
-        runContext(page, childCursor, pageStateSession, reach)
+        runContext(page, cursor, pageStateSession, reach)
       );
     },
   };

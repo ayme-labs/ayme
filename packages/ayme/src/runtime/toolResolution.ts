@@ -5,7 +5,7 @@ import type {
   ToolInfo,
 } from "../shared";
 
-export type { PublishedToolGroup, PublishedToolInfo, ToolInfo };
+export type { PublishedToolGroup, ToolInfo };
 import {
   getPageContextTool,
   pageObjectsTool,

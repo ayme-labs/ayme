@@ -991,13 +991,6 @@ export class RunEntry {
   get resultToggle(): On {
     return this.root.within((run) => run.getByRole("button", "Result").first());
   }
-
-  /** Its result as Runs shows it, opened first if it isn't. */
-  async resultText() {
-    if ((await this.resultToggle.getAttribute("aria-expanded")) === "false")
-      await this.resultToggle.click();
-    return (await this.read())?.result ?? null;
-  }
 }
 
 /** Runs: the timeline of the page's Runs, by any Caller, newest first. */

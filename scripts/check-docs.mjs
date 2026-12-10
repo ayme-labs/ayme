@@ -264,7 +264,7 @@ function experimentalListing(root) {
       const name = span.startsWith("--")
         ? span.split(/\s/)[0]
         : span.replace(/\(.*$/s, "").split(".").pop().trim();
-      // A subpath export such as `@ayme-dev/ayme/server` is its package.
+      // A subpath export such as `@ayme-dev/ayme/playwright` is its package.
       const packages = published.filter((pkg) =>
         rest.some((other) => other === pkg || other.startsWith(`${pkg}/`))
       );

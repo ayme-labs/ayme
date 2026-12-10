@@ -315,7 +315,7 @@ describe("elementToolTargets", () => {
     reach: alwaysReaches({ reachable: async () => [] }),
   };
   const refsOf = async (tool: Parameters<typeof elementToolTargets>[0]) =>
-    (await elementToolTargets(tool, on, capture)).nodes.map(({ ref }) => ref);
+    (await elementToolTargets(tool, on, capture)).map(({ ref }) => ref);
 
   it("takes every element it keeps when its input needs no reach", async () => {
     expect(await refsOf({ takes: { every: true } })).toEqual(["e1", "e2"]);

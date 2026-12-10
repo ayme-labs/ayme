@@ -467,7 +467,7 @@ it("hands its Runs the Reach a test handed the session", async () => {
  */
 function recordingTool() {
   const execute = vi.fn(async () => "recorded");
-  const tool = {
+  const tool: RegisteredElementTool["tool"] = {
     name: "record",
     description: "Records what its Run hands it.",
     inputSchema: {
@@ -476,10 +476,11 @@ function recordingTool() {
       required: ["ref"],
     },
     execute,
-  } as unknown as RegisteredElementTool["tool"];
+  };
+  const registered: RegisteredElementTool = { tool, takes: { every: true } };
   const listed = vi
     .spyOn(toolsModule, "listCustomTools")
-    .mockReturnValue([{ tool } as RegisteredElementTool]);
+    .mockReturnValue([registered]);
   return { execute, restore: () => listed.mockRestore() };
 }
 
