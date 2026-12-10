@@ -3,6 +3,7 @@ import { defineAsyncComponent, ref, useTemplateRef, watch } from "vue";
 import { track } from "./analytics";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import ListDemo from "./demo/ListDemo.vue";
+import { hostFailure } from "./host/failure";
 
 // The highlighter loads with the code view, not with the app.
 const PageObjectCode = defineAsyncComponent(
@@ -41,11 +42,8 @@ function followScroll() {
       class="grid items-start gap-6 px-4 py-8 sm:px-6 sm:py-10 lg:grid-cols-[minmax(0,32rem)_minmax(0,1fr)]"
     >
       <div class="min-w-0">
-        <!--
-          Site chrome is not part of the playground, so the Host ignores it,
-          as it ignores the Inspector's frame.
-        -->
-        <header class="mb-6" data-site-chrome>
+        <!-- ayme reads and acts on the demo alone, not on what is around it. -->
+        <header class="mb-6" data-ayme-exclude>
           <p
             class="text-xs font-semibold tracking-widest text-muted-foreground uppercase"
           >
@@ -70,7 +68,7 @@ function followScroll() {
         >
           <div
             class="mb-4 flex flex-wrap items-center justify-between gap-3"
-            data-site-chrome
+            data-ayme-exclude
           >
             <p
               class="text-xs font-semibold tracking-widest text-muted-foreground uppercase"
@@ -96,18 +94,26 @@ function followScroll() {
           >
             <ListDemo class="w-full flex-none" />
             <!-- As tall as the app: the code scrolls inside it. -->
-            <div class="relative w-full flex-none" data-site-chrome>
+            <div class="relative w-full flex-none" data-ayme-exclude>
               <PageObjectCode v-if="codeOpened" class="absolute inset-0" />
             </div>
           </div>
         </main>
       </div>
-      <iframe
-        data-site-chrome
-        title="ayme Inspector"
-        :src="inspectorPage"
-        class="h-[calc(100svh-3rem)] w-full rounded-xl border bg-background lg:sticky lg:top-6"
-      />
+      <div class="grid gap-3 lg:sticky lg:top-6" data-ayme-exclude>
+        <p
+          v-if="hostFailure"
+          role="alert"
+          class="rounded-xl border border-destructive/50 px-4 py-3 text-sm text-destructive"
+        >
+          ayme could not start in this page: {{ hostFailure }}
+        </p>
+        <iframe
+          title="ayme Inspector"
+          :src="inspectorPage"
+          class="h-[calc(100svh-3rem)] w-full rounded-xl border bg-background"
+        />
+      </div>
     </div>
   </div>
 </template>
