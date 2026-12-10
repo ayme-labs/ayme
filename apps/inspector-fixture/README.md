@@ -4,9 +4,9 @@ The Inspector's end-to-end tests and the fixture app they run against. It is
 private and never published.
 
 The app is a set of plain pages that start the ayme runtime with a real Page
-Object and mount the built Inspector. Its Page Objects are compiled by the ayme
-Vite plugin, the way an app's are. The tests live here rather than in
-`packages/inspector` because the plugin depends on the Inspector.
+Object and mount the built Inspector. Its Page Objects are compiled by the
+fixture's own Vite plugin, [`app/compilePageObjects.ts`](app/compilePageObjects.ts),
+over ayme's Page Object compiler.
 
 ```
 app/         the fixture pages, their startup code and the Vite config

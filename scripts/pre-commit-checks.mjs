@@ -23,9 +23,6 @@ export const GLOBAL_FILES = new Set([
   "pnpm-workspace.yaml",
 ]);
 
-/** Their typecheck needs an uncached production build. */
-const HEAVY_APPS = ["@ayme-dev/example-next", "@ayme-dev/example-nuxt"];
-
 const GUIDE_PAGE = /^docs\/guide\/.*\.md$/;
 const WORKSPACE_DIR = /^(?:packages|apps)\/[^/]+(?=\/.)/;
 const POLICY = "docs/testing.md#local-runs-and-ci";
@@ -62,11 +59,7 @@ export function planSelection(staged, workspaces) {
 /** Turbo filters for a plan, or undefined when it selects nothing. */
 export function filtersFor(plan) {
   if (!plan.all && plan.workspaces.length === 0) return undefined;
-  const selection = plan.workspaces.map((dir) => `--filter=...{./${dir}}`);
-  return {
-    selection,
-    run: [...selection, ...HEAVY_APPS.map((name) => `--filter=!${name}`)],
-  };
+  return plan.workspaces.map((dir) => `--filter=...{./${dir}}`);
 }
 
 /** The test tasks Turbo would run, from `turbo run test --dry=json`. */
@@ -128,14 +121,6 @@ export function indexedWorkspaces(staged, cwd = ROOT) {
   return dirs.filter((dir) => indexed.has(`${dir}/package.json`));
 }
 
-function packageNames(lsJson) {
-  const { packages } = JSON.parse(lsJson);
-  if (!Array.isArray(packages?.items)) {
-    throw new Error("turbo ls --output=json printed no packages");
-  }
-  return packages.items;
-}
-
 /** Whether HEAD has `dir` as a workspace, that is, the change deletes it. */
 function wasWorkspace(dir) {
   const result = spawnSync(
@@ -177,28 +162,14 @@ function main() {
   const filters = filtersFor(plan);
   if (filters === undefined) return;
 
-  const selected = new Set(
-    packageNames(turbo("ls", ...filters.selection, "--output=json")).map(
-      (workspace) => workspace.name
-    )
-  );
-  const heavy = HEAVY_APPS.filter((name) => selected.has(name));
-  if (heavy.length > 0) {
-    console.log(
-      `Left to CI, since their typecheck needs a production build: ${heavy.join(", ")}.`
-    );
-  }
-
-  const count = countTestTasks(
-    turbo("run", "test", ...filters.run, "--dry=json")
-  );
+  const count = countTestTasks(turbo("run", "test", ...filters, "--dry=json"));
   if (count > TEST_TASK_CAP) {
     console.log(skipMessage(count));
     return;
   }
 
   for (const task of ["typecheck", "test"]) {
-    const args = ["run", task, ...filters.run, "--concurrency=50%"];
+    const args = ["run", task, ...filters, "--concurrency=50%"];
     if (dry) {
       console.log(`turbo ${args.join(" ")}`);
       continue;

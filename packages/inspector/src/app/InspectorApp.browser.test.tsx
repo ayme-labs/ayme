@@ -633,7 +633,17 @@ describe("the Inspector", () => {
     expect(writeText).toHaveBeenLastCalledWith("webMCP: { enabled: true }");
     // Only a copy that went through says so.
     await expect.poll(() => webMCP.checkIcon.count()).toBe(1);
-    expect(await copyLabel()).toBe("Copied");
+    // The button says so for 1.2 seconds, which a loaded CI runner can spend
+    // opening the tooltip, so each try copies again to restart that moment.
+    await expect
+      .poll(
+        async () => {
+          await webMCP.copyButton.click();
+          return copyLabel();
+        },
+        { timeout: 30_000 }
+      )
+      .toBe("Copied");
     writeText.mockRestore();
   });
 

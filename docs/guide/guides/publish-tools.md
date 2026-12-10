@@ -4,15 +4,7 @@ How to start ayme in your app and turn on WebMCP publication, so agents that run
 
 ## Start ayme
 
-Your framework package starts ayme at the root of your app and gives the rest of the app its runtime, `ayme`. Vue and React wrap the app in `AymeProvider`, Svelte calls `useAyme` in the root component, and Angular adds `provideAyme()` to the application config. Each takes the same options, including `webMCP`:
-
-```tsx
-<AymeProvider webMCP={{ enabled: true }}>
-  <App />
-</AymeProvider>
-```
-
-Without a framework package, such as in a script on a page, create the runtime with `createAyme` and start it yourself:
+Create the runtime with `createAyme` and start it yourself:
 
 ```ts
 import { createAyme } from "@ayme-dev/ayme";
@@ -25,7 +17,7 @@ One runtime owns the current document at a time. `start()` returns the function 
 
 ## Register Page Objects
 
-A Page Object's tools are listed while its class is registered and the Page Object is present, as [`@ayme`](ayme-page-objects.md#ayme) describes. Register pages at app setup, in the `pageObjects` option of `createAyme`, `AymeProvider`, `useAyme` or `provideAyme`. A page states its own presence from the URL, so it can be listed once with all the others. Its tools then come and go with the browser's location. The classes stay registered for the runtime's lifetime.
+A Page Object's tools are listed while its class is registered and the Page Object is present, as [`@ayme`](ayme-page-objects.md#ayme) describes. Register pages at app setup, in the `pageObjects` option of `createAyme`. A page states its own presence from the URL, so it can be listed once with all the others. Its tools then come and go with the browser's location. The classes stay registered for the runtime's lifetime.
 
 ```ts
 const ayme = createAyme({
@@ -35,9 +27,9 @@ const ayme = createAyme({
 const stop = ayme.start();
 ```
 
-Register at a component instead when the model's presence is the component's lifetime and no page expression states it, such as a panel that is mounted on several routes, or when the model belongs in a route's chunk and must not load with the app. The framework hook in that component registers the class while the component lives and removes the registration when it unmounts. A Page Object Child needs no registration of its own: it is reached through the registered Page Object.
+A Page Object Child needs no registration of its own: it is reached through the registered Page Object.
 
-A registration counts, so a class registered at setup and in a component stays registered until both are gone. On the server, registration is inert; see [Server rendering](server-rendering.md).
+A registration counts, so a class registered twice stays registered until both registrations are gone.
 
 ## Turn publication on
 
@@ -79,4 +71,4 @@ With publication on, an agent sees `page_objects`, which returns the [Page Objec
 | `unavailable` | No driver appeared within two seconds.         |
 | `failed`      | Publication failed.                            |
 
-After `unavailable` or `failed`, `ayme.webMCP.retryPublication()` tries again. The framework packages hand out the same status in their own reactive form. [`ayme.webMCP`](../reference/ayme.md#aymewebmcp) lists every state.
+After `unavailable` or `failed`, `ayme.webMCP.retryPublication()` tries again. [`ayme.webMCP`](../reference/ayme.md#aymewebmcp) lists every state.

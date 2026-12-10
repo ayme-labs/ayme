@@ -2,7 +2,7 @@
 
 The system's boundary, the actors and external systems around it, the containers inside
 it, how they communicate, and how each environment realizes them. ayme is a library
-product: its runtime units run inside the host app's own page, bundler and Node processes,
+product: its runtime units run inside the host app's own page and Node processes,
 and in the `ayme` command's processes on the developer's machine. The host app is therefore an external system, and
 each ayme container names the host process it runs in as its deployment node. Every claim
 carries its evidence, the file it was verified from or the signal it was inferred from,
@@ -35,17 +35,14 @@ in-browser agents and the app's own code call on the running page.
   "Show me how" button
   - Goal: run Page Object Actions and read the Page Objects on the page from inside the app
   - Evidence: verified: [docs/guide/guides/in-app-assistant.md](docs/guide/guides/in-app-assistant.md)
-- **Playground visitors**: developers evaluating ayme before integrating it
-  - Goal: try the Inspector and the page's tools on a hosted demo
-  - Evidence: verified: [apps/example-vue/README.md](apps/example-vue/README.md), [apps/example-vue/src/App.vue](apps/example-vue/src/App.vue)
 
 ### External systems
 
 - **Host application**
   - Provides: the page ayme observes and acts on, the Page Object Models it compiles, the
-    bundler that runs the build plugin, the Playwright installation the Recorder and a
-    Session load, and the project folder a recording is saved in
-  - Evidence: verified: [docs/guide/reference/ayme.md](docs/guide/reference/ayme.md), [docs/guide/guides/server-rendering.md](docs/guide/guides/server-rendering.md),
+    Playwright installation the Recorder and a Session load, and the project folder a
+    recording is saved in
+  - Evidence: verified: [docs/guide/reference/ayme.md](docs/guide/reference/ayme.md),
     [packages/browser/src/projectPlaywright.ts](packages/browser/src/projectPlaywright.ts)
 - **WebMCP driver**
   - Provides: `document.modelContext`, the page's tool registry for in-browser agents, from
@@ -67,27 +64,13 @@ in-browser agents and the app's own code call on the running page.
   runs its actions through the document's In-page Module, which it installs unless another
   host already has
 - Technology: TypeScript library (`@ayme-dev/ayme` with `@ayme-dev/webmcp` and
-  `@ayme-dev/inspector`), started by a framework package (`@ayme-dev/vue`, `react`,
-  `svelte`, `angular`) or by `createAyme`; bundles Playwright Lite, the team's pinned fork of
+  `@ayme-dev/inspector`), started by `createAyme`; bundles Playwright Lite, the team's pinned fork of
   Playwright that runs Page Object Models against the live DOM
 - Evidence: verified: [packages/ayme/src/runtime/runtime.ts](packages/ayme/src/runtime/runtime.ts), [packages/ayme/src/runtime/webMcp.ts](packages/ayme/src/runtime/webMcp.ts),
   [packages/ayme/src/runtime/inspector.ts](packages/ayme/src/runtime/inspector.ts),
   [packages/ayme/src/page-objects/infrastructure/browserPage.ts](packages/ayme/src/page-objects/infrastructure/browserPage.ts), [packages/ayme/src/page-state/infrastructure/browserInPage.ts](packages/ayme/src/page-state/infrastructure/browserInPage.ts),
   [packages/ayme/src/in-page/](packages/ayme/src/in-page/),
   [docs/adr/0021-pin-playwright-lite-to-immutable-fork-tags.md](docs/adr/0021-pin-playwright-lite-to-immutable-fork-tags.md)
-
-### Build plugin
-
-- Responsibility: compiles the marked Page Object Models and derives each action's input
-  schema and each `Locator` member into POM metadata placed in the browser bundle; through
-  its `include` option, off by default, also decides whether a build carries ayme at all
-- Technology: Unplugin package (`@ayme-dev/unplugin-ayme`) with Vite, Angular CLI and
-  Turbopack entries, over the Page Object compiler in `@ayme-dev/ayme`'s Node-only
-  `compiler` entry
-- Evidence: verified: [packages/unplugin-ayme/src/unplugin.ts](packages/unplugin-ayme/src/unplugin.ts),
-  [packages/ayme/src/compiler/pomCompiler.ts](packages/ayme/src/compiler/pomCompiler.ts),
-  [packages/ayme/src/compiler/derivePomManifests.ts](packages/ayme/src/compiler/derivePomManifests.ts),
-  [docs/adr/0040-a-build-includes-ayme-only-when-its-configuration-says-so.md](docs/adr/0040-a-build-includes-ayme-only-when-its-configuration-says-so.md)
 
 ### Node host runtime
 
@@ -99,14 +82,6 @@ in-browser agents and the app's own code call on the running page.
   Playwright `Page` (`@playwright/test`)
 - Evidence: verified: [packages/ayme/src/playwright.ts](packages/ayme/src/playwright.ts), [packages/ayme/src/runtime/playwrightRuntime.ts](packages/ayme/src/runtime/playwrightRuntime.ts),
   [docs/adr/0049-one-in-page-module-per-document.md](docs/adr/0049-one-in-page-module-per-document.md)
-
-### Playground
-
-- Responsibility: the hosted demo app with the Inspector in demo mode, plus the rendered
-  documentation beside it. An agent reaches it through WebMCP publication only
-- Technology: Vue single-page app built from [apps/example-vue](apps/example-vue), with the docs rendered by
-  Jekyll from [docs/guide](docs/guide)
-- Evidence: verified: [apps/example-vue/src/App.vue](apps/example-vue/src/App.vue), [.github/workflows/deploy-example-vue.yml](.github/workflows/deploy-example-vue.yml)
 
 ### Recorder
 
@@ -221,7 +196,7 @@ in-browser agents and the app's own code call on the running page.
 - **Host app code → Browser runtime**
   - Flows:
     - → Page Object registrations through the `pageObjects` setup option and
-      `usePageObject`, `ayme.tools.list()` and `ayme.tools.run()` calls
+      `ayme.pom`, `ayme.tools.list()` and `ayme.tools.run()` calls
     - ← tool definitions and results
   - Evidence: verified: [docs/guide/guides/in-app-assistant.md](docs/guide/guides/in-app-assistant.md), [packages/ayme/src/runtime/runtime.ts](packages/ayme/src/runtime/runtime.ts)
 - **App developers → Session**
@@ -245,16 +220,6 @@ in-browser agents and the app's own code call on the running page.
       Visits with their entries
   - Evidence: verified: [packages/cli/src/readCommand.ts](packages/cli/src/readCommand.ts), [packages/cli/src/capture.ts](packages/cli/src/capture.ts), [packages/recorder/src/server/infrastructure/windowChannelRouter.ts](packages/recorder/src/server/infrastructure/windowChannelRouter.ts),
     [packages/recorder-window/src/channel/infrastructure/webSocketRecorderChannel.ts](packages/recorder-window/src/channel/infrastructure/webSocketRecorderChannel.ts), [packages/recorder/src/server/infrastructure/toolbarBridge.ts](packages/recorder/src/server/infrastructure/toolbarBridge.ts)
-- **Playground visitors → Playground**
-  - Flows:
-    - → list edits and Inspector runs
-    - ← the demo page, its tools and their run results
-  - Evidence: verified: [apps/example-vue/src/App.vue](apps/example-vue/src/App.vue), [.github/workflows/deploy-example-vue.yml](.github/workflows/deploy-example-vue.yml)
-- **Host application → Build plugin**
-  - Flows:
-    - → Page Object Model sources through the bundler's transform hooks
-    - ← transformed modules carrying POM metadata
-  - Evidence: verified: [packages/unplugin-ayme/src/unplugin.ts](packages/unplugin-ayme/src/unplugin.ts), [packages/unplugin-ayme/src/vite.ts](packages/unplugin-ayme/src/vite.ts)
 - **WebMCP driver → Browser runtime**
   - Flows:
     - → `execute` of a published tool
@@ -334,8 +299,7 @@ in-browser agents and the app's own code call on the running page.
 ## Environments
 
 The host app environments are a developer using ayme in their own app and that app
-serving its users. The ayme environments are ayme's own: developing it, checking it and
-hosting its playground.
+serving its users. The ayme environments are ayme's own: developing it and checking it.
 
 ### Host app
 
@@ -345,19 +309,13 @@ hosting its playground.
 - Evidence: verified: [docs/guide/guides/connect-an-agent.md](docs/guide/guides/connect-an-agent.md)
 - Containers:
   - **Browser runtime**: the app's development build, with `inspector` on under the
-    framework's development flag, and WebMCP publication as the app's setup decides
+    bundler's development flag, and WebMCP publication as the app's setup decides
     - Deployment node: the host app's page in the developer's browser
     - Evidence: verified: [docs/guide/guides/connect-an-agent.md](docs/guide/guides/connect-an-agent.md)
-  - **Build plugin**: runs inside the dev server's bundler on every transform, when its
-    configuration has `include: true`
-    - Deployment node: the host app's dev server process
-    - Evidence: verified: [packages/unplugin-ayme/src/vite.ts](packages/unplugin-ayme/src/vite.ts), [docs/guide/reference/build-plugin.md](docs/guide/reference/build-plugin.md)
   - **Node host runtime**: a script or test the developer runs, calling `createAyme({ page })`
     over the Playwright `Page` it launched; optional
     - Deployment node: a Node process on the developer's machine
     - Evidence: verified: [packages/ayme/src/playwright.ts](packages/ayme/src/playwright.ts)
-  - **Playground**: does not run here; it is ayme's own app
-    - Evidence: verified: [apps/example-vue/README.md](apps/example-vue/README.md)
   - **Recorder**: `npx ayme capture <url>` from `@ayme-dev/cli`, run by the
     developer or their coding agent in the project's folder, with the project's own
     Playwright; optional
@@ -384,25 +342,20 @@ hosting its playground.
   app's setup publishes
 - Evidence: verified: [docs/adr/0030-application-setup-owns-the-runtime-and-decides-publication.md](docs/adr/0030-application-setup-owns-the-runtime-and-decides-publication.md)
 - Containers:
-  - **Browser runtime**: the production bundle, only when it was built with
-    `include: true`, otherwise it is a build without ayme and none of it runs; WebMCP
+  - **Browser runtime**: the production bundle, when the app ships ayme; WebMCP
     publication as the app's setup decides, the Inspector off
     - Deployment node: the host app's page in its users' browsers
-    - Evidence: verified: [docs/guide/guides/connect-an-agent.md](docs/guide/guides/connect-an-agent.md), [docs/guide/reference/build-plugin.md](docs/guide/reference/build-plugin.md)
-  - **Build plugin**: ran once at build time; nothing of it runs in production
-    - Evidence: verified: [docs/guide/guides/server-rendering.md](docs/guide/guides/server-rendering.md)
+    - Evidence: verified: [docs/guide/guides/connect-an-agent.md](docs/guide/guides/connect-an-agent.md)
   - **Node host runtime**: does not run here; a Node host drives a browser it launches, as a
     development and test tool
     - Evidence: inferred: nothing in the app's production build reaches `@ayme-dev/ayme/playwright`
-  - **Playground**: does not run here
-    - Evidence: verified: [.github/workflows/deploy-example-vue.yml](.github/workflows/deploy-example-vue.yml)
   - **Recorder**: does not run here; recording is a development tool
     - Evidence: inferred: nothing of the recorder is part of an app's build
   - **Session**: does not run here; a Session is a development tool
     - Evidence: inferred: nothing of a Session is part of an app's build
 - External systems:
   - **Host application**: the app itself, in production
-    - Evidence: verified: [docs/guide/guides/server-rendering.md](docs/guide/guides/server-rendering.md)
+    - Evidence: verified: [docs/guide/guides/publish-tools.md](docs/guide/guides/publish-tools.md)
   - **WebMCP driver**: whatever the user's browser or the app's polyfill supplies
     - Evidence: verified: [docs/guide/guides/publish-tools.md](docs/guide/guides/publish-tools.md)
   - **Browser automation**: not used; it works beside a Session, which does not run here
@@ -412,29 +365,19 @@ hosting its playground.
 
 #### development
 
-- Purpose: a contributor's machine working in this monorepo: the playground and the framework
-  examples run from the workspace packages, published through WebMCP for an agent in the page;
-  apart from them, a Session of the workspace's `ayme` command serves a coding agent, beside
-  the contributor's own browser automation
-- Evidence: verified: [apps/example-vue/README.md](apps/example-vue/README.md), [apps/mcp-fixture/tests/inspectSession.spec.ts](apps/mcp-fixture/tests/inspectSession.spec.ts)
+- Purpose: a contributor's machine working in this monorepo: the fixture apps run from the
+  workspace packages; apart from them, a Session of the workspace's `ayme` command serves a
+  coding agent, beside the contributor's own browser automation
+- Evidence: verified: [apps/inspector-fixture/README.md](apps/inspector-fixture/README.md), [apps/mcp-fixture/tests/inspectSession.spec.ts](apps/mcp-fixture/tests/inspectSession.spec.ts)
 - Containers:
-  - **Browser runtime**: the playground's and the examples' development builds; the
-    playground has WebMCP publication and the Inspector in demo mode
-    - Deployment node: the example's page in the contributor's browser
-    - Evidence: verified: [apps/example-vue/src/App.vue](apps/example-vue/src/App.vue), [apps/example-vue/vite.config.ts](apps/example-vue/vite.config.ts)
-  - **Build plugin**: the workspace's `@ayme-dev/unplugin-ayme`, consumed from its built
-    `dist`, inside each example's dev server
-    - Deployment node: each example's dev server process
-    - Evidence: verified: [packages/unplugin-ayme/package.json](packages/unplugin-ayme/package.json), [apps/example-vue/vite.config.ts](apps/example-vue/vite.config.ts)
+  - **Browser runtime**: the fixture apps' pages, served by their Vite dev servers
+    - Deployment node: the fixture's page in the contributor's browser
+    - Evidence: verified: [apps/inspector-fixture/app/startAyme.ts](apps/inspector-fixture/app/startAyme.ts), [apps/inspector-fixture/app/vite.config.ts](apps/inspector-fixture/app/vite.config.ts)
   - **Node host runtime**: loaded in a Session's process, and driven by the unit tests and
-    the Inspector fixture's `twoHosts` end-to-end test; the playground and the examples run
-    the browser runtime
+    the Inspector fixture's `twoHosts` end-to-end test
     - Deployment node: a Node process on the contributor's machine
     - Evidence: verified: [packages/session/src/playwright/infrastructure/live/tabHost.ts](packages/session/src/playwright/infrastructure/live/tabHost.ts), [apps/inspector-fixture/tests/twoHosts.spec.ts](apps/inspector-fixture/tests/twoHosts.spec.ts),
       [packages/ayme/src/playwright.node.test.ts](packages/ayme/src/playwright.node.test.ts)
-  - **Playground**: a Vite dev server on port 4190
-    - Deployment node: the playground's Vite dev server
-    - Evidence: verified: [apps/example-vue/package.json](apps/example-vue/package.json), [apps/example-vue/src/App.vue](apps/example-vue/src/App.vue)
   - **Recorder**: the workspace build, `node packages/cli/dist/cli.mjs capture <url>`,
     started in a folder with Playwright installed, such as `apps/recorder-fixture`
     - Deployment node: a Node process on the contributor's machine, and the Chromium it
@@ -446,29 +389,23 @@ hosting its playground.
       Chromium it launches or joins
     - Evidence: verified: [packages/cli/package.json](packages/cli/package.json), [apps/mcp-fixture/README.md](apps/mcp-fixture/README.md)
 - External systems:
-  - **Host application**: the playground's list app on 4190, and the React, Next.js, Nuxt,
-    SvelteKit and Angular examples on 4191, 4192, 4193, 4194 and 4196
-    - Evidence: verified: the `dev` scripts in [apps/example-vue/package.json](apps/example-vue/package.json), [apps/example-react/package.json](apps/example-react/package.json),
-      [apps/example-next/package.json](apps/example-next/package.json), [apps/example-nuxt/package.json](apps/example-nuxt/package.json),
-      [apps/example-sveltekit/package.json](apps/example-sveltekit/package.json), [apps/example-angular/package.json](apps/example-angular/package.json)
-  - **WebMCP driver**: the `@mcp-b/webmcp-polyfill` the playground initializes before the
-    Vue app
-    - Evidence: verified: [apps/example-vue/src/main.ts](apps/example-vue/src/main.ts)
-  - **Browser automation**: not part of the playground and example setup; beside a Session,
-    the contributor's own, connected to the Session's browser over the DevTools protocol
-    - Evidence: verified: [apps/example-vue/README.md](apps/example-vue/README.md), [apps/mcp-fixture/tests/inspectSession.spec.ts](apps/mcp-fixture/tests/inspectSession.spec.ts)
+  - **Host application**: the fixture apps' pages in [apps/](apps/)
+    - Evidence: verified: [apps/inspector-fixture/README.md](apps/inspector-fixture/README.md), [apps/mcp-fixture/README.md](apps/mcp-fixture/README.md)
+  - **WebMCP driver**: a recording driver from `@ayme-dev/webmcp/testing`, which the Inspector
+    fixture's tests install
+    - Evidence: verified: [apps/inspector-fixture/tests/fixtures.ts](apps/inspector-fixture/tests/fixtures.ts)
+  - **Browser automation**: beside a Session, the contributor's own, connected to the
+    Session's browser over the DevTools protocol
+    - Evidence: verified: [apps/mcp-fixture/tests/inspectSession.spec.ts](apps/mcp-fixture/tests/inspectSession.spec.ts)
 
 #### ci
 
 - Purpose: the checks on every pull request and on `main`
 - Evidence: verified: [.github/workflows/ci.yml](.github/workflows/ci.yml)
 - Containers:
-  - **Browser runtime**: the fixtures and example apps under test in Chromium
+  - **Browser runtime**: the fixture apps under test in Chromium
     - Deployment node: a Playwright container on a GitHub Actions runner
     - Evidence: verified: [.github/workflows/ci.yml](.github/workflows/ci.yml), [docs/testing.md](docs/testing.md)
-  - **Build plugin**: runs in each example's build and dev server under test
-    - Deployment node: a Playwright container on a GitHub Actions runner
-    - Evidence: verified: [.github/workflows/ci.yml](.github/workflows/ci.yml)
   - **Node host runtime**: the unit lane drives real Playwright Chromium against the built
     package: the in-page module's contract suite and the Playwright entry's tests; the
     end-to-end lane loads it in the MCP fixture's Sessions and attaches it in the Inspector
@@ -476,11 +413,6 @@ hosting its playground.
     - Deployment node: a Playwright container on a GitHub Actions runner
     - Evidence: verified: [packages/ayme/src/playwright.node.test.ts](packages/ayme/src/playwright.node.test.ts), [packages/ayme/src/in-page/host/inPage.node.test.ts](packages/ayme/src/in-page/host/inPage.node.test.ts),
       [apps/inspector-fixture/tests/twoHosts.spec.ts](apps/inspector-fixture/tests/twoHosts.spec.ts)
-  - **Playground**: built on pull requests that change it, not deployed; its build also
-    builds it without ayme and checks that output carries none of ayme
-    - Deployment node: a GitHub Actions runner
-    - Evidence: verified: [.github/workflows/deploy-example-vue.yml](.github/workflows/deploy-example-vue.yml), [apps/example-vue/package.json](apps/example-vue/package.json),
-      [apps/example-vue/scripts/verify-browser-output.mjs](apps/example-vue/scripts/verify-browser-output.mjs)
   - **Recorder**: started by the recorder fixture's end-to-end tests, as a child process
     and, to record, in the test's own process, with a headless Chromium
     - Deployment node: a Playwright container on a GitHub Actions runner
@@ -491,45 +423,11 @@ hosting its playground.
     - Deployment node: a Playwright container on a GitHub Actions runner
     - Evidence: verified: [apps/mcp-fixture/tests/aymeCommand.ts](apps/mcp-fixture/tests/aymeCommand.ts), [.github/workflows/ci.yml](.github/workflows/ci.yml)
 - External systems:
-  - **Host application**: the fixture and example apps in [apps/](apps/)
+  - **Host application**: the fixture apps in [apps/](apps/)
     - Evidence: verified: [docs/testing.md](docs/testing.md)
   - **WebMCP driver**: a recording driver from `@ayme-dev/webmcp/testing`, which the Inspector
-    fixture's and the examples' end-to-end tests install; the MCP fixture's tests of a Session
-    use none
-    - Evidence: verified: [packages/webmcp/testing/index.ts](packages/webmcp/testing/index.ts), [apps/inspector-fixture/tests/fixtures.ts](apps/inspector-fixture/tests/fixtures.ts),
-      [apps/example-certification/src/tests.ts](apps/example-certification/src/tests.ts)
+    fixture's end-to-end tests install; the MCP fixture's tests of a Session use none
+    - Evidence: verified: [packages/webmcp/testing/index.ts](packages/webmcp/testing/index.ts), [apps/inspector-fixture/tests/fixtures.ts](apps/inspector-fixture/tests/fixtures.ts)
   - **Browser automation**: the MCP fixture test's own Playwright connection to a Session's
     browser over the DevTools protocol, which plays the developer's browser automation
     - Evidence: verified: [apps/mcp-fixture/README.md](apps/mcp-fixture/README.md), [apps/mcp-fixture/tests/inspectSession.spec.ts](apps/mcp-fixture/tests/inspectSession.spec.ts)
-
-#### playground
-
-- Purpose: the public demo and docs at ayme-labs.github.io/ayme, and the same demo at
-  ayme.dev/playground/
-- Evidence: verified: [.github/workflows/deploy-example-vue.yml](.github/workflows/deploy-example-vue.yml)
-- Containers:
-  - **Browser runtime**: the playground's production build with `webMCP` and `inspector`
-    in demo mode
-    - Deployment nodes: the ayme-labs.github.io/ayme GitHub Pages site, and its
-      `/playground/` copy that ayme.dev/playground/ proxies to
-    - Evidence: verified: [apps/example-vue/src/App.vue](apps/example-vue/src/App.vue), [.github/workflows/deploy-example-vue.yml](.github/workflows/deploy-example-vue.yml)
-  - **Build plugin**: ran in the Pages build; nothing of it runs on the site
-    - Evidence: verified: [.github/workflows/deploy-example-vue.yml](.github/workflows/deploy-example-vue.yml)
-  - **Node host runtime**: does not run here; the site is static
-    - Evidence: verified: [.github/workflows/deploy-example-vue.yml](.github/workflows/deploy-example-vue.yml)
-  - **Playground**: the static Vite build plus the Jekyll-rendered docs under `/docs`,
-    built once for each base path
-    - Deployment nodes: the ayme-labs.github.io/ayme GitHub Pages site, and its
-      `/playground/` copy that ayme.dev/playground/ proxies to
-    - Evidence: verified: [.github/workflows/deploy-example-vue.yml](.github/workflows/deploy-example-vue.yml), [docs/guide/_config.yml](docs/guide/_config.yml)
-  - **Recorder**: does not run here; the site is static
-    - Evidence: verified: [.github/workflows/deploy-example-vue.yml](.github/workflows/deploy-example-vue.yml)
-  - **Session**: does not run here; the site is static
-    - Evidence: verified: [.github/workflows/deploy-example-vue.yml](.github/workflows/deploy-example-vue.yml)
-- External systems:
-  - **Host application**: the playground's own list app
-    - Evidence: verified: [apps/example-vue/README.md](apps/example-vue/README.md)
-  - **WebMCP driver**: the `@mcp-b/webmcp-polyfill` initialized before the Vue app
-    - Evidence: verified: [apps/example-vue/src/main.ts](apps/example-vue/src/main.ts)
-  - **Browser automation**: not used; the site is static and no Session runs
-    - Evidence: verified: [.github/workflows/deploy-example-vue.yml](.github/workflows/deploy-example-vue.yml)

@@ -1,11 +1,13 @@
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, expect, it } from "vitest";
 
 import { findPlaywrightConfig, playwrightConfigSettings } from "./index";
 
-// Outside the repository, so only the stand-in Playwright resolves.
+// Outside the repository, so only the stand-in Playwright resolves, unless a
+// test names this package as the root.
 let folder: string;
 beforeEach(async () => {
   folder = await mkdtemp(join(tmpdir(), "ayme-playwright-config-"));
@@ -79,4 +81,25 @@ it("names the settings the projects disagree on", async () => {
   await expect(
     playwrightConfigSettings(config, folder, "firefox")
   ).resolves.toEqual({ testIdAttribute: "data-qa", actionTimeout: 2_000 });
+});
+
+// The Playwright canary runs this one on the newest Playwright Test, so a
+// minor that breaks the private loader fails there before the bump does.
+it("loads the settings of a real config with the installed Playwright Test", async () => {
+  const config = join(folder, "playwright.config.ts");
+  await writeFile(
+    config,
+    `export default {
+  use: { testIdAttribute: "data-pw", actionTimeout: 11 },
+  projects: [{ name: "chromium", use: { navigationTimeout: 22 } }],
+};
+`
+  );
+  const packageRoot = fileURLToPath(new URL("..", import.meta.url));
+
+  await expect(playwrightConfigSettings(config, packageRoot)).resolves.toEqual({
+    testIdAttribute: "data-pw",
+    actionTimeout: 11,
+    navigationTimeout: 22,
+  });
 });

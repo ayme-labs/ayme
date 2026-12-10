@@ -18,7 +18,6 @@ stryker.log
 test-results/
 .e2e/
 .vitest/
-apps/example-vue/dist-without-ayme/
 
 # Local Markdown issue tracker
 /.scratch/

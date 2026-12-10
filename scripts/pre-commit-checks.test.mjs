@@ -14,24 +14,20 @@ import {
   skipMessage,
 } from "./pre-commit-checks.mjs";
 
-const WORKSPACES = ["packages/vue", "packages/svelte", "apps/example-vue"];
-const EXCLUDE_HEAVY = [
-  "--filter=!@ayme-dev/example-next",
-  "--filter=!@ayme-dev/example-nuxt",
-];
+const WORKSPACES = ["packages/ayme", "packages/core", "apps/mcp-fixture"];
 
 test("planSelection selects the workspaces staged paths are in, once each", () => {
   const plan = planSelection(
     [
-      "packages/vue/src/a.ts",
-      "packages/vue/src/b.ts",
-      "apps/example-vue/src/App.vue",
+      "packages/ayme/src/a.ts",
+      "packages/ayme/src/b.ts",
+      "apps/mcp-fixture/app/main.ts",
     ],
     WORKSPACES
   );
   assert.deepEqual(plan, {
     all: false,
-    workspaces: ["apps/example-vue", "packages/vue"],
+    workspaces: ["apps/mcp-fixture", "packages/ayme"],
     removed: [],
     guide: false,
   });
@@ -48,9 +44,9 @@ test("planSelection ignores files outside workspaces", () => {
 });
 
 test("planSelection does not match a workspace by name prefix", () => {
-  const plan = planSelection(["packages/vue-extra/src/a.ts"], WORKSPACES);
+  const plan = planSelection(["packages/ayme-extra/src/a.ts"], WORKSPACES);
   assert.deepEqual(plan.workspaces, []);
-  assert.deepEqual(plan.removed, ["packages/vue-extra"]);
+  assert.deepEqual(plan.removed, ["packages/ayme-extra"]);
 });
 
 test("planSelection reports directories that are no longer workspaces", () => {
@@ -61,19 +57,16 @@ test("planSelection reports directories that are no longer workspaces", () => {
 
 test("planSelection selects every workspace for a root global file", () => {
   for (const file of ["turbo.json", "pnpm-lock.yaml", "package.json"]) {
-    const plan = planSelection([file, "packages/vue/src/a.ts"], WORKSPACES);
+    const plan = planSelection([file, "packages/ayme/src/a.ts"], WORKSPACES);
     assert.equal(plan.all, true, file);
-    assert.deepEqual(filtersFor(plan), {
-      selection: [],
-      run: EXCLUDE_HEAVY,
-    });
+    assert.deepEqual(filtersFor(plan), []);
   }
 });
 
 test("planSelection treats a workspace's own turbo.json as that workspace", () => {
-  const plan = planSelection(["apps/example-vue/turbo.json"], WORKSPACES);
+  const plan = planSelection(["apps/mcp-fixture/turbo.json"], WORKSPACES);
   assert.equal(plan.all, false);
-  assert.deepEqual(plan.workspaces, ["apps/example-vue"]);
+  assert.deepEqual(plan.workspaces, ["apps/mcp-fixture"]);
 });
 
 test("planSelection notes a staged guide page without selecting anything", () => {
@@ -83,22 +76,15 @@ test("planSelection notes a staged guide page without selecting anything", () =>
   assert.equal(planSelection(["docs/testing.md"], WORKSPACES).guide, false);
 });
 
-test("filtersFor selects each workspace with its dependents and leaves out the heavy apps", () => {
+test("filtersFor selects each workspace with its dependents", () => {
   const plan = planSelection(
-    ["packages/vue/src/a.ts", "packages/svelte/src/b.ts"],
+    ["packages/ayme/src/a.ts", "packages/core/src/b.ts"],
     WORKSPACES
   );
-  assert.deepEqual(filtersFor(plan), {
-    selection: [
-      "--filter=...{./packages/svelte}",
-      "--filter=...{./packages/vue}",
-    ],
-    run: [
-      "--filter=...{./packages/svelte}",
-      "--filter=...{./packages/vue}",
-      ...EXCLUDE_HEAVY,
-    ],
-  });
+  assert.deepEqual(filtersFor(plan), [
+    "--filter=...{./packages/ayme}",
+    "--filter=...{./packages/core}",
+  ]);
 });
 
 test("countTestTasks counts real test tasks only", () => {
@@ -139,18 +125,18 @@ test("indexedWorkspaces reads workspaces from the index, not the working tree", 
   };
   try {
     git("init", "-q");
-    write("packages/vue/package.json", "{}");
+    write("packages/ayme/package.json", "{}");
     git("add", ".");
     // An untracked manifest does not make a workspace.
     write("packages/notes/package.json", "{}");
     // An unstaged deletion does not remove one.
-    fs.rmSync(path.join(dir, "packages/vue/package.json"));
+    fs.rmSync(path.join(dir, "packages/ayme/package.json"));
     assert.deepEqual(
       indexedWorkspaces(
-        ["packages/notes/README.md", "packages/vue/src/a.ts", "docs/a.md"],
+        ["packages/notes/README.md", "packages/ayme/src/a.ts", "docs/a.md"],
         dir
       ),
-      ["packages/vue"]
+      ["packages/ayme"]
     );
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });

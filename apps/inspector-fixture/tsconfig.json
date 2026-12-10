@@ -4,7 +4,7 @@
     "experimentalDecorators": true,
     "types": ["node"],
     // The Inspector's Page Object, which the dogfood page registers, as a
-    // file of this project: the ayme plugin derives a Page Object's metadata
+    // file of this project: the fixture's plugin derives a Page Object's metadata
     // only then, and reaching it by the package's name alone leaves it
     // without (the dogfood page fails to start).
     "paths": {

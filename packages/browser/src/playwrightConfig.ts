@@ -1,7 +1,5 @@
-// The three settings of a project's Playwright Test config that ayme uses:
-// the build plugin compiles them into the page, and a Session sets them on
-// the project's Playwright. Plain promises, not Effect, so the build plugin
-// bundles this module without Effect.
+// The three settings of a project's Playwright Test config that a Session
+// sets on the project's Playwright.
 import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";

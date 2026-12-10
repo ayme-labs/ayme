@@ -4,21 +4,17 @@ The common reasons an ayme setup fails, by what you see.
 
 ## The build fails
 
-- **`Unsupported Page Object Tool input type for …`**: an action takes a parameter type the compiler cannot describe, such as a function or a class instance. [Page Object Models](guides/ayme-page-objects.md#aymeaction) lists the supported types. When the type is an import, check that the tsconfig the message names resolves it, for example through its `paths`. A build without ayme does not fail on it; see [Include ayme in a build](reference/build-plugin.md#include-ayme-in-a-build).
-- **`Page Object Action … needs a name for every element of …`**, **`… takes two input fields named …`** or **`… have no type`**: a destructured parameter cannot be published as it is: an array pattern skips or nests an element or leaves a tuple element unbound, two input properties share a name, or an object pattern binds a name its type does not have, as an unannotated one does. See [Page Object Models](guides/ayme-page-objects.md#aymeaction). A build without ayme does not fail on these.
-- **`<file>: Could not find a tsconfig.json for this module.`**: the Page Object Model is outside every tsconfig. Add one, or pass `tsconfigPath` to the [build plugin](reference/build-plugin.md).
-- **Angular's `maximumError` budget fails**, or **Vite warns about a chunk over 500 kB**: ayme adds about 290 kB transferred to the initial chunk. Raise the `initial` budget; see [Angular](frameworks/angular.md#bundle-size). A build includes ayme only with the plugin's `include: true`; see [Include ayme in a build](reference/build-plugin.md#include-ayme-in-a-build).
-- **`ayme was removed from this build. <Model>.<action> is not in it.`**: the app called a Page Object in a build without ayme, one without the plugin's `include: true`. Set it for builds whose own code drives Page Objects; see [Include ayme in a build](reference/build-plugin.md#include-ayme-in-a-build).
-- **`Unsupported Playwright config loader version …`**: loading a Playwright config through `playwright.config` needs `@playwright/test` 1.62 to 1.65. Remove `config` and pass `use` values directly, or upgrade.
+- **`Unsupported Page Object Tool input type for …`**: an action takes a parameter type the compiler cannot describe, such as a function or a class instance. [Page Object Models](guides/ayme-page-objects.md#aymeaction) lists the supported types. When the type is an import, check that the tsconfig the message names resolves it, for example through its `paths`.
+- **`Page Object Action … needs a name for every element of …`**, **`… takes two input fields named …`** or **`… have no type`**: a destructured parameter cannot be published as it is: an array pattern skips or nests an element or leaves a tuple element unbound, two input properties share a name, or an object pattern binds a name its type does not have, as an unannotated one does. See [Page Object Models](guides/ayme-page-objects.md#aymeaction).
+- **`<file>: Could not find a tsconfig.json for this module.`**: the Page Object Model is outside every tsconfig. Add one.
+- **`Unsupported Playwright config loader version …`**: reading your Playwright Test config needs `@playwright/test` 1.62 to 1.65. Install a version in that range.
 
 ## A Page Object has no tools
 
-- **`<Class> has no compiler-derived ayme metadata`**: the build plugin did not compile the class. Check that it is marked `@ayme`, lives in a `.ts` file the app imports, and that `experimentalDecorators` is on. On Vite 8 with your own `oxc` or `esbuild` settings, see the [build plugin reference](reference/build-plugin.md#vite). A subclass in a file without `@ayme` needs a bundler content filter that matches it; see [What it compiles](reference/build-plugin.md#what-it-compiles).
+- **`<Class> has no compiler-derived ayme metadata`**: the compiler did not compile the class. Check that it is marked `@ayme`, lives in a `.ts` file, and that `experimentalDecorators` is on.
 - **The tool is not in `ayme.tools.list()`**: the class is not registered, or its Page Object is not present: its [presence predicate](reference/ayme.md#page-object-presence) answers `false` for the current URL, or its [Page Object Root](reference/ayme.md#page-object-root) is not on the page. A page registered at setup is present only where its `present` says so, and a model declares its root with the decorator's `root` option, on its own class or a base class; a member named `root` alone anchors nothing. A predicate that throws makes the Page Object absent and logs the error. When the console shows `Cannot register the Page Object "<name>": …`, two different classes with one name are reachable, such as an `AccountMenu` in `projects/AccountMenu.ts` and another in `settings/AccountMenu.ts`. The message names both files. Rename one of the classes.
 - **The console shows `The Page Object class "<name>" declares no root and …`**: that class has no `root` and more than one instance. Two registered pages may both declare it, or it may sit below a collection. Its tools are withheld; the other classes keep theirs. Give the class a `root`.
 - **The tool is listed with `available: false`**: its `reason` says why. `a click would not reach it; dialog "Delete" is in the way` names the element a click would hit instead of the Page Object Root by its role and accessible name, such as an open dialog. `a click would not reach it` alone means nothing in the way has a role to name it by, such as a plain `div` overlay. Any other string is what the action's [availability predicate](guides/ayme-page-objects.md#aymeaction) returned, or the text of an error it threw. No reason means the predicate returned `false`. See [Availability Reasons](reference/ayme.md#availability-reasons).
-- **A Svelte decorator in a `.svelte` file is ignored**: Page Object Models must be `.ts` modules.
-- **Editing a type an action uses does not change its schema** with Angular: reload the page.
 
 ## The agent cannot reach the page
 
@@ -43,13 +39,12 @@ These are for a coding agent that runs your Page Object Tools with the `ayme` co
 These are for agents that run in the browser and read the tools ayme publishes through WebMCP.
 
 - **The publication status is `disabled`**: pass `webMCP: { enabled: true }` where ayme starts. See [Publish tools](guides/publish-tools.md).
-- **`ayme was removed from this build, but setup enables WebMCP publication.`** in the console: setup passes `webMCP: { enabled: true }`, but the build left ayme out, so the runtime is inert, its publication status stays `disabled` and no tool is published. Set the [build plugin](reference/build-plugin.md)'s `include: true` for the build that publishes tools.
 - **The status is `unavailable`**: no WebMCP driver appeared within two seconds. Load the polyfill or enable Chrome's flag before your app's entry module, as [Publish tools](guides/publish-tools.md#give-the-page-webmcp) shows, or call `retryPublication()` once it is there.
 - **The status is `failed`**: `@ayme-dev/webmcp` is not installed beside `@ayme-dev/ayme`, or the WebMCP driver rejected a registration. The message says which.
 - **The tools have unexpected names**: `webMCP.toolNamePrefix` is set, and agents see the prefixed names.
 
 ## ayme starts twice
 
-- **`The ayme runtime already has an active owner`**, or a framework's nested-owner error: start ayme once, at the app's root, and with `@ayme-dev/ayme/playwright` once for each Playwright `Page`. In SvelteKit, only the root `+layout.svelte` may call `useAyme(options)`; in Angular, put `provideAyme` in the application config, not in route providers.
+- **`The ayme runtime already has an active owner`**: start ayme once, at the app's root, and with `@ayme-dev/ayme/playwright` once for each Playwright `Page`.
 
 [Errors](reference/errors.md) lists every message with its cause.

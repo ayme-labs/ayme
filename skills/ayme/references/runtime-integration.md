@@ -3,19 +3,18 @@
 This is about ayme in the app itself. [Page Object Models](ayme-page-objects.md)
 covers marking, tool names and Page Object Children, and
 [Page object design](page-object-design.md) members, roots and action
-returns. The page for the project's framework, linked from the
-[documentation index](https://github.com/ayme-labs/ayme/blob/main/docs/guide/README.md),
+returns.
+[Publish tools](https://github.com/ayme-labs/ayme/blob/main/docs/guide/guides/publish-tools.md)
 covers starting ayme and registering Page Objects.
 
 ## Register top-level POMs at setup
 
 Register every page POM once, at app setup: list it in the `pageObjects`
-option where ayme starts (`createAyme`, `AymeProvider`, `useAyme` or
-`provideAyme`). A page POM states its presence from the URL, through the
+option where ayme starts (`createAyme`). A page POM states its presence from the URL, through the
 page base class of [Page Object Models](ayme-page-objects.md#ayme), so its
 tools come and go with the browser's location.
 [Register Page Objects](https://github.com/ayme-labs/ayme/blob/main/docs/guide/guides/publish-tools.md#register-page-objects)
-is the rule; the framework page shows the call in its idiom.
+is the rule.
 
 Register in a component only when the POM's presence is that component's
 lifetime and no URL states it, such as a sidebar mounted on several routes, or
@@ -35,12 +34,7 @@ and a marked class that no registered POM reaches.
 ## Keep one runtime owner at the root
 
 The owner is the code that starts ayme, and a document has one. Put it at
-the application root, not in a per-route or per-page layout, as each framework page explains:
-[Vue](https://github.com/ayme-labs/ayme/blob/main/docs/guide/frameworks/vue.md#root-ownership),
-[React](https://github.com/ayme-labs/ayme/blob/main/docs/guide/frameworks/react.md#root-ownership),
-[Svelte](https://github.com/ayme-labs/ayme/blob/main/docs/guide/frameworks/svelte.md#limits)
-and
-[Angular](https://github.com/ayme-labs/ayme/blob/main/docs/guide/frameworks/angular.md#root-ownership).
+the application root, not in a per-route or per-page layout.
 
 When the app already has an owner, configure the
 [`createAyme` options](https://github.com/ayme-labs/ayme/blob/main/docs/guide/reference/ayme.md#createayme)

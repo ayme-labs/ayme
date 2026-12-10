@@ -5,11 +5,7 @@ How to turn your app's Page Object Models into tools that coding agents and your
 ## Start
 
 - [What is ayme](start/what-is-ayme.md): what ayme does with your Page Object Models and what an agent gets from it.
-- [Install](start/install.md): the packages, what each one owns, and the supported versions of each framework, Node.js, Playwright and TypeScript.
-- [Quickstart: Vue](start/quickstart-vue.md): from a Vite Vue app to your first Page Object Tool, called by your coding agent.
-- [Quickstart: React](start/quickstart-react.md): from a Vite React app to your first Page Object Tool, called by your coding agent.
-- [Quickstart: Svelte](start/quickstart-svelte.md): from a SvelteKit app to your first Page Object Tool, called by your coding agent.
-- [Quickstart: Angular](start/quickstart-angular.md): from an Angular app to your first Page Object Tool, called by your coding agent.
+- [Install](start/install.md): the packages, what each one owns, and the supported versions of Node.js, Playwright and TypeScript.
 
 ## Guides
 
@@ -20,21 +16,12 @@ How to turn your app's Page Object Models into tools that coding agents and your
 - [Page state](guides/page-state.md): the Page Object ids, the Page Object Tree and the answers an agent works with, and the parts of the page ayme leaves out.
 - [Build an in-app assistant](guides/in-app-assistant.md): give the assistant inside your app your Page Object Actions as its tools.
 - [Inspector](guides/inspector.md): turn on the in-page panel that shows your Page Objects and the tools, and run them by hand.
-- [Server rendering](guides/server-rendering.md): what ayme does on the server and in the browser with Next.js, Nuxt, SvelteKit and Angular SSR.
 - [Coding agent skills](guides/coding-agent-skill.md): the skills ayme ships for your coding agent, what each is for and how to install it.
 - [ayme capture](guides/recorder.md): record a flow in your app for your coding agent to turn into page objects and a test, with the commands, warnings and limits.
-
-## Frameworks
-
-- [Vue](frameworks/vue.md): the provider and standalone setup, hooks, server rendering with Nuxt, limits and API.
-- [React](frameworks/react.md): the provider, hooks, server rendering with Next.js, limits and API.
-- [Svelte](frameworks/svelte.md): SvelteKit and plain Svelte setup, root ownership, composables, limits and API.
-- [Angular](frameworks/angular.md): `ng add` and manual setup, `provideAyme`, `injectPageObject`, bundle size, limits and API.
 
 ## Reference
 
 - [`@ayme-dev/ayme`](reference/ayme.md): the decorators, `createAyme`, the runtime's tools, Page Objects and publication, and the package entries.
-- [Build plugin](reference/build-plugin.md): the options of `@ayme-dev/unplugin-ayme` and how its Playwright settings resolve.
 - [Experimental APIs](reference/experimental-apis.md): the APIs whose shape is not settled yet, and what that means for code that uses them.
 - [Errors](reference/errors.md): the errors ayme's packages throw and how an agent sees a failure.
 - [Playwright in the browser](reference/playwright-in-the-browser.md): which Playwright calls a Page Object Model can make when ayme runs it in your app.

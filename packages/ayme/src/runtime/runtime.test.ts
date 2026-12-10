@@ -12,7 +12,6 @@ import * as pageState from "../page-state/infrastructure";
 import {
   createAyme,
   measureReachWith,
-  sameRuntimeOptions,
   sessionReach,
   type AymePage,
 } from "./runtime";
@@ -176,25 +175,6 @@ it("mounts the Inspector in demo mode when inspector asks for it", async () => {
 
   expect(demoWhileStarted).toEqual([true, false]);
   expect(mountInspector.mock.calls).toEqual([[], []]);
-});
-
-it("compares the inspector option by what it turns on", () => {
-  expect(
-    sameRuntimeOptions(
-      { inspector: { demo: true } },
-      { inspector: { demo: true } }
-    )
-  ).toBe(true);
-  expect(
-    sameRuntimeOptions({ inspector: true }, { inspector: { demo: false } })
-  ).toBe(true);
-  expect(sameRuntimeOptions({ inspector: false }, {})).toBe(true);
-  expect(
-    sameRuntimeOptions({ inspector: true }, { inspector: { demo: true } })
-  ).toBe(false);
-  expect(sameRuntimeOptions({ inspector: true }, { inspector: false })).toBe(
-    false
-  );
 });
 
 it("threads ignore to page state capture for the session lifetime", () => {
@@ -444,23 +424,6 @@ it("registers the pageObjects option for the session's lifetime", () => {
   runtime.pom.register(Model);
   runtime.pom.unregister(Model);
   expect(listRegisteredPoms()).toHaveLength(1);
-});
-
-it("compares pageObjects by their items", () => {
-  class Other {}
-  expect(
-    sameRuntimeOptions({ pageObjects: [Model] }, { pageObjects: [Model] })
-  ).toBe(true);
-  expect(
-    sameRuntimeOptions({ pageObjects: [Model] }, { pageObjects: [Other] })
-  ).toBe(false);
-  expect(
-    sameRuntimeOptions({ pageObjects: [Model] }, { pageObjects: [] })
-  ).toBe(false);
-  expect(sameRuntimeOptions({ pageObjects: [Model] }, {})).toBe(false);
-  expect(sameRuntimeOptions({ pageObjects: [] }, { pageObjects: [] })).toBe(
-    true
-  );
 });
 
 it("gets without activation and handles registration before owner startup and replay", () => {

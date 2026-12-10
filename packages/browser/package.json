@@ -12,11 +12,6 @@
       "import": "./dist/index.mjs",
       "default": "./dist/index.mjs"
     },
-    "./playwright-config": {
-      "types": "./dist/playwright-config.d.mts",
-      "import": "./dist/playwright-config.mjs",
-      "default": "./dist/playwright-config.mjs"
-    },
     "./playwright-range.json": "./playwright-range.json"
   },
   "scripts": {
@@ -35,6 +30,7 @@
     "@ayme-dev/eslint-config": "workspace:*",
     "@ayme-dev/test-config": "workspace:*",
     "@ayme-dev/typescript-config": "workspace:*",
+    "@playwright/test": "^1.65.0",
     "@stryker-mutator/core": "^10.1.1",
     "@stryker-mutator/vitest-runner": "^10.1.1",
     "@types/node": "^24.0.0",

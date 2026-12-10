@@ -4,7 +4,7 @@ ayme turns the Page Object Models from your Playwright tests into tools that cod
 
 ## Your Page Object Models become tools
 
-A Page Object Model describes a page, or a part of one, through the elements and actions it provides. You mark the model and the actions to expose, and the build plugin compiles them into your app. When the app runs, each marked action becomes a Page Object Tool, named after its class and method and typed from the method's signature. The model stays the source of the behavior, and the same class keeps working in your Playwright tests.
+A Page Object Model describes a page, or a part of one, through the elements and actions it provides. You mark the model and the actions to expose, and ayme compiles them. When they run, each marked action becomes a Page Object Tool, named after its class and method and typed from the method's signature. The model stays the source of the behavior, and the same class keeps working in your Playwright tests.
 
 In an app that ships ayme, your Page Object Models run in the browser on [playwright-lite](https://github.com/ayme-labs/playwright-lite), an implementation of Playwright's `Page` and `Locator` that drives the current document from inside the page. You write them against Playwright's own `Page` and `Locator` types.
 
@@ -35,12 +35,3 @@ ayme runs entirely in your app: in its page, and in its own Node processes where
 The Inspector shows your page's Page Objects and its tools, and lets you run those tools by hand. It opens as a panel in your app, or shows a Session in a window of its own or in your Agent App's chat. The [Inspector guide](../guides/inspector.md) shows how to open each.
 
 ![The ayme playground with the Inspector open on its Page lens](../images/inspector-page.png)
-
-## Frameworks
-
-ayme has packages for Vue, React, Svelte and Angular, and works with Next.js, Nuxt and SvelteKit, including server rendering:
-
-- [Vue](../frameworks/vue.md)
-- [React](../frameworks/react.md)
-- [Svelte](../frameworks/svelte.md)
-- [Angular](../frameworks/angular.md)

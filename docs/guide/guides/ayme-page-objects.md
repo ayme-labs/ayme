@@ -2,7 +2,7 @@
 
 How to mark a Page Object Model, decorator by decorator, so ayme turns what a user does with it into Page Object Tools.
 
-Put marked models in `.ts` files, with `experimentalDecorators` on, and keep them in `ayme/pom/`, as [The `ayme` folder](ayme-folder.md) shows. A [Session](connect-an-agent.md) of the `ayme` command builds them for Node. In an app that ships ayme, the [build plugin](../reference/build-plugin.md#what-it-compiles) compiles them into the browser build, where they use Playwright's types only, as [Playwright in the browser](../reference/playwright-in-the-browser.md) explains. A marked model stays your Page Object Model: it needs no ayme base class, and it keeps working in your Playwright tests.
+Put marked models in `.ts` files, with `experimentalDecorators` on, and keep them in `ayme/pom/`, as [The `ayme` folder](ayme-folder.md) shows. A [Session](connect-an-agent.md) of the `ayme` command builds them for Node. In an app that ships ayme, they run in the browser, where they use Playwright's types only, as [Playwright in the browser](../reference/playwright-in-the-browser.md) explains. A marked model stays your Page Object Model: it needs no ayme base class, and it keeps working in your Playwright tests.
 
 The [Inspector](inspector.md) shows each model as its definition: the model with its description, its children, then its actions with theirs. An agent reads the Page Object Tree and the tool schemas instead. The examples below add up to this definition:
 
@@ -97,7 +97,7 @@ Leave helper methods that only read the page unmarked, such as ones that return 
 
 An action can return a Page Object, as `openNewProjectDialog` returns a `NewProjectDialog`. An agent is told what it returns: that tool's description reads `Shows NewProjectDialog.` Returning a Page Object does not make its actions tools. Only a Page Object a model declares, as [`@ayme.child`](#aymechild) shows, has its actions listed.
 
-The method's parameters are the tool's inputs. Plain data works: strings, numbers, booleans, unions of literals, arrays, tuples and plain objects. A function, a class instance such as `Date`, an object with methods, `any`, `unknown` or an open generic fails the build, which names the parameter. A [build without ayme](../reference/build-plugin.md#errors) does not check them.
+The method's parameters are the tool's inputs. Plain data works: strings, numbers, booleans, unions of literals, arrays, tuples and plain objects. A function, a class instance such as `Date`, an object with methods, `any`, `unknown` or an open generic fails the build, which names the parameter.
 
 Take two or more parameters as one destructured object, and keep a single parameter positional, as in `pick(name: string)`. A call then names each value, two values of the same type cannot be swapped, and an optional input is added without reordering every caller's arguments.
 

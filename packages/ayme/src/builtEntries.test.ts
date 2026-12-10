@@ -34,12 +34,6 @@ it("the check reads the build: the main entry carries the browser runtime", () =
   expect(runtimeMarkersIn(codeOf("index.mjs"))).toEqual(RUNTIME_MARKERS);
 });
 
-it("the built ./absent entry carries no browser runtime", () => {
-  const code = codeOf("absent.mjs");
-  expect(code).toContain("absentPageObject");
-  expect(runtimeMarkersIn(code)).toEqual([]);
-});
-
 it("the built ./playwright entry carries no browser runtime", () => {
   const code = codeOf("playwright.mjs");
   expect(code).toContain("createInPageHost");
@@ -67,7 +61,6 @@ it("only the built ./compiler entry imports TypeScript", () => {
     "index.mjs",
     "internal.mjs",
     "inspector.mjs",
-    "absent.mjs",
     "playwright.mjs",
   ];
   expect(
