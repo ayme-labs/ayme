@@ -21,7 +21,7 @@ A live Page Object is available when a user could reach its root through ordinar
 - An action may declare an availability predicate, kept at runtime beside the class. It runs read-only with the observation, never with the call, and answers that the action can run, that it cannot, or, as a string, why it cannot. An action is unavailable when the first of these fails, in this order: its Page Object is present, a click reaches its root, its predicate holds.
 - An unavailable tool carries at most one Availability Reason, from one of two producers: the runtime, from what it measured, or the action's predicate, verbatim.
 - The runtime names the nearest thing in the way that an agent can identify, by its role and accessible name as a Playwright snapshot prints them, such as `a click would not reach it; dialog "Delete" is in the way`, or by its role alone when the snapshot prints no name; when nothing in the way can be named so, the reason names nothing. An open native modal or an inert ancestor that blocks the element is named alone, ahead of whatever covers it. The role is the element's own: the runtime never infers a kind of widget. The In-page Module reads the role and name when it measures reach, so the reason reads no recorded page state.
-- The Goal Loop's options and the Inspector's list of the elements each tool can take leave out the elements the tool's input would not reach, from one shared set. The page state the Goal Loop's model reads is unchanged: the whole page, with nothing marked. Custom Tools are not held to reach, because an app's tool may not be an interaction.
+- The Inspector's list of the elements each tool can take leaves out the elements the tool's input would not reach. Custom Tools are not held to reach, because an app's tool may not be an interaction.
 - An agent learns of availability where it already looks: the tool listing a Session gives carries every tool's availability and its reason when there is one. A tool list an agent's client caches, such as MCP's, changes only with presence: it has no field for availability, and a reason in a description would go stale in agents that cache the list.
 
 ## Considered and rejected
@@ -32,7 +32,6 @@ A live Page Object is available when a user could reach its root through ordinar
 - Naming the covering widget, or logic for modals and dialogs in particular. A hit test yields an element, not an intent.
 - A measurement of its own for Browser Tools. The one measurement already answers the question.
 - Holding keyboard input to a click's reach. It refuses fields a keyboard fills.
-- Marking unreachable elements in the Goal Loop's page state. It would change what the model reads in every step.
 - Keeping the locator timeout. It says nothing about why the call failed, and is slow to say it.
 - ayme's own hit test, sampling several points over the part of the element a simulated scroll would show. It drifted from the click: a button covered only at Playwright's click point was offered, and the click timed out. Every case the sampler learned was one more place to drift.
 - Playwright's full trial click per candidate. It scrolls the page for real and waits per element, which a pass over every candidate cannot afford.

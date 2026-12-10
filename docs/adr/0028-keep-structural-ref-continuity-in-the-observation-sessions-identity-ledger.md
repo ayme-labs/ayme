@@ -16,6 +16,6 @@ ADR-0012 placed best-effort continuity between Structural Refs in the Page State
 
 ## Consequences
 
-- Ref resolution in the browser runtime, and in any later host, reads one ledger; a Handover or an export can say when a node appeared and after which action.
+- Ref resolution in the browser runtime, and in any later host, reads one ledger; an export can say when a node appeared and after which action.
 - Aliases and identities live for the document's life until a retention rule exists.
 - Resolution stays best effort: a structurally equivalent replacement may become the current target even though it is a different DOM object.

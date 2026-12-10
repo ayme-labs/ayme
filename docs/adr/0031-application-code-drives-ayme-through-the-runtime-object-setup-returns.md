@@ -14,17 +14,15 @@ This decision supersedes ADR-0025.
 
 ## Decision
 
-The runtime object that application setup creates, with or without a
-framework integration, is the one public interface application code uses
-in the browser. Framework integrations are thin adapters over it and add
-no operations of their own.
+The runtime object that application setup creates is the one public
+interface application code uses in the browser.
 
 Every registered tool can be reached through that object by name, whether
 or not WebMCP publication is on. A programmatic call runs the registered
-tool through the same execution path as an agent's call and a Goal Loop
-step, so there is one action implementation. It fails by throwing ayme's
-errors; only publication turns errors into tool results. It acts as a
-caller of its own, so it does not move the calling agent's Change Record.
+tool through the same execution path as an agent's call, so there is one
+action implementation. It fails by throwing ayme's errors; only
+publication turns errors into tool results. It acts as a caller of its
+own, so it does not move the calling agent's Change Record.
 
 The internal entry is transitional. It holds what has no public interface yet,
 and ayme's own packages move off it as public interfaces appear.

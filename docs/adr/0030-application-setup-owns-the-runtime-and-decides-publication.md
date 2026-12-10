@@ -18,27 +18,23 @@ This decision supersedes ADR-0016.
 Keep one explicit runtime owner per document. Root setup owns
 initialization and cleanup; Page Object integration owns only the
 registration of one Page Object. Reject a second owner while the first is
-active and allow a new one after disposal. No reference counting, no
-implicit startup on first registration, and no startup injected by the
-build integration.
+active and allow a new one after disposal. No reference counting and no
+implicit startup on first registration.
 
 Runtime setup decides whether WebMCP publication is on. It is off unless
-setup enables it. The build integration compiles Page Objects and has no
-publication setting.
+setup enables it.
 
-The runtime works independently of publication: Page Objects, local
-page-state access and the Goal Loop work when publication is off or no
-driver is available. When on, publication waits a bounded time for a
-driver and supports an explicit retry. It mirrors the registry's active
+The runtime works independently of publication: Page Objects and local
+page-state access work when publication is off or no driver is available.
+When on, publication waits a bounded time for a driver and supports an
+explicit retry. It mirrors the registry's active
 tool set and adds no observer of its own (ADR-0009).
 
 Turning publication off does not remove ayme or Page Object code from
-browser output. Removing them from a build is ADR-0040's decision.
+browser output.
 
 ## Consequences
 
-One place starts ayme, stops it and decides publication, with or without
-a framework integration.
+One place starts ayme, stops it and decides publication.
 
 Publication can no longer be compiled out through a build setting.
-A build without ayme (ADR-0040) is the mechanism for that.
