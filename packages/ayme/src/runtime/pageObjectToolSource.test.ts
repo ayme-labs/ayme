@@ -301,6 +301,22 @@ describe("a Page Object Tool's answer to an agent", () => {
     expect(error).not.toHaveProperty("changes");
   });
 
+  it.each([undefined, null])(
+    "fails with what the action rejected with when it is %s",
+    async (rejected) => {
+      const { stub } = session({ answer: () => Promise.reject(rejected) });
+
+      const error = await pageObjectToolSource(stub)
+        .run("ListPage.add", {})
+        .then(
+          () => "resolved",
+          (caught: unknown) => caught
+        );
+
+      expect(error).toBe(rejected);
+    }
+  );
+
   it("leaves every other tool's answer as the session gives it", async () => {
     const failure = Object.assign(new Error("No element."), {
       changes: "- dialog",

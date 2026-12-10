@@ -209,9 +209,10 @@ it("names each Interaction by the member whose locator it names, for any Caller"
 
 it("shows the locator of an Interaction on a Locator collection's element, which the Run may have moved", async () => {
   registerEditor();
-  // The Run clicked the second of three buttons, then the last, and each
-  // click removed its button: the page now holds two, and the one at each
-  // place is not the one clicked there.
+  // The Run clicked the eleventh of thirteen buttons, then the last, and each
+  // click removed its button: the page now holds eleven, and the one at each
+  // place is not the one clicked there. The index has two digits, so the
+  // whole index counts.
   startedAyme.setRegistry({
     pageObjects: [
       {
@@ -229,7 +230,12 @@ it("shows the locator of an Interaction on a Locator collection's element, which
           ],
         },
         memberObservations: [
-          { memberName: "buttons", kind: "locator", access: "field", count: 2 },
+          {
+            memberName: "buttons",
+            kind: "locator",
+            access: "field",
+            count: 11,
+          },
         ],
       },
     ],
@@ -246,13 +252,13 @@ it("shows the locator of an Interaction on a Locator collection's element, which
       locator: "locator('button').first()",
     },
     {
-      path: "Editor.buttons[1]",
+      path: "Editor.buttons[10]",
       element: document.body,
-      locator: "locator('button').nth(1)",
+      locator: "locator('button').nth(10)",
     },
   ]);
   const save = startedAyme.runs.start("Editor.save", {}, "webmcp");
-  save.interact({ operation: "click", locator: "locator('button').nth(1)" });
+  save.interact({ operation: "click", locator: "locator('button').nth(10)" });
   save.interact({ operation: "click", locator: "locator('button').last()" });
   save.interact({
     operation: "click",
@@ -265,7 +271,7 @@ it("shows the locator of an Interaction on a Locator collection's element, which
   await expect
     .poll(() => inspector.runs.latest("Editor.save").interactionList())
     .toEqual([
-      { operation: "click", target: "locator('button').nth(1)" },
+      { operation: "click", target: "locator('button').nth(10)" },
       { operation: "click", target: "locator('button').last()" },
       { operation: "click", target: "Editor.saveButton" },
     ]);

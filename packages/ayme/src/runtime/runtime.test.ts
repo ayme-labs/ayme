@@ -5,6 +5,7 @@ import { createPage, listRegisteredPoms } from "../page-objects/infrastructure";
 import { registerCompiledPom } from "../page-objects/application";
 import { getPageStateSession } from "../page-state/infrastructure";
 import { RuntimeStateError } from "../shared";
+import { pageObjectsTool } from "../tools/application";
 import * as goalLoopModule from "../goal-loop/infrastructure";
 import { loadInspector } from "./inspector";
 import { DEMO_PAUSE_MS, demoModeOptions } from "../runs/infrastructure";
@@ -748,6 +749,44 @@ it("hands publication the session's tools, and runs an agent's call as a webmcp 
     {},
     { by: "webmcp" }
   );
+});
+
+it("probes the Page Objects after an action's Run, and not after a page_objects read", async () => {
+  class Saver {
+    save() {}
+  }
+  registerCompiledPom(Saver, {
+    className: "Saver",
+    components: [],
+    members: [],
+    tools: [
+      {
+        methodName: "save",
+        toolName: "Saver.save",
+        parameters: [],
+        returnPoms: ["Saver"],
+      },
+    ],
+  });
+  const runtime = session(false);
+  start(runtime);
+  runtime.pom.register(Saver);
+  await registryModule.probeRegisteredPomMembers();
+  // This test's page cannot be read, and the session knows the read by the tool itself.
+  const read = vi
+    .spyOn(pageObjectsTool, "execute")
+    .mockResolvedValue("ListPage");
+  const probe = vi.spyOn(registryModule, "probeRegisteredPomMembers");
+  try {
+    await runtime.tools.run("page_objects", {});
+    expect(probe).not.toHaveBeenCalled();
+    await runtime.tools.run("Saver.save", {}).catch(() => {});
+    expect(probe).toHaveBeenCalledOnce();
+  } finally {
+    probe.mockRestore();
+    read.mockRestore();
+    runtime.pom.unregister(Saver);
+  }
 });
 
 it("shows each status publication reports, frozen, and tells subscribers", async () => {
