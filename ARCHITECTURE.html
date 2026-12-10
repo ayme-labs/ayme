@@ -780,6 +780,16 @@
           "inferred": false,
           "mixed": false
         }
+      },
+      {
+        "name": "Playground visitors",
+        "role": "developers evaluating ayme before installing it",
+        "goal": "see the Page Objects of a hosted demo in the Inspector, run their Page Object Tools from it and read each Run",
+        "evidence": {
+          "text": "verified: `apps/playground/README.md`, `apps/playground/src/App.vue`",
+          "inferred": false,
+          "mixed": false
+        }
       }
     ],
     "externals": [
@@ -828,6 +838,16 @@
         "technology": "`createAyme({ page })` from `@ayme-dev/ayme/playwright`, over a real Playwright `Page` (`@playwright/test`)",
         "evidence": {
           "text": "verified: `packages/ayme/src/playwright.ts`, `packages/ayme/src/runtime/playwrightRuntime.ts`, `docs/adr/0049-one-in-page-module-per-document.md`",
+          "inferred": false,
+          "mixed": false
+        }
+      },
+      {
+        "name": "Playground",
+        "responsibility": "the hosted demo: a small list app that is the Host of its own document, on the engine a Session runs, with the Inspector beside it in a frame, unchanged: it lists the demo's Page Objects, runs their Page Object Tools as Runs of the Inspector and shows each Run. No agent reaches it. The rendered documentation is served beside it",
+        "technology": "Vue single-page app built from `apps/playground`, which runs the Node host runtime's session in its own page: `createNodeHost` from `@ayme-dev/ayme/internal`, over a Playwright Lite page of the document and Playwright Lite's `selectors`, from the pinned fork. Its Page Objects are compiled by a Vite plugin of its own over `@ayme-dev/ayme/compiler`. The Inspector is the Inspector's external build, in a frame whose `WebSocket` is a pipe to the Host in the parent window, speaking the frames of a Session's Inspector window. The docs are rendered by Jekyll from `docs/guide`",
+        "evidence": {
+          "text": "verified: `apps/playground/src/host/host.ts`, `apps/playground/src/host/inspectorWire.ts`, `apps/playground/src/inspector/main.ts`, `.github/workflows/deploy-playground-and-docs.yml`",
           "inferred": false,
           "mixed": false
         }
@@ -888,6 +908,25 @@
         ],
         "evidence": {
           "text": "verified: `packages/session/src/session/domain/inspector.ts`, `packages/session/src/process/infrastructure/inspectorWindow.ts`, `packages/inspector/src/shared/infrastructure/webSocketInspectorContract.ts`",
+          "inferred": false,
+          "mixed": false
+        }
+      },
+      {
+        "from": "Playground visitors",
+        "to": "Playground",
+        "flows": [
+          {
+            "dir": "→",
+            "text": "list edits by hand, and tool runs, highlights and lens navigation in the Inspector"
+          },
+          {
+            "dir": "←",
+            "text": "the demo page, its Page Object Tree and Page Object Tools, and each Run with its steps and its result"
+          }
+        ],
+        "evidence": {
+          "text": "verified: `apps/playground/src/App.vue`, `apps/playground/tests/playground.spec.ts`",
           "inferred": false,
           "mixed": false
         }
@@ -1135,6 +1174,25 @@
           "inferred": false,
           "mixed": false
         }
+      },
+      {
+        "from": "Playground",
+        "to": "Node host runtime",
+        "flows": [
+          {
+            "dir": "→",
+            "text": "the demo's Page Object classes and a Playwright Lite page of its own document, through `@ayme-dev/ayme/internal`, with the selector engine registered on Playwright Lite's `selectors`; the Inspector frame's calls on the page's Inspector contract, served through `inspectorPortOf`, a tool run among them as the `inspector` Caller"
+          },
+          {
+            "dir": "←",
+            "text": "the Inspector contract's answers and events, and each Run, which the page reports to analytics on the ayme.dev copy"
+          }
+        ],
+        "evidence": {
+          "text": "verified: `apps/playground/src/host/host.ts`, `apps/playground/src/main.ts`, `apps/playground/src/analytics.ts`",
+          "inferred": false,
+          "mixed": false
+        }
       }
     ],
     "environments": [
@@ -1172,6 +1230,19 @@
             "optional": true,
             "evidence": {
               "text": "verified: `packages/ayme/src/playwright.ts`",
+              "inferred": false,
+              "mixed": false
+            }
+          },
+          "Playground": {
+            "how": "does not run here; it is ayme's own app",
+            "node": "",
+            "nodeKey": "",
+            "runs": false,
+            "nodeKnown": false,
+            "optional": false,
+            "evidence": {
+              "text": "verified: `apps/playground/README.md`",
               "inferred": false,
               "mixed": false
             }
@@ -1269,6 +1340,19 @@
               "mixed": false
             }
           },
+          "Playground": {
+            "how": "does not run here",
+            "node": "",
+            "nodeKey": "",
+            "runs": false,
+            "nodeKnown": false,
+            "optional": false,
+            "evidence": {
+              "text": "verified: `.github/workflows/deploy-playground-and-docs.yml`",
+              "inferred": false,
+              "mixed": false
+            }
+          },
           "Recorder": {
             "how": "does not run here; recording is a development tool",
             "node": "",
@@ -1357,6 +1441,19 @@
             "optional": false,
             "evidence": {
               "text": "verified: `packages/session/src/playwright/infrastructure/live/tabHost.ts`, `apps/inspector-fixture/tests/twoHosts.spec.ts`, `packages/ayme/src/playwright.node.test.ts`",
+              "inferred": false,
+              "mixed": false
+            }
+          },
+          "Playground": {
+            "how": "`pnpm dev` in `apps/playground`, a Vite dev server on port 4190 that serves it over the workspace packages' builds; its page runs the Node host runtime's session, over Playwright Lite",
+            "node": "the playground's Vite dev server, and its page in the contributor's browser",
+            "nodeKey": "the playground's Vite dev server, and its page in the contributor's browser",
+            "runs": true,
+            "nodeKnown": true,
+            "optional": false,
+            "evidence": {
+              "text": "verified: `apps/playground/package.json`, `apps/playground/vite.config.ts`",
               "inferred": false,
               "mixed": false
             }
@@ -1453,6 +1550,19 @@
               "mixed": false
             }
           },
+          "Playground": {
+            "how": "built for each address it is deployed to and served by its own end-to-end test; the deploy workflow builds the site, without deploying it, on a pull request that changes the playground, a package it builds from, the docs or the workflow",
+            "node": "a Playwright container on a GitHub Actions runner, and a GitHub Actions runner for the site's build",
+            "nodeKey": "a Playwright container on a GitHub Actions runner, and a GitHub Actions runner for the site's build",
+            "runs": true,
+            "nodeKnown": true,
+            "optional": false,
+            "evidence": {
+              "text": "verified: `apps/playground/playwright.config.ts`, `.github/workflows/deploy-playground-and-docs.yml`",
+              "inferred": false,
+              "mixed": false
+            }
+          },
           "Recorder": {
             "how": "started by the recorder fixture's end-to-end tests, as a child process and, to record, in the test's own process, with a headless Chromium",
             "node": "a Playwright container on a GitHub Actions runner",
@@ -1501,6 +1611,111 @@
             "how": "the MCP fixture test's own Playwright connection to a Session's browser over the DevTools protocol, which plays the developer's browser automation",
             "evidence": {
               "text": "verified: `apps/mcp-fixture/README.md`, `apps/mcp-fixture/tests/inspectSession.spec.ts`",
+              "inferred": false,
+              "mixed": false
+            }
+          }
+        }
+      },
+      {
+        "key": "playground",
+        "group": "ayme",
+        "label": "playground",
+        "sub": "GitHub Pages",
+        "purpose": "the public demo and docs at ayme-labs.github.io/ayme, and the same demo at ayme.dev/playground/, deployed from `main`",
+        "evidence": {
+          "text": "verified: `.github/workflows/deploy-playground-and-docs.yml`",
+          "inferred": false,
+          "mixed": false
+        },
+        "containers": {
+          "Browser runtime": {
+            "how": "does not run here; the playground runs the Node host runtime's session",
+            "node": "",
+            "nodeKey": "",
+            "runs": false,
+            "nodeKnown": false,
+            "optional": false,
+            "evidence": {
+              "text": "verified: `apps/playground/src/host/host.ts`",
+              "inferred": false,
+              "mixed": false
+            }
+          },
+          "Node host runtime": {
+            "how": "runs in the playground's page, as the Host of its own document, over Playwright Lite",
+            "node": "the playground's page in the visitor's browser",
+            "nodeKey": "the playground's page in the visitor's browser",
+            "runs": true,
+            "nodeKnown": true,
+            "optional": false,
+            "evidence": {
+              "text": "verified: `apps/playground/src/host/host.ts`",
+              "inferred": false,
+              "mixed": false
+            }
+          },
+          "Playground": {
+            "how": "the static Vite build plus the Jekyll-rendered docs under `/docs`, built once for each base path",
+            "node": "the ayme-labs.github.io/ayme GitHub Pages site, and its `/playground/` copy that ayme.dev/playground/ proxies to",
+            "nodeKey": "the ayme-labs.github.io/ayme GitHub Pages site, and its `/playground/` copy that ayme.dev/playground/ proxies to",
+            "runs": true,
+            "nodeKnown": true,
+            "optional": false,
+            "evidence": {
+              "text": "verified: `.github/workflows/deploy-playground-and-docs.yml`, `docs/guide/_config.yml`",
+              "inferred": false,
+              "mixed": false
+            }
+          },
+          "Recorder": {
+            "how": "does not run here; the site is static",
+            "node": "",
+            "nodeKey": "",
+            "runs": false,
+            "nodeKnown": false,
+            "optional": false,
+            "evidence": {
+              "text": "verified: `.github/workflows/deploy-playground-and-docs.yml`",
+              "inferred": false,
+              "mixed": false
+            }
+          },
+          "Session": {
+            "how": "does not run here; the site is static",
+            "node": "",
+            "nodeKey": "",
+            "runs": false,
+            "nodeKnown": false,
+            "optional": false,
+            "evidence": {
+              "text": "verified: `.github/workflows/deploy-playground-and-docs.yml`",
+              "inferred": false,
+              "mixed": false
+            }
+          }
+        },
+        "externals": {
+          "Host application": {
+            "how": "the playground's own list app",
+            "evidence": {
+              "text": "verified: `apps/playground/README.md`",
+              "inferred": false,
+              "mixed": false
+            }
+          },
+          "WebMCP driver": {
+            "how": "not used; the playground publishes nothing",
+            "evidence": {
+              "text": "verified: `apps/playground/package.json`",
+              "inferred": false,
+              "mixed": false
+            }
+          },
+          "Browser automation": {
+            "how": "not used; no Session runs",
+            "evidence": {
+              "text": "verified: `.github/workflows/deploy-playground-and-docs.yml`",
               "inferred": false,
               "mixed": false
             }

@@ -36,6 +36,11 @@ in-browser agents and the app's own code call on the running page.
   - Goal: run Page Object Actions and read the page state from inside the app
   - Evidence: verified: [docs/guide/guides/in-app-assistant.md](docs/guide/guides/in-app-assistant.md)
 
+- **Playground visitors**: developers evaluating ayme before installing it
+  - Goal: see the Page Objects of a hosted demo in the Inspector, run their Page Object
+    Tools from it and read each Run
+  - Evidence: verified: [apps/playground/README.md](apps/playground/README.md), [apps/playground/src/App.vue](apps/playground/src/App.vue)
+
 ### External systems
 
 - **Host application**
@@ -82,6 +87,23 @@ in-browser agents and the app's own code call on the running page.
   Playwright `Page` (`@playwright/test`)
 - Evidence: verified: [packages/ayme/src/playwright.ts](packages/ayme/src/playwright.ts), [packages/ayme/src/runtime/playwrightRuntime.ts](packages/ayme/src/runtime/playwrightRuntime.ts),
   [docs/adr/0049-one-in-page-module-per-document.md](docs/adr/0049-one-in-page-module-per-document.md)
+
+### Playground
+
+- Responsibility: the hosted demo: a small list app that is the Host of its own document,
+  on the engine a Session runs, with the Inspector beside it in a frame, unchanged: it
+  lists the demo's Page Objects, runs their Page Object Tools as Runs of the Inspector and
+  shows each Run. No agent reaches it. The rendered documentation is served beside it
+- Technology: Vue single-page app built from [apps/playground](apps/playground), which
+  runs the Node host runtime's session in its own page: `createNodeHost` from
+  `@ayme-dev/ayme/internal`, over a Playwright Lite page of the document and Playwright
+  Lite's `selectors`, from the pinned fork. Its Page Objects are compiled by a Vite plugin
+  of its own over `@ayme-dev/ayme/compiler`. The Inspector is the Inspector's external
+  build, in a frame whose `WebSocket` is a pipe to the Host in the parent window, speaking
+  the frames of a Session's Inspector window. The docs are rendered by Jekyll from
+  [docs/guide](docs/guide)
+- Evidence: verified: [apps/playground/src/host/host.ts](apps/playground/src/host/host.ts), [apps/playground/src/host/inspectorWire.ts](apps/playground/src/host/inspectorWire.ts),
+  [apps/playground/src/inspector/main.ts](apps/playground/src/inspector/main.ts), [.github/workflows/deploy-playground-and-docs.yml](.github/workflows/deploy-playground-and-docs.yml)
 
 ### Recorder
 
@@ -205,6 +227,12 @@ in-browser agents and the app's own code call on the running page.
     - → `ayme inspect`, run in the project's folder, which prints the Inspector window's address; then the window's requests over a WebSocket at `/inspector/ws`, admitted by the window's own origin; from the Inspector an Agent App shows in its chat, the same requests over the same WebSocket, admitted by the Session's token from the Agent App's origin
     - ← the window's address; the Inspector page and script; the answers and events of the Inspector contract of the Tab the Session works on, a new page when that Tab changes, and how the Session ended
   - Evidence: verified: [packages/session/src/session/domain/inspector.ts](packages/session/src/session/domain/inspector.ts), [packages/session/src/process/infrastructure/inspectorWindow.ts](packages/session/src/process/infrastructure/inspectorWindow.ts), [packages/inspector/src/shared/infrastructure/webSocketInspectorContract.ts](packages/inspector/src/shared/infrastructure/webSocketInspectorContract.ts)
+- **Playground visitors → Playground**
+  - Flows:
+    - → list edits by hand, and tool runs, highlights and lens navigation in the Inspector
+    - ← the demo page, its Page Object Tree and Page Object Tools, and each Run with its
+      steps and its result
+  - Evidence: verified: [apps/playground/src/App.vue](apps/playground/src/App.vue), [apps/playground/tests/playground.spec.ts](apps/playground/tests/playground.spec.ts)
 - **App developers → Recorder**
   - Flows:
     - → `ayme capture <url>` or `ayme capture --cdp=<url>`, started in their project's
@@ -296,11 +324,21 @@ in-browser agents and the app's own code call on the running page.
     - ← each Page Object Id the Tab's Host gives, with the class of its Page Object, and each
       it forgets
   - Evidence: verified: [packages/session/src/playwright/infrastructure/live/tabHost.ts](packages/session/src/playwright/infrastructure/live/tabHost.ts), [packages/session/src/page-objects/infrastructure/projectAyme.ts](packages/session/src/page-objects/infrastructure/projectAyme.ts), [packages/session/src/playwright/infrastructure/tabDialogs.ts](packages/session/src/playwright/infrastructure/tabDialogs.ts), [packages/ayme/src/runs/infrastructure/pageInstrumentation.ts](packages/ayme/src/runs/infrastructure/pageInstrumentation.ts)
+- **Playground → Node host runtime**
+  - Flows:
+    - → the demo's Page Object classes and a Playwright Lite page of its own document,
+      through `@ayme-dev/ayme/internal`, with the selector engine registered on Playwright
+      Lite's `selectors`; the Inspector frame's calls on the page's Inspector contract,
+      served through `inspectorPortOf`, a tool run among them as the `inspector` Caller
+    - ← the Inspector contract's answers and events, and each Run, which the page reports
+      to analytics on the ayme.dev copy
+  - Evidence: verified: [apps/playground/src/host/host.ts](apps/playground/src/host/host.ts), [apps/playground/src/main.ts](apps/playground/src/main.ts), [apps/playground/src/analytics.ts](apps/playground/src/analytics.ts)
 
 ## Environments
 
 The host app environments are a developer using ayme in their own app and that app
-serving its users. The ayme environments are ayme's own: developing it and checking it.
+serving its users. The ayme environments are ayme's own: developing it, checking it and
+hosting its playground.
 
 ### Host app
 
@@ -317,6 +355,8 @@ serving its users. The ayme environments are ayme's own: developing it and check
     over the Playwright `Page` it launched; optional
     - Deployment node: a Node process on the developer's machine
     - Evidence: verified: [packages/ayme/src/playwright.ts](packages/ayme/src/playwright.ts)
+  - **Playground**: does not run here; it is ayme's own app
+    - Evidence: verified: [apps/playground/README.md](apps/playground/README.md)
   - **Recorder**: `npx ayme capture <url>` from `@ayme-dev/cli`, run by the
     developer or their coding agent in the project's folder, with the project's own
     Playwright; optional
@@ -350,6 +390,8 @@ serving its users. The ayme environments are ayme's own: developing it and check
   - **Node host runtime**: does not run here; a Node host drives a browser it launches, as a
     development and test tool
     - Evidence: inferred: nothing in the app's production build reaches `@ayme-dev/ayme/playwright`
+  - **Playground**: does not run here
+    - Evidence: verified: [.github/workflows/deploy-playground-and-docs.yml](.github/workflows/deploy-playground-and-docs.yml)
   - **Recorder**: does not run here; recording is a development tool
     - Evidence: inferred: nothing of the recorder is part of an app's build
   - **Session**: does not run here; a Session is a development tool
@@ -379,6 +421,12 @@ serving its users. The ayme environments are ayme's own: developing it and check
     - Deployment node: a Node process on the contributor's machine
     - Evidence: verified: [packages/session/src/playwright/infrastructure/live/tabHost.ts](packages/session/src/playwright/infrastructure/live/tabHost.ts), [apps/inspector-fixture/tests/twoHosts.spec.ts](apps/inspector-fixture/tests/twoHosts.spec.ts),
       [packages/ayme/src/playwright.node.test.ts](packages/ayme/src/playwright.node.test.ts)
+  - **Playground**: `pnpm dev` in `apps/playground`, a Vite dev server on port 4190 that
+    serves it over the workspace packages' builds; its page runs the Node host runtime's
+    session, over Playwright Lite
+    - Deployment node: the playground's Vite dev server, and its page in the contributor's
+      browser
+    - Evidence: verified: [apps/playground/package.json](apps/playground/package.json), [apps/playground/vite.config.ts](apps/playground/vite.config.ts)
   - **Recorder**: the workspace build, `node packages/cli/dist/cli.mjs capture <url>`,
     started in a folder with Playwright installed, such as `apps/recorder-fixture`
     - Deployment node: a Node process on the contributor's machine, and the Chromium it
@@ -414,6 +462,12 @@ serving its users. The ayme environments are ayme's own: developing it and check
     - Deployment node: a Playwright container on a GitHub Actions runner
     - Evidence: verified: [packages/ayme/src/playwright.node.test.ts](packages/ayme/src/playwright.node.test.ts), [packages/ayme/src/in-page/host/inPage.node.test.ts](packages/ayme/src/in-page/host/inPage.node.test.ts),
       [apps/inspector-fixture/tests/twoHosts.spec.ts](apps/inspector-fixture/tests/twoHosts.spec.ts)
+  - **Playground**: built for each address it is deployed to and served by its own
+    end-to-end test; the deploy workflow builds the site, without deploying it, on a pull
+    request that changes the playground, a package it builds from, the docs or the workflow
+    - Deployment node: a Playwright container on a GitHub Actions runner, and a GitHub
+      Actions runner for the site's build
+    - Evidence: verified: [apps/playground/playwright.config.ts](apps/playground/playwright.config.ts), [.github/workflows/deploy-playground-and-docs.yml](.github/workflows/deploy-playground-and-docs.yml)
   - **Recorder**: started by the recorder fixture's end-to-end tests, as a child process
     and, to record, in the test's own process, with a headless Chromium
     - Deployment node: a Playwright container on a GitHub Actions runner
@@ -432,3 +486,33 @@ serving its users. The ayme environments are ayme's own: developing it and check
   - **Browser automation**: the MCP fixture test's own Playwright connection to a Session's
     browser over the DevTools protocol, which plays the developer's browser automation
     - Evidence: verified: [apps/mcp-fixture/README.md](apps/mcp-fixture/README.md), [apps/mcp-fixture/tests/inspectSession.spec.ts](apps/mcp-fixture/tests/inspectSession.spec.ts)
+
+#### playground
+
+- Purpose: the public demo and docs at ayme-labs.github.io/ayme, and the same demo at
+  ayme.dev/playground/, deployed from `main`
+- Evidence: verified: [.github/workflows/deploy-playground-and-docs.yml](.github/workflows/deploy-playground-and-docs.yml)
+- Containers:
+  - **Browser runtime**: does not run here; the playground runs the Node host runtime's
+    session
+    - Evidence: verified: [apps/playground/src/host/host.ts](apps/playground/src/host/host.ts)
+  - **Node host runtime**: runs in the playground's page, as the Host of its own document,
+    over Playwright Lite
+    - Deployment node: the playground's page in the visitor's browser
+    - Evidence: verified: [apps/playground/src/host/host.ts](apps/playground/src/host/host.ts)
+  - **Playground**: the static Vite build plus the Jekyll-rendered docs under `/docs`,
+    built once for each base path
+    - Deployment nodes: the ayme-labs.github.io/ayme GitHub Pages site, and its
+      `/playground/` copy that ayme.dev/playground/ proxies to
+    - Evidence: verified: [.github/workflows/deploy-playground-and-docs.yml](.github/workflows/deploy-playground-and-docs.yml), [docs/guide/_config.yml](docs/guide/_config.yml)
+  - **Recorder**: does not run here; the site is static
+    - Evidence: verified: [.github/workflows/deploy-playground-and-docs.yml](.github/workflows/deploy-playground-and-docs.yml)
+  - **Session**: does not run here; the site is static
+    - Evidence: verified: [.github/workflows/deploy-playground-and-docs.yml](.github/workflows/deploy-playground-and-docs.yml)
+- External systems:
+  - **Host application**: the playground's own list app
+    - Evidence: verified: [apps/playground/README.md](apps/playground/README.md)
+  - **WebMCP driver**: not used; the playground publishes nothing
+    - Evidence: verified: [apps/playground/package.json](apps/playground/package.json)
+  - **Browser automation**: not used; no Session runs
+    - Evidence: verified: [.github/workflows/deploy-playground-and-docs.yml](.github/workflows/deploy-playground-and-docs.yml)
