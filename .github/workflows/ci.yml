@@ -88,8 +88,6 @@ jobs:
               pins: typescript @typescript/typescript6@^6.0.2
               linked: packages/ayme
               build: "@ayme-dev/mcp-fixture^..."
-              compiler: true
-              e2e: true
         shell: bash
         run: |
           set -eo pipefail
@@ -389,19 +387,17 @@ jobs:
       - name: Build ${{ matrix.build }}
         run: pnpm exec turbo run build --filter=${{ matrix.build }}
       - name: Test the Page Object compiler with TypeScript ${{ matrix.version }}
-        if: matrix.compiler
         env:
           VERSION: ${{ matrix.version }}
         run: |
           test "$(pnpm -C packages/ayme exec node -p 'require("typescript").version')" = "$VERSION"
           pnpm -C packages/ayme exec vitest run src/compiler --no-file-parallelism
       - name: Install Chromium
-        if: matrix.e2e
         run: pnpm --filter ${{ matrix.package }} exec playwright install --with-deps chromium
       - name: Typecheck ${{ matrix.package }}
         run: pnpm --filter ${{ matrix.package }} typecheck
       - name: Test ${{ matrix.package }}
-        run: pnpm --filter ${{ matrix.package }} ${{ matrix.e2e && 'test:e2e' || 'test' }}
+        run: pnpm --filter ${{ matrix.package }} test:e2e
 
   # Branch protection requires this job instead of the lanes, because a
   # skipped matrix job reports under its unexpanded name.
