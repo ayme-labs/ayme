@@ -8,7 +8,7 @@ import type { ValueRow, ValueType } from "../domain/valueRows";
 
 const inputClass =
   // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
-  "h-7.5 w-full min-w-0 rounded-md border border-input bg-background px-2.25 font-mono text-xs outline-none focus-visible:border-transparent focus-visible:outline-2 focus-visible:outline-ring aria-invalid:border-destructive";
+  "h-7.5 w-full min-w-0 rounded-md border border-input bg-background px-2.25 font-mono text-xs focus-visible:border-transparent focus-visible:outline-2 focus-visible:outline-ring aria-invalid:border-destructive";
 
 const columns =
   // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.

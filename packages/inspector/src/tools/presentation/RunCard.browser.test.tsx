@@ -107,6 +107,11 @@ function renderCard(props: Partial<RunCardProps> & Pick<RunCardProps, "tool">) {
   return { card, onRun, onShowRun };
 }
 
+/** How a field's outline is drawn: on focus it stands in for the field's border. */
+function outlineStyle(field: ReturnType<RunCardPart["field"]>) {
+  return field.evaluate((element) => getComputedStyle(element).outlineStyle);
+}
+
 describe("the destructive mark", () => {
   it("shows before Run on the head of a destructive tool's card, and on no other", async () => {
     const { card } = renderCard({ tool: { ...clearList, destructive: true } });
@@ -507,6 +512,15 @@ describe("the typed form", () => {
     expect(await card.field("text").inputValue()).toBe("Eggs");
     expect(await card.formSwitch.getAttribute("aria-checked")).toBe("true");
   });
+
+  it("outlines the field being typed in", async () => {
+    const { card } = renderCard({ tool: addItem });
+    await card.fill({ text: "Milk" });
+
+    await card.field("text").focus();
+
+    expect(await outlineStyle(card.field("text"))).toBe("solid");
+  });
 });
 
 describe("a map of labelled values", () => {
@@ -659,6 +673,15 @@ describe("a map of labelled values", () => {
     await rows.label(2).press("Backspace");
 
     await expect.poll(() => rows.rows().count()).toBe(1);
+  });
+
+  it("outlines the value being typed in", async () => {
+    const { rows } = await openAddItem();
+    await rows.addButton.click();
+
+    await rows.value(1).focus();
+
+    expect(await outlineStyle(rows.value(1))).toBe("solid");
   });
 
   it("keeps the rows and the JSON editor in step", async () => {
