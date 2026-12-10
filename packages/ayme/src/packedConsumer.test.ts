@@ -19,6 +19,8 @@
  *    records a flow once and lists its Page Objects in a Session.
  * 7. A clean project that installs only the packed `@ayme-dev/mcp` gets
  *    the CLI's `ayme` command.
+ * 8. Every complete TypeScript or JavaScript block of the consumer guide
+ *    type-checks against the packed packages.
  *
  * With `AYME_PACKED_DIR` set, the tarballs are packed into that empty
  * directory and kept, so the release workflow publishes exactly the
@@ -32,6 +34,7 @@
  */
 import { execFile, execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
+import { createRequire } from "node:module";
 import { createServer as createHttpServer } from "node:http";
 import { createServer as createNetServer, type AddressInfo } from "node:net";
 import os from "node:os";
@@ -710,6 +713,114 @@ assert.throws(() => createRequire(import.meta.url).resolve('@playwright/test/pac
       await execAsync(process.execPath, ["check.mjs"], consumer);
     }
   );
+
+// The guide blocks that stand on their own: they import something, and nothing
+// from the reader's own project.
+function completeGuideBlocks(ts: {
+  preProcessFile(
+    code: string,
+    readImportFiles: boolean,
+    detectJavaScriptImports: boolean
+  ): { importedFiles: { fileName: string }[] };
+}) {
+  const guide = path.join(repoRoot, "docs/guide");
+  const blocks: { page: string; line: number; lang: string; code: string }[] =
+    [];
+  for (const page of fs.readdirSync(guide, {
+    recursive: true,
+    encoding: "utf8",
+  })) {
+    if (!page.endsWith(".md")) continue;
+    const markdown = fs.readFileSync(path.join(guide, page), "utf8");
+    // A whole fence at a time, so a block shown inside a longer fence is not one.
+    for (const match of markdown.matchAll(
+      /^([ \t]*)(`{3,}|~{3,})([^\n]*)\n([\s\S]*?)^[ \t]*\2[`~]*[ \t]*$/gm
+    )) {
+      const [, indent, , info, body] = match as unknown as string[];
+      const lang = info!.trim().split(/[\s{]/)[0]!;
+      if (!["ts", "tsx", "js"].includes(lang)) continue;
+      const code = body!.replace(new RegExp(`^${indent}`, "gm"), "");
+      const imports = ts
+        .preProcessFile(code, true, true)
+        .importedFiles.map(({ fileName }) => fileName);
+      if (imports.length === 0 || imports.some((s) => /^(\.|#|@\/)/.test(s)))
+        continue;
+      const line = markdown.slice(0, match.index).split("\n").length;
+      blocks.push({ page, line, lang, code });
+    }
+  }
+  return blocks;
+}
+
+// What the guide's blocks import besides the packed packages, at the version
+// the workspace uses.
+const GUIDE_DEPENDENCIES = { vite: "8.2.2" };
+
+it(
+  "the consumer guide's complete code blocks type-check against the packed packages",
+  { timeout: 240_000 },
+  () => {
+    const consumer = path.join(tmp, "guide-consumer");
+    fs.mkdirSync(consumer);
+    const { tarballs, workspaceYaml } = tarballDependencies(
+      Object.keys(packed)
+    );
+    fs.writeFileSync(
+      path.join(consumer, "package.json"),
+      JSON.stringify({
+        name: "ayme-guide-consumer",
+        private: true,
+        type: "module",
+        dependencies: {
+          ...tarballs,
+          ...GUIDE_DEPENDENCIES,
+          "@playwright/test": lastPlaywright,
+          "@types/node": "24.13.3",
+          typescript: "6.0.3",
+        },
+      })
+    );
+    fs.writeFileSync(path.join(consumer, "pnpm-workspace.yaml"), workspaceYaml);
+    exec("pnpm", ["install", "--ignore-scripts", "--no-lockfile"], consumer);
+
+    // Each block's path names its page and line, so tsc's errors do too.
+    // The consumer's TypeScript finds each block's imports, dynamic ones too.
+    const files = completeGuideBlocks(
+      createRequire(path.join(consumer, "package.json"))("typescript")
+    ).map(({ page, line, lang, code }) => {
+      const file = `docs/guide/${page}/line-${line}.${lang}`;
+      fs.mkdirSync(path.dirname(path.join(consumer, file)), {
+        recursive: true,
+      });
+      fs.writeFileSync(path.join(consumer, file), code);
+      return file;
+    });
+    expect(files).not.toHaveLength(0);
+    fs.writeFileSync(
+      path.join(consumer, "tsconfig.json"),
+      JSON.stringify({
+        compilerOptions: {
+          strict: true,
+          // A block with only a dynamic import is still a module of its own.
+          moduleDetection: "force",
+          experimentalDecorators: true,
+          // The tests above check the published declarations.
+          skipLibCheck: true,
+          noEmit: true,
+          allowJs: true,
+          checkJs: true,
+          target: "ES2022",
+          lib: ["ES2022", "DOM", "DOM.Iterable"],
+          module: "preserve",
+          moduleResolution: "bundler",
+          types: ["node"],
+        },
+        files,
+      })
+    );
+    exec("pnpm", ["exec", "tsc", "--pretty", "false"], consumer);
+  }
+);
 
 it(
   "packed @ayme-dev/ayme contains no private workspace leaks and is importable",

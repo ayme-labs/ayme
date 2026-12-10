@@ -52,6 +52,14 @@ jobs:
             echo "Running all package checks."
             affected=
           fi
+          # The packed-consumer test in packages/ayme type-checks the guide's
+          # code blocks. --affected misses a change to the guide, which is in
+          # no package, so its range filter is spelled out and ayme added to it.
+          if [ -n "$affected" ] \
+            && ! git diff --quiet "$TURBO_SCM_BASE...$TURBO_SCM_HEAD" -- ':(glob)docs/guide/**/*.md'; then
+            echo "The consumer guide changed, so also running ayme's checks."
+            affected="--filter=...[$TURBO_SCM_BASE...$TURBO_SCM_HEAD] --filter=@ayme-dev/ayme"
+          fi
           echo "affected=$affected" >> "$GITHUB_OUTPUT"
 
           packages=$(pnpm exec turbo ls $affected --output=json)

@@ -29,6 +29,7 @@ test("planSelection selects the workspaces staged paths are in, once each", () =
     all: false,
     workspaces: ["apps/mcp-fixture", "packages/ayme"],
     removed: [],
+    guide: false,
   });
 });
 
@@ -66,6 +67,13 @@ test("planSelection treats a workspace's own turbo.json as that workspace", () =
   const plan = planSelection(["apps/mcp-fixture/turbo.json"], WORKSPACES);
   assert.equal(plan.all, false);
   assert.deepEqual(plan.workspaces, ["apps/mcp-fixture"]);
+});
+
+test("planSelection notes a staged guide page without selecting anything", () => {
+  const plan = planSelection(["docs/guide/upgrade.md"], WORKSPACES);
+  assert.equal(plan.guide, true);
+  assert.equal(filtersFor(plan), undefined);
+  assert.equal(planSelection(["docs/testing.md"], WORKSPACES).guide, false);
 });
 
 test("filtersFor selects each workspace with its dependents", () => {
