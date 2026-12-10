@@ -46,6 +46,7 @@
  */
 import { execFile, execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
+import { createRequire } from "node:module";
 import { createServer as createHttpServer } from "node:http";
 import { createServer as createNetServer, type AddressInfo } from "node:net";
 import os from "node:os";
@@ -1193,7 +1194,13 @@ for (const floor of FRAMEWORK_FLOORS)
 // The guide blocks that stand on their own: they import something, and nothing
 // from the reader's own project. `vue` and `svelte` blocks are left out because
 // tsc cannot read single-file components.
-function completeGuideBlocks() {
+function completeGuideBlocks(ts: {
+  preProcessFile(
+    code: string,
+    readImportFiles: boolean,
+    detectJavaScriptImports: boolean
+  ): { importedFiles: { fileName: string }[] };
+}) {
   const guide = path.join(repoRoot, "docs/guide");
   const blocks: { page: string; line: number; lang: string; code: string }[] =
     [];
@@ -1203,20 +1210,21 @@ function completeGuideBlocks() {
   })) {
     if (!page.endsWith(".md")) continue;
     const markdown = fs.readFileSync(path.join(guide, page), "utf8");
+    // A whole fence at a time, so a block shown inside a longer fence is not one.
     for (const match of markdown.matchAll(
-      /^([ \t]*)```(ts|tsx|js)\b.*\n([\s\S]*?)^[ \t]*```/gm
+      /^([ \t]*)(`{3,}|~{3,})([^\n]*)\n([\s\S]*?)^[ \t]*\2[`~]*[ \t]*$/gm
     )) {
-      const [, indent, lang, body] = match as unknown as string[];
+      const [, indent, , info, body] = match as unknown as string[];
+      const lang = info!.trim().split(/[\s{]/)[0]!;
+      if (!["ts", "tsx", "js"].includes(lang)) continue;
       const code = body!.replace(new RegExp(`^${indent}`, "gm"), "");
-      const imports = [
-        ...code.matchAll(
-          /^(?:import|export)\b(?:[^'"=();]*?\bfrom)?\s*["']([^"']+)["']/gm
-        ),
-      ].map(([, specifier]) => specifier!);
+      const imports = ts
+        .preProcessFile(code, true, true)
+        .importedFiles.map(({ fileName }) => fileName);
       if (imports.length === 0 || imports.some((s) => /^(\.|#|@\/)/.test(s)))
         continue;
       const line = markdown.slice(0, match.index).split("\n").length;
-      blocks.push({ page, line, lang: lang!, code });
+      blocks.push({ page, line, lang, code });
     }
   }
   return blocks;
@@ -1268,7 +1276,10 @@ it(
     exec("pnpm", ["install", "--ignore-scripts", "--no-lockfile"], consumer);
 
     // Each block's path names its page and line, so tsc's errors do too.
-    const files = completeGuideBlocks().map(({ page, line, lang, code }) => {
+    // The consumer's TypeScript finds each block's imports, dynamic ones too.
+    const files = completeGuideBlocks(
+      createRequire(path.join(consumer, "package.json"))("typescript")
+    ).map(({ page, line, lang, code }) => {
       const file = `docs/guide/${page}/line-${line}.${lang}`;
       fs.mkdirSync(path.dirname(path.join(consumer, file)), {
         recursive: true,
@@ -1282,7 +1293,8 @@ it(
       JSON.stringify({
         compilerOptions: {
           strict: true,
-          noImplicitAny: false, // A `js` block has nowhere to write a parameter's type.
+          // A block with only a dynamic import is still a module of its own.
+          moduleDetection: "force",
           experimentalDecorators: true,
           // The tests above check the published declarations.
           skipLibCheck: true,

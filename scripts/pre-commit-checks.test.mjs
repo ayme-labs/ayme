@@ -77,10 +77,7 @@ test("planSelection treats a workspace's own turbo.json as that workspace", () =
 });
 
 test("planSelection notes a staged guide page without selecting anything", () => {
-  const plan = planSelection(
-    ["docs/guide/start/quickstart-react.md"],
-    WORKSPACES
-  );
+  const plan = planSelection(["docs/guide/upgrade.md"], WORKSPACES);
   assert.equal(plan.guide, true);
   assert.equal(filtersFor(plan), undefined);
   assert.equal(planSelection(["docs/testing.md"], WORKSPACES).guide, false);
