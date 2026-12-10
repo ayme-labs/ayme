@@ -29,8 +29,8 @@
  *   line or the next, opens with `Experimental:`. The page lists an API as a
  *   list item that opens with a code span, by its last name, or a flag by the
  *   flag without its argument, in each package the item names in a later code
- *   span: ``- `ayme.peek(...)` in `@ayme-dev/ayme` `` lists `peek` in
- *   `@ayme-dev/ayme`, and ``- `--flag <value>` of `ayme capture` in
+ *   span: ``- `decisionEndpoint(...)` in `@ayme-dev/ayme` `` lists
+ *   `decisionEndpoint` in `@ayme-dev/ayme`, and ``- `--flag <value>` of `ayme capture` in
  *   `@ayme-dev/cli` `` lists `--flag` in `@ayme-dev/cli`. An item
  *   that names no package fails.
  * - a skill under `skills/` lacks a copy of a shared reference in

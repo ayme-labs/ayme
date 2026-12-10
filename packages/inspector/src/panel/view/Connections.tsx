@@ -7,7 +7,6 @@ import { cn } from "@ayme-dev/design-system/lib/utils";
 import {
   webMcpPill,
   webMcpRow,
-  webMcpToolCount,
   type ConnectionRow,
   type PublicationStatus,
   type Tone,
@@ -57,14 +56,14 @@ export function Connections({
   copied,
 }: {
   webMCP: PublicationStatus;
-  /** The tools the session lists, which WebMCP publishes but for some. */
-  tools: readonly Readonly<{ name: string; group?: string }>[];
+  /** The tools the session lists, which WebMCP publishes. */
+  tools: readonly Readonly<{ name: string }>[];
   onCopy: (text: string) => void;
   /** The snippet just copied, whose Copy says so. */
   copied?: string;
 }) {
   const container = usePortalContainer();
-  const row = webMcpRow(webMCP, webMcpToolCount(tools));
+  const row = webMcpRow(webMCP, tools.length);
   const pill = webMcpPill(row);
   const name = `Connections: ${pill.label}`;
   return (

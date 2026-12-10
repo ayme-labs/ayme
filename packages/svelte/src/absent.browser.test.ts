@@ -2,35 +2,14 @@
 // the index, backed by the runtime's absent entry, so a component tree
 // renders as it does with the real package. The fixture components import the
 // index, which this file points at the absent entry.
-import { tick } from "svelte";
 import { get } from "svelte/store";
 import { afterEach, expect, it, vi } from "vitest";
-import type { Ayme } from "@ayme-dev/ayme";
 
-const { sessions } = vi.hoisted(() => ({ sessions: [] as Ayme[] }));
-vi.mock("@ayme-dev/ayme/absent", async (importOriginal) => {
-  const original =
-    await importOriginal<typeof import("@ayme-dev/ayme/absent")>();
-  return {
-    ...original,
-    createAyme: (...args: Parameters<typeof original.createAyme>) => {
-      const session = original.createAyme(...args);
-      vi.spyOn(session, "peek");
-      sessions.push(session);
-      return session;
-    },
-  };
-});
 vi.mock("./index", () => import("./absent"));
 import * as absent from "./absent";
 import type * as index from "./index";
 import type { UseAymeResult } from "./index";
-import {
-  Owner,
-  PageObjectUser,
-  PeekUser,
-  Status,
-} from "./fixtures/components.js";
+import { Owner, PageObjectUser, Status } from "./fixtures/components.js";
 
 class Model {
   constructor() {
@@ -53,7 +32,6 @@ function mount<Props>(
 }
 afterEach(() => {
   for (const component of mounted.splice(0)) component.$destroy();
-  sessions.length = 0;
   vi.restoreAllMocks();
 });
 
@@ -83,13 +61,6 @@ it("renders the owner's children, with the status a consumer reads", () => {
   expect(mount(Owner, { child: Status }).innerHTML).toContain(
     "<p>disabled</p>"
   );
-});
-
-it("adds no Peek", async () => {
-  mount(Owner, { options: { inspector: true }, child: PeekUser });
-  await tick();
-  expect(sessions.length).toBeGreaterThan(0);
-  for (const session of sessions) expect(session.peek).not.toHaveBeenCalled();
 });
 
 it("passes the owner's options to the absent runtime, which logs the publication error", () => {

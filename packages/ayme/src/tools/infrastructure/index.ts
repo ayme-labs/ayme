@@ -12,7 +12,6 @@ export { listPublishedBrowserTools } from "./publishedBrowserTools";
 export { NAVIGATION_TOOLS } from "./navigationTools";
 export { configureRouterNavigate, routerNavigate } from "./routerStore";
 export { configureRouterNavigateOf, routerNavigateOf } from "./routerStores";
-export { listPeekTools, peeksOf } from "./peekRegistry";
 export {
   getPageContextForDocument,
   getPomDefinitionText,

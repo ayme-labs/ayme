@@ -3,28 +3,12 @@
 // renders as it does with the real package.
 import { createApp, defineComponent, h, nextTick, type App } from "vue";
 import { afterEach, expect, it, vi } from "vitest";
-import type { Ayme } from "@ayme-dev/ayme";
 
-const { sessions } = vi.hoisted(() => ({ sessions: [] as Ayme[] }));
-vi.mock("@ayme-dev/ayme/absent", async (importOriginal) => {
-  const original =
-    await importOriginal<typeof import("@ayme-dev/ayme/absent")>();
-  return {
-    ...original,
-    createAyme: (...args: Parameters<typeof original.createAyme>) => {
-      const session = original.createAyme(...args);
-      vi.spyOn(session, "peek");
-      sessions.push(session);
-      return session;
-    },
-  };
-});
 import * as absent from "./absent";
 import {
   AymeProvider,
   useAyme,
   usePageObject,
-  usePeek,
   type UseAymeResult,
 } from "./absent";
 import type * as index from "./index";
@@ -47,7 +31,6 @@ function mount(root: Parameters<typeof createApp>[0]) {
 }
 afterEach(() => {
   for (const app of apps.splice(0)) app.unmount();
-  sessions.length = 0;
   vi.restoreAllMocks();
 });
 
@@ -58,14 +41,13 @@ it("exports every name of the index, with its types", async () => {
   void surface;
 });
 
-it("renders the provider's children with an inert session, a Page Object of the model's class and no Peek", async () => {
+it("renders the provider's children with an inert session, a Page Object of the model's class", async () => {
   let result: UseAymeResult | undefined;
   let model: object | undefined;
   const Child = defineComponent({
     setup() {
       result = useAyme();
       model = usePageObject(Model);
-      usePeek({ count: 0 }, "counter");
       return () => h("output", result!.webMCP.publicationStatus.state);
     },
   });
@@ -78,8 +60,6 @@ it("renders the provider's children with an inert session, a Page Object of the 
   expect(element.innerHTML).toBe("<output>disabled</output>");
   expect(result!.ayme.tools.list()).toEqual([]);
   expect(model).toBeInstanceOf(Model);
-  expect(sessions.length).toBeGreaterThan(0);
-  for (const session of sessions) expect(session.peek).not.toHaveBeenCalled();
 });
 
 it("normalises the provider's props as the index does, so a kebab-case attribute reaches the absent runtime", () => {

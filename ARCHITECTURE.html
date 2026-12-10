@@ -744,7 +744,7 @@
       {
         "name": "App developers",
         "role": "the team integrating ayme into their app",
-        "goal": "expose their Page Object Actions as tools, inspect what agents see, and read app state through Peeks in the Inspector while developing",
+        "goal": "expose their Page Object Actions as tools and inspect what agents see",
         "evidence": {
           "text": "verified: `docs/guide/start/install.md`, `packages/inspector/README.md`",
           "inferred": false,
@@ -833,7 +833,7 @@
     "containers": [
       {
         "name": "Browser runtime",
-        "responsibility": "the ayme session in the host app's page: the Page Object registry, Structural Page State and interaction history, the Browser, Custom, Page Object and Peek tools, the Goal Loop, and the optional modules it loads on demand: WebMCP publication and the Inspector panel. It captures the page and runs its actions through the document's In-page Module, which it installs unless another host already has",
+        "responsibility": "the ayme session in the host app's page: the Page Object registry, Structural Page State and interaction history, the Browser, Custom and Page Object tools, the Goal Loop, and the optional modules it loads on demand: WebMCP publication and the Inspector panel. It captures the page and runs its actions through the document's In-page Module, which it installs unless another host already has",
         "technology": "TypeScript library (`@ayme-dev/ayme` with `@ayme-dev/webmcp` and `@ayme-dev/inspector`), started by a framework package (`@ayme-dev/vue`, `react`, `svelte`, `angular`) or by `createAyme`; bundles Playwright Lite, the team's pinned fork of Playwright that runs Page Object Models against the live DOM",
         "evidence": {
           "text": "verified: `packages/ayme/src/runtime/runtime.ts`, `packages/ayme/src/runtime/webMcp.ts`, `packages/ayme/src/runtime/inspector.ts`, `packages/ayme/src/page-objects/infrastructure/browserPage.ts`, `packages/ayme/src/page-state/infrastructure/browserInPage.ts`, `packages/ayme/src/in-page/`, `docs/adr/0021-pin-playwright-lite-to-immutable-fork-tags.md`",
@@ -1020,7 +1020,7 @@
         "flows": [
           {
             "dir": "→",
-            "text": "Page Object registrations through the `pageObjects` setup option and `usePageObject`, `ayme.tools.list()` and `ayme.tools.run()` calls, Custom Tool and Peek registrations"
+            "text": "Page Object registrations through the `pageObjects` setup option and `usePageObject`, `ayme.tools.list()` and `ayme.tools.run()` calls, Custom Tool registrations"
           },
           {
             "dir": "←",
@@ -1416,14 +1416,14 @@
         },
         "containers": {
           "Browser runtime": {
-            "how": "the production bundle, only when it was built with `include: true`, otherwise it is a build without ayme and none of it runs; WebMCP publication as the app's setup decides, the Inspector off, Peeks inert",
+            "how": "the production bundle, only when it was built with `include: true`, otherwise it is a build without ayme and none of it runs; WebMCP publication as the app's setup decides, the Inspector off",
             "node": "the host app's page in its users' browsers",
             "nodeKey": "the host app's page in its users' browsers",
             "runs": true,
             "nodeKnown": true,
             "optional": false,
             "evidence": {
-              "text": "verified: `docs/adr/0076-peeks-show-only-in-the-inspector-and-only-while-it-is-on.md`, `docs/guide/guides/connect-an-agent.md`, `docs/guide/reference/build-plugin.md`",
+              "text": "verified: `docs/guide/guides/connect-an-agent.md`, `docs/guide/reference/build-plugin.md`",
               "inferred": false,
               "mixed": false
             }

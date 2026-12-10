@@ -20,7 +20,6 @@ vi.mock("@ayme-dev/ayme", async (importOriginal) => {
     ...original,
     createAyme: (...args: Parameters<typeof original.createAyme>) => {
       const session = original.createAyme(...args);
-      vi.spyOn(session, "peek");
       sessions.push(session);
       return session;
     },
@@ -29,7 +28,6 @@ vi.mock("@ayme-dev/ayme", async (importOriginal) => {
 import {
   injectAyme,
   injectPageObject,
-  injectPeek,
   provideAyme,
   type AymeOptions,
 } from "./index";
@@ -44,7 +42,7 @@ const bootstrap = bootstrapApplication as (
 describe.each([false, true])(
   "server rendering with webMCP.enabled=%s",
   (enabled) => {
-    it("C9, C10, C12: renders concurrent requests without starting ayme, calling the page factory, constructing or registering Page Objects, or adding Peeks", async () => {
+    it("C9, C10: renders concurrent requests without starting ayme, calling the page factory, or constructing or registering Page Objects", async () => {
       sessions.length = 0;
       const pageFactory = vi.fn<PageFactory>(() => {
         throw new Error("The page factory must not run on the server.");
@@ -71,7 +69,6 @@ describe.each([false, true])(
           readonly model = injectPageObject(ServerModel);
           readonly webMCP = injectAyme().webMCP;
           constructor() {
-            injectPeek({ count: 0 }, "counter");
             models.push(this.model);
           }
         }
@@ -84,11 +81,9 @@ describe.each([false, true])(
               {
                 providers: [
                   provideServerRendering(),
-                  // inspector on, so ayme.peek would add the instance.
                   provideAyme({
                     pageFactory,
                     webMCP: { enabled },
-                    inspector: true,
                   }),
                 ],
               },
@@ -103,7 +98,6 @@ describe.each([false, true])(
       for (const html of pages) expect(html).toContain(`>${status}</button>`);
       expect(sessions).toHaveLength(2);
       for (const session of sessions) {
-        expect(session.peek).not.toHaveBeenCalled();
         // A session that started and stopped would read `disposed`.
         expect(session.webMCP.publicationStatus.state).toBe(status);
       }

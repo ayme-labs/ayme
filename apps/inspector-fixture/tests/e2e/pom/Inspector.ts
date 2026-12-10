@@ -226,11 +226,10 @@ export class ModelLens extends Part {
 
 /** How the Tools lens labels its groups. */
 export type ToolGroupLabel =
-  "Page Object Tools" | "Peek Tools" | "Custom Tools" | "Browser Tools";
+  "Page Object Tools" | "Custom Tools" | "Browser Tools";
 
 const toolGroupLabels: readonly ToolGroupLabel[] = [
   "Page Object Tools",
-  "Peek Tools",
   "Custom Tools",
   "Browser Tools",
 ];

@@ -6,28 +6,12 @@ import { createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import * as TestUtils from "react-dom/test-utils";
 import { afterEach, expect, it, vi } from "vitest";
-import type { Ayme } from "@ayme-dev/ayme";
 
-const { sessions } = vi.hoisted(() => ({ sessions: [] as Ayme[] }));
-vi.mock("@ayme-dev/ayme/absent", async (importOriginal) => {
-  const original =
-    await importOriginal<typeof import("@ayme-dev/ayme/absent")>();
-  return {
-    ...original,
-    createAyme: (...args: Parameters<typeof original.createAyme>) => {
-      const session = original.createAyme(...args);
-      vi.spyOn(session, "peek");
-      sessions.push(session);
-      return session;
-    },
-  };
-});
 import * as absent from "./absent";
 import {
   AymeProvider,
   useAyme,
   usePageObject,
-  usePeek,
   type UseAymeResult,
 } from "./absent";
 import type * as index from "./index";
@@ -55,7 +39,6 @@ function render(element: React.ReactElement) {
 }
 afterEach(() => {
   for (const root of roots.splice(0)) act(() => root.unmount());
-  sessions.length = 0;
   vi.restoreAllMocks();
 });
 
@@ -66,13 +49,12 @@ it("exports every name of the index, with its types", async () => {
   void surface;
 });
 
-it("renders the provider's children with an inert session, a Page Object of the model's class and no Peek", () => {
+it("renders the provider's children with an inert session, a Page Object of the model's class", () => {
   let result: UseAymeResult | undefined;
   let model: object | undefined;
   function Child() {
     result = useAyme();
     model = usePageObject(Model);
-    usePeek({ count: 0 }, "counter");
     return h("output", null, result.webMCP.publicationStatus.state);
   }
   const container = render(
@@ -82,8 +64,6 @@ it("renders the provider's children with an inert session, a Page Object of the 
   expect(container.innerHTML).toBe("<output>disabled</output>");
   expect(result!.ayme.tools.list()).toEqual([]);
   expect(model).toBeInstanceOf(Model);
-  expect(sessions.length).toBeGreaterThan(0);
-  for (const session of sessions) expect(session.peek).not.toHaveBeenCalled();
 });
 
 it("passes the provider's options to the absent runtime, which logs the publication error", () => {

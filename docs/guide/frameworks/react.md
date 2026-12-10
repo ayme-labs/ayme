@@ -150,7 +150,7 @@ export default function PublicationStatus() {
 
 ## Server rendering
 
-The provider and hooks render on the server without starting anything, and hydration constructs the real Page Objects. The experimental [`usePeek`](#api) hook adds its Peek in an effect. Effects never run on the server. In the Next.js App Router, put `AymeProvider` in a `"use client"` module that the root layout renders, so it owns every page and stays mounted across navigation, and call its hooks from `"use client"` components:
+The provider and hooks render on the server without starting anything, and hydration constructs the real Page Objects. In the Next.js App Router, put `AymeProvider` in a `"use client"` module that the root layout renders, so it owns every page and stays mounted across navigation, and call its hooks from `"use client"` components:
 
 ```tsx
 // app/ayme-runtime.tsx
@@ -234,9 +234,8 @@ A build includes ayme only with the plugin's `include: true`. The config above k
 
 ## API
 
-| Export                       | Kind      | Does                                                                                                                                                              |
-| ---------------------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `AymeProvider`               | Component | Starts and owns ayme for its subtree. Props are the `createAyme` options.                                                                                         |
-| `useAyme()`                  | Hook      | Returns `{ ayme, webMCP }` from the provider above.                                                                                                               |
-| `usePageObject(Model)`       | Hook      | Returns the class's instance and registers it while the component is mounted.                                                                                     |
-| `usePeek(values, name, id?)` | Hook      | [Experimental](../reference/experimental-apis.md). Adds the component's instance of the Peek `name` while it is mounted, reading `values` from its latest render. |
+| Export                 | Kind      | Does                                                                          |
+| ---------------------- | --------- | ----------------------------------------------------------------------------- |
+| `AymeProvider`         | Component | Starts and owns ayme for its subtree. Props are the `createAyme` options.     |
+| `useAyme()`            | Hook      | Returns `{ ayme, webMCP }` from the provider above.                           |
+| `usePageObject(Model)` | Hook      | Returns the class's instance and registers it while the component is mounted. |

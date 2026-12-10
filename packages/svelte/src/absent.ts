@@ -44,9 +44,3 @@ export function usePageObject<T extends object>(
 ): T {
   return useAyme().ayme.pom.register(model);
 }
-
-export function peek(read: () => unknown, name: string, id?: string): void {
-  void read;
-  void name;
-  void id;
-}

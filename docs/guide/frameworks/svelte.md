@@ -168,7 +168,7 @@ export function usePublicationState() {
 
 ## Server rendering
 
-SvelteKit renders on the server by default, and the setup above needs nothing more: `useAyme` and `usePageObject` run during server rendering without starting anything, and hydration constructs the real Page Objects. The experimental [`peek`](#api) composable adds its Peek in `onMount`. `onMount` never runs on the server. The same files work in SvelteKit's SPA mode:
+SvelteKit renders on the server by default, and the setup above needs nothing more: `useAyme` and `usePageObject` run during server rendering without starting anything, and hydration constructs the real Page Objects. The same files work in SvelteKit's SPA mode:
 
 ```ts
 // src/routes/+layout.ts
@@ -197,12 +197,10 @@ A build includes ayme only with the plugin's `include: true`. The config above k
 | `useAyme(options) already has an active owner.`                                 | A second owner, often in a route-group layout. |
 | `useAyme(options) received options beneath an existing useAyme(options) owner.` | `useAyme(options)` beneath an owner.           |
 | `usePageObject requires useAyme() in an ancestor component.`                    | No owner above.                                |
-| `peek requires useAyme() in an ancestor component.`                             | No owner above.                                |
 
 ## API
 
-| Export                  | Kind       | Does                                                                                                                                                        |
-| ----------------------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `useAyme(options?)`     | Composable | Without an owner above, creates and owns the runtime. Returns `{ ayme, webMCP }`.                                                                           |
-| `usePageObject(Model)`  | Composable | Registers the class while the component lives and returns its instance.                                                                                     |
-| `peek(read, name, id?)` | Composable | [Experimental](../reference/experimental-apis.md). Adds the component's instance of the Peek `name` while it is mounted, reading the values `read` returns. |
+| Export                 | Kind       | Does                                                                              |
+| ---------------------- | ---------- | --------------------------------------------------------------------------------- |
+| `useAyme(options?)`    | Composable | Without an owner above, creates and owns the runtime. Returns `{ ayme, webMCP }`. |
+| `usePageObject(Model)` | Composable | Registers the class while the component lives and returns its instance.           |

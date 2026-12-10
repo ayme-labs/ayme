@@ -1,7 +1,6 @@
 import { createElement as h } from "react";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import type { Ayme } from "@ayme-dev/ayme";
 import {
   listRegisteredPoms,
   registerCompiledPom,
@@ -10,25 +9,8 @@ import {
   AymeProvider,
   useAyme,
   usePageObject,
-  usePeek,
   type AymeProviderProps,
 } from "./index";
-
-const peekCalls = vi.hoisted(() => [] as string[]);
-vi.mock("@ayme-dev/ayme", async (importOriginal) => {
-  const original = await importOriginal<typeof import("@ayme-dev/ayme")>();
-  return {
-    ...original,
-    createAyme: (...args: Parameters<typeof original.createAyme>) => {
-      const ayme: Ayme = original.createAyme(...args);
-      ayme.peek = (_read, name) => {
-        peekCalls.push(name);
-        return () => {};
-      };
-      return ayme;
-    },
-  };
-});
 
 type PageFactory = NonNullable<AymeProviderProps["pageFactory"]>;
 type Page = ReturnType<PageFactory>;
@@ -101,15 +83,3 @@ describe.each([false, true])(
     });
   }
 );
-
-it("C12: adds no Peek instance while server rendering", () => {
-  function Counter() {
-    usePeek({ count: 0 }, "counter");
-    return h("output", null, "0");
-  }
-
-  expect(renderToString(h(AymeProvider, null, h(Counter)))).toContain(
-    ">0</output>"
-  );
-  expect(peekCalls).toEqual([]);
-});
