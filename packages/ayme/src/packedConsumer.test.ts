@@ -629,7 +629,7 @@ ${
   version
     ? `
 import type { Page, Locator } from '@playwright/test';
-import { createAyme, type ActionResult } from '@ayme-dev/ayme';
+import { createAyme, type ActionResult, type PageObjectToolAnswer } from '@ayme-dev/ayme';
 import type { PageObjectConstructor } from '@ayme-dev/ayme/internal';
 @ayme
 class Pom {
@@ -670,10 +670,11 @@ void ChildrenPom;
 const ctor: PageObjectConstructor<Pom> = Pom;
 const session = createAyme();
 const registered: Pom = session.pom.register(ctor);
-// A Page Object Tool resolves with its action's answer, typed unknown.
-const acted: Promise<unknown> = session.tools.run('Pom.act', { value: 'Ada' });
+// A Page Object Tool resolves with its answer, page_objects with its text.
+const acted: Promise<PageObjectToolAnswer> = session.tools.run('Pom.act', { value: 'Ada' });
+const listed: Promise<string> = session.tools.run('page_objects', {});
 const answer: ActionResult = { settled: true, result: 'done' };
-void [registered, acted, answer];
+void [registered, acted, listed, answer];
 `
     : ""
 }

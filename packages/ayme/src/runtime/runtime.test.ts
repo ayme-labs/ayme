@@ -657,7 +657,7 @@ it("hands publication the session's tools, and runs an agent's call as a webmcp 
   runtime.pom.unregister(Saver);
   expect(listener).toHaveBeenCalledOnce();
 
-  const run = vi.spyOn(runtime.tools, "run").mockResolvedValue("ran");
+  const run = vi.spyOn(runtime.tools, "run").mockResolvedValue("ran" as never);
   await expect(tools.run("page_objects", {})).resolves.toBe("ran");
   expect(run).toHaveBeenCalledExactlyOnceWith(
     "page_objects",

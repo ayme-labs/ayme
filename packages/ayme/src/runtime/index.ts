@@ -1,5 +1,6 @@
 export { listTools, resolveTools } from "./publishedTools";
 export type { PublishedToolGroup, ToolInfo } from "./publishedTools";
+export type { PageObjectToolAnswer } from "./pageObjectToolAnswer";
 export {
   createAyme,
   getStartedAyme,

@@ -47,6 +47,7 @@ export type {
   AymeWebMcp,
   AymeWebMcpOptions,
   AymeWebMcpPublicationStatus,
+  PageObjectToolAnswer,
   ToolInfo,
 } from "./runtime";
 export type { AymeRuns, Run, ToolRunOptions } from "./runs/application";

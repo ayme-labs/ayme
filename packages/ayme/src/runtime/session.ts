@@ -41,7 +41,10 @@ import {
 } from "../runs/application";
 import { instrumentedPage } from "../runs/infrastructure";
 import type { loadWebMcpPublication } from "./webMcp";
-import { answerPageObjectTool } from "./pageObjectToolAnswer";
+import {
+  answerPageObjectTool,
+  type PageObjectToolAnswer,
+} from "./pageObjectToolAnswer";
 import type { ActionResult } from "../page-state/domain";
 import {
   callers,
@@ -99,9 +102,19 @@ export type AymeTools = {
    * per page: an action's turn ends once the page has settled, a read's
    * without a settle wait. Throws ayme's errors, and `RuntimeStateError`
    * for an empty `by`, while the session is not started, when no tool has
-   * the name, or when the tool is not available.
+   * the name, or when the tool is not available. `page_objects` resolves
+   * with its text, a Page Object Tool with its answer.
    */
-  run(name: string, input: object, options?: ToolRunOptions): Promise<unknown>;
+  run(
+    name: "page_objects",
+    input: object,
+    options?: ToolRunOptions
+  ): Promise<string>;
+  run(
+    name: string,
+    input: object,
+    options?: ToolRunOptions
+  ): Promise<PageObjectToolAnswer>;
 };
 
 /** The session's Page Objects: one instance per class. */
