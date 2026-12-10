@@ -43,7 +43,8 @@ type SynchronizationOptions = {
  * Return a thrown error as an MCP `isError` result. WebMCP drops the reason of
  * a rejected `execute`, so a published tool never throws. The text is the
  * error's full message, prefixed with its name unless that is plain "Error",
- * and followed by the Change Record a failed action left on it.
+ * and followed by how the Page Object Tree changed, which a failed action
+ * left on it.
  */
 async function asToolResult(call: () => Promise<unknown>): Promise<unknown> {
   try {

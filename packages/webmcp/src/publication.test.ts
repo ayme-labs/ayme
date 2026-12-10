@@ -253,7 +253,7 @@ describe("startWebMcpPublication", () => {
     expect(driver.names()).toEqual([]);
   });
 
-  it("returns a failing call as an isError result with the error's text and Change Record", async () => {
+  it("returns a failing call as an isError result with the error's text and how the Page Object Tree changed", async () => {
     const tools = toolSource([tool("click")]);
     await publish(tools.source).retry();
     class RefResolutionError extends Error {
