@@ -22,7 +22,7 @@ ShoppingListPage
 
 Every id it prints is one that Page Object's tools take, on the same Host. Use an id only with the Host that printed it: ids from `page_objects` with that runtime's tools, and ids from `ayme page-objects` with `ayme call` on the same Session. Each Host numbers on its own, so `po2` on another Host can be another Page Object. `page_objects` answers `No Page Object is on the page.` when none is.
 
-In TypeScript the id is a `PageObjectId`, exported from `@ayme-dev/ayme`. It is a type of its own: a plain string is not assignable to it.
+In TypeScript the id is a `PageObjectId`, a type of its own, exported from `@ayme-dev/ayme`.
 
 ## Keep parts of the page out
 

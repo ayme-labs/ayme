@@ -118,6 +118,6 @@ It paints above the page's own UI; only the browser's top layer, such as modal d
 
 ## What it never changes
 
-The Inspector keeps its view live without recording anything an agent would see, so it never changes what an agent gets.
+The Inspector reads the page for its live view apart from the agents' calls, so an agent gets the same answers with the Inspector open or closed.
 
 It lives in a closed Shadow Root on an `<ayme-inspector>` element at the end of the body. Its styles stay inside it, and no locator on the page, Playwright's or ayme's, sees inside it, so a Page Object member never matches the Inspector's own text. The page state capture leaves the Inspector out. It bundles its own React, so a host app of any framework or React version never shares it.

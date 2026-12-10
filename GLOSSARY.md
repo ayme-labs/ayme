@@ -28,10 +28,10 @@ The text an agent reads about a tool, beside its name and input schema. A Page O
 _Avoid_: computed description, composed description
 
 **Structural Page State**:
-A model-facing observation of the currently presented page structure and its Page Object Root Marks. Normally scrollable content and modal-blocked content remain represented. Known hidden or unreachable off-canvas Page Object subtrees are omitted. Structural inclusion does not imply interaction availability.
+ayme's observation of the currently presented page structure and its Page Object Root Marks, which it reads to place Page Objects and to highlight elements for the Inspector. Normally scrollable content and modal-blocked content remain represented. Known hidden or unreachable off-canvas Page Object subtrees are omitted. Structural inclusion does not imply interaction availability.
 
 **Structural Ref**:
-A capture-scoped address for a node in Structural Page State. The ref itself has no identity guarantee across captures; within a Page State Session, an earlier ref may resolve to the current incarnation of a reconciled node. Its grammar (a real `e…` ref, which Playwright may prefix with a frame as `f…e…`, a synthetic `s_…` ref, and its `ayme-ref=…` selector) is owned by core's structural observation module; nothing else restates it. A ref is acted on through ayme's own selector engine, which resolves it from the current capture, so a synthetic ref is as actionable as a real one; a synthetic ref stays with its root element across the session's captures, as Playwright keeps a real ref with its element. A ref names an element; it does not name a Page Object, which has a Page Object Id.
+A capture-scoped address for a node in Structural Page State. Its grammar (a real `e…` ref, which Playwright may prefix with a frame as `f…e…`, a synthetic `s_…` ref, and its `ayme-ref=…` selector) is owned by core's structural observation module; nothing else restates it. ayme resolves a ref through its own selector engine from the current capture, to highlight an element for the Inspector. A ref names an element; a Page Object has a Page Object Id.
 
 **Page State Session**:
 The lifetime within one browser document during which ayme maintains best-effort continuity between successive Structural Page States. Each Host keeps its own over one document.
@@ -56,7 +56,7 @@ Replacing a Session's Page Objects with the ones rebuilt after an edit to their 
 _Avoid_: reload, refresh, which mean a page load
 
 **Visit**:
-One stretch of a Page State Session between navigations: from document load, or from a same-document navigation, to the next.
+One stretch of a recording between navigations: from document load, or from a same-document navigation, to the next.
 
 **Page Object Root**:
 The element the model's `root` names: the one that anchors a Page Object instance in the observed structure.
