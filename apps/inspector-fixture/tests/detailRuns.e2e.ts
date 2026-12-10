@@ -13,7 +13,7 @@ test("a structure node's Browser tool runs on that node, and Runs shows the run 
   inspector,
   listPage,
 }) => {
-  await inspector.navigator.showLens("Structure");
+  await inspector.navigator.page.showTree("Page Structure");
   await inspector.structure.nodeOf("ListPage.newItemInput").click();
 
   await inspector.detail.node.runCard("fill").run({ text: "Bread" });
@@ -32,7 +32,7 @@ test("a checked checkbox reads as checked in its node's What the model sees, as 
   inspector,
   listPage,
 }) => {
-  await inspector.navigator.showLens("Structure");
+  await inspector.navigator.page.showTree("Page Structure");
   await inspector.structure.nodeNamed("checkbox", "Urgent").click();
   const { modelSees } = inspector.detail.node;
   await modelSees.open();
