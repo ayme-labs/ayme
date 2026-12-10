@@ -1,8 +1,9 @@
 name: Playwright canary
 
-# Runs the packed packages against the newest @playwright/test, outside the
-# supported peer range, so a minor that breaks their types or the Page Object
-# compiler shows up before the Renovate bump does.
+# Runs the packed packages and the config loader a Session uses against the
+# newest @playwright/test, outside the supported peer range, so a minor that
+# breaks their types, the Page Object compiler or the private config loader
+# shows up before the Renovate bump does.
 # It also runs the compatibility suites of the browser package and of the
 # recorder against the newest Playwright, so a minor that breaks how ayme gets
 # a browser, or a private part the recorder uses, shows up when it ships.
@@ -36,7 +37,7 @@ jobs:
     timeout-minutes: 30
     outputs:
       version: ${{ steps.version.outputs.version }}
-      tests-failed: ${{ steps.packed.outcome == 'failure' || steps.install.outcome == 'failure' || steps.browser.outcome == 'failure' || steps.recorder.outcome == 'failure' }}
+      tests-failed: ${{ steps.packed.outcome == 'failure' || steps.loader.outcome == 'failure' || steps.install.outcome == 'failure' || steps.browser.outcome == 'failure' || steps.recorder.outcome == 'failure' }}
     env:
       SPEC: ${{ inputs.playwright || 'latest' }}
       # Vitest colours its summary on CI, which the pass-count checks below
@@ -52,6 +53,18 @@ jobs:
           test -n "$version"
           echo "Checking @playwright/test $version"
           echo "version=$version" >> "$GITHUB_OUTPUT"
+      # The loader's version gate rejects every minor past the last supported
+      # one, so it is lifted here by moving that minor to the checked version:
+      # the canary checks the loader itself, not the gate.
+      - name: Lift the config loader's version gate
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          file=playwright-range.json
+          jq -e 'has("lastSupported")' "$file" > /dev/null
+          jq --arg line "$(cut -d. -f1,2 <<< "$VERSION")" '.lastSupported = $line' "$file" > "$file.tmp"
+          mv "$file.tmp" "$file"
+          cat "$file"
       - id: build
         run: pnpm exec turbo run build --filter='./packages/*'
       # Each test step checks that its filter ran exactly one test, so a
@@ -65,6 +78,18 @@ jobs:
           pnpm --filter @ayme-dev/ayme exec vitest run src/packedConsumer.test.ts \
             -t "compile a Page Object Model with Playwright $AYME_CANARY_PLAYWRIGHT" 2>&1 | tee packed-consumer.log
           grep -Eq 'Tests +1 passed' packed-consumer.log
+      - name: Config loader test
+        id: loader
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        timeout-minutes: 10
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          pnpm --filter @ayme-dev/browser add --save-dev \
+            "@playwright/test@$VERSION" 2>&1 | tee config-loader.log
+          pnpm --filter @ayme-dev/browser exec vitest run src/playwrightConfig.test.ts \
+            -t "loads the settings of a real config" 2>&1 | tee -a config-loader.log
+          grep -Eq 'Tests +1 passed' config-loader.log
       # The whole suites, in a project with only that Playwright, outside the
       # repository: ayme gets its browser with the project's own Playwright.
       # Every test must pass in each project it belongs to. Each suite's own
@@ -129,8 +154,8 @@ jobs:
         run: |
           title="Playwright canary: @playwright/test $VERSION breaks ayme"
           {
-            echo "The [Playwright canary run]($RUN_URL) failed against \`@playwright/test@$VERSION\`, installed outside the supported peer range."
-            for log in packed-consumer browser-compat recorder-compat; do
+            echo "The [Playwright canary run]($RUN_URL) failed against \`@playwright/test@$VERSION\`, installed outside the supported peer range with the config loader's version gate lifted."
+            for log in packed-consumer config-loader browser-compat recorder-compat; do
               [ -f "$log.log" ] || continue
               printf '\n### %s\n\n```\n' "$log"
               tail -n 120 "$log.log"
