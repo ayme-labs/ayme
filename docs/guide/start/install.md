@@ -18,8 +18,9 @@ Which packages ayme publishes, what each one owns, and which versions of Node.js
 
 These are ayme's own floors.
 
-CI tests each lower bound together with the current release, except the
-TypeScript floor, which comes from a one-time check.
+CI tests the `@playwright/test` and TypeScript floors together with the
+current release. No CI job runs on the Node.js floor yet:
+[#1649](https://github.com/ayme-labs/ayme/issues/1649) decides it.
 These are compatibility floors, not security advice: follow each dependency's
 own support policy for which releases still receive fixes.
 
