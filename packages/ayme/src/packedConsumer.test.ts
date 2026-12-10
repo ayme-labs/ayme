@@ -453,8 +453,14 @@ it(
         )
         .map(([subpath]) => path.posix.join(name, subpath))
     );
+    // The filter above must keep module exports, or nothing here would import
+    // them: the compiler, which a Session loads from the project, and the
+    // public Playwright entry.
     expect(specifiers).toEqual(
-      expect.arrayContaining(["@ayme-dev/ayme/compiler", "@ayme-dev/cli"])
+      expect.arrayContaining([
+        "@ayme-dev/ayme/compiler",
+        "@ayme-dev/ayme/playwright",
+      ])
     );
     fs.writeFileSync(
       path.join(consumer, "check.mjs"),
