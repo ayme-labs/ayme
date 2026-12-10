@@ -61,6 +61,7 @@ import {
   type ShowableTab,
 } from "./inspector";
 import { PageObjectsBuild } from "./pageObjectsBuild";
+import { tellingItsRun } from "./runTold";
 import {
   rebuilding,
   type InTurn,
@@ -281,7 +282,7 @@ export const openSession = (
         const run = (hosted: Effect.Effect<SwappingTab, TabReadError>) =>
           hosted.pipe(
             Effect.catch((error) => Effect.fail(new RunError(error.message))),
-            Effect.flatMap((hosted) => hosted.call(tool, input)),
+            Effect.flatMap((hosted) => tellingItsRun(hosted.call(tool, input))),
             Effect.map(callAnswer),
             Effect.catch((error) => Effect.succeed(runFailed(error)))
           );
@@ -645,16 +646,13 @@ function atLoads(hosted: HostedTab, tab: BrowserTab, id: string): HostedTab {
       (_, url) => new TabLoading(id, tab.url(), url)
     ),
     // A Run whose action started may have changed the page, so its error
-    // stays: running it again could repeat the action. The error its Caller
-    // gets is the one its Run records.
+    // stays: running it again could repeat the action.
     call: (tool, input) =>
       loading(
         hosted.call(tool, input),
         (error) => !(error instanceof ActionNotStarted),
         (error, url) =>
-          new RunError(pageLoading(url), error.changes, error.going, error.tell)
-      ).pipe(
-        Effect.tapError((error) => Effect.sync(() => error.tell?.(error)))
+          new RunError(pageLoading(url), error.changes, error.going)
       ),
   };
 }

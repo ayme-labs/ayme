@@ -13,10 +13,12 @@ import type {
   Page,
 } from "playwright-core";
 
-import type {
-  BrowserTab,
-  BrowserTabs,
-  HostedTab,
+import {
+  RunTold,
+  type BrowserTab,
+  type BrowserTabs,
+  type HostedTab,
+  type TabInspector,
 } from "../../../session/application";
 import {
   SessionStartError,
@@ -208,19 +210,15 @@ const dialogsOf = (page: Page): Watch => {
   // the Session, whose end closes its connection and so every page of it;
   // one that failed to start is forgotten too, so the next command watches
   // the page again.
-  const closed = () => {
-    dialogs.tabClosed();
-    end();
-  };
   const end = () => {
     dialogs.end();
     page.off("dialog", told);
-    page.off("close", closed);
+    page.off("close", end);
     unlisten();
     if (watched.get(page) === watch) watched.delete(page);
   };
   page.on("dialog", told);
-  page.once("close", closed);
+  page.once("close", end);
   const started = devtools(page)
     .then((made) => {
       made.once("close", end);
@@ -337,6 +335,38 @@ const documentOf = async (page: Page) => {
   return { id: loaderId, url: url + urlFragment };
 };
 
+/** The Tab's Inspector contract over `port`, each Run from the window a
+ * request of `dialogs`, which fails on what its code left uncaught, as a
+ * command's does. */
+const windowInspector = (
+  port: InspectorPort,
+  dialogs: Watch["dialogs"]
+): TabInspector => {
+  const plain = tabInspector(port);
+  return {
+    ...plain,
+    request: (method, params) =>
+      method === "runTool"
+        ? Effect.gen(function* () {
+            const told = yield* RunTold;
+            return yield* tabInspector({
+              ...port,
+              request: () =>
+                dialogs.request((_, tell) => {
+                  told.tell = tell;
+                  return failingOnItsUncaught(() =>
+                    port.request(method, params)
+                  ).catch((cause: unknown) => {
+                    if (!(cause instanceof LeftUncaught)) throw cause;
+                    throw new TabReadError(reason(cause.error), cause.ended);
+                  });
+                }),
+            }).request(method, params);
+          })
+        : plain.request(method, params),
+  };
+};
+
 /** The Tab's `page` as its Host reaches it through `caller`, running
  * `classes` on the Node Host `ayme` of `entry`, each Run a request of
  * `dialogs`, which a dialog stops. */
@@ -358,17 +388,17 @@ const hostedTab = (
       new TabReadError(`ayme could not read the page: ${reason(cause)}`),
   }),
   call: (tool, input) =>
-    Effect.suspend(() => {
+    Effect.gen(function* () {
+      const told = yield* RunTold;
       let acted = () => true;
-      let tell: (told: Error) => void = () => {};
-      return Effect.tryPromise({
+      return yield* Effect.tryPromise({
         try: () =>
-          dialogs.request((inRequest, tellRun) => {
+          dialogs.request((inRequest, tell) => {
             acted = inRequest;
-            tell = tellRun;
+            told.tell = tell;
             return failingOnItsUncaught(() => caller.run(tool, input));
           }),
-        catch: (cause) => runErrorOf(cause, acted(), tell),
+        catch: (cause) => runErrorOf(cause, acted()),
       });
     }),
   document: Effect.tryPromise({
@@ -378,24 +408,7 @@ const hostedTab = (
         `ayme could not read the tab's document: ${reason(cause)}`
       ),
   }),
-  // A Run from the window fails on what its code left uncaught, as a
-  // command's does.
-  inspector: tabInspector({
-    ...inspector,
-    request: (method, params) =>
-      method === "runTool"
-        ? dialogs.request((_, tell) =>
-            failingOnItsUncaught(() => inspector.request(method, params)).catch(
-              (cause: unknown) => {
-                if (!(cause instanceof LeftUncaught)) throw cause;
-                const told = new TabReadError(reason(cause.error), cause.ended);
-                tell(told);
-                throw told;
-              }
-            )
-          )
-        : inspector.request(method, params),
-  }),
+  inspector: windowInspector(inspector, dialogs),
   dialog: SubscriptionRef.changes(dialog),
   takesId: (tool) => entry.pageObjectToolTakesId(ayme, tool),
   observe: Effect.tryPromise({

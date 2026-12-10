@@ -4,7 +4,6 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import {
   dialogOpenAtRun,
   showsWindow,
-  TAB_CLOSED,
   type Dialog,
   type TabDialog,
 } from "../../session/domain";
@@ -175,11 +174,6 @@ export function tabDialogs(
       counting = undefined;
       set("none");
       release();
-    },
-    /** The Tab's page closed: the requests under way answer their Caller
-     * that it did. */
-    tabClosed: () => {
-      for (const stop of running) stop.tell(new Error(TAB_CLOSED));
     },
     /** The Tab is no longer watched, as its page closed: nothing more
      * counts, and the action calls it held are refused. */

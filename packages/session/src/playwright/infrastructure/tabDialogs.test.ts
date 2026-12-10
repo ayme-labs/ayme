@@ -451,24 +451,6 @@ it("a request hears what its Host told its Caller in place of what it answers, t
   await request;
 });
 
-it("once the Tab's page closes, the requests under way hear that their Caller was told so", async () => {
-  const { dialogs } = scripted();
-  const answered = gate();
-  let stopped: Promise<never> | undefined;
-  const request = dialogs.request(async () => {
-    stopped = dialogs.actionCalls.stopped();
-    await answered.opened;
-  });
-
-  dialogs.tabClosed();
-
-  await expect(stopped).rejects.toThrow(
-    "The tab was closed before ayme answered this command."
-  );
-  answered.open();
-  await request;
-});
-
 const window = "http://127.0.0.1:4100/";
 
 it("the dialog beside a Tab is the first that counts as open on another tab, with that tab's URL; one still opening, none, or a tab the Session does not watch names none", () => {
