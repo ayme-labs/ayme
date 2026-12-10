@@ -720,8 +720,10 @@ const instance: Pom = usePageObject(ctor);
 const svelteInstance: Pom = useSveltePageObject(ctor);
 const session = createAyme();
 const registered: Pom = session.pom.register(ctor);
-const clicked: Promise<ActionResult> = session.tools.run('click', { target: 'e1' });
-void [instance, svelteInstance, registered, clicked];
+// A Page Object Tool resolves with its action's answer, typed unknown.
+const acted: Promise<unknown> = session.tools.run('Pom.act', { value: 'Ada' });
+const answer: ActionResult = { settled: true, result: 'done' };
+void [instance, svelteInstance, registered, acted, answer];
 `
     : ""
 }
