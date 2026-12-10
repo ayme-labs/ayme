@@ -123,7 +123,6 @@ it("C1: passes the options to the runtime session unchanged", () => {
     pageFactory,
     // The stand-in Page has no Locators: the filter returns one of Playwright Lite's.
     ignore: () => createPage().locator(".assistant"),
-    goalLoop: vi.fn(),
     webMCP: { enabled: false, toolNamePrefix: "ayme_" },
   };
   let result: UseAymeResult | undefined;
@@ -332,26 +331,16 @@ it("C8: throws for a model the compiler did not reach", () => {
   ).toThrow("UncompiledModel has no compiler-derived ayme metadata.");
 });
 
-it("C11: runs a goal with the owner's goalLoop through the value every component gets", async () => {
+it("C3: gives a descendant's useAyme the owner's session", () => {
   let owner: UseAymeResult | undefined;
   let descendant: UseAymeResult | undefined;
-  const goalLoop = vi.fn(async () => {
-    throw new Error("No decision.");
-  });
   mount(Owner, {
-    options: { pageFactory, goalLoop },
+    options: { pageFactory },
     onInit: (value) => (owner = value),
     child: Consumer,
     childProps: { onInit: (value: UseAymeResult) => (descendant = value) },
   });
   expect(descendant?.ayme).toBe(owner?.ayme);
-  await expect(
-    descendant!.ayme.tools.run("goal", {
-      goal: "Save the changes",
-      maxSteps: 1,
-    })
-  ).resolves.toMatchObject({ reason: "decide_failed" });
-  expect(goalLoop).toHaveBeenCalled();
 });
 
 it("leaves calls outside component initialisation to Svelte's own error", () => {

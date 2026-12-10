@@ -1,6 +1,5 @@
 // The browser runtime's door to its tools: the sources of its document. The
 // resolution of the tools, which a Node host shares, is `toolResolution.ts`.
-import { getPursueGoalTool } from "../goal-loop/infrastructure";
 import { listRegisteredPomTools } from "../page-objects/infrastructure";
 import {
   listTools as listToolsFrom,
@@ -11,14 +10,12 @@ import {
 export type {
   PublishedTool,
   PublishedToolGroup,
-  PublishedToolInfo,
   ToolInfo,
   ToolSources,
 } from "./toolResolution";
 
 /** The browser runtime's tool sources: its document's. */
 export const browserToolSources: ToolSources = {
-  goalTool: () => getPursueGoalTool(),
   pomTools: () => listRegisteredPomTools(),
 };
 

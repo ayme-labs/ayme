@@ -17,12 +17,6 @@ export type ArgumentValue =
  * input, the first press opens the typed form.
  */
 export class RunCard extends PanelPart {
-  /** `goal`'s map of values. */
-  @ayme.child
-  get values(): ValueRows {
-    return this.valueRows("values");
-  }
-
   @ayme.child
   get runButton(): Locator {
     return this.root.getByRole("button", { name: "Run", exact: true });

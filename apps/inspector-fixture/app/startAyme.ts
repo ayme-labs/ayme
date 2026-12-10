@@ -1,43 +1,8 @@
-import {
-  createAyme,
-  type Ayme,
-  type DecisionRequest,
-  type DecisionResponse,
-} from "@ayme-dev/ayme";
+import { createAyme, type Ayme } from "@ayme-dev/ayme";
 import type { PageObjectConstructor } from "@ayme-dev/ayme/internal";
 import { mountInspector } from "@ayme-dev/inspector";
 
 import { ListPage } from "#pom/ListPage";
-
-type Choice = { criteria?: Record<string, string> };
-
-/**
- * A stubbed Goal Loop decision, so goal is published without a model:
- * the first step clears the list, the next one judges the goal met. It
- * stands in for the model's judgement, which no Inspector test depends on.
- */
-function clearTheList() {
-  let step = 0;
-  return async (request: DecisionRequest): Promise<DecisionResponse> => {
-    const { operation } = request.questions as { operation?: Choice };
-    const choice = step++ === 0 ? "ListPage.clear" : "none";
-    const keys = Object.keys(operation?.criteria ?? {});
-    return {
-      model: "typesafe/jev-1.13",
-      answers: {
-        operation: {
-          type: "choice",
-          choice,
-          confidence: 1,
-          probabilities: Object.fromEntries(
-            keys.map((key) => [key, key === choice ? 1 : 0])
-          ),
-        },
-        goal_met: { type: "noul", noul: choice === "none" ? 0.9 : 0.1 },
-      },
-    };
-  };
-}
 
 declare global {
   interface Window {
@@ -80,7 +45,6 @@ export function startAyme({
     let inspector =
       mount === "before" ? mountInspector({ demo, dogfood }) : undefined;
     const runtime = createAyme({
-      goalLoop: clearTheList(),
       webMCP: { enabled: publish },
       inspector: mount === "session" && (demo ? { demo } : true),
     });

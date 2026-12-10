@@ -3,7 +3,7 @@
 // `pageObjectToolSource` over its own Caller, so a Page Object Tool's answer
 // cannot differ between them.
 // `ayme.tools.run` keeps answering the action's own result, which
-// application code, the Inspector and the Goal Loop read.
+// application code and the Inspector read.
 import {
   renderPageObjectTreeChanges,
   type PageObjectTreeRead,

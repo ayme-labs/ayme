@@ -26,7 +26,6 @@ export default defineConfig({
     "src/inspector.ts",
     // What a Build without ayme resolves the two entries above to.
     "src/absent.ts",
-    "src/server.ts",
     // ayme over a real Playwright Page, for a Node host (ADR-0049).
     "src/playwright.ts",
     // The Page Object compiler, for Node: the bundler integrations and a

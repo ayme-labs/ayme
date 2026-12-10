@@ -609,12 +609,19 @@ describe("the Inspector", () => {
       .locator("[data-ayme-inspector-root]")
       .getByRole("tooltip");
     const copyLabel = async () => {
-      await webMCP.dot.hover();
-      await webMCP.copyButton.hover();
-      // The tooltip opens after half a second, which a loaded CI runner
-      // can stretch past the poll's default second.
-      await expect.poll(() => tooltip.count(), { timeout: 5_000 }).toBe(1);
-      return tooltip.textContent();
+      // On a loaded CI runner one pointing sometimes opens no tooltip at all,
+      // however long the wait, so point again before giving up.
+      for (let attempt = 1; ; attempt++) {
+        await webMCP.dot.hover();
+        await webMCP.copyButton.hover();
+        try {
+          // The tooltip opens after half a second.
+          await expect.poll(() => tooltip.count(), { timeout: 3_000 }).toBe(1);
+          return await tooltip.textContent();
+        } catch (error) {
+          if (attempt === 3) throw error;
+        }
+      }
     };
 
     await webMCP.copyButton.click();

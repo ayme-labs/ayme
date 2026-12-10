@@ -96,7 +96,7 @@ A Run waits for its action and for the page to settle, and for nothing else, as 
 
 On a fresh dev server Turbopack compiles each route and each server action on its first use, which took 15 to 25 seconds per screen when measured on four cores, so visit the screens once before an agent uses the Page Object Tools. `lab:qualify` and the eval's warm-up do.
 
-The lab app has no Goal Loop, no Decision Endpoint and no lab switch. The `ayme-lab-page-objects` and `ayme-lab-goal-loop` cookies went with the ayme overlay: Formbricks reads neither, so setting them changes nothing.
+The lab app has no lab switch. The `ayme-lab-page-objects` and `ayme-lab-goal-loop` cookies went with the ayme overlay: Formbricks reads neither, so setting them changes nothing.
 
 ## Moving the pin
 

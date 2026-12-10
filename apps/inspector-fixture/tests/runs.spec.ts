@@ -133,29 +133,6 @@ test("Runs switches between the selection's runs and all runs with the mouse", a
   await expect(inspector.runs.runs).toHaveCount(0);
 });
 
-// The fixture stubs the Goal Loop's decision (clear the list, then judge the
-// goal met), so this covers the panel's run, not the model's judgement.
-test("goal runs from the panel and shows in Runs with the Runs its steps executed and its Handover result", async ({
-  inspector,
-  listPage,
-}) => {
-  await listPage.addItem("Milk");
-
-  const pursueGoal = await inspector.tool("goal");
-  await pursueGoal.run({ goal: "Empty the list", maxSteps: 3 });
-
-  const run = inspector.runs.latest("goal");
-  await expect.poll(() => run.status()).toBe("Succeeded");
-  expect(await run.caller()).toEqual(INSPECTOR);
-  // Its one step cleared the list: a child Run, whose click is its own.
-  expect(await run.childTools()).toEqual(["ListPage.clear"]);
-  await expect
-    .poll(() => run.child("ListPage.clear").interactionList())
-    .toEqual([{ operation: "click", target: "ListPage.clearButton" }]);
-  await expect(listPage.items).toHaveCount(0);
-  expect(await run.resultText()).toContain('"reason": "done"');
-});
-
 test.describe("with WebMCP publication off", () => {
   test.use({ fixturePath: "/unpublished.html" });
 

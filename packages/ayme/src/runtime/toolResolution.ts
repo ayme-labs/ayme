@@ -4,24 +4,21 @@ import type {
   ToolInfo,
 } from "../shared";
 
-export type { PublishedToolGroup, PublishedToolInfo, ToolInfo };
-import { type GoalTool } from "../goal-loop/application";
+export type { PublishedToolGroup, ToolInfo };
 import { pageObjectsTool } from "../tools/application";
 import type { listRegisteredPomTools } from "../page-objects/infrastructure";
 import { type CallerAwarePomTool } from "../page-objects/application";
 import type { ToolAvailability } from "../page-state/domain";
 
 /** A tool of the session: `execute` runs it for a Run. */
-export type PublishedTool =
-  CallerAwarePomTool | typeof pageObjectsTool | GoalTool;
+export type PublishedTool = CallerAwarePomTool | typeof pageObjectsTool;
 
 /**
- * Where a session's tools come from: its Goal Loop and its page's Page
- * Objects. The browser runtime's are its document's; a Node host's are those
- * of the Page it was handed.
+ * Where a session's tools come from: its page's Page Objects. The browser
+ * runtime's are its document's; a Node host's are those of the Page it was
+ * handed.
  */
 export type ToolSources = {
-  goalTool(): GoalTool | null;
   pomTools(): ReturnType<typeof listRegisteredPomTools>;
 };
 
@@ -42,7 +39,6 @@ const always = (): Pick<ResolvedTool, "present" | "available"> => ({
  * publication order.
  */
 export function resolveTools(sources: ToolSources): Map<string, ResolvedTool> {
-  const pursueGoal = sources.goalTool();
   const pomTools = sources.pomTools();
   const tools = new Map<string, ResolvedTool>([
     [
@@ -52,12 +48,6 @@ export function resolveTools(sources: ToolSources): Map<string, ResolvedTool> {
   ]);
   for (const { tool, ...availability } of pomTools)
     tools.set(tool.name, { tool, group: "pageObject", ...availability });
-  if (pursueGoal)
-    tools.set(pursueGoal.name, {
-      tool: pursueGoal,
-      group: "agent",
-      ...always(),
-    });
   return tools;
 }
 

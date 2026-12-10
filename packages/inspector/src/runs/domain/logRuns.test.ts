@@ -58,7 +58,7 @@ it("keeps nested captured members on remount, while filling in descriptions that
   const interaction = anInteraction();
   const parent: LogRun = {
     id: "1",
-    tool: "goal",
+    tool: "save_draft",
     by: "webmcp",
     status: "succeeded",
     startedAt: 1000,
@@ -74,7 +74,7 @@ it("keeps nested captured members on remount, while filling in descriptions that
   };
   const earlier = aRun({
     id: "1@1000",
-    toolName: "goal",
+    toolName: "save_draft",
     children: [
       {
         ...aRun({

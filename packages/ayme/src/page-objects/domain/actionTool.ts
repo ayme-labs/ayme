@@ -149,8 +149,7 @@ function describeAction(
 /**
  * A tool's description for a reader that needs one of every tool: its Agent
  * Description, or `Run addItem.` when it has none. WebMCP refuses a tool
- * without a description, and the Goal Loop's model chooses an operation by
- * it.
+ * without a description.
  */
 export function requiredDescription(tool: {
   name: string;

@@ -143,7 +143,7 @@ export function markFailedAfterFullLoad(error: unknown): void {
 export const failedAfterFullLoad = (error: unknown): boolean =>
   typeof error === "object" && error !== null && afterFullLoad.has(error);
 
-/** Whether an answer, an action result or a Handover, names a loading URL. */
+/** Whether an answer, such as an action result, names a loading URL. */
 function startedFullLoad(answer: unknown): boolean {
   return (
     typeof answer === "object" &&

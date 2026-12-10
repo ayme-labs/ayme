@@ -624,7 +624,7 @@ export type PomRegistry = ReturnType<typeof createPomRegistry>;
 /**
  * The present items `tool` of `registration` goes through, as last observed,
  * each with the tool's verdict on it and the ref its root had in that
- * observation: what the Goal Loop offers and what a call on an item is
+ * observation: what the Inspector lists and what a call on an item is
  * refused by.
  */
 function rootedInstancesOf(

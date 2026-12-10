@@ -35,8 +35,8 @@ export * from "./session";
 /**
  * Create an inert runtime session. Its owner starts activity by calling
  * `start()`. `pageFactory` runs once, on first use in the browser; on the
- * server `pom.get` returns an inert Page Object. `ignore` and `goalLoop` are
- * configured on start and cleared on stop.
+ * server `pom.get` returns an inert Page Object. `ignore` is configured on
+ * start and cleared on stop.
  */
 export function createAyme(options: AymeOptions = {}): Ayme {
   return createAymeOn(browserTarget(options), options);

@@ -2,7 +2,11 @@ import { afterEach, expect, it, vi } from "vitest";
 import type { Locator } from "@playwright/test";
 
 import { createPage } from "./browserPage";
-import { probeRegisteredPomMembers, registerCompiledPom } from "./registry";
+import {
+  listRootedToolInstances,
+  probeRegisteredPomMembers,
+  registerCompiledPom,
+} from "./registry";
 import { ayme } from "../domain/decorators";
 import { callers, type PomManifest } from "../../shared";
 import { lookAtPage, rootId } from "../../../testing/agentCalls.testSupport";
@@ -130,7 +134,7 @@ function projectsFixture(rootedDialog: boolean) {
     components: [projectRow, renameDialog],
     tools: [],
   });
-  return { page, session, ProjectsPage };
+  return { session, ProjectsPage };
 }
 
 it("#966 targets a shared portaled collection child's own root and refuses a row's id", async () => {
@@ -160,15 +164,9 @@ it("#966 targets a shared portaled collection child's own root and refuses a row
     expect(state.text).not.toContain("renameDialog");
 
     // Five separate children resolve to one dialog instance.
-    const { toolOptionsOf } =
-      await import("../../../testing/toolOptions.testSupport");
-    const offered = (await toolOptionsOf()).find(
-      ({ key }) => key === "RenameDialog.confirm"
-    )!;
-    expect(offered.tool.args[0]!.closedSet).toMatchObject({
-      kind: "instance",
-      roots: [{}],
-    });
+    expect(
+      (await listRootedToolInstances()).get("RenameDialog.confirm")
+    ).toMatchObject([{}]);
     await call("RenameDialog.confirm", {
       id: dialogId,
       args: { name: "Mobile v2" },

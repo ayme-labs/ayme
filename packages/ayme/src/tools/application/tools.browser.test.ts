@@ -11,7 +11,6 @@ import {
 } from "../../page-objects/application";
 import type { PomManifest } from "../../shared";
 import { ToolInputError } from "../../shared";
-import { toolOptionsOf } from "../../../testing/toolOptions.testSupport";
 import { getPomDefinitionText } from "../infrastructure/documentPageContext";
 import { rooted } from "../../../testing/pomRoot.testSupport";
 import { agentTools } from "../../../testing/publication.testSupport";
@@ -322,7 +321,6 @@ registerCompiledPom(InboxPage, {
 const EXPECTED_TOOLS: [string, PublishedToolGroup][] = [
   ["page_objects", "agent"],
   ["TodoPage.addTodo", "pageObject"],
-  ["goal", "agent"],
 ];
 
 const names = (tools: readonly { name: string }[]) =>
@@ -333,17 +331,11 @@ describe("the session's tools in Chromium", () => {
   let page: Page;
   const cleanups: (() => void)[] = [];
 
-  /**
-   * Start a session with TodoPage registered, the way the framework plugins
-   * do. It lists `goal`, but no test runs a goal.
-   */
+  /** Start a session with TodoPage registered, the way the framework plugins do. */
   async function startSession(options: Parameters<typeof createAyme>[0] = {}) {
     page = createPage({ actionTimeout: 1000 });
     ayme = createAyme({
       pageFactory: () => page,
-      goalLoop: async () => {
-        throw new Error("No test runs a goal.");
-      },
       ...options,
     });
     cleanups.push(registered(TodoPage));
@@ -589,14 +581,12 @@ describe("the session's tools in Chromium", () => {
     });
   });
 
-  it("lists a bare action with the Agent Description of what it shows next, and offers the Goal Loop a description of every one", async () => {
+  it("lists a bare action with the Agent Description of what it shows next", async () => {
     await startSession();
     cleanups.push(registered(BarePage));
     await probeRegisteredPomMembers();
     const listed = (name: string) =>
       ayme.tools.list().find((tool) => tool.name === name);
-    const label = async (name: string) =>
-      (await toolOptionsOf()).find(({ key }) => key === name)?.label;
 
     expect(listed("BarePage.open")).toMatchObject({
       returnPoms: ["SettingsPage"],
@@ -605,27 +595,24 @@ describe("the session's tools in Chromium", () => {
     expect(listed("BarePage.open")).not.toHaveProperty("authorDescription");
     expect(listed("BarePage.close")).not.toHaveProperty("returnPoms");
     expect(listed("BarePage.close")).not.toHaveProperty("agentDescription");
-    expect(await label("BarePage.open")).toBe("Shows SettingsPage.");
-    expect(await label("BarePage.close")).toBe("Run close.");
   });
 
-  it("names returned classes in the tool options", async () => {
+  it("names returned classes in the Agent Description", async () => {
     await startSession();
     cleanups.push(registered(ResponsesPage), registered(ListPage));
     await probeRegisteredPomMembers();
     const listed = ayme.tools
       .list()
       .find((tool) => tool.name === "ResponsesPage.openFilter");
-    const label = (await toolOptionsOf()).find(
-      ({ key }) => key === "ResponsesPage.openFilter"
-    )?.label;
 
     expect(listed?.returnPoms).toEqual([
       "FilterPopover",
       "ListItem",
       "UnreachedPopover",
     ]);
-    expect(label).toBe("Shows FilterPopover or ListItem or UnreachedPopover.");
+    expect(listed?.agentDescription).toBe(
+      "Shows FilterPopover or ListItem or UnreachedPopover."
+    );
   });
 
   it("passes a rest parameter's list to the action as separate arguments", async () => {

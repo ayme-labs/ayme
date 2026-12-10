@@ -99,7 +99,7 @@ The navigator has three lenses:
 
 - **Page**: the Page Objects on the page, as a tree under the page itself. Only what is not on the page is marked: it shows muted and says "Not present" when you point at it, and you can still select it.
 - **Model**: the Page Object Models the page knows. A model's detail lists its Page Objects on the page, its actions and its declared [Page Object Children](ayme-page-objects.md#aymechild), each child with its description and its state on the page, such as `3 matches`.
-- **Tools**: in the panel in the page, every tool of the page, grouped as Page Object Tools, with `page_objects` first, then Agent Tools, which hold `goal`. On a Session, the Page Object Tools alone, since a Session offers no other tool. A Page Object Tool that cannot run now shows dimmed, with its reason under its name; Run stays enabled, so you can check the refusal. A tool marked [destructive](../reference/ayme.md#destructive-actions) shows a Destructive mark beside its name on its page, and so does its action in the Model lens; Run runs it like any other. While WebMCP is off, the Agent Tools are left out, since only agents that reach the page through WebMCP call them.
+- **Tools**: in the panel in the page, every tool of the page, as Page Object Tools, with `page_objects` first. On a Session, the Page Object Tools alone, since a Session offers no other tool. A Page Object Tool that cannot run now shows dimmed, with its reason under its name; Run stays enabled, so you can check the refusal. A tool marked [destructive](../reference/ayme.md#destructive-actions) shows a Destructive mark beside its name on its page, and so does its action in the Model lens; Run runs it like any other.
 
 Search covers every lens, and finds what each one shows.
 
@@ -116,7 +116,7 @@ Every detail runs its tools through the same run card. For a Page Object Tool on
 - its Interactions, such as clicks and fills, before the result;
 - each Interaction's target by the Page Object member whose locator it used, while that member is on the page, otherwise by the locator itself. An element of a collection, such as `items[1]`, is shown by its locator, since the Run may have moved it;
 - its other arguments, and its result, which you can expand and copy;
-- the Runs it started, underneath it. A goal Run shows the Runs its steps executed, each with its own Interactions.
+- the Runs it started, underneath it, each with its own Interactions.
 
 ## The panel
 

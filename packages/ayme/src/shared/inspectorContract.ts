@@ -19,7 +19,7 @@ import type {
 
 /**
  * Where a tool comes from: a Page Object (Page Object Tool), or the agent's own
- * tools (`page_objects`, `goal`).
+ * tool (`page_objects`).
  */
 export type PublishedToolGroup = "pageObject" | "agent";
 

@@ -12,6 +12,7 @@ import { createPage } from "./browserPage";
 import {
   listAvailablePomTools,
   listRegisteredPoms,
+  listRootedToolInstances,
   probeRegisteredPomMembers,
   registerCompiledPom,
 } from "./registry";
@@ -68,7 +69,7 @@ describe("Page Object Root by option", () => {
     vi.restoreAllMocks();
   });
 
-  it("requires each rooted page and single child's own id, and offers both as Goal Loop items", async () => {
+  it("requires each rooted page and single child's own id, and lists both as the instances their tools act on", async () => {
     document.body.innerHTML =
       '<main id="shell"><button id="child">Open</button></main>';
     const opened: string[] = [];
@@ -115,20 +116,11 @@ describe("Page Object Root by option", () => {
       });
     const shellId = await idInTree("Shell");
     const childId = await idInTree("Child");
-    const { toolOptionsOf } =
-      await import("../../../testing/toolOptions.testSupport");
-    const options = await toolOptionsOf();
+    const instances = await listRootedToolInstances();
     for (const name of ["Shell.open", "Child.open"])
-      expect(
-        options.find(({ key }) => key === name)?.tool.args[0]?.closedSet
-      ).toMatchObject({
-        kind: "instance",
-        roots: [
-          expect.objectContaining({
-            available: true,
-          }),
-        ],
-      });
+      expect(instances.get(name)).toMatchObject([
+        expect.objectContaining({ available: true }),
+      ]);
     await session.tools.run("Shell.open", { id: shellId }, { by: "webmcp" });
     await session.tools.run("Child.open", { id: childId }, { by: "webmcp" });
     await expect(
@@ -225,14 +217,6 @@ describe("Page Object Root by option", () => {
     expect(
       listed("Announcer.announce")?.inputSchema.properties
     ).not.toHaveProperty("id");
-    const { toolOptionsOf } =
-      await import("../../../testing/toolOptions.testSupport");
-    const offered = (await toolOptionsOf()).find(
-      ({ key }) => key === "Announcer.announce"
-    )!;
-    expect(offered.tool.args).toMatchObject([
-      { name: "text", closedSet: null },
-    ]);
     await session.tools.run(
       "Announcer.announce",
       { text: "Hello" },
@@ -308,24 +292,15 @@ describe("Page Object Root by option", () => {
     });
     session.pom.register(RowsPage);
     await probeRegisteredPomMembers();
-    const { toolOptionsOf } =
-      await import("../../../testing/toolOptions.testSupport");
     const offered = async () =>
-      (await toolOptionsOf()).find(({ key }) => key === "Row.open")!.tool
-        .args[0]!.closedSet;
-    expect(await offered()).toMatchObject({
-      kind: "instance",
-      roots: [{}, {}],
-    });
+      (await listRootedToolInstances()).get("Row.open");
+    expect(await offered()).toMatchObject([{}, {}]);
     const id = await idInTree("Row", 1);
     await session.tools.run("Row.open", { id }, { by: "webmcp" });
     expect(opened).toEqual(["second"]);
     document.getElementById("first")!.remove();
-    // No probe follows the removal: the Goal Loop must leave out a stale root.
-    expect(await offered()).toMatchObject({
-      kind: "instance",
-      roots: [{}],
-    });
+    // No probe follows the removal: the Inspector must leave out a stale root.
+    expect(await offered()).toMatchObject([{}]);
   });
 
   it("refuses an id when its instance's locator now holds another connected root", async () => {

@@ -126,7 +126,7 @@ describe("schema to fields", () => {
   it("edits a map of strings or numbers under any label as rows", () => {
     const values = {
       type: "object",
-      description: "Passed to the Goal Loop with the goal.",
+      description: "The item's details, under labels you choose.",
       additionalProperties: {
         anyOf: [{ type: "string" }, { type: "number" }],
       },
@@ -150,7 +150,7 @@ describe("schema to fields", () => {
         kind: "map",
         valueTypes: ["string", "number"],
         maxEntries: 254,
-        description: "Passed to the Goal Loop with the goal.",
+        description: "The item's details, under labels you choose.",
         typeLabel: "",
       },
       {

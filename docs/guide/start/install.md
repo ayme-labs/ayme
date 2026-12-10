@@ -6,7 +6,7 @@ Which packages ayme publishes, what each one owns, and which versions of each fr
 
 | Package                   | Owns                                                                                                                                                                   | Install                       |
 | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
-| `@ayme-dev/ayme`          | The decorators, the runtime and `createAyme`, and `@ayme-dev/ayme/server` for the Decision Endpoint. See [`@ayme-dev/ayme`](../reference/ayme.md).                     | Always                        |
+| `@ayme-dev/ayme`          | The decorators, the runtime and `createAyme`. See [`@ayme-dev/ayme`](../reference/ayme.md).                                                                            | Always                        |
 | `@ayme-dev/vue`           | Starting ayme in a Vue app and Page Objects in components. See [Vue](../frameworks/vue.md).                                                                            | Vue, Nuxt                     |
 | `@ayme-dev/react`         | Starting ayme in a React app and Page Objects in components. See [React](../frameworks/react.md).                                                                      | React, Next.js                |
 | `@ayme-dev/svelte`        | Starting ayme in a Svelte app and Page Objects in components. See [Svelte](../frameworks/svelte.md).                                                                   | Svelte, SvelteKit             |

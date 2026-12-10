@@ -8,15 +8,11 @@
 // it reads ./inspector. Its tests do, for the runtime side of the Inspector
 // contract they stand a session in with, and for the in-page module of the
 // document their own runtime runs in: both must be the built ones the
-// Inspector under test talks to (ADR-0057). The Goal Loop's run result,
-// where a document keeps it and the bars the Step Decision stops on are here
-// for the playground's goal lane, which reads them from the build it runs:
-// ayme's source needs ayme's own build, so another workspace cannot take
-// them from it. The Session of the `ayme` command runs a project's Page
-// Objects through here: it creates a Node Host for each Tab on the
-// Playwright that drives its browser, all of them taking their Page Object
-// Ids from one source, and reads a Run's short answer and a listing, each in
-// the Tab's turn, serves each Tab's Inspector contract to its Inspector
+// Inspector under test talks to (ADR-0057). The Session of the `ayme`
+// command runs a project's Page Objects through here: it creates a Node
+// Host for each Tab on the Playwright that drives its browser, all of them
+// taking their Page Object Ids from one source, and reads a Run's short
+// answer and a listing, each in the Tab's turn, serves each Tab's Inspector contract to its Inspector
 // window, and replaces a Tab's Page Objects with a rebuild of them, asking
 // which of its tools take a Page Object Id and reading them on the page
 // before a Run from that window.
@@ -43,13 +39,6 @@ export type {
 } from "./shared";
 // The build plugin's rule for a class with no root.
 export { rootlessClassRefusals } from "./page-objects/domain";
-export { DONE_BAR, LOWER_BAR } from "./goal-loop/application";
-export type {
-  GoalLoopRunResult,
-  GoalLoopRunResultStore,
-  GoalLoopStepScore,
-} from "./goal-loop/application";
-export { goalLoopRunResultKey } from "./goal-loop/domain";
 export { inPage } from "./in-page";
 export { createHighlights, createInspectorContract } from "./runtime";
 export type {

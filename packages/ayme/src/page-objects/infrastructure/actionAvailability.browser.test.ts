@@ -11,7 +11,6 @@ import {
 import type { PomManifest, ToolManifest } from "../../shared";
 import { ayme } from "../domain/decorators";
 import { createPage } from "./browserPage";
-import { toolOptionsOf } from "../../../testing/toolOptions.testSupport";
 import { configurePageStateIgnore } from "../../page-state/infrastructure";
 import { rootOf, rooted } from "../../../testing/pomRoot.testSupport";
 import { createAyme, listTools, type Ayme } from "../../runtime";
@@ -26,7 +25,7 @@ import {
 
 // Observation and publication seam (ADR-0062): a real Page Object with an
 // availability predicate, observed on a real page, and what the published
-// tool list, a call and the Goal Loop's offer say about its actions.
+// tool list and a call say about its actions.
 
 const action = (methodName: string, toolName: string): ToolManifest => ({
   methodName: methodName.split(".").at(-1)!,
@@ -116,12 +115,11 @@ describe("Action Availability", () => {
         ...expected,
       });
       expect(published("Panel.remove")).toMatchObject(expected);
-      // The Goal Loop offers available tools only.
-      const offered = (await toolOptionsOf()).map((option) => option.key);
       if (expected.available) {
-        expect(offered).toContain("Panel.remove");
+        expect(listAvailablePomTools().map((tool) => tool.name)).toEqual([
+          "Panel.remove",
+        ]);
       } else {
-        expect(offered).not.toContain("Panel.remove");
         expect(listAvailablePomTools().map((tool) => tool.name)).toEqual([]);
         if (!("reason" in expected))
           expect(published("Panel.remove")).not.toHaveProperty("reason");

@@ -80,19 +80,6 @@ it("C1: passes the page factory and ignore to the runtime session", () => {
   expect(createAyme).toHaveBeenCalledWith({
     pageFactory,
     ignore,
-    goalLoop: undefined,
-  });
-});
-
-it("C1: passes goalLoop to the runtime session", () => {
-  const goalLoop = vi.fn();
-  const scope = effectScope();
-  scopes.push(scope);
-  scope.run(() => useAyme({ pageFactory, goalLoop }));
-  expect(createAyme).toHaveBeenCalledWith({
-    pageFactory,
-    ignore: undefined,
-    goalLoop,
   });
 });
 
@@ -108,7 +95,6 @@ it("C1: passes webMCP to the runtime session", () => {
   expect(createAyme).toHaveBeenCalledWith({
     pageFactory,
     ignore: undefined,
-    goalLoop: undefined,
     webMCP: { enabled: false, toolNamePrefix: "ayme_" },
   });
 });
@@ -158,22 +144,13 @@ it("C1, C4: passes the provider's inspector demo setting and keeps it fixed acro
   );
 });
 
-it("C11: returns the session as ayme, so a goal runs through it, and its webMCP member", async () => {
-  const goalLoop = vi.fn(async () => {
-    throw new Error("No decision.");
-  });
+it("C5: returns the session as ayme, and its webMCP member", () => {
   const scope = effectScope();
   scopes.push(scope);
-  const { ayme, webMCP } = scope.run(() => useAyme({ pageFactory, goalLoop }))!;
+  const { ayme, webMCP } = scope.run(() => useAyme({ pageFactory }))!;
   expect(ayme).toBe(vi.mocked(createAyme).mock.results[0]?.value);
   expect(webMCP.publicationStatus).toBe(ayme.webMCP.publicationStatus);
   expect(webMCP.retryPublication).toBe(ayme.webMCP.retryPublication);
-  const handover = await ayme.tools.run("goal", {
-    goal: "Save the form",
-    maxSteps: 1,
-  });
-  expect(goalLoop).toHaveBeenCalledOnce();
-  expect(handover.reason).toBe("decide_failed");
 });
 
 it("C2: calls the page factory once for the owner's runtime, on start", () => {
@@ -621,20 +598,16 @@ describe("AymeProvider props", () => {
     expect(warningsMounting({})).toEqual([]);
   });
 
-  it.each([
-    "pageFactory",
-    "ignore",
-    "pageObjects",
-    "goalLoop",
-    "webMCP",
-    "inspector",
-  ])("warns, naming the provider, when %s has the wrong type", (prop) => {
-    // A string is a valid `ignore`, a CSS selector.
-    const wrong = prop === "ignore" ? 42 : "wrong";
-    expect(warningsMounting({ [prop]: wrong })).toContainEqual(
-      expect.stringMatching(
-        new RegExp(`type check failed for prop "${prop}"[^]*<AymeProvider`)
-      )
-    );
-  });
+  it.each(["pageFactory", "ignore", "pageObjects", "webMCP", "inspector"])(
+    "warns, naming the provider, when %s has the wrong type",
+    (prop) => {
+      // A string is a valid `ignore`, a CSS selector.
+      const wrong = prop === "ignore" ? 42 : "wrong";
+      expect(warningsMounting({ [prop]: wrong })).toContainEqual(
+        expect.stringMatching(
+          new RegExp(`type check failed for prop "${prop}"[^]*<AymeProvider`)
+        )
+      );
+    }
+  );
 });

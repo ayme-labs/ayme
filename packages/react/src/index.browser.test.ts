@@ -74,25 +74,6 @@ it("C1: passes the page factory and ignore to the runtime session", async () => 
   expect(createAyme).toHaveBeenCalledWith({
     pageFactory,
     ignore,
-    goalLoop: undefined,
-  });
-});
-
-it("C1: passes goalLoop to the runtime session", async () => {
-  const goalLoop = vi.fn();
-  await act(() =>
-    root().render(
-      h(
-        AymeProvider,
-        { pageFactory, goalLoop },
-        h(() => null)
-      )
-    )
-  );
-  expect(createAyme).toHaveBeenCalledWith({
-    pageFactory,
-    ignore: undefined,
-    goalLoop,
   });
 });
 
@@ -110,7 +91,6 @@ it("C1, C4: passes webMCP to the runtime session and accepts an equal object on 
   expect(createAyme).toHaveBeenCalledWith({
     pageFactory,
     ignore: undefined,
-    goalLoop: undefined,
     webMCP: { enabled: false, toolNamePrefix: "ayme_" },
   });
   await act(() =>
@@ -283,28 +263,17 @@ it("C5: renders live publication state and retries without replacing the Page Ob
   expect(current).toBe(previous);
 });
 
-it("C11: returns the session as ayme, so a goal runs through it, and its webMCP member", async () => {
-  const goalLoop = vi.fn(async () => {
-    throw new Error("No decision.");
-  });
+it("C5: returns the session as ayme, and its webMCP member", async () => {
   let result: ReturnType<typeof useAyme> | undefined;
   function Child() {
     result = useAyme();
     return null;
   }
-  await act(() =>
-    root().render(h(AymeProvider, { pageFactory, goalLoop }, h(Child)))
-  );
+  await act(() => root().render(h(AymeProvider, { pageFactory }, h(Child))));
   const ayme = result!.ayme;
   expect(ayme).toBe(vi.mocked(createAyme).mock.results[0]?.value);
   expect(result!.webMCP.publicationStatus).toBe(ayme.webMCP.publicationStatus);
   expect(result!.webMCP.retryPublication).toBe(ayme.webMCP.retryPublication);
-  const handover = await ayme.tools.run("goal", {
-    goal: "Save the form",
-    maxSteps: 1,
-  });
-  expect(goalLoop).toHaveBeenCalledOnce();
-  expect(handover.reason).toBe("decide_failed");
 });
 
 // Records the options, then starts a session without the Inspector: the

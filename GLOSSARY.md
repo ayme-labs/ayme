@@ -21,10 +21,10 @@ _Avoid_: Page Object Collection, collection child
 A public method of a Page Object marked `@ayme.action`.
 
 **Page Object Tool**:
-A tool generated from a Page Object Action of a class, named after the class; one per action, whatever the number of instances. A tool of a class with a Page Object Root is told which Page Object to run on by its Page Object Id; the action's own arguments sit beside it. The Goal Loop may choose it, and WebMCP publication offers it to agents.
+A tool generated from a Page Object Action of a class, named after the class; one per action, whatever the number of instances. A tool of a class with a Page Object Root is told which Page Object to run on by its Page Object Id; the action's own arguments sit beside it. WebMCP publication offers it to agents.
 
 **Agent Description**:
-The text an agent reads about a tool, beside its name and input schema. A Page Object Tool's is the description its author wrote, followed by the Page Objects the page shows afterwards; any other tool's is its own description. A Page Object Tool that says nothing beyond its name and schema has none; WebMCP publication and the Goal Loop, which need one, name the action instead.
+The text an agent reads about a tool, beside its name and input schema. A Page Object Tool's is the description its author wrote, followed by the Page Objects the page shows afterwards; any other tool's is its own description. A Page Object Tool that says nothing beyond its name and schema has none; WebMCP publication, which needs one, names the action instead.
 _Avoid_: computed description, composed description
 
 **Structural Page State**:
@@ -89,7 +89,7 @@ The one fact that makes a Page Object Action unavailable, as a string. The runti
 A page that has shown no activity for a quiet window after an action. A wait for it is bounded by a deadline and reports whether the page became stable.
 
 **Run**:
-One execution of a tool, from its start to its outcome. It is started by a Caller, or inside another Run, which is then its parent. A goal Run's children are the Runs its Goal Loop's steps executed.
+One execution of a tool, from its start to its outcome. It is started by a Caller, or inside another Run, which is then its parent.
 _Avoid_: tool call, invocation
 
 **Caller**:
@@ -117,22 +117,6 @@ _Avoid_: assertion interaction
 
 **Change Tree**:
 The page structure after a change, with every node that was added, removed or changed marked. The Recorder writes one for what an Interaction changed, and one for a change it could not tie to an Interaction.
-
-**Goal Loop**:
-Drives the page toward a natural-language goal in steps. In each step a System One model (a fast model that picks among given options, currently Jev), not the calling agent's LLM, chooses at most one operation to run. The calling agent starts it and receives a Handover.
-
-**Goal Values**:
-Labelled strings or numbers the calling agent passes with a goal. At any step the Goal Loop may pick one for a parameter it cannot fill from the page; it never writes a value itself.
-
-**Handover**:
-The Goal Loop returning control to the calling agent, with the reason it stopped, what it did, and what to do next.
-
-**Step Decision**:
-What one step of the Goal Loop does, decided from the page the loop received, the goal, the Goal Values and the steps so far: an operation with its arguments, or the reason the loop stops. The Goal Loop runs the operation and records the step; it does not decide.
-
-**Decision Endpoint**:
-The route in an app's own backend that adds the provider's key and Jev model to a decision request and forwards it to that provider. ayme provides its definition; the app deploys and gates it.
-_Avoid_: relay (means the WebMCP local relay), proxy.
 
 **Inspector**:
 The panel that shows a page's Page Objects and its tools, and lets a developer run those tools by hand. It runs inline in a page that ships ayme, and for a Session in a window of its own or in an Agent App's chat.

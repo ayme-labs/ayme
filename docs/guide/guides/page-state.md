@@ -85,7 +85,7 @@ A Page Object Tool call whose action starts loading a new document, such as a cl
 }
 ```
 
-An agent reads it as [its short answer](#a-page-object-tools-answer-to-an-agent). Over Playwright in Node, as in a Session of the `ayme` command, a Page Object Tool's call answers only once its action has returned: see [What a call waits for](#what-a-call-waits-for). A navigation that stays in the document, such as your client router's route change, a fragment change, or going back to an entry of the same document, waits for a Settled Page like any other action. A Goal Loop step that starts a full load is the run's last; its Handover has the reason `page_loading` and names the URL in `loading`.
+An agent reads it as [its short answer](#a-page-object-tools-answer-to-an-agent). Over Playwright in Node, as in a Session of the `ayme` command, a Page Object Tool's call answers only once its action has returned: see [What a call waits for](#what-a-call-waits-for). A navigation that stays in the document, such as your client router's route change, a fragment change, or going back to an entry of the same document, waits for a Settled Page like any other action.
 
 ## What a call waits for
 
@@ -120,4 +120,4 @@ An agent that calls a Page Object Tool through WebMCP or with `ayme call` throug
 }
 ```
 
-A refused call answers with its reason alone, such as `RuntimeStateError: Item.archive is unavailable: The item is archived.`, and a failed one with its error and, when the Page Object Tree changed while it ran, `changes:` and that change in the same tree. ayme adds no wait of its own after the action beyond its Settled Page wait: see [What a call waits for](#what-a-call-waits-for). `ayme.tools.run` in your code, the Inspector and the Goal Loop keep reading the full action result.
+A refused call answers with its reason alone, such as `RuntimeStateError: Item.archive is unavailable: The item is archived.`, and a failed one with its error and, when the Page Object Tree changed while it ran, `changes:` and that change in the same tree. ayme adds no wait of its own after the action beyond its Settled Page wait: see [What a call waits for](#what-a-call-waits-for). `ayme.tools.run` in your code and the Inspector keep reading the full action result.

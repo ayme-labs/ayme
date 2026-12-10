@@ -21,7 +21,6 @@ const tool = (name: string, group: ToolInfo["group"]): ToolInfo => ({
 
 const TOOLS = [
   tool("page_objects", "agent"),
-  tool("goal", "agent"),
   tool("Item.archive", "pageObject"),
   tool("ListPage.add", "pageObject"),
 ];
@@ -324,9 +323,9 @@ describe("a Page Object Tool's answer to an agent", () => {
     const { stub } = session({ answer: async () => FULL_RECORD });
     const source = pageObjectToolSource(stub);
 
-    expect(await source.run("goal", {})).toBe(FULL_RECORD);
+    expect(await source.run("page_objects", {})).toBe(FULL_RECORD);
     stub.run = () => Promise.reject(failure);
-    await expect(source.run("goal", {})).rejects.toMatchObject({
+    await expect(source.run("page_objects", {})).rejects.toMatchObject({
       changes: "- dialog",
     });
   });
@@ -375,7 +374,7 @@ describe("a Page Object Tool's answer to a Caller that runs Page Object Tools al
     ).toEqual({ settled: true, result: 2 });
   });
 
-  it.each(["page_objects", "goal"])(
+  it.each(["page_objects"])(
     "refuses %s, which is not a Page Object Tool, as a tool there is not, and runs nothing",
     async (name) => {
       const { stub, run } = session({ answer: async () => FULL_RECORD });

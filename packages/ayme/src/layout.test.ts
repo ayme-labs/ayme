@@ -23,13 +23,13 @@ const refusals: [path: string, code: string, message: string][] = [
     "A relative path may not leave the package",
   ],
   [
-    "src/goal-loop/domain/misplaced.ts",
-    'export { configureGoalLoop } from "../application/goalLoop";',
+    "src/runs/domain/misplaced.ts",
+    'export { createRunQueue } from "../application/run";',
     "domain may only depend on the allowed horizontal layers",
   ],
   [
-    "src/goal-loop/domain/misplaced.ts",
-    'export type Loop = import("../application/goalLoop").GoalLoop;',
+    "src/runs/domain/misplaced.ts",
+    'export type Context = import("../application/run").RunContext;',
     "domain may only depend on the allowed horizontal layers",
   ],
   [
@@ -53,7 +53,7 @@ const refusals: [path: string, code: string, message: string][] = [
     "Only a slice's infrastructure may use Playwright Lite.",
   ],
   [
-    "src/goal-loop/application/misplaced.ts",
+    "src/page-state/application/misplaced.ts",
     "export const title = () => document.title;",
     "Only a slice's infrastructure may use the browser's globals.",
   ],
@@ -83,7 +83,7 @@ const refusals: [path: string, code: string, message: string][] = [
     "Only a slice's infrastructure may use the browser's globals.",
   ],
   [
-    "src/goal-loop/domain/misplaced.ts",
+    "src/runs/domain/misplaced.ts",
     "export const title = () => self.document.title;",
     "Only a slice's infrastructure may use the browser's globals.",
   ],
@@ -103,8 +103,8 @@ const refusals: [path: string, code: string, message: string][] = [
     "Import another slice through its front door",
   ],
   [
-    "src/goal-loop/infrastructure/misplaced.ts",
-    'export { buildToolOptions } from "../application";',
+    "src/tools/infrastructure/misplaced.ts",
+    'export { registerCustomTool } from "../application";',
     "Inside a slice, import the module itself, not the slice's front doors.",
   ],
   [
@@ -189,12 +189,12 @@ const refusals: [path: string, code: string, message: string][] = [
   ],
   // The layer order across slices, through each layer's front door.
   [
-    "src/goal-loop/domain/misplaced.ts",
-    'export { acceptedRefNodes } from "../../tools/application";',
+    "src/tools/domain/misplaced.ts",
+    'export { createPageObjectIdSource } from "../../page-objects/application";',
     "domain may only depend on the allowed horizontal layers",
   ],
   [
-    "src/goal-loop/domain/misplaced.ts",
+    "src/tools/domain/misplaced.ts",
     'export type Rooted = import("../../page-objects/application").RootedToolInstance;',
     "domain may only depend on the allowed horizontal layers",
   ],
@@ -204,7 +204,7 @@ const refusals: [path: string, code: string, message: string][] = [
     "domain may only depend on the allowed horizontal layers",
   ],
   [
-    "src/goal-loop/application/misplaced.ts",
+    "src/tools/application/misplaced.ts",
     'export { listRegisteredPoms } from "../../page-objects/infrastructure";',
     "application may only depend on the allowed horizontal layers",
   ],
@@ -215,9 +215,9 @@ const refusals: [path: string, code: string, message: string][] = [
   ],
   // An exception lets its file use its door, and no other.
   [
-    "src/goal-loop/domain/goalLoopQuestions.ts",
-    'export { configureCustomTools } from "../../tools/infrastructure";',
-    "domain may only depend on the allowed horizontal layers",
+    "src/page-objects/application/pomRegistry.ts",
+    'export { demoModeOptions } from "../../runs/infrastructure";',
+    "application may only depend on the allowed horizontal layers",
   ],
   [
     "src/tools/misplaced.ts",
@@ -240,8 +240,8 @@ const refusals: [path: string, code: string, message: string][] = [
     "A layered slice has no index.ts",
   ],
   [
-    "src/goal-loop/application/misplaced.ts",
-    'export { planArguments } from "../domain/index";',
+    "src/page-state/application/misplaced.ts",
+    'export { movesUntil } from "../domain/index";',
     "Inside a slice, import the module itself, not the slice's front doors.",
   ],
   // The in-page module: below every slice but shared, used only by a slice's
@@ -317,7 +317,7 @@ const refusals: [path: string, code: string, message: string][] = [
   ],
   // ayme by its package name, which would pass every rule above.
   [
-    "src/goal-loop/domain/misplaced.ts",
+    "src/runs/domain/misplaced.ts",
     'export { listRegisteredPoms } from "@ayme-dev/ayme/internal";',
     "ayme's source never imports ayme by its package name",
   ],
@@ -333,7 +333,7 @@ const refusals: [path: string, code: string, message: string][] = [
   ],
   [
     "src/page-state/domain/misplaced.test.ts",
-    'export type Session = import("@ayme-dev/ayme/internal").GoalLoopRunResult;',
+    'export type Session = import("@ayme-dev/ayme/internal").InspectorPort;',
     "ayme's source never imports ayme by its package name",
   ],
   [
@@ -359,12 +359,12 @@ const refusals: [path: string, code: string, message: string][] = [
   ],
   [
     "src/other/misplaced.test.ts",
-    'export type Session = import("@ayme-dev/ayme/internal").GoalLoopRunResult;',
+    'export type Session = import("@ayme-dev/ayme/internal").InspectorPort;',
     "ayme's source never imports ayme by its package name",
   ],
   // ayme's own build output, which would pass every rule above too.
   [
-    "src/goal-loop/domain/misplaced.ts",
+    "src/runs/domain/misplaced.ts",
     'export { listRegisteredPoms } from "../../../dist/internal.mjs";',
     "ayme's source never imports its own build output",
   ],
@@ -385,7 +385,7 @@ const refusals: [path: string, code: string, message: string][] = [
   ],
   [
     "src/misplaced.ts",
-    'export { createDecisionEndpoint } from "../dist/server.mjs";',
+    'export { mergeInspectorState } from "../dist/inspector.mjs";',
     "ayme's source never imports its own build output",
   ],
   [
@@ -452,7 +452,7 @@ const refusals: [path: string, code: string, message: string][] = [
     "Only the ./compiler entry uses compiler",
   ],
   [
-    "src/server.ts",
+    "src/internal.ts",
     'export type Compiler = import("./compiler/index").PomCompiler;',
     "Only the ./compiler entry uses compiler",
   ],
@@ -463,14 +463,14 @@ const refusals: [path: string, code: string, message: string][] = [
     "Only the ./compiler entry uses compiler",
   ],
   [
-    "src/server.ts",
+    "src/inspector.ts",
     'export const load = () => import("./compiler");',
     "Only the ./compiler entry uses compiler",
   ],
   [
     "src/runtime/misplaced.ts",
     'export type Compiler = import("../compiler/index").PomCompiler;',
-    "runtime may only use goal-loop",
+    "runtime may only use tools",
   ],
   // @playwright/test in in-page for types only, on its host side.
   [
@@ -537,16 +537,17 @@ it(
   { timeout: 60_000 },
   async () => {
     const own =
-      'export { decisionWire } from "../../src/goal-loop/domain/decisionWire";\n';
-    const deep = 'export { run } from "../../src/runs/application/run";\n';
-    expect(await lint("testing/goal-loop/placed.ts", own)).toEqual([]);
+      'export { createRunQueue } from "../../src/runs/application/run";\n';
+    const deep =
+      'export { movesUntil } from "../../src/page-state/domain/cursors";\n';
+    expect(await lint("testing/runs/placed.ts", own)).toEqual([]);
     expect(
       await lint(
-        "testing/goal-loop/placed.ts",
+        "testing/runs/placed.ts",
         'export { createAyme } from "../../src/runtime";\n'
       )
     ).toEqual([]);
-    expect(await lint("testing/goal-loop/misplaced.ts", deep)).toEqual([
+    expect(await lint("testing/runs/misplaced.ts", deep)).toEqual([
       expect.stringContaining("Import another slice through its front door"),
     ]);
     // Outside a slice's folder, front doors only.
@@ -568,7 +569,7 @@ it(
         'export { createPage } from "@ayme-dev/playwright-lite";\nexport const title = () => document.title;',
       ],
       [
-        "src/goal-loop/application/misplaced.test.ts",
+        "src/tools/application/misplaced.test.ts",
         "export const title = () => document.title;",
       ],
       ["src/page-state/domain/misplaced.ts", "export type Target = Element;"],
@@ -620,12 +621,12 @@ it(
   async () => {
     const allowed: [path: string, code: string][] = [
       [
-        "src/goal-loop/domain/misplaced.ts",
+        "src/tools/domain/misplaced.ts",
         'export type { PageStateCapture } from "../../page-state/domain";\nexport { callers } from "../../shared";',
       ],
       [
-        "src/goal-loop/application/misplaced.ts",
-        'export { acceptedRefNodes } from "../../tools/application";\nexport type Capture = import("../../page-state/domain").PageStateCapture;',
+        "src/tools/application/misplaced.ts",
+        'export { createPageObjectIdSource } from "../../page-objects/application";\nexport type Capture = import("../../page-state/domain").PageStateCapture;',
       ],
       [
         "src/tools/infrastructure/misplaced.ts",
@@ -640,7 +641,7 @@ it(
         'export { createPage } from "./page-objects/infrastructure";',
       ],
       [
-        "src/goal-loop/domain/misplaced.test.ts",
+        "src/tools/domain/misplaced.test.ts",
         'export { listRegisteredPoms } from "../../page-objects/infrastructure";',
       ],
       [

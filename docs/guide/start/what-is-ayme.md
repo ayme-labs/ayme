@@ -17,13 +17,7 @@ A coding agent such as Claude Code, Codex or Cursor runs your Page Objects with 
 
 A Page Object Tool answers the agent with its result, whether the page settled, and how the Page Objects changed.
 
-An agent that runs in the browser gets its tools through WebMCP, the browser's standard for offering tools on a page to agents, when you turn on publication, which is experimental. It sees the Page Object Tools, `page_objects`, and `goal`, which runs the Goal Loop, when you configure one.
-
-## The Goal Loop
-
-> **Experimental:** this may change in any release. See [Experimental APIs](../reference/experimental-apis.md).
-
-The calling agent can hand ayme a goal in natural language instead of choosing every step itself. The Goal Loop drives the page toward that goal in steps, and in each step Jev, TypeSafe's System One model, chooses at most one operation to run, not the calling agent's LLM. When it stops, the Goal Loop returns a Handover: why it stopped, what it did and what to do next. Requests to the model go through the Decision Endpoint, a route in your own backend that adds your key to each request.
+An agent that runs in the browser gets its tools through WebMCP, the browser's standard for offering tools on a page to agents, when you turn on publication, which is experimental. It sees the Page Object Tools and `page_objects`.
 
 ## Your app calls the same actions
 
@@ -31,11 +25,10 @@ Your own code runs the same Page Object Actions, through the Page Object or by t
 
 ## Your data stays with you
 
-ayme runs entirely in your app: in its page, and in its own Node processes where you start it. It has no backend and no account, and it sends nothing to ayme. Your app's content leaves it in three ways, all set up by you:
+ayme runs entirely in your app: in its page, and in its own Node processes where you start it. It has no backend and no account, and it sends nothing to ayme. Your app's content leaves it in two ways, both set up by you:
 
 - A coding agent reads the page through the `ayme` command, which runs on your machine.
 - With WebMCP publication on, an in-browser agent calls your Page Object Tools.
-- Each Goal Loop step goes from your own Decision Endpoint, with your key, to the model provider you chose.
 
 ## The Inspector
 

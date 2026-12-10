@@ -1,10 +1,8 @@
 import path from "node:path";
 
 import { expect, selectors, type Page } from "@playwright/test";
-import { server } from "@ayme-dev/example-certification/config";
 import { exampleTest as test } from "@ayme-dev/example-certification/tests";
 
-import { readDecisionProvider } from "../scripts/appEnvironment";
 import { ListPage } from "#pom/ListPage";
 import { createPomCompiler } from "@ayme-dev/ayme/compiler";
 import {
@@ -62,18 +60,11 @@ async function getInstanceId(
   return id;
 }
 
-// The dev server mounts a Decision Endpoint when it has a model key, and then
-// the app runs with the Goal Loop on and publishes `goal` alongside the Page
-// Object tools; without a key, and in the production build, it publishes no
-// `goal`.
-const publishesGoal = server === "dev" && readDecisionProvider() !== undefined;
-const goalToolNames = publishesGoal ? ["goal"] : [];
 const initialToolNames = [
   "page_objects",
   "ListPage.addItem",
   "ListItem.archive",
   "ListItem.rename",
-  ...goalToolNames,
 ];
 
 // The Inspector renders into a closed shadow root; its page objects reach it
@@ -292,7 +283,7 @@ test("publishes collection tools only while a component root is live", async ({
   });
   await expect
     .poll(async () => await recordedToolNames(page))
-    .toEqual(["page_objects", "ListPage.addItem", ...goalToolNames]);
+    .toEqual(["page_objects", "ListPage.addItem"]);
 
   await executePublishedTool(page, "ListPage.addItem", {
     text: "Restore live component tools",
@@ -386,39 +377,6 @@ test("demonstrates the list app and invokes the generated POM tools", async ({
         additionalProperties: false,
       },
     },
-    ...(publishesGoal
-      ? [
-          {
-            name: "goal",
-            description:
-              "Drive the page toward a goal in steps. In each step a fast model chooses at most one operation to run. Pass in values anything the goal needs typed in, such as a name or a URL, each under a label of your own; the loop picks among them and never makes up a value. Returns a Handover: why the loop stopped, what it did, and what to do next.",
-            inputSchema: {
-              type: "object",
-              properties: {
-                goal: { type: "string" },
-                maxSteps: {
-                  type: "integer",
-                  minimum: 1,
-                  description:
-                    "The most steps the loop may take before it hands back with step_budget. Each step runs at most one operation on the page and may ask the model more than once to choose it.",
-                },
-                values: {
-                  type: "object",
-                  description:
-                    "Passed to the Goal Loop with the goal. Where the page has nothing to pick, such as text to type or a URL to open, the loop picks one of these by its label. It never makes up a value.",
-                  additionalProperties: {
-                    anyOf: [{ type: "string" }, { type: "number" }],
-                  },
-                  minProperties: 1,
-                  maxProperties: 254,
-                },
-              },
-              required: ["goal", "maxSteps"],
-              additionalProperties: false,
-            },
-          },
-        ]
-      : []),
   ]);
 
   await page.getByLabel("New item").fill("Write release notes");
@@ -508,7 +466,7 @@ test("demonstrates the list app and invokes the generated POM tools", async ({
   ).toBeVisible();
   await expect
     .poll(async () => await recordedToolNames(page))
-    .toEqual(["page_objects", "ListPage.addItem", ...goalToolNames]);
+    .toEqual(["page_objects", "ListPage.addItem"]);
   await page.getByRole("button", { name: "Confirm archive" }).click();
   await expect(page.locator("[data-archived-label]")).toHaveCount(3);
   await expect

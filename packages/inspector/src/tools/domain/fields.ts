@@ -32,7 +32,7 @@ export type FieldKind =
   | { kind: "list"; item: Field }
   | { kind: "object"; fields: readonly Field[] }
   /**
-   * Values under labels the person chooses, such as `goal`'s `values`, one
+   * Values under labels the person chooses, such as a `Record<string, string>` parameter's entries, one
    * row per value. `description` is the schema's, shown above the rows.
    */
   | {

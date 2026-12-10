@@ -1,6 +1,10 @@
 import { afterEach, expect, it, vi } from "vitest";
 
-import { registerCompiledPom, probeRegisteredPomMembers } from "./registry";
+import {
+  listRootedToolInstances,
+  probeRegisteredPomMembers,
+  registerCompiledPom,
+} from "./registry";
 import { createPage } from "./browserPage";
 import { rooted, RootedComponent } from "../../../testing/pomRoot.testSupport";
 import { rootId } from "../../../testing/agentCalls.testSupport";
@@ -213,15 +217,10 @@ it("offers and calls every recursive instance, coalescing members on the same ro
   try {
     session.register(TreePage);
     await probeRegisteredPomMembers();
-    const { toolOptionsOf } =
-      await import("../../../testing/toolOptions.testSupport");
-    const offered = (await toolOptionsOf()).find(
-      ({ key }) => key === "Node.open"
-    )!.tool.args[0]!.closedSet;
-    expect(offered).toMatchObject({
-      kind: "instance",
-      roots: [{}, {}],
-    });
+    expect((await listRootedToolInstances()).get("Node.open")).toMatchObject([
+      {},
+      {},
+    ]);
     const id = await rootId("TreePage.node.child");
     await session.ayme.tools.run("Node.open", { id }, { by: callers.webmcp });
     expect(called).toEqual(["inner"]);

@@ -35,37 +35,14 @@ const allowedSlices = {
   "page-objects": ["runs", "page-state", "in-page", "shared"],
   // The page_objects tool and the Page Object definitions' text.
   tools: ["page-objects", "runs", "page-state", "in-page", "shared"],
-  // The Goal Loop and its Decision Endpoint.
-  "goal-loop": [
-    "tools",
-    "page-objects",
-    "runs",
-    "page-state",
-    "in-page",
-    "shared",
-  ],
   // createAyme and its options, WebMCP publication and the Inspector.
-  runtime: [
-    "goal-loop",
-    "tools",
-    "page-objects",
-    "runs",
-    "page-state",
-    "in-page",
-    "shared",
-  ],
+  runtime: ["tools", "page-objects", "runs", "page-state", "in-page", "shared"],
   // The Page Object compiler, for Node.
   compiler: ["page-objects", "shared"],
 };
 const slices = Object.keys(allowedSlices);
 // The layered slices; the others stay unlayered.
-const layeredSlices = [
-  "page-state",
-  "runs",
-  "page-objects",
-  "goal-loop",
-  "tools",
-];
+const layeredSlices = ["page-state", "runs", "page-objects", "tools"];
 const sourceFiles = "src/**/*.ts";
 // The in-page module's host part. Its page part runs in the document and
 // is built
@@ -235,31 +212,6 @@ const layerOrderExceptions = [
       "follow-up: reach checks read the per-document Page State store",
       "follow-up: providePageObjectStructure",
     ],
-  },
-  {
-    file: "src/goal-loop/application/goalLoop.ts",
-    door: "page-objects/infrastructure",
-    issues: ["follow-up: Page Object registry reads"],
-  },
-  {
-    file: "src/goal-loop/application/toolOptions.ts",
-    door: "page-objects/infrastructure",
-    issues: ["follow-up: Page Object registry reads"],
-  },
-  {
-    file: "src/goal-loop/domain/goalLoopOperations.ts",
-    door: "runs/application",
-    issues: ["follow-up: goal-loop domain uses other slices' application"],
-  },
-  {
-    file: "src/goal-loop/domain/goalLoopOperations.ts",
-    door: "page-objects/application",
-    issues: ["follow-up: goal-loop domain uses other slices' application"],
-  },
-  {
-    file: "src/goal-loop/domain/goalLoopQuestions.ts",
-    door: "page-objects/application",
-    issues: ["follow-up: goal-loop domain uses other slices' application"],
   },
 ];
 

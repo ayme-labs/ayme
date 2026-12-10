@@ -5,7 +5,6 @@ import {
   absentPageObject,
   createAyme,
   createPage,
-  decisionEndpoint,
   getStartedAyme,
   RuntimeStateError,
 } from "./absent";
@@ -98,12 +97,9 @@ describe("the absent session", () => {
     expect(session.pom.get(ListPage)).toBe(instance);
   });
 
-  it("has no page and no Decision Endpoint", async () => {
+  it("has no page", () => {
     expect(() => createPage()).toThrow(RuntimeStateError);
     expect(() => createPage()).toThrow("The browser page is not in it.");
-    await expect(decisionEndpoint()()).rejects.toThrow(
-      "The Decision Endpoint is not in it."
-    );
   });
 });
 

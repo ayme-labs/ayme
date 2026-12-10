@@ -13,8 +13,6 @@ import {
   requiredDescription,
 } from "../page-objects/domain";
 import { pageObjectsTool } from "../tools/application";
-import { configureGoalLoopOf } from "../goal-loop/infrastructure";
-import { type GoalLoopDecisionFunction } from "../goal-loop/application";
 import { assertAvailable } from "../page-state/domain";
 import {
   configurePageStateIgnoreOf,
@@ -55,7 +53,6 @@ import {
   type ElementFilter,
   type SessionFilter,
 } from "../shared";
-import type { ToolInput, ToolResult } from "../tools/domain";
 import { inspectorSetting } from "./runtimeOptions";
 
 export type AymeWebMcpPublicationStatus = Readonly<{
@@ -106,11 +103,7 @@ export type AymeTools = {
    * for an empty `by`, while the session is not started, when no tool has
    * the name, or when the tool is not available.
    */
-  run<N extends string>(
-    name: N,
-    input: ToolInput<N>,
-    options?: ToolRunOptions
-  ): Promise<ToolResult<N>>;
+  run(name: string, input: object, options?: ToolRunOptions): Promise<unknown>;
 };
 
 /** The session's Page Objects: one instance per class. */
@@ -180,8 +173,6 @@ export type AymeOptions = {
    */
   pageObjects?: readonly PageObjectConstructor[];
   /** @experimental */
-  goalLoop?: GoalLoopDecisionFunction;
-  /** @experimental */
   webMCP?: AymeWebMcpOptions;
   /**
    * Turns the Inspector on while the session is started in the browser. Off
@@ -199,7 +190,7 @@ export type AymeWebMcpOptions = {
   enabled?: boolean;
   /**
    * Prepended to every published tool name; `""` by default. Applies at
-   * publication only: the Goal Loop and the registry use unprefixed names.
+   * publication only: the registry uses unprefixed names.
    */
   toolNamePrefix?: string;
 };
@@ -592,7 +583,6 @@ export function createAymeOn(
     owner = undefined;
     const key = target.key();
     configurePageStateIgnoreOf(key, undefined);
-    configureGoalLoopOf(key, undefined);
     if (started === ayme) setStarted(undefined);
     refreshTools();
     setStatus({ state: "disposed", message: "The ayme runtime was disposed." });
@@ -670,7 +660,7 @@ export function createAymeOn(
             reads: tool === pageObjectsTool,
           },
           () =>
-            executeWithChildRuns(id, (context) =>
+            executeWithChildRuns(id, (context): Promise<unknown> =>
               tool.execute(checkedInput, context)
             ),
           settle
@@ -709,9 +699,8 @@ export function createAymeOn(
    * tool it names inside the parent's turn, never on the page's queue, and
    * starts its own children the same way. The parent's children run one
    * after the other, in the order it starts them, so two started together
-   * never act on the page at once. Like a Goal Loop step before it, a child
-   * Run adds no settle wait of its own; the parent's turn ends with the
-   * parent's.
+   * never act on the page at once. A child Run adds no settle wait of its
+   * own; the parent's turn ends with the parent's.
    */
   async function executeWithChildRuns<T>(
     id: string,
@@ -725,7 +714,7 @@ export function createAymeOn(
           input,
           { parent: id },
           (childId) =>
-            executeWithChildRuns(childId, (context) => {
+            executeWithChildRuns(childId, (context): Promise<unknown> => {
               const { tool, checkedInput } = lookUpRun(name, input);
               return tool.execute(checkedInput, context);
             }),
@@ -819,7 +808,6 @@ export function createAymeOn(
       // Creating the page's Page State Session binds its in-page module.
       void target.pageState().session;
       configurePageStateIgnoreOf(key, prepared.ignore);
-      configureGoalLoopOf(key, options.goalLoop);
       controller = new AbortController();
       try {
         const registry = target.registry();

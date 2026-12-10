@@ -10,7 +10,6 @@ import type {
   AymePage,
   AymeWebMcpOptions,
   ElementFilter,
-  GoalLoopDecisionFunction,
 } from "@ayme-dev/ayme";
 
 // Vue needs each prop declared; `satisfies` fails the build when a runtime
@@ -26,11 +25,6 @@ export const providerProps = {
   },
   pageObjects: {
     type: Array as PropType<AymeOptions["pageObjects"]>,
-    required: false,
-  },
-  /** @experimental */
-  goalLoop: {
-    type: Function as PropType<GoalLoopDecisionFunction>,
     required: false,
   },
   /** @experimental */

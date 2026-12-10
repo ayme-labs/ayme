@@ -46,7 +46,6 @@ export type {
   ToolManifest,
   ToolParameter,
 } from "./shared";
-export type { ToolInput, ToolResult } from "./tools/domain";
 export { callers } from "./shared";
 export type { Interaction } from "./runs/domain";
 export type { CallSubject } from "./runs/domain";

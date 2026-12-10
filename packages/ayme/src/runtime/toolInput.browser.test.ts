@@ -163,7 +163,6 @@ describe("the one input check every Run passes, in Chromium", () => {
     `;
     const ayme = createAyme({
       pageFactory: () => createPage({ actionTimeout: 1000 }),
-      goalLoop: () => Promise.reject(new Error("The loop never starts.")),
     });
     ayme.pom.register(InputPage);
     stop = ayme.start();
@@ -215,10 +214,6 @@ describe("the one input check every Run passes, in Chromium", () => {
 
   it.each([
     ["InputPage.addTodo", "ToolInputError: Input property title is required."],
-    [
-      "goal",
-      "ToolInputError: Input property goal is required. Input property maxSteps is required.",
-    ],
   ])(
     "refuses missing input to %s by naming what it requires",
     async (name, error) => {
@@ -226,7 +221,7 @@ describe("the one input check every Run passes, in Chromium", () => {
     }
   );
 
-  it.each(["InputPage.explode", "page_objects", "goal"])(
+  it.each(["InputPage.explode", "page_objects"])(
     "refuses null input to %s",
     async (name) => {
       expect(await call(name, null)).toBe(
@@ -235,11 +230,9 @@ describe("the one input check every Run passes, in Chromium", () => {
     }
   );
 
-  it("names every problem with goal's input", async () => {
-    expect(
-      await call("goal", { goal: 1, maxSteps: 0, values: {}, extra: true })
-    ).toBe(
-      "ToolInputError: Input property goal must be a string. Input property maxSteps must be at least 1. Input property values must have at least 1 entry. Input property extra is not supported."
+  it("names every problem with a tool's input", async () => {
+    expect(await call("InputPage.addTodo", { title: 1, extra: true })).toBe(
+      "ToolInputError: Input property title must be a string. Input property extra is not supported."
     );
   });
 

@@ -67,20 +67,18 @@ test("an agent opens a tool's form, whose actions then list", async ({
   const toolNames = () => agent!.toolNames();
   const card = "RunCard";
   /** Opens a tool's card and its form, whose tools then list. */
-  const openForm = async (tool: string, ...actions: string[]) => {
+  const openForm = async (tool: string) => {
     await call(agent!, "Inspector.tool", { name: tool });
     await expect.poll(toolNames).toContain(`${card}.openArguments`);
     await call(agent!, `${card}.openArguments`, {
       id: await app.id("RunCard"),
     });
-    await expect
-      .poll(toolNames)
-      .toEqual(expect.arrayContaining([`${card}.fill`, ...actions]));
+    await expect.poll(toolNames).toContain(`${card}.fill`);
   };
 
   // The panel settles before the agent's 1 s action timeout applies.
   await inspector.navigator.showLens("Tools");
-  await openForm("goal", `ValueRows.fill`);
+  await openForm("ListPage.addItem");
 });
 
 test("a rooted single instance is preselected and runs from the panel", async ({

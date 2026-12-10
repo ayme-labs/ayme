@@ -18,7 +18,7 @@ export type LiveTool = {
 
 /**
  * The groups the Tools lens lists. `page_objects` joins the Page Object
- * Tools; the other Agent tool, `goal`, keeps a group of its own.
+ * Tools; any other Agent tool keeps a group of its own.
  */
 export type ListedGroup = ToolGroup;
 

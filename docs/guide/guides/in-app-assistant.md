@@ -49,7 +49,7 @@ async function runTool(name: string, input: object) {
 }
 ```
 
-The list holds `page_objects` and your Page Object Tools. It also holds `goal` when the Goal Loop is configured. The entry for the quickstart's `createProject` reads:
+The list holds `page_objects` and your Page Object Tools. The entry for the quickstart's `createProject` reads:
 
 ```ts
 {
@@ -67,16 +67,3 @@ The list holds `page_objects` and your Page Object Tools. It also holds `goal` w
 - To write your own wording, read `authorDescription`, which holds what the author wrote, and `returnPoms`.
 - A tool whose action cannot run now has `available: false`, and a `reason` when there is one. `assistantTools` leaves those out, and `runTool` refuses them. A tool can still become unavailable between the check and the Run, so handle a refusal from `ayme.tools.run` too. An assistant that shows its tools can show the reason instead.
 - `ayme.tools.subscribe(listener)` tells you when the list changes, such as when a Page Object appears or a tool becomes available.
-
-## Let Jev do the steps
-
-For a request such as "create a project called Launch plan", the assistant can hand the whole task to the Goal Loop instead of choosing every step:
-
-```ts
-const handover = await ayme.tools.run("goal", {
-  goal: "create a project called Launch plan",
-  maxSteps: 8,
-});
-```
-
-Jev picks one action per step until the goal is met, and the Handover says what it did and what is left. [Goals with Jev](goals-with-jev.md) sets up the Decision Endpoint it needs.

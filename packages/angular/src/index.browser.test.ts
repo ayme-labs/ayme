@@ -69,7 +69,6 @@ it("C1: passes every runtime option to the session unchanged", async () => {
   const options: AymeOptions = {
     pageFactory,
     ignore: ".assistant",
-    goalLoop: vi.fn(),
     webMCP: { enabled: false, toolNamePrefix: "ayme_" },
     inspector: true,
   };
@@ -83,20 +82,16 @@ it("C1: passes every runtime option to the session unchanged", async () => {
 it.skip("C4: n/a, provideAyme takes its options once and cannot change them afterwards", () => {});
 
 it("C2: starts the session with the environment and stops it when the injector is destroyed", async () => {
-  const goalLoop = vi.fn(async () => {
-    throw new Error("No decision.");
-  });
-  const root = environment([provideAyme({ pageFactory, goalLoop })]);
+  const root = environment([provideAyme({ pageFactory })]);
   const { ayme } = runInInjectionContext(root, injectAyme);
 
-  // Started before any consumer asks for it.
-  await ayme.tools.run("goal", { goal: "goal", maxSteps: 1 });
-  expect(goalLoop).toHaveBeenCalledOnce();
+  // Started before any consumer asks for it: a session lists no tools until it starts.
+  expect(ayme.tools.list()).not.toEqual([]);
   root.destroy();
   expect(ayme.webMCP.publicationStatus.state).toBe("disposed");
-  await expect(
-    ayme.tools.run("goal", { goal: "goal", maxSteps: 1 })
-  ).rejects.toThrow("the ayme runtime session is not started.");
+  await expect(ayme.tools.run("page_objects", {})).rejects.toThrow(
+    "the ayme runtime session is not started."
+  );
 });
 
 it("C3: rejects provideAyme beneath another provideAyme", () => {
@@ -216,20 +211,12 @@ it("C8: rejects a Page Object Model the compiler did not reach", () => {
   ).toThrow("Uncompiled has no compiler-derived ayme metadata.");
 });
 
-it("C11: returns the session as ayme, so a goal runs with the owner's goalLoop", async () => {
-  const goalLoop = vi.fn(async () => {
-    throw new Error("No decision.");
-  });
-  const root = environment([provideAyme({ pageFactory, goalLoop })]);
+it("returns the session as ayme in the owner's injector and below", () => {
+  const root = environment([provideAyme({ pageFactory })]);
   const scope = environment([], root);
 
-  for (const injector of [root, scope]) {
-    const { ayme } = runInInjectionContext(injector, injectAyme);
-    const handover = await ayme.tools.run("goal", {
-      goal: "Save the form",
-      maxSteps: 1,
-    });
-    expect(handover.reason).toBe("decide_failed");
-  }
-  expect(goalLoop).toHaveBeenCalledTimes(2);
+  for (const injector of [root, scope])
+    expect(runInInjectionContext(injector, injectAyme).ayme).toBe(
+      vi.mocked(createAyme).mock.results[0]?.value
+    );
 });

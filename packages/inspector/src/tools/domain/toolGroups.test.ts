@@ -9,7 +9,8 @@ import {
 
 // Unit: what the Tools lens lists, from the runtime's live tools. The expected
 // groups come from the runtime's grouping, with page_objects moved to the Page
-// Object Tools.
+// Object Tools. page_objects is the runtime's only Agent tool now, so
+// another_tool stands in for one while the Agent Tools group remains.
 
 function tool(name: string, group: LiveTool["group"]): LiveTool {
   return { name, agentDescription: "", inputSchema: {}, group };
@@ -20,7 +21,7 @@ const live = [
   tool("page_objects", "agent"),
   tool("ListPage.addItem", "pageObject"),
   tool("ListItem.rename", "pageObject"),
-  tool("goal", "agent"),
+  tool("another_tool", "agent"),
 ];
 
 const names = (tools: readonly LiveTool[]) => tools.map((t) => t.name);
@@ -34,19 +35,23 @@ describe("listTools", () => {
         "Page Object Tools",
         ["page_objects", "ListPage.addItem", "ListItem.rename"],
       ],
-      ["Agent Tools", ["goal"]],
+      ["Agent Tools", ["another_tool"]],
     ]);
   });
 
   it("leaves out a group with no tools", () => {
-    expect(listTools([tool("goal", "agent")])).toEqual([
-      { group: "agent", label: "Agent Tools", tools: [tool("goal", "agent")] },
+    expect(listTools([tool("another_tool", "agent")])).toEqual([
+      {
+        group: "agent",
+        label: "Agent Tools",
+        tools: [tool("another_tool", "agent")],
+      },
     ]);
   });
 
   it("lists page_objects with the Page Object Tools, and the other Agent tools apart", () => {
     expect(listedGroup(tool("page_objects", "agent"))).toBe("pageObject");
-    expect(listedGroup(tool("goal", "agent"))).toBe("agent");
+    expect(listedGroup(tool("another_tool", "agent"))).toBe("agent");
     expect(listedGroup(tool("ListItem.rename", "pageObject"))).toBe(
       "pageObject"
     );
@@ -62,7 +67,7 @@ describe("shownTools", () => {
     expect(names(shownTools(live, true))).toEqual(names(live));
   });
 
-  it("hides the Agent tools but page_objects, goal among them, while WebMCP is off", () => {
+  it("hides the Agent tools but page_objects while WebMCP is off", () => {
     expect(names(shownTools(live, false))).toEqual([
       "page_objects",
       "ListPage.addItem",

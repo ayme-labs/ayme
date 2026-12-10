@@ -82,9 +82,9 @@ it("shows the runs of a Page Object Model's actions", () => {
 });
 
 it("shows a tree of runs when a run nested in it belongs to the selection", () => {
-  const goal = aRun({
+  const parent = aRun({
     id: "4",
-    toolName: "goal",
+    toolName: "save_draft",
     children: [
       aChildRun({
         toolName: "ListPage.fill",
@@ -97,12 +97,12 @@ it("shows a tree of runs when a run nested in it belongs to the selection", () =
     ],
   });
   const shownOf = (selection: Parameters<typeof runScope>[0]) =>
-    [goal, addItem]
+    [parent, addItem]
       .filter(runScope(selection).includes)
       .map((shownRun) => shownRun.id);
 
   expect(shownOf({ kind: "tool", name: "ListPage.fill" })).toEqual(["4"]);
-  expect(shownOf({ kind: "tool", name: "goal" })).toEqual(["4"]);
+  expect(shownOf({ kind: "tool", name: "save_draft" })).toEqual(["4"]);
   expect(shownOf({ kind: "member", path: "ListPage.addItemButton" })).toEqual([
     "4",
   ]);
