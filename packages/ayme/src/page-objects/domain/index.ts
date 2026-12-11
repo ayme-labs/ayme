@@ -24,6 +24,14 @@ export {
   renderPageObjectTreeChanges,
 } from "./pageObjectTreeText";
 export { elementText } from "./elementText";
+export {
+  pageObjectCodeBlock,
+  withPageObjectCodeBlock,
+} from "./pageObjectCodeFailure";
+export type {
+  PageObjectCodeFailure,
+  PageObjectCodeKind,
+} from "./pageObjectCodeFailure";
 export type {
   PageObjectTreeNode,
   PageObjectTreeRead,

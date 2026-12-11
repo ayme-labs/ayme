@@ -194,14 +194,17 @@ function toolLines({
   ];
 }
 
-/** The answer to `ayme tools`, of the Tab `id`. */
+/** The answer to `ayme tools`, of the Tab `id`. The Page Object Code that
+ * threw follows the Tab line, as the Page Object Tree, which starts with
+ * it, does in `ayme page-objects`. */
 export const toolsAnswer = (
-  { tab, tools }: Listing,
+  { tab, tools, pageObjectCodeThrew }: Listing,
   id: string
 ): SessionAnswer => ({
   ok: true,
   text: [
     tabLine(id, tab),
+    ...(pageObjectCodeThrew === undefined ? [] : [pageObjectCodeThrew]),
     ...(tools.length === 0 ? [NO_TOOLS] : tools.flatMap(toolLines)),
   ].join("\n"),
   data: { tab: { id, ...tab }, tools },

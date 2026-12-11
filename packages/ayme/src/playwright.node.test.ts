@@ -8,9 +8,13 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { renderCompactStructuralNodeForest } from "@ayme-dev/core/structural-observation";
 import { chromium, selectors, type Browser, type Page } from "@playwright/test";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import type { InspectorLook } from "./inspector";
+import type {
+  AymeModelOptions,
+  PageObjectCodeKind,
+} from "./page-objects/domain";
 import type * as Internal from "./internal";
 import type * as Playwright from "./playwright";
 
@@ -802,5 +806,141 @@ describe("a Session's Node Host, through the internal entry", () => {
       .listing();
 
     expect(listing.pageObjectTree).toContain('button: button "Add"');
+  });
+
+  // Page Object Code (GLOSSARY.md) that throws or rejects leaves out what
+  // it would have read, and every output names it: the page_objects answer,
+  // the listing `ayme tools` shows, and the console.
+  describe("Page Object Code that throws or rejects", () => {
+    const BLOCK =
+      "Page Object Code threw on this Tab, so ayme leaves out what it reads:";
+    const URL_PATTERN = new ReferenceError("URLPattern is not defined");
+    const failing = {
+      throws: () => {
+        throw URL_PATTERN;
+      },
+      rejects: () => Promise.reject(URL_PATTERN),
+    };
+
+    /** A Page Object class named `className` whose `options` the case
+     * gives, with no members and no tools. */
+    function modelWith(className: string, options: AymeModelOptions<never>) {
+      class Model {
+        constructor(readonly page: Page) {}
+      }
+      Object.defineProperty(Model, "name", { value: className });
+      built.ayme(options)(Model);
+      built.registerCompiledPom(Model, {
+        className,
+        members: [],
+        tools: [],
+        components: [],
+      });
+      return Model;
+    }
+
+    type Case = {
+      /** The class whose code fails, with `fail` as that code. */
+      model(fail: () => unknown): Playwright.PageObjectConstructor;
+      /** The sentence each output names the failure with. */
+      sentence: string;
+    };
+    // One case for each kind of Page Object Code: a kind without one fails
+    // the type check, so no kind is left unreported.
+    const cases = {
+      present: {
+        model: (fail) => modelWith("PresentThrows", { present: fail as never }),
+        sentence:
+          "PresentThrows: its present predicate threw ReferenceError: URLPattern is not defined.",
+      },
+      root: {
+        model: (fail) => modelWith("RootThrows", { root: fail as never }),
+        sentence:
+          "RootThrows: its root predicate threw ReferenceError: URLPattern is not defined.",
+      },
+    } satisfies Record<PageObjectCodeKind, Case>;
+
+    describe.each(Object.entries(cases))(
+      "its %s",
+      (_kind, { model, sentence }) => {
+        it.each(Object.entries(failing))(
+          "%s: the page_objects answer and the listing name it after the Tab line, and the console logs it",
+          async (_how, fail) => {
+            const logged = vi
+              .spyOn(console, "error")
+              .mockImplementation(() => {});
+            try {
+              const page = await pageShowing("<h1>Probe</h1>");
+              const ayme = await hostOn(page, [model(fail)]);
+
+              const listing = await internal
+                .pageObjectCallerOf(ayme, "ayme-command")
+                .listing();
+
+              const block = `${BLOCK}\n- ${sentence}`;
+              expect(listing.pageObjectCodeThrew).toBe(block);
+              expect(listing.pageObjectTree).toBe(
+                `${block}\nNo Page Object is on the page.`
+              );
+              expect(await pageObjects(ayme)).toBe(listing.pageObjectTree);
+              expect(logged).toHaveBeenCalledWith(sentence);
+            } finally {
+              logged.mockRestore();
+            }
+          }
+        );
+      }
+    );
+
+    it("names a nested Page Object by its path, and leaves a failure that stopped out of the next answer", async () => {
+      let fail = true;
+      const page = await pageShowing("<h1>Probe</h1>");
+      const Panel = modelWith("Panel", {
+        present: () => {
+          if (fail) throw URL_PATTERN;
+          return true;
+        },
+      });
+      class Shell {
+        readonly panel: InstanceType<typeof Panel>;
+        constructor(readonly page: Page) {
+          this.panel = new Panel(page);
+        }
+      }
+      built.ayme(Shell);
+      built.registerCompiledPom(Shell, {
+        className: "Shell",
+        members: [
+          {
+            memberName: "panel",
+            kind: "component",
+            access: "field",
+            componentClassName: "Panel",
+            collection: false,
+          },
+        ],
+        tools: [],
+        components: [{ className: "Panel", members: [], tools: [] }],
+      });
+      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        const ayme = await hostOn(page, [Shell]);
+        const caller = internal.pageObjectCallerOf(ayme, "ayme-command");
+
+        const sentence =
+          "Panel at Shell.panel: its present predicate threw ReferenceError: URLPattern is not defined.";
+        expect((await caller.listing()).pageObjectCodeThrew).toBe(
+          `${BLOCK}\n- ${sentence}`
+        );
+        expect(logged).toHaveBeenCalledWith(sentence);
+
+        fail = false;
+        const listing = await caller.listing();
+        expect(listing.pageObjectCodeThrew).toBeUndefined();
+        expect(listing.pageObjectTree).toBe("Shell\n  panel: Panel");
+      } finally {
+        logged.mockRestore();
+      }
+    });
   });
 });

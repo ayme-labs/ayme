@@ -1,5 +1,9 @@
 import type { PomMemberObservation } from "../../shared";
 import { sameInstance, type PomInstanceObservation } from "./pomInstance";
+import {
+  pageObjectCodeSentence,
+  type PageObjectCodeFailure,
+} from "./pageObjectCodeFailure";
 import type { PageObjectObservation } from "./pomTree";
 
 /** Names a page once, or a child by its class and full member path. */
@@ -75,13 +79,12 @@ export function newObservationErrors(
   for (const instance of instances) {
     const before = previous.get(instance.path);
     const label = instanceLabel(instance.className, pomId, instance.path);
+    const threw = instance.threw && pageObjectCodeSentence(instance.threw);
     if (
-      instance.presenceError !== undefined &&
-      instance.presenceError !== before?.presenceError
+      threw !== undefined &&
+      threw !== (before?.threw && pageObjectCodeSentence(before.threw))
     )
-      errors.push(
-        `${label}: its present predicate threw ${instance.presenceError}.`
-      );
+      errors.push(threw);
     if (
       instance.rootCount !== undefined &&
       instance.rootCount >= 2 &&
@@ -105,6 +108,16 @@ export function newObservationErrors(
       errors.push(text);
   }
   return errors;
+}
+
+/**
+ * Package-internal: the Page Object Code that failed in `instances`, the
+ * last observation of the registered Page Objects, in their order.
+ */
+export function pageObjectCodeFailures(
+  instances: readonly PomInstanceObservation[]
+): PageObjectCodeFailure[] {
+  return instances.flatMap(({ threw }) => (threw ? [threw] : []));
 }
 
 /** What a member observation's console diagnostic says. */

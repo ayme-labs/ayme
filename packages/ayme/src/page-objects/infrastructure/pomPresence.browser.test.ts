@@ -190,7 +190,7 @@ describe("Page Object Presence by predicate", () => {
   });
 
   it.each(["present", "root"] as const)(
-    "makes a model whose %s predicate throws absent, and logs the error once",
+    "makes a model whose %s predicate throws absent, logs the error once, and the page_objects tool names it",
     async (option) => {
       const logged = vi.spyOn(console, "error").mockImplementation(() => {});
       class ProjectPage {
@@ -205,8 +205,10 @@ describe("Page Object Presence by predicate", () => {
       session.pom.register(ProjectPage);
       await probeRegisteredPomMembers();
       expect(names()).toEqual([]);
-      expect(logged).toHaveBeenCalledExactlyOnceWith(
-        `ProjectPage: its ${option} predicate threw TypeError: store is undefined.`
+      const sentence = `ProjectPage: its ${option} predicate threw TypeError: store is undefined.`;
+      expect(logged).toHaveBeenCalledExactlyOnceWith(sentence);
+      expect(await session.tools.run("page_objects", {})).toBe(
+        `Page Object Code threw on this Tab, so ayme leaves out what it reads:\n- ${sentence}\nNo Page Object is on the page.`
       );
 
       document.body.innerHTML = "<p>Changed</p>";

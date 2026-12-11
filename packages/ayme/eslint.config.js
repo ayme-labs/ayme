@@ -230,6 +230,37 @@ const allowlistedEntries = liteInternalExceptions
   .map(({ file }) => file)
   .filter((file) => /^src\/[^/]+\.ts$/.test(file));
 
+// Page Object Code runs only in pageObjectCode.ts, whose header says why.
+// These files still reach its raw accessors, each until the issue named with
+// it moves the call there. src/layout.test.ts fails when a file listed here
+// no longer needs to, so it leaves the list then.
+const pageObjectCodeModule = "src/page-objects/application/pageObjectCode.ts";
+const pageObjectCodeExceptions = [
+  {
+    file: "src/page-objects/application/pomPredicates.ts",
+    issue: "#1677: availability predicates run in pageObjectCode.ts",
+  },
+  {
+    file: "src/page-objects/application/index.ts",
+    issue: "#1679: constructors run in pageObjectCode.ts",
+  },
+  {
+    file: "src/page-objects/infrastructure/registry.ts",
+    issue: "#1679: constructors run in pageObjectCode.ts",
+  },
+  {
+    file: "src/runtime/session.ts",
+    issue: "#1679: constructors run in pageObjectCode.ts",
+  },
+];
+const rawPageObjectCode = [
+  "modelOption",
+  "availabilityPredicateOf",
+  "constructPageObject",
+];
+const pageObjectCodeMessage =
+  "Run Page Object Code through pageObjectCode.ts, not modelOption, availabilityPredicateOf or constructPageObject, so every throw is reported, never swallowed or worded twice.";
+
 /** Packages the in-page module may use: core, and on its host side
  * @playwright/test, for its types only. */
 const inPageDependencies = (playwright) => ({
@@ -359,6 +390,39 @@ export default [
             ...liteInternalExceptions.map(({ file }) => ({
               from: { file: { path: file } },
               allow: { dependency: { source: liteInternal } },
+            })),
+          ],
+        },
+      ],
+    },
+  },
+  // The raw accessors of Page Object Code, refused in production code but
+  // for its module and the exceptions above. The last policy that matches
+  // decides.
+  {
+    files: [sourceFiles],
+    ignores: testCode,
+    plugins: { "page-object-code": boundariesPlugin },
+    rules: {
+      "page-object-code/dependencies": [
+        "error",
+        {
+          default: "allow",
+          checkAllOrigins: true,
+          checkUnknownLocals: true,
+          // A module of the same layer folder is no exception.
+          checkInternals: true,
+          policies: [
+            {
+              disallow: { dependency: { specifiers: rawPageObjectCode } },
+              message: pageObjectCodeMessage,
+            },
+            ...[
+              pageObjectCodeModule,
+              ...pageObjectCodeExceptions.map(({ file }) => file),
+            ].map((file) => ({
+              from: { file: { path: file } },
+              allow: { dependency: { specifiers: rawPageObjectCode } },
             })),
           ],
         },

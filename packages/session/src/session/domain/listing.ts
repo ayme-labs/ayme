@@ -32,6 +32,10 @@ export type ListedTool = {
 export type Listing = {
   readonly tab: TabName;
   readonly pageObjectTree: string;
+  /** ayme's block of the Page Object Code that threw in that read, which
+   * the Tree starts with; absent while none did, or from an ayme too old to
+   * give it. */
+  readonly pageObjectCodeThrew?: string;
   readonly tools: readonly ListedTool[];
 };
 

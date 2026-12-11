@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { modelOption } from "../domain/decorators";
+import { declaresRoot } from "./pageObjectCode";
 import type { PomComponentManifest, PomManifest } from "../../shared";
 import { RuntimeStateError } from "../../shared";
 
@@ -37,10 +37,7 @@ export function compiledRootDeclared(
 
 export function registerCompiledPom(PomClass: object, manifest: PomManifest) {
   compiledPoms.set(PomClass, manifest);
-  compiledRoots.set(
-    declarationKey(manifest),
-    modelOption(PomClass, "root") !== undefined
-  );
+  compiledRoots.set(declarationKey(manifest), declaresRoot(PomClass));
   declaredWith.set(
     PomClass,
     new Map(

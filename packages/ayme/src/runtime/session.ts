@@ -9,8 +9,10 @@ import {
 } from "../page-objects/application";
 import { getPomDefinitionsOf } from "../page-objects/infrastructure";
 import {
+  pageObjectCodeBlock,
   renderPageObjectTree,
   requiredDescription,
+  withPageObjectCodeBlock,
 } from "../page-objects/domain";
 import { pageObjectsTool } from "../tools/application";
 import { assertAvailable } from "../page-state/domain";
@@ -275,6 +277,11 @@ export type PageObjectCaller = {
    */
   listing(): Promise<{
     readonly pageObjectTree: string;
+    /**
+     * The block that lists the Page Object Code that threw in that read,
+     * which the Tree starts with; undefined while none did.
+     */
+    readonly pageObjectCodeThrew: string | undefined;
     readonly tools: readonly ToolInfo[];
     readonly url: string;
     readonly title: string;
@@ -757,8 +764,13 @@ export function createAymeOn(
         page: getPage(),
         pomDefinitions: (...names) =>
           getPomDefinitionsOf(target.registry(), ...names),
-        pageObjectTree: async () =>
-          renderPageObjectTree((await readPageObjectTreeNow()).objects),
+        pageObjectTree: async () => {
+          const { objects } = await readPageObjectTreeNow();
+          return withPageObjectCodeBlock(
+            target.registry().listPageObjectCodeFailures(),
+            renderPageObjectTree(objects)
+          );
+        },
         pageStateSession: target.pageState().session,
         reach,
         outlivesFullLoads: target.outlivesFullLoads,
@@ -931,6 +943,9 @@ export function createAymeOn(
         const page = target.rawPage();
         return {
           pageObjectTree,
+          pageObjectCodeThrew: pageObjectCodeBlock(
+            target.registry().listPageObjectCodeFailures()
+          ),
           tools: ayme.tools.list(),
           url: page.url(),
           title: await page.title(),
