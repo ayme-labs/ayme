@@ -17,7 +17,7 @@ import { ayme } from "../domain";
 import {
   compiled,
   hostOn,
-  pageObjectTree,
+  idInTree,
   pageShowing,
   useChromium,
   type NodeHost,
@@ -73,15 +73,6 @@ const observedMembers = async (host: NodeHost) =>
   (await registeredPoms(host)).flatMap((registration) =>
     registration.memberObservations.map((observation) => observation.memberName)
   );
-/** The id of the `index`th Page Object of class `className` in the Page Object Tree. */
-async function idInTree(host: NodeHost, className: string, index = 0) {
-  const tree = await pageObjectTree(host);
-  const id = [
-    ...tree.matchAll(new RegExp(`(?:^|\\s)${className} (po\\d+)`, "g")),
-  ][index]?.[1];
-  if (!id) throw new Error(`No id found for "${className}" in:\n${tree}`);
-  return id;
-}
 const byCommand = { by: "ayme-command" } as const;
 
 describe("Page Object Root by option", () => {
