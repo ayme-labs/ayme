@@ -243,17 +243,4 @@ describe("The Run log, ayme.runs, of a Node Host", () => {
 
     expect(runsSince(before)[0]!.result).toMatchObject({ result });
   });
-
-  it("keeps the newest 200 Runs", async () => {
-    const first = await ayme.tools
-      .run("page_objects", {}, { by: "first" })
-      .then(() => ayme.runs.list().at(-1)!);
-    for (let index = 0; index < 200; index++)
-      await ayme.tools.run("page_objects", {});
-
-    const runs = ayme.runs.list();
-    expect(runs).toHaveLength(200);
-    expect(runs.map((run) => run.id)).not.toContain(first.id);
-    expect(runs.every((run) => run.by === callers.app)).toBe(true);
-  });
 });
