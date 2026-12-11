@@ -10,7 +10,7 @@ import {
 import { createInspectorClient, type Look } from "../../shared/infrastructure";
 import { useHighlights } from "./useHighlights";
 
-// Unit tests: the page's hover and pin highlights, over hand-made looks.
+// Integration tests: the page's hover and pin highlights, over hand-made looks.
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }

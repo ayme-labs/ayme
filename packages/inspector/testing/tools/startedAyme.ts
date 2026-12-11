@@ -214,9 +214,9 @@ const EMPTY_LOOK: PageLook = Object.freeze({
 const registryListeners = new Set<() => void>();
 
 /**
- * A stand-in for the started session, for tests that replace
- * `getStartedAyme` with it: they set its tools and publication status, mock
- * `tools.run`, and announce a change.
+ * A stand-in for the started session, which this module serves to the
+ * Inspector through the runtime's contract: tests set its tools and
+ * publication status, mock `tools.run`, and announce a change.
  */
 export const startedAyme = {
   /** The registry's Page Objects and definitions, as the contract reads them. */
