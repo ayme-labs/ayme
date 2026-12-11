@@ -83,11 +83,11 @@ concern and reuse `fixtures.ts`.
 - `toolbar.spec.ts` drives the in-page toolbar through its page object
   (`@ayme-dev/recorder-window/testing`), with a person's input, in pages a
   real recorder records, beside the window when `startRecording` is asked to
-  serve it; and once on the engine's scripted browser, to hold a wrap-up for
-  as long as the test likes. Every recording `startRecording` starts has the
-  toolbar, as the CLI gives it.
+  serve it. Every recording `startRecording` starts has the toolbar, as the
+  CLI gives it. `toolbar.scripted.spec.ts` drives it once on the engine's
+  scripted browser, to hold a wrap-up for as long as the test likes.
 
-- `window.spec.ts` drives the recorder window through its page objects
+- `window.scripted.spec.ts` drives the recorder window through its page objects
   (`@ayme-dev/recorder-window/testing`), served by the real server of a
   recorder on the engine's scripted browser (`@ayme-dev/recorder/testing`):
   the test plays the browser by hand, and opens the window's address in its
@@ -109,7 +109,7 @@ concern and reuse `fixtures.ts`.
 
 - `review.spec.ts` discards and restores entries while recording and while paused, through the
   engine's handle on real Chromium, and reads the package from disk.
-  `windowReview.spec.ts` does it in the recorder window, through its page
+  `windowReview.scripted.spec.ts` does it in the recorder window, through its page
   objects, on the scripted browser.
 
 - `storage.spec.ts` runs the command with `--load-storage` and
@@ -133,7 +133,8 @@ Two environment variables exist for these tests, and `runRecorder` sets both:
 
 The Playwright project `attach` runs the first test of `recording.spec.ts`
 and the position-number test of `trace.spec.ts` again on a running browser
-the recorder attaches to; the project `launch` runs every test.
+the recorder attaches to; the project `scripted` runs the
+`*.scripted.spec.ts` files and the project `launch` runs every other test.
 
 `recording.spec.ts` runs on another Playwright version when
 `AYME_RECORDER_PLAYWRIGHT_PROJECT` names a project folder with that version
