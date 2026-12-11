@@ -508,7 +508,7 @@ it("an edit to a file only the Page Object compiler reads, as an import type, is
   expect(outcomes[2]).toHaveLength(1);
 }, 15_000);
 
-it("the watch belongs to the build's lifetime, not to each build: a build whose own scope closed still has its edits told", async () => {
+it("an edit after a build finished is still told, for as long as the Session that builds runs", async () => {
   const { dir } = await project({
     "ayme/page-objects.ts":
       'import { Basket } from "./pom/Basket";\nexport default [Basket];\n',
