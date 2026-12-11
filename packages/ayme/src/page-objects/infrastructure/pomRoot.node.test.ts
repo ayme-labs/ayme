@@ -613,4 +613,203 @@ describe("Page Object Root by option", () => {
     );
     expect(drawer.opened).toBe(1);
   });
+  it("anchors a model with both at the element its option names, not at its member named root", async () => {
+    const page = await pageShowing(
+      '<main id="page">Page</main><aside id="drawer">Menu</aside>'
+    );
+    class SideDrawer {
+      constructor(readonly page: Page) {}
+      get root() {
+        return this.page.locator("#page");
+      }
+      get container() {
+        return this.page.locator("#drawer");
+      }
+      open() {}
+    }
+    ayme({ root: (self: SideDrawer) => self.container })(SideDrawer);
+    compiled(
+      SideDrawer,
+      pageManifest("SideDrawer", [locator("root"), locator("container")])
+    );
+    const host = await hostOn(page, [SideDrawer]);
+    await observePageObjects(host);
+    expect(names(host)).toEqual(["SideDrawer.open"]);
+    expect((await lookAtPage(host)).text).toMatch(/e\d+ SideDrawer: Menu/);
+    expect(await observedMembers(host)).toEqual(["root"]);
+
+    await page.locator("#drawer").evaluate((element) => element.remove());
+    await observePageObjects(host);
+    expect(names(host)).toEqual([]);
+  });
+
+  it("treats a model with a member named root and no option as root-less: tools listed while registered, no mark, no reach measurement", async () => {
+    const page = await pageShowing(
+      '<aside id="drawer" style="width:200px;height:100px">Menu</aside>' +
+        '<div id="overlay" style="position:fixed;inset:0;z-index:10"></div>'
+    );
+    class SideDrawer {
+      constructor(readonly page: Page) {}
+      get root() {
+        return this.page.locator("#drawer");
+      }
+      open() {}
+    }
+    compiled(SideDrawer, pageManifest("SideDrawer", [locator("root")]));
+    const host = await hostOn(page, [SideDrawer]);
+    await observePageObjects(host);
+    // The name anchors nothing: the element under the overlay is not a root
+    // a click must reach, and the page state does not mark it.
+    expect(listed(host, "SideDrawer.open")).toEqual(
+      expect.objectContaining({ available: true })
+    );
+    expect(listed(host, "SideDrawer.open")).not.toHaveProperty("reason");
+    expect((await lookAtPage(host)).text).not.toContain("SideDrawer");
+    // The member named root is an ordinary member.
+    expect(await observedMembers(host)).toEqual(["root"]);
+
+    await page.locator("#drawer").evaluate((element) => element.remove());
+    await observePageObjects(host);
+    expect(names(host)).toEqual(["SideDrawer.open"]);
+
+    host.pom.unregister(SideDrawer);
+    await observePageObjects(host);
+    expect(names(host)).toEqual([]);
+  });
+
+  /** A shell rooted at `#shell` with one single child, `panel`, of `Panel`. */
+  const shellWithPanel = <T extends object>(
+    Panel: new (page: Page) => T,
+    panelMembers: PomManifest["members"] = []
+  ) => {
+    class Shell {
+      panel: T;
+      constructor(readonly page: Page) {
+        this.panel = new Panel(page);
+      }
+      get container() {
+        return this.page.locator("#shell");
+      }
+    }
+    ayme({ root: (self: Shell) => self.container })(Shell);
+    return compiled(Shell, {
+      className: "Shell",
+      members: [
+        locator("container"),
+        {
+          memberName: "panel",
+          kind: "component",
+          access: "field",
+          componentClassName: "Panel",
+          collection: false,
+        },
+      ],
+      tools: [],
+      components: [
+        {
+          className: "Panel",
+          members: panelMembers,
+          tools: [action("Panel.close", "Panel.close")],
+        },
+      ],
+    });
+  };
+
+  it("lists a root-less single child's tools while the Page Object it is reached through is present, with no mark and no reach measurement, and withdraws them with it", async () => {
+    const page = await pageShowing(
+      '<section id="shell" style="width:200px;height:100px"><div id="panel">Panel</div></section>' +
+        '<div id="overlay" style="position:fixed;inset:0;z-index:10"></div>'
+    );
+    class Panel {
+      closed = false;
+      constructor(readonly page: Page) {}
+      get root() {
+        return this.page.locator("#panel");
+      }
+      close() {
+        this.closed = true;
+      }
+    }
+    const Shell = shellWithPanel(Panel, [locator("root")]);
+    const host = await hostOn(page, [Shell]);
+    const shell = host.pom.get(Shell);
+    await observePageObjects(host);
+    // The shell's root is under the overlay; the child has no root to
+    // measure at, so its tool is available, and its member named root is an
+    // ordinary member.
+    expect(listed(host, "Panel.close")).toEqual(
+      expect.objectContaining({ available: true })
+    );
+    expect(listed(host, "Panel.close")).not.toHaveProperty("reason");
+    expect((await lookAtPage(host)).text).not.toMatch(/(?:e\d+|s_\w+) Panel\b/);
+    expect((await registeredPoms(host))[0]!.memberObservations).toEqual([
+      { memberName: "panel.root", kind: "locator", access: "field", count: 1 },
+    ]);
+    await host.tools.run("Panel.close", {});
+    expect(shell.panel.closed).toBe(true);
+
+    await page.locator("#shell").evaluate((element) => element.remove());
+    await observePageObjects(host);
+    expect(names(host)).toEqual([]);
+  });
+
+  it("judges a root-less single child with a predicate by it alone, also while the Page Object it is reached through is absent by its root", async () => {
+    const page = await pageShowing("<p>No shell</p>");
+    class Panel {
+      expanded = true;
+      constructor(readonly page: Page) {}
+      close() {}
+    }
+    ayme({ present: (self: Panel) => self.expanded })(Panel);
+    const Shell = shellWithPanel(Panel);
+    const host = await hostOn(page, [Shell]);
+    const shell = host.pom.get(Shell);
+    await observePageObjects(host);
+    expect(names(host)).toEqual(["Panel.close"]);
+
+    shell.panel.expanded = false;
+    await observePageObjects(host);
+    expect(names(host)).toEqual([]);
+  });
+
+  it("refuses a root-less collection item at registration, also with a member named root", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    class Item {
+      constructor(readonly page: Page) {}
+      get root() {
+        return this.page.locator("li");
+      }
+      open() {}
+    }
+    class Outbox {
+      items: Item[] = [];
+    }
+    const item = pageManifest("Item", [locator("root")]);
+    compiled(Item, item);
+    compiled(Outbox, {
+      ...pageManifest("Outbox"),
+      tools: [],
+      members: [
+        {
+          memberName: "items",
+          kind: "component",
+          access: "field",
+          componentClassName: "Item",
+          collection: true,
+        },
+      ],
+      components: [item],
+    });
+    const host = await hostOn(await pageShowing(""), [Outbox]);
+    expect(logged).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        message:
+          'The Page Object class "Item" declares no root and has many instances below a collection: Outbox.items[] (below a collection).',
+      })
+    );
+    await observePageObjects(host);
+    expect(names(host)).toEqual([]);
+    await observePageObjects(host);
+    expect(logged).toHaveBeenCalledOnce();
+  });
 });
