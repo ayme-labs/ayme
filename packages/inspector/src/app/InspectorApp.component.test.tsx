@@ -577,7 +577,7 @@ describe("the Inspector", () => {
     }
   });
 
-  it("names the connected agent in the header, as the runtime reports it", async () => {
+  it("shows in the header the WebMCP publication status the runtime reports, as it changes", async () => {
     renderApp();
     await expect
       .poll(() => inspector.header.connections.pill.getAttribute("aria-label"))

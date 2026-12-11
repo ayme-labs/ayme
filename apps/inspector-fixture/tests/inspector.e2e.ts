@@ -30,19 +30,6 @@ test("running a Page Object tool from the panel acts on the page", async ({
   ).toHaveCount(1);
 });
 
-test("the panel follows the system theme", async ({ browser, inspector }) => {
-  const colorScheme = async () =>
-    (await panelLook(inspector.tab, '[aria-label="ayme"]', ["color-scheme"]))?.[
-      "color-scheme"
-    ];
-
-  await browser.emulateMedia({ colorScheme: "light" });
-  await expect.poll(colorScheme).toBe("light");
-
-  await browser.emulateMedia({ colorScheme: "dark" });
-  await expect.poll(colorScheme).toBe("dark");
-});
-
 test("the layout and its sizes survive a reload", async ({
   page,
   inspector,

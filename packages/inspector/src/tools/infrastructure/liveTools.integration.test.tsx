@@ -12,7 +12,7 @@ import { createInspectorClient } from "../../shared/infrastructure";
 import { useLiveTools, type LiveTools } from "./liveTools";
 import { asStartedAyme, startedAyme } from "../../../testing/tools/startedAyme";
 
-// Unit tests: the Inspector's one source of the tools the panel can run, read
+// Integration tests: the Inspector's one source of the tools the panel can run, read
 // through the contract client over a stand-in started session that the test
 // changes and announces.
 

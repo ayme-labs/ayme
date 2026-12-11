@@ -14,7 +14,7 @@ import {
 const packageRoot = import.meta.dirname;
 
 // The slices of src/, and the slices each may use: only those listed before it
-// here. Every folder of src/ is a slice, which src/layout.test.ts checks. app
+// here. Every folder of src/ is a slice, which src/layout.check.test.ts checks. app
 // composes them, and nothing uses app. Test support, the Inspector POM
 // included, lives in testing/ beside src/ (ADR-0057).
 const allowedSlices = {

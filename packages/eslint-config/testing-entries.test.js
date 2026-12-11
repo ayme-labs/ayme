@@ -30,7 +30,7 @@ test("the refusal cites ADR-0057", () => {
 test("a test file may import test support", () => {
   const deepImport =
     'import { renderPart } from "../../testing/renderPart";\nexport { renderPart };\n';
-  assert.deepEqual(lint(deepImport, "src/runs/Runs.browser.test.tsx"), []);
+  assert.deepEqual(lint(deepImport, "src/runs/Runs.component.test.tsx"), []);
   for (const filename of [
     "src/runtime.test.ts",
     "src/view.test.tsx",
