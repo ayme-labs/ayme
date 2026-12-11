@@ -45,14 +45,12 @@ function fixturePort() {
   const listeners = new Set<(event: unknown) => void>();
   const port = {
     look,
-    requests: [] as string[],
     sent: [] as [method: string, params: unknown][],
     get listeners() {
       return listeners.size;
     },
     emit: (event: unknown) => listeners.forEach((listener) => listener(event)),
     async request(method: string, params?: unknown) {
-      port.requests.push(method);
       port.sent.push([method, params]);
       return method in answers ? answers[method] : { state };
     },
@@ -93,7 +91,7 @@ it("follows the port while mounted, with no Connections pill, and lets go of it 
   const { port, mounted } = mount();
 
   await inspector.open();
-  expect(port.requests).toContain("getState");
+  expect(port.sent).toContainEqual(["getState", undefined]);
   expect(port.listeners).toBe(1);
   expect(await inspector.header.connections.root.count()).toBe(0);
 
@@ -136,12 +134,12 @@ it("leaves the panel mounted after it the client it had before", async () => {
   const { port, mounted } = mount();
   await inspector.open();
   mounted.dispose();
-  port.requests.length = 0;
+  port.sent.length = 0;
 
   disposals.push(mountInspector().dispose);
   await inspector.open();
 
-  expect(port.requests).toEqual([]);
+  expect(port.sent).toEqual([]);
   expect(await inspector.header.connections.root.count()).toBe(1);
 });
 
@@ -205,16 +203,70 @@ it("lets clicks through to the page while a Run it started runs, until the Run e
   expect(hostOf().hasAttribute("inert")).toBe(false);
 });
 
-it("leaves nothing in the page's way once disposed while a Run runs", async () => {
+it("leaves nothing in the page's way once disposed while a Run runs, and its late answer leaves the next panel's Run alone", async () => {
   const { port, mounted } = mount();
   const runs = holdRuns(port);
+  const answer = { state: { ...emptyInspectorState, revision: 2 } };
   const run = inspectorClient().runTool({ name: "Cart.save" });
 
   mounted.dispose();
 
   expect(document.querySelector("[data-ayme-inspector-host]")).toBeNull();
-  runs[0]!.end({ state: { ...emptyInspectorState, revision: 2 } });
+  const next = mount();
+  const nextRuns = holdRuns(next.port);
+  const nextRun = inspectorClient().runTool({ name: "Cart.save" });
+  runs[0]!.end(answer);
   await run;
-  mount();
+  expect(hostOf().hasAttribute("inert")).toBe(true);
+  nextRuns[0]!.end(answer);
+  await nextRun;
   expect(hostOf().hasAttribute("inert")).toBe(false);
+});
+
+it("takes clicks again once a port that throws at once refuses a Run, and sends the next", async () => {
+  const { port } = mount();
+  const request = port.request;
+  let closed = true;
+  port.request = (method: string, params?: unknown) => {
+    if (method === "runTool" && closed) {
+      closed = false;
+      throw new Error("The port is closed.");
+    }
+    return request(method, params);
+  };
+
+  await expect(
+    inspectorClient().runTool({ name: "Cart.save" })
+  ).rejects.toThrow("The port is closed.");
+  expect(hostOf().hasAttribute("inert")).toBe(false);
+
+  await inspectorClient().runTool({ name: "Cart.save" });
+  expect(port.sent).toContainEqual(["runTool", { name: "Cart.save" }]);
+  expect(hostOf().hasAttribute("inert")).toBe(false);
+});
+
+it("stays the page's one Inspector until its disposal has put back the client it replaced", async () => {
+  const before = inspectorClient();
+  const port = fixturePort();
+  const subscribe = port.subscribe;
+  // A port whose unsubscribe, which the panel's unmount calls, mounts
+  // another panel.
+  port.subscribe = (listener) => {
+    const stop = subscribe(listener);
+    return () => {
+      stop();
+      try {
+        disposals.push(mountInspectorWithPort(fixturePort()).dispose);
+      } catch {
+        // Refused: the disposing panel is still the page's.
+      }
+    };
+  };
+  const { mounted } = mount(port);
+  await inspector.open();
+
+  mounted.dispose();
+  for (const dispose of disposals.splice(0).reverse()) dispose();
+
+  expect(inspectorClient()).toBe(before);
 });

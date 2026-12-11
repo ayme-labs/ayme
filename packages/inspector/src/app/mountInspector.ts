@@ -107,8 +107,10 @@ export function mountInspectorOver(transport: InspectorContract) {
     dispose() {
       // Disposed already: another panel may be the page's one by now.
       if (mounted !== instance) return;
-      mounted = undefined;
+      // Still the page's until the client is back: a panel mounted during the
+      // unmount would keep the outgoing client as the one to restore.
       instance.disposeUi();
+      mounted = undefined;
     },
   };
 }
@@ -129,19 +131,21 @@ function runsThrough(
   const follow = () => host.toggleAttribute("inert", running > 0);
   return {
     ...transport,
-    runTool(request) {
+    async runTool(request) {
       running += 1;
       follow();
-      return transport.runTool(request).finally(() => {
+      try {
+        return await transport.runTool(request);
+      } finally {
         running -= 1;
         follow();
-      });
+      }
     },
   };
 }
 
 /** The element the Inspector's panel renders in, added to the page. */
-export function attachInspectorHost({ dogfood = false } = {}) {
+function attachInspectorHost({ dogfood = false } = {}) {
   // A custom element name, so the page's `div` rules and queries miss the
   // host. It needs no registration to host a shadow root.
   const host = document.createElement("ayme-inspector");
