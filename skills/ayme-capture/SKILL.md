@@ -350,8 +350,8 @@ matters to the flow.
 ### Plain or ayme page objects
 
 The page objects are plain Playwright page objects, or ayme page objects,
-whose actions the `ayme` command and the Inspector also offer an agent as
-tools. Take the choice from the `Recorder` section of `ayme/CONVENTIONS.md`.
+whose actions also become tools: the `ayme` command offers them to a coding
+agent, and the Inspector shows them on the page. Take the choice from the `Recorder` section of `ayme/CONVENTIONS.md`.
 When it says nothing, ask the user with your first proposal of page objects,
 and write the answer there, creating the file or the section when it is
 missing, so later recordings follow it. Suggest ayme page
@@ -360,18 +360,18 @@ plain ones otherwise.
 
 For ayme page objects:
 
-- Set the project up as
+- Set the project up as steps 1 to 3 of
   [Set up your project](https://github.com/ayme-labs/ayme/blob/main/docs/guide/guides/connect-an-agent.md#set-up-your-project)
-  says, and ask the user before you install or change a package.
+  say, and ask the user before you install or change a package.
 - Design the page objects as for plain ones, then mark them as
-  [Page Object Models](references/ayme-page-objects.md) says: `present` and
-  `root` go once on the page and component base classes, and each page's
-  `path` is the URL path of its visits. List the page classes, the ones
-  that take a `Page`, in `ayme/page-objects.ts`; components are reached
-  through the pages that declare them.
+  [Page Object Models](references/ayme-page-objects.md) says. Each page's
+  `path` is the URL path of its visits. List only the page classes, the ones
+  that take a `Page`, in `ayme/page-objects.ts`.
 - Before you hand over, check them in a Session: `<ayme> open <url>` at the
-  recording's start, `<ayme> tools` lists the first page's actions,
-  `<ayme> call` runs one, and `<ayme> close` ends the Session.
+  recording's start, `<ayme> tools` lists the first page's actions, and
+  `<ayme> close` ends the Session. In between, `<ayme> call` one action the
+  user can take back, such as opening a dialog, and never a `destructive`
+  one.
 
 ## Use the trace
 
