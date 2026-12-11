@@ -24,6 +24,8 @@ export {
   renderPageObjectTreeChanges,
 } from "./pageObjectTreeText";
 export { elementText } from "./elementText";
+export { pageObjectCodeBlock } from "./pageObjectCodeFailure";
+export type { PageObjectCodeKind } from "./pageObjectCodeFailure";
 export type {
   PageObjectTreeNode,
   PageObjectTreeRead,

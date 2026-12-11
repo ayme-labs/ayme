@@ -1,4 +1,5 @@
-export { constructPageObject, registerCompiledPom } from "./compiledPoms";
+export { registerCompiledPom } from "./compiledPoms";
+export { constructPageObject } from "./pageObjectCode";
 export type { PageObjectConstructor } from "./compiledPoms";
 export { createPomRegistry } from "./pomRegistry";
 export type {

@@ -71,6 +71,8 @@ type NodeHostEntry = {
     run(name: string, input: unknown): Promise<RunAnswer>;
     listing(): Promise<{
       pageObjectTree: string;
+      // From an ayme too old to give it, absent.
+      pageObjectCodeThrew?: string;
       tools: readonly NodeHostTool[];
       url: string;
       title: string;
@@ -381,8 +383,14 @@ const hostedTab = (
   // Each takes the Tab's turn, so it waits for the Run under way.
   listing: Effect.tryPromise({
     try: async () => {
-      const { pageObjectTree, tools, url, title } = await caller.listing();
-      return { pageObjectTree, tools: listedTools(tools), tab: { url, title } };
+      const { pageObjectTree, pageObjectCodeThrew, tools, url, title } =
+        await caller.listing();
+      return {
+        pageObjectTree,
+        ...(pageObjectCodeThrew === undefined ? {} : { pageObjectCodeThrew }),
+        tools: listedTools(tools),
+        tab: { url, title },
+      };
     },
     catch: (cause) =>
       new TabReadError(`ayme could not read the page: ${reason(cause)}`),

@@ -6,7 +6,7 @@ import type {
   ToolManifest,
   RegisteredPomTool,
 } from "../../shared";
-import { modelOption } from "../domain/decorators";
+import { declaresRoot } from "../domain/rawPageObjectCode";
 import { methodArguments, patternViolations } from "../domain/actionTool";
 import {
   assertAvailable,
@@ -374,8 +374,7 @@ export function createPomRegistry(
       const instance = instancesOf(component)[0]?.instance;
       const rooted =
         compiledRootDeclared(owner.pomClass, component) ??
-        (instance !== undefined &&
-          modelOption(instance.constructor, "root") !== undefined);
+        (instance !== undefined && declaresRoot(instance.constructor));
       owner.tools = owner.tools.concat(
         [...actions.values()].map((action) =>
           createTool(

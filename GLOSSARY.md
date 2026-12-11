@@ -20,6 +20,10 @@ _Avoid_: Page Object Collection, collection child
 **Page Object Action**:
 A public method of a Page Object marked `@ayme.action`.
 
+**Page Object Code**:
+The code of a Page Object Model that ayme runs while it reads the page: the `present`, `root` and availability predicates, the getters and methods of Page Object Children, and the constructor of a class ayme makes. Code that throws or rejects leaves out what it would have read, and ayme reports the error, naming the Page Object and the code.
+_Avoid_: callback, hook, user code
+
 **Page Object Tool**:
 A tool generated from a Page Object Action of a class, named after the class; one per action, whatever the number of instances. A tool of a class with a Page Object Root is told which Page Object to run on by its Page Object Id; the action's own arguments sit beside it. WebMCP publication offers it to agents.
 

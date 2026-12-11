@@ -953,3 +953,112 @@ it(
     ).toEqual([]);
   }
 );
+
+// Page Object Code runs only in pageObjectCode.ts (eslint.config.js).
+const pageObjectCodeRule = "page-object-code/dependencies";
+const pageObjectCodeRefusal = "Run Page Object Code through pageObjectCode.ts";
+
+it(
+  "lint refuses the raw accessors of Page Object Code outside its module, in every form of import, and lets that module and tests use them",
+  { timeout: 60_000 },
+  async () => {
+    const raw = "../domain/rawPageObjectCode";
+    const refused: [path: string, code: string][] = [
+      [
+        "src/page-objects/application/misplaced.ts",
+        `import { modelOption } from "${raw}";\nexport const read = modelOption;`,
+      ],
+      [
+        "src/page-objects/application/misplaced.ts",
+        `import * as code from "${raw}";\nexport const read = code.modelOption;`,
+      ],
+      [
+        "src/page-objects/application/misplaced.ts",
+        `export const load = () => import("${raw}");`,
+      ],
+      [
+        "src/page-objects/application/misplaced.ts",
+        `import { declaresRoot, modelOption } from "${raw}";\nexport const read = [declaresRoot, modelOption];`,
+      ],
+      [
+        "src/page-objects/domain/misplaced.ts",
+        'import { availabilityPredicateOf } from "./rawPageObjectCode";\nexport const read = availabilityPredicateOf;',
+      ],
+      // The exceptions take only what they need.
+      [
+        "src/page-objects/application/pomPredicates.ts",
+        `import { availabilityPredicateOf, modelOption } from "${raw}";\nexport const read = [availabilityPredicateOf, modelOption];`,
+      ],
+      [
+        "src/page-objects/application/pomPredicates.ts",
+        `import * as code from "${raw}";\nexport const read = code.availabilityPredicateOf;`,
+      ],
+      [
+        "src/page-objects/domain/decorators.ts",
+        'import { modelOption } from "./rawPageObjectCode";\nexport const read = modelOption;',
+      ],
+    ];
+    for (const [path, code] of refused)
+      expect(await lint(path, `${code}\n`), `${path}: ${code}`).toEqual([
+        expect.stringContaining(pageObjectCodeRefusal),
+      ]);
+    const allowed: [path: string, code: string][] = [
+      [
+        "src/page-objects/application/pageObjectCode.ts",
+        `import * as code from "${raw}";\nexport const read = code.modelOption;\nexport const load = () => import("${raw}");`,
+      ],
+      [
+        "src/page-objects/application/misplaced.test.ts",
+        `import { modelOption } from "${raw}";\nexport const read = modelOption;`,
+      ],
+      // Whether a class declares a root is read without running it.
+      [
+        "src/page-objects/application/misplaced.ts",
+        `import { declaresRoot } from "${raw}";\nexport const read = declaresRoot;`,
+      ],
+      [
+        "src/page-objects/application/pomPredicates.ts",
+        `import { availabilityPredicateOf } from "${raw}";\nexport const read = availabilityPredicateOf;`,
+      ],
+      [
+        "src/page-objects/domain/decorators.ts",
+        'import { keepAvailabilityPredicate, keepModelOptions } from "./rawPageObjectCode";\nexport const keep = [keepAvailabilityPredicate, keepModelOptions];',
+      ],
+    ];
+    for (const [path, code] of allowed)
+      expect(await lint(path, `${code}\n`), `${path}: ${code}`).toEqual([]);
+  }
+);
+
+it(
+  "every exception to Page Object Code's module still reaches a raw accessor lint would refuse",
+  { timeout: 120_000 },
+  async () => {
+    const config = (await eslint.calculateConfigForFile(
+      join(packageRoot, "src/runtime/file.ts")
+    )) as {
+      rules?: Record<
+        string,
+        [unknown, { policies: { allow?: unknown; from?: unknown }[] }?]
+      >;
+    };
+    const allowed = (config.rules?.[pageObjectCodeRule]?.[1]?.policies ?? [])
+      .flatMap((policy) =>
+        policy.allow && policy.from
+          ? [(policy.from as { file: { path: string } }).file.path]
+          : []
+      )
+      .filter((path) => basename(path) !== "pageObjectCode.ts");
+    expect(allowed).toEqual(expect.arrayContaining([expect.anything()]));
+    for (const path of allowed) {
+      // The file's own imports, read as if it were another file beside it.
+      const code = readFileSync(join(packageRoot, path), "utf8");
+      expect(
+        await lint(join(dirname(path), "misplaced.ts"), code),
+        `${path} no longer reaches a raw accessor of Page Object Code: remove its exception from eslint.config.js`
+      ).toEqual(
+        expect.arrayContaining([expect.stringContaining(pageObjectCodeRefusal)])
+      );
+    }
+  }
+);

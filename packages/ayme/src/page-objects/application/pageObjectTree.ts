@@ -14,6 +14,7 @@ import type {
   PageObjectTreeRead,
 } from "../domain/pageObjectTreeText";
 import type { PageDriver } from "./pageDriver";
+import { pageObjectCodeFailures } from "../domain/observationReport";
 import type { PageObjectIds } from "./pageObjectIds";
 
 /** A registered Page Object as its last observation found it. */
@@ -41,6 +42,10 @@ export async function readPageObjectTree(
   capture: (keep: readonly string[]) => Promise<PageStateCapture>
 ): Promise<PageObjectTreeRead> {
   const pending: PendingChild[] = [];
+  // Read before the capture, which may commit a newer observation.
+  const threw = registrations.flatMap(({ instances }) =>
+    pageObjectCodeFailures(instances ?? [])
+  );
   const reads = registrations.flatMap((registration) => {
     const instances = new Map(
       (registration.instances ?? []).map((instance) => [
@@ -91,7 +96,7 @@ export async function readPageObjectTree(
     const id = given[index]?.id;
     if (id) node.id = id;
   });
-  return { objects: tree, tree: captured.tree };
+  return { objects: tree, tree: captured.tree, threw };
 }
 
 type MutableNode = {
