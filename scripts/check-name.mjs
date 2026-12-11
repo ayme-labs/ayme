@@ -24,7 +24,7 @@ const EXEMPT = [
   // The release tooling writes them from commit messages, old ones included.
   /(^|\/)CHANGELOG\.md$/,
   // Source text that names the type, in strings.
-  /^packages\/ayme\/src\/layout\.test\.ts$/,
+  /^packages\/ayme\/src\/layout\.check\.test\.ts$/,
   // The rule itself.
   /^scripts\/check-name(\.test)?\.mjs$/,
 ];
