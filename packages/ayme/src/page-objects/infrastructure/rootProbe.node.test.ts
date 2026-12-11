@@ -302,4 +302,82 @@ describe("POM root reachability", () => {
       inTheWay: 'region "badge"',
     });
   });
+
+  // Nothing shows of a below-fold root now, so there is no point to
+  // hit-test: a call scrolls to it and tests it there (ADR-0062).
+  it("accepts a below-fold root under a fullscreen overlay, which a call finds", async () => {
+    const { probePomReachability } = await rootsOn(
+      '<div style="height:2000px"></div><section id="root" style="height:100px">Below fold</section><div style="position:fixed;inset:0;z-index:10"></div>'
+    );
+    await expect(probePomReachability()).resolves.toBe(true);
+  });
+
+  it("accepts an offscreen root covered by a sibling that scrolls with it, which a call finds", async () => {
+    const { probePomReachability } = await rootsOn(
+      '<div style="overflow:auto;height:200px;position:relative"><div style="height:500px"></div><div style="position:relative;height:100px"><section id="root" style="position:absolute;inset:0">Panel</section><div style="position:absolute;inset:0;z-index:10"></div></div></div>'
+    );
+    await expect(probePomReachability()).resolves.toBe(true);
+  });
+
+  it("respects inert roots and modal blocking", async () => {
+    const { page, probePomReachability } = await rootsOn(
+      '<section id="root">Outside</section><dialog><section id="inside">Inside</section></dialog>',
+      { Root: "#root", Inside: "#inside" }
+    );
+    await page
+      .locator("#root")
+      .evaluate((root) => root.setAttribute("inert", ""));
+    await expect(probePomReachability("Root")).resolves.toBe(false);
+    await page
+      .locator("#root")
+      .evaluate((root) => root.removeAttribute("inert"));
+    await page.evaluate(() => document.querySelector("dialog")!.showModal());
+    await expect(probePomReachability("Root")).resolves.toBe(false);
+    await expect(probePomReachability("Inside")).resolves.toBe(true);
+  });
+
+  // The probe runs in the page's main world, so the patched prototype is the
+  // one it calls.
+  it("treats an unsupported :modal selector as no modal", async () => {
+    const { page, probePomReachability } = await rootsOn(
+      '<section id="root">Visible</section>'
+    );
+    await page.evaluate(() => {
+      const original = Document.prototype.querySelectorAll;
+      Document.prototype.querySelectorAll = function (
+        this: Document,
+        selectors: string
+      ) {
+        if (selectors === ":modal")
+          throw new DOMException("Unsupported selector", "SyntaxError");
+        return original.call(this, selectors);
+      } as typeof Document.prototype.querySelectorAll;
+    });
+
+    await expect(probePomReachability()).resolves.toBe(true);
+  });
+
+  it("observes roots and obstruction inside open shadow DOM", async () => {
+    const { page, probePomReachability } = await rootsOn(
+      '<div id="host"></div>'
+    );
+    await page.locator("#host").evaluate((host) => {
+      host.attachShadow({ mode: "open" }).innerHTML =
+        '<section id="root" style="height:100px">Shadow root</section><div id="overlay" style="position:fixed;inset:0;z-index:10"></div>';
+    });
+    await expect(probePomReachability()).resolves.toBe(false);
+    await page.locator("#overlay").evaluate((overlay) => overlay.remove());
+    await expect(probePomReachability()).resolves.toBe(true);
+  });
+
+  it("keeps an obstructed root structurally present", async () => {
+    const { observePomRoot } = await rootsOn(
+      '<section id="root" style="width:200px;height:100px">Panel</section><div id="overlay" role="region" aria-label="overlay" style="position:fixed;inset:0;z-index:10"></div>'
+    );
+    await expect(observePomRoot()).resolves.toEqual({
+      present: true,
+      available: false,
+      inTheWay: 'region "overlay"',
+    });
+  });
 });
