@@ -202,12 +202,12 @@ async function showInAgentApp(
   await page.goto(
     `${baseURL}/agent-app.html?modes=inline&announce=1&resize=1&frame=${encodeURIComponent(frameAddress)}`
   );
-  const frame = page.frameLocator("#app");
-  const inspector = new Inspector(
+  return new Inspector(
     page,
-    frame.locator(`${INSPECTOR_SELECTOR_ENGINE}=[data-ayme-inspector-root]`)
+    page
+      .frameLocator("#app")
+      .locator(`${INSPECTOR_SELECTOR_ENGINE}=[data-ayme-inspector-root]`)
   );
-  return { frame, inspector, address: frameAddress };
 }
 
 function closeServer(server: Server) {
@@ -284,7 +284,7 @@ test("an Agent App shows the Inspector of the Session -s names, which runs a Pag
       },
     ],
   });
-  const { inspector } = await showInAgentApp(
+  const inspector = await showInAgentApp(
     browser,
     baseURL!,
     await agentApp.page()
@@ -346,7 +346,7 @@ for (const [named, args, env] of [
         },
       ],
     });
-    const { inspector } = await showInAgentApp(
+    const inspector = await showInAgentApp(
       browser,
       baseURL!,
       await agentApp.page()
@@ -394,7 +394,7 @@ test("a window at the address ayme inspect prints connects, and again after a re
     .poll(() => inWindow.navigator.page.objectPaths())
     .toContain("Basket");
   const page = await (await mcp()).page();
-  const { inspector: inChat } = await showInAgentApp(browser, baseURL!, page);
+  const inChat = await showInAgentApp(browser, baseURL!, page);
   await expect
     .poll(() => inChat.navigator.page.objectPaths())
     .toContain("Basket");
