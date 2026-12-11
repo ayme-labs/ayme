@@ -1,0 +1,616 @@
+import { renderCompactStructuralNodeForest } from "@ayme-dev/core/structural-observation";
+import type { Locator, Page } from "@playwright/test";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { inspectorPortOf, observePageObjects } from "../../internal";
+import type {
+  InspectorLook,
+  InspectorState,
+  PomManifest,
+  ToolManifest,
+} from "../../shared";
+import { ayme } from "../domain";
+import {
+  compiled,
+  hostOn,
+  pageObjectTree,
+  pageShowing,
+  useChromium,
+  type NodeHost,
+} from "../../../testing/nodeHost.testSupport";
+
+// A Page Object Model that names its root on the decorator, observed on a
+// real page by a Node Host, and what its tool list, its Page Object Tree and
+// the page state its Inspector looks at say about it.
+
+useChromium();
+
+const action = (methodName: string, toolName: string): ToolManifest => ({
+  methodName: methodName.split(".").at(-1)!,
+  toolName,
+  description: methodName,
+  parameters: [],
+});
+const locator = (memberName: string) =>
+  ({ memberName, kind: "locator", access: "field" }) as const;
+const pageManifest = (
+  className: string,
+  members: PomManifest["members"] = []
+): PomManifest => ({
+  className,
+  members,
+  tools: [action("open", `${className}.open`)],
+  components: [],
+});
+const names = (host: NodeHost) =>
+  host.tools
+    .list()
+    .filter((tool) => tool.group === "pageObject")
+    .map((tool) => tool.name);
+const listed = (host: NodeHost, name: string) =>
+  host.tools.list().find((tool) => tool.name === name);
+/** What the host's Inspector looks at: the page state and its rooted instances. */
+async function lookAtPage(host: NodeHost) {
+  const look = (await inspectorPortOf(host).request(
+    "look",
+    undefined
+  )) as InspectorLook;
+  return { look, text: renderCompactStructuralNodeForest(look.projected) };
+}
+/** The registered Page Objects as the Inspector's state holds them. */
+async function registeredPoms(host: NodeHost) {
+  const state = (await inspectorPortOf(host).request(
+    "getState",
+    undefined
+  )) as InspectorState;
+  return state.pageObjects;
+}
+const observedMembers = async (host: NodeHost) =>
+  (await registeredPoms(host)).flatMap((registration) =>
+    registration.memberObservations.map((observation) => observation.memberName)
+  );
+/** The id of the `index`th Page Object of class `className` in the Page Object Tree. */
+async function idInTree(host: NodeHost, className: string, index = 0) {
+  const tree = await pageObjectTree(host);
+  const id = [
+    ...tree.matchAll(new RegExp(`(?:^|\\s)${className} (po\\d+)`, "g")),
+  ][index]?.[1];
+  if (!id) throw new Error(`No id found for "${className}" in:\n${tree}`);
+  return id;
+}
+const byCommand = { by: "ayme-command" } as const;
+
+describe("Page Object Root by option", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("requires each rooted page and single child's own id, and lists both as the instances their tools act on", async () => {
+    const page = await pageShowing(
+      '<main id="shell"><button id="child">Open</button></main>'
+    );
+    const opened: string[] = [];
+    class Child {
+      constructor(readonly page: Page) {}
+      get root() {
+        return this.page.locator("#child");
+      }
+      open() {
+        opened.push("child");
+      }
+    }
+    ayme({ root: (self: Child) => self.root })(Child);
+    const childManifest = pageManifest("Child", [locator("root")]);
+    compiled(Child, childManifest);
+    class Shell {
+      child: Child;
+      constructor(readonly page: Page) {
+        this.child = new Child(page);
+      }
+      get root() {
+        return this.page.locator("#shell");
+      }
+      open() {
+        opened.push("shell");
+      }
+    }
+    ayme({ root: (self: Shell) => self.root })(Shell);
+    compiled(Shell, {
+      ...pageManifest("Shell", [
+        locator("root"),
+        {
+          memberName: "child",
+          kind: "component",
+          access: "field",
+          componentClassName: "Child",
+          collection: false,
+        },
+      ]),
+      components: [childManifest],
+    });
+    const host = await hostOn(page, [Shell]);
+    await observePageObjects(host);
+    for (const name of ["Shell.open", "Child.open"])
+      expect(listed(host, name)?.inputSchema).toMatchObject({
+        properties: { id: { type: "string" } },
+        required: ["id"],
+      });
+    const shellId = await idInTree(host, "Shell");
+    const childId = await idInTree(host, "Child");
+    const instances = (await lookAtPage(host)).look.rootedInstances;
+    for (const name of ["Shell.open", "Child.open"])
+      expect(instances[name]).toMatchObject([
+        expect.objectContaining({ available: true }),
+      ]);
+    await host.tools.run("Shell.open", { id: shellId }, byCommand);
+    await host.tools.run("Child.open", { id: childId }, byCommand);
+    await expect(
+      host.tools.run("Child.open", { id: shellId }, byCommand)
+    ).rejects.toThrow(
+      `Page Object "${shellId}": it is not a Child on the page.`
+    );
+    expect(opened).toEqual(["shell", "child"]);
+  });
+
+  it("gives each class rooted at one element an id of its own, and takes each only for its own class", async () => {
+    const page = await pageShowing(
+      '<main id="shell"><button>Open</button></main>'
+    );
+    const opened: string[] = [];
+    class Child {
+      root: Locator;
+      constructor(page: Page) {
+        this.root = page.locator("#shell");
+      }
+      open() {
+        opened.push("child");
+      }
+    }
+    ayme({ root: (self: Child) => self.root })(Child);
+    const childManifest = pageManifest("Child", [locator("root")]);
+    compiled(Child, childManifest);
+    class Shell {
+      root: Locator;
+      child: Child;
+      constructor(page: Page) {
+        this.root = page.locator("#shell");
+        this.child = new Child(page);
+      }
+      open() {
+        opened.push("shell");
+      }
+    }
+    ayme({ root: (self: Shell) => self.root })(Shell);
+    compiled(Shell, {
+      ...pageManifest("Shell", [
+        locator("root"),
+        {
+          memberName: "child",
+          kind: "component",
+          access: "field",
+          componentClassName: "Child",
+          collection: false,
+        },
+      ]),
+      components: [childManifest],
+    });
+    const host = await hostOn(page, [Shell]);
+    await observePageObjects(host);
+
+    const state = await lookAtPage(host);
+    const childId = await idInTree(host, "Child");
+    const shellId = await idInTree(host, "Shell");
+    expect(state.text).toContain('/pom: ["Child","Shell"]');
+    expect(childId).not.toBe(shellId);
+    await host.tools.run("Shell.open", { id: shellId }, byCommand);
+    await host.tools.run("Child.open", { id: childId }, byCommand);
+    await expect(
+      host.tools.run("Child.open", { id: shellId }, byCommand)
+    ).rejects.toThrow(
+      `Page Object "${shellId}": it is not a Child on the page.`
+    );
+    await expect(
+      host.tools.run("Shell.open", { id: childId }, byCommand)
+    ).rejects.toThrow(
+      `Page Object "${childId}": it is not a Shell on the page.`
+    );
+    expect(opened).toEqual(["shell", "child"]);
+  });
+
+  it("takes direct arguments and offers no instances for a root-less class", async () => {
+    const page = await pageShowing("<output></output>");
+    class Announcer {
+      constructor(readonly page: Page) {}
+      async announce(text: string) {
+        await this.page
+          .locator("output")
+          .evaluate((output, text) => (output.textContent = text), text);
+      }
+    }
+    ayme(Announcer);
+    compiled(Announcer, {
+      className: "Announcer",
+      members: [],
+      components: [],
+      tools: [
+        {
+          ...action("announce", "Announcer.announce"),
+          parameters: [
+            { name: "text", optional: false, schema: { type: "string" } },
+          ],
+        },
+      ],
+    });
+    const host = await hostOn(page, [Announcer]);
+    await observePageObjects(host);
+    expect(listed(host, "Announcer.announce")?.inputSchema).toMatchObject({
+      properties: { text: { type: "string" } },
+      required: ["text"],
+    });
+    expect(
+      listed(host, "Announcer.announce")?.inputSchema.properties
+    ).not.toHaveProperty("id");
+    await host.tools.run("Announcer.announce", { text: "Hello" }, byCommand);
+    expect(await page.locator("output").textContent()).toBe("Hello");
+  });
+
+  it("marks a root inside an open shadow root in the page state and runs its instance by the id shown there", async () => {
+    const page = await pageShowing('<div id="host"></div>');
+    await page.locator("#host").evaluate((host) => {
+      host.attachShadow({ mode: "open" }).innerHTML =
+        '<section aria-label="Panel"><button>Open</button></section>';
+    });
+    class ShadowPanel {
+      constructor(readonly page: Page) {}
+      get root() {
+        return this.page.getByRole("region", { name: "Panel" });
+      }
+      async open() {
+        await this.root
+          .getByRole("button")
+          .evaluate((button) => (button.textContent = "Opened"));
+      }
+    }
+    ayme({ root: (self: ShadowPanel) => self.root })(ShadowPanel);
+    compiled(ShadowPanel, pageManifest("ShadowPanel", [locator("root")]));
+    const host = await hostOn(page, [ShadowPanel]);
+    await observePageObjects(host);
+    expect((await lookAtPage(host)).text).toMatch(/e\d+ ShadowPanel "Panel"/);
+    const id = await idInTree(host, "ShadowPanel");
+    await host.tools.run("ShadowPanel.open", { id }, byCommand);
+    expect(await page.locator("#host section button").textContent()).toBe(
+      "Opened"
+    );
+  });
+
+  it("offers only present connected roots and calls an instance after a withdrawn one", async () => {
+    const page = await pageShowing(
+      '<ul><li id="withdrawn">Withdrawn</li><li id="first">First</li><li id="second">Second</li><li id="hidden" hidden>Hidden</li></ul>'
+    );
+    const opened: string[] = [];
+    class Row {
+      constructor(
+        readonly page: Page,
+        readonly id: string
+      ) {}
+      get root() {
+        return this.page.locator(`#${this.id}`);
+      }
+      open() {
+        opened.push(this.id);
+      }
+    }
+    ayme({
+      root: (self: Row) => self.root,
+      present: (self: Row) => self.id !== "withdrawn",
+    })(Row);
+    const rowManifest = pageManifest("Row", [locator("root")]);
+    compiled(Row, rowManifest);
+    class RowsPage {
+      rows: Row[];
+      constructor(page: Page) {
+        this.rows = ["withdrawn", "first", "second", "hidden"].map(
+          (id) => new Row(page, id)
+        );
+      }
+    }
+    compiled(RowsPage, {
+      className: "RowsPage",
+      tools: [],
+      members: [
+        {
+          memberName: "rows",
+          kind: "component",
+          access: "field",
+          componentClassName: "Row",
+          collection: true,
+        },
+      ],
+      components: [rowManifest],
+    });
+    const host = await hostOn(page, [RowsPage]);
+    await observePageObjects(host);
+    const offered = async () =>
+      (await lookAtPage(host)).look.rootedInstances["Row.open"];
+    expect(await offered()).toMatchObject([{}, {}]);
+    const id = await idInTree(host, "Row", 1);
+    await host.tools.run("Row.open", { id }, byCommand);
+    expect(opened).toEqual(["second"]);
+    await page.locator("#first").evaluate((first) => first.remove());
+    // No observation follows the removal: the Inspector must leave out a
+    // stale root.
+    expect(await offered()).toMatchObject([{}]);
+  });
+
+  it("refuses an id when its instance's locator now holds another connected root", async () => {
+    const page = await pageShowing(
+      '<section id="panel" aria-label="Old">Old</section><section id="other" aria-label="New">New</section>'
+    );
+    const open = vi.fn();
+    class MovingPanel {
+      constructor(readonly page: Page) {}
+      get root() {
+        return this.page.locator("#panel");
+      }
+      open = open;
+    }
+    ayme({ root: (self: MovingPanel) => self.root })(MovingPanel);
+    compiled(MovingPanel, pageManifest("MovingPanel", [locator("root")]));
+    const host = await hostOn(page, [MovingPanel]);
+    await observePageObjects(host);
+    const id = await idInTree(host, "MovingPanel");
+    await page.evaluate(() => {
+      document.getElementById("panel")!.id = "old";
+      document.getElementById("other")!.id = "panel";
+    });
+    await expect(
+      host.tools.run("MovingPanel.open", { id }, byCommand)
+    ).rejects.toThrow(
+      `Cannot call MovingPanel.open on Page Object "${id}": it is not a MovingPanel on the page.`
+    );
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  it("anchors a model at the element its root option names: present while it is on the page, marked on it, and measured at it", async () => {
+    const page = await pageShowing(
+      '<aside id="drawer" style="width:200px;height:100px">Menu <button>Close</button></aside>'
+    );
+    class SideDrawer {
+      constructor(readonly page: Page) {}
+      get container() {
+        return this.page.locator("#drawer");
+      }
+      get closeButton() {
+        return this.page.getByRole("button", { name: "Close" });
+      }
+      open() {}
+    }
+    ayme({ root: (self: SideDrawer) => self.container })(SideDrawer);
+    compiled(
+      SideDrawer,
+      pageManifest("SideDrawer", [locator("container"), locator("closeButton")])
+    );
+    const host = await hostOn(page, [SideDrawer]);
+    await observePageObjects(host);
+    expect(listed(host, "SideDrawer.open")).toMatchObject({ available: true });
+    expect((await lookAtPage(host)).text).toMatch(/e\d+ SideDrawer\b/);
+    // The anchor is the root, not a child; the other members are listed.
+    expect(await observedMembers(host)).toEqual(["closeButton"]);
+
+    const drawer = page.locator("#drawer");
+    await drawer.evaluate((element) => (element.style.display = "none"));
+    await observePageObjects(host);
+    expect(names(host)).toEqual([]);
+    expect((await lookAtPage(host)).text).not.toContain("SideDrawer");
+
+    await drawer.evaluate((element) => {
+      element.style.display = "";
+      document.body.insertAdjacentHTML(
+        "beforeend",
+        '<div id="overlay" style="position:fixed;inset:0;z-index:10"></div>'
+      );
+    });
+    await observePageObjects(host);
+    expect(listed(host, "SideDrawer.open")).toMatchObject({
+      available: false,
+      reason: "a click would not reach it",
+    });
+    expect((await lookAtPage(host)).text).toContain("SideDrawer");
+  });
+
+  it("takes a collection item's ref and mark from the element its root option names, and leaves the anchoring getter out of its children", async () => {
+    const page = await pageShowing(
+      '<ul><li id="draft">Draft <button>Send</button></li><li id="sent">Sent <button>Send</button></li></ul>'
+    );
+    class Item {
+      sent = false;
+      constructor(private readonly row: Locator) {}
+      // A fresh Locator on each read: still the root, by its element.
+      get element() {
+        return this.row;
+      }
+      get sendButton() {
+        return this.row.getByRole("button");
+      }
+      send() {
+        this.sent = true;
+      }
+    }
+    ayme({ root: (self: Item) => self.element })(Item);
+    class Outbox {
+      items: Item[];
+      constructor(page: Page) {
+        this.items = [
+          new Item(page.locator("#draft")),
+          new Item(page.locator("#sent")),
+        ];
+      }
+    }
+    compiled(Outbox, {
+      className: "Outbox",
+      members: [
+        {
+          memberName: "items",
+          kind: "component",
+          access: "field",
+          componentClassName: "Item",
+          collection: true,
+        },
+      ],
+      tools: [],
+      components: [
+        {
+          className: "Item",
+          members: [
+            { memberName: "element", kind: "locator", access: "getter" },
+            { memberName: "sendButton", kind: "locator", access: "getter" },
+          ],
+          tools: [action("Item.send", "Item.send")],
+        },
+      ],
+    });
+    const host = await hostOn(page, [Outbox]);
+    const outbox = host.pom.get(Outbox);
+    await observePageObjects(host);
+    expect(listed(host, "Item.send")).toMatchObject({ available: true });
+    expect(await observedMembers(host)).toEqual([
+      "items",
+      "items[0].root",
+      "items[0].sendButton",
+      "items[1].root",
+      "items[1].sendButton",
+    ]);
+    await idInTree(host, "Item", 0);
+    const sent = await idInTree(host, "Item", 1);
+    await host.tools.run("Item.send", { id: sent });
+    expect(outbox.items.map((item) => item.sent)).toEqual([false, true]);
+  });
+
+  it("inherits the root through a base class, and a subclass overrides present alone or root alone", async () => {
+    const page = await pageShowing(
+      '<div id="shell"><nav id="menu">Menu</nav><aside id="drawer">Drawer</aside><div id="panel">Panel</div></div>'
+    );
+    abstract class AppComponent {
+      constructor(readonly container: Locator) {}
+      open() {}
+    }
+    const rootOf = (self: AppComponent) => self.container;
+    ayme({ root: rootOf })(AppComponent);
+    // Undecorated: the base's root.
+    class Menu extends AppComponent {}
+    // Its own presence, the base's root.
+    class Drawer extends AppComponent {
+      expanded = false;
+    }
+    ayme({ present: (self: Drawer) => self.expanded })(Drawer);
+    // Its own root, the base's lack of a predicate.
+    class Panel extends AppComponent {
+      constructor(
+        page: Page,
+        readonly frame: Locator
+      ) {
+        super(page.locator("#nowhere"));
+      }
+    }
+    ayme({ root: (self: Panel) => self.frame })(Panel);
+    class Shell {
+      menu: Menu;
+      drawer: Drawer;
+      panel: Panel;
+      constructor(page: Page) {
+        this.menu = new Menu(page.locator("#menu"));
+        this.drawer = new Drawer(page.locator("#drawer"));
+        this.panel = new Panel(page, page.locator("#panel"));
+      }
+    }
+    const child = (memberName: string, componentClassName: string) =>
+      ({
+        memberName,
+        kind: "component",
+        access: "field",
+        componentClassName,
+        collection: false,
+      }) as const;
+    const component = (className: string) => ({
+      className,
+      members: [locator("container")],
+      tools: [action("open", `${className}.open`)],
+    });
+    compiled(Shell, {
+      className: "Shell",
+      members: [
+        child("menu", "Menu"),
+        child("drawer", "Drawer"),
+        child("panel", "Panel"),
+      ],
+      tools: [],
+      components: [component("Menu"), component("Drawer"), component("Panel")],
+    });
+    const host = await hostOn(page, [Shell]);
+    const shell = host.pom.get(Shell);
+    await observePageObjects(host);
+    expect(names(host)).toEqual(["Menu.open", "Panel.open"]);
+    const { text } = await lookAtPage(host);
+    expect(text).toMatch(/e\d+ Menu\b/);
+    expect(text).toMatch(/e\d+ Panel\b/);
+    expect(text).not.toMatch(/(?:e\d+|s_\w+) Drawer\b/);
+
+    shell.drawer.expanded = true;
+    await observePageObjects(host);
+    expect(names(host)).toEqual(["Menu.open", "Drawer.open", "Panel.open"]);
+  });
+
+  it("measures a call's reach at the root the observation found, and runs no root predicate with the call", async () => {
+    const page = await pageShowing(
+      '<aside id="drawer" style="width:200px;height:100px">Menu</aside>'
+    );
+    class SideDrawer {
+      constructor(readonly page: Page) {}
+      get container() {
+        return this.page.locator("#drawer");
+      }
+      opened = 0;
+      open() {
+        this.opened += 1;
+      }
+    }
+    let anchor = page.locator("#drawer");
+    ayme({ root: () => anchor })(SideDrawer);
+    compiled(SideDrawer, pageManifest("SideDrawer", [locator("container")]));
+    const host = await hostOn(page, [SideDrawer]);
+    const drawer = host.pom.get(SideDrawer);
+    await observePageObjects(host);
+    if (!listed(host, "SideDrawer.open")?.available)
+      throw new Error("Expected SideDrawer.open to be available.");
+    const id = await idInTree(host, "SideDrawer");
+    await host.tools.run("SideDrawer.open", { id }, byCommand);
+    expect(drawer.opened).toBe(1);
+
+    await page.evaluate(() =>
+      document.body.insertAdjacentHTML(
+        "beforeend",
+        '<div id="overlay" style="position:fixed;inset:0;z-index:10"></div>'
+      )
+    );
+    await observePageObjects(host);
+    // A predicate asked now would name no element, so a call that asked it
+    // would run unmeasured: the call measures at the root the observation
+    // found, under the overlay.
+    anchor = page.locator("#nowhere");
+    await expect(
+      host.tools.run("SideDrawer.open", { id }, byCommand)
+    ).rejects.toThrow(
+      `SideDrawer "${id}" is unavailable: a click would not reach it.`
+    );
+    expect(drawer.opened).toBe(1);
+
+    // The root the observation found left the page: no call runs on it.
+    await page.locator("#drawer").evaluate((element) => element.remove());
+    await expect(
+      host.tools.run("SideDrawer.open", { id }, byCommand)
+    ).rejects.toThrow(
+      `Cannot call SideDrawer.open on Page Object "${id}": it is not on the page.`
+    );
+    expect(drawer.opened).toBe(1);
+  });
+});
