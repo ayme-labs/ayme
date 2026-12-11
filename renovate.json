@@ -94,7 +94,7 @@
       "semanticCommitType": "chore"
     },
     {
-      "description": "Playwright Lite is pinned to an immutable ayme-<date> fork tag and repinned by hand with its build approval (ADR-0021).",
+      "description": "Playwright Lite is pinned to an immutable ayme-<date> fork tag and repinned by hand with its build approval (.agents/skills/update-playwright-lite).",
       "matchPackageNames": ["@ayme-dev/playwright-lite"],
       "enabled": false
     }
