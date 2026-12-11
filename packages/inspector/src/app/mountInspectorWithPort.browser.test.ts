@@ -4,7 +4,7 @@ import { createPage, selectors } from "@ayme-dev/playwright-lite";
 
 import { mountInspector } from "./mountInspector";
 import { mountInspectorWithPort } from "./mountInspectorWithPort";
-import { emptyInspectorState } from "../shared/infrastructure";
+import { emptyInspectorState, inspectorClient } from "../shared/infrastructure";
 import { Inspector, registerInspectorSelectors } from "../../testing";
 
 // Component tests: the panel mounted in this page over a port the test
@@ -21,21 +21,28 @@ afterEach(() => {
   localStorage.clear();
 });
 
-/** A port that answers with a state it has heard of, and counts what it is asked. */
+/**
+ * A port that answers with a state it has heard of, records what it is asked,
+ * and sends its listeners the events a test emits.
+ */
 function fixturePort() {
   const state = { ...emptyInspectorState, revision: 1 };
+  const listeners = new Set<(event: unknown) => void>();
   const port = {
     requests: [] as string[],
-    listeners: 0,
-    async request(method: string) {
+    sent: [] as [method: string, params: unknown][],
+    get listeners() {
+      return listeners.size;
+    },
+    emit: (event: unknown) => listeners.forEach((listener) => listener(event)),
+    async request(method: string, params?: unknown) {
       port.requests.push(method);
+      port.sent.push([method, params]);
       return method === "getState" ? state : { state };
     },
-    subscribe() {
-      port.listeners += 1;
-      return () => {
-        port.listeners -= 1;
-      };
+    subscribe(listener: (event: unknown) => void) {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
     },
   };
   return port;
@@ -59,6 +66,35 @@ it("follows the port while mounted, with no Connections pill, and lets go of it 
 
   expect(document.querySelector("[data-ayme-inspector-host]")).toBeNull();
   expect(port.listeners).toBe(0);
+});
+
+it("sends the panel's commands through the port by the contract's names, and hands it the port's events", async () => {
+  const { port } = mount();
+  const client = inspectorClient();
+  const stop = client.subscribe(() => {});
+
+  port.emit({
+    type: "state",
+    state: { ...emptyInspectorState, revision: 7 },
+  });
+  expect(client.current().revision).toBe(7);
+
+  await client.runTool({ name: "Cart.save", input: { id: 1 } });
+  await client.highlight("pinned", ["e1"]);
+  await client.demo(true);
+  await client.look();
+  await client.pomDefinitionText(["Cart"]);
+  stop();
+
+  expect(port.sent).toEqual(
+    expect.arrayContaining([
+      ["runTool", { name: "Cart.save", input: { id: 1 } }],
+      ["highlight", { layer: "pinned", refs: ["e1"] }],
+      ["demo", { on: true }],
+      ["look", undefined],
+      ["pomDefinitionText", { names: ["Cart"] }],
+    ])
+  );
 });
 
 it("leaves the panel mounted after it the client it had before", async () => {
@@ -87,6 +123,19 @@ it("refuses a second Inspector in the page, from either entry", () => {
 
   disposals.push(mountInspector().dispose);
   expect(() => mountInspectorWithPort(fixturePort())).toThrow(
+    "The Inspector is already mounted in this page."
+  );
+});
+
+it("leaves the page's panel alone when one disposed before it is disposed again", () => {
+  const first = mount();
+  first.mounted.dispose();
+  mount();
+
+  first.mounted.dispose();
+
+  expect(document.querySelector("[data-ayme-inspector-host]")).not.toBeNull();
+  expect(() => mountInspector()).toThrow(
     "The Inspector is already mounted in this page."
   );
 });

@@ -103,12 +103,11 @@ export function mountInspectorOver(transport: InspectorContract) {
     },
   };
   mounted = instance;
-  let disposed = false;
   return {
     dispose() {
-      if (disposed) return;
-      disposed = true;
-      if (mounted === instance) mounted = undefined;
+      // Disposed already: another panel may be the page's one by now.
+      if (mounted !== instance) return;
+      mounted = undefined;
       instance.disposeUi();
     },
   };
