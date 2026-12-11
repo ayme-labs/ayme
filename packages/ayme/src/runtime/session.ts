@@ -159,8 +159,10 @@ export type Ayme = {
    * Makes the session the owner of the document and turns on what its
    * options ask for; returns the function that stops it. One session owns
    * the document at a time: a second start while one is started throws
-   * `RuntimeStateError` with `code: "active-owner"`. On the server, where
-   * there is no document, it starts nothing.
+   * `RuntimeStateError` with `code: "active-owner"`, with no reference
+   * counting and no start on a first registration, so one place starts
+   * ayme, stops it and decides publication. On the server, where there is
+   * no document, it starts nothing.
    */
   start(): () => void;
 };
@@ -202,7 +204,11 @@ export type AymeOptions = {
   inspector?: boolean | InspectorOptions;
 };
 
-/** WebMCP publication, decided where the runtime starts (ADR-0030). */
+/**
+ * WebMCP publication, decided where the runtime starts, not in the build:
+ * split between build configuration and app setup, it had two owners.
+ * Turning it off leaves ayme and the Page Objects in the browser output.
+ */
 export type AymeWebMcpOptions = {
   /** Publishes the tools through WebMCP. Off unless `true`. */
   enabled?: boolean;

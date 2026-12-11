@@ -27,7 +27,7 @@ export default defineConfig({
     // ayme over a real Playwright Page, for a Node host (ADR-0049).
     "src/playwright.ts",
     // The Page Object compiler, for Node: the bundler integrations and a
-    // Session (ADR-0006: no browser entry ships TypeScript).
+    // Session. No browser entry ships TypeScript.
     "src/compiler.ts",
   ],
   format: ["esm"],
