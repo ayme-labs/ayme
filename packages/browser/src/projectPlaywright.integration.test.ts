@@ -4,13 +4,7 @@ import { join } from "node:path";
 import { Effect } from "effect";
 import { afterEach, beforeEach, expect, it } from "vitest";
 
-import {
-  BrowserError,
-  placeInRange,
-  projectPlaywright,
-  projectPlaywrightCli,
-  SUPPORTED_PLAYWRIGHT,
-} from "./index";
+import { BrowserError, projectPlaywright, projectPlaywrightCli } from "./index";
 
 // Outside the repository, so no Playwright resolves from it: the package
 // never falls back to one of its own.
@@ -137,18 +131,6 @@ it("finds a Playwright newer than the verified range", async () => {
   await installPlaywright(folder, "playwright", { version: "1.99.0" });
 
   expect(await found(folder)).toMatchObject({ version: "1.99.0" });
-});
-
-it("places a version against the supported range by its minor", () => {
-  const [major, floorMinor] = SUPPORTED_PLAYWRIGHT.floor.split(".");
-  const lastMinor = SUPPORTED_PLAYWRIGHT.lastVerified.split(".")[1];
-
-  expect(placeInRange(`${major}.${Number(floorMinor) - 1}.9`)).toBe("below");
-  expect(placeInRange(`${SUPPORTED_PLAYWRIGHT.floor}.0`)).toBe("within");
-  expect(placeInRange(`${SUPPORTED_PLAYWRIGHT.lastVerified}.7`)).toBe("within");
-  expect(placeInRange(`${major}.${Number(lastMinor) + 1}.0`)).toBe("above");
-  expect(placeInRange(`${Number(major) + 1}.0.0`)).toBe("above");
-  expect(placeInRange(`${Number(major) - 1}.99.0`)).toBe("below");
 });
 
 it("gives the command line of the project's Playwright, or none", async () => {

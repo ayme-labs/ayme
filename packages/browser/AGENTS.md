@@ -27,5 +27,5 @@ To verify a new Playwright minor, run this package's compatibility suite, the re
 
 How to run tests here, and what each lane measures: [docs/testing.md](../../docs/testing.md#local-runs-and-ci).
 
-- Integration tests (`*.integration.test.ts`) drive the front door on a stand-in for the project's Playwright: a folder with its own `node_modules`, as in the recorder's start tests. [Others](src/compatRunCheck.test.ts) test the verdict line.
+- Integration tests drive the front door on a stand-in Playwright: [finding it](src/projectPlaywright.integration.test.ts) in a folder with its own `node_modules`, [getting a browser](src/browser.integration.test.ts) from an in-memory Chromium. [Unit tests](src/placeInRange.test.ts) check plain logic; [others](src/compatRunCheck.test.ts) the verdict line.
 - [The compatibility suite](src/infrastructure/live/browser.compat.test.ts) runs real Chromium, with `pnpm test:compat` ([`vitest.compat.config.ts`](vitest.compat.config.ts)), not `pnpm test`, on the Playwright in the folder `AYME_PLAYWRIGHT_PROJECT` names, else this package's own. A run counts only with the verdict line [`compatRunCheck.js`](../test-config/compatRunCheck.js) prints, which says why.
