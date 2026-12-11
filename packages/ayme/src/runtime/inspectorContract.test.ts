@@ -298,8 +298,8 @@ describe("the Inspector contract the runtime serves", () => {
     const state = await none.getState();
     expect(state.tools).toEqual([]);
     expect(state.runs).toEqual([]);
-    expect((await none.runTool({ name: "Cart.save" })).error).toMatch(
-      /not started|No ayme/
+    expect((await none.runTool({ name: "Cart.save" })).error).toBe(
+      "No ayme runtime session has started."
     );
     void contract;
   });

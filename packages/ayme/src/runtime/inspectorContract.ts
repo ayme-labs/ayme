@@ -44,7 +44,6 @@ export type InspectorContractPorts = {
   pomDefinitionText(names: readonly string[]): string;
 };
 
-const NO_SESSION = "No ayme runtime session has started.";
 const NO_TOOLS: readonly ToolInfo[] = Object.freeze([]);
 const NO_RUNS: readonly InspectorRun[] = Object.freeze([]);
 
@@ -172,7 +171,8 @@ export function createInspectorContract(
     },
     async runTool({ name, input, by }) {
       const session = ports.started();
-      if (!session) return answer({ error: NO_SESSION });
+      if (!session)
+        return answer({ error: "No ayme runtime session has started." });
       const options = by === undefined ? undefined : { by };
       try {
         await (
