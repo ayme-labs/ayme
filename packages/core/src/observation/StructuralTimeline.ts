@@ -136,9 +136,9 @@ export type StructuralObservationEntry = {
    */
   readonly relation?: "before" | "after";
   /**
-   * Set when this observation is a visit's start capture. It belongs to that visit whatever its `at`,
-   * and to no other visit's window: a capture whose read returns only after the page navigated again
-   * still starts the visit it was taken for.
+   * Set when this observation is a visit's start capture. The identity ledger attributes what it
+   * shows to that visit rather than to the page's current one, since a capture can finish after the
+   * page has opened another visit.
    */
   readonly capturedForVisitId?: VisitId;
 };

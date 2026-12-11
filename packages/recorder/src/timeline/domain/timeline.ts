@@ -743,7 +743,7 @@ export class Timeline {
     const tree = StructuralTree.fromAriaSnapshotYaml(snapshot.tree, this.refs);
     const at = MonotonicTimeMsSchema.parse(snapshot.at);
     const observation = this.session.recordObservation({
-      // Stryker disable next-line StringLiteral: equivalent, since core reads an entry's kind only for a Visit's or an action's evidence, which the timeline never asks for
+      // Stryker disable next-line StringLiteral: equivalent, since core never reads an observation's kind
       kind: "observation",
       at,
       pageId,
