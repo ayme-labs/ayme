@@ -46,7 +46,6 @@ it("remembers the layout, sizes, positions, theme, Page lens tree and region siz
     sideWidth: 700,
     bottomHeight: 300,
     logo: { x: 20, y: 500 },
-    pageTree: "structure",
     regions: { navigatorWidth: 320, runsHeight: 200, runsWidth: 480 },
   };
 
@@ -94,7 +93,6 @@ it("opens with the defaults when nothing is stored yet", () => {
     theme: "system",
     sideWidth: 640,
     bottomHeight: 360,
-    pageTree: "objects",
     regions: {},
   });
 });
@@ -108,7 +106,6 @@ it("keeps each valid stored value and defaults the malformed ones", () => {
       bottomHeight: -5,
       float: { x: "left", y: 0, width: 600, height: 500 },
       logo: { x: 10, y: 12 },
-      pageTree: "refs",
       regions: { navigatorWidth: 320, runsHeight: 0, runsWidth: "wide" },
     }),
   });
@@ -120,7 +117,6 @@ it("keeps each valid stored value and defaults the malformed ones", () => {
     sideWidth: 700,
     bottomHeight: 360,
     logo: { x: 10, y: 12 },
-    pageTree: "objects",
     regions: { navigatorWidth: 320 },
   });
 });

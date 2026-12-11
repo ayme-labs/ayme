@@ -7,9 +7,6 @@ export type Point = { x: number; y: number };
 
 export type Rect = Point & { width: number; height: number };
 
-/** Which tree the Page lens shows: the Page Objects, or the Page Structure. */
-export type PageTree = "objects" | "structure";
-
 /**
  * How the person left the panel. Positions and sizes are in viewport pixels.
  * An unset floating rectangle or logo position means "the default place",
@@ -25,8 +22,6 @@ export type Preferences = {
   /** The height of the bottom dock. */
   bottomHeight: number;
   logo?: Point;
-  /** The Page lens's tree, while WebMCP is on; Page Objects otherwise. */
-  pageTree: PageTree;
   /**
    * The sizes of the panel's regions, set by dragging their dividers. Unset
    * means the layout's default size.
@@ -47,13 +42,11 @@ export const defaultPreferences: Preferences = {
   theme: "system",
   sideWidth: 640,
   bottomHeight: 360,
-  pageTree: "objects",
   regions: {},
 };
 
 const layouts: readonly Layout[] = ["float", "left", "right", "bottom"];
 const themes: readonly ThemePreference[] = ["system", "light", "dark"];
-const pageTrees: readonly PageTree[] = ["objects", "structure"];
 
 /**
  * The preferences in a stored value. Each value that is missing or malformed
@@ -78,7 +71,6 @@ export function decodePreferences(stored: unknown): Preferences {
       ? stored.bottomHeight
       : defaultPreferences.bottomHeight,
     logo: isPoint(stored.logo) ? pick(stored.logo, pointKeys) : undefined,
-    pageTree: oneOf(stored.pageTree, pageTrees) ?? defaultPreferences.pageTree,
     regions: readRegions(stored.regions),
   };
 }

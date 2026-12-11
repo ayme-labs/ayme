@@ -35,19 +35,17 @@ Measured on 2026-11-29 on GitHub-hosted Ubuntu runners, at [`22fb731`](https://g
 ## What you can do with it
 
 - **Drive your app from your coding agent.** Claude Code, Codex, Cursor or another coding agent calls your Page Object Actions with the `ayme` command, beside the browser automation it already uses, such as Playwright MCP, Playwright CLI or agent-browser, while you develop.
-- **Build an in-app assistant.** An onboarding assistant inside your app gets your Page Object Actions and the page state as its tools, so it works the page while the user watches. A checklist's "Show me how" button can run the same actions directly. See [Build an in-app assistant](docs/guide/guides/in-app-assistant.md).
+- **Build an in-app assistant.** An onboarding assistant inside your app gets your Page Object Actions and the Page Objects on the page as its tools, so it works the page while the user watches. A checklist's "Show me how" button can run the same actions directly. See [Build an in-app assistant](docs/guide/guides/in-app-assistant.md).
 
 ## How it works
 
 You mark a Page Object Model and the actions to expose. A coding agent runs them with the `ayme` command, which runs your Page Objects in Node on your project's Playwright, beside the agent's browser automation, with nothing of ayme in your app. Shipped in your app, they also reach agents in the browser, as an experiment, through WebMCP, the browser's way of offering tools on a page:
 
 - **Page Object Tools**: your marked actions, such as `ProjectsPage.createProject`, with `page_objects`, which reads the Page Objects on the page. Both kinds of agent get them; a coding agent reads the Page Objects with `ayme page-objects`.
-- **Browser Tools**: built-in operations on the page, such as `click` and `fill`, aimed at what `snapshot` shows. Only agents in the browser get them: a coding agent drives the page with its own browser automation.
-- **Custom Tools**: operations of your own on one element, such as highlighting it for the user. Only agents in the browser get them too.
 
 The **Inspector** shows your Page Objects, what the agent sees and the tools it can call, and runs them by hand: as a panel in your page, or in a window of its own for the `ayme` command.
 
-![The Inspector's Tools lens listing Page Object Tools and Browser Tools](docs/guide/images/inspector-tools.png)
+![The Inspector's Tools lens listing Page Object Tools](docs/guide/images/inspector-tools.png)
 
 ## Install
 
@@ -86,7 +84,7 @@ Read the docs at [ayme-labs.github.io/ayme/docs](https://ayme-labs.github.io/aym
 
 ## Your data stays with you
 
-ayme runs in your app and on your machine. It has no backend and no account, and it sends nothing to ayme. Your app's content leaves it in two ways, both set up by you: a coding agent you connect reads the page's Page Objects through the `ayme` command, which runs on your machine, and, with WebMCP publication on, an in-browser agent calls your Page Object, Browser and Custom Tools.
+ayme runs in your app and on your machine. It has no backend and no account, and it sends nothing to ayme. Your app's content leaves it in two ways, both set up by you: a coding agent you connect reads the page's Page Objects through the `ayme` command, which runs on your machine, and, with WebMCP publication on, an in-browser agent calls your Page Object Tools.
 
 ## License
 

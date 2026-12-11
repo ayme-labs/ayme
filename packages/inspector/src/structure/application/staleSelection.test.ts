@@ -4,8 +4,7 @@ import { rootTargetPath } from "@ayme-dev/ayme/inspector";
 import { indexMembers } from "../../page-model/domain";
 import { page } from "../../../testing/page-model/pageModel";
 import { forest, node } from "../../../testing/structure/projected";
-import { buildStructureTree } from "../infrastructure/structureTree";
-import { emptyStructure } from "../domain/structure";
+import { buildStructureTree, emptyStructure } from "../domain/structure";
 import { isStaleSelection } from "./staleSelection";
 
 // Unit tests: which selections the app sends back to the page. Fixtures

@@ -29,10 +29,7 @@ function silentTransport(): InspectorContract {
     subscribe: () => () => {},
     runTool: never,
     highlight: never,
-    pick: never,
-    cancelPick: never,
     look: never,
-    recordedPageState: never,
     demo: never,
     pomDefinitionText: never,
   };

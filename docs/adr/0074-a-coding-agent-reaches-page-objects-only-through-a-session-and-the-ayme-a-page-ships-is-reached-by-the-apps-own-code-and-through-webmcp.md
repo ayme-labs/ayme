@@ -14,7 +14,7 @@ The first route ran an action on ayme's reimplementation of Playwright, not on t
 ## Decision
 
 - A coding agent reaches a project's Page Objects only through a Session, which it drives with the `ayme` command beside its own browser automation.
-- ayme adds to that browser automation and does not compete with it. A Session offers the project's Page Object Tools and its read of the Page Object Tree, and none of ayme's own browser driving: no Browser Tools, no read of the Structural Page State, no Goal Loop and no Custom Tools.
+- ayme adds to that browser automation and does not compete with it. A Session offers the project's Page Object Tools and its read of the Page Object Tree.
 - A page that ships ayme offers its tools in two ways: to the app's own code through `ayme.tools`, as an in-app assistant uses them, and to an agent that runs in the page through WebMCP publication, which stays experimental. The `ayme` commands and a coding agent's browser automation reach neither.
 - A page that ships ayme is not a Session, and the `ayme` commands do not reach the ayme inside it. A Session's browser can show such a page: the page's own runtime and the Session are then two Hosts, each with its own Page Objects and Page Object Ids.
 - There is no Agent Connection and there are no App Processes: an app's Node processes offer nothing to an agent. `ayme mcp` reaches no page; it only shows a Session's Inspector in an Agent App's chat (ADR-0072).
@@ -24,8 +24,8 @@ The first route ran an action on ayme's reimplementation of Playwright, not on t
 
 - Keeping the Agent Connection for a page that ships ayme, beside the Session. Every agent feature would still have two routes, and a coding agent would still run that page's Page Objects on ayme's reimplementation of Playwright.
 - Letting the `ayme` commands reach the ayme inside a page that ships it. A command would then reach Page Objects run by either of two Hosts, with Page Object Ids good only with the one that gave them.
-- Browser Tools or Custom Tools in a Session. The developer's browser automation already drives the browser, and an agent that sees two ways to click uses them unevenly.
-- Keeping App Processes by another route. Nothing but Peeks used them, and Peeks reach no agent (ADR-0076). They can come back when something needs them.
+- ayme's own browser driving in a Session. The developer's browser automation already drives the browser, and an agent that sees two ways to click uses them unevenly.
+- Keeping App Processes by another route. Nothing but Peeks used them. They can come back when something needs them.
 
 ## Cost
 

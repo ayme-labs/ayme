@@ -1,12 +1,16 @@
 // The `./playwright` entry in Node, over real Playwright Chromium and against
 // the built package: ayme over a Page a Node host was handed (ADR-0049).
 import { AsyncLocalStorage } from "node:async_hooks";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
+import { renderCompactStructuralNodeForest } from "@ayme-dev/core/structural-observation";
 import { chromium, selectors, type Browser, type Page } from "@playwright/test";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+import type { InspectorLook } from "./inspector";
 import type * as Internal from "./internal";
 import type * as Playwright from "./playwright";
 
@@ -85,72 +89,39 @@ async function startedOn(
   return ayme;
 }
 
-/** The structure a `snapshot` of the session's page prints. */
-async function snapshot(ayme: Playwright.PlaywrightAyme): Promise<string> {
-  const { structure } = (await ayme.tools.run("snapshot", {})) as {
-    structure: string;
-  };
-  return structure;
+/** The page state of the session's page, as its Inspector's look reads it. */
+async function structure(ayme: Playwright.PlaywrightAyme): Promise<string> {
+  const look = (await internal
+    .inspectorPortOf(ayme)
+    .request("look", undefined)) as InspectorLook;
+  return renderCompactStructuralNodeForest(look.projected);
+}
+
+/** The Page Object Tree of the session's page, as `page_objects` answers it. */
+async function pageObjects(ayme: Playwright.PlaywrightAyme): Promise<string> {
+  return String(await ayme.tools.run("page_objects", {}));
 }
 
 describe("ayme over a Playwright Page", () => {
-  it("runs a live Page Object Tool and reports what it changed", async () => {
+  it("runs a live Page Object Tool on the page", async () => {
     const page = await pageShowing(
       '<section id="counter"><output>0</output><button>Add</button></section>' +
         "<script>document.querySelector('button').onclick = () => document.querySelector('output').textContent = '1'</script>"
     );
     const Counter = pageObjectRootedAt("Counter", "#counter");
     const ayme = await startedOn(page, { pageObjects: [Counter] });
-    const { structure } = (await ayme.tools.run("snapshot", {})) as {
-      structure: string;
-    };
-    const id = /Counter (po\d+)/.exec(structure)?.[1];
-    expect(id, structure).toBeDefined();
+    const tree = await pageObjects(ayme);
+    const id = /Counter (po\d+)/.exec(tree)?.[1];
+    expect(id, tree).toBeDefined();
 
     const result = await ayme.tools.run("Counter.press", { id } as never);
 
-    expect(JSON.stringify(result)).toContain("1");
+    // The answer an agent gets: the click focused the button.
+    expect(result).toEqual({
+      settled: true,
+      changes: `Counter ${id}\n  button: button "Add" → button "Add" [active]`,
+    });
     expect(await page.locator("output").textContent()).toBe("1");
-  });
-
-  it("clicks an element through a ref a snapshot printed", async () => {
-    const page = await pageShowing(
-      "<button>Save</button><p>Idle</p>" +
-        "<script>document.querySelector('button').onclick = () => document.querySelector('p').textContent = 'Saved'</script>"
-    );
-    const ayme = await startedOn(page);
-    const { structure } = (await ayme.tools.run("snapshot", {})) as {
-      structure: string;
-    };
-    const ref = /- (e\d+) button "Save"/.exec(structure)?.[1];
-    expect(ref, structure).toBeDefined();
-
-    await ayme.tools.run("click", { target: ref! });
-
-    expect(await page.locator("p").textContent()).toBe("Saved");
-    expect(await page.locator(`ayme-ref=${ref}`).textContent()).toBe("Save");
-  });
-
-  it("runs a Custom Tool on the element a ref names, through a Locator", async () => {
-    const page = await pageShowing("<button>Open</button><p>Closed</p>");
-    const ayme = await startedOn(page, {
-      customTools: [
-        {
-          name: "label_of",
-          description: "Reads the text of an element",
-          filter: "button",
-          execute: ({ locator }) => locator.textContent(),
-        },
-      ],
-    });
-    const { structure } = (await ayme.tools.run("snapshot", {})) as {
-      structure: string;
-    };
-    const ref = /- (e\d+) button "Open"/.exec(structure)![1]!;
-
-    await expect(ayme.tools.run("label_of", { ref })).resolves.toMatchObject({
-      result: "Open",
-    });
   });
 
   it("refuses to start with a filter the page cannot run", async () => {
@@ -173,11 +144,11 @@ describe("ayme over a Playwright Page", () => {
           session.getByRole("complementary", { name: assistant }),
       });
 
-      const structure = await snapshot(ayme);
+      const text = await structure(ayme);
 
-      expect(structure).toContain("Save");
-      expect(structure).toContain("Read notes");
-      expect(structure).not.toContain("Get help");
+      expect(text).toContain("Save");
+      expect(text).toContain("Read notes");
+      expect(text).not.toContain("Get help");
     });
 
     it("leaves out an element added after the session started, once its Locator matches it at the next capture", async () => {
@@ -186,44 +157,19 @@ describe("ayme over a Playwright Page", () => {
         ignore: (session) =>
           session.getByRole("complementary", { name: "Assistant" }),
       });
-      expect(await snapshot(ayme)).toContain("Save");
+      expect(await structure(ayme)).toContain("Save");
 
       await page.evaluate(
         `document.body.insertAdjacentHTML("beforeend", '<aside aria-label="Assistant"><button>Get help</button></aside>')`
       );
 
-      const structure = await snapshot(ayme);
-      expect(structure).toContain("Save");
-      expect(structure).not.toContain("Get help");
-    });
-
-    it("leaves out of an action's own changes what the action adds and its Locator matches, so nothing shows as removed after", async () => {
-      const page = await pageShowing(
-        "<button>Notify</button><button>Other</button>" +
-          `<script>document.querySelector("button").onclick = () => document.body.insertAdjacentHTML("beforeend", '<div role="status">Saved</div>')</script>`
-      );
-      const ayme = await startedOn(page, {
-        ignore: (session) => session.getByRole("status"),
-      });
-      const structure = await snapshot(ayme);
-      const refOf = (name: string) =>
-        new RegExp(`- (e\\d+) button "${name}"`).exec(structure)![1]!;
-
-      const clicked = (await ayme.tools.run("click", {
-        target: refOf("Notify"),
-      })) as { changes?: string };
-      const next = (await ayme.tools.run("click", {
-        target: refOf("Other"),
-      })) as { changes_before?: string };
-
-      expect(await page.getByRole("status").textContent()).toBe("Saved");
-      expect(clicked.changes ?? "").not.toContain("Saved");
-      expect(next.changes_before).toBeUndefined();
-      expect(await snapshot(ayme)).not.toContain("Saved");
+      const text = await structure(ayme);
+      expect(text).toContain("Save");
+      expect(text).not.toContain("Get help");
     });
 
     // The page state covers the top-level document only: each document numbers its own refs, and no rule yet composes one document's refs with another's.
-    it("matches nothing inside a frame, whose document no capture reads, and the snapshot is still taken", async () => {
+    it("matches nothing inside a frame, whose document no capture reads, and the page is still read", async () => {
       const page = await pageShowing(
         '<main><button>Save</button></main><iframe srcdoc="<button>Inside the frame</button><div class=private>Secret</div>"></iframe>'
       );
@@ -232,11 +178,11 @@ describe("ayme over a Playwright Page", () => {
         ignore: (session) => session.frameLocator("iframe").locator(".private"),
       });
 
-      const structure = await snapshot(ayme);
+      const text = await structure(ayme);
 
-      expect(structure).toContain("Save");
-      expect(structure).toContain("iframe");
-      expect(structure).not.toContain("Inside the frame");
+      expect(text).toContain("Save");
+      expect(text).toContain("iframe");
+      expect(text).not.toContain("Inside the frame");
     });
 
     it("works on a page whose Content Security Policy forbids evaluating code", async () => {
@@ -259,19 +205,13 @@ describe("ayme over a Playwright Page", () => {
           session.getByRole("complementary", { name: "Assistant" }),
       });
 
-      const structure = await snapshot(ayme);
-      expect(structure).toContain("Read notes");
-      expect(structure).not.toContain("Get help");
+      const text = await structure(ayme);
+      expect(text).toContain("Read notes");
+      expect(text).not.toContain("Get help");
     });
 
     it("refuses to start when its function throws or returns no Locator, naming the filter", async () => {
       const page = await pageShowing(panels);
-      const tool = (filter: Playwright.CustomTool["filter"]) => ({
-        name: "label_of",
-        description: "Reads the text of an element",
-        filter,
-        execute: () => Promise.resolve(null),
-      });
 
       const threw = built
         .createAyme({
@@ -282,7 +222,7 @@ describe("ayme over a Playwright Page", () => {
         })
         .start();
       const gaveNone = built
-        .createAyme({ page, customTools: [tool((() => "aside") as never)] })
+        .createAyme({ page, ignore: (() => "aside") as never })
         .start();
 
       // The built package has its own class: the error is told by its name.
@@ -294,7 +234,7 @@ describe("ayme over a Playwright Page", () => {
       await expect(gaveNone).rejects.toMatchObject({
         name: "ToolInputError",
         message: expect.stringContaining(
-          "The `filter` of the Custom Tool `label_of` function did not return a Locator."
+          "The `ignore` function did not return a Locator."
         ),
       });
     });
@@ -311,14 +251,8 @@ describe("ayme over a Playwright Page", () => {
     const firstAyme = await startedOn(first, { pageObjects: [FirstModel] });
     const secondAyme = await startedOn(second);
 
-    const { structure: firstSees } = (await firstAyme.tools.run(
-      "snapshot",
-      {}
-    )) as { structure: string };
-    const { structure: secondSees } = (await secondAyme.tools.run(
-      "snapshot",
-      {}
-    )) as { structure: string };
+    const firstSees = await structure(firstAyme);
+    const secondSees = await structure(secondAyme);
 
     expect(firstSees).toContain('button "First"');
     expect(firstSees).not.toContain("Second");
@@ -330,6 +264,7 @@ describe("ayme over a Playwright Page", () => {
     expect(secondAyme.tools.list().map((tool) => tool.name)).not.toContain(
       "FirstModel.press"
     );
+    await firstAyme.tools.run("page_objects", {});
     expect(firstAyme.runs.list().length).toBeGreaterThan(0);
     expect(secondAyme.runs.list().map((run) => run.tool)).not.toContain(
       "FirstModel.press"
@@ -337,13 +272,13 @@ describe("ayme over a Playwright Page", () => {
   });
 
   describe("Page Object ids", () => {
-    /** The id of the Page Object of `className` that `ayme`'s snapshot shows. */
+    /** The id of the Page Object of `className` that `ayme`'s Page Object Tree shows. */
     async function idOf(ayme: Playwright.PlaywrightAyme, className: string) {
       let id: string | undefined;
       await expect
         .poll(async () => {
           id = new RegExp(`${className} (po\\d+)`).exec(
-            await snapshot(ayme)
+            await pageObjects(ayme)
           )?.[1];
           return id;
         })
@@ -404,47 +339,23 @@ describe("ayme over a Playwright Page", () => {
     return page;
   }
 
-  it("starts over in a reloaded document, whose refs recycle the old document's", async () => {
-    let loads = 0;
-    const page = await pageServing(
-      () =>
-        `<button onclick="document.title = 'clicked'">${++loads === 1 ? "Old" : "New"}</button>`
-    );
-    const ayme = await startedOn(page);
-    const { structure } = (await ayme.tools.run("snapshot", {})) as {
-      structure: string;
-    };
-    const ref = /- (e\d+) button "Old"/.exec(structure)?.[1];
-    expect(ref, structure).toBeDefined();
-    await page.reload();
-
-    const result = (await ayme.tools.run("click", { target: ref! })) as object;
-
-    expect(await page.title()).toBe("clicked");
-    // Not the old document's button turning into the new one's, under one ref.
-    expect(result).not.toHaveProperty("changes_before");
-    expect(JSON.stringify(result)).not.toContain("Old");
-  });
-
   it("answers an action that loads another document with that load alone", async () => {
     const page = await pageServing((url) =>
       url.pathname === "/two"
         ? "<p>Second document</p>"
-        : '<a href="/two">Next</a><p>First document</p>'
+        : `<section id="next"><button onclick="location.href = '/two'">Next</button></section><p>First document</p>`
     );
-    const Next = pageObjectRootedAt("Next", "body");
+    const Next = pageObjectRootedAt("Next", "#next");
     const ayme = await startedOn(page, { pageObjects: [Next] });
-    const { structure } = (await ayme.tools.run("snapshot", {})) as {
-      structure: string;
-    };
-    const ref = /- (e\d+) link "Next"/.exec(structure)?.[1];
-    expect(ref, structure).toBeDefined();
+    const tree = await pageObjects(ayme);
+    const id = /Next (po\d+)/.exec(tree)?.[1];
+    expect(id, tree).toBeDefined();
 
-    const result = (await ayme.tools.run("click", { target: ref! })) as {
-      loading?: string;
+    const result = (await ayme.tools.run("Next.press", { id } as never)) as {
+      url?: string;
     };
 
-    expect(result.loading).toBe("http://app.test/two");
+    expect(result.url).toBe("http://app.test/two");
     expect(JSON.stringify(result)).not.toContain("Second document");
   });
 
@@ -477,7 +388,7 @@ describe("ayme over a Playwright Page", () => {
       components: [],
     });
     const ayme = await startedOn(page, { pageObjects: [SignIn] });
-    await snapshot(ayme);
+    await pageObjects(ayme);
 
     expect(await ayme.tools.run("SignIn.logIn", {})).toMatchObject({
       settled: true,
@@ -525,7 +436,7 @@ describe("ayme over a Playwright Page", () => {
         components: [],
       });
       const ayme = await startedOn(page, { pageObjects: [SignIn] });
-      await snapshot(ayme);
+      await pageObjects(ayme);
       return { page, ayme };
     }
 
@@ -537,7 +448,7 @@ describe("ayme over a Playwright Page", () => {
       const run = ayme.tools.run("SignIn.logIn", {});
       // Queued behind the first Run, it reads the title once its turn
       // comes.
-      const next = ayme.tools.run("snapshot", {}).then(() => page.title());
+      const next = ayme.tools.run("page_objects", {}).then(() => page.title());
 
       await run;
       expect(await next).toBe("pressed");
@@ -547,7 +458,7 @@ describe("ayme over a Playwright Page", () => {
       const { ayme } = await signingIn(async () => "signed in");
 
       expect(await ayme.tools.run("SignIn.logIn", {})).toMatchObject({
-        loading: "http://app.test/next",
+        url: "http://app.test/next",
         result: "signed in",
       });
     });
@@ -559,130 +470,6 @@ describe("ayme over a Playwright Page", () => {
 
       await expect(ayme.tools.run("SignIn.logIn", {})).rejects.toThrow(
         "The next page refused the sign-in."
-      );
-    });
-  });
-
-  it("answers a navigate, a reload and a move back to another document with what changed before them", async () => {
-    const page = await pageServing((url) =>
-      url.pathname === "/two"
-        ? "<p>Second document</p>"
-        : "<p>First document</p>"
-    );
-    const ayme = await startedOn(page);
-    await ayme.tools.run("snapshot", {});
-    await page.evaluate(`document.querySelector("p").textContent = "Edited"`);
-    const loading = (url: string) => ({
-      settled: false,
-      loading: url,
-      next: `The page is loading ${url}. Call snapshot next to read the new page.`,
-    });
-
-    await expect(ayme.tools.run("navigate", { url: "/two" })).resolves.toEqual({
-      page_changed: true,
-      changes_before: expect.stringContaining("Edited"),
-      ...loading("http://app.test/two"),
-    });
-    await ayme.tools.run("snapshot", {});
-    await expect(ayme.tools.run("reload", {})).resolves.toEqual({
-      page_changed: false,
-      ...loading("http://app.test/two"),
-    });
-    await ayme.tools.run("snapshot", {});
-    await expect(ayme.tools.run("navigate_back", {})).resolves.toEqual({
-      page_changed: false,
-      ...loading("http://app.test/"),
-    });
-  });
-
-  it("answers a navigate whose router function changes the page and then loads another document without the changes it could not read", async () => {
-    const page = await pageServing((url) =>
-      url.pathname === "/two"
-        ? "<p>Second document</p>"
-        : "<p>First document</p>"
-    );
-    const ayme = await startedOn(page, {
-      async navigate(url) {
-        await page.evaluate(
-          `document.querySelector("p").textContent = "Leaving"`
-        );
-        await page.goto(url);
-      },
-    });
-    await ayme.tools.run("snapshot", {});
-
-    await expect(
-      ayme.tools.run("navigate", { url: "/two" })
-    ).resolves.toStrictEqual({
-      settled: false,
-      loading: "http://app.test/two",
-      next: "The page is loading http://app.test/two. What the action changed before the load could not be read. Call snapshot next to read the new page.",
-    });
-  });
-
-  it("resolves a relative navigation against the document's base URL", async () => {
-    const page = await pageServing(
-      () => '<base href="/sub/"><p>Page</p>',
-      "http://app.test/a/page"
-    );
-    const ayme = await startedOn(page);
-
-    await ayme.tools.run("navigate", { url: "next" });
-
-    expect(page.url()).toBe("http://app.test/sub/next");
-  });
-
-  describe("going back and forward over entries that keep the URL", () => {
-    /** A page that pushes a state-only entry per click and shows the state on `popstate`. */
-    async function pushingPage() {
-      const page = await pageServing(
-        () => `<h1>Step 0</h1><button>Next</button><script>
-          let step = 0;
-          document.querySelector("button").onclick = () => {
-            history.pushState({ step: ++step }, "");
-            document.querySelector("h1").textContent = "Step " + step;
-          };
-          addEventListener("popstate", (event) => {
-            step = event.state?.step ?? 0;
-            document.querySelector("h1").textContent = "Step " + step;
-          });
-        </script>`
-      );
-      const ayme = await startedOn(page);
-      await ayme.tools.run("snapshot", {});
-      await page.getByRole("button", { name: "Next" }).click();
-      return { page, ayme };
-    }
-
-    it("reports a move back over a state-only entry, with the change it made", async () => {
-      const { page, ayme } = await pushingPage();
-
-      const result = (await ayme.tools.run("navigate_back", {})) as {
-        result?: string;
-        page_changed: boolean;
-      };
-
-      expect(await page.locator("h1").textContent()).toBe("Step 0");
-      expect(result.result ?? "").not.toContain("no history entry");
-      expect(result.page_changed).toBe(true);
-      expect(JSON.stringify(result)).toContain("Step 0");
-    });
-
-    it("reports a move forward over one, and still reports no entry when there is none", async () => {
-      const { page, ayme } = await pushingPage();
-      await ayme.tools.run("navigate_back", {});
-
-      const forward = (await ayme.tools.run("navigate_forward", {})) as {
-        result?: string;
-      };
-      const none = (await ayme.tools.run("navigate_forward", {})) as {
-        result?: string;
-      };
-
-      expect(await page.locator("h1").textContent()).toBe("Step 1");
-      expect(forward.result ?? "").not.toContain("no history entry");
-      expect(none.result).toBe(
-        "There is no history entry to go forward to; the page did not move."
       );
     });
   });
@@ -899,16 +686,34 @@ describe("a Session's Node Host, through the internal entry", () => {
     });
   });
 
-  it("refuses a tool that is not a Page Object Tool as one there is not", async () => {
+  it("refuses a tool that is not a Page Object Tool as one there is not, in a Run the log records", async () => {
     const page = await pageShowing("<button>Save</button>");
     const ayme = await hostOn(page, []);
 
     await expect(
-      internal.pageObjectCallerOf(ayme, "ayme-command").run("snapshot", {})
-    ).rejects.toThrow('There is no tool "snapshot".');
+      internal.pageObjectCallerOf(ayme, "ayme-command").run("page_objects", {})
+    ).rejects.toThrow('There is no tool "page_objects".');
+    expect(ayme.runs.list().at(-1)).toMatchObject({
+      tool: "page_objects",
+      by: "ayme-command",
+      status: "failed",
+      error: 'RuntimeStateError: There is no tool "page_objects".',
+    });
   });
 
-  it("keeps a Run whose action started a full load until the action returns, answers with the loading URL and no Page Object Tree, and starts the next Run after it", async () => {
+  it("names a page of another in-page version before it refuses a tool that is not a Page Object Tool, as for one", async () => {
+    const page = await pageShowing("<button>Save</button>");
+    await built.createInPageHost("0.0.0-other").inPage(page).bound();
+    const ayme = await hostOn(page, []);
+    const caller = internal.pageObjectCallerOf(ayme, "ayme-command");
+
+    for (const name of ["page_objects", "Nothing.here"])
+      await expect(caller.run(name, {})).rejects.toThrow(
+        "This document runs ayme's in-page module 0.0.0-other"
+      );
+  });
+
+  it("keeps a Run whose action started a full load until the action returns, answers with the URL it loads and no Page Object Tree, and starts the next Run after it", async () => {
     const page = await browser.newPage();
     await page.route("http://app.test/**", (route) =>
       route.fulfill({
@@ -965,5 +770,37 @@ describe("a Session's Node Host, through the internal entry", () => {
       url: "http://app.test/home",
     });
     expect(await next).toMatchObject({ result: "pressed" });
+  });
+
+  it("lists a member the document renders once it is parsed, to a read started while it was still loading", async () => {
+    // The response holds back the tail that renders the member, so the
+    // document is still parsing when the read starts.
+    const server = createServer((_request, response) => {
+      response.writeHead(200, { "content-type": "text/html" });
+      response.write(
+        '<!doctype html><title>Slow</title><section id="counter">'
+      );
+      setTimeout(() => {
+        response.end(
+          "</section><script>document.querySelector('#counter').innerHTML = '<button>Add</button>'</script>"
+        );
+      }, 1_000);
+    });
+    await new Promise<void>((resolve) =>
+      server.listen(0, "127.0.0.1", resolve)
+    );
+    stops.push(() => server.close());
+    const { port } = server.address() as AddressInfo;
+    const page = await browser.newPage();
+    const ayme = await hostOn(page, [
+      pageObjectRootedAt("Counter", "#counter"),
+    ]);
+
+    await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: "commit" });
+    const listing = await internal
+      .pageObjectCallerOf(ayme, "ayme-command")
+      .listing();
+
+    expect(listing.pageObjectTree).toContain('button: button "Add"');
   });
 });

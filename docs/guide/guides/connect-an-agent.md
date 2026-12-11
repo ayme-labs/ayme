@@ -148,7 +148,7 @@ This screen has 3 Page Object Tools: ayme -s=default tools lists them with their
 ayme call ProjectRow.rename --params '{"id": "po1", "args": {"name": "Launch plan v2"}}'
 ```
 
-It answers with whether the page settled, what the action returned, the URL when the action changed it, and how the Page Object Tree changed: [a Page Object Tool's answer to an agent](page-state.md#a-page-object-tools-answer-to-an-agent).
+It answers with whether the page settled, what the action returned, the URL when the action changed it, and how the Page Object Tree changed: [a Page Object Tool's answer](page-state.md#a-page-object-tools-answer).
 
 A Session's answers are plain text, or JSON with `--json`. In JSON, an answer is `{"ok": true, "text": …, "data": …}` on standard output, where `data`, when present, holds its fields, such as a call's `settled`, `result`, `url` and `changes`; a failure is `{"ok": false, "text": …}` on standard error. The command's own errors, such as an option it does not know, and `--help` are plain text, also with `--json`, and `ayme mcp` refuses `--json`. An error goes to standard error, with exit code 1. A tool that cannot run now is listed as unavailable, with its reason when the app gives one, and a call to it is refused. `ayme tools` prints `destructive` after the name of a tool whose author marked it as an action that cannot be undone, and its `--json` gives that tool `"destructive": true`.
 
@@ -200,6 +200,6 @@ ayme cannot stop everything at the dialog:
 - An action gets no `baseURL`, fixtures or login from your Playwright Test config. Navigate with absolute URLs, and set up the browser state an action needs, such as a login, with your browser automation.
 - In a Session, a Playwright call in your action that names no timeout gives up after your config's `actionTimeout`, and a navigation after its `navigationTimeout`. Without them, it gives up after 5 seconds, and a navigation after 60 seconds, as in Playwright MCP and Playwright CLI. Pass `timeout` to a call that needs longer.
 - A Session turns focus emulation on for each Tab it works on, so that an action works the same on a Tab in the background. While a Session is connected, an app that reacts to being hidden does not react.
-- A Session offers your Page Object Tools only. It has no Browser Tools or Custom Tools: the agent's browser automation does the rest.
+- A Session offers your Page Object Tools only: the agent's browser automation does the rest.
 
 [Troubleshooting](../troubleshooting.md#the-agent-cannot-reach-the-page) covers the common problems.

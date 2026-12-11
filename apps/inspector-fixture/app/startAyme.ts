@@ -1,36 +1,18 @@
-import { createAyme, type Ayme, type CustomTool } from "@ayme-dev/ayme";
+import { createAyme, type Ayme } from "@ayme-dev/ayme";
 import type { PageObjectConstructor } from "@ayme-dev/ayme/internal";
-import {
-  INSPECTOR_PAGE_RENDERING_ATTRIBUTE,
-  mountInspector,
-} from "@ayme-dev/inspector";
+import { mountInspector } from "@ayme-dev/inspector";
 
 import { ListPage } from "#pom/ListPage";
-
-/** A Custom Tool: it marks the element it's given. */
-const markElement: CustomTool = {
-  name: "mark_element",
-  description: "Mark one element on the page.",
-  async execute({ locator }) {
-    await locator.evaluate((element) =>
-      element.setAttribute("data-marked", "")
-    );
-    return null;
-  },
-};
 
 declare global {
   interface Window {
     /**
      * The page's runtime, which the end-to-end tests read and run tools on
-     * as the app does: the Browser Tools and snapshot, and the live tool
-     * list.
+     * as the app does, and the live tool list.
      */
     fixtureAyme?: Ayme;
   }
 }
-
-const rendersThePage = `[${INSPECTOR_PAGE_RENDERING_ATTRIBUTE}]`;
 
 /**
  * Mounts the Inspector, then starts the runtime with a Page Object (the
@@ -63,12 +45,8 @@ export function startAyme({
     let inspector =
       mount === "before" ? mountInspector({ demo, dogfood }) : undefined;
     const runtime = createAyme({
-      customTools: [markElement],
       webMCP: { enabled: publish },
       inspector: mount === "session" && (demo ? { demo } : true),
-      // The Page Structure and the search results render the page state; in
-      // page state they would render themselves, over and over.
-      ignore: dogfood ? rendersThePage : undefined,
     });
     window.fixtureAyme = runtime;
     runtime.pom.register(PageObject);

@@ -1,18 +1,11 @@
-export { ACTION_RESULT_NOTE } from "./actionResult";
-export type { ActionFailure, ActionResult } from "./actionResult";
+export type { ActionResult } from "./actionResult";
 export type { PomRootMarks } from "./pomRootMarks";
-export { movesUntil } from "./cursors";
-export type { Cursor } from "./cursors";
-export { refFailure, refHint, selectorFailure } from "./refFailures";
-export { pageStateNodeEntry, renderPageState } from "./structuralPageState";
+export { renderPageState } from "./structuralPageState";
 export type {
   AriaRef,
-  AymeNode,
   PageCapture,
-  PageState,
   PageStateCapture,
   PageStateLook,
-  RefResolution,
 } from "./structuralPageState";
 export {
   assertAvailable,

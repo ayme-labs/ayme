@@ -20,8 +20,6 @@ import {
   type ActionOutcome,
   type Capture,
   type DocumentToken,
-  type NamedFilter,
-  type Predicate,
 } from "../../src/shared";
 
 /** Playwright's dual capture of `root`, as a test gives it. */
@@ -66,10 +64,7 @@ export function standInBrowserInPage(
   const capture = async (
     currentDocument: Document,
     inputs: ElementInputs,
-    ask: {
-      accepts?: readonly Predicate[];
-      filters?: readonly NamedFilter[];
-    } = {}
+    keep?: readonly string[]
   ): Promise<Capture> => {
     const { roots, absentElements } = await rootsOf();
     return {
@@ -82,7 +77,7 @@ export function standInBrowserInPage(
           roots: roots.map(({ mark, element }) => ({ label: mark, element })),
           absent: absentElements,
         },
-        ask
+        keep && { keep }
       ),
     };
   };
@@ -111,13 +106,9 @@ export function standInBrowserInPage(
     captureDocument: (
       currentDocument: Document,
       inputs: ElementInputs,
-      ask?: { accepts?: readonly Predicate[]; filters?: readonly NamedFilter[] }
-    ) => capture(currentDocument, inputs, ask),
-    beginDocumentAction: async (
-      currentDocument: Document,
-      inputs: () => Promise<ElementInputs>
-    ) => ({
-      before: await capture(currentDocument, await inputs()),
+      keep?: readonly string[]
+    ) => capture(currentDocument, inputs, keep),
+    beginDocumentAction: async () => ({
       async perform<T>(
         perform: () => T | Promise<T>
       ): Promise<ActionOutcome<T>> {
@@ -134,11 +125,7 @@ export function standInBrowserInPage(
           quietMs: SETTLED_PAGE_QUIET_MS,
           deadlineMs: SETTLED_PAGE_DEADLINE_MS,
         });
-        return {
-          ...done,
-          stable,
-          after: await capture(currentDocument, await inputs()),
-        };
+        return { ...done, stable };
       },
     }),
     elementsOf: (refs: readonly AriaRef[]) =>

@@ -43,18 +43,6 @@ export type RunnableTool = {
   reason?: string;
   /** Its author marked it destructive: a call cannot be undone. */
   destructive?: true;
-  /**
-   * The argument that takes a Structural Ref, for a tool that acts on one
-   * element: a Custom Tool's `ref` or a Browser Tool's `target`. A Page
-   * Object action's arguments never do, whatever their names.
-   */
-  refField?: "ref" | "target";
-  /** The argument that takes a key to press: a Browser Tool's `key`. */
-  keyField?: "key";
-  /** Whether it's the `fill_form` Browser Tool, which has its own form. */
-  fillForm?: true;
-  /** Whether it's the `generate_locator` Browser Tool, which has its own form. */
-  locatorGroups?: true;
 };
 
 /**
@@ -73,7 +61,7 @@ export type ToolSummary = {
 
 /**
  * Every registered Page Object tool once by name, and every other live tool,
- * such as Browser and Custom Tools and the agent's own tools, as the run card runs them,
+ * such as the agent's own tools, as the run card runs them,
  * whether or not WebMCP publishes them. A Page Object tool is present when
  * the session lists it, since the session lists every present one; its
  * availability is the session's word. Each tool's description is the one it
@@ -89,10 +77,7 @@ export function listRunnableTools(
     for (const tool of pageObjectTools(registration, live))
       tools.set(tool.name, tool);
   for (const tool of otherTools)
-    if (!tools.has(tool.name)) {
-      const refField = (["target", "ref"] as const).find(
-        (name) => tool.inputSchema.properties?.[name]?.type === "string"
-      );
+    if (!tools.has(tool.name))
       tools.set(tool.name, {
         name: tool.name,
         action: tool.name,
@@ -102,19 +87,7 @@ export function listRunnableTools(
         available: tool.available,
         reason: tool.reason,
         ...(tool.destructive ? { destructive: true as const } : {}),
-        ...(refField ? { refField } : {}),
-        ...(tool.group === "browser" &&
-        tool.inputSchema.properties?.key?.type === "string"
-          ? { keyField: "key" as const }
-          : {}),
-        ...(tool.group === "browser" && tool.name === "fill_form"
-          ? { fillForm: true as const }
-          : {}),
-        ...(tool.group === "browser" && tool.name === "generate_locator"
-          ? { locatorGroups: true as const }
-          : {}),
       });
-    }
   return tools;
 }
 

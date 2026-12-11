@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { ayme } from "../../index";
+import { memberPathOf, noteRegisteredPageObject } from "../../runs/domain";
 import { availabilityPredicateOf, modelOption } from "./decorators";
 
 // Vitest does not compile decorator syntax, so these tests apply the
@@ -124,12 +125,12 @@ describe("@ayme.action({ available })", () => {
 });
 
 class Parts {
-  readonly field = "value";
+  readonly field = { part: "field" };
   get getter() {
-    return "value";
+    return { part: "getter" };
   }
   items() {
-    return ["value"];
+    return [{ part: "item" }];
   }
 }
 
@@ -138,49 +139,92 @@ const items = Object.getOwnPropertyDescriptor(Parts.prototype, "items")!;
 const fieldContext = {
   kind: "field",
   name: "field",
-} as ClassFieldDecoratorContext<Parts, string>;
+} as ClassFieldDecoratorContext<Parts, object>;
 const getterContext = {
   kind: "getter",
   name: "getter",
-} as ClassGetterDecoratorContext<Parts, string>;
+} as ClassGetterDecoratorContext<Parts, object>;
 const itemsContext = {
   kind: "method",
   name: "items",
-} as ClassMethodDecoratorContext<Parts, () => string[]>;
+} as ClassMethodDecoratorContext<Parts, () => object[]>;
+
+/** A registered Parts, which the paths of what its members hand out start from. */
+function registeredParts() {
+  const parts = new Parts();
+  noteRegisteredPageObject(parts, "Parts");
+  return parts;
+}
+
+/** The decorator `marker` in its bare form, or its options form with `options`. */
+const forms = [
+  ["bare", (marker: "child" | "collection") => ayme[marker]],
+  [
+    "options",
+    (marker: "child" | "collection") =>
+      ayme[marker]({ description: "The part." }),
+  ],
+] as const;
 
 describe.each(["child", "collection"] as const)("@ayme.%s", (marker) => {
-  it("leaves fields and getters unchanged in the bare form", () => {
-    const decorate = ayme[marker];
+  describe.each(forms)("in the %s form", (_, decoratorOf) => {
+    it("keeps a getter's value, noted as read from it, in legacy mode", () => {
+      const descriptor = { ...getter };
+      expect(
+        decoratorOf(marker)(Parts.prototype, "getter", descriptor)
+      ).toBeUndefined();
+      const value = descriptor.get!.call(registeredParts()) as object;
 
-    expect(decorate(Parts.prototype, "field")).toBeUndefined();
-    expect(decorate(Parts.prototype, "getter", getter)).toBeUndefined();
-    expect(decorate(undefined, fieldContext)).toBeUndefined();
-    expect(decorate(getter.get!, getterContext)).toBeUndefined();
+      expect(value).toEqual({ part: "getter" });
+      expect(memberPathOf(value)).toBe("Parts.getter");
+    });
+
+    it("keeps a getter's value, noted as read from it, in standard mode", () => {
+      const replaced = decoratorOf(marker)(
+        getter.get!,
+        getterContext
+      ) as unknown as () => object;
+      const value = replaced.call(registeredParts());
+
+      expect(value).toEqual({ part: "getter" });
+      expect(memberPathOf(value)).toBe("Parts.getter");
+    });
+
+    it("keeps a field's value, noted as read from it, in standard mode", () => {
+      const initialize = decoratorOf(marker)(
+        undefined,
+        fieldContext
+      ) as unknown as (this: Parts, value: object) => object;
+      const value = initialize.call(registeredParts(), { part: "field" });
+
+      expect(value).toEqual({ part: "field" });
+      expect(memberPathOf(value)).toBe("Parts.field");
+    });
+
+    it("leaves a field in legacy mode, which only its descriptor-less key reaches", () => {
+      expect(decoratorOf(marker)(Parts.prototype, "field")).toBeUndefined();
+      expect(new Parts().field).toEqual({ part: "field" });
+    });
   });
-
-  it.each([[undefined], [{}], [{ description: "The part." }]])(
-    "returns a decorator that leaves fields and getters unchanged in the options form %j",
-    (options) => {
-      const decorate = ayme[marker](options);
-
-      expect(decorate(Parts.prototype, "field")).toBeUndefined();
-      expect(decorate(Parts.prototype, "getter", getter)).toBeUndefined();
-      expect(decorate(undefined, fieldContext)).toBeUndefined();
-      expect(decorate(getter.get!, getterContext)).toBeUndefined();
-      expect(new Parts().getter).toBe("value");
-    }
-  );
 });
 
 describe("@ayme.collection on a method", () => {
-  it("leaves the method unchanged in the bare and options forms", () => {
-    expect(ayme.collection(Parts.prototype, "items", items)).toBeUndefined();
-    expect(
-      ayme.collection(Parts.prototype.items, itemsContext)
-    ).toBeUndefined();
-    const decorate = ayme.collection({ description: "The items." });
-    expect(decorate(Parts.prototype, "items", items)).toBeUndefined();
-    expect(decorate(Parts.prototype.items, itemsContext)).toBeUndefined();
-    expect(new Parts().items()).toEqual(["value"]);
-  });
+  it.each(forms)(
+    "keeps what the method returns, each element noted at its index, in the %s form",
+    (_, decoratorOf) => {
+      // The forms' union type has only the overloads both markers share.
+      const collection = decoratorOf("collection") as (
+        ...args: unknown[]
+      ) => unknown;
+      const descriptor = { ...items };
+      collection(Parts.prototype, "items", descriptor);
+      const replaced = collection(items.value, itemsContext) as () => object[];
+
+      for (const read of [descriptor.value as () => object[], replaced]) {
+        const [item] = read.call(registeredParts());
+        expect(item).toEqual({ part: "item" });
+        expect(memberPathOf(item!)).toBe("Parts.items[0]");
+      }
+    }
+  );
 });

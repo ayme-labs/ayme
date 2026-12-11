@@ -1,20 +1,10 @@
 import type { Caller, Interaction, JsonValue } from "@ayme-dev/ayme/inspector";
 
-/** Captured identity of an Interaction's target. */
-export type InteractionDescription = {
-  /**
-   * The Page Object member it acted on, e.g. "ListPage.addItemButton",
-   * captured before the input when known, otherwise resolved when the Run ends.
-   */
-  member?: string;
-  /** Captured role and accessible name, or direct text, for an unregistered element. */
-  target?: string;
-  /** The nearest containing Page Object, without claiming its root was acted on. */
-  context?: string;
-};
-
-/** An Interaction of a Run, from the Run log, as Runs shows it. */
-export type RunInteraction = Interaction & InteractionDescription;
+/**
+ * An Interaction of a Run, from the Run log, as Runs shows it: by the
+ * member the runtime recorded it acted on, else by its locator.
+ */
+export type RunInteraction = Interaction;
 
 export type ToolArguments = Record<string, JsonValue>;
 
@@ -58,12 +48,18 @@ export type ChildRun = {
   arguments: ToolArguments;
   status: "running" | "succeeded" | "failed";
   /**
-   * What the tool returned, as formatted JSON captured as it returned, so a
-   * later change to the returned value doesn't change it. Absent when it
-   * returned `undefined`.
+   * What its Caller received, as formatted JSON captured as it returned, so
+   * a later change to the returned value doesn't change it: a succeeded
+   * Run's result, or the Page Object Tree change a failed Run's error
+   * carried. Absent when there is neither.
    */
   result?: string;
   error?: string;
+  /**
+   * The error its action failed with, when its Caller was told another,
+   * such as that the page started loading.
+   */
+  cause?: string;
   /** When it started, in epoch milliseconds. */
   startedAt: number;
   durationMs?: number;
@@ -78,9 +74,8 @@ export type Run = ChildRun & {
   /** Its Caller: who started it. */
   by: Caller;
   /**
-   * Made before the page last loaded, so the refs it names (its item's, its
-   * `ref` or `target` argument) named elements of that document, not this
-   * one.
+   * Made before the page last loaded, so the ref its item names named an
+   * element of that document, not this one.
    */
   earlierDocument?: true;
 };

@@ -3,7 +3,7 @@ import { recordPublishedTools } from "@ayme-dev/webmcp/testing";
 import type { Inspector } from "@ayme-dev/inspector/testing";
 
 import { AppView } from "./appView";
-import { callAsAgent, expect, openFixture, outline, test } from "./fixtures";
+import { expect, openFixture, outline, test } from "./fixtures";
 
 // E2E: the built Inspector on fixture pages with a real Page Object and the
 // ayme runtime. Each test has one reason to fail; fixture and runtime
@@ -88,27 +88,6 @@ test("a docked panel sits beside the page, and floating it gives the space back"
   await expect.poll(pageLeft).toBe(before);
 });
 
-test("the page highlights what's hovered in the panel and what's selected, at once", async ({
-  page,
-  inspector,
-  listPage,
-}) => {
-  const { navigator } = inspector;
-
-  // Search finds refs while the Page lens shows the page's structure.
-  await navigator.showStructure();
-  await navigator.search("Add item");
-  await navigator.result('button "Add item"').click();
-  await navigator.search("New item");
-  // The new result can render right under the pointer left by the click,
-  // and Chromium 156 sends no mouseenter for that; enter it from outside.
-  await page.mouse.move(0, 0);
-  await navigator.result('textbox "New item"').hover();
-
-  await expect.poll(outline(listPage.addItemButton)).toBe("solid");
-  await expect.poll(outline(listPage.newItemInput)).toBe("dashed");
-});
-
 test("the app's DOM gains no attribute while an element is highlighted", async ({
   page,
   inspector,
@@ -132,19 +111,16 @@ test("the app's DOM gains no attribute while an element is highlighted", async (
         )
     );
   const { navigator } = inspector;
+  await listPage.addItem("Milk");
   const before = await attributes();
 
-  // Search finds refs while the Page lens shows the page's structure.
-  await navigator.showStructure();
-  await navigator.search("Add item");
-  await navigator.result('button "Add item"').click();
-  await navigator.search("New item");
-  await page.mouse.move(0, 0);
-  await navigator.result('textbox "New item"').hover();
+  await navigator.page.object("ListPage").click();
+  await inspector.detail.model.member("addItemButton").click();
+  await navigator.page.object("ListPage.entries[0]").hover();
 
   // Both highlights are showing.
   await expect.poll(outline(listPage.addItemButton)).toBe("solid");
-  await expect.poll(outline(listPage.newItemInput)).toBe("dashed");
+  await expect.poll(outline(listPage.items.first())).toBe("dashed");
   expect(await attributes()).toEqual(before);
 });
 
@@ -161,52 +137,6 @@ test("a host member named like one of the panel's controls stays one match, and 
   await expect(listPage.clearButton).toHaveCount(1);
   await new AppView(page).run("ListPage.clear");
   await expect(listPage.items).toHaveCount(0);
-});
-
-test("the Page Structure follows typing and text changes on the page", async ({
-  page,
-  inspector,
-  listPage,
-}) => {
-  const structure = () => inspector.structure.tree.textContent();
-  await inspector.navigator.showStructure();
-
-  await listPage.newItemInput.fill("Oat milk");
-  await expect.poll(structure).toContain("Oat milk");
-
-  await page
-    .getByRole("heading", { name: "Groceries" })
-    .evaluate((heading) => (heading.textContent = "Groceries for Friday"));
-  await expect.poll(structure).toContain('heading"Groceries for Friday"');
-});
-
-test.describe("connected to an agent", () => {
-  test.use({ connected: true });
-
-  test("the Inspector's looks at the page leave the agent's view of it alone", async ({
-    page,
-    agent,
-    inspector,
-  }) => {
-    // The panel has looked at the page: its structure shows the heading.
-    await inspector.navigator.showStructure();
-    await expect
-      .poll(() => inspector.structure.tree.textContent())
-      .toContain("Groceries");
-
-    // A toast appears, then the agent's first action changes nothing. Had
-    // the panel's look been recorded, it would be the agent's "before" and
-    // the toast would count as the action's change.
-    await page.evaluate(() => {
-      const toast = document.createElement("p");
-      toast.setAttribute("role", "status");
-      toast.textContent = "Saved";
-      document.body.append(toast);
-    });
-    const result = await callAsAgent(agent!, "ListPage.countItems");
-
-    expect(result).not.toHaveProperty("changes");
-  });
 });
 
 test("the header's menu and switches work by mouse inside the closed shadow root", async ({

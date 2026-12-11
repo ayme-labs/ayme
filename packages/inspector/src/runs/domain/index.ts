@@ -9,4 +9,3 @@ export type {
 export { formatDuration } from "./duration";
 export { isPanelRun } from "./logRuns";
 export { runScope } from "./runScope";
-export { interactionTarget } from "./interactionTarget";

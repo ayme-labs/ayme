@@ -380,7 +380,7 @@ export const dialogOpenInListing = (
 
 /** Why a command read no page: the Tab's main frame started loading a new
  * document at `url` while ayme read it. Waiting for a load belongs to
- * whoever drives the browser (ADR-0070), so the agent waits with its
+ * whoever drives the browser (ADR-0078), so the agent waits with its
  * browser automation; ayme neither waits nor reads again. */
 export const pageLoading = (url: string): string =>
   `The page started loading ${url} while ayme read it. Wait for the load with your browser automation, then run this command again.`;

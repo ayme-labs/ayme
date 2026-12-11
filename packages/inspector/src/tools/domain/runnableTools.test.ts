@@ -248,7 +248,7 @@ it("keeps the destructive mark of a Page Object action's registration and of ano
   expect(onPage.get("mark_element")).not.toHaveProperty("destructive");
 });
 
-it("runs every other live tool with its schema, and names its ref argument", () => {
+it("runs every other live tool with its schema", () => {
   const tools = listRunnableTools(
     [listPage],
     [{ ...markElement, available: true }]
@@ -261,63 +261,5 @@ it("runs every other live tool with its schema, and names its ref argument", () 
     argumentsSchema: markElement.inputSchema,
     present: true,
     available: true,
-    refField: "ref",
   });
-});
-
-it("names a Browser Tool's key argument, and no other tool's", () => {
-  const keyed = (name: string, group: "browser" | "custom") => ({
-    name,
-    agentDescription: "Press a key.",
-    inputSchema: {
-      type: "object" as const,
-      properties: { key: { type: "string" as const } },
-    },
-    group,
-    available: true,
-  });
-  const tools = listRunnableTools(
-    [],
-    [keyed("press_key", "browser"), keyed("save_setting", "custom")]
-  );
-
-  expect(tools.get("press_key")?.keyField).toBe("key");
-  expect(tools.get("save_setting")?.keyField).toBeUndefined();
-});
-
-it("gives the generate_locator Browser Tool its own form, and no other tool", () => {
-  const grouped = (name: string, group: "browser" | "custom") => ({
-    name,
-    agentDescription: "Generate Playwright locators for elements.",
-    inputSchema: {
-      type: "object" as const,
-      properties: { groups: { type: "array" as const } },
-    },
-    group,
-    available: true,
-  });
-  const tools = listRunnableTools(
-    [],
-    [grouped("generate_locator", "browser"), grouped("locate", "custom")]
-  );
-
-  expect(tools.get("generate_locator")?.locatorGroups).toBe(true);
-  expect(tools.get("locate")?.locatorGroups).toBeUndefined();
-});
-
-it("never treats a Page Object action's argument as a ref, whatever its name", () => {
-  const retarget = {
-    ...addItem,
-    name: "ListPage.retarget",
-    methodName: "retarget",
-    parameters: [
-      { name: "target", optional: false, schema: { type: "string" as const } },
-    ],
-  };
-  const tools = listRunnableTools(
-    [{ ...listPage, tools: [retarget] }],
-    [{ ...retarget, inputSchema: retarget.inputSchema, available: true }]
-  );
-
-  expect(tools.get("ListPage.retarget")?.refField).toBeUndefined();
 });

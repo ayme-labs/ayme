@@ -3,13 +3,11 @@ import type { Locator } from "@playwright/test";
 import { PanelPart } from "./PanelPart";
 
 /** How the Tools lens labels its groups. */
-export type ToolGroupLabel =
-  "Page Object Tools" | "Custom Tools" | "Browser Tools";
+export type ToolGroupLabel = "Page Object Tools" | "Agent Tools";
 
 const groupLabels: readonly ToolGroupLabel[] = [
   "Page Object Tools",
-  "Custom Tools",
-  "Browser Tools",
+  "Agent Tools",
 ];
 
 /** The Tools lens's tree: the live tools, grouped. */

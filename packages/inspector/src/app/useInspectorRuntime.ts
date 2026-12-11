@@ -1,13 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef } from "react";
 
 import { listRunnableTools } from "../tools/domain";
-import {
-  pickPromptOf,
-  refFilterOf,
-  type RefPickingHandlers,
-  startRefPicking,
-  useLiveTools,
-} from "../tools/infrastructure";
+import { useLiveTools } from "../tools/infrastructure";
 import { actionSignature, rootTargetPath } from "../page-model/infrastructure";
 import {
   buildPageModel,
@@ -15,26 +9,19 @@ import {
   type MemberIndex,
 } from "../page-model/domain";
 import { renderPomDefinitions } from "@ayme-dev/ayme/inspector";
-import { buildStructureTree } from "../structure/infrastructure";
-import { emptyStructure } from "../structure/domain";
+import { buildStructureTree, emptyStructure } from "../structure/domain";
 import { useHighlights } from "../navigation/infrastructure";
 import { usePageLook } from "../shared/infrastructure";
-import { interactionTarget } from "../runs/domain";
 import { useRuns } from "../runs/infrastructure";
 import { itemsOf } from "./collectionItems";
 
 /**
  * What the Inspector shows and does, composed from each slice's own reading
- * of the runtime and the page: the page look, the page model, the structure,
- * the live tools, the runs and the highlights. Components below the app take
- * plain props.
+ * of the runtime and the page: the page look, the page model, the structure
+ * the page model maps onto, the live tools, the runs and the highlights.
+ * Components below the app take plain props.
  */
-export function useInspectorRuntime({
-  structureVisible = false,
-}: {
-  /** Whether the Structure view shows, so the page state is kept live. */
-  structureVisible?: boolean;
-} = {}) {
+export function useInspectorRuntime() {
   // Highlights resolve paths as they show, against the latest page model.
   const latestMembers = useRef<MemberIndex>(undefined);
   const targetsOf = useCallback(
@@ -42,10 +29,7 @@ export function useInspectorRuntime({
     []
   );
   const highlight = useHighlights({ targetsOf });
-  const inspector = usePageLook({
-    structureVisible,
-    onLook: highlight.onLook,
-  });
+  const inspector = usePageLook({ onLook: highlight.onLook });
   const { registeredPoms, pomDefinitions, toolInstances, refreshPageState } =
     inspector;
   const onRunSettled = useCallback(
@@ -54,7 +38,6 @@ export function useInspectorRuntime({
   );
   // A Run's item is the one its Page Object id names in the latest look at the page.
   const latestStructure = useRef(emptyStructure);
-  const latestRefs = useRef<readonly string[]>([]);
   const latestCollectionItems = useRef(toolInstances);
   useEffect(() => {
     latestCollectionItems.current = toolInstances;
@@ -73,17 +56,10 @@ export function useInspectorRuntime({
   const { runs, invoke, clear } = useRuns({
     onSettled: onRunSettled,
     itemOf,
-    describeInteraction: useCallback(
-      (interaction) =>
-        interactionTarget(interaction.ref, latestStructure.current),
-      []
-    ),
   });
   const tools = useLiveTools();
 
-  const { projected, targetsByRef, controls, ...pageState } =
-    inspector.pageState;
-  const { refs, elementToolTargets } = pageState;
+  const { projected, targetsByRef, ...pageState } = inspector.pageState;
   // The Model lens calls an action live while its tool is listed: while
   // its Page Object is on the page, available or not. Its run card says why
   // one is unavailable, as the Tools lens does.
@@ -108,25 +84,12 @@ export function useInspectorRuntime({
     () =>
       projected === undefined
         ? emptyStructure
-        : buildStructureTree(projected, targetsByRef, members, controls),
-    [projected, targetsByRef, members, controls]
+        : buildStructureTree(projected, targetsByRef, members),
+    [projected, targetsByRef, members]
   );
   useEffect(() => {
     latestStructure.current = structure;
-    latestRefs.current = refs;
-  }, [structure, refs]);
-  const elementTools = useMemo(
-    () =>
-      tools.live
-        .filter((tool) => elementToolTargets.has(tool.name))
-        .map(({ name, agentDescription, inputSchema }) => ({
-          name,
-          description: agentDescription,
-          inputSchema,
-          refs: elementToolTargets.get(name) ?? [],
-        })),
-    [tools.live, elementToolTargets]
-  );
+  }, [structure]);
   const runnableTools = useMemo(
     () => listRunnableTools(registeredPoms, tools.live),
     [registeredPoms, tools.live]
@@ -149,18 +112,14 @@ export function useInspectorRuntime({
      * publication status (a failure carries its error in `message`).
      */
     tools,
-    /**
-     * The POM definitions for `names` (every known one when none are given),
-     * as `snapshot` renders them. Captures no page state.
-     */
+    /** The POM definition of `className`, as text. Captures no page state. */
     definitionText: (className: string) =>
       renderPomDefinitions(
         pomDefinitions.filter((definition) => definition.name === className)
       ),
     /**
-     * The page state as an agent would receive it, kept live without ever
-     * being recorded: the structure tree model, and the refs each
-     * published single-element tool can take (`pageState.elementToolTargets`).
+     * The latest look at the page: the structure the page model maps onto,
+     * which nobody sees.
      */
     pageState: { ...pageState, structure },
     /**
@@ -175,11 +134,6 @@ export function useInspectorRuntime({
      */
     runnableTools,
     /**
-     * The live single-element tools, published or not, each with the refs it can take
-     * now.
-     */
-    elementTools,
-    /**
      * A rooted action's items on the page, by its tool's name, each with
      * whether the action would run on it.
      */
@@ -189,25 +143,6 @@ export function useInspectorRuntime({
     runs,
     runTool: (...args: Parameters<typeof invoke>) => void invoke(...args),
     clearRuns: clear,
-    /** Choosing a ref for a tool's ref field. */
-    refPicking: {
-      /**
-       * Which nodes a tool can use, by the tool's name: the refs it can take
-       * in the page state, or every node when the runtime lists none for it.
-       */
-      canUse: (toolName: string) => refFilterOf(elementToolTargets, toolName),
-      /** What picking with a tool asks the person to click, by its name. */
-      promptOf: pickPromptOf,
-      /** Picks a ref by pointing at the page, from the latest look at it. */
-      start: (handlers: RefPickingHandlers) => {
-        // Look at the page again, in case it changed unseen since the last look.
-        refreshPageState();
-        return startRefPicking({
-          ...handlers,
-          refs: latestRefs.current,
-        });
-      },
-    },
   };
 }
 

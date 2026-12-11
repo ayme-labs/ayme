@@ -17,13 +17,7 @@ A coding agent such as Claude Code, Codex or Cursor runs your Page Objects with 
 
 A Page Object Tool answers the agent with its result, whether the page settled, and how the Page Objects changed.
 
-An agent that runs in the browser gets its tools through WebMCP, the browser's standard for offering tools on a page to agents, when you turn on publication, which is experimental. It has no browser automation of its own, so beside the Page Object Tools and `page_objects` it also sees:
-
-- `snapshot`, which reads the page state;
-- Browser Tools, built-in operations on the page itself, such as clicking an element or filling a field;
-- Custom Tools your app registers for single elements.
-
-The Structural Page State `snapshot` reads is a model-facing view of what the page presents and which Page Objects it holds, with Structural Refs the agent passes back to act on a node. After each action, the agent learns what changed.
+An agent that runs in the browser gets its tools through WebMCP, the browser's standard for offering tools on a page to agents, when you turn on publication, which is experimental. It sees the Page Object Tools and `page_objects`.
 
 ## Your app calls the same actions
 
@@ -34,10 +28,10 @@ Your own code runs the same Page Object Actions, through the Page Object or by t
 ayme runs entirely in your app: in its page, and in its own Node processes where you start it. It has no backend and no account, and it sends nothing to ayme. Your app's content leaves it in two ways, both set up by you:
 
 - A coding agent reads the page through the `ayme` command, which runs on your machine.
-- With WebMCP publication on, an in-browser agent calls your Page Object, Browser and Custom Tools.
+- With WebMCP publication on, an in-browser agent calls your Page Object Tools.
 
 ## The Inspector
 
-The Inspector shows your page's Page Objects and its tools, and lets you run those tools by hand. In the panel in your app, while WebMCP is on, it also shows the Structural Page State. It opens as a panel in your app, or shows a Session in a window of its own or in your Agent App's chat. The [Inspector guide](../guides/inspector.md) shows how to open each.
+The Inspector shows your page's Page Objects and its tools, and lets you run those tools by hand. It opens as a panel in your app, or shows a Session in a window of its own or in your Agent App's chat. The [Inspector guide](../guides/inspector.md) shows how to open each.
 
 ![The ayme playground with the Inspector open on its Page lens](../images/inspector-page.png)

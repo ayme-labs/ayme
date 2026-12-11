@@ -34,7 +34,7 @@ it("serves the started session's state, commands and events as plain JSON", asyn
   stop = ayme.start();
 
   const before = await contract.getState();
-  const run = await contract.runTool({ name: "snapshot", by: "inspector" });
+  const run = await contract.runTool({ name: "page_objects", by: "inspector" });
   const highlight = await contract.highlight({
     layer: "hover",
     refs: [],
@@ -43,9 +43,9 @@ it("serves the started session's state, commands and events as plain JSON", asyn
   const results = [before, run, highlight, missing];
   unsubscribe();
 
-  expect(before.tools.map((tool) => tool.name)).toContain("snapshot");
+  expect(before.tools.map((tool) => tool.name)).toContain("page_objects");
   expect(run.state.runs).toEqual([
-    expect.objectContaining({ tool: "snapshot", by: "inspector" }),
+    expect.objectContaining({ tool: "page_objects", by: "inspector" }),
   ]);
   expect(missing.error).toEqual(expect.any(String));
   expect(events.length).toBeGreaterThan(0);
@@ -58,7 +58,7 @@ it("serves the started session's state, commands and events as plain JSON", asyn
 });
 
 it("answers one look at the page and the registry as plain JSON, with refs for the page's elements", async () => {
-  document.body.innerHTML = '<button id="save">Save</button><input value="x">';
+  document.body.innerHTML = '<button id="save">Save</button>';
   const contract = inlineInspectorContract();
   const ayme = createAyme();
   stop = ayme.start();
@@ -69,11 +69,6 @@ it("answers one look at the page and the registry as plain JSON, with refs for t
 
   expect(look.refs.length).toBeGreaterThan(0);
   expect(look.projected.roots.length).toBeGreaterThan(0);
-  expect(look.controls).toEqual({
-    [look.refs.find((ref) => look.controls[ref]?.value === "x")!]: {
-      value: "x",
-    },
-  });
   expect(typeof text).toBe("string");
   expect(state.pageObjects).toEqual([]);
   expect(state.pomDefinitions).toEqual([]);
@@ -140,25 +135,6 @@ it("answers a registered Page Object, its members by path and its definition tex
     expect(roundTrip(value)).toStrictEqual(value);
 });
 
-it("serves the latest recorded page state without recording a look", async () => {
-  document.body.innerHTML = '<button id="save">Save</button>';
-  const contract = inlineInspectorContract();
-  const ayme = createAyme();
-  stop = ayme.start();
-  await ayme.tools.run("snapshot", {});
-
-  document.body.innerHTML = '<button id="save">Discard</button>';
-  const look = await contract.look();
-  const recorded = await contract.recordedPageState();
-
-  // The Inspector's look sees the page now; the record is the agent's call.
-  expect(JSON.stringify(look.projected)).toContain("Discard");
-  expect(JSON.stringify(recorded?.projected)).toContain("Save");
-  expect(JSON.stringify(recorded?.projected)).not.toContain("Discard");
-  expect(recorded?.refs.length).toBeGreaterThan(0);
-  expect(roundTrip(recorded)).toStrictEqual(recorded);
-});
-
 it("asks the runtime for Demo Mode on the Inspector's behalf, and withdraws the ask", async () => {
   const contract = inlineInspectorContract();
   const ayme = createAyme();
@@ -174,16 +150,6 @@ it("asks the runtime for Demo Mode on the Inspector's behalf, and withdraws the 
   for (const value of [on, off]) expect(roundTrip(value)).toStrictEqual(value);
   void ayme;
 });
-
-/** The ref the runtime's snapshot gives the button named `name`. */
-async function buttonRef(ayme: ReturnType<typeof createAyme>, name: string) {
-  const { structure } = (await ayme.tools.run("snapshot", {})) as {
-    structure: string;
-  };
-  const ref = new RegExp(`(e\\d+) button "${name}"`).exec(structure)?.[1];
-  if (!ref) throw new Error(`No button "${name}" in:\n${structure}`);
-  return ref;
-}
 
 /** Resolves once the contract's state shows a running Run's `operation`. */
 function interactionStarted(
@@ -217,15 +183,26 @@ function interactionStarted(
 it("answers a look asked for while one of the runtime's actions runs once that action has ended", async () => {
   document.body.innerHTML = '<button id="save" disabled>Save</button>';
   const button = document.querySelector("button")!;
+  registerCompiledPom(Form, {
+    className: "Form",
+    components: [],
+    members: [{ memberName: "saveButton", kind: "locator", access: "getter" }],
+    tools: [{ methodName: "save", toolName: "Form.save", parameters: [] }],
+  });
   const contract = inlineInspectorContract();
   const ayme = createAyme();
-  stop = ayme.start();
-  const ref = await buttonRef(ayme, "Save");
+  ayme.pom.register(Form);
+  const stopSession = ayme.start();
+  stop = () => {
+    ayme.pom.unregister(Form);
+    stopSession();
+  };
+  await probeRegisteredPomMembers();
   const order: string[] = [];
   button.addEventListener("click", () => order.push("clicked"));
 
   const started = interactionStarted(contract, "click");
-  const clicking = ayme.tools.run("click", { target: ref });
+  const clicking = ayme.tools.run("Form.save", {});
   await started;
   const looking = contract.look().then(() => order.push("look answered"));
   // The click waits for the button to be enabled; the look is asked meanwhile.

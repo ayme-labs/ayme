@@ -131,9 +131,6 @@ its own Page Object Ids.
 
 - The panel's Runs show the page runtime's Runs: those from the panel and
   from WebMCP. A Run of `ayme call` runs in the Session and is not there.
-- The page runtime keeps the Page Structure tree and the search results out
-  of its page state, since they render that state. The Session's Page Object
-  Tree shows them.
 - A method of the Inspector's Page Object that is not an action, such as
   `RunCard.run`, has no tool, and neither has an action whose parameters
   have no schema. Use Playwright CLI for those.

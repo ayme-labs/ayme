@@ -1,10 +1,5 @@
 import type { Page } from "@playwright/test";
-import type { Cursor } from "../../page-state/domain";
-import type {
-  Navigation,
-  PageStateSession,
-  Reach,
-} from "../../page-state/application";
+import type { PageStateSession, Reach } from "../../page-state/application";
 import type { PomDefinitionsResult } from "../../shared";
 import { callers, RuntimeStateError, type Caller } from "../../shared";
 
@@ -42,25 +37,12 @@ export type ToolRunOptions = {
   by?: Caller;
 };
 
-/**
- * Package-internal: what a tool's execution is handed. `cursor` is the
- * Change Record cursor the Run reads from and moves: its Caller's for a
- * top-level Run, the parent's for a child Run.
- */
+/** Package-internal: what a tool's execution is handed. */
 export type RunContext = {
-  readonly cursor: Cursor;
   /** Starts a child Run of this Run. */
   readonly run: StartChildRun;
   /** The browser Page the Run acts on: its runtime session's, child Runs included. */
   readonly page: Page;
-  /** How the Run moves its page and tells where it is: the page's URL and history. */
-  readonly navigation: Navigation;
-  /**
-   * The application's router navigation, when the runtime session was given
-   * one: the `navigate` tool hands it the resolved URL instead of loading a
-   * new document.
-   */
-  readonly routerNavigate?: (url: string) => unknown;
   /** The definitions of the Page Object classes the Run's page registered, for `names` or all. */
   pomDefinitions(...names: readonly string[]): PomDefinitionsResult;
   /**
@@ -68,7 +50,7 @@ export type RunContext = {
    * answers: its Page Objects, their declared children and their ids.
    */
   pageObjectTree(): Promise<string>;
-  /** The Page State Session of the Run's page: its actions, captures and refs go through it. */
+  /** The Page State Session of the Run's page: its actions and captures go through it. */
   readonly pageStateSession: PageStateSession;
   /** How the Run measures whether its input would reach an element: the runtime's Reach. */
   readonly reach: Reach;
@@ -86,8 +68,7 @@ export type RunContext = {
 /**
  * Package-internal: starts the live tool `name` as a child Run of the
  * current Run, inside its turn, after the child Runs it started before: it
- * never waits on the page's queue. Its Change Record reads from and moves
- * the parent Run's cursor.
+ * never waits on the page's queue.
  */
 export type StartChildRun = (name: string, input: unknown) => Promise<unknown>;
 
@@ -127,7 +108,7 @@ export function createRunQueue(): RunQueue {
 /**
  * Package-internal: `execute` a top-level Run, then `settle` before
  * resolving, whether it succeeded or failed; a child Run adds no settle wait
- * of its own. A read (`snapshot`, `page_objects`: the caller says which) skips
+ * of its own. A read (`page_objects`: the caller says which) skips
  * the settle, and so does an answer saying a full page load started: it goes
  * out at once, before the document goes away.
  */
