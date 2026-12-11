@@ -4,13 +4,14 @@
  * `pageObjects` option with the manifests a compiled Page Object carries, and
  * gets back the started engine at the internal entry, the Session's front
  * door. One browser per test file; each test's pages and hosts end with it.
+ * It imports source, not `dist` as `playwright.node.test.ts` does, so the
+ * fast lane's coverage and Stryker reach the code these tests run.
  */
 import { chromium, selectors, type Browser, type Page } from "@playwright/test";
 import { afterAll, beforeAll, expect, onTestFinished } from "vitest";
 
 import {
   createNodeHost,
-  inspectorPortOf,
   pageObjectCallerOf,
   registerCompiledPom,
   type PageObjectConstructor,
@@ -92,9 +93,6 @@ export async function pageObjectTree(ayme: NodeHost): Promise<string> {
 /** The Session's caller of `ayme`'s Page Object Tools, named `by`. */
 export const callerOf = (ayme: NodeHost, by = "ayme-command") =>
   pageObjectCallerOf(ayme, by);
-
-/** `ayme`'s Inspector contract, as a Session serves it to its window. */
-export const inspectorOf = (ayme: NodeHost) => inspectorPortOf(ayme);
 
 /** The id of the `index`th Page Object of class `className` in `ayme`'s Page Object Tree. */
 export async function idInTree(ayme: NodeHost, className: string, index = 0) {
