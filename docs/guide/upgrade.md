@@ -101,7 +101,7 @@ From your app's code and build:
 
 - **The framework packages' calls**: `AymeProvider` (Vue, React), `useAyme` and `usePageObject` (Vue, React, Svelte), and `provideAyme`, `injectAyme` and `injectPageObject` (Angular).
 - **The build plugin**, which compiled your Page Object Models into your app's build. Nothing compiles a Page Object Model for your app's build now, so delete every use of one from your app's code: the `pageObjects` option of `createAyme`, and `ayme.pom.register` and `ayme.pom.get` calls. In the browser, each throws `<Class> has no compiler-derived ayme metadata.` for an uncompiled model. To keep ayme out of a build, leave it out of your app's code.
-  - Vite: `ayme()` from `@ayme-dev/unplugin-ayme/vite` in `vite.config.ts`, or in `vite.plugins` of `nuxt.config.ts`. With Nuxt, also delete `@ayme-dev/vue` from `build.transpile`.
+  - Vite: the `ayme` import from `@ayme-dev/unplugin-ayme/vite` and its `ayme()` call, in `vite.config.ts` or in `vite.plugins` of `nuxt.config.ts`. With Nuxt, also delete `@ayme-dev/vue` from `build.transpile`.
   - Next.js: the `@ayme-dev/unplugin-ayme/turbopack-loader` rule, and the `turbopack.resolveAlias` entries for `@ayme-dev/ayme`, `@ayme-dev/ayme/internal` and `@ayme-dev/react`, which point at `absent` entries.
   - Angular: `ayme.plugin.mjs`, and its two entries in `angular.json`: in the `plugins` of the build target's `options` and in the `plugins` of its `development` configuration. `ng add` also installed `@angular-builders/custom-esbuild` and switched the build and serve targets to its `application` and `dev-server` builders. If no other plugin is left, uninstall it and switch the targets back to the builders they had, such as `@angular/build:application` and `@angular/build:dev-server`.
 - **Imports of `@ayme-dev/ayme/absent`**, an entry 0.5 no longer has.
@@ -116,5 +116,6 @@ From your server:
 ### 3. What has no replacement
 
 - **Integrating ayme into your app through its framework or its bundler.**
+- **Page Object Tools in your app's page**, for an agent there through WebMCP publication or `ayme.tools`. A coding agent reaches your Page Objects through a Session.
 - **Peeks**, the views of your app's state in the Inspector.
 - **The Goal Loop**, which drove the page toward a goal with a decision model.
