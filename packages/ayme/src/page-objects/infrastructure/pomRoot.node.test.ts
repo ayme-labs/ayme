@@ -812,4 +812,233 @@ describe("Page Object Root by option", () => {
     await observePageObjects(host);
     expect(logged).toHaveBeenCalledOnce();
   });
+  it.each([
+    [
+      "present",
+      "Panel at Shell.panel: its present predicate threw TypeError: broken.",
+    ],
+    [
+      "root",
+      "Panel at Shell.panel: its root predicate threw TypeError: broken.",
+    ],
+    [
+      "invalid root",
+      "Panel at Shell.panel: its root is not a browser locator.",
+    ],
+    [
+      "invalid locator",
+      "Panel at Shell.panel: its link is not a browser locator.",
+    ],
+    ["non-object", "Panel at Shell.panel: it is not an object."],
+  ] as const)(
+    "names the class and path for %s diagnostics",
+    async (fault, message) => {
+      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+      class Panel {
+        link = {};
+        constructor(readonly page: Page) {}
+        close() {}
+      }
+      if (fault === "present" || fault === "root")
+        ayme({
+          [fault]: () => {
+            throw new TypeError("broken");
+          },
+        })(Panel);
+      if (fault === "invalid root")
+        ayme({ root: () => undefined as unknown as Locator })(Panel);
+      const Shell = shellWithPanel(Panel, [locator("link")]);
+      const host = await hostOn(await pageShowing(""), [Shell]);
+      if (fault === "non-object")
+        host.pom.get(Shell).panel = null as unknown as Panel;
+      await observePageObjects(host);
+      expect(logged).toHaveBeenCalledExactlyOnceWith(message);
+      await observePageObjects(host);
+      expect(logged).toHaveBeenCalledOnce();
+    }
+  );
+
+  it("keeps member read failures in the Inspector without logging them", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    class BrokenPage {
+      get link() {
+        throw new Error("getter failed");
+      }
+      child = {};
+      open() {}
+    }
+    compiled(BrokenPage, {
+      ...pageManifest("BrokenPage", [
+        locator("link"),
+        {
+          memberName: "child",
+          kind: "component",
+          access: "field",
+          componentClassName: "Missing",
+          collection: false,
+        },
+      ]),
+    });
+    const host = await hostOn(await pageShowing(""), [BrokenPage]);
+    await observePageObjects(host);
+    expect(logged).not.toHaveBeenCalled();
+    expect((await registeredPoms(host))[0]!.memberObservations).toMatchObject([
+      { memberName: "link", error: "BrokenPage: getter failed" },
+      {
+        memberName: "child.root",
+        error: "BrokenPage: No metadata found for component Missing.",
+      },
+    ]);
+  });
+
+  it("logs an invalid locator after an Inspector-only read failure with the same text", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    let failsOnRead = true;
+    class BrokenPage {
+      get link() {
+        if (failsOnRead) throw new Error("its link is not a browser locator.");
+        return {};
+      }
+      open() {}
+    }
+    compiled(BrokenPage, pageManifest("BrokenPage", [locator("link")]));
+    const host = await hostOn(await pageShowing(""), [BrokenPage]);
+    await observePageObjects(host);
+    expect(logged).not.toHaveBeenCalled();
+    failsOnRead = false;
+    await observePageObjects(host);
+    expect(logged).toHaveBeenCalledExactlyOnceWith(
+      "BrokenPage: its link is not a browser locator."
+    );
+    await observePageObjects(host);
+    expect(logged).toHaveBeenCalledOnce();
+  });
+
+  it("reports a changed diagnostic and one that returns after recovery", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    let problem: string | undefined = "first";
+    class Panel {
+      constructor(readonly page: Page) {}
+      close() {}
+    }
+    ayme({
+      root: (self: Panel) => {
+        if (problem) throw new Error(problem);
+        return self.page.locator("#panel");
+      },
+    })(Panel);
+    const page = await pageShowing(
+      '<section id="shell"><div id="panel">Panel</div></section>'
+    );
+    const host = await hostOn(page, [shellWithPanel(Panel)]);
+    await observePageObjects(host);
+    expect(logged).toHaveBeenLastCalledWith(
+      "Panel at Shell.panel: its root predicate threw first."
+    );
+    problem = "second";
+    await observePageObjects(host);
+    expect(logged).toHaveBeenLastCalledWith(
+      "Panel at Shell.panel: its root predicate threw second."
+    );
+    problem = undefined;
+    await observePageObjects(host);
+    problem = "second";
+    await observePageObjects(host);
+    expect(logged).toHaveBeenCalledTimes(3);
+  });
+
+  it("reports an invalid page root at its class path, and still observes its children when the root throws", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const page = await pageShowing('<div id="panel">Panel</div>');
+    class Panel {
+      constructor(readonly page: Page) {}
+      close() {}
+    }
+    ayme({ root: (self: Panel) => self.page.locator("#panel") })(Panel);
+    const Shell = shellWithPanel(Panel);
+    let throws = false;
+    ayme({
+      root: () => {
+        if (throws) throw new Error("broken");
+        return undefined as unknown as Locator;
+      },
+    })(Shell);
+    const host = await hostOn(page, [Shell]);
+    await observePageObjects(host);
+    expect(logged).toHaveBeenCalledExactlyOnceWith(
+      "Shell: its root is not a browser locator."
+    );
+    expect(names(host)).toEqual(["Panel.close"]);
+    expect(await observedMembers(host)).toEqual([
+      "root",
+      "container",
+      "panel.root",
+    ]);
+    throws = true;
+    await observePageObjects(host);
+    expect(logged).toHaveBeenLastCalledWith(
+      "Shell: its root predicate threw broken."
+    );
+    expect(names(host)).toEqual(["Panel.close"]);
+  });
+
+  it("records what a child's root predicate threw, logs it once, and withdraws the child's tools", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const page = await pageShowing(
+      '<section id="shell"><div id="panel">Panel</div></section>'
+    );
+    class Panel {
+      close() {}
+    }
+    ayme({
+      root: () => {
+        throw new TypeError("frame is undefined");
+      },
+    })(Panel);
+    class Shell {
+      panel = new Panel();
+    }
+    compiled(Shell, {
+      className: "Shell",
+      members: [
+        {
+          memberName: "panel",
+          kind: "component",
+          access: "field",
+          componentClassName: "Panel",
+          collection: false,
+        },
+      ],
+      tools: [],
+      components: [
+        {
+          className: "Panel",
+          members: [],
+          tools: [action("Panel.close", "Panel.close")],
+        },
+      ],
+    });
+    const host = await hostOn(page, [Shell]);
+    await observePageObjects(host);
+    expect(names(host)).toEqual([]);
+    expect((await registeredPoms(host))[0]!.memberObservations).toEqual([
+      {
+        memberName: "panel.root",
+        kind: "component-root",
+        count: 0,
+        diagnostic: true,
+        error:
+          "Panel at Shell.panel: its root predicate threw TypeError: frame is undefined.",
+      },
+    ]);
+    expect(logged).toHaveBeenCalledExactlyOnceWith(
+      "Panel at Shell.panel: its root predicate threw TypeError: frame is undefined."
+    );
+
+    await page.evaluate(() => {
+      document.body.innerHTML = "<p>Changed</p>";
+    });
+    await observePageObjects(host);
+    expect(logged).toHaveBeenCalledOnce();
+  });
 });
