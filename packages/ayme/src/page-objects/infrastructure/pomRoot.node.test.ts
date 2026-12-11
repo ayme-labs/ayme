@@ -1041,4 +1041,312 @@ describe("Page Object Root by option", () => {
     await observePageObjects(host);
     expect(logged).toHaveBeenCalledOnce();
   });
+  it("logs that a child's root matches several elements once, again when the count changes, and not while it matches none", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const page = await pageShowing(
+      '<section id="shell"><button>Rename</button><button>Rename</button></section>'
+    );
+    class Panel {
+      constructor(readonly page: Page) {}
+      close() {}
+    }
+    ayme({
+      root: (self: Panel) => self.page.getByRole("button", { name: "Rename" }),
+    })(Panel);
+    const host = await hostOn(page, [shellWithPanel(Panel)]);
+    await observePageObjects(host);
+    expect(names(host)).toEqual([]);
+    expect(logged).toHaveBeenCalledExactlyOnceWith(
+      "Panel at Shell.panel: its root matches 2 elements."
+    );
+
+    await observePageObjects(host);
+    expect(logged).toHaveBeenCalledOnce();
+
+    const shell = page.locator("#shell");
+    await shell.evaluate((element) =>
+      element.insertAdjacentHTML("beforeend", "<button>Rename</button>")
+    );
+    await observePageObjects(host);
+    expect(logged).toHaveBeenCalledTimes(2);
+    expect(logged).toHaveBeenLastCalledWith(
+      "Panel at Shell.panel: its root matches 3 elements."
+    );
+
+    await shell.evaluate((element) => element.replaceChildren());
+    await observePageObjects(host);
+    expect(names(host)).toEqual([]);
+    expect(logged).toHaveBeenCalledTimes(2);
+  });
+
+  it("logs that a Page Object's own root matches several elements, once", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const page = await pageShowing("<aside>One</aside><aside>Two</aside>");
+    class Drawer {
+      constructor(readonly page: Page) {}
+      open() {}
+    }
+    ayme({ root: (self: Drawer) => self.page.locator("aside") })(Drawer);
+    compiled(Drawer, pageManifest("Drawer"));
+    const host = await hostOn(page, [Drawer]);
+    await observePageObjects(host);
+    expect(names(host)).toEqual([]);
+    expect(logged).toHaveBeenCalledExactlyOnceWith(
+      "Drawer: its root matches 2 elements."
+    );
+
+    await observePageObjects(host);
+    expect(logged).toHaveBeenCalledOnce();
+  });
+
+  it("logs that a Locator declared as one matches several elements once, again when the count changes or comes back, and keeps the tools published", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const page = await pageShowing(
+      '<nav id="drawer"><button>Close</button><button>Close</button></nav>'
+    );
+    class Drawer {
+      constructor(readonly page: Page) {}
+      get close() {
+        return this.page.getByRole("button", { name: "Close" });
+      }
+      open() {}
+    }
+    compiled(
+      Drawer,
+      pageManifest("Drawer", [{ ...locator("close"), collection: false }])
+    );
+    const host = await hostOn(page, [Drawer]);
+    await observePageObjects(host);
+    expect(names(host)).toEqual(["Drawer.open"]);
+    expect(logged).toHaveBeenCalledExactlyOnceWith(
+      "Drawer: its close matches 2 elements."
+    );
+    // The Inspector keeps showing the count, not a failed probe.
+    expect((await registeredPoms(host))[0]!.memberObservations).toEqual([
+      {
+        memberName: "close",
+        kind: "locator",
+        access: "field",
+        count: 2,
+        diagnostic: true,
+        warning: "Drawer: its close matches 2 elements.",
+      },
+    ]);
+
+    await observePageObjects(host);
+    expect(logged).toHaveBeenCalledOnce();
+
+    const drawer = page.locator("#drawer");
+    const addClose = () =>
+      drawer.evaluate((element) =>
+        element.insertAdjacentHTML("beforeend", "<button>Close</button>")
+      );
+    await addClose();
+    await observePageObjects(host);
+    expect(logged).toHaveBeenCalledTimes(2);
+    expect(logged).toHaveBeenLastCalledWith(
+      "Drawer: its close matches 3 elements."
+    );
+
+    await drawer.evaluate((element) => element.replaceChildren());
+    await observePageObjects(host);
+    await drawer.evaluate(
+      (element) => (element.innerHTML = "<button>Close</button>")
+    );
+    await observePageObjects(host);
+    expect(logged).toHaveBeenCalledTimes(2);
+
+    await addClose();
+    await observePageObjects(host);
+    expect(names(host)).toEqual(["Drawer.open"]);
+    expect(logged).toHaveBeenCalledTimes(3);
+    expect(logged).toHaveBeenLastCalledWith(
+      "Drawer: its close matches 2 elements."
+    );
+  });
+
+  it.each([
+    ["a Locator collection matching several", true, 2],
+    ["a Locator whose manifest leaves its cardinality out", undefined, 2],
+    ["a Locator declared as one matching one", false, 1],
+  ] as const)("logs nothing for %s", async (_, collection, buttons) => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const page = await pageShowing("<button>Close</button>".repeat(buttons));
+    class Drawer {
+      constructor(readonly page: Page) {}
+      get close() {
+        return this.page.getByRole("button", { name: "Close" });
+      }
+      open() {}
+    }
+    compiled(
+      Drawer,
+      pageManifest("Drawer", [
+        collection === undefined
+          ? locator("close")
+          : { ...locator("close"), collection },
+      ])
+    );
+    const host = await hostOn(page, [Drawer]);
+    await observePageObjects(host);
+    expect(logged).not.toHaveBeenCalled();
+    expect((await registeredPoms(host))[0]!.memberObservations).toEqual([
+      { memberName: "close", kind: "locator", access: "field", count: buttons },
+    ]);
+  });
+
+  it("names a child's class and path when its Locator declared as one matches several elements", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const page = await pageShowing(
+      '<section id="shell"><a href="#">Help</a><a href="#">Help</a></section>'
+    );
+    class Panel {
+      constructor(readonly page: Page) {}
+      get link() {
+        return this.page.getByRole("link", { name: "Help" });
+      }
+      close() {}
+    }
+    const host = await hostOn(page, [
+      shellWithPanel(Panel, [{ ...locator("link"), collection: false }]),
+    ]);
+    await observePageObjects(host);
+    expect(names(host)).toEqual(["Panel.close"]);
+    expect(logged).toHaveBeenCalledExactlyOnceWith(
+      "Panel at Shell.panel: its link matches 2 elements."
+    );
+  });
+
+  it("refuses a root-less child of a collection item while keeping its rooted parent's tools", async () => {
+    const page = await pageShowing("<ul><li>First</li></ul>");
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    class Toolbar {
+      open() {}
+    }
+    class Row {
+      toolbar = new Toolbar();
+      constructor(readonly page: Page) {}
+      get container() {
+        return this.page.locator("li");
+      }
+      open() {}
+    }
+    ayme({ root: (self: Row) => self.container })(Row);
+    class Table {
+      rows: Row[];
+      constructor(page: Page) {
+        this.rows = [new Row(page)];
+      }
+    }
+    const toolbar = pageManifest("Toolbar");
+    const row = pageManifest("Row", [
+      {
+        memberName: "toolbar",
+        kind: "component",
+        access: "field",
+        componentClassName: "Toolbar",
+        collection: false,
+      },
+    ]);
+    compiled(Toolbar, toolbar);
+    compiled(Row, { ...row, components: [toolbar] });
+    compiled(Table, {
+      ...pageManifest("Table"),
+      tools: [],
+      members: [
+        {
+          memberName: "rows",
+          kind: "component",
+          access: "field",
+          componentClassName: "Row",
+          collection: true,
+        },
+      ],
+      components: [row, toolbar],
+    });
+    const host = await hostOn(page, [Table]);
+    expect(logged).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        message:
+          'The Page Object class "Toolbar" declares no root and has many instances below a collection: Table.rows[].toolbar (below a collection).',
+      })
+    );
+    await observePageObjects(host);
+    expect(names(host)).toEqual(["Row.open"]);
+  });
+
+  it("lets a collection tool act on a nested instance of its class, marked by class at every depth, without adding tools", async () => {
+    const page = await pageShowing(`
+      <ul>
+        <li id="src">src
+          <ul><li id="lib">lib<ul><li id="util">util.ts</li></ul></li></ul>
+        </li>
+      </ul>
+    `);
+    const expanded: string[] = [];
+    class TreeItem {
+      constructor(
+        readonly page: Page,
+        readonly id: string,
+        readonly children: TreeItem[] = []
+      ) {}
+      get container(): Locator {
+        return this.page.locator(`#${this.id}`);
+      }
+      expand() {
+        expanded.push(this.id);
+      }
+    }
+    ayme({ root: (self: TreeItem) => self.container })(TreeItem);
+    class FileTree {
+      items: TreeItem[];
+      constructor(page: Page) {
+        this.items = [
+          new TreeItem(page, "src", [
+            new TreeItem(page, "lib", [new TreeItem(page, "util")]),
+          ]),
+        ];
+      }
+    }
+    compiled(FileTree, {
+      className: "FileTree",
+      members: [
+        {
+          memberName: "items",
+          kind: "component",
+          access: "field",
+          componentClassName: "TreeItem",
+          collection: true,
+        },
+      ],
+      tools: [],
+      components: [
+        {
+          className: "TreeItem",
+          members: [
+            locator("container"),
+            {
+              memberName: "children",
+              kind: "component",
+              access: "field",
+              componentClassName: "TreeItem",
+              collection: true,
+            },
+          ],
+          tools: [action("TreeItem.expand", "TreeItem.expand")],
+        },
+      ],
+    });
+    const host = await hostOn(page, [FileTree]);
+    await observePageObjects(host);
+
+    expect(names(host)).toEqual(["TreeItem.expand"]);
+    const util = await idInTree(host, "TreeItem", 2);
+    if (!listed(host, "TreeItem.expand")?.available)
+      throw new Error("Expected TreeItem.expand to be available.");
+
+    await host.tools.run("TreeItem.expand", { id: util }, byCommand);
+
+    expect(expanded).toEqual(["util"]);
+  });
 });
