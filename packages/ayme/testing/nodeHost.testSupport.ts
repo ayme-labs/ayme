@@ -155,3 +155,15 @@ export async function rootId(ayme: NodeHost, label: string, tool?: string) {
   if (!id) throw new Error(`No Page Object id for ${label}.`);
   return id;
 }
+
+/** The names of `ayme`'s Page Object Tools as listed now, or of its available ones. */
+export const pageObjectToolNames = (
+  ayme: NodeHost,
+  { available = false }: { available?: boolean } = {}
+) =>
+  ayme.tools
+    .list()
+    .filter(
+      (tool) => tool.group === "pageObject" && (!available || tool.available)
+    )
+    .map((tool) => tool.name);

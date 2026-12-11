@@ -6,6 +6,7 @@ import { rooted } from "../../../testing/pomRoot.testSupport";
 import {
   compiled,
   hostOn,
+  pageObjectToolNames,
   pageShowing,
   useChromium,
 } from "../../../testing/nodeHost.testSupport";
@@ -57,18 +58,13 @@ it("observes a Page Object registered before the document has its root element, 
     document.documentElement.remove();
   });
   const host = await hostOn(page, [Shell]);
-  const names = () =>
-    host.tools
-      .list()
-      .filter((tool) => tool.name !== "page_objects")
-      .map((tool) => tool.name);
 
   // The page runs on without a root element for a while, as it does until
   // the parser creates `<html>`; the host's first observation installs its
   // in-page module then.
   await observePageObjects(host);
   expect(await page.evaluate(() => document.documentElement)).toBeNull();
-  expect(names()).toEqual([]);
+  expect(pageObjectToolNames(host)).toEqual([]);
 
   await page.evaluate(() => {
     document.append((window as { html?: Element }).html!);
@@ -76,5 +72,5 @@ it("observes a Page Object registered before the document has its root element, 
       '<aside id="sidebar" style="width:240px;height:120px">Sidebar</aside>';
   });
 
-  await expect.poll(names).toEqual(["Panel.close"]);
+  await expect.poll(() => pageObjectToolNames(host)).toEqual(["Panel.close"]);
 });

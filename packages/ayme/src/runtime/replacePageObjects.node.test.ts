@@ -8,9 +8,9 @@ import {
 import {
   compiled,
   hostOn,
+  pageObjectToolNames,
   pageShowing,
   useChromium,
-  type NodeHost,
 } from "../../testing/nodeHost.testSupport";
 
 // A Session swaps a rebuild's Page Object classes in on its Node Host with
@@ -57,13 +57,6 @@ function build(
   });
 }
 
-const pageObjectToolNames = (host: NodeHost) =>
-  host.tools
-    .list()
-    .map(({ name }) => name)
-    .filter((name) => name !== "page_objects")
-    .sort();
-
 describe("a Node Host's Page Objects replaced by a rebuild", () => {
   it("replaces them all at once, and its subscribers hear of it once", async () => {
     const calls: string[] = [];
@@ -83,7 +76,7 @@ describe("a Node Host's Page Objects replaced by a rebuild", () => {
     expect(heard).toHaveBeenCalledOnce();
     await observePageObjects(host);
 
-    expect(pageObjectToolNames(host)).toEqual([
+    expect(pageObjectToolNames(host).sort()).toEqual([
       "Cart.open",
       "Shop.close",
       "Shop.open",
@@ -117,7 +110,10 @@ describe("a Node Host's Page Objects replaced by a rebuild", () => {
 
     expect(made).toHaveBeenCalledOnce();
     expect(heard).not.toHaveBeenCalled();
-    expect(pageObjectToolNames(host)).toEqual(["Cart.open", "Shop.open"]);
+    expect(pageObjectToolNames(host).sort()).toEqual([
+      "Cart.open",
+      "Shop.open",
+    ]);
     await host.tools.run("Shop.open", {} as never);
     expect(calls).toEqual(["Shop.open v1"]);
   });

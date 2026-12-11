@@ -9,9 +9,10 @@ import {
   compiled,
   hostOn,
   idInTree,
+  type NodeHost,
+  pageObjectToolNames,
   pageShowing,
   useChromium,
-  type NodeHost,
 } from "../../../testing/nodeHost.testSupport";
 
 // Observation and publication seam (ADR-0062) on a Node Host: a real Page
@@ -44,12 +45,6 @@ function withAvailability(
 /** The tool `name` as `host`'s last observation listed it. */
 const listed = (host: NodeHost, name: string) =>
   host.tools.list().find((tool) => tool.name === name);
-/** The available Page Object Tools, without the built-in `page_objects`. */
-const availableNames = (host: NodeHost) =>
-  host.tools
-    .list()
-    .filter((tool) => tool.available && tool.name !== "page_objects")
-    .map((tool) => tool.name);
 
 /** Each item of the rooted tool `name`, as `host`'s Inspector look lists it. */
 async function rootedInstances(host: NodeHost, name: string) {
@@ -102,9 +97,11 @@ describe("Action Availability on a Node Host", () => {
 
       expect(listed(host, "Panel.remove")).toMatchObject(expected);
       if (expected.available) {
-        expect(availableNames(host)).toEqual(["Panel.remove"]);
+        expect(pageObjectToolNames(host, { available: true })).toEqual([
+          "Panel.remove",
+        ]);
       } else {
-        expect(availableNames(host)).toEqual([]);
+        expect(pageObjectToolNames(host, { available: true })).toEqual([]);
         if (!("reason" in expected))
           expect(listed(host, "Panel.remove")).not.toHaveProperty("reason");
         // The refusal carries the reason, or ends without one.

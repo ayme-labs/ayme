@@ -19,9 +19,10 @@ import { rootOf, rooted } from "../../../testing/pomRoot.testSupport";
 import {
   compiled,
   hostOn,
+  type NodeHost,
+  pageObjectToolNames,
   pageShowing,
   useChromium,
-  type NodeHost,
 } from "../../../testing/nodeHost.testSupport";
 
 // Which Page Objects a Node Host finds on a real page as its layout changes,
@@ -64,11 +65,6 @@ const manifest = (
   ],
 });
 /** The Page Object Tools the host lists available. */
-const names = (host: NodeHost) =>
-  host.tools
-    .list()
-    .filter((tool) => tool.group === "pageObject" && tool.available)
-    .map((tool) => tool.name);
 /** The page state an agent reads, as the host's Inspector looks at it. */
 async function lookAtPage(host: NodeHost) {
   const look = (await inspectorPortOf(host).request(
@@ -110,12 +106,17 @@ describe("live Page Object availability", () => {
         );
 
     await observePageObjects(host);
-    expect(names(host)).toEqual(["Shell.open"]);
+    expect(pageObjectToolNames(host, { available: true })).toEqual([
+      "Shell.open",
+    ]);
     expect((await lookAtPage(host)).text).not.toContain("Panel");
 
     await sidebar("width:240px;height:120px");
     await observePageObjects(host);
-    expect(names(host)).toEqual(["Shell.open", "Panel.close"]);
+    expect(pageObjectToolNames(host, { available: true })).toEqual([
+      "Shell.open",
+      "Panel.close",
+    ]);
     expect((await lookAtPage(host)).text).toContain("Panel");
 
     await page.evaluate(() =>
@@ -125,7 +126,9 @@ describe("live Page Object availability", () => {
       )
     );
     await observePageObjects(host);
-    expect(names(host)).toEqual(["Shell.open"]);
+    expect(pageObjectToolNames(host, { available: true })).toEqual([
+      "Shell.open",
+    ]);
     expect((await lookAtPage(host)).text).toContain("Panel");
 
     await page.evaluate(() => document.getElementById("overlay")!.remove());
@@ -133,16 +136,22 @@ describe("live Page Object availability", () => {
       "position:fixed;left:0;top:0;width:240px;height:120px;transform:translateX(-100%)"
     );
     await observePageObjects(host);
-    expect(names(host)).toEqual(["Shell.open"]);
+    expect(pageObjectToolNames(host, { available: true })).toEqual([
+      "Shell.open",
+    ]);
     expect((await lookAtPage(host)).text).not.toContain("Panel");
 
     await sidebar("width:240px;height:120px");
     await observePageObjects(host);
-    expect(names(host)).toContain("Panel.close");
+    expect(pageObjectToolNames(host, { available: true })).toContain(
+      "Panel.close"
+    );
     expect((await lookAtPage(host)).text).toContain("Panel");
     await page.locator("#sidebar").evaluate((element) => element.remove());
     await observePageObjects(host);
-    expect(names(host)).toEqual(["Shell.open"]);
+    expect(pageObjectToolNames(host, { available: true })).toEqual([
+      "Shell.open",
+    ]);
     expect((await lookAtPage(host)).text).not.toContain("Panel");
     const state = (await inspectorPortOf(host).request(
       "getState",
@@ -169,7 +178,7 @@ describe("live Page Object availability", () => {
       .locator("#sidebar")
       .evaluate((element) => (element.style.visibility = "hidden"));
     expect((await lookAtPage(host)).text).not.toContain("Panel");
-    expect(names(host)).toEqual([]);
+    expect(pageObjectToolNames(host, { available: true })).toEqual([]);
   });
 
   it("omits a zero-width sidebar shell with an off-canvas panel", async () => {
@@ -201,7 +210,7 @@ describe("live Page Object availability", () => {
     expect(state.text).not.toContain("Hidden profile");
     expect(state.text).not.toContain("Sidebar");
     expect(state.text).toContain("Main content");
-    expect(names(host)).toEqual([]);
+    expect(pageObjectToolNames(host, { available: true })).toEqual([]);
   });
 
   it("gates rooted page actions and preserves rootless actions", async () => {
@@ -231,15 +240,20 @@ describe("live Page Object availability", () => {
     );
     onTestFinished(await host.start());
     // Started, but no observation has run yet.
-    expect(names(host)).toEqual([]);
+    expect(pageObjectToolNames(host, { available: true })).toEqual([]);
     await observePageObjects(host);
-    expect(names(host)).toEqual(["Rooted.close", "Rootless.open"]);
+    expect(pageObjectToolNames(host, { available: true })).toEqual([
+      "Rooted.close",
+      "Rootless.open",
+    ]);
     expect(await marks(host)).toEqual(["Rooted"]);
     await page
       .locator("#root")
       .evaluate((element) => (element.style.display = "none"));
     await observePageObjects(host);
-    expect(names(host)).toEqual(["Rootless.open"]);
+    expect(pageObjectToolNames(host, { available: true })).toEqual([
+      "Rootless.open",
+    ]);
   });
 
   it("keeps collection indices and publishes a shared tool only for available instances", async () => {
@@ -257,13 +271,15 @@ describe("live Page Object availability", () => {
     compiled(Shell, manifest("Shell", [child("panels", true)]));
     const host = await hostOn(page, [Shell]);
     await observePageObjects(host);
-    expect(names(host)).toEqual(["Panel.close"]);
+    expect(pageObjectToolNames(host, { available: true })).toEqual([
+      "Panel.close",
+    ]);
     expect(await marks(host)).toEqual(["Panel"]);
     await page
       .locator("#second")
       .evaluate((element) => element.setAttribute("hidden", ""));
     await observePageObjects(host);
-    expect(names(host)).toEqual([]);
+    expect(pageObjectToolNames(host, { available: true })).toEqual([]);
     expect(await marks(host)).toEqual([]);
   });
 
@@ -279,7 +295,9 @@ describe("live Page Object availability", () => {
     }
     compiled(Shell, manifest("Shell", [child("sidebar")]));
     const host = await hostOn(page, [Shell]);
-    await expect.poll(() => names(host)).toEqual(["Panel.close"]);
+    await expect
+      .poll(() => pageObjectToolNames(host, { available: true }))
+      .toEqual(["Panel.close"]);
     const restyle = (visibility: string, event: string) =>
       page.evaluate(
         ([visibility, event]) => {
@@ -296,9 +314,13 @@ describe("live Page Object availability", () => {
         [visibility, event] as const
       );
     expect(await restyle("hidden", "resize")).toBe("hidden");
-    await expect.poll(() => names(host)).toEqual([]);
+    await expect
+      .poll(() => pageObjectToolNames(host, { available: true }))
+      .toEqual([]);
     await restyle("visible", "transitionend");
-    await expect.poll(() => names(host)).toEqual(["Panel.close"]);
+    await expect
+      .poll(() => pageObjectToolNames(host, { available: true }))
+      .toEqual(["Panel.close"]);
   });
 
   it("does not publish a disposed registration after its async observation completes", async () => {
@@ -331,7 +353,7 @@ describe("live Page Object availability", () => {
     host.pom.unregister(Shell);
     release();
     await probe;
-    expect(names(host)).toEqual([]);
+    expect(pageObjectToolNames(host, { available: true })).toEqual([]);
     expect(await marks(host)).toEqual([]);
   });
 
@@ -380,12 +402,16 @@ describe("live Page Object availability", () => {
     );
     const host = await hostOn(page, [FreshShell]);
     try {
-      await expect.poll(() => names(host)).toEqual(["FreshShell.close"]);
+      await expect
+        .poll(() => pageObjectToolNames(host, { available: true }))
+        .toEqual(["FreshShell.close"]);
     } finally {
       release();
       await previousProbe;
     }
-    expect(names(host)).toEqual(["FreshShell.close"]);
+    expect(pageObjectToolNames(host, { available: true })).toEqual([
+      "FreshShell.close",
+    ]);
     expect(await marks(host)).toEqual(["FreshShell"]);
   });
 
@@ -414,14 +440,16 @@ describe("live Page Object availability", () => {
     expect(hidden.text).not.toContain("Panel");
     expect(hidden.text).toContain("MAIN CONTENT");
     expect(hidden.look.refs).not.toContain(ref);
-    expect(names(host)).toEqual([]);
+    expect(pageObjectToolNames(host, { available: true })).toEqual([]);
     await page
       .locator("#sidebar")
       .evaluate((sidebar) => (sidebar.style.transform = "none"));
     const restored = await lookAtPage(host);
     expect(restored.text).toContain("SIDEBAR CONTENT");
     expect(restored.text).toContain("Panel");
-    expect(names(host)).toEqual(["Panel.close"]);
+    expect(pageObjectToolNames(host, { available: true })).toEqual([
+      "Panel.close",
+    ]);
   });
 
   it("keeps modal-blocked content and Page Object Root Marks while removing only its tools", async () => {
@@ -455,13 +483,19 @@ describe("live Page Object availability", () => {
     const state = await lookAtPage(host);
     for (const content of ["BACKGROUND CONTENT", "Background action", "Panel"])
       expect(state.text).toContain(content);
-    expect(names(host)).toEqual(["Panel.close"]);
+    expect(pageObjectToolNames(host, { available: true })).toEqual([
+      "Panel.close",
+    ]);
     await dialog("first", "close");
     await observePageObjects(host);
-    expect(names(host)).toEqual(["Panel.close"]);
+    expect(pageObjectToolNames(host, { available: true })).toEqual([
+      "Panel.close",
+    ]);
     await dialog("second", "close");
     await observePageObjects(host);
-    expect(names(host)).toEqual(["Panel.close"]);
+    expect(pageObjectToolNames(host, { available: true })).toEqual([
+      "Panel.close",
+    ]);
   });
 
   it("excludes fully clipped POM content from the structural tree", async () => {
@@ -485,7 +519,7 @@ describe("live Page Object availability", () => {
     expect(state.text).not.toContain("CLIPPED CONTENT");
     expect(state.text).not.toContain("Clipped action");
     expect(state.text).toContain("MAIN CONTENT");
-    expect(names(host)).toEqual([]);
+    expect(pageObjectToolNames(host, { available: true })).toEqual([]);
   });
 
   it("excludes circle-clipped POM content and tools", async () => {
@@ -508,7 +542,7 @@ describe("live Page Object availability", () => {
     const state = await lookAtPage(host);
     expect(state.text).not.toContain("CLIPPED CONTENT");
     expect(state.text).toContain("MAIN CONTENT");
-    expect(names(host)).toEqual([]);
+    expect(pageObjectToolNames(host, { available: true })).toEqual([]);
   });
 
   it("captures and publishes while unrelated content keeps changing", async () => {
@@ -549,7 +583,9 @@ describe("live Page Object availability", () => {
         Number(await page.locator("#ticker").textContent())
       ).toBeGreaterThan(0);
       expect(state.text).toContain("Panel");
-      expect(names(host)).toEqual(["Panel.close"]);
+      expect(pageObjectToolNames(host, { available: true })).toEqual([
+        "Panel.close",
+      ]);
     } finally {
       await page.evaluate(() =>
         clearInterval((window as { ticker?: number }).ticker)
@@ -579,7 +615,9 @@ describe("live Page Object availability", () => {
     const state = await lookAtPage(host);
     expect(state.text).toContain("BELOW FOLD CONTENT");
     expect(state.text).toContain("BelowFold");
-    expect(names(host)).toEqual(["BelowFold.close"]);
+    expect(pageObjectToolNames(host, { available: true })).toEqual([
+      "BelowFold.close",
+    ]);
     expect(await scroll()).toEqual(before);
   });
 
@@ -605,6 +643,8 @@ describe("live Page Object availability", () => {
     const state = await lookAtPage(host);
     expect(state.text).toContain("Panel");
     expect(state.text).toContain("Confirm");
-    expect(names(host)).toEqual(["Panel.close"]);
+    expect(pageObjectToolNames(host, { available: true })).toEqual([
+      "Panel.close",
+    ]);
   });
 });

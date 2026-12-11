@@ -15,6 +15,7 @@ import {
   compiled,
   hostOn,
   type NodeHost,
+  pageObjectToolNames,
   pageObjectTree,
   pageShowing,
   rootId,
@@ -150,12 +151,6 @@ async function projectsFixture(rootedDialog: boolean) {
 
 const look = async (host: NodeHost) =>
   (await inspectorPortOf(host).request("look", undefined)) as InspectorLook;
-
-const pageObjectToolNames = (host: NodeHost) =>
-  host.tools
-    .list()
-    .filter(({ group }) => group === "pageObject")
-    .map(({ name }) => name);
 
 it("#966 targets a shared portaled collection child's own root and refuses a row's id", async () => {
   const { page, ProjectsPage } = await projectsFixture(true);

@@ -8,10 +8,10 @@ import { rootOf } from "../../../testing/pomRoot.testSupport";
 import {
   compiled,
   hostOn,
+  pageObjectToolNames,
   pageObjectTree,
   pageShowing,
   useChromium,
-  type NodeHost,
 } from "../../../testing/nodeHost.testSupport";
 
 // A Page Object Model that declares when it is on the page, observed on a
@@ -36,12 +36,6 @@ const pageManifest = (
   tools: [action("open", `${className}.open`)],
   components: [],
 });
-const names = (host: NodeHost) =>
-  host.tools
-    .list()
-    .filter((tool) => tool.group === "pageObject")
-    .map((tool) => tool.name);
-
 describe("Page Object Presence by predicate", () => {
   it.each([
     ["a synchronous", (self: { onPage: boolean }) => self.onPage],
@@ -58,15 +52,15 @@ describe("Page Object Presence by predicate", () => {
       const host = await hostOn(await pageShowing(""), [SettingsPage]);
       const settings = host.pom.get(SettingsPage);
       await observePageObjects(host);
-      expect(names(host)).toEqual([]);
+      expect(pageObjectToolNames(host)).toEqual([]);
 
       settings.onPage = true;
       await observePageObjects(host);
-      expect(names(host)).toEqual(["SettingsPage.open"]);
+      expect(pageObjectToolNames(host)).toEqual(["SettingsPage.open"]);
 
       settings.onPage = false;
       await observePageObjects(host);
-      expect(names(host)).toEqual([]);
+      expect(pageObjectToolNames(host)).toEqual([]);
     }
   );
 
@@ -88,11 +82,14 @@ describe("Page Object Presence by predicate", () => {
     for (const Model of models) compiled(Model, pageManifest(Model.name));
     const host = await hostOn(await pageShowing(""), models);
     await observePageObjects(host);
-    expect(names(host)).toEqual(["HelpPage.open", "FaqPage.open"]);
+    expect(pageObjectToolNames(host)).toEqual([
+      "HelpPage.open",
+      "FaqPage.open",
+    ]);
 
     host.pom.get(ProjectPage).onPage = true;
     await observePageObjects(host);
-    expect(names(host)).toEqual([
+    expect(pageObjectToolNames(host)).toEqual([
       "ProjectPage.open",
       "HelpPage.open",
       "FaqPage.open",
@@ -115,7 +112,7 @@ describe("Page Object Presence by predicate", () => {
     const page = await pageShowing("", { url: "/" });
     const host = await hostOn(page, [ProjectPage]);
     await observePageObjects(host);
-    expect(names(host)).toEqual([]);
+    expect(pageObjectToolNames(host)).toEqual([]);
 
     const history = (change: "pushState" | "replaceState", path: string) =>
       page.evaluate(([change, path]) => window.history[change]({}, "", path), [
@@ -123,13 +120,17 @@ describe("Page Object Presence by predicate", () => {
         path,
       ] as const);
     await history("pushState", "/projects/7");
-    await vi.waitFor(() => expect(names(host)).toEqual(["ProjectPage.open"]));
+    await vi.waitFor(() =>
+      expect(pageObjectToolNames(host)).toEqual(["ProjectPage.open"])
+    );
     await history("replaceState", "/projects/7/settings");
-    await vi.waitFor(() => expect(names(host)).toEqual([]));
+    await vi.waitFor(() => expect(pageObjectToolNames(host)).toEqual([]));
     await history("replaceState", "/projects/8");
-    await vi.waitFor(() => expect(names(host)).toEqual(["ProjectPage.open"]));
+    await vi.waitFor(() =>
+      expect(pageObjectToolNames(host)).toEqual(["ProjectPage.open"])
+    );
     await page.goBack();
-    await vi.waitFor(() => expect(names(host)).toEqual([]));
+    await vi.waitFor(() => expect(pageObjectToolNames(host)).toEqual([]));
   });
 
   it("asks the predicate with the observation, never with a call, and reads no member of an absent model", async () => {
@@ -166,7 +167,7 @@ describe("Page Object Presence by predicate", () => {
     list.onPage = true;
     await observePageObjects(host);
     expect(reads).toBe(1);
-    expect(names(host)).toEqual(["ListPage.open"]);
+    expect(pageObjectToolNames(host)).toEqual(["ListPage.open"]);
 
     // The page did not change, so no observation ran between the predicate
     // changing its mind and the call: the call goes by the last observation.
@@ -174,7 +175,7 @@ describe("Page Object Presence by predicate", () => {
     await host.tools.run("ListPage.open", {});
     expect(list.opened).toBe(1);
     await observePageObjects(host);
-    expect(names(host)).toEqual([]);
+    expect(pageObjectToolNames(host)).toEqual([]);
     await expect(host.tools.run("ListPage.open", {})).rejects.toThrow(
       "ListPage.open is unavailable: its Page Object is not on the page."
     );
@@ -198,7 +199,7 @@ describe("Page Object Presence by predicate", () => {
       const page = await pageShowing("");
       const host = await hostOn(page, [ProjectPage]);
       await observePageObjects(host);
-      expect(names(host)).toEqual([]);
+      expect(pageObjectToolNames(host)).toEqual([]);
       expect(logged).toHaveBeenCalledExactlyOnceWith(
         `ProjectPage: its ${option} predicate threw TypeError: store is undefined.`
       );
@@ -232,7 +233,7 @@ describe("Page Object Presence by predicate", () => {
     const listed = () =>
       host.tools.list().find((tool) => tool.name === "SideDrawer.open");
     await observePageObjects(host);
-    expect(names(host)).toEqual([]);
+    expect(pageObjectToolNames(host)).toEqual([]);
     expect(await pageObjectTree(host)).not.toContain("SideDrawer");
 
     drawer.isOpen = true;
@@ -244,7 +245,7 @@ describe("Page Object Presence by predicate", () => {
       document.getElementById("drawer")!.style.display = "none";
     });
     await observePageObjects(host);
-    expect(names(host)).toEqual([]);
+    expect(pageObjectToolNames(host)).toEqual([]);
 
     await page.evaluate(() => {
       document.getElementById("drawer")!.style.display = "";
@@ -332,7 +333,7 @@ describe("Page Object Presence by predicate", () => {
     await observePageObjects(host);
     // The absent panel costs its predicate alone: its root is not read, its
     // members are not walked, so its rooted child is not listed either.
-    expect(names(host)).toEqual([]);
+    expect(pageObjectToolNames(host)).toEqual([]);
     expect(frameOf).not.toHaveBeenCalled();
     expect(reads).toBe(0);
     const state = (await inspectorPortOf(host).request(
@@ -343,7 +344,7 @@ describe("Page Object Presence by predicate", () => {
 
     shell.panel.expanded = true;
     await observePageObjects(host);
-    expect(names(host)).toEqual(["Panel.close", "Pin.press"]);
+    expect(pageObjectToolNames(host)).toEqual(["Panel.close", "Pin.press"]);
     expect(frameOf).toHaveBeenCalledOnce();
     expect(reads).toBe(1);
     const shown = (await inspectorPortOf(host).request(

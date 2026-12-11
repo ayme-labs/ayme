@@ -19,9 +19,10 @@ import {
   compiled,
   hostOn,
   idInTree,
+  type NodeHost,
+  pageObjectToolNames,
   pageShowing,
   useChromium,
-  type NodeHost,
 } from "../../../testing/nodeHost.testSupport";
 
 // A Page Object Model that names its root on the decorator, observed on a
@@ -47,11 +48,6 @@ const pageManifest = (
   tools: [action("open", `${className}.open`)],
   components: [],
 });
-const names = (host: NodeHost) =>
-  host.tools
-    .list()
-    .filter((tool) => tool.group === "pageObject")
-    .map((tool) => tool.name);
 const listed = (host: NodeHost, name: string) =>
   host.tools.list().find((tool) => tool.name === name);
 /** What the host's Inspector looks at: the page state and its rooted instances. */
@@ -393,7 +389,7 @@ describe("Page Object Root by option", () => {
     const drawer = page.locator("#drawer");
     await drawer.evaluate((element) => (element.style.display = "none"));
     await observePageObjects(host);
-    expect(names(host)).toEqual([]);
+    expect(pageObjectToolNames(host)).toEqual([]);
     expect((await lookAtPage(host)).text).not.toContain("SideDrawer");
 
     await drawer.evaluate((element) => {
@@ -542,7 +538,7 @@ describe("Page Object Root by option", () => {
     const host = await hostOn(page, [Shell]);
     const shell = host.pom.get(Shell);
     await observePageObjects(host);
-    expect(names(host)).toEqual(["Menu.open", "Panel.open"]);
+    expect(pageObjectToolNames(host)).toEqual(["Menu.open", "Panel.open"]);
     const { text } = await lookAtPage(host);
     expect(text).toMatch(/e\d+ Menu\b/);
     expect(text).toMatch(/e\d+ Panel\b/);
@@ -550,7 +546,11 @@ describe("Page Object Root by option", () => {
 
     shell.drawer.expanded = true;
     await observePageObjects(host);
-    expect(names(host)).toEqual(["Menu.open", "Drawer.open", "Panel.open"]);
+    expect(pageObjectToolNames(host)).toEqual([
+      "Menu.open",
+      "Drawer.open",
+      "Panel.open",
+    ]);
   });
 
   it("measures a call's reach at the root the observation found, and runs no root predicate with the call", async () => {
@@ -627,13 +627,13 @@ describe("Page Object Root by option", () => {
     );
     const host = await hostOn(page, [SideDrawer]);
     await observePageObjects(host);
-    expect(names(host)).toEqual(["SideDrawer.open"]);
+    expect(pageObjectToolNames(host)).toEqual(["SideDrawer.open"]);
     expect((await lookAtPage(host)).text).toMatch(/e\d+ SideDrawer: Menu/);
     expect(await observedMembers(host)).toEqual(["root"]);
 
     await page.locator("#drawer").evaluate((element) => element.remove());
     await observePageObjects(host);
-    expect(names(host)).toEqual([]);
+    expect(pageObjectToolNames(host)).toEqual([]);
   });
 
   it("treats a model with a member named root and no option as root-less: tools listed while registered, no mark, no reach measurement", async () => {
@@ -663,11 +663,11 @@ describe("Page Object Root by option", () => {
 
     await page.locator("#drawer").evaluate((element) => element.remove());
     await observePageObjects(host);
-    expect(names(host)).toEqual(["SideDrawer.open"]);
+    expect(pageObjectToolNames(host)).toEqual(["SideDrawer.open"]);
 
     host.pom.unregister(SideDrawer);
     await observePageObjects(host);
-    expect(names(host)).toEqual([]);
+    expect(pageObjectToolNames(host)).toEqual([]);
   });
 
   /** A shell rooted at `#shell` with one single child, `panel`, of `Panel`. */
@@ -743,7 +743,7 @@ describe("Page Object Root by option", () => {
 
     await page.locator("#shell").evaluate((element) => element.remove());
     await observePageObjects(host);
-    expect(names(host)).toEqual([]);
+    expect(pageObjectToolNames(host)).toEqual([]);
   });
 
   it("judges a root-less single child with a predicate by it alone, also while the Page Object it is reached through is absent by its root", async () => {
@@ -758,11 +758,11 @@ describe("Page Object Root by option", () => {
     const host = await hostOn(page, [Shell]);
     const shell = host.pom.get(Shell);
     await observePageObjects(host);
-    expect(names(host)).toEqual(["Panel.close"]);
+    expect(pageObjectToolNames(host)).toEqual(["Panel.close"]);
 
     shell.panel.expanded = false;
     await observePageObjects(host);
-    expect(names(host)).toEqual([]);
+    expect(pageObjectToolNames(host)).toEqual([]);
   });
 
   it("refuses a root-less collection item at registration, also with a member named root", async () => {
@@ -801,7 +801,7 @@ describe("Page Object Root by option", () => {
       })
     );
     await observePageObjects(host);
-    expect(names(host)).toEqual([]);
+    expect(pageObjectToolNames(host)).toEqual([]);
     await observePageObjects(host);
     expect(logged).toHaveBeenCalledOnce();
   });
@@ -961,7 +961,7 @@ describe("Page Object Root by option", () => {
     expect(logged).toHaveBeenCalledExactlyOnceWith(
       "Shell: its root is not a browser locator."
     );
-    expect(names(host)).toEqual(["Panel.close"]);
+    expect(pageObjectToolNames(host)).toEqual(["Panel.close"]);
     expect(await observedMembers(host)).toEqual([
       "root",
       "container",
@@ -972,7 +972,7 @@ describe("Page Object Root by option", () => {
     expect(logged).toHaveBeenLastCalledWith(
       "Shell: its root predicate threw broken."
     );
-    expect(names(host)).toEqual(["Panel.close"]);
+    expect(pageObjectToolNames(host)).toEqual(["Panel.close"]);
   });
 
   it("records what a child's root predicate threw, logs it once, and withdraws the child's tools", async () => {
@@ -1013,7 +1013,7 @@ describe("Page Object Root by option", () => {
     });
     const host = await hostOn(page, [Shell]);
     await observePageObjects(host);
-    expect(names(host)).toEqual([]);
+    expect(pageObjectToolNames(host)).toEqual([]);
     expect((await registeredPoms(host))[0]!.memberObservations).toEqual([
       {
         memberName: "panel.root",
@@ -1048,7 +1048,7 @@ describe("Page Object Root by option", () => {
     })(Panel);
     const host = await hostOn(page, [shellWithPanel(Panel)]);
     await observePageObjects(host);
-    expect(names(host)).toEqual([]);
+    expect(pageObjectToolNames(host)).toEqual([]);
     expect(logged).toHaveBeenCalledExactlyOnceWith(
       "Panel at Shell.panel: its root matches 2 elements."
     );
@@ -1068,7 +1068,7 @@ describe("Page Object Root by option", () => {
 
     await shell.evaluate((element) => element.replaceChildren());
     await observePageObjects(host);
-    expect(names(host)).toEqual([]);
+    expect(pageObjectToolNames(host)).toEqual([]);
     expect(logged).toHaveBeenCalledTimes(2);
   });
 
@@ -1083,7 +1083,7 @@ describe("Page Object Root by option", () => {
     compiled(Drawer, pageManifest("Drawer"));
     const host = await hostOn(page, [Drawer]);
     await observePageObjects(host);
-    expect(names(host)).toEqual([]);
+    expect(pageObjectToolNames(host)).toEqual([]);
     expect(logged).toHaveBeenCalledExactlyOnceWith(
       "Drawer: its root matches 2 elements."
     );
@@ -1110,7 +1110,7 @@ describe("Page Object Root by option", () => {
     );
     const host = await hostOn(page, [Drawer]);
     await observePageObjects(host);
-    expect(names(host)).toEqual(["Drawer.open"]);
+    expect(pageObjectToolNames(host)).toEqual(["Drawer.open"]);
     expect(logged).toHaveBeenCalledExactlyOnceWith(
       "Drawer: its close matches 2 elements."
     );
@@ -1151,7 +1151,7 @@ describe("Page Object Root by option", () => {
 
     await addClose();
     await observePageObjects(host);
-    expect(names(host)).toEqual(["Drawer.open"]);
+    expect(pageObjectToolNames(host)).toEqual(["Drawer.open"]);
     expect(logged).toHaveBeenCalledTimes(3);
     expect(logged).toHaveBeenLastCalledWith(
       "Drawer: its close matches 2 elements."
@@ -1204,7 +1204,7 @@ describe("Page Object Root by option", () => {
       shellWithPanel(Panel, [{ ...locator("link"), collection: false }]),
     ]);
     await observePageObjects(host);
-    expect(names(host)).toEqual(["Panel.close"]);
+    expect(pageObjectToolNames(host)).toEqual(["Panel.close"]);
     expect(logged).toHaveBeenCalledExactlyOnceWith(
       "Panel at Shell.panel: its link matches 2 elements."
     );
@@ -1265,7 +1265,7 @@ describe("Page Object Root by option", () => {
       })
     );
     await observePageObjects(host);
-    expect(names(host)).toEqual(["Row.open"]);
+    expect(pageObjectToolNames(host)).toEqual(["Row.open"]);
   });
 
   it("lets a collection tool act on a nested instance of its class, marked by class at every depth, without adding tools", async () => {
@@ -1333,7 +1333,7 @@ describe("Page Object Root by option", () => {
     const host = await hostOn(page, [FileTree]);
     await observePageObjects(host);
 
-    expect(names(host)).toEqual(["TreeItem.expand"]);
+    expect(pageObjectToolNames(host)).toEqual(["TreeItem.expand"]);
     const util = await idInTree(host, "TreeItem", 2);
     if (!listed(host, "TreeItem.expand")?.available)
       throw new Error("Expected TreeItem.expand to be available.");
