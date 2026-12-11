@@ -12,12 +12,13 @@ import { afterAll, beforeAll, expect, onTestFinished } from "vitest";
 
 import {
   createNodeHost,
+  inspectorPortOf,
   pageObjectCallerOf,
   registerCompiledPom,
   type PageObjectConstructor,
   type PomManifest,
 } from "../src/internal";
-import type { ElementFilter } from "../src/shared";
+import type { ElementFilter, InspectorLook } from "../src/shared";
 
 let browser: Browser | undefined;
 
@@ -133,3 +134,24 @@ export function expectAvailable(ayme: NodeHost, name: string): void {
  */
 export const probeWindow = () =>
   new Promise((resolve) => setTimeout(resolve, 300));
+
+/**
+ * The Page Object Id of the instance rooted at the target `label`'s root
+ * (`${label}.@root`), as the rooted tool `tool`, or any, lists it.
+ */
+export async function rootId(ayme: NodeHost, label: string, tool?: string) {
+  const { targets, rootedInstances } = (await inspectorPortOf(ayme).request(
+    "look",
+    undefined
+  )) as InspectorLook;
+  const ref = targets.find(({ path }) => path === `${label}.@root`)?.ref;
+  const listed =
+    tool === undefined
+      ? Object.values(rootedInstances).flat()
+      : (rootedInstances[tool] ?? []);
+  const id = listed.find(
+    (instance) => ref !== undefined && instance.ref === ref
+  )?.id;
+  if (!id) throw new Error(`No Page Object id for ${label}.`);
+  return id;
+}

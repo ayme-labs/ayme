@@ -6,12 +6,13 @@ import { ayme } from "../domain";
 import type { InspectorLook, PomManifest } from "../../shared";
 import { rooted } from "../../../testing/pomRoot.testSupport";
 import {
-  callerOf,
+  agentCall,
   compiled,
   hostOn,
-  pageShowing,
-  useChromium,
   type NodeHost,
+  pageShowing,
+  rootId,
+  useChromium,
 } from "../../../testing/nodeHost.testSupport";
 
 // One Page Object Tool per class, whatever paths and registrations reach the
@@ -21,18 +22,6 @@ useChromium();
 
 const look = async (host: NodeHost) =>
   (await inspectorPortOf(host).request("look", undefined)) as InspectorLook;
-
-/** The Page Object id of the instance rooted at `label`'s root. */
-async function rootId(host: NodeHost, label: string) {
-  const { targets, rootedInstances } = await look(host);
-  const ref = targets.find(({ path }) => path === `${label}.@root`)?.ref;
-  // The id a rooted tool of the instance's class lists for that root.
-  const id = Object.values(rootedInstances)
-    .flat()
-    .find((instance) => ref !== undefined && instance.ref === ref)?.id;
-  if (!id) throw new Error(`No Page Object id for ${label}.`);
-  return id;
-}
 
 it.each([false, true])(
   "withholds a root-less child repeated through a recursive rooted class (collection: %s)",
@@ -93,7 +82,7 @@ it.each([false, true])(
     expect(host.tools.list().some(({ name }) => name === "Toolbar.open")).toBe(
       false
     );
-    await expect(callerOf(host).run("Toolbar.open", {})).rejects.toThrow(
+    await expect(agentCall(host, "Toolbar.open", {})).rejects.toThrow(
       'There is no tool "Toolbar.open".'
     );
   }
@@ -145,7 +134,6 @@ it("publishes one class tool across member paths and registrations and calls eac
   compiled(FirstPage, manifest("FirstPage", ["first", "second"]));
   compiled(SecondPage, manifest("SecondPage", ["third"]));
   const host = await hostOn(page, [FirstPage, SecondPage]);
-  const agent = callerOf(host);
   await observePageObjects(host);
   expect(
     host.tools
@@ -158,14 +146,16 @@ it("publishes one class tool across member paths and registrations and calls eac
     "FirstPage.second",
     "SecondPage.third",
   ])
-    await agent.run("Item.open", { id: await rootId(host, path) });
+    await agentCall(host, "Item.open", { id: await rootId(host, path) });
   expect(called).toEqual(["a", "b", "c"]);
   host.pom.unregister(FirstPage);
   await observePageObjects(host);
   expect(
     host.tools.list().filter(({ name }) => name === "Item.open")
   ).toHaveLength(1);
-  await agent.run("Item.open", { id: await rootId(host, "SecondPage.third") });
+  await agentCall(host, "Item.open", {
+    id: await rootId(host, "SecondPage.third"),
+  });
   expect(called).toEqual(["a", "b", "c", "c"]);
   host.pom.unregister(SecondPage);
   expect(host.tools.list().some(({ name }) => name === "Item.open")).toBe(
@@ -231,7 +221,7 @@ it("offers and calls every recursive instance, coalescing members on the same ro
     {},
   ]);
   const id = await rootId(host, "TreePage.node.child");
-  await callerOf(host).run("Node.open", { id });
+  await agentCall(host, "Node.open", { id });
   expect(called).toEqual(["inner"]);
   const remove = (selector: string) =>
     page.locator(selector).evaluate((element) => element.remove());
@@ -289,7 +279,7 @@ it("uses a class instance from a later registration when the first has none", as
         ?.inputSchema.properties ?? {}
     )
   ).toContain("id");
-  await callerOf(host).run("LaterItem.open", {
+  await agentCall(host, "LaterItem.open", {
     id: await rootId(host, "Second.items[0]"),
   });
   expect(called).toHaveBeenCalledOnce();

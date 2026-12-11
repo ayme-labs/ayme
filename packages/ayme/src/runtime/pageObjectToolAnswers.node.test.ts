@@ -6,13 +6,13 @@ import { ayme as aymeModel } from "../page-objects/domain";
 import { rooted } from "../../testing/pomRoot.testSupport";
 import { callers, errorText } from "../shared";
 import {
-  callerOf,
+  agentCall,
   compiled,
   hostOn,
+  type NodeHost,
   pageObjectTree,
   pageShowing,
   useChromium,
-  type NodeHost,
 } from "../../testing/nodeHost.testSupport";
 
 // A Page Object Tool as an agent calls it through a Session's caller of a
@@ -26,9 +26,6 @@ const action = (toolName: string) => ({
   parameters: [],
   returnPoms: [],
 });
-
-/** The agent's calls: the Session's caller of `ayme`'s Page Object Tools. */
-const agentOf = (ayme: NodeHost) => callerOf(ayme, "ayme-command");
 
 describe("a Page Object Tool's answer to an agent", () => {
   /**
@@ -129,7 +126,7 @@ describe("a Page Object Tool's answer to an agent", () => {
     });
     const ayme = await hostOn(page, [ShoppingListPage]);
     await observePageObjects(ayme);
-    return { page, ayme, agent: agentOf(ayme) };
+    return { page, ayme };
   }
 
   /** The id `page_objects` shows for the row named `name`. */
@@ -143,11 +140,15 @@ describe("a Page Object Tool's answer to an agent", () => {
   }
 
   it("is the short answer: settled, the result, and the Page Object that appeared in full with its id", async () => {
-    const { ayme, agent } = await shoppingList("Milk");
+    const { ayme } = await shoppingList("Milk");
 
-    const first = await agent.run("ShoppingListPage.add", { name: "Eggs" });
+    const first = await agentCall(ayme, "ShoppingListPage.add", {
+      name: "Eggs",
+    });
     const eggs = await idOf(ayme, "Eggs");
-    const second = await agent.run("ShoppingListPage.add", { name: "Bread" });
+    const second = await agentCall(ayme, "ShoppingListPage.add", {
+      name: "Bread",
+    });
     const bread = await idOf(ayme, "Bread");
 
     const added = (id: string, name: string, count: number) => ({
@@ -165,13 +166,13 @@ describe("a Page Object Tool's answer to an agent", () => {
   });
 
   it("marks a Page Object that went away, and leaves out the URL and loading while neither changed", async () => {
-    const { ayme, agent } = await shoppingList("Milk", "Eggs", "Tea");
+    const { ayme } = await shoppingList("Milk", "Eggs", "Tea");
     const milk = await idOf(ayme, "Milk");
     const eggs = await idOf(ayme, "Eggs");
 
     const answers = [
-      await agent.run("Item.archive", { id: milk }),
-      await agent.run("Item.archive", { id: eggs }),
+      await agentCall(ayme, "Item.archive", { id: milk }),
+      await agentCall(ayme, "Item.archive", { id: eggs }),
     ];
 
     expect(answers).toEqual([
@@ -187,7 +188,7 @@ describe("a Page Object Tool's answer to an agent", () => {
   });
 
   it("refuses with the reason alone, and fails with what failed and how the Page Object Tree changed while it ran", async () => {
-    const { page, ayme, agent } = await shoppingList("Milk", "Eggs");
+    const { page, ayme } = await shoppingList("Milk", "Eggs");
     const milk = await idOf(ayme, "Milk");
     await ayme.tools.run("Item.archive", { id: milk } as never);
     const failureOf = (call: Promise<unknown>) =>
@@ -198,21 +199,23 @@ describe("a Page Object Tool's answer to an agent", () => {
         (error: unknown) => errorText(error)
       );
 
-    const gone = await failureOf(agent.run("Item.archive", { id: milk }));
+    const gone = await failureOf(agentCall(ayme, "Item.archive", { id: milk }));
     expect(gone).toMatch(new RegExp(`${milk}`));
     expect(gone).not.toMatch(/changes|snapshot|page_objects|\n/);
 
     await page
       .locator("h1")
       .evaluate((heading) => (heading.textContent = "Groceries"));
-    const failure: unknown = await agent
-      .run("ShoppingListPage.rename", {})
-      .then(
-        () => {
-          throw new Error("Expected the call to fail.");
-        },
-        (error: unknown) => error
-      );
+    const failure: unknown = await agentCall(
+      ayme,
+      "ShoppingListPage.rename",
+      {}
+    ).then(
+      () => {
+        throw new Error("Expected the call to fail.");
+      },
+      (error: unknown) => error
+    );
     const changes = [
       "ShoppingListPage",
       "  title:",
@@ -290,7 +293,7 @@ describe("a Page Object Tool's answer to an agent", () => {
         "    - listitem: c",
       ].join("\n")
     );
-    expect(await agentOf(ayme).run("NotesPage.edit", {})).toEqual({
+    expect(await agentCall(ayme, "NotesPage.edit", {})).toEqual({
       settled: true,
       changes: [
         "NotesPage",
@@ -388,20 +391,22 @@ describe("a Page Object Tool's answer to an agent", () => {
         '        heading: heading "B" [level=2]',
       ].join("\n")
     );
-    expect(await agentOf(ayme).run("Panel.close", { id: b })).toEqual({
+    expect(await agentCall(ayme, "Panel.close", { id: b })).toEqual({
       settled: true,
       changes: `ShellPage\n  shell:\n    - Panel ${b} (removed)`,
     });
   });
 
   it("answers application code as it answers an agent, and records that answer as the Run's result", async () => {
-    const { ayme, agent } = await shoppingList("Milk");
+    const { ayme } = await shoppingList("Milk");
 
     const app = await ayme.tools.run("ShoppingListPage.add", {
       name: "Eggs",
     } as never);
     const eggs = await idOf(ayme, "Eggs");
-    const answer = await agent.run("ShoppingListPage.add", { name: "Tea" });
+    const answer = await agentCall(ayme, "ShoppingListPage.add", {
+      name: "Tea",
+    });
     const tea = await idOf(ayme, "Tea");
 
     const added = (id: string, name: string, count: number) => ({
@@ -454,7 +459,7 @@ describe("a Page Object Tool's answer to an agent", () => {
 
     // That Run's reads observed it absent; an agent's call reads first.
     list.onPage = true;
-    await agentOf(ayme).run("ListPage.open", {});
+    await agentCall(ayme, "ListPage.open", {});
     expect(list.opened).toBe(2);
   });
 });

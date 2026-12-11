@@ -11,13 +11,14 @@ import { ayme } from "../domain";
 import type { InspectorLook, PomManifest } from "../../shared";
 import { RootedComponent } from "../../../testing/pomRoot.testSupport";
 import {
-  callerOf,
+  agentCall,
   compiled,
   hostOn,
+  type NodeHost,
   pageObjectTree,
   pageShowing,
+  rootId,
   useChromium,
-  type NodeHost,
 } from "../../../testing/nodeHost.testSupport";
 
 // A dialog every row of a collection reaches, portaled out of the rows, as a
@@ -150,17 +151,6 @@ async function projectsFixture(rootedDialog: boolean) {
 const look = async (host: NodeHost) =>
   (await inspectorPortOf(host).request("look", undefined)) as InspectorLook;
 
-/** The Page Object id of the instance rooted at `label`'s root, as `tool` lists it. */
-async function rootId(host: NodeHost, label: string, tool: string) {
-  const { targets, rootedInstances } = await look(host);
-  const ref = targets.find(({ path }) => path === `${label}.@root`)?.ref;
-  const id = rootedInstances[tool]?.find(
-    (instance) => ref !== undefined && instance.ref === ref
-  )?.id;
-  if (!id) throw new Error(`No root id for ${label}.`);
-  return id;
-}
-
 const pageObjectToolNames = (host: NodeHost) =>
   host.tools
     .list()
@@ -170,7 +160,6 @@ const pageObjectToolNames = (host: NodeHost) =>
 it("#966 targets a shared portaled collection child's own root and refuses a row's id", async () => {
   const { page, ProjectsPage } = await projectsFixture(true);
   const host = await hostOn(page, [ProjectsPage]);
-  const agent = callerOf(host);
   await observePageObjects(host);
   const mobileId = await rootId(
     host,
@@ -182,7 +171,7 @@ it("#966 targets a shared portaled collection child's own root and refuses a row
     "ProjectsPage.projects[4]",
     "ProjectRow.openRename"
   );
-  await agent.run("ProjectRow.openRename", { id: mobileId });
+  await agentCall(host, "ProjectRow.openRename", { id: mobileId });
   await observePageObjects(host);
 
   expect(pageObjectToolNames(host).sort()).toEqual([
@@ -199,7 +188,7 @@ it("#966 targets a shared portaled collection child's own root and refuses a row
 
   // Five separate children resolve to one dialog instance.
   expect(state.rootedInstances["RenameDialog.confirm"]).toMatchObject([{}]);
-  await agent.run("RenameDialog.confirm", {
+  await agentCall(host, "RenameDialog.confirm", {
     id: dialogId,
     args: { name: "Mobile v2" },
   });
@@ -211,10 +200,10 @@ it("#966 targets a shared portaled collection child's own root and refuses a row
   expect(await textOf("#project-4 span")).toBe("Billing migration");
 
   // Reopen it so the row's id is refused while the action is available.
-  await agent.run("ProjectRow.openRename", { id: mobileId });
+  await agentCall(host, "ProjectRow.openRename", { id: mobileId });
   await observePageObjects(host);
   await expect(
-    agent.run("RenameDialog.confirm", {
+    agentCall(host, "RenameDialog.confirm", {
       id: billingId,
       args: { name: "Wrong project" },
     })
@@ -245,6 +234,6 @@ it("#966 refuses a root-less dialog child of a collection item at registration",
   await observePageObjects(host);
   expect(pageObjectToolNames(host)).toEqual(["ProjectRow.openRename"]);
   await expect(
-    callerOf(host).run("RenameDialog.confirm", { name: "Wrong project" })
+    agentCall(host, "RenameDialog.confirm", { name: "Wrong project" })
   ).rejects.toThrow('There is no tool "RenameDialog.confirm".');
 });
