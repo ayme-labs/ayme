@@ -90,8 +90,8 @@ export function mountInspectorOver(transport: InspectorContract) {
   if (mounted) throw alreadyMounted();
   // The panel shares the page's document, so it sees the page change as the
   // inline panel does: not `external`.
-  const restoreClient = replaceInspectorTransport(transport);
   const { host, shadowRoot } = attachInspectorHost();
+  const restoreClient = replaceInspectorTransport(runsThrough(transport, host));
   const unmountUi = renderInspector(shadowRoot, { connections: false });
   const instance: MountedInspector = {
     references: 1,
@@ -109,6 +109,33 @@ export function mountInspectorOver(transport: InspectorContract) {
       if (mounted !== instance) return;
       mounted = undefined;
       instance.disposeUi();
+    },
+  };
+}
+
+/**
+ * `transport`, with `host` inert while a Run it was asked for runs, so the
+ * Run's clicks reach the page under the panel, as on a phone, where the
+ * floating panel covers the app. The panel's styles keep `pointer-events`
+ * out of the page's reach; hit testing passes an inert element by. Marked
+ * before `runTool` is sent, so before the Run's first action, and cleared
+ * once it answers, which it does after the Run ended or failed.
+ */
+function runsThrough(
+  transport: InspectorContract,
+  host: HTMLElement
+): InspectorContract {
+  let running = 0;
+  const follow = () => host.toggleAttribute("inert", running > 0);
+  return {
+    ...transport,
+    runTool(request) {
+      running += 1;
+      follow();
+      return transport.runTool(request).finally(() => {
+        running -= 1;
+        follow();
+      });
     },
   };
 }

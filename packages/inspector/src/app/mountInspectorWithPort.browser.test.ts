@@ -64,6 +64,25 @@ function fixturePort() {
   return port;
 }
 
+/**
+ * Holds each Run `port` is asked for until the test ends it, as the runtime
+ * answers `runTool` once the Run ended.
+ */
+function holdRuns(port: ReturnType<typeof fixturePort>) {
+  const runs: {
+    end(answer: unknown): void;
+    refuse(error: Error): void;
+  }[] = [];
+  const request = port.request;
+  port.request = (method: string, params?: unknown) =>
+    method === "runTool"
+      ? new Promise((end, refuse) => runs.push({ end, refuse }))
+      : request(method, params);
+  return runs;
+}
+
+const hostOf = () => document.querySelector("[data-ayme-inspector-host]")!;
+
 function mount(port = fixturePort()) {
   const mounted = mountInspectorWithPort(port);
   disposals.push(mounted.dispose);
@@ -154,4 +173,48 @@ it("leaves the page's panel alone when one disposed before it is disposed again"
   expect(() => mountInspector()).toThrow(
     "The Inspector is already mounted in this page."
   );
+});
+
+it("lets clicks through to the page while a Run it started runs, until the Run ends, fails or is refused", async () => {
+  const { port } = mount();
+  const runs = holdRuns(port);
+  await inspector.open();
+  const box = (await inspector.panel.boundingBox())!;
+  const hit = () =>
+    document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)
+      ?.localName;
+  const answer = { state: { ...emptyInspectorState, revision: 2 } };
+  expect(hit()).toBe("ayme-inspector");
+
+  const ended = inspectorClient().runTool({ name: "Cart.save" });
+  expect(hit()).not.toBe("ayme-inspector");
+  runs[0]!.end(answer);
+  await ended;
+  expect(hit()).toBe("ayme-inspector");
+
+  const failed = inspectorClient().runTool({ name: "Cart.save" });
+  const refused = inspectorClient()
+    .runTool({ name: "Cart.save" })
+    .catch(() => {});
+  runs[1]!.end({ ...answer, error: "Cart.save failed." });
+  await failed;
+  // The other Run still runs.
+  expect(hostOf().hasAttribute("inert")).toBe(true);
+  runs[2]!.refuse(new Error("Cart.save is not available."));
+  await refused;
+  expect(hostOf().hasAttribute("inert")).toBe(false);
+});
+
+it("leaves nothing in the page's way once disposed while a Run runs", async () => {
+  const { port, mounted } = mount();
+  const runs = holdRuns(port);
+  const run = inspectorClient().runTool({ name: "Cart.save" });
+
+  mounted.dispose();
+
+  expect(document.querySelector("[data-ayme-inspector-host]")).toBeNull();
+  runs[0]!.end({ state: { ...emptyInspectorState, revision: 2 } });
+  await run;
+  mount();
+  expect(hostOf().hasAttribute("inert")).toBe(false);
 });

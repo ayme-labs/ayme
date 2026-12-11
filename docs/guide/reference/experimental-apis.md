@@ -10,4 +10,4 @@ An experimental API belongs to a feature ayme keeps but whose shape is not settl
 
 ## The Inspector over a port
 
-- `mountInspectorWithPort` in `@ayme-dev/inspector`: mounts the Inspector's panel, which floats, docks, resizes and collapses, in a page that has no ayme runtime of its own, fed by the Inspector port of an ayme engine the page runs. The [hosted playground](https://ayme.dev/playground/) uses it; no public API gives a port yet.
+- `mountInspectorWithPort` in `@ayme-dev/inspector`: mounts the Inspector's panel, which floats, docks, resizes and collapses, in a page that has no ayme runtime of its own, fed by the Inspector port of an ayme engine the page runs. While a Run it started runs, it lets clicks through to the page under it. The [hosted playground](https://ayme.dev/playground/) uses it; no public API gives a port yet.

@@ -22,8 +22,10 @@ type InspectorPort = {
  * ayme runtime in the page: it floats, docks, resizes and collapses as the
  * panel `mountInspector` mounts, and remembers its layout the same way. The
  * panel shows no Connections pill, since only a runtime in the page
- * publishes through WebMCP. It is the page's one Inspector: it throws while
- * another is mounted, and `mountInspector` throws while it is.
+ * publishes through WebMCP. While a Run it started runs, it lets clicks
+ * through to the page under it, so the Run reaches what the panel covers.
+ * It is the page's one Inspector: it throws while another is mounted, and
+ * `mountInspector` throws while it is.
  *
  * @experimental
  */

@@ -35,14 +35,10 @@ collapses to its logo and remembers which, here fed by the Host instead of by
 an ayme runtime in the page. When the Host cannot start, the page says why and
 shows no Inspector.
 
-While a Run is running, the page makes the Inspector's host `inert`
-(`src/host/runsThroughInspector.ts`), so a Run's click reaches the app where
-the floating panel covers it, as it does on a phone. An ayme runtime in the
-page lets its actions through the panel itself; the Node Host does not, since
-a Session's Inspector is never on the page, and ayme gains a hook for a page
-that hosts the engine only when the page cannot do the thing from its own
-code. This page knows which element is the Inspector and, from `ayme.runs`,
-when a Run starts and ends.
+While a Run it started is running, the panel lets clicks through to the
+page, so the Run's click reaches the app where the floating panel covers it,
+as it does on a phone. A Run started elsewhere would find the panel in its
+way, but only the panel starts Runs here.
 
 The page imports `@ayme-dev/ayme/internal` at runtime, which
 [the reference](../../docs/guide/reference/ayme.md#entries) tells applications
