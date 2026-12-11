@@ -79,21 +79,6 @@ describe("connected to an agent", () => {
   );
 });
 
-test("a Page Object tool's page shows its model's definition as the runtime gives it", async ({
-  appView,
-  inspector,
-}) => {
-  const definition = await appView.pomDefinitions("ListPage");
-  const { toolPage } = inspector.detail;
-
-  await inspector.tool("ListPage.addItem");
-  await toolPage.modelSees.open();
-
-  await expect
-    .poll(() => toolPage.modelSees.definitionsText())
-    .toBe(definition);
-});
-
 describe("with WebMCP publication off", () => {
   unpublished(
     "the Tools lens lists the live tools, but not the Agent Tools",

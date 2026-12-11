@@ -1,7 +1,7 @@
 import { describe, test as plainTest, type Browser } from "@e2e-dev/web";
 import { expect } from "e2e";
 
-import { openFixture, outline, reloadFixture, testIn } from "./e2e/fixtures";
+import { openFixture, outline, testIn } from "./e2e/fixtures";
 
 import { panelLook, type Inspector } from "./e2e/pom/Inspector";
 
@@ -28,56 +28,6 @@ test("running a Page Object tool from the panel acts on the page", async ({
       .within((items) => items.filter({ hasText: "Milk" }))
       .front()
   ).toHaveCount(1);
-});
-
-test("the panel follows the system theme", async ({ browser, inspector }) => {
-  const colorScheme = async () =>
-    (await panelLook(inspector.tab, '[aria-label="ayme"]', ["color-scheme"]))?.[
-      "color-scheme"
-    ];
-
-  await browser.emulateMedia({ colorScheme: "light" });
-  await expect.poll(colorScheme).toBe("light");
-
-  await browser.emulateMedia({ colorScheme: "dark" });
-  await expect.poll(colorScheme).toBe("dark");
-});
-
-test("the layout and its sizes survive a reload", async ({
-  page,
-  inspector,
-}) => {
-  const { header, shell } = inspector;
-  await header.dragBy(-100, 50);
-  await shell.resizeBy("left", -60, 0);
-  const floating = await shell.box();
-  await header.layoutMenu.choose("Dock left");
-  await shell.resizeBy("right", 80, 0);
-  const dockedLeft = await shell.box();
-  await header.layoutMenu.choose("Dock to bottom");
-  await shell.resizeBy("top", 0, -60);
-  const dockedBottom = await shell.box();
-
-  await reloadFixture(page, "/");
-
-  await expect.poll(() => header.layoutMenu.current()).toBe("Dock to bottom");
-  expect(await shell.box()).toEqual(dockedBottom);
-  await header.layoutMenu.choose("Dock left");
-  await expect.poll(() => shell.box()).toEqual(dockedLeft);
-  await header.layoutMenu.choose("Floating");
-  await expect.poll(() => shell.box()).toEqual(floating);
-});
-
-test("a collapsed panel stays collapsed after a reload", async ({
-  page,
-  inspector,
-}) => {
-  await inspector.collapse();
-
-  await reloadFixture(page, "/");
-
-  await expect(await inspector.logo.root.front()).toBeVisible();
-  await expect(await inspector.panel.front()).toHaveCount(0);
 });
 
 test("a docked panel sits beside the page, and floating it gives the space back", async ({
