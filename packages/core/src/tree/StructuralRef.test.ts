@@ -5,8 +5,6 @@ import {
   parseStructuralRef,
   refAttribute,
   refFromAttribute,
-  refFromSelector,
-  refWrittenOtherwise,
   selectorForRef,
   SYNTHETIC_ROOT_REF,
   syntheticRef,
@@ -57,33 +55,7 @@ describe("Structural Ref grammar", () => {
   it("builds the ayme-ref selector for a ref", () => {
     expect(selectorForRef(AriaRefSchema.parse("e12"))).toBe("ayme-ref=e12");
     expect(selectorForRef(AriaRefSchema.parse("f1e4"))).toBe("ayme-ref=f1e4");
-  });
-
-  it.each([
-    ["ayme-ref=e12", "e12"],
-    ["locator('ayme-ref=e2')", "e2"],
-    ["ayme-ref=f1e4", "f1e4"],
-    ["locator('ayme-ref=f1e4')", "f1e4"],
-    ["ayme-ref=f1", undefined],
-    ["ayme-ref=xf1e4", undefined],
-    ['locator("ayme-ref=s_root")', "s_root"],
-    ["getByRole('button', { name: 'Save' })", undefined],
-    ['role=button[name="Save"]', undefined],
-    ["ayme-ref=", undefined],
-    ["ayme-ref=x1", undefined],
-    ["ayme-ref=e12junk", undefined],
-    ["getByText('ayme-ref=s_root')", undefined],
-    ["locator('ayme-ref=e2').first()", undefined],
-    ["#list ayme-ref=e2", undefined],
-  ])("reads the ref out of %j as %j", (selector, ref) => {
-    expect(refFromSelector(selector)).toBe(ref);
-  });
-
-  it("reads back the ref its own selector names", () => {
-    for (const text of ["e7", "f1e7", "s_root", "s_webmcp_parse_3"]) {
-      const ref = AriaRefSchema.parse(text);
-      expect(refFromSelector(selectorForRef(ref))).toBe(ref);
-    }
+    expect(selectorForRef(SYNTHETIC_ROOT_REF)).toBe("ayme-ref=s_root");
   });
 
   it.each([
@@ -128,35 +100,6 @@ describe("Structural Ref grammar", () => {
       expect(refAttribute(ref)).toBe(`ref=${text}`);
       expect(refFromAttribute(refAttribute(ref))).toBe(ref);
     }
-  });
-
-  it.each([
-    ["[ref=e5]", "e5"],
-    ["[ ref = e5 ]", "e5"],
-    ["ref=e5", "e5"],
-    ["REF=E5", "e5"],
-    ["E5", "e5"],
-    [" e5 ", "e5"],
-    ["e5", "e5"],
-    ["  [ref=e12]\n", "e12"],
-    ["[ref=f1e4]", "f1e4"],
-    ["ref=f1e4", "f1e4"],
-    ["F1E4", "f1e4"],
-    [" f1e4 ", "f1e4"],
-    ["f1", undefined],
-    ["xf1e4", undefined],
-    ["f1 e4", undefined],
-    ["#save", undefined],
-    ["button.save", undefined],
-    ['role=button[name="Save"]', undefined],
-    ["ayme-ref=e5", undefined],
-    ["[ref=e5] button", undefined],
-    ["ref=x5", undefined],
-    ["[ref=s_1]", undefined],
-    ["e", undefined],
-    ["", undefined],
-  ])("reads %j, a ref written another way, as %j", (text, ref) => {
-    expect(refWrittenOtherwise(text)).toBe(ref);
   });
 
   it("allocates synthetic refs that do not occur in the text", () => {

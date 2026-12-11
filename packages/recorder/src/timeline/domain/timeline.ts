@@ -743,11 +743,11 @@ export class Timeline {
     const tree = StructuralTree.fromAriaSnapshotYaml(snapshot.tree, this.refs);
     const at = MonotonicTimeMsSchema.parse(snapshot.at);
     const observation = this.session.recordObservation({
-      // Stryker disable next-line StringLiteral: equivalent, since core reads an entry's kind only for a Visit's or an action's evidence, which the timeline never asks for
+      // Stryker disable next-line StringLiteral: equivalent, since core never reads an observation's kind
       kind: "observation",
       at,
       pageId,
-      tree: { pageId, capturedAt: at, resolve: () => Promise.resolve(tree) },
+      tree: { resolve: () => Promise.resolve(tree) },
     });
     // Core says which element of this snapshot is which element of the
     // earlier ones; the package names each by the first ref it had.
