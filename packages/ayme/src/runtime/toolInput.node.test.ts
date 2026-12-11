@@ -40,6 +40,12 @@ const manifest: PomManifest = {
       parameters: [],
     },
     {
+      methodName: "publish",
+      toolName: "InputPage.publish",
+      description: "Publish.",
+      parameters: [],
+    },
+    {
       methodName: "addTodo",
       toolName: "InputPage.addTodo",
       description: "Add a todo.",
@@ -135,11 +141,14 @@ const move = vi.fn();
 
 class InputPage {
   readonly items;
-  constructor(page: Page) {
+  constructor(readonly page: Page) {
     this.items = [rooted(page.locator("#item"), { archive() {}, pin, move })];
   }
   explode() {
     throw new Error("The page object action exploded.");
+  }
+  async publish() {
+    await this.page.locator("#publish").click({ timeout: 1000 });
   }
   addTodo() {}
   signIn(...args: unknown[]) {
@@ -164,7 +173,10 @@ describe("the one input check every Run passes", () => {
 
   beforeEach(async () => {
     // The fixed overlay covers the item, which leaves its tool unavailable.
+    // The button sits above it, so a click reaches it, but it is disabled,
+    // so the click times out.
     const page = await pageShowing(`
+      <button id="publish" disabled style="position: relative; z-index: 1">Publish</button>
       <ul><li id="item">Draft</li></ul>
       <div id="overlay" style="position: fixed; inset: 0"></div>
     `);
@@ -235,6 +247,20 @@ describe("the one input check every Run passes", () => {
   it("names every problem with a tool's input", async () => {
     expect(await call("InputPage.addTodo", { title: 1, extra: true })).toBe(
       "ToolInputError: Input property title must be a string. Input property extra is not supported."
+    );
+  });
+
+  it("returns a browser action's failure with its name and call log", async () => {
+    expect(await call("InputPage.publish", {})).toMatch(
+      /^TimeoutError: locator\.click: Timeout 1000ms[\s\S]*Call log:/
+    );
+  });
+
+  it("refuses an available tool's good input whose id names no Page Object on the page", async () => {
+    await removeOverlay();
+
+    expect(await call("Item.archive", { id: "po404404", args: {} })).toBe(
+      'RefResolutionError: Cannot call Item.archive on Page Object "po404404": it is not on the page.'
     );
   });
 

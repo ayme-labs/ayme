@@ -24,11 +24,12 @@ const targetsOf = async (host: NodeHost) =>
     .targets;
 
 describe("registered Locator children's targets in Chromium", () => {
-  it("indexes each element of a Locator collection, names it by its nth locator, and leaves single Locator children at their paths", async () => {
+  it("indexes each element of a Locator collection, one alone too, names it by its nth locator, and leaves single Locator children at their paths", async () => {
     const page = await pageShowing(`
       <main>
         <h1>Runs</h1>
         <table><tr><td>first</td></tr><tr><td>second</td></tr></table>
+        <ol><li>only</li></ol>
         <p class="hint">Pick a run.</p>
       </main>
     `);
@@ -39,6 +40,9 @@ describe("registered Locator children's targets in Chromium", () => {
       }
       get rows() {
         return this.page.locator("tr");
+      }
+      get only() {
+        return this.page.locator("li");
       }
       get hint() {
         return this.page.locator(".hint");
@@ -60,6 +64,12 @@ describe("registered Locator children's targets in Chromium", () => {
           access: "field",
           collection: true,
           description: "One row per run.",
+        },
+        {
+          memberName: "only",
+          kind: "locator",
+          access: "field",
+          collection: true,
         },
         { memberName: "hint", kind: "locator", access: "field" },
       ],
@@ -92,48 +102,15 @@ describe("registered Locator children's targets in Chromium", () => {
         locator: "locator('tr').nth(1)",
       },
       {
+        path: "RunsTable.only[0]",
+        text: "only",
+        locator: "locator('li').first()",
+      },
+      {
         path: "RunsTable.hint",
         text: "Pick a run.",
         locator: "locator('.hint')",
       },
-    ]);
-  });
-
-  it("names each element of a Locator collection by its nth locator, at its index", async () => {
-    const page = await pageShowing(`
-      <table><tr><td>only</td></tr></table>
-      <ul><li>first</li><li>second</li></ul>
-    `);
-    class RunsTable {
-      constructor(readonly page: Page) {}
-      get rows() {
-        return this.page.locator("tr");
-      }
-      get items() {
-        return this.page.locator("li");
-      }
-    }
-    compiled(RunsTable, {
-      className: "RunsTable",
-      tools: [],
-      members: ["rows", "items"].map((memberName) => ({
-        memberName,
-        kind: "locator",
-        access: "field",
-        collection: true,
-      })),
-      components: [],
-    });
-    const host = await hostOn(page, [RunsTable]);
-
-    const targets = await targetsOf(host);
-
-    expect(
-      targets.map(({ path, locator }) => ({ path, locator }))
-    ).toStrictEqual([
-      { path: "RunsTable.rows[0]", locator: "locator('tr').first()" },
-      { path: "RunsTable.items[0]", locator: "locator('li').first()" },
-      { path: "RunsTable.items[1]", locator: "locator('li').nth(1)" },
     ]);
   });
 });
