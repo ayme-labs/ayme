@@ -99,7 +99,7 @@ test("ayme works on the most recently active Tab, follows the automation to anot
 
 // The wording of the answers about ids is session.test.ts's; this proves
 // the ids on real Tabs, which Chromium's target ids tell apart.
-test("each Tab has an id of the Session's own, which --tab names exactly among Tabs at one URL and a page load keeps; a URL several Tabs show names the most recently active", async ({
+test("each Tab has an id of the Session's own, which --tab names exactly among Tabs at one URL and a page load keeps; a URL several Tabs show names the most recently active, and a closed Tab's id is refused", async ({
   ayme,
   baseURL,
 }) => {
@@ -136,6 +136,15 @@ test("each Tab has an id of the Session's own, which --tab names exactly among T
 
   const byUrl = await ayme("page-objects", `--tab=${shopUrl}`);
   expect(tabLine(byUrl.stdout)).toBe(`Tab t2: Shop (${shopUrl})`);
+
+  await second.close();
+  expect(await ayme("tools", "--tab=t2")).toEqual({
+    code: 1,
+    stdout: "",
+    stderr: expect.stringMatching(
+      /^No open tab of the Session's browser has the id t2 now: the tab was closed/
+    ),
+  });
 
   // A page load keeps the Tab's id.
   await first.goto(`${baseURL}/sign-in.html`);
