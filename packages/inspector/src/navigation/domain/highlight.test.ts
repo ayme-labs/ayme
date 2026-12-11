@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { selectionHighlight } from "../../navigation/domain";
-
-// Unit tests: what a member selection highlights. When it is stale is
-// staleSelection.test.ts's, and which runs are in its scope runScope.test.ts's.
+import { selectionHighlight } from "./highlight";
 
 describe("a member selection", () => {
   it("highlights the member's path: a locator's element, a collection's items", () => {
