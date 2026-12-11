@@ -208,7 +208,7 @@ export const surfaces = {
   },
   playground: {
     name: "Playground",
-    what: "A small list app with the Inspector beside it, deployed publicly from the main branch: the page hosts ayme itself, so nothing is installed",
+    what: "A small list app with the Inspector's panel over it, deployed publicly from the main branch: the page hosts ayme itself, so nothing is installed",
     consumers: {
       prospect:
         "Tries the list app, runs its Page Object actions from the Inspector and reads each Run",

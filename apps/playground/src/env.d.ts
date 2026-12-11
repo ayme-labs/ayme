@@ -10,7 +10,3 @@ declare module "*.vue" {
   >;
   export default component;
 }
-
-// The Inspector's external build ships no declarations: a Session serves it
-// as a script, and nothing imports anything from it.
-declare module "@ayme-dev/inspector/external";
