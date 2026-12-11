@@ -2,7 +2,11 @@ import { renderCompactStructuralNodeForest } from "@ayme-dev/core/structural-obs
 import type { Locator, Page } from "@playwright/test";
 import { expect, it, onTestFinished, vi } from "vitest";
 
-import { inspectorPortOf, observePageObjects } from "../../internal";
+import {
+  inspectorPortOf,
+  observePageObjects,
+  registerCompiledPom,
+} from "../../internal";
 import { ayme } from "../domain";
 import type { InspectorLook, PomManifest } from "../../shared";
 import { RootedComponent } from "../../../testing/pomRoot.testSupport";
@@ -124,8 +128,8 @@ async function projectsFixture(rootedDialog: boolean) {
       },
     ],
   };
-  compiled(RenameDialog, renameDialog);
-  compiled(ProjectRow, projectRow);
+  registerCompiledPom(RenameDialog, renameDialog);
+  registerCompiledPom(ProjectRow, projectRow);
   compiled(ProjectsPage, {
     className: "ProjectsPage",
     members: [
