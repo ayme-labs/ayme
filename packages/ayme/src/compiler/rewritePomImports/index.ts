@@ -15,22 +15,9 @@ type ResolvedImport = {
 };
 
 /**
- * Removes only the Playwright runtime edges that are hidden behind an unused
- * branch of a relative local barrel imported by a POM.
+ * What replaces the Playwright runtime edges that are hidden behind an
+ * unused branch of a relative local barrel imported by a POM.
  */
-export function rewritePomImports(
-  code: string,
-  fileName: string,
-  program: TypeScript.Program
-) {
-  return applyReplacements(
-    code,
-    pomImportReplacements(code, fileName, program)
-  );
-}
-
-/** What `rewritePomImports` replaces in `code`, so a caller can tell which
- * lines of the result are which lines of `code`. */
 export function pomImportReplacements(
   code: string,
   fileName: string,

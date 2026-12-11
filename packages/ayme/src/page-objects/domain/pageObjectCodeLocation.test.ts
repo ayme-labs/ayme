@@ -2,9 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { codeLocation } from "./pageObjectCodeLocation";
 
-// Unit tests: which frame of a stack names the user's code that threw,
-// from hand-written stacks.
-
 const PROJECT = "/work/shop";
 const HEADER = "ReferenceError: URLPattern is not defined";
 
@@ -133,6 +130,15 @@ describe("the file and line of the code that threw", () => {
       codeLocation(
         stack("AppPage.present (C:\\work\\shop\\ayme\\pom\\AppPage.ts:12:11)"),
         "C:\\work\\shop"
+      )
+    ).toBe("ayme/pom/AppPage.ts:12");
+  });
+
+  it("reads a frame that names no function, whose path has a parenthesis in it", () => {
+    expect(
+      codeLocation(
+        stack("/work/my shop (v2)/ayme/pom/AppPage.ts:12:11"),
+        "/work/my shop (v2)"
       )
     ).toBe("ayme/pom/AppPage.ts:12");
   });

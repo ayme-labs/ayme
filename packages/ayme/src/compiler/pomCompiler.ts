@@ -6,8 +6,8 @@ import {
   derivePomManifests,
   type SkippedPomMethod,
 } from "./derivePomManifests";
+import { registerPomModule } from "./registerPomModule";
 import { createPomTransform, type PomPrograms } from "./transformPomModule";
-import { PomCompileError } from "./pomCompileError";
 import { transpilePomModule } from "./transpilePomModule";
 import { assertSupportedTypeScript } from "./typescriptPeer";
 
@@ -81,16 +81,21 @@ export function createPomCompiler(
   const transform = createPomTransform({ tsconfigPath }, onSkipped, programs);
   return {
     compile(fileName, source, { emit, onDependencies }) {
-      const transformed = transform(source, fileName, onDependencies);
+      // Without a byte order mark, which the transpile leaves out, so the
+      // positions of the import rewrites are those of the text it reads.
+      const text = emit === "js" ? source.replace(/^\uFEFF/, "") : source;
+      const transformed = transform(text, fileName, onDependencies);
       if (!transformed) return null;
       return {
         code:
           emit === "js"
-            ? transpileCompiled(
-                transformed.code,
-                source,
+            ? transpilePomModule(
+                text,
                 fileName.split("?")[0]!,
-                transformed.originalLine
+                registerPomModule(
+                  transformed.manifests,
+                  transformed.replacements
+                )
               )
             : transformed.code,
         dependencies: transformed.dependencies,
@@ -101,28 +106,4 @@ export function createPomCompiler(
     derivePomManifests: (fileName) =>
       derivePomManifests(fileName, { tsconfigPath }),
   };
-}
-
-/**
- * `compiled`, the compiler's output for `source`, transpiled to JavaScript.
- * When it does not transpile, the error is the one `source` gives, if it
- * gives one: its lines and columns are those of the file as written. Else
- * the error names the file alone, since its positions are in `compiled`.
- */
-function transpileCompiled(
-  compiled: string,
-  source: string,
-  fileName: string,
-  originalLine: (line: number) => number
-) {
-  try {
-    return transpilePomModule(compiled, fileName, originalLine);
-  } catch (error) {
-    transpilePomModule(source, fileName);
-    // TypeScript's own failures pass as they are.
-    if (!(error instanceof PomCompileError)) throw error;
-    throw new PomCompileError(
-      error.diagnostics.map(({ text }) => ({ text, file: fileName }))
-    );
-  }
 }

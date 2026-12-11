@@ -28,7 +28,6 @@ export type NodePageObjects = {
   /** The file of the project's `@ayme-dev/ayme/internal`, which runs
    * them. */
   readonly nodeHost: string;
-  /** The project folder, which the built source's files are named from. */
   readonly projectDir: string;
 };
 

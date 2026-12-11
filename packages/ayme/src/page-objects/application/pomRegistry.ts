@@ -150,8 +150,7 @@ const noPageStates: PomPageStates = {
  * Package-internal: a registry of the Page Objects on one page, which it
  * reads through `driver` and watches while any is registered. Its Page
  * Object ids come from `pageObjectIdSource` when its Host gives one, and
- * are numbered for this page alone otherwise. A failure of Page Object
- * Code is located in `projectDir` when its Host gives one.
+ * are numbered for this page alone otherwise.
  */
 export function createPomRegistry(
   driver: PageDriver,

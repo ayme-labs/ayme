@@ -934,6 +934,44 @@ describe("a Session's Node Host, through the internal entry", () => {
       }
     });
 
+    it.each([
+      ["null", () => null],
+      ["not a string", () => ({ frames: [] })],
+      [
+        "a getter that throws",
+        () => {
+          throw new Error("stack unreadable");
+        },
+      ],
+    ])(
+      "ends the sentence without a location when the error's stack is %s, and throws nothing more",
+      async (_, read) => {
+        const projectDir = join(dirname(fileURLToPath(import.meta.url)), "..");
+        const Odd = modelWith("Odd", {
+          present: () => {
+            const error = new RangeError("odd stack");
+            Object.defineProperty(error, "stack", { get: read });
+            throw error;
+          },
+        });
+        const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+        try {
+          const page = await pageShowing("<h1>Probe</h1>");
+          const ayme = await hostOn(page, [Odd], projectDir);
+
+          const listing = await internal
+            .pageObjectCallerOf(ayme, "ayme-command")
+            .listing();
+
+          expect(listing.pageObjectCodeThrew).toBe(
+            `${BLOCK}\n- Odd: its present predicate threw RangeError: odd stack.`
+          );
+        } finally {
+          logged.mockRestore();
+        }
+      }
+    );
+
     it("names a nested Page Object by its path, and leaves a failure that stopped out of the next answer", async () => {
       let fail = true;
       const page = await pageShowing("<h1>Probe</h1>");

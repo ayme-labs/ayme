@@ -124,7 +124,6 @@ export async function observePageObject(
 /** One walk over a registered Page Object's tree, and what it found. */
 type Walk = PageObjectObservation & {
   driver: PageDriver;
-  /** The project folder a failure of Page Object Code is located in. */
   projectDir: string | undefined;
   /** The registered Page Object's name, which its targets' paths start with. */
   label: string;

@@ -220,6 +220,32 @@ export class Shelf {
   });
 });
 
+it("names each source of its map as the URL of the file, whatever characters its path has", async () => {
+  const { dir } = await project({
+    "ayme/page-objects.ts":
+      'import { Odd } from "./pom/100% #1?/Odd #2?.ts";\nexport default [Odd];\n',
+    "ayme/pom/100% #1?/Odd #2?.ts": `import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+export class Odd {
+  static text = readFileSync(fileURLToPath(import.meta.url), "utf8");
+}
+`,
+  });
+
+  const [Odd] = (await build(dir)).classes as { text: string }[];
+
+  const inline =
+    /\/\/# sourceMappingURL=data:application\/json;base64,(\S+)/.exec(
+      Odd!.text
+    );
+  const { sources, sourceRoot } = JSON.parse(
+    Buffer.from(inline![1]!, "base64").toString()
+  ) as { sources: string[]; sourceRoot: string };
+  expect(sources.map((source) => new URL(source, sourceRoot).href)).toContain(
+    pathToFileURL(join(dir, "ayme/pom/100% #1?/Odd #2?.ts")).href
+  );
+});
+
 it("leaves an @ayme-dev/ayme linked into node_modules from elsewhere outside the build, as pnpm and npm link install it", async () => {
   const dir = await folder("project");
   // A workspace package, as a monorepo keeps it: no node_modules in its

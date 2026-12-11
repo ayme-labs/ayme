@@ -16,6 +16,21 @@ export type CodeRun<T> =
   | { readonly value: T; readonly failure?: undefined }
   | { readonly failure: PageObjectCodeFailure };
 
+/** Where `error` was thrown, or none: the stack of a thrown value is not
+ * ours to trust, and a failure to read it, whether the getter throws or
+ * the stack is no string, must not be a second failure. */
+function locationOf(
+  error: unknown,
+  projectDir: string | undefined
+): string | undefined {
+  if (projectDir === undefined || !(error instanceof Error)) return undefined;
+  try {
+    return codeLocation(error.stack, projectDir);
+  } catch {
+    return undefined;
+  }
+}
+
 /** `projectDir` is the project folder of a Session, the only Host that
  * maps stacks to the source: it makes a failure carry its `location`. */
 async function run<T>(
@@ -29,10 +44,7 @@ async function run<T>(
   } catch (error) {
     // Its text and place now: code that throws one Error again with a new
     // message has failed anew.
-    const location =
-      projectDir === undefined || !(error instanceof Error)
-        ? undefined
-        : codeLocation(error.stack, projectDir);
+    const location = locationOf(error, projectDir);
     return {
       failure: {
         where,

@@ -8,13 +8,16 @@ function withSlashes(path: string): string {
 }
 
 /** The file and line a frame of a stack names, whether it is
- * "at fn (file:line:col)" or "at file:line:col". */
+ * "at file:line:col" or "at fn (file:line:col)". */
 function frameOf(line: string): { file: string; row: string } | undefined {
-  // The function's lazy match ends at the first " (", so a path with a
-  // parenthesis in it stays whole, and the greedy path ends at the last
-  // line and column.
-  const match = /^\s*at (?:.*? \()?(.+):(\d+):\d+/.exec(line);
-  return match && { file: withSlashes(match[1]!), row: match[2]! };
+  // A frame of no function ends with its column, so it is told from a named
+  // one, which ends with a parenthesis, before the parenthesis of a path can
+  // be taken for the name's. The name's lazy match ends at the first " (",
+  // and the greedy path at the last line and column.
+  const match =
+    /^\s*at (.+):(\d+):\d+$/.exec(line) ??
+    /^\s*at .*? \((.+):(\d+):\d+\)$/.exec(line);
+  return match ? { file: withSlashes(match[1]!), row: match[2]! } : undefined;
 }
 
 /**

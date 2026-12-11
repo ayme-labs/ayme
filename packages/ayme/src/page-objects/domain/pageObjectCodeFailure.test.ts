@@ -6,9 +6,6 @@ import {
   type PageObjectCodeFailure,
 } from "./pageObjectCodeFailure";
 
-// Unit tests: the one sentence of Page Object Code that threw, and the block
-// that lists it, from hand-written failures.
-
 const failure: PageObjectCodeFailure = {
   where: "LoginPage",
   what: "present",

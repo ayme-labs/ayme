@@ -18,7 +18,6 @@ export type PomRegistryHost = {
   pageStates: PomPageStates;
   /** Where the page's Page Object ids come from; the page's own when absent. */
   pageObjectIds?: PageObjectIdSource;
-  /** The project folder that failures of Page Object Code are located in. */
   projectDir?: string;
 };
 

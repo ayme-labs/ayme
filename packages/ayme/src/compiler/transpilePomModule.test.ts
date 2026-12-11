@@ -1,7 +1,10 @@
+import { SourceMap } from "node:module";
+
 import { describe, expect, it } from "vitest";
 
 import { diagnosticsOf } from "../../testing/compiler/pomCompileError.testSupport";
 import { transpilePomModule } from "./transpilePomModule";
+import { ts, type TypeScript } from "./typescriptApi";
 
 describe("transpilePomModule", () => {
   it("names the line and column of each syntax error", () => {
@@ -45,27 +48,35 @@ describe("transpilePomModule", () => {
     ]);
   });
 
-  it("ends with an inline source map to the file, whose lines the caller renumbers, only when it is given those", () => {
+  it("ends with an inline source map of the lines as written, only when it is given a transformer to run first", () => {
     const fileName = "/work/ayme/pom/PlainPage.ts";
     const code = "const first = 1;\nconst second = 2;\n";
+    const addsALine: TypeScript.TransformerFactory<TypeScript.SourceFile> =
+      () => (file) =>
+        ts.factory.updateSourceFile(file, [
+          ts.factory.createExpressionStatement(
+            ts.factory.createIdentifier("added()")
+          ),
+          ...file.statements,
+        ]);
 
     expect(transpilePomModule(code, fileName)).not.toContain(
       "sourceMappingURL"
     );
 
-    const mapped = transpilePomModule(code, fileName, (line) => line + 10);
+    const mapped = transpilePomModule(code, fileName, addsALine);
     const inline =
-      /\n\/\/# sourceMappingURL=data:application\/json;base64,(\S+)\n$/.exec(
+      /\n\/\/# sourceMappingURL=data:application\/json;base64,(\S+)\s*$/.exec(
         mapped
       );
     expect(mapped.match(/sourceMappingURL/g)).toHaveLength(1);
-    expect(
+    const map = new SourceMap(
       JSON.parse(Buffer.from(inline![1]!, "base64").toString())
-    ).toMatchObject({
-      sources: ["PlainPage.ts"],
-      // The first generated line holds nothing; the next is source line 10,
-      // and the one after it is the line below.
-      mappings: expect.stringMatching(/^;AAUA,[^;]*;AAC/),
-    });
+    );
+    const generated = mapped.split("\n");
+    const at = generated.findIndex((line) => line.includes("second"));
+    const entry = map.findEntry(at, generated[at]!.indexOf("second"));
+    // Source line 2, though the added statement shifts it down in the output.
+    expect(entry).toMatchObject({ originalLine: 1 });
   });
 });
