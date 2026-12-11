@@ -54,6 +54,7 @@ afterEach(async () => {
 async function serve(): Promise<WindowServer & { port: number }> {
   const folder = await mkdtemp(join(tmpdir(), "ayme-recorder-window-"));
   await writeFile(join(folder, "index.html"), "<!doctype html><p>window");
+  await writeFile(join(folder, "window.js"), "console.log('window');");
   await writeFile(join(folder, "data.bin"), "bytes");
   const server = await serveWindow(folder);
   ends.push(() => server.close());
@@ -246,6 +247,16 @@ describe("what the window's server answers", () => {
         type: "text/plain",
         body: "Not found.",
       });
+  });
+
+  it("serves the window's script as JavaScript", async () => {
+    const { port } = await serve();
+
+    expect(await get(port, { path: "/window.js" })).toEqual({
+      status: 200,
+      type: "text/javascript; charset=utf-8",
+      body: "console.log('window');",
+    });
   });
 
   it("serves a file of a kind it does not know as bytes", async () => {

@@ -207,4 +207,12 @@ describe("a recorder", () => {
     await recorder.done;
     await expect(recorder.send({ type: "finish" })).resolves.toBe("ignored");
   });
+
+  it("serves no window when it is given no window's files", async () => {
+    const { recorder } = await startScriptedRecorder();
+
+    expect(recorder.windowUrl).toBeNull();
+    recorder.end();
+    await recorder.done;
+  });
 });
