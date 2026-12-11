@@ -72,6 +72,27 @@ test("hovering a Page Object highlights it dashed on the page, and selecting it 
   await expect.poll(secondItem).toBe("solid");
 });
 
+test("hovering a member highlights it dashed, beside the selected Page Object's solid highlight", async ({
+  browser,
+  page,
+  inspector,
+}) => {
+  const item = outline(page.locator("#todo-items > li >> nth=1"), browser);
+  const archiveButton = outline(
+    page.locator("#todo-items > li >> nth=1 >> .todo-archive"),
+    browser
+  );
+  await inspector.navigator.page.object("TodoPage.items[1]").click();
+
+  await inspector.detail.model.member("archiveButton").hover();
+
+  await expect.poll(archiveButton).toBe("dashed");
+  await expect.poll(item).toBe("solid");
+  await inspector.header.title.hover();
+  await expect.poll(archiveButton).toBe("none");
+  await expect.poll(item).toBe("solid");
+});
+
 test("clicking a member selects it: the page highlights it solid and the panel shows it", async ({
   browser,
   page,

@@ -2,7 +2,7 @@ import { describe } from "@e2e-dev/web";
 import { expect } from "e2e";
 import type { Agent } from "./e2e/fixtures";
 
-import { INSPECTOR, testIn } from "./e2e/fixtures";
+import { INSPECTOR, outline, testIn } from "./e2e/fixtures";
 
 // E2E: running tools from the panel, on the fixture page with the real
 // ListPage Page Object and the ayme runtime. The app runs tools through its
@@ -43,7 +43,26 @@ test("a Page Object Tool run from the panel shows in Runs as the Inspector's, wi
     ]);
 });
 
-// The run card's own choices, made with the mouse in the closed
+test("hovering a run's Interaction highlights its element on the page", async ({
+  browser,
+  inspector,
+  listPage,
+}) => {
+  await (await inspector.tool("ListPage.addItem")).run({ text: "Milk" });
+  const run = inspector.runs.latest("ListPage.addItem");
+  await expect.poll(() => run.status()).toBe("Succeeded");
+
+  await expect
+    .poll(async () => (await run.interactionList())[1]?.target)
+    .toBe("ListPage.addItemButton");
+
+  await run.interactionTarget(1).hover();
+
+  // The dashed hover highlight.
+  await expect.poll(outline(listPage.addItemButton, browser)).toBe("dashed");
+});
+
+// The run card's and Runs' own choices, made with the mouse in the closed
 // shadow root the Inspector mounts in. None of them is a popup that could
 // close before the press lands.
 test("a collection action runs on the item and choice picked with the mouse", async ({
@@ -68,6 +87,50 @@ test("a collection action runs on the item and choice picked with the mouse", as
     "todo"
   );
   await expect(await item("Milk").front()).not.toHaveAttribute("data-state");
+});
+
+test("Runs switches between the selection's runs and all runs with the mouse", async ({
+  inspector,
+}) => {
+  await (await inspector.tool("ListPage.countItems")).runButton.click();
+  await inspector.navigator.item("ListPage.addItem").click();
+  await expect(await inspector.runs.runs.front()).toHaveCount(0);
+
+  await inspector.runs.showAll();
+  await expect
+    .poll(() => inspector.runs.latest("ListPage.countItems").caller())
+    .toEqual(INSPECTOR);
+
+  await inspector.runs.showSelection();
+  await expect(await inspector.runs.runs.front()).toHaveCount(0);
+});
+
+test("Clear empties Runs, and the run after it is the only one shown", async ({
+  appView,
+  inspector,
+}) => {
+  await (await inspector.tool("ListPage.countItems")).runButton.click();
+  await inspector.runs.showAll();
+  await expect(await inspector.runs.runs.front()).toHaveCount(1);
+
+  await inspector.runs.clear();
+  await expect(await inspector.runs.runs.front()).toHaveCount(0);
+  // Another tool, so the run Runs shows next is told apart from the
+  // cleared one.
+  await (await inspector.tool("page_objects")).runButton.click();
+
+  await expect
+    .poll(async () => (await appView.runs()).map(({ tool }) => tool))
+    .toEqual(["ListPage.countItems", "page_objects"]);
+  const newest = (await appView.runs()).at(-1)!;
+  await expect(await inspector.runs.runs.front()).toHaveCount(1);
+  await expect(await inspector.runs.runs.front()).toHaveAttribute(
+    "aria-label",
+    newest.tool
+  );
+  await expect
+    .poll(() => inspector.runs.latest(newest.tool).status())
+    .toBe("Succeeded");
 });
 
 test("a run's result copies as the page's Run log has it", async ({

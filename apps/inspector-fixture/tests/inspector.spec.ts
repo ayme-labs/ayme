@@ -24,6 +24,43 @@ test("running a Page Object tool from the panel acts on the page", async ({
   await expect(listPage.items.filter({ hasText: "Milk" })).toHaveCount(1);
 });
 
+test("the layout and its sizes survive a reload", async ({
+  page,
+  inspector,
+}) => {
+  const { header, shell } = inspector;
+  await header.dragBy(-100, 50);
+  await shell.resizeBy("left", -60, 0);
+  const floating = await shell.box();
+  await header.layoutMenu.choose("Dock left");
+  await shell.resizeBy("right", 80, 0);
+  const dockedLeft = await shell.box();
+  await header.layoutMenu.choose("Dock to bottom");
+  await shell.resizeBy("top", 0, -60);
+  const dockedBottom = await shell.box();
+
+  await openFixture(page, "/", { reload: true });
+
+  await expect.poll(() => header.layoutMenu.current()).toBe("Dock to bottom");
+  expect(await shell.box()).toEqual(dockedBottom);
+  await header.layoutMenu.choose("Dock left");
+  await expect.poll(() => shell.box()).toEqual(dockedLeft);
+  await header.layoutMenu.choose("Floating");
+  await expect.poll(() => shell.box()).toEqual(floating);
+});
+
+test("a collapsed panel stays collapsed after a reload", async ({
+  page,
+  inspector,
+}) => {
+  await inspector.collapse();
+
+  await openFixture(page, "/", { reload: true });
+
+  await expect(inspector.logo.root).toBeVisible();
+  await expect(inspector.panel).toHaveCount(0);
+});
+
 test("a docked panel sits beside the page, and floating it gives the space back", async ({
   page,
   inspector,

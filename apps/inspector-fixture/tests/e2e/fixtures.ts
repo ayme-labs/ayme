@@ -84,6 +84,13 @@ async function fixtureReady(browser: Browser, path: FixturePage) {
     .toBeGreaterThan(0);
 }
 
+/** Reloads the fixture page and waits for it as `openFixture` does. */
+export async function reloadFixture(page: Tab, path: FixturePage) {
+  await page.front();
+  await page.browser.reload();
+  await fixtureReady(page.browser, path);
+}
+
 /** Opens the page and, for agent tests, waits for its WebMCP publication. */
 export async function openFixture(
   { app, browser, screen }: Fixtures,
