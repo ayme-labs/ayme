@@ -370,8 +370,8 @@ For ayme page objects:
 - Before you hand over, check them in a Session: `<ayme> open <url>` at the
   recording's start, `<ayme> tools` lists the first page's actions, and
   `<ayme> close` ends the Session. In between, `<ayme> call` one action the
-  user can take back, such as opening a dialog, and never a `destructive`
-  one.
+  user can take back, such as opening a dialog, when the page objects have
+  one. Never call a `destructive` one.
 
 ## Use the trace
 
