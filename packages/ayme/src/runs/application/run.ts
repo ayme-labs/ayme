@@ -57,7 +57,9 @@ export type RunContext = {
   /**
    * Whether the Run's runtime session goes on in the document a full load
    * brings, as a Node host's does; the browser runtime's ends with its
-   * document.
+   * document. One that goes on keeps the Run until its action returns, so
+   * the next Run on the page cannot act beside it and what the action
+   * returns or throws after the load still reaches its Caller.
    */
   readonly outlivesFullLoads: boolean;
   /** What its Host decides about its Page Object Action's own Playwright

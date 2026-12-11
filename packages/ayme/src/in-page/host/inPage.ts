@@ -182,6 +182,12 @@ export type InPageAction = {
    * call into the page, held while the page goes quiet.
    * Answers at once when a full load starts. Never throws what `perform`
    * throws: that comes back as `threw`, once the page settled.
+   *
+   * It waits for nothing else, so an action's own waits are the only ones a
+   * Page Object author reasons about: waiting for the screen an action
+   * leads to belongs to whoever drives the browser. A Playwright-style wait
+   * for the navigation or load an action started made every eval arm
+   * several seconds slower, and the answers no better.
    */
   perform<T>(perform: () => T | Promise<T>): Promise<ActionOutcome<T>>;
 };
@@ -680,10 +686,16 @@ export function inPage(page: Page): InPage {
 const registered = new WeakSet<Selectors>();
 
 /**
- * Registers the `ayme-ref` selector engine (ADR-0080) on a runtime's
- * `selectors`, Playwright Lite's or Playwright's, in the page's main world:
- * `ayme-ref=e5` then resolves through the document's in-page module, whichever
- * host captured it. Once per registry, before the pages that use it.
+ * Registers the `ayme-ref` selector engine on a runtime's `selectors`,
+ * Playwright Lite's or Playwright's, in the page's main world: `ayme-ref=e5`
+ * then resolves through the document's in-page module, whichever host
+ * captured it. Once per registry, before the pages that use it.
+ *
+ * Not Playwright's `aria-ref`: it resolves only the refs Playwright's own
+ * latest snapshot minted, so a synthetic ref, or one for an element that
+ * snapshot gave no ref, would find nothing. Playwright Lite calls the engine
+ * as a function in the page's world, so a Content Security Policy that
+ * forbids evaluation leaves it working.
  */
 export async function registerAymeRef(selectors: Selectors): Promise<void> {
   if (registered.has(selectors)) return;
