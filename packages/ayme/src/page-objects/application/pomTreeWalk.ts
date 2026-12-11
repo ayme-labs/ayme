@@ -302,7 +302,7 @@ async function walkMembers(
           ...(member.collection === true && { collection: true }),
         });
         const refs = await walk.driver.refs(value);
-        if (rootRef !== undefined && isRootRef(refs, [rootRef])) {
+        if (isRootRef(refs, [rootRef])) {
           walk.rootMemberPaths.add(memberPath);
           continue;
         }
@@ -338,7 +338,10 @@ async function walkMembers(
  * Whether `refs` is the one element a root holds, `rootRefs`. By element, not
  * by Locator identity: a getter may build a fresh Locator on each read.
  */
-function isRootRef(refs: readonly string[], rootRefs: readonly string[]) {
+function isRootRef(
+  refs: readonly string[],
+  rootRefs: readonly (string | undefined)[]
+) {
   return rootRefs.length === 1 && refs.length === 1 && refs[0] === rootRefs[0];
 }
 

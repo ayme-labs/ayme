@@ -537,6 +537,17 @@ describe("renderPageObjectTreeChanges", () => {
     );
   });
 
+  it("takes two Page Objects of one class with different ids for two, one removed and one added", () => {
+    const rows = (n: number) =>
+      treeRead("- heading [ref=e1]", () => [
+        { className: "Row", id: pageObjectIdOf(n), children: [] },
+      ]);
+
+    expect(renderPageObjectTreeChanges(rows(1), rows(2))).toBe(
+      ["- Row po1 (removed)", "+ Row po2"].join("\n")
+    );
+  });
+
   it("names no tool and carries no schema or Structural Ref", () => {
     const text = renderPageObjectTreeChanges(
       editor("Draft", [[1, "Why"]]),

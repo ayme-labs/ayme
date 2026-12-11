@@ -194,6 +194,25 @@ describe("a Page Object whose child's getter or method, or available predicate, 
       );
     });
 
+    it("leaves out a child whose Page Object class the manifest does not describe", async () => {
+      class Shell {
+        get panel() {
+          return {};
+        }
+      }
+      const manifest: PomManifest = {
+        className: "Shell",
+        members: [member("panel", "getter", "component")],
+        tools: [],
+        components: [],
+      };
+
+      const { tree, block } = await read(new Shell(), manifest);
+
+      expect(tree).toBe("Shell");
+      expect(block).toBeUndefined();
+    });
+
     it("makes an action whose available predicate failed unavailable, with the block's sentence as its reason", async () => {
       class AvailableThrows {
         save() {}

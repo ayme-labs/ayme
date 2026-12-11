@@ -128,6 +128,15 @@ type Read = {
 const join = (prefix: string, name: string) =>
   prefix ? `${prefix}.${name}` : name;
 
+function addRoot(
+  read: Read,
+  node: MutableNode,
+  instance: PomInstanceObservation
+) {
+  const rootRef = instance.root?.present ? instance.root.ref : undefined;
+  if (rootRef) read.roots.push({ node, ref: rootRef });
+}
+
 function readNode(
   read: Read,
   instance: PomInstanceObservation,
@@ -135,8 +144,7 @@ function readNode(
 ): PageObjectTreeNode {
   const children: PageObjectTreeChild[] = [];
   const node: MutableNode = { className: instance.className, children };
-  const rootRef = instance.root?.present ? instance.root.ref : undefined;
-  if (rootRef) read.roots.push({ node, ref: rootRef });
+  addRoot(read, node, instance);
   for (const member of manifest.members) {
     const path = join(instance.path, member.memberName);
     const failure = instance.memberFailures.get(member.memberName);
