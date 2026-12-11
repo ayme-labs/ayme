@@ -1019,6 +1019,7 @@ it("the packed CLI carries its engine, its window, its toolbar, its Inspector an
     "LICENSE",
     "README.md",
     "dist/THIRD_PARTY_NOTICES.txt",
+    "dist/TRADEMARKS.md",
     "dist/cli.mjs",
     "dist/inspector/THIRD_PARTY_NOTICES.txt",
     "dist/inspector/external.mjs",
@@ -1090,6 +1091,12 @@ it("the packed CLI's notices name the third-party code bundled into it, with its
       path.join(packagesRoot, "inspector/THIRD_PARTY_NOTICES.txt"),
       "utf8"
     )
+  );
+});
+
+it("the packed Inspector carries the notice that reserves the ayme name and logos", () => {
+  expect(filesOf(packed["@ayme-dev/inspector"]!.dir)).toContain(
+    "dist/TRADEMARKS.md"
   );
 });
 
