@@ -2,7 +2,7 @@ import type { Locator, Page } from "@playwright/test";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { inspectorPortOf, observePageObjects } from "../../internal";
-import type { InspectorState, PomManifest, ToolManifest } from "../../shared";
+import type { InspectorState, PomManifest } from "../../shared";
 import { ayme } from "../domain";
 import { rootOf } from "../../../testing/pomRoot.testSupport";
 import {
@@ -12,6 +12,7 @@ import {
   pageObjectTree,
   pageShowing,
   useChromium,
+  action,
 } from "../../../testing/nodeHost.testSupport";
 
 // A Page Object Model that declares when it is on the page, observed on a
@@ -20,12 +21,6 @@ import {
 
 useChromium();
 
-const action = (methodName: string, toolName: string): ToolManifest => ({
-  methodName: methodName.split(".").at(-1)!,
-  toolName,
-  description: methodName,
-  parameters: [],
-});
 const root = { memberName: "root", kind: "locator", access: "field" } as const;
 const pageManifest = (
   className: string,

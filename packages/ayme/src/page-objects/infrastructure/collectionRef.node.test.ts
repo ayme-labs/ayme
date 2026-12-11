@@ -1,9 +1,8 @@
-import { renderCompactStructuralNodeForest } from "@ayme-dev/core/structural-observation";
 import type { Page } from "@playwright/test";
 import { describe, expect, it, vi } from "vitest";
 
-import { inspectorPortOf, observePageObjects } from "../../internal";
-import type { InspectorLook, PomManifest } from "../../shared";
+import { observePageObjects } from "../../internal";
+import type { PomManifest } from "../../shared";
 import { rooted } from "../../../testing/pomRoot.testSupport";
 import {
   expectAvailable,
@@ -12,7 +11,7 @@ import {
   idInTree,
   pageShowing,
   useChromium,
-  type NodeHost,
+  lookAtPage,
 } from "../../../testing/nodeHost.testSupport";
 
 // A collection item's tool as a Node Host runs it on the item a Page Object
@@ -52,15 +51,6 @@ const itemsManifest = (
     },
   ],
 });
-
-/** The page state an agent reads, as the host's Inspector looks at it. */
-async function pageStateText(host: NodeHost) {
-  const look = (await inspectorPortOf(host).request(
-    "look",
-    undefined
-  )) as InspectorLook;
-  return renderCompactStructuralNodeForest(look.projected);
-}
 
 describe("collection instances targeted by Page Object id", () => {
   it("runs the current instance when a re-render replaces the model on the same root", async () => {
@@ -180,7 +170,7 @@ describe("collection instances targeted by Page Object id", () => {
     ).rejects.toThrow(
       'Input property id is not a Page Object id, written po<n>: "button.save".'
     );
-    const itemRef = (await pageStateText(host)).match(/(e\d+) Item/)?.[1];
+    const itemRef = (await lookAtPage(host)).text.match(/(e\d+) Item/)?.[1];
     expect(itemRef).toBeDefined();
     await expect(
       host.tools.run("Item.archive", { id: itemRef })
@@ -212,7 +202,7 @@ describe("collection instances targeted by Page Object id", () => {
     await observePageObjects(host);
     expectAvailable(host, "Item.archive");
 
-    expect(await pageStateText(host)).toMatch(/s_\w+ Item/);
+    expect((await lookAtPage(host)).text).toMatch(/s_\w+ Item/);
     const id = await idInTree(host, "Item");
 
     await host.tools.run("Item.archive", { id });

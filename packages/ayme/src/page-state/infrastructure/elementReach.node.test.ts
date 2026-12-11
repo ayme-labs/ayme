@@ -10,9 +10,9 @@ import { rootOf } from "../../../testing/pomRoot.testSupport";
 import {
   compiled,
   hostOn,
-  pageObjectTree,
   pageShowing,
   useChromium,
+  idInTree,
 } from "../../../testing/nodeHost.testSupport";
 
 // A modal library such as Radix hides the rest of the page from assistive
@@ -61,7 +61,7 @@ describe("a call on a Page Object Root out of view behind a modal layer", () => 
       </script>`);
     const host = await hostOn(page, [Row]);
     await observePageObjects(host);
-    const id = /Row (po\d+)/.exec(await pageObjectTree(host))?.[1];
+    const id = await idInTree(host, "Row");
     const answer = await host.tools
       .run("Row.open", { id } as never)
       .then(() => "no error", errorText);

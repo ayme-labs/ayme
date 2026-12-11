@@ -1,16 +1,15 @@
-import { renderCompactStructuralNodeForest } from "@ayme-dev/core/structural-observation";
 import type { Page } from "@playwright/test";
 import { expect, it, vi } from "vitest";
 
 import { inspectorPortOf, observePageObjects } from "../../internal";
 import { ayme } from "../domain";
-import type { InspectorLook } from "../../shared";
 import {
   compiled,
   hostOn,
   pageShowing,
   probeWindow,
   useChromium,
+  lookAtPage,
 } from "../../../testing/nodeHost.testSupport";
 
 // Playwright's highlight adds an overlay host under <html>. That is no change
@@ -41,10 +40,7 @@ it("a highlight's overlay does not make the registry's page driver probe", async
   const host = await hostOn(page, [SavePage]);
   const inspector = inspectorPortOf(host);
   await observePageObjects(host);
-  const look = (await inspector.request("look", undefined)) as InspectorLook;
-  const ref = /\b(e\d+) button "Save"/.exec(
-    renderCompactStructuralNodeForest(look.projected)
-  )?.[1];
+  const ref = /\b(e\d+) button "Save"/.exec((await lookAtPage(host)).text)?.[1];
   expect(ref).toBeDefined();
   await probeWindow();
   const started = present.mock.calls.length;

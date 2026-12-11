@@ -10,10 +10,10 @@ import { rootOf } from "../../../testing/pomRoot.testSupport";
 import {
   compiled,
   hostOn,
-  pageObjectTree,
   pageShowing,
   useChromium,
   type NodeHost,
+  idInTree,
 } from "../../../testing/nodeHost.testSupport";
 
 // Each Run in a Node Host's `ayme.runs` lists the Interactions it performed
@@ -87,13 +87,13 @@ const SAVE = "locator('#save')";
 describe("a Run's Interactions", () => {
   let ayme: NodeHost;
   /** ListPage's id, as the Page Object Tree shows it. */
-  let id: string | undefined;
+  let id: string;
 
   /** Starts a Node Host on the form with ListPage registered and live. */
   async function start() {
     ayme = await hostOn(await pageShowing(FORM), [ListPage]);
     await observePageObjects(ayme);
-    id = /ListPage (po\d+)/.exec(await pageObjectTree(ayme))?.[1];
+    id = await idInTree(ayme, "ListPage");
   }
 
   /** The Runs this test started, past the ones earlier tests left. */

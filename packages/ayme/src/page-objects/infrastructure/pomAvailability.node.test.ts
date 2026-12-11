@@ -1,4 +1,3 @@
-import { renderCompactStructuralNodeForest } from "@ayme-dev/core/structural-observation";
 import { selectors, type Page } from "@playwright/test";
 import { describe, expect, it, onTestFinished } from "vitest";
 
@@ -8,7 +7,6 @@ import {
   observePageObjects,
 } from "../../internal";
 import type {
-  InspectorLook,
   InspectorState,
   PomComponentMemberManifest,
   PomManifest,
@@ -23,6 +21,8 @@ import {
   pageObjectToolNames,
   pageShowing,
   useChromium,
+  action,
+  lookAtPage,
 } from "../../../testing/nodeHost.testSupport";
 
 // Which Page Objects a Node Host finds on a real page as its layout changes,
@@ -30,12 +30,6 @@ import {
 
 useChromium();
 
-const action = (methodName: string, toolName = methodName): ToolManifest => ({
-  methodName: methodName.split(".").at(-1)!,
-  toolName,
-  description: methodName,
-  parameters: [],
-});
 const child = (
   memberName: string,
   collection = false
@@ -64,15 +58,6 @@ const manifest = (
     },
   ],
 });
-/** The Page Object Tools the host lists available. */
-/** The page state an agent reads, as the host's Inspector looks at it. */
-async function lookAtPage(host: NodeHost) {
-  const look = (await inspectorPortOf(host).request(
-    "look",
-    undefined
-  )) as InspectorLook;
-  return { look, text: renderCompactStructuralNodeForest(look.projected) };
-}
 /** The Page Object Root Marks the page state shows, in page order. */
 const marks = async (host: NodeHost) =>
   [...(await lookAtPage(host)).text.matchAll(/\b(?:e\d+|s_\w+) ([A-Z]\w*)\b/g)]

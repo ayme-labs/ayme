@@ -1,14 +1,8 @@
-import { renderCompactStructuralNodeForest } from "@ayme-dev/core/structural-observation";
 import type { Locator, Page } from "@playwright/test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { inspectorPortOf, observePageObjects } from "../../internal";
-import type {
-  InspectorLook,
-  InspectorState,
-  PomManifest,
-  ToolManifest,
-} from "../../shared";
+import type { InspectorState, PomManifest } from "../../shared";
 import { ayme } from "../domain";
 import {
   agentCall,
@@ -19,6 +13,8 @@ import {
   pageObjectToolNames,
   pageShowing,
   useChromium,
+  action,
+  lookAtPage,
 } from "../../../testing/nodeHost.testSupport";
 
 // A Page Object Model that names its root on the decorator, observed on a
@@ -27,12 +23,6 @@ import {
 
 useChromium();
 
-const action = (methodName: string, toolName: string): ToolManifest => ({
-  methodName: methodName.split(".").at(-1)!,
-  toolName,
-  description: methodName,
-  parameters: [],
-});
 const locator = (memberName: string) =>
   ({ memberName, kind: "locator", access: "field" }) as const;
 const pageManifest = (
@@ -46,14 +36,6 @@ const pageManifest = (
 });
 const listed = (host: NodeHost, name: string) =>
   host.tools.list().find((tool) => tool.name === name);
-/** What the host's Inspector looks at: the page state and its rooted instances. */
-async function lookAtPage(host: NodeHost) {
-  const look = (await inspectorPortOf(host).request(
-    "look",
-    undefined
-  )) as InspectorLook;
-  return { look, text: renderCompactStructuralNodeForest(look.projected) };
-}
 /** The registered Page Objects as the Inspector's state holds them. */
 async function registeredPoms(host: NodeHost) {
   const state = (await inspectorPortOf(host).request(

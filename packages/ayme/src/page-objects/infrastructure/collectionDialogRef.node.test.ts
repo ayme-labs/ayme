@@ -2,20 +2,20 @@ import { renderCompactStructuralNodeForest } from "@ayme-dev/core/structural-obs
 import type { Locator, Page } from "@playwright/test";
 import { expect, it, onTestFinished, vi } from "vitest";
 
-import { inspectorPortOf, observePageObjects } from "../../internal";
+import { observePageObjects } from "../../internal";
 import { ayme } from "../domain";
-import type { InspectorLook, PomManifest } from "../../shared";
+import type { PomManifest } from "../../shared";
 import { RootedComponent } from "../../../testing/pomRoot.testSupport";
 import {
   agentCall,
   compiled,
   hostOn,
-  type NodeHost,
   pageObjectToolNames,
   pageObjectTree,
   pageShowing,
   rootId,
   useChromium,
+  lookAtPage,
 } from "../../../testing/nodeHost.testSupport";
 
 // A dialog every row of a collection reaches, portaled out of the rows, as a
@@ -145,9 +145,6 @@ async function projectsFixture(rootedDialog: boolean) {
   return { page, ProjectsPage };
 }
 
-const look = async (host: NodeHost) =>
-  (await inspectorPortOf(host).request("look", undefined)) as InspectorLook;
-
 it("#966 targets a shared portaled collection child's own root and refuses a row's id", async () => {
   const { page, ProjectsPage } = await projectsFixture(true);
   const host = await hostOn(page, [ProjectsPage]);
@@ -169,7 +166,7 @@ it("#966 targets a shared portaled collection child's own root and refuses a row
     "ProjectRow.openRename",
     "RenameDialog.confirm",
   ]);
-  const state = await look(host);
+  const state = (await lookAtPage(host)).look;
   const text = renderCompactStructuralNodeForest(state.projected);
   const tree = await pageObjectTree(host);
   const dialogId = tree.match(/RenameDialog (po\d+)/)?.[1];

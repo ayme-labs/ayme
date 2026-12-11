@@ -1,20 +1,12 @@
-import { renderCompactStructuralNodeForest } from "@ayme-dev/core/structural-observation";
 import { selectors, type Locator, type Page } from "@playwright/test";
 import { describe, expect, it } from "vitest";
 
-import {
-  createNodeHost,
-  inPage,
-  inspectorPortOf,
-  observePageObjects,
-} from "../../internal";
-import type { InspectorLook } from "../../inspector";
+import { createNodeHost, inPage, observePageObjects } from "../../internal";
 import { ayme as model } from "../../page-objects/domain";
 import {
   ToolInputError,
   type ElementFilter,
   type PomManifest,
-  type ToolManifest,
 } from "../../shared";
 import { rootOf } from "../../../testing/pomRoot.testSupport";
 import {
@@ -22,29 +14,14 @@ import {
   hostOn,
   pageShowing,
   useChromium,
-  type NodeHost,
+  lookAtPage,
+  action,
 } from "../../../testing/nodeHost.testSupport";
 
 // The `ignore` filter of a Node Host, in the page state its Inspector looks
 // at and in its Page Object Tools.
 
 useChromium();
-
-const action = (methodName: string, toolName = methodName): ToolManifest => ({
-  methodName: methodName.split(".").at(-1)!,
-  toolName,
-  description: methodName,
-  parameters: [],
-});
-
-/** The page state a look at the host's page reads, as compact text. */
-async function lookAt(ayme: NodeHost): Promise<string> {
-  const look = (await inspectorPortOf(ayme).request(
-    "look",
-    undefined
-  )) as InspectorLook;
-  return renderCompactStructuralNodeForest(look.projected);
-}
 
 /** A Page Object rooted at `#panel` with one action, `Panel.act`. */
 function panelModel() {
@@ -77,7 +54,7 @@ describe("the ignore filter in page state capture", () => {
     `);
     const ayme = await hostOn(page, [], { ignore: byAssistant });
 
-    const text = await lookAt(ayme);
+    const text = (await lookAtPage(ayme)).text;
     expect(text).toContain("Save changes");
     expect(text).not.toContain("Get help");
     expect(structuralRefFor(text, "Get help")).toBeUndefined();
@@ -99,7 +76,7 @@ describe("the ignore filter in page state capture", () => {
     const ayme = await hostOn(page, [panelModel()], { ignore: byAssistant });
 
     await observePageObjects(ayme);
-    const text = await lookAt(ayme);
+    const text = (await lookAtPage(ayme)).text;
     expect(text).toContain("Main action");
     expect(text).not.toMatch(/Panel(?:\.|:)/);
     expect(text).not.toContain("Panel action");
@@ -120,7 +97,7 @@ describe("the ignore filter in page state capture", () => {
         .filter(({ group, available }) => group === "pageObject" && available)
         .map(({ name }) => name)
     ).toEqual(["Panel.act"]);
-    const text = await lookAt(ayme);
+    const text = (await lookAtPage(ayme)).text;
     expect(text).not.toMatch(/Panel(?:\.|:)/);
     expect(text).not.toContain("Panel action");
   });
@@ -132,7 +109,7 @@ describe("the ignore filter in page state capture", () => {
     `);
     const ayme = createNodeHost({ page, ignore: byAssistant }, selectors);
     const stop = await ayme.start();
-    expect(await lookAt(ayme)).not.toContain("Get help");
+    expect((await lookAtPage(ayme)).text).not.toContain("Get help");
 
     stop();
 
@@ -198,7 +175,7 @@ describe("the ignore filter in page state capture", () => {
     `);
     const ayme = await hostOn(page, []);
 
-    const text = await lookAt(ayme);
+    const text = (await lookAtPage(ayme)).text;
     expect(text).toContain("Consumer application");
     expect(text).not.toContain("POM inspector controls");
     expect(
@@ -227,7 +204,7 @@ describe("registering a selector filter on a Node Host", () => {
     );
     const ayme = await hostOn(page, [], { ignore: "#panel" });
 
-    const text = await lookAt(ayme);
+    const text = (await lookAtPage(ayme)).text;
 
     expect(text).toContain("Save");
     expect(text).not.toContain("Get help");

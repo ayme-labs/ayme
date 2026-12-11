@@ -1,8 +1,8 @@
 import type { Locator, Page } from "@playwright/test";
 import { describe, expect, it } from "vitest";
 
-import { inspectorPortOf, observePageObjects } from "../../internal";
-import type { InspectorLook, PomManifest, ToolManifest } from "../../shared";
+import { observePageObjects } from "../../internal";
+import type { PomManifest, ToolManifest } from "../../shared";
 import { ayme as model } from "../../page-objects/domain";
 import type { Run } from "./runLog";
 import { rootOf } from "../../../testing/pomRoot.testSupport";
@@ -13,6 +13,7 @@ import {
   pageShowing,
   useChromium,
   type NodeHost,
+  lookAtPage,
 } from "../../../testing/nodeHost.testSupport";
 
 // Each Interaction in a Node Host's `ayme.runs` names the Page Object member
@@ -232,11 +233,7 @@ describe("the member an Interaction acted on", () => {
       })
     );
     const textNow = async (ref: string | undefined) => {
-      const look = (await inspectorPortOf(ayme).request(
-        "look",
-        undefined
-      )) as InspectorLook;
-      const now = look.interactionRefs[ref!];
+      const now = (await lookAtPage(ayme)).look.interactionRefs[ref!];
       return now === undefined
         ? undefined
         : page.locator(`ayme-ref=${now}`).textContent();

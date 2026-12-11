@@ -1,14 +1,12 @@
 import type { Page } from "@playwright/test";
 import { describe, expect, it } from "vitest";
 
-import { inspectorPortOf } from "../../internal";
-import type { InspectorLook } from "../../shared";
 import {
   compiled,
   hostOn,
   pageShowing,
   useChromium,
-  type NodeHost,
+  lookAtPage,
 } from "../../../testing/nodeHost.testSupport";
 
 // What every consumer of the registry's targets reads of declared Locator
@@ -18,10 +16,6 @@ import {
 // out, at its own path.
 
 useChromium();
-
-const targetsOf = async (host: NodeHost) =>
-  ((await inspectorPortOf(host).request("look", undefined)) as InspectorLook)
-    .targets;
 
 describe("registered Locator children's targets in Chromium", () => {
   it("indexes each element of a Locator collection, one alone too, names it by its nth locator, and leaves single Locator children at their paths", async () => {
@@ -77,7 +71,7 @@ describe("registered Locator children's targets in Chromium", () => {
     });
     const host = await hostOn(page, [RunsTable]);
 
-    const targets = await targetsOf(host);
+    const { targets } = (await lookAtPage(host)).look;
 
     expect(
       await Promise.all(

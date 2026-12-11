@@ -7,6 +7,7 @@
  * It imports source, not `dist` as `playwright.node.test.ts` does, so the
  * fast lane's coverage and Stryker reach the code these tests run.
  */
+import { renderCompactStructuralNodeForest } from "@ayme-dev/core/structural-observation";
 import { chromium, selectors, type Browser, type Page } from "@playwright/test";
 import { afterAll, beforeAll, expect, onTestFinished } from "vitest";
 
@@ -18,7 +19,7 @@ import {
   type PageObjectConstructor,
   type PomManifest,
 } from "../src/internal";
-import type { ElementFilter, InspectorLook } from "../src/shared";
+import type { ElementFilter, InspectorLook, ToolManifest } from "../src/shared";
 
 let browser: Browser | undefined;
 
@@ -142,10 +143,7 @@ export const probeWindow = () =>
  * (`${label}.@root`), as the rooted tool `tool`, or any, lists it.
  */
 export async function rootId(ayme: NodeHost, label: string, tool?: string) {
-  const { targets, rootedInstances } = (await inspectorPortOf(ayme).request(
-    "look",
-    undefined
-  )) as InspectorLook;
+  const { targets, rootedInstances } = (await lookAtPage(ayme)).look;
   const ref = targets.find(({ path }) => path === `${label}.@root`)?.ref;
   const listed =
     tool === undefined
@@ -169,3 +167,23 @@ export const pageObjectToolNames = (
       (tool) => tool.group === "pageObject" && (!available || tool.available)
     )
     .map((tool) => tool.name);
+
+/** What `ayme`'s Inspector sees of the page: its look, and its page state as compact text. */
+export async function lookAtPage(ayme: NodeHost) {
+  const look = (await inspectorPortOf(ayme).request(
+    "look",
+    undefined
+  )) as InspectorLook;
+  return { look, text: renderCompactStructuralNodeForest(look.projected) };
+}
+
+/** A compiled action that takes no arguments: `methodName`'s last segment, listed as `toolName`. */
+export const action = (
+  methodName: string,
+  toolName = methodName
+): ToolManifest => ({
+  methodName: methodName.split(".").at(-1)!,
+  toolName,
+  description: methodName,
+  parameters: [],
+});

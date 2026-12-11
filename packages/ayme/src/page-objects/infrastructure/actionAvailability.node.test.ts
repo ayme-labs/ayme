@@ -2,7 +2,7 @@ import type { Locator, Page } from "@playwright/test";
 import { describe, expect, it, vi } from "vitest";
 
 import { inspectorPortOf, observePageObjects } from "../../internal";
-import type { InspectorLook, PomManifest, ToolManifest } from "../../shared";
+import type { PomManifest } from "../../shared";
 import { ayme } from "../domain/decorators";
 import { rootOf, rooted } from "../../../testing/pomRoot.testSupport";
 import {
@@ -13,6 +13,8 @@ import {
   pageObjectToolNames,
   pageShowing,
   useChromium,
+  action,
+  lookAtPage,
 } from "../../../testing/nodeHost.testSupport";
 
 // Observation and publication seam (ADR-0062) on a Node Host: a real Page
@@ -21,12 +23,6 @@ import {
 
 useChromium();
 
-const action = (methodName: string, toolName: string): ToolManifest => ({
-  methodName: methodName.split(".").at(-1)!,
-  toolName,
-  description: methodName,
-  parameters: [],
-});
 const root = { memberName: "root", kind: "locator", access: "field" } as const;
 
 /** Applies `@ayme.action({ available })` to `methodName` of `Class`, legacy mode. */
@@ -48,11 +44,7 @@ const listed = (host: NodeHost, name: string) =>
 
 /** Each item of the rooted tool `name`, as `host`'s Inspector look lists it. */
 async function rootedInstances(host: NodeHost, name: string) {
-  const look = (await inspectorPortOf(host).request(
-    "look",
-    undefined
-  )) as InspectorLook;
-  return look.rootedInstances[name] ?? [];
+  return (await lookAtPage(host)).look.rootedInstances[name] ?? [];
 }
 
 describe("Action Availability on a Node Host", () => {

@@ -1,27 +1,24 @@
 import type { Page } from "@playwright/test";
 import { expect, it, onTestFinished, vi } from "vitest";
 
-import { inspectorPortOf, observePageObjects } from "../../internal";
+import { observePageObjects } from "../../internal";
 import { ayme } from "../domain";
-import type { InspectorLook, PomManifest } from "../../shared";
+import type { PomManifest } from "../../shared";
 import { rooted } from "../../../testing/pomRoot.testSupport";
 import {
   agentCall,
   compiled,
   hostOn,
-  type NodeHost,
   pageShowing,
   rootId,
   useChromium,
+  lookAtPage,
 } from "../../../testing/nodeHost.testSupport";
 
 // One Page Object Tool per class, whatever paths and registrations reach the
 // class, as a Node Host lists it and an agent calls it.
 
 useChromium();
-
-const look = async (host: NodeHost) =>
-  (await inspectorPortOf(host).request("look", undefined)) as InspectorLook;
 
 it.each([false, true])(
   "withholds a root-less child repeated through a recursive rooted class (collection: %s)",
@@ -216,10 +213,9 @@ it("offers and calls every recursive instance, coalescing members on the same ro
   });
   const host = await hostOn(page, [TreePage]);
   await observePageObjects(host);
-  expect((await look(host)).rootedInstances["Node.open"]).toMatchObject([
-    {},
-    {},
-  ]);
+  expect(
+    (await lookAtPage(host)).look.rootedInstances["Node.open"]
+  ).toMatchObject([{}, {}]);
   const id = await rootId(host, "TreePage.node.child");
   await agentCall(host, "Node.open", { id });
   expect(called).toEqual(["inner"]);

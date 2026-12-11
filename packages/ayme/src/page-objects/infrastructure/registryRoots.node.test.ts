@@ -1,15 +1,14 @@
-import { renderCompactStructuralNodeForest } from "@ayme-dev/core/structural-observation";
 import type { Page } from "@playwright/test";
 import { describe, expect, it } from "vitest";
 
-import { inspectorPortOf, observePageObjects } from "../../internal";
-import type { InspectorLook } from "../../shared";
+import { observePageObjects } from "../../internal";
 import { rooted } from "../../../testing/pomRoot.testSupport";
 import {
   compiled,
   hostOn,
   pageShowing,
   useChromium,
+  lookAtPage,
 } from "../../../testing/nodeHost.testSupport";
 
 // The Page Object Root Marks a Node Host's page state shows: one for each
@@ -64,14 +63,8 @@ describe("registered Page Object roots", () => {
 
     // No Node front door lists the roots themselves; their marks in a look
     // are where an agent sees them.
-    const look = (await inspectorPortOf(host).request(
-      "look",
-      undefined
-    )) as InspectorLook;
     const roots = [
-      ...renderCompactStructuralNodeForest(look.projected).matchAll(
-        /\b(e\d+|s_\w+) ([A-Z]\w*)\b/g
-      ),
+      ...(await lookAtPage(host)).text.matchAll(/\b(e\d+|s_\w+) ([A-Z]\w*)\b/g),
     ].map(([, ref, mark]) => ({ ref: ref!, mark }));
     expect(roots.map(({ mark }) => mark)).toEqual(["Root"]);
     expect(
