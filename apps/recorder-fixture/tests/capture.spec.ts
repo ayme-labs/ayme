@@ -107,6 +107,22 @@ test.describe("ayme capture <url>", () => {
     }
   });
 
+  test("ends with 'empty' when the last page is closed", async ({
+    fixturePages,
+    runRecorder,
+  }) => {
+    const run = await runRecorder(["capture", fixturePages.url()]);
+    await run.waitForStdout(`Opened ${fixturePages.url()}`);
+
+    await run.closePage(fixturePages.url());
+
+    expect(await run.exit).toEqual({ code: 0, signal: null });
+    expect(run.stdout()).toContain(
+      "Recording was empty; no recording package was created."
+    );
+    expect(run.stderr()).toBe("");
+  });
+
   test("closing the recorded page ends the recorder and closes its window", async ({
     fixturePages,
     runRecorder,
