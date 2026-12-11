@@ -215,8 +215,8 @@ async function archiveByHand(page: Page, open: "click" | "keyboard") {
 
 // The archive dialog opens over the panel, wherever the panel is.
 for (const { width, layout, open: opening = "click" } of [
-  { width: 1280, layout: "Floating" },
-  // The panel floating where it first shows covers the Archive buttons here.
+  // The panel floating where it first shows covers the Archive buttons.
+  { width: 1280, layout: "Floating", open: "keyboard" },
   { width: 1024, layout: "Floating", open: "keyboard" },
   { width: 1280, layout: "Dock left" },
   { width: 1280, layout: "Dock right" },
