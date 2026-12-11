@@ -288,7 +288,8 @@ export class StructuralTree {
    * Projects this (possibly reconciled) tree to a clean current-state tree:
    * nodes marked `removed` are dropped, all reconciliation statuses are cleared,
    * and every kept node preserves its reconciled `ref`,
-   * `role`, `name`, `state`, `props`, `cursorPointer` and text/node children. The result carries no reconciliation before-state, so it is
+   * `role`, `name`, `state`, `props`, `cursorPointer`, text/node children, and
+   * enrichments. The result carries no reconciliation before-state, so it is
    * suitable as a canonical post-action current tree whose refs stay stable when
    * used as the next reconciliation baseline.
    */
@@ -941,7 +942,9 @@ export class StructuralTree {
       beforeNode.ref,
       afterNode.ref
     );
-    const selfChanged = !beforeNode.isSelfEqualExceptRef(afterNode);
+    const selfChanged =
+      !beforeNode.isSelfEqualExceptRef(afterNode) ||
+      beforeNode.hasChangedEnrichment(afterNode);
     const status: StructuralNodeStatus = selfChanged
       ? {
           kind: "updated",
@@ -951,12 +954,14 @@ export class StructuralTree {
       : reconciledChildren.childListChanged
         ? { kind: "updated", selfChanged: false, childListChanged: true }
         : { kind: "unchanged" };
-    const reconciled = afterNode.copy({
-      ref: reconciledRef,
-      status,
-      childListOrderRelevant: reconciledChildren.childListOrderRelevant,
-      children: reconciledChildren.children,
-    });
+    const reconciled = afterNode
+      .copy({
+        ref: reconciledRef,
+        status,
+        childListOrderRelevant: reconciledChildren.childListOrderRelevant,
+        children: reconciledChildren.children,
+      })
+      .preserveUnchangedEnrichmentsFrom(beforeNode);
     if (status.kind === "updated") beforeByRef.set(reconciled.ref, beforeNode);
     return reconciled;
   }
@@ -979,12 +984,14 @@ export class StructuralTree {
       );
     });
 
-    return afterNode.copy({
-      ref: StructuralTree._reconciledRef(beforeNode.ref, afterNode.ref),
-      status: { kind: "unchanged" },
-      childListOrderRelevant: false,
-      children: reconciledChildren,
-    });
+    return afterNode
+      .copy({
+        ref: StructuralTree._reconciledRef(beforeNode.ref, afterNode.ref),
+        status: { kind: "unchanged" },
+        childListOrderRelevant: false,
+        children: reconciledChildren,
+      })
+      .preserveUnchangedEnrichmentsFrom(beforeNode);
   }
 
   /** Ref-sensitive recursive equality used only to guard reconciliation shortcuts. */
@@ -998,6 +1005,7 @@ export class StructuralTree {
     if (
       !refsEqual ||
       !beforeNode.isSelfEqualExceptRef(afterNode) ||
+      beforeNode.hasChangedEnrichment(afterNode) ||
       beforeNode.children.length !== afterNode.children.length
     )
       return false;
