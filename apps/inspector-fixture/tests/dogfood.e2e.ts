@@ -21,15 +21,17 @@ describe("dogfood", { timeout: 90_000 }, () => {
     appView,
     inspector,
   }) => {
-    const names = await toolNames(appView);
-    expect(names).toEqual(
-      expect.arrayContaining([
-        "ListPage.addItem",
-        "Inspector.open",
-        "Navigator.showLens",
-        "RunsView.clear",
-      ])
-    );
+    // The Inspector's Page Objects register once the panel has mounted.
+    await expect
+      .poll(() => toolNames(appView))
+      .toEqual(
+        expect.arrayContaining([
+          "ListPage.addItem",
+          "Inspector.open",
+          "Navigator.showLens",
+          "RunsView.clear",
+        ])
+      );
 
     await appView.run("Navigator.showLens", {
       id: await appView.id("Navigator"),

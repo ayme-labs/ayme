@@ -72,13 +72,13 @@ Then ask the agent to show you the Inspector. It calls `ayme_inspect`, and the A
 
 ## Demo mode
 
-To show people what an agent does, pass `inspector: { demo: true }`:
+To show people what a call on the page does, such as one your in-app assistant makes, pass `inspector: { demo: true }`:
 
 ```ts
 createAyme({ inspector: { demo: true } });
 ```
 
-It pauses briefly before each action, though not before `scrollIntoViewIfNeeded`, and shows a cue where each click lands. It applies to every call while it is on, whether it comes from the panel, an agent or your app's own code. `inspector: true` turns the Inspector on without it, so calls run at full speed; Runs records them either way.
+It pauses briefly before each action, though not before `scrollIntoViewIfNeeded`, and shows a cue where each click lands. It applies to every call while it is on, whether it comes from the panel or your app's own code. `inspector: true` turns the Inspector on without it, so calls run at full speed; Runs records them either way.
 
 ## The three lenses
 

@@ -21,15 +21,17 @@ test("the page's runtime drives the panel through the Inspector's Page Object To
   inspector,
 }) => {
   const app = new AppView(page);
-  const names = await toolNames(page);
-  expect(names).toEqual(
-    expect.arrayContaining([
-      "ListPage.addItem",
-      "Inspector.open",
-      "Navigator.showLens",
-      "RunsView.clear",
-    ])
-  );
+  // The Inspector's Page Objects register once the panel has mounted.
+  await expect
+    .poll(() => toolNames(page))
+    .toEqual(
+      expect.arrayContaining([
+        "ListPage.addItem",
+        "Inspector.open",
+        "Navigator.showLens",
+        "RunsView.clear",
+      ])
+    );
 
   await app.run("Navigator.showLens", {
     id: await app.id("Navigator"),

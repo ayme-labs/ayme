@@ -14,11 +14,13 @@ const test = testIn();
 
 test("a Page Object Tool run from the panel shows in Runs as the Inspector's, with its Interactions", async ({
   inspector,
+  listPage,
 }) => {
   await (await inspector.tool("ListPage.addItem")).run({ text: "Milk" });
 
   const run = inspector.runs.latest("ListPage.addItem");
   await expect.poll(() => run.status()).toBe("Succeeded");
+  await expect(await listPage.items.front()).toHaveText(["Milk"]);
   expect(await run.caller()).toEqual(INSPECTOR);
   // ListPage.addItem fills the new item's text, then presses Add item.
   await expect
@@ -172,11 +174,13 @@ test("a run's result copies as the page's Run log has it", async ({
 test("a call the app makes as a Caller of its own shows in Runs under that Caller's name", async ({
   appView,
   inspector,
+  listPage,
 }) => {
   await appView.run("ListPage.addItem", { text: "Milk" }, { by: ASSISTANT });
 
   const run = inspector.runs.latest("ListPage.addItem");
   await expect.poll(() => run.status()).toBe("Succeeded");
+  await expect(await listPage.items.front()).toHaveText(["Milk"]);
   expect(await run.caller()).toEqual({ text: ASSISTANT });
   expect((await run.read())?.arguments).toBe('{"text":"Milk"}');
   await expect

@@ -9,7 +9,7 @@ import {
 } from "@ayme-dev/ayme/internal";
 
 import { createInspectorClient } from "../../shared/infrastructure";
-import { useLiveTools, type LiveTools } from "./liveTools";
+import { useLiveTools } from "./liveTools";
 import { asStartedAyme, startedAyme } from "../../../testing/tools/startedAyme";
 
 // Unit tests: the Inspector's one source of the tools the panel can run, read
@@ -70,7 +70,7 @@ afterEach(() => {
 
 /** Renders a component that reads the live tools; returns each read. */
 async function renderReader() {
-  const seen: LiveTools[] = [];
+  const seen: (readonly ToolInfo[])[] = [];
   function Reader() {
     seen.push(useLiveTools(client));
     return null;
@@ -92,7 +92,7 @@ it("gives the live tools", async () => {
 
   const seen = await renderReader();
 
-  expect(seen.at(-1)).toEqual({ live: [getPageContext, addItem] });
+  expect(seen.at(-1)).toEqual([getPageContext, addItem]);
 });
 
 it("keeps a listed tool that is unavailable, with its reason", async () => {
@@ -106,7 +106,7 @@ it("keeps a listed tool that is unavailable, with its reason", async () => {
 
   const seen = await renderReader();
 
-  expect(seen.at(-1)?.live).toEqual([getPageContext, clear]);
+  expect(seen.at(-1)).toEqual([getPageContext, clear]);
 });
 
 it("hands out the same value until something changes", async () => {
@@ -123,12 +123,12 @@ it("gives no tools while no session is started, and follows the next one", async
   session = undefined;
   list([getPageContext]);
   const seen = await renderReader();
-  expect(seen.at(-1)).toEqual({ live: [] });
+  expect(seen.at(-1)).toEqual([]);
 
   session = asStartedAyme();
   await act(async () => announceSession(session));
   list([getPageContext, addItem]);
   await act(async () => announce());
 
-  expect(seen.at(-1)?.live).toEqual([getPageContext, addItem]);
+  expect(seen.at(-1)).toEqual([getPageContext, addItem]);
 });

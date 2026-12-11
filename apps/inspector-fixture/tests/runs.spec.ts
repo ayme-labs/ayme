@@ -7,11 +7,13 @@ import { ASSISTANT, expect, INSPECTOR, outline, test } from "./fixtures";
 
 test("a Page Object Tool run from the panel shows in Runs as the Inspector's, with its Interactions", async ({
   inspector,
+  listPage,
 }) => {
   await (await inspector.tool("ListPage.addItem")).run({ text: "Milk" });
 
   const run = inspector.runs.latest("ListPage.addItem");
   await expect.poll(() => run.status()).toBe("Succeeded");
+  await expect(listPage.items).toHaveText(["Milk"]);
   expect(await run.caller()).toEqual(INSPECTOR);
   // ListPage.addItem fills the new item's text, then presses Add item.
   await expect
@@ -43,6 +45,7 @@ test("hovering a run's Interaction highlights its element on the page", async ({
 test("a call the app makes as a Caller of its own shows in Runs under that Caller's name", async ({
   page,
   inspector,
+  listPage,
 }) => {
   await new AppView(page).run(
     "ListPage.addItem",
@@ -52,6 +55,7 @@ test("a call the app makes as a Caller of its own shows in Runs under that Calle
 
   const run = inspector.runs.latest("ListPage.addItem");
   await expect.poll(() => run.status()).toBe("Succeeded");
+  await expect(listPage.items).toHaveText(["Milk"]);
   expect(await run.caller()).toEqual({ text: ASSISTANT });
   expect(await run.arguments.textContent()).toBe('{"text":"Milk"}');
   await expect

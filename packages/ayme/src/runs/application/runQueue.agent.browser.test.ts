@@ -8,17 +8,30 @@ import { registerCompiledPom } from "../../page-objects/application";
 // starts its Runs without `ayme.tools.run`: they take their turn on the same
 // queue as the app's.
 
-/** A Page Object whose action presses the page's Save button. */
-class Saver {
+/** What the actions did, in order. */
+let happened: string[] = [];
+/** Ends the held action. */
+let release: () => void = () => {};
+
+/** A Page Object whose `hold` lasts until the test releases it. */
+class Gate {
   constructor(readonly page: Page) {}
-  async save() {
-    await this.page.getByRole("button", { name: "Save" }).click();
+  async hold() {
+    happened.push("hold started");
+    await new Promise<void>((resolve) => (release = resolve));
+    happened.push("hold ended");
+  }
+  async mark() {
+    happened.push("mark");
   }
 }
-registerCompiledPom(Saver, {
-  className: "Saver",
+registerCompiledPom(Gate, {
+  className: "Gate",
   members: [],
-  tools: [{ methodName: "save", toolName: "Saver.save", parameters: [] }],
+  tools: [
+    { methodName: "hold", toolName: "Gate.hold", parameters: [] },
+    { methodName: "mark", toolName: "Gate.mark", parameters: [] },
+  ],
   components: [],
 });
 
@@ -27,43 +40,33 @@ describe("an agent's Runs on the page's queue, in Chromium", () => {
   let stop: () => void;
 
   beforeEach(async () => {
-    // Each click saves a moment later, within the Settled Page's quiet
-    // window. A click while a save is still pending leaves "Overlap".
-    document.body.innerHTML = "<main><button>Save</button></main>";
-    let pending = 0;
-    let saves = 0;
-    const main = document.querySelector("main")!;
-    main.querySelector("button")!.addEventListener("click", () => {
-      if (pending) main.insertAdjacentHTML("beforeend", "<p>Overlap</p>");
-      pending += 1;
-      setTimeout(() => {
-        pending -= 1;
-        saves += 1;
-        main.insertAdjacentHTML("beforeend", `<p>Saved ${saves}</p>`);
-      }, 100);
-    });
+    happened = [];
     ayme = createAyme({
       pageFactory: () => createPage(),
-      pageObjects: [Saver],
+      pageObjects: [Gate],
     });
     stop = ayme.start();
     await expect
       .poll(() => ayme.tools.list().map(({ name }) => name))
-      .toContain("Saver.save");
+      .toContain("Gate.hold");
   });
 
   afterEach(() => {
+    release();
     stop();
-    document.body.innerHTML = "";
   });
 
-  it("runs an agent's call and the app's Run started at once one after the other", async () => {
-    await Promise.all([
-      pageObjectCallerOf(ayme, "ayme-command").run("Saver.save", {}),
-      ayme.tools.run("Saver.save", {}),
-    ]);
+  it("starts the app's Run only once the agent's Run it waits behind has ended", async () => {
+    const agent = pageObjectCallerOf(ayme, "ayme-command").run("Gate.hold", {});
+    await expect.poll(() => happened).toEqual(["hold started"]);
+    const app = ayme.tools.run("Gate.mark", {});
 
-    expect(document.body.textContent).not.toContain("Overlap");
-    expect(document.body.textContent).toContain("Saved 2");
+    // However long the agent's Run lasts, the app's waits its turn.
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(happened).toEqual(["hold started"]);
+
+    release();
+    await Promise.all([agent, app]);
+    expect(happened).toEqual(["hold started", "hold ended", "mark"]);
   });
 });

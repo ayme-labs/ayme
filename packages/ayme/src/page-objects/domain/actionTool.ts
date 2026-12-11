@@ -116,7 +116,6 @@ export function actionFacts(
 } {
   const returnPoms =
     action.returnPoms?.filter((name) => name !== ownClassName) ?? [];
-  // A blank description says nothing.
   const authorDescription = action.description?.trim()
     ? action.description
     : undefined;

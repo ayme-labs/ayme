@@ -61,17 +61,24 @@ async function fixtureReady(browser: Browser, path: FixturePage) {
     );
 
   // The first page of a cold CI container has listed its tools just after a
-  // 10 s wait gave up, so the runtime gets longer than the script did.
+  // 10 s wait gave up, so the runtime gets longer than the script did. It
+  // waits for a Page Object Tool: `page_objects` is listed as soon as the
+  // runtime starts, before the first probe finds the page's Page Objects.
   await expect
     .poll(
       () =>
-        browser.evaluate(() => window.fixtureAyme?.tools.list().length ?? 0),
+        browser.evaluate(
+          () =>
+            window.fixtureAyme?.tools
+              .list()
+              .some(({ group }) => group === "pageObject") ?? false
+        ),
       {
         timeout: 30_000,
-        message: `The ayme runtime of ${path} never listed its tools.`,
+        message: `The ayme runtime of ${path} never listed its Page Object Tools.`,
       }
     )
-    .toBeGreaterThan(0);
+    .toBe(true);
 }
 
 /** Reloads the fixture page and waits for it as `openFixture` does. */

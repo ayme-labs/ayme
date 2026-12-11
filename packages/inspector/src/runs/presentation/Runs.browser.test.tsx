@@ -624,10 +624,18 @@ describe("a run's result", () => {
     await expect
       .poll(() => navigator.clipboard.writeText)
       .toHaveBeenCalledOnce();
+    // The denial settles, and React renders what it set, before the label is read.
+    await vi
+      .mocked(navigator.clipboard.writeText)
+      .mock.results[0]!.value.catch(() => {});
+    await new Promise((resolve) => setTimeout(resolve, 50));
     expect(await copied.count()).toBe(0);
 
     await run.copyResultButton.click();
 
+    await expect
+      .poll(() => navigator.clipboard.writeText)
+      .toHaveBeenCalledTimes(2);
     await expect.poll(() => copied.count()).toBe(1);
   });
 

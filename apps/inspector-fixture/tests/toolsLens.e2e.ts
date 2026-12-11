@@ -78,7 +78,7 @@ test("a tool that can't run now shows dimmed with its reason, and Run gives the 
   // clear.
   expect(clear.available).toBe(false);
   // Asked before the panel runs it: the app's own run is a Run too.
-  const refusal = await appView.refusal("ListPage.clear");
+  const refusal = await appView.failure("ListPage.clear");
 
   const card = await inspector.tool("ListPage.clear");
 

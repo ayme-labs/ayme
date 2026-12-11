@@ -208,7 +208,7 @@ describe("live Page Object availability", () => {
     expect(names()).toEqual(["Rootless.open"]);
   });
 
-  it("keeps collection indices and publishes a shared tool only for available instances", async () => {
+  it("keeps collection indices and lists a shared tool only for available instances", async () => {
     document.body.innerHTML =
       '<section id="first" hidden>First</section><section id="second">Second</section>';
     class Shell {
@@ -254,7 +254,7 @@ describe("live Page Object availability", () => {
     await expect.poll(names).toEqual(["Panel.close"]);
   });
 
-  it("does not publish a disposed registration after its async observation completes", async () => {
+  it("lists nothing for a disposed registration after its async observation completes", async () => {
     document.body.innerHTML = '<section id="root">Panel</section>';
     let release!: () => void;
     const pending = new Promise<void>((resolve) => {
@@ -426,7 +426,7 @@ describe("live Page Object availability", () => {
     expect(names()).toEqual([]);
   });
 
-  it("captures and publishes while unrelated content keeps changing", async () => {
+  it("captures and lists tools while unrelated content keeps changing", async () => {
     document.body.innerHTML =
       '<section id="root">Panel</section><span id="ticker"></span>';
     class SlowShell {

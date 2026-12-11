@@ -9,7 +9,6 @@ import {
 import { registerCompiledPom } from "../page-objects/application";
 import type { PomManifest } from "../shared";
 import { errorText } from "../shared";
-import { agentCaller } from "../../testing/agentTools.testSupport";
 import { rooted } from "../../testing/pomRoot.testSupport";
 import { createAyme } from "./runtime";
 
@@ -152,7 +151,7 @@ registerCompiledPom(InputPage, manifest);
 describe("the one input check every Run passes, in Chromium", () => {
   let stop: () => void;
   let run: (name: string, input: unknown) => Promise<unknown>;
-  /** "ran", or the error text an agent gets. */
+  /** "ran", or the error text the call gets. */
   const call = (name: string, input: unknown) =>
     run(name, input).then(() => "ran", errorText);
 
@@ -168,8 +167,7 @@ describe("the one input check every Run passes, in Chromium", () => {
     ayme.pom.register(InputPage);
     stop = ayme.start();
     await probeRegisteredPomMembers();
-    run = (name, input) =>
-      ayme.tools.run(name, input as never, { by: agentCaller });
+    run = (name, input) => ayme.tools.run(name, input as never);
   });
 
   afterEach(() => {

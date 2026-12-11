@@ -66,7 +66,7 @@ export function InspectorApp({
     view: viewState.runs,
     onViewChange: (runs) => setViewState((current) => ({ ...current, runs })),
   });
-  const live = runtime.tools.live;
+  const live = runtime.tools;
 
   const lenses: Lens[] = [
     pageLens({

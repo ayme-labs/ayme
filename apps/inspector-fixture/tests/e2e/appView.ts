@@ -71,7 +71,10 @@ export class AppView {
     ) as unknown;
   }
 
-  /** The error a call of a tool that fails gets as the app runs it, with its name. */
+  /**
+   * The error the app gets for a call of a tool that fails or that the
+   * runtime refuses, as text with the error's name.
+   */
   async failure(
     name: string,
     input: { [key: string]: JsonValue } = {}
@@ -86,27 +89,8 @@ export class AppView {
       { name, input }
     );
     if (failure === null)
-      throw new Error(`${name} succeeded; it was expected to fail.`);
+      throw new Error(`${name} ran; it was expected to fail.`);
     return failure;
-  }
-
-  /** The error the app gets when the runtime refuses to run a tool, as text. */
-  async refusal(
-    name: string,
-    input: { [key: string]: JsonValue } = {}
-  ): Promise<string> {
-    await this.page.front();
-    const refusal = await this.page.browser.evaluate(
-      ({ name, input }) =>
-        window.fixtureAyme!.tools.run(name, input as never).then(
-          () => null,
-          (error: Error) => String(error)
-        ),
-      { name, input }
-    );
-    if (refusal === null)
-      throw new Error(`${name} ran; it was expected to be refused.`);
-    return refusal;
   }
 
   /** The page's top-level Runs, oldest first, as its Run log has them. */

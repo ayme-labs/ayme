@@ -258,7 +258,7 @@ export const callAnswer = (answer: RunAnswer): SessionAnswer => ({
 });
 
 /** The answer to `ayme call` when its Run was refused or failed, followed
- * by the tree of its changes as WebMCP publication tells them. */
+ * by the tree of its changes. */
 export const runFailed = ({ message, changes }: RunError): SessionAnswer =>
   failed(
     changes === undefined

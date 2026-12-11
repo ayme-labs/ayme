@@ -157,7 +157,11 @@ export type InspectorLook = Readonly<{
  */
 export type InspectorState = Readonly<{
   revision: number;
-  /** Every tool the session lists, `page_objects` first. */
+  /**
+   * The tools the Inspector can run, in the session's order: in the page,
+   * every tool the session lists, `page_objects` first; on a Session, its
+   * Page Object Tools alone.
+   */
   tools: readonly ToolInfo[];
   /** The document's Run log, oldest first. */
   runs: readonly InspectorRun[];

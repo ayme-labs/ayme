@@ -113,15 +113,22 @@ export async function openFixture(
     );
 
   // The first page of a cold CI container has listed its tools just after a
-  // 10 s wait gave up, so the runtime gets longer than the script did.
+  // 10 s wait gave up, so the runtime gets longer than the script did. It
+  // waits for a Page Object Tool: `page_objects` is listed as soon as the
+  // runtime starts, before the first probe finds the page's Page Objects.
   try {
     await page.waitForFunction(
-      () => (window.fixtureAyme?.tools.list().length ?? 0) > 0,
+      () =>
+        window.fixtureAyme?.tools
+          .list()
+          .some(({ group }) => group === "pageObject") ?? false,
       undefined,
       { timeout: 30_000 }
     );
   } catch {
-    throw new Error(`The ayme runtime of ${path} never listed its tools.`);
+    throw new Error(
+      `The ayme runtime of ${path} never listed its Page Object Tools.`
+    );
   }
 
   page.off("pageerror", onPageError);

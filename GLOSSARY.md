@@ -127,7 +127,7 @@ The panel that shows a page's Page Objects and its tools, and lets a developer r
 _Avoid_: debug panel, debugger, POM inspector
 
 **Demo Mode**:
-The Inspector's setting for showing people what an agent does: it pauses briefly before each action and shows a cue where each click lands, whoever makes the call (the panel, an agent or the app's own code). Off by default, so calls run at full speed.
+The Inspector's setting for showing people what a call on the page does, such as an in-app assistant's: it pauses briefly before each action and shows a cue where each click lands, for every call through the page's runtime, from the panel or the app's own code. Off by default, so calls run at full speed.
 _Avoid_: slow mode, demo trace
 
 **Agent App**:

@@ -57,20 +57,6 @@ export class AppView {
     );
   }
 
-  /** The error the app gets when the runtime refuses to run a tool, as text. */
-  refusal(name: string, input: object = {}): Promise<string> {
-    return this.page.evaluate(
-      ([name, input]) =>
-        window.fixtureAyme!.tools.run(name, input as never).then(
-          () => {
-            throw new Error(`${name} ran; it was expected to be refused.`);
-          },
-          (error: Error) => String(error)
-        ),
-      [name, input] as const
-    );
-  }
-
   /** The page's top-level Runs, oldest first, as its Run log has them. */
   runs(): Promise<LoggedRun[]> {
     return this.page.evaluate(() =>
@@ -98,13 +84,16 @@ export class AppView {
     );
   }
 
-  /** The error a call of a tool that fails gets as the app runs it, with its name. */
+  /**
+   * The error the app gets for a call of a tool that fails or that the
+   * runtime refuses, as text with the error's name.
+   */
   failure(name: string, input: object = {}): Promise<string> {
     return this.page.evaluate(
       ([name, input]) =>
         window.fixtureAyme!.tools.run(name, input as never).then(
           () => {
-            throw new Error(`${name} succeeded; it was expected to fail.`);
+            throw new Error(`${name} ran; it was expected to fail.`);
           },
           (error: Error) => String(error)
         ),

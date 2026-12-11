@@ -1,29 +1,28 @@
-/** Test support: the started session's tools as an agent calls them. */
-import { RuntimeStateError } from "../src/shared";
-import { getStartedAyme } from "../src/runtime";
+/** Test support: the started session's tools as a Session's agent calls them. */
+import { getStartedAyme, pageObjectCallerOf } from "../src/runtime";
 
 /** The Caller an agent's calls name here. */
-export const agentCaller = "agent";
+const agentCaller = "agent";
 
 /**
- * The started session's tools an agent can call now: the available ones. A
- * call is a Run of the Caller `agent`, and fails as that Run does.
+ * The started session's tools as an agent reaches them through a Session:
+ * `page_objects` as the Session's listing reads it, a Page Object Tool
+ * through the Session's door, and the available tools as its list shows.
  */
 export function agentTools() {
   const ayme = getStartedAyme();
   if (!ayme) throw new Error("No session is started.");
-  /** The names of the available tools, in the session's order. */
-  const names = () =>
-    ayme.tools
-      .list()
-      .flatMap(({ name, available }) => (available ? [name] : []));
+  const caller = pageObjectCallerOf(ayme, agentCaller);
   return {
-    names,
+    /** The names of the available tools, in the session's order. */
+    names: () =>
+      ayme.tools
+        .list()
+        .flatMap(({ name, available }) => (available ? [name] : [])),
     /** Call a tool as the agent. */
-    call: async (name: string, input: unknown): Promise<unknown> => {
-      if (!names().includes(name))
-        throw new RuntimeStateError(`Tool ${name} is not available.`);
-      return ayme.tools.run(name, input as never, { by: agentCaller });
-    },
+    call: async (name: string, input: unknown): Promise<unknown> =>
+      name === "page_objects"
+        ? (await caller.listing()).pageObjectTree
+        : caller.run(name, input),
   };
 }

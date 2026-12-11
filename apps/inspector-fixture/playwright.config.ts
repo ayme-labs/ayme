@@ -30,7 +30,7 @@ export default defineConfig({
     reducedMotion: "reduce",
   },
   webServer: {
-    // Serves every fixture page; /unpublished.html has publication off.
+    // Serves every fixture page.
     command: `pnpm exec vite --config app/vite.config.ts --port ${port} --strictPort`,
     url: baseURL,
     reuseExistingServer: false,
