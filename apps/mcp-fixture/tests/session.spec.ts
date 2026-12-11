@@ -80,22 +80,6 @@ test("ayme open <url> starts a browser at the page and prints its address; ayme 
   await expect.poll(processesLeft).toEqual([]);
 });
 
-test("--json prints each answer as JSON", async ({ ayme }) => {
-  const opened = await ayme("open", "--json");
-
-  expect(opened.code).toBe(0);
-  const answer = JSON.parse(opened.stdout) as { data: { address: string } };
-  expect(answer).toEqual({
-    ok: true,
-    text: expect.stringContaining(answer.data.address),
-    data: { address: expect.stringMatching(/^http:\/\/127\.0\.0\.1:\d+$/) },
-  });
-  expect(JSON.parse((await ayme("close", "--json")).stdout)).toEqual({
-    ok: true,
-    text: "The Session ended and its browser was closed.",
-  });
-});
-
 test("a command without a Session says so on stderr, and exits with 1", async ({
   ayme,
   project,

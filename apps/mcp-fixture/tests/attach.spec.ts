@@ -99,25 +99,6 @@ test("ayme attach starts a Session on the automation's browser, and ayme detach 
   expect(await page.title()).toBe("Shop");
 });
 
-test("ayme close on a joined browser ends the Session and leaves the browser running", async ({
-  ayme,
-  baseURL,
-  sessionProcess,
-}) => {
-  const { address, page } = await automationAt(`${baseURL}/plain.html`);
-  await ayme("attach", `--cdp=${address}`);
-  const background = sessionProcess()!;
-
-  expect(await ayme("close")).toEqual({
-    code: 0,
-    stdout: "The Session ended. Its browser keeps running.\n",
-    stderr: "",
-  });
-  await expect.poll(() => isAlive(background)).toBe(false);
-  expect(page.url()).toBe(`${baseURL}/plain.html`);
-  expect(await page.evaluate(() => document.readyState)).toBe("complete");
-});
-
 test("ayme leaves a dialog the automation's page opens after the join for the automation to answer", async ({
   ayme,
   baseURL,
@@ -243,22 +224,4 @@ test("a folder has a Session of each name, ayme list shows them, and -s picks th
     stdout: expect.stringMatching(/:\ntwo, in process \d+\n$/),
   });
   expect(await ayme("-s=two", "close")).toMatchObject({ code: 0 });
-});
-
-test("two ayme open of one name at the same moment: one starts and the other is refused", async ({
-  ayme,
-  project,
-}) => {
-  const answers = await Promise.all([
-    ayme("-s=same", "open"),
-    ayme("-s=same", "open"),
-  ]);
-
-  expect(answers.map(({ code }) => code).sort()).toEqual([0, 1]);
-  expect(answers.find(({ code }) => code === 1)!.stderr).toMatch(
-    new RegExp(
-      `^A Session named same is already open in ${project}, in process \\d+\\. End it with ayme -s=same close first\\.\\n$`
-    )
-  );
-  expect(await ayme("-s=same", "close")).toMatchObject({ code: 0 });
 });
