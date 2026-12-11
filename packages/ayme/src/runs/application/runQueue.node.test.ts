@@ -1,5 +1,4 @@
 import type { Page } from "@playwright/test";
-import { SETTLED_PAGE_QUIET_MS } from "@ayme-dev/core/structural-observation";
 import { describe, expect, it } from "vitest";
 
 import { observePageObjects } from "../../internal";
@@ -117,23 +116,22 @@ describe("one Run at a time per page", () => {
     expect(await text(page)).toContain("Saved 2");
   });
 
-  it("has a read started during an action wait for it, with no settle wait of its own", async () => {
+  // That a read adds no settle wait of its own is run.test.ts's to check:
+  // a wall clock across CDP round trips cannot tell it here.
+  it("has a read started during an action wait for it", async () => {
     const { page: saverPage, ayme } = await saving();
-    let actionDoneAt = 0;
+    let actionDone = false;
     const action = ayme.tools.run("Saver.save", {}).then(() => {
-      actionDoneAt = performance.now();
+      actionDone = true;
     });
     await ayme.tools.run("page_objects", {});
-    const readDoneAt = performance.now();
-    const actionDoneBeforeRead = actionDoneAt > 0;
+    const actionDoneBeforeRead = actionDone;
     const after = await text(saverPage);
     await action;
 
     // The read waited for the action: it answered after it.
     expect(actionDoneBeforeRead).toBe(true);
     expect(after).toContain("Saved 1");
-    // A settle wait of its own would last at least the quiet window.
-    expect(readDoneAt - actionDoneAt).toBeLessThan(SETTLED_PAGE_QUIET_MS);
   });
 
   it("releases the queue after a failing Run", async () => {
