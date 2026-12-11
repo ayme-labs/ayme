@@ -62,7 +62,7 @@ One stretch of a recording between navigations: from document load, or from a sa
 The element the model's `root` names: the one that anchors a Page Object instance in the observed structure.
 
 **Page Object Root Mark**:
-The class name a Structural Page State shows on a node that is the Page Object Root of a present Page Object. A node that is the root of several Page Objects carries one mark per class. Only roots are marked; the nodes nested under a root belong to its Page Object.
+The class name a Structural Page State gives a node that is the Page Object Root of a present Page Object. A node that is the root of several Page Objects carries one mark per class. Only roots are marked; the nodes nested under a root belong to its Page Object.
 _Avoid_: label, POM label, Page Object label
 
 **Page Object Id**:
