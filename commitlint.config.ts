@@ -96,6 +96,17 @@ const config: UserConfig = {
       },
     },
   ],
+  // A `!` after the type marks a change breaking when something a developer
+  // wrote stops working or behaves differently: an export, a decorator, an
+  // option, a CLI flag, or a tool's input as application code calls it, so
+  // the changelog shows the old and the new form. What an agent reads, such as
+  // which tools a channel lists, their descriptions and an agent channel's
+  // result format, takes no `!`: the agent learns it from the skill, which
+  // changes in the same release, and marking it would teach developers to
+  // ignore the mark. A result application code reads through the call an
+  // agent makes is the developer's, so changing it takes the `!`. Where a
+  // developer would still notice an agent-facing change, such as a shorter
+  // default tool list, the changelog says so in one line.
   parserPreset: {
     parserOpts: {
       headerCorrespondence: ["type", "scope", "breaking", "subject"],
