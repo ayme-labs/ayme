@@ -4,9 +4,6 @@ import { selectors } from "@playwright/test";
 
 import { expect, test, toolbarScript } from "./fixtures";
 
-// The toolbar on a recorder whose browser the test plays: the scripted
-// browser keeps the recorder wrapping up for as long as the test likes.
-
 test.describe("the in-page toolbar on a scripted recorder", () => {
   // The engine's scripted browser keeps the recorder wrapping up for as long
   // as the test likes. The toolbar is put in the test's own page the way the
