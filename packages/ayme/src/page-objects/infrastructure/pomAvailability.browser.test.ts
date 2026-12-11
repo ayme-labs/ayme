@@ -1,7 +1,6 @@
-import { AriaRefSchema } from "@ayme-dev/core/structural-observation";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createPage } from "./browserPage";
-import { ayme } from "../../../testing/agentCalls.testSupport";
+import { lookAtPage } from "../../../testing/agentCalls.testSupport";
 import { ayme as model } from "../domain/decorators";
 import { rootOf, rooted } from "../../../testing/pomRoot.testSupport";
 import {
@@ -88,12 +87,12 @@ describe("live Page Object availability", () => {
 
     await probeRegisteredPomMembers();
     expect(names()).toEqual(["Shell.open"]);
-    expect((await ayme.getPageState()).text).not.toContain("Panel");
+    expect((await lookAtPage()).text).not.toContain("Panel");
 
     sidebar.setAttribute("style", "width:240px;height:120px");
     await probeRegisteredPomMembers();
     expect(names()).toEqual(["Shell.open", "Panel.close"]);
-    expect((await ayme.getPageState()).text).toContain("Panel");
+    expect((await lookAtPage()).text).toContain("Panel");
 
     document.body.insertAdjacentHTML(
       "beforeend",
@@ -101,7 +100,7 @@ describe("live Page Object availability", () => {
     );
     await probeRegisteredPomMembers();
     expect(names()).toEqual(["Shell.open"]);
-    expect((await ayme.getPageState()).text).toContain("Panel");
+    expect((await lookAtPage()).text).toContain("Panel");
 
     document.getElementById("overlay")!.remove();
     sidebar.setAttribute(
@@ -110,16 +109,16 @@ describe("live Page Object availability", () => {
     );
     await probeRegisteredPomMembers();
     expect(names()).toEqual(["Shell.open"]);
-    expect((await ayme.getPageState()).text).not.toContain("Panel");
+    expect((await lookAtPage()).text).not.toContain("Panel");
 
     sidebar.setAttribute("style", "width:240px;height:120px");
     await probeRegisteredPomMembers();
     expect(names()).toContain("Panel.close");
-    expect((await ayme.getPageState()).text).toContain("Panel");
+    expect((await lookAtPage()).text).toContain("Panel");
     sidebar.remove();
     await probeRegisteredPomMembers();
     expect(names()).toEqual(["Shell.open"]);
-    expect((await ayme.getPageState()).text).not.toContain("Panel");
+    expect((await lookAtPage()).text).not.toContain("Panel");
     expect(listRegisteredPoms()[0]?.manifest.components[0]?.tools).toHaveLength(
       1
     );
@@ -133,9 +132,9 @@ describe("live Page Object availability", () => {
     }
     registerCompiledPom(Shell, manifest("Shell", [child("sidebar")]));
     session.register(Shell);
-    expect((await ayme.getPageState()).text).toContain("Panel");
+    expect((await lookAtPage()).text).toContain("Panel");
     document.getElementById("sidebar")!.style.visibility = "hidden";
-    expect((await ayme.getPageState()).text).not.toContain("Panel");
+    expect((await lookAtPage()).text).not.toContain("Panel");
     expect(names()).toEqual([]);
   });
 
@@ -164,7 +163,7 @@ describe("live Page Object availability", () => {
     );
     session.register(Sidebar);
 
-    const state = await ayme.getPageState();
+    const state = await lookAtPage();
     expect(state.text).not.toContain("Hidden profile");
     expect(state.text).not.toContain("Sidebar");
     expect(state.text).toContain("Main content");
@@ -338,23 +337,20 @@ describe("live Page Object availability", () => {
     }
     registerCompiledPom(Shell, manifest("Shell", [child("sidebar")]));
     session.register(Shell);
-    const before = await ayme.getPageState();
+    const before = await lookAtPage();
     const ref = before.text.match(/(e\d+|s_\w+) Panel/)?.[1];
     expect(ref).toBeDefined();
     const sidebar = document.getElementById("sidebar")!;
     sidebar.style.cssText =
       "position:fixed;left:0;top:0;width:240px;height:120px;transform:translateX(-100%)";
-    const hidden = await ayme.getPageState();
+    const hidden = await lookAtPage();
     expect(hidden.text).not.toContain("SIDEBAR CONTENT");
     expect(hidden.text).not.toContain("Sidebar action");
     expect(hidden.text).not.toContain("Panel");
     expect(hidden.text).toContain("MAIN CONTENT");
     expect(names()).toEqual([]);
-    expect((await before.resolve(AriaRefSchema.parse(ref!)))[0]?.status).toBe(
-      "unresolved"
-    );
     sidebar.style.transform = "none";
-    const restored = await ayme.getPageState();
+    const restored = await lookAtPage();
     expect(restored.text).toContain("SIDEBAR CONTENT");
     expect(restored.text).toContain("Panel");
     expect(names()).toEqual(["Panel.close"]);
@@ -375,7 +371,7 @@ describe("live Page Object availability", () => {
     session.register(Shell);
     document.querySelector<HTMLDialogElement>("#second")!.showModal();
     document.querySelector<HTMLDialogElement>("#first")!.showModal();
-    const state = await ayme.getPageState();
+    const state = await lookAtPage();
     for (const content of ["BACKGROUND CONTENT", "Background action", "Panel"])
       expect(state.text).toContain(content);
     expect(names()).toEqual(["Panel.close"]);
@@ -402,7 +398,7 @@ describe("live Page Object availability", () => {
       manifest("Clipped", [root()], [action("close", "Clipped.close")])
     );
     session.register(Clipped);
-    const state = await ayme.getPageState();
+    const state = await lookAtPage();
     expect(state.text).not.toContain("CLIPPED CONTENT");
     expect(state.text).not.toContain("Clipped action");
     expect(state.text).toContain("MAIN CONTENT");
@@ -424,7 +420,7 @@ describe("live Page Object availability", () => {
       manifest("Clipped", [root()], [action("close", "Clipped.close")])
     );
     session.register(Clipped);
-    const state = await ayme.getPageState();
+    const state = await lookAtPage();
     expect(state.text).not.toContain("CLIPPED CONTENT");
     expect(state.text).toContain("MAIN CONTENT");
     expect(names()).toEqual([]);
@@ -452,7 +448,7 @@ describe("live Page Object availability", () => {
     let completed = false;
     const result = Promise.all([
       probeRegisteredPomMembers(),
-      ayme.getPageState(),
+      lookAtPage(),
     ]).then((value) => {
       completed = true;
       return value;
@@ -484,7 +480,7 @@ describe("live Page Object availability", () => {
     );
     session.register(BelowFold);
     const scroll = [window.scrollX, window.scrollY];
-    const state = await ayme.getPageState();
+    const state = await lookAtPage();
     expect(state.text).toContain("BELOW FOLD CONTENT");
     expect(state.text).toContain("BelowFold");
     expect(names()).toEqual(["BelowFold.close"]);
@@ -503,7 +499,7 @@ describe("live Page Object availability", () => {
     registerCompiledPom(Shell, manifest("Shell", [child("dialog")]));
     session.register(Shell);
     document.querySelector<HTMLDialogElement>("#modal")!.showModal();
-    const state = await ayme.getPageState();
+    const state = await lookAtPage();
     expect(state.text).toContain("Panel");
     expect(state.text).toContain("Confirm");
     expect(names()).toEqual(["Panel.close"]);

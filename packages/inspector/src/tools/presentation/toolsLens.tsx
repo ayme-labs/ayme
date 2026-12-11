@@ -1,4 +1,4 @@
-import { PuzzleIcon, WrenchIcon, ZapIcon, type LucideIcon } from "lucide-react";
+import { WrenchIcon, ZapIcon, type LucideIcon } from "lucide-react";
 
 import { DestructiveMark, ModelLink, QualifiedName } from "../../shared/view";
 import { WhatTheModelSees } from "../../shared/presentation";
@@ -19,15 +19,14 @@ import {
 /** Each group's icon, once on its title rather than on every row. */
 const groupIcons: Record<ListedGroup, LucideIcon> = {
   pageObject: ZapIcon,
-  custom: PuzzleIcon,
-  browser: WrenchIcon,
+  agent: WrenchIcon,
 };
 
 /**
  * The Tools lens: the live tools it is given, the ones the panel can run now
- * whether WebMCP publishes them or not, grouped as Page Object Tools,
- * Custom Tools and Browser Tools. The app leaves out the Custom and
- * Browser Tools while WebMCP is off. A tool's page is its description, the
+ * whether WebMCP publishes them or not, grouped as Page Object Tools and
+ * Agent Tools. The app leaves out the Agent Tools while WebMCP is off. A
+ * tool's page is its description, the
  * run slot and what the model sees of it.
  */
 export function toolsLens({
@@ -39,8 +38,8 @@ export function toolsLens({
 }: {
   tools: readonly LiveTool[];
   /**
-   * A Page Object Model's definition as snapshot gives it to an
-   * agent. Reading it must not capture the page.
+   * A Page Object Model's definition as text. Reading it must not capture
+   * the page.
    */
   definitionText: (className: string) => string;
   selection: Selection;

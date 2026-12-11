@@ -4,7 +4,7 @@ How to mark a Page Object Model, decorator by decorator, so ayme turns what a us
 
 Put marked models in `.ts` files, with `experimentalDecorators` on, and keep them in `ayme/pom/`, as [The `ayme` folder](ayme-folder.md) shows. A [Session](connect-an-agent.md) of the `ayme` command builds them for Node. In an app that ships ayme, they run in the browser, where they use Playwright's types only, as [Playwright in the browser](../reference/playwright-in-the-browser.md) explains. A marked model stays your Page Object Model: it needs no ayme base class, and it keeps working in your Playwright tests.
 
-The in-page `snapshot` tool shows each model as its definition: the model with its description, its children, then its actions with theirs. A coding agent with the `ayme` command reads the Page Object Tree and the tool schemas instead. The examples below add up to this definition:
+The [Inspector](inspector.md) shows each model as its definition: the model with its description, its children, then its actions with theirs. An agent reads the Page Object Tree and the tool schemas instead. The examples below add up to this definition:
 
 ```text
 ProjectsPage // Projects of the current workspace, visible to every member.
@@ -137,22 +137,19 @@ export class ProjectRow extends AppComponent {
 
 **`available`** declares when an action can run, for an action whose control shows only in some states or to some users.
 
-Say a row shows its Remove button only to an admin of that project. The user is an admin of Launch plan but not of Q4 survey. `snapshot` marks each row's root with its class, `ProjectRow`, and its [Page Object id](page-state.md#page-object-ids):
+Say a row shows its Remove button only to an admin of that project. The user is an admin of Launch plan but not of Q4 survey. `page_objects` lists each row with its class, `ProjectRow`, and its [Page Object id](page-state.md#page-object-ids):
 
 ```text
-- e5 list:
-  - e6 ProjectRow po1:
-    - text: Launch plan
-    - e7 button "Archive"
-    - e8 button "Rename"
-    - e9 button "Remove"
-  - e10 ProjectRow po2:
-    - text: Q4 survey
-    - e11 button "Archive"
-    - e12 button "Rename"
+ProjectsPage
+  newProjectButton: button "New project"
+  filterChips: []
+  projects:
+    - ProjectRow po1
+        removeButton: button "Remove"
+    - ProjectRow po2
 ```
 
-An agent names a row by the id on its marked line. It calls `ProjectRow.remove({ id: "po2" })` to remove Q4 survey. The call is refused before anything runs:
+An agent names a row by its id. It calls `ProjectRow.remove({ id: "po2" })` to remove Q4 survey. The call is refused before anything runs:
 
 ```text
 RuntimeStateError: ProjectRow "po2" is unavailable: Only admins can remove projects.

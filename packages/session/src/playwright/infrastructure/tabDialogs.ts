@@ -23,15 +23,17 @@ export type ActionCalls = {
   stopped(): Promise<never> | undefined;
 };
 
-/** Whether the dialog stopped a request, once one did, and the promise
- * that then fails with what its Caller was answered, and whether an action
- * started in it: everything the Host does for the request carries the same
- * record. */
+/** Whether the dialog stopped a request, once one did, and whether an
+ * action started in it, with the promise that fails with what its Caller
+ * was answered in place of what it answers, once the Host tells it:
+ * everything the Host does for the request carries the same record. */
 type Stop = {
   stopped: boolean;
   acted: boolean;
   readonly why: Promise<never>;
   readonly stop: (dialog: Dialog) => void;
+  /** The first error told is the one `why` fails with. */
+  readonly tell: (told: Error) => void;
 };
 
 const stopRecord = (): Stop => {
@@ -47,6 +49,7 @@ const stopRecord = (): Stop => {
       record.stopped = true;
       fail(new Error(dialogOpenAtRun(dialog)));
     },
+    tell: (told) => fail(told),
   };
   return record;
 };
@@ -184,11 +187,14 @@ export function tabDialogs(
      * dialog that counts while it is under way stops it. `work` is handed
      * whether an action started in the request so far, as the project's
      * Node Host runs each Page Object Action's method through
-     * `actionCalls.run`. */
-    request: <T>(work: (acted: () => boolean) => T): T => {
+     * `actionCalls.run`, and `tell`, which says what the request's Caller
+     * was answered in place of what it answers. */
+    request: <T>(
+      work: (acted: () => boolean, tell: (told: Error) => void) => T
+    ): T => {
       const stop = stopRecord();
       return requests.run(stop, () =>
-        whileRunning(stop, () => work(() => stop.acted))
+        whileRunning(stop, () => work(() => stop.acted, stop.tell))
       );
     },
     actionCalls,

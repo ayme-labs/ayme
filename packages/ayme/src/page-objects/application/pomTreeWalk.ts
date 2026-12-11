@@ -10,6 +10,7 @@ import type {
 import { instanceLabel } from "../domain/observationReport";
 import { modelOption } from "../domain/decorators";
 import { errorText, RuntimeStateError } from "../../shared";
+import { noteMemberRead, noteRegisteredPageObject } from "../../runs/domain";
 import {
   absentPomRoot,
   type ObservedPomRoot,
@@ -29,9 +30,7 @@ import {
  * Package-internal: the elements `sources` hold now, named by Structural
  * Ref, in their order. A locator that cannot be resolved holds none; its
  * observation says why. Each element of a Locator collection is at its index
- * and named by its `nth` locator, as an Interaction on that element names it;
- * the last element is also named by its `last()` locator, and the one element
- * of a collection that holds one by the collection's locator.
+ * and named by its `nth` locator.
  */
 export async function resolveTargets(
   driver: PageDriver,
@@ -51,18 +50,12 @@ export async function resolveTargets(
     sources.map(async ({ path, locator, root, collection }) => {
       const refs = await refsOf(locator);
       if (root && isRootRef(refs, await refsOf(root))) return [];
-      if (collection) {
-        const last = refs.length - 1;
+      if (collection)
         return refs.map((ref, index) => ({
           path: `${path}[${index}]`,
           ref,
           locator: locator.nth(index).toString(),
-          aliases: [
-            ...(last === 0 ? [locator.toString()] : []),
-            ...(index === last ? [locator.last().toString()] : []),
-          ],
         }));
-      }
       const name = locator.toString();
       return refs.map((ref) => ({ path, ref, locator: name }));
     })
@@ -81,6 +74,8 @@ export async function observePageObject(
   instance: object,
   manifest: PomManifest
 ): Promise<PageObjectObservation> {
+  // An Interaction names its member from the Page Object it was read from.
+  noteRegisteredPageObject(instance, manifest.className);
   const walk: Walk = {
     driver,
     label: manifest.className,
@@ -264,7 +259,14 @@ async function walkMembers(
     const memberPath = joinPath(place.path, member.memberName);
     let diagnostic = false;
     try {
-      const value = await readMember(instance, member);
+      // Noted as a call's read would be: a field's value, which its
+      // decorator cannot reach in legacy mode, stays the same object.
+      const value = noteMemberRead(
+        instance,
+        member.memberName,
+        member.collection === true,
+        await readMember(instance, member)
+      );
       if (member.kind === "locator") {
         if (!walk.driver.isLocator(value)) {
           diagnostic = true;

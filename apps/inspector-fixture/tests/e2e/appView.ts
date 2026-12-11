@@ -99,52 +99,37 @@ export class AppView {
     ) as LoggedRun[];
   }
 
-  /** The page state snapshot gives. */
-  async structure(): Promise<string> {
-    return ((await this.run("snapshot")) as { structure: string }).structure;
-  }
-
   /**
-   * The ref snapshot gives the node on this structure line, such as
-   * `button "Add item"`.
-   */
-  async ref(line: string): Promise<string> {
-    const structure = await this.structure();
-    // The line is text, not a pattern: a name may hold "(" or "?".
-    const literal = line.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const ref = structure.match(new RegExp(`(e\\d+) ${literal}`))?.[1];
-    if (!ref) throw new Error(`No ${line} in:\n${structure}`);
-    return ref;
-  }
-
-  /**
-   * The Page Object id snapshot gives the Page Object Root of this class,
-   * such as `Navigator`, whether the root is marked with the class alone or
-   * lists it among several.
+   * The Page Object id page_objects gives the first Page Object of this
+   * class, such as `Navigator`.
    */
   async id(className: string): Promise<string> {
-    const structure = await this.structure();
+    const tree = (await this.run("page_objects")) as string;
     // The class name is text, not a pattern: it may hold "$".
     const literal = className.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const id =
-      structure.match(new RegExp(`e\\d+ ${literal} (po\\d+)`))?.[1] ??
-      // On a root of several classes, `id` lists the ids in the order `pom`
-      // lists the classes.
-      [...structure.matchAll(/\/pom: (\[[^\]]*\])\s+- \/id: (\[[^\]]*\])/g)]
-        .map(([, classes, ids]) => {
-          const at = (JSON.parse(classes!) as string[]).indexOf(className);
-          return at >= 0 ? (JSON.parse(ids!) as string[])[at] : undefined;
-        })
-        .find((found) => found !== undefined);
-    if (!id) throw new Error(`No ${className} in:\n${structure}`);
+    const id = tree.match(new RegExp(`(?:^|\\s)${literal} (po\\d+)`))?.[1];
+    if (!id) throw new Error(`No ${className} in:\n${tree}`);
     return id;
   }
 
-  /** The Page Object definitions snapshot returns for these models. */
+  /**
+   * The Page Object definitions the runtime's Inspector contract gives for
+   * these models, or for every model it describes when none is named.
+   */
   async pomDefinitions(...names: string[]): Promise<string> {
-    const { pomDefinitions } = (await this.run("snapshot", { names })) as {
-      pomDefinitions: string;
-    };
-    return pomDefinitions;
+    await this.page.front();
+    return this.page.browser.evaluate(
+      async ({ names }) => {
+        const slot = (globalThis as Record<symbol, unknown>)[
+          Symbol.for("ayme.inspectorContract")
+        ] as {
+          contract: {
+            pomDefinitionText(request: { names: string[] }): Promise<string>;
+          };
+        };
+        return slot.contract.pomDefinitionText({ names });
+      },
+      { names }
+    );
   }
 }

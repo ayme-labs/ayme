@@ -1,21 +1,40 @@
+import type { Page } from "@playwright/test";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import {
-  callers,
-  createAyme,
-  createPage,
-  type ActionResult,
-  type Ayme,
-  type CustomTool,
-} from "../../index";
+
+import { registerCompiledPom } from "../../page-objects/application";
+import { callers, createAyme, createPage, type Ayme } from "../../index";
 
 // Runtime object seam: Runs start through `ayme.tools.run`; their order shows
-// on the page and in what each Run answers.
-
-const SAVE = { target: "role=button[name='Save']" };
-const MISSING = { target: "role=button[name='Missing']" };
+// on the page.
 
 /** Within the Settled Page's quiet window, so an action's settle waits for it. */
 const SAVE_DELAY_MS = 100;
+
+/** A Page Object whose actions press the page's Save button. */
+class Saver {
+  constructor(readonly page: Page) {}
+  async save() {
+    await this.page.getByRole("button", { name: "Save" }).click();
+  }
+  async missing() {
+    await this.page.getByRole("button", { name: "Missing" }).click();
+  }
+  async saveThenFail() {
+    await this.save();
+    throw new Error("Failed after clicking.");
+  }
+}
+registerCompiledPom(Saver, {
+  className: "Saver",
+  members: [],
+  tools: ["save", "missing", "saveThenFail"].map((methodName) => ({
+    methodName,
+    toolName: `Saver.${methodName}`,
+    description: `Run ${methodName}.`,
+    parameters: [],
+  })),
+  components: [],
+});
 
 describe("one Run at a time per page, in Chromium", () => {
   let ayme: Ayme;
@@ -40,10 +59,12 @@ describe("one Run at a time per page, in Chromium", () => {
     });
     ayme = createAyme({
       pageFactory: () => createPage({ actionTimeout: 500 }),
+      pageObjects: [Saver],
     });
     stop = ayme.start();
-    // The app's Change Record starts here.
-    await ayme.tools.run("snapshot", {});
+    await expect
+      .poll(() => ayme.tools.list().map(({ name }) => name))
+      .toContain("Saver.save");
   });
 
   afterEach(() => {
@@ -51,71 +72,55 @@ describe("one Run at a time per page, in Chromium", () => {
     document.body.innerHTML = "";
   });
 
+  /** The page's text once `read` has answered. */
+  const textAfter = (read: Promise<unknown>) =>
+    read.then(() => document.body.textContent);
+
   it("runs two Runs started at once by different Callers one after the other", async () => {
-    const [first, second] = (await Promise.all([
-      ayme.tools.run("click", SAVE, { by: callers.inspector }),
-      ayme.tools.run("click", SAVE, { by: "support-assistant" }),
-    ])) as ActionResult[];
+    await Promise.all([
+      ayme.tools.run("Saver.save", {}, { by: callers.inspector }),
+      ayme.tools.run("Saver.save", {}, { by: "support-assistant" }),
+    ]);
 
     expect(document.body.textContent).not.toContain("Overlap");
-    expect(first!.changes).toContain("Saved 1");
-    expect(second!.changes).toContain("Saved 2");
+    expect(document.body.textContent).toContain("Saved 2");
   });
 
-  it("has a snapshot started during an action wait for it, with no settle wait of its own", async () => {
+  it("has a read started during an action wait for it, with no settle wait of its own", async () => {
     let actionDoneAt = 0;
-    const action = ayme.tools.run("click", SAVE).then(() => {
+    const action = ayme.tools.run("Saver.save", {}).then(() => {
       actionDoneAt = performance.now();
     });
-    const { structure } = await ayme.tools.run("snapshot", {});
+    const text = await textAfter(ayme.tools.run("page_objects", {}));
     const readDoneAt = performance.now();
     await action;
 
-    expect(structure).toContain("Saved 1");
+    expect(text).toContain("Saved 1");
     // A settle wait lasts at least the quiet window (250 ms).
     expect(readDoneAt - actionDoneAt).toBeLessThan(200);
   });
 
   it("releases the queue after a failing Run", async () => {
     const [failed, next] = await Promise.allSettled([
-      ayme.tools.run("click", MISSING),
-      ayme.tools.run("click", SAVE),
+      ayme.tools.run("Saver.missing", {}),
+      ayme.tools.run("Saver.save", {}),
     ]);
 
     expect(failed.status).toBe("rejected");
-    expect(next).toMatchObject({
-      status: "fulfilled",
-      value: { changes: expect.stringContaining("Saved 1") },
-    });
+    expect(next.status).toBe("fulfilled");
+    expect(document.body.textContent).toContain("Saved 1");
   });
 
   it("has a Run started during a failing action wait for the page to settle", async () => {
-    stop();
-    const clickThenFail: CustomTool = {
-      name: "click_then_fail",
-      description: "Click Save, then fail.",
-      async execute(target) {
-        await target.locator.click();
-        throw new Error("Failed after clicking.");
-      },
-    };
-    ayme = createAyme({
-      pageFactory: () => createPage({ actionTimeout: 500 }),
-      customTools: [clickThenFail],
-    });
-    stop = ayme.start();
-    const { structure: before } = await ayme.tools.run("snapshot", {});
-    const ref = before.match(/(e\d+) button "Save"/)![1];
-
-    const [failed, read] = await Promise.allSettled([
-      ayme.tools.run("click_then_fail", { ref }),
-      ayme.tools.run("snapshot", {}),
+    const [failed, text] = await Promise.allSettled([
+      ayme.tools.run("Saver.saveThenFail", {}),
+      textAfter(ayme.tools.run("page_objects", {})),
     ]);
 
     expect(failed.status).toBe("rejected");
-    expect(read).toMatchObject({
+    expect(text).toMatchObject({
       status: "fulfilled",
-      value: { structure: expect.stringContaining("Saved 1") },
+      value: expect.stringContaining("Saved 1"),
     });
   });
 });

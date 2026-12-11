@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Locator, Page } from "@playwright/test";
 
-import { ayme as agent } from "../../../testing/agentCalls.testSupport";
+import { lookAtPage } from "../../../testing/agentCalls.testSupport";
 import type { PomManifest, ToolManifest } from "../../shared";
 import { ayme } from "../domain/decorators";
 import { createPage } from "./browserPage";
@@ -234,12 +234,12 @@ describe("Page Object Presence by predicate", () => {
       session.tools.list().find((tool) => tool.name === "SideDrawer.open");
     await probeRegisteredPomMembers();
     expect(names()).toEqual([]);
-    expect((await agent.getPageState()).text).not.toContain("SideDrawer");
+    expect((await lookAtPage()).text).not.toContain("SideDrawer");
 
     drawer.isOpen = true;
     await probeRegisteredPomMembers();
     expect(listed()).toMatchObject({ available: true });
-    expect((await agent.getPageState()).text).toContain("SideDrawer");
+    expect((await lookAtPage()).text).toContain("SideDrawer");
 
     const element = document.getElementById("drawer")!;
     element.style.display = "none";
@@ -256,7 +256,7 @@ describe("Page Object Presence by predicate", () => {
       available: false,
       reason: "a click would not reach it",
     });
-    expect((await agent.getPageState()).text).toContain("SideDrawer");
+    expect((await lookAtPage()).text).toContain("SideDrawer");
   });
 
   it("asks a child's predicate before its root, and reads no member of a child its predicate withdrew", async () => {

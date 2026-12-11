@@ -3,12 +3,11 @@ import type { Locator } from "@playwright/test";
 import { ayme } from "../page-objects/domain";
 import { createPage, listRegisteredPoms } from "../page-objects/infrastructure";
 import { registerCompiledPom } from "../page-objects/application";
-import { cursors, getPageStateSession } from "../page-state/infrastructure";
-import { callers, RuntimeStateError } from "../shared";
+import { getPageStateSession } from "../page-state/infrastructure";
+import { RuntimeStateError } from "../shared";
+import { pageObjectsTool } from "../tools/application";
 import { loadInspector } from "./inspector";
 import { DEMO_PAUSE_MS, demoModeOptions } from "../runs/infrastructure";
-import * as toolsModule from "../tools/infrastructure";
-import type { RegisteredElementTool } from "../tools/application";
 import * as pageState from "../page-state/infrastructure";
 import {
   createAyme,
@@ -19,7 +18,6 @@ import {
 import { alwaysReaches } from "../../testing/reach.testSupport";
 import * as registryModule from "../page-objects/infrastructure";
 import { loadWebMcpPublication } from "./webMcp";
-import { listElementToolTargets } from "./publishedTools";
 
 vi.mock(
   "../page-state/infrastructure/browserInPage",
@@ -208,30 +206,6 @@ it("threads ignore to page state capture for the session lifetime", () => {
   }
 });
 
-it("threads navigate to the navigate tool for the session lifetime", () => {
-  const configureRouterNavigate = vi.spyOn(
-    toolsModule,
-    "configureRouterNavigateOf"
-  );
-  try {
-    const navigate = vi.fn();
-    const runtime = createAyme({ pageFactory: () => page, navigate });
-    expect(configureRouterNavigate).not.toHaveBeenCalled();
-    const stop = start(runtime);
-    expect(configureRouterNavigate).toHaveBeenLastCalledWith(
-      expect.anything(),
-      navigate
-    );
-    stop();
-    expect(configureRouterNavigate).toHaveBeenLastCalledWith(
-      expect.anything(),
-      undefined
-    );
-  } finally {
-    configureRouterNavigate.mockRestore();
-  }
-});
-
 it("creates the default browser page lazily", () => {
   vi.stubGlobal("window", undefined);
   const runtime = createAyme();
@@ -366,7 +340,9 @@ it("lists the live tools while started, keeping the array until the set changes"
   const stop = start(runtime);
   const tools = runtime.tools.list();
   expect(tools.map(({ name }) => name)).toContain("page_objects");
-  expect(tools.find(({ name }) => name === "click")?.group).toBe("browser");
+  expect(tools.find(({ name }) => name === "page_objects")?.group).toBe(
+    "agent"
+  );
   expect(listener).toHaveBeenCalledExactlyOnceWith(tools);
   runtime.pom.register(Model);
   expect(runtime.tools.list()).toBe(tools);
@@ -388,13 +364,13 @@ it("runs a tool as the application while publication is unavailable", async () =
       message: "The WebMCP driver is unavailable.",
     });
     expect(runtime.webMCP.publicationStatus.state).toBe("unavailable");
-    const input = { ref: "e1" };
-    await expect(runtime.tools.run("record", input)).resolves.toBe("recorded");
+    const input = {};
+    await expect(runtime.tools.run("page_objects", input)).resolves.toBe(
+      "recorded"
+    );
     expect(execute).toHaveBeenCalledExactlyOnceWith(input, {
-      cursor: cursors.of(callers.app),
       run: expect.any(Function),
       page: expect.any(Object),
-      navigation: expect.any(Object),
       pomDefinitions: expect.any(Function),
       pageObjectTree: expect.any(Function),
       pageStateSession: getPageStateSession(document),
@@ -407,13 +383,6 @@ it("runs a tool as the application while publication is unavailable", async () =
   }
 });
 
-it("lists the element tools' targets only while a session is started", async () => {
-  const notConfigured = "The ayme browser runtime is not configured.";
-  await expect(listElementToolTargets()).rejects.toThrow(notConfigured);
-  start(session(false))();
-  await expect(listElementToolTargets()).rejects.toThrow(notConfigured);
-});
-
 it("hands its Runs the Reach a test handed the session", async () => {
   const { execute, restore } = recordingTool();
   try {
@@ -422,8 +391,8 @@ it("hands its Runs the Reach a test handed the session", async () => {
     measureReachWith(runtime, reach);
     expect(sessionReach(runtime)).toBe(reach);
     start(runtime);
-    const input = { ref: "e1" };
-    await runtime.tools.run("record", input);
+    const input = {};
+    await runtime.tools.run("page_objects", input);
     expect(execute).toHaveBeenCalledExactlyOnceWith(
       input,
       expect.objectContaining({ reach })
@@ -435,26 +404,14 @@ it("hands its Runs the Reach a test handed the session", async () => {
 });
 
 /**
- * A tool `record` among the document's Custom Tools, whose `execute` records
- * what its Run hands it and answers `"recorded"`.
+ * The `page_objects` tool, whose `execute` records what its Run hands it and
+ * answers `"recorded"`: this test's page cannot be read.
  */
 function recordingTool() {
-  const execute = vi.fn(async () => "recorded");
-  const tool: RegisteredElementTool["tool"] = {
-    name: "record",
-    description: "Records what its Run hands it.",
-    inputSchema: {
-      type: "object",
-      properties: { ref: { type: "string" } },
-      required: ["ref"],
-    },
-    execute,
-  };
-  const registered: RegisteredElementTool = { tool, takes: { every: true } };
-  const listed = vi
-    .spyOn(toolsModule, "listCustomTools")
-    .mockReturnValue([registered]);
-  return { execute, restore: () => listed.mockRestore() };
+  const execute = vi
+    .spyOn(pageObjectsTool, "execute")
+    .mockResolvedValue("recorded");
+  return { execute, restore: () => execute.mockRestore() };
 }
 
 it("registers the pageObjects option for the session's lifetime", () => {
@@ -683,7 +640,7 @@ it("hands publication the session's tools, and runs an agent's call as a webmcp 
   const { tools } = published();
   const names = () => tools.list().map(({ name }) => name);
   expect(names()).toEqual(runtime.tools.list().map(({ name }) => name));
-  expect(names()).toContain("click");
+  expect(names()).toContain("page_objects");
 
   const listener = vi.fn();
   const unsubscribe = tools.subscribe(listener);
@@ -700,9 +657,51 @@ it("hands publication the session's tools, and runs an agent's call as a webmcp 
   runtime.pom.unregister(Saver);
   expect(listener).toHaveBeenCalledOnce();
 
-  const run = vi.spyOn(runtime.tools, "run").mockResolvedValue("ran");
-  await expect(tools.run("snapshot", {})).resolves.toBe("ran");
-  expect(run).toHaveBeenCalledExactlyOnceWith("snapshot", {}, { by: "webmcp" });
+  const run = vi.spyOn(runtime.tools, "run").mockResolvedValue("ran" as never);
+  await expect(tools.run("page_objects", {})).resolves.toBe("ran");
+  expect(run).toHaveBeenCalledExactlyOnceWith(
+    "page_objects",
+    {},
+    { by: "webmcp" }
+  );
+});
+
+it("probes the Page Objects after an action's Run, and not after a page_objects read", async () => {
+  class Saver {
+    save() {}
+  }
+  registerCompiledPom(Saver, {
+    className: "Saver",
+    components: [],
+    members: [],
+    tools: [
+      {
+        methodName: "save",
+        toolName: "Saver.save",
+        parameters: [],
+        returnPoms: ["Saver"],
+      },
+    ],
+  });
+  const runtime = session(false);
+  start(runtime);
+  runtime.pom.register(Saver);
+  await registryModule.probeRegisteredPomMembers();
+  // This test's page cannot be read, and the session knows the read by the tool itself.
+  const read = vi
+    .spyOn(pageObjectsTool, "execute")
+    .mockResolvedValue("ListPage");
+  const probe = vi.spyOn(registryModule, "probeRegisteredPomMembers");
+  try {
+    await runtime.tools.run("page_objects", {});
+    expect(probe).not.toHaveBeenCalled();
+    await runtime.tools.run("Saver.save", {}).catch(() => {});
+    expect(probe).toHaveBeenCalledOnce();
+  } finally {
+    probe.mockRestore();
+    read.mockRestore();
+    runtime.pom.unregister(Saver);
+  }
 });
 
 it("shows each status publication reports, frozen, and tells subscribers", async () => {

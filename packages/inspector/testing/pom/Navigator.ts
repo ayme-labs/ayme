@@ -61,21 +61,10 @@ export class Navigator extends PanelPart {
   }
 
   @ayme.action({
-    description:
-      "Shows the page's structure: the Page lens's Page Structure tree, while WebMCP is on.",
-  })
-  async showStructure() {
-    await this.showLens("Page");
-    await this.page.showTree("Page Structure");
-  }
-
-  @ayme.action({
-    description:
-      "Shows the Page Objects on the page: the Page lens's Page Objects tree.",
+    description: "Shows the Page Objects on the page: the Page lens.",
   })
   async showObjects() {
     await this.showLens("Page");
-    await this.page.showTree("Page Objects");
   }
 
   @ayme.action({ description: "Searches every lens." })

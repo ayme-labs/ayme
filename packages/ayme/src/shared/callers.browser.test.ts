@@ -1,35 +1,49 @@
+import type { Page } from "@playwright/test";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { registerCompiledPom } from "../page-objects/application";
 import {
   callers,
   createAyme,
   createPage,
   RuntimeStateError,
-  type ActionResult,
   type Ayme,
 } from "../index";
 
-const SAVE = { target: "role=button[name='Save']" };
-
-/** A background change no Run made, such as a toast. */
-function toast(text: string) {
-  document
-    .querySelector("main")!
-    .insertAdjacentHTML("beforeend", `<p>${text}</p>`);
+/** A Page Object whose action presses the page's Save button. */
+class Saver {
+  constructor(readonly page: Page) {}
+  async save() {
+    await this.page.getByRole("button", { name: "Save" }).click();
+  }
 }
+registerCompiledPom(Saver, {
+  className: "Saver",
+  members: [],
+  tools: [{ methodName: "save", toolName: "Saver.save", parameters: [] }],
+  components: [],
+});
 
 describe("Callers of ayme.tools.run in Chromium", () => {
   let ayme: Ayme;
   let stop: () => void;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     document.body.innerHTML = "<main><button>Save</button></main>";
     let saves = 0;
     document.querySelector("button")!.addEventListener("click", () => {
       saves += 1;
-      toast(`Saved ${saves}`);
+      document
+        .querySelector("main")!
+        .insertAdjacentHTML("beforeend", `<p>Saved ${saves}</p>`);
     });
-    ayme = createAyme({ pageFactory: () => createPage() });
+    ayme = createAyme({
+      pageFactory: () => createPage(),
+      pageObjects: [Saver],
+    });
     stop = ayme.start();
+    await expect
+      .poll(() => ayme.tools.list().map(({ name }) => name))
+      .toContain("Saver.save");
   });
 
   afterEach(() => {
@@ -46,36 +60,27 @@ describe("Callers of ayme.tools.run in Chromium", () => {
   });
 
   it("rejects an empty Caller name with an ayme error and runs nothing", async () => {
-    await expect(ayme.tools.run("click", SAVE, { by: "" })).rejects.toThrow(
+    await expect(ayme.tools.run("Saver.save", {}, { by: "" })).rejects.toThrow(
       RuntimeStateError
     );
     expect(document.body.textContent).not.toContain("Saved");
   });
 
-  it("runs as the app by default, and a named Caller reads its own Change Record", async () => {
-    await ayme.tools.run("snapshot", {});
-    await ayme.tools.run("snapshot", {}, { by: "support-assistant" });
-    toast("First toast");
+  it("runs as the app by default, and as the Caller a Run names", async () => {
+    await ayme.tools.run("Saver.save", {});
+    await ayme.tools.run("Saver.save", {}, { by: "support-assistant" });
 
-    const named: ActionResult = await ayme.tools.run("click", SAVE, {
-      by: "support-assistant",
-    });
-    expect(named.changes_before).toContain("First toast");
-    expect(named.changes).toContain("Saved 1");
-
-    toast("Second toast");
-    const byDefault = await ayme.tools.run("click", SAVE);
-    // The app's record starts at the app's own snapshot: what the named
-    // Caller did since is in it, before the app's own action.
-    for (const text of ["First toast", "Saved 1", "Second toast"])
-      expect(byDefault.changes_before).toContain(text);
-    expect(byDefault.changes).toContain("Saved 2");
+    expect(ayme.runs.list().slice(-2)).toEqual([
+      expect.objectContaining({ tool: "Saver.save", by: callers.app }),
+      expect.objectContaining({ tool: "Saver.save", by: "support-assistant" }),
+    ]);
+    expect(document.body.textContent).toContain("Saved 2");
   });
 
   it("runs as a built-in Caller named by its constant", async () => {
     await expect(
-      ayme.tools.run("click", SAVE, { by: callers.inspector })
-    ).resolves.toMatchObject({ page_changed: true });
+      ayme.tools.run("Saver.save", {}, { by: callers.inspector })
+    ).resolves.toMatchObject({ settled: true });
     expect(document.body.textContent).toContain("Saved 1");
   });
 });

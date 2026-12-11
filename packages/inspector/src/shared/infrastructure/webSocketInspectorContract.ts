@@ -62,8 +62,7 @@ export type WebSocketInspectorOptions = {
 
 /**
  * The Inspector contract over the channel at `url`. Requests leave in the
- * order they are made, those made before the socket opens too, so a
- * `cancelPick` never overtakes its `pick`. Each request waits until the
+ * order they are made, those made before the socket opens too. Each request waits until the
  * Session told the Tab the window shows, and names that Tab, so the Session
  * refuses one made for a Tab it no longer shows; an answer to a request made
  * on the Tab before is dropped. A new Tab is a new page: its revisions start
@@ -225,12 +224,8 @@ export function webSocketInspectorContract(
     },
     runTool: (request) => command("runTool", request),
     highlight: (request) => command("highlight", request),
-    pick: (request) => command("pick", request),
-    cancelPick: (request) => command("cancelPick", request),
     demo: (request) => command("demo", request),
     look: async () => (await send("look")) as never,
-    recordedPageState: async () =>
-      ((await send("recordedPageState")) ?? undefined) as never,
     pomDefinitionText: async (request) =>
       (await send("pomDefinitionText", request)) as string,
   };

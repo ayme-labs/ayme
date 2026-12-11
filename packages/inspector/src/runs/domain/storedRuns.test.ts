@@ -28,9 +28,6 @@ const succeeded: Run = {
       locator: "getByRole('textbox')",
       value: "Milk",
       member: "ListPage.newItem",
-      ref: "e7" as NonNullable<Run["interactions"][number]["ref"]>,
-      target: 'textbox "New item"',
-      context: "ListPage",
     },
   ],
   children: [],
@@ -171,7 +168,7 @@ it("leaves out a malformed run", () => {
   ).toEqual([before(succeeded)]);
 });
 
-it.each(["locator", "ref", "value", "member", "target", "context"])(
+it.each(["locator", "value", "member"])(
   "discards a saved interaction with a malformed %s",
   (field) => {
     expect(

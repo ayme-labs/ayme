@@ -23,11 +23,6 @@ const archiveMilk = aRun({
   arguments: { id: "po12", args: {} },
 });
 const runs = [archiveMilk, addItem];
-const members = new Map([
-  ["e1", ["ListPage"]],
-  ["e10", ["ListPage.items[1]"]],
-]);
-const memberOf = (ref: string) => members.get(ref) ?? [];
 const index = indexMembers(
   {
     objects: [
@@ -40,29 +35,24 @@ const index = indexMembers(
   },
   rootTargetPath
 );
-const runScope = (
-  selection: Parameters<typeof scopeOf>[0],
-  membersOf: typeof memberOf
-) => scopeOf(selection, membersOf, (path) => index.within(path));
+const runScope = (selection: Parameters<typeof scopeOf>[0]) =>
+  scopeOf(selection, (path) => index.within(path));
 
 function shown(scope: ReturnType<typeof runScope>) {
   return runs.filter(scope.includes).map((shownRun) => shownRun.id);
 }
 
 it("shows every run on the page", () => {
-  const scope = runScope({ kind: "page" }, memberOf);
+  const scope = runScope({ kind: "page" });
 
   expect(scope.label).toBe("This page");
   expect(shown(scope)).toEqual(["2", "1"]);
 });
 
 it("shows the runs on a Page Object and on the objects inside it", () => {
-  const page = runScope({ kind: "object", path: "ListPage" }, memberOf);
-  const items = runScope({ kind: "object", path: "ListPage.items" }, memberOf);
-  const otherItem = runScope(
-    { kind: "object", path: "ListPage.items[0]" },
-    memberOf
-  );
+  const page = runScope({ kind: "object", path: "ListPage" });
+  const items = runScope({ kind: "object", path: "ListPage.items" });
+  const otherItem = runScope({ kind: "object", path: "ListPage.items[0]" });
 
   expect(page.label).toBe("This object");
   expect(shown(page)).toEqual(["2", "1"]);
@@ -77,7 +67,7 @@ it("shows the runs on a member, or whose Interactions acted on it", () => {
   });
   const onMember = (path: string) =>
     [archiveMilk, addItem, withInteraction]
-      .filter(runScope({ kind: "member", path }, memberOf).includes)
+      .filter(runScope({ kind: "member", path }).includes)
       .map((shownRun) => shownRun.id);
 
   expect(onMember("ListPage.addItemButton")).toEqual(["3"]);
@@ -86,46 +76,9 @@ it("shows the runs on a member, or whose Interactions acted on it", () => {
 });
 
 it("shows the runs of a Page Object Model's actions", () => {
-  expect(
-    shown(runScope({ kind: "model", className: "ListItem" }, memberOf))
-  ).toEqual(["2"]);
-});
-
-it("shows the runs on a structure node's ref or on the object it maps to", () => {
-  expect(shown(runScope({ kind: "node", ref: "e12" }, memberOf))).toEqual([
+  expect(shown(runScope({ kind: "model", className: "ListItem" }))).toEqual([
     "2",
   ]);
-  expect(shown(runScope({ kind: "node", ref: "e10" }, memberOf))).toEqual([
-    "2",
-  ]);
-  expect(shown(runScope({ kind: "node", ref: "e99" }, memberOf))).toEqual([]);
-});
-
-it("shows a Browser Tool's run on the node its target names", () => {
-  const fillMilk = aRun({
-    toolName: "fill",
-    arguments: { target: "e12", text: "Oat milk" },
-  });
-
-  expect(
-    runScope({ kind: "node", ref: "e12" }, memberOf).includes(fillMilk)
-  ).toBe(true);
-});
-
-it("leaves a run from before the page loaded off a node its old refs named", () => {
-  const fillMilk = aRun({
-    toolName: "fill",
-    arguments: { target: "e12", text: "Oat milk" },
-    earlierDocument: true,
-  });
-  const archiveMilkBefore = { ...archiveMilk, earlierDocument: true as const };
-
-  expect(
-    runScope({ kind: "node", ref: "e12" }, memberOf).includes(fillMilk)
-  ).toBe(false);
-  expect(
-    runScope({ kind: "node", ref: "e10" }, memberOf).includes(archiveMilkBefore)
-  ).toBe(true);
 });
 
 it("shows a tree of runs when a run nested in it belongs to the selection", () => {
@@ -134,7 +87,7 @@ it("shows a tree of runs when a run nested in it belongs to the selection", () =
     toolName: "save_draft",
     children: [
       aChildRun({
-        toolName: "fill",
+        toolName: "ListPage.fill",
         children: [
           aChildRun({
             interactions: [anInteraction({ member: "ListPage.addItemButton" })],
@@ -145,31 +98,19 @@ it("shows a tree of runs when a run nested in it belongs to the selection", () =
   });
   const shownOf = (selection: Parameters<typeof runScope>[0]) =>
     [parent, addItem]
-      .filter(runScope(selection, memberOf).includes)
+      .filter(runScope(selection).includes)
       .map((shownRun) => shownRun.id);
 
-  expect(shownOf({ kind: "tool", name: "fill" })).toEqual(["4"]);
+  expect(shownOf({ kind: "tool", name: "ListPage.fill" })).toEqual(["4"]);
   expect(shownOf({ kind: "tool", name: "save_draft" })).toEqual(["4"]);
   expect(shownOf({ kind: "member", path: "ListPage.addItemButton" })).toEqual([
     "4",
   ]);
-  expect(shownOf({ kind: "tool", name: "click" })).toEqual([]);
-});
-
-it("leaves a run nested in a tree from before the page loaded off a node its old refs named", () => {
-  const parent = aRun({
-    toolName: "save_draft",
-    earlierDocument: true,
-    children: [aChildRun({ toolName: "fill", arguments: { target: "e12" } })],
-  });
-
-  expect(
-    runScope({ kind: "node", ref: "e12" }, memberOf).includes(parent)
-  ).toBe(false);
+  expect(shownOf({ kind: "tool", name: "ListPage.clear" })).toEqual([]);
 });
 
 it("shows a tool's runs", () => {
-  const scope = runScope({ kind: "tool", name: "ListPage.addItem" }, memberOf);
+  const scope = runScope({ kind: "tool", name: "ListPage.addItem" });
 
   expect(scope.label).toBe("This tool");
   expect(shown(scope)).toEqual(["1"]);

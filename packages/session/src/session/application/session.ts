@@ -61,6 +61,7 @@ import {
   type ShowableTab,
 } from "./inspector";
 import { PageObjectsBuild } from "./pageObjectsBuild";
+import { tellingItsRun } from "./runTold";
 import {
   rebuilding,
   type InTurn,
@@ -281,7 +282,7 @@ export const openSession = (
         const run = (hosted: Effect.Effect<SwappingTab, TabReadError>) =>
           hosted.pipe(
             Effect.catch((error) => Effect.fail(new RunError(error.message))),
-            Effect.flatMap((hosted) => hosted.call(tool, input)),
+            Effect.flatMap((hosted) => tellingItsRun(hosted.call(tool, input))),
             Effect.map(callAnswer),
             Effect.catch((error) => Effect.succeed(runFailed(error)))
           );
@@ -613,7 +614,7 @@ function untilClosed(
  * the Tab's main frame started a new document while they read the page.
  * It reads the Tab's document before and after them, in the Tab's turn; a
  * document it cannot read leaves the failure as it was, and so does every
- * other failure. Nothing waits for the load, nor reads again (ADR-0070).
+ * other failure. Nothing waits for the load, nor reads again (ADR-0078).
  */
 function atLoads(hosted: HostedTab, tab: BrowserTab, id: string): HostedTab {
   const document = Effect.option(hosted.document);
@@ -749,9 +750,9 @@ const Answered = Context.Reference<{ answered: boolean; started: boolean }>(
 );
 
 // The window's requests its Tab's Host answers from what it already holds,
-// without the page a dialog holds: the Runs, the recorded page state and
-// the Page Objects' definitions.
-const offPage = new Set(["getState", "recordedPageState", "pomDefinitionText"]);
+// without the page a dialog holds: the Runs and the Page Objects'
+// definitions.
+const offPage = new Set(["getState", "pomDefinitionText"]);
 
 const isOpen = (now: TabDialog): now is { readonly open: Dialog } =>
   typeof now === "object";

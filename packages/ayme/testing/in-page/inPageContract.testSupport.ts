@@ -1,12 +1,10 @@
-import type { Locator, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { describe, expect, it, onTestFinished } from "vitest";
 
-import { PREDICATES, type Predicate } from "../../src/shared";
 import type {
   ElementInputs,
   InPage,
   InPageHost,
-  VisitSignal,
 } from "../../src/in-page/host/inPage";
 import type {
   PageObjectConstructor,
@@ -414,30 +412,6 @@ export function inPageContract(lane: InPageLane) {
       ).toBe(false);
     });
 
-    it("picking leaves a marked subtree alone, Esc cancels, then presses reach the page again", async () => {
-      const page = await lane.newPage();
-      await setBody(
-        page,
-        '<main><input aria-label="New item"><button>Add item</button></main><aside data-ayme-exclude><button>Panel</button></aside>'
-      );
-      await page.evaluate(`(() => {
-        window.presses = [];
-        for (const type of ["pointerdown", "mousedown", "mouseup", "click", "contextmenu"])
-          document.addEventListener(type, (event) => window.presses.push(type + ":" + event.target.textContent));
-      })()`);
-      const inPageOf = lane.createHost(page).inPage(page);
-      const { fullText } = await inPageOf.capture();
-
-      const picked = inPageOf.pick([refOf(fullText, '"New item"')]);
-      await page.getByRole("button", { name: "Panel" }).click();
-      expect(await page.evaluate("window.presses")).toContain("click:Panel");
-      await page.keyboard.press("Escape");
-
-      expect(await picked).toBeUndefined();
-      await page.getByRole("button", { name: "Add item" }).click();
-      expect(await page.evaluate("window.presses")).toContain("click:Add item");
-    });
-
     it("says whether the document has a marked subtree, and whether one covers an element's action point", async () => {
       const page = await lane.newPage();
       await setBody(page, "<button>Under</button><button>Free</button>");
@@ -556,31 +530,6 @@ export function inPageContract(lane: InPageLane) {
     expect(await excluded(host, "ignore")).toEqual([]);
     expect(await excluded(host, "other")).toHaveLength(2);
     expect(await excluded(other, "ignore")).toHaveLength(2);
-  });
-
-  it("a Custom Tool's filter carries the refs of the elements its Locator matched under the tool's name, as a selector's", async () => {
-    const page = await lane.newPage();
-    await setBody(
-      page,
-      "<button>One</button><button data-x>Two</button><p data-x>Not captured on its own</p>"
-    );
-    const inPageOf = lane.createHost(page).inPage(page);
-
-    await inPageOf.match(page.getByRole("button", { name: "Two" }), "reveal");
-    const capture = await inPageOf.capture({
-      filters: [
-        { name: "byLocator", filter: { matches: "reveal" } },
-        { name: "bySelector", filter: { selector: "button[data-x]" } },
-        { name: "unmatched", filter: { matches: "never handed" } },
-      ],
-    });
-
-    const two = refOf(capture.fullText, '"Two"');
-    expect(capture.accepted).toEqual({
-      "tool:byLocator": [two],
-      "tool:bySelector": [two],
-      "tool:unmatched": [],
-    });
   });
 
   it("checks a selector as a registration does: one that does not parse is a bad selector", async () => {
@@ -733,19 +682,12 @@ export function inPageContract(lane: InPageLane) {
         '<button>Behind</button><dialog aria-label="Modal"><button>Inside</button></dialog>'
       );
       await page.evaluate(`document.querySelector("dialog").showModal()`);
-      const { fullText } = await inPageOf.capture();
 
       expect(await inPageOf.measureReach(ref('"Behind"'))).toEqual({
         present: true,
         available: false,
         inTheWay: 'dialog "Modal"',
       });
-      expect(await inPageOf.blockingAncestor(ref('"Behind"'))).toEqual({
-        inTheWay: 'dialog "Modal"',
-      });
-      expect(
-        await inPageOf.blockingAncestor(refOf(fullText, '"Inside"'))
-      ).toBeUndefined();
     });
 
     it("an inert ancestor blocks its content, named by its role and name", async () => {
@@ -769,7 +711,6 @@ export function inPageContract(lane: InPageLane) {
         present: true,
         available: false,
       });
-      expect(await inPageOf.blockingAncestor(ref('"Stuck"'))).toEqual({});
     });
 
     it("at call time the element is scrolled into view first, and an overlay over the place it lands is found", async () => {
@@ -843,158 +784,6 @@ export function inPageContract(lane: InPageLane) {
     });
   });
 
-  describe("picking", () => {
-    const amber = "rgb(217, 164, 65)";
-    const grey = "rgb(156, 163, 175)";
-    const bodyOfPicking =
-      '<main id="app"><input aria-label="New item"><button><span>Add item</span></button></main><aside id="panel"><button>Panel</button></aside>';
-
-    /** A page with picking's fixture, its capture's refs by accessible name and the host. */
-    async function picking() {
-      const page = await lane.newPage();
-      await setBody(page, bodyOfPicking);
-      // What the page itself hears of the pointer.
-      await page.evaluate(`(() => {
-        window.presses = [];
-        for (const type of ["pointerdown", "mousedown", "mouseup", "click", "contextmenu"])
-          document.addEventListener(type, (event) => window.presses.push(type + ":" + event.target.textContent));
-      })()`);
-      const host = lane.createHost(page);
-      const { fullText } = await host.inPage(page).capture();
-      return {
-        page,
-        inPage: host.inPage(page),
-        refs: {
-          input: refOf(fullText, '"New item"'),
-          button: refOf(fullText, '"Add item"'),
-          panel: refOf(fullText, '"Panel"'),
-        },
-      };
-    }
-
-    it("returns the ref of the accepted element clicked, and the page never sees the press", async () => {
-      const { page, inPage, refs } = await picking();
-
-      const picked = inPage.pick([refs.input]);
-      await page.getByLabel("New item").click();
-
-      expect(await picked).toBe(refs.input);
-      expect(await page.evaluate("window.presses")).toEqual([]);
-    });
-
-    it("picks a Page Object Root that has no node of its own by its synthetic ref", async () => {
-      const page = await lane.newPage();
-      await setBody(
-        page,
-        '<div role="none" id="a" style="padding: 20px"><button>Inside</button></div><button>Other</button>'
-      );
-      const host = lane.createHost(page);
-      const inPage = host.inPage(page);
-      await labelling(inPage, page, [["ListPage", "#a"]]);
-      const { roots } = await inPage.capture();
-      const [root] = roots;
-      if (!root || !("syntheticRef" in root))
-        throw new Error("The root is synthetic.");
-
-      const picked = inPage.pick([root.syntheticRef]);
-      // The padding is the root's own pixels; the button inside has a ref of its own.
-      await page.locator("#a").click({ position: { x: 5, y: 5 } });
-
-      expect(await picked).toBe(root.syntheticRef);
-    });
-
-    it("greys an element that is not accepted and does not pick it, and boxes an accepted one", async () => {
-      const { page, inPage, refs } = await picking();
-      const picked = inPage.pick([refs.input]);
-      let settled = false;
-      void picked.then(() => (settled = true));
-
-      /** The boxes drawn, by their outline and whether each boxes `target`. */
-      const boxOn = async (target: Locator) => {
-        const at = await target.boundingBox();
-        return (await highlightBoxes(page)).map(
-          ({
-            outlineStyle,
-            outlineColor,
-            bounds: { x, y, width, height },
-          }) => ({
-            outlineStyle,
-            outlineColor,
-            on: JSON.stringify({ x, y, width, height }) === JSON.stringify(at),
-          })
-        );
-      };
-      const button = page.getByRole("button", { name: "Add item" });
-      const input = page.getByLabel("New item");
-
-      // The pointer lands on the button's text; its button carries the ref.
-      await page.getByText("Add item").hover();
-      await expect
-        .poll(() => boxOn(button))
-        .toEqual([{ outlineStyle: "dashed", outlineColor: grey, on: true }]);
-      await page.getByText("Add item").click();
-      await input.hover();
-      await expect
-        .poll(() => boxOn(input))
-        .toEqual([{ outlineStyle: "dashed", outlineColor: amber, on: true }]);
-
-      expect(settled).toBe(false);
-      expect(await page.evaluate("window.presses")).toEqual([]);
-      await page.getByLabel("New item").click();
-      expect(await picked).toBe(refs.input);
-    });
-
-    it("a pick that starts while another waits ends the earlier one, as Esc does, and the later one alone takes the click", async () => {
-      const { page, inPage, refs } = await picking();
-      const picks = () =>
-        page.evaluate(
-          "document.querySelectorAll('style[data-ayme-picking]').length"
-        );
-      const first = inPage.pick([refs.input]);
-      let firstEnded = false;
-      void first.then(() => (firstEnded = true));
-      await expect.poll(picks).toBe(1);
-
-      const second = inPage.pick([refs.button]);
-
-      await expect.poll(() => firstEnded).toBe(true);
-      expect(await first).toBeUndefined();
-      expect(await picks()).toBe(1);
-      await page.getByRole("button", { name: "Add item" }).click();
-      expect(await second).toBe(refs.button);
-      expect(await page.evaluate("window.presses")).toEqual([]);
-    });
-
-    it("an abort right after pick is called still cancels it, and the page handles a click normally", async () => {
-      const { page, inPage, refs } = await picking();
-      const before = await page.evaluate("document.head.innerHTML");
-      const stop = new AbortController();
-
-      const picked = inPage.pick([refs.input], { signal: stop.signal });
-      stop.abort();
-
-      expect(await picked).toBeUndefined();
-      await page.getByRole("button", { name: "Add item" }).click();
-      expect(await page.evaluate("window.presses")).toContain("click:Add item");
-      expect(await page.evaluate("document.head.innerHTML")).toBe(before);
-    });
-
-    it("stops when its signal aborts, and leaves no style behind", async () => {
-      const { page, inPage, refs } = await picking();
-      const before = await page.evaluate("document.head.innerHTML");
-      const stop = new AbortController();
-      const picked = inPage.pick([refs.input], { signal: stop.signal });
-      await expect
-        .poll(() => page.evaluate("document.head.innerHTML"))
-        .not.toBe(before);
-
-      stop.abort();
-
-      expect(await picked).toBeUndefined();
-      expect(await page.evaluate("document.head.innerHTML")).toBe(before);
-    });
-  });
-
   it("a click cue shows at the centre of the element a locator matches, then goes", async () => {
     const page = await lane.newPage();
     await setBody(
@@ -1019,7 +808,7 @@ export function inPageContract(lane: InPageLane) {
     await inPage.cue(page.getByRole("button", { name: "Missing" }));
   });
 
-  it("an action answers the Settled Page after it, once the activity it set off has gone quiet", async () => {
+  it("an action answers once the activity it set off has gone quiet", async () => {
     const page = await lane.newPage();
     await setBody(page, '<button>Add</button><ul aria-label="Items"></ul>');
     // One item every 100 ms, the last 500 ms after the click: each extends
@@ -1036,28 +825,16 @@ export function inPageContract(lane: InPageLane) {
       return "clicked";
     });
 
-    expect(action.before).toMatchObject({
-      document: (await host.inPage(page).bound()).document,
-      url: page.url(),
-    });
-    expect(action.before.distilledText).not.toContain("listitem");
+    expect(action.document).toBe((await host.inPage(page).bound()).document);
     expect(outcome).toEqual({
       kind: "settled",
       result: "clicked",
       stable: true,
-      after: expect.objectContaining({
-        document: action.before.document,
-        url: page.url(),
-      }),
     });
-    if (outcome.kind !== "settled") throw new Error("The action settled.");
-    expect(refsIn(outcome.after.distilledText)).toHaveLength(8);
-    expect(outcome.after.distilledText).toContain(
-      `- listitem [ref=${refOf(outcome.after.distilledText, "Item 5")}]: Item 5`
-    );
+    expect(await page.locator("li").count()).toBe(5);
   });
 
-  it("an action whose perform throws answers the error with the page settled after it", async () => {
+  it("an action whose perform throws answers the error once the page settled after it", async () => {
     const page = await lane.newPage();
     await setBody(page, "<main><h1>Saving</h1></main>");
     const host = lane.createHost(page);
@@ -1071,18 +848,11 @@ export function inPageContract(lane: InPageLane) {
       throw failure;
     });
 
-    expect(outcome).toEqual({
-      kind: "threw",
-      error: failure,
-      stable: true,
-      after: expect.objectContaining({
-        document: action.before.document,
-        distilledText: expect.stringContaining("Not saved"),
-      }),
-    });
+    expect(outcome).toEqual({ kind: "threw", error: failure, stable: true });
+    expect(await page.locator("p").textContent()).toBe("Not saved");
   });
 
-  it("an action that starts a full load answers the load with the old document's last capture, and the next capture is of a new document", async () => {
+  it("an action that starts a full load answers the load, and the next capture is of a new document", async () => {
     const page = await lane.newPage();
     await setBody(page, "<p>Staying</p><button>Reload</button>");
     await page.evaluate(`document.querySelector("button").addEventListener("click", () => {
@@ -1092,8 +862,7 @@ export function inPageContract(lane: InPageLane) {
     const url = page.url();
     const host = lane.createHost(page);
     const next = lane.nextDocument(page);
-    // The action answers the load before the next document commits; a load
-    // that commits at once can lose the old document's last capture.
+    // The action answers the load before the next document commits.
     let answered!: () => void;
     await lane.holdNextLoad(
       page,
@@ -1104,20 +873,13 @@ export function inPageContract(lane: InPageLane) {
     const outcome = await action.perform(() => page.locator("button").click());
     answered();
 
-    expect(outcome).toEqual({
-      kind: "loading",
-      url,
-      after: expect.objectContaining({
-        document: action.before.document,
-        distilledText: expect.stringContaining("Leaving"),
-      }),
-    });
+    expect(outcome).toEqual({ kind: "loading", url });
     const nextPage = await next;
     const capture = await lane.createHost(nextPage).inPage(nextPage).capture();
-    expect(capture.document).not.toBe(action.before.document);
+    expect(capture.document).not.toBe(action.document);
   });
 
-  it("an action whose full load is not held answers it with the old document's last capture, or, when that was lost, with no capture at all", async () => {
+  it("an action whose full load is not held answers the load", async () => {
     const page = await lane.newPage();
     await setBody(page, "<p>Staying</p><button>Reload</button>");
     await page.evaluate(`document.querySelector("button").addEventListener("click", () => {
@@ -1132,80 +894,8 @@ export function inPageContract(lane: InPageLane) {
     const outcome = await action.perform(() => page.locator("button").click());
     await next;
 
-    // Real Chromium can drop the old document's last capture when the next
-    // document commits at once; never is it the next document's.
-    const delivered = outcome.kind === "loading" && outcome.after !== undefined;
-    expect(outcome).toEqual(
-      delivered
-        ? {
-            kind: "loading",
-            url,
-            after: expect.objectContaining({
-              document: action.before.document,
-              distilledText: expect.stringContaining("Leaving"),
-            }),
-          }
-        : { kind: "loading", url }
-    );
+    expect(outcome).toEqual({ kind: "loading", url });
   });
-
-  it("every host bound to a document hears of it, and of each same-document navigation in it", async () => {
-    const page = await lane.newPage();
-    const [one, other] = [lane.createHost(page), lane.createHost(page)];
-    const heard = new Map<InPageHost, VisitSignal[]>([
-      [one, []],
-      [other, []],
-    ]);
-    for (const [host, visits] of heard)
-      host.inPage(page).onVisit((visit) => visits.push(visit));
-    const { document } = await one.inPage(page).bound();
-    await other.inPage(page).bound();
-    const url = page.url();
-
-    await page.evaluate(`location.hash = "details"`);
-
-    for (const visits of heard.values())
-      await expect
-        .poll(() => visits)
-        .toEqual([
-          { document, url, cause: "initial" },
-          { document, url: `${url}#details`, cause: "navigate" },
-        ]);
-  });
-
-  it("a listener that stops hears of no later navigation", async () => {
-    const page = await lane.newPage();
-    const host = lane.createHost(page);
-    const [stopped, listening]: VisitSignal["cause"][][] = [[], []];
-    const stop = host.inPage(page).onVisit(({ cause }) => stopped.push(cause));
-    host.inPage(page).onVisit(({ cause }) => listening.push(cause));
-    await host.inPage(page).bound();
-
-    stop();
-    await page.evaluate(`location.hash = "details"`);
-
-    await expect.poll(() => listening).toEqual(["initial", "navigate"]);
-    expect(stopped).toEqual(["initial"]);
-  });
-
-  it.runIf(lane.hostsOutliveLoads)(
-    "a host that outlives a full load hears of the next document once it has loaded",
-    async () => {
-      const page = await lane.newPage();
-      const host = lane.createHost(page);
-      const visits: VisitSignal[] = [];
-      host.inPage(page).onVisit((visit) => visits.push(visit));
-      const before = await host.inPage(page).bound();
-
-      await lane.reload(page);
-
-      await expect
-        .poll(() => visits.map(({ cause }) => cause))
-        .toEqual(["initial", "initial"]);
-      expect(visits[1]!.document).not.toBe(before.document);
-      expect(visits[1]!.url).toBe(page.url());
-    }
-  );
 
   describe("probing a Page Object Root", () => {
     it("a root that shows and nothing covers is one element, present and available, named by its ref", async () => {
@@ -1947,163 +1637,7 @@ export function inPageContract(lane: InPageLane) {
     });
   });
 
-  describe("predicates", () => {
-    /** One element each, labelled by its text or aria-label, with the predicates that keep it. */
-    const fixtures: [html: string, label: string, kept: Predicate[]][] = [
-      ["<button>Save</button>", "Save", ["clickable"]],
-      ['<a href="/next">Next</a>', "Next", ["clickable"]],
-      ['<div role="button">Go</div>', "Go", ["clickable"]],
-      ['<div style="cursor: pointer">Card</div>', "Card", ["clickable"]],
-      ["<p>Just text</p>", "Just text", []],
-      ["<button disabled>Locked</button>", "Locked", []],
-      ['<button aria-disabled="true">Veiled</button>', "Veiled", []],
-      ['<input aria-label="Name">', "Name", ["clickable", "fillable"]],
-      [
-        '<input type="email" aria-label="Mail">',
-        "Mail",
-        ["clickable", "fillable"],
-      ],
-      [
-        '<textarea aria-label="Note"></textarea>',
-        "Note",
-        ["clickable", "fillable"],
-      ],
-      [
-        '<div contenteditable="true" aria-label="Rich"></div>',
-        "Rich",
-        ["clickable", "fillable"],
-      ],
-      ['<input readonly aria-label="Fixed">', "Fixed", ["clickable"]],
-      ['<input disabled aria-label="Off">', "Off", []],
-      ['<input type="file" aria-label="Upload">', "Upload", ["clickable"]],
-      [
-        '<input type="checkbox" aria-label="Done">',
-        "Done",
-        ["clickable", "checkable", "uncheckable"],
-      ],
-      [
-        '<input type="radio" aria-label="Pick">',
-        "Pick",
-        ["clickable", "checkable"],
-      ],
-      [
-        '<div role="switch" aria-label="Power"></div>',
-        "Power",
-        ["clickable", "checkable", "uncheckable"],
-      ],
-      ['<input type="checkbox" disabled aria-label="Frozen">', "Frozen", []],
-      [
-        '<select aria-label="Size"><option>S</option></select>',
-        "Size",
-        ["clickable", "select"],
-      ],
-      [
-        '<select disabled aria-label="Shut"><option>S</option></select>',
-        "Shut",
-        [],
-      ],
-      ['<div role="combobox" aria-label="Menu"></div>', "Menu", ["clickable"]],
-    ];
-
-    it("each predicate keeps exactly the refs of the elements it takes, in capture order", async () => {
-      const page = await lane.newPage();
-      await setBody(page, fixtures.map(([html]) => html).join(""));
-      const inPageOf = lane.createHost(page).inPage(page);
-
-      const { distilledText: text, accepted } = await inPageOf.capture({
-        accepts: PREDICATES,
-      });
-      // A named node prints its name in quotes, any other its text after a colon.
-      const refOfLabel = (label: string) =>
-        text.includes(`"${label}"`)
-          ? refOf(text, `"${label}"`)
-          : refOf(text, `: ${label}`);
-
-      for (const predicate of PREDICATES)
-        expect(accepted?.[predicate], predicate).toEqual(
-          fixtures
-            .filter(([, , kept]) => kept.includes(predicate))
-            .map(([, label]) => refOfLabel(label))
-        );
-    });
-
-    it("a capture carries only the predicates it was asked for", async () => {
-      const page = await lane.newPage();
-      await setBody(page, "<button>Save</button>");
-      const inPageOf = lane.createHost(page).inPage(page);
-
-      const some = await inPageOf.capture({ accepts: ["clickable"] });
-      const none = await inPageOf.capture();
-
-      expect(Object.keys(some.accepted ?? {})).toEqual(["clickable"]);
-      expect(none).not.toHaveProperty("accepted");
-    });
-
-    it("is() answers a predicate for the one element a Locator matches", async () => {
-      const page = await lane.newPage();
-      await setBody(
-        page,
-        '<button>Save</button><p>Text</p><input type="checkbox" aria-label="Done">'
-      );
-      const inPageOf = lane.createHost(page).inPage(page);
-
-      expect(await inPageOf.is(page.getByRole("button"), "clickable")).toBe(
-        true
-      );
-      expect(await inPageOf.is(page.getByText("Text"), "clickable")).toBe(
-        false
-      );
-      expect(await inPageOf.is(page.getByLabel("Done"), "uncheckable")).toBe(
-        true
-      );
-      expect(await inPageOf.is(page.getByLabel("Done"), "fillable")).toBe(
-        false
-      );
-    });
-
-    it("is() throws unless the Locator matches exactly one element", async () => {
-      const page = await lane.newPage();
-      await setBody(page, "<button>One</button><button>Two</button>");
-      const inPageOf = lane.createHost(page).inPage(page);
-
-      await expect(
-        inPageOf.is(page.getByRole("button"), "clickable")
-      ).rejects.toMatchObject({
-        name: "RefResolutionError",
-        message: "the locator matches 2 elements; it must match exactly one",
-      });
-      await expect(
-        inPageOf.is(page.getByRole("heading"), "clickable")
-      ).rejects.toMatchObject({
-        name: "RefResolutionError",
-        message: "the locator matches no element",
-      });
-    });
-
-    it("reachable() keeps the refs a click or a focus would reach, in order", async () => {
-      const page = await lane.newPage();
-      await setBody(
-        page,
-        '<button>Free</button><dialog aria-label="Modal"><button>Inside</button></dialog>'
-      );
-      await page.evaluate(`document.querySelector("dialog").showModal()`);
-      const inPageOf = lane.createHost(page).inPage(page);
-      const { fullText } = await inPageOf.capture();
-      const [free, inside] = [
-        refOf(fullText, '"Free"'),
-        refOf(fullText, '"Inside"'),
-      ];
-
-      expect(await inPageOf.reachable([free, inside], "click")).toEqual([
-        inside,
-      ]);
-      expect(await inPageOf.reachable([inside, free], "focus")).toEqual([
-        inside,
-      ]);
-      expect(await inPageOf.reachable(["e999"], "click")).toEqual([]);
-      expect(await inPageOf.reachable([], "click")).toEqual([]);
-    });
-
+  describe("minting refs", () => {
     it("mint() names each element a Locator matches, minting a ref for one no capture named", async () => {
       const page = await lane.newPage();
       await setBody(page, '<button>First</button><div id="plain">x</div>');
@@ -2118,127 +1652,6 @@ export function inPageContract(lane: InPageLane) {
         "plain"
       );
       expect(await inPageOf.mint(page.locator("#none"))).toEqual([]);
-    });
-  });
-
-  describe("Locator Recommendation", () => {
-    const orders = `
-      <h1>Orders</h1>
-      <ul>
-        <li id="row-1" aria-label="Order 1"><span>Order 1</span><button>Delete</button></li>
-        <li id="row-2" aria-label="Order 2"><span>Order 2</span><button>Delete</button></li>
-      </ul>
-      <button id="settings" aria-label="Settings"><span id="icon">⚙</span></button>
-      <button data-testid="submit-order">Submit</button>
-      <button class="twin">Twin</button><button class="twin">Twin</button>`;
-
-    async function ordersPage() {
-      const page = await lane.newPage();
-      await setBody(page, orders);
-      return { page, inPageOf: lane.createHost(page).inPage(page) };
-    }
-
-    it("recommends the page-level locator Playwright's generator writes for one element", async () => {
-      const { page, inPageOf } = await ordersPage();
-
-      expect(await inPageOf.recommend(page.getByRole("heading"))).toBe(
-        "getByRole('heading', { name: 'Orders' })"
-      );
-      expect(await inPageOf.recommend(page.locator("#settings"))).toBe(
-        "getByRole('button', { name: 'Settings' })"
-      );
-      expect(await inPageOf.recommend(page.locator("#icon"))).toBe(
-        "getByRole('button', { name: 'Settings' })"
-      );
-      expect(await inPageOf.recommend(page.getByText("Submit"))).toBe(
-        "getByTestId('submit-order')"
-      );
-    });
-
-    it("recommends relative to a container, the same element reached by its own row", async () => {
-      const { page, inPageOf } = await ordersPage();
-
-      const inRow = await inPageOf.recommend(
-        page.locator("#row-2 button"),
-        page.locator("#row-2")
-      );
-      const inPage = await inPageOf.recommend(
-        page.locator("#row-2 button"),
-        undefined
-      );
-
-      expect(inRow).toBe("getByRole('button', { name: 'Delete' })");
-      expect(inPage).not.toBe(inRow);
-    });
-
-    it("a container the page replaces while it is being resolved gives way to the container now on the page", async () => {
-      const { page, inPageOf } = await ordersPage();
-      const row = page.locator("#row-2");
-      let replaced = false;
-      // The first time the container is resolved, the page renders it again
-      // before the target is read; the host holds the old element.
-      const rendering = {
-        elementHandle: async () => {
-          const handle = await row.elementHandle();
-          if (!replaced) {
-            replaced = true;
-            await page.evaluate(
-              `(() => { const row = document.getElementById("row-2"); row.replaceWith(row.cloneNode(true)); })()`
-            );
-          }
-          return handle;
-        },
-      } as unknown as Locator;
-
-      const recommended = await inPageOf.recommend(
-        page.locator("#row-2 button"),
-        rendering
-      );
-
-      expect(replaced).toBe(true);
-      expect(recommended).toBe("getByRole('button', { name: 'Delete' })");
-    });
-
-    it("a locator relative to its container finds exactly the element from the container", async () => {
-      const { page, inPageOf } = await ordersPage();
-      const container = page.locator("#row-2");
-
-      const recommended = await inPageOf.recommend(
-        page.locator("#row-2 button"),
-        container
-      );
-
-      const found = new Function("scope", `return scope.${recommended};`)(
-        container
-      );
-      expect(await found.count()).toBe(1);
-      expect(
-        await found.evaluate((element: Element) => element.closest("li")?.id)
-      ).toBe("row-2");
-    });
-
-    it("tells twins apart by position", async () => {
-      const { page, inPageOf } = await ordersPage();
-
-      expect(await inPageOf.recommend(page.locator(".twin").first())).toBe(
-        "getByRole('button', { name: 'Twin' }).first()"
-      );
-      expect(await inPageOf.recommend(page.locator(".twin").last())).toBe(
-        "getByRole('button', { name: 'Twin' }).nth(1)"
-      );
-    });
-
-    it("throws a RefResolutionError unless the target and the container each match exactly one element", async () => {
-      const { page, inPageOf } = await ordersPage();
-
-      await expect(
-        inPageOf.recommend(page.locator("li"))
-      ).rejects.toMatchObject({
-        name: "RefResolutionError",
-      });
-      await expect(
-        inPageOf.recommend(page.locator("#row-1 button"), page.locator("li"))
-      ).rejects.toThrow(/strict mode violation|matches 2 elements/);
     });
   });
 }

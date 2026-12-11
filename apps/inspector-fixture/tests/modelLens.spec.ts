@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { AppView } from "./appView";
-import { expect, openFixture, outline, test } from "./fixtures";
+import { expect, outline, test } from "./fixtures";
 
 // E2E: the Model and Page lenses on a fixture page whose Page Object has
 // child Page Objects, a collection, and a child that is not on the page, with
@@ -8,11 +8,9 @@ import { expect, openFixture, outline, test } from "./fixtures";
 
 test.use({ fixturePath: "/models.html" });
 
-/** The Page Object Models snapshot describes, run by the page's runtime. */
-async function modelsSnapshotDescribes(page: Page) {
-  const { pomDefinitions } = (await new AppView(page).run("snapshot")) as {
-    pomDefinitions: string;
-  };
+/** The Page Object Models the runtime describes, run by the page's runtime. */
+async function modelsTheRuntimeDescribes(page: Page) {
+  const pomDefinitions = await new AppView(page).pomDefinitions();
   const names = [...pomDefinitions.matchAll(/^(\S+)/gm)].map(
     (match) => match[1]!
   );
@@ -27,11 +25,11 @@ async function modelsSnapshotDescribes(page: Page) {
   return names;
 }
 
-test("the model list shows every Page Object Model snapshot describes, including those not on the page", async ({
+test("the model list shows every Page Object Model the runtime describes, including those not on the page", async ({
   page,
   inspector,
 }) => {
-  const described = await modelsSnapshotDescribes(page);
+  const described = await modelsTheRuntimeDescribes(page);
   await inspector.navigator.showLens("Model");
 
   await expect
@@ -93,17 +91,4 @@ test("clicking a member selects it: the page highlights it solid and the panel s
   await expect.poll(input).toBe("solid");
   await expect(detail.title).toHaveText("TodoPage.newItemInput");
   await expect(detail.fact("On the page")).toHaveText("1 match");
-});
-
-test("the Page lens's tree stays as it was left after a reload", async ({
-  page,
-  inspector,
-}) => {
-  await inspector.navigator.showStructure();
-  await expect(inspector.structure.tree).toBeVisible();
-
-  await openFixture(page, "/models.html", { reload: true });
-
-  await expect(inspector.structure.tree).toBeVisible();
-  await expect(inspector.navigator.page.objectTree).toHaveCount(0);
 });

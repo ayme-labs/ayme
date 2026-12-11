@@ -14,8 +14,6 @@ export type Selection =
   | { kind: "member"; path: string }
   /** A Page Object Model, by class name. */
   | { kind: "model"; className: string }
-  /** A node of the page's structure, by ref. */
-  | { kind: "node"; ref: string }
   /** A live tool, by name. */
   | { kind: "tool"; name: string };
 

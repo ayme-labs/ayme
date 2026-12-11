@@ -63,10 +63,7 @@ export function inlineInspectorContract(): InspectorContract {
     },
     runTool: async (request) => (await published()).runTool(request),
     highlight: async (request) => (await published()).highlight(request),
-    pick: async (request) => (await published()).pick(request),
-    cancelPick: async (request) => (await published()).cancelPick(request),
     look: async () => (await published()).look(),
-    recordedPageState: async () => (await published()).recordedPageState(),
     demo: async (request) => (await published()).demo(request),
     pomDefinitionText: async (request) =>
       (await published()).pomDefinitionText(request),

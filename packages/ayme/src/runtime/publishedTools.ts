@@ -1,34 +1,22 @@
-// The browser runtime's door to its tools: the sources of its document, and
-// what reads the started session outside any Run. The resolution of the
-// tools, which a Node host shares, is `toolResolution.ts`.
-import { elementToolTargets } from "../tools/application";
-import { listCustomTools, listElementTools } from "../tools/infrastructure";
-import {
-  lookAtPageStateForDocument,
-  pageOfDocument,
-} from "../page-state/infrastructure";
-import { type AriaRef, type PageStateCapture } from "../page-state/domain";
+// The browser runtime's door to its tools: the sources of its document. The
+// resolution of the tools, which a Node host shares, is `toolResolution.ts`.
 import { listRegisteredPomTools } from "../page-objects/infrastructure";
-import { RuntimeStateError } from "../shared";
 import {
   listTools as listToolsFrom,
   resolveTools as resolveToolsFrom,
-  startedPageOf,
   type ToolSources,
 } from "./toolResolution";
 
-export {
-  configureStartedPageOf,
-  type PublishedTool,
-  type PublishedToolGroup,
-  type ToolInfo,
-  type ToolSources,
+export type {
+  PublishedTool,
+  PublishedToolGroup,
+  ToolInfo,
+  ToolSources,
 } from "./toolResolution";
 
 /** The browser runtime's tool sources: its document's. */
 export const browserToolSources: ToolSources = {
   pomTools: () => listRegisteredPomTools(),
-  customTools: () => listCustomTools(),
 };
 
 /** Package-internal: the tools of the document's session, by name. */
@@ -36,27 +24,3 @@ export const resolveTools = () => resolveToolsFrom(browserToolSources);
 
 /** Package-internal: the tools the document's session offers, with their availability. */
 export const listTools = () => listToolsFrom(browserToolSources);
-
-/**
- * The refs each available single-element tool can take in `capture` (a look at the current
- * page when absent), by tool name, in tree order. Pass the look the Inspector shows,
- * so the refs match its structure. Reach is measured on the started
- * session's page, with the Reach it picked.
- */
-export async function listElementToolTargets(
-  capture?: PageStateCapture
-): Promise<Map<string, AriaRef[]>> {
-  const started = startedPageOf(pageOfDocument(document));
-  if (!started)
-    throw new RuntimeStateError("The ayme browser runtime is not configured.");
-  const elementTools = listElementTools();
-  const current = capture ?? (await lookAtPageStateForDocument(document));
-  return new Map(
-    await Promise.all(
-      elementTools.map(async (registered) => {
-        const nodes = await elementToolTargets(registered, started, current);
-        return [registered.tool.name, nodes.map(({ ref }) => ref)] as const;
-      })
-    )
-  );
-}

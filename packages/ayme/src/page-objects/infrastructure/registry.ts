@@ -1,7 +1,6 @@
 import type { Page } from "@playwright/test";
 import {
   pageOfDocument,
-  providePageObjectIds,
   providePageObjectProbe,
 } from "../../page-state/infrastructure";
 import type { PomRegistry } from "../application/pomRegistry";
@@ -34,10 +33,7 @@ export function browserRegistry(): PomRegistry {
   return pomRegistryOf(
     typeof document === "undefined" ? serverPage : pageOfDocument(document),
     {
-      pageStates: {
-        providePageObjectProbe,
-        providePageObjectIds,
-      },
+      pageStates: { providePageObjectProbe },
     }
   );
 }

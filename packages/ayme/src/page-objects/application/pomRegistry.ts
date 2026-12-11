@@ -72,6 +72,11 @@ import {
  */
 export type CallerAwarePomTool = RegisteredPomTool & {
   execute(input: unknown, context: RunContext): Promise<ActionResult>;
+  /**
+   * This tool, judging its call by the observation of the page as it is
+   * now, however a read of the page before the call changes it.
+   */
+  observedNow(): CallerAwarePomTool;
 };
 
 export type RegisteredPom = {
@@ -127,7 +132,7 @@ export type RootedToolInstance = {
 /**
  * What a runtime session adds to the registry of its page, which reads the
  * page by Structural Ref and Locator alone: how it tells the session's
- * captures to wait for the probe and to read the Page Object ids.
+ * captures to wait for the probe.
  */
 export type PomPageStates = {
   /**
@@ -135,21 +140,10 @@ export type PomPageStates = {
    * registry observes it; cleared when it stops.
    */
   providePageObjectProbe(probe: (() => Promise<void>) | undefined): void;
-  /**
-   * What the page's state text reads the id of each Page Object from, by
-   * its class and the Structural Ref of its root, set while the registry
-   * observes it; cleared when it stops.
-   */
-  providePageObjectIds(
-    idsOf:
-      | ((roots: readonly PageObjectRoot[]) => Promise<(string | undefined)[]>)
-      | undefined
-  ): void;
 };
 
 const noPageStates: PomPageStates = {
   providePageObjectProbe: () => {},
-  providePageObjectIds: () => {},
 };
 
 /**
@@ -280,14 +274,12 @@ export function createPomRegistry(
     stopWatchingPage = driver.watch(probeRegistrations);
     // A capture waits for the roots of a completed probe run.
     pageStates.providePageObjectProbe(probeRegisteredPomMembers);
-    pageStates.providePageObjectIds(pageObjectIdsOf);
   }
 
   function stopObservingPage() {
     stopWatchingPage?.();
     stopWatchingPage = undefined;
     pageStates.providePageObjectProbe(undefined);
-    pageStates.providePageObjectIds(undefined);
   }
 
   /**
@@ -686,10 +678,20 @@ function createTool(
   facts: RegisteredPomTool,
   action: ToolManifest,
   instancesOf: (tool: RegisteredPomTool) => readonly PomInstanceObservation[],
-  pageObjectIds: PageObjectIds
+  pageObjectIds: PageObjectIds,
+  observedBefore?: readonly PomInstanceObservation[]
 ): CallerAwarePomTool {
   const tool: CallerAwarePomTool = {
     ...facts,
+    observedNow: () =>
+      createTool(
+        driver,
+        facts,
+        action,
+        instancesOf,
+        pageObjectIds,
+        instancesOf(tool)
+      ),
     execute: async (input, context) => {
       let args = input;
       let targetName = tool.name;
@@ -706,7 +708,7 @@ function createTool(
               input as Record<string, unknown>
             )
       );
-      const instances = instancesOf(tool);
+      const instances = observedBefore ?? instancesOf(tool);
       let observed: PomInstanceObservation | undefined = instances[0];
       if (tool.rooted) {
         const { id: given, args: actionArgs = {} } = input as {
@@ -716,9 +718,9 @@ function createTool(
         args = actionArgs;
         const label = `call ${tool.name} on`;
         const id = givenPageObjectId(given);
-        // A capture ayme makes for itself, which moves no cursor: the call
-        // is judged against the page as it is now.
-        await context.pageStateSession.getPageStateCapture();
+        // A capture of the page as it is now, which the call is judged
+        // against.
+        await context.pageStateSession.look();
         const resolved = await pageObjectIds.rootOf(id);
         if (resolved === undefined)
           throw new RefResolutionError(
@@ -853,8 +855,7 @@ async function heldRoot(
 }
 
 /**
- * Performs a Page Object Action for a Run, on its Document, whose Change
- * Record reads from its cursor. With a root, checks whether a click would
+ * Performs a Page Object Action for a Run, on its Document. With a root, checks whether a click would
  * reach the root where the action would find it, as the Run's Reach
  * measures it (ADR-0062): the observation that listed the tool could not
  * tell for a root it had to scroll to.
@@ -863,14 +864,7 @@ async function performPageObjectAction(
   { instance, root }: CallTarget,
   tool: ToolManifest,
   args: unknown,
-  {
-    cursor,
-    page,
-    pageStateSession,
-    reach,
-    outlivesFullLoads,
-    actionCalls,
-  }: RunContext,
+  { page, pageStateSession, reach, outlivesFullLoads, actionCalls }: RunContext,
   targetName: string
 ): Promise<ActionResult> {
   const method = Reflect.get(instance, tool.methodName);
@@ -883,27 +877,14 @@ async function performPageObjectAction(
     tool.parameters,
     args as Record<string, unknown>
   );
-  if (root)
-    await assertLocatorReachable(
-      reach,
-      page,
-      targetName,
-      root.locator,
-      "click"
-    );
-  // A tool may be called without the Caller ever having read the page; the
-  // Change Record then starts from the page right before the action.
+  if (root) await assertLocatorReachable(reach, page, targetName, root.locator);
   let returned: Promise<unknown> = Promise.resolve(undefined);
-  const result = await pageStateSession.runAction(
-    cursor,
-    { tool: tool.toolName, args },
-    () => {
-      const act = (): unknown => method.apply(instance, parameters);
-      const value = actionCalls ? actionCalls.run(act) : act();
-      returned = Promise.resolve(value);
-      return value;
-    }
-  );
+  const result = await pageStateSession.runAction(() => {
+    const act = (): unknown => method.apply(instance, parameters);
+    const value = actionCalls ? actionCalls.run(act) : act();
+    returned = Promise.resolve(value);
+    return value;
+  });
   const loaded = result.loading !== undefined;
   // A session that ends with its document answers at the load's start: it
   // would lose the answer while it waited.

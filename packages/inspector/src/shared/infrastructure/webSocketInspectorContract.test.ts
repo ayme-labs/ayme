@@ -61,14 +61,14 @@ class FakeWebSocket {
   }
 }
 
-const state = (revision: number, tool = "click"): InspectorState => ({
+const state = (revision: number, tool = "Cart.save"): InspectorState => ({
   ...emptyInspectorState,
   revision,
   tools: [
     {
       name: tool,
       inputSchema: { type: "object" },
-      group: "browser",
+      group: "pageObject",
       available: true,
     },
   ],
@@ -113,22 +113,22 @@ describe("webSocketInspectorContract", () => {
   it("sends requests in the order they are made, those made before the socket opens too", () => {
     const { contract, socket } = connect();
 
-    void contract.pick({ id: "pick-1", refs: ["e1"] });
-    void contract.cancelPick({ id: "pick-1" });
+    void contract.runTool({ name: "Cart.save" });
+    void contract.demo({ on: true });
     socket().openOnTab();
     void contract.highlight({ layer: "hover", refs: [] });
 
     expect(socket().sent).toEqual([
       {
         id: expect.any(Number),
-        method: "pick",
-        params: { id: "pick-1", refs: ["e1"] },
+        method: "runTool",
+        params: { name: "Cart.save" },
         tab: 1,
       },
       {
         id: expect.any(Number),
-        method: "cancelPick",
-        params: { id: "pick-1" },
+        method: "demo",
+        params: { on: true },
         tab: 1,
       },
       {
@@ -140,14 +140,14 @@ describe("webSocketInspectorContract", () => {
     ]);
   });
 
-  it("answers each command with the state after it, and a pick with its ref", async () => {
+  it("answers each command with the state after it", async () => {
     const { contract, socket } = connect();
     socket().openOnTab();
 
-    const picked = contract.pick({ id: "pick-1", refs: ["e1"] });
-    socket().answer("pick", { state: state(2), ref: "e1" });
+    const highlighted = contract.highlight({ layer: "hover", refs: ["e1"] });
+    socket().answer("highlight", { state: state(2) });
 
-    expect(await picked).toEqual({ state: state(2), ref: "e1" });
+    expect(await highlighted).toEqual({ state: state(2) });
   });
 
   it("rejects a request the server answers with an error", async () => {
@@ -162,16 +162,6 @@ describe("webSocketInspectorContract", () => {
     });
 
     await expect(asked).rejects.toThrow(new Error("This Session has no Tab."));
-  });
-
-  it("reads a recorded page state that is none as undefined", async () => {
-    const { contract, socket } = connect();
-    socket().openOnTab();
-
-    const asked = contract.recordedPageState();
-    socket().answer("recordedPageState", null);
-
-    expect(await asked).toBeUndefined();
   });
 
   it("subscribes the server once for all observers, and gives each the events", () => {
@@ -255,7 +245,7 @@ describe("webSocketInspectorContract", () => {
     it("rejects the requests still waiting", async () => {
       const { contract, socket } = connect();
       socket().openOnTab();
-      const asked = contract.pick({ id: "pick-1", refs: [] });
+      const asked = contract.highlight({ layer: "hover", refs: [] });
       const rejected = expect(asked).rejects.toThrow(closed);
 
       socket().close();

@@ -54,7 +54,7 @@ has both forms.
 
 ## Optional quick verification
 
-On a page the POM is present on, check the tools and the page state:
+On a page the POM is present on, check the tools:
 
 - [`ayme.tools.list()`](https://github.com/ayme-labs/ayme/blob/main/docs/guide/reference/ayme.md#aymetools)
   lists them, with `available` and, for a tool that cannot run now, its `reason`.

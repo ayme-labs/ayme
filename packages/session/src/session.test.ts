@@ -869,6 +869,10 @@ it("a command waiting on a Tab that closes is answered that the tab was closed, 
   };
   expect(await call).toEqual(closed);
   expect(await listing).toEqual(closed);
+  // The Run records it too, though its action never answered.
+  expect(other.runs).toEqual([
+    { tool: "Basket.hold", input: {}, told: closed.text },
+  ]);
   expect(await session.ask({ pageObjects: {} })).toMatchObject({
     ok: true,
     text: expect.stringMatching(/^Tab t2: Shop \(/),

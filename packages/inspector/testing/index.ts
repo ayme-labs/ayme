@@ -19,22 +19,16 @@ export {
   INSPECTOR_SELECTOR_ENGINE,
   registerInspectorSelectors,
 } from "./pom/inspectorSelectors";
-export { FillForm } from "./pom/FillForm";
-export { KeyField } from "./pom/KeyField";
-export { LocatorGroups } from "./pom/LocatorGroups";
 export { Navigator, type LensName } from "./pom/Navigator";
 export {
   ModelDetailView,
   type ModelDetailSection,
 } from "./pom/ModelDetailView";
 export { ModelLens } from "./pom/ModelLens";
-export { NodeView } from "./pom/NodeView";
-export { PageLens, type PageTreeName } from "./pom/PageLens";
+export { PageLens } from "./pom/PageLens";
 export { PanelShell, type PanelCorner, type PanelEdge } from "./pom/PanelShell";
-export { RefField } from "./pom/RefField";
 export { RunCard, type ArgumentValue } from "./pom/RunCard";
 export { RunEntry, RunsView, type RunInteraction } from "./pom/RunsView";
-export { StructureLens } from "./pom/StructureLens";
 export { ToolPage } from "./pom/ToolPage";
 export { ValueRows } from "./pom/ValueRows";
 export { ToolsLens, type ToolGroupLabel } from "./pom/ToolsLens";

@@ -15,6 +15,7 @@ import { onTestFinished, vi } from "vitest";
 
 import {
   openSession,
+  RunTold,
   PageObjectsBuild,
   SessionBrowser,
   type BrowserTab,
@@ -145,8 +146,13 @@ export interface ScriptedTab {
   /** Every Swap on the Tab fails from now on, for `reason`, as a rebuilt
    * class that cannot be made there; none does once it is undefined. */
   refuseSwaps(reason: string | undefined): void;
-  /** Every Run started on the Tab, in order. */
-  readonly runs: readonly { readonly tool: string; readonly input: unknown }[];
+  /** Every Run started on the Tab, in order, with the error its Run
+   * records as its Caller's answer, once the Session tells it one. */
+  readonly runs: readonly {
+    readonly tool: string;
+    readonly input: unknown;
+    readonly told?: string;
+  }[];
   /** How each Run on the Tab ends from now on: as `answer` resolves, or
    * fails as it rejects with a RunError. Until then a Run answers that the
    * page settled. */
@@ -320,7 +326,7 @@ function scriptedTab(
   // The documents the Tab's main frame started, its first included.
   let documents = 1;
   const heldReads = new Set<Deferred.Deferred<Listing, TabReadError>>();
-  const runs: { tool: string; input: unknown }[] = [];
+  const runs: { tool: string; input: unknown; told?: string }[] = [];
   let listingsRead = 0;
   const swappedIn: BuiltPageObjects[] = [];
   const swapsTried: BuiltPageObjects[] = [];
@@ -360,14 +366,21 @@ function scriptedTab(
         : Effect.succeed(shown);
     }),
     call: (tool: string, input: unknown) =>
-      Effect.tryPromise({
-        try: () => {
-          runs.push({ tool, input });
-          changed();
-          return answerRun(tool, input);
-        },
-        catch: (error) =>
-          error instanceof RunError ? error : new RunError(String(error)),
+      Effect.gen(function* () {
+        const told = yield* RunTold;
+        return yield* Effect.tryPromise({
+          try: () => {
+            const run: (typeof runs)[number] = { tool, input };
+            // The first error told is the one the Run records, as a
+            // Host's stop record keeps it.
+            told.tell = (error) => (run.told ??= error.message);
+            runs.push(run);
+            changed();
+            return answerRun(tool, input);
+          },
+          catch: (error) =>
+            error instanceof RunError ? error : new RunError(String(error)),
+        });
       }),
     inspector: {
       request: (method, params) =>

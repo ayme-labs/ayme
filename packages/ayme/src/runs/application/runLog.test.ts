@@ -29,3 +29,73 @@ it("records a Run its Host stopped as failed with why at once, and not what it a
   ]);
   expect(log.list()[0]).not.toHaveProperty("result");
 });
+
+it("records an ended Run failed with what its Host told its Caller after it ended, beside the error it failed with", async () => {
+  const log = runLogOf({} as Page);
+  let tell: (why: Error) => void = () => {};
+  const stopped = new Promise<never>((_, reject) => (tell = reject));
+
+  await log
+    .record(
+      "Cart.add",
+      {},
+      { by },
+      () => Promise.reject(new Error("Add was not clicked.")),
+      { stopped }
+    )
+    .catch(() => {});
+  tell(new Error("The page started loading."));
+  await Promise.resolve();
+
+  expect(log.list()).toMatchObject([
+    {
+      status: "failed",
+      error: "The page started loading.",
+      cause: "Add was not clicked.",
+    },
+  ]);
+});
+
+it("records a succeeded Run failed, without its result, when its Host told its Caller an error after it returned", async () => {
+  const log = runLogOf({} as Page);
+  let tell: (why: Error) => void = () => {};
+  const stopped = new Promise<never>((_, reject) => (tell = reject));
+
+  await log.record("Cart.add", {}, { by }, async () => "added", { stopped });
+  tell(new Error("The page threw: boom"));
+  await Promise.resolve();
+
+  expect(log.list()).toMatchObject([
+    { status: "failed", error: "The page threw: boom" },
+  ]);
+  expect(log.list()[0]).not.toHaveProperty("result");
+  expect(log.list()[0]).not.toHaveProperty("cause");
+});
+
+it("keeps a child Run that returned as it ended when its parent's Caller is told an error", async () => {
+  const log = runLogOf({} as Page);
+  let tell: (why: Error) => void = () => {};
+  const stopped = new Promise<never>((_, reject) => (tell = reject));
+
+  await log
+    .record(
+      "Cart.checkout",
+      {},
+      { by },
+      (id) =>
+        log
+          .record("Cart.add", {}, { parent: id }, async () => "added", {
+            stopped,
+          })
+          .then(() => Promise.reject(new Error("Checkout failed."))),
+      { stopped }
+    )
+    .catch(() => {});
+  tell(new Error("Checkout failed."));
+  await Promise.resolve();
+
+  expect(log.list()).toMatchObject([
+    { tool: "Cart.checkout", status: "failed", error: "Checkout failed." },
+    { tool: "Cart.add", status: "succeeded", result: "added" },
+  ]);
+});

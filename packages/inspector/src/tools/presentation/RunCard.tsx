@@ -3,12 +3,9 @@ import type { SchemaViolation } from "@ayme-dev/ayme/inspector";
 import type { OnHover } from "../../navigation/domain";
 import type { CollectionItem, Run, ToolArguments } from "../../runs/domain";
 import { argumentsToJson, type SchemaText } from "../domain/fields";
-import type { RefSource } from "../domain/refTree";
 import { onItem, type RunnableTool } from "../domain/runnableTools";
 import { JsonEditor, RunCardView } from "../view/RunCardView";
 import { ArgumentsForm } from "./ArgumentsForm";
-import { FillFormFields } from "./FillFormFields";
-import { LocatorGroups } from "./LocatorGroups";
 import { useRunCard } from "./useRunCard";
 
 export type RunCardProps = {
@@ -29,13 +26,6 @@ export type RunCardProps = {
   item?: CollectionItem;
   /** For a rooted action without an item: the items to pick from. */
   items?: readonly CollectionItem[];
-  /**
-   * The Structural Ref the view runs the tool on, e.g. a structure node's:
-   * it fills the tool's `ref` argument.
-   */
-  structuralRef?: string;
-  /** Where a ref argument chooses its ref from: the page's structure. */
-  refSource?: RefSource;
   /** This tool's runs, newest first. */
   runs: readonly Run[];
   /**
@@ -62,38 +52,26 @@ export type RunCardProps = {
  */
 export function RunCard(props: RunCardProps) {
   const card = useRunCard(props);
-  const { tool, items = [], refSource, onShowRun, onHover } = props;
-  const { args, json, violations, fields, last } = card;
-  const form = tool.fillForm ? (
-    <FillFormFields
-      source={refSource ?? { roots: [] }}
-      lastRun={last}
-      onChange={card.setFormFields}
-    />
-  ) : tool.locatorGroups && json === undefined ? (
-    <LocatorGroups
-      source={refSource ?? { roots: [] }}
-      lastRun={last}
-      onChange={card.setGroups}
-    />
-  ) : json === undefined ? (
-    <ArgumentsForm
-      fields={fields}
-      values={args}
-      refSource={refSource}
-      onChange={card.changeArgument}
-      onValidity={card.setValidity}
-    />
-  ) : (
-    <JsonEditor
-      text={json.text ?? argumentsToJson(args)}
-      error={json.error}
-      errorLine={json.position?.line}
-      violations={violations}
-      onChange={card.changeJson}
-      onFormat={card.formatJson}
-    />
-  );
+  const { tool, items = [], onShowRun, onHover } = props;
+  const { args, json, violations, fields } = card;
+  const form =
+    json === undefined ? (
+      <ArgumentsForm
+        fields={fields}
+        values={args}
+        onChange={card.changeArgument}
+        onValidity={card.setValidity}
+      />
+    ) : (
+      <JsonEditor
+        text={json.text ?? argumentsToJson(args)}
+        error={json.error}
+        errorLine={json.position?.line}
+        violations={violations}
+        onChange={card.changeJson}
+        onFormat={card.formatJson}
+      />
+    );
   return (
     <RunCardView
       {...card}

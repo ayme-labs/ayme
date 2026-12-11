@@ -100,8 +100,6 @@ test("the window shows the Page Object Tree and the tools of the Session's Tab, 
   await expect
     .poll(() => inspector.navigator.page.objectPaths())
     .toEqual(expect.arrayContaining(["ShopPage", "Basket"]));
-  // No agent reaches a Session through WebMCP: no page structure to switch to.
-  expect(await inspector.navigator.page.treeSwitch.count()).toBe(0);
   await inspector.navigator.showLens("Tools");
   // A Session offers its Page Object Tools alone.
   await expect
@@ -241,6 +239,30 @@ test("a Run from the window whose action waits on a callback that threw is answe
   await expect
     .poll(() => errors)
     .toContain("The timer the action waits on failed.");
+});
+
+test("a Run of ayme call whose code left an error uncaught ends failed in the window with the error the command printed, though its action goes on", async ({
+  ayme,
+  baseURL,
+  browser,
+}) => {
+  await ayme("open", `${baseURL}/account.html`);
+  const { inspector } = await openWindow(
+    browser,
+    windowIn((await ayme("inspect")).stdout)!
+  );
+  await expect
+    .poll(() => inspector.navigator.page.objectPaths())
+    .toContain("AccountPage");
+
+  expect(await ayme("call", "AccountPage.throwInTimer")).toMatchObject({
+    code: 1,
+    stderr: "The timer the action waits on failed.\n",
+  });
+
+  const run = runOf(inspector, "AccountPage.throwInTimer");
+  await expect.poll(() => run.status()).toBe("Failed");
+  await expect(run.error).toHaveText("The timer the action waits on failed.");
 });
 
 test("hovering a Page Object in the window highlights it on the Session's page", async ({

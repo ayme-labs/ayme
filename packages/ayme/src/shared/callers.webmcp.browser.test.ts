@@ -1,34 +1,45 @@
+import type { Page } from "@playwright/test";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import {
-  callers,
-  createAyme,
-  createPage,
-  type ActionResult,
-  type Ayme,
-} from "../index";
+import { registerCompiledPom } from "../page-objects/application";
+import { callers, createAyme, createPage, type Ayme } from "../index";
 import { errorText } from "./errors";
 import { agentTools } from "../../testing/publication.testSupport";
 
 // Runtime object seam: an agent's call through WebMCP is a `webmcp` Run,
 // made here through the publication harness.
 
-const SAVE = { target: "role=button[name='Save']" };
-
-/** A background change no Run made, such as a toast. */
-function toast(text: string) {
-  document
-    .querySelector("main")!
-    .insertAdjacentHTML("beforeend", `<p>${text}</p>`);
+/** A Page Object whose actions press the page's buttons. */
+class Form {
+  constructor(readonly page: Page) {}
+  async save() {
+    await this.page.getByRole("button", { name: "Save" }).click();
+  }
+  async remove() {
+    await this.page.getByRole("button", { name: "Delete" }).click();
+  }
 }
+registerCompiledPom(Form, {
+  className: "Form",
+  members: [],
+  tools: [
+    { methodName: "save", toolName: "Form.save", parameters: [] },
+    { methodName: "remove", toolName: "Form.remove", parameters: [] },
+  ],
+  components: [],
+});
 
 describe("WebMCP's Caller in Chromium", () => {
   let ayme: Ayme;
   let stop: () => void;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     document.body.innerHTML = "<main><button>Save</button></main>";
-    ayme = createAyme({ pageFactory: () => createPage() });
+    ayme = createAyme({
+      pageFactory: () => createPage({ actionTimeout: 500 }),
+      pageObjects: [Form],
+    });
     stop = ayme.start();
+    await expect.poll(() => agentTools().names()).toContain("Form.save");
   });
 
   afterEach(() => {
@@ -36,46 +47,26 @@ describe("WebMCP's Caller in Chromium", () => {
     document.body.innerHTML = "";
   });
 
-  const agentCall = (name: string, input: object) =>
-    agentTools().call(name, input) as Promise<ActionResult>;
-
-  it("shares the agent's Change Record between its WebMCP calls and a Run named webmcp, apart from the app's", async () => {
-    await agentCall("snapshot", {});
-    await ayme.tools.run("snapshot", {});
-    toast("First toast");
-
-    await ayme.tools.run("click", SAVE, { by: callers.webmcp });
-    toast("Second toast");
-
-    const agents = await agentCall("click", SAVE);
-    expect(agents.changes_before).toContain("Second toast");
-    expect(agents.changes_before).not.toContain("First toast");
-
-    const apps = await ayme.tools.run("click", SAVE);
-    expect(apps.changes_before).toContain("First toast");
-  });
-
   it("records an agent's WebMCP call as a webmcp Run, and a failed one as failed", async () => {
     const earlier = new Set(ayme.runs.list().map((run) => run.id));
-    const missing = { target: "role=button[name='Delete']" };
 
-    const saved = await agentCall("click", SAVE);
+    const saved = await agentTools().call("Form.save", {});
     const failure: unknown = await agentTools()
-      .call("click", missing)
+      .call("Form.remove", {})
       .catch((error: unknown) => error);
 
     expect(failure).toBeInstanceOf(Error);
     expect(ayme.runs.list().filter((run) => !earlier.has(run.id))).toEqual([
       expect.objectContaining({
-        tool: "click",
-        input: SAVE,
+        tool: "Form.save",
+        input: {},
         by: callers.webmcp,
         status: "succeeded",
         result: saved,
       }),
       expect.objectContaining({
-        tool: "click",
-        input: missing,
+        tool: "Form.remove",
+        input: {},
         by: callers.webmcp,
         status: "failed",
         error: errorText(failure),
