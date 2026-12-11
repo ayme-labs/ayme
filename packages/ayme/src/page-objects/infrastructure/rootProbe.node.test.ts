@@ -136,4 +136,108 @@ describe("POM root reachability", () => {
       await expect(probePomReachability()).resolves.toBe(false);
     }
   );
+
+  it("accepts below-fold content without scrolling or focus changes", async () => {
+    const { page, probePomReachability } = await rootsOn(
+      '<input id="focus" /><div style="height:2500px"></div><section id="root" style="height:100px">Below fold</section>'
+    );
+    const where = () =>
+      page.evaluate(() => ({
+        x: window.scrollX,
+        y: window.scrollY,
+        focus: document.activeElement?.id,
+      }));
+    await page.evaluate(() => {
+      document.querySelector<HTMLInputElement>("#focus")!.focus();
+      const events: string[] = [];
+      (window as unknown as { events: string[] }).events = events;
+      for (const type of ["scroll", "click", "pointerdown", "focusin"])
+        window.addEventListener(type, (event) => events.push(event.type), true);
+    });
+    const before = await where();
+    expect(before.focus).toBe("focus");
+
+    await expect(probePomReachability()).resolves.toBe(true);
+    await page.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(resolve))
+    );
+    expect(await where()).toEqual(before);
+    expect(
+      await page.evaluate(
+        () => (window as unknown as { events: string[] }).events
+      )
+    ).toEqual([]);
+  });
+
+  it("accepts a display-contents root through its rendered descendants", async () => {
+    const { page, observePomRoot } = await rootsOn(
+      '<section id="root" style="display:contents"><button style="position:fixed;left:20px;top:20px;width:120px;height:80px">Save</button></section>'
+    );
+    expect(await page.locator("#root").isVisible()).toBe(true);
+
+    await expect(observePomRoot()).resolves.toEqual({
+      present: true,
+      available: true,
+    });
+  });
+
+  // The root renders no box; its fixed child escapes the clipping of the
+  // root's own ancestors, so it is measured through its own.
+  it("accepts a display-contents root whose fixed descendant escapes a clipping ancestor", async () => {
+    const { page, observePomRoot } = await rootsOn(
+      '<div style="overflow:hidden;height:50px"><section id="root" style="display:contents"><button style="position:fixed;left:20px;top:200px;width:120px;height:40px">Save</button></section></div>'
+    );
+    expect(await page.locator("#root").isVisible()).toBe(true);
+
+    await expect(observePomRoot()).resolves.toEqual({
+      present: true,
+      available: true,
+    });
+  });
+
+  // The root renders no box of its own and has no element descendants; its
+  // text is what shows, so the root is measured through that text.
+  it("accepts a display-contents root whose only rendered content is text", async () => {
+    const { page, observePomRoot } = await rootsOn(
+      '<section id="root" style="display:contents">Ready</section>'
+    );
+    expect(await page.locator("#root").isVisible()).toBe(true);
+
+    await expect(observePomRoot()).resolves.toEqual({
+      present: true,
+      available: true,
+    });
+  });
+
+  // Playwright reads a box-less element's visibility from its light children
+  // alone, so a root whose content is only in its shadow tree is not visible
+  // to the click; ayme agrees rather than offering what cannot be acted on.
+  it("reads a display-contents root with only shadow content as absent, as the click does", async () => {
+    const { page, observePomRoot } = await rootsOn(
+      '<section id="root" style="display:contents"></section>'
+    );
+    await page.locator("#root").evaluate((root) => {
+      root.attachShadow({ mode: "open" }).innerHTML =
+        '<button style="position:fixed;left:20px;top:20px;width:120px;height:80px">Save</button>';
+    });
+    expect(await page.locator("#root").isVisible()).toBe(false);
+
+    await expect(observePomRoot()).resolves.toEqual({
+      present: false,
+      available: false,
+    });
+  });
+
+  // Positioning on a box-less element has no effect: its text stays in the
+  // flow of the clipping ancestor, which clips it.
+  it("reads a positioned display-contents root whose text is clipped away as absent", async () => {
+    const { observePomRoot } = await rootsOn(
+      '<div style="overflow:hidden;height:10px"><div style="height:40px"></div><section id="root" style="display:contents;position:fixed">Ready</section></div>'
+    );
+
+    await expect(observePomRoot()).resolves.toEqual({
+      present: false,
+      available: false,
+    });
+  });
 });
