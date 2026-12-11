@@ -55,6 +55,7 @@ describe("Structural Ref grammar", () => {
   it("builds the ayme-ref selector for a ref", () => {
     expect(selectorForRef(AriaRefSchema.parse("e12"))).toBe("ayme-ref=e12");
     expect(selectorForRef(AriaRefSchema.parse("f1e4"))).toBe("ayme-ref=f1e4");
+    expect(selectorForRef(SYNTHETIC_ROOT_REF)).toBe("ayme-ref=s_root");
   });
 
   it.each([
