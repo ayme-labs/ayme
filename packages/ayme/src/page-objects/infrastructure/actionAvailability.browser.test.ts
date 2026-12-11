@@ -844,7 +844,7 @@ describe("Action Availability", () => {
     expect(panel.removed).toBe(1);
   });
 
-  it("makes an action whose predicate throws unavailable, with the error as its reason", async () => {
+  it("makes an action whose predicate throws unavailable, with the sentence that names the Page Object Code that threw as its reason", async () => {
     document.body.innerHTML = '<section id="panel">Panel</section>';
     class Panel {
       get root() {
@@ -867,7 +867,8 @@ describe("Action Availability", () => {
 
     expect(published("Panel.remove")).toMatchObject({
       available: false,
-      reason: "TypeError: store is undefined",
+      reason:
+        "Panel.remove: its available predicate threw TypeError: store is undefined.",
     });
   });
 

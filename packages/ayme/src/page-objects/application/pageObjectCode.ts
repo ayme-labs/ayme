@@ -3,12 +3,22 @@
 // caller can swallow a throw or word its own message, and every output
 // names it with the one sentence of pageObjectCodeFailure.ts.
 import type { Page } from "@playwright/test";
-import { errorText } from "../../shared";
-import { modelOption } from "../domain/rawPageObjectCode";
-import type {
-  PageObjectCodeFailure,
-  PageObjectCodeKind,
+import {
+  errorText,
+  RuntimeStateError,
+  type PomMemberManifest,
+  type ToolManifest,
+} from "../../shared";
+import {
+  availabilityPredicateOf,
+  modelOption,
+} from "../domain/rawPageObjectCode";
+import {
+  pageObjectCodeSentence,
+  type PageObjectCodeFailure,
+  type PageObjectCodeKind,
 } from "../domain/pageObjectCodeFailure";
+import type { PredicateAnswer } from "../domain/pomInstance";
 import { compiledManifestOf, type PageObjectConstructor } from "./compiledPoms";
 
 export type CodeRun<T> =
@@ -61,6 +71,86 @@ export async function askRoot<L>(
     // Checking runs the answer's getters, which are Page Object Code too.
     return isLocator(value) ? value : undefined;
   });
+}
+
+/**
+ * Reads the member `member` names off `instance`: its getter or field, or
+ * the value its method answers when called with no arguments, awaited;
+ * `where` names the member's path. A member of a method kind that is not
+ * callable is no Page Object Code that failed, but ayme's own diagnostic,
+ * so it throws.
+ */
+export async function askMember(
+  instance: object,
+  { memberName, access }: Pick<PomMemberManifest, "memberName" | "access">,
+  where: string
+): Promise<CodeRun<unknown>> {
+  const method = access === "method";
+  const read = await run(where, method ? "method" : "getter", async () => {
+    const value: unknown = Reflect.get(instance, memberName);
+    if (!method) return { result: await value };
+    return typeof value === "function"
+      ? { result: (await value.apply(instance, [])) as unknown }
+      : undefined;
+  });
+  if (read.failure) return read;
+  if (!read.value)
+    throw new RuntimeStateError(`POM member ${memberName} is not callable.`);
+  return { value: read.value.result };
+}
+
+/**
+ * Asks each action's availability predicate about `instance`, read-only;
+ * `where` names the instance. A predicate that throws or rejects makes its
+ * action unavailable, with the sentence that names the failure as the
+ * reason, and keeps the failure. One that answers a string or false keeps
+ * that as the reason.
+ */
+export async function askAvailability(
+  instance: object,
+  where: string,
+  tools: readonly ToolManifest[]
+): Promise<ReadonlyMap<string, PredicateAnswer>> {
+  const answers = new Map<string, PredicateAnswer>();
+  for (const { methodName } of tools) {
+    const predicate = predicateFor(instance, methodName);
+    if (!predicate) continue;
+    const answered = await run(`${where}.${methodName}`, "available", () =>
+      predicate(instance as never)
+    );
+    answers.set(methodName, answerOf(answered));
+  }
+  return answers;
+}
+
+function answerOf(answered: CodeRun<boolean | string>): PredicateAnswer {
+  if (answered.failure)
+    return {
+      available: false,
+      reason: pageObjectCodeSentence(answered.failure),
+      failure: answered.failure,
+    };
+  const verdict = answered.value;
+  return typeof verdict === "string" && verdict !== ""
+    ? { available: false, reason: verdict }
+    : { available: Boolean(verdict) };
+}
+
+/**
+ * The predicate `@ayme.action` kept for the class method `methodName`, read
+ * along the prototype chain so inherited actions keep theirs and an
+ * instance's own copy of the method, such as one bound in the constructor,
+ * does not hide it.
+ */
+function predicateFor(instance: object, methodName: string) {
+  const prototype = Object.getPrototypeOf(instance) as Record<
+    string,
+    unknown
+  > | null;
+  return (
+    availabilityPredicateOf(prototype?.[methodName]) ??
+    availabilityPredicateOf((instance as Record<string, unknown>)[methodName])
+  );
 }
 
 /**

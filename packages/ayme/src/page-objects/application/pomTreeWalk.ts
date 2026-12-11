@@ -19,8 +19,12 @@ import {
   type ObservedPomRoot,
   type PomInstanceObservation,
 } from "../domain/pomInstance";
-import { askPredicates } from "./pomPredicates";
-import { askPresent, askRoot } from "./pageObjectCode";
+import {
+  askAvailability,
+  askMember,
+  askPresent,
+  askRoot,
+} from "./pageObjectCode";
 import type { PageDriver } from "./pageDriver";
 import {
   componentsOf,
@@ -89,25 +93,25 @@ export async function observePageObject(
     targetSources: [],
     rootMemberPaths: new Set(),
   };
-  const place: Place = {
+  const place: InstancePlace = {
     path: "",
     className: manifest.className,
     present: true,
-  };
-  const page = await observeInstance(walk, instance, manifest.tools, {
-    ...place,
     page: true,
-  });
+  };
+  const page = await observeInstance(walk, instance, manifest.tools, place);
   if (page.walk)
     await walkMembers(
       walk,
       instance,
       manifest.members,
       {
-        ...place,
+        path: place.path,
+        className: place.className,
         present: page.observed.present,
         rootRef: page.observed.root?.ref,
         rootLocator: page.observed.rootLocator,
+        memberFailures: page.observed.memberFailures,
       },
       new Set()
     );
@@ -128,7 +132,10 @@ type Walk = PageObjectObservation & {
 };
 
 /** Where in the walk an instance's members are. */
-type Place = Pick<PomInstanceObservation, "path" | "className"> & {
+type Place = Pick<
+  PomInstanceObservation,
+  "path" | "className" | "memberFailures"
+> & {
   /**
    * Whether the instance is present: what a root-less single child with no
    * predicate follows.
@@ -149,7 +156,10 @@ type Place = Pick<PomInstanceObservation, "path" | "className"> & {
  * single child, or a collection item. `present` is the presence a root-less
  * one with no predicate takes.
  */
-type InstancePlace = Omit<Place, "rootRef" | "rootLocator"> & {
+type InstancePlace = Omit<
+  Place,
+  "rootRef" | "rootLocator" | "memberFailures"
+> & {
   page: boolean;
 };
 
@@ -182,10 +192,12 @@ async function observeInstance(
     instance,
     className: place.className,
     present: false,
+    memberFailures: new Map(),
     root: undefined,
     predicates: new Map(),
   };
   const label = instanceLabel(place.className, walk.label, place.path);
+  const at = place.path ? `${walk.label}.${place.path}` : walk.label;
   const presence = await askPresent(instance, label);
   if (presence.failure || presence.value === false) {
     observed.threw = presence.failure;
@@ -199,9 +211,7 @@ async function observeInstance(
     observed.rootCount = root.count;
     if (root.locator)
       walk.targetSources.push({
-        path: rootTargetPath(
-          place.path ? `${walk.label}.${place.path}` : walk.label
-        ),
+        path: rootTargetPath(at),
         locator: root.locator,
       });
     if (!root.locator) {
@@ -227,7 +237,7 @@ async function observeInstance(
   // predicate does, so its predicates are not asked: behind a layer each read
   // can wait out the action timeout, for an answer nobody uses (#962).
   if (observed.present && observed.root?.available !== false)
-    observed.predicates = await askPredicates(instance, tools);
+    observed.predicates = await askAvailability(instance, at, tools);
   walk.instances.push(observed);
   return {
     observed,
@@ -276,13 +286,31 @@ async function walkMembers(
     const memberPath = joinPath(place.path, member.memberName);
     let diagnostic = false;
     try {
+      const read = await askMember(
+        instance,
+        member,
+        joinPath(walk.label, memberPath)
+      );
+      if (read.failure) {
+        // Logged as its instance's failure and not again here.
+        place.memberFailures.set(member.memberName, read.failure);
+        walk.memberObservations.push(
+          failedObservation(
+            member,
+            memberPath,
+            pageObjectCodeSentence(read.failure),
+            false
+          )
+        );
+        continue;
+      }
       // Noted as a call's read would be: a field's value, which its
       // decorator cannot reach in legacy mode, stays the same object.
       const value = noteMemberRead(
         instance,
         member.memberName,
         member.collection === true,
-        await readMember(instance, member)
+        read.value
       );
       if (member.kind === "locator") {
         if (!walk.driver.isLocator(value)) {
@@ -393,6 +421,7 @@ async function walkComponentMember(
         present: observed.present,
         rootRef: observed.root?.ref,
         rootLocator: observed.rootLocator,
+        memberFailures: observed.memberFailures,
       },
       ancestors
     );
@@ -467,22 +496,6 @@ async function observeRoot(
 
 function joinPath(prefix: string, name: string) {
   return prefix ? `${prefix}.${name}` : name;
-}
-
-async function readMember(instance: object, member: PomMemberManifest) {
-  const value = Reflect.get(instance, member.memberName);
-  if (member.access === "method") {
-    if (!isCallable(value))
-      throw new RuntimeStateError(
-        `POM member ${member.memberName} is not callable.`
-      );
-    return await value.apply(instance, []);
-  }
-  return await value;
-}
-
-function isCallable(value: unknown): value is (...args: unknown[]) => unknown {
-  return typeof value === "function";
 }
 
 function asComponents(value: unknown): unknown[] {

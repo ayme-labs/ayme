@@ -1,7 +1,8 @@
 import type { PomMemberObservation } from "../../shared";
 import {
+  failuresOf,
   sameInstance,
-  threwText,
+  threwSentences,
   type PomInstanceObservation,
 } from "./pomInstance";
 import type { PageObjectCodeFailure } from "./pageObjectCodeFailure";
@@ -62,8 +63,9 @@ function sameMemberObservations(
 
 /**
  * Package-internal: what `observation` of the registered Page Object `pomId`
- * found wrong that `last` did not, one message each: a presence or root
- * predicate that threw, an invalid member or root, or a root or a Locator
+ * found wrong that `last` did not, one message each: Page Object Code that
+ * threw (a presence, root or availability predicate, or a child's getter or
+ * method), an invalid member or root, or a root or a Locator
  * declared as one matching several elements. A problem is reported again only
  * when it changed, or was gone and is back. A root matching none is ordinary
  * absence, never reported.
@@ -80,8 +82,9 @@ export function newObservationErrors(
   for (const instance of instances) {
     const before = previous.get(instance.path);
     const label = instanceLabel(instance.className, pomId, instance.path);
-    const threw = threwText(instance);
-    if (threw !== undefined && threw !== threwText(before)) errors.push(threw);
+    const threwBefore = new Set(before && threwSentences(before));
+    for (const threw of threwSentences(instance))
+      if (!threwBefore.has(threw)) errors.push(threw);
     if (
       instance.rootCount !== undefined &&
       instance.rootCount >= 2 &&
@@ -114,7 +117,7 @@ export function newObservationErrors(
 export function pageObjectCodeFailures(
   instances: readonly PomInstanceObservation[]
 ): PageObjectCodeFailure[] {
-  return instances.flatMap(({ threw }) => (threw ? [threw] : []));
+  return instances.flatMap(failuresOf);
 }
 
 /** What a member observation's console diagnostic says. */

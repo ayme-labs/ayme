@@ -785,7 +785,7 @@ describe("Page Object Root by option", () => {
     }
   );
 
-  it("keeps member read failures in the Inspector without logging them", async () => {
+  it("logs a getter that threw once and keeps it in the Inspector, and keeps ayme's own diagnostics of a member apart", async () => {
     const logged = vi.spyOn(console, "error").mockImplementation(() => {});
     class BrokenPage {
       get link() {
@@ -808,9 +808,15 @@ describe("Page Object Root by option", () => {
     });
     session.pom.register(BrokenPage);
     await probeRegisteredPomMembers();
-    expect(logged).not.toHaveBeenCalled();
+    await probeRegisteredPomMembers();
+    expect(logged).toHaveBeenCalledExactlyOnceWith(
+      "BrokenPage.link: its getter threw getter failed."
+    );
     expect(listRegisteredPoms()[0]!.memberObservations).toMatchObject([
-      { memberName: "link", error: "BrokenPage: getter failed" },
+      {
+        memberName: "link",
+        error: "BrokenPage.link: its getter threw getter failed.",
+      },
       {
         memberName: "child.root",
         error: "BrokenPage: No metadata found for component Missing.",
@@ -818,12 +824,12 @@ describe("Page Object Root by option", () => {
     ]);
   });
 
-  it("logs an invalid locator after an Inspector-only read failure with the same text", async () => {
+  it("logs an invalid locator after a getter that threw, each in its own words", async () => {
     const logged = vi.spyOn(console, "error").mockImplementation(() => {});
     let failsOnRead = true;
     class BrokenPage {
       get link() {
-        if (failsOnRead) throw new Error("its link is not a browser locator.");
+        if (failsOnRead) throw new Error("no link yet");
         return {};
       }
       open() {}
@@ -834,14 +840,16 @@ describe("Page Object Root by option", () => {
     );
     session.pom.register(BrokenPage);
     await probeRegisteredPomMembers();
-    expect(logged).not.toHaveBeenCalled();
+    expect(logged).toHaveBeenCalledExactlyOnceWith(
+      "BrokenPage.link: its getter threw no link yet."
+    );
     failsOnRead = false;
     await probeRegisteredPomMembers();
-    expect(logged).toHaveBeenCalledExactlyOnceWith(
+    expect(logged).toHaveBeenLastCalledWith(
       "BrokenPage: its link is not a browser locator."
     );
     await probeRegisteredPomMembers();
-    expect(logged).toHaveBeenCalledOnce();
+    expect(logged).toHaveBeenCalledTimes(2);
   });
 
   it("reports a changed diagnostic and one that returns after recovery", async () => {

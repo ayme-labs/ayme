@@ -139,6 +139,10 @@ function readNode(
   if (rootRef) read.roots.push({ node, ref: rootRef });
   for (const member of manifest.members) {
     const path = join(instance.path, member.memberName);
+    if (instance.memberFailures.has(member.memberName)) {
+      children.push({ kind: "threw", name: member.memberName });
+      continue;
+    }
     if (member.kind === "locator") {
       if (read.rootMemberPaths.has(path)) continue;
       const source = read.sources.get(join(read.label, path));

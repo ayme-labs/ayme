@@ -40,7 +40,9 @@ export type PageObjectTreeChild =
       elements: readonly ChildElement[];
     }
   | { kind: "object"; name: string; object: PageObjectTreeNode }
-  | { kind: "objects"; name: string; objects: readonly PageObjectTreeNode[] };
+  | { kind: "objects"; name: string; objects: readonly PageObjectTreeNode[] }
+  /** A child whose getter or method threw: its failure is in the block. */
+  | { kind: "threw"; name: string };
 
 export const MAX_CHILD_LINES = 40;
 export const MAX_LINE_LENGTH = 200;
@@ -106,6 +108,8 @@ function bodyLines(node: PageObjectTreeNode): string[] {
 
 function childLines(child: PageObjectTreeChild): string[] {
   switch (child.kind) {
+    case "threw":
+      return [`${child.name}: (threw, see above)`];
     case "elements": {
       const lines = linesOf(child);
       // A single element child that is not on the page is left out.
@@ -187,6 +191,7 @@ function removedChild(child: PageObjectTreeChild): string {
     case "object":
       return `${child.name}: ${label(child.object)} (removed)`;
     case "objects":
+    case "threw":
       return `${child.name} (removed)`;
   }
 }
@@ -214,6 +219,7 @@ class TreeChanges {
     after: PageObjectTreeChild
   ): string[] {
     const replaced = () => [removedChild(before), ...added(childLines(after))];
+    if (before.kind === "threw" && after.kind === "threw") return [];
     if (before.kind === "elements" && after.kind === "elements")
       return this.ofElements(before, after);
     if (before.kind === "object" && after.kind === "object") {

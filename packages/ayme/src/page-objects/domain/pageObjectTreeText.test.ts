@@ -195,6 +195,28 @@ describe("renderPageObjectTree", () => {
   it("says when no Page Object is on the page", () => {
     expect(renderPageObjectTree([])).toBe("No Page Object is on the page.");
   });
+
+  it("marks a child whose code threw where it would have been, never as [] or left out", () => {
+    const { objects } = treeRead('- button "Add" [ref=e1]', (elements) => [
+      {
+        className: "ListPage",
+        children: [
+          elements("add", "e1"),
+          { kind: "threw", name: "rows" },
+          { kind: "threw", name: "dialog" },
+          elements("error", "e9"),
+        ],
+      },
+    ]);
+    expect(renderPageObjectTree(objects)).toBe(
+      [
+        "ListPage",
+        '  add: button "Add"',
+        "  rows: (threw, see above)",
+        "  dialog: (threw, see above)",
+      ].join("\n")
+    );
+  });
 });
 
 describe("renderPageObjectTreeChanges", () => {
@@ -424,6 +446,34 @@ describe("renderPageObjectTreeChanges", () => {
         "  error: alert: Required (removed)",
         "  + dialog: Dialog po4",
       ].join("\n")
+    );
+  });
+
+  it("shows a child that threw as its marker where it appears, and says nothing while it keeps throwing", () => {
+    const threw = (yaml: string) =>
+      treeRead(yaml, (elements) => [
+        {
+          className: "Page",
+          children: [{ kind: "threw", name: "rows" }, elements("title", "e1")],
+        },
+      ]);
+    const fine = (yaml: string) =>
+      treeRead(yaml, (elements) => [
+        {
+          className: "Page",
+          children: [elements("rows", []), elements("title", "e1")],
+        },
+      ]);
+    const title = '- heading "Draft" [ref=e1]';
+
+    expect(
+      renderPageObjectTreeChanges(threw(title), threw(title))
+    ).toBeUndefined();
+    expect(renderPageObjectTreeChanges(fine(title), threw(title))).toBe(
+      ["Page", "  rows (removed)", "  + rows: (threw, see above)"].join("\n")
+    );
+    expect(renderPageObjectTreeChanges(threw(title), fine(title))).toBe(
+      ["Page", "  rows (removed)", "  + rows: []"].join("\n")
     );
   });
 

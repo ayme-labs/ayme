@@ -9,7 +9,12 @@ import {
 } from "../../page-state/domain";
 
 /** What an action's availability predicate answered. */
-export type PredicateAnswer = { available: boolean; reason?: string };
+export type PredicateAnswer = {
+  available: boolean;
+  reason?: string;
+  /** The predicate, when it threw or rejected: the reason is its sentence. */
+  failure?: PageObjectCodeFailure;
+};
 
 /**
  * Package-internal: what one observation of a Page Object Root found
@@ -62,6 +67,11 @@ export type PomInstanceObservation = {
    * absent, and every output names the failure.
    */
   threw?: PageObjectCodeFailure;
+  /**
+   * The getter or method of each of its children that threw or rejected,
+   * by the child's name: the tree marks it, and every output names it.
+   */
+  memberFailures: Map<string, PageObjectCodeFailure>;
   /**
    * Its root, or undefined for a Page Object without a declared root, or one
    * whose presence predicate failed before the root was read.
@@ -132,7 +142,7 @@ export function sameInstance(
   return (
     left.path === right.path &&
     left.present === right.present &&
-    threwText(left) === threwText(right) &&
+    sameSentences(left, right) &&
     sameRoot(left.root, right.root) &&
     left.predicates.size === right.predicates.size &&
     [...left.predicates].every(([methodName, answer]) => {
@@ -146,10 +156,38 @@ export function sameInstance(
   );
 }
 
-/** Package-internal: the sentence for the Page Object Code that failed in
- * `instance`, if any did. */
-export function threwText(instance: PomInstanceObservation | undefined) {
-  return instance?.threw && pageObjectCodeSentence(instance.threw);
+/**
+ * Package-internal: the Page Object Code that failed in `instance`: its
+ * presence or root predicate, its action availability predicates, then the
+ * getters and methods of its children.
+ */
+export function failuresOf(
+  instance: PomInstanceObservation
+): PageObjectCodeFailure[] {
+  return [
+    ...(instance.threw ? [instance.threw] : []),
+    ...[...instance.predicates.values()].flatMap(({ failure }) =>
+      failure ? [failure] : []
+    ),
+    ...instance.memberFailures.values(),
+  ];
+}
+
+/** Package-internal: the sentences for the Page Object Code that failed in
+ * `instance`. */
+export function threwSentences(instance: PomInstanceObservation): string[] {
+  return failuresOf(instance).map(pageObjectCodeSentence);
+}
+
+function sameSentences(
+  left: PomInstanceObservation,
+  right: PomInstanceObservation
+) {
+  const [before, now] = [threwSentences(left), threwSentences(right)];
+  return (
+    before.length === now.length &&
+    before.every((sentence, index) => sentence === now[index])
+  );
 }
 
 function sameRoot(

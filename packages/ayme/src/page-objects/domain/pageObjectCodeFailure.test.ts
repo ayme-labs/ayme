@@ -1,0 +1,119 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  pageObjectCodeBlock,
+  type PageObjectCodeFailure,
+  type PageObjectCodeKind,
+} from "./pageObjectCodeFailure";
+
+const HEAD =
+  "Page Object Code threw on this Tab, so ayme leaves out what it reads:";
+const failure = (
+  where: string,
+  what: PageObjectCodeKind,
+  error: string
+): PageObjectCodeFailure => ({ where, what, error });
+const present = (where: string, error = "ReferenceError: URLPattern") =>
+  failure(where, "present", error);
+
+describe("the block of Page Object Code that threw", () => {
+  it("is nothing while nothing threw", () => {
+    expect(pageObjectCodeBlock([])).toBeUndefined();
+  });
+
+  it("gives each failure its own line, in order, naming the Page Object, the code and the error", () => {
+    expect(
+      pageObjectCodeBlock([
+        failure("ChildThrows.panels", "method", "Error: no list"),
+        failure("GetterThrows.panel", "getter", "Error: no panel"),
+        failure("AvailableThrows.save", "available", "Error: no store"),
+      ])
+    ).toBe(
+      [
+        HEAD,
+        "- ChildThrows.panels: its method threw Error: no list.",
+        "- GetterThrows.panel: its getter threw Error: no panel.",
+        "- AvailableThrows.save: its available predicate threw Error: no store.",
+      ].join("\n")
+    );
+  });
+
+  describe("grouping the lines with the same code and the same error", () => {
+    it("names two or three Page Objects with their, and nothing more", () => {
+      expect(
+        pageObjectCodeBlock([present("LoginPage"), present("SignUpPage")])
+      ).toBe(
+        `${HEAD}\n- LoginPage and SignUpPage: their present predicate threw ReferenceError: URLPattern.`
+      );
+      expect(
+        pageObjectCodeBlock([
+          present("LoginPage"),
+          present("SignUpPage"),
+          present("HomePage"),
+        ])
+      ).toBe(
+        `${HEAD}\n- LoginPage, SignUpPage and HomePage: their present predicate threw ReferenceError: URLPattern.`
+      );
+    });
+
+    it("names three and then how many more", () => {
+      const names = ["LoginPage", "SignUpPage", "HomePage", "A", "B"];
+      expect(pageObjectCodeBlock(names.map((name) => present(name)))).toBe(
+        `${HEAD}\n- LoginPage, SignUpPage, HomePage and 2 more: their present predicate threw ReferenceError: URLPattern.`
+      );
+      expect(
+        pageObjectCodeBlock(
+          [...names, ...Array.from({ length: 10 }, (_, i) => `P${i}`)].map(
+            (name) => present(name)
+          )
+        )
+      ).toBe(
+        `${HEAD}\n- LoginPage, SignUpPage, HomePage and 12 more: their present predicate threw ReferenceError: URLPattern.`
+      );
+      expect(
+        pageObjectCodeBlock(
+          ["LoginPage", "SignUpPage", "HomePage", "A"].map((name) =>
+            present(name)
+          )
+        )
+      ).toBe(
+        `${HEAD}\n- LoginPage, SignUpPage, HomePage and 1 more: their present predicate threw ReferenceError: URLPattern.`
+      );
+    });
+
+    it("groups every kind, the root predicate too, and keeps a group where its first line was", () => {
+      expect(
+        pageObjectCodeBlock([
+          failure("A", "root", "Error: x"),
+          present("B"),
+          failure("C", "root", "Error: x"),
+          failure("D", "getter", "Error: x"),
+        ])
+      ).toBe(
+        [
+          HEAD,
+          "- A and C: their root predicate threw Error: x.",
+          "- B: its present predicate threw ReferenceError: URLPattern.",
+          "- D: its getter threw Error: x.",
+        ].join("\n")
+      );
+    });
+
+    it("keeps apart lines with another code or another error", () => {
+      expect(
+        pageObjectCodeBlock([
+          present("A", "Error: one"),
+          present("B", "Error: two"),
+          failure("C", "root", "Error: one"),
+        ])
+      ).toBe(
+        [
+          HEAD,
+          "- A: its present predicate threw Error: one.",
+          "- B: its present predicate threw Error: two.",
+          "- C: its root predicate threw Error: one.",
+        ].join("\n")
+      );
+    });
+  });
+});
