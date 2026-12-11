@@ -803,7 +803,7 @@ describe("the .gitignore of ayme/", () => {
   it("is not written when nothing is saved", async () => {
     const { recorder } = await start();
     await recorder.send({ type: "record" });
-    await recorder.send({ type: "finish" });
+    await expect(recorder.send({ type: "finish" })).resolves.toBe("applied");
 
     await expect(recorder.done).resolves.toEqual({ kind: "empty" });
 
