@@ -87,7 +87,7 @@ The navigator has three lenses:
 
 - **Page**: the Page Objects on the page, as a tree under the page itself. Only what is not on the page is marked: it shows muted and says "Not present" when you point at it, and you can still select it.
 - **Model**: the Page Object Models the page knows. A model's detail lists its Page Objects on the page, its actions and its declared [Page Object Children](ayme-page-objects.md#aymechild), each child with its description and its state on the page, such as `3 matches`.
-- **Tools**: in the panel in the page, every tool of the page, as Page Object Tools, with `page_objects` first. On a Session, the Page Object Tools alone, since a Session offers no other tool. A Page Object Tool that cannot run now shows dimmed, with its reason under its name; Run stays enabled, so you can check the refusal. A tool marked [destructive](../reference/ayme.md#destructive-actions) shows a Destructive mark beside its name on its page, and so does its action in the Model lens; Run runs it like any other.
+- **Tools**: in a panel your page's ayme runtime feeds, every tool of the page, as Page Object Tools, with `page_objects` first. On a Session, the Page Object Tools alone, since a Session offers no other tool. A Page Object Tool that cannot run now shows dimmed, with its reason under its name; Run stays enabled, so you can check the refusal. A tool marked [destructive](../reference/ayme.md#destructive-actions) shows a Destructive mark beside its name on its page, and so does its action in the Model lens; Run runs it like any other.
 
 Search covers every lens, and finds what each one shows.
 
@@ -110,7 +110,7 @@ Every detail runs its tools through the same run card. For a Page Object Tool on
 
 The panel floats, docks to the left, right or bottom of the page, or collapses to the ayme logo. It remembers its layout, sizes, positions and theme per site. Within a tab, a reload brings back the open lens, the selection, the Runs region and the newest 50 runs. Its theme follows the system until you change it. While docked, it pads the page's root on that side so the panel sits beside the page.
 
-The pill after the panel's title, WebMCP, says by its dot whether the page publishes its tools through [WebMCP](publish-tools.md): grey while publication is off or stopped, green while it is on or published, amber when the browser has no WebMCP, and red when publication failed. Open it for why, and for the option that turns it on.
+In a panel your page's ayme runtime feeds, the pill after the panel's title, WebMCP, says by its dot whether the page publishes its tools through [WebMCP](publish-tools.md): grey while publication is off or stopped, green while it is on or published, amber when the browser has no WebMCP, and red when publication failed. Open it for why, and for the option that turns it on.
 
 A Session's Inspector, in a window or in a chat, has no pill: no agent reaches a Session through WebMCP.
 

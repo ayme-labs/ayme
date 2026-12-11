@@ -6,9 +6,7 @@ import type {
   InspectorState,
 } from "@ayme-dev/ayme/inspector";
 
-import { attachInspectorHost } from "./mountInspector";
-import { renderInspector } from "./renderInspector";
-import { replaceInspectorTransport } from "../shared/infrastructure";
+import { mountInspectorOver } from "./mountInspector";
 
 /**
  * The Inspector contract as a request per method and a stream of its
@@ -24,7 +22,8 @@ type InspectorPort = {
  * ayme runtime in the page: it floats, docks, resizes and collapses as the
  * panel `mountInspector` mounts, and remembers its layout the same way. The
  * panel shows no Connections pill, since only a runtime in the page
- * publishes through WebMCP. Mount it once per document.
+ * publishes through WebMCP. It is the page's one Inspector: it throws while
+ * another is mounted, and `mountInspector` throws while it is.
  *
  * @experimental
  */
@@ -42,15 +41,5 @@ export function mountInspectorWithPort(port: InspectorPort) {
     pomDefinitionText: (params) =>
       port.request("pomDefinitionText", params) as Promise<string>,
   };
-  // The panel shares the page's document, so it sees the page change as the
-  // in-page panel does: not `external`.
-  replaceInspectorTransport(contract);
-  const { host, shadowRoot } = attachInspectorHost();
-  const unmountUi = renderInspector(shadowRoot, { connections: false });
-  return {
-    dispose() {
-      unmountUi();
-      host.remove();
-    },
-  };
+  return mountInspectorOver(contract);
 }

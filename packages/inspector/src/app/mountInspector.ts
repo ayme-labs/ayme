@@ -1,9 +1,12 @@
 import { EXCLUDE_ATTRIBUTE } from "@ayme-dev/ayme/inspector";
 
+import type { InspectorContract } from "@ayme-dev/ayme/inspector";
+
 import { renderInspector } from "./renderInspector";
 import {
   exposeInspectorShadowRoot,
   inspectorClient,
+  replaceInspectorTransport,
 } from "../shared/infrastructure";
 
 export type InspectorOptions = {
@@ -26,16 +29,24 @@ export type InspectorOptions = {
 type MountedInspector = {
   references: number;
   disposeUi: () => void;
+  /** Mounted over a transport of its own, which no other mount shares. */
+  ownTransport?: true;
 };
 
+/** The page's one Inspector panel, whichever entry mounted it. */
 let mounted: MountedInspector | undefined;
+
+const alreadyMounted = () =>
+  new Error("The Inspector is already mounted in this page.");
 
 /**
  * Mounts the Inspector once per document; each call returns its own dispose.
  * The first of overlapping mounts decides `demo` and `dogfood`. Demo Mode
- * is the runtime's: the panel only asks for it.
+ * is the runtime's: the panel only asks for it. Throws while a panel with a
+ * transport of its own is mounted.
  */
 export function mountInspector(options: InspectorOptions = {}) {
+  if (mounted?.ownTransport) throw alreadyMounted();
   if (!mounted) {
     const { host, shadowRoot } = attachInspectorHost(options);
     const unmountUi = renderInspector(shadowRoot);
@@ -65,6 +76,40 @@ export function mountInspector(options: InspectorOptions = {}) {
       if (instance.references !== 0 || mounted !== instance) return;
       instance.disposeUi();
       mounted = undefined;
+    },
+  };
+}
+
+/**
+ * Mounts the panel fed by `transport`, without the Connections pill, as the
+ * page's one Inspector until it is disposed; disposal puts back the client
+ * served before. Throws while another panel is mounted: its Runs and the
+ * new one's would read whichever client was served last.
+ */
+export function mountInspectorOver(transport: InspectorContract) {
+  if (mounted) throw alreadyMounted();
+  // The panel shares the page's document, so it sees the page change as the
+  // inline panel does: not `external`.
+  const restoreClient = replaceInspectorTransport(transport);
+  const { host, shadowRoot } = attachInspectorHost();
+  const unmountUi = renderInspector(shadowRoot, { connections: false });
+  const instance: MountedInspector = {
+    references: 1,
+    ownTransport: true,
+    disposeUi() {
+      unmountUi();
+      host.remove();
+      restoreClient();
+    },
+  };
+  mounted = instance;
+  let disposed = false;
+  return {
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      if (mounted === instance) mounted = undefined;
+      instance.disposeUi();
     },
   };
 }

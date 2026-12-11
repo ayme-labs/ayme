@@ -1,32 +1,18 @@
-import type { WindowFullscreen } from "../panel/domain";
+import type { ComponentProps } from "react";
+
 import { renderInShadowRoot } from "../shared/infrastructure";
 import { InspectorApp } from "./InspectorApp";
 
 /**
- * Renders the Inspector into a shadow root with its compiled stylesheet.
- * React and the stylesheet stay inside the shadow root: nothing is added to
- * the host document's head, and the host's own React, if any, is untouched.
- * `windowed` fills a window of the Inspector's own, which an Agent App may
- * offer `fullscreen`; `connections` is the panel's, as `InspectorApp` says.
+ * Renders the Inspector, with `options` as `InspectorApp` reads them, into a
+ * shadow root with its compiled stylesheet. React and the stylesheet stay
+ * inside the shadow root, and the host's own React, if any, is untouched;
+ * the one style the host document gets is the docked panel's room, which
+ * `useHostReservation` adds to its head and removes.
  */
 export function renderInspector(
   shadowRoot: ShadowRoot,
-  {
-    windowed = false,
-    fullscreen,
-    connections,
-  }: {
-    windowed?: boolean;
-    fullscreen?: WindowFullscreen;
-    connections?: boolean;
-  } = {}
+  options: ComponentProps<typeof InspectorApp> = {}
 ) {
-  return renderInShadowRoot(
-    shadowRoot,
-    <InspectorApp
-      windowed={windowed}
-      fullscreen={fullscreen}
-      connections={connections}
-    />
-  );
+  return renderInShadowRoot(shadowRoot, <InspectorApp {...options} />);
 }
