@@ -120,22 +120,19 @@ export type StructuralObservationEntry = {
   readonly at: MonotonicTimeMs;
   readonly pageId: PageId;
   /**
-   * Lazy handle to the observation's structural tree. Selecting boundaries reads only metadata
-   * (`at`, `capturedForActionId`); the concrete tree is resolved (replayed/parsed) only for the
-   * observations actually chosen as evidence.
+   * Lazy handle to the observation's structural tree, resolved only when the identity ledger or
+   * `readChange` reads the observation.
    */
   readonly tree: StructuralTreeEvidence;
   /**
    * Set when this observation was captured for a specific action. With no `relation`, or `"after"`,
-   * it is the explicit post-action capture: the authoritative after-state for that action, which
-   * polling observations (which leave this absent) cannot override merely by having an earlier
-   * timestamp.
+   * the identity ledger attributes what it shows to that action.
    */
   readonly capturedForActionId?: StructuralActionId;
   /**
    * How this observation relates to `capturedForActionId`: `"before"` when the host captured it right
    * before the action started, `"after"` (the default) when it is the action's post-action capture.
-   * The timeline stores it and reads it as a boundary; what it means to the host is the host's business.
+   * The identity ledger attributes a `"before"` observation to the action started before that one.
    */
   readonly relation?: "before" | "after";
   /**
@@ -171,11 +168,6 @@ export type StructuralTimelineEntry =
  * observations, and action start/completion signals as entries ordered by their monotonic `at`
  * timestamp (capture order is not event-time order: background polling and delayed action completion
  * can interleave, so entries are inserted in order rather than appended).
- *
- * Evidence resolution is pure and idempotent. Queries scope their observations to the owning visit's
- * window (from its visit-opening navigation entry up to the next one for the same page), so a navigating
- * action whose completion lands in a later visit is still attributed to its source visit and resolved
- * against that window's observations rather than leaking into the destination visit's tree.
  */
 export class StructuralTimeline {
   private readonly _entries: StructuralTimelineEntry[] = [];
