@@ -23,8 +23,8 @@ import {
   subscribeToRegisteredPoms,
 } from "./registry";
 
-// Observation and publication seam (ADR-0062): a real Page Object with an
-// availability predicate, observed on a real page, and what the published
+// Observation and tool-list seam (ADR-0062): a real Page Object with an
+// availability predicate, observed on a real page, and what the session's
 // tool list and a call say about its actions.
 
 const action = (methodName: string, toolName: string): ToolManifest => ({

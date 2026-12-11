@@ -6,7 +6,7 @@ status: accepted
 
 ## Context
 
-Which Page Objects are on the page, and which of their tools would run, follows the page as it changes. Requiring each host application to schedule probes would duplicate lifecycle logic and could leave the published tools stale.
+Which Page Objects are on the page, and which of their tools would run, follows the page as it changes. Requiring each host application to schedule probes would duplicate lifecycle logic and could leave the listed tools stale.
 
 ## Considered options
 
@@ -22,7 +22,7 @@ The first registration starts observation and schedules an initial probe. Change
 
 What a probe measures, Page Object Presence and Page Object Availability, is decided in ADR-0061 and ADR-0062.
 
-ayme owns the set of Page Object Tools. Optional publishers, WebMCP publication among them, mirror that set and add no observer of their own.
+ayme owns the set of Page Object Tools. Whatever offers those tools, such as the Inspector, mirrors that set and adds no observer of its own.
 
 ## Consequences
 

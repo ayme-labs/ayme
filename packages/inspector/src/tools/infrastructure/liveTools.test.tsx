@@ -81,39 +81,18 @@ async function renderReader() {
   return seen;
 }
 
-function publish(
-  tools: readonly ToolInfo[],
-  state: "active" | "failed" = "active",
-  message = ""
-) {
+function list(tools: readonly ToolInfo[]) {
   startedAyme.tools.list.mockReturnValue(tools);
-  startedAyme.webMCP.publicationStatus = { state, message };
 }
 
 const announce = () => startedAyme.announce();
 
-it("gives the live tools and the publication status", async () => {
-  publish([getPageContext, addItem]);
+it("gives the live tools", async () => {
+  list([getPageContext, addItem]);
 
   const seen = await renderReader();
 
-  expect(seen.at(-1)).toEqual({
-    live: [getPageContext, addItem],
-    publication: { state: "active", message: "" },
-  });
-});
-
-it("follows a change of the publication status alone", async () => {
-  publish([getPageContext]);
-  const seen = await renderReader();
-
-  startedAyme.webMCP.publicationStatus = {
-    state: "unavailable",
-    message: "The WebMCP driver is unavailable.",
-  };
-  await act(async () => announce());
-
-  expect(seen.at(-1)?.publication.state).toBe("unavailable");
+  expect(seen.at(-1)).toEqual({ live: [getPageContext, addItem] });
 });
 
 it("keeps a listed tool that is unavailable, with its reason", async () => {
@@ -123,35 +102,15 @@ it("keeps a listed tool that is unavailable, with its reason", async () => {
     available: false,
     reason: "Nothing to clear",
   };
-  publish([getPageContext, clear]);
+  list([getPageContext, clear]);
 
   const seen = await renderReader();
 
   expect(seen.at(-1)?.live).toEqual([getPageContext, clear]);
 });
 
-it("keeps the live tools when publication fails, with its error", async () => {
-  publish([getPageContext]);
-  const seen = await renderReader();
-
-  publish(
-    [getPageContext, addItem],
-    "failed",
-    "Publication failed: a name is taken."
-  );
-  await act(async () => announce());
-
-  expect(seen.at(-1)).toEqual({
-    live: [getPageContext, addItem],
-    publication: {
-      state: "failed",
-      message: "Publication failed: a name is taken.",
-    },
-  });
-});
-
 it("hands out the same value until something changes", async () => {
-  publish([getPageContext]);
+  list([getPageContext]);
   const seen = await renderReader();
   const loaded = seen.at(-1);
 
@@ -162,19 +121,13 @@ it("hands out the same value until something changes", async () => {
 
 it("gives no tools while no session is started, and follows the next one", async () => {
   session = undefined;
-  publish([getPageContext]);
+  list([getPageContext]);
   const seen = await renderReader();
-  expect(seen.at(-1)).toEqual({
-    live: [],
-    publication: {
-      state: "disposed",
-      message: "No ayme runtime session has started.",
-    },
-  });
+  expect(seen.at(-1)).toEqual({ live: [] });
 
   session = asStartedAyme();
   await act(async () => announceSession(session));
-  publish([getPageContext, addItem]);
+  list([getPageContext, addItem]);
   await act(async () => announce());
 
   expect(seen.at(-1)?.live).toEqual([getPageContext, addItem]);

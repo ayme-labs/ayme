@@ -16,9 +16,6 @@ export type {
   AymePage,
   AymePom,
   AymeTools,
-  AymeWebMcp,
-  AymeWebMcpOptions,
-  AymeWebMcpPublicationStatus,
 } from "./runtime";
 // The Inspector contract's construction, which only tests use (re-exported by
 // the testing entry); the product's `./inspector` entry has none of it.

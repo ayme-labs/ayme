@@ -4,6 +4,6 @@ The APIs whose shape is not settled yet, and what that means for code that uses 
 
 An experimental API belongs to a feature ayme keeps but whose shape is not settled yet: its names, options and behaviour may change in any release, without a migration note. Its declaration carries the TSDoc `@experimental` tag, which your editor shows; an experimental CLI flag is marked in its command's usage text instead. Its documentation opens with a note that links here.
 
-## WebMCP publication
+## In this release
 
-- `webMCP` in `@ayme-dev/ayme`: the runtime option that publishes the runtime's tools through WebMCP, to an agent that runs in the browser, in [Publish tools](../guides/publish-tools.md).
+No API is experimental in this release.

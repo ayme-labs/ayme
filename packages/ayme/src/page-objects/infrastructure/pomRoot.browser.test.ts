@@ -6,6 +6,7 @@ import {
   lookAtPage,
   runContext,
 } from "../../../testing/agentCalls.testSupport";
+import { agentCaller } from "../../../testing/agentTools.testSupport";
 import type { PomManifest, ToolManifest } from "../../shared";
 import { ayme } from "../domain/decorators";
 import { createPage } from "./browserPage";
@@ -18,7 +19,7 @@ import {
 } from "./registry";
 import { createAyme, type Ayme } from "../../runtime";
 
-// Observation and publication seam (ADR-0061): a Page Object Model that
+// Observation and tool-list seam (ADR-0061): a Page Object Model that
 // names its root on the decorator, observed on a real page, and what the
 // session's tool list and the page state say about it.
 
@@ -121,10 +122,10 @@ describe("Page Object Root by option", () => {
       expect(instances.get(name)).toMatchObject([
         expect.objectContaining({ available: true }),
       ]);
-    await session.tools.run("Shell.open", { id: shellId }, { by: "webmcp" });
-    await session.tools.run("Child.open", { id: childId }, { by: "webmcp" });
+    await session.tools.run("Shell.open", { id: shellId }, { by: agentCaller });
+    await session.tools.run("Child.open", { id: childId }, { by: agentCaller });
     await expect(
-      session.tools.run("Child.open", { id: shellId }, { by: "webmcp" })
+      session.tools.run("Child.open", { id: shellId }, { by: agentCaller })
     ).rejects.toThrow(
       `Page Object "${shellId}": it is not a Child on the page.`
     );
@@ -172,15 +173,15 @@ describe("Page Object Root by option", () => {
     const shellId = await idInTree("Shell");
     expect(state.text).toContain('/pom: ["Child","Shell"]');
     expect(childId).not.toBe(shellId);
-    await session.tools.run("Shell.open", { id: shellId }, { by: "webmcp" });
-    await session.tools.run("Child.open", { id: childId }, { by: "webmcp" });
+    await session.tools.run("Shell.open", { id: shellId }, { by: agentCaller });
+    await session.tools.run("Child.open", { id: childId }, { by: agentCaller });
     await expect(
-      session.tools.run("Child.open", { id: shellId }, { by: "webmcp" })
+      session.tools.run("Child.open", { id: shellId }, { by: agentCaller })
     ).rejects.toThrow(
       `Page Object "${shellId}": it is not a Child on the page.`
     );
     await expect(
-      session.tools.run("Shell.open", { id: childId }, { by: "webmcp" })
+      session.tools.run("Shell.open", { id: childId }, { by: agentCaller })
     ).rejects.toThrow(
       `Page Object "${childId}": it is not a Shell on the page.`
     );
@@ -220,7 +221,7 @@ describe("Page Object Root by option", () => {
     await session.tools.run(
       "Announcer.announce",
       { text: "Hello" },
-      { by: "webmcp" }
+      { by: agentCaller }
     );
     expect(document.querySelector("output")?.textContent).toBe("Hello");
   });
@@ -248,7 +249,7 @@ describe("Page Object Root by option", () => {
     await probeRegisteredPomMembers();
     expect((await lookAtPage()).text).toMatch(/e\d+ ShadowPanel "Panel"/);
     const id = await idInTree("ShadowPanel");
-    await session.tools.run("ShadowPanel.open", { id }, { by: "webmcp" });
+    await session.tools.run("ShadowPanel.open", { id }, { by: agentCaller });
     expect(shadow.querySelector("button")?.textContent).toBe("Opened");
   });
 
@@ -296,7 +297,7 @@ describe("Page Object Root by option", () => {
       (await listRootedToolInstances()).get("Row.open");
     expect(await offered()).toMatchObject([{}, {}]);
     const id = await idInTree("Row", 1);
-    await session.tools.run("Row.open", { id }, { by: "webmcp" });
+    await session.tools.run("Row.open", { id }, { by: agentCaller });
     expect(opened).toEqual(["second"]);
     document.getElementById("first")!.remove();
     // No probe follows the removal: the Inspector must leave out a stale root.
@@ -324,7 +325,7 @@ describe("Page Object Root by option", () => {
     document.getElementById("panel")!.id = "old";
     document.getElementById("other")!.id = "panel";
     await expect(
-      session.tools.run("MovingPanel.open", { id }, { by: "webmcp" })
+      session.tools.run("MovingPanel.open", { id }, { by: agentCaller })
     ).rejects.toThrow(
       `Cannot call MovingPanel.open on Page Object "${id}": it is not a MovingPanel on the page.`
     );

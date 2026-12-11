@@ -1,28 +1,27 @@
+import type { Page } from "@playwright/test";
+
 import { AppView } from "./appView";
-import { expect, test, type Agent } from "./fixtures";
+import { expect, test } from "./fixtures";
 
 // E2E: on the dogfood page the Inspector's own Page Object is a Page Object
-// Model like any other: an agent lists its tools through WebMCP, drives the
-// panel through them, and the panel's Page Objects show in the tree.
+// Model like any other: the page's runtime lists its tools, drives the panel
+// through them, and the panel's Page Objects show in the tree.
 
-test.use({ fixturePath: "/dogfood.html", connected: true });
+test.use({ fixturePath: "/dogfood.html" });
 
-/** Calls a tool through WebMCP, failing the test when the tool fails. */
-async function call(agent: Agent, name: string, input: object) {
-  const { text, isError } = await agent.call(name, { ...input });
-  expect(isError, text).toBe(false);
-}
+/** The names of the tools the page's runtime lists now. */
+const toolNames = async (page: Page) =>
+  (await new AppView(page).tools()).map(({ name }) => name);
 // The first load compiles the Inspector's Page Object from source, one
 // TypeScript Program per class, which takes the dev server a while.
 test.setTimeout(90_000);
 
-test("an agent drives the panel through the Inspector's Page Object Tools", async ({
+test("the page's runtime drives the panel through the Inspector's Page Object Tools", async ({
   page,
-  agent,
   inspector,
 }) => {
   const app = new AppView(page);
-  const names = await agent!.toolNames();
+  const names = await toolNames(page);
   expect(names).toEqual(
     expect.arrayContaining([
       "ListPage.addItem",
@@ -32,7 +31,7 @@ test("an agent drives the panel through the Inspector's Page Object Tools", asyn
     ])
   );
 
-  await call(agent!, "Navigator.showLens", {
+  await app.run("Navigator.showLens", {
     id: await app.id("Navigator"),
     args: { name: "Tools" },
   });
@@ -47,45 +46,42 @@ test("an agent drives the panel through the Inspector's Page Object Tools", asyn
     )
     .toContain("Navigator.showLens");
 
-  // A search in progress does not stop the agent from opening a run card,
-  // and the card's own actions come alive with it.
-  await call(agent!, "Navigator.search", {
+  // A search in progress does not stop a call from opening a run card, and
+  // the card's own actions come alive with it.
+  await app.run("Navigator.search", {
     id: await app.id("Navigator"),
     args: { query: "addItem" },
   });
-  await call(agent!, "Inspector.tool", { name: "ListPage.addItem" });
+  await app.run("Inspector.tool", { name: "ListPage.addItem" });
   await expect(inspector.detail.toolPage.title).toHaveText("ListPage.addItem");
-  await expect.poll(() => agent!.toolNames()).toContain("RunCard.fillJson");
+  await expect.poll(() => toolNames(page)).toContain("RunCard.fillJson");
 });
 
-test("an agent opens a tool's form, whose actions then list", async ({
+test("a call opens a tool's form, whose actions then list", async ({
   page,
-  agent,
   inspector,
 }) => {
   const app = new AppView(page);
-  const toolNames = () => agent!.toolNames();
+  const names = () => toolNames(page);
   const card = "RunCard";
   /** Opens a tool's card and its form, whose tools then list. */
   const openForm = async (tool: string) => {
-    await call(agent!, "Inspector.tool", { name: tool });
-    await expect.poll(toolNames).toContain(`${card}.openArguments`);
-    await call(agent!, `${card}.openArguments`, {
-      id: await app.id("RunCard"),
-    });
-    await expect.poll(toolNames).toContain(`${card}.fill`);
+    await app.run("Inspector.tool", { name: tool });
+    await expect.poll(names).toContain(`${card}.openArguments`);
+    await app.run(`${card}.openArguments`, { id: await app.id("RunCard") });
+    await expect.poll(names).toContain(`${card}.fill`);
   };
 
-  // The panel settles before the agent's 1 s action timeout applies.
+  // The panel settles before the page's 1 s action timeout applies.
   await inspector.navigator.showLens("Tools");
   await openForm("ListPage.addItem");
 });
 
 test("a rooted single instance is preselected and runs from the panel", async ({
-  agent,
+  page,
   inspector,
 }) => {
-  await call(agent!, "Inspector.tool", { name: "Navigator.search" });
+  await new AppView(page).run("Inspector.tool", { name: "Navigator.search" });
   const card = inspector.detail.toolPage.card;
   await card.openArguments();
   await expect(card.items).toHaveCount(1);

@@ -89,7 +89,7 @@ export type ObjectAction = {
   /**
    * Whether it is live: its Page Object is on the page and the session
    * lists its tool, available or not. Its run card says why an unavailable
-   * one would not run. Publication to WebMCP doesn't matter here.
+   * one would not run.
    */
   live: boolean;
 };

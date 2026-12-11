@@ -9,8 +9,8 @@ export type { LiveTool, LoggedRun };
 
 /**
  * The fixture page's own runtime, read and run as the app does through
- * `ayme.tools`. Tests take their expected values from here or from the
- * recording WebMCP driver. A run through this helper is the app's.
+ * `ayme.tools`. Tests take their expected values from here. A run through
+ * this helper is the app's, or of the Caller it names.
  */
 export class AppView {
   constructor(private readonly page: Tab) {}
@@ -48,21 +48,46 @@ export class AppView {
     ) as LiveTool[];
   }
 
-  /** Runs a tool as the app, and returns its result. */
+  /** Runs a tool as the app, or as the Caller `by`, and returns its result. */
   async run(
     name: string,
-    input: { [key: string]: JsonValue } = {}
+    input: { [key: string]: JsonValue } = {},
+    { by }: { by?: string } = {}
   ): Promise<unknown> {
     await this.page.front();
     return JSON.parse(
       await this.page.browser.evaluate(
-        async ({ name, input }) =>
+        async ({ name, input, by }) =>
           JSON.stringify(
-            (await window.fixtureAyme!.tools.run(name, input as never)) ?? null
+            (await window.fixtureAyme!.tools.run(
+              name,
+              input as never,
+              by === null ? undefined : { by }
+            )) ?? null
           ),
-        { name, input }
+        // e2e hands the page JSON values only, so no Caller is null.
+        { name, input, by: by ?? null }
       )
     ) as unknown;
+  }
+
+  /** The error a call of a tool that fails gets as the app runs it, with its name. */
+  async failure(
+    name: string,
+    input: { [key: string]: JsonValue } = {}
+  ): Promise<string> {
+    await this.page.front();
+    const failure = await this.page.browser.evaluate(
+      ({ name, input }) =>
+        window.fixtureAyme!.tools.run(name, input as never).then(
+          () => null,
+          (error: Error) => String(error)
+        ),
+      { name, input }
+    );
+    if (failure === null)
+      throw new Error(`${name} succeeded; it was expected to fail.`);
+    return failure;
   }
 
   /** The error the app gets when the runtime refuses to run a tool, as text. */

@@ -32,14 +32,11 @@ export const consumers = {
       "docs/guide/guides/coding-agent-skill.md",
     ],
   },
-  browserAgent: {
-    name: "In-browser agent",
-    who: "An AI agent that runs inside the browser page, such as a browser's own agent or an assistant the developer built into the app",
+  inAppAssistant: {
+    name: "In-app assistant",
+    who: "An AI assistant the developer built into the app, which works the page through the app's own code",
     goal: "Work the page for its user by calling the tools the page offers",
-    sources: [
-      "docs/guide/guides/publish-tools.md",
-      "docs/guide/guides/in-app-assistant.md",
-    ],
+    sources: ["docs/guide/guides/in-app-assistant.md"],
   },
 } satisfies Consumers;
 
@@ -50,7 +47,7 @@ export const surfaces = {
     consumers: {
       appDeveloper:
         "Marks page objects and their actions, starts ayme with the options they want, and reads the errors it reports",
-      browserAgent:
+      inAppAssistant:
         "Gets the page's tools and Page Objects when the developer's own assistant is built on this package",
     },
     sources: ["packages/ayme", "docs/guide/reference/ayme.md"],
@@ -74,19 +71,9 @@ export const surfaces = {
       "docs/guide/guides/inspector.md",
     ],
   },
-  webmcpTools: {
-    name: "Tools published in the page (WebMCP)",
-    what: "The experimental publication of the page's tools through the browser's own way for pages to offer tools to agents",
-    consumers: {
-      appDeveloper:
-        "Turns publication on and checks whether the tools are published",
-      browserAgent: "Calls the page's actions and reads its Page Objects",
-    },
-    sources: ["packages/webmcp", "docs/guide/guides/publish-tools.md"],
-  },
   inspector: {
     name: "Inspector",
-    what: "The panel that shows the page's page objects and tools, inside the page, in a separate window or in an agent app's chat; inside the page, while WebMCP is on, it also shows what an agent sees",
+    what: "The panel that shows the page's page objects and tools, inside the page, in a separate window or in an agent app's chat",
     consumers: {
       appDeveloper:
         "Looks at what the agent sees, runs tools by hand, and shows others what an agent does in demo mode",
@@ -197,7 +184,6 @@ export const surfaces = {
       "scripts/publish-packages.mjs",
       "packages/ayme/README.md",
       "packages/inspector/README.md",
-      "packages/webmcp/README.md",
       "packages/cli/README.md",
       "packages/mcp/README.md",
     ],

@@ -125,7 +125,7 @@ describe("live Page Object availability", () => {
     expect(clicks).toBe(0);
   });
 
-  it("refreshes direct page-state capture without publication", async () => {
+  it("refreshes direct page-state capture without a probe", async () => {
     document.body.innerHTML = '<aside id="sidebar">Sidebar</aside>';
     class Shell {
       sidebar = rooted(page.locator("#sidebar"), { close() {} });

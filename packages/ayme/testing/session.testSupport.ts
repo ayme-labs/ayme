@@ -9,7 +9,7 @@ import type { Reach } from "../src/page-state/application";
 import { createAyme, measureReachWith, type AymePage } from "../src/runtime";
 
 /**
- * Starts a session on `page`, with WebMCP publication off, that measures
+ * Starts a session on `page` that measures
  * reach with `reach`, else as the runtime does: a unit test, which has no
  * layout, hands `alwaysReaches()`. `stop` ends it and frees the runtime for
  * the next test.
@@ -20,7 +20,6 @@ export function startSession(
 ) {
   const ayme = createAyme({
     pageFactory: () => page as AymePage,
-    webMCP: { enabled: false },
   });
   if (reach) measureReachWith(ayme, reach);
   const stop = ayme.start();

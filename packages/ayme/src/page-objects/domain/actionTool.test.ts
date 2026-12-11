@@ -6,7 +6,6 @@ import {
   inputSchemaFor,
   methodArguments,
   patternViolations,
-  requiredDescription,
 } from "./actionTool";
 import type { ToolManifest, ToolParameter } from "../../shared";
 
@@ -128,24 +127,6 @@ describe("actionFacts", () => {
       ).toBe(text);
     }
   );
-});
-
-describe("requiredDescription", () => {
-  it("is the Agent Description when there is one", () => {
-    expect(
-      requiredDescription({
-        name: "ListPage.clearDone",
-        agentDescription: "Shows SettingsPage.",
-      })
-    ).toBe("Shows SettingsPage.");
-  });
-
-  it("runs a tool without one by its action's name", () => {
-    expect(requiredDescription({ name: "ListPage.clearDone" })).toBe(
-      "Run clearDone."
-    );
-    expect(requiredDescription({ name: "snapshot" })).toBe("Run snapshot.");
-  });
 });
 
 describe("inputSchemaFor", () => {

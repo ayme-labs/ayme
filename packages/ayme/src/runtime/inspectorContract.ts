@@ -8,11 +8,11 @@ import {
   type PomDefinition,
   type ToolInfo,
 } from "../shared";
-import type { InspectorPublication, InspectorRun } from "../shared";
+import type { InspectorRun } from "../shared";
 import type { Ayme } from "./runtime";
 
 /** The part of a started session the contract reads. */
-export type InspectorSession = Pick<Ayme, "tools" | "runs" | "webMCP">;
+export type InspectorSession = Pick<Ayme, "tools" | "runs">;
 
 /** What the contract needs of the runtime around it, each behind a port. */
 export type InspectorContractPorts = {
@@ -44,10 +44,7 @@ export type InspectorContractPorts = {
   pomDefinitionText(names: readonly string[]): string;
 };
 
-const NO_SESSION: InspectorPublication = Object.freeze({
-  state: "disposed",
-  message: "No ayme runtime session has started.",
-});
+const NO_SESSION = "No ayme runtime session has started.";
 const NO_TOOLS: readonly ToolInfo[] = Object.freeze([]);
 const NO_RUNS: readonly InspectorRun[] = Object.freeze([]);
 
@@ -81,12 +78,11 @@ export function createInspectorContract(
   function read(): InspectorState {
     const session = ports.started();
     const tools = session ? session.tools.list() : NO_TOOLS;
-    const publication = session?.webMCP.publicationStatus ?? NO_SESSION;
     const runs = session
       ? (session.runs.list() as readonly InspectorRun[])
       : NO_RUNS;
     const pomsRead = readRegistry();
-    const parts = [session, tools, publication, runs, pomsRead];
+    const parts = [session, tools, runs, pomsRead];
     if (
       !lastState ||
       parts.length !== last.length ||
@@ -96,7 +92,6 @@ export function createInspectorContract(
       lastState = Object.freeze({
         revision: ++revision,
         tools,
-        publication,
         runs,
         pageObjects: pomsRead.pageObjects,
         pomDefinitions: pomsRead.pomDefinitions,
@@ -139,7 +134,6 @@ export function createInspectorContract(
     const stops = [
       session.tools.subscribe(publish),
       session.runs.subscribe(publish),
-      session.webMCP.subscribe(publish),
     ];
     unfollow = () => stops.forEach((stop) => stop());
   };
@@ -178,7 +172,7 @@ export function createInspectorContract(
     },
     async runTool({ name, input, by }) {
       const session = ports.started();
-      if (!session) return answer({ error: NO_SESSION.message });
+      if (!session) return answer({ error: NO_SESSION });
       const options = by === undefined ? undefined : { by };
       try {
         await (

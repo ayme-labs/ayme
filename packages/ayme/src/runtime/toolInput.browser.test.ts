@@ -8,7 +8,8 @@ import {
 } from "../page-objects/infrastructure";
 import { registerCompiledPom } from "../page-objects/application";
 import type { PomManifest } from "../shared";
-import { callers, errorText } from "../shared";
+import { errorText } from "../shared";
+import { agentCaller } from "../../testing/agentTools.testSupport";
 import { rooted } from "../../testing/pomRoot.testSupport";
 import { createAyme } from "./runtime";
 
@@ -168,7 +169,7 @@ describe("the one input check every Run passes, in Chromium", () => {
     stop = ayme.start();
     await probeRegisteredPomMembers();
     run = (name, input) =>
-      ayme.tools.run(name, input as never, { by: callers.webmcp });
+      ayme.tools.run(name, input as never, { by: agentCaller });
   });
 
   afterEach(() => {

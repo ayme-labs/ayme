@@ -11,7 +11,6 @@ import { getPomDefinitionsOf } from "../page-objects/infrastructure";
 import {
   pageObjectCodeBlock,
   renderPageObjectTree,
-  requiredDescription,
 } from "../page-objects/domain";
 import { pageObjectsTool } from "../tools/application";
 import { assertAvailable } from "../page-state/domain";
@@ -41,7 +40,6 @@ import {
   type ToolRunOptions,
 } from "../runs/application";
 import { instrumentedPage } from "../runs/infrastructure";
-import type { loadWebMcpPublication } from "./webMcp";
 import { InPageVersionError } from "../in-page";
 import {
   answerPageObjectTool,
@@ -49,7 +47,6 @@ import {
 } from "./pageObjectToolAnswer";
 import type { ActionResult } from "../page-state/domain";
 import {
-  callers,
   checkedToolInput,
   RuntimeStateError,
   type Caller,
@@ -58,33 +55,14 @@ import {
 } from "../shared";
 import { inspectorSetting } from "./runtimeOptions";
 
-export type AymeWebMcpPublicationStatus = Readonly<{
-  state:
-    "disabled" | "waiting" | "active" | "unavailable" | "failed" | "disposed";
-  message: string;
-}>;
 export type AymePage = ConstructorParameters<PageObjectConstructor>[0];
-
-/**
- * A runtime session's WebMCP publication: its status, a subscription to status
- * changes, and an explicit retry. The status is `disabled` while publication
- * is off.
- */
-export type AymeWebMcp = {
-  readonly publicationStatus: AymeWebMcpPublicationStatus;
-  /** Calls `listener` with the new status after each change. */
-  subscribe(
-    listener: (status: AymeWebMcpPublicationStatus) => void
-  ): () => void;
-  retryPublication(): Promise<void>;
-};
 
 export type { ToolInfo } from "./publishedTools";
 
-/** Every registered tool, by its unprefixed name, whether or not WebMCP publishes it. */
+/** Every registered tool, by its name. */
 export type AymeTools = {
   /**
-   * Every tool, in publication order, each with whether it is available
+   * Every tool, `page_objects` first, each with whether it is available
    * now. A Page Object Tool stays listed while its Page Object is
    * unavailable; a surface that offers only what can run filters on
    * `available`. The same array comes back until the list changes; empty
@@ -98,9 +76,9 @@ export type AymeTools = {
   subscribe(listener: (tools: readonly ToolInfo[]) => void): () => void;
   /**
    * Starts a Run of an available tool for the Caller `by` names, `"app"`
-   * by default. WebMCP and a Session start a Page Object Tool's
-   * Run in the same queue without coming through here, so the trees they
-   * read around the action share its turn. Runs take turns, one at a time
+   * by default. A Session starts a Page Object Tool's Run in the same
+   * queue without coming through here, so the trees it reads around the
+   * action share its turn. Runs take turns, one at a time
    * per page: an action's turn ends once the page has settled, a read's
    * without a settle wait. Throws ayme's errors, and `RuntimeStateError`
    * for an empty `by`, while the session is not started, when no tool has
@@ -147,7 +125,6 @@ export type AymePom = {
 
 /** The runtime object application setup creates. */
 export type Ayme = {
-  readonly webMCP: AymeWebMcp;
   readonly tools: AymeTools;
   /**
    * The document's Run log: the newest 200 top-level Runs started through
@@ -191,8 +168,6 @@ export type AymeOptions = {
    * `pom.register` each when the session is created.
    */
   pageObjects?: readonly PageObjectConstructor[];
-  /** @experimental */
-  webMCP?: AymeWebMcpOptions;
   /**
    * Turns the Inspector on while the session is started in the browser. Off
    * unless set. `true` mounts it in the page, from the optional
@@ -203,16 +178,6 @@ export type AymeOptions = {
   inspector?: boolean | InspectorOptions;
 };
 
-/** WebMCP publication, decided where the runtime starts (ADR-0030). */
-export type AymeWebMcpOptions = {
-  /** Publishes the tools through WebMCP. Off unless `true`. */
-  enabled?: boolean;
-  /**
-   * Prepended to every published tool name; `""` by default. Applies at
-   * publication only: the registry uses unprefixed names.
-   */
-  toolNamePrefix?: string;
-};
 type Registration = {
   count: number;
   active?: { dispose(): void };
@@ -421,12 +386,8 @@ export type SessionTarget = {
    * `signal` aborts. A Node host has none.
    */
   feedback?(demo: boolean, signal: AbortSignal): void;
-  /**
-   * What only the browser runtime has: the optional WebMCP and Inspector
-   * packages' loaders.
-   */
+  /** What only the browser runtime has: the optional Inspector package's loader. */
   readonly surfaces?: {
-    loadWebMcpPublication: typeof loadWebMcpPublication;
     loadInspector: typeof loadInspector;
     /**
      * Publishes the runtime's Inspector contract in the document's slot, for
@@ -462,16 +423,6 @@ export function createAymeOn(
       target.actionCalls,
       (locator) => elementKeyOfLocator(target.rawPage(), locator)
     ));
-  // Publication is decided once, when the session is created.
-  const enabled = options.webMCP?.enabled === true;
-  const initialStatus: AymeWebMcpPublicationStatus = {
-    state: enabled ? "waiting" : "disabled",
-    message: enabled
-      ? "Waiting for the WebMCP driver."
-      : "WebMCP publication is disabled.",
-  };
-  let status = Object.freeze(initialStatus);
-  const subscribers = new Set<(status: AymeWebMcpPublicationStatus) => void>();
   const instances = new Map<PageObjectConstructor, object>();
   const registrations = new Map<PageObjectConstructor, Registration>();
   let tools = NO_TOOLS;
@@ -482,18 +433,9 @@ export function createAymeOn(
   // The Reach the started session measures with, picked on start.
   let reach: Reach = geometryReach;
   let controller: AbortController | undefined;
-  // The started session's WebMCP publication; while its package loads, the
-  // attempt that starts it and the retry that waits for that attempt.
-  let publication: { retry(): Promise<void> } | undefined;
-  let loading: Promise<typeof publication> | undefined;
-  let retryingLoad: Promise<void> | undefined;
   // One top-level Run at a time on this page, whoever its Caller.
   const takeTurn = createRunQueue();
 
-  const setStatus = (next: AymeWebMcpPublicationStatus) => {
-    status = Object.freeze(next);
-    for (const listener of subscribers) listener(status);
-  };
   const refreshTools = () => {
     const next = owner ? listTools(sources) : NO_TOOLS;
     const key = JSON.stringify(next);
@@ -514,76 +456,9 @@ export function createAymeOn(
     target
       .registry()
       .readPageObjectTree((keep) => target.pageState().session.look({ keep }));
-  /**
-   * The session's tools as the `@ayme-dev/webmcp` package reaches them, its
-   * calls as `webmcp` Runs. The package publishes every one of them.
-   */
-  const webMcpTools = {
-    list: () =>
-      ayme.tools.list().map((tool) => ({
-        ...tool,
-        description: requiredDescription(tool),
-      })),
-    subscribe: (listener: () => void) => ayme.tools.subscribe(listener),
-    run: (name: string, input: unknown) =>
-      // A Page Object Tool's call looks its tool up as an agent's does.
-      resolveTools(sources).get(name)?.group === "pageObject"
-        ? queueTopLevelRun(name, input, callers.webmcp, { readsFirst: true })
-        : ayme.tools.run(name, input as never, { by: callers.webmcp }),
-  };
-
-  /**
-   * Loads the WebMCP package and starts publication, until `signal` aborts,
-   * once a probe has made the Page Objects' tools current. Failing to load or
-   * start is a failed publication, which a retry starts again.
-   */
-  function startPublication(signal: AbortSignal) {
-    const attempt: Promise<typeof publication> = Promise.all([
-      surfaces!.loadWebMcpPublication(),
-      target.registry().probeRegisteredPomMembers(),
-    ])
-      .then(([{ startWebMcpPublication }]) => {
-        if (signal.aborted) return undefined;
-        publication = startWebMcpPublication(webMcpTools, {
-          toolNamePrefix: options.webMCP?.toolNamePrefix,
-          signal,
-          onStatus: setStatus,
-        });
-        return publication;
-      })
-      .catch((error: unknown) => {
-        if (signal.aborted) return undefined;
-        setStatus({
-          state: "failed",
-          message: `WebMCP publication failed: ${error instanceof Error ? error.message : String(error)}`,
-        });
-        return undefined;
-      })
-      .finally(() => {
-        if (loading === attempt) loading = undefined;
-      });
-    loading = attempt;
-    return attempt;
-  }
-
-  function retryPublication(): Promise<void> {
-    if (!enabled || !owner) return Promise.resolve();
-    if (publication) return publication.retry();
-    if (!loading) setStatus(initialStatus);
-    retryingLoad ??= (loading ?? startPublication(controller!.signal))
-      .then((started) => started?.retry())
-      .finally(() => {
-        retryingLoad = undefined;
-      });
-    return retryingLoad;
-  }
-
   function stop() {
     if (!owner) return;
     controller?.abort();
-    publication = undefined;
-    loading = undefined;
-    retryingLoad = undefined;
     unsubscribeFromPoms?.();
     unsubscribeFromPoms = undefined;
     for (const registration of registrations.values()) {
@@ -596,21 +471,7 @@ export function createAymeOn(
     configurePageStateIgnoreOf(key, undefined);
     if (started === ayme) setStarted(undefined);
     refreshTools();
-    setStatus({ state: "disposed", message: "The ayme runtime was disposed." });
   }
-
-  const webMCP: AymeWebMcp = {
-    get publicationStatus() {
-      return status;
-    },
-    subscribe(listener) {
-      subscribers.add(listener);
-      return () => {
-        subscribers.delete(listener);
-      };
-    },
-    retryPublication,
-  };
 
   async function run(
     name: string,
@@ -826,7 +687,6 @@ export function createAymeOn(
   for (const model of options.pageObjects ?? []) pom.register(model);
 
   const ayme: Ayme = {
-    webMCP,
     tools: {
       list: () => tools,
       subscribe(listener) {
@@ -867,9 +727,7 @@ export function createAymeOn(
           );
         unsubscribeFromPoms = registry.subscribeToRegisteredPoms(refreshTools);
         refreshTools();
-        setStatus(initialStatus);
         if (target.kind === "browser") setStarted(ayme);
-        if (enabled && surfaces) startPublication(controller.signal);
         const inspector = inspectorSetting(options);
         target.feedback?.(inspector.demo, controller.signal);
         // The inline Inspector, mounted by this session or by hand, reads the

@@ -8,7 +8,8 @@ import {
   registerCompiledPom,
 } from "./registry";
 import { ayme } from "../domain/decorators";
-import { callers, type PomManifest } from "../../shared";
+import { type PomManifest } from "../../shared";
+import { agentCaller } from "../../../testing/agentTools.testSupport";
 import { lookAtPage, rootId } from "../../../testing/agentCalls.testSupport";
 import { RootedComponent } from "../../../testing/pomRoot.testSupport";
 import { startSession } from "../../../testing/session.testSupport";
@@ -140,7 +141,7 @@ function projectsFixture(rootedDialog: boolean) {
 it("#966 targets a shared portaled collection child's own root and refuses a row's id", async () => {
   const { session, ProjectsPage } = projectsFixture(true);
   const call = (name: string, input: Record<string, unknown>) =>
-    session.ayme.tools.run(name, input, { by: callers.webmcp });
+    session.ayme.tools.run(name, input, { by: agentCaller });
   try {
     session.register(ProjectsPage);
     await probeRegisteredPomMembers();
@@ -229,7 +230,7 @@ it("#966 refuses a root-less dialog child of a collection item at registration",
       session.ayme.tools.run(
         "RenameDialog.confirm",
         { name: "Wrong project" },
-        { by: callers.webmcp }
+        { by: agentCaller }
       )
     ).rejects.toThrow('There is no tool "RenameDialog.confirm".');
   } finally {

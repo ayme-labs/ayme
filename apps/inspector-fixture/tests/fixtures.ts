@@ -1,16 +1,9 @@
 import {
-  expect,
   test as base,
   selectors,
   type Locator,
   type Page,
 } from "@playwright/test";
-import {
-  executePublishedTool,
-  publishedToolNames,
-  publishedToolSchema,
-  recordPublishedTools,
-} from "@ayme-dev/webmcp/testing";
 import {
   Inspector,
   registerInspectorSelectors,
@@ -18,10 +11,8 @@ import {
 
 import { ListPage } from "#pom/ListPage";
 
-import { toolAnswer, type Agent } from "./agent";
-
 export { expect } from "@playwright/test";
-export { callAsAgent, INSPECTOR, type Agent } from "./agent";
+export { ASSISTANT, INSPECTOR } from "./callers";
 
 /**
  * Playwright draws the Inspector's highlights in an overlay under `<html>`
@@ -77,8 +68,7 @@ export function outline(element: Locator) {
 
 /**
  * A fixture page: the list app with its Page Object, the runtime and the
- * Inspector. "/models.html" has other Page Objects; "/unpublished.html" is
- * the list app with WebMCP publication off; "/late.html" mounts the Inspector
+ * Inspector. "/models.html" has other Page Objects; "/late.html" mounts the Inspector
  * in demo mode after the runtime started; "/session.html" mounts it through
  * the session's `inspector` option, in demo mode with "?demo"; "/dogfood.html"
  * mounts it for dogfooding, with the Inspector's own Page Object registered.
@@ -87,32 +77,20 @@ export type FixturePage =
   | "/"
   | "/react.html"
   | "/models.html"
-  | "/unpublished.html"
   | "/late.html"
   | "/session.html"
   | "/session.html?demo"
   | "/dogfood.html";
 
-/** An agent that calls the tools `page` publishes through WebMCP. */
-export function webMcpAgent(page: Page): Agent {
-  return {
-    toolNames: () => publishedToolNames(page),
-    tool: (name) => publishedToolSchema(page, name),
-    async call(name, input = {}) {
-      return toolAnswer(await executePublishedTool(page, name, input));
-    },
-  };
-}
-
 /**
  * Opens a fixture page and fails with its own message, before any test
  * assertion, when the page's script broke or the runtime never listed its
- * tools. With `agent`, it also waits until the page publishes its tools.
+ * tools.
  */
 export async function openFixture(
   page: Page,
   path: FixturePage,
-  { reload = false, agent }: { reload?: boolean; agent?: Agent } = {}
+  { reload = false }: { reload?: boolean } = {}
 ) {
   await page.addInitScript(openHighlightOverlay);
   const pageErrors: string[] = [];
@@ -145,8 +123,6 @@ export async function openFixture(
   } catch {
     throw new Error(`The ayme runtime of ${path} never listed its tools.`);
   }
-  if (agent)
-    await expect.poll(() => agent.toolNames()).toContain("page_objects");
 
   page.off("pageerror", onPageError);
   return { inspector: new Inspector(page), listPage: new ListPage(page) };
@@ -155,8 +131,6 @@ export async function openFixture(
 export const test = base.extend<
   {
     fixturePath: FixturePage;
-    connected: boolean;
-    agent: Agent | undefined;
     opened: Awaited<ReturnType<typeof openFixture>>;
     inspector: Inspector;
     listPage: ListPage;
@@ -175,16 +149,8 @@ export const test = base.extend<
     { scope: "worker", auto: true },
   ],
   fixturePath: ["/", { option: true }],
-  // Whether an agent in the browser reaches the page through WebMCP, which
-  // the tests then call its Page Object Tools through, as an agent does.
-  connected: [false, { option: true }],
-  agent: async ({ page, context, connected }, use) => {
-    if (!connected) return use(undefined);
-    await recordPublishedTools(context);
-    await use(webMcpAgent(page));
-  },
-  opened: async ({ page, fixturePath, agent }, use) => {
-    await use(await openFixture(page, fixturePath, { agent }));
+  opened: async ({ page, fixturePath }, use) => {
+    await use(await openFixture(page, fixturePath));
   },
   inspector: async ({ opened }, use) => {
     await use(opened.inspector);

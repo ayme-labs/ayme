@@ -34,15 +34,6 @@ These are for a coding agent that runs your Page Object Tools with the `ayme` co
 - **`The page started loading <url> while ayme read it. …`**: the Tab started loading a new document, as after a sign-in, while the command read the page, so the command did nothing. Wait for the load with the browser automation, then run the command again.
 - **`ayme open` cannot start Chromium**: install it for the project's Playwright with `npx playwright install chromium`.
 
-## In-browser agents see no tools
-
-These are for agents that run in the browser and read the tools ayme publishes through WebMCP.
-
-- **The publication status is `disabled`**: pass `webMCP: { enabled: true }` where ayme starts. See [Publish tools](guides/publish-tools.md).
-- **The status is `unavailable`**: no WebMCP driver appeared within two seconds. Load the polyfill or enable Chrome's flag before your app's entry module, as [Publish tools](guides/publish-tools.md#give-the-page-webmcp) shows, or call `retryPublication()` once it is there.
-- **The status is `failed`**: `@ayme-dev/webmcp` is not installed beside `@ayme-dev/ayme`, or the WebMCP driver rejected a registration. The message says which.
-- **The tools have unexpected names**: `webMCP.toolNamePrefix` is set, and agents see the prefixed names.
-
 ## Playwright tests do not load
 
 - **`TypeError: Cannot read properties of undefined (reading 'length')` at `_applyDecs`, then `No tests found`**: a Page Object class's first field is `abstract`, such as `abstract readonly path: string`, and the class has a decorated member, such as an `@ayme.child` getter. Playwright's test runner compiles decorators itself, and it drops that member's decorators along with the abstract field. Put an ordinary field above the abstract one in the class body, such as `readonly page: Page;`, and assign it in the constructor, as the [`AppPage` example](guides/ayme-page-objects.md#ayme) does; a constructor parameter property such as `constructor(readonly page: Page)`, or a `declare` field, is not enough. A Session builds the class either way, since ayme compiles Page Objects itself.

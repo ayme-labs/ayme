@@ -1,11 +1,11 @@
 import type { Page } from "@playwright/test";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createAyme, createPage, type Ayme } from "../../index";
+import { pageObjectCallerOf } from "../../runtime";
 import { registerCompiledPom } from "../../page-objects/application";
-import { agentTools } from "../../../testing/publication.testSupport";
 
-// Runtime object seam, with an agent calling through WebMCP (a `webmcp` Run,
-// through the publication harness): its Runs take their turn on the same
+// Runtime object seam, with an agent calling through a Session's door, which
+// starts its Runs without `ayme.tools.run`: they take their turn on the same
 // queue as the app's.
 
 /** A Page Object whose action presses the page's Save button. */
@@ -22,7 +22,7 @@ registerCompiledPom(Saver, {
   components: [],
 });
 
-describe("WebMCP Runs on the page's queue, in Chromium", () => {
+describe("an agent's Runs on the page's queue, in Chromium", () => {
   let ayme: Ayme;
   let stop: () => void;
 
@@ -47,7 +47,9 @@ describe("WebMCP Runs on the page's queue, in Chromium", () => {
       pageObjects: [Saver],
     });
     stop = ayme.start();
-    await expect.poll(() => agentTools().names()).toContain("Saver.save");
+    await expect
+      .poll(() => ayme.tools.list().map(({ name }) => name))
+      .toContain("Saver.save");
   });
 
   afterEach(() => {
@@ -55,9 +57,9 @@ describe("WebMCP Runs on the page's queue, in Chromium", () => {
     document.body.innerHTML = "";
   });
 
-  it("runs an agent's WebMCP call and the app's Run started at once one after the other", async () => {
+  it("runs an agent's call and the app's Run started at once one after the other", async () => {
     await Promise.all([
-      agentTools().call("Saver.save", {}),
+      pageObjectCallerOf(ayme, "ayme-command").run("Saver.save", {}),
       ayme.tools.run("Saver.save", {}),
     ]);
 

@@ -1,5 +1,4 @@
 import type { Page } from "@playwright/test";
-import { recordPublishedTools } from "@ayme-dev/webmcp/testing";
 import type { Inspector } from "@ayme-dev/inspector/testing";
 
 import { AppView } from "./appView";
@@ -166,38 +165,6 @@ test("the header's menu and switches work by mouse inside the closed shadow root
   await expect(inspector.logo.root).toBeVisible();
   await inspector.logo.open();
   await expect(inspector.panel).toBeVisible();
-});
-
-test("with the tools published, the header says WebMCP is published", async ({
-  page,
-  context,
-}) => {
-  // The browser's WebMCP, which the runtime publishes its tools to.
-  await recordPublishedTools(context);
-  const { inspector } = await openFixture(page, "/");
-  const { connections } = inspector.header;
-
-  await expect(connections.pill).toHaveAttribute(
-    "aria-label",
-    "Connections: WebMCP published"
-  );
-  await connections.open();
-  await expect(connections.webMCP.state).toHaveText("Published");
-});
-
-test("with WebMCP publishing off, the Connections popover says so and offers the option that turns it on", async ({
-  page,
-}) => {
-  const { inspector } = await openFixture(page, "/unpublished.html");
-  const { connections } = inspector.header;
-
-  await connections.open();
-
-  await expect(connections.webMCP.state).toHaveText("Off");
-  await expect(connections.webMCP.root).toContainText(
-    "webMCP: { enabled: true }"
-  );
-  await expect(inspector.container).not.toContainText("can't call");
 });
 
 test.describe("on a React host with aggressive global CSS", () => {

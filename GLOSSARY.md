@@ -1,6 +1,6 @@
 # ayme
 
-ayme turns the Page Object Models of an app's Playwright tests into tools that coding agents, in-browser agents and the app's own code call on the running page.
+ayme turns the Page Object Models of an app's Playwright tests into tools that coding agents and the app's own code call on the running page.
 
 ## Language
 
@@ -25,10 +25,10 @@ The code of a Page Object Model that ayme runs while it reads the page: the `pre
 _Avoid_: callback, hook, user code
 
 **Page Object Tool**:
-A tool generated from a Page Object Action of a class, named after the class; one per action, whatever the number of instances. A tool of a class with a Page Object Root is told which Page Object to run on by its Page Object Id; the action's own arguments sit beside it. WebMCP publication offers it to agents.
+A tool generated from a Page Object Action of a class, named after the class; one per action, whatever the number of instances. A tool of a class with a Page Object Root is told which Page Object to run on by its Page Object Id; the action's own arguments sit beside it.
 
 **Agent Description**:
-The text an agent reads about a tool, beside its name and input schema. A Page Object Tool's is the description its author wrote, followed by the Page Objects the page shows afterwards; any other tool's is its own description. A Page Object Tool that says nothing beyond its name and schema has none; WebMCP publication, which needs one, names the action instead.
+The text an agent reads about a tool, beside its name and input schema. A Page Object Tool's is the description its author wrote, followed by the Page Objects the page shows afterwards; any other tool's is its own description. A Page Object Tool that says nothing beyond its name and schema has none.
 _Avoid_: computed description, composed description
 
 **Structural Page State**:
@@ -74,7 +74,7 @@ The name a caller gives a Page Object of a class with a Page Object Root when it
 _Avoid_: Instance Ref, instance id, Page Object ref
 
 **Page Object Tree**:
-The Page Objects on a page, as an agent reads them through `page_objects` in WebMCP publication or through `ayme page-objects`: each present Page Object under its class name, nested as its model nests its Page Object Children, each declared child shown with its value, and each Page Object of a class with a Page Object Root with its Page Object Id. It names no tool, carries no schema or Page Object definition, and shows no Structural Ref. A Page Object Tool's answer to an agent reports how it changed: the Page Objects that appeared, in full, those that went away, and the values that changed.
+The Page Objects on a page, as an agent reads them through `ayme page-objects` and the app's own code through the `page_objects` tool: each present Page Object under its class name, nested as its model nests its Page Object Children, each declared child shown with its value, and each Page Object of a class with a Page Object Root with its Page Object Id. It names no tool, carries no schema or Page Object definition, and shows no Structural Ref. A Page Object Tool's answer to an agent reports how it changed: the Page Objects that appeared, in full, those that went away, and the values that changed.
 _Avoid_: Page Object Screen, POM screen, instance tree, Page Object snapshot
 
 **Page Object Presence**:
@@ -97,7 +97,7 @@ One execution of a tool, from its start to its outcome. It is started by a Calle
 _Avoid_: tool call, invocation
 
 **Caller**:
-Whoever starts a top-level Run from outside: an agent through WebMCP or the `ayme` commands, a developer through the Inspector, or the app's own code. A Caller names itself. A Run started inside another Run has a parent instead.
+Whoever starts a top-level Run from outside: an agent through the `ayme` commands, a developer through the Inspector, or the app's own code. A Caller names itself. A Run started inside another Run has a parent instead.
 
 **Interaction**:
 One input given to the page, such as a click, fill, key press, hover, selection or drag on an element, or a keyboard or mouse input that names no element. A Run gives it, or a person does while being recorded. A Run's Interactions are the ones it performed itself; its child Runs have their own.
@@ -127,7 +127,7 @@ The panel that shows a page's Page Objects and its tools, and lets a developer r
 _Avoid_: debug panel, debugger, POM inspector
 
 **Demo Mode**:
-The Inspector's setting for showing people what an agent does: it pauses briefly before each action and shows a cue where each click lands, whoever makes the call (the panel, an agent or WebMCP). Off by default, so calls run at full speed.
+The Inspector's setting for showing people what an agent does: it pauses briefly before each action and shows a cue where each click lands, whoever makes the call (the panel, an agent or the app's own code). Off by default, so calls run at full speed.
 _Avoid_: slow mode, demo trace
 
 **Agent App**:

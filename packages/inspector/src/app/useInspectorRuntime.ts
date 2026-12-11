@@ -107,9 +107,8 @@ export function useInspectorRuntime() {
     members,
     /**
      * The tools the panel can run now: `tools.live`, every tool the session
-     * lists in publication order, published or not, available or not, each
-     * described as agents read it; and `tools.publication`, the WebMCP
-     * publication status (a failure carries its error in `message`).
+     * lists, `page_objects` first, available or not, each described as
+     * agents read it.
      */
     tools,
     /** The POM definition of `className`, as text. Captures no page state. */

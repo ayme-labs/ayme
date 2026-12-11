@@ -16,10 +16,6 @@ import {
 export const emptyInspectorState: InspectorState = Object.freeze({
   revision: 0,
   tools: Object.freeze([]),
-  publication: Object.freeze({
-    state: "disposed",
-    message: "No ayme runtime session has started.",
-  }),
   runs: Object.freeze([]),
   pageObjects: Object.freeze([]),
   pomDefinitions: Object.freeze([]),

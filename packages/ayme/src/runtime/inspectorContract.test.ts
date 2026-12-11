@@ -94,10 +94,6 @@ function setup() {
       list: () => current.runs,
       subscribe,
     } as unknown as InspectorSession["runs"],
-    webMCP: {
-      publicationStatus: { state: "disabled", message: "off" },
-      subscribe,
-    } as unknown as InspectorSession["webMCP"],
   };
   const highlighted: unknown[] = [];
   // The ref each element in the document has now, by its key.
@@ -142,14 +138,13 @@ function setup() {
 const roundTrip = (value: unknown) => JSON.parse(JSON.stringify(value));
 
 describe("the Inspector contract the runtime serves", () => {
-  it("answers the canonical state: tools, runs and publication", async () => {
+  it("answers the canonical state: tools and runs", async () => {
     const { contract } = setup();
     const state = await contract.getState();
     expect(state.tools.map((tool) => tool.name)).toEqual([
       "Cart.save",
       "Cart.checkout",
     ]);
-    expect(state.publication.state).toBe("disabled");
     expect(state.runs).toEqual([]);
   });
 

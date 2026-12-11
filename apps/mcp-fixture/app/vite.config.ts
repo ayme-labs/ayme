@@ -11,11 +11,8 @@ import { compilePageObjects } from "./compilePageObjects";
 export default defineConfig({
   root: fileURLToPath(new URL(".", import.meta.url)),
   plugins: [compilePageObjects()],
-  // The runtime imports WebMCP publication only once the session starts.
-  // Found that late, Vite would optimize its dependencies and reload the
-  // page. Forced, so a rebuilt package is never served from a stale cache.
+  // Forced, so a rebuilt package is never served from a stale cache.
   optimizeDeps: {
-    include: ["@ayme-dev/webmcp"],
     exclude: ["@ayme-dev/ayme"],
     force: true,
   },

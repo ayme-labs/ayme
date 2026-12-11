@@ -4,7 +4,7 @@ This is about ayme in the app itself. [Page Object Models](ayme-page-objects.md)
 covers marking, tool names and Page Object Children, and
 [Page object design](page-object-design.md) members, roots and action
 returns.
-[Publish tools](https://github.com/ayme-labs/ayme/blob/main/docs/guide/guides/publish-tools.md)
+[Build an in-app assistant](https://github.com/ayme-labs/ayme/blob/main/docs/guide/guides/in-app-assistant.md)
 covers starting ayme and registering Page Objects.
 
 ## Register top-level POMs at setup
@@ -13,7 +13,7 @@ Register every page POM once, at app setup: list it in the `pageObjects`
 option where ayme starts (`createAyme`). A page POM states its presence from the URL, through the
 page base class of [Page Object Models](ayme-page-objects.md#ayme), so its
 tools come and go with the browser's location.
-[Register Page Objects](https://github.com/ayme-labs/ayme/blob/main/docs/guide/guides/publish-tools.md#register-page-objects)
+[Register Page Objects](https://github.com/ayme-labs/ayme/blob/main/docs/guide/guides/in-app-assistant.md#register-page-objects)
 is the rule.
 
 Register in a component only when the POM's presence is that component's
@@ -40,17 +40,16 @@ When the app already has an owner, configure the
 [`createAyme` options](https://github.com/ayme-labs/ayme/blob/main/docs/guide/reference/ayme.md#createayme)
 there; never add a second one.
 
-## Separate publication from direct consumers
+## Keep registration apart from assistant adapters
 
-POM registration, WebMCP publication, and assistant adapters are separate
-responsibilities. Whether a tool is listed or available does not depend on
-publication; [`ayme.tools`](https://github.com/ayme-labs/ayme/blob/main/docs/guide/reference/ayme.md#aymetools)
+POM registration and assistant adapters are separate responsibilities. The
+page alone decides whether a tool is listed or available;
+[`ayme.tools`](https://github.com/ayme-labs/ayme/blob/main/docs/guide/reference/ayme.md#aymetools)
 gives the rules. An
 [in-app assistant](https://github.com/ayme-labs/ayme/blob/main/docs/guide/guides/in-app-assistant.md)
-runs available tools through `ayme.tools.run`. A failed call throws there. A
-published call that fails resolves as a result with `isError: true` instead.
-[Errors](https://github.com/ayme-labs/ayme/blob/main/docs/guide/reference/errors.md#how-an-agent-sees-a-failure)
-has both forms.
+runs available tools through `ayme.tools.run`, where a failed call throws.
+[Errors](https://github.com/ayme-labs/ayme/blob/main/docs/guide/reference/errors.md#messages)
+has the messages.
 
 ## Optional quick verification
 

@@ -6,7 +6,6 @@
     "ai-agent",
     "coding-agent",
     "mcp",
-    "webmcp",
     "browser-automation",
     "playwright",
     "page-object-model",
@@ -70,7 +69,6 @@
   },
   "peerDependencies": {
     "@ayme-dev/inspector": "workspace:*",
-    "@ayme-dev/webmcp": "workspace:*",
     "@playwright/test": ">=1.29 <1.66",
     "@typescript/typescript6": "^6.0.2",
     "typescript": ">=5.4 <8"
@@ -80,9 +78,6 @@
       "optional": true
     },
     "@ayme-dev/inspector": {
-      "optional": true
-    },
-    "@ayme-dev/webmcp": {
       "optional": true
     },
     "@typescript/typescript6": {
