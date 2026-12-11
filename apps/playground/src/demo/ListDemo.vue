@@ -250,7 +250,10 @@ function confirmArchive() {
     </Card>
 
     <Dialog v-model:open="archiveDialogOpen">
-      <DialogContent>
+      <!-- From md up, centred over the demo's column, 42rem wide at most,
+           not the viewport, so the Inspector floating at the top right leaves
+           it clear. -->
+      <DialogContent class="md:left-84">
         <DialogHeader>
           <DialogTitle>Archive item</DialogTitle>
           <DialogDescription>

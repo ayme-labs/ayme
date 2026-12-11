@@ -139,6 +139,57 @@ test("a Run from the Inspector while the Page Object code shows acts on the app 
   ).toBeInViewport();
 });
 
+test("selecting an item in the Inspector highlights it on the page", async ({
+  page,
+}) => {
+  // Playwright draws highlights in an overlay whose shadow root is closed;
+  // opened here, before the page's scripts run, so the test can read it.
+  await page.addInitScript(() => {
+    const attachShadow = Element.prototype.attachShadow;
+    Element.prototype.attachShadow = function (init) {
+      return attachShadow.call(
+        this,
+        this.localName === "x-pw-glass" ? { ...init, mode: "open" } : init
+      );
+    };
+  });
+  const highlights = () =>
+    page.evaluate(
+      () =>
+        [...document.querySelectorAll("x-pw-glass")]
+          .flatMap((glass) => [
+            ...(glass.shadowRoot?.querySelectorAll("x-pw-highlight") ?? []),
+          ])
+          .filter((box) => (box as HTMLElement).style.display === "block")
+          .length
+    );
+  const inspector = await open(page, "/ayme/");
+  expect(await highlights()).toBe(0);
+
+  await inspector.navigator.page.object("ListPage.items[0]").click();
+
+  await expect.poll(highlights).toBeGreaterThan(0);
+});
+
+test.describe("on a laptop screen", () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+
+  test("a visitor archives an item by hand, with the panel floating where it first shows", async ({
+    page,
+  }) => {
+    const inspector = await open(page, "/ayme/");
+    expect(await inspector.header.layoutMenu.current()).toBe("Floating");
+
+    await page.getByRole("button", { name: "Archive item-1" }).click();
+    await page.getByRole("button", { name: "Confirm archive" }).click();
+
+    await expect(activeItems(page)).toHaveCount(1);
+    await expect(
+      page.getByRole("list", { name: "Archived items" }).getByRole("listitem")
+    ).toHaveCount(1);
+  });
+});
+
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
@@ -146,19 +197,33 @@ test.describe("on a phone", () => {
     page,
   }) => {
     const inspector = await open(page, "/ayme/");
-    // The panel floats over the whole app, its Add item button included.
-    const addItem = page.getByRole("button", { name: "Add item" });
+    // The panel floats over the whole app: a click at the centre of the Add
+    // item button, where the Run clicks, lands on the panel.
+    const button = (await page
+      .getByRole("button", { name: "Add item" })
+      .boundingBox())!;
+    const centre = {
+      x: button.x + button.width / 2,
+      y: button.y + button.height / 2,
+    };
     const panel = (await inspector.panel.boundingBox())!;
-    const button = (await addItem.boundingBox())!;
-    expect(button.y).toBeGreaterThan(panel.y);
-    expect(button.y + button.height).toBeLessThan(panel.y + panel.height);
+    expect(centre.x).toBeGreaterThan(panel.x);
+    expect(centre.x).toBeLessThan(panel.x + panel.width);
+    expect(centre.y).toBeGreaterThan(panel.y);
+    expect(centre.y).toBeLessThan(panel.y + panel.height);
+    expect(
+      await page.evaluate(
+        ({ x, y }) => document.elementFromPoint(x, y)?.localName,
+        centre
+      )
+    ).toBe("ayme-inspector");
 
-    // A Run that fails gives the panel its clicks back too: the next Run
-    // starts from it.
+    // A Run the app refuses reached the app, and gives the panel its clicks
+    // back: the next Run starts from it.
     await (await inspector.tool("ListPage.addItem")).run({ text: "   " });
-    await expect
-      .poll(() => inspector.runs.latest("ListPage.addItem").status())
-      .toBe("Failed");
+    const refused = inspector.runs.latest("ListPage.addItem");
+    await expect.poll(() => refused.status()).toBe("Failed");
+    await expect(refused.error).toContainText("Enter an item name first.");
     await (
       await inspector.tool("ListPage.addItem")
     ).run({ text: "Added from a phone" });
