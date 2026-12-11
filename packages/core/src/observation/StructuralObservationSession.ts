@@ -143,7 +143,6 @@ export class StructuralObservationSession {
   recordObservation(
     entry: StructuralObservationEntry
   ): StructuralObservationEntry {
-    this._timeline.recordObservation(entry);
     this._pageIdentities(entry.pageId).pending.push({
       entry,
       moment: {

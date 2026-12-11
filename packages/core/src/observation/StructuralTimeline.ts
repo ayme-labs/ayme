@@ -159,15 +159,14 @@ export type StructuralActionCompletedEntry = {
 
 export type StructuralTimelineEntry =
   | StructuralNavigationEntry
-  | StructuralObservationEntry
   | StructuralActionStartedEntry
   | StructuralActionCompletedEntry;
 
 /**
- * A session-wide, time-ordered structural event store. It records visit starts, structural
- * observations, and action start/completion signals as entries ordered by their monotonic `at`
- * timestamp (capture order is not event-time order: background polling and delayed action completion
- * can interleave, so entries are inserted in order rather than appended).
+ * A session-wide, time-ordered event store. It records navigations, visit starts among them, and
+ * action start/completion signals as entries ordered by their monotonic `at` timestamp (recording
+ * order is not event-time order: a delayed action completion can arrive after later events, so
+ * entries are inserted in order rather than appended). Observations go to the identity ledger only.
  */
 export class StructuralTimeline {
   private readonly _entries: StructuralTimelineEntry[] = [];
@@ -220,13 +219,6 @@ export class StructuralTimeline {
   }
 
   recordNavigation<T extends StructuralNavigationEntry>(entry: T): T {
-    this._insert(entry);
-    return entry;
-  }
-
-  recordObservation(
-    entry: StructuralObservationEntry
-  ): StructuralObservationEntry {
     this._insert(entry);
     return entry;
   }
