@@ -26,16 +26,17 @@ export default defineConfig({
           name: "unit",
           environment: "jsdom",
           include: ["src/**/*.test.{ts,tsx}"],
-          exclude: ["src/**/*.browser.test.{ts,tsx}"],
+          exclude: ["src/**/*.component.test.{ts,tsx}"],
         },
       },
       {
-        // Component tests render one part of the panel in Chromium and drive
-        // it through the Inspector's page objects on playwright-lite.
+        // Component tests render the panel, or one part of it, in Chromium,
+        // handed fixture props or a scripted session, and drive it through
+        // the Inspector's page objects on playwright-lite.
         extends: true,
         test: {
           name: "component",
-          include: ["src/**/*.browser.test.{ts,tsx}"],
+          include: ["src/**/*.component.test.{ts,tsx}"],
           browser: {
             enabled: true,
             headless: true,
