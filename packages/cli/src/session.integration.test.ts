@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { inspectorScript, session } from "./session";
 
-// Unit tests: what a command that reaches a Session prints and exits with,
+// What a command that reaches a Session prints and exits with,
 // in a project folder where no Session is open. The command file a Session's
 // background process runs is a stub that prints what it was started with
 // and exits, so no Session starts: the end-to-end tests in

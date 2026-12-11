@@ -6,7 +6,7 @@ import {
 } from "@ayme-dev/eslint-config/horizontal-boundaries";
 
 // The source layout's rules. packages/session/AGENTS.md introduces them;
-// this file is the source of truth, and src/layout.test.ts checks it.
+// this file is the source of truth, and src/layout.check.test.ts checks it.
 
 const packageRoot = import.meta.dirname;
 
