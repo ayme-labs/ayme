@@ -4,6 +4,8 @@ import { describe, expect, it } from "vitest";
 import { observePageObjects } from "../../internal";
 import { callers } from "../../shared";
 import {
+  agentCall,
+  callerOf,
   compiled,
   hostOn,
   pageShowing,
@@ -83,6 +85,31 @@ describe("one Run at a time per page", () => {
     await Promise.all([
       ayme.tools.run("Saver.save", {}, { by: callers.inspector }),
       ayme.tools.run("Saver.save", {}, { by: "support-assistant" }),
+    ]);
+
+    expect(await text(page)).not.toContain("Overlap");
+    expect(await text(page)).toContain("Saved 2");
+  });
+
+  it("runs an agent's call and the Inspector window's Run started at once one after the other", async () => {
+    const { page, ayme } = await saving();
+
+    // Both read the page first, as a Session's callers do.
+    await Promise.all([
+      agentCall(ayme, "Saver.save", {}),
+      callerOf(ayme, callers.inspector).run("Saver.save", {}),
+    ]);
+
+    expect(await text(page)).not.toContain("Overlap");
+    expect(await text(page)).toContain("Saved 2");
+  });
+
+  it("runs an agent's call and the app's Run started at once one after the other", async () => {
+    const { page, ayme } = await saving();
+
+    await Promise.all([
+      agentCall(ayme, "Saver.save", {}),
+      ayme.tools.run("Saver.save", {}),
     ]);
 
     expect(await text(page)).not.toContain("Overlap");
