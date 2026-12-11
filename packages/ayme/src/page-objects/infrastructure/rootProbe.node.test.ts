@@ -459,3 +459,82 @@ describe("POM root reachability", () => {
     });
   });
 });
+
+describe("what is in the way of a present root a click would not reach", () => {
+  it("names the element over the root", async () => {
+    const { observePomRoot: observeRoot } = await rootsOn(
+      '<section id="root" style="width:200px;height:100px">Content</section><div id="overlay" role="region" aria-label="overlay" style="position:fixed;inset:0"></div>'
+    );
+
+    expect((await observeRoot()).inTheWay).toBe('region "overlay"');
+  });
+
+  it("names the last opened native modal the root is not in, over whatever covers it", async () => {
+    const { page, observePomRoot: observeRoot } = await rootsOn(
+      '<section id="root" style="width:200px;height:100px">Content</section><dialog id="first" aria-label="first"><button>First</button></dialog><dialog id="second" aria-label="second"><button>Second</button></dialog>'
+    );
+    await page.evaluate(() => {
+      document.querySelector<HTMLDialogElement>("#first")!.showModal();
+      document.querySelector<HTMLDialogElement>("#second")!.showModal();
+    });
+
+    expect(await observeRoot()).toEqual({
+      present: true,
+      available: false,
+      inTheWay: 'dialog "second"',
+    });
+  });
+
+  it("names a modal it hits over a root in an earlier modal by itself, not what holds it", async () => {
+    const { page, observePomRoot: observeRoot } = await rootsOn(
+      '<dialog id="lower"><section id="root" style="width:200px;height:100px">Content</section></dialog><div id="region" role="region" aria-label="region"><dialog id="upper" aria-label="upper" style="width:100vw;height:100vh;max-width:none;max-height:none;padding:0;border:0"></dialog></div>'
+    );
+    await page.evaluate(() => {
+      document.querySelector<HTMLDialogElement>("#lower")!.showModal();
+      document.querySelector<HTMLDialogElement>("#upper")!.showModal();
+    });
+
+    expect(await observeRoot()).toEqual({
+      present: true,
+      available: false,
+      inTheWay: 'dialog "upper"',
+    });
+  });
+
+  it("names nothing for a root inside the open modal", async () => {
+    const { page, observePomRoot: observeRoot } = await rootsOn(
+      '<dialog id="modal"><section id="root" style="width:200px;height:100px">Content</section></dialog>'
+    );
+    await page.evaluate(() =>
+      document.querySelector<HTMLDialogElement>("#modal")!.showModal()
+    );
+
+    expect(await observeRoot()).toEqual({
+      present: true,
+      available: true,
+    });
+  });
+
+  it("names what covers a root inside the open modal, not the modal", async () => {
+    const { page, observePomRoot: observeRoot } = await rootsOn(
+      '<dialog id="modal" aria-label="modal" style="width:300px;height:200px"><section id="root" style="width:200px;height:100px">Content</section><div id="cover" role="region" aria-label="cover" style="position:absolute;inset:0"></div></dialog>'
+    );
+    await page.evaluate(() =>
+      document.querySelector<HTMLDialogElement>("#modal")!.showModal()
+    );
+
+    expect((await observeRoot()).inTheWay).toBe('region "cover"');
+  });
+
+  it("names the inert ancestor", async () => {
+    const { observePomRoot: observeRoot } = await rootsOn(
+      '<div id="wrapper" role="region" aria-label="wrapper" inert><section id="root" style="width:200px;height:100px">Content</section></div>'
+    );
+
+    expect(await observeRoot()).toEqual({
+      present: true,
+      available: false,
+      inTheWay: 'region "wrapper"',
+    });
+  });
+});
