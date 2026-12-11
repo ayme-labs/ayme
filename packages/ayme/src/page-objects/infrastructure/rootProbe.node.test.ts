@@ -240,4 +240,66 @@ describe("POM root reachability", () => {
       available: false,
     });
   });
+
+  it("accepts nested scrolling without moving either scroll container", async () => {
+    const { page, probePomReachability } = await rootsOn(
+      '<div id="outer" style="overflow:auto;width:300px;height:200px"><div style="height:600px"></div><div id="inner" style="overflow:auto;width:250px;height:150px"><div style="width:1200px;height:80px;display:flex;justify-content:flex-end"><section id="root" style="width:100px">Nested</section></div></div></div>'
+    );
+    await expect(probePomReachability()).resolves.toBe(true);
+    for (const id of ["outer", "inner"]) {
+      const element = page.locator(`#${id}`);
+      expect(
+        await element.evaluate((element) => [
+          element.scrollLeft,
+          element.scrollTop,
+        ])
+      ).toEqual([0, 0]);
+    }
+  });
+
+  it.each(["hidden", "clip"])(
+    "rejects content clipped by overflow:%s",
+    async (overflow) => {
+      const { probePomReachability } = await rootsOn(
+        `<div style="overflow:${overflow};height:100px;width:200px"><div style="height:300px"></div><div id="root">Clipped</div></div>`
+      );
+      await expect(probePomReachability()).resolves.toBe(false);
+    }
+  );
+
+  it("rejects content outside a scroll container's reachable range", async () => {
+    const { probePomReachability } = await rootsOn(
+      '<div style="position:relative;overflow:auto;width:200px;height:100px"><div id="root" style="position:absolute;left:-300px;top:0;width:100px;height:50px">Unreachable</div><div style="width:1000px;height:1000px"></div></div>'
+    );
+    await expect(probePomReachability()).resolves.toBe(false);
+  });
+
+  it("handles fixed roots inside transformed containing blocks", async () => {
+    const { probePomReachability } = await rootsOn(
+      '<div style="height:2000px"></div><div style="transform:translateX(0);height:200px"><div id="root" style="position:fixed;top:0;left:0;width:100px;height:100px">Local fixed</div></div>'
+    );
+    await expect(probePomReachability()).resolves.toBe(true);
+  });
+
+  it("rejects covered roots and restores them after the overlay disappears", async () => {
+    const { page, probePomReachability } = await rootsOn(
+      '<section id="root" style="width:240px;height:200px">Sidebar</section><div id="overlay" style="position:fixed;inset:0;z-index:10"></div>'
+    );
+    await expect(probePomReachability()).resolves.toBe(false);
+    await page.locator("#overlay").evaluate((overlay) => overlay.remove());
+    await expect(probePomReachability()).resolves.toBe(true);
+  });
+
+  // A click lands at the centre of the part the viewport shows: a root bare
+  // elsewhere is still out of reach there (ayme-labs/ayme#828).
+  it("rejects a root covered only where a click would land, naming the cover", async () => {
+    const { observePomRoot } = await rootsOn(
+      '<section id="root" style="position:fixed;left:0;top:0;width:200px;height:200px">Sidebar</section><div id="badge" role="region" aria-label="badge" style="position:fixed;left:80px;top:80px;width:40px;height:40px;z-index:10"></div>'
+    );
+    await expect(observePomRoot()).resolves.toEqual({
+      present: true,
+      available: false,
+      inTheWay: 'region "badge"',
+    });
+  });
 });
