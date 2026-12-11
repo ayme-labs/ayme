@@ -147,19 +147,6 @@ test.describe("the recorder's controls", () => {
     );
   });
 
-  test("Finish on a started recording with no Interactions ends with 'empty' and writes no package", async ({
-    startRecording,
-  }) => {
-    const recording = await startRecording("/cart.html");
-    const { recorder, projectDir } = recording;
-    await recorder.send({ type: "record" });
-
-    expect(await recorder.send({ type: "finish" })).toBe("applied");
-
-    expect(await recorder.done).toEqual({ kind: "empty" });
-    await expect(readdir(join(projectDir, "ayme"))).rejects.toThrow(/ENOENT/);
-  });
-
   test("a click made after Stop, while an earlier click's page still changes, is recorded with its own change and not credited to the earlier click", async ({
     startRecording,
   }) => {

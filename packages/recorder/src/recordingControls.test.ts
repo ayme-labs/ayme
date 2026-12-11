@@ -808,6 +808,7 @@ describe("the .gitignore of ayme/", () => {
     await expect(recorder.done).resolves.toEqual({ kind: "empty" });
 
     await expect(readFile(ignoreFile(), "utf8")).rejects.toThrow(/ENOENT/);
+    await expect(readdir(join(projectDir, "ayme"))).rejects.toThrow(/ENOENT/);
   });
 });
 
