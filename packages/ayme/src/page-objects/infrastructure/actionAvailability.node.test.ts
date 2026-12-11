@@ -975,6 +975,42 @@ describe("Action Availability on a Node Host", () => {
     expect(await scrollY()).toBeGreaterThan(0);
   });
 
+  // Measuring a root under an overlay the app marked `data-ayme-exclude`
+  // marks the overlay for the hit test; the probe's own observer must not
+  // take that mark for page activity, or it would probe the page forever.
+  it("probes a root under an excluded overlay without the hit-test mark starting another probe", async () => {
+    const { page, host } = await observedPanel(`
+      <section id="panel" style="position:fixed;left:0;top:0;width:200px;height:40px"><button>Act</button></section>
+      <chat-widget data-ayme-exclude style="position: fixed; inset: 0; pointer-events: none; z-index: 2147483647"></chat-widget>
+      <script>
+        document.querySelector("chat-widget").attachShadow({ mode: "closed" }).innerHTML =
+          '<style>:host([data-ayme-hit-test-through]) * { pointer-events: none !important }</style>' +
+          '<div style="position: fixed; inset: 0; pointer-events: auto; background: white"></div>';
+      </script>`);
+    expect(listed(host, "Panel.act")).toMatchObject({ available: true });
+
+    // A probe already pending may still mark the host once; one that probes
+    // without end marks it every tick and never leaves it alone for 100ms.
+    const quiet = await page.evaluate(async () => {
+      let marks = 0;
+      const observer = new MutationObserver(
+        (records) => (marks += records.length)
+      );
+      observer.observe(document.querySelector("chat-widget")!, {
+        attributes: true,
+      });
+      let quiet = false;
+      for (let tries = 0; tries < 10 && !quiet; tries++) {
+        const before = marks;
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        quiet = marks === before;
+      }
+      observer.disconnect();
+      return quiet;
+    });
+    expect(quiet).toBe(true);
+  });
+
   it("refuses a call on a below-fold root covered where the scroll lands, naming the cover", async () => {
     const acted = vi.fn();
     const { page, host } = await observedPanel(
