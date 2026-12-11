@@ -61,9 +61,22 @@ it("shows the runs on a Page Object and on the objects inside it", () => {
 });
 
 it("shows the runs on a member, or whose Interactions acted on it", () => {
-  const withInteraction = aRun({
+  // Fills the new item's text, then presses Add item.
+  const fillAndAdd = aRun({
     id: "3",
-    interactions: [anInteraction({ member: "ListPage.addItemButton" })],
+    interactions: [
+      anInteraction({ operation: "fill", member: "ListPage.newItemInput" }),
+      anInteraction({ member: "ListPage.addItemButton" }),
+    ],
+  });
+  // On the same Page Object, with an Interaction that names no member and
+  // one on another member.
+  const unnamedThenAdd = aRun({
+    id: "6",
+    interactions: [
+      anInteraction({ member: undefined }),
+      anInteraction({ member: "ListPage.addItemButton" }),
+    ],
   });
   // On an object whose path only begins like the list's, with an
   // Interaction that names no member.
@@ -78,13 +91,13 @@ it("shows the runs on a member, or whose Interactions acted on it", () => {
     interactions: [anInteraction({ member: undefined })],
   });
   const onMember = (path: string) =>
-    [archiveMilk, addItem, withInteraction, elsewhere]
+    [archiveMilk, addItem, fillAndAdd, elsewhere, unnamedThenAdd]
       .filter(runScope({ kind: "member", path }).includes)
       .map((shownRun) => shownRun.id);
 
-  expect(onMember("ListPage.addItemButton")).toEqual(["3"]);
+  expect(onMember("ListPage.addItemButton")).toEqual(["3", "6"]);
+  expect(onMember("ListPage.newItemInput")).toEqual(["3"]);
   expect(onMember("ListPage.items")).toEqual(["2"]);
-  expect(onMember("ListPage.newItemInput")).toEqual([]);
 });
 
 it("shows the runs of a Page Object Model's actions", () => {
