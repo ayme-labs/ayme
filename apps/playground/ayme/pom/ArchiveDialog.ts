@@ -11,7 +11,6 @@ export class ArchiveDialog extends AppComponent {
   async confirm() {
     await this.root.waitFor({ state: "visible" });
     await this.confirmArchiveButton.click();
-    // The dialog animates out, so allow for the exit transition.
-    await this.root.waitFor({ state: "hidden", timeout: 2_000 });
+    await this.root.waitFor({ state: "hidden" });
   }
 }

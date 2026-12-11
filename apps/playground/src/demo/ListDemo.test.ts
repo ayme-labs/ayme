@@ -1,14 +1,20 @@
-import { DOMWrapper, mount } from "@vue/test-utils";
+import { mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
 
 import ListDemo from "./ListDemo.vue";
 
+// jsdom has no modal dialogs: these stand in for the browser's.
+HTMLDialogElement.prototype.showModal = function () {
+  this.open = true;
+};
+HTMLDialogElement.prototype.close = function () {
+  this.open = false;
+};
+
 describe("The demo list app", () => {
   it("adds, renames, and archives list items", async () => {
-    // The archive dialog is portalled to <body>, so the component is attached
-    // to the document and the dialog is queried from there.
+    // Attached: a dialog opens as a modal only in the document.
     const wrapper = mount(ListDemo, { attachTo: document.body });
-    const document_ = new DOMWrapper(document.body);
 
     await wrapper.get("#new-item").setValue("Write the release notes");
     await wrapper.get("form").trigger("submit");
@@ -22,10 +28,10 @@ describe("The demo list app", () => {
     expect(wrapper.text()).toContain("Prepare the launch notes");
 
     await wrapper.get('[aria-label="Archive item-1"]').trigger("click");
-    await document_
-      .get('[role="dialog"] [data-action="confirm-archive"]')
+    await wrapper
+      .get('dialog [data-action="confirm-archive"]')
       .trigger("click");
-    expect(document_.get("[data-archived-label]").text()).toBe("Archived");
+    expect(wrapper.get("[data-archived-label]").text()).toBe("Archived");
 
     wrapper.unmount();
   });

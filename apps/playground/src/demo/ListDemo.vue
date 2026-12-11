@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, useTemplateRef, watch } from "vue";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -9,14 +9,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
@@ -34,9 +26,6 @@ const nextItemNumber = ref(3);
 const newItemText = ref("");
 const inputError = ref("");
 const archiveTargetId = ref<string>();
-// Kept separate from the target so the dialog still reads correctly while it
-// animates out, after the target has been cleared.
-const archiveTargetText = ref("");
 const editingItemId = ref<string>();
 const editingItemText = ref("");
 
@@ -49,12 +38,14 @@ const archivedItems = computed(() =>
 const archiveTarget = computed(() =>
   items.value.find((item) => item.id === archiveTargetId.value)
 );
-const archiveDialogOpen = computed({
-  get: () => archiveTarget.value !== undefined,
-  set: (open: boolean) => {
-    if (!open) archiveTargetId.value = undefined;
-  },
-});
+// A modal dialog opens in the browser's top layer, above the Inspector's
+// panel wherever the panel floats or docks.
+const archiveDialog = useTemplateRef("archiveDialog");
+watch(
+  () => archiveTarget.value !== undefined,
+  (open) =>
+    open ? archiveDialog.value!.showModal() : archiveDialog.value!.close()
+);
 
 function addItem() {
   const text = newItemText.value.trim();
@@ -75,7 +66,6 @@ function addItem() {
 
 function openArchive(item: ListItem) {
   archiveTargetId.value = item.id;
-  archiveTargetText.value = item.text;
 }
 
 function startRenaming(item: ListItem) {
@@ -254,33 +244,38 @@ function confirmArchive() {
       </CardContent>
     </Card>
 
-    <Dialog v-model:open="archiveDialogOpen">
-      <!-- From md up, centred over the demo's column, 42rem wide at most,
-           not the viewport, so the Inspector floating at the top right leaves
-           it clear. -->
-      <DialogContent class="md:left-84">
-        <DialogHeader>
-          <DialogTitle>Archive item</DialogTitle>
-          <DialogDescription>
-            <strong class="font-medium text-foreground">{{
-              archiveTargetText
-            }}</strong>
-            will move to the archived list.
-          </DialogDescription>
-        </DialogHeader>
-        <DialogFooter>
-          <Button variant="outline" type="button" @click="cancelArchive">
-            Cancel
-          </Button>
-          <Button
-            data-action="confirm-archive"
-            type="button"
-            @click="confirmArchive"
-          >
-            Confirm archive
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <dialog
+      ref="archiveDialog"
+      aria-labelledby="archive-dialog-title"
+      class="m-auto w-full gap-4 rounded-lg border bg-background p-6 text-foreground shadow-lg duration-200 backdrop:bg-black/50 open:grid open:animate-in open:fade-in-0 open:zoom-in-95 sm:max-w-lg"
+      @close="cancelArchive"
+    >
+      <div class="flex flex-col gap-2 text-center sm:text-left">
+        <h2
+          id="archive-dialog-title"
+          class="text-lg leading-none font-semibold"
+        >
+          Archive item
+        </h2>
+        <p class="text-sm text-muted-foreground">
+          <strong class="font-medium text-foreground">{{
+            archiveTarget?.text
+          }}</strong>
+          will move to the archived list.
+        </p>
+      </div>
+      <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        <Button variant="outline" type="button" @click="cancelArchive">
+          Cancel
+        </Button>
+        <Button
+          data-action="confirm-archive"
+          type="button"
+          @click="confirmArchive"
+        >
+          Confirm archive
+        </Button>
+      </div>
+    </dialog>
   </section>
 </template>

@@ -165,41 +165,89 @@ test("selecting an item in the Inspector highlights it on the page", async ({
       );
     };
   });
-  const highlights = () =>
-    page.evaluate(
-      () =>
-        [...document.querySelectorAll("x-pw-glass")]
+  // The outline Playwright draws over the first item: "dashed" while it is
+  // hovered, "solid" while it is selected.
+  const outline = () =>
+    activeItems(page)
+      .first()
+      .evaluate((item) => {
+        const at = item.getBoundingClientRect();
+        const near = (a: number, b: number) => Math.abs(a - b) < 1;
+        const box = [...document.querySelectorAll("x-pw-glass")]
           .flatMap((glass) => [
             ...(glass.shadowRoot?.querySelectorAll("x-pw-highlight") ?? []),
           ])
-          .filter((box) => (box as HTMLElement).style.display === "block")
-          .length
-    );
+          .map((box) => box as HTMLElement)
+          .find((box) => {
+            const { x, y, width, height } = box.getBoundingClientRect();
+            return (
+              box.style.display === "block" &&
+              near(x, at.x) &&
+              near(y, at.y) &&
+              near(width, at.width) &&
+              near(height, at.height)
+            );
+          });
+        return box?.style.outlineStyle ?? "none";
+      });
   const inspector = await open(page, "/ayme/");
-  expect(await highlights()).toBe(0);
+  expect(await outline()).toBe("none");
 
   await inspector.navigator.page.object("ListPage.items[0]").click();
 
-  await expect.poll(highlights).toBeGreaterThan(0);
+  await expect.poll(outline).toBe("solid");
 });
 
-test.describe("on a laptop screen", () => {
-  test.use({ viewport: { width: 1280, height: 800 } });
+/**
+ * Archives the first item by hand, through the archive dialog, opening it by
+ * click or, where the panel covers the Archive button, by keyboard.
+ */
+async function archiveByHand(page: Page, open: "click" | "keyboard") {
+  const archive = page.getByRole("button", { name: "Archive item-1" });
+  await (open === "click" ? archive.click() : archive.press("Enter"));
+  await page.getByRole("button", { name: "Confirm archive" }).click();
 
-  test("a visitor archives an item by hand, with the panel floating where it first shows", async ({
+  await expect(activeItems(page)).toHaveCount(1);
+  await expect(
+    page.getByRole("list", { name: "Archived items" }).getByRole("listitem")
+  ).toHaveCount(1);
+}
+
+// The archive dialog opens over the panel, wherever the panel is.
+for (const { width, layout, open: opening = "click" } of [
+  { width: 1280, layout: "Floating" },
+  // The panel floating where it first shows covers the Archive buttons here.
+  { width: 1024, layout: "Floating", open: "keyboard" },
+  { width: 1280, layout: "Dock left" },
+  { width: 1280, layout: "Dock right" },
+  { width: 1280, layout: "Dock to bottom" },
+  { width: 390, layout: "Dock to bottom" },
+] as const) {
+  test(`at ${width}px, with the panel ${layout}, a visitor archives an item by hand`, async ({
     page,
   }) => {
+    await page.setViewportSize({ width, height: 800 });
     const inspector = await open(page, "/ayme/");
-    expect(await inspector.header.layoutMenu.current()).toBe("Floating");
+    if (layout !== "Floating") await inspector.header.layoutMenu.choose(layout);
+    expect(await inspector.header.layoutMenu.current()).toBe(layout);
 
-    await page.getByRole("button", { name: "Archive item-1" }).click();
-    await page.getByRole("button", { name: "Confirm archive" }).click();
-
-    await expect(activeItems(page)).toHaveCount(1);
-    await expect(
-      page.getByRole("list", { name: "Archived items" }).getByRole("listitem")
-    ).toHaveCount(1);
+    await archiveByHand(page, opening);
   });
+}
+
+test("a Run of ListItem.archive from the panel archives the item through its dialog", async ({
+  page,
+}) => {
+  const inspector = await open(page, "/ayme/");
+
+  await (
+    await inspector.tool("ListItem.archive")
+  ).run({}, { item: "Prepare launch notes" });
+
+  await expect
+    .poll(() => inspector.runs.latest("ListItem.archive").status())
+    .toBe("Succeeded");
+  await expect(activeItems(page)).toHaveCount(1);
 });
 
 test.describe("on a phone", () => {
