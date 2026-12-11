@@ -8,6 +8,7 @@ import {
   symlink,
   writeFile,
 } from "node:fs/promises";
+import { SourceMap } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -58,7 +59,7 @@ async function aymePackage(installed: string): Promise<string> {
       "export const registered = [];\nexport const registerCompiledPom = (pom) => registered.push(pom);\n",
     "compiler.mjs": `
 import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 export class PomCompileError extends Error {
   constructor(diagnostics) {
     super("The module did not compile.");
@@ -79,10 +80,21 @@ export const createPomCompiler = () => ({
       throw new PomCompileError([{ text: "This Page Object does not compile." }]);
     const pom = /@pom\\s+export class (\\w+)/.exec(source);
     if (!pom) return null;
+    // The generated import shifts every line by one, as the real compiler's
+    // does, and an inline source map says so.
+    const lines = source.split("\\n").length;
+    const map = {
+      version: 3,
+      sources: [basename(fileName)],
+      names: [],
+      mappings: ";" + Array.from({ length: lines }, (_, line) => (line === 0 ? "AAAA" : "AACA")).join(";"),
+    };
     return {
       code: 'import { registerCompiledPom } from "@ayme-dev/ayme/internal";\\n' +
         source.replace("@pom", "") +
-        "\\nregisterCompiledPom(" + pom[1] + ");\\n",
+        "\\nregisterCompiledPom(" + pom[1] + ");\\n" +
+        "//# sourceMappingURL=data:application/json;base64," +
+        Buffer.from(JSON.stringify(map)).toString("base64") + "\\n",
     };
   },
 });
@@ -151,6 +163,61 @@ it("builds the entry with the project's compiler, and loads the classes it lists
   expect(built.classes).toHaveLength(1);
   expect(built.nodeHost).toBe(join(installed, "internal.mjs"));
   expect(await registeredWith(installed)).toEqual(built.classes);
+});
+
+it("carries an inline source map that maps a throw in the project's own files, in a compiled model or a plain one, to the line it is written on", async () => {
+  const { dir } = await project({
+    "ayme/page-objects.ts":
+      'import { Basket } from "./pom/Basket";\nexport default [Basket];\n',
+    // A model, which the compiler shifts by a line and maps itself.
+    "ayme/pom/Basket.ts": `import { Shelf } from "./Shelf";
+@pom
+export class Basket extends Shelf {
+  present() {
+    throw new Error("The basket threw.");
+  }
+}
+`,
+    // The built module's own text, read as it loads: the build removes its
+    // file once it has.
+    "ayme/pom/Shelf.ts": `import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+export class Shelf {
+  static text = readFileSync(fileURLToPath(import.meta.url), "utf8");
+  read() {
+    throw new Error("The shelf threw.");
+  }
+}
+`,
+  });
+
+  const [Basket] = (await build(dir)).classes as { text: string }[];
+
+  const { text } = Basket!;
+  const inline =
+    /\/\/# sourceMappingURL=data:application\/json;base64,(\S+)/.exec(text);
+  const map = new SourceMap(
+    JSON.parse(Buffer.from(inline![1]!, "base64").toString())
+  );
+  const lines = text.split("\n");
+  const mapped = (marker: string) => {
+    const line = lines.findIndex((text) => text.includes(marker));
+    const entry = map.findEntry(line, lines[line]!.indexOf("throw"));
+    return "originalSource" in entry
+      ? { file: entry.originalSource, line: entry.originalLine + 1 }
+      : undefined;
+  };
+  // Node names a source by its source root, then its path from there, since
+  // the module's own folder is gone once it has loaded.
+  expect(map.payload.sourceRoot).toBe(`${pathToFileURL(dir).href}/`);
+  expect(mapped("The basket threw")).toEqual({
+    file: "ayme/pom/Basket.ts",
+    line: 5,
+  });
+  expect(mapped("The shelf threw")).toEqual({
+    file: "ayme/pom/Shelf.ts",
+    line: 6,
+  });
 });
 
 it("leaves an @ayme-dev/ayme linked into node_modules from elsewhere outside the build, as pnpm and npm link install it", async () => {

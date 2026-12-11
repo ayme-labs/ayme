@@ -44,4 +44,28 @@ describe("transpilePomModule", () => {
       },
     ]);
   });
+
+  it("ends with an inline source map to the file, whose lines the caller renumbers, only when it is given those", () => {
+    const fileName = "/work/ayme/pom/PlainPage.ts";
+    const code = "const first = 1;\nconst second = 2;\n";
+
+    expect(transpilePomModule(code, fileName)).not.toContain(
+      "sourceMappingURL"
+    );
+
+    const mapped = transpilePomModule(code, fileName, (line) => line + 10);
+    const inline =
+      /\n\/\/# sourceMappingURL=data:application\/json;base64,(\S+)\n$/.exec(
+        mapped
+      );
+    expect(mapped.match(/sourceMappingURL/g)).toHaveLength(1);
+    expect(
+      JSON.parse(Buffer.from(inline![1]!, "base64").toString())
+    ).toMatchObject({
+      sources: ["PlainPage.ts"],
+      // The first generated line holds nothing; the next is source line 10,
+      // and the one after it is the line below.
+      mappings: expect.stringMatching(/^;AAUA,[^;]*;AAC/),
+    });
+  });
 });

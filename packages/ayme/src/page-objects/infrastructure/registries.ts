@@ -18,6 +18,8 @@ export type PomRegistryHost = {
   pageStates: PomPageStates;
   /** Where the page's Page Object ids come from; the page's own when absent. */
   pageObjectIds?: PageObjectIdSource;
+  /** The project folder that failures of Page Object Code are located in. */
+  projectDir?: string;
 };
 
 const registries = new WeakMap<Page, PomRegistry>();
@@ -25,7 +27,7 @@ const registries = new WeakMap<Page, PomRegistry>();
 /**
  * The registry of `page`, created on first use with `host`: a later host's
  * `pageObjectIds` is not read, since an id is never given to another Page
- * Object of the page.
+ * Object of the page, and nor is its `projectDir`.
  */
 export function pomRegistryOf(page: Page, host: PomRegistryHost): PomRegistry {
   let found = registries.get(page);
@@ -35,7 +37,8 @@ export function pomRegistryOf(page: Page, host: PomRegistryHost): PomRegistry {
       (found = createPomRegistry(
         inPageDriver(() => inPage(page)),
         host.pageStates,
-        host.pageObjectIds
+        host.pageObjectIds,
+        host.projectDir
       ))
     );
   return found;

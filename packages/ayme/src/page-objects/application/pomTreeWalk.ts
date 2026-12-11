@@ -76,12 +76,14 @@ export async function resolveTargets(
 export async function observePageObject(
   driver: PageDriver,
   instance: object,
-  manifest: PomManifest
+  manifest: PomManifest,
+  projectDir?: string
 ): Promise<PageObjectObservation> {
   // An Interaction names its member from the Page Object it was read from.
   noteRegisteredPageObject(instance, manifest.className);
   const walk: Walk = {
     driver,
+    projectDir,
     label: manifest.className,
     components: componentsOf(manifest),
     instances: [],
@@ -122,6 +124,8 @@ export async function observePageObject(
 /** One walk over a registered Page Object's tree, and what it found. */
 type Walk = PageObjectObservation & {
   driver: PageDriver;
+  /** The project folder a failure of Page Object Code is located in. */
+  projectDir: string | undefined;
   /** The registered Page Object's name, which its targets' paths start with. */
   label: string;
   components: ReadonlyMap<string, PomComponentManifest>;
@@ -186,13 +190,13 @@ async function observeInstance(
     predicates: new Map(),
   };
   const label = instanceLabel(place.className, walk.label, place.path);
-  const presence = await askPresent(instance, label);
+  const presence = await askPresent(instance, label, walk.projectDir);
   if (presence.failure || presence.value === false) {
     observed.threw = presence.failure;
     walk.instances.push(observed);
     return { observed, walk: false };
   }
-  const root = await observeRoot(walk.driver, instance, place.className, label);
+  const root = await observeRoot(walk, instance, place.className, label);
   if (root) {
     observed.root = root.root;
     observed.rootLocator = root.locator;
@@ -440,12 +444,12 @@ type RootObservation = {
  * absent.
  */
 async function observeRoot(
-  driver: PageDriver,
+  { driver, projectDir }: Walk,
   instance: object,
   label: string,
   where: string
 ): Promise<RootObservation | undefined> {
-  const answered = await askRoot(instance, where, driver.isLocator);
+  const answered = await askRoot(instance, where, driver.isLocator, projectDir);
   // A rootless Page Object with no predicate is on every page.
   if (!answered) return undefined;
   if (answered.failure)

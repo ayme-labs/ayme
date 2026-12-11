@@ -60,6 +60,13 @@ export type PlaywrightAymeOptions = {
  */
 export type NodeHostOptions = PlaywrightAymeOptions & {
   actionCalls?: ActionCalls;
+  /**
+   * The folder of the project whose source the Page Objects were built
+   * from. Only a Session gives one, because only its process maps a stack
+   * to the source: a failure of Page Object Code then names the file and
+   * line of the code that threw, relative to it.
+   */
+  projectDir?: string;
 };
 
 /**
@@ -90,7 +97,8 @@ function createPlaywrightAyme(
     page,
     () => prepared!,
     options.pageObjectIds,
-    options.actionCalls
+    options.actionCalls,
+    options.projectDir
   );
   const core = createAymeOn(target, { pageObjects: options.pageObjects });
   nodeHostTargets.set(core.tools, target);
@@ -137,7 +145,8 @@ function playwrightTarget(
   page: Page,
   prepared: () => PreparedOptions,
   pageObjectIds: PageObjectIdSource | undefined,
-  actionCalls: ActionCalls | undefined
+  actionCalls: ActionCalls | undefined,
+  projectDir: string | undefined
 ): SessionTarget {
   const host = playwrightPageHost(page);
   const pageState = () => pageStateOf(page, host);
@@ -148,6 +157,7 @@ function playwrightTarget(
           providePageObjectProbeOf(page, probe),
       },
       pageObjectIds,
+      projectDir,
     });
   const sources: ToolSources = {
     pomTools: () => registry().listRegisteredPomTools(),

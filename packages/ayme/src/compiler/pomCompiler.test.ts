@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { SourceMap } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -18,10 +19,14 @@ vi.mock("./transpilePomModule", async (importOriginal) => {
   const original =
     await importOriginal<typeof import("./transpilePomModule")>();
   return {
-    transpilePomModule: (code: string, fileName: string) => {
+    transpilePomModule: (
+      code: string,
+      fileName: string,
+      ...rest: [originalLine?: (line: number) => number]
+    ) => {
       if (code.includes(failsTranspile))
         throw new Error("Debug Failure. Output generation failed");
-      return original.transpilePomModule(code, fileName);
+      return original.transpilePomModule(code, fileName, ...rest);
     },
   };
 });
@@ -85,6 +90,45 @@ describe("createPomCompiler", () => {
     expect(compiled?.code).toContain("registerCompiledPom(");
     expect(compiled?.code).not.toMatch(/:\s*Locator\b/);
     expect(compiled?.code).not.toMatch(/^\s*@ayme/m);
+  });
+
+  describe("the JavaScript it emits maps a throw back to the line it is written on", () => {
+    /** The 1-based line of the source that the first line of the compiled
+     * JavaScript holding `marker` maps to, through its inline source map. */
+    function mappedLine(code: string, marker: string): number | undefined {
+      const lines = code.split("\n");
+      const generated = lines.findIndex((line) => line.includes(marker));
+      const inline =
+        /\/\/# sourceMappingURL=data:application\/json;base64,(\S+)\s*$/.exec(
+          code
+        );
+      if (generated < 0 || !inline) return undefined;
+      const map = new SourceMap(
+        JSON.parse(Buffer.from(inline[1]!, "base64").toString())
+      );
+      const entry = map.findEntry(generated, lines[generated]!.indexOf(marker));
+      return "originalLine" in entry ? entry.originalLine + 1 : undefined;
+    }
+
+    const THROW = "throw new";
+    const lineOfThrow = (fileName: string) =>
+      source(fileName)
+        .split("\n")
+        .findIndex((line) => line.includes(THROW)) + 1;
+
+    it.each(["throwingPresent/page", "throwingPresent/base"])(
+      "in %s, whose own and imported lines the compiler shifts",
+      (name) => {
+        const fileName = fixture(name);
+        const compiled = createPomCompiler({ tsconfigPath }).compile(
+          fileName,
+          source(fileName),
+          { emit: "js" }
+        );
+
+        expect(mappedLine(compiled!.code, THROW)).toBe(lineOfThrow(fileName));
+      }
+    );
   });
 
   it("locates an unsupported parameter where it is declared in the source", () => {

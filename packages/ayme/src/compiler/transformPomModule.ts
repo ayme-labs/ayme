@@ -14,7 +14,8 @@ import {
   pomProjectConfig,
   type PomProjectOptions,
 } from "./pomProgram";
-import { rewritePomImports } from "./rewritePomImports";
+import { lineOriginsAfter } from "./lineOrigins";
+import { applyReplacements, pomImportReplacements } from "./rewritePomImports";
 
 const REGISTRATION_MODULE = "@ayme-dev/ayme/internal";
 /**
@@ -65,7 +66,9 @@ export function createPomTransform(
     }
     if (manifests.length === 0) return null;
 
-    const rewrittenCode = rewritePomImports(code, fileName, program);
+    const replacements = pomImportReplacements(code, fileName, program);
+    const rewrittenCode = applyReplacements(code, replacements);
+    const origins = lineOriginsAfter(code, replacements);
     const registrations = manifests
       .map(
         (manifest) =>
@@ -77,6 +80,11 @@ export function createPomTransform(
       code: `import { registerCompiledPom } from '${REGISTRATION_MODULE}';\n${rewrittenCode}\n${registrations}\n`,
       map: null,
       dependencies,
+      // The generated import is a line of its own, and the registrations
+      // follow the code, so each of their lines is where the code begins
+      // or ends.
+      originalLine: (line: number) =>
+        line === 0 ? 0 : origins[Math.min(line - 1, origins.length - 1)]!,
     };
   };
 }

@@ -89,7 +89,8 @@ export function createPomCompiler(
             ? transpileCompiled(
                 transformed.code,
                 source,
-                fileName.split("?")[0]!
+                fileName.split("?")[0]!,
+                transformed.originalLine
               )
             : transformed.code,
         dependencies: transformed.dependencies,
@@ -108,9 +109,14 @@ export function createPomCompiler(
  * gives one: its lines and columns are those of the file as written. Else
  * the error names the file alone, since its positions are in `compiled`.
  */
-function transpileCompiled(compiled: string, source: string, fileName: string) {
+function transpileCompiled(
+  compiled: string,
+  source: string,
+  fileName: string,
+  originalLine: (line: number) => number
+) {
   try {
-    return transpilePomModule(compiled, fileName);
+    return transpilePomModule(compiled, fileName, originalLine);
   } catch (error) {
     transpilePomModule(source, fileName);
     // TypeScript's own failures pass as they are.

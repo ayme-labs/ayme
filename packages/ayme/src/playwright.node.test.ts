@@ -484,9 +484,13 @@ describe("a Session's Node Host, through the internal entry", () => {
    * started. */
   async function hostOn(
     page: Page,
-    pageObjects: Playwright.PlaywrightAymeOptions["pageObjects"]
+    pageObjects: Playwright.PlaywrightAymeOptions["pageObjects"],
+    projectDir?: string
   ) {
-    const ayme = internal.createNodeHost({ page, pageObjects }, selectors);
+    const ayme = internal.createNodeHost(
+      { page, pageObjects, projectDir },
+      selectors
+    );
     stops.push(await ayme.start());
     return ayme;
   }
@@ -895,6 +899,40 @@ describe("a Session's Node Host, through the internal entry", () => {
         );
       }
     );
+
+    it("ends each output's sentence with the file and line of the code that threw, when the Host is given the project folder", async () => {
+      // This file stands for the project's source: the predicate below
+      // throws in it, and the frames of ayme's own dist, which sit in the
+      // folder too, come after it.
+      const projectDir = join(dirname(fileURLToPath(import.meta.url)), "..");
+      const Located = modelWith("Located", {
+        present: () => {
+          throw new ReferenceError("URLPattern is not defined");
+        },
+      });
+      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        const page = await pageShowing("<h1>Probe</h1>");
+        const ayme = await hostOn(page, [Located], projectDir);
+
+        const listing = await internal
+          .pageObjectCallerOf(ayme, "ayme-command")
+          .listing();
+
+        const sentence = String.raw`Located: its present predicate threw ReferenceError: URLPattern is not defined\. \(src/playwright\.node\.test\.ts:\d+\)`;
+        expect(listing.pageObjectCodeThrew).toMatch(
+          new RegExp(`^${BLOCK}\\n- ${sentence}$`)
+        );
+        expect(await pageObjects(ayme)).toMatch(
+          new RegExp(`^${BLOCK}\\n- ${sentence}\\n`)
+        );
+        expect(logged).toHaveBeenCalledWith(
+          expect.stringMatching(new RegExp(`^${sentence}$`))
+        );
+      } finally {
+        logged.mockRestore();
+      }
+    });
 
     it("names a nested Page Object by its path, and leaves a failure that stopped out of the next answer", async () => {
       let fail = true;
