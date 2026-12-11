@@ -6,4 +6,4 @@ To add ayme to an application, see [`@ayme-dev/ayme`](https://github.com/ayme-la
 
 ## License
 
-[MIT](https://github.com/ayme-labs/ayme/blob/main/LICENSE)
+[MIT](../../LICENSE)
