@@ -41,14 +41,18 @@ import { decodeViewState, viewStateKey, withSelection } from "./viewState";
  * the Inspector's own, which a Session serves, in place of the dockable
  * panel; `fullscreen` is what an Agent App that shows that window offers.
  * No agent reaches a Session through WebMCP, so a window's header leaves out
- * the Connections pill that tells of it.
+ * the Connections pill that tells of it; `connections: false` leaves it out
+ * of the panel too, for a page whose Inspector contract is not served by the
+ * page's own runtime, which alone publishes through WebMCP.
  */
 export function InspectorApp({
   windowed = false,
   fullscreen,
+  connections = true,
 }: {
   windowed?: boolean;
   fullscreen?: WindowFullscreen;
+  connections?: boolean;
 }) {
   const [preferences, updatePreferences] = usePreferences();
   const reserveHost = useHostReservation();
@@ -180,12 +184,14 @@ export function InspectorApp({
           onPreferencesChange={updatePreferences}
           reserveHost={reserveHost}
           status={
-            <Connections
-              webMCP={runtime.tools.publication}
-              tools={live}
-              onCopy={copy}
-              copied={copied}
-            />
+            connections && (
+              <Connections
+                webMCP={runtime.tools.publication}
+                tools={live}
+                onCopy={copy}
+                copied={copied}
+              />
+            )
           }
         >
           {inspectorBody}

@@ -37,22 +37,7 @@ let mounted: MountedInspector | undefined;
  */
 export function mountInspector(options: InspectorOptions = {}) {
   if (!mounted) {
-    // A custom element name, so the page's `div` rules and queries miss the
-    // host. It needs no registration to host a shadow root.
-    const host = document.createElement("ayme-inspector");
-    host.dataset.aymeInspectorHost = "";
-    host.style.pointerEvents = "none";
-    // Closed, so the host page's locators never match the Inspector's own
-    // text, and marked as an excluded subtree, so the runtime's capture and
-    // Reach leave it out. Tests reach the root through the
-    // hook. Open and unmarked when dogfooding: the runtime's page state keeps
-    // it then.
-    if (!options.dogfood) host.setAttribute(EXCLUDE_ATTRIBUTE, "");
-    const shadowRoot = host.attachShadow({
-      mode: options.dogfood ? "open" : "closed",
-    });
-    exposeInspectorShadowRoot(host, shadowRoot);
-    document.body.append(host);
+    const { host, shadowRoot } = attachInspectorHost(options);
     const unmountUi = renderInspector(shadowRoot);
     const askForDemo = (on: boolean) =>
       void inspectorClient()
@@ -82,4 +67,23 @@ export function mountInspector(options: InspectorOptions = {}) {
       mounted = undefined;
     },
   };
+}
+
+/** The element the Inspector's panel renders in, added to the page. */
+export function attachInspectorHost({ dogfood = false } = {}) {
+  // A custom element name, so the page's `div` rules and queries miss the
+  // host. It needs no registration to host a shadow root.
+  const host = document.createElement("ayme-inspector");
+  host.dataset.aymeInspectorHost = "";
+  host.style.pointerEvents = "none";
+  // Closed, so the host page's locators never match the Inspector's own
+  // text, and marked as an excluded subtree, so the runtime's capture and
+  // Reach leave it out. Tests reach the root through the
+  // hook. Open and unmarked when dogfooding: the runtime's page state keeps
+  // it then.
+  if (!dogfood) host.setAttribute(EXCLUDE_ATTRIBUTE, "");
+  const shadowRoot = host.attachShadow({ mode: dogfood ? "open" : "closed" });
+  exposeInspectorShadowRoot(host, shadowRoot);
+  document.body.append(host);
+  return { host, shadowRoot };
 }

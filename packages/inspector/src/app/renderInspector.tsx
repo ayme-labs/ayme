@@ -7,20 +7,26 @@ import { InspectorApp } from "./InspectorApp";
  * React and the stylesheet stay inside the shadow root: nothing is added to
  * the host document's head, and the host's own React, if any, is untouched.
  * `windowed` fills a window of the Inspector's own, which an Agent App may
- * offer `fullscreen`.
+ * offer `fullscreen`; `connections` is the panel's, as `InspectorApp` says.
  */
 export function renderInspector(
   shadowRoot: ShadowRoot,
   {
     windowed = false,
     fullscreen,
+    connections,
   }: {
     windowed?: boolean;
     fullscreen?: WindowFullscreen;
+    connections?: boolean;
   } = {}
 ) {
   return renderInShadowRoot(
     shadowRoot,
-    <InspectorApp windowed={windowed} fullscreen={fullscreen} />
+    <InspectorApp
+      windowed={windowed}
+      fullscreen={fullscreen}
+      connections={connections}
+    />
   );
 }
