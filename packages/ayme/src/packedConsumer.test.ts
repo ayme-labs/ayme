@@ -629,7 +629,7 @@ ${
   version
     ? `
 import type { Page, Locator } from '@playwright/test';
-import { createAyme, type ActionResult } from '@ayme-dev/ayme';
+import { createAyme, type ActionResult, type PageObjectToolAnswer } from '@ayme-dev/ayme';
 import type { PageObjectConstructor } from '@ayme-dev/ayme/internal';
 @ayme
 class Pom {
@@ -670,8 +670,16 @@ void ChildrenPom;
 const ctor: PageObjectConstructor<Pom> = Pom;
 const session = createAyme();
 const registered: Pom = session.pom.register(ctor);
-const clicked: Promise<ActionResult> = session.tools.run('click', { target: 'e1' });
-void [registered, clicked];
+// A Page Object Tool resolves with its answer, page_objects with its text.
+const acted: Promise<PageObjectToolAnswer> = session.tools.run('Pom.act', { value: 'Ada' });
+const listed: Promise<string> = session.tools.run('page_objects', {});
+// A name known only as a string may be page_objects, so it resolves with either.
+const named: string = 'Pom.act';
+const either: Promise<string | PageObjectToolAnswer> = session.tools.run(named, {});
+// @ts-expect-error a name known only as a string may name page_objects
+const narrowed: Promise<PageObjectToolAnswer> = session.tools.run(named, {});
+const answer: ActionResult = { settled: true, result: 'done' };
+void [registered, acted, listed, either, narrowed, answer];
 `
     : ""
 }
@@ -1019,6 +1027,7 @@ it("the packed CLI carries its engine, its window, its toolbar, its Inspector an
     "LICENSE",
     "README.md",
     "dist/THIRD_PARTY_NOTICES.txt",
+    "dist/TRADEMARKS.md",
     "dist/cli.mjs",
     "dist/inspector/THIRD_PARTY_NOTICES.txt",
     "dist/inspector/external.mjs",
@@ -1090,6 +1099,12 @@ it("the packed CLI's notices name the third-party code bundled into it, with its
       path.join(packagesRoot, "inspector/THIRD_PARTY_NOTICES.txt"),
       "utf8"
     )
+  );
+});
+
+it("the packed Inspector carries the notice that reserves the ayme name and logos", () => {
+  expect(filesOf(packed["@ayme-dev/inspector"]!.dir)).toContain(
+    "dist/TRADEMARKS.md"
   );
 });
 

@@ -1,15 +1,11 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createPage } from "@ayme-dev/playwright-lite";
 
-import type { Interaction, RegisteredPomTool } from "@ayme-dev/ayme";
+import type { RegisteredPomTool } from "@ayme-dev/ayme";
 import type { InspectorPageObject } from "@ayme-dev/ayme/inspector";
 
 import { forest, node } from "../../testing/structure/projected";
-import {
-  lookOf,
-  startedAyme,
-  type PageFixture,
-} from "../../testing/tools/startedAyme";
+import { startedAyme } from "../../testing/tools/startedAyme";
 import { renderInspector } from "./renderInspector";
 import { Inspector } from "../../testing";
 
@@ -69,19 +65,8 @@ const inspector = new Inspector(
   page.locator("[data-ayme-inspector-root]")
 );
 const unmounts: (() => void)[] = [];
-// The page as the look gives it, which a test may change.
-let pageFixture: PageFixture;
-const setTargets = (targets: PageFixture["targets"]) => {
-  pageFixture = { ...pageFixture, targets };
-  startedAyme.setPage(pageFixture);
-};
-const setElements = (elementsByRef: PageFixture["elementsByRef"]) => {
-  pageFixture = { ...pageFixture, elementsByRef };
-  startedAyme.setPage(pageFixture);
-};
-
 beforeEach(() => {
-  pageFixture = {
+  startedAyme.setPage({
     projected: forest(
       node(
         { ref: "e1", role: "main" },
@@ -89,8 +74,7 @@ beforeEach(() => {
       )
     ),
     elementsByRef: new Map(),
-  };
-  startedAyme.setPage(pageFixture);
+  });
 });
 
 function renderApp() {
@@ -125,35 +109,31 @@ const callersShown = async () => {
 };
 
 it("lists every Caller's Runs from the page's Run log, newest first, as they start and end", async () => {
-  const byApp = startedAyme.runs.start("snapshot", {}, "support-assistant");
-  byApp.succeed({ structure: "" });
+  const byApp = startedAyme.runs.start("page_objects", {}, "support-assistant");
+  byApp.succeed("Editor");
   renderApp();
   await expect.poll(() => inspector.runs.runs.count()).toBe(1);
 
-  const byAgent = startedAyme.runs.start("click", { target: "e2" }, "webmcp");
+  const byAgent = startedAyme.runs.start("Editor.save", {}, "webmcp");
 
-  const click = inspector.runs.latest("click");
-  await expect.poll(() => click.status()).toBe("Running");
+  const save = inspector.runs.latest("Editor.save");
+  await expect.poll(() => save.status()).toBe("Running");
   expect(await callersShown()).toEqual([
     { icon: "Run by an agent through WebMCP" },
     { text: "support-assistant" },
   ]);
-  expect(await click.arguments.count()).toBe(0);
-  expect(await click.toggle.textContent()).toContain("e2");
 
-  byAgent.fail('Ref "e2" does not match a present element.');
+  byAgent.fail("The editor is read-only.");
 
-  await expect.poll(() => click.status()).toBe("Failed");
-  expect(await click.error.textContent()).toBe(
-    'Ref "e2" does not match a present element.'
-  );
+  await expect.poll(() => save.status()).toBe("Failed");
+  expect(await save.error.textContent()).toBe("The editor is read-only.");
 });
 
 it("nests a Run's child Runs under it, each with its own Interactions", async () => {
   const parent = startedAyme.runs.start("save_draft", { ref: "e1" }, "webmcp");
   const fill = startedAyme.runs.start(
-    "fill",
-    { target: "e3", text: "Draft" },
+    "Editor.fill",
+    { text: "Draft" },
     { parent: parent.id }
   );
   fill.interact({
@@ -163,8 +143,8 @@ it("nests a Run's child Runs under it, each with its own Interactions", async ()
   });
   fill.succeed();
   const click = startedAyme.runs.start(
-    "click",
-    { target: "e2" },
+    "Editor.save",
+    {},
     { parent: parent.id }
   );
   click.interact({
@@ -181,28 +161,18 @@ it("nests a Run's child Runs under it, each with its own Interactions", async ()
     icon: "Run by an agent through WebMCP",
   });
   expect(await run.interactions.count()).toBe(0);
-  expect(await run.childTools()).toEqual(["fill", "click"]);
-  expect(await run.child("fill").toggle.textContent()).toContain(
-    "getByRole('textbox', { name: 'Body' })"
-  );
-  expect(await run.child("fill").toggle.textContent()).toContain('"Draft"');
-  expect(await run.child("fill").interactions.count()).toBe(0);
-  expect(await run.child("click").toggle.textContent()).toContain(
-    "getByRole('button', { name: 'Save' })"
-  );
-  expect(await run.child("click").interactions.count()).toBe(0);
-  expect(await run.child("click").status()).toBe("Succeeded");
+  expect(await run.childTools()).toEqual(["Editor.fill", "Editor.save"]);
+  expect(await run.child("Editor.save").status()).toBe("Succeeded");
 });
 
-it("names each Interaction by the member whose locator it names, for any Caller", async () => {
+it("names each Interaction by the member the Run recorded, else by its locator, for any Caller", async () => {
   registerEditor();
-  const saveButton = "getByRole('button', { name: 'Save' })";
-  setTargets([
-    { path: "Unknown.button", element: document.body, locator: saveButton },
-    { path: "Editor.saveButton", element: document.body, locator: saveButton },
-  ]);
   const save = startedAyme.runs.start("Editor.save", {}, "webmcp");
-  save.interact({ operation: "click", locator: saveButton });
+  save.interact({
+    operation: "click",
+    locator: "getByRole('button', { name: 'Save' })",
+    member: "Editor.saveButton",
+  });
   save.interact({
     operation: "fill",
     locator: "getByRole('textbox', { name: 'Body' })",
@@ -212,9 +182,8 @@ it("names each Interaction by the member whose locator it names, for any Caller"
   save.succeed();
   renderApp();
 
-  const run = inspector.runs.latest("Editor.save");
   await expect
-    .poll(() => run.interactionList())
+    .poll(() => inspector.runs.latest("Editor.save").interactionList())
     .toEqual([
       { operation: "click", target: "Editor.saveButton" },
       {
@@ -224,298 +193,6 @@ it("names each Interaction by the member whose locator it names, for any Caller"
       },
       { operation: "keyboard.press", target: "", value: '"Enter"' },
     ]);
-  const shown = await run.interactionList();
-  startedAyme.runs.start("snapshot", {}, "webmcp").succeed();
-  await expect
-    .poll(() => inspector.runs.latest("snapshot").status())
-    .toBe("Succeeded");
-  await expect.poll(() => run.interactionList()).toEqual(shown);
-});
-
-it("names an Interaction on a Locator collection holding one element by that element", async () => {
-  registerEditor();
-  startedAyme.setRegistry({
-    pageObjects: [
-      {
-        ...editor,
-        manifest: {
-          ...editor.manifest,
-          members: [
-            {
-              memberName: "buttons",
-              kind: "locator",
-              access: "field",
-              collection: true,
-            },
-          ],
-        },
-        memberObservations: [
-          { memberName: "buttons", kind: "locator", access: "field", count: 1 },
-        ],
-      },
-    ],
-  });
-  setTargets([
-    {
-      path: "Editor.buttons[0]",
-      element: document.body,
-      locator: "locator('button').first()",
-      aliases: ["locator('button')", "locator('button').last()"],
-    },
-  ]);
-  const save = startedAyme.runs.start("Editor.save", {}, "webmcp");
-  save.interact({ operation: "click", locator: "locator('button')" });
-  save.interact({ operation: "click", locator: "locator('button').first()" });
-  save.succeed();
-  renderApp();
-
-  await expect
-    .poll(() => inspector.runs.latest("Editor.save").interactionList())
-    .toEqual([
-      { operation: "click", target: "Editor.buttons[0]" },
-      { operation: "click", target: "Editor.buttons[0]" },
-    ]);
-});
-
-it("names an Interaction on a Locator collection's last element by that element", async () => {
-  registerEditor();
-  startedAyme.setRegistry({
-    pageObjects: [
-      {
-        ...editor,
-        manifest: {
-          ...editor.manifest,
-          members: [
-            {
-              memberName: "buttons",
-              kind: "locator",
-              access: "field",
-              collection: true,
-            },
-          ],
-        },
-        memberObservations: [
-          { memberName: "buttons", kind: "locator", access: "field", count: 2 },
-        ],
-      },
-    ],
-  });
-  setTargets([
-    {
-      path: "Editor.buttons[0]",
-      element: document.body,
-      locator: "locator('button').first()",
-      aliases: [],
-    },
-    {
-      path: "Editor.buttons[1]",
-      element: document.body,
-      locator: "locator('button').nth(1)",
-      aliases: ["locator('button').last()"],
-    },
-  ]);
-  const save = startedAyme.runs.start("Editor.save", {}, "webmcp");
-  save.interact({ operation: "click", locator: "locator('button').last()" });
-  save.interact({ operation: "click", locator: "locator('button').nth(1)" });
-  save.succeed();
-  renderApp();
-
-  await expect
-    .poll(() => inspector.runs.latest("Editor.save").interactionList())
-    .toEqual([
-      { operation: "click", target: "Editor.buttons[1]" },
-      { operation: "click", target: "Editor.buttons[1]" },
-    ]);
-});
-
-it("names a Browser Tool's Interaction by the member whose element has its ref, not by another member", async () => {
-  registerEditor();
-  const body = document.createElement("textarea");
-  const button = document.createElement("button");
-  document.body.append(body, button);
-  unmounts.push(() => {
-    body.remove();
-    button.remove();
-  });
-  startedAyme.setRegistry({
-    pageObjects: [
-      {
-        ...editor,
-        manifest: {
-          ...editor.manifest,
-          members: [
-            { memberName: "bodyInput", kind: "locator", access: "field" },
-            ...editor.manifest.members,
-          ],
-        },
-      },
-    ],
-  });
-  setTargets([
-    {
-      path: "Editor.bodyInput",
-      element: body,
-      locator: "getByRole('textbox', { name: 'Body' })",
-    },
-    {
-      path: "Editor.saveButton",
-      element: button,
-      locator: "getByRole('button', { name: 'Save' })",
-    },
-  ]);
-  setElements(
-    new Map<NonNullable<Interaction["ref"]>, Element>([
-      ["e1" as NonNullable<Interaction["ref"]>, body],
-      ["e2" as NonNullable<Interaction["ref"]>, button],
-    ])
-  );
-  const click = startedAyme.runs.start("click", { target: "e2" }, "webmcp");
-  click.interact({
-    operation: "click",
-    locator: "locator('aria-ref=e2')",
-    ref: "e2" as Interaction["ref"],
-  });
-  click.succeed();
-  renderApp();
-
-  await expect
-    .poll(() => inspector.runs.latest("click").toggle.textContent())
-    .toContain("Editor.saveButton");
-});
-
-it("names a Browser Tool's Interaction by the member whose element has its ref", async () => {
-  registerEditor();
-  setTargets([
-    {
-      path: "Editor.saveButton",
-      element: document.body,
-      locator: "getByRole('button', { name: 'Save' })",
-    },
-  ]);
-  setElements(
-    new Map([["e2" as NonNullable<Interaction["ref"]>, document.body]])
-  );
-  const click = startedAyme.runs.start("click", { target: "e2" }, "webmcp");
-  click.interact({
-    operation: "click",
-    locator: "locator('aria-ref=e2')",
-    ref: "e2" as Interaction["ref"],
-  });
-  click.succeed();
-  renderApp();
-
-  await expect
-    .poll(() => inspector.runs.latest("click").toggle.textContent())
-    .toContain("Editor.saveButton");
-});
-
-/** The page state the runtime last recorded, with one `role` node named `name` at `ref`. */
-function recordPage(ref: string, role: string, name: string) {
-  startedAyme.recordedPage = {
-    projected: forest(node({ ref, role: role as never, name })),
-    refs: [ref],
-  };
-}
-
-it("names a newly added target from the recorded page state before the Inspector's look catches up", async () => {
-  recordPage("e99", "button", "Dismiss notice");
-  const click = startedAyme.runs.start("click", { target: "e99" }, "webmcp");
-  click.interact({
-    operation: "click",
-    locator: "locator('aria-ref=e99')",
-    ref: "e99" as Interaction["ref"],
-  });
-  click.succeed();
-  renderApp();
-  await expect
-    .poll(() => inspector.runs.latest("click").toggle.textContent())
-    .toContain('button "Dismiss notice"');
-});
-
-it("captures a member before input and preserves it through later interactions and run-end resolution", async () => {
-  registerEditor();
-  startedAyme.setRegistry({
-    pageObjects: [
-      {
-        ...editor,
-        manifest: {
-          ...editor.manifest,
-          members: [
-            ...editor.manifest.members,
-            { memberName: "otherButton", kind: "locator", access: "field" },
-          ],
-        },
-      },
-    ],
-  });
-  const button = document.createElement("button");
-  document.body.append(button);
-  unmounts.push(() => button.remove());
-  setTargets([
-    { path: "Editor.saveButton", element: button, locator: "saveButton" },
-  ]);
-  setElements(new Map([["e2" as NonNullable<Interaction["ref"]>, button]]));
-  recordPage("e2", "button", "Original");
-  renderApp();
-  await inspector.navigator.showStructure();
-  await inspector.structure.pick("e2");
-  const save = startedAyme.runs.start("Editor.save", {}, "webmcp");
-  save.interact({
-    operation: "click",
-    locator: "different locator spelling",
-    ref: "e2" as Interaction["ref"],
-  });
-  const run = inspector.runs.latest("Editor.save");
-  await expect
-    .poll(() => run.interactionList())
-    .toEqual([{ operation: "click", target: "Editor.saveButton" }]);
-  recordPage("e99", "button", "Changed");
-  save.interact({
-    operation: "click",
-    locator: "another button",
-    ref: "e99" as Interaction["ref"],
-  });
-  setTargets([
-    { path: "Editor.otherButton", element: button, locator: "saveButton" },
-  ]);
-  save.succeed();
-  await expect
-    .poll(() => run.interactionList())
-    .toEqual([
-      { operation: "click", target: "Editor.saveButton" },
-      { operation: "click", target: 'button "Changed"' },
-    ]);
-  // The persisted row must retain the pre-input description as well as its member.
-  await expect
-    .poll(
-      () => JSON.parse(sessionStorage.getItem("ayme-inspector:runs") ?? "[]")[0]
-    )
-    .toMatchObject({
-      className: "Editor",
-      interactions: [
-        { target: 'button "Original"' },
-        { target: 'button "Changed"' },
-      ],
-    });
-});
-
-it("does not invent a generic name for an unnamed target", async () => {
-  recordPage("e99", "generic", "");
-  renderApp();
-  await expect.poll(() => inspector.runs.runs.count()).toBe(0);
-  const click = startedAyme.runs.start("click", { target: "e99" }, "webmcp");
-  click.interact({
-    operation: "click",
-    locator: "locator('aria-ref=e99')",
-    ref: "e99" as Interaction["ref"],
-  });
-  click.succeed();
-  await expect
-    .poll(() => inspector.runs.latest("click").toggle.textContent())
-    .toContain("e99");
-  expect(
-    await inspector.runs.latest("click").toggle.textContent()
-  ).not.toContain("generic");
 });
 
 it("shows a tree of Runs in the selection's scope when a child Run is in it", async () => {
@@ -651,80 +328,4 @@ it("keeps a root-less run's class when remounting after its tool disappeared", a
   expect(await inspector.runs.run(0).root.getAttribute("aria-label")).toBe(
     "Editor.save"
   );
-});
-
-it("finds a root-less class run from a structure node belonging to that class", async () => {
-  registerEditor();
-  const app = document.createElement("main");
-  app.innerHTML = "<button>Save</button>";
-  document.body.append(app);
-  unmounts.push(() => app.remove());
-  const button = app.querySelector("button")!;
-  pageFixture = {
-    projected: forest(
-      node(
-        { ref: "e1", role: "main" },
-        node({ ref: "e2", role: "button", name: "Save" })
-      )
-    ),
-    elementsByRef: new Map([
-      ["e1", app],
-      ["e2", button],
-    ]),
-  };
-  startedAyme.setPage(pageFixture);
-  setTargets([
-    {
-      path: "Editor.saveButton",
-      element: button,
-      locator: "getByRole('button', {name:'Save'})",
-    },
-  ]);
-  startedAyme.runs.start("Editor.save", {}, "webmcp").succeed();
-  renderApp();
-  await inspector.navigator.showStructure();
-  await inspector.structure.pick("e2");
-  await expect.poll(() => inspector.runs.runs.count()).toBe(1);
-  expect(await inspector.runs.run(0).root.getAttribute("aria-label")).toBe(
-    "Editor.save"
-  );
-});
-
-it("discards pending target descriptions when the log drops their run", async () => {
-  const unhandled = vi.fn();
-  window.addEventListener("unhandledrejection", unhandled);
-  unmounts.push(() =>
-    window.removeEventListener("unhandledrejection", unhandled)
-  );
-  renderApp();
-  await inspector.navigator.showStructure();
-  await inspector.structure.pick("e2");
-  await inspector.runs.showAll();
-  const click = startedAyme.runs.start("click", { target: "e2" }, "webmcp");
-  click.interact({
-    operation: "click",
-    locator: "saveButton",
-    ref: "e2" as Interaction["ref"],
-  });
-  await expect.poll(() => inspector.runs.runs.count()).toBe(1);
-  const pending = Promise.withResolvers<void>();
-  startedAyme.look = async () => {
-    await pending.promise;
-    return lookOf(pageFixture);
-  };
-  click.succeed();
-  startedAyme.runs.newDocument();
-  await expect.poll(() => inspector.runs.runs.count()).toBe(0);
-  await expect
-    .poll(() => sessionStorage.getItem("ayme-inspector:runs"))
-    .toBe("[]");
-  pending.resolve();
-  startedAyme.runs.start("snapshot", {}, "webmcp").succeed();
-  await expect
-    .poll(() => inspector.runs.latest("snapshot").status())
-    .toBe("Succeeded");
-  expect(await inspector.runs.runs.count()).toBe(1);
-  // The browser runner logs unhandled rejections without failing the test.
-  await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-  expect(unhandled).not.toHaveBeenCalled();
 });

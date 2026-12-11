@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Page } from "@playwright/test";
 
 import {
-  ayme as agent,
+  idInTree,
+  lookAtPage,
   runContext,
 } from "../../../testing/agentCalls.testSupport";
 import type { PomManifest, ToolManifest } from "../../shared";
@@ -357,12 +358,8 @@ describe("Action Availability", () => {
     expect(judged).toContain(outbox.items[0]);
     expect(judged).toContain(outbox.items[1]);
     expect(judged).not.toContain(outbox.items[2]);
-    const state = await agent.getPageState();
-    const refOf = (index: number) =>
-      [...state.text.matchAll(/e\d+ Item (po\d+)/g)][index]?.[1];
-    const draft = refOf(0);
-    const sent = refOf(1);
-    if (!draft || !sent) throw new Error("Expected ids for both items.");
+    const draft = await idInTree("Item", 0);
+    const sent = await idInTree("Item", 1);
 
     expect(published("Message.recall")).toMatchObject({ available: true });
     expect(published("Message.recall")).not.toHaveProperty("reason");
@@ -429,9 +426,7 @@ describe("Action Availability", () => {
     const inbox = session.pom.register(Inbox);
     const archived = vi.spyOn(inbox.rows[1]!, "archive");
     await probeRegisteredPomMembers();
-    const { text } = await agent.getPageState();
-    const covered = [...text.matchAll(/e\d+ Row (po\d+)/g)][1]?.[1];
-    if (!covered) throw new Error("Expected an id for the row.");
+    const covered = await idInTree("Row", 1);
     const reason = 'a click would not reach it; dialog "Busy" is in the way';
 
     expect(published("Row.archive")).toMatchObject({ available: true });
@@ -582,12 +577,8 @@ describe("Action Availability", () => {
     } satisfies PomManifest);
     session.pom.register(Outbox);
     await probeRegisteredPomMembers();
-    const state = await agent.getPageState();
-    const refOf = (index: number) =>
-      [...state.text.matchAll(/e\d+ Editor (po\d+)/g)][index]?.[1];
-    const clean = refOf(0);
-    const dirty = refOf(1);
-    if (!clean || !dirty) throw new Error("Expected ids for both items.");
+    const clean = await idInTree("Editor", 0);
+    const dirty = await idInTree("Editor", 1);
 
     // The id names the editor, whose own availability decides the call.
     expect(published("Editor.save")).toMatchObject({
@@ -710,7 +701,7 @@ describe("Action Availability", () => {
       components: [],
     });
     session.pom.register(Panel);
-    await agent.getPageState();
+    await lookAtPage();
 
     expect(published("Panel.act")).toMatchObject({
       available: false,
@@ -737,7 +728,7 @@ describe("Action Availability", () => {
       components: [],
     });
     session.pom.register(Panel);
-    await agent.getPageState();
+    await lookAtPage();
 
     expect(published("Panel.act")).toMatchObject({
       available: false,
@@ -821,6 +812,36 @@ describe("Action Availability", () => {
       available: false,
       reason: "Nothing is selected",
     });
+  });
+
+  it("decides application code's call by the last observation, though its Run reads the page before the action", async () => {
+    document.body.innerHTML = '<section id="panel">Panel</section>';
+    let verdict: boolean | string = true;
+    class Panel {
+      get root() {
+        return page.locator("#panel");
+      }
+      removed = 0;
+      remove() {
+        this.removed += 1;
+      }
+    }
+    ayme({ root: rootOf })(Panel);
+    withAvailability(Panel, "remove", () => verdict);
+    registerCompiledPom(Panel, {
+      className: "Panel",
+      members: [root],
+      tools: [action("Panel.remove", "Panel.remove")],
+      components: [],
+    });
+    const panel = session.pom.register(Panel);
+    await probeRegisteredPomMembers();
+    const panelId = await rootId("Panel");
+
+    verdict = "Nothing is selected";
+    await session.tools.run("Panel.remove", { id: panelId });
+
+    expect(panel.removed).toBe(1);
   });
 
   it("makes an action whose predicate throws unavailable, with the error as its reason", async () => {
@@ -967,13 +988,7 @@ describe("Action Availability", () => {
     } satisfies PomManifest);
     const outbox = session.pom.register(Outbox);
     await probeRegisteredPomMembers();
-    const state = await agent.getPageState();
-    // A shared element's node lists its classes under a /pom line and their
-    // ids, in the same order, under an /id line.
-    const draft = state.text.match(
-      /\/pom: \["Message","Preview"\]\n\s+- \/id: \["(po\d+)","po\d+"\]/
-    )?.[1];
-    if (!draft) throw new Error("Expected an id for the draft.");
+    const draft = await idInTree("Message", 0);
 
     const { tool } = listed("Message.recall")!;
     await expect(
@@ -1084,7 +1099,7 @@ describe("Action Availability", () => {
       components: [],
     });
     session.pom.register(Panel);
-    await agent.getPageState();
+    await lookAtPage();
 
     expect(published("Panel.act")).toMatchObject({ available: true });
     const id = await rootId("Panel");

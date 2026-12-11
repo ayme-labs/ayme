@@ -6,7 +6,6 @@ import { DetailPane } from "./DetailPane";
 import { InspectorHeader } from "./InspectorHeader";
 import { INSPECTOR_SELECTOR_ENGINE } from "./inspectorSelectors";
 import { Navigator } from "./Navigator";
-import { StructureLens } from "./StructureLens";
 import { PanelShell } from "./PanelShell";
 import { RunsView } from "./RunsView";
 import type { RunCard } from "./RunCard";
@@ -68,12 +67,6 @@ export class Inspector {
   @ayme.child
   get runs(): RunsView {
     return new RunsView(this.panel.getByRole("region", { name: "Runs" }));
-  }
-
-  /** The Page Structure's tree, in the navigator. */
-  @ayme.child
-  get structure(): StructureLens {
-    return new StructureLens(this.navigator.root);
   }
 
   /**

@@ -39,11 +39,11 @@ const lenses = [
     control: <button type="button">Page control</button>,
     searchEntries: [
       {
-        key: "node:e4",
-        kind: "Ref",
-        label: 'e4 button "Add item"',
-        description: "ListPage.addItemButton",
-        selection: { kind: "node", ref: "e4" },
+        key: "member:ListPage.addItemButton",
+        kind: "Child",
+        label: "ListPage.addItemButton",
+        description: "ListPage",
+        selection: { kind: "member", path: "ListPage.addItemButton" },
       },
     ],
   }),
@@ -133,7 +133,7 @@ it("searches every lens at once", async () => {
   await expect
     .poll(() => navigator.searchResults.allTextContents())
     .toEqual([
-      'Refe4 button "Add item"ListPage.addItemButton',
+      "ChildListPage.addItemButtonListPage",
       "ActionListPage.addItemAdd an item to the list.",
     ]);
 });

@@ -33,41 +33,8 @@ type Rect = { left: number; right: number; top: number; bottom: number };
 /** Where the scroll containers stand: as now, or scrolled to centre the element. */
 type ScrollAlignment = "current" | "center";
 
-let batch: Map<unknown, WeakMap<object, unknown>> | undefined;
-
-/**
- * Runs `measureAll`, a synchronous pass that measures a
- * batch of elements (every candidate of every tool) without changing the
- * page, sharing the work for their common ancestors. Each element is
- * measured at most once in the pass, and each document's open modals are
- * read once for all its elements; outside one, every call measures
- * afresh, so a page change between calls is always seen.
- */
-function inReachBatch<T>(measureAll: () => T): T {
-  if (batch) return measureAll();
-  batch = new Map();
-  try {
-    return measureAll();
-  } finally {
-    batch = undefined;
-  }
-}
-
-/** `compute()` for `node`, an element or its document, once per batch under `key`. */
-function inBatch<R>(key: object, node: object, compute: () => R): R {
-  if (!batch) return compute();
-  let memo = batch.get(key) as WeakMap<object, R> | undefined;
-  if (!memo) batch.set(key, (memo = new WeakMap()));
-  if (memo.has(node)) return memo.get(node)!;
-  const result = compute();
-  memo.set(node, result);
-  return result;
-}
-
 const styleOf = (element: Element) =>
-  inBatch(styleOf, element, () =>
-    element.ownerDocument.defaultView!.getComputedStyle(element)
-  );
+  element.ownerDocument.defaultView!.getComputedStyle(element);
 
 function establishesContainingBlock(style: CSSStyleDeclaration): boolean {
   return (
@@ -83,36 +50,35 @@ function establishesContainingBlock(style: CSSStyleDeclaration): boolean {
 const isBoxless = (style: CSSStyleDeclaration) => style.display === "contents";
 
 /** The ancestors whose scrolling moves `element`, nearest first. */
-const layoutAncestors = (element: Element) =>
-  inBatch(layoutAncestors, element, () => {
-    const ancestors: Element[] = [];
-    let node = element;
-    while (true) {
-      const style = styleOf(node);
-      const position = isBoxless(style) ? "static" : style.position;
-      let parent = parentElement(node);
-      if (position === "fixed" || position === "absolute") {
-        while (parent && parent !== element.ownerDocument.documentElement) {
-          const style = styleOf(parent);
-          if (
-            !isBoxless(style) &&
-            (establishesContainingBlock(style) ||
-              (position === "absolute" && style.position !== "static"))
-          )
-            break;
-          parent = parentElement(parent);
-        }
+function layoutAncestors(element: Element) {
+  const ancestors: Element[] = [];
+  let node = element;
+  while (true) {
+    const style = styleOf(node);
+    const position = isBoxless(style) ? "static" : style.position;
+    let parent = parentElement(node);
+    if (position === "fixed" || position === "absolute") {
+      while (parent && parent !== element.ownerDocument.documentElement) {
+        const style = styleOf(parent);
         if (
-          position === "fixed" &&
-          (!parent || !establishesContainingBlock(styleOf(parent)))
+          !isBoxless(style) &&
+          (establishesContainingBlock(style) ||
+            (position === "absolute" && style.position !== "static"))
         )
-          return { ancestors, fixedToViewport: true };
+          break;
+        parent = parentElement(parent);
       }
-      if (!parent) return { ancestors, fixedToViewport: false };
-      ancestors.push(parent);
-      node = parent;
+      if (
+        position === "fixed" &&
+        (!parent || !establishesContainingBlock(styleOf(parent)))
+      )
+        return { ancestors, fixedToViewport: true };
     }
-  });
+    if (!parent) return { ancestors, fixedToViewport: false };
+    ancestors.push(parent);
+    node = parent;
+  }
+}
 
 /**
  * What blocks both every click on `element`, whatever covers it, and its
@@ -137,14 +103,13 @@ function blockingAncestor(element: Element): Element | undefined {
 }
 
 /** The native modals open in `document`, in document order. */
-const openModals = (document: Document) =>
-  inBatch(openModals, document, () => {
-    try {
-      return [...document.querySelectorAll(":modal")];
-    } catch {
-      return [];
-    }
-  });
+function openModals(document: Document): Element[] {
+  try {
+    return [...document.querySelectorAll(":modal")];
+  } catch {
+    return [];
+  }
+}
 
 /**
  * The ancestor a modal layer opened over the rest of the page hid, when
@@ -259,32 +224,18 @@ export function createReach() {
     measureAfterScroll(element: Element): ReachMeasurement {
       return named(inTheWay(element, hitTargetOf(element)), element);
     },
-    /**
-     * What blocks every click on `element` and its focus, when anything
-     * does, with what an Availability Reason names it by, as `inTheWay` of
-     * a measurement.
-     */
-    blockingAncestor(element: Element): { inTheWay?: string } | undefined {
-      const blocker = blockingAncestor(element);
-      if (!blocker) return undefined;
-      const inTheWay = describe(blocker);
-      return inTheWay === undefined ? {} : { inTheWay };
-    },
-    inBatch: inReachBatch,
   };
 }
 
 function measureCurrent(element: Element): Measured {
-  return inBatch(measureCurrent, element, () => {
-    const shown = shownParts(element, "current");
-    if (!isPresent(element, shown)) return absent;
-    const blocker = blockingAncestor(element);
-    if (blocker) return { present: true, available: false, blocker };
-    const target = clickTarget(element, shown);
-    const layer = target ? undefined : hiddenBehindLayer(element);
-    if (layer) return { present: true, available: false, blocker: layer };
-    return inTheWay(element, target);
-  });
+  const shown = shownParts(element, "current");
+  if (!isPresent(element, shown)) return absent;
+  const blocker = blockingAncestor(element);
+  if (blocker) return { present: true, available: false, blocker };
+  const target = clickTarget(element, shown);
+  const layer = target ? undefined : hiddenBehindLayer(element);
+  if (layer) return { present: true, available: false, blocker: layer };
+  return inTheWay(element, target);
 }
 
 /**

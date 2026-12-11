@@ -1,6 +1,6 @@
 import { cn } from "@ayme-dev/design-system/lib/utils";
 
-import { splitQualifiedName } from "../domain/qualifiedName";
+import { splitQualifiedName } from "../domain";
 
 /**
  * A qualified name on one line, such as a tool's name or a Page Object's

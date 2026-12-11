@@ -28,13 +28,13 @@ The text an agent reads about a tool, beside its name and input schema. A Page O
 _Avoid_: computed description, composed description
 
 **Structural Page State**:
-A model-facing observation of the currently presented page structure and its Page Object Root Marks. Normally scrollable content and modal-blocked content remain represented. Known hidden or unreachable off-canvas Page Object subtrees are omitted. Structural inclusion does not imply interaction availability.
+ayme's observation of the currently presented page structure and its Page Object Root Marks, which it reads to place Page Objects and to highlight elements for the Inspector. Normally scrollable content and modal-blocked content remain represented. Known hidden or unreachable off-canvas Page Object subtrees are omitted. Structural inclusion does not imply interaction availability.
 
 **Structural Ref**:
-A capture-scoped address for a node in Structural Page State. The ref itself has no identity guarantee across captures; within a Page State Session, an earlier ref may resolve to the current incarnation of a reconciled node. Its grammar (a real `e…` ref, which Playwright may prefix with a frame as `f…e…`, a synthetic `s_…` ref, and its `ayme-ref=…` selector) is owned by core's structural observation module; nothing else restates it. A ref is acted on through ayme's own selector engine, which resolves it from the current capture, so a synthetic ref is as actionable as a real one; a synthetic ref stays with its root element across the session's captures, as Playwright keeps a real ref with its element. A ref names an element, for a Browser Tool or a Custom Tool; it does not name a Page Object, which has a Page Object Id.
+A capture-scoped address for a node in Structural Page State. Its grammar (a real `e…` ref, which Playwright may prefix with a frame as `f…e…`, a synthetic `s_…` ref, and its `ayme-ref=…` selector) is owned by core's structural observation module; nothing else restates it. ayme resolves a ref through its own selector engine from the current capture, to highlight an element for the Inspector. A ref names an element; a Page Object has a Page Object Id.
 
 **Page State Session**:
-The lifetime within one browser document during which ayme maintains best-effort continuity between successive Structural Page States. It also records the document's interaction history: its Visits, the actions taken and what each caused. Each Host keeps its own over one document.
+A Host's reading of a page: the looks it takes at the Structural Page State and the actions it runs there, for as long as the Host has the page. Each Host has its own.
 
 **In-page Module**:
 The one per-document instance of ayme's DOM work that every Host binds to. The first Host to reach the document installs it, every later Host binds to it, and a Host of another version is refused.
@@ -45,7 +45,7 @@ A side that drives a page through Playwright's `Page`: the page's own runtime, o
 
 **Session**:
 One running ayme connected to one browser, started with `ayme open` or `ayme attach`. It runs the project's Page Objects in Node, as the Host of each Tab it works on. An agent reaches it through the `ayme` commands, a developer through the Inspector. A project folder can have several, each with a name.
-_Avoid_: daemon, server, background process, front. Not a Page State Session, which is what ayme remembers of one document. A page that ships ayme is not a Session.
+_Avoid_: daemon, server, background process, front. Not a Page State Session, which is a Host's reading of a page. A page that ships ayme is not a Session.
 
 **Tab**:
 One tab of a Session's browser. It shows one page at a time and outlives it: a page load gives the Tab a new page. A Session works on the most recently active Tab unless a command names another. The Session gives each Tab an id, written `t<n>`, the first time it finds the Tab in the browser's tab list. The Tab keeps it across page loads until it closes, and no other Tab is given it. A tab that shows the Inspector window is none of the Session's Tabs and has no id.
@@ -56,13 +56,13 @@ Replacing a Session's Page Objects with the ones rebuilt after an edit to their 
 _Avoid_: reload, refresh, which mean a page load
 
 **Visit**:
-One stretch of a Page State Session between navigations: from document load, or from a same-document navigation, to the next. Interaction history is scoped by Visits.
+One stretch of a recording between navigations: from document load, or from a same-document navigation, to the next.
 
 **Page Object Root**:
 The element the model's `root` names: the one that anchors a Page Object instance in the observed structure.
 
 **Page Object Root Mark**:
-The class name a Structural Page State shows on a node that is the Page Object Root of a present Page Object. A node that is the root of several Page Objects carries one mark per class. Only roots are marked; the nodes nested under a root belong to its Page Object.
+The class name a Structural Page State gives a node that is the Page Object Root of a present Page Object. A node that is the root of several Page Objects carries one mark per class. Only roots are marked; the nodes nested under a root belong to its Page Object.
 _Avoid_: label, POM label, Page Object label
 
 **Page Object Id**:
@@ -83,26 +83,13 @@ Whether a live Page Object is currently available for interaction through its ro
 Whether a Page Object Action can run right now. An action is available when its Page Object is available and its availability predicate, if it declares one, holds. Actions without a predicate share their Page Object's availability. Availability never adds or removes a Page Object Tool; it says whether a listed tool would run. On a collection action, availability is judged once per present instance: the tool is available while any instance passes, and otherwise carries the first failing instance's Availability Reason.
 
 **Availability Reason**:
-The one fact that makes a Page Object Action, or a Browser Tool call on a single element, unavailable, as a string. The runtime writes it when a click would not reach the root or the element, or when an element a tool types into cannot take focus, naming the element in the way by its role and accessible name when it has a role to name it by; the author's predicate writes it otherwise. The runtime never infers more than it measured.
-
-**Browser Tool**:
-A built-in operation on the page itself, as opposed to one a Page Object provides. It addresses its target by Structural Ref or by selector. One that acts on a single element offers and accepts only elements its input would reach: a click for one that clicks or hovers, focus for one that types or selects. It reaches an agent in the page through WebMCP publication, and a Session does not offer it.
-
-**Locator Recommendation**:
-A Playwright locator string derived for one element, optionally relative to a container element. It matches exactly that element and never contains a Structural Ref. It is code for a Page Object Model, not an address for a later tool call.
-_Avoid_: selector suggestion
-
-**Custom Tool**:
-An operation an app registers that applies to one element. One registration makes it a published tool. It reaches an agent in the page through WebMCP publication, and a Session does not offer it.
+The one fact that makes a Page Object Action unavailable, as a string. The runtime writes it when a click would not reach the root, naming the element in the way by its role and accessible name when it has a role to name it by; the author's predicate writes it otherwise. The runtime never infers more than it measured.
 
 **Settled Page**:
 A page that has shown no activity for a quiet window after an action. A wait for it is bounded by a deadline and reports whether the page became stable.
 
-**Change Record**:
-What changed around an action: the difference between the Structural Page State the caller last received and the Settled Page after the action. It is read in two parts: what changed before the action, and what the action changed. An agent's answer from a Page Object Tool carries none; it reports how the Page Object Tree changed instead.
-
 **Run**:
-One execution of a tool, from its start to its outcome. It is started by a Caller, or inside another Run, which is then its parent. A Custom Tool's children are the Runs it starts.
+One execution of a tool, from its start to its outcome. It is started by a Caller, or inside another Run, which is then its parent.
 _Avoid_: tool call, invocation
 
 **Caller**:
@@ -132,7 +119,7 @@ _Avoid_: assertion interaction
 The page structure after a change, with every node that was added, removed or changed marked. The Recorder writes one for what an Interaction changed, and one for a change it could not tie to an Interaction.
 
 **Inspector**:
-The panel that shows a page's Page Objects, its Structural Page State and its tools, and lets a developer run those tools by hand. It runs inline in a page that ships ayme, and for a Session in a window of its own or in an Agent App's chat.
+The panel that shows a page's Page Objects and its tools, and lets a developer run those tools by hand. It runs inline in a page that ships ayme, and for a Session in a window of its own or in an Agent App's chat.
 _Avoid_: debug panel, debugger, POM inspector
 
 **Demo Mode**:

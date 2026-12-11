@@ -39,19 +39,21 @@ const addItem: LiveTool = {
   group: "pageObject",
   className: "ListPage",
 };
-const click: LiveTool = {
-  name: "click",
-  agentDescription: "Click one element.",
+// page_objects is the runtime's only Agent tool now, so another_tool stands in
+// for one while the Agent Tools group remains.
+const anotherTool: LiveTool = {
+  name: "another_tool",
+  agentDescription: "Another Agent tool.",
   inputSchema: {
     type: "object",
-    properties: { target: { type: "string" } },
-    required: ["target"],
+    properties: { text: { type: "string" } },
+    required: ["text"],
   },
-  group: "browser",
+  group: "agent",
 };
-const pageContext: LiveTool = {
-  name: "snapshot",
-  agentDescription: "Return the page state and the POM definitions.",
+const pageObjects: LiveTool = {
+  name: "page_objects",
+  agentDescription: "Returns the Page Objects on the page now as a tree.",
   inputSchema: { type: "object", properties: {} },
   group: "agent",
 };
@@ -69,7 +71,7 @@ const runSlot: RenderRun = ({ toolName }) => (
 );
 
 function renderTools({
-  tools = [pageContext, click, addItem],
+  tools = [pageObjects, anotherTool, addItem],
   onSelect = vi.fn(),
 }: {
   tools?: LiveTool[];
@@ -103,14 +105,14 @@ function renderTools({
   unmounts.push(renderPart(<Harness />));
 }
 
-it("lists the live tools as Page Object Tools and Browser Tools, with snapshot among the Browser Tools", async () => {
+it("lists the live tools as Page Object Tools and Agent Tools, with page_objects among the Page Object Tools", async () => {
   renderTools();
 
   await expect
     .poll(() => navigator.tools.listed())
     .toEqual({
-      "Page Object Tools": ["ListPage.addItem"],
-      "Browser Tools": ["snapshot", "click"],
+      "Page Object Tools": ["page_objects", "ListPage.addItem"],
+      "Agent Tools": ["another_tool"],
     });
 });
 
@@ -125,7 +127,7 @@ it("marks only the tool whose page is open as the current one", async () => {
     )
     .toBe("true");
   expect(
-    await navigator.tools.tool("click").getAttribute("aria-current")
+    await navigator.tools.tool("another_tool").getAttribute("aria-current")
   ).toBeNull();
 });
 
@@ -137,7 +139,7 @@ it("marks a destructive tool on its page only, with the destructive mark beside 
     className: "ListItem",
     destructive: true,
   };
-  renderTools({ tools: [pageContext, addItem, removeItem] });
+  renderTools({ tools: [pageObjects, addItem, removeItem] });
 
   await expect
     .poll(() => navigator.tools.row("ListItem.remove").textContent())
@@ -193,14 +195,18 @@ it("opens a tool's page with its description, then the run slot", async () => {
 });
 
 it("shows a tool without a description with no empty paragraph", async () => {
-  renderTools({ tools: [{ ...click, agentDescription: "" }] });
+  renderTools({ tools: [{ ...anotherTool, agentDescription: "" }] });
 
-  await navigator.tools.tool("click").click();
+  await navigator.tools.tool("another_tool").click();
 
-  await expect.poll(() => detail.toolPage.title.textContent()).toBe("click");
+  await expect
+    .poll(() => detail.toolPage.title.textContent())
+    .toBe("another_tool");
   expect(await detail.toolPage.description.count()).toBe(0);
   expect(
-    await detail.toolPage.root.getByRole("form", { name: "Run click" }).count()
+    await detail.toolPage.root
+      .getByRole("form", { name: "Run another_tool" })
+      .count()
   ).toBe(1);
 });
 
@@ -256,7 +262,7 @@ it("shows what the model sees of a Page object tool: its model's definition and 
 
 it("shows only the schema of a tool without a Page Object Model", async () => {
   renderTools();
-  await navigator.tools.tool("click").click();
+  await navigator.tools.tool("another_tool").click();
   const { modelSees } = detail.toolPage;
 
   await modelSees.open();
@@ -265,13 +271,15 @@ it("shows only the schema of a tool without a Page Object Model", async () => {
     .poll(() => modelSees.toggle.textContent())
     .toBe("What the model sees · 1 tool schema");
   expect(await modelSees.definitions.count()).toBe(0);
-  expect(await modelSees.schemaValue("click")).toEqual(click.inputSchema);
+  expect(await modelSees.schemaValue("another_tool")).toEqual(
+    anotherTool.inputSchema
+  );
   expect(await detail.toolPage.modelLink.count()).toBe(0);
 });
 
 it("has no page for a tool that is no longer live", () => {
   const lens = toolsLens({
-    tools: [click],
+    tools: [anotherTool],
     definitionText,
     selection: { kind: "tool", name: "ListPage.addItem" },
     onSelect: () => {},

@@ -43,7 +43,8 @@ type SynchronizationOptions = {
  * Return a thrown error as an MCP `isError` result. WebMCP drops the reason of
  * a rejected `execute`, so a published tool never throws. The text is the
  * error's full message, prefixed with its name unless that is plain "Error",
- * and followed by the Change Record a failed action left on it.
+ * and followed by how the Page Object Tree changed, which a failed action
+ * left on it.
  */
 async function asToolResult(call: () => Promise<unknown>): Promise<unknown> {
   try {
@@ -62,17 +63,19 @@ function errorText(error: unknown): string {
     !error.name || error.name === "Error"
       ? error.message
       : `${error.name}: ${error.message}`;
-  return text + changeRecordText(error);
+  return text + changesText(error);
 }
 
-/** The Change Record a failed action left on its error, as text to follow it. */
-const changeRecordText = (error: Error) =>
-  (["changes_before", "changes"] as const)
-    .map((name) => {
-      const part = (error as Partial<Record<typeof name, unknown>>)[name];
-      return typeof part === "string" && part ? `\n\n${name}:\n${part}` : "";
-    })
-    .join("");
+/**
+ * How the Page Object Tree changed while a failed action ran, which it left
+ * on its error, as text to follow it.
+ */
+const changesText = (error: Error) => {
+  const { changes } = error as { changes?: unknown };
+  return typeof changes === "string" && changes
+    ? `\n\nchanges:\n${changes}`
+    : "";
+};
 
 /** What makes a published tool stale: its description, schema or mark changed. */
 const versionOf = (tool: WebMcpTool) =>

@@ -47,27 +47,10 @@ export type {
   AymeWebMcp,
   AymeWebMcpOptions,
   AymeWebMcpPublicationStatus,
+  PageObjectToolAnswer,
   ToolInfo,
 } from "./runtime";
 export type { AymeRuns, Run, ToolRunOptions } from "./runs/application";
 export type { Interaction } from "./runs/domain";
-export type {
-  BuiltInTools,
-  PageContextPayload,
-  ToolInput,
-  ToolResult,
-} from "./tools/domain";
-export type {
-  CustomTool,
-  CustomToolContext,
-  PageContext,
-} from "./tools/application";
-export type {
-  ActionFailure,
-  ActionResult,
-  AriaRef,
-  AymeNode,
-  PageState,
-  RefResolution,
-} from "./page-state/domain";
+export type { ActionResult } from "./page-state/domain";
 export type { ElementFilter } from "./shared";

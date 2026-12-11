@@ -2,8 +2,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createPage } from "@ayme-dev/playwright-lite";
 
 import { listRunnableTools, type RunnableTool } from "../domain/runnableTools";
-import { forest, node } from "../../../testing/structure/projected";
-import { buildStructureTree } from "../../structure/infrastructure";
 import {
   aChildRun,
   anInteraction,
@@ -721,86 +719,6 @@ describe("a map of labelled values", () => {
     await expect
       .poll(() => card.schemaErrors.allTextContents())
       .toEqual(["values.zip: must be a string or a number"]);
-  });
-});
-
-describe("a single-element tool", () => {
-  const fillRef: RunnableTool = {
-    name: "fill",
-    action: "fill",
-    description: "Fill a real editable element ref with text.",
-    present: true,
-    available: true,
-    refField: "ref",
-    argumentsSchema: {
-      type: "object",
-      properties: { ref: { type: "string" }, value: { type: "string" } },
-      required: ["ref", "value"],
-    },
-  };
-
-  it("runs with the ref chosen and the value typed in", async () => {
-    const { card, onRun } = renderCard({
-      tool: fillRef,
-      head: false,
-      refSource: {
-        roots: buildStructureTree(
-          forest(node({ ref: "e12", role: "textbox", name: "New item" })),
-          new Map()
-        ).roots,
-      },
-    });
-
-    await card.run({ ref: "e12", value: "Milk" });
-
-    expect(onRun).toHaveBeenCalledExactlyOnceWith({
-      ref: "e12",
-      value: "Milk",
-    });
-  });
-
-  it("runs on the view's ref, asking only for the rest", async () => {
-    const { card, onRun } = renderCard({
-      tool: fillRef,
-      structuralRef: "e12",
-      refSource: {
-        roots: buildStructureTree(
-          forest(node({ ref: "e12", role: "textbox", name: "New item" })),
-          new Map()
-        ).roots,
-      },
-    });
-
-    await card.runButton.click();
-    expect(await card.refField().value()).toBe('e12 textbox "New item"');
-    expect(onRun).not.toHaveBeenCalled();
-    await card.run({ value: "Milk" });
-
-    expect(onRun).toHaveBeenCalledExactlyOnceWith({
-      ref: "e12",
-      value: "Milk",
-    });
-  });
-
-  it("runs at once on the view's ref when nothing else is needed", async () => {
-    const click: RunnableTool = {
-      name: "click",
-      action: "click",
-      description: "Click a real element ref.",
-      present: true,
-      available: true,
-      refField: "ref",
-      argumentsSchema: {
-        type: "object",
-        properties: { ref: { type: "string" } },
-        required: ["ref"],
-      },
-    };
-    const { card, onRun } = renderCard({ tool: click, structuralRef: "e4" });
-
-    await card.runButton.click();
-
-    expect(onRun).toHaveBeenCalledExactlyOnceWith({ ref: "e4" });
   });
 });
 

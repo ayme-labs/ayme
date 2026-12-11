@@ -7,9 +7,9 @@ export type PublicationStatus = Readonly<{
 
 /**
  * Whether WebMCP is on: whatever state publication is in, unless it was
- * never turned on. A browser that cannot publish still counts, so the page's
- * Browser Tools, Custom Tools and structure stay in view there. The one
- * rule for what the panel shows of them.
+ * never turned on. A browser that cannot publish still counts, so the
+ * page's Agent tools stay in view there. The one rule for what the panel
+ * shows of them.
  */
 export function webMcpOn(status: PublicationStatus): boolean {
   return status.state !== "disabled";

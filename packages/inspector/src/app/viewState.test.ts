@@ -98,9 +98,11 @@ it("forgets which selection the Model tree opened up when the selection changes,
     },
   };
 
-  expect(withSelection(current, { kind: "node", ref: "e3" })).toEqual({
+  expect(
+    withSelection(current, { kind: "tool", name: "page_objects" })
+  ).toEqual({
     ...current,
-    selection: { kind: "node", ref: "e3" },
+    selection: { kind: "tool", name: "page_objects" },
     objectTree: { open: { "InboxPage.taskDialog": false } },
   });
 });

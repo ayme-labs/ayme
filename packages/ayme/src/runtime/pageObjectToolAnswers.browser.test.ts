@@ -1,13 +1,18 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { registerCompiledPom } from "../page-objects/application";
-import { createPage } from "../page-objects/infrastructure";
+import { ayme as aymeModel } from "../page-objects/domain";
+import {
+  createPage,
+  probeRegisteredPomMembers,
+} from "../page-objects/infrastructure";
 import { rooted } from "../../testing/pomRoot.testSupport";
 import { callers, errorText, type ToolInfo } from "../shared";
 import { createAyme } from "./runtime";
 
 // Runtime seam: a Page Object Tool as an agent calls it through WebMCP
-// publication, reached through the source the session hands that package.
+// publication, reached through the source the session hands that package,
+// and as application code calls it.
 
 type Source = {
   list(): readonly ToolInfo[];
@@ -157,7 +162,6 @@ describe("a Page Object Tool's answer through WebMCP", () => {
     expect(names).toEqual(ayme.tools.list().map(({ name }) => name));
     expect(names).toEqual(
       expect.arrayContaining([
-        "snapshot",
         "page_objects",
         "ShoppingListPage.add",
         "Item.archive",
@@ -238,14 +242,36 @@ describe("a Page Object Tool's answer through WebMCP", () => {
         },
         (error: unknown) => error
       );
+    const changes = [
+      "ShoppingListPage",
+      "  title:",
+      '    - heading "Groceries" [level=1] (removed)',
+      '    + - heading "Errands" [level=1]',
+    ].join("\n");
     expect(errorText(failure)).toBe("The list cannot be renamed.");
-    expect({ ...(failure as object) }).toEqual({
-      changes: [
-        "ShoppingListPage",
-        "  title:",
-        '    - heading "Groceries" [level=1] (removed)',
-        '    + - heading "Errands" [level=1]',
-      ].join("\n"),
+    expect({ ...(failure as object) }).toEqual({ changes });
+    // The Run log records what the agent got: the refusal alone, and the
+    // failure with how the Page Object Tree changed.
+    const [refused, failed] = ayme.runs
+      .list()
+      .slice(-2)
+      .map(({ tool, status, error, changes }) => ({
+        tool,
+        status,
+        error,
+        changes,
+      }));
+    expect(refused).toEqual({
+      tool: "Item.archive",
+      status: "failed",
+      error: gone,
+      changes: undefined,
+    });
+    expect(failed).toEqual({
+      tool: "ShoppingListPage.rename",
+      status: "failed",
+      error: "The list cannot be renamed.",
+      changes,
     });
   });
 
@@ -407,20 +433,70 @@ describe("a Page Object Tool's answer through WebMCP", () => {
     });
   });
 
-  it("leaves ayme.tools.run's full record as it is", async () => {
-    const { ayme } = await shoppingList("Milk");
+  it("answers application code as it answers WebMCP, and records that answer as the Run's result", async () => {
+    const { ayme, webMcp } = await shoppingList("Milk");
 
-    const record = await ayme.tools.run(
-      "ShoppingListPage.add",
-      { name: "Eggs" },
-      { by: callers.webmcp }
-    );
+    const app = await ayme.tools.run("ShoppingListPage.add", { name: "Eggs" });
+    const eggs = await idOf(ayme, "Eggs");
+    const agent = await webMcp.run("ShoppingListPage.add", { name: "Tea" });
+    const tea = await idOf(ayme, "Tea");
 
-    expect(record).toMatchObject({
+    const added = (id: string, name: string, count: number) => ({
       settled: true,
-      page_changed: true,
-      result: 2,
+      result: count,
+      changes: [
+        "ShoppingListPage",
+        "  items:",
+        `    + Item ${id}`,
+        `        name: text: ${name}`,
+      ].join("\n"),
     });
-    expect(record).toHaveProperty("changes");
+    expect(app).toEqual(added(eggs, "Eggs", 2));
+    expect(agent).toEqual(added(tea, "Tea", 3));
+    const recorded = ayme.runs
+      .list()
+      .filter(({ tool }) => tool === "ShoppingListPage.add")
+      .slice(-2)
+      .map(({ by, result }) => ({ by, result }));
+    expect(recorded).toEqual([
+      { by: callers.app, result: app },
+      { by: callers.webmcp, result: agent },
+    ]);
+  });
+  it("looks the tool up by the last observation for application code, and by the page as the Run's first read finds it for an agent", async () => {
+    class ListPage {
+      onPage = true;
+      opened = 0;
+      open() {
+        this.opened += 1;
+      }
+    }
+    aymeModel({ present: (self: ListPage) => self.onPage })(ListPage);
+    registerCompiledPom(ListPage, {
+      className: "ListPage",
+      members: [],
+      tools: [action("ListPage.open")],
+      components: [],
+    });
+    const page = createPage();
+    const runtime = createAyme({
+      pageFactory: () => page,
+      webMCP: { enabled: true },
+    });
+    stop = runtime.start();
+    const list = runtime.pom.register(ListPage);
+    await vi.waitFor(() => expect(handed.webMcp).toBeDefined());
+    await probeRegisteredPomMembers();
+
+    // The page does not change, so no observation runs when the predicate
+    // changes its mind: application code's call goes by the last one.
+    list.onPage = false;
+    await runtime.tools.run("ListPage.open", {});
+    expect(list.opened).toBe(1);
+
+    // That Run's reads observed it absent; an agent's call reads first.
+    list.onPage = true;
+    await handed.webMcp!.run("ListPage.open", {});
+    expect(list.opened).toBe(2);
   });
 });

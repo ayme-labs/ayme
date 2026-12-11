@@ -33,6 +33,8 @@ const shop = {
 };
 
 const remove = { call: { tool: "Basket.remove", input: { id: "po1" } } };
+/** The Run the dialog stopped, which records what its Caller was told. */
+const stoppedRemove = { ...remove.call, told: AT_RUN };
 const readHeading = { call: { tool: "ShopPage.readHeading", input: {} } };
 
 /** Where the scripted Session's process serves its Inspector window. */
@@ -84,13 +86,13 @@ it("the stopped action keeps the Tab's turn: the next Run starts only once it ha
   browser.closeDialog();
   const next = session.ask(readHeading);
   expect(await pending(next)).toBe(true);
-  expect(browser.runs).toEqual([remove.call]);
+  expect(browser.runs).toEqual([stoppedRemove]);
 
   // As the stopped action fails at its next Playwright call, which ayme
   // refuses.
   runs.end(new RunError("RunStoppedError: the Run stopped at a dialog."));
   expect(await pending(next)).toBe(true);
-  expect(browser.runs).toEqual([remove.call, readHeading.call]);
+  expect(browser.runs).toEqual([stoppedRemove, readHeading.call]);
   runs.end({ settled: true, result: "Shop" });
 
   expect(await next).toEqual({
@@ -226,7 +228,7 @@ it("commands waiting for the Tab's turn when a dialog counts are answered at onc
   runs.end(new RunError("RunStoppedError: the Run stopped at a dialog."));
   expect(await session.ask(readHeading)).toMatchObject({ ok: true });
 
-  expect(browser.runs).toEqual([remove.call, readHeading.call]);
+  expect(browser.runs).toEqual([stoppedRemove, readHeading.call]);
   expect(browser.listingsRead).toBe(0);
   expect(browser.inspectorCalls).toEqual([]);
 });
@@ -294,7 +296,7 @@ it("ayme close while a stopped action holds the Tab's turn ends the Session at o
     ok: false,
     text: "The Session was closed before it answered this command.",
   });
-  expect(browser.runs).toEqual([remove.call]);
+  expect(browser.runs).toEqual([stoppedRemove]);
 });
 
 it("a Run from the Inspector window ends at a dialog with the same sentence, and a window's read while one is open is answered at once", async () => {
@@ -444,7 +446,7 @@ it("while a dialog is open, a window's requests that need no page are answered a
   const window = await windowOn(session);
   dialogOpens(browser);
 
-  for (const method of ["getState", "recordedPageState", "pomDefinitionText"])
+  for (const method of ["getState", "pomDefinitionText"])
     expect(await window.ask(method)).toMatchObject({ ok: true });
   expect(await window.ask("look")).toEqual({
     ok: false,
@@ -452,7 +454,6 @@ it("while a dialog is open, a window's requests that need no page are answered a
   });
   expect(browser.inspectorCalls.map(({ method }) => method)).toEqual([
     "getState",
-    "recordedPageState",
     "pomDefinitionText",
   ]);
 });
@@ -490,7 +491,7 @@ it("a Tab that closes while a stopped action holds its turn answers the command 
     ok: false,
     text: "The tab was closed before ayme answered this command.",
   });
-  expect(browser.runs).toEqual([remove.call]);
+  expect(browser.runs).toEqual([stoppedRemove]);
 });
 
 it("a dialog that opens while the Session starts answers its first command once the start is answered", async () => {

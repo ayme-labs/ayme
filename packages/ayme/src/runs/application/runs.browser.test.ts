@@ -1,4 +1,6 @@
+import type { Page } from "@playwright/test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { registerCompiledPom } from "../../page-objects/application";
 import {
   callers,
   createAyme,
@@ -8,16 +10,52 @@ import {
   type Run,
 } from "../../index";
 
-const SAVE = { target: "role=button[name='Save']" };
+const SAVE = { note: "draft" };
+
+/** A Page Object whose actions press the page's buttons, or read it. */
+class Form {
+  constructor(readonly page: Page) {}
+  async save() {
+    await this.page.getByRole("button", { name: "Save" }).click();
+  }
+  async remove() {
+    await this.page.getByRole("button", { name: "Delete" }).click();
+  }
+  read() {
+    return { heading: "Form" };
+  }
+}
+registerCompiledPom(Form, {
+  className: "Form",
+  members: [],
+  tools: [
+    {
+      methodName: "save",
+      toolName: "Form.save",
+      parameters: [
+        { name: "note", optional: true, schema: { type: "string" } },
+      ],
+    },
+    { methodName: "remove", toolName: "Form.remove", parameters: [] },
+    { methodName: "read", toolName: "Form.read", parameters: [] },
+  ],
+  components: [],
+});
 
 describe("The Run log, ayme.runs, in Chromium", () => {
   let ayme: Ayme;
   let stop: () => void;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     document.body.innerHTML = "<main><button>Save</button></main>";
-    ayme = createAyme({ pageFactory: () => createPage() });
+    ayme = createAyme({
+      pageFactory: () => createPage({ actionTimeout: 500 }),
+      pageObjects: [Form],
+    });
     stop = ayme.start();
+    await expect
+      .poll(() => ayme.tools.list().map(({ name }) => name))
+      .toContain("Form.save");
   });
 
   afterEach(() => {
@@ -35,22 +73,22 @@ describe("The Run log, ayme.runs, in Chromium", () => {
     const before = ayme.runs.list();
     const startedAt = Date.now();
 
-    const byDefault = await ayme.tools.run("click", SAVE);
-    const named = await ayme.tools.run("click", SAVE, {
+    const byDefault = await ayme.tools.run("Form.save", SAVE);
+    const named = await ayme.tools.run("Form.save", SAVE, {
       by: "support-assistant",
     });
 
     const runs = runsSince(before);
     expect(runs).toEqual([
       expect.objectContaining({
-        tool: "click",
+        tool: "Form.save",
         input: SAVE,
         by: callers.app,
         status: "succeeded",
         result: byDefault,
       }),
       expect.objectContaining({
-        tool: "click",
+        tool: "Form.save",
         input: SAVE,
         by: "support-assistant",
         status: "succeeded",
@@ -64,36 +102,6 @@ describe("The Run log, ayme.runs, in Chromium", () => {
     }
   });
 
-  it("records a selector input's element ref before the input removes it", async () => {
-    const before = ayme.runs.list();
-    const { structure } = await ayme.tools.run("snapshot", {});
-    const ref = structure.match(/(e\d+) button "Save"/)?.[1];
-    expect(ref).toBeDefined();
-    document
-      .querySelector("button")!
-      .addEventListener("click", (event) =>
-        (event.currentTarget as Element).remove()
-      );
-    let captured: string | undefined;
-    const stopListening = ayme.runs.subscribe(() => {
-      const interaction = runsSince(before).findLast(
-        (run) => run.tool === "click"
-      )?.interactions[0];
-      if (interaction) {
-        expect(document.querySelector("button")).not.toBeNull();
-        captured = interaction.ref;
-        stopListening();
-      }
-    });
-    try {
-      await ayme.tools.run("click", SAVE);
-      expect(captured).toBe(ref);
-      expect(document.querySelector("button")).toBeNull();
-    } finally {
-      stopListening();
-    }
-  });
-
   it("lists a Run as running when its turn starts, and tells subscribers when it starts, gains an Interaction and ends", async () => {
     const before = ayme.runs.list();
     const heard: (readonly Run[])[] = [];
@@ -101,15 +109,15 @@ describe("The Run log, ayme.runs, in Chromium", () => {
       heard.push(runsSince(before))
     );
 
-    await ayme.tools.run("click", SAVE, { by: callers.inspector });
+    await ayme.tools.run("Form.save", SAVE, { by: callers.inspector });
     unsubscribe();
-    await ayme.tools.run("click", SAVE);
+    await ayme.tools.run("Form.save", SAVE);
 
     expect(heard).toHaveLength(3);
     const [started, clicked, ended] = heard;
     expect(started).toEqual([
       expect.objectContaining({
-        tool: "click",
+        tool: "Form.save",
         by: callers.inspector,
         status: "running",
       }),
@@ -141,8 +149,8 @@ describe("The Run log, ayme.runs, in Chromium", () => {
 
     let reports: unknown[][];
     try {
-      await expect(ayme.tools.run("click", SAVE)).resolves.toMatchObject({
-        page_changed: expect.any(Boolean),
+      await expect(ayme.tools.run("Form.save", SAVE)).resolves.toMatchObject({
+        settled: expect.any(Boolean),
       });
     } finally {
       unsubscribe();
@@ -151,24 +159,24 @@ describe("The Run log, ayme.runs, in Chromium", () => {
     }
 
     expect(runsSince(before)).toEqual([
-      expect.objectContaining({ tool: "click", status: "succeeded" }),
+      expect.objectContaining({ tool: "Form.save", status: "succeeded" }),
     ]);
     expect(reports).toContainEqual([expect.any(String), failure]);
   });
 
   it("records a failed Run with its error text, and still throws the ayme error", async () => {
     const before = ayme.runs.list();
-    const missing = { target: "role=button[name='Delete']" };
+    const missing = {};
 
     const error = await ayme.tools
-      .run("click", missing, { by: "support-assistant" })
+      .run("Form.remove", missing, { by: "support-assistant" })
       .catch((thrown: unknown) => thrown);
 
     expect(error).toBeInstanceOf(Error);
     const { name, message } = error as Error;
     expect(runsSince(before)).toEqual([
       expect.objectContaining({
-        tool: "click",
+        tool: "Form.remove",
         input: missing,
         by: "support-assistant",
         status: "failed",
@@ -204,18 +212,18 @@ describe("The Run log, ayme.runs, in Chromium", () => {
     const before = ayme.runs.list();
 
     const error = await ayme.tools
-      .run("click", SAVE)
+      .run("Form.save", SAVE)
       .catch((thrown: unknown) => thrown);
 
     expect(error).toBeInstanceOf(RuntimeStateError);
     expect(runsSince(before)).toEqual([
       expect.objectContaining({
-        tool: "click",
+        tool: "Form.save",
         input: SAVE,
         by: callers.app,
         status: "failed",
         error:
-          'RuntimeStateError: Cannot run the tool "click": the ayme runtime session is not started.',
+          'RuntimeStateError: Cannot run the tool "Form.save": the ayme runtime session is not started.',
       }),
     ]);
   });
@@ -223,19 +231,21 @@ describe("The Run log, ayme.runs, in Chromium", () => {
   it("keeps the result as it returned, whatever happens to the returned value later", async () => {
     const before = ayme.runs.list();
 
-    const snapshot = await ayme.tools.run("snapshot", {});
-    const structure = snapshot.structure;
-    (snapshot as { structure: string }).structure = "changed later";
+    const answer = (await ayme.tools.run("Form.read", {})) as {
+      result: unknown;
+    };
+    const { result } = answer;
+    answer.result = "changed later";
 
-    expect(runsSince(before)[0]!.result).toMatchObject({ structure });
+    expect(runsSince(before)[0]!.result).toMatchObject({ result });
   });
 
   it("keeps the newest 200 Runs", async () => {
     const first = await ayme.tools
-      .run("snapshot", {}, { by: "first" })
+      .run("page_objects", {}, { by: "first" })
       .then(() => ayme.runs.list().at(-1)!);
     for (let index = 0; index < 200; index++)
-      await ayme.tools.run("snapshot", {});
+      await ayme.tools.run("page_objects", {});
 
     const runs = ayme.runs.list();
     expect(runs).toHaveLength(200);

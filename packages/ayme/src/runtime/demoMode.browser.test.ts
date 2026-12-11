@@ -76,13 +76,6 @@ const calls: Call[] = [
 
     cues: 0,
   },
-  {
-    tool: "press_key",
-    input: { key: "a" },
-    event: "keydown",
-
-    cues: 0,
-  },
 ];
 
 const disposals: (() => void)[] = [];
@@ -110,7 +103,7 @@ async function callTool(
     <label><input type="checkbox" /> Done</label>
     <input aria-label="Name" />
   `;
-  // press_key presses on the element that has focus.
+  // A key press lands on the element that has focus.
   document.querySelector<HTMLInputElement>("[aria-label=Name]")!.focus();
   let events = 0;
   let cues = 0;
@@ -188,32 +181,6 @@ it.each(calls)(
     expect(cues).toBe(call.cues);
   }
 );
-
-it("answers an agent's navigation once it settles when demo is on", async () => {
-  document.body.innerHTML = "<main><h1>Start page</h1></main>";
-  const start = location.href;
-  const onHashChange = () =>
-    document.querySelector("main")!.append(`Section ${location.hash}`);
-  window.addEventListener("hashchange", onHashChange);
-  const runtime = createAyme({ inspector: { demo: true } });
-  const stop = runtime.start();
-  disposals.push(() => {
-    stop();
-    window.removeEventListener("hashchange", onHashChange);
-    history.replaceState(null, "", start);
-  });
-  await runtime.tools.run("snapshot", {});
-
-  // Demo mode starts the navigation after its pause, past the quiet window
-  // a settle waits for.
-  await expect(
-    runtime.tools.run("navigate", { url: "#details" })
-  ).resolves.toEqual({
-    page_changed: true,
-    settled: true,
-    changes: expect.stringContaining("Section #details"),
-  });
-});
 
 /**
  * Demo mode's pause before each action, less a margin for the timer firing

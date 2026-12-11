@@ -4,7 +4,6 @@ import {
   type InspectorHighlightLayer,
   type InspectorLook,
   type InspectorPageObject,
-  type InspectorRecordedPageState,
   type InspectorState,
   type PomDefinition,
   type ToolInfo,
@@ -31,19 +30,18 @@ export type InspectorContractPorts = {
     /** Calls `listener` when a Page Object is registered or unregistered. */
     subscribe(listener: () => void): () => void;
   };
-  /** One unrecorded look at the page, as plain data. */
-  look(): Promise<InspectorLook>;
-  /** The runtime's latest recorded page state, as plain data; none until one is recorded. */
-  recordedPageState(): Promise<InspectorRecordedPageState | undefined>;
+  /** One look at the page, as plain data, but for its `interactionRefs`. */
+  look(): Promise<Omit<InspectorLook, "interactionRefs">>;
+  /**
+   * The ref the element each of `keys` names has now, in the order given;
+   * undefined for one whose element left the document, and for a key of
+   * another document.
+   */
+  keyedRefs(keys: readonly string[]): Promise<(string | undefined)[]>;
   /** Asks for Demo Mode (or no longer) for the Inspector: it pauses and cues the actions. */
   demo(on: boolean): void;
   /** The definition text of `names`, or of every known one when none are given. */
   pomDefinitionText(names: readonly string[]): string;
-  /** Picks a ref among `refs`; none when `signal` aborts first or Esc cancels. */
-  pick(
-    refs: readonly string[],
-    signal: AbortSignal
-  ): Promise<string | undefined>;
 };
 
 const NO_SESSION: InspectorPublication = Object.freeze({
@@ -66,7 +64,6 @@ export function createInspectorContract(
   let last: readonly unknown[] = [];
   let lastState: InspectorState | undefined;
   const observers = new Set<Parameters<InspectorContract["subscribe"]>[0]>();
-  const picks = new Map<string, AbortController>();
   // The registry's read, kept until it changes so that its arrays keep their
   // identity, which the revision reads.
   let registry:
@@ -162,7 +159,7 @@ export function createInspectorContract(
     publish();
   };
 
-  const answer = (extra: { ref?: string; error?: string } = {}) => ({
+  const answer = (extra: { error?: string } = {}) => ({
     state: read(),
     ...extra,
   });
@@ -203,23 +200,27 @@ export function createInspectorContract(
       await ports.highlights.set(layer, refs);
       return answer();
     },
-    async pick({ id, refs }) {
-      picks.get(id)?.abort();
-      const controller = new AbortController();
-      picks.set(id, controller);
-      try {
-        const ref = await ports.pick(refs, controller.signal);
-        return answer(ref === undefined ? {} : { ref });
-      } finally {
-        if (picks.get(id) === controller) picks.delete(id);
-      }
+    async look() {
+      const recorded = [
+        ...new Set(
+          (ports.started()?.runs.list() ?? []).flatMap(({ interactions }) =>
+            interactions.flatMap(({ elementKey }) =>
+              elementKey === undefined ? [] : [elementKey]
+            )
+          )
+        ),
+      ];
+      const [look, now] = await Promise.all([
+        ports.look(),
+        ports.keyedRefs(recorded),
+      ]);
+      const interactionRefs: Record<string, string> = {};
+      recorded.forEach((key, index) => {
+        const current = now[index];
+        if (current !== undefined) interactionRefs[key] = current;
+      });
+      return { ...look, interactionRefs };
     },
-    async cancelPick({ id }) {
-      picks.get(id)?.abort();
-      return answer();
-    },
-    look: () => ports.look(),
-    recordedPageState: () => ports.recordedPageState(),
     async demo({ on }) {
       ports.demo(on);
       return answer();

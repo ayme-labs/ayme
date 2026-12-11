@@ -9,7 +9,7 @@ import { AriaRefSchema, type AriaRef } from "./StructuralTypes";
  * `s_1`, …), minted for a node Playwright's snapshot gave no ref, such as a
  * Page Object Root. The browser Page acts on either through the `ayme-ref=…`
  * selector, which ayme's own selector engine resolves from the current capture
- * (ADR-0038).
+ * (ADR-0080).
  */
 const REAL_REF = /(?:f\d+)?e\d+/;
 const REF = new RegExp(`${REAL_REF.source}|s_\\w+`);

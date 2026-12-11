@@ -128,14 +128,11 @@ const objects = inspector.navigator.page;
 const member = (name: string) => inspector.detail.model.member(name);
 
 it("highlights what the pointer is over, until it leaves", async () => {
-  // Search finds refs while the Page lens shows the page's structure.
-  await inspector.navigator.showStructure();
-  await inspector.navigator.search("saveButton");
-  await inspector.navigator.result("Editor.saveButton").hover();
+  await objects.object("Editor").hover();
 
   await expect
     .poll(highlights)
-    .toEqual({ e1: "none", e2: "none", e3: "hover" });
+    .toEqual({ e1: "hover", e2: "none", e3: "none" });
 
   await inspector.navigator.searchBox.hover();
 
@@ -150,13 +147,12 @@ it("highlights the selection, and moves the highlight with it", async () => {
     .poll(highlights)
     .toEqual({ e1: "selection", e2: "none", e3: "none" });
 
-  await inspector.navigator.showStructure();
-  await inspector.navigator.search("title");
-  await inspector.navigator.result('e2 textbox "Title"').click();
+  await member("saveButton").click();
+  await inspector.navigator.searchBox.hover();
 
   await expect
     .poll(highlights)
-    .toEqual({ e1: "none", e2: "selection", e3: "none" });
+    .toEqual({ e1: "none", e2: "none", e3: "selection" });
 });
 
 it("clears the selection's highlight when nothing on the page is selected", async () => {

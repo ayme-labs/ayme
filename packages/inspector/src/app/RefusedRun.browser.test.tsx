@@ -44,7 +44,7 @@ const state: InspectorState = {
       name: "mark_element",
       agentDescription: "Mark one element on the page.",
       inputSchema: { type: "object" },
-      group: "custom",
+      group: "pageObject",
       available: true,
     },
   ],
@@ -58,10 +58,7 @@ function refusingTransport(why: string): InspectorContract {
     subscribe: () => () => {},
     runTool: () => Promise.reject(new Error(why)),
     highlight: never,
-    pick: never,
-    cancelPick: never,
     look: never,
-    recordedPageState: async () => undefined,
     demo: never,
     pomDefinitionText: async () => "",
   };
@@ -104,10 +101,7 @@ function settledTransport() {
     runTool: () =>
       new Promise((_, reject) => waiting.push((why) => reject(new Error(why)))),
     highlight: never,
-    pick: never,
-    cancelPick: never,
     look: never,
-    recordedPageState: async () => undefined,
     demo: never,
     pomDefinitionText: async () => "",
   };

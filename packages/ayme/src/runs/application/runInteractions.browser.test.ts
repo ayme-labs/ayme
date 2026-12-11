@@ -11,7 +11,6 @@ import {
   createAyme,
   createPage,
   type Ayme,
-  type CustomTool,
   type Run,
 } from "../../index";
 import { rootOf } from "../../../testing/pomRoot.testSupport";
@@ -85,9 +84,6 @@ const SAVE = "locator('#save')";
 describe("a Run's Interactions, in Chromium", () => {
   let ayme: Ayme;
   let stop: (() => void) | undefined;
-  let itemRef: string;
-  let addRef: string;
-  let saveRef: string;
 
   afterEach(() => {
     ayme.pom.unregister(ListPage);
@@ -102,10 +98,6 @@ describe("a Run's Interactions, in Chromium", () => {
     ayme = createAyme({ pageFactory: () => createPage(), ...options });
     stop = ayme.start();
     ayme.pom.register(ListPage);
-    const { structure } = await ayme.tools.run("snapshot", {});
-    itemRef = structure.match(/(e\d+) textbox "Item"/)![1]!;
-    addRef = structure.match(/(e\d+) button "Add"/)![1]!;
-    saveRef = structure.match(/(e\d+) button "Save"/)![1]!;
   }
 
   /** The Runs this test started, past the ones earlier tests left. */
@@ -127,8 +119,8 @@ describe("a Run's Interactions, in Chromium", () => {
       expect.objectContaining({
         tool: "ListPage.add",
         interactions: [
-          { operation: "fill", locator: ITEM, ref: itemRef, value: "Milk" },
-          { operation: "click", locator: ADD, ref: addRef },
+          { operation: "fill", locator: ITEM, value: "Milk" },
+          { operation: "click", locator: ADD },
         ],
       }),
     ]);
@@ -146,7 +138,7 @@ describe("a Run's Interactions, in Chromium", () => {
     expect(runsSince(before)).toEqual([
       expect.objectContaining({
         tool: "ListPage.check",
-        interactions: [{ operation: "click", locator: SAVE, ref: saveRef }],
+        interactions: [{ operation: "click", locator: SAVE }],
       }),
     ]);
   });
@@ -172,93 +164,13 @@ describe("a Run's Interactions, in Chromium", () => {
       expect.objectContaining({
         by: "assistant",
         interactions: [
-          { operation: "fill", locator: ITEM, ref: itemRef, value: "Eggs" },
-          { operation: "click", locator: ADD, ref: addRef },
+          { operation: "fill", locator: ITEM, value: "Eggs" },
+          { operation: "click", locator: ADD },
         ],
       }),
       expect.objectContaining({
         by: callers.inspector,
-        interactions: [{ operation: "click", locator: SAVE, ref: saveRef }],
-      }),
-    ]);
-  });
-
-  it("lists a Custom Tool's own page calls as its Interactions, and its child Runs' as theirs", async () => {
-    const fillThenSave: CustomTool = {
-      name: "fill_then_save",
-      description: "Fill the item, save, then point at Add.",
-      async execute(_target, { run }) {
-        const list = ayme.pom.get(ListPage);
-        await list.item.fill("Tea");
-        await run("ListPage.save", {
-          id: await rootId("ListPage"),
-          args: {},
-        });
-        await list.addButton.hover();
-        return null;
-      },
-    };
-    await start({ customTools: [fillThenSave] });
-    const { structure } = await ayme.tools.run("snapshot", {});
-    const ref = structure.match(/(e\d+) button "Add"/)![1]!;
-    const before = ayme.runs.list();
-
-    await ayme.tools.run("fill_then_save", { ref });
-
-    const [custom, ...children] = runsSince(before);
-    expect(custom).toMatchObject({
-      tool: "fill_then_save",
-      interactions: [
-        { operation: "fill", locator: ITEM, ref: itemRef, value: "Tea" },
-        { operation: "hover", locator: ADD, ref: addRef },
-      ],
-    });
-    expect(children).toEqual([
-      expect.objectContaining({
-        tool: "ListPage.save",
-        parent: custom!.id,
-        interactions: [{ operation: "click", locator: SAVE, ref: saveRef }],
-      }),
-    ]);
-  });
-
-  it("runs a tool's child Runs started together one after the other, each listing only its own Interactions", async () => {
-    const addAndSave: CustomTool = {
-      name: "add_and_save",
-      description: "Add Milk and save, both at once.",
-      async execute(_target, { run }) {
-        await Promise.all([
-          run("ListPage.add", {
-            id: await rootId("ListPage"),
-            args: { value: "Milk" },
-          }),
-          run("ListPage.save", { id: await rootId("ListPage"), args: {} }),
-        ]);
-        return null;
-      },
-    };
-    await start({ customTools: [addAndSave] });
-    const { structure } = await ayme.tools.run("snapshot", {});
-    const ref = structure.match(/(e\d+) button "Add"/)![1]!;
-    const before = ayme.runs.list();
-
-    await ayme.tools.run("add_and_save", { ref });
-
-    const [custom, ...children] = runsSince(before);
-    expect(custom).toMatchObject({ tool: "add_and_save", interactions: [] });
-    expect(children).toEqual([
-      expect.objectContaining({
-        tool: "ListPage.add",
-        parent: custom!.id,
-        interactions: [
-          { operation: "fill", locator: ITEM, ref: itemRef, value: "Milk" },
-          { operation: "click", locator: ADD, ref: addRef },
-        ],
-      }),
-      expect.objectContaining({
-        tool: "ListPage.save",
-        parent: custom!.id,
-        interactions: [{ operation: "click", locator: SAVE, ref: saveRef }],
+        interactions: [{ operation: "click", locator: SAVE }],
       }),
     ]);
   });

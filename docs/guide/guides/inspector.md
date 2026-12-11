@@ -1,6 +1,6 @@
 # Inspector
 
-How to turn on the Inspector, the in-page panel that shows your Page Objects, the page state and the tools, and lets you run them by hand.
+How to turn on the Inspector, the in-page panel that shows your Page Objects and the tools, and lets you run them by hand.
 
 ## Turn it on
 
@@ -41,7 +41,7 @@ Open the address in any browser, when you want it. The window is served by the S
 
 - It shows the Page Objects and the Page Object Tools of the Session's Tab, and follows the browser to another Tab.
 - Run a tool by hand from it. Runs records it as run by you from the Inspector. It is one Run like an agent's `ayme call`: a Tab runs one at a time, so it waits for the Run under way there, and a call waits for it.
-- Hovering or selecting a Page Object highlights it on the Session's page. There is no picking: a Session's tools take no element ref.
+- Hovering or selecting a Page Object highlights it on the Session's page.
 - Closing the window leaves the Session as it was. When the Session ends, the window says so; start a new one and run `ayme inspect` again.
 - `-s=<name>` prints the address of the Session of that name, as for the other commands. With `--json`, the address is the answer's `data.address`.
 - The address opens any number of windows, and a reloaded one connects again, until the Session ends. A page of another site cannot connect to it without the Session's token.
@@ -85,13 +85,13 @@ It pauses briefly before each action, though not before `scrollIntoViewIfNeeded`
 
 The navigator has three lenses:
 
-- **Page**: the Page Objects on the page, as a tree under the page itself. Only what is not on the page is marked: it shows muted and says "Not present" when you point at it, and you can still select it. While [WebMCP](publish-tools.md) is on, the button beside search switches the tree to **Page Structure**: the Structural Page State an agent receives, each node tagged with the Page Object Child it maps to, and an element of a Locator collection by its index, such as `filterChips[1]`. The panel remembers which of the two trees you left. Selecting a Page Object's root element there shows the Page Object, with the element folded under it.
+- **Page**: the Page Objects on the page, as a tree under the page itself. Only what is not on the page is marked: it shows muted and says "Not present" when you point at it, and you can still select it.
 - **Model**: the Page Object Models the page knows. A model's detail lists its Page Objects on the page, its actions and its declared [Page Object Children](ayme-page-objects.md#aymechild), each child with its description and its state on the page, such as `3 matches`.
-- **Tools**: in the panel in the page, every tool of the page, grouped as Page Object Tools, with `page_objects` first, then Custom Tools and Browser Tools, which start with `snapshot`. On a Session, the Page Object Tools alone, since a Session offers no other tool. A Page Object Tool that cannot run now shows dimmed, with its reason under its name; Run stays enabled, so you can check the refusal. A tool marked [destructive](../reference/ayme.md#destructive-actions) shows a Destructive mark beside its name on its page, and so does its action in the Model lens; Run runs it like any other. While WebMCP is off, the Custom Tools and the Browser Tools, `snapshot` among them, are left out, since only agents that reach the page through WebMCP call them.
+- **Tools**: in the panel in the page, every tool of the page, as Page Object Tools, with `page_objects` first. On a Session, the Page Object Tools alone, since a Session offers no other tool. A Page Object Tool that cannot run now shows dimmed, with its reason under its name; Run stays enabled, so you can check the refusal. A tool marked [destructive](../reference/ayme.md#destructive-actions) shows a Destructive mark beside its name on its page, and so does its action in the Model lens; Run runs it like any other.
 
-Search covers every lens, and finds what each one shows: refs only while the Page lens shows the Page Structure.
+Search covers every lens, and finds what each one shows.
 
-Selecting anything opens its detail. In a Page Object's title, such as `ListPage.items[0]: ListItem`, and a Page Object Tool's, such as `ListItem.archive`, the class name opens its model. A tool's page and a structure node's detail also show what the model sees of them: the definitions, page state and schemas an agent gets.
+Selecting anything opens its detail. In a Page Object's title, such as `ListPage.items[0]: ListItem`, and a Page Object Tool's, such as `ListItem.archive`, the class name opens its model. A tool's page also shows what the model sees of it: the definitions and schemas an agent gets.
 
 ## Running tools
 
@@ -101,17 +101,14 @@ Every detail runs its tools through the same run card. For a Page Object Tool on
 
 **Runs** lists every Run on the page, whoever started it: you from the panel, an agent, or the app. Each Run shows:
 
-- for a single Browser Tool input: its action, target and value together;
-- for Custom and multi-input tools: their Interactions, such as clicks and fills, before the result;
-- each target by its Page Object member when registered, including an element of a Locator collection by its index, such as `filterChips[1]`. Otherwise it shows the target's accessible role and name or direct text, with a containing Page Object as context when known;
+- its Interactions, such as clicks and fills, before the result;
+- each Interaction's target by the Page Object member whose locator it used, as it was when the Run acted, such as `ListPage.items[1].nameButton`, otherwise by the locator itself. Hover a member to highlight its element. For an element of a collection, that is the element the call acted on, wherever the Run moved it, while it is still in the document the call acted in;
 - its other arguments, and its result, which you can expand and copy;
-- the Runs it started, underneath it. A Custom Tool shows the Runs it started, each with its own Interactions.
-
-Captured target names stay readable after the element disappears or the page reloads.
+- the Runs it started, underneath it, each with its own Interactions.
 
 ## The panel
 
-The panel floats, docks to the left, right or bottom of the page, or collapses to the ayme logo. It remembers its layout, sizes, positions, theme and the Page lens's tree per site. Within a tab, a reload brings back the open lens, the selection, the Runs region and the newest 50 runs. A selected structure node goes back to the page, because its ref can name another element after a reload. Its theme follows the system until you change it. While docked, it pads the page's root on that side so the panel sits beside the page.
+The panel floats, docks to the left, right or bottom of the page, or collapses to the ayme logo. It remembers its layout, sizes, positions and theme per site. Within a tab, a reload brings back the open lens, the selection, the Runs region and the newest 50 runs. Its theme follows the system until you change it. While docked, it pads the page's root on that side so the panel sits beside the page.
 
 The pill after the panel's title, WebMCP, says by its dot whether the page publishes its tools through [WebMCP](publish-tools.md): grey while publication is off or stopped, green while it is on or published, amber when the browser has no WebMCP, and red when publication failed. Open it for why, and for the option that turns it on.
 
@@ -121,6 +118,6 @@ It paints above the page's own UI; only the browser's top layer, such as modal d
 
 ## What it never changes
 
-The Inspector keeps its view live without recording anything an agent would see, so it never changes the page state, the Change Records or the interaction history an agent gets.
+The Inspector reads the page for its live view apart from the agents' calls, so an agent gets the same answers with the Inspector open or closed.
 
 It lives in a closed Shadow Root on an `<ayme-inspector>` element at the end of the body. Its styles stay inside it, and no locator on the page, Playwright's or ayme's, sees inside it, so a Page Object member never matches the Inspector's own text. The page state capture leaves the Inspector out. It bundles its own React, so a host app of any framework or React version never shares it.
