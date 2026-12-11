@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
 
 import { createPomProgram } from "../../pomProgram";
-import { rewritePomImports } from "..";
+import { applyReplacements, pomImportReplacements } from "..";
 
 // Each test builds TypeScript Programs, which run several times slower on CI
 // while the browser suites and the packed-consumer test run beside them.
@@ -15,10 +15,10 @@ function rewrittenImport(importDeclaration: string) {
     path.dirname(fileURLToPath(import.meta.url)),
     "fixtures/rewrite-input.ts"
   );
-  return rewritePomImports(
-    `${importDeclaration}\nexport const value = 1;\n`,
-    fileName,
-    createPomProgram(fileName)
+  const code = `${importDeclaration}\nexport const value = 1;\n`;
+  return applyReplacements(
+    code,
+    pomImportReplacements(code, fileName, createPomProgram(fileName))
   );
 }
 

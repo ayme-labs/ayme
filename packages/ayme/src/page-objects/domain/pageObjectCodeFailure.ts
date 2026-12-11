@@ -24,6 +24,12 @@ export type PageObjectCodeFailure = {
   what: PageObjectCodeKind;
   /** What it threw or rejected with, as `errorText` gives it when it did. */
   error: string;
+  /**
+   * The file and line of the user's code that threw, relative to the
+   * project folder; only a Session gives one, because only its stack is
+   * mapped to the source (pageObjectCodeLocation.ts).
+   */
+  location?: string;
 };
 
 export function pageObjectCodeSentence(failure: PageObjectCodeFailure): string {
@@ -33,22 +39,26 @@ export function pageObjectCodeSentence(failure: PageObjectCodeFailure): string {
 function sentenceFor(
   who: string,
   possessive: "its" | "their",
-  { what, error }: Pick<PageObjectCodeFailure, "what" | "error">
+  { what, error, location }: Omit<PageObjectCodeFailure, "where">
 ): string {
-  return `${who}: ${possessive} ${codeNames[what]} threw ${error}.`;
+  const sentence = `${who}: ${possessive} ${codeNames[what]} threw ${error}.`;
+  return location === undefined ? sentence : `${sentence} (${location})`;
 }
 
 const NAMED = 3;
 
 function groupLine(group: readonly PageObjectCodeFailure[]): string {
   const [first] = group;
+  // One line cannot give each failure its own location.
+  const shared = group.every(({ location }) => location === first!.location);
+  const line = { ...first!, location: shared ? first!.location : undefined };
   const names = [...new Set(group.map(({ where }) => where))];
-  if (names.length === 1) return pageObjectCodeSentence(first!);
+  if (names.length === 1) return pageObjectCodeSentence(line);
   const who =
     names.length > NAMED
       ? `${names.slice(0, NAMED).join(", ")} and ${names.length - NAMED} more`
       : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
-  return sentenceFor(who, "their", first!);
+  return sentenceFor(who, "their", line);
 }
 
 /** The block that lists `failures`, which follows a listing's Tab line;

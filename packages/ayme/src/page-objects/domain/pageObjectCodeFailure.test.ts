@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   pageObjectCodeBlock,
+  pageObjectCodeSentence,
   type PageObjectCodeFailure,
   type PageObjectCodeKind,
 } from "./pageObjectCodeFailure";
@@ -132,6 +133,71 @@ describe("the block of Page Object Code that threw", () => {
           "- A: its present predicate threw Error: one.",
           "- B: its present predicate threw Error: two.",
           "- C: its root predicate threw Error: one.",
+        ].join("\n")
+      );
+    });
+  });
+
+  describe("the file and line of the code that threw", () => {
+    const AT = "ayme/pom/AppPage.ts:12";
+    const located = (where: string, location?: string, error = "Error: x") => ({
+      ...failure(where, "present", error),
+      ...(location === undefined ? {} : { location }),
+    });
+
+    it("ends a sentence, and the same sentence in the block, with them when there are some, and at its full stop without", () => {
+      expect(pageObjectCodeSentence(located("LoginPage", AT))).toBe(
+        `LoginPage: its present predicate threw Error: x. (${AT})`
+      );
+      expect(pageObjectCodeSentence(located("LoginPage"))).toBe(
+        "LoginPage: its present predicate threw Error: x."
+      );
+      expect(pageObjectCodeBlock([located("LoginPage", AT)])).toBe(
+        `${HEAD}\n- LoginPage: its present predicate threw Error: x. (${AT})`
+      );
+    });
+
+    it("ends a grouped line with the location only when every failure in the group has it", () => {
+      expect(pageObjectCodeBlock([located("A", AT), located("B", AT)])).toBe(
+        `${HEAD}\n- A and B: their present predicate threw Error: x. (${AT})`
+      );
+      expect(
+        pageObjectCodeBlock([
+          located("A", AT),
+          located("B", AT),
+          located("C", AT),
+          located("D", AT),
+        ])
+      ).toBe(
+        `${HEAD}\n- A, B, C and 1 more: their present predicate threw Error: x. (${AT})`
+      );
+      expect(
+        pageObjectCodeBlock([
+          located("A", AT),
+          located("B", "ayme/pom/Other.ts:3"),
+        ])
+      ).toBe(`${HEAD}\n- A and B: their present predicate threw Error: x.`);
+      expect(pageObjectCodeBlock([located("A", AT), located("B")])).toBe(
+        `${HEAD}\n- A and B: their present predicate threw Error: x.`
+      );
+      expect(pageObjectCodeBlock([located("A"), located("B", AT)])).toBe(
+        `${HEAD}\n- A and B: their present predicate threw Error: x.`
+      );
+    });
+
+    it("keeps a location apart per group, and ends a line that names one Page Object with it", () => {
+      expect(
+        pageObjectCodeBlock([
+          located("A", AT, "Error: one"),
+          located("B", AT, "Error: one"),
+          located("C", "ayme/pom/C.ts:1", "Error: two"),
+          located("C", "ayme/pom/C.ts:1", "Error: two"),
+        ])
+      ).toBe(
+        [
+          HEAD,
+          `- A and B: their present predicate threw Error: one. (${AT})`,
+          "- C: its present predicate threw Error: two. (ayme/pom/C.ts:1)",
         ].join("\n")
       );
     });

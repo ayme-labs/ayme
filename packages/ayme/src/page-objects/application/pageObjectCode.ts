@@ -9,6 +9,7 @@ import {
   type PomMemberManifest,
   type ToolManifest,
 } from "../../shared";
+import { codeLocation } from "../domain/pageObjectCodeLocation";
 import {
   availabilityPredicateOf,
   modelOption,
@@ -25,17 +26,44 @@ export type CodeRun<T> =
   | { readonly value: T; readonly failure?: undefined }
   | { readonly failure: PageObjectCodeFailure };
 
+/** Where `error` was thrown, or none: the stack of a thrown value is not
+ * ours to trust, and a getter of it that throws, or a thrown null,
+ * must not be a second failure. */
+function locationOf(
+  error: unknown,
+  projectDir: string | undefined
+): string | undefined {
+  let stack: unknown;
+  try {
+    stack = (error as { stack?: unknown }).stack;
+  } catch {
+    // Unreadable, so there is no stack to place.
+  }
+  return codeLocation(stack, projectDir);
+}
+
+/** `projectDir` is the project folder of a Session, the only Host that
+ * maps stacks to the source: it makes a failure carry its `location`. */
 async function run<T>(
   where: string,
   what: PageObjectCodeKind,
-  code: () => T | Promise<T>
+  code: () => T | Promise<T>,
+  projectDir: string | undefined
 ): Promise<CodeRun<T>> {
   try {
     return { value: await code() };
   } catch (error) {
-    // Its text now: code that throws one Error again with a new message
-    // has failed anew.
-    return { failure: { where, what, error: errorText(error) } };
+    // Its text and place now: code that throws one Error again with a new
+    // message has failed anew.
+    const location = locationOf(error, projectDir);
+    return {
+      failure: {
+        where,
+        what,
+        error: errorText(error),
+        ...(location !== undefined && { location }),
+      },
+    };
   }
 }
 
@@ -46,11 +74,16 @@ async function run<T>(
  */
 export function askPresent(
   instance: object,
-  where: string
+  where: string,
+  projectDir?: string
 ): Promise<CodeRun<boolean | undefined>> {
   const predicate = modelOption(instance.constructor, "present");
-  return run(where, "present", async () =>
-    predicate ? Boolean(await predicate(instance as never)) : undefined
+  return run(
+    where,
+    "present",
+    async () =>
+      predicate ? Boolean(await predicate(instance as never)) : undefined,
+    projectDir
   );
 }
 
@@ -62,30 +95,42 @@ export function askPresent(
 export async function askRoot<L>(
   instance: object,
   where: string,
-  isLocator: (value: unknown) => value is L
+  isLocator: (value: unknown) => value is L,
+  projectDir?: string
 ): Promise<CodeRun<L | undefined> | undefined> {
   const predicate = modelOption(instance.constructor, "root");
   if (!predicate) return undefined;
-  return run(where, "root", async () => {
-    const value: unknown = await predicate(instance as never);
-    // Checking runs the answer's getters, which are Page Object Code too.
-    return isLocator(value) ? value : undefined;
-  });
+  return run(
+    where,
+    "root",
+    async () => {
+      const value: unknown = await predicate(instance as never);
+      // Checking runs the answer's getters, which are Page Object Code too.
+      return isLocator(value) ? value : undefined;
+    },
+    projectDir
+  );
 }
 
 export async function askMember(
   instance: object,
   { memberName, access }: Pick<PomMemberManifest, "memberName" | "access">,
-  where: string
+  where: string,
+  projectDir?: string
 ): Promise<CodeRun<unknown>> {
   const method = access === "method";
-  const read = await run(where, method ? "method" : "getter", async () => {
-    const value: unknown = Reflect.get(instance, memberName);
-    if (!method) return { result: await value };
-    return typeof value === "function"
-      ? { result: (await value.apply(instance, [])) as unknown }
-      : undefined;
-  });
+  const read = await run(
+    where,
+    method ? "method" : "getter",
+    async () => {
+      const value: unknown = Reflect.get(instance, memberName);
+      if (!method) return { result: await value };
+      return typeof value === "function"
+        ? { result: (await value.apply(instance, [])) as unknown }
+        : undefined;
+    },
+    projectDir
+  );
   if (read.failure) return read;
   // Not Page Object Code that failed but ayme's own diagnostic (#1680).
   if (!read.value)
@@ -96,14 +141,18 @@ export async function askMember(
 export async function askAvailability(
   instance: object,
   where: string,
-  tools: readonly ToolManifest[]
+  tools: readonly ToolManifest[],
+  projectDir?: string
 ): Promise<ReadonlyMap<string, PredicateAnswer>> {
   const answers = new Map<string, PredicateAnswer>();
   for (const { methodName } of tools) {
     const predicate = predicateFor(instance, methodName);
     if (!predicate) continue;
-    const answered = await run(`${where}.${methodName}`, "available", () =>
-      predicate(instance as never)
+    const answered = await run(
+      `${where}.${methodName}`,
+      "available",
+      () => predicate(instance as never),
+      projectDir
     );
     answers.set(methodName, answerOf(answered));
   }
