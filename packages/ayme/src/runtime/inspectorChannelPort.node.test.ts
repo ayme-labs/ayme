@@ -3,6 +3,7 @@ import { expect, it } from "vitest";
 
 import { inspectorPortOf, observePageObjects } from "../internal";
 import type { InspectorLook } from "../inspector";
+import type { InspectorCommandResult, InspectorEvent } from "../shared";
 import {
   compiled,
   hostOn,
@@ -83,29 +84,35 @@ it("answers its commands and pushes its events as plain JSON, each state newer t
   );
   await observePageObjects(ayme);
   const contract = inspectorPortOf(ayme);
-  const events: unknown[] = [];
-  const stop = contract.subscribe((event) => events.push(event));
+  const events: InspectorEvent[] = [];
+  const stop = contract.subscribe((event) =>
+    events.push(event as InspectorEvent)
+  );
 
-  const ran = (await contract.request("runTool", { name: "Form.save" })) as {
-    state: { runs: { interactions?: unknown[] }[] };
-  };
-  const highlighted = await contract.request("highlight", {
+  const ran = (await contract.request("runTool", {
+    name: "Form.save",
+  })) as InspectorCommandResult;
+  const highlighted = (await contract.request("highlight", {
     layer: "hover",
     refs: [],
-  });
-  const missing = await contract
-    .request("runTool", { name: "no-such-tool" })
-    .catch((error: unknown) => ({ rejected: String(error) }));
-  await expect.poll(() => events.length).toBeGreaterThan(0);
+  })) as InspectorCommandResult;
+  const missing = (await contract.request("runTool", {
+    name: "no-such-tool",
+  })) as InspectorCommandResult;
+  await expect.poll(() => events.length).toBeGreaterThanOrEqual(2);
   stop();
 
   // The Run clicked: its Interaction is part of what crosses the channel.
-  expect(ran.state.runs.at(-1)?.interactions).not.toEqual([]);
+  expect(
+    ran.state.runs.find(({ tool }) => tool === "Form.save")?.interactions
+  ).toMatchObject([{ operation: "click" }]);
+  // A missing tool answers, with why, rather than rejecting.
+  expect(missing.error).toBe('There is no tool "no-such-tool".');
   for (const value of [ran, highlighted, missing, ...events])
     expect(roundTrip(value)).toStrictEqual(value);
-  const revisions = events.map(
-    (event) => (event as { state: { revision: number } }).state.revision
-  );
-  expect(revisions).toEqual([...revisions].sort((a, b) => a - b));
-  expect(new Set(revisions).size).toBe(revisions.length);
+  const revisions = events.map(({ state }) => state.revision);
+  for (const [index, revision] of revisions.entries()) {
+    expect(revision).toBeTypeOf("number");
+    if (index > 0) expect(revision).toBeGreaterThan(revisions[index - 1]!);
+  }
 });
