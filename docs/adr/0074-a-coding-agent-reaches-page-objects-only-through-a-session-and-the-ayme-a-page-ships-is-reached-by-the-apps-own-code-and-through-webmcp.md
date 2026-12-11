@@ -25,7 +25,7 @@ The first route ran an action on ayme's reimplementation of Playwright, not on t
 - Keeping the Agent Connection for a page that ships ayme, beside the Session. Every agent feature would still have two routes, and a coding agent would still run that page's Page Objects on ayme's reimplementation of Playwright.
 - Letting the `ayme` commands reach the ayme inside a page that ships it. A command would then reach Page Objects run by either of two Hosts, with Page Object Ids good only with the one that gave them.
 - ayme's own browser driving in a Session. The developer's browser automation already drives the browser, and an agent that sees two ways to click uses them unevenly.
-- Keeping App Processes by another route. Nothing but Peeks used them, and Peeks reach no agent (ADR-0076). They can come back when something needs them.
+- Keeping App Processes by another route. Nothing but Peeks used them. They can come back when something needs them.
 
 ## Cost
 

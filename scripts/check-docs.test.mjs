@@ -91,9 +91,15 @@ test("fails a skill whose copy of a shared reference is missing or differs", () 
 
 test("fails on a skill's copy of a guide page whose source is gone", () => {
   assert.deepEqual(
-    checkDocs(fixture({ "skills/ayme/references/ayme-page-objects.md": PAGE })),
+    checkDocs(
+      fixture({
+        "skills/ayme/references/ayme-page-objects.md": PAGE,
+        "skills/ayme-capture/references/ayme-page-objects.md": PAGE,
+      })
+    ),
     [
       "skills/ayme/references/ayme-page-objects.md:1: copies docs/guide/guides/ayme-page-objects.md, which does not exist; remove the copy or fix the source",
+      "skills/ayme-capture/references/ayme-page-objects.md:1: copies docs/guide/guides/ayme-page-objects.md, which does not exist; remove the copy or fix the source",
     ]
   );
 });
@@ -119,12 +125,14 @@ test("checks a skill's copy of a guide page, with its relative links pointing at
       fixture({
         ...guide,
         "skills/ayme/references/ayme-page-objects.md": copy,
+        "skills/ayme-capture/references/ayme-page-objects.md": copy,
       })
     ),
     []
   );
   assert.deepEqual(checkDocs(fixture(guide)), [
     "skills/ayme/references/ayme-page-objects.md:1: differs from docs/guide/guides/ayme-page-objects.md; run pnpm skills:sync and commit the copy",
+    "skills/ayme-capture/references/ayme-page-objects.md:1: differs from docs/guide/guides/ayme-page-objects.md; run pnpm skills:sync and commit the copy",
   ]);
 });
 

@@ -28,6 +28,4 @@ ayme owns the set of Page Object Tools. Optional publishers, WebMCP publication 
 
 Host applications install no observer for Page Objects.
 
-Framework integrations only bind registration to the framework's lifecycle. Observation stays framework-neutral.
-
 One coalesced observation runs while the registry is non-empty.
