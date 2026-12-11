@@ -2,12 +2,13 @@ import type { Locator, Page } from "@playwright/test";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { observePageObjects } from "../../internal";
-import type { PomManifest, ToolManifest } from "../../shared";
+import type { InspectorState, PomManifest, ToolManifest } from "../../shared";
 import { ayme } from "../domain";
 import { rootOf } from "../../../testing/pomRoot.testSupport";
 import {
   compiled,
   hostOn,
+  inspectorOf,
   pageObjectTree,
   pageShowing,
   useChromium,
@@ -335,12 +336,21 @@ describe("Page Object Presence by predicate", () => {
     expect(names(host)).toEqual([]);
     expect(frameOf).not.toHaveBeenCalled();
     expect(reads).toBe(0);
-    expect(await pageObjectTree(host)).not.toContain("Pin");
+    const state = (await inspectorOf(host).request(
+      "getState",
+      undefined
+    )) as InspectorState;
+    expect(state.pageObjects[0]!.memberObservations).toEqual([]);
 
     shell.panel.expanded = true;
     await observePageObjects(host);
     expect(names(host)).toEqual(["Panel.close", "Pin.press"]);
     expect(frameOf).toHaveBeenCalledOnce();
     expect(reads).toBe(1);
+    const shown = (await inspectorOf(host).request(
+      "getState",
+      undefined
+    )) as InspectorState;
+    expect(shown.pageObjects[0]!.memberObservations).not.toEqual([]);
   });
 });
