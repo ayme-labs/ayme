@@ -91,19 +91,19 @@ in-browser agents and the app's own code call on the running page.
 ### Playground
 
 - Responsibility: the hosted demo: a small list app whose playground Host reuses the
-  engine a Session uses, with the Inspector beside it in a frame, unchanged: it lists the
+  engine a Session uses, with the Inspector's panel over it: it lists the
   demo's Page Objects, runs their Page Object Tools as Runs of the Inspector and shows each
   Run. No agent reaches it. The rendered documentation is served beside it
 - Technology: Vue single-page app built from [apps/playground](apps/playground), which
   runs the Node host runtime's session in its own page: `createNodeHost` from
   `@ayme-dev/ayme/internal`, over a Playwright Lite page of the document and Playwright
   Lite's `selectors`, from the pinned fork. Its Page Objects are compiled by a Vite plugin
-  of its own over `@ayme-dev/ayme/compiler`. The Inspector is the Inspector's external
-  build, in a frame whose `WebSocket` is a pipe to the Host in the parent window, speaking
-  the frames of a Session's Inspector window. The docs are rendered by Jekyll from
+  of its own over `@ayme-dev/ayme/compiler`. The Inspector is the Inspector's floating and
+  docking panel, mounted in the page by `mountInspectorWithPort` from `@ayme-dev/inspector`
+  over the Host's Inspector port. The docs are rendered by Jekyll from
   [docs/guide](docs/guide)
-- Evidence: verified: [apps/playground/src/host/host.ts](apps/playground/src/host/host.ts), [apps/playground/src/host/inspectorWire.ts](apps/playground/src/host/inspectorWire.ts),
-  [apps/playground/src/inspector/main.ts](apps/playground/src/inspector/main.ts), [.github/workflows/deploy-playground-and-docs.yml](.github/workflows/deploy-playground-and-docs.yml)
+- Evidence: verified: [apps/playground/src/host/host.ts](apps/playground/src/host/host.ts), [apps/playground/src/main.ts](apps/playground/src/main.ts),
+  [packages/inspector/src/app/mountInspectorWithPort.ts](packages/inspector/src/app/mountInspectorWithPort.ts), [.github/workflows/deploy-playground-and-docs.yml](.github/workflows/deploy-playground-and-docs.yml)
 
 ### Recorder
 
@@ -327,7 +327,7 @@ in-browser agents and the app's own code call on the running page.
   - Flows:
     - → the demo's Page Object classes and a Playwright Lite page of its own document,
       through `@ayme-dev/ayme/internal`, with the selector engine registered on Playwright
-      Lite's `selectors`; the Inspector frame's calls on the page's Inspector contract,
+      Lite's `selectors`; the Inspector panel's calls on the page's Inspector contract,
       served through `inspectorPortOf`, a tool run among them as the `inspector` Caller
     - ← the Inspector contract's answers and events, and each Run, which the page reports
       to analytics on the ayme.dev copy

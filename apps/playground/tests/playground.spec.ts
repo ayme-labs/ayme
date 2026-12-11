@@ -4,23 +4,16 @@ import {
 } from "@ayme-dev/inspector/testing";
 import { expect, selectors, test, type Page } from "@playwright/test";
 
-// A visitor's playground: the demo, and the Inspector beside it in a frame,
+// A visitor's playground: the demo, and the Inspector's panel over it,
 // driven through the Inspector's own page objects. The Inspector renders
 // into a closed shadow root; its page objects reach it through these
 // selectors.
 test.beforeAll(() => registerInspectorSelectors(selectors));
 
-const INSPECTOR_FRAME = 'iframe[title="ayme Inspector"]';
-
-/** The playground at `path`, and the Inspector in its frame. */
+/** The playground at `path`, and the Inspector on it. */
 async function open(page: Page, path: string) {
   await page.goto(path);
-  const inspector = new Inspector(
-    page,
-    page
-      .frameLocator(INSPECTOR_FRAME)
-      .locator("ayme-inspector=[data-ayme-inspector-root]")
-  );
+  const inspector = new Inspector(page);
   await inspector.open();
   return inspector;
 }
@@ -54,6 +47,8 @@ test("a Run of ListPage.addItem from the Inspector adds the item, shows its Inte
   page,
 }) => {
   const inspector = await open(page, "/playground/");
+  // A first visit: the panel floats over the page.
+  expect(await inspector.header.layoutMenu.current()).toBe("Floating");
 
   await (
     await inspector.tool("ListPage.addItem")
@@ -144,63 +139,44 @@ test("a Run from the Inspector while the Page Object code shows acts on the app 
   ).toBeInViewport();
 });
 
-test("after the Inspector's frame reloads, a Run shows once and no highlight from before stays on the page", async ({
+test("docked to a side, the panel sits beside the page, and stays docked after a reload", async ({
   page,
 }) => {
-  // Playwright draws highlights in an overlay whose shadow root is closed;
-  // opened here, before the page's scripts run, so the test can read it.
-  await page.addInitScript(() => {
-    const attachShadow = Element.prototype.attachShadow;
-    Element.prototype.attachShadow = function (init) {
-      return attachShadow.call(
-        this,
-        this.localName === "x-pw-glass" ? { ...init, mode: "open" } : init
-      );
-    };
-  });
-  const highlights = () =>
-    page.evaluate(
-      () =>
-        [...document.querySelectorAll("x-pw-glass")]
-          .flatMap((glass) => [
-            ...(glass.shadowRoot?.querySelectorAll("x-pw-highlight") ?? []),
-          ])
-          .filter((box) => (box as HTMLElement).style.display === "block")
-          .length
-    );
   const inspector = await open(page, "/ayme/");
-  // Selected, the item stays highlighted until the window says otherwise.
-  await inspector.navigator.page.object("ListPage.items[0]").click();
-  await expect.poll(highlights).toBeGreaterThan(0);
+  const main = page.getByRole("main", { name: "Playground" });
+  const box = async (target: typeof main) => (await target.boundingBox())!;
 
-  const frame = page.frame({ url: /inspector\.html/ })!;
-  await frame.goto(frame.url());
-  await page.mouse.move(0, 0);
+  await inspector.header.layoutMenu.choose("Dock left");
+
+  // The page makes room: the demo starts where the panel ends.
+  await expect.poll(async () => (await box(inspector.panel)).x).toBe(0);
+  await expect
+    .poll(async () => {
+      const panel = await box(inspector.panel);
+      return (await box(main)).x >= panel.x + panel.width;
+    })
+    .toBe(true);
+  await page.reload();
   await inspector.open();
-
-  await expect.poll(highlights).toBe(0);
-  await (
-    await inspector.tool("ListPage.addItem")
-  ).run({ text: "After the reload" });
-  await expect(activeItems(page)).toHaveCount(3);
-  await expect
-    .poll(() => inspector.runs.latest("ListPage.addItem").status())
-    .toBe("Succeeded");
-  await expect(inspector.runs.runs).toHaveCount(1);
-  await expect
-    .poll(() =>
-      page.evaluate(
-        () =>
-          window.dataLayer?.filter(
-            (event) =>
-              (event as { event?: string }).event === "playground_tool_run"
-          ).length
-      )
-    )
-    .toBe(1);
+  expect(await inspector.header.layoutMenu.current()).toBe("Dock left");
 });
 
-test("when ayme cannot start in the page, the page says why and the Inspector shows it lost its connection", async ({
+test("collapsed to its logo, the panel stays collapsed after a reload and opens again", async ({
+  page,
+}) => {
+  const inspector = await open(page, "/ayme/");
+
+  await inspector.collapse();
+
+  await expect(inspector.panel).toBeHidden();
+  await expect(inspector.logo.root).toBeVisible();
+  await page.reload();
+  await expect(inspector.logo.root).toBeVisible();
+  await inspector.open();
+  await expect(inspector.panel).toBeVisible();
+});
+
+test("when ayme cannot start in the page, the page says why and shows no Inspector", async ({
   page,
 }) => {
   // The page's bundle registers ayme's selector engine under a name
@@ -221,7 +197,5 @@ test("when ayme cannot start in the page, the page says why and the Inspector sh
   await expect(page.getByRole("alert")).toContainText(
     "ayme could not start in this page: selectors.register: Selector engine name"
   );
-  await expect(
-    page.frameLocator(INSPECTOR_FRAME).getByRole("status")
-  ).toContainText("This Inspector lost the Session playground.");
+  await expect(page.locator("[data-ayme-inspector-host]")).toHaveCount(0);
 });

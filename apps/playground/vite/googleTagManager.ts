@@ -6,15 +6,14 @@ const containerIdPattern = /^GTM-[A-Z0-9]+$/;
  * Loads the Google Tag Manager container `containerId` in the built page, as
  * ayme.dev's landing does: consent and GA4 are configured inside the
  * container. Without an ID, as in the dev server, the tests and the `/ayme/`
- * Pages build, the page loads no tag. The Inspector's frame never does: the
- * page reports what happens in it.
+ * Pages build, the page loads no tag.
  */
 export function googleTagManager(containerId: string | undefined): Plugin {
   return {
     name: "example-vue-google-tag-manager",
     apply: "build",
-    transformIndexHtml(_html, { path }) {
-      if (!containerId || path !== "/index.html") return;
+    transformIndexHtml() {
+      if (!containerId) return;
       // The ID lands inside a script, so anything but a container ID is a
       // misconfiguration, not something to escape.
       if (!containerIdPattern.test(containerId))

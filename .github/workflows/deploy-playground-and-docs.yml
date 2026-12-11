@@ -100,7 +100,7 @@ jobs:
           grep -q 'src="/ayme/assets/' site/index.html
           grep -q 'src="/playground/assets/' site/playground/index.html
           grep -q 'GTM-T3H5D4DX' site/playground/index.html
-          if grep -q 'googletagmanager' site/index.html site/inspector.html site/playground/inspector.html; then exit 1; fi
+          if grep -q 'googletagmanager' site/index.html; then exit 1; fi
       # The docs keep their address under /ayme/docs.
       - name: Build the docs into the Pages artifact
         uses: actions/jekyll-build-pages@v1

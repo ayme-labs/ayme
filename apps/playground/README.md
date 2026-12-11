@@ -1,7 +1,7 @@
 # ayme playground
 
 The hosted playground, where a visitor sees what ayme does before installing
-anything: a small list app with the real Inspector beside it. The visitor sees
+anything: a small list app with the real Inspector over it. The visitor sees
 the app's Page Objects in the Inspector, runs their Page Object Tools from
 it, watches the app change and reads each Run in the Runs log. No agent and no
 `ayme mcp` is involved. It is published at
@@ -13,9 +13,7 @@ for people reading the repository; visitors follow the text on the page.
 ayme/pom/    the demo's Page Objects: ListPage, ListItem, ArchiveDialog and
              their base class
 src/demo/    the list app and the view of its Page Object source
-src/host/    the page as the Host of its own document, and the wire to the
-             Inspector's frame
-src/inspector/  the script of the Inspector's frame
+src/host/    the page as the Host of its own document
 vite/        the app's Vite plugins: the Page Object compiler, and the tag
              manager of the ayme.dev copy
 tests/       the end-to-end test, and the server of the builds it loads
@@ -26,23 +24,23 @@ tests/       the end-to-end test, and the server of the builds it loads
 The playground Host reuses the engine a Session uses: `src/host/host.ts`
 starts ayme's Node Host over a Playwright Lite page of the document, with
 Playwright Lite's `selectors`, and the demo's Page Objects. The header, the
-code view and the Inspector's frame carry ayme's excluded-subtree attribute,
+code view and the Inspector carry ayme's excluded-subtree attribute,
 `data-ayme-exclude`, so ayme reads and acts on the demo alone.
 
-The Inspector is the Inspector's external build, the page a Session serves to
-its window, unchanged, in a frame (`inspector.html`). That build talks to a
-Session's process over a WebSocket; here the frame's `WebSocket` is a pipe to
-the Host in the parent window (`src/host/inspectorWire.ts`), which speaks the
-same frames, and a Run from it is started as the Inspector's Caller, as a
-Session's is. When the Host cannot start, the pipe never opens, so the
-Inspector shows that it lost its connection, and the page says why.
+Once the Host has started, `src/main.ts` mounts the Inspector's panel in the
+page with `mountInspectorWithPort` from `@ayme-dev/inspector`, over the Host's
+Inspector port: the panel an app's page shows, which floats, docks, resizes,
+collapses to its logo and remembers which, here fed by the Host instead of by
+an ayme runtime in the page. When the Host cannot start, the page says why and
+shows no Inspector.
 
-The page imports `@ayme-dev/ayme/internal` at runtime and replaces the frame's
-`WebSocket`, which [the reference](../../docs/guide/reference/ayme.md#entries)
-tells applications not to do. The playground is ayme's own first-party page,
-released with the packages from the same commit, so it may: no public API yet
-starts a Host on a page the caller supplies or serves the Inspector without a
-Session's process, and what this page needs is what such an API would offer.
+The page imports `@ayme-dev/ayme/internal` at runtime, which
+[the reference](../../docs/guide/reference/ayme.md#entries) tells applications
+not to do, and uses `mountInspectorWithPort`, an
+[experimental API](../../docs/guide/reference/experimental-apis.md). The
+playground is ayme's own first-party page, released with the packages from the
+same commit, so it may: no public API yet starts a Host on a page the caller
+supplies, and what this page needs is what such an API would offer.
 
 The switch above the app shows its Page Object source, the files in
 `ayme/pom` as they are. The app stays on the page beside the code, a scroll
@@ -75,8 +73,8 @@ After a change to ayme or the Inspector, run it again.
 `pnpm -C apps/playground test` runs the unit tests: the list app, the view
 switch and the analytics. `pnpm -C apps/playground test:e2e` builds the
 playground for each address it is deployed to, `/ayme/` and `/playground/`,
-serves the builds there, and drives the page and the Inspector's frame through
-the Inspector's page objects; CI runs it in the E2E lane.
+serves the builds there, and drives the page and the Inspector through the
+Inspector's page objects; CI runs it in the E2E lane.
 
 ## Deploy
 

@@ -12,12 +12,6 @@ const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 export default defineConfig(({ mode }) => ({
   // The deploy builds it once for each address it is served from.
   base: process.env.VITE_BASE_PATH ?? "/",
-  build: {
-    rollupOptions: {
-      // The page, and the document of the Inspector's frame beside the demo.
-      input: [here("index.html"), here("inspector.html")],
-    },
-  },
   plugins: [
     vue(),
     tailwindcss(),
