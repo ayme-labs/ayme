@@ -88,14 +88,15 @@ function followScroll() {
             <ToggleGroupItem value="code">Page Object code</ToggleGroupItem>
           </ToggleGroup>
         </div>
+        <!-- Snapped, so the pane shown stays aligned when the strip resizes. -->
         <div
           ref="panes"
-          class="flex gap-6 overflow-x-hidden"
+          class="flex snap-x snap-mandatory gap-6 overflow-x-hidden"
           @scroll="followScroll"
         >
-          <ListDemo class="w-full flex-none" />
+          <ListDemo class="w-full flex-none snap-start" />
           <!-- As tall as the app: the code scrolls inside it. -->
-          <div class="relative w-full flex-none" data-ayme-exclude>
+          <div class="relative w-full flex-none snap-start" data-ayme-exclude>
             <PageObjectCode v-if="codeOpened" class="absolute inset-0" />
           </div>
         </div>

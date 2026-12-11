@@ -118,6 +118,18 @@ test("a blank name the app refuses fails the Run with the app's reason", async (
   await expect(activeItems(page)).toHaveCount(2);
 });
 
+test("a new name that changes only the spaces inside the name passes the Run", async ({
+  page,
+}) => {
+  const inspector = await open(page, "/ayme/");
+
+  await (
+    await inspector.tool("ListItem.rename")
+  ).run({ text: "Prepare  launch notes" }, { item: "Prepare launch notes" });
+  const renamed = inspector.runs.latest("ListItem.rename");
+  await expect.poll(() => renamed.status()).toBe("Succeeded");
+});
+
 test("a Run from the Inspector while the Page Object code shows acts on the app and brings it back into view", async ({
   page,
 }) => {
@@ -192,6 +204,28 @@ test.describe("on a laptop screen", () => {
 
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test("the Page Object code stays in view when the phone turns", async ({
+    page,
+  }) => {
+    // Collapsed: the floating panel covers the view switch on a phone.
+    await (await open(page, "/ayme/")).collapse();
+    await page.getByRole("button", { name: "Page Object code" }).click();
+    const code = page.getByRole("region", { name: "Page Object code" });
+    // How far the code starts from the left of the strip it scrolls in.
+    const offset = () =>
+      code.evaluate((section) =>
+        Math.round(
+          section.getBoundingClientRect().left -
+            section.parentElement!.parentElement!.getBoundingClientRect().left
+        )
+      );
+    await expect.poll(offset).toBe(0);
+
+    await page.setViewportSize({ width: 844, height: 390 });
+
+    await expect.poll(offset).toBe(0);
+  });
 
   test("a Run from the floating panel over the app reaches the app", async ({
     page,

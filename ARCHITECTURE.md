@@ -499,8 +499,8 @@ hosting its playground.
     over Playwright Lite
     - Deployment node: the playground's page in the visitor's browser
     - Evidence: verified: [apps/playground/src/host/host.ts](apps/playground/src/host/host.ts)
-  - **Playground**: the static Vite build plus the Jekyll-rendered docs under `/docs`,
-    built once for each base path
+  - **Playground**: the static Vite build, built once for each base path, plus the
+    Jekyll-rendered docs, built once under `/ayme/docs`
     - Deployment nodes: the ayme-labs.github.io/ayme GitHub Pages site, and its
       `/playground/` copy that ayme.dev/playground/ proxies to
     - Evidence: verified: [.github/workflows/deploy-playground-and-docs.yml](.github/workflows/deploy-playground-and-docs.yml), [docs/guide/_config.yml](docs/guide/_config.yml)

@@ -18,7 +18,7 @@ describe("The demo list app", () => {
     await wrapper
       .get('[aria-label="Item name"]')
       .setValue("Prepare the launch notes");
-    await wrapper.get('[aria-label="Item name"]').trigger("keyup.enter");
+    await wrapper.get('[aria-label="Item name"]').trigger("keydown.enter");
     expect(wrapper.text()).toContain("Prepare the launch notes");
 
     await wrapper.get('[aria-label="Archive item-1"]').trigger("click");
@@ -41,5 +41,20 @@ describe("The demo list app", () => {
     expect(wrapper.get('[data-action="rename"]').text()).toBe(
       "Prepare launch notes"
     );
+  });
+
+  it("keeps renaming through the Enter that picks an IME candidate", async () => {
+    const wrapper = mount(ListDemo);
+
+    await wrapper.get('[data-action="rename"]').trigger("click");
+    const input = wrapper.get('[aria-label="Item name"]');
+    await input.setValue("準備");
+    // Chrome and Firefox mark the Enter as composing; Safari ends the
+    // composition first and sends keyCode 229. Either way its keyup follows.
+    await input.trigger("keydown.enter", { isComposing: true });
+    await input.trigger("keydown", { key: "Enter", keyCode: 229 });
+    await input.trigger("keyup.enter");
+
+    expect(wrapper.find('[aria-label="Item name"]').exists()).toBe(true);
   });
 });

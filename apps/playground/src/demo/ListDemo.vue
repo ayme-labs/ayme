@@ -91,6 +91,11 @@ function renameItem(item: ListItem) {
   editingItemText.value = "";
 }
 
+// The Enter that picks an IME candidate is not a rename. Safari ends the
+// composition before it, so only its keyCode, 229, marks it there.
+const picksCandidate = (event: KeyboardEvent) =>
+  event.isComposing || event.keyCode === 229;
+
 function cancelArchive() {
   archiveTargetId.value = undefined;
 }
@@ -180,7 +185,7 @@ function confirmArchive() {
                 v-model="editingItemText"
                 aria-label="Item name"
                 @blur="renameItem(item)"
-                @keyup.enter="renameItem(item)"
+                @keydown.enter="picksCandidate($event) || renameItem(item)"
               />
               <!-- The item's name, as text that renames it on click: no Button size is unpadded. -->
               <button

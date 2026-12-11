@@ -1,5 +1,6 @@
 import { afterEach, beforeAll, expect, it } from "vitest";
 import type { Selectors } from "@playwright/test";
+import type { InspectorLook } from "@ayme-dev/ayme/inspector";
 import { createPage, selectors } from "@ayme-dev/playwright-lite";
 
 import { mountInspector } from "./mountInspector";
@@ -22,13 +23,28 @@ afterEach(() => {
 });
 
 /**
- * A port that answers with a state it has heard of, records what it is asked,
- * and sends its listeners the events a test emits.
+ * A port that answers as the contract does, from a state it has heard of and
+ * an empty page, records what it is asked, and sends its listeners the events
+ * a test emits.
  */
 function fixturePort() {
   const state = { ...emptyInspectorState, revision: 1 };
+  const look: InspectorLook = {
+    projected: { roots: [] },
+    refs: [],
+    targets: [],
+    targetsByRef: {},
+    rootedInstances: {},
+    interactionRefs: {},
+  };
+  const answers: Record<string, unknown> = {
+    getState: state,
+    look,
+    pomDefinitionText: "export class Cart {}",
+  };
   const listeners = new Set<(event: unknown) => void>();
   const port = {
+    look,
     requests: [] as string[],
     sent: [] as [method: string, params: unknown][],
     get listeners() {
@@ -38,7 +54,7 @@ function fixturePort() {
     async request(method: string, params?: unknown) {
       port.requests.push(method);
       port.sent.push([method, params]);
-      return method === "getState" ? state : { state };
+      return method in answers ? answers[method] : { state };
     },
     subscribe(listener: (event: unknown) => void) {
       listeners.add(listener);
@@ -82,8 +98,8 @@ it("sends the panel's commands through the port by the contract's names, and han
   await client.runTool({ name: "Cart.save", input: { id: 1 } });
   await client.highlight("pinned", ["e1"]);
   await client.demo(true);
-  await client.look();
-  await client.pomDefinitionText(["Cart"]);
+  expect(await client.look()).toEqual(port.look);
+  expect(await client.pomDefinitionText(["Cart"])).toBe("export class Cart {}");
   stop();
 
   expect(port.sent).toEqual(
