@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: superseded by ADR-0080
 ---
 
 # Act on a Structural Ref through ayme's own selector engine

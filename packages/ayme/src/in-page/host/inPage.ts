@@ -680,7 +680,7 @@ export function inPage(page: Page): InPage {
 const registered = new WeakSet<Selectors>();
 
 /**
- * Registers the `ayme-ref` selector engine (ADR-0038) on a runtime's
+ * Registers the `ayme-ref` selector engine (ADR-0080) on a runtime's
  * `selectors`, Playwright Lite's or Playwright's, in the page's main world:
  * `ayme-ref=e5` then resolves through the document's in-page module, whichever
  * host captured it. Once per registry, before the pages that use it.

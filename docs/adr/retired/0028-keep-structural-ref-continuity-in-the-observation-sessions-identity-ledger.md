@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: superseded by ADR-0079
 ---
 
 # Keep Structural Ref continuity in the observation session's identity ledger
