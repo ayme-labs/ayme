@@ -1,9 +1,4 @@
 import { AriaRefSchema, type AriaRef } from "./StructuralTypes";
-import type {
-  JsonValue,
-  StructuralEnrichmentEntry,
-  StructuralEnrichmentKind,
-} from "./StructuralEnrichment";
 import type { AriaNode, AriaRole } from "./StructuralTypes";
 
 function ariaNodesEqual(left: AriaNode, right: AriaNode): boolean {
@@ -178,7 +173,6 @@ type StructuralNodeConstructorData = {
   cursorPointer: boolean;
   props?: Record<string, string>;
   children?: StructuralChild[];
-  enrichments?: readonly StructuralEnrichmentEntry[];
 };
 
 export class StructuralNode {
@@ -191,8 +185,6 @@ export class StructuralNode {
   readonly cursorPointer: boolean;
   readonly props: Readonly<Record<string, string>>;
   readonly children: readonly StructuralChild[];
-
-  private readonly _enrichments: readonly StructuralEnrichmentEntry[];
 
   private readonly _ariaNode: AriaNode;
 
@@ -207,7 +199,6 @@ export class StructuralNode {
     this.cursorPointer = data.cursorPointer;
     this.props = Object.freeze({ ...(data.props ?? {}) });
     this.children = Object.freeze([...(data.children ?? [])]);
-    this._enrichments = Object.freeze([...(data.enrichments ?? [])]);
     this._ariaNode = StructuralNode._toAriaNode(this);
   }
 
@@ -238,85 +229,7 @@ export class StructuralNode {
     });
   }
 
-  attachEnrichment<T extends JsonValue>(
-    kind: StructuralEnrichmentKind<T>,
-    value: T
-  ): StructuralNode {
-    const parsedValue = kind.schema.parse(value);
-    const enrichments = this._enrichments.filter(
-      (entry) => entry.kind.key !== kind.key
-    );
-    enrichments.push({ kind, value: parsedValue });
-    return new StructuralNode({
-      ref: this.ref,
-      status: this.status,
-      childListOrderRelevant: this.childListOrderRelevant,
-      role: this.role,
-      name: this.name,
-      state: this.state,
-      cursorPointer: this.cursorPointer,
-      props: { ...this.props },
-      children: [...this.children],
-      enrichments,
-    });
-  }
-
-  enrichmentValue<T extends JsonValue>(
-    kind: StructuralEnrichmentKind<T>
-  ): T | undefined {
-    const entry = this._enrichments.find(
-      (candidate) => candidate.kind.key === kind.key
-    );
-    return entry === undefined ? undefined : kind.schema.parse(entry.value);
-  }
-
-  enrichmentProperties<T extends JsonValue>(
-    kind: StructuralEnrichmentKind<T>,
-    propertyKeys: readonly string[] | null
-  ): readonly Readonly<{ key: string; value: string | readonly string[] }>[] {
-    const value = this.enrichmentValue(kind);
-    return value === undefined ? [] : kind.properties(value, propertyKeys);
-  }
-
-  hasChangedEnrichment(other: StructuralNode): boolean {
-    const kinds = new Map<string, StructuralEnrichmentKind>();
-    for (const entry of this._enrichments)
-      kinds.set(entry.kind.key, entry.kind);
-    for (const entry of other._enrichments)
-      kinds.set(entry.kind.key, entry.kind);
-    return [...kinds.values()].some((kind) =>
-      kind.hasChanged(this.enrichmentValue(kind), other.enrichmentValue(kind))
-    );
-  }
-
-  /** Retains prior values only for kinds that declare their disappearance structurally unchanged. */
-  preserveUnchangedEnrichmentsFrom(previous: StructuralNode): StructuralNode {
-    const existingKeys = new Set(
-      this._enrichments.map((entry) => entry.kind.key)
-    );
-    const missing = previous._enrichments.filter(
-      (entry) =>
-        !existingKeys.has(entry.kind.key) &&
-        !entry.kind.hasChanged(entry.value, undefined)
-    );
-    if (missing.length === 0) return this;
-    return new StructuralNode({
-      ref: this.ref,
-      status: this.status,
-      childListOrderRelevant: this.childListOrderRelevant,
-      role: this.role,
-      name: this.name,
-      state: this.state,
-      cursorPointer: this.cursorPointer,
-      props: { ...this.props },
-      children: [...this.children],
-      enrichments: [...this._enrichments, ...missing],
-    });
-  }
-
-  copy(
-    data: Partial<Omit<StructuralNodeConstructorData, "enrichments">>
-  ): StructuralNode {
+  copy(data: Partial<StructuralNodeConstructorData>): StructuralNode {
     return new StructuralNode({
       ref: this.ref,
       status: this.status,
@@ -328,7 +241,6 @@ export class StructuralNode {
       props: this.props,
       children: [...this.children],
       ...data,
-      enrichments: this._enrichments,
     });
   }
 

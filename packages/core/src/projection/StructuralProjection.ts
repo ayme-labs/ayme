@@ -1,4 +1,3 @@
-import type { StructuralEnrichmentSelection } from "../tree/StructuralEnrichment";
 import { refAttribute } from "../tree/StructuralRef";
 import type { AriaRef } from "../tree/StructuralTypes";
 import type {
@@ -50,12 +49,6 @@ export type StructuralProjection<TNode = StructuralNode> = Readonly<{
   status?(entry: TNode, node: StructuralNode): StructuralNodeStatus | undefined;
   prefixes?(entry: TNode, node: StructuralNode): readonly string[];
   structuralProperties: readonly string[] | null;
-  enrichment: readonly StructuralEnrichmentSelection[];
-  includeEnrichment?(
-    entry: TNode,
-    node: StructuralNode,
-    selection: StructuralEnrichmentSelection
-  ): boolean;
   includeProperty?(
     entry: TNode,
     node: StructuralNode,
@@ -79,7 +72,6 @@ export function defineStructuralProjection<TNode = StructuralNode>(
       structuralProperties === undefined || structuralProperties === null
         ? null
         : Object.freeze([...structuralProperties]),
-    enrichment: Object.freeze([...(options.enrichment ?? [])]),
   });
 }
 
@@ -105,22 +97,6 @@ export function projectStructuralNodeForest<TNode>(
         (property) =>
           projection.includeProperty?.(entry, node, property) !== false
       );
-    for (const selection of projection.enrichment) {
-      if (projection.includeEnrichment?.(entry, node, selection) === false)
-        continue;
-      for (const property of node.enrichmentProperties(
-        selection.kind,
-        selection.propertyKeys
-      )) {
-        const projected = {
-          key: `${selection.kind.key}.${property.key}`,
-          label: property.key,
-          value: property.value,
-        };
-        if (projection.includeProperty?.(entry, node, projected) !== false)
-          properties.push(projected);
-      }
-    }
     properties.push(
       ...(projection.properties?.(entry, node) ?? []).filter(
         (property) =>

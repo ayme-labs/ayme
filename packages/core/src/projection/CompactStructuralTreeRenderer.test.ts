@@ -1,11 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { z } from "zod";
 import type { AriaRef } from "../tree/StructuralTypes";
 import { AriaRefSchema } from "../tree/StructuralTypes";
 import { projectStructuralNodeForest } from "./StructuralProjection";
 import { renderCompactStructuralNodeForest } from "./CompactStructuralTreeRenderer";
 import { structuralNodeForest } from "./StructuralNodeForest";
-import { defineStructuralEnrichment } from "../tree/StructuralEnrichment";
 import { SyntheticAriaRefFactory } from "../tree/SyntheticAriaRefFactory";
 import { StructuralTree } from "../tree/StructuralTree";
 
@@ -158,39 +156,6 @@ describe("CompactStructuralTreeRenderer", () => {
     expect(rendered).toBe('- button "Keep"');
   });
 
-  it("formats only the enrichment properties selected by the projection", () => {
-    const component = defineStructuralEnrichment({
-      key: "component",
-      schema: z.object({ name: z.string(), category: z.string() }),
-      properties: {
-        name: (value) => value.name,
-        category: (value) => value.category,
-      },
-      hasChanged: () => false,
-    });
-    const tree = StructuralTree.fromAriaSnapshotYaml(
-      '- button "Save" [ref=e1]',
-      new SyntheticAriaRefFactory()
-    );
-    const root = tree.root.attachEnrichment(component, {
-      name: "SaveButton",
-      category: "form",
-    });
-
-    const rendered = renderCompactStructuralNodeForest(
-      projectStructuralNodeForest(
-        {
-          roots: [root],
-          structuralNode: (node) => node,
-          children: (node) => node.children,
-        },
-        { enrichment: [component.pick("name")] }
-      )
-    );
-
-    expect(rendered).toBe('- [ref=e1] button "Save":\n  - /name: SaveButton');
-  });
-
   it("preserves the compact path to a descendant with a projected property", () => {
     const tree = parse(
       '- generic [ref=e1]:\n  - generic [ref=e2]:\n    - button "Save" [ref=e3]\n  - button "Other" [ref=e4]'
@@ -330,45 +295,6 @@ describe("CompactStructuralTreeRenderer", () => {
     );
 
     expect(rendered).toBe("- [ref=e1]");
-  });
-
-  it("renders selected typed enrichment from the reconciled current tree", () => {
-    const component = defineStructuralEnrichment({
-      key: "component",
-      schema: z.object({ name: z.string() }),
-      properties: { name: (value) => value.name },
-      hasChanged: (before, after) => before?.name !== after?.name,
-    });
-    const factory = new SyntheticAriaRefFactory();
-    const before = StructuralTree.fromAriaSnapshotYaml(
-      '- button "Save" [ref=e1]',
-      factory
-    );
-    const after = StructuralTree.fromAriaSnapshotYaml(
-      '- button "Save" [ref=e1]',
-      factory
-    );
-    const reconciled = StructuralTree.reconcile(
-      before,
-      new StructuralTree(
-        after.root.attachEnrichment(component, { name: "SaveButton" }),
-        factory
-      )
-    );
-    const current = reconciled.toCurrentTree();
-
-    expect(
-      renderCompactStructuralNodeForest(
-        projectStructuralNodeForest(
-          {
-            roots: [current.root],
-            structuralNode: (node) => node,
-            children: (node) => node.children,
-          },
-          { enrichment: [component.pick("name")] }
-        )
-      )
-    ).toBe('- [ref=e1] button "Save":\n  - /name: SaveButton');
   });
 
   it("formats status tokens, trigger paths, and collapsed unchanged nodes from the projection", () => {

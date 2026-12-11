@@ -1,17 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { z } from "zod";
 import { StructuralNode } from "./StructuralNode";
-import { defineStructuralEnrichment } from "./StructuralEnrichment";
 import { AriaRefSchema } from "./StructuralTypes";
 import { StructuralTree } from "./StructuralTree";
 import { SyntheticAriaRefFactory } from "./SyntheticAriaRefFactory";
-
-const testEnrichment = defineStructuralEnrichment({
-  key: "test",
-  schema: z.string(),
-  properties: { value: (value: string) => value },
-  hasChanged: (before, after) => before !== after,
-});
 
 function parse(yaml: string): StructuralTree {
   return StructuralTree.fromAriaSnapshotYaml(
@@ -45,7 +36,7 @@ function expectNode(
 
 describe("StructuralNode", () => {
   describe("copy", () => {
-    it("overrides selected data while preserving omitted fields and typed enrichments", () => {
+    it("overrides selected data while preserving omitted fields", () => {
       const node = new StructuralNode({
         ref: AriaRefSchema.parse("e1"),
         status: { kind: "updated", selfChanged: true, childListChanged: false },
@@ -56,7 +47,7 @@ describe("StructuralNode", () => {
         cursorPointer: true,
         props: { title: "Save document" },
         children: ["before"],
-      }).attachEnrichment(testEnrichment, "trace");
+      });
 
       const copied = node.copy({ children: ["after"] });
 
@@ -69,7 +60,6 @@ describe("StructuralNode", () => {
       expect(copied.cursorPointer).toBe(node.cursorPointer);
       expect(copied.props).toEqual(node.props);
       expect(copied.children).toEqual(["after"]);
-      expect(copied.enrichmentValue(testEnrichment)).toBe("trace");
     });
 
     it("preserves omitted status and clears it when explicitly set to undefined", () => {
