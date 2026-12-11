@@ -1,8 +1,8 @@
 import type { Locator, Page } from "@playwright/test";
 import { describe, expect, it } from "vitest";
 
-import { observePageObjects } from "../../internal";
-import type { PomManifest, ToolManifest } from "../../shared";
+import { inspectorPortOf, observePageObjects } from "../../internal";
+import type { InspectorLook, PomManifest, ToolManifest } from "../../shared";
 import { ayme as model } from "../../page-objects/domain";
 import type { Run } from "./runLog";
 import { rootOf } from "../../../testing/pomRoot.testSupport";
@@ -220,6 +220,40 @@ describe("the member an Interaction acted on", () => {
         ref: expect.any(String),
       },
     ]);
+  });
+
+  it("names the element a collection element's call acted on, which a look finds wherever the Run moved it, and nothing once it is gone", async () => {
+    await start();
+    // A click on a row moves it to the top, as pinning it would.
+    await page.evaluate(() =>
+      document.addEventListener("click", (event) => {
+        const row = (event.target as HTMLElement).closest("li");
+        if (row && row === event.target) row.parentElement!.prepend(row);
+      })
+    );
+    const textNow = async (ref: string | undefined) => {
+      const look = (await inspectorPortOf(ayme).request(
+        "look",
+        undefined
+      )) as InspectorLook;
+      const now = look.interactionRefs[ref!];
+      return now === undefined
+        ? undefined
+        : page.locator(`ayme-ref=${now}`).textContent();
+    };
+
+    const [picked] = await interactionsOf("ListPage.pickSecondRow");
+    // Eggs moved to the top, and Milk is the second row now.
+    expect(await page.locator("li").first().textContent()).toContain("Eggs");
+    expect(picked!.ref).toEqual(expect.any(String));
+    expect(await textNow(picked!.ref)).toContain("Eggs");
+
+    const [archived] = await interactionsOf("ListPage.archiveSecond");
+    // The archive button of Milk, the second row then, left with its row;
+    // the second row's button now is Bread's.
+    expect(await page.locator("main").textContent()).not.toContain("Milk");
+    expect(archived!.ref).toEqual(expect.any(String));
+    expect(await textNow(archived!.ref)).toBeUndefined();
   });
 
   it("names each of two members that share a locator by its own name", async () => {
