@@ -380,4 +380,82 @@ describe("POM root reachability", () => {
       inTheWay: 'region "overlay"',
     });
   });
+
+  it("uses modal opening order rather than DOM order", async () => {
+    const { page, observePomRoot } = await rootsOn(
+      '<dialog id="first"><button id="active">Confirm</button></dialog><dialog id="second"><button id="blocked">Earlier dialog</button></dialog>',
+      { Active: "#active", Blocked: "#blocked" }
+    );
+    await page.evaluate(() => {
+      document.querySelector<HTMLDialogElement>("#second")!.showModal();
+      document.querySelector<HTMLDialogElement>("#first")!.showModal();
+    });
+    await expect(observePomRoot("Active")).resolves.toEqual({
+      present: true,
+      available: true,
+    });
+    await expect(observePomRoot("Blocked")).resolves.toEqual({
+      present: true,
+      available: false,
+      inTheWay: 'button "Confirm"',
+    });
+    await page.evaluate(() =>
+      document.querySelector<HTMLDialogElement>("#first")!.close()
+    );
+    await expect(observePomRoot("Blocked")).resolves.toEqual({
+      present: true,
+      available: true,
+    });
+  });
+
+  it("lets a modal escape inherited inertness but respects inert inside it", async () => {
+    const { page, observePomRoot } = await rootsOn(
+      '<div inert><dialog id="modal"><section id="panel" aria-label="panel"><button id="root">Confirm</button></section></dialog></div>'
+    );
+    const modal = page.locator("#modal");
+    await modal.evaluate((modal: HTMLDialogElement) => modal.showModal());
+    await expect(observePomRoot()).resolves.toEqual({
+      present: true,
+      available: true,
+    });
+    await modal.evaluate((modal: HTMLDialogElement) => (modal.inert = true));
+    await expect(observePomRoot()).resolves.toEqual({
+      present: true,
+      available: false,
+      inTheWay: "dialog",
+    });
+    await modal.evaluate((modal: HTMLDialogElement) => (modal.inert = false));
+    await page
+      .locator("#panel")
+      .evaluate((panel: HTMLElement) => (panel.inert = true));
+    await expect(observePomRoot()).resolves.toEqual({
+      present: true,
+      available: false,
+      inTheWay: 'region "panel"',
+    });
+  });
+
+  it("rejects a fully clipped root even when HTML is hit", async () => {
+    const { page, observePomRoot } = await rootsOn(
+      '<button id="root" style="position:fixed;left:20px;top:20px;width:120px;height:80px;clip-path:inset(100%)">Clipped</button>'
+    );
+    expect(await page.locator("#root").isVisible()).toBe(true);
+    expect(
+      await page.evaluate(() => document.elementFromPoint(40, 40)?.id)
+    ).not.toBe("root");
+    await expect(observePomRoot()).resolves.toEqual({
+      present: false,
+      available: false,
+    });
+  });
+
+  it("rejects a root clipped by circle(0)", async () => {
+    const { observePomRoot } = await rootsOn(
+      '<button id="root" style="position:fixed;left:20px;top:20px;width:120px;height:80px;clip-path:circle(0)">Clipped</button>'
+    );
+    await expect(observePomRoot()).resolves.toEqual({
+      present: false,
+      available: false,
+    });
+  });
 });
