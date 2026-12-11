@@ -793,13 +793,17 @@ describe("Action Availability on a Node Host", () => {
     let verdict: boolean | string = true;
     const { host, panel } = await observedRemovable(() => verdict);
     expect(listed(host, "Panel.remove")).toMatchObject({ available: true });
-    // A page state changes nothing about an available tool's listing, so
-    // the tool list's subscribers hear nothing.
-    const changes = vi.fn();
-    const unsubscribe = host.tools.subscribe(changes);
+    // An observation that finds nothing new tells the registry's
+    // subscribers nothing: the Inspector window's contract hears no event.
+    // (`tools.subscribe` would not tell: it compares the lists itself.)
+    const events: unknown[] = [];
+    const stop = inspectorPortOf(host).subscribe((event) => events.push(event));
+    events.length = 0;
+    await observePageObjects(host);
+    await observePageObjects(host);
+    stop();
+    expect(events).toEqual([]);
     const panelId = await idInTree(host, "Panel");
-    expect(changes).not.toHaveBeenCalled();
-    unsubscribe();
 
     verdict = "Nothing is selected";
     await host.tools.run("Panel.remove", { id: panelId } as never);
