@@ -175,4 +175,10 @@ it("shows both highlights at once", async () => {
   await expect
     .poll(highlights)
     .toEqual({ e1: "selection", e2: "none", e3: "hover" });
+
+  await inspector.navigator.searchBox.hover();
+
+  await expect
+    .poll(highlights)
+    .toEqual({ e1: "selection", e2: "none", e3: "none" });
 });
