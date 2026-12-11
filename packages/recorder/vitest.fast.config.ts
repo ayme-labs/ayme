@@ -9,7 +9,7 @@ import baseConfig from "./vitest.config";
  * first failing test, so the order of its covering files decides what the
  * mutant costs. Vitest's own order runs the slowest first once it has their
  * times, as it has after a mutation run's first run: a mutant of the
- * lifecycle would wait out the real time limits of startRecorder.test.ts
+ * lifecycle would wait out the real time limits of startRecorder.integration.test.ts
  * before its own table test killed it in a millisecond.
  */
 class FastestFirst extends BaseSequencer {

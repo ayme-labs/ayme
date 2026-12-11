@@ -26,7 +26,7 @@ export default defineConfig({
           name: "unit",
           environment: "node",
           include: ["src/**/*.test.{ts,tsx}"],
-          exclude: ["src/**/*.browser.test.{ts,tsx}"],
+          exclude: ["src/**/*.component.test.{ts,tsx}"],
         },
       },
       {
@@ -35,7 +35,7 @@ export default defineConfig({
         extends: true,
         test: {
           name: "component",
-          include: ["src/**/*.browser.test.{ts,tsx}"],
+          include: ["src/**/*.component.test.{ts,tsx}"],
           browser: {
             enabled: true,
             headless: true,

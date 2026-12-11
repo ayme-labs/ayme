@@ -11,7 +11,7 @@ import {
 const packageRoot = import.meta.dirname;
 
 // The slices of src/, and the slices each may use: only those listed before
-// it here. Every folder of src/ is a slice, which src/layout.test.ts checks.
+// it here. Every folder of src/ is a slice, which src/layout.check.test.ts checks.
 // engine is the composition root and the front door. Test support lives in
 // testing/ beside src/ (ADR-0057).
 const allowedSlices = {

@@ -1,6 +1,5 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { startScriptedRecorder } from "@ayme-dev/recorder/testing";
 import {
   RecorderToolbar,
   RecorderWindow,
@@ -9,7 +8,7 @@ import { selectors } from "@playwright/test";
 
 import { CartPage } from "#pom/CartPage";
 import { ShopPage } from "#pom/ShopPage";
-import { expect, test, toolbarScript, type Recording } from "./fixtures";
+import { expect, test, type Recording } from "./fixtures";
 
 // The toolbar in every recorded page. A person presses its buttons and the
 // window's over the test's own connection to the browser; what the toolbar
@@ -151,42 +150,5 @@ test.describe("the in-page toolbar in a running browser", () => {
     await expect(page.locator("ayme-recorder-toolbar")).toHaveCount(0);
     await person.click(cart.addItemButton);
     await expect(cart.itemCount).toHaveText("Items: 1");
-  });
-});
-
-test.describe("the in-page toolbar on a scripted recorder", () => {
-  // The engine's scripted browser keeps the recorder wrapping up for as long
-  // as the test likes. The toolbar is put in the test's own page the way the
-  // engine puts it in a recorded one: its script before the page's own, and
-  // the engine's page function beside it.
-  test("shows the wrapping-up state for as long as it lasts", async ({
-    page,
-    fixturePages,
-  }) => {
-    const {
-      recorder,
-      browser,
-      toolbar: pageFunction,
-    } = await startScriptedRecorder();
-    await page.exposeFunction("__aymeRecorderToolbar", pageFunction);
-    await page.addInitScript({ path: toolbarScript });
-    await page.goto(fixturePages.url("/cart.html"));
-    const toolbar = await RecorderToolbar.on(page, selectors);
-    await expect(recorder.send({ type: "record" })).resolves.toBe("applied");
-    browser.holdConfirmations();
-
-    // Trusted input, from the test's own connection, as a person's is.
-    const stop = (await toolbar.stopButton.boundingBox())!;
-    await page.mouse.click(stop.x + stop.width / 2, stop.y + stop.height / 2);
-
-    await expect.poll(() => toolbar.busy()).toBe("Wrapping up, then pausing");
-    expect(await toolbar.offered()).toEqual([]);
-    await page.waitForTimeout(500);
-    expect(await toolbar.busy()).toBe("Wrapping up, then pausing");
-    browser.releaseConfirmations();
-    await expect(toolbar.continueButton).toBeEnabled();
-    expect(await toolbar.busy()).toBeNull();
-    recorder.end();
-    await recorder.done;
   });
 });

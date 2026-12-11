@@ -150,6 +150,7 @@ test.describe("ayme capture <url>", () => {
       expect(run.stdout()).toContain(
         "Recording was empty; no recording package was created."
       );
+      expect(run.stderr()).toBe("");
     } finally {
       await browser.close();
     }
