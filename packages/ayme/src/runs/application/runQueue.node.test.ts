@@ -95,10 +95,9 @@ describe("one Run at a time per page", () => {
     const action = ayme.tools.run("Saver.save", {}).then(() => {
       actionDoneAt = performance.now();
     });
-    const after = await ayme.tools
-      .run("page_objects", {})
-      .then(() => text(saverPage));
+    await ayme.tools.run("page_objects", {});
     const readDoneAt = performance.now();
+    const after = await text(saverPage);
     await action;
 
     expect(after).toContain("Saved 1");

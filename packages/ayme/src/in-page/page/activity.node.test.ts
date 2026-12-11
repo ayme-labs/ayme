@@ -55,7 +55,6 @@ it("a change of the app still is", async () => {
   await page.locator("#host").evaluate((host) => {
     host.append(document.createElement("p"));
   });
-  await quiet();
 
-  expect(present.mock.calls.length).toBeGreaterThan(started);
+  await expect.poll(() => present.mock.calls.length).toBeGreaterThan(started);
 });
