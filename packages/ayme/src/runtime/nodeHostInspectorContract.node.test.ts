@@ -61,3 +61,51 @@ it("answers a registered Page Object, its members by path and its definition tex
   for (const value of [state, look, text])
     expect(roundTrip(value)).toStrictEqual(value);
 });
+
+it("answers its commands and pushes its events as plain JSON, each state newer than the last", async () => {
+  class Form {
+    constructor(readonly page: Page) {}
+    async save() {
+      await this.page.locator("#save").click();
+    }
+  }
+  compiled(Form, {
+    className: "Form",
+    components: [],
+    members: [],
+    tools: [{ methodName: "save", toolName: "Form.save", parameters: [] }],
+  });
+  const ayme = await hostOn(
+    await pageShowing(
+      '<button id="save" onclick="this.textContent = \'Saved\'">Save</button>'
+    ),
+    [Form]
+  );
+  await observePageObjects(ayme);
+  const contract = inspectorPortOf(ayme);
+  const events: unknown[] = [];
+  const stop = contract.subscribe((event) => events.push(event));
+
+  const ran = (await contract.request("runTool", { name: "Form.save" })) as {
+    state: { runs: { interactions?: unknown[] }[] };
+  };
+  const highlighted = await contract.request("highlight", {
+    layer: "hover",
+    refs: [],
+  });
+  const missing = await contract
+    .request("runTool", { name: "no-such-tool" })
+    .catch((error: unknown) => ({ rejected: String(error) }));
+  await expect.poll(() => events.length).toBeGreaterThan(0);
+  stop();
+
+  // The Run clicked: its Interaction is part of what crosses the channel.
+  expect(ran.state.runs.at(-1)?.interactions).not.toEqual([]);
+  for (const value of [ran, highlighted, missing, ...events])
+    expect(roundTrip(value)).toStrictEqual(value);
+  const revisions = events.map(
+    (event) => (event as { state: { revision: number } }).state.revision
+  );
+  expect(revisions).toEqual([...revisions].sort((a, b) => a - b));
+  expect(new Set(revisions).size).toBe(revisions.length);
+});
