@@ -48,6 +48,22 @@ const startedWith = (): { word: string; options: Record<string, unknown> } => {
 };
 
 describe("a command that reaches a Session", () => {
+  it("lists no Session in a folder without one on stdout, exiting with 0, and as JSON for --json", async () => {
+    expect(await session({ kind: "list", json: false })).toBe(0);
+    expect(printed).toEqual({
+      stdout: `No Session is open in ${folder}.\n`,
+      stderr: "",
+    });
+
+    printed.stdout = "";
+    expect(await session({ kind: "list", json: true })).toBe(0);
+    expect(JSON.parse(printed.stdout)).toEqual({
+      ok: true,
+      text: `No Session is open in ${folder}.`,
+      data: { sessions: [] },
+    });
+  });
+
   it("starts a Session for `open` by running this same command as its background process, with the open request", async () => {
     expect(
       await session({
