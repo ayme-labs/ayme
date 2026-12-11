@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { observePageObjects } from "../../internal";
 import type { PomManifest } from "../../shared";
 import { errorText } from "../../shared";
+import { ayme as model } from "../domain";
 import { rooted } from "../../../testing/pomRoot.testSupport";
 import {
   compiled,
@@ -84,6 +85,8 @@ describe("a collection whose items are all behind a modal layer", () => {
   async function setUp() {
     const page = await pageShowing(ROWS_UNDER_A_MODAL_MENU);
     const opened = [vi.fn(), vi.fn(), vi.fn()];
+    // Armed, the next read of the page opens the menu while it reads.
+    let menuOnNextRead = false;
     class ListPage {
       readonly rows;
       constructor(page: Page) {
@@ -92,13 +95,25 @@ describe("a collection whose items are all behind a modal layer", () => {
         );
       }
     }
+    model({
+      present: async () => {
+        if (menuOnNextRead) {
+          menuOnNextRead = false;
+          await openModalMenu(page);
+        }
+        return true;
+      },
+    })(ListPage);
     compiled(ListPage, manifest);
     const host = await hostOn(page, [ListPage]);
     await observePageObjects(host);
     const ids = await Promise.all(
       [0, 1, 2].map((i) => idInTree(host, "Row", i))
     );
-    return { page, host, opened, ids };
+    const openMenuOnNextRead = () => {
+      menuOnNextRead = true;
+    };
+    return { page, host, opened, ids, openMenuOnNextRead };
   }
 
   /** The collection's tool as the last observation listed it. */
@@ -129,9 +144,12 @@ describe("a collection whose items are all behind a modal layer", () => {
   // The menu opens after the observation that listed the tool. A Node Host's
   // Run reads the page before the call, so that read or the call finds it.
   it("refuses a call on an item out of view without scrolling, naming the tool called", async () => {
-    const { page, host, opened, ids } = await setUp();
+    const { page, host, opened, ids, openMenuOnNextRead } = await setUp();
     expect(listedOpen(host).available).toBe(true);
-    await openModalMenu(page);
+    // Application code's call takes its tool as the last observation listed
+    // it, available; the menu opens during the Run's first read, after that,
+    // so the call-time check is what refuses it.
+    openMenuOnNextRead();
     const error = await host.tools
       .run("Row.open", { id: ids[2] })
       .then(() => "no error", errorText);
@@ -143,6 +161,10 @@ describe("a collection whose items are all behind a modal layer", () => {
     );
     expect(await scrolled(page)).toEqual({ page: 0, list: 0 });
     expect(opened[2]).not.toHaveBeenCalled();
+    // The read opened the menu: it was not open when the tool was taken.
+    expect(await page.evaluate(() => document.body.style.pointerEvents)).toBe(
+      "none"
+    );
   });
 
   it("refuses a call on an item in view, naming the tool called", async () => {
