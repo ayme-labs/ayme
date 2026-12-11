@@ -43,6 +43,13 @@ compiled(Leaver, {
 /** A Page Object whose actions follow the fixture's links and submit its form. */
 class Links {
   constructor(readonly page: Page) {}
+  /** A member, so an answer that told the old document's changes would name it. */
+  get toast() {
+    return this.page.locator("#toast");
+  }
+  async away() {
+    await this.page.locator("#away").click();
+  }
   async signIn() {
     await this.page.getByRole("button", { name: "Sign in" }).click();
   }
@@ -52,8 +59,8 @@ class Links {
 }
 compiled(Links, {
   className: "Links",
-  members: [],
-  tools: ["signIn", "section"].map((methodName) => ({
+  members: [{ memberName: "toast", kind: "locator", access: "getter" }],
+  tools: ["away", "signIn", "section"].map((methodName) => ({
     methodName,
     toolName: `Links.${methodName}`,
     description: `Follow ${methodName}.`,
@@ -71,6 +78,8 @@ describe("a tool call that starts a full page load", () => {
     page = await pageShowing(
       `
       <main>
+        <p id="toast" role="status">Saved</p>
+        <a id="away" href="/__no-content">Away</a>
         <a id="section-link" href="#section">Section</a>
             <form method="post" action="/__redirect">
           <button>Sign in</button>
@@ -78,12 +87,28 @@ describe("a tool call that starts a full page load", () => {
       </main>`,
       { url: "/start" }
     );
+    // Following the link also removes the toast, a change of the old
+    // document that the answer leaves out.
+    await page.evaluate(() =>
+      document
+        .querySelector("#away")!
+        .addEventListener("click", () =>
+          document.querySelector("#toast")!.remove()
+        )
+    );
     await page.route(REDIRECT, (route) =>
       route.fulfill({ status: 303, headers: { Location: NO_CONTENT } })
     );
     ayme = await hostOn(page, [Leaver, Links]);
     await observePageObjects(ayme);
     call = (name) => agentCall(ayme, name, {});
+  });
+
+  it("answers a click on a link to another document with the URL it loads", async () => {
+    await expect(call("Links.away")).resolves.toEqual({
+      settled: false,
+      url: NO_CONTENT,
+    });
   });
 
   it("answers a redirecting form submit with the URL it loads", async () => {
