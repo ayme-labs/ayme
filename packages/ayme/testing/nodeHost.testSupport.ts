@@ -64,11 +64,13 @@ export async function pageShowing(
   return page;
 }
 
-/** `Model` registered with the manifest the compiler writes for it. */
-export function compiled<Model extends PageObjectConstructor>(
-  Model: Model,
-  manifest: PomManifest
-): Model {
+/**
+ * `Model` registered with the manifest the compiler writes for it: a Page
+ * Object class, or a component class whatever its constructor takes.
+ */
+export function compiled<
+  Model extends abstract new (...args: never[]) => object,
+>(Model: Model, manifest: PomManifest): Model {
   registerCompiledPom(Model, manifest);
   return Model;
 }

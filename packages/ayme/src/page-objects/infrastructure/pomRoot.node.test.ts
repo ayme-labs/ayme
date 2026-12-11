@@ -2,11 +2,7 @@ import { renderCompactStructuralNodeForest } from "@ayme-dev/core/structural-obs
 import type { Locator, Page } from "@playwright/test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import {
-  inspectorPortOf,
-  observePageObjects,
-  registerCompiledPom,
-} from "../../internal";
+import { inspectorPortOf, observePageObjects } from "../../internal";
 import type {
   InspectorLook,
   InspectorState,
@@ -296,7 +292,7 @@ describe("Page Object Root by option", () => {
       present: (self: Row) => self.id !== "withdrawn",
     })(Row);
     const rowManifest = pageManifest("Row", [locator("root")]);
-    registerCompiledPom(Row, rowManifest);
+    compiled(Row, rowManifest);
     class RowsPage {
       rows: Row[];
       constructor(page: Page) {
