@@ -340,7 +340,7 @@ serving its users. The ayme environments are ayme's own: developing it and check
 
 - Purpose: the host app serving its users, with ayme's agent surface limited to what the
   app's setup publishes
-- Evidence: verified: [docs/adr/0030-application-setup-owns-the-runtime-and-decides-publication.md](docs/adr/0030-application-setup-owns-the-runtime-and-decides-publication.md)
+- Evidence: verified: [packages/ayme/src/runtime/session.ts](packages/ayme/src/runtime/session.ts)
 - Containers:
   - **Browser runtime**: the production bundle, when the app ships ayme; WebMCP
     publication as the app's setup decides, the Inspector off
