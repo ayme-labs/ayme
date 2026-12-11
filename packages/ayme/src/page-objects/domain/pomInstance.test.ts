@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   availabilityOf,
   combinedAvailability,
+  sameInstance,
   type ObservedPomRoot,
   type PomInstanceObservation,
 } from "./pomInstance";
@@ -162,6 +163,30 @@ describe("refusing an unavailable tool's call", () => {
     );
     expect(refusal({ present: false, available: false })).toBe(
       "Panel.remove is unavailable: its Page Object is not on the page."
+    );
+  });
+});
+
+describe("whether two observations of an instance found the same facts", () => {
+  const sameRoot = root();
+  const threw = (error: string) =>
+    instance({
+      root: sameRoot,
+      threw: { where: "Item", what: "present", error },
+    });
+
+  it("differ when the Page Object Code that threw says something new", () => {
+    expect(
+      sameInstance(threw("store is undefined"), threw("store is null"))
+    ).toBe(false);
+    expect(
+      sameInstance(instance({ root: sameRoot }), threw("store is null"))
+    ).toBe(false);
+  });
+
+  it("agree when it says the same, though it threw again", () => {
+    expect(sameInstance(threw("store is null"), threw("store is null"))).toBe(
+      true
     );
   });
 });

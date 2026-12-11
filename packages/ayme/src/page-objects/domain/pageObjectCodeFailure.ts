@@ -23,12 +23,13 @@ export type PageObjectCodeFailure = {
   error: string;
 };
 
-export const pageObjectCodeSentence = ({
+export function pageObjectCodeSentence({
   where,
   what,
   error,
-}: PageObjectCodeFailure): string =>
-  `${where}: its ${codeNames[what]} threw ${error}.`;
+}: PageObjectCodeFailure): string {
+  return `${where}: its ${codeNames[what]} threw ${error}.`;
+}
 
 /** The block that lists `failures`, which follows a listing's Tab line;
  * undefined while none failed. */

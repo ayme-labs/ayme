@@ -146,8 +146,11 @@ export function sameInstance(
   );
 }
 
-const threwText = ({ threw }: PomInstanceObservation) =>
-  threw && pageObjectCodeSentence(threw);
+/** Package-internal: the sentence for the Page Object Code that failed in
+ * `instance`, if any did. */
+export function threwText(instance: PomInstanceObservation | undefined) {
+  return instance?.threw && pageObjectCodeSentence(instance.threw);
+}
 
 function sameRoot(
   left: ObservedPomRoot | undefined,

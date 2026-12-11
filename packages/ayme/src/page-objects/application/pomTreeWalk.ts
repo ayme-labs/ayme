@@ -188,7 +188,7 @@ async function observeInstance(
   const label = instanceLabel(place.className, walk.label, place.path);
   const presence = await askPresent(instance, label);
   if (presence.failure || presence.value === false) {
-    if (presence.failure) observed.threw = presence.failure;
+    observed.threw = presence.failure;
     walk.instances.push(observed);
     return { observed, walk: false };
   }
@@ -205,16 +205,9 @@ async function observeInstance(
         locator: root.locator,
       });
     if (!root.locator) {
-      if (root.failure) observed.threw = root.failure;
+      observed.threw = root.failure;
       walk.memberObservations.push(
-        rootObservation(
-          place.path,
-          root.failure
-            ? pageObjectCodeSentence(root.failure)
-            : `${label}: its root is not a browser locator.`,
-          // A root that threw is logged as its instance's failure.
-          !root.failure
-        )
+        unreadRootObservation(place.path, label, root.failure)
       );
       walk.instances.push(observed);
       return { observed, walk: page };
@@ -256,6 +249,18 @@ function rootObservation(
     error,
     ...(diagnostic && { diagnostic }),
   };
+}
+
+/** Why a declared root gave no locator: `failure`, when its predicate threw,
+ * which is logged as its instance's failure and not again here. */
+function unreadRootObservation(
+  path: string,
+  label: string,
+  failure: PageObjectCodeFailure | undefined
+) {
+  return failure
+    ? rootObservation(path, pageObjectCodeSentence(failure), false)
+    : rootObservation(path, `${label}: its root is not a browser locator.`);
 }
 
 async function walkMembers(

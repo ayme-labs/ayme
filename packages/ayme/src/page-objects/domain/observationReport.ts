@@ -1,9 +1,10 @@
 import type { PomMemberObservation } from "../../shared";
-import { sameInstance, type PomInstanceObservation } from "./pomInstance";
 import {
-  pageObjectCodeSentence,
-  type PageObjectCodeFailure,
-} from "./pageObjectCodeFailure";
+  sameInstance,
+  threwText,
+  type PomInstanceObservation,
+} from "./pomInstance";
+import type { PageObjectCodeFailure } from "./pageObjectCodeFailure";
 import type { PageObjectObservation } from "./pomTree";
 
 /** Names a page once, or a child by its class and full member path. */
@@ -79,12 +80,8 @@ export function newObservationErrors(
   for (const instance of instances) {
     const before = previous.get(instance.path);
     const label = instanceLabel(instance.className, pomId, instance.path);
-    const threw = instance.threw && pageObjectCodeSentence(instance.threw);
-    if (
-      threw !== undefined &&
-      threw !== (before?.threw && pageObjectCodeSentence(before.threw))
-    )
-      errors.push(threw);
+    const threw = threwText(instance);
+    if (threw !== undefined && threw !== threwText(before)) errors.push(threw);
     if (
       instance.rootCount !== undefined &&
       instance.rootCount >= 2 &&

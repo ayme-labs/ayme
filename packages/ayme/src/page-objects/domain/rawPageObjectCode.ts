@@ -26,12 +26,11 @@ export function keepModelOptions(
   PomClass: object,
   { root, present }: AymeModelOptions<never>
 ): void {
-  if (root || present)
-    modelOptions.set(PomClass, {
-      ...modelOptions.get(PomClass),
-      ...(root && { root }),
-      ...(present && { present }),
-    });
+  modelOptions.set(PomClass, {
+    ...modelOptions.get(PomClass),
+    ...(root && { root }),
+    ...(present && { present }),
+  });
 }
 
 /** The availability predicate `@ayme.action` kept for `method`. */
