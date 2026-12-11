@@ -65,8 +65,20 @@ it("shows the runs on a member, or whose Interactions acted on it", () => {
     id: "3",
     interactions: [anInteraction({ member: "ListPage.addItemButton" })],
   });
+  // On an object whose path only begins like the list's, with an
+  // Interaction that names no member.
+  const elsewhere = aRun({
+    id: "5",
+    toolName: "ListPage.archive",
+    item: anItem("ListPage.itemsArchive", {
+      id: "po5",
+      ref: "e5",
+      label: "Archive",
+    }),
+    interactions: [anInteraction({ member: undefined })],
+  });
   const onMember = (path: string) =>
-    [archiveMilk, addItem, withInteraction]
+    [archiveMilk, addItem, withInteraction, elsewhere]
       .filter(runScope({ kind: "member", path }).includes)
       .map((shownRun) => shownRun.id);
 
