@@ -2,7 +2,7 @@ import { describe } from "@e2e-dev/web";
 import { expect } from "e2e";
 import type { Agent } from "./e2e/fixtures";
 
-import { INSPECTOR, outline, testIn } from "./e2e/fixtures";
+import { INSPECTOR, testIn } from "./e2e/fixtures";
 
 // E2E: running tools from the panel, on the fixture page with the real
 // ListPage Page Object and the ayme runtime. The app runs tools through its
@@ -41,25 +41,6 @@ test("a Page Object Tool run from the panel shows in Runs as the Inspector's, wi
       },
       { operation: "click", target: "ListPage.addItemButton" },
     ]);
-});
-
-test("hovering a run's Interaction highlights its element on the page", async ({
-  browser,
-  inspector,
-  listPage,
-}) => {
-  await (await inspector.tool("ListPage.addItem")).run({ text: "Milk" });
-  const run = inspector.runs.latest("ListPage.addItem");
-  await expect.poll(() => run.status()).toBe("Succeeded");
-
-  await expect
-    .poll(async () => (await run.interactionList())[1]?.target)
-    .toBe("ListPage.addItemButton");
-
-  await run.interactionTarget(1).hover();
-
-  // The dashed hover highlight.
-  await expect.poll(outline(listPage.addItemButton, browser)).toBe("dashed");
 });
 
 // The run card's own choices, made with the mouse in the closed

@@ -182,3 +182,31 @@ it("shows both highlights at once", async () => {
     .poll(highlights)
     .toEqual({ e1: "selection", e2: "none", e3: "none" });
 });
+
+it("highlights a Run's Interaction's element while it's hovered", async () => {
+  // The panel has looked at the page, as before any Run on a loaded page.
+  await objects.object("Editor").hover();
+  await expect
+    .poll(highlights)
+    .toEqual({ e1: "hover", e2: "none", e3: "none" });
+  await inspector.navigator.searchBox.hover();
+  const save = startedAyme.runs.start("Editor.save", {}, "webmcp");
+  save.interact({
+    operation: "click",
+    locator: "getByRole('button', { name: 'Save' })",
+    member: "Editor.saveButton",
+  });
+  save.succeed();
+  const target = inspector.runs.latest("Editor.save").interactionTarget(0);
+  await expect.poll(() => target.textContent()).toBe("Editor.saveButton");
+
+  await target.hover();
+
+  await expect
+    .poll(highlights)
+    .toEqual({ e1: "none", e2: "none", e3: "hover" });
+
+  await inspector.navigator.searchBox.hover();
+
+  await expect.poll(highlights).toEqual({ e1: "none", e2: "none", e3: "none" });
+});
