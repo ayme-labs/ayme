@@ -28,7 +28,7 @@ How to turn your app's Page Object Models into tools that coding agents and your
 
 ## Upgrade
 
-- [Upgrade](upgrade.md): what to change in your project when you move to a new release, from 0.3 to 0.4 first.
+- [Upgrade](upgrade.md): what to change in your project when you move to a new release, newest first.
 
 ## Troubleshooting
 
