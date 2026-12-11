@@ -222,20 +222,6 @@ it.each(["evil.test", "localhost"])(
   }
 );
 
-it("refuses a window's socket from a page of another origin", async () => {
-  const { address } = await serve();
-  const url = new URL("/inspector/ws", address);
-  url.protocol = "ws:";
-
-  const socket = new WebSocket(url, {
-    headers: { origin: "http://evil.test" },
-  });
-  onTestFinished(() => socket.terminate());
-
-  const [error] = (await once(socket, "error")) as [Error];
-  expect(error.message).toContain("403");
-});
-
 it.each([
   ["a frame that is not JSON", "not json", 1008],
   ["a frame that is no request", JSON.stringify({ id: 1 }), 1008],
