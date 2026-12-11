@@ -879,10 +879,14 @@ describe("a Session's Node Host, through the internal entry", () => {
 
               const block = `${BLOCK}\n- ${sentence}`;
               expect(listing.pageObjectCodeThrew).toBe(block);
+              // The listing hands the tree and the block apart; the app's
+              // page_objects answer starts with the block.
               expect(listing.pageObjectTree).toBe(
+                "No Page Object is on the page."
+              );
+              expect(await pageObjects(ayme)).toBe(
                 `${block}\nNo Page Object is on the page.`
               );
-              expect(await pageObjects(ayme)).toBe(listing.pageObjectTree);
               expect(logged).toHaveBeenCalledWith(sentence);
             } finally {
               logged.mockRestore();
@@ -938,6 +942,37 @@ describe("a Session's Node Host, through the internal entry", () => {
         const listing = await caller.listing();
         expect(listing.pageObjectCodeThrew).toBeUndefined();
         expect(listing.pageObjectTree).toBe("Shell\n  panel: Panel");
+      } finally {
+        logged.mockRestore();
+      }
+    });
+
+    it("names the failure the tree was read with, though the predicate recovers before the read ends", async () => {
+      // The read probes the page, builds the tree from that observation,
+      // then captures the page, which probes again: the predicate throws in
+      // the first and holds in the second.
+      let calls = 0;
+      let throwsAt = -1;
+      const page = await pageShowing("<h1>Probe</h1>");
+      const Flaky = modelWith("Flaky", {
+        present: () => {
+          if (calls++ === throwsAt) throw URL_PATTERN;
+          return true;
+        },
+      });
+      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        const ayme = await hostOn(page, [Flaky]);
+        const caller = internal.pageObjectCallerOf(ayme, "ayme-command");
+        await caller.listing();
+        throwsAt = calls;
+
+        const listing = await caller.listing();
+
+        expect(listing).toMatchObject({
+          pageObjectTree: "No Page Object is on the page.",
+          pageObjectCodeThrew: `${BLOCK}\n- Flaky: its present predicate threw ReferenceError: URLPattern is not defined.`,
+        });
       } finally {
         logged.mockRestore();
       }

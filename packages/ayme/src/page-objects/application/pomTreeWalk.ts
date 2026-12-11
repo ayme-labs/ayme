@@ -20,7 +20,7 @@ import {
   type PomInstanceObservation,
 } from "../domain/pomInstance";
 import { askPredicates } from "./pomPredicates";
-import { askPresent, askRoot, declaresRoot } from "./pageObjectCode";
+import { askPresent, askRoot } from "./pageObjectCode";
 import type { PageDriver } from "./pageDriver";
 import {
   componentsOf,
@@ -207,17 +207,14 @@ async function observeInstance(
     if (!root.locator) {
       if (root.failure) observed.threw = root.failure;
       walk.memberObservations.push(
-        root.failure
-          ? rootObservation(
-              place.path,
-              pageObjectCodeSentence(root.failure),
-              // The console logs it as its instance's failure.
-              false
-            )
-          : rootObservation(
-              place.path,
-              `${label}: its root is not a browser locator.`
-            )
+        rootObservation(
+          place.path,
+          root.failure
+            ? pageObjectCodeSentence(root.failure)
+            : `${label}: its root is not a browser locator.`,
+          // A root that threw is logged as its instance's failure.
+          !root.failure
+        )
       );
       walk.instances.push(observed);
       return { observed, walk: page };
@@ -443,9 +440,9 @@ async function observeRoot(
   label: string,
   where: string
 ): Promise<RootObservation | undefined> {
-  // A rootless Page Object with no predicate is on every page.
-  if (!declaresRoot(instance.constructor)) return undefined;
   const answered = await askRoot(instance, where);
+  // A rootless Page Object with no predicate is on every page.
+  if (!answered) return undefined;
   if (answered.failure)
     return { root: absentPomRoot, count: 0, failure: answered.failure };
   const locator = driver.isLocator(answered.value) ? answered.value : undefined;

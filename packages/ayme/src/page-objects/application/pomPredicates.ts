@@ -1,5 +1,7 @@
 import type { ToolManifest } from "../../shared";
-import { availabilityPredicateOf } from "../domain/decorators";
+// The availability predicates run here until #1677 moves them into
+// pageObjectCode.ts.
+import { availabilityPredicateOf } from "../domain/rawPageObjectCode";
 import { errorText } from "../../shared";
 import type { PredicateAnswer } from "../domain/pomInstance";
 

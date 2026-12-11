@@ -959,39 +959,74 @@ const pageObjectCodeRule = "page-object-code/dependencies";
 const pageObjectCodeRefusal = "Run Page Object Code through pageObjectCode.ts";
 
 it(
-  "lint refuses the raw accessors of Page Object Code outside its module, and lets that module and tests use them",
+  "lint refuses the raw accessors of Page Object Code outside its module, in every form of import, and lets that module and tests use them",
   { timeout: 60_000 },
   async () => {
+    const raw = "../domain/rawPageObjectCode";
     const refused: [path: string, code: string][] = [
       [
         "src/page-objects/application/misplaced.ts",
-        'import { modelOption } from "../domain/decorators";\nexport const read = modelOption;',
+        `import { modelOption } from "${raw}";\nexport const read = modelOption;`,
       ],
       [
         "src/page-objects/application/misplaced.ts",
-        'import { constructPageObject } from "./compiledPoms";\nexport const make = constructPageObject;',
+        `import * as code from "${raw}";\nexport const read = code.modelOption;`,
+      ],
+      [
+        "src/page-objects/application/misplaced.ts",
+        `export const load = () => import("${raw}");`,
+      ],
+      [
+        "src/page-objects/application/misplaced.ts",
+        `import { declaresRoot, modelOption } from "${raw}";\nexport const read = [declaresRoot, modelOption];`,
       ],
       [
         "src/page-objects/domain/misplaced.ts",
-        'import { availabilityPredicateOf } from "./decorators";\nexport const read = availabilityPredicateOf;',
+        'import { availabilityPredicateOf } from "./rawPageObjectCode";\nexport const read = availabilityPredicateOf;',
+      ],
+      // The exceptions take only what they need.
+      [
+        "src/page-objects/application/pomPredicates.ts",
+        `import { availabilityPredicateOf, modelOption } from "${raw}";\nexport const read = [availabilityPredicateOf, modelOption];`,
       ],
       [
-        "src/runtime/misplaced.ts",
-        'import { constructPageObject } from "../page-objects/application";\nexport const make = constructPageObject;',
+        "src/page-objects/application/pomPredicates.ts",
+        `import * as code from "${raw}";\nexport const read = code.availabilityPredicateOf;`,
+      ],
+      [
+        "src/page-objects/domain/decorators.ts",
+        'import { modelOption } from "./rawPageObjectCode";\nexport const read = modelOption;',
       ],
     ];
     for (const [path, code] of refused)
       expect(await lint(path, `${code}\n`), `${path}: ${code}`).toEqual([
         expect.stringContaining(pageObjectCodeRefusal),
       ]);
-    const read =
-      'import { modelOption } from "../domain/decorators";\nexport const read = modelOption;\n';
-    expect(
-      await lint("src/page-objects/application/pageObjectCode.ts", read)
-    ).toEqual([]);
-    expect(
-      await lint("src/page-objects/application/misplaced.test.ts", read)
-    ).toEqual([]);
+    const allowed: [path: string, code: string][] = [
+      [
+        "src/page-objects/application/pageObjectCode.ts",
+        `import * as code from "${raw}";\nexport const read = code.modelOption;\nexport const load = () => import("${raw}");`,
+      ],
+      [
+        "src/page-objects/application/misplaced.test.ts",
+        `import { modelOption } from "${raw}";\nexport const read = modelOption;`,
+      ],
+      // Whether a class declares a root is read without running it.
+      [
+        "src/page-objects/application/misplaced.ts",
+        `import { declaresRoot } from "${raw}";\nexport const read = declaresRoot;`,
+      ],
+      [
+        "src/page-objects/application/pomPredicates.ts",
+        `import { availabilityPredicateOf } from "${raw}";\nexport const read = availabilityPredicateOf;`,
+      ],
+      [
+        "src/page-objects/domain/decorators.ts",
+        'import { keepAvailabilityPredicate, keepModelOptions } from "./rawPageObjectCode";\nexport const keep = [keepAvailabilityPredicate, keepModelOptions];',
+      ],
+    ];
+    for (const [path, code] of allowed)
+      expect(await lint(path, `${code}\n`), `${path}: ${code}`).toEqual([]);
   }
 );
 
@@ -1009,7 +1044,7 @@ it(
     };
     const allowed = (config.rules?.[pageObjectCodeRule]?.[1]?.policies ?? [])
       .flatMap((policy) =>
-        policy.allow
+        policy.allow && policy.from
           ? [(policy.from as { file: { path: string } }).file.path]
           : []
       )

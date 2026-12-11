@@ -217,6 +217,33 @@ describe("Page Object Presence by predicate", () => {
     }
   );
 
+  it("logs again when the predicate throws the same Error with a new message", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const error = new TypeError("store is undefined");
+    class ProjectPage {
+      open() {}
+    }
+    ayme({
+      present: () => {
+        throw error;
+      },
+    })(ProjectPage);
+    registerCompiledPom(ProjectPage, pageManifest("ProjectPage"));
+    session.pom.register(ProjectPage);
+    await probeRegisteredPomMembers();
+
+    error.message = "store is null";
+    document.body.innerHTML = "<p>Changed</p>";
+    await probeRegisteredPomMembers();
+
+    expect(logged.mock.calls).toEqual([
+      [
+        "ProjectPage: its present predicate threw TypeError: store is undefined.",
+      ],
+      ["ProjectPage: its present predicate threw TypeError: store is null."],
+    ]);
+  });
+
   it("needs the root on the page and the predicate to hold, and still measures availability at the root", async () => {
     document.body.innerHTML =
       '<aside id="drawer" style="width:200px;height:100px">Menu</aside>';

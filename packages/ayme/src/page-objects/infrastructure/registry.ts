@@ -9,10 +9,10 @@ import { pomRegistryOf } from "./registries";
 // The registry's interface includes registering the compiled manifests its
 // registrations read.
 export {
-  constructPageObject,
   registerCompiledPom,
   type PageObjectConstructor,
 } from "../application/compiledPoms";
+export { constructPageObject } from "../application/pageObjectCode";
 export type {
   CallerAwarePomTool,
   RootedToolInstance,

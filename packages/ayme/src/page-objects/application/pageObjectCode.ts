@@ -2,13 +2,15 @@
 // enforces (eslint.config.js): each run answers a value or a failure, so no
 // caller can swallow a throw or word its own message, and every output
 // names it with the one sentence of pageObjectCodeFailure.ts.
-import { modelOption } from "../domain/decorators";
+import type { Page } from "@playwright/test";
+import { errorText } from "../../shared";
+import { modelOption } from "../domain/rawPageObjectCode";
 import type {
   PageObjectCodeFailure,
   PageObjectCodeKind,
 } from "../domain/pageObjectCodeFailure";
+import { compiledManifestOf, type PageObjectConstructor } from "./compiledPoms";
 
-/** What a run of Page Object Code answered, or how it failed. */
 export type CodeRun<T> =
   | { readonly value: T; readonly failure?: undefined }
   | { readonly failure: PageObjectCodeFailure };
@@ -21,7 +23,9 @@ async function run<T>(
   try {
     return { value: await code() };
   } catch (error) {
-    return { failure: { where, what, error } };
+    // Its text now: code that throws one Error again with a new message
+    // has failed anew.
+    return { failure: { where, what, error: errorText(error) } };
   }
 }
 
@@ -40,21 +44,27 @@ export function askPresent(
   );
 }
 
-/** Whether `PomClass` declares or inherits a `root` option. Reads the
- * declaration only, so it runs no code. */
-export function declaresRoot(PomClass: unknown): boolean {
-  return modelOption(PomClass, "root") !== undefined;
+/**
+ * What the root predicate `instance`'s class declares or inherits answers,
+ * which may be anything; `where` names the instance. Undefined without one.
+ */
+export async function askRoot(
+  instance: object,
+  where: string
+): Promise<CodeRun<unknown> | undefined> {
+  const predicate = modelOption(instance.constructor, "root");
+  if (!predicate) return undefined;
+  return run(where, "root", () => predicate(instance as never));
 }
 
 /**
- * What the root predicate `instance`'s class declares or inherits answers,
- * which may be anything; `where` names the instance. Without one, the value
- * is undefined.
+ * Makes the Page Object of `PomClass` on `page`. A constructor that throws
+ * still throws, until #1679 makes its failure one of the list.
  */
-export function askRoot(
-  instance: object,
-  where: string
-): Promise<CodeRun<unknown>> {
-  const predicate = modelOption(instance.constructor, "root");
-  return run(where, "root", () => predicate?.(instance as never));
+export function constructPageObject<T extends object>(
+  PomClass: PageObjectConstructor<T>,
+  page: Page
+): T {
+  compiledManifestOf(PomClass);
+  return new PomClass(page);
 }

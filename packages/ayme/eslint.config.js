@@ -230,36 +230,34 @@ const allowlistedEntries = liteInternalExceptions
   .map(({ file }) => file)
   .filter((file) => /^src\/[^/]+\.ts$/.test(file));
 
-// Page Object Code runs only in pageObjectCode.ts, whose header says why.
-// These files still reach its raw accessors, each until the issue named with
-// it moves the call there. src/layout.test.ts fails when a file listed here
-// no longer needs to, so it leaves the list then.
-const pageObjectCodeModule = "src/page-objects/application/pageObjectCode.ts";
-const pageObjectCodeExceptions = [
-  {
-    file: "src/page-objects/application/pomPredicates.ts",
-    issue: "#1677: availability predicates run in pageObjectCode.ts",
-  },
-  {
-    file: "src/page-objects/application/index.ts",
-    issue: "#1679: constructors run in pageObjectCode.ts",
-  },
-  {
-    file: "src/page-objects/infrastructure/registry.ts",
-    issue: "#1679: constructors run in pageObjectCode.ts",
-  },
-  {
-    file: "src/runtime/session.ts",
-    issue: "#1679: constructors run in pageObjectCode.ts",
-  },
-];
-const rawPageObjectCode = [
+// Page Object Code runs only in pageObjectCode.ts, whose header says why:
+// no other file reaches rawPageObjectCode.ts, where the decorators keep it,
+// by any kind of import, but to read whether a class declares a root, which
+// runs nothing. Each other file listed here takes only the names given,
+// for the reason given. src/layout.test.ts fails when one no longer needs
+// to, so it leaves the list then.
+const rawPageObjectCode = "src/page-objects/domain/rawPageObjectCode.ts";
+const rawAccessors = [
   "modelOption",
   "availabilityPredicateOf",
-  "constructPageObject",
+  "keepModelOptions",
+  "keepAvailabilityPredicate",
+];
+const pageObjectCodeTakers = [
+  { file: "src/page-objects/application/pageObjectCode.ts" },
+  {
+    file: "src/page-objects/domain/decorators.ts",
+    takes: ["keepModelOptions", "keepAvailabilityPredicate"],
+    why: "the decorators keep the code they mark",
+  },
+  {
+    file: "src/page-objects/application/pomPredicates.ts",
+    takes: ["availabilityPredicateOf"],
+    why: "#1677 moves availability predicates into pageObjectCode.ts",
+  },
 ];
 const pageObjectCodeMessage =
-  "Run Page Object Code through pageObjectCode.ts, not modelOption, availabilityPredicateOf or constructPageObject, so every throw is reported, never swallowed or worded twice.";
+  "Run Page Object Code through pageObjectCode.ts, never from rawPageObjectCode.ts, so every throw is reported, never swallowed or worded twice.";
 
 /** Packages the in-page module may use: core, and on its host side
  * @playwright/test, for its types only. */
@@ -396,9 +394,9 @@ export default [
       ],
     },
   },
-  // The raw accessors of Page Object Code, refused in production code but
-  // for its module and the exceptions above. The last policy that matches
-  // decides.
+  // Page Object Code's raw accessors, refused in production code but for
+  // the takers above. The last policy that matches decides, and a policy
+  // naming specifiers matches an import that takes any of them.
   {
     files: [sourceFiles],
     ignores: testCode,
@@ -414,16 +412,36 @@ export default [
           checkInternals: true,
           policies: [
             {
-              disallow: { dependency: { specifiers: rawPageObjectCode } },
+              disallow: { to: { file: { path: rawPageObjectCode } } },
               message: pageObjectCodeMessage,
             },
-            ...[
-              pageObjectCodeModule,
-              ...pageObjectCodeExceptions.map(({ file }) => file),
-            ].map((file) => ({
-              from: { file: { path: file } },
-              allow: { dependency: { specifiers: rawPageObjectCode } },
-            })),
+            {
+              allow: {
+                to: { file: { path: rawPageObjectCode } },
+                dependency: { specifiers: ["declaresRoot"] },
+              },
+            },
+            {
+              disallow: {
+                to: { file: { path: rawPageObjectCode } },
+                dependency: { specifiers: rawAccessors },
+              },
+              message: pageObjectCodeMessage,
+            },
+            ...pageObjectCodeTakers.flatMap(({ file, takes }) => {
+              const from = { file: { path: file } };
+              const to = { file: { path: rawPageObjectCode } };
+              if (!takes) return [{ from, allow: { to } }];
+              const rest = rawAccessors.filter((name) => !takes.includes(name));
+              return [
+                { from, allow: { to, dependency: { specifiers: takes } } },
+                {
+                  from,
+                  disallow: { to, dependency: { specifiers: rest } },
+                  message: pageObjectCodeMessage,
+                },
+              ];
+            }),
           ],
         },
       ],

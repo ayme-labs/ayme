@@ -6,8 +6,7 @@ import type {
   ToolManifest,
   RegisteredPomTool,
 } from "../../shared";
-import { declaresRoot } from "./pageObjectCode";
-import type { PageObjectCodeFailure } from "../domain/pageObjectCodeFailure";
+import { declaresRoot } from "../domain/rawPageObjectCode";
 import { methodArguments, patternViolations } from "../domain/actionTool";
 import {
   assertAvailable,
@@ -44,7 +43,6 @@ import {
 } from "../domain/pomClasses";
 import {
   newObservationErrors,
-  pageObjectCodeFailures,
   sameObservation,
 } from "../domain/observationReport";
 import {
@@ -396,17 +394,6 @@ export function createPomRegistry(
   }
 
   /**
-   * Package-internal: the Page Object Code that failed in the last
-   * observation of the registered Page Objects, so a failure that stopped
-   * is gone.
-   */
-  function listPageObjectCodeFailures(): PageObjectCodeFailure[] {
-    return [...registeredPoms].flatMap(({ instances }) =>
-      pageObjectCodeFailures(instances ?? [])
-    );
-  }
-
-  /**
    * Each present Page Object Root the registered Page Objects found, with
    * the mark its Page Object gives it and the Structural Ref its element has
    * now. A root that is not on the page has none.
@@ -621,7 +608,6 @@ export function createPomRegistry(
     claim,
     inOneChange,
     listAvailablePomTools,
-    listPageObjectCodeFailures,
     listRootedToolInstances,
     listRegisteredPomRoots,
     listRegisteredPomTargets,

@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { declaresRoot } from "./pageObjectCode";
+import { declaresRoot } from "../domain/rawPageObjectCode";
 import type { PomComponentManifest, PomManifest } from "../../shared";
 import { RuntimeStateError } from "../../shared";
 
@@ -65,12 +65,4 @@ function uncompiledPageObjectError(PomClass: object) {
   return new RuntimeStateError(
     `${label} has no compiler-derived ayme metadata.`
   );
-}
-
-export function constructPageObject<T extends object>(
-  PomClass: PageObjectConstructor<T>,
-  page: Page
-): T {
-  compiledManifestOf(PomClass);
-  return new PomClass(page);
 }
