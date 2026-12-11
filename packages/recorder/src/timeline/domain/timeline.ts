@@ -747,7 +747,7 @@ export class Timeline {
       kind: "observation",
       at,
       pageId,
-      tree: { pageId, capturedAt: at, resolve: () => Promise.resolve(tree) },
+      tree: { resolve: () => Promise.resolve(tree) },
     });
     // Core says which element of this snapshot is which element of the
     // earlier ones; the package names each by the first ref it had.

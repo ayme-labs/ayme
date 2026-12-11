@@ -203,8 +203,6 @@ describe("StructuralObservationSession identity ledger", () => {
         at: observedAt,
         pageId: PAGE,
         tree: {
-          pageId: PAGE,
-          capturedAt: observedAt,
           resolve: resolve ?? (async () => observed),
         },
         ...(capturedForActionId ? { capturedForActionId } : {}),
@@ -289,8 +287,6 @@ describe("StructuralObservationSession identity ledger", () => {
       at: observedAt,
       pageId: PAGE,
       tree: {
-        pageId: PAGE,
-        capturedAt: observedAt,
         resolve: async () => before,
       },
       capturedForActionId: second,
@@ -319,7 +315,7 @@ describe("StructuralObservationSession identity ledger", () => {
       kind: "observation",
       at: observedAt,
       pageId: PAGE,
-      tree: { pageId: PAGE, capturedAt: observedAt, resolve: async () => late },
+      tree: { resolve: async () => late },
     });
 
     expect((await ledger()).lifecycle(ref("e3"))?.appeared).toEqual({
@@ -342,8 +338,6 @@ describe("StructuralObservationSession identity ledger", () => {
         at: observedAt,
         pageId: PAGE,
         tree: {
-          pageId: PAGE,
-          capturedAt: observedAt,
           resolve: async () => tree,
         },
       });
@@ -443,7 +437,7 @@ describe("StructuralObservationSession readChange", () => {
         kind: "observation",
         at: observedAt,
         pageId,
-        tree: { pageId, capturedAt: observedAt, resolve: async () => observed },
+        tree: { resolve: async () => observed },
         ...action,
       });
     };
@@ -592,12 +586,10 @@ describe("StructuralObservationSession readChange", () => {
 describe("StructuralObservationSession visit-start capture that completes after the next navigation", () => {
   const ref = AriaRefSchema.parse;
 
-  /**
-   * Visit A opens at 100 and is captured at 150. Visit B opens at 200, but the
-   * page navigates again at 210, opening C, before B's start capture returns
-   * at 260. C's own start capture returns at 300.
-   */
-  function racedSession(options: { tagged: boolean }) {
+  it("records the nodes a visit's late start capture shows as appearing in that visit", async () => {
+    // Visit A opens at 100 and is captured at 150. Visit B opens at 200, but
+    // the page navigates again at 210, opening C, before B's start capture
+    // returns at 260. C's own start capture returns at 300.
     let now = 0;
     const session = new StructuralObservationSession({
       clock: { now: () => now },
@@ -616,71 +608,30 @@ describe("StructuralObservationSession visit-start capture that completes after 
     const observe = (
       at: number,
       yaml: string,
-      extra: Partial<StructuralObservationEntry> = {}
+      extra: Partial<StructuralObservationEntry>
     ) => {
-      const observedAt = MonotonicTimeMsSchema.parse(at);
       const tree = StructuralTree.fromAriaSnapshotYaml(
         yaml,
         new SyntheticAriaRefFactory()
       );
-      return session.recordObservation({
+      session.recordObservation({
         kind: "observation",
-        at: observedAt,
+        at: MonotonicTimeMsSchema.parse(at),
         pageId: PAGE,
-        tree: {
-          pageId: PAGE,
-          capturedAt: observedAt,
-          resolve: async () => tree,
-        },
+        tree: { resolve: async () => tree },
         ...extra,
       });
     };
-    const action = (
-      startedAt: number,
-      completedAt: number,
-      afterYaml: string,
-      id = "interaction_1"
-    ) => {
-      const actionId = StructuralActionIdSchema.parse(id);
-      session.recordActionStarted({
-        kind: "action-started",
-        at: MonotonicTimeMsSchema.parse(startedAt),
-        pageId: PAGE,
-        actionId,
-      });
-      observe(completedAt - 1, afterYaml, { capturedForActionId: actionId });
-      session.recordActionCompleted({
-        kind: "action-completed",
-        at: MonotonicTimeMsSchema.parse(completedAt),
-        pageId: PAGE,
-        actionId,
-      });
-      return actionId;
-    };
-
     const a = navigate(100, "https://app.test/");
     observe(150, '- heading "A" [ref=e1]', { capturedForVisitId: a });
     const b = navigate(200, "https://app.test/step-1");
     const c = navigate(210, "https://app.test/step-2");
-    const lateB = () =>
-      observe(
-        260,
-        '- heading "B" [ref=e2]\n- button "Only in B" [ref=e4]',
-        options.tagged ? { capturedForVisitId: b } : {}
-      );
-    const startC = () =>
-      observe(300, '- heading "C" [ref=e3]\n- link "Only in C" [ref=e5]', {
-        capturedForVisitId: c,
-      });
-    return { session, a, b, c, lateB, startC, action, observe, ref };
-  }
-
-  it("records the nodes a visit's late start capture shows as appearing in that visit", async () => {
-    const { session, b, c, lateB, startC, ref } = racedSession({
-      tagged: true,
+    observe(260, '- heading "B" [ref=e2]\n- button "Only in B" [ref=e4]', {
+      capturedForVisitId: b,
     });
-    lateB();
-    startC();
+    observe(300, '- heading "C" [ref=e3]\n- link "Only in C" [ref=e5]', {
+      capturedForVisitId: c,
+    });
 
     const ledger = await session.readIdentityLedger(PAGE, (read) => read);
 
