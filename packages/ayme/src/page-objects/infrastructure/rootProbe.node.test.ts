@@ -84,9 +84,16 @@ async function rootsOn(
     await observePageObjects(host);
     return rootFound(host, className);
   };
-  // Preserve the original availability matrix while testing presence separately.
-  const probePomReachability = async (className = "Root") =>
-    (await observePomRoot(className)).available;
+  // The original's reachability verdict: a reason that is no reach verdict
+  // is a fault of the host, not an unreachable root.
+  const probePomReachability = async (className = "Root") => {
+    const found = await observePomRoot(className);
+    if ("reason" in found)
+      throw new Error(
+        `${className}'s root got no reach verdict: ${found.reason}`
+      );
+    return found.available;
+  };
   return { page, host, observePomRoot, probePomReachability };
 }
 
