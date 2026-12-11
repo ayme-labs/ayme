@@ -37,7 +37,7 @@ import {
 } from "./record";
 
 // The claims of a folder's Sessions in the user's cache folder, read and
-// made as the commands do. process.test.ts reaches them through the
+// made as the commands do. process.integration.test.ts reaches them through the
 // commands; these tests look at what a claim leaves in the cache folder.
 
 /** A folder of the test's own, removed when it ends. */

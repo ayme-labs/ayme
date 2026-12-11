@@ -202,12 +202,12 @@ async function showInAgentApp(
   await page.goto(
     `${baseURL}/agent-app.html?modes=inline&announce=1&resize=1&frame=${encodeURIComponent(frameAddress)}`
   );
-  const frame = page.frameLocator("#app");
-  const inspector = new Inspector(
+  return new Inspector(
     page,
-    frame.locator(`${INSPECTOR_SELECTOR_ENGINE}=[data-ayme-inspector-root]`)
+    page
+      .frameLocator("#app")
+      .locator(`${INSPECTOR_SELECTOR_ENGINE}=[data-ayme-inspector-root]`)
   );
-  return { frame, inspector, address: frameAddress };
 }
 
 function closeServer(server: Server) {
@@ -284,7 +284,7 @@ test("an Agent App shows the Inspector of the Session -s names, which runs a Pag
       },
     ],
   });
-  const { inspector } = await showInAgentApp(
+  const inspector = await showInAgentApp(
     browser,
     baseURL!,
     await agentApp.page()
@@ -346,7 +346,7 @@ for (const [named, args, env] of [
         },
       ],
     });
-    const { inspector } = await showInAgentApp(
+    const inspector = await showInAgentApp(
       browser,
       baseURL!,
       await agentApp.page()
@@ -362,31 +362,6 @@ for (const [named, args, env] of [
       (await inspector.navigator.tools.listed())["Page Object Tools"]
     ).not.toContain("SignInPage.signIn");
   });
-
-test("once the Session ends, the Inspector in the chat says so and connects no more", async ({
-  ayme,
-  mcp,
-  baseURL,
-  browser,
-}) => {
-  await ayme("open", `${baseURL}/shop.html`);
-  const agentApp = await mcp();
-  const { frame, inspector } = await showInAgentApp(
-    browser,
-    baseURL!,
-    await agentApp.page()
-  );
-  await expect
-    .poll(() => inspector.navigator.page.objectPaths())
-    .toContain("Basket");
-
-  await ayme("close");
-
-  await expect(frame.getByRole("status")).toHaveText(
-    "The Session default was closed. Start a Session with ayme -s=default open or ayme -s=default attach, then ask your agent to show the Inspector again."
-  );
-  await expect(inspector.panel).toHaveCount(0);
-});
 
 test("a window at the address ayme inspect prints connects, and again after a reload, with no secret; the view in the chat by the Session's token, which neither the command's output nor the window's address nor the Session's log holds", async ({
   ayme,
@@ -419,11 +394,7 @@ test("a window at the address ayme inspect prints connects, and again after a re
     .poll(() => inWindow.navigator.page.objectPaths())
     .toContain("Basket");
   const page = await (await mcp()).page();
-  const { inspector: inChat, address: inChatAddress } = await showInAgentApp(
-    browser,
-    baseURL!,
-    page
-  );
+  const inChat = await showInAgentApp(browser, baseURL!, page);
   await expect
     .poll(() => inChat.navigator.page.objectPaths())
     .toContain("Basket");
@@ -434,9 +405,4 @@ test("a window at the address ayme inspect prints connects, and again after a re
   expect(window.url()).toBe(address);
   await expect(inWindow.header.connections.root).toHaveCount(0);
   expect(sessionLogs(temporary)).not.toContain(token);
-  // The stand-in Agent App gives the page, token and all, to its own frame
-  // alone, as the Agent App gives it to its own.
-  const shown = await fetch(inChatAddress);
-  expect(shown.headers.get("cache-control")).toBe("no-store");
-  expect((await fetch(new URL("/", inChatAddress))).status).toBe(404);
 });

@@ -11,7 +11,7 @@ The slices of `src/`, from the bottom up, each in `domain`, `application` and `i
 - `src/index.ts`: the front door, for the CLI.
 - `testing/`, beside `src/`: a real Session on a scripted browser ([ADR-0057](../../docs/adr/0057-test-support-lives-beside-src-and-is-never-published.md)).
 
-The checks: [`eslint.config.js`](eslint.config.js), which [`src/layout.test.ts`](src/layout.test.ts) checks.
+The checks: [`eslint.config.js`](eslint.config.js), which [`src/layout.check.test.ts`](src/layout.check.test.ts) checks.
 
 Nothing checks these:
 
@@ -32,5 +32,5 @@ Nothing checks these:
 How to run tests here, and what each lane measures: [docs/testing.md](../../docs/testing.md#local-runs-and-ci).
 
 - [`src/session.test.ts`](src/session.test.ts) tests the Session through its interface on the scripted browser, `startScriptedSession` from `testing/`: the orderings of a Session's rules, which are slow and unreliable to make happen in a real browser.
-- [`process.test.ts`](src/process/infrastructure/process.test.ts) serves a Session on the scripted browser in the test's own process and reaches it as a command does.
+- [`process.integration.test.ts`](src/process/infrastructure/process.integration.test.ts) reaches a Session as a command does: on the scripted browser in the test's own process, or spawned.
 - Keep the functions under `infrastructure/live/` short: no test this package's CRAP score counts runs them ([docs/testing.md](../../docs/testing.md#code-a-real-browser-runs)).

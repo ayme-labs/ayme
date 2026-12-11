@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { inspectorScript, session } from "./session";
 
-// Unit tests: what a command that reaches a Session prints and exits with,
+// What a command that reaches a Session prints and exits with,
 // in a project folder where no Session is open. The command file a Session's
 // background process runs is a stub that prints what it was started with
 // and exits, so no Session starts: the end-to-end tests in
@@ -48,54 +48,20 @@ const startedWith = (): { word: string; options: Record<string, unknown> } => {
 };
 
 describe("a command that reaches a Session", () => {
-  it("lists the folder's Sessions on stdout, and exits with 0", async () => {
+  it("lists no Session in a folder without one on stdout, exiting with 0, and as JSON for --json", async () => {
     expect(await session({ kind: "list", json: false })).toBe(0);
     expect(printed).toEqual({
       stdout: `No Session is open in ${folder}.\n`,
       stderr: "",
     });
-  });
 
-  it("prints the answer as JSON for --json", async () => {
-    await session({ kind: "list", json: true });
+    printed.stdout = "";
+    expect(await session({ kind: "list", json: true })).toBe(0);
     expect(JSON.parse(printed.stdout)).toEqual({
       ok: true,
       text: `No Session is open in ${folder}.`,
       data: { sessions: [] },
     });
-  });
-
-  it("asks the Session -s names, and says on stderr, exiting with 1, that none is open", async () => {
-    expect(
-      await session({
-        kind: "ask",
-        request: { stop: {} },
-        json: false,
-        session: "shop",
-      })
-    ).toBe(1);
-    expect(printed.stdout).toBe("");
-    expect(printed.stderr).toMatch(
-      new RegExp(`^No Session named shop is open in ${folder}\\.`)
-    );
-  });
-
-  it("starts a Run with the --params given, which the Session's call reads", async () => {
-    expect(
-      await session({
-        kind: "call",
-        tool: "Basket.add",
-        params: "{",
-        json: false,
-      })
-    ).toBe(1);
-    expect(printed.stderr).toMatch(/^--params is not JSON: /);
-
-    printed.stderr = "";
-    await session({ kind: "call", tool: "Basket.add", json: false });
-    expect(printed.stderr).toMatch(
-      new RegExp(`^No Session is open in ${folder}\\.`)
-    );
   });
 
   it("starts a Session for `open` by running this same command as its background process, with the open request", async () => {

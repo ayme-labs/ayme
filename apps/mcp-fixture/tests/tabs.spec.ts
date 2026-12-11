@@ -97,7 +97,9 @@ test("ayme works on the most recently active Tab, follows the automation to anot
   expect(await ayme("tools")).toMatchObject({ code: 0 });
 });
 
-test("each Tab has an id of the Session's own, which --tab names exactly, also among Tabs at one URL; a URL several Tabs show names the others' ids, and a closed Tab's id is refused", async ({
+// The wording of the answers about ids is session.test.ts's; this proves
+// the ids on real Tabs, which Chromium's target ids tell apart.
+test("each Tab has an id of the Session's own, which --tab names exactly among Tabs at one URL and a page load keeps; a URL several Tabs show names the most recently active, and a closed Tab's id is refused", async ({
   ayme,
   baseURL,
 }) => {
@@ -132,28 +134,16 @@ test("each Tab has an id of the Session's own, which --tab names exactly, also a
     stderr: "",
   });
 
-  const several = `Tabs t2 and t1 show ${shopUrl}: ayme chose t2, the most recently active. Name another by its id, as --tab=t1. To see which tab has which id, bring it to the front with your browser automation and run ayme -s=default page-objects: its first line shows its id.`;
   const byUrl = await ayme("page-objects", `--tab=${shopUrl}`);
-  expect(byUrl.stdout.split("\n").slice(0, 2)).toEqual([
-    `Tab t2: Shop (${shopUrl})`,
-    several,
-  ]);
-  expect(byUrl.stdout).toContain(
-    "ayme -s=default tools --tab=t2 lists them with their parameters."
-  );
+  expect(tabLine(byUrl.stdout)).toBe(`Tab t2: Shop (${shopUrl})`);
 
   await second.close();
-  const toDo =
-    "Bring the tab you want to the front with your browser automation and run ayme -s=default page-objects: it works on that tab, and its first line shows the tab's id.";
   expect(await ayme("tools", "--tab=t2")).toEqual({
     code: 1,
     stdout: "",
-    stderr: `No open tab of the Session's browser has the id t2 now: the tab was closed, or it shows the Inspector. ${toDo}\n`,
-  });
-  expect(await ayme("call", "ShopPage.readHeading", "--tab=t3")).toEqual({
-    code: 1,
-    stdout: "",
-    stderr: `This Session gave no tab the id t3. ${toDo}\n`,
+    stderr: expect.stringMatching(
+      /^No open tab of the Session's browser has the id t2 now: the tab was closed/
+    ),
   });
 
   // A page load keeps the Tab's id.

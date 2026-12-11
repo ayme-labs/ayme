@@ -573,6 +573,27 @@ function endWithTest(of: SessionPlace) {
   });
 }
 
+it("a start is answered with what the Session's process answered, its data included, as ayme open --json prints it", async () => {
+  const shop = { projectDir, name: "shop" };
+  const started = {
+    ok: true,
+    text: "started",
+    data: { address: "http://127.0.0.1:1" },
+  };
+  endWithTest(shop);
+
+  expect(
+    await openSession({
+      ...shop,
+      request: { open: { headed: false } },
+      processCommand: [
+        "-e",
+        `process.once("message", () => process.send(${JSON.stringify(started)}, () => process.disconnect())); setInterval(() => {}, 1e9)`,
+      ],
+    })
+  ).toEqual(started);
+});
+
 it("two starts of one name at the same moment: one starts and the other is refused", async () => {
   const review = { projectDir, name: "review" };
   const start = () =>
