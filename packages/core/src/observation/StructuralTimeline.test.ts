@@ -210,5 +210,49 @@ describe("StructuralTimeline", () => {
         "https://example.test/#section",
       ]);
     });
+
+    it("keeps a page's hash navigation in its own visit while another page opens visits in between", () => {
+      const otherPage = PageIdSchema.parse("other-page@test");
+      const timeline = new StructuralTimeline();
+      timeline.recordNavigation({
+        kind: "navigation",
+        at: at(0),
+        pageId: PAGE,
+        fromUrl: null,
+        toUrl: "https://example.test/",
+        cause: "openPage",
+        startedVisitId: visit(1),
+      });
+      timeline.recordNavigation({
+        kind: "navigation",
+        at: at(5),
+        pageId: otherPage,
+        fromUrl: null,
+        toUrl: "https://other.test/",
+        cause: "openPage",
+        startedVisitId: visit(2),
+      });
+      timeline.recordNavigation({
+        kind: "navigation",
+        at: at(12),
+        pageId: otherPage,
+        fromUrl: "https://other.test/",
+        toUrl: "https://other.test/results",
+        cause: "openPage",
+        startedVisitId: visit(3),
+      });
+      timeline.recordNavigation({
+        kind: "navigation",
+        at: at(25),
+        pageId: PAGE,
+        fromUrl: "https://example.test/",
+        toUrl: "https://example.test/#details",
+        cause: "navigate",
+      });
+
+      expect(
+        timeline.visits().find((candidate) => candidate.id === visit(1))?.urls
+      ).toEqual(["https://example.test/", "https://example.test/#details"]);
+    });
   });
 });
