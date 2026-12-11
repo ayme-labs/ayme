@@ -537,4 +537,67 @@ describe("what is in the way of a present root a click would not reach", () => {
       inTheWay: 'region "wrapper"',
     });
   });
+
+  it("names nothing when only the root's own ancestor with no role takes the click", async () => {
+    const { observePomRoot: observeRoot } = await rootsOn(
+      '<body style="pointer-events:none"><section id="root" style="width:200px;height:100px">Content</section></body>'
+    );
+
+    expect(await observeRoot()).toEqual({ present: true, available: false });
+  });
+
+  it("names the covering element inside an open shadow root", async () => {
+    const { page, observePomRoot: observeRoot } = await rootsOn(
+      '<section id="root" style="width:200px;height:100px">Content</section><div id="host" role="region" aria-label="host"></div>'
+    );
+    await page.locator("#host").evaluate((host) => {
+      host.attachShadow({ mode: "open" }).innerHTML =
+        '<div id="cover" style="position:fixed;inset:0;background:white"></div>';
+    });
+
+    // Walked up from the cover, which has no role, through the shadow root
+    // to the host, which does not hold the root.
+    expect((await observeRoot()).inTheWay).toBe('region "host"');
+  });
+
+  it("names what covers the part of a root the viewport shows when its centre is out of view", async () => {
+    const { page, observePomRoot: observeRoot } = await rootsOn("");
+    await page.evaluate(() => {
+      document.documentElement.style.overflow = "hidden";
+      const height = document.documentElement.clientHeight;
+      document.body.insertAdjacentHTML(
+        "beforeend",
+        `<section id="root" style="position:absolute;left:0;top:${height - 50}px;width:200px;height:200px">Content</section><div id="footer" role="region" aria-label="footer" style="position:fixed;left:0;right:0;bottom:0;height:60px"></div>`
+      );
+    });
+
+    expect(await observeRoot()).toEqual({
+      present: true,
+      available: false,
+      inTheWay: 'region "footer"',
+    });
+  });
+
+  it("keeps the root available when it is covered away from where a click would land", async () => {
+    const { observePomRoot: observeRoot } = await rootsOn(
+      '<section id="root" style="position:fixed;left:0;top:0;width:200px;height:200px">Content</section><div style="position:fixed;left:0;top:0;width:200px;height:80px;z-index:10"></div>'
+    );
+
+    expect(await observeRoot()).toEqual({
+      present: true,
+      available: true,
+    });
+  });
+
+  it("names what covers where a click would land though most of the root is bare", async () => {
+    const { observePomRoot: observeRoot } = await rootsOn(
+      '<section id="root" style="position:fixed;left:0;top:0;width:200px;height:200px">Content</section><div id="cover" role="region" aria-label="cover" style="position:fixed;left:0;top:0;width:200px;height:120px;z-index:10"></div>'
+    );
+
+    expect(await observeRoot()).toEqual({
+      present: true,
+      available: false,
+      inTheWay: 'region "cover"',
+    });
+  });
 });
