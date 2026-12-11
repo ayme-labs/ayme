@@ -17,18 +17,19 @@ export type CodeRun<T> =
   | { readonly failure: PageObjectCodeFailure };
 
 /** Where `error` was thrown, or none: the stack of a thrown value is not
- * ours to trust, and a failure to read it, whether the getter throws or
- * the stack is no string, must not be a second failure. */
+ * ours to trust, and a getter of it that throws, or a thrown null,
+ * must not be a second failure. */
 function locationOf(
   error: unknown,
   projectDir: string | undefined
 ): string | undefined {
-  if (projectDir === undefined || !(error instanceof Error)) return undefined;
+  let stack: unknown;
   try {
-    return codeLocation(error.stack, projectDir);
+    stack = (error as { stack?: unknown }).stack;
   } catch {
-    return undefined;
+    // Unreadable, so there is no stack to place.
   }
+  return codeLocation(stack, projectDir);
 }
 
 /** `projectDir` is the project folder of a Session, the only Host that

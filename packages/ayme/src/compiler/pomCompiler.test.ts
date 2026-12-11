@@ -90,11 +90,11 @@ describe("createPomCompiler", () => {
   });
 
   describe("the JavaScript it emits", () => {
-    const compile = (name: string, prefix = "") => {
+    const compile = (name: string, prefix = "", suffix = "") => {
       const fileName = fixture(name);
       return createPomCompiler({ tsconfigPath }).compile(
         fileName,
-        prefix + source(fileName),
+        prefix + source(fileName) + suffix,
         { emit: "js" }
       )!.code;
     };
@@ -127,6 +127,16 @@ describe("createPomCompiler", () => {
 
       expect(code).toContain('from "./safe"');
       expect(code).not.toContain("./barrel");
+    });
+
+    it("leaves a byte order mark inside the source alone", () => {
+      const code = compile(
+        "throwingPresent/collapsedImport",
+        "",
+        '\nexport const mark = "\uFEFF";\n'
+      );
+
+      expect(code).toMatch(/mark = "(\uFEFF|\\uFEFF)"/);
     });
 
     it("keeps a byte order mark in the TypeScript it emits, which is the source's text", () => {

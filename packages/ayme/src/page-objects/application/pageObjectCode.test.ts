@@ -48,6 +48,9 @@ describe("the location of a failure of Page Object Code", () => {
     expect(
       (await askPresent(throwing("boom"), "Page", PROJECT)).failure
     ).toStrictEqual({ where: "Page", what: "present", error: "boom" });
+    expect(
+      (await askPresent(throwing(null), "Page", PROJECT)).failure
+    ).toStrictEqual({ where: "Page", what: "present", error: "null" });
   });
 
   it.each([

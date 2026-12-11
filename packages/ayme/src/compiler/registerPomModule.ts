@@ -5,29 +5,22 @@ import { ts, type TypeScript } from "./typescriptApi";
 /** The module a compiled Page Object Model registers itself with. */
 export const REGISTRATION_MODULE = "@ayme-dev/ayme/internal";
 
-/** Gives `node` and everything under it no position, so it is not mapped to
- * the file it was never written in. */
-function detach(node: TypeScript.Node): void {
-  ts.setTextRange(node, { pos: -1, end: -1 });
-  ts.forEachChild(node, detach);
-}
-
-/** The statements of `text`, standing in the source map for `original`. */
+/** The rewritten import `text` as one statement that stands, in the source
+ * map, for `original`: it has no position of its own to map from, being
+ * printed as it is. */
 function standingIn(
   text: string,
   original: TypeScript.Statement,
   file: TypeScript.SourceFile
-): TypeScript.Statement[] {
-  const range = { pos: original.getStart(file), end: original.end };
-  // With parents, which TypeScript needs to record the node's emit data.
-  return ts
-    .createSourceFile("rewritten.ts", text, ts.ScriptTarget.Latest, true)
-    .statements.map((statement) => {
-      detach(statement);
-      ts.setSourceMapRange(statement, range);
-      ts.setEmitFlags(statement, ts.EmitFlags.NoNestedSourceMaps);
-      return statement;
-    });
+): TypeScript.Statement {
+  const statement = ts.factory.createExpressionStatement(
+    ts.factory.createIdentifier(text)
+  );
+  ts.setSourceMapRange(statement, {
+    pos: original.getStart(file),
+    end: original.end,
+  });
+  return statement;
 }
 
 function registrationImport(): TypeScript.Statement {
@@ -72,14 +65,13 @@ export function registerPomModule(
   replacements: readonly Replacement[]
 ): TypeScript.TransformerFactory<TypeScript.SourceFile> {
   return () => (file) => {
-    const statements = file.statements.flatMap((statement) => {
+    const statements = file.statements.map((statement) => {
       const replacement = replacements.find(
-        ({ start, end }) =>
-          start === statement.getStart(file) && end === statement.end
+        ({ start }) => start === statement.getStart(file)
       );
       return replacement
         ? standingIn(replacement.text, statement, file)
-        : [statement];
+        : statement;
     });
     return ts.factory.updateSourceFile(file, [
       registrationImport(),

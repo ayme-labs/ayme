@@ -22,14 +22,15 @@ function frameOf(line: string): { file: string; row: string } | undefined {
 
 /**
  * The first frame of `stack` in the source of the project in `projectDir`,
- * as `path/relative/to/it.ts:line`; undefined when no frame is. A file in
+ * as `path/relative/to/it.ts:line`; undefined when no frame is, and when
+ * `stack` is no string or there is no `projectDir`. A file in
  * a `node_modules` folder is installed code, whichever folder holds it.
  */
 export function codeLocation(
-  stack: string | undefined,
-  projectDir: string
+  stack: unknown,
+  projectDir: string | undefined
 ): string | undefined {
-  if (stack === undefined) return undefined;
+  if (typeof stack !== "string" || projectDir === undefined) return undefined;
   const folder = `${withSlashes(projectDir).replace(/\/$/, "")}/`;
   for (const line of stack.split("\n")) {
     const frame = frameOf(line);

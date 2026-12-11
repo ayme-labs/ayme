@@ -114,6 +114,38 @@ describe("the file and line of the code that threw", () => {
     ).toBe("ayme/pom/AppPage.ts:12");
   });
 
+  it("does not take a line that only mentions a function and a file for a frame", () => {
+    expect(
+      codeLocation(
+        [
+          "Error: it failed at fake (/work/shop/ayme/pom/Fake.ts:9:9)",
+          "    at AppPage.present (/work/shop/ayme/pom/AppPage.ts:12:11)",
+        ].join("\n"),
+        PROJECT
+      )
+    ).toBe("ayme/pom/AppPage.ts:12");
+  });
+
+  it("does not take a line with something after its closing parenthesis for a frame", () => {
+    expect(
+      codeLocation(
+        stack(
+          "odd (/work/shop/ayme/pom/Odd.ts:9:9) and more",
+          "AppPage.present (/work/shop/ayme/pom/AppPage.ts:12:11)"
+        ),
+        PROJECT
+      )
+    ).toBe("ayme/pom/AppPage.ts:12");
+  });
+
+  it("is none for a stack that is no string, or without a project folder", () => {
+    const frame = "/work/shop/ayme/pom/AppPage.ts:12:11";
+
+    expect(codeLocation(null, PROJECT)).toBeUndefined();
+    expect(codeLocation({ frames: [frame] }, PROJECT)).toBeUndefined();
+    expect(codeLocation(stack(frame), undefined)).toBeUndefined();
+  });
+
   it("does not take the file an eval frame names for its own, since the frame is in generated code", () => {
     expect(
       codeLocation(
