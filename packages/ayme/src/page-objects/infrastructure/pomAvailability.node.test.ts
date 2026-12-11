@@ -225,13 +225,13 @@ describe("live Page Object availability", () => {
       Rootless,
       manifest("Rootless", [], [action("open", "Rootless.open")])
     );
-    // Registered before the host starts, so no observation has run yet.
     const host = createNodeHost(
       { page, pageObjects: [Rooted, Rootless] },
       selectors
     );
-    expect(names(host)).toEqual([]);
     onTestFinished(await host.start());
+    // Started, but no observation has run yet.
+    expect(names(host)).toEqual([]);
     await observePageObjects(host);
     expect(names(host)).toEqual(["Rooted.close", "Rootless.open"]);
     expect(await marks(host)).toEqual(["Rooted"]);
