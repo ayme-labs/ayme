@@ -34,7 +34,7 @@ ayme's observation of the currently presented page structure and its Page Object
 A capture-scoped address for a node in Structural Page State. Its grammar (a real `e…` ref, which Playwright may prefix with a frame as `f…e…`, a synthetic `s_…` ref, and its `ayme-ref=…` selector) is owned by core's structural observation module; nothing else restates it. ayme resolves a ref through its own selector engine from the current capture, to highlight an element for the Inspector. A ref names an element; a Page Object has a Page Object Id.
 
 **Page State Session**:
-The lifetime within one browser document during which ayme maintains best-effort continuity between successive Structural Page States. Each Host keeps its own over one document.
+A Host's reading of a page: the looks it takes at the Structural Page State and the actions it runs there, for as long as the Host has the page. Each Host has its own.
 
 **In-page Module**:
 The one per-document instance of ayme's DOM work that every Host binds to. The first Host to reach the document installs it, every later Host binds to it, and a Host of another version is refused.
@@ -45,7 +45,7 @@ A side that drives a page through Playwright's `Page`: the page's own runtime, o
 
 **Session**:
 One running ayme connected to one browser, started with `ayme open` or `ayme attach`. It runs the project's Page Objects in Node, as the Host of each Tab it works on. An agent reaches it through the `ayme` commands, a developer through the Inspector. A project folder can have several, each with a name.
-_Avoid_: daemon, server, background process, front. Not a Page State Session, which is what ayme remembers of one document. A page that ships ayme is not a Session.
+_Avoid_: daemon, server, background process, front. Not a Page State Session, which is a Host's reading of a page. A page that ships ayme is not a Session.
 
 **Tab**:
 One tab of a Session's browser. It shows one page at a time and outlives it: a page load gives the Tab a new page. A Session works on the most recently active Tab unless a command names another. The Session gives each Tab an id, written `t<n>`, the first time it finds the Tab in the browser's tab list. The Tab keeps it across page loads until it closes, and no other Tab is given it. A tab that shows the Inspector window is none of the Session's Tabs and has no id.
