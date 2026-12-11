@@ -274,7 +274,7 @@ describe("readCommand for a Session", () => {
     expect(readCommand([word, "--json"])).toMatchObject({ json: true });
   });
 
-  it.each([[["--json", "close"]], [["close", "--json"]]])(
+  it.each([[["--json", "close"]], [["close", "--json"]], [["open", "--json"]]])(
     "asks for the answer as JSON with the global --json: `%s`",
     (args) => {
       expect(readCommand(args)).toMatchObject({ json: true });
