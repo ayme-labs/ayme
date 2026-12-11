@@ -4,6 +4,8 @@ import { describe, expect, it } from "vitest";
 import { observePageObjects } from "../../internal";
 import { ayme } from "../../page-objects/domain";
 import { errorText } from "../../shared";
+import { assertReachable, refsOfLocator } from "./elementReach";
+import { geometryReach } from "./reachMeasurement";
 import { rootOf } from "../../../testing/pomRoot.testSupport";
 import {
   compiled,
@@ -63,18 +65,36 @@ describe("a call on a Page Object Root out of view behind a modal layer", () => 
     const answer = await host.tools
       .run("Row.open", { id } as never)
       .then(() => "no error", errorText);
-    return { answer, scrollY: await page.evaluate(() => window.scrollY), id };
+    return {
+      answer,
+      scrollY: await page.evaluate(() => window.scrollY),
+      id,
+      page,
+    };
   }
 
   it("refuses it under the tool's name without scrolling", async () => {
-    const { answer, scrollY, id } = await callBehindLayer(
+    const { answer, scrollY, id, page } = await callBehindLayer(
       '<section id="row">Row</section>'
     );
-
+    // The agent's call is refused by the observation's verdict already.
     expect(answer).toBe(
       `RuntimeStateError: Row "${id}" is unavailable: a click would not reach it.`
     );
     expect(scrollY).toBe(0);
+
+    // The call-time check refuses it too, before its own scroll.
+    const [ref] = await refsOfLocator(page, page.locator("#row"));
+    const refused = await assertReachable(
+      geometryReach,
+      page,
+      "Row.open",
+      ref!
+    ).then(() => "no error", errorText);
+    expect(refused).toBe(
+      "RuntimeStateError: Row.open is unavailable: a click would not reach it."
+    );
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
   });
 
   it("leaves it to the hit test after the scroll when part of it takes pointer events again", async () => {
