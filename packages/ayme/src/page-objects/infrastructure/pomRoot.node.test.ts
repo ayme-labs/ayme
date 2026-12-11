@@ -15,6 +15,7 @@ import type {
 } from "../../shared";
 import { ayme } from "../domain";
 import {
+  agentCall,
   compiled,
   hostOn,
   idInTree,
@@ -73,7 +74,6 @@ const observedMembers = async (host: NodeHost) =>
   (await registeredPoms(host)).flatMap((registration) =>
     registration.memberObservations.map((observation) => observation.memberName)
   );
-const byCommand = { by: "ayme-command" } as const;
 
 describe("Page Object Root by option", () => {
   afterEach(() => {
@@ -137,10 +137,10 @@ describe("Page Object Root by option", () => {
       expect(instances[name]).toMatchObject([
         expect.objectContaining({ available: true }),
       ]);
-    await host.tools.run("Shell.open", { id: shellId }, byCommand);
-    await host.tools.run("Child.open", { id: childId }, byCommand);
+    await agentCall(host, "Shell.open", { id: shellId });
+    await agentCall(host, "Child.open", { id: childId });
     await expect(
-      host.tools.run("Child.open", { id: shellId }, byCommand)
+      agentCall(host, "Child.open", { id: shellId })
     ).rejects.toThrow(
       `Page Object "${shellId}": it is not a Child on the page.`
     );
@@ -197,15 +197,15 @@ describe("Page Object Root by option", () => {
     const shellId = await idInTree(host, "Shell");
     expect(state.text).toContain('/pom: ["Child","Shell"]');
     expect(childId).not.toBe(shellId);
-    await host.tools.run("Shell.open", { id: shellId }, byCommand);
-    await host.tools.run("Child.open", { id: childId }, byCommand);
+    await agentCall(host, "Shell.open", { id: shellId });
+    await agentCall(host, "Child.open", { id: childId });
     await expect(
-      host.tools.run("Child.open", { id: shellId }, byCommand)
+      agentCall(host, "Child.open", { id: shellId })
     ).rejects.toThrow(
       `Page Object "${shellId}": it is not a Child on the page.`
     );
     await expect(
-      host.tools.run("Shell.open", { id: childId }, byCommand)
+      agentCall(host, "Shell.open", { id: childId })
     ).rejects.toThrow(
       `Page Object "${childId}": it is not a Shell on the page.`
     );
@@ -245,7 +245,7 @@ describe("Page Object Root by option", () => {
     expect(
       listed(host, "Announcer.announce")?.inputSchema.properties
     ).not.toHaveProperty("id");
-    await host.tools.run("Announcer.announce", { text: "Hello" }, byCommand);
+    await agentCall(host, "Announcer.announce", { text: "Hello" });
     expect(await page.locator("output").textContent()).toBe("Hello");
   });
 
@@ -272,7 +272,7 @@ describe("Page Object Root by option", () => {
     await observePageObjects(host);
     expect((await lookAtPage(host)).text).toMatch(/e\d+ ShadowPanel "Panel"/);
     const id = await idInTree(host, "ShadowPanel");
-    await host.tools.run("ShadowPanel.open", { id }, byCommand);
+    await agentCall(host, "ShadowPanel.open", { id });
     expect(await page.locator("#host section button").textContent()).toBe(
       "Opened"
     );
@@ -329,7 +329,7 @@ describe("Page Object Root by option", () => {
       (await lookAtPage(host)).look.rootedInstances["Row.open"];
     expect(await offered()).toMatchObject([{}, {}]);
     const id = await idInTree(host, "Row", 1);
-    await host.tools.run("Row.open", { id }, byCommand);
+    await agentCall(host, "Row.open", { id });
     expect(opened).toEqual(["second"]);
     await page.locator("#first").evaluate((first) => first.remove());
     // No observation follows the removal: the Inspector must leave out a
@@ -358,9 +358,7 @@ describe("Page Object Root by option", () => {
       document.getElementById("panel")!.id = "old";
       document.getElementById("other")!.id = "panel";
     });
-    await expect(
-      host.tools.run("MovingPanel.open", { id }, byCommand)
-    ).rejects.toThrow(
+    await expect(agentCall(host, "MovingPanel.open", { id })).rejects.toThrow(
       `Cannot call MovingPanel.open on Page Object "${id}": it is not a MovingPanel on the page.`
     );
     expect(open).not.toHaveBeenCalled();
@@ -578,7 +576,7 @@ describe("Page Object Root by option", () => {
     if (!listed(host, "SideDrawer.open")?.available)
       throw new Error("Expected SideDrawer.open to be available.");
     const id = await idInTree(host, "SideDrawer");
-    await host.tools.run("SideDrawer.open", { id }, byCommand);
+    await host.tools.run("SideDrawer.open", { id } as never);
     expect(drawer.opened).toBe(1);
 
     await page.evaluate(() =>
@@ -593,7 +591,7 @@ describe("Page Object Root by option", () => {
     // found, under the overlay.
     anchor = page.locator("#nowhere");
     await expect(
-      host.tools.run("SideDrawer.open", { id }, byCommand)
+      host.tools.run("SideDrawer.open", { id } as never)
     ).rejects.toThrow(
       `SideDrawer "${id}" is unavailable: a click would not reach it.`
     );
@@ -602,7 +600,7 @@ describe("Page Object Root by option", () => {
     // The root the observation found left the page: no call runs on it.
     await page.locator("#drawer").evaluate((element) => element.remove());
     await expect(
-      host.tools.run("SideDrawer.open", { id }, byCommand)
+      host.tools.run("SideDrawer.open", { id } as never)
     ).rejects.toThrow(
       `Cannot call SideDrawer.open on Page Object "${id}": it is not on the page.`
     );
@@ -1340,7 +1338,7 @@ describe("Page Object Root by option", () => {
     if (!listed(host, "TreeItem.expand")?.available)
       throw new Error("Expected TreeItem.expand to be available.");
 
-    await host.tools.run("TreeItem.expand", { id: util }, byCommand);
+    await agentCall(host, "TreeItem.expand", { id: util });
 
     expect(expanded).toEqual(["util"]);
   });

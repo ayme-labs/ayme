@@ -105,3 +105,18 @@ export async function idInTree(ayme: NodeHost, className: string, index = 0) {
   if (!id) throw new Error(`No id found for "${className}" in:\n${tree}`);
   return id;
 }
+
+/**
+ * An agent's call of `name` as a Session makes it: a Page Object Tool through
+ * the Session's caller, which reads the page first; `page_objects`, which that
+ * caller refuses, through the engine's own run as the same Caller.
+ */
+export const agentCall = (
+  ayme: NodeHost,
+  name: string,
+  input: unknown,
+  by = "ayme-command"
+) =>
+  name === "page_objects"
+    ? ayme.tools.run(name, input as never, { by: by as never })
+    : callerOf(ayme, by).run(name, input);

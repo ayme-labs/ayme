@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { observePageObjects } from "../../internal";
 import {
+  agentCall,
   compiled,
   hostOn,
   pageShowing,
@@ -82,7 +83,7 @@ describe("a tool call that starts a full page load", () => {
     );
     ayme = await hostOn(page, [Leaver, Links]);
     await observePageObjects(ayme);
-    call = (name) => ayme.tools.run(name, {}, { by: "ayme-command" });
+    call = (name) => agentCall(ayme, name, {});
   });
 
   it("answers a redirecting form submit with the URL it loads", async () => {

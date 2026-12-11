@@ -6,6 +6,7 @@ import type { PomManifest } from "../shared";
 import { errorText } from "../shared";
 import { rooted } from "../../testing/pomRoot.testSupport";
 import {
+  agentCall as callAsAgent,
   compiled,
   hostOn,
   pageShowing,
@@ -100,7 +101,7 @@ describe("tool failures an agent gets", () => {
   });
 
   const agentCall = (name: string, input: unknown) =>
-    ayme.tools.run(name, input as never, { by: "ayme-command" });
+    callAsAgent(ayme, name, input);
 
   it("returns a browser action failure with its name and call log", async () => {
     expect(await agentCall("FailingPage.save", {}).catch(errorText)).toMatch(

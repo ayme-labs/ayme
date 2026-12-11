@@ -8,6 +8,7 @@ import { ToolInputError } from "../../shared";
 import type { ToolInfo } from "../../runtime";
 import { rooted } from "../../../testing/pomRoot.testSupport";
 import {
+  agentCall as callAsAgent,
   compiled,
   hostOn,
   pageShowing,
@@ -351,7 +352,7 @@ describe("the session's tools", () => {
       .filter(({ available }) => available)
       .map(({ name }) => name);
   const agentCall = (name: string, input: unknown) =>
-    ayme.tools.run(name, input as never, { by: "ayme-command" });
+    callAsAgent(ayme, name, input);
   const pomDefinitionText = async (...names: string[]) =>
     (await inspectorPortOf(ayme).request("pomDefinitionText", {
       names,

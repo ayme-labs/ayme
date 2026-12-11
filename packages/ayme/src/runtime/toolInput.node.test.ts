@@ -6,6 +6,7 @@ import type { PomManifest } from "../shared";
 import { errorText } from "../shared";
 import { rooted } from "../../testing/pomRoot.testSupport";
 import {
+  agentCall,
   compiled,
   hostOn,
   pageObjectTree,
@@ -169,8 +170,7 @@ describe("the one input check every Run passes", () => {
     `);
     const ayme = await hostOn(page, [InputPage]);
     await observePageObjects(ayme);
-    run = (name, input) =>
-      ayme.tools.run(name, input as never, { by: "ayme-command" });
+    run = (name, input) => agentCall(ayme, name, input);
     tree = () => pageObjectTree(ayme);
     removeOverlay = async () => {
       await page.locator("#overlay").evaluate((overlay) => overlay.remove());
