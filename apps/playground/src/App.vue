@@ -68,8 +68,8 @@ function followScroll() {
         aria-label="Playground"
         class="rounded-xl border bg-muted/40 p-4 sm:p-6"
       >
-        <!-- The switch beside its label, at the left: the panel floats at the
-             top right. -->
+        <!-- The switch beside its label, at the left: where the panel floats,
+             it starts at the top right. -->
         <div class="mb-4 flex flex-wrap items-center gap-3" data-ayme-exclude>
           <p
             class="text-xs font-semibold tracking-widest text-muted-foreground uppercase"

@@ -7,6 +7,7 @@ import type {
 } from "@ayme-dev/ayme/inspector";
 
 import { mountInspectorOver } from "./mountInspector";
+import type { Layout } from "../panel/domain";
 
 /**
  * The Inspector contract as a request per method and a stream of its
@@ -27,9 +28,15 @@ type InspectorPort = {
  * It is the page's one Inspector: it throws while another is mounted, and
  * `mountInspector` throws while it is.
  *
+ * @param options.layout - Where the panel sits until the visitor chooses a
+ *   placement on this site: `"float"`, the default, or docked `"left"`,
+ *   `"right"` or `"bottom"`.
  * @experimental
  */
-export function mountInspectorWithPort(port: InspectorPort) {
+export function mountInspectorWithPort(
+  port: InspectorPort,
+  options: { layout?: Layout } = {}
+) {
   const command = (method: string) => (params?: unknown) =>
     port.request(method, params) as Promise<InspectorCommandResult>;
   const contract: InspectorContract = {
@@ -43,5 +50,5 @@ export function mountInspectorWithPort(port: InspectorPort) {
     pomDefinitionText: (params) =>
       port.request("pomDefinitionText", params) as Promise<string>,
   };
-  return mountInspectorOver(contract);
+  return mountInspectorOver(contract, options);
 }

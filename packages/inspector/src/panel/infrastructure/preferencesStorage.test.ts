@@ -97,6 +97,27 @@ it("opens with the defaults when nothing is stored yet", () => {
   });
 });
 
+it("opens in the layout it is given when nothing is stored yet", () => {
+  expect(readPreferences(memoryStorage(), "right")).toEqual({
+    ...defaultPreferences,
+    layout: "right",
+  });
+});
+
+it("opens with what is stored over the layout it is given", () => {
+  const storage = memoryStorage();
+  writePreferences(storage, { ...defaultPreferences, layout: "left" });
+
+  expect(readPreferences(storage, "right").layout).toBe("left");
+});
+
+it("opens in the layout it is given when the stored preferences can't be read", () => {
+  const notJson = memoryStorage({ [preferencesKey]: "{not json" });
+
+  expect(readPreferences(notJson, "right").layout).toBe("right");
+  expect(readPreferences(unavailableStorage(), "right").layout).toBe("right");
+});
+
 it("keeps each valid stored value and defaults the malformed ones", () => {
   const storage = memoryStorage({
     [preferencesKey]: JSON.stringify({

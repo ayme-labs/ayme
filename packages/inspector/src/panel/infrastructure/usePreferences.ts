@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 
-import type { Preferences } from "../domain/preferences";
+import type { Layout, Preferences } from "../domain/preferences";
 import {
   browserStorage,
   readPreferences,
@@ -9,12 +9,12 @@ import {
 
 /**
  * The panel's preferences, read from this site's storage once and written
- * back on every change.
+ * back on every change; in `layout` until the site stores any.
  */
-export function usePreferences() {
+export function usePreferences(layout?: Layout) {
   const [storage] = useState(browserStorage);
   const [preferences, setPreferences] = useState(() =>
-    readPreferences(storage)
+    readPreferences(storage, layout)
   );
   useEffect(() => {
     writePreferences(storage, preferences);

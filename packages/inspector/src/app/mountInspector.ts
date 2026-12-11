@@ -3,6 +3,7 @@ import { EXCLUDE_ATTRIBUTE } from "@ayme-dev/ayme/inspector";
 import type { InspectorContract } from "@ayme-dev/ayme/inspector";
 
 import { renderInspector } from "./renderInspector";
+import type { Layout } from "../panel/domain";
 import {
   exposeInspectorShadowRoot,
   inspectorClient,
@@ -86,13 +87,16 @@ export function mountInspector(options: InspectorOptions = {}) {
  * served before. Throws while another panel is mounted: its Runs and the
  * new one's would read whichever client was served last.
  */
-export function mountInspectorOver(transport: InspectorContract) {
+export function mountInspectorOver(
+  transport: InspectorContract,
+  { layout }: { layout?: Layout } = {}
+) {
   if (mounted) throw alreadyMounted();
   // The panel shares the page's document, so it sees the page change as the
   // inline panel does: not `external`.
   const { host, shadowRoot } = attachInspectorHost();
   const restoreClient = replaceInspectorTransport(runsThrough(transport, host));
-  const unmountUi = renderInspector(shadowRoot, { connections: false });
+  const unmountUi = renderInspector(shadowRoot, { connections: false, layout });
   const instance: MountedInspector = {
     references: 1,
     ownTransport: true,

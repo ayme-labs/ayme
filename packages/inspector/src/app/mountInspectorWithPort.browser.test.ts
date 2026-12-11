@@ -81,8 +81,11 @@ function holdRuns(port: ReturnType<typeof fixturePort>) {
 
 const hostOf = () => document.querySelector("[data-ayme-inspector-host]")!;
 
-function mount(port = fixturePort()) {
-  const mounted = mountInspectorWithPort(port);
+function mount(
+  port = fixturePort(),
+  options?: Parameters<typeof mountInspectorWithPort>[1]
+) {
+  const mounted = mountInspectorWithPort(port, options);
   disposals.push(mounted.dispose);
   return { port, mounted };
 }
@@ -94,6 +97,7 @@ it("follows the port while mounted, with no Connections pill, and lets go of it 
   expect(port.sent).toContainEqual(["getState", undefined]);
   expect(port.listeners).toBe(1);
   expect(await inspector.header.connections.root.count()).toBe(0);
+  expect(await inspector.header.layoutMenu.current()).toBe("Floating");
 
   mounted.dispose();
 
@@ -269,4 +273,17 @@ it("stays the page's one Inspector until its disposal has put back the client it
   for (const dispose of disposals.splice(0).reverse()) dispose();
 
   expect(inspectorClient()).toBe(before);
+});
+
+it("takes the layout it is given on a first visit, and the placement a visitor chose after that", async () => {
+  const first = mount(fixturePort(), { layout: "right" });
+  await inspector.open();
+  expect(await inspector.header.layoutMenu.current()).toBe("Dock right");
+  await inspector.header.layoutMenu.choose("Dock left");
+  first.mounted.dispose();
+
+  mount(fixturePort(), { layout: "right" });
+  await inspector.open();
+
+  expect(await inspector.header.layoutMenu.current()).toBe("Dock left");
 });

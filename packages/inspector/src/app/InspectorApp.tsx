@@ -16,7 +16,7 @@ import {
   WindowShell,
 } from "../panel/presentation";
 import { useHostReservation, usePreferences } from "../panel/infrastructure";
-import { webMcpOn, type WindowFullscreen } from "../panel/domain";
+import { type Layout, webMcpOn, type WindowFullscreen } from "../panel/domain";
 import {
   type Lens,
   type LensId,
@@ -43,18 +43,21 @@ import { decodeViewState, viewStateKey, withSelection } from "./viewState";
  * No agent reaches a Session through WebMCP, so a window's header leaves out
  * the Connections pill that tells of it; `connections: false` leaves it out
  * of the panel too, for a page whose Inspector contract is not served by the
- * page's own runtime, which alone publishes through WebMCP.
+ * page's own runtime, which alone publishes through WebMCP. `layout` is
+ * where the panel sits on a site that has stored no preferences yet.
  */
 export function InspectorApp({
   windowed = false,
   fullscreen,
   connections = true,
+  layout,
 }: {
   windowed?: boolean;
   fullscreen?: WindowFullscreen;
   connections?: boolean;
+  layout?: Layout;
 }) {
-  const [preferences, updatePreferences] = usePreferences();
+  const [preferences, updatePreferences] = usePreferences(layout);
   const reserveHost = useHostReservation();
   const [viewState, setViewState] = useTabState(viewStateKey, decodeViewState);
   const { lens: activeLens, selection } = viewState;

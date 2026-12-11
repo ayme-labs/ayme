@@ -47,8 +47,6 @@ test("a Run of ListPage.addItem from the Inspector adds the item, shows its Inte
   page,
 }) => {
   const inspector = await open(page, "/playground/");
-  // A first visit: the panel floats over the page.
-  expect(await inspector.header.layoutMenu.current()).toBe("Floating");
 
   await (
     await inspector.tool("ListPage.addItem")
@@ -213,13 +211,42 @@ async function archiveByHand(page: Page, open: "click" | "keyboard") {
   ).toHaveCount(1);
 }
 
+// The playground docks the panel right on a first visit where the demo keeps
+// a phone's width beside it, from 1100px.
+for (const width of [1100, 1440]) {
+  test(`on a first visit at ${width}px, the panel is docked right, beside the demo a visitor uses by hand`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 800 });
+    const inspector = await open(page, "/ayme/");
+    const main = page.getByRole("main", { name: "Playground" });
+
+    expect(await inspector.header.layoutMenu.current()).toBe("Dock right");
+    const panel = (await inspector.panel.boundingBox())!;
+    const demo = (await main.boundingBox())!;
+    expect(panel.x + panel.width).toBe(width);
+    expect(demo.x + demo.width).toBeLessThanOrEqual(panel.x);
+    await page.getByRole("button", { name: "Page Object code" }).click();
+    await page.getByRole("button", { name: "App", exact: true }).click();
+    await archiveByHand(page, "click");
+  });
+}
+
+test("on a first visit narrower than 1100px, the panel floats", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1099, height: 800 });
+  const inspector = await open(page, "/ayme/");
+
+  expect(await inspector.header.layoutMenu.current()).toBe("Floating");
+});
+
 // The archive dialog opens over the panel, wherever the panel is.
 for (const { width, layout, open: opening = "click" } of [
-  // The panel floating where it first shows covers the Archive buttons.
+  // Floating, the panel starts at the top right, over the Archive buttons.
   { width: 1280, layout: "Floating", open: "keyboard" },
   { width: 1024, layout: "Floating", open: "keyboard" },
   { width: 1280, layout: "Dock left" },
-  { width: 1280, layout: "Dock right" },
   { width: 1280, layout: "Dock to bottom" },
   { width: 390, layout: "Dock to bottom" },
 ] as const) {
@@ -228,7 +255,7 @@ for (const { width, layout, open: opening = "click" } of [
   }) => {
     await page.setViewportSize({ width, height: 800 });
     const inspector = await open(page, "/ayme/");
-    if (layout !== "Floating") await inspector.header.layoutMenu.choose(layout);
+    await inspector.header.layoutMenu.choose(layout);
     expect(await inspector.header.layoutMenu.current()).toBe(layout);
 
     await archiveByHand(page, opening);
@@ -279,8 +306,9 @@ test.describe("on a phone", () => {
     page,
   }) => {
     const inspector = await open(page, "/ayme/");
-    // The panel floats over the whole app: a click at the centre of the Add
-    // item button, where the Run clicks, lands on the panel.
+    // On a first visit the panel floats over the whole app: a click at the
+    // centre of the Add item button, where the Run clicks, lands on the panel.
+    expect(await inspector.header.layoutMenu.current()).toBe("Floating");
     const button = (await page
       .getByRole("button", { name: "Add item" })
       .boundingBox())!;

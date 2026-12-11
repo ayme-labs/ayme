@@ -37,9 +37,11 @@ shows no Inspector.
 
 The page fills the width it has: the viewport, less the dock's room when the
 panel is docked to a side, which the panel reserves on the page's root. On a
-first visit the panel floats at the top right, over the right part of the app,
-until the visitor moves, docks or collapses it; the view switch sits at the
-left, clear of it. The panel lets the Runs it starts click through it
+first visit to a viewport 1100px or wider, `src/main.ts` docks the panel
+right, and the app keeps about a phone's width beside it; narrower, the panel
+floats at the top right, over the right part of the app, and the view switch
+sits at the left, clear of it. A placement the visitor chooses holds on later
+visits. The panel lets the Runs it starts click through it
 ([Experimental APIs](../../docs/guide/reference/experimental-apis.md#the-inspector-over-a-port)),
 so a Run reaches the app where the floating panel covers it; here only the
 panel starts Runs.
