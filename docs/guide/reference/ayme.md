@@ -45,8 +45,10 @@ const onPage = (self: AppPage) =>
 
 @ayme({ present: onPage })
 export abstract class AppPage {
-  abstract readonly path: string;
   readonly page: Page;
+  // Below a field: Playwright tests fail to load a class whose first field is
+  // abstract once one of its members is decorated.
+  abstract readonly path: string;
 
   constructor(page: Page) {
     this.page = page;
@@ -80,8 +82,10 @@ type RouteParams<Path extends string> =
 
 @ayme({ present: onPage })
 export abstract class AppPage<Path extends string = string> {
-  abstract readonly path: Path;
   readonly page: Page;
+  // Below a field: Playwright tests fail to load a class whose first field is
+  // abstract once one of its members is decorated.
+  abstract readonly path: Path;
 
   constructor(page: Page) {
     this.page = page;

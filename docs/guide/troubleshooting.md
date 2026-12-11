@@ -44,6 +44,11 @@ These are for agents that run in the browser and read the tools ayme publishes t
 - **The status is `active` but no tool is published**: two tools share a name, such as a Custom Tool named like a Page Object Tool, which leaves `ayme.tools.list()` empty. `ayme.tools.run` throws the error that names the tool.
 - **The tools have unexpected names**: `webMCP.toolNamePrefix` is set, and agents see the prefixed names.
 
+## Playwright tests do not load
+
+- **`TypeError: Cannot read properties of undefined (reading 'length')` at `_applyDecs`, then `No tests found`**: a Page Object class's first field is `abstract`, such as `abstract readonly path: string`, and the class has a decorated member, such as an `@ayme.child` getter. Playwright's test runner compiles decorators itself, and it drops that member's decorators along with the abstract field. Declare a field above the abstract one in the class body, such as `readonly page: Page;`, and assign it in the constructor, as the [`AppPage` example](guides/ayme-page-objects.md#ayme) does; a constructor parameter property such as `constructor(readonly page: Page)` is not enough. Turning `useDefineForClassFields` off loads the class too, but changes how every class field in your tests compiles. A Session builds the class either way, since ayme compiles Page Objects itself.
+- **`Definitely assigned fields cannot be initialized here, but only in the constructor`**: the same cause, with a first field such as `readonly path!: string`. Declare another field above it.
+
 ## ayme starts twice
 
 - **`The ayme runtime already has an active owner`**: start ayme once, at the app's root, and with `@ayme-dev/ayme/playwright` once for each Playwright `Page`.
