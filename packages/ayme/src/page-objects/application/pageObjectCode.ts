@@ -73,13 +73,6 @@ export async function askRoot<L>(
   });
 }
 
-/**
- * Reads the member `member` names off `instance`: its getter or field, or
- * the value its method answers when called with no arguments, awaited;
- * `where` names the member's path. A member of a method kind that is not
- * callable is no Page Object Code that failed, but ayme's own diagnostic,
- * so it throws.
- */
 export async function askMember(
   instance: object,
   { memberName, access }: Pick<PomMemberManifest, "memberName" | "access">,
@@ -94,18 +87,12 @@ export async function askMember(
       : undefined;
   });
   if (read.failure) return read;
+  // Not Page Object Code that failed but ayme's own diagnostic (#1680).
   if (!read.value)
     throw new RuntimeStateError(`POM member ${memberName} is not callable.`);
   return { value: read.value.result };
 }
 
-/**
- * Asks each action's availability predicate about `instance`, read-only;
- * `where` names the instance. A predicate that throws or rejects makes its
- * action unavailable, with the sentence that names the failure as the
- * reason, and keeps the failure. One that answers a string or false keeps
- * that as the reason.
- */
 export async function askAvailability(
   instance: object,
   where: string,
@@ -136,12 +123,7 @@ function answerOf(answered: CodeRun<boolean | string>): PredicateAnswer {
     : { available: Boolean(verdict) };
 }
 
-/**
- * The predicate `@ayme.action` kept for the class method `methodName`, read
- * along the prototype chain so inherited actions keep theirs and an
- * instance's own copy of the method, such as one bound in the constructor,
- * does not hide it.
- */
+// Along the prototype chain, so an inherited action keeps its predicate and a copy bound in the constructor does not hide it.
 function predicateFor(instance: object, methodName: string) {
   const prototype = Object.getPrototypeOf(instance) as Record<
     string,

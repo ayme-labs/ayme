@@ -64,8 +64,7 @@ function sameMemberObservations(
 /**
  * Package-internal: what `observation` of the registered Page Object `pomId`
  * found wrong that `last` did not, one message each: Page Object Code that
- * threw (a presence, root or availability predicate, or a child's getter or
- * method), an invalid member or root, or a root or a Locator
+ * threw, an invalid member or root, or a root or a Locator
  * declared as one matching several elements. A problem is reported again only
  * when it changed, or was gone and is back. A root matching none is ordinary
  * absence, never reported.

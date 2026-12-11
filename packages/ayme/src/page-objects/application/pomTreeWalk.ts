@@ -101,20 +101,7 @@ export async function observePageObject(
   };
   const page = await observeInstance(walk, instance, manifest.tools, place);
   if (page.walk)
-    await walkMembers(
-      walk,
-      instance,
-      manifest.members,
-      {
-        path: place.path,
-        className: place.className,
-        present: page.observed.present,
-        rootRef: page.observed.root?.ref,
-        rootLocator: page.observed.rootLocator,
-        memberFailures: page.observed.memberFailures,
-      },
-      new Set()
-    );
+    await walkMembers(walk, page.observed, manifest.members, new Set());
   return {
     instances: walk.instances,
     memberObservations: walk.memberObservations,
@@ -131,35 +118,13 @@ type Walk = PageObjectObservation & {
   components: ReadonlyMap<string, PomComponentManifest>;
 };
 
-/** Where in the walk an instance's members are. */
-type Place = Pick<
-  PomInstanceObservation,
-  "path" | "className" | "memberFailures"
-> & {
-  /**
-   * Whether the instance is present: what a root-less single child with no
-   * predicate follows.
-   */
-  present: boolean;
-  /**
-   * The ref of the one element the instance's root locator resolved to, when
-   * it did: a locator member resolving to that element alone is the root, not
-   * a child.
-   */
-  rootRef?: string;
-  /** The instance's root locator, which its member targets are read against. */
-  rootLocator?: Locator;
-};
-
 /**
  * Where an instance is observed: the registered Page Object itself, a
  * single child, or a collection item. `present` is the presence a root-less
  * one with no predicate takes.
  */
-type InstancePlace = Omit<
-  Place,
-  "rootRef" | "rootLocator" | "memberFailures"
-> & {
+type InstancePlace = Pick<PomInstanceObservation, "path" | "className"> & {
+  present: boolean;
   page: boolean;
 };
 
@@ -275,15 +240,16 @@ function unreadRootObservation(
 
 async function walkMembers(
   walk: Walk,
-  instance: object,
+  observed: PomInstanceObservation,
   members: readonly PomMemberManifest[],
-  place: Place,
   ancestors: ReadonlySet<object>
 ): Promise<void> {
+  const { instance } = observed;
   if (ancestors.has(instance)) return;
   const nextAncestors = new Set(ancestors).add(instance);
+  const rootRef = observed.root?.ref;
   for (const member of members) {
-    const memberPath = joinPath(place.path, member.memberName);
+    const memberPath = joinPath(observed.path, member.memberName);
     let diagnostic = false;
     try {
       const read = await askMember(
@@ -293,7 +259,7 @@ async function walkMembers(
       );
       if (read.failure) {
         // Logged as its instance's failure and not again here.
-        place.memberFailures.set(member.memberName, read.failure);
+        observed.memberFailures.set(member.memberName, read.failure);
         walk.memberObservations.push(
           failedObservation(
             member,
@@ -323,11 +289,11 @@ async function walkMembers(
         walk.targetSources.push({
           path: joinPath(walk.label, memberPath),
           locator: value,
-          root: place.rootLocator,
+          root: observed.rootLocator,
           ...(member.collection === true && { collection: true }),
         });
         const refs = await walk.driver.refs(value);
-        if (place.rootRef !== undefined && isRootRef(refs, [place.rootRef])) {
+        if (rootRef !== undefined && isRootRef(refs, [rootRef])) {
           walk.rootMemberPaths.add(memberPath);
           continue;
         }
@@ -341,17 +307,17 @@ async function walkMembers(
           ...(member.collection === false &&
             count >= 2 && {
               diagnostic: true,
-              warning: `${instanceLabel(place.className, walk.label, place.path)}: its ${member.memberName} matches ${count} elements.`,
+              warning: `${instanceLabel(observed.className, walk.label, observed.path)}: its ${member.memberName} matches ${count} elements.`,
             }),
         });
       } else
-        await walkComponentMember(walk, value, member, place, nextAncestors);
+        await walkComponentMember(walk, value, member, observed, nextAncestors);
     } catch (error) {
       walk.memberObservations.push(
         failedObservation(
           member,
           memberPath,
-          `${instanceLabel(place.className, walk.label, place.path)}: ${errorMessage(error)}`,
+          `${instanceLabel(observed.className, walk.label, observed.path)}: ${errorMessage(error)}`,
           diagnostic
         )
       );
@@ -369,13 +335,13 @@ function isRootRef(refs: readonly string[], rootRefs: readonly string[]) {
 
 /**
  * Walks the component, or each component of the collection, a member of
- * the instance at `place` holds.
+ * the instance `owner` holds.
  */
 async function walkComponentMember(
   walk: Walk,
   value: unknown,
   member: PomComponentMemberManifest,
-  place: Place,
+  owner: PomInstanceObservation,
   ancestors: ReadonlySet<object>
 ) {
   const manifest = walk.components.get(member.componentClassName);
@@ -383,7 +349,7 @@ async function walkComponentMember(
     throw new RuntimeStateError(
       `No metadata found for component ${member.componentClassName}.`
     );
-  const memberPath = joinPath(place.path, member.memberName);
+  const memberPath = joinPath(owner.path, member.memberName);
   const values = member.collection ? asComponents(value) : [value];
   if (member.collection)
     walk.memberObservations.push({
@@ -407,24 +373,11 @@ async function walkComponentMember(
       page: false,
       path,
       className: manifest.className,
-      present: place.present,
+      present: owner.present,
     });
     const { observed } = child;
     if (!child.walk) continue;
-    await walkMembers(
-      walk,
-      component,
-      manifest.members,
-      {
-        path,
-        className: observed.className,
-        present: observed.present,
-        rootRef: observed.root?.ref,
-        rootLocator: observed.rootLocator,
-        memberFailures: observed.memberFailures,
-      },
-      ancestors
-    );
+    await walkMembers(walk, observed, manifest.members, ancestors);
   }
 }
 

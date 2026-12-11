@@ -12,7 +12,6 @@ import {
 export type PredicateAnswer = {
   available: boolean;
   reason?: string;
-  /** The predicate, when it threw or rejected: the reason is its sentence. */
   failure?: PageObjectCodeFailure;
 };
 
@@ -67,10 +66,6 @@ export type PomInstanceObservation = {
    * absent, and every output names the failure.
    */
   threw?: PageObjectCodeFailure;
-  /**
-   * The getter or method of each of its children that threw or rejected,
-   * by the child's name: the tree marks it, and every output names it.
-   */
   memberFailures: Map<string, PageObjectCodeFailure>;
   /**
    * Its root, or undefined for a Page Object without a declared root, or one
@@ -156,11 +151,6 @@ export function sameInstance(
   );
 }
 
-/**
- * Package-internal: the Page Object Code that failed in `instance`: its
- * presence or root predicate, its action availability predicates, then the
- * getters and methods of its children.
- */
 export function failuresOf(
   instance: PomInstanceObservation
 ): PageObjectCodeFailure[] {
@@ -173,8 +163,6 @@ export function failuresOf(
   ];
 }
 
-/** Package-internal: the sentences for the Page Object Code that failed in
- * `instance`. */
 export function threwSentences(instance: PomInstanceObservation): string[] {
   return failuresOf(instance).map(pageObjectCodeSentence);
 }

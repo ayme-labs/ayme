@@ -139,8 +139,13 @@ function readNode(
   if (rootRef) read.roots.push({ node, ref: rootRef });
   for (const member of manifest.members) {
     const path = join(instance.path, member.memberName);
-    if (instance.memberFailures.has(member.memberName)) {
-      children.push({ kind: "threw", name: member.memberName });
+    const failure = instance.memberFailures.get(member.memberName);
+    if (failure) {
+      children.push({
+        kind: "threw",
+        name: member.memberName,
+        error: failure.error,
+      });
       continue;
     }
     if (member.kind === "locator") {
@@ -211,14 +216,27 @@ function readNodes(
 ): PageObjectTreeNode[] {
   if (instance.present) return [readNode(read, instance, manifest)];
   const nodes: PageObjectTreeNode[] = [];
+  const threw: PageObjectTreeChild[] = [];
   for (const member of manifest.members) {
     if (member.kind === "locator") continue;
+    const failure = instance.memberFailures.get(member.memberName);
+    if (failure) {
+      threw.push({
+        kind: "threw",
+        name: member.memberName,
+        error: failure.error,
+      });
+      continue;
+    }
     const component = read.components.get(member.componentClassName);
     if (!component) continue;
     const path = join(instance.path, member.memberName);
     for (const child of childInstances(read, path, member.collection === true))
       nodes.push(...readNodes(read, child, component));
   }
+  // A child that threw gives no Page Object to promote, but is not left out.
+  if (threw.length)
+    nodes.push({ className: instance.className, children: threw });
   return nodes;
 }
 

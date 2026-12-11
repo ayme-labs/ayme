@@ -41,8 +41,18 @@ export type PageObjectTreeChild =
     }
   | { kind: "object"; name: string; object: PageObjectTreeNode }
   | { kind: "objects"; name: string; objects: readonly PageObjectTreeNode[] }
-  /** A child whose getter or method threw: its failure is in the block. */
-  | { kind: "threw"; name: string };
+  | { kind: "threw"; name: string; error: string };
+
+// A listing comes with the block that says why; a change summary comes with none.
+type ThrewMarker = (error: string) => string;
+
+function seeAbove(): string {
+  return "(threw, see above)";
+}
+
+function withError(error: string): string {
+  return `(threw ${error})`;
+}
 
 export const MAX_CHILD_LINES = 40;
 export const MAX_LINE_LENGTH = 200;
@@ -98,18 +108,18 @@ export function renderPageObjectTree(
 ): string {
   if (tree.length === 0) return "No Page Object is on the page.";
   return tree
-    .flatMap((node) => [label(node), ...indent(bodyLines(node), 2)])
+    .flatMap((node) => [label(node), ...indent(bodyLines(node, seeAbove), 2)])
     .join("\n");
 }
 
-function bodyLines(node: PageObjectTreeNode): string[] {
-  return node.children.flatMap(childLines);
+function bodyLines(node: PageObjectTreeNode, threw: ThrewMarker): string[] {
+  return node.children.flatMap((child) => childLines(child, threw));
 }
 
-function childLines(child: PageObjectTreeChild): string[] {
+function childLines(child: PageObjectTreeChild, threw: ThrewMarker): string[] {
   switch (child.kind) {
     case "threw":
-      return [`${child.name}: (threw, see above)`];
+      return [`${child.name}: ${threw(child.error)}`];
     case "elements": {
       const lines = linesOf(child);
       // A single element child that is not on the page is left out.
@@ -120,7 +130,7 @@ function childLines(child: PageObjectTreeChild): string[] {
     case "object":
       return [
         `${child.name}: ${label(child.object)}`,
-        ...indent(bodyLines(child.object), 2),
+        ...indent(bodyLines(child.object, threw), 2),
       ];
     case "objects":
       return child.objects.length === 0
@@ -128,7 +138,10 @@ function childLines(child: PageObjectTreeChild): string[] {
         : [
             `${child.name}:`,
             ...child.objects.flatMap((node) =>
-              indent([`- ${label(node)}`, ...indent(bodyLines(node), 4)], 2)
+              indent(
+                [`- ${label(node)}`, ...indent(bodyLines(node, threw), 4)],
+                2
+              )
             ),
           ];
   }
@@ -171,7 +184,9 @@ export function renderPageObjectTreeChanges(
   for (const node of after.objects) {
     const old = before.objects.find((candidate) => sameNode(candidate, node));
     if (!old) {
-      lines.push(...added([label(node), ...indent(bodyLines(node), 2)]));
+      lines.push(
+        ...added([label(node), ...indent(bodyLines(node, withError), 2)])
+      );
       continue;
     }
     const inner = changes.ofNode(old, node);
@@ -208,7 +223,9 @@ class TreeChanges {
     for (const child of after.children) {
       const old = before.children.find(({ name }) => name === child.name);
       lines.push(
-        ...(old ? this.ofChild(old, child) : added(childLines(child)))
+        ...(old
+          ? this.ofChild(old, child)
+          : added(childLines(child, withError)))
       );
     }
     return lines;
@@ -218,8 +235,16 @@ class TreeChanges {
     before: PageObjectTreeChild,
     after: PageObjectTreeChild
   ): string[] {
-    const replaced = () => [removedChild(before), ...added(childLines(after))];
-    if (before.kind === "threw" && after.kind === "threw") return [];
+    const replaced = () => [
+      removedChild(before),
+      ...added(childLines(after, withError)),
+    ];
+    if (before.kind === "threw" && after.kind === "threw")
+      return before.error === after.error
+        ? []
+        : [
+            `${after.name}: ${withError(before.error)} → ${withError(after.error)}`,
+          ];
     if (before.kind === "elements" && after.kind === "elements")
       return this.ofElements(before, after);
     if (before.kind === "object" && after.kind === "object") {
@@ -282,7 +307,7 @@ class TreeChanges {
     const lines: string[] = [];
     for (const old of before)
       if (!matched.has(old)) {
-        const first = old.id ? undefined : bodyLines(old)[0];
+        const first = old.id ? undefined : bodyLines(old, withError)[0];
         lines.push(
           `- ${label(old)} (removed)${first ? `, was: ${first.trim()}` : ""}`
         );
@@ -290,7 +315,10 @@ class TreeChanges {
     after.forEach((node, index) => {
       const old = matchOf(node, index);
       if (!old) {
-        lines.push(`+ ${label(node)}`, ...indent(bodyLines(node), 4));
+        lines.push(
+          `+ ${label(node)}`,
+          ...indent(bodyLines(node, withError), 4)
+        );
         return;
       }
       const inner = this.ofNode(old, node);

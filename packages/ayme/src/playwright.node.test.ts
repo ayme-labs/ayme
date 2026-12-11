@@ -823,9 +823,6 @@ describe("a Session's Node Host, through the internal entry", () => {
       rejects: () => Promise.reject(URL_PATTERN),
     };
 
-    /** A Page Object class named `className` whose `options` the case
-     * gives, with `parts` of its own: members, tools and what its code
-     * does. */
     function modelWith(
       className: string,
       options: AymeModelOptions<never>,
@@ -851,7 +848,6 @@ describe("a Session's Node Host, through the internal entry", () => {
       return Model;
     }
 
-    /** `Model` with `name` defined on its prototype as `descriptor`. */
     const defineOn =
       (name: string, descriptor: PropertyDescriptor) =>
       (Model: Playwright.PageObjectConstructor) =>
@@ -862,10 +858,7 @@ describe("a Session's Node Host, through the internal entry", () => {
       model(fail: () => unknown): Playwright.PageObjectConstructor;
       /** The sentence each output names the failure with. */
       sentence: string;
-      /** The Page Object Tree the answer shows after the block. */
       tree: string;
-      /** The tool whose Availability Reason is the sentence, if the
-       * failure is of its availability predicate. */
       unavailable?: string;
     };
     // One case for each kind of Page Object Code: a kind without one fails

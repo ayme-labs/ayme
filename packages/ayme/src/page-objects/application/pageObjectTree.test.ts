@@ -9,7 +9,6 @@ import {
 import { createPage } from "../infrastructure/browserPage";
 import type { PomManifest } from "../../shared";
 import { ayme } from "../domain/decorators";
-import { pageObjectCodeFailures } from "../domain/observationReport";
 import { pageObjectCodeBlock } from "../domain/pageObjectCodeFailure";
 import { renderPageObjectTree } from "../domain/pageObjectTreeText";
 import { availabilityOf } from "../domain/pomInstance";
@@ -24,13 +23,11 @@ const driver = inPageDriver(() => inPage(page));
 const HEAD =
   "Page Object Code threw on this Tab, so ayme leaves out what it reads:";
 
-// What a read of a page with nothing to capture gives.
 const ids = { rootsOf: async () => [] } as unknown as PageObjectIds;
 const capture = async () => ({
   tree: StructuralTree.fromAriaSnapshotYaml("", new SyntheticAriaRefFactory()),
 });
 
-/** How a piece of Page Object Code fails, as it throws or as it rejects. */
 const failing = {
   throws: (message: string) => {
     throw new Error(message);
@@ -54,7 +51,6 @@ const member = (
         collection,
       } as const);
 
-/** Observes `instance`, then reads its tree and the block it gives. */
 async function read(instance: object, manifest: PomManifest) {
   const observed = await observePageObject(driver, instance, manifest);
   const { objects, threw } = await readPageObjectTree(
@@ -68,7 +64,6 @@ async function read(instance: object, manifest: PomManifest) {
     block: pageObjectCodeBlock(threw),
     answerOf: (methodName: string) =>
       availabilityOf(observed.instances[0]!, methodName),
-    failures: pageObjectCodeFailures(observed.instances),
   };
 }
 
@@ -163,6 +158,38 @@ describe("a Page Object whose child's getter or method, or available predicate, 
           HEAD,
           "- Shell.inner.label: its getter threw no label.",
           "- Shell.inner.panels: its method threw no panels.",
+        ].join("\n")
+      );
+    });
+
+    it("marks a child that threw inside a Page Object that is not on the page, where it would have been, and a Locator child of it not at all", async () => {
+      class Shell {
+        get panel(): never {
+          return fail("no panel") as never;
+        }
+        get title(): never {
+          return fail("no title") as never;
+        }
+      }
+      ayme({ root: () => page.locator("#nowhere") })(Shell);
+      const manifest: PomManifest = {
+        className: "Shell",
+        members: [
+          member("panel", "getter", "component"),
+          member("title", "getter", "locator"),
+        ],
+        tools: [],
+        components: [panel],
+      };
+
+      const { tree, block } = await read(new Shell(), manifest);
+
+      expect(tree).toBe("Shell\n  panel: (threw, see above)");
+      expect(block).toBe(
+        [
+          HEAD,
+          "- Shell.panel: its getter threw no panel.",
+          "- Shell.title: its getter threw no title.",
         ].join("\n")
       );
     });

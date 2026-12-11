@@ -81,6 +81,26 @@ describe("the block of Page Object Code that threw", () => {
       );
     });
 
+    it("names each Page Object once, and counts the rest over the Page Objects named, not the failures", () => {
+      const once = ["Item.label", "Item.label", "Item.label", "Item.label"];
+      expect(
+        pageObjectCodeBlock(
+          once.map((where) => failure(where, "getter", "Error: x"))
+        )
+      ).toBe(`${HEAD}\n- Item.label: its getter threw Error: x.`);
+      const repeated = ["A", "A", "B", "B", "C", "D", "D"];
+      expect(
+        pageObjectCodeBlock(
+          repeated.map((where) => failure(where, "getter", "Error: x"))
+        )
+      ).toBe(`${HEAD}\n- A, B, C and 1 more: their getter threw Error: x.`);
+      expect(
+        pageObjectCodeBlock(
+          ["A", "A", "B"].map((where) => failure(where, "getter", "Error: x"))
+        )
+      ).toBe(`${HEAD}\n- A and B: their getter threw Error: x.`);
+    });
+
     it("groups every kind, the root predicate too, and keeps a group where its first line was", () => {
       expect(
         pageObjectCodeBlock([

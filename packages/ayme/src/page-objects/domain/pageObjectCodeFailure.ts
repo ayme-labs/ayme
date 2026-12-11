@@ -38,15 +38,12 @@ function sentenceFor(
   return `${who}: ${possessive} ${codeNames[what]} threw ${error}.`;
 }
 
-/** How many Page Objects a grouped line names before "and N more". */
 const NAMED = 3;
 
-/** One line for the failures with the same code and error: one Page Object
- * alone, or several, which name up to `NAMED` and count the rest. */
 function groupLine(group: readonly PageObjectCodeFailure[]): string {
   const [first] = group;
-  if (group.length === 1) return pageObjectCodeSentence(first!);
-  const names = group.map(({ where }) => where);
+  const names = [...new Set(group.map(({ where }) => where))];
+  if (names.length === 1) return pageObjectCodeSentence(first!);
   const who =
     names.length > NAMED
       ? `${names.slice(0, NAMED).join(", ")} and ${names.length - NAMED} more`
@@ -55,13 +52,13 @@ function groupLine(group: readonly PageObjectCodeFailure[]): string {
 }
 
 /** The block that lists `failures`, which follows a listing's Tab line;
- * undefined while none failed. Failures with the same code and error share
- * a line, where the first of them stood, so one broken base class does not
- * flood the answer. */
+ * undefined while none failed. */
 export function pageObjectCodeBlock(
   failures: readonly PageObjectCodeFailure[]
 ): string | undefined {
   if (failures.length === 0) return undefined;
+  // One line for the same code and error, so one broken base class does not
+  // flood the answer.
   const groups = new Map<string, PageObjectCodeFailure[]>();
   for (const failure of failures) {
     const key = JSON.stringify([failure.what, failure.error]);

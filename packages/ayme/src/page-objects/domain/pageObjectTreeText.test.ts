@@ -202,8 +202,8 @@ describe("renderPageObjectTree", () => {
         className: "ListPage",
         children: [
           elements("add", "e1"),
-          { kind: "threw", name: "rows" },
-          { kind: "threw", name: "dialog" },
+          { kind: "threw", name: "rows", error: "no rows" },
+          { kind: "threw", name: "dialog", error: "no dialog" },
           elements("error", "e9"),
         ],
       },
@@ -449,12 +449,15 @@ describe("renderPageObjectTreeChanges", () => {
     );
   });
 
-  it("shows a child that threw as its marker where it appears, and says nothing while it keeps throwing", () => {
-    const threw = (yaml: string) =>
+  it("shows a child that threw with its error where it appears, since no block comes with a change, and says nothing while it keeps throwing", () => {
+    const threw = (yaml: string, error = "no rows") =>
       treeRead(yaml, (elements) => [
         {
           className: "Page",
-          children: [{ kind: "threw", name: "rows" }, elements("title", "e1")],
+          children: [
+            { kind: "threw", name: "rows", error },
+            elements("title", "e1"),
+          ],
         },
       ]);
     const fine = (yaml: string) =>
@@ -470,8 +473,11 @@ describe("renderPageObjectTreeChanges", () => {
       renderPageObjectTreeChanges(threw(title), threw(title))
     ).toBeUndefined();
     expect(renderPageObjectTreeChanges(fine(title), threw(title))).toBe(
-      ["Page", "  rows (removed)", "  + rows: (threw, see above)"].join("\n")
+      ["Page", "  rows (removed)", "  + rows: (threw no rows)"].join("\n")
     );
+    expect(
+      renderPageObjectTreeChanges(threw(title), threw(title, "no list"))
+    ).toBe(["Page", "  rows: (threw no rows) → (threw no list)"].join("\n"));
     expect(renderPageObjectTreeChanges(threw(title), fine(title))).toBe(
       ["Page", "  rows (removed)", "  + rows: []"].join("\n")
     );
