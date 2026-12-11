@@ -97,7 +97,7 @@ describe("registered Locator children's targets in Chromium", () => {
     ]);
   });
 
-  it("names the last element of a Locator collection by its last() locator too, and the one element of a collection that holds one by the collection's locator, as Interactions on them name them", async () => {
+  it("names each element of a Locator collection by its nth locator, at its index", async () => {
     document.body.innerHTML = `
       <table><tr><td>only</td></tr></table>
       <ul><li>first</li><li>second</li></ul>
@@ -126,23 +126,11 @@ describe("registered Locator children's targets in Chromium", () => {
     const targets = await listRegisteredPomTargets();
 
     expect(
-      targets.map(({ path, locator, aliases }) => ({ path, locator, aliases }))
+      targets.map(({ path, locator }) => ({ path, locator }))
     ).toStrictEqual([
-      {
-        path: "RunsTable.rows[0]",
-        locator: "locator('tr').first()",
-        aliases: ["locator('tr')", "locator('tr').last()"],
-      },
-      {
-        path: "RunsTable.items[0]",
-        locator: "locator('li').first()",
-        aliases: [],
-      },
-      {
-        path: "RunsTable.items[1]",
-        locator: "locator('li').nth(1)",
-        aliases: ["locator('li').last()"],
-      },
+      { path: "RunsTable.rows[0]", locator: "locator('tr').first()" },
+      { path: "RunsTable.items[0]", locator: "locator('li').first()" },
+      { path: "RunsTable.items[1]", locator: "locator('li').nth(1)" },
     ]);
   });
 });

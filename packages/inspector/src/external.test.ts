@@ -269,9 +269,9 @@ const state: InspectorState = {
   revision: 1,
   tools: [
     {
-      name: "click",
+      name: "Cart.save",
       inputSchema: { type: "object" },
-      group: "browser",
+      group: "pageObject",
       available: true,
     },
   ],

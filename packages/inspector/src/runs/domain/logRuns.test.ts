@@ -4,60 +4,9 @@ import type { Run as LogRun } from "@ayme-dev/ayme";
 import { anInteraction, aRun } from "../../../testing/runs/runs";
 import { shownRuns } from "./logRuns";
 
-it("keeps a captured target when the Inspector remounts after the element disappeared", () => {
-  const interaction = anInteraction({ ref: "e7" });
-  const captured = {
-    ...interaction,
-    target: 'button "Dismiss"',
-    context: "ListPage",
-  };
-  const earlier = aRun({
-    id: "1@1000",
-    toolName: "click",
-    startedAt: 1000,
-    interactions: [captured],
-  });
-  const log: LogRun = {
-    id: "1",
-    tool: "click",
-    by: "inspector",
-    status: "succeeded",
-    startedAt: 1000,
-    interactions: [interaction],
-  };
-  const [run] = shownRuns({
-    log: [log],
-    earlier: [earlier],
-    notes: new Map([["1@1000", { descriptions: [{}] }]]),
-    clearedAt: 0,
-  });
-  expect(run?.interactions).toEqual([captured]);
-});
-
-it("uses current descriptions when nothing was kept, and still shows older notes without descriptions", () => {
-  const interaction = anInteraction();
-  const log: LogRun = {
-    id: "1",
-    tool: "click",
-    by: "webmcp",
-    status: "succeeded",
-    startedAt: 1000,
-    interactions: [interaction],
-  };
-  const show = (notes: Parameters<typeof shownRuns>[0]["notes"]) =>
-    shownRuns({ log: [log], notes, earlier: [], clearedAt: 0 })[0]
-      ?.interactions;
-  expect(show(new Map())).toEqual([interaction]);
-  expect(
-    show(new Map([["1@1000", { target: { className: "Editor" } }]]))
-  ).toEqual([interaction]);
-  expect(
-    show(new Map([["1@1000", { descriptions: [{ target: 'button "Save"' }] }]]))
-  ).toEqual([{ ...interaction, target: 'button "Save"' }]);
-});
-
-it("keeps nested captured members on remount, while filling in descriptions that were not known before", () => {
-  const interaction = anInteraction();
+it("shows the Interactions as the log recorded them, members included, also for a kept row the log still lists", () => {
+  const named = anInteraction({ member: "Editor.saveButton" });
+  const unnamed = anInteraction({ locator: "locator('#save')" });
   const parent: LogRun = {
     id: "1",
     tool: "save_draft",
@@ -72,50 +21,83 @@ it("keeps nested captured members on remount, while filling in descriptions that
     tool: "Editor.save",
     status: "succeeded",
     startedAt: 1001,
-    interactions: [interaction, interaction],
+    interactions: [named, unnamed],
   };
-  const earlier = aRun({
-    id: "1@1000",
-    toolName: "save_draft",
-    children: [
-      {
-        ...aRun({
-          id: "2@1001",
-          interactions: [
-            { ...interaction, member: "Editor.saveButton" },
-            interaction,
-          ],
-        }),
-      },
-    ],
-  });
   const options: Parameters<typeof shownRuns>[0] = {
     log: [parent, child],
-    earlier: [earlier],
+    earlier: [],
     notes: new Map(),
     clearedAt: 0,
   };
-  expect(shownRuns(options)[0]?.children[0]?.interactions).toEqual(
-    earlier.children[0]?.interactions
-  );
-  options.notes = new Map([
-    [
-      "2@1001",
-      {
-        descriptions: [
-          { member: "Changed.button" },
-          { target: 'textbox "Body"' },
-        ],
-      },
-    ],
-  ]);
   expect(shownRuns(options)[0]?.children[0]?.interactions).toEqual([
-    {
-      ...interaction,
-      member: "Editor.saveButton",
-      target: undefined,
-      context: undefined,
-    },
-    { ...interaction, target: 'textbox "Body"' },
+    named,
+    unnamed,
   ]);
+  options.earlier = [
+    aRun({
+      id: "1@1000",
+      toolName: "save_draft",
+      children: [aRun({ id: "2@1001", interactions: [named, unnamed] })],
+    }),
+  ];
+  expect(shownRuns(options)[0]?.children[0]?.interactions).toEqual([
+    named,
+    unnamed,
+  ]);
+});
+
+it("shows what a Run's Caller received besides an error: a succeeded Run's result, a failed one's Page Object Tree change", () => {
+  const run = (fields: Partial<LogRun>): LogRun =>
+    ({
+      id: "1",
+      tool: "Basket.add",
+      by: "webmcp",
+      status: "succeeded",
+      startedAt: 1000,
+      interactions: [],
+      ...fields,
+    }) as LogRun;
+  const shown = (fields: Partial<LogRun>) =>
+    shownRuns({
+      log: [run(fields)],
+      earlier: [],
+      notes: new Map(),
+      clearedAt: 0,
+    })[0]?.result;
+  const changes = "Basket po1\n  items:\n    + - listitem: Eggs";
+
+  expect(shown({ result: { settled: true, changes } })).toBe(
+    JSON.stringify({ settled: true, changes }, null, 2)
+  );
+  expect(
+    shown({ status: "failed", error: "The basket is full.", changes })
+  ).toBe(JSON.stringify({ changes }, null, 2));
+  expect(shown({ status: "failed", error: "The basket is full." })).toBe(
+    undefined
+  );
+});
+
+it("keeps the error a failed Run's action failed with, when its Caller was told another", () => {
+  const [shown] = shownRuns({
+    log: [
+      {
+        id: "1",
+        tool: "Cart.add",
+        by: "ayme-command",
+        status: "failed",
+        error: "The page started loading.",
+        cause: "Execution context was destroyed.",
+        startedAt: 1000,
+        interactions: [],
+      } as LogRun,
+    ],
+    earlier: [],
+    notes: new Map(),
+    clearedAt: 0,
+  });
+
+  expect(shown).toMatchObject({
+    error: "The page started loading.",
+    cause: "Execution context was destroyed.",
+  });
 });

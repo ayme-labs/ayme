@@ -12,8 +12,6 @@ import {
   signatureOf,
   withArgument,
 } from "../domain/fields";
-import type { FormField } from "../domain/fillForm";
-import type { LocatorGroup } from "../domain/locatorGroups";
 import type { RunCardProps } from "./RunCard";
 
 /** The JSON editor's text, and its syntax error, if any. */
@@ -25,8 +23,7 @@ export type JsonState = {
 };
 
 /**
- * A run card's UI logic: its arguments (typed, as JSON, or fill_form's
- * fields), whether its form is open, the item it runs on, its last runs,
+ * A run card's UI logic: its arguments (typed or as JSON), whether its form is open, the item it runs on, its last runs,
  * and what Run does. With nothing to fill in, Run runs at once; otherwise
  * the first press opens the form and the next one runs.
  */
@@ -35,7 +32,6 @@ export function useRunCard({
   head = true,
   item,
   items = [],
-  structuralRef,
   runs,
   argumentViolations,
   schemaText,
@@ -44,32 +40,14 @@ export function useRunCard({
   const fields = useMemo(
     () =>
       groupFields(
-        fieldsOf(tool.argumentsSchema, {
-          ref: tool.refField,
-          key: tool.keyField,
-          typeOf: schemaText.type,
-        }),
+        fieldsOf(tool.argumentsSchema, { typeOf: schemaText.type }),
         tool.parameters
       ),
-    [
-      tool.argumentsSchema,
-      tool.parameters,
-      tool.refField,
-      tool.keyField,
-      schemaText,
-    ]
+    [tool.argumentsSchema, tool.parameters, schemaText]
   );
-  // The field the given ref fills: a Custom Tool's `ref`, a Browser Tool's `target`.
-  const refField =
-    structuralRef === undefined
-      ? undefined
-      : fields.find((field) => field.kind === "ref")?.name;
-  const [args, setArgs] = useState(() => {
-    const initial = initialArguments(tool.argumentsSchema);
-    return refField
-      ? withArgument(initial, [refField], structuralRef)
-      : initial;
-  });
+  const [args, setArgs] = useState(() =>
+    initialArguments(tool.argumentsSchema)
+  );
   const [json, setJson] = useState<JsonState>();
   // While the JSON editor is open: how its arguments break the tool's schema.
   const violations = useMemo(
@@ -92,14 +70,6 @@ export function useRunCard({
   );
   const [open, setOpen] = useState(false);
   const [pickedPath, setPickedPath] = useState<string>();
-  const setFormFields = useCallback(
-    (formFields: FormField[]) => setArgs({ fields: formFields }),
-    []
-  );
-  const setGroups = useCallback(
-    (groups: LocatorGroup[]) => setArgs({ groups }),
-    []
-  );
 
   const collection = tool.rooted === true;
   const picking = collection && !item;
@@ -107,10 +77,7 @@ export function useRunCard({
     item ??
     items.find((candidate) => candidate.path === pickedPath) ??
     items[0];
-  const needs = needsInput(tool, {
-    itemGiven: item !== undefined,
-    givenArguments: refField ? [refField] : [],
-  });
+  const needs = needsInput(tool, { itemGiven: item !== undefined });
 
   const cardRuns = collection
     ? runs.filter((run) => run.item?.path === target?.path)
@@ -163,8 +130,6 @@ export function useRunCard({
     lastSuccess,
     setValidity,
     submit,
-    setFormFields,
-    setGroups,
     toggleOpen: () => setOpen(!open),
     pickItem: setPickedPath,
     showJson: (shown: boolean) => setJson(shown ? {} : undefined),

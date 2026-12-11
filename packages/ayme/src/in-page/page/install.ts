@@ -4,56 +4,39 @@
 // `installInPage` (build/inPageModule.ts), which a host runs in the page:
 // Playwright Lite calls it, real Playwright sends its source. Nothing here may
 // rely on state outside that function.
-import {
-  asLocator,
-  captureAriaSnapshot,
-  generateSelector,
-  InjectedScript,
-} from "virtual:ayme-aria-snapshot";
+import { captureAriaSnapshot } from "virtual:ayme-aria-snapshot";
 
 import { checkFilter } from "../../shared";
 import type {
   Capture,
-  ControlState,
   FilterCheck,
   DocumentToken,
-  Predicate,
   ReachMeasurement,
 } from "../../shared";
 import {
   createActions,
-  type ActionInputs,
   type Begun,
   type LoadStarted,
   type Settled,
 } from "./actions";
 import { watchActivity } from "./activity";
 import { createElementKeys } from "./elementKeys";
-import { readControls } from "./controls";
 import { createRefWorld, type CaptureAsk, type ElementInputs } from "./capture";
 import { createMatches } from "./filter";
 import { watchFullLoads, watchSameDocumentNavigations } from "./navigation";
-import { predicates } from "./predicates";
 import { createReach } from "./reach";
 import { showCue } from "./cue";
-import { startPicking, type PickArguments, type PickNotice } from "./pick";
 import { createRoots, type ProbeRequest, type RootState } from "./roots";
-
-import { createRecommender } from "./recommend";
 import {
   coveredByExcluded,
   hasExcludedSubtree,
   passThroughExcluded,
 } from "./excluded";
 
-export type { Capture, DocumentToken, Predicate, ReachMeasurement };
+export type { Capture, DocumentToken, ReachMeasurement };
 export type { CaptureAsk, ElementInputs } from "./capture";
-export type { PickArguments, PickNotice } from "./pick";
-export type { ActionInputs, Begun, Settled } from "./actions";
+export type { Begun, Settled } from "./actions";
 export type { ProbeRequest, RootState } from "./roots";
-
-/** What a host asks to pick a ref: `id` names this picking in the notices it gets back. */
-export type PickRequest = PickArguments & { id: string };
 
 /** One host, a side that drives the page through Playwright's Page. */
 export type HostKey = string;
@@ -79,15 +62,10 @@ export type InstallResult =
 
 /**
  * What the module tells a bound host through its binding, with the
- * document's token: a same-document navigation, for its Visits, a full load
- * that ended one of its actions, what the pointer is over in its picking, or,
- * to a host that watches, that the page may have changed, the `seq`th time.
+ * document's token: a full load that ended one of its actions, or, to a host
+ * that watches, that the page may have changed, the `seq`th time.
  */
-export type HostMessage =
-  | { kind: "visit"; url: string }
-  | { kind: "change"; seq: number }
-  | LoadStarted
-  | { kind: "pick"; id: string; notice: PickNotice };
+export type HostMessage = { kind: "change"; seq: number } | LoadStarted;
 
 /** Where a document's changes stand: the document, and how many batches of them came. */
 export type ChangeState = { document: DocumentToken; seq: number };
@@ -98,38 +76,15 @@ export type ReachRequest = {
   /**
    * `current`: reach as the layout stands, for offering the element.
    * `before-scroll` and `after-scroll`: the two parts of reach at the call
-   * that clicks it, around the call's own scroll. `blocking`: only what
-   * blocks every click and the focus.
+   * that clicks it, around the call's own scroll.
    */
-  stage: "current" | "before-scroll" | "after-scroll" | "blocking";
+  stage: "current" | "before-scroll" | "after-scroll";
 };
 
 /** The module's answer to a `ReachRequest`; `gone` when the ref names no connected element. */
 export type ReachAnswer =
   | { kind: "measured"; measurement: ReachMeasurement | "scroll" }
-  | { kind: "blocking"; blocker?: { inTheWay?: string } }
   | { kind: "gone" };
-
-/** What a host asks of the module for the Locator Recommendation of elements. */
-export type RecommendRequest = {
-  /** The element the locators are relative to, when given. */
-  within?: Element;
-  testIdAttribute?: string;
-};
-
-/** One element's Locator Recommendation, or why it has none. */
-export type RecommendationAnswer =
-  | { locator: string }
-  | { error: string }
-  /** The container the host resolved has left the document since: resolve it again. */
-  | { stale: true };
-
-/** What a host asks of the module about reach, for many elements in one batch. */
-export type ReachableRequest = {
-  refs: readonly string[];
-  /** `click`: a click would reach it. `focus`: nothing blocks its focus. */
-  input: "click" | "focus";
-};
 
 /** The one module of a document, under a well-known symbol on its global. */
 export type Slot = {
@@ -177,28 +132,10 @@ export type Slot = {
   changes(host: HostKey): ChangeState;
   /** Reach (ADR-0062) of the element a ref names, for a host that sends refs. */
   measure(host: HostKey, request: ReachRequest): ReachAnswer;
-  /**
-   * The refs of `request.refs` whose element would be reached by the input,
-   * measured in one batch, in the order given; a ref that names no connected
-   * element is not.
-   */
-  reachable(host: HostKey, request: ReachableRequest): string[];
-  /** Whether the predicate keeps each of the elements a host's Locator matched. */
-  is(host: HostKey, elements: Element[], predicate: Predicate): boolean[];
-  /** The Locator Recommendation of each of the elements, or why it has none. */
-  recommend(
-    host: HostKey,
-    elements: Element[],
-    request?: RecommendRequest
-  ): RecommendationAnswer[];
-  /** The before capture of an action of `host`, whose full-load watch it arms. */
-  begin(host: HostKey, inputs?: ActionInputs): Promise<Begun>;
-  /** The Settled Page after `host`'s `action` and its capture, or the load that ended it. */
-  settle(
-    host: HostKey,
-    action: number,
-    inputs?: ActionInputs
-  ): Promise<Settled>;
+  /** Begins an action of `host`: arms the watch for a full load it starts. */
+  begin(host: HostKey): Begun;
+  /** The Settled Page after `host`'s `action`, or the load that ended it. */
+  settle(host: HostKey, action: number): Promise<Settled>;
   /**
    * The ref each of `refs` names its element by now, in the order given: a
    * ref a probe or a reach gave before a capture marked the element gives way
@@ -216,28 +153,8 @@ export type Slot = {
   ): ({ key: string; ref: string } | undefined)[];
   /** The ref the element each of `keys` names has now; none once it left the document. */
   keyedRefs(host: HostKey, keys: readonly string[]): (string | undefined)[];
-  /** The URL the document resolves relative URLs against: its `baseURI`. */
-  baseURI(host: HostKey): string;
-  /** The key of the Navigation API's current history entry, or none where the browser has no such API. */
-  historyEntry(host: HostKey): string | undefined;
-  /** The state of each native form control `refs` name, by ref: inputs, textareas and selects. */
-  controls(
-    host: HostKey,
-    refs: readonly string[]
-  ): Record<string, ControlState>;
-  /** The Structural Ref each element has in the document, if it was ever captured. */
-  refs(host: HostKey, elements: readonly Element[]): (string | undefined)[];
   /** The connected element under `root` that `ref` names: the `ayme-ref` engine's query. */
   queryRef(ref: string, root?: Node): Element[];
-  /**
-   * Picks a ref by pointing at the document, for `host`: answers with the ref
-   * clicked, or none when Esc, `cancelPick` or a later picking in the document
-   * ends it. The host hears what the pointer is over, as `{ id, ...notice }`,
-   * through its binding.
-   */
-  pick(host: HostKey, request: PickRequest): Promise<string | undefined>;
-  /** Ends `host`'s picking `id`, if it is on, as Esc does. */
-  cancelPick(host: HostKey, id: string): void;
   /** Shows Demo Mode's click cue on the one element `matched` holds, and answers when it has gone. */
   cue(host: HostKey, matched: Element[]): Promise<void>;
   /** Whether the document holds a subtree that carries the excluded-subtree mark. */
@@ -292,10 +209,6 @@ function createSlot(version: string, installedBy: HostKey): Slot {
       ? refs.lastRefOf(element)
       : undefined;
   const reach = createReach();
-  // Each host's picking that is on, to end it.
-  const pickings = new Map<string, () => void>();
-  // Pickings cancelled before they started: the cancel can arrive first.
-  const cancelled = new Set<string>();
   const roots = createRoots({ measure: reach.measure, nameOf: refs.nameOf });
   // Each host's Locator filters' matches, as it handed them last.
   const matches = createMatches();
@@ -350,19 +263,10 @@ function createSlot(version: string, installedBy: HostKey): Slot {
 
   // The watchers are the document's own: a new document arms new ones.
   const activity = watchActivity(document);
-  const actions = createActions({ activity, capture, tell });
-  watchSameDocumentNavigations(window, () => {
-    for (const host of bindings.keys())
-      void tell(host, { kind: "visit", url: location.href });
-    changed();
-  });
+  const actions = createActions({ activity, tell });
+  watchSameDocumentNavigations(window, changed);
   watchFullLoads(window, actions.loadStarted);
 
-  const recommendLocator = createRecommender({
-    InjectedScript,
-    generateSelector,
-    asLocator,
-  });
   return Object.freeze({
     version,
     token,
@@ -413,8 +317,6 @@ function createSlot(version: string, installedBy: HostKey): Slot {
     measure: (_host: HostKey, { ref, stage }: ReachRequest): ReachAnswer => {
       const element = refs.elementOf(ref);
       if (!element?.isConnected) return { kind: "gone" };
-      if (stage === "blocking")
-        return { kind: "blocking", blocker: reach.blockingAncestor(element) };
       return {
         kind: "measured",
         measurement:
@@ -425,55 +327,9 @@ function createSlot(version: string, installedBy: HostKey): Slot {
               : reach.measureAfterScroll(element),
       };
     },
-    reachable: (_host: HostKey, { refs: asked, input }: ReachableRequest) =>
-      reach.inBatch(() =>
-        asked.filter((ref) => {
-          const element = refs.elementOf(ref);
-          if (!element?.isConnected) return false;
-          return input === "focus"
-            ? reach.blockingAncestor(element) === undefined
-            : reach.measure(element).available;
-        })
-      ),
-    is: (_host: HostKey, elements: Element[], predicate: Predicate) =>
-      elements.map(predicates[predicate]),
-    recommend: (
-      _host: HostKey,
-      elements: Element[],
-      request: RecommendRequest = {}
-    ) =>
-      elements.map((element): RecommendationAnswer => {
-        if (request.within && !request.within.isConnected)
-          return { stale: true };
-        try {
-          return {
-            locator: recommendLocator(
-              element,
-              request.within,
-              request.testIdAttribute
-            ),
-          };
-        } catch (error) {
-          return {
-            error: error instanceof Error ? error.message : String(error),
-          };
-        }
-      }),
     begin: actions.begin,
     settle: actions.settle,
-    refs: (_host: HostKey, elements: readonly Element[]) =>
-      elements.map(refs.lastRefOf),
     queryRef: refs.queryRef,
-    controls: (_host: HostKey, asked: readonly string[]) => {
-      const named = new Map<string, Element>();
-      for (const ref of asked) {
-        const element = refs.elementOf(ref);
-        if (element) named.set(ref, element);
-      }
-      return Object.fromEntries(readControls(named));
-    },
-    baseURI: () => document.baseURI,
-    historyEntry: () => window.navigation?.currentEntry?.key,
     currentRefs: (_host: HostKey, asked: readonly string[]) =>
       asked.map(refs.currentRefOf),
     elementKeys: (_host: HostKey, asked: readonly string[]) =>
@@ -486,35 +342,6 @@ function createSlot(version: string, installedBy: HostKey): Slot {
       }),
     keyedRefs: (_host: HostKey, keys: readonly string[]) =>
       keys.map((key) => refNow(elementKeys.elementOf(key))),
-    pick(host: HostKey, { id, ...request }: PickRequest) {
-      if (cancelled.delete(`${host}:${id}`)) return Promise.resolve(undefined);
-      // One picking at a time in the document: a new one ends the one before,
-      // as Esc does, whose handlers would take its clicks.
-      for (const cancel of pickings.values()) cancel();
-      // A capture's mark names an element; an accepted synthetic ref names a
-      // Page Object Root that has no node of its own.
-      const accepted = new Set(request.accept);
-      const pickable = (element: Element) => {
-        const marked = refs.refOf(element);
-        if (marked !== undefined) return marked;
-        const synthetic = refs.lastRefOf(element);
-        return synthetic !== undefined && accepted.has(synthetic)
-          ? synthetic
-          : undefined;
-      };
-      const picking = startPicking(request, pickable, (notice) =>
-        tell(host, { kind: "pick", id, notice })
-      );
-      const key = `${host}:${id}`;
-      pickings.set(key, picking.cancel);
-      return picking.result.finally(() => pickings.delete(key));
-    },
-    cancelPick(host: HostKey, id: string) {
-      const key = `${host}:${id}`;
-      const cancel = pickings.get(key);
-      if (cancel) cancel();
-      else cancelled.add(key);
-    },
     async cue(_host: HostKey, matched: Element[]) {
       if (matched.length === 1) await showCue(matched[0]!);
     },

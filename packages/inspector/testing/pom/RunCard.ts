@@ -1,11 +1,7 @@
 import { ayme } from "@ayme-dev/ayme";
 import type { Locator } from "@playwright/test";
 
-import { FillForm } from "./FillForm";
-import { KeyField } from "./KeyField";
-import { LocatorGroups } from "./LocatorGroups";
 import { PanelPart } from "./PanelPart";
-import { RefField } from "./RefField";
 import { ValueRows } from "./ValueRows";
 
 /** A value for one argument, as a person would enter it. */
@@ -21,24 +17,6 @@ export type ArgumentValue =
  * input, the first press opens the typed form.
  */
 export class RunCard extends PanelPart {
-  /** `fill_form`'s form. */
-  @ayme.child
-  get fillForm(): FillForm {
-    return new FillForm(this.root);
-  }
-
-  /** `generate_locator`'s form. */
-  @ayme.child
-  get locatorGroups(): LocatorGroups {
-    return new LocatorGroups(this.root);
-  }
-
-  /** The map of labelled values of a tool whose input is called `values`. */
-  @ayme.child
-  get values(): ValueRows {
-    return this.valueRows("values");
-  }
-
   @ayme.child
   get runButton(): Locator {
     return this.root.getByRole("button", { name: "Run", exact: true });
@@ -146,16 +124,6 @@ export class RunCard extends PanelPart {
     });
   }
 
-  /** A ref argument's field, by its path, e.g. "ref". */
-  refField(path = "ref"): RefField {
-    return new RefField(this.root, path);
-  }
-
-  /** A key argument's field, by its path, e.g. "key". */
-  keyField(path = "key"): KeyField {
-    return new KeyField(this.root, path);
-  }
-
   /** A map of labelled values, by its path, e.g. "values". */
   valueRows(path: string): ValueRows {
     return new ValueRows(this.root, path);
@@ -229,17 +197,11 @@ export class RunCard extends PanelPart {
     const field = this.field(path);
     const kind = (await field.count())
       ? await field.evaluate((element) =>
-          element.getAttribute("aria-haspopup") === "tree"
-            ? "ref"
-            : element.getAttribute("role") === "combobox"
-              ? "key"
-              : element instanceof HTMLInputElement
-                ? element.type
-                : element.tagName.toLowerCase()
+          element instanceof HTMLInputElement
+            ? element.type
+            : element.tagName.toLowerCase()
         )
       : "none";
-    if (kind === "ref") return await this.refField(path).choose(String(value));
-    if (kind === "key") return await this.keyField(path).search(String(value));
     if (typeof value === "object" && kind !== "textarea") {
       // An object: an optional one is switched on, then each entry filled.
       if (kind === "checkbox") await field.setChecked(true);

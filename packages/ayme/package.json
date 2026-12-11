@@ -14,7 +14,7 @@
     "e2e"
   ],
   "homepage": "https://ayme.dev",
-  "license": "FSL-1.1-ALv2",
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/ayme-labs/ayme.git",

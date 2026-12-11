@@ -15,8 +15,8 @@ import {
 } from "../../shared";
 
 /**
- * `filter` for a registration named `name`, as "`ignore`" or "`filter` of
- * the Custom Tool `x`", in the browser runtime: a selector checked against
+ * `filter` for a registration named `name`, such as "`ignore`", in the
+ * browser runtime: a selector checked against
  * `root`, the page's root element, in the page's own realm, or the Locator a
  * function returns for `page`. Throws a `ToolInputError` for a selector that
  * does not parse, and for a function that throws or returns no Locator.

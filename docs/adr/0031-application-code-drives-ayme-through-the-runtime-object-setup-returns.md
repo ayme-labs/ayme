@@ -22,20 +22,19 @@ Every registered tool can be reached through that object by name, whether
 or not WebMCP publication is on. A programmatic call runs the registered
 tool through the same execution path as an agent's call, so there is one
 action implementation. It fails by throwing ayme's errors; only
-publication turns errors into tool results. It acts as a caller of its
-own, so it does not move the calling agent's Change Record.
+publication turns errors into tool results. It acts as a Caller of its own.
 
 The internal entry is transitional. It holds what has no public interface yet,
 and ayme's own packages move off it as public interfaces appear.
 
 ## Considered options
 
-- One typed method per tool: discoverable, but it reaches neither Custom
-  Tools nor Page Object Tools and grows with the tool set.
+- One typed method per tool: discoverable, but it misses Page Object Tools
+  and grows with the tool set.
 - Returning tool-failure results to application code: it makes
   applications handle an MCP result shape.
-- Sharing the agent's caller: an application's action would vanish from a
-  connected agent's Change Record.
+- Sharing the agent's Caller: the Runs log would show an application's
+  call as the agent's.
 
 ## Consequences
 

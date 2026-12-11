@@ -4,7 +4,6 @@ import type {
   InspectorEvent,
   InspectorLook,
   InspectorPageObject,
-  InspectorRecordedPageState,
   InspectorRun,
   ToolInfo,
 } from "../shared";
@@ -15,12 +14,13 @@ import {
   type InspectorSession,
 } from "./inspectorContract";
 
-const clickTool: ToolInfo = {
-  name: "click",
-  authorDescription: "Clicks.",
-  agentDescription: "Clicks an element.",
-  inputSchema: { type: "object", properties: { target: { type: "string" } } },
-  group: "browser",
+const saveTool: ToolInfo = {
+  name: "Cart.save",
+  authorDescription: "Saves.",
+  agentDescription: "Saves the cart.",
+  inputSchema: { type: "object", properties: { note: { type: "string" } } },
+  group: "pageObject",
+  className: "Cart",
   available: true,
 };
 const unavailable: ToolInfo = {
@@ -33,13 +33,13 @@ const unavailable: ToolInfo = {
 };
 const run: InspectorRun = {
   id: "1",
-  tool: "click",
-  input: { target: "e3" },
+  tool: "Cart.save",
+  input: { note: "gift" },
   status: "succeeded",
   result: { ok: true },
   startedAt: 10,
   durationMs: 5,
-  interactions: [{ operation: "click", locator: "button", ref: "e3" }],
+  interactions: [{ operation: "click", locator: "button" }],
   by: "app",
 };
 
@@ -56,19 +56,12 @@ const cartDefinition = {
   members: [],
   actions: [],
 } as unknown as PomDefinition;
-const look: InspectorLook = {
+const look: Omit<InspectorLook, "interactionRefs"> = {
   projected: { roots: [] },
   refs: ["e3"],
   targets: [{ path: "Cart.save", locator: "button", ref: "e3" }],
   targetsByRef: { e3: ["Cart.save"] },
-  elementToolTargets: { click: ["e3"] },
-  controls: {},
   rootedInstances: {},
-};
-
-const recorded: InspectorRecordedPageState = {
-  projected: { roots: [] },
-  refs: ["e1", "e2"],
 };
 
 /** A session and the ports around it, each change announced as the real ones do. */
@@ -80,7 +73,7 @@ function setup() {
     return () => void listeners.delete(listener);
   };
   const current = {
-    tools: [clickTool, unavailable] as readonly ToolInfo[],
+    tools: [saveTool, unavailable] as readonly ToolInfo[],
     runs: [] as readonly InspectorRun[],
   };
   const calls: unknown[][] = [];
@@ -107,6 +100,8 @@ function setup() {
     } as unknown as InspectorSession["webMCP"],
   };
   const highlighted: unknown[] = [];
+  // The ref each element in the document has now, by its key.
+  const elements = new Map<string, string>();
   const registry = {
     poms: [cartPom] as readonly InspectorPageObject[],
     definitions: [cartDefinition] as readonly PomDefinition[],
@@ -122,7 +117,7 @@ function setup() {
       },
     },
     look: async () => look,
-    recordedPageState: async () => recorded,
+    keyedRefs: async (keys) => keys.map((key) => elements.get(key)),
     demo: (on) => void demoRequests.push(on),
     pomDefinitionText: (names) => `text:${names.join(",")}`,
     started: () => session,
@@ -130,11 +125,6 @@ function setup() {
     highlights: {
       set: async (layer, refs) => void highlighted.push([layer, refs]),
     },
-    pick: async (refs, signal) =>
-      new Promise((resolve) => {
-        if (refs.includes("e3")) resolve("e3");
-        signal.addEventListener("abort", () => resolve(undefined));
-      }),
   };
   return {
     contract: createInspectorContract(ports),
@@ -145,6 +135,7 @@ function setup() {
     calls,
     demoRequests,
     highlighted,
+    elements,
   };
 }
 
@@ -155,7 +146,7 @@ describe("the Inspector contract the runtime serves", () => {
     const { contract } = setup();
     const state = await contract.getState();
     expect(state.tools.map((tool) => tool.name)).toEqual([
-      "click",
+      "Cart.save",
       "Cart.checkout",
     ]);
     expect(state.publication.state).toBe("disabled");
@@ -180,17 +171,29 @@ describe("the Inspector contract the runtime serves", () => {
     expect(after.revision).toBeGreaterThan(first.revision);
   });
 
-  it("answers one unrecorded look at the page, and the definition text", async () => {
+  it("answers one look at the page, and the definition text", async () => {
     const { contract } = setup();
-    expect(await contract.look()).toEqual(look);
+    expect(await contract.look()).toEqual({ ...look, interactionRefs: {} });
     expect(await contract.pomDefinitionText({ names: ["Cart", "Page"] })).toBe(
       "text:Cart,Page"
     );
   });
 
-  it("answers the latest recorded page state, none until one is recorded", async () => {
-    const { contract } = setup();
-    expect(await contract.recordedPageState()).toEqual(recorded);
+  it("names in each look the element each recorded Interaction acted on by its ref now, while it is in the document", async () => {
+    const { contract, current, elements } = setup();
+    const acted = (elementKey: string) => ({
+      operation: "click",
+      locator: "getByRole('button').nth(1)",
+      member: "Cart.items[1].remove",
+      elementKey,
+    });
+    current.runs = [
+      { ...run, interactions: [acted("d1:4"), acted("d1:7")] },
+      { ...run, id: "2", interactions: [acted("d1:7")] },
+    ];
+    elements.set("d1:4", "e9");
+
+    expect((await contract.look()).interactionRefs).toEqual({ "d1:4": "e9" });
   });
 
   it("turns Demo Mode on and off as the Inspector asks, and answers the state", async () => {
@@ -205,7 +208,7 @@ describe("the Inspector contract the runtime serves", () => {
     const { contract, current, announce } = setup();
     const first = await contract.getState();
     expect((await contract.getState()).revision).toBe(first.revision);
-    current.tools = [clickTool];
+    current.tools = [saveTool];
     announce();
     expect((await contract.getState()).revision).toBeGreaterThan(
       first.revision
@@ -233,11 +236,15 @@ describe("the Inspector contract the runtime serves", () => {
   it("runs a tool as the Caller named and answers the state after it", async () => {
     const { contract, calls } = setup();
     const result = await contract.runTool({
-      name: "click",
-      input: { target: "e3" },
+      name: "Cart.save",
+      input: { note: "gift" },
       by: "inspector",
     });
-    expect(calls[0]).toEqual(["click", { target: "e3" }, { by: "inspector" }]);
+    expect(calls[0]).toEqual([
+      "Cart.save",
+      { note: "gift" },
+      { by: "inspector" },
+    ]);
     expect(result.state.runs).toEqual([run]);
     expect(result.error).toBeUndefined();
   });
@@ -253,14 +260,6 @@ describe("the Inspector contract the runtime serves", () => {
     expect(highlighted).toEqual([["pinned", ["e1", "e2"]]]);
   });
 
-  it("answers the ref a pick chose, and none once cancelled", async () => {
-    const { contract } = setup();
-    expect((await contract.pick({ id: "a", refs: ["e3"] })).ref).toBe("e3");
-    const pending = contract.pick({ id: "b", refs: ["e9"] });
-    await contract.cancelPick({ id: "b" });
-    expect((await pending).ref).toBeUndefined();
-  });
-
   it("answers every command result and pushes every event as plain JSON", async () => {
     const { contract, announce } = setup();
     const events: InspectorEvent[] = [];
@@ -271,14 +270,11 @@ describe("the Inspector contract the runtime serves", () => {
     announce();
     const results = [
       await contract.getState(),
-      await contract.runTool({ name: "click", input: { target: "e3" } }),
+      await contract.runTool({ name: "Cart.save", input: { note: "gift" } }),
       await contract.runTool({ name: "boom" }),
       await contract.highlight({ layer: "hover", refs: ["e1"] }),
-      await contract.pick({ id: "p", refs: ["e3"] }),
-      await contract.cancelPick({ id: "p" }),
       await contract.demo({ on: true }),
       await contract.look(),
-      await contract.recordedPageState(),
       await contract.pomDefinitionText({ names: ["Cart"] }),
     ];
     expect(events.map((event) => event.type)).toContain("state");
@@ -292,7 +288,6 @@ describe("the Inspector contract the runtime serves", () => {
       started: () => undefined,
       subscribeToStarted: () => () => {},
       highlights: { set: async () => {} },
-      pick: async () => undefined,
       registry: {
         pageObjects: () => [],
         pomDefinitions: () => [],
@@ -301,14 +296,14 @@ describe("the Inspector contract the runtime serves", () => {
       look: async () => {
         throw new Error("unused");
       },
+      keyedRefs: async () => [],
       pomDefinitionText: () => "",
-      recordedPageState: async () => undefined,
       demo: () => {},
     });
     const state = await none.getState();
     expect(state.tools).toEqual([]);
     expect(state.runs).toEqual([]);
-    expect((await none.runTool({ name: "click" })).error).toMatch(
+    expect((await none.runTool({ name: "Cart.save" })).error).toMatch(
       /not started|No ayme/
     );
     void contract;

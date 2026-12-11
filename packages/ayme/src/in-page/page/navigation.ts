@@ -1,7 +1,8 @@
 // Stryker disable all
 // The document's navigation watcher, one per document, armed when its module
-// is installed: the navigations that stay in the document, for Visits, and
-// the start of a full load, which ends the actions in flight.
+// is installed: the navigations that stay in the document, which count as a
+// change to the page since a presence predicate may read the URL, and the
+// start of a full load, which ends the actions in flight.
 
 /**
  * Calls `onNavigate` after every same-document navigation of `view`'s

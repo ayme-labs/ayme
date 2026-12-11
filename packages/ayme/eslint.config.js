@@ -25,15 +25,15 @@ const allowedSlices = {
   // its refs and runs actions there. Only a slice's infrastructure and
   // runtime may use it, which the layered slices' block below enforces.
   "in-page": ["shared"],
-  // The Structural Page State, its session and history, Change Records,
-  // Structural Refs, acting on the page, and Reach.
+  // The Structural Page State, its session, Structural Refs, acting on the
+  // page, and Reach.
   "page-state": ["in-page", "shared"],
   // Runs: the queue, the Run log, Interactions, and the page instrumentation
   // that records them and gives Demo Mode.
   runs: ["page-state", "in-page", "shared"],
   // The @ayme marks, the Page Object registry and tree, and createPage.
   "page-objects": ["runs", "page-state", "in-page", "shared"],
-  // The Browser Tools, Custom Tools and page context.
+  // The page_objects tool and the Page Object definitions' text.
   tools: ["page-objects", "runs", "page-state", "in-page", "shared"],
   // createAyme and its options, WebMCP publication and the Inspector.
   runtime: ["tools", "page-objects", "runs", "page-state", "in-page", "shared"],
@@ -212,16 +212,6 @@ const layerOrderExceptions = [
       "follow-up: reach checks read the per-document Page State store",
       "follow-up: providePageObjectStructure",
     ],
-  },
-  {
-    file: "src/tools/application/browserTools.ts",
-    door: "page-state/infrastructure",
-    issues: ["follow-up: reach checks read the per-document Page State store"],
-  },
-  {
-    file: "src/tools/application/elementTools.ts",
-    door: "page-state/infrastructure",
-    issues: ["follow-up: reach checks read the per-document Page State store"],
   },
 ];
 
@@ -425,12 +415,6 @@ export default [
       })),
     ];
     return block;
-  }),
-  // elementTools.ts resolves a selector target with Playwright Lite until
-  // page-state does (#943).
-  frontDoors("tools", ["src/tools/application/elementTools.ts"], {
-    tests: false,
-    restricted: [inPageImport],
   }),
   // The in-page module's host side is DOM-free: only its page part, which
   // runs in the document, may use the browser's globals.

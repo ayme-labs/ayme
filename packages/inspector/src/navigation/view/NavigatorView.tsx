@@ -4,7 +4,6 @@ import { SegmentedControl } from "@ayme-dev/design-system/components/segmented-c
 import { cn } from "@ayme-dev/design-system/lib/utils";
 
 import { QualifiedName, rowFocusRing, rowPress } from "../../shared/view";
-import { INSPECTOR_PAGE_RENDERING_ATTRIBUTE } from "../../shared/domain";
 
 import type { HighlightTarget, OnHover } from "../domain/highlight";
 import type { Lens, LensId } from "../domain/lens";
@@ -83,11 +82,7 @@ export function NavigatorView({
       <div className="min-h-0 flex-1 overflow-auto p-1.5">
         {searching ? (
           results.length ? (
-            <ul
-              aria-label="Search results"
-              {...{ [INSPECTOR_PAGE_RENDERING_ATTRIBUTE]: "" }}
-              className="flex flex-col"
-            >
+            <ul aria-label="Search results" className="flex flex-col">
               {results.map((result) => (
                 <li key={result.entry.key}>
                   <button

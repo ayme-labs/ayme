@@ -8,9 +8,8 @@ import type { On, Tab } from "../tab";
 export class ListPage {
   constructor(private readonly tab: Tab) {}
 
-  // fill_form's editor in the inline Inspector shows fields of the same
-  // names, which e2e's screen reaches too, so the page's own are the ones in
-  // main.
+  // The inline Inspector's own textboxes are on e2e's screen too, so the
+  // page's own is the one in main.
   get newItemInput(): On {
     return this.tab.on((screen) =>
       screen.getByRole("main").getByRole("textbox", "New item")
@@ -37,12 +36,6 @@ export class ListPage {
     await this.tab.front();
     return this.tab.browser.evaluate(
       () => getComputedStyle(document.querySelector("main label input")!).cursor
-    );
-  }
-
-  get urgentCheckbox(): On {
-    return this.tab.on((screen) =>
-      screen.getByRole("main").getByRole("checkbox", "Urgent")
     );
   }
 

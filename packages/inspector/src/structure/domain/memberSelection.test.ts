@@ -4,7 +4,7 @@ import { rootTargetPath } from "@ayme-dev/ayme/inspector";
 import { indexMembers } from "../../page-model/domain";
 import { collection, model, page } from "../../../testing/page-model/pageModel";
 import { forest, node } from "../../../testing/structure/projected";
-import { buildStructureTree } from "../infrastructure/structureTree";
+import { buildStructureTree } from "./structure";
 import { selectionHighlight } from "../../navigation/domain";
 import {
   memberResolves as resolvesIn,

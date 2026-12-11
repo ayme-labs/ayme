@@ -29,9 +29,7 @@ The pages:
   the option turns demo mode on.
 - `/dogfood.html`: the list app with the Inspector mounted for dogfooding: an
   open shadow root and the Inspector's own Page Object registered, so an agent
-  drives the panel through Page Object Tools over WebMCP. The Page lens's Page
-  Structure tree and the search results are kept out of the page state, since they
-  render that state. `pnpm dev` serves it.
+  drives the panel through Page Object Tools over WebMCP. `pnpm dev` serves it.
 
 ## Running
 
@@ -41,8 +39,7 @@ Playwright on Chromium against the fixture pages, served on a free port
 (`AYME_E2E_PORT_INSPECTOR` overrides it). A test that calls Page Object Tools
 as an agent (`connected`) installs the recording WebMCP driver from
 `@ayme-dev/webmcp/testing` before the page loads and calls the tools the page
-publishes, as an agent in the browser does. The Browser Tools run on the
-page's own runtime, as the app runs them. The tests drive the panel
+publishes, as an agent in the browser does. The tests drive the panel
 through the Inspector's page objects from `@ayme-dev/inspector/testing`. A
 fixture page that fails to start or a runtime that never lists its tools fails
 before any test assertion, with its own message. Only the tests that call tools

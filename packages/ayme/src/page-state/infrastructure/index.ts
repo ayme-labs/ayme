@@ -3,38 +3,19 @@ export { browserInPage } from "./browserInPage";
 export {
   assertLocatorReachable,
   assertReachable,
+  elementKeyOfLocator,
   refsOfLocator,
 } from "./elementReach";
-export type { ElementInput } from "./elementReach";
-export {
-  documentNavigation,
-  pageNavigation,
-  startNavigation,
-} from "./navigation";
 export {
   browserPageState,
-  capturePageState,
-  configurePageStateFilters,
   configurePageStateIgnore,
-  cursors,
-  getInteractionHistory,
-  getPageStateForDocument,
   getPageStateSession,
-  latestPageStateCapture,
-  latestPageStateRefOf,
   lookAtPageStateForDocument,
-  providePageObjectIds,
   providePageObjectProbe,
 } from "./pageState";
 export {
-  configurePageStateFiltersOf,
   configurePageStateIgnoreOf,
-  cursorsOf,
-  existingPageState,
-  latestRefOfLocator,
-  pageObjectsProbed,
   pageStateOf,
-  providePageObjectIdsOf,
   providePageObjectProbeOf,
 } from "./pageStates";
 export type { PageStateHost, PageStateStore } from "./pageStates";

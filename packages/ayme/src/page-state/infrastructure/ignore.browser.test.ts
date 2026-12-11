@@ -8,8 +8,7 @@ import {
   probeRegisteredPomMembers,
 } from "../../page-objects/infrastructure";
 import { registerCompiledPom } from "../../page-objects/application";
-import { ayme } from "../../../testing/agentCalls.testSupport";
-import { agentTools } from "../../../testing/publication.testSupport";
+import { lookAtPage } from "../../../testing/agentCalls.testSupport";
 import { rootOf } from "../../../testing/pomRoot.testSupport";
 import { createAyme } from "../../runtime";
 import { browserInPage } from "./browserInPage";
@@ -60,7 +59,7 @@ describe("the ignore filter in page state capture", () => {
     return runtime;
   }
 
-  it("drops ignored subtrees from snapshot and unresolved refs", async () => {
+  it("drops ignored subtrees from the page state", async () => {
     document.body.innerHTML = `
       <main>
         <button id="save">Save changes</button>
@@ -69,20 +68,13 @@ describe("the ignore filter in page state capture", () => {
     `;
     startRuntime((session) => session.locator("#assistant"));
 
-    const context = await ayme.getPageContext();
-    expect(context.structure).toContain("Save changes");
-    expect(context.structure).not.toContain("Get help");
-    expect(structuralRefFor(context.structure, "Get help")).toBeUndefined();
+    const { text } = await lookAtPage();
+    expect(text).toContain("Save changes");
+    expect(text).not.toContain("Get help");
+    expect(structuralRefFor(text, "Get help")).toBeUndefined();
 
-    const saveRef = structuralRefFor(context.structure, "Save changes");
+    const saveRef = structuralRefFor(text, "Save changes");
     if (!saveRef) throw new Error("Expected a ref for Save changes.");
-    await expect(context.resolve(saveRef)).resolves.toEqual([
-      {
-        status: "resolved",
-        requestedRef: saveRef,
-        node: { ref: saveRef },
-      },
-    ]);
     expect(await elementOfRef(saveRef)).toBe(document.querySelector("#save"));
   });
 
@@ -109,7 +101,7 @@ describe("the ignore filter in page state capture", () => {
     );
 
     await probeRegisteredPomMembers();
-    const state = await ayme.getPageState();
+    const state = await lookAtPage();
     expect(state.text).toContain("Main action");
     expect(state.text).not.toMatch(/Panel(?:\.|:)/);
     expect(state.text).not.toContain("Panel action");
@@ -140,7 +132,7 @@ describe("the ignore filter in page state capture", () => {
     expect(listAvailablePomTools().map((tool) => tool.name)).toEqual([
       "Panel.act",
     ]);
-    const pageStateText = (await ayme.getPageState()).text;
+    const pageStateText = (await lookAtPage()).text;
     expect(pageStateText).not.toMatch(/Panel(?:\.|:)/);
     expect(pageStateText).not.toContain("Panel action");
   });
@@ -156,7 +148,7 @@ describe("the ignore filter in page state capture", () => {
       session.getByRole("complementary", { name: assistant })
     );
 
-    const { structure } = await ayme.getPageContext();
+    const { text: structure } = await lookAtPage();
     expect(structure).toContain("Save changes");
     expect(structure).toContain("Read notes");
     expect(structure).not.toContain("Get help");
@@ -167,48 +159,16 @@ describe("the ignore filter in page state capture", () => {
     startRuntime((session) =>
       session.getByRole("complementary", { name: "Assistant" })
     );
-    expect((await ayme.getPageContext()).structure).toContain("Save changes");
+    expect((await lookAtPage()).text).toContain("Save changes");
 
     document.body.insertAdjacentHTML(
       "beforeend",
       '<aside aria-label="Assistant"><button>Get help</button></aside>'
     );
 
-    const { structure } = await ayme.getPageContext();
+    const { text: structure } = await lookAtPage();
     expect(structure).toContain("Save changes");
     expect(structure).not.toContain("Get help");
-  });
-
-  it("leaves out of an action's own changes what the action adds and the Locator matches, so nothing shows as removed after", async () => {
-    document.body.innerHTML = "<button>Notify</button><button>Other</button>";
-    document.querySelector("button")!.addEventListener("click", () => {
-      document.body.insertAdjacentHTML(
-        "beforeend",
-        '<div role="status">Saved</div>'
-      );
-    });
-    startRuntime((session) => session.getByRole("status"));
-    const call = (name: string, input: unknown) =>
-      agentTools().call(name, input);
-    const { structure } = (await call("snapshot", {})) as {
-      structure: string;
-    };
-    const refOf = (name: string) =>
-      new RegExp(`- (e\\d+) button "${name}"`).exec(structure)![1]!;
-
-    const clicked = (await call("click", { target: refOf("Notify") })) as {
-      changes?: string;
-    };
-    const next = (await call("click", { target: refOf("Other") })) as {
-      changes_before?: string;
-    };
-
-    expect(document.querySelector('[role="status"]')?.textContent).toBe(
-      "Saved"
-    );
-    expect(clicked.changes ?? "").not.toContain("Saved");
-    expect(next.changes_before).toBeUndefined();
-    expect((await ayme.getPageContext()).structure).not.toContain("Saved");
   });
 
   it("leaves none of its Locator's matches in the document's module once the session stops", async () => {
@@ -217,7 +177,7 @@ describe("the ignore filter in page state capture", () => {
       <aside id="assistant"><button>Get help</button></aside>
     `;
     startRuntime((session) => session.locator("#assistant"));
-    expect((await ayme.getPageContext()).structure).not.toContain("Get help");
+    expect((await lookAtPage()).text).not.toContain("Get help");
 
     stop?.();
     stop = undefined;
@@ -273,9 +233,9 @@ describe("the ignore filter in page state capture", () => {
     host.style.display = "block";
 
     startRuntime();
-    const context = await ayme.getPageContext();
-    expect(context.structure).toContain("Consumer application");
-    expect(context.structure).not.toContain("POM inspector controls");
+    const { text } = await lookAtPage();
+    expect(text).toContain("Consumer application");
+    expect(text).not.toContain("POM inspector controls");
     expect(host.style.getPropertyValue("display")).toBe("block");
   });
 });
