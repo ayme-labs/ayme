@@ -95,3 +95,13 @@ export const callerOf = (ayme: NodeHost, by = "ayme-command") =>
 
 /** `ayme`'s Inspector contract, as a Session serves it to its window. */
 export const inspectorOf = (ayme: NodeHost) => inspectorPortOf(ayme);
+
+/** The id of the `index`th Page Object of class `className` in `ayme`'s Page Object Tree. */
+export async function idInTree(ayme: NodeHost, className: string, index = 0) {
+  const tree = await pageObjectTree(ayme);
+  const id = [
+    ...tree.matchAll(new RegExp(`(?:^|\\s)${className} (po\\d+)`, "g")),
+  ][index]?.[1];
+  if (!id) throw new Error(`No id found for "${className}" in:\n${tree}`);
+  return id;
+}
