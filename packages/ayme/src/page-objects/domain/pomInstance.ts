@@ -1,5 +1,9 @@
 import type { Locator } from "@playwright/test";
 import {
+  pageObjectCodeSentence,
+  type PageObjectCodeFailure,
+} from "./pageObjectCodeFailure";
+import {
   obstructionReason,
   type ToolAvailability,
 } from "../../page-state/domain";
@@ -53,8 +57,11 @@ export type PomInstanceObservation = {
    * one, is present.
    */
   present: boolean;
-  /** What its presence predicate threw, when it threw. */
-  presenceError?: string;
+  /**
+   * Its presence or root predicate, when that threw or rejected: it is
+   * absent, and every output names the failure.
+   */
+  threw?: PageObjectCodeFailure;
   /**
    * Its root, or undefined for a Page Object without a declared root, or one
    * whose presence predicate failed before the root was read.
@@ -125,7 +132,7 @@ export function sameInstance(
   return (
     left.path === right.path &&
     left.present === right.present &&
-    left.presenceError === right.presenceError &&
+    threwText(left) === threwText(right) &&
     sameRoot(left.root, right.root) &&
     left.predicates.size === right.predicates.size &&
     [...left.predicates].every(([methodName, answer]) => {
@@ -137,6 +144,12 @@ export function sameInstance(
       );
     })
   );
+}
+
+/** Package-internal: the sentence for the Page Object Code that failed in
+ * `instance`, if any did. */
+export function threwText(instance: PomInstanceObservation | undefined) {
+  return instance?.threw && pageObjectCodeSentence(instance.threw);
 }
 
 function sameRoot(

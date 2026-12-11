@@ -9,6 +9,7 @@ import {
 } from "../page-objects/application";
 import { getPomDefinitionsOf } from "../page-objects/infrastructure";
 import {
+  pageObjectCodeBlock,
   renderPageObjectTree,
   requiredDescription,
 } from "../page-objects/domain";
@@ -275,6 +276,11 @@ export type PageObjectCaller = {
    */
   listing(): Promise<{
     readonly pageObjectTree: string;
+    /**
+     * The block that lists the Page Object Code that threw in the read the
+     * Tree was built from; undefined while none did.
+     */
+    readonly pageObjectCodeThrew: string | undefined;
     readonly tools: readonly ToolInfo[];
     readonly url: string;
     readonly title: string;
@@ -496,6 +502,10 @@ export function createAymeOn(
     toolsKey = key;
     for (const listener of toolListeners) listener(tools);
   };
+  // The parts of the last page_objects answer: a listing hands a Session the
+  // tree and the block of Page Object Code that threw apart, read together.
+  let lastPageObjectsAnswer:
+    { readonly tree: string; readonly threw: string | undefined } | undefined;
   /**
    * The Page Object Tree now, its element children read from one capture
    * of the page that keeps each of them as a node.
@@ -757,8 +767,17 @@ export function createAymeOn(
         page: getPage(),
         pomDefinitions: (...names) =>
           getPomDefinitionsOf(target.registry(), ...names),
-        pageObjectTree: async () =>
-          renderPageObjectTree((await readPageObjectTreeNow()).objects),
+        pageObjectTree: async () => {
+          const { objects, threw } = await readPageObjectTreeNow();
+          const answer = {
+            tree: renderPageObjectTree(objects),
+            threw: pageObjectCodeBlock(threw),
+          };
+          lastPageObjectsAnswer = answer;
+          return answer.threw === undefined
+            ? answer.tree
+            : `${answer.threw}\n${answer.tree}`;
+        },
         pageStateSession: target.pageState().session,
         reach,
         outlivesFullLoads: target.outlivesFullLoads,
@@ -925,12 +944,14 @@ export function createAymeOn(
     },
     listing: () =>
       takeTurn(async () => {
-        const pageObjectTree = String(
-          await recordTopLevelRun("page_objects", {}, by)
-        );
+        await recordTopLevelRun("page_objects", {}, by);
+        // The Run just answered it, in this turn, so no other read came
+        // between.
+        const { tree, threw } = lastPageObjectsAnswer!;
         const page = target.rawPage();
         return {
-          pageObjectTree,
+          pageObjectTree: tree,
+          pageObjectCodeThrew: threw,
           tools: ayme.tools.list(),
           url: page.url(),
           title: await page.title(),

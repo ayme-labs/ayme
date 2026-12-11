@@ -8,15 +8,19 @@ import type {
   ToolManifest,
 } from "../../shared";
 import { instanceLabel } from "../domain/observationReport";
-import { modelOption } from "../domain/decorators";
-import { errorText, RuntimeStateError } from "../../shared";
+import {
+  pageObjectCodeSentence,
+  type PageObjectCodeFailure,
+} from "../domain/pageObjectCodeFailure";
+import { RuntimeStateError } from "../../shared";
 import { noteMemberRead, noteRegisteredPageObject } from "../../runs/domain";
 import {
   absentPomRoot,
   type ObservedPomRoot,
   type PomInstanceObservation,
 } from "../domain/pomInstance";
-import { askPredicates, askPresence } from "./pomPredicates";
+import { askPredicates } from "./pomPredicates";
+import { askPresent, askRoot } from "./pageObjectCode";
 import type { PageDriver } from "./pageDriver";
 import {
   componentsOf,
@@ -181,13 +185,14 @@ async function observeInstance(
     root: undefined,
     predicates: new Map(),
   };
-  const presence = await askPresence(instance);
-  if (presence.present === false) {
-    observed.presenceError = presence.error;
+  const label = instanceLabel(place.className, walk.label, place.path);
+  const presence = await askPresent(instance, label);
+  if (presence.failure || presence.value === false) {
+    observed.threw = presence.failure;
     walk.instances.push(observed);
     return { observed, walk: false };
   }
-  const root = await observeRoot(walk.driver, instance, place.className);
+  const root = await observeRoot(walk.driver, instance, place.className, label);
   if (root) {
     observed.root = root.root;
     observed.rootLocator = root.locator;
@@ -200,14 +205,9 @@ async function observeInstance(
         locator: root.locator,
       });
     if (!root.locator) {
-      const label = instanceLabel(place.className, walk.label, place.path);
+      observed.threw = root.failure;
       walk.memberObservations.push(
-        rootObservation(
-          place.path,
-          root.error === undefined
-            ? `${label}: its root is not a browser locator.`
-            : `${label}: its root predicate threw ${root.error}.`
-        )
+        unreadRootObservation(place.path, label, root.failure)
       );
       walk.instances.push(observed);
       return { observed, walk: page };
@@ -222,7 +222,7 @@ async function observeInstance(
   }
   observed.present = root
     ? root.root.present
-    : (presence.present ?? place.present);
+    : (presence.value ?? place.present);
   // A root a click would not reach decides availability before any
   // predicate does, so its predicates are not asked: behind a layer each read
   // can wait out the action timeout, for an answer nobody uses (#962).
@@ -235,15 +235,32 @@ async function observeInstance(
   };
 }
 
-/** An instance's root observation that says why it is absent. */
-function rootObservation(path: string, error: string): PomMemberObservation {
+/** An instance's root observation that says why it is absent, a
+ * diagnostic the console logs unless `diagnostic` is false. */
+function rootObservation(
+  path: string,
+  error: string,
+  diagnostic = true
+): PomMemberObservation {
   return {
     memberName: path ? `${path}.root` : "root",
     kind: "component-root",
     count: 0,
     error,
-    diagnostic: true,
+    ...(diagnostic && { diagnostic }),
   };
+}
+
+/** Why a declared root gave no locator: `failure`, when its predicate threw,
+ * which is logged as its instance's failure and not again here. */
+function unreadRootObservation(
+  path: string,
+  label: string,
+  failure: PageObjectCodeFailure | undefined
+) {
+  return failure
+    ? rootObservation(path, pageObjectCodeSentence(failure), false)
+    : rootObservation(path, `${label}: its root is not a browser locator.`);
 }
 
 async function walkMembers(
@@ -413,8 +430,8 @@ type RootObservation = {
   count: number;
   /** The locator the root predicate answered, when it answered one. */
   locator?: Locator;
-  /** What the root predicate threw, when it threw. */
-  error?: string;
+  /** The root predicate, when it threw or rejected. */
+  failure?: PageObjectCodeFailure;
 };
 
 /**
@@ -425,16 +442,15 @@ type RootObservation = {
 async function observeRoot(
   driver: PageDriver,
   instance: object,
-  label: string
+  label: string,
+  where: string
 ): Promise<RootObservation | undefined> {
+  const answered = await askRoot(instance, where, driver.isLocator);
   // A rootless Page Object with no predicate is on every page.
-  if (!modelOption(instance.constructor, "root")) return undefined;
-  let locator: Locator | undefined;
-  try {
-    locator = await readRoot(driver, instance);
-  } catch (error) {
-    return { root: absentPomRoot, count: 0, error: errorText(error) };
-  }
+  if (!answered) return undefined;
+  if (answered.failure)
+    return { root: absentPomRoot, count: 0, failure: answered.failure };
+  const locator = answered.value;
   if (!locator) return { root: absentPomRoot, count: 0 };
   const { count, present, available, ref, inTheWay } = await driver.probe(
     locator,
@@ -447,22 +463,6 @@ async function observeRoot(
     ...(inTheWay !== undefined ? { inTheWay } : {}),
   };
   return { root, count, locator };
-}
-
-/**
- * The locator that anchors `instance`, its Page Object Root: what the `root`
- * option its class declares or inherits answers. Undefined without the
- * option, or when the answer is not a locator; a root predicate that throws,
- * throws.
- */
-async function readRoot(
-  driver: PageDriver,
-  instance: object
-): Promise<Locator | undefined> {
-  const predicate = modelOption(instance.constructor, "root");
-  if (!predicate) return undefined;
-  const root = await predicate(instance as never);
-  return driver.isLocator(root) ? root : undefined;
 }
 
 function joinPath(prefix: string, name: string) {

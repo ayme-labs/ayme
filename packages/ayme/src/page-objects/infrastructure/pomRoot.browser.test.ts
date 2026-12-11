@@ -948,7 +948,6 @@ describe("Page Object Root by option", () => {
         memberName: "panel.root",
         kind: "component-root",
         count: 0,
-        diagnostic: true,
         error:
           "Panel at Shell.panel: its root predicate threw TypeError: frame is undefined.",
       },

@@ -190,7 +190,7 @@ describe("Page Object Presence by predicate", () => {
   });
 
   it.each(["present", "root"] as const)(
-    "makes a model whose %s predicate throws absent, and logs the error once",
+    "makes a model whose %s predicate throws absent, logs the error once, and the page_objects tool names it",
     async (option) => {
       const logged = vi.spyOn(console, "error").mockImplementation(() => {});
       class ProjectPage {
@@ -205,8 +205,10 @@ describe("Page Object Presence by predicate", () => {
       session.pom.register(ProjectPage);
       await probeRegisteredPomMembers();
       expect(names()).toEqual([]);
-      expect(logged).toHaveBeenCalledExactlyOnceWith(
-        `ProjectPage: its ${option} predicate threw TypeError: store is undefined.`
+      const sentence = `ProjectPage: its ${option} predicate threw TypeError: store is undefined.`;
+      expect(logged).toHaveBeenCalledExactlyOnceWith(sentence);
+      expect(await session.tools.run("page_objects", {})).toBe(
+        `Page Object Code threw on this Tab, so ayme leaves out what it reads:\n- ${sentence}\nNo Page Object is on the page.`
       );
 
       document.body.innerHTML = "<p>Changed</p>";
@@ -214,6 +216,58 @@ describe("Page Object Presence by predicate", () => {
       expect(logged).toHaveBeenCalledOnce();
     }
   );
+
+  it("logs again when the predicate throws the same Error with a new message", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const error = new TypeError("store is undefined");
+    class ProjectPage {
+      open() {}
+    }
+    ayme({
+      present: () => {
+        throw error;
+      },
+    })(ProjectPage);
+    registerCompiledPom(ProjectPage, pageManifest("ProjectPage"));
+    session.pom.register(ProjectPage);
+    await probeRegisteredPomMembers();
+
+    error.message = "store is null";
+    document.body.innerHTML = "<p>Changed</p>";
+    await probeRegisteredPomMembers();
+
+    expect(logged.mock.calls).toEqual([
+      [
+        "ProjectPage: its present predicate threw TypeError: store is undefined.",
+      ],
+      ["ProjectPage: its present predicate threw TypeError: store is null."],
+    ]);
+  });
+
+  it("lists a root whose answer throws when ayme checks it is a locator as the root's failure", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    class ProjectPage {
+      open() {}
+    }
+    ayme({
+      // Not typed as a Locator: a predicate in plain JavaScript can answer anything.
+      root: (() => ({
+        get evaluateAll() {
+          throw new TypeError("store is undefined");
+        },
+      })) as never,
+    })(ProjectPage);
+    registerCompiledPom(ProjectPage, pageManifest("ProjectPage"));
+    session.pom.register(ProjectPage);
+    await probeRegisteredPomMembers();
+
+    const sentence =
+      "ProjectPage: its root predicate threw TypeError: store is undefined.";
+    expect(logged).toHaveBeenCalledExactlyOnceWith(sentence);
+    expect(await session.tools.run("page_objects", {})).toBe(
+      `Page Object Code threw on this Tab, so ayme leaves out what it reads:\n- ${sentence}\nNo Page Object is on the page.`
+    );
+  });
 
   it("needs the root on the page and the predicate to hold, and still measures availability at the root", async () => {
     document.body.innerHTML =

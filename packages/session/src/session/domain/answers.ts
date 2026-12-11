@@ -101,6 +101,12 @@ export function withTabsAlike(
 
 const NO_TOOLS = "This screen has no Page Object Tools.";
 
+/** ayme's block of the Page Object Code that threw, which a listing shows
+ * after its Tab line, and after the build line {@link withBuildLine} puts
+ * there. Text only: #1678 gives `--json` a field of its own. */
+const threwLines = (block: string | undefined): string[] =>
+  block === undefined ? [] : [block];
+
 /** The last line of `ayme page-objects` of the Session named `name`: how
  * many Page Object Tools the screen has, and where they are listed, also
  * when it has none; on the Tab `tab`, by its id, when `--tab` named one. */
@@ -119,7 +125,7 @@ function toolCountLine(
 /** The answer to `ayme page-objects` of the Session named `name`, of the
  * Tab `id`, which `--tab` named when `named`. */
 export const pageObjectsAnswer = (
-  { tab, pageObjectTree, tools }: Listing,
+  { tab, pageObjectTree, pageObjectCodeThrew, tools }: Listing,
   id: string,
   name: string,
   named: boolean
@@ -127,6 +133,7 @@ export const pageObjectsAnswer = (
   ok: true,
   text: [
     tabLine(id, tab),
+    ...threwLines(pageObjectCodeThrew),
     pageObjectTree,
     toolCountLine(tools.length, name, named ? id : undefined),
   ].join("\n"),
@@ -196,12 +203,13 @@ function toolLines({
 
 /** The answer to `ayme tools`, of the Tab `id`. */
 export const toolsAnswer = (
-  { tab, tools }: Listing,
+  { tab, tools, pageObjectCodeThrew }: Listing,
   id: string
 ): SessionAnswer => ({
   ok: true,
   text: [
     tabLine(id, tab),
+    ...threwLines(pageObjectCodeThrew),
     ...(tools.length === 0 ? [NO_TOOLS] : tools.flatMap(toolLines)),
   ].join("\n"),
   data: { tab: { id, ...tab }, tools },

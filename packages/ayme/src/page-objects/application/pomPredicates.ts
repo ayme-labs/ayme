@@ -1,5 +1,7 @@
 import type { ToolManifest } from "../../shared";
-import { availabilityPredicateOf, modelOption } from "../domain/decorators";
+// The availability predicates run here until #1677 moves them into
+// pageObjectCode.ts.
+import { availabilityPredicateOf } from "../domain/rawPageObjectCode";
 import { errorText } from "../../shared";
 import type { PredicateAnswer } from "../domain/pomInstance";
 
@@ -30,25 +32,6 @@ export async function askPredicates(
     );
   }
   return answers;
-}
-
-/** What a Page Object's presence predicate answered, or threw. */
-export type PresenceAnswer = { present?: boolean; error?: string };
-
-/**
- * Package-internal: asks the presence predicate `instance`'s class declares
- * or inherits, read-only. Without one, `present` is undefined. A predicate
- * that throws makes the instance absent, with the error's text, so the
- * author sees it.
- */
-export async function askPresence(instance: object): Promise<PresenceAnswer> {
-  const predicate = modelOption(instance.constructor, "present");
-  if (!predicate) return { present: undefined };
-  try {
-    return { present: Boolean(await predicate(instance as never)) };
-  } catch (error) {
-    return { present: false, error: errorText(error) };
-  }
 }
 
 /**
