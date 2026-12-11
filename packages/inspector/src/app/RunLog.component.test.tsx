@@ -271,6 +271,39 @@ it("scopes every Caller's Runs to the selection", async () => {
   });
   await inspector.runs.showAll();
   await expect.poll(() => inspector.runs.runs.count()).toBe(2);
+
+  await inspector.runs.showSelection();
+
+  await expect.poll(() => inspector.runs.runs.count()).toBe(1);
+  expect(await inspector.runs.run(0).caller()).toEqual({
+    text: "ayme-command",
+  });
+});
+
+it("empties Runs on Clear, leaving the page's Run log whole, and shows the Run after it alone", async () => {
+  registerEditor();
+  startedAyme.tools.run.mockResolvedValue({ saved: true });
+  renderApp();
+  await (await inspector.tool("Editor.save")).run();
+  await inspector.runs.showAll();
+  await expect.poll(() => inspector.runs.runs.count()).toBe(1);
+
+  await inspector.runs.clear();
+  await expect.poll(() => inspector.runs.runs.count()).toBe(0);
+  // Another tool, so the Run shown next is told apart from the cleared one.
+  startedAyme.runs.start("page_objects", {}, "webmcp").succeed("Editor");
+
+  await expect.poll(() => inspector.runs.runs.count()).toBe(1);
+  expect(await inspector.runs.runs.getAttribute("aria-label")).toBe(
+    "page_objects"
+  );
+  expect(await inspector.runs.latest("page_objects").status()).toBe(
+    "Succeeded"
+  );
+  expect(startedAyme.runs.list().map(({ tool }) => tool)).toEqual([
+    "Editor.save",
+    "page_objects",
+  ]);
 });
 
 it("scopes root-less class runs to their own Page Object", async () => {

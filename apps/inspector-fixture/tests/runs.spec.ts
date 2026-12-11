@@ -90,7 +90,7 @@ test.describe("connected to an agent", () => {
   });
 });
 
-// The run card's and Runs' own choices, made with the mouse in the closed
+// The run card's own choices, made with the mouse in the closed
 // shadow root the Inspector mounts in. None of them is a popup that could
 // close before the press lands.
 test("a collection action runs on the item and choice picked with the mouse", async ({
@@ -115,22 +115,6 @@ test("a collection action runs on the item and choice picked with the mouse", as
   await expect(listPage.items.filter({ hasText: "Milk" })).not.toHaveAttribute(
     "data-state"
   );
-});
-
-test("Runs switches between the selection's runs and all runs with the mouse", async ({
-  inspector,
-}) => {
-  await (await inspector.tool("ListPage.countItems")).runButton.click();
-  await inspector.navigator.item("ListPage.addItem").click();
-  await expect(inspector.runs.runs).toHaveCount(0);
-
-  await inspector.runs.showAll();
-  await expect
-    .poll(() => inspector.runs.latest("ListPage.countItems").caller())
-    .toEqual(INSPECTOR);
-
-  await inspector.runs.showSelection();
-  await expect(inspector.runs.runs).toHaveCount(0);
 });
 
 test.describe("with WebMCP publication off", () => {
@@ -172,31 +156,6 @@ async function agentFailure(agent: Agent, name: string, input: object) {
 function firstLine(text: string | null) {
   return (text ?? "").split("\n")[0]!;
 }
-
-test("Clear empties Runs, and the run after it is the only one shown", async ({
-  page,
-  inspector,
-}) => {
-  await (await inspector.tool("ListPage.countItems")).runButton.click();
-  await inspector.runs.showAll();
-  await expect(inspector.runs.runs).toHaveCount(1);
-
-  await inspector.runs.clear();
-  await expect(inspector.runs.runs).toHaveCount(0);
-  // Another tool, so the run Runs shows next is told apart from the cleared one.
-  await (await inspector.tool("page_objects")).runButton.click();
-
-  const app = new AppView(page);
-  await expect
-    .poll(async () => (await app.runs()).map(({ tool }) => tool))
-    .toEqual(["ListPage.countItems", "page_objects"]);
-  const newest = (await app.runs()).at(-1)!;
-  await expect(inspector.runs.runs).toHaveCount(1);
-  await expect(inspector.runs.runs).toHaveAttribute("aria-label", newest.tool);
-  await expect
-    .poll(() => inspector.runs.latest(newest.tool).status())
-    .toBe("Succeeded");
-});
 
 test("a run's result copies as the page's Run log has it", async ({
   page,
