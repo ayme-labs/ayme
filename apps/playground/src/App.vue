@@ -36,8 +36,6 @@ function followScroll() {
 
 <template>
   <div class="min-h-svh">
-    <!-- As wide as the page: the viewport, less the dock's room when the
-         Inspector is docked to a side. -->
     <div class="px-4 py-8 sm:px-6 sm:py-10">
       <!-- ayme reads and acts on the demo alone, not on what is around it. -->
       <header class="mb-6" data-ayme-exclude>
@@ -68,8 +66,7 @@ function followScroll() {
         aria-label="Playground"
         class="rounded-xl border bg-muted/40 p-4 sm:p-6"
       >
-        <!-- The switch beside its label, at the left: where the panel floats,
-             it starts at the top right. -->
+        <!-- At the left: where the panel floats, it starts at the top right. -->
         <div class="mb-4 flex flex-wrap items-center gap-3" data-ayme-exclude>
           <p
             class="text-xs font-semibold tracking-widest text-muted-foreground uppercase"

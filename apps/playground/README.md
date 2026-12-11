@@ -37,11 +37,13 @@ shows no Inspector.
 
 The page fills the width it has: the viewport, less the dock's room when the
 panel is docked to a side, which the panel reserves on the page's root. On a
-first visit to a viewport 1100px or wider, `src/main.ts` docks the panel
-right, and the app keeps about a phone's width beside it; narrower, the panel
-floats at the top right, over the right part of the app, and the view switch
-sits at the left, clear of it. A placement the visitor chooses holds on later
-visits. The panel lets the Runs it starts click through it
+visit to a viewport 1100px or wider, `src/main.ts` docks the panel right: the
+app keeps a phone's width beside it at 1100px, 362px, and grows wider above.
+Narrower, the panel floats at the top right, over the right part of the app;
+the view switch sits at the left, clear of it, except on a phone, where the
+panel covers it. Each visit takes the placement for its width until the
+visitor chooses one, which holds on later visits. The panel lets the Runs it
+starts click through it
 ([Experimental APIs](../../docs/guide/reference/experimental-apis.md#the-inspector-over-a-port)),
 so a Run reaches the app where the floating panel covers it; here only the
 panel starts Runs.
@@ -83,10 +85,15 @@ pnpm exec turbo run dev --filter=@ayme-dev/playground
 After a change to ayme or the Inspector, run it again.
 
 `pnpm -C apps/playground test` runs the unit tests: the list app, the view
-switch and the analytics. `pnpm -C apps/playground test:e2e` builds the
-playground for each address it is deployed to, `/ayme/` and `/playground/`,
-serves the builds there, and drives the page and the Inspector through the
-Inspector's page objects; CI runs it in the E2E lane.
+switch and the analytics. The end-to-end tests build ayme and the Inspector,
+which the page's build reads, then build the playground for each address it is
+deployed to, `/ayme/` and `/playground/`, serve the builds there, and drive
+the page and the Inspector through the Inspector's page objects; CI runs them
+in the E2E lane:
+
+```sh
+pnpm exec turbo run test:e2e --filter=@ayme-dev/playground
+```
 
 ## Deploy
 

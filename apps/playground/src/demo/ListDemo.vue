@@ -68,6 +68,9 @@ function openArchive(item: ListItem) {
   archiveTargetId.value = item.id;
 }
 
+// The editor replaces the name a visitor clicked, so typing goes on there.
+const vFocus = { mounted: (element: HTMLElement) => element.focus() };
+
 function startRenaming(item: ListItem) {
   editingItemId.value = item.id;
   editingItemText.value = item.text;
@@ -172,6 +175,7 @@ function confirmArchive() {
             <div class="grid min-w-0 flex-1 gap-1">
               <Input
                 v-if="editingItemId === item.id"
+                v-focus
                 v-model="editingItemText"
                 aria-label="Item name"
                 @blur="renameItem(item)"
@@ -182,7 +186,7 @@ function confirmArchive() {
                 v-else
                 data-action="rename"
                 type="button"
-                class="inline-flex shrink-0 items-center justify-start rounded-md text-sm font-medium whitespace-nowrap text-foreground underline-offset-4 transition-all outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+                class="inline-flex items-center justify-start rounded-md text-left text-sm font-medium wrap-break-word text-foreground underline-offset-4 transition-all outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
                 @click="startRenaming(item)"
               >
                 {{ item.text }}

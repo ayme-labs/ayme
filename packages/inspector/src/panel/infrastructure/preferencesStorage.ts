@@ -1,34 +1,31 @@
 import {
   decodePreferences,
-  defaultPreferences,
-  type Preferences,
+  type StoredPreferences,
 } from "../domain/preferences";
 
 /** Browser storage is per origin, so the preferences are per site. */
 export const preferencesKey = "ayme-inspector:preferences";
 
 /**
- * Reads the stored preferences. Each value that is missing or malformed falls
- * back to its default. With nothing stored, or storage unreadable, the
- * defaults hold, in `layout` when one is given.
+ * Reads the stored preferences. Each value that is missing, malformed or
+ * unreadable falls back to its default, as does everything when storage is
+ * unavailable; the layout stays unset.
  */
 export function readPreferences(
-  storage: Storage | undefined,
-  layout = defaultPreferences.layout
-): Preferences {
+  storage: Storage | undefined
+): StoredPreferences {
   try {
     const text = storage?.getItem(preferencesKey);
-    if (text) return decodePreferences(JSON.parse(text));
+    return decodePreferences(text ? JSON.parse(text) : undefined);
   } catch {
-    // Unreadable: as on a first visit.
+    return decodePreferences(undefined);
   }
-  return { ...defaultPreferences, layout };
 }
 
 /** Stores the preferences. Without usable storage, they last for the page. */
 export function writePreferences(
   storage: Storage | undefined,
-  preferences: Preferences
+  preferences: StoredPreferences
 ) {
   try {
     storage?.setItem(preferencesKey, JSON.stringify(preferences));

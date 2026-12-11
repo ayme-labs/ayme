@@ -225,7 +225,9 @@ for (const width of [1100, 1440]) {
     const panel = (await inspector.panel.boundingBox())!;
     const demo = (await main.boundingBox())!;
     expect(panel.x + panel.width).toBe(width);
-    expect(demo.x + demo.width).toBeLessThanOrEqual(panel.x);
+    // The demo fills the room the dock leaves, less the page's 24px gutters.
+    expect(demo.x).toBe(24);
+    expect(demo.width).toBe(panel.x - 48);
     await page.getByRole("button", { name: "Page Object code" }).click();
     await page.getByRole("button", { name: "App", exact: true }).click();
     await archiveByHand(page, "click");
@@ -239,6 +241,65 @@ test("on a first visit narrower than 1100px, the panel floats", async ({
   const inspector = await open(page, "/ayme/");
 
   expect(await inspector.header.layoutMenu.current()).toBe("Floating");
+});
+
+test("until the visitor chooses a placement, each visit takes the one for its width", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 800 });
+  const inspector = await open(page, "/ayme/");
+  expect(await inspector.header.layoutMenu.current()).toBe("Dock right");
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
+  await inspector.open();
+  expect(await inspector.header.layoutMenu.current()).toBe("Floating");
+
+  await page.setViewportSize({ width: 1440, height: 800 });
+  await page.reload();
+  await inspector.open();
+  expect(await inspector.header.layoutMenu.current()).toBe("Dock right");
+});
+
+const longName =
+  "Send the updated onboarding checklist to the design and support teams";
+
+for (const width of [1100, 390]) {
+  test(`at ${width}px, a long item name wraps inside its row`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await open(page, "/ayme/");
+    await page.getByLabel("New item").fill(longName);
+    await page.getByLabel("New item").press("Enter");
+
+    const row = activeItems(page).last();
+    const box = async (target: typeof row) => (await target.boundingBox())!;
+    const name = await box(row.getByRole("button", { name: longName }));
+    const archive = await box(row.getByRole("button", { name: /^Archive/ }));
+    const item = await box(row);
+    expect(name.x + name.width).toBeLessThanOrEqual(item.x + item.width);
+    // Beside the Archive button, or on a line of its own.
+    expect(
+      name.x + name.width <= archive.x ||
+        name.y + name.height <= archive.y ||
+        name.y >= archive.y + archive.height
+    ).toBe(true);
+  });
+}
+
+test("a visitor renames an item by typing right after clicking its name", async ({
+  page,
+}) => {
+  await open(page, "/ayme/");
+
+  await page.getByRole("button", { name: "Prepare launch notes" }).click();
+  await page.keyboard.type(" today");
+  await page.keyboard.press("Enter");
+
+  await expect(activeItems(page).first()).toContainText(
+    "Prepare launch notes today"
+  );
 });
 
 // The archive dialog opens over the panel, wherever the panel is.

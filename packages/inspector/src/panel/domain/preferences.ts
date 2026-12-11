@@ -29,6 +29,14 @@ export type Preferences = {
   regions: RegionSizes;
 };
 
+/**
+ * The preferences as a site stores them: the layout only once the person
+ * chose one, so the panel opens in its mount's own layout until then.
+ */
+export type StoredPreferences = Omit<Preferences, "layout"> & {
+  layout?: Layout;
+};
+
 /** The navigator's width and Runs' size: its height, or its width as a column. */
 export type RegionSizes = {
   navigatorWidth?: number;
@@ -51,13 +59,13 @@ const themes: readonly ThemePreference[] = ["system", "light", "dark"];
 /**
  * The preferences in a stored value. Each value that is missing or malformed
  * falls back to its default, as does everything when nothing usable is
- * stored.
+ * stored, except the layout, which stays unset.
  */
-export function decodePreferences(stored: unknown): Preferences {
-  if (!isRecord(stored)) return defaultPreferences;
+export function decodePreferences(stored: unknown): StoredPreferences {
+  if (!isRecord(stored)) return { ...defaultPreferences, layout: undefined };
 
   return {
-    layout: oneOf(stored.layout, layouts) ?? defaultPreferences.layout,
+    layout: oneOf(stored.layout, layouts),
     collapsed:
       typeof stored.collapsed === "boolean"
         ? stored.collapsed

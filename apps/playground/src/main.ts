@@ -9,8 +9,8 @@ import "./style.css";
 createApp(App).mount("#app");
 startPlaygroundHost().then(
   ({ inspector, runs }) => {
-    // Docked right from 1100px: the demo keeps about a phone's width, 360px,
-    // beside the 640px the dock first opens at; narrower, the panel floats.
+    // Docked right from 1100px, where the 640px dock leaves the demo the
+    // room it needs, a phone's width of about 360px; narrower, it floats.
     mountInspectorWithPort(
       inspector,
       window.innerWidth >= 1100 ? { layout: "right" } : {}

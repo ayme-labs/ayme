@@ -50,5 +50,5 @@ export function mountInspectorWithPort(
     pomDefinitionText: (params) =>
       port.request("pomDefinitionText", params) as Promise<string>,
   };
-  return mountInspectorOver(contract, options);
+  return mountInspectorOver(contract, options.layout);
 }

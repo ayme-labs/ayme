@@ -5,6 +5,7 @@ import { createPage, selectors } from "@ayme-dev/playwright-lite";
 
 import { mountInspector } from "./mountInspector";
 import { mountInspectorWithPort } from "./mountInspectorWithPort";
+import type { Layout } from "../panel/domain";
 import { emptyInspectorState, inspectorClient } from "../shared/infrastructure";
 import { Inspector, registerInspectorSelectors } from "../../testing";
 
@@ -275,15 +276,39 @@ it("stays the page's one Inspector until its disposal has put back the client it
   expect(inspectorClient()).toBe(before);
 });
 
-it("takes the layout it is given on a first visit, and the placement a visitor chose after that", async () => {
-  const first = mount(fixturePort(), { layout: "right" });
+/** The layout the panel opens in, mounted with `layout` and then disposed. */
+async function opensIn(layout?: Layout) {
+  const { mounted } = mount(fixturePort(), layout && { layout });
   await inspector.open();
-  expect(await inspector.header.layoutMenu.current()).toBe("Dock right");
+  const current = await inspector.header.layoutMenu.current();
+  mounted.dispose();
+  return current;
+}
+
+it("opens in each mount's own layout until the visitor chooses a placement", async () => {
+  expect(await opensIn("right")).toBe("Dock right");
+  expect(await opensIn("bottom")).toBe("Dock to bottom");
+  expect(await opensIn()).toBe("Floating");
+});
+
+it("opens where the visitor chose, whatever layout it is given", async () => {
+  const { mounted } = mount(fixturePort(), { layout: "right" });
+  await inspector.open();
   await inspector.header.layoutMenu.choose("Dock left");
-  first.mounted.dispose();
+  mounted.dispose();
 
-  mount(fixturePort(), { layout: "right" });
-  await inspector.open();
+  expect(await opensIn("right")).toBe("Dock left");
+  expect(await opensIn("bottom")).toBe("Dock left");
+  expect(await opensIn()).toBe("Dock left");
+});
 
-  expect(await inspector.header.layoutMenu.current()).toBe("Dock left");
+it("opens in the layout it is given when the site stored other preferences but no layout", async () => {
+  localStorage.setItem(
+    "ayme-inspector:preferences",
+    JSON.stringify({ theme: "dark" })
+  );
+  expect(await opensIn("right")).toBe("Dock right");
+
+  localStorage.setItem("ayme-inspector:preferences", "null");
+  expect(await opensIn("right")).toBe("Dock right");
 });

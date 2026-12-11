@@ -89,7 +89,7 @@ export function mountInspector(options: InspectorOptions = {}) {
  */
 export function mountInspectorOver(
   transport: InspectorContract,
-  { layout }: { layout?: Layout } = {}
+  layout?: Layout
 ) {
   if (mounted) throw alreadyMounted();
   // The panel shares the page's document, so it sees the page change as the

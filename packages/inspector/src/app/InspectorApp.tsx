@@ -44,7 +44,7 @@ import { decodeViewState, viewStateKey, withSelection } from "./viewState";
  * the Connections pill that tells of it; `connections: false` leaves it out
  * of the panel too, for a page whose Inspector contract is not served by the
  * page's own runtime, which alone publishes through WebMCP. `layout` is
- * where the panel sits on a site that has stored no preferences yet.
+ * where the panel sits until the person chooses a layout on this site.
  */
 export function InspectorApp({
   windowed = false,

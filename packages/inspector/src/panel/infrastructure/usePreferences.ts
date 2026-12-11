@@ -1,6 +1,10 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
-import type { Layout, Preferences } from "../domain/preferences";
+import {
+  defaultPreferences,
+  type Layout,
+  type Preferences,
+} from "../domain/preferences";
 import {
   browserStorage,
   readPreferences,
@@ -9,20 +13,23 @@ import {
 
 /**
  * The panel's preferences, read from this site's storage once and written
- * back on every change; in `layout` until the site stores any.
+ * back on every change. Until the person chooses a layout, the panel sits in
+ * `layout`, which is never stored.
  */
-export function usePreferences(layout?: Layout) {
+export function usePreferences(layout: Layout = defaultPreferences.layout) {
   const [storage] = useState(browserStorage);
-  const [preferences, setPreferences] = useState(() =>
-    readPreferences(storage, layout)
-  );
+  const [stored, setStored] = useState(() => readPreferences(storage));
   useEffect(() => {
-    writePreferences(storage, preferences);
-  }, [storage, preferences]);
+    writePreferences(storage, stored);
+  }, [storage, stored]);
   const update = useCallback(
     (patch: Partial<Preferences>) =>
-      setPreferences((current) => ({ ...current, ...patch })),
+      setStored((current) => ({ ...current, ...patch })),
     []
+  );
+  const preferences = useMemo(
+    (): Preferences => ({ ...stored, layout: stored.layout ?? layout }),
+    [stored, layout]
   );
   return [preferences, update] as const;
 }
