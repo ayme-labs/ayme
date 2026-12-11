@@ -44,10 +44,11 @@ function withAvailability(
 /** The tool `name` as `host`'s last observation listed it. */
 const listed = (host: NodeHost, name: string) =>
   host.tools.list().find((tool) => tool.name === name);
+/** The available Page Object Tools, without the built-in `page_objects`. */
 const availableNames = (host: NodeHost) =>
   host.tools
     .list()
-    .filter((tool) => tool.available)
+    .filter((tool) => tool.available && tool.name !== "page_objects")
     .map((tool) => tool.name);
 
 /** Each item of the rooted tool `name`, as `host`'s Inspector look lists it. */
@@ -101,9 +102,9 @@ describe("Action Availability on a Node Host", () => {
 
       expect(listed(host, "Panel.remove")).toMatchObject(expected);
       if (expected.available) {
-        expect(availableNames(host)).toContain("Panel.remove");
+        expect(availableNames(host)).toEqual(["Panel.remove"]);
       } else {
-        expect(availableNames(host)).not.toContain("Panel.remove");
+        expect(availableNames(host)).toEqual([]);
         if (!("reason" in expected))
           expect(listed(host, "Panel.remove")).not.toHaveProperty("reason");
         // The refusal carries the reason, or ends without one.
@@ -265,8 +266,7 @@ describe("Action Availability on a Node Host", () => {
     await observePageObjects(host);
     const panel = host.pom.get(Panel);
 
-    expect(seen.length).toBeGreaterThanOrEqual(2);
-    expect(seen.every((self) => self === panel)).toBe(true);
+    expect(seen).toEqual([panel, panel]);
     for (const name of ["Panel.remove", "Panel.duplicate"])
       expect(listed(host, name)).toMatchObject({
         available: false,
@@ -793,7 +793,13 @@ describe("Action Availability on a Node Host", () => {
     let verdict: boolean | string = true;
     const { host, panel } = await observedRemovable(() => verdict);
     expect(listed(host, "Panel.remove")).toMatchObject({ available: true });
+    // A page state changes nothing about an available tool's listing, so
+    // the tool list's subscribers hear nothing.
+    const changes = vi.fn();
+    const unsubscribe = host.tools.subscribe(changes);
     const panelId = await idInTree(host, "Panel");
+    expect(changes).not.toHaveBeenCalled();
+    unsubscribe();
 
     verdict = "Nothing is selected";
     await host.tools.run("Panel.remove", { id: panelId } as never);
@@ -836,10 +842,16 @@ describe("Action Availability on a Node Host", () => {
       Rootless,
     ]);
     // All its tools wait for the observation that asks the predicate, so no
-    // agent sees any of them before it has been.
+    // agent sees any of them before it has been, and that observation is
+    // announced like an appearing root.
     expect(listed(host, "Rootless.open")).toBeUndefined();
     expect(listed(host, "Rootless.close")).toBeUndefined();
+    const changes = vi.fn();
+    const unsubscribe = host.tools.subscribe(changes);
     await observePageObjects(host);
+    unsubscribe();
+
+    expect(changes).toHaveBeenCalled();
 
     expect(listed(host, "Rootless.open")).toMatchObject({
       available: false,
