@@ -1,4 +1,4 @@
-/** What a Run answered: the short answer an agent reads (ADR-0078). */
+/** What a Run answered: the short answer every Caller reads. */
 export type RunAnswer = {
   /** Whether the page settled after the action; not while a new document
    * the action started still loads. */

@@ -23,7 +23,7 @@ export function compilePageObjects(): Plugin {
       optimizeDeps: { exclude: ["@playwright/test"] },
     }),
     // The compiler keeps a Program per tsconfig until told its inputs may
-    // have changed (ADR-0036).
+    // have changed.
     buildEnd: () => compiler.invalidate(),
     watchChange(file) {
       compiler.invalidate();

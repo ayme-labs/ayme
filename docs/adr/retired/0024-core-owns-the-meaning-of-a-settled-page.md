@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: deprecated
 ---
 
 # Core owns the meaning of a Settled Page; the activity signal comes from outside

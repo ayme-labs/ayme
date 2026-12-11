@@ -10,7 +10,7 @@ import ts from "typescript";
 const repoRoot = fileURLToPath(new URL("..", import.meta.url));
 
 // The Structural Ref grammar: the one place that writes and reads the
-// selector (ADR-0080), so a change to it reaches every user at once.
+// selector, so a change to it reaches every user at once.
 const OWNER = "packages/core/src/tree/StructuralRef.ts";
 const PREFIX = "ayme-ref=";
 const SOURCE = /\.[cm]?[jt]sx?$/;
@@ -44,6 +44,6 @@ test("only the Structural Ref grammar writes an ayme-ref selector", () => {
   assert.deepEqual(
     writers,
     [],
-    "Build the selector with selectorForRef from @ayme-dev/core/structural-observation (ADR-0080)."
+    "Build the selector with selectorForRef from @ayme-dev/core/structural-observation."
   );
 });

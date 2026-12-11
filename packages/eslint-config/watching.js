@@ -2,19 +2,19 @@
 // so this policy cannot collide with other uses of them.
 import { builtinRules } from "eslint/use-at-your-own-risk";
 
-// Two decisions say who may watch: only ayme's Page Object registry watches
-// the page (ADR-0009), and the Page Object compiler watches no file, because
-// its bundler adapter tells it what changed (ADR-0036). These rules refuse
-// the direct ways to watch: a timer, an observer, a listener, a watcher. They
-// prove nothing, since a promise loop or a framework's own effect still
-// passes: they stop the first thing one reaches for and name the decision.
+// Two rules say who may watch, and the messages below give their reasons:
+// only ayme's Page Object registry watches the page, and the Page Object
+// compiler watches no file. These rules refuse the direct ways to watch: a
+// timer, an observer, a listener, a watcher. They prove nothing, since a
+// promise loop or a framework's own effect still passes: they stop the first
+// thing one reaches for and say why.
 
 export const plugin = "watching";
 
 export const pageMessage =
-  "This code neither reads nor watches the page: ayme's Page Object registry does, so bind registration to the framework's lifecycle or mirror the registry's set (docs/adr/0009-let-ayme-own-live-page-object-observation.md).";
+  "This code neither reads nor watches the page: ayme's Page Object registry does, with one coalesced observation while any Page Object is registered, so that no app schedules probes of its own and every publisher mirrors one set of tools that cannot go stale. Bind registration to the framework's lifecycle or mirror the registry's set.";
 export const fileMessage =
-  "The Page Object compiler and its bundler adapters set no watcher and no timer: the bundler says when a build starts and ends and which files changed (docs/adr/0036-bundler-adapters-own-the-lifetime-of-compiler-state.md).";
+  "The Page Object compiler and its bundler adapters set no watcher and no timer: the bundler says when a build starts and ends and which files changed. TypeScript's watch API would install its own watchers and debounce beside the bundler's.";
 
 /** The globals that reach the browser, or another copy of the bundle. */
 export const browserGlobals = [
@@ -42,7 +42,7 @@ const pageWatchers = [
 // What reaches the page from an element a framework hands over.
 const pageFromAnElement = ["ownerDocument", "defaultView"];
 const fileSystemWatchers = ["watch", "watchFile", "unwatchFile"];
-// TypeScript's watch API, which ADR-0036 rejects by name.
+// TypeScript's watch API, which fileMessage refuses by name.
 const typescriptWatchers = [
   "createWatchProgram",
   "createWatchCompilerHost",

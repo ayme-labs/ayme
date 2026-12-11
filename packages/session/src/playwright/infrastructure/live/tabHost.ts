@@ -455,8 +455,14 @@ const hostOn =
         // first dialog a Run's action opens is heard.
         await withinSetup(watch.started, "ayme's watch of its dialogs");
         signal.throwIfAborted();
-        // So that a Run works the same while the Tab is not in front
-        // (ADR-0071).
+        // Chromium draws no frames for a Tab that is not in front, and
+        // Playwright waits for frames before it acts, so without this a Run
+        // stalls once its action opens a popup or the automation switches
+        // tabs. The one setting a Session changes in a browser it joins: the
+        // rest of Playwright's defaults belong to the developer's automation.
+        // It lasts only as long as the DevTools session that set it, and
+        // ending it turns focus emulation off even where another client had
+        // turned it on, since Chromium cannot say whether one had.
         await withinSetup(
           (await devtools(page)).send("Emulation.setFocusEmulationEnabled", {
             enabled: true,
