@@ -19,6 +19,7 @@ import {
   type SessionAnswer,
   type SessionEnd,
 } from "../domain";
+import { tellingItsRun } from "./runTold";
 import type { BrowserTab, BrowserTabs, HostedTab } from "./sessionBrowser";
 
 /** How often a Session reads its browser's tab list while a window
@@ -218,10 +219,11 @@ export const answerInspector = (
         : Effect.fail(new TabReadError(elsewhere));
     }),
     Effect.flatMap((hosted) =>
-      hosted.inspector.request(
-        method,
-        method === "runTool" ? asInspectorRun(params) : params
-      )
+      method === "runTool"
+        ? tellingItsRun(
+            hosted.inspector.request(method, asInspectorRun(params))
+          )
+        : hosted.inspector.request(method, params)
     ),
     Effect.map(contractAnswer),
     Effect.catch((error) => Effect.succeed(failed(error.message)))

@@ -1,18 +1,16 @@
 import { expect } from "e2e";
 
 import type { AppView } from "./e2e/appView";
-import { outline, reloadFixture, testIn } from "./e2e/fixtures";
+import { outline, testIn } from "./e2e/fixtures";
 import type { Tab } from "./e2e/tab";
 
 // E2E: the Model and Page lenses on a fixture page whose Page Object has
 // child Page Objects, a collection, and a child that is not on the page, with
 // the ayme runtime.
 
-/** The Page Object Models snapshot describes, run by the page's runtime. */
-async function modelsSnapshotDescribes(appView: AppView, page: Tab) {
-  const { pomDefinitions } = (await appView.run("snapshot")) as {
-    pomDefinitions: string;
-  };
+/** The Page Object Models the runtime describes, run by the page's runtime. */
+async function modelsTheRuntimeDescribes(appView: AppView, page: Tab) {
+  const pomDefinitions = await appView.pomDefinitions();
   const names = [...pomDefinitions.matchAll(/^(\S+)/gm)].map(
     (match) => match[1]!
   );
@@ -29,12 +27,12 @@ async function modelsSnapshotDescribes(appView: AppView, page: Tab) {
 
 const test = testIn("/models.html");
 
-test("the model list shows every Page Object Model snapshot describes, including those not on the page", async ({
+test("the model list shows every Page Object Model the runtime describes, including those not on the page", async ({
   appView,
   page,
   inspector,
 }) => {
-  const described = await modelsSnapshotDescribes(appView, page);
+  const described = await modelsTheRuntimeDescribes(appView, page);
   await inspector.navigator.showLens("Model");
 
   await expect
@@ -110,19 +108,4 @@ test("clicking a member selects it: the page highlights it solid and the panel s
   await expect.poll(input).toBe("solid");
   await expect(await detail.title.front()).toHaveText("TodoPage.newItemInput");
   await expect(await detail.fact("On the page").front()).toHaveText("1 match");
-});
-
-test("the Page lens's tree stays as it was left after a reload", async ({
-  page,
-  inspector,
-}) => {
-  await inspector.navigator.showStructure();
-  await expect(await inspector.structure.tree.front()).toBeVisible();
-
-  await reloadFixture(page, "/models.html");
-
-  await expect(await inspector.structure.tree.front()).toBeVisible();
-  await expect(await inspector.navigator.page.objectTree.front()).toHaveCount(
-    0
-  );
 });

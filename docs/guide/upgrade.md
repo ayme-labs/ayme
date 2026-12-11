@@ -2,6 +2,28 @@
 
 What to change in your project when you move to a new release of ayme.
 
+## From 0.4 to 0.5
+
+In 0.5, an agent in your page reaches it through your Page Objects alone: WebMCP publishes `page_objects` and your Page Object Tools. A Page Object Tool gives your app's code the answer it gives an agent.
+
+### 1. Delete what no longer works
+
+From your app's code:
+
+- **`customTools`** in `createAyme`. Make each tool of your own an action of a Page Object Model, which WebMCP publishes as a [Page Object Tool](guides/publish-tools.md).
+- **`navigate`** in `createAyme`, with the router function you passed it.
+- **`BuiltInTools`, `ToolInput` and `ToolResult`**, types `@ayme-dev/ayme` no longer exports. `ayme.tools.run` takes a tool's name and an input object, and resolves as [`ayme.tools`](reference/ayme.md#aymetools) says: `page_objects` with its text, a Page Object Tool with its `PageObjectToolAnswer`.
+- **`ref` on a Run's Interactions.** Read `member`: the path of the Page Object member whose locator the call acted on, such as `ListPage.items[1].nameButton`. An Interaction's `ref` is gone; `elementKey` names its element for the Inspector's highlight, beside a member read from a collection. An Interaction on a locator no member handed out has `locator` alone.
+- **`INSPECTOR_PAGE_RENDERING_ATTRIBUTE`**, which `@ayme-dev/inspector` no longer exports.
+
+### 2. What has no replacement
+
+- **The page tools for an agent in your page**: `snapshot`, `click`, `hover`, `type`, `fill`, `check`, `uncheck`, `select_option`, `fill_form`, `press_key`, `navigate`, `navigate_back`, `navigate_forward`, `reload` and `generate_locator`. An agent in the page acts through your Page Object Tools. A coding agent acts on the page through its own browser automation, as in 0.4.
+
+### 3. What works differently
+
+- **`ayme.tools.run` on a Page Object Tool resolves with the answer an agent gets**: `{ settled, result?, url?, changes? }`, where `result` is what the action returned and `changes` is how the Page Object Tree changed. A full load's URL is in `url`, where it was in `loading`, and `page_changed` and `changes_before` are gone. A failed call rejects with the action's error, whose `changes`, when present, says how the Page Object Tree changed. A Run records the same: its `result`, or, for a failed Run, its `changes`. See [A Page Object Tool's answer](guides/page-state.md#a-page-object-tools-answer).
+
 ## From 0.3 to 0.4
 
 In 0.4, one package, `@ayme-dev/cli`, provides one command, `ayme`. A coding agent reaches your Page Objects through a Session: one running ayme connected to the browser that the agent's browser automation drives, such as Playwright CLI, Playwright MCP or agent-browser. The Session runs your Page Objects in Node, on your project's own Playwright, so nothing of ayme has to be in your app. [Connect an agent](guides/connect-an-agent.md) shows the setup.

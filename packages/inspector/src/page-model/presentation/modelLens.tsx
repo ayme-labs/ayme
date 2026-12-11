@@ -81,13 +81,6 @@ export function modelLens({
   };
 }
 
-/** A Page Object's root element, shown in its detail when its ref is selected. */
-export type ObjectElement = {
-  ref: string;
-  /** What the element offers, folded under the Page Object. */
-  content: ReactNode;
-};
-
 /**
  * The Page Objects on the page, for the Page lens: their tree under the page
  * itself, what search finds of them, and the details of the page, a Page
@@ -132,18 +125,15 @@ export function pageObjects({
     const node = byPath.get(path);
     if (node) selectObject(node);
   };
-  const objectDetail = (node: PageObjectNode, element?: ObjectElement) => (
+  const objectDetail = (node: PageObjectNode) => (
     <ObjectDetail
       node={node}
-      elementRef={element?.ref}
       onHover={onHover}
       renderRun={renderRun}
       onOpenModel={selectModel}
       onOpenObject={openObject}
       onSelectMember={selectMember}
-    >
-      {element?.content}
-    </ObjectDetail>
+    />
   );
 
   return {
@@ -193,14 +183,6 @@ export function pageObjects({
         );
       }
       return undefined;
-    },
-    /**
-     * The detail of the Page Object whose root element `element` is, with
-     * that element under it; undefined when no Page Object has that path.
-     */
-    rootDetail: (path: string, element: ObjectElement) => {
-      const node = byPath.get(path);
-      return node && objectDetail(node, element);
     },
   };
 }

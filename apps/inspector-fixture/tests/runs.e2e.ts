@@ -2,11 +2,11 @@ import { describe } from "@e2e-dev/web";
 import { expect } from "e2e";
 import type { Agent } from "./e2e/fixtures";
 
-import { INSPECTOR, outline, reloadFixture, testIn } from "./e2e/fixtures";
+import { INSPECTOR, outline, testIn } from "./e2e/fixtures";
 
 // E2E: running tools from the panel, on the fixture page with the real
-// ListPage Page Object and the ayme runtime. The app runs Browser Tools
-// through its runtime, and an agent calls Page Object Tools through WebMCP.
+// ListPage Page Object and the ayme runtime. The app runs tools through its
+// runtime, and an agent calls Page Object Tools through WebMCP.
 
 /** The failure text an agent gets calling a tool through WebMCP. */
 async function agentFailure(agent: Agent, name: string, input: object) {
@@ -21,39 +21,6 @@ function firstLine(text: string | null | undefined) {
 }
 
 const test = testIn();
-
-test("a non-POM target keeps its accessible name after clicking removes it and after reload", async ({
-  appView,
-  browser,
-  page,
-  inspector,
-}) => {
-  await page.front();
-  await browser.evaluate(() => {
-    const button = document.createElement("button");
-    button.textContent = "Dismiss notice";
-    button.addEventListener("click", () => button.remove());
-    document.querySelector("main")!.append(button);
-    return null;
-  });
-  const ref = await appView.ref('button "Dismiss notice"');
-  await inspector.runs.showAll();
-  await appView.run("click", { target: ref });
-  const run = inspector.runs.latest("click");
-  await expect
-    .poll(async () => (await run.read())?.toggle)
-    .toContain('button "Dismiss notice"');
-  const shown = await run.read();
-  expect(shown?.arguments).toBeNull();
-  expect(shown?.interactions).toEqual([]);
-  await expect.poll(async () => (await run.read())?.targetGone).toBe(true);
-  await reloadFixture(page, "/");
-  await inspector.open();
-  await inspector.runs.showAll();
-  await expect
-    .poll(async () => (await inspector.runs.latest("click").read())?.toggle)
-    .toContain('button "Dismiss notice"');
-});
 
 test("a Page Object Tool run from the panel shows in Runs as the Inspector's, with its Interactions", async ({
   inspector,
@@ -76,69 +43,6 @@ test("a Page Object Tool run from the panel shows in Runs as the Inspector's, wi
     ]);
 });
 
-test("form fields keep their names and values without repeating their refs", async ({
-  appView,
-  inspector,
-}) => {
-  const text = await appView.ref('textbox "New item"');
-  const urgent = await appView.ref('checkbox "Urgent"');
-  await inspector.runs.showAll();
-  await appView.run("fill_form", {
-    fields: [
-      { name: "New item", type: "textbox", target: text, value: "Milk" },
-      { name: "Urgent", type: "checkbox", target: urgent, value: "true" },
-    ],
-  });
-  const run = inspector.runs.latest("fill_form");
-  await expect
-    .poll(() => run.interactionList())
-    .toEqual([
-      {
-        operation: "fill",
-        target: "ListPage.newItemInput",
-        value: '"Milk"',
-      },
-      { operation: "setChecked", target: "ListPage.newItemFields[1]" },
-    ]);
-  expect(JSON.parse((await run.read())?.arguments ?? "")).toEqual({
-    fields: [
-      { name: "New item", type: "textbox", value: "Milk" },
-      { name: "Urgent", type: "checkbox", value: "true" },
-    ],
-  });
-});
-
-test("a selection's chosen values show beside its readable target", async ({
-  appView,
-  browser,
-  page,
-  inspector,
-}) => {
-  await page.front();
-  await browser.evaluate(() => {
-    const select = document.createElement("select");
-    select.setAttribute("aria-label", "Size");
-    for (const name of ["Small", "Large"]) {
-      const option = document.createElement("option");
-      option.value = name;
-      option.textContent = name;
-      select.append(option);
-    }
-    document.querySelector("main")!.append(select);
-    return null;
-  });
-  const target = await appView.ref('combobox "Size"');
-  await inspector.runs.showAll();
-  await appView.run("select_option", { target, values: ["Large"] });
-  const run = inspector.runs.latest("select_option");
-  await expect
-    .poll(async () => (await run.read())?.toggle)
-    .toContain('["Large"]');
-  const shown = await run.read();
-  expect(shown?.toggle).toContain('combobox "Size"');
-  expect(shown?.arguments).toBeNull();
-});
-
 test("hovering a run's Interaction highlights its element on the page", async ({
   browser,
   inspector,
@@ -156,24 +60,6 @@ test("hovering a run's Interaction highlights its element on the page", async ({
 
   // The dashed hover highlight.
   await expect.poll(outline(listPage.addItemButton, browser)).toBe("dashed");
-});
-
-test("a Custom Tool runs from the panel and shows in Runs", async ({
-  appView,
-  inspector,
-  listPage,
-}) => {
-  // The Add item button's ref, as snapshot gives it.
-  const ref = await appView.ref('button "Add item"');
-
-  await (await inspector.tool("mark_element")).run({ ref });
-
-  await expect(await listPage.addItemButton.front()).toHaveAttribute(
-    "data-marked"
-  );
-  const run = inspector.runs.latest("mark_element");
-  await expect.poll(() => run.status()).toBe("Succeeded");
-  expect(await run.caller()).toEqual(INSPECTOR);
 });
 
 // The run card's and Runs' own choices, made with the mouse in the closed
@@ -293,85 +179,6 @@ test("a run's result copies as the page's Run log has it", async ({
     .toEqual(logged.result);
 });
 
-test("press_key presses the key the page receives", async ({
-  inspector,
-  listPage,
-}) => {
-  const pressKey = await inspector.tool("press_key");
-
-  // The fixture writes the function key it receives into the New item
-  // field; two keys, so a run that always presses the same one fails.
-  for (const key of ["F4", "F7"]) {
-    await pressKey.fill({ key });
-    await pressKey.runButton.click();
-    await expect(await listPage.newItemInput.front()).toHaveValue(key);
-  }
-});
-
-test("the fill_form editor fills only the fields still changed after an undo", async ({
-  appView,
-  inspector,
-  listPage,
-}) => {
-  const card = await inspector.tool("fill_form");
-  await card.openArguments();
-  const form = card.fillForm;
-
-  await form.set("New item", "Milk");
-  await form.set("Urgent", true);
-  await form.undo("New item");
-  await card.runButton.click();
-
-  const run = inspector.runs.latest("fill_form");
-  await expect.poll(() => run.status()).toBe("Succeeded");
-  const { input } = (await appView.runs()).at(-1)!;
-  expect(
-    (input as { fields: { name: string }[] }).fields.map(({ name }) => name)
-  ).toEqual(["Urgent"]);
-  await expect(await listPage.urgentCheckbox.front()).toBeChecked();
-  await expect(await listPage.newItemInput.front()).toHaveValue("");
-});
-
-test("generate_locator offers the locator of each target in each group", async ({
-  appView,
-  inspector,
-}) => {
-  const groups = [
-    [
-      await appView.ref('button "Add item"'),
-      await appView.ref('textbox "New item"'),
-    ],
-    [await appView.ref('button "Clear"')],
-  ];
-  const card = await inspector.tool("generate_locator");
-  await card.openArguments();
-  const { locatorGroups } = card;
-
-  await locatorGroups.toggleFromTree(1, ...groups[0]!);
-  await locatorGroups.addGroupButton.click();
-  await locatorGroups.toggleFromTree(2, ...groups[1]!);
-  await card.runButton.click();
-
-  // The panel submitted these groups and no others.
-  await expect
-    .poll(() => inspector.runs.latest("generate_locator").status())
-    .toBe("Succeeded");
-  const submitted = (await appView.runs()).at(-1)!;
-  expect(submitted.tool).toBe("generate_locator");
-  expect(submitted.input).toEqual({
-    groups: groups.map((targets) => ({ targets })),
-  });
-  // The result of the panel's own run: a second run would replace what the card shows.
-  const expected = submitted.result as {
-    groups: { locators: { target: string; locator: string }[] }[];
-  };
-  for (const [index, group] of expected.groups.entries())
-    for (const { target, locator } of group.locators)
-      await expect(
-        await locatorGroups.locator(index + 1, target).front()
-      ).toHaveText(locator);
-});
-
 const connected = testIn("/", { connected: true });
 
 describe("connected to an agent", () => {
@@ -448,16 +255,16 @@ describe("with WebMCP publication off", () => {
   );
 });
 
-test("snapshot runs from the panel and shows its result", async ({
+test("page_objects runs from the panel and shows its result", async ({
   inspector,
 }) => {
-  const getPageContext = await inspector.tool("snapshot");
-  await getPageContext.runButton.click();
+  const pageObjects = await inspector.tool("page_objects");
+  await pageObjects.runButton.click();
 
-  const run = inspector.runs.latest("snapshot");
+  const run = inspector.runs.latest("page_objects");
   await expect.poll(() => run.status()).toBe("Succeeded");
   await run.resultToggle.click();
   await expect
     .poll(async () => (await run.read())?.result)
-    .toContain('"structure"');
+    .toContain("ListPage");
 });

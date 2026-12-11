@@ -30,8 +30,8 @@ it("lists the Page Object Tools alone, each with what an agent reads of it and w
         destructive: true,
       },
       {
-        name: "click",
-        group: "browser",
+        name: "page_objects",
+        group: "agent",
         inputSchema: schema,
         available: true,
       },

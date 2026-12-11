@@ -8,7 +8,6 @@ import {
   type InspectorContract,
   type InspectorHighlightLayer,
   type InspectorLook,
-  type InspectorRecordedPageState,
   type InspectorState,
   type JsonValue,
 } from "@ayme-dev/ayme/inspector";
@@ -53,10 +52,8 @@ export type InspectorClient = {
     input?: JsonValue;
     by?: Caller;
   }): Promise<InspectorCommandResult>;
-  /** One unrecorded look at the page: the Structural Page State and what the lenses map onto it. */
+  /** One look at the page: the Structural Page State and what the lenses map onto it. */
   look(): Promise<InspectorLook>;
-  /** The page state the runtime last recorded, none until one is. Records nothing. */
-  recordedPageState(): Promise<InspectorRecordedPageState | undefined>;
   /** Asks the runtime for Demo Mode (or withdraws the ask): it paces and cues its actions. */
   demo(on: boolean): Promise<void>;
   /** The Page Object Model definitions for `names`, or every known one, as text. */
@@ -66,14 +63,6 @@ export type InspectorClient = {
     layer: InspectorHighlightLayer,
     refs: readonly string[]
   ): Promise<void>;
-  /**
-   * Picks a Structural Ref among `refs` by pointing at the page; none when
-   * Esc cancels or `signal` aborts.
-   */
-  pick(
-    refs: readonly string[],
-    signal: AbortSignal
-  ): Promise<string | undefined>;
 };
 
 export function createInspectorClient(
@@ -83,9 +72,6 @@ export function createInspectorClient(
   let held = emptyInspectorState;
   const listeners = new Set<() => void>();
   let stopTransport: (() => void) | undefined;
-  // Each client names its own picks, so two windows on one page never share one.
-  const pickPrefix = Math.random().toString(36).slice(2, 10);
-  let picks = 0;
 
   const take = (incoming: InspectorState) => {
     const next = mergeInspectorState(held, incoming);
@@ -133,26 +119,12 @@ export function createInspectorClient(
       return result;
     },
     look: () => transport.look(),
-    recordedPageState: () => transport.recordedPageState(),
     async demo(on) {
       take((await transport.demo({ on })).state);
     },
     pomDefinitionText: (names = []) => transport.pomDefinitionText({ names }),
     async highlight(layer, refs) {
       take((await transport.highlight({ layer, refs })).state);
-    },
-    async pick(refs, signal) {
-      if (signal.aborted) return undefined;
-      const id = `pick-${pickPrefix}-${++picks}`;
-      const cancel = () => void transport.cancelPick({ id }).catch(() => {});
-      signal.addEventListener("abort", cancel, { once: true });
-      try {
-        const result = await transport.pick({ id, refs });
-        take(result.state);
-        return result.ref;
-      } finally {
-        signal.removeEventListener("abort", cancel);
-      }
     },
   };
 }

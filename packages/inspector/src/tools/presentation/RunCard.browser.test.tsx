@@ -2,8 +2,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createPage } from "@ayme-dev/playwright-lite";
 
 import { listRunnableTools, type RunnableTool } from "../domain/runnableTools";
-import { forest, node } from "../../../testing/structure/projected";
-import { buildStructureTree } from "../../structure/infrastructure";
 import {
   aChildRun,
   anInteraction,
@@ -105,6 +103,11 @@ function renderCard(props: Partial<RunCardProps> & Pick<RunCardProps, "tool">) {
     page.getByRole("form", { name: props.tool.action, exact: true })
   );
   return { card, onRun, onShowRun };
+}
+
+/** How a field's outline is drawn: on focus it stands in for the field's border. */
+function outlineStyle(field: ReturnType<RunCardPart["field"]>) {
+  return field.evaluate((element) => getComputedStyle(element).outlineStyle);
 }
 
 describe("the destructive mark", () => {
@@ -507,6 +510,15 @@ describe("the typed form", () => {
     expect(await card.field("text").inputValue()).toBe("Eggs");
     expect(await card.formSwitch.getAttribute("aria-checked")).toBe("true");
   });
+
+  it("outlines the field being typed in", async () => {
+    const { card } = renderCard({ tool: addItem });
+    await card.fill({ text: "Milk" });
+
+    await card.field("text").focus();
+
+    expect(await outlineStyle(card.field("text"))).toBe("solid");
+  });
 });
 
 describe("a map of labelled values", () => {
@@ -661,6 +673,15 @@ describe("a map of labelled values", () => {
     await expect.poll(() => rows.rows().count()).toBe(1);
   });
 
+  it("outlines the value being typed in", async () => {
+    const { rows } = await openAddItem();
+    await rows.addButton.click();
+
+    await rows.value(1).focus();
+
+    expect(await outlineStyle(rows.value(1))).toBe("solid");
+  });
+
   it("keeps the rows and the JSON editor in step", async () => {
     const { card, rows } = await openAddItem();
 
@@ -698,86 +719,6 @@ describe("a map of labelled values", () => {
     await expect
       .poll(() => card.schemaErrors.allTextContents())
       .toEqual(["values.zip: must be a string or a number"]);
-  });
-});
-
-describe("a single-element tool", () => {
-  const fillRef: RunnableTool = {
-    name: "fill",
-    action: "fill",
-    description: "Fill a real editable element ref with text.",
-    present: true,
-    available: true,
-    refField: "ref",
-    argumentsSchema: {
-      type: "object",
-      properties: { ref: { type: "string" }, value: { type: "string" } },
-      required: ["ref", "value"],
-    },
-  };
-
-  it("runs with the ref chosen and the value typed in", async () => {
-    const { card, onRun } = renderCard({
-      tool: fillRef,
-      head: false,
-      refSource: {
-        roots: buildStructureTree(
-          forest(node({ ref: "e12", role: "textbox", name: "New item" })),
-          new Map()
-        ).roots,
-      },
-    });
-
-    await card.run({ ref: "e12", value: "Milk" });
-
-    expect(onRun).toHaveBeenCalledExactlyOnceWith({
-      ref: "e12",
-      value: "Milk",
-    });
-  });
-
-  it("runs on the view's ref, asking only for the rest", async () => {
-    const { card, onRun } = renderCard({
-      tool: fillRef,
-      structuralRef: "e12",
-      refSource: {
-        roots: buildStructureTree(
-          forest(node({ ref: "e12", role: "textbox", name: "New item" })),
-          new Map()
-        ).roots,
-      },
-    });
-
-    await card.runButton.click();
-    expect(await card.refField().value()).toBe('e12 textbox "New item"');
-    expect(onRun).not.toHaveBeenCalled();
-    await card.run({ value: "Milk" });
-
-    expect(onRun).toHaveBeenCalledExactlyOnceWith({
-      ref: "e12",
-      value: "Milk",
-    });
-  });
-
-  it("runs at once on the view's ref when nothing else is needed", async () => {
-    const click: RunnableTool = {
-      name: "click",
-      action: "click",
-      description: "Click a real element ref.",
-      present: true,
-      available: true,
-      refField: "ref",
-      argumentsSchema: {
-        type: "object",
-        properties: { ref: { type: "string" } },
-        required: ["ref"],
-      },
-    };
-    const { card, onRun } = renderCard({ tool: click, structuralRef: "e4" });
-
-    await card.runButton.click();
-
-    expect(onRun).toHaveBeenCalledExactlyOnceWith({ ref: "e4" });
   });
 });
 

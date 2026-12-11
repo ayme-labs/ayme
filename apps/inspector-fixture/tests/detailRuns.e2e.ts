@@ -1,6 +1,6 @@
 import { expect } from "e2e";
 
-import { INSPECTOR, testIn } from "./e2e/fixtures";
+import { testIn } from "./e2e/fixtures";
 
 // E2E: the lenses, the run card, Runs and What the model sees working
 // together on the fixture page with its runtime. Expected values come from
@@ -8,23 +8,7 @@ import { INSPECTOR, testIn } from "./e2e/fixtures";
 
 const test = testIn();
 
-test("a structure node's Browser tool runs on that node, and Runs shows the run as yours", async ({
-  inspector,
-  listPage,
-}) => {
-  await inspector.navigator.showStructure();
-  await inspector.structure.nodeOf("ListPage.newItemInput").click();
-  const fill = inspector.detail.node.runCard("fill");
-
-  await fill.run({ text: "Bread" });
-
-  await expect(await listPage.newItemInput.front()).toHaveValue("Bread");
-  const run = inspector.runs.latest("fill");
-  await expect.poll(() => run.status()).toBe("Succeeded");
-  expect(await run.caller()).toEqual(INSPECTOR);
-});
-
-test("a tool's page runs it from a card without a head, and What the model sees shows the definition snapshot gives", async ({
+test("a tool's page runs it from a card without a head, and What the model sees shows the definition the runtime gives", async ({
   appView,
   inspector,
   listPage,
@@ -51,23 +35,4 @@ test("a tool's page runs it from a card without a head, and What the model sees 
   await expect
     .poll(() => toolPage.modelSees.definitionsText())
     .toBe(definition);
-});
-
-test("a checked checkbox reads as checked in its node's What the model sees, as in the page state snapshot gives", async ({
-  appView,
-  inspector,
-  listPage,
-}) => {
-  await inspector.navigator.showStructure();
-  await inspector.structure.nodeNamed("checkbox", "Urgent").click();
-  const { modelSees } = inspector.detail.node;
-  await modelSees.open();
-
-  await listPage.urgentCheckbox.check();
-
-  await expect(await modelSees.pageState.front()).toContainText("[checked]");
-  const structure = await appView.structure();
-  const snapshotLines = structure.split("\n").map((line) => line.trim());
-  const [nodeLine] = (await modelSees.pageStateText())!.split("\n");
-  expect(snapshotLines).toContain(nodeLine);
 });

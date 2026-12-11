@@ -33,7 +33,7 @@ in-browser agents and the app's own code call on the running page.
   - Evidence: verified: [packages/webmcp/src/driver.ts](packages/webmcp/src/driver.ts), [docs/guide/guides/publish-tools.md](docs/guide/guides/publish-tools.md)
 - **Host app code**: the app's own features, such as an in-app assistant or a checklist's
   "Show me how" button
-  - Goal: run Page Object Actions and read the page state from inside the app
+  - Goal: run Page Object Actions and read the Page Objects on the page from inside the app
   - Evidence: verified: [docs/guide/guides/in-app-assistant.md](docs/guide/guides/in-app-assistant.md)
 
 - **Playground visitors**: developers evaluating ayme before installing it
@@ -218,9 +218,8 @@ in-browser agents and the app's own code call on the running page.
 - **Host app code → Browser runtime**
   - Flows:
     - → Page Object registrations through the `pageObjects` setup option and
-      `ayme.pom`, `ayme.tools.list()` and `ayme.tools.run()` calls,
-      Custom Tool registrations
-    - ← tool definitions, results and Change Records
+      `ayme.pom`, `ayme.tools.list()` and `ayme.tools.run()` calls
+    - ← tool definitions and results
   - Evidence: verified: [docs/guide/guides/in-app-assistant.md](docs/guide/guides/in-app-assistant.md), [packages/ayme/src/runtime/runtime.ts](packages/ayme/src/runtime/runtime.ts)
 - **App developers → Session**
   - Flows:

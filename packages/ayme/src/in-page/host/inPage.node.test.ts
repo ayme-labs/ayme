@@ -6,13 +6,7 @@
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import {
-  chromium,
-  selectors,
-  type Browser,
-  type JSHandle,
-  type Page,
-} from "@playwright/test";
+import { chromium, selectors, type Browser, type Page } from "@playwright/test";
 import { Rolldown } from "tsdown";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -83,12 +77,22 @@ async function bundlePageRuntime(): Promise<string> {
             ? [
                 `import { createAyme, createPage } from ${JSON.stringify(join(dist, "index.mjs"))};`,
                 `import { inPage } from ${JSON.stringify(join(dist, "internal.mjs"))};`,
-                "let ayme;",
+                `import { inlineInspectorContract } from ${JSON.stringify(join(dist, "inspector.mjs"))};`,
                 "window.aymePageRuntime = {",
                 "  bound: () => inPage(createPage()).bound(),",
                 "  elementKeys: (refs) => inPage(createPage()).elementKeys(refs),",
-                "  start() { ayme = createAyme(); ayme.start(); },",
-                '  snapshot: async () => (await ayme.tools.run("snapshot", {})).structure,',
+                "  start() { createAyme().start(); },",
+                // The structure the runtime's Inspector looks at, a node a line.
+                "  async snapshot() {",
+                "    const lines = [];",
+                "    const walk = (node) => {",
+                '      if (typeof node === "string") return;',
+                '      lines.push(`- ${node.ref} ${node.role} "${node.name}"`);',
+                "      node.children.forEach(walk);",
+                "    };",
+                "    (await inlineInspectorContract().look()).projected.roots.forEach(walk);",
+                '    return lines.join("\\n");',
+                "  },",
                 "};",
               ].join("\n")
             : undefined,
@@ -215,11 +219,8 @@ describe("an action in Node", () => {
     const action = await node.begin();
     const outcome = await action.perform(() => page.locator("button").click());
 
-    expect(outcome).toMatchObject({
-      kind: "settled",
-      stable: true,
-      after: { distilledText: expect.stringContaining("Item 3") },
-    });
+    expect(outcome).toMatchObject({ kind: "settled", stable: true });
+    expect(await raw.locator("li").count()).toBe(3);
     expect(evaluations).toEqual(["evaluate", "evaluate"]);
   });
 
@@ -262,15 +263,10 @@ describe("an action in Node", () => {
   it("rejects a settle that fails for anything but a load", async () => {
     const page = await newPage();
     const node = built.createInPageHost().inPage(page);
-    const elements = (await page.evaluateHandle(() => ({}))) as Extract<
-      Playwright.ActionOptions["elements"],
-      JSHandle
-    >;
-    const action = await node.begin({ elements });
+    const action = await node.begin();
 
-    // The settle reads the inputs again, through a handle gone by then: the
-    // evaluate's own error, and no load.
-    await expect(action.perform(() => elements.dispose())).rejects.toThrow(
+    // A closed page is no load: the settle's own error.
+    await expect(action.perform(() => page.close())).rejects.toThrow(
       "page.evaluate"
     );
   });

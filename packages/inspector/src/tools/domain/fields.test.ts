@@ -29,7 +29,6 @@ const addItem = {
       },
       required: ["tags"],
     },
-    ref: { type: "string" },
     extra: { type: "object" },
   },
   required: ["text", "copies", "priority"],
@@ -37,7 +36,7 @@ const addItem = {
 
 describe("schema to fields", () => {
   it("gives each property a typed field, in schema order", () => {
-    expect(fieldsOf(addItem, { ref: "ref" })).toEqual([
+    expect(fieldsOf(addItem)).toEqual([
       {
         name: "text",
         optional: false,
@@ -88,7 +87,6 @@ describe("schema to fields", () => {
           },
         ],
       },
-      { name: "ref", optional: true, kind: "ref", typeLabel: "ref" },
       { name: "extra", optional: true, kind: "json", typeLabel: "object" },
     ]);
   });
@@ -106,33 +104,6 @@ describe("schema to fields", () => {
     };
 
     expect(fieldsOf(path)[0]).toMatchObject({ name: "path", kind: "json" });
-  });
-
-  it("picks a ref only for the argument named as the tool's ref field", () => {
-    const rename = {
-      type: "object" as const,
-      properties: { target: { type: "string" as const } },
-    };
-
-    expect(fieldsOf(rename)[0]).toMatchObject({ name: "target", kind: "text" });
-    expect(fieldsOf(rename, { ref: "target" })[0]).toMatchObject({
-      name: "target",
-      kind: "ref",
-    });
-  });
-
-  it("picks a key control only for the argument named as the tool's key field", () => {
-    const pressKey = {
-      type: "object" as const,
-      properties: { key: { type: "string" as const } },
-    };
-
-    expect(fieldsOf(pressKey)[0]).toMatchObject({ name: "key", kind: "text" });
-    expect(fieldsOf(pressKey, { key: "key" })[0]).toMatchObject({
-      name: "key",
-      kind: "key",
-      typeLabel: "key",
-    });
   });
 
   it("types a string by its format", () => {

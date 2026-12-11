@@ -1,4 +1,3 @@
-import type { Page } from "@playwright/test";
 import type {
   PublishedToolGroup,
   PublishedToolInfo,
@@ -6,37 +5,21 @@ import type {
 } from "../shared";
 
 export type { PublishedToolGroup, ToolInfo };
-import {
-  getPageContextTool,
-  pageObjectsTool,
-  type PublishedElementTool,
-  type RegisteredElementTool,
-  type ReachOn,
-} from "../tools/application";
-import { listPublishedBrowserTools } from "../tools/infrastructure";
+import { pageObjectsTool } from "../tools/application";
 import type { listRegisteredPomTools } from "../page-objects/infrastructure";
-import { RuntimeStateError } from "../shared";
 import { type CallerAwarePomTool } from "../page-objects/application";
 import type { ToolAvailability } from "../page-state/domain";
 
-/**
- * A tool of the session: `execute` runs it for a Run, whose context carries
- * the cursor its Change Record reads from and moves.
- */
-export type PublishedTool =
-  | CallerAwarePomTool
-  | typeof getPageContextTool
-  | typeof pageObjectsTool
-  | PublishedElementTool;
+/** A tool of the session: `execute` runs it for a Run. */
+export type PublishedTool = CallerAwarePomTool | typeof pageObjectsTool;
 
 /**
- * Where a session's tools come from: its page's Page Objects and its Custom
- * Tools. The browser runtime's are its document's;
- * a Node host's are those of the Page it was handed.
+ * Where a session's tools come from: its page's Page Objects. The browser
+ * runtime's are its document's; a Node host's are those of the Page it was
+ * handed.
  */
 export type ToolSources = {
   pomTools(): ReturnType<typeof listRegisteredPomTools>;
-  customTools(): readonly RegisteredElementTool[];
 };
 
 /** A tool, offered while `present`: a Page Object Tool's Page Object is. */
@@ -53,38 +36,16 @@ const always = (): Pick<ResolvedTool, "present" | "available"> => ({
 
 /**
  * Package-internal: every tool of the session by name, available or not, in
- * publication order. Throws when two of them would share a name.
+ * publication order.
  */
 export function resolveTools(sources: ToolSources): Map<string, ResolvedTool> {
   const pomTools = sources.pomTools();
   const tools = new Map<string, ResolvedTool>([
     [
-      getPageContextTool.name,
-      { tool: getPageContextTool, group: "agent", ...always() },
-    ],
-    [
       pageObjectsTool.name,
       { tool: pageObjectsTool, group: "agent", ...always() },
     ],
   ]);
-  const takenElsewhere = new Set(pomTools.map(({ tool }) => tool.name));
-  const ownTools = [
-    ...listPublishedBrowserTools().map((tool) => ({
-      tool,
-      group: "browser" as const,
-    })),
-    ...sources.customTools().map(({ tool }) => ({
-      tool,
-      group: "custom" as const,
-    })),
-  ];
-  for (const { tool, group } of ownTools) {
-    if (tools.has(tool.name) || takenElsewhere.has(tool.name))
-      throw new RuntimeStateError(
-        `Cannot publish the tool "${tool.name}": another published tool already uses that name.`
-      );
-    tools.set(tool.name, { tool, group, ...always() });
-  }
   for (const { tool, ...availability } of pomTools)
     tools.set(tool.name, { tool, group: "pageObject", ...availability });
   return tools;
@@ -93,39 +54,12 @@ export function resolveTools(sources: ToolSources): Map<string, ResolvedTool> {
 /**
  * Package-internal: every tool of the session that is offered, with its
  * availability, in publication order: a Page Object Tool while its Page
- * Object is present, available or not (ADR-0062); empty when a tool name
- * clash leaves the set unresolvable.
+ * Object is present, available or not (ADR-0062).
  */
 export function listTools(sources: ToolSources): readonly ToolInfo[] {
-  try {
-    return toInfo(
-      [...resolveTools(sources).values()].filter(({ present }) => present)
-    );
-  } catch {
-    return Object.freeze([]);
-  }
-}
-
-// The started session's page and the Reach it picked, for what reads them
-// outside any Run: the Inspector's element tool targets. A Run is handed
-// its own instead. Kept per Page (ADR-0049).
-const startedPages = new WeakMap<Page, ReachOn>();
-
-/** Package-internal: the page and Reach of the session started on `key`, if any. */
-export function startedPageOf(key: Page): ReachOn | undefined {
-  return startedPages.get(key);
-}
-
-/**
- * Package-internal: store or clear the page and Reach of the session started
- * on `key`. Called by `start()` and `stop()`.
- */
-export function configureStartedPageOf(
-  key: Page,
-  started: ReachOn | undefined
-): void {
-  if (started) startedPages.set(key, started);
-  else startedPages.delete(key);
+  return toInfo(
+    [...resolveTools(sources).values()].filter(({ present }) => present)
+  );
 }
 
 /** A tool's two descriptions: a tool that is not a Page Object Tool's are its own. */

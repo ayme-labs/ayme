@@ -17,13 +17,6 @@ export type RegisteredPomTarget = {
    * on the member names.
    */
   locator: string;
-  /**
-   * For an element of a Locator collection, the other locators an
-   * Interaction on it names: `last()` for the last element, and the
-   * collection's own locator for the one element of a collection that holds
-   * one.
-   */
-  aliases?: readonly string[];
 };
 
 /**

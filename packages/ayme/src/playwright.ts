@@ -10,7 +10,6 @@ import {
 } from "./runtime";
 
 export type { PlaywrightAyme, PlaywrightAymeOptions };
-export type { CustomTool } from "./tools/application";
 
 /**
  * A runtime session over the Playwright `Page` `options.page`, inert until
@@ -30,7 +29,6 @@ export {
   registerAymeRef,
 } from "./in-page";
 export type {
-  ActionOptions,
   Bound,
   Capture,
   CaptureOptions,
@@ -38,8 +36,6 @@ export type {
   InPage,
   InPageAction,
   InPageHost,
-  PickOptions,
-  VisitSignal,
   RootState,
 } from "./in-page";
 

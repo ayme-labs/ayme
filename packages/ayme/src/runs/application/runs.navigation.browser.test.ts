@@ -41,9 +41,7 @@ describe("The Run log across a cross-document navigation, in Chromium", () => {
     frame.srcdoc = PAGE;
     document.body.append(frame);
     const before = await aymeOf();
-    await before.tools.run("click", {
-      target: "role=button[name='Save']",
-    });
+    await before.tools.run("page_objects", {});
     expect(before.runs.list()).toHaveLength(1);
 
     frame.contentWindow!.location.reload();

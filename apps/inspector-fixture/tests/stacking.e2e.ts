@@ -6,8 +6,7 @@ import type { LayoutChoice } from "./e2e/pom/Inspector";
 import type { On, Tab } from "./e2e/tab";
 
 // E2E: the Inspector stays above, and operable over, the page's own
-// positioned UI, while the rest of the page keeps its pointer. The click
-// Browser Tool reaches page elements under the panel.
+// positioned UI, while the rest of the page keeps its pointer.
 
 const test = testIn();
 
@@ -75,33 +74,6 @@ async function clickOutsideOf(page: Tab, element: On) {
   await page.screen.tapAt({ x: corner[0], y: corner[1] });
 }
 
-/** Puts a button at this z-index under the element's centre, counting its clicks. */
-async function placeButtonUnder(page: Tab, element: On, zIndex: number) {
-  const { x, y } = await centreOf(element);
-  await page.browser.evaluate(
-    ({ x, y, zIndex }: { x: number; y: number; zIndex: number }) => {
-      const button = document.createElement("button");
-      button.textContent = "Covered button";
-      button.dataset.clicks = "0";
-      Object.assign(button.style, {
-        left: `${x - 60}px`,
-        position: "fixed",
-        top: `${y - 20}px`,
-        height: "40px",
-        width: "120px",
-        zIndex: String(zIndex),
-      });
-      button.addEventListener("click", () => {
-        button.dataset.clicks = String(Number(button.dataset.clicks) + 1);
-      });
-      document.body.append(button);
-      return null;
-    },
-    { x, y, zIndex }
-  );
-  return page.on((screen) => screen.getByRole("button", "Covered button"));
-}
-
 const layouts: LayoutChoice[] = [
   "Dock left",
   "Dock right",
@@ -166,27 +138,6 @@ for (const zIndex of [50, 101]) {
       }
       await inspector.collapse();
       await clickOutside(inspector.logo.root);
-    });
-
-    test("a click Browser Tool reaches a page button under the panel", async ({
-      appView,
-      browser,
-      page,
-      inspector,
-    }) => {
-      const button = await placeButtonUnder(page, inspector.panel, zIndex);
-      expect(await inspectorIsOnTopAt(browser, button)).toBe(true);
-
-      await appView.run("click", {
-        target: await appView.ref('button "Covered button"'),
-      });
-
-      await expect(await button.front()).toHaveAttribute("data-clicks", "1");
-      expect(await inspectorIsOnTopAt(browser, button)).toBe(true);
-      await inspector.header.layoutMenu.choose("Dock left");
-      await expect
-        .poll(() => inspector.header.layoutMenu.current())
-        .toBe("Dock left");
     });
   });
 }

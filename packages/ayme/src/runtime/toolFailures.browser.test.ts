@@ -8,10 +8,7 @@ import {
 import { registerCompiledPom } from "../page-objects/application";
 import type { PomManifest } from "../shared";
 import { errorText } from "../shared";
-import {
-  agentTools,
-  saveButtonRef,
-} from "../../testing/publication.testSupport";
+import { agentTools } from "../../testing/publication.testSupport";
 import { rooted } from "../../testing/pomRoot.testSupport";
 import { createAyme } from "./runtime";
 
@@ -36,6 +33,12 @@ const failingManifest: PomManifest = {
       methodName: "explode",
       toolName: "FailingPage.explode",
       description: "Always fails.",
+      parameters: [],
+    },
+    {
+      methodName: "save",
+      toolName: "FailingPage.save",
+      description: "Save the changes.",
       parameters: [],
     },
     {
@@ -65,8 +68,11 @@ const failingManifest: PomManifest = {
 
 class FailingPage {
   readonly items;
-  constructor(page: Page) {
+  constructor(readonly page: Page) {
     this.items = [rooted(page.locator("#item"), { archive() {} })];
+  }
+  async save() {
+    await this.page.locator("#save").click();
   }
   explode() {
     throw new Error("The page object action exploded.");
@@ -104,25 +110,12 @@ describe("tool failures an agent gets, in Chromium", () => {
     agentTools().call(name, input);
 
   it("returns a browser action failure with its name and call log", async () => {
-    const ref = await saveButtonRef();
-
-    expect(await agentCall("click", { target: ref }).catch(errorText)).toMatch(
+    expect(await agentCall("FailingPage.save", {}).catch(errorText)).toMatch(
       /^TimeoutError: locator\.click: Timeout 1000ms[\s\S]*Call log:/
     );
   });
 
-  it("returns a ref that no longer matches as a RefResolutionError", async () => {
-    const ref = await saveButtonRef();
-    document.querySelector("#save")!.remove();
-
-    expect(await agentCall("click", { target: ref }).catch(errorText)).toBe(
-      `RefResolutionError: Cannot click ref "${ref}": it is no longer on the page.`
-    );
-  });
-
   it("returns a throwing Page Object tool's message", async () => {
-    // The agent has the page as it is: nothing changed for the error to add.
-    await agentCall("snapshot", {});
     expect(await agentCall("FailingPage.explode", {}).catch(errorText)).toBe(
       "The page object action exploded."
     );
@@ -155,36 +148,5 @@ describe("tool failures an agent gets, in Chromium", () => {
     ).toBe(
       'RefResolutionError: Cannot call Item.archive on Page Object "po404404": it is not on the page.'
     );
-  });
-
-  it.each([
-    [
-      { names: "ListPage", full: true },
-      "ToolInputError: Input property names must be an array. Input property full is not supported.",
-    ],
-    [
-      { names: [1] },
-      "ToolInputError: Input property names[0] must be a string.",
-    ],
-    [
-      { names: ["ListPage"], full: true },
-      "ToolInputError: Input property full is not supported.",
-    ],
-    [{ depth: 2 }, "ToolInputError: Input property depth is not supported."],
-  ])(
-    "refuses the snapshot input %j, naming every problem",
-    async (input, error) => {
-      expect(await agentCall("snapshot", input).catch(errorText)).toBe(error);
-    }
-  );
-
-  it("runs snapshot with no input or a list of names", async () => {
-    for (const input of [
-      undefined,
-      {},
-      { names: [] },
-      { names: ["FailingPage"] },
-    ])
-      expect(await agentCall("snapshot", input)).toHaveProperty("structure");
   });
 });

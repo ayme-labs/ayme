@@ -19,25 +19,18 @@ vi.mock("./browserInPage", async () =>
 import {
   AriaRefSchema,
   renderCompactStructuralNodeForest,
-  type AriaRef,
   type ProjectedStructuralNode,
 } from "@ayme-dev/core/structural-observation";
 import {
   configurePageStateIgnore,
-  getPageStateForDocument,
-  getPageStateSession,
-  latestPageStateCapture,
   lookAtPageStateForDocument,
 } from "./pageState";
-import { createCursors } from "../domain/cursors";
-import { pageStateNodeEntry } from "../domain/structuralPageState";
-import { ayme } from "../../../testing/agentCalls.testSupport";
 
 const ref = AriaRefSchema.parse;
 
-/** The page state of the current Document, as an agent reads it. */
+/** The page state of the current Document, as a look reads it. */
 const pageStateText = async () =>
-  (await getPageStateForDocument(document)).text;
+  (await lookAtPageStateForDocument(document)).text;
 
 describe("the page state", () => {
   beforeEach(() => {
@@ -56,23 +49,6 @@ describe("the page state", () => {
   afterEach(() => {
     configurePageStateIgnore(undefined);
     vi.unstubAllGlobals();
-  });
-
-  it("reads the latest capture without creating a session or recording another observation", async () => {
-    expect(latestPageStateCapture(document)).toBeUndefined();
-    expect(captureAriaSnapshot).not.toHaveBeenCalled();
-    const button = document.querySelector("#captured")!;
-    captureAriaSnapshot.mockReturnValue({
-      distilledText: '- button "Captured" [ref=e2]',
-      fullText: '- button "Captured" [ref=e2]',
-      refsByElement: new Map([[button, "e2"]]),
-    });
-    pageObjectRoots.mockResolvedValue([]);
-    await pageStateText();
-    const capture = latestPageStateCapture(document);
-    expect(capture?.tree.getNode(ref("e2"))?.name).toBe("Captured");
-    expect(latestPageStateCapture(document)).toBe(capture);
-    expect(captureAriaSnapshot).toHaveBeenCalledTimes(1);
   });
 
   it("decorates a retained real POM root and omits unrepresented leaf and foreign roots", async () => {
@@ -451,52 +427,6 @@ describe("the page state", () => {
     `);
   });
 
-  it("keeps a root's synthetic ref in the element map across a before capture that records a change", async () => {
-    document.body.innerHTML = `
-      <div id="root"><button id="save">Save</button></div>
-      <button id="other">Other</button>
-    `;
-    const root = document.querySelector("#root")!;
-    const save = document.querySelector("#save")!;
-    const other = document.querySelector("#other")!;
-    captureAriaSnapshot
-      .mockReturnValueOnce({
-        distilledText: '- generic [ref=e1]:\n  - button "Save" [ref=e2]',
-        fullText:
-          '- generic [ref=e1]:\n  - generic:\n    - button "Save" [ref=e2]',
-        refsByElement: new Map([
-          [document.body, "e1"],
-          [save, "e2"],
-        ]),
-      })
-      .mockReturnValueOnce({
-        distilledText:
-          '- generic [ref=e1]:\n  - button "Save" [ref=e2]\n  - button "Other" [ref=e3]',
-        fullText:
-          '- generic [ref=e1]:\n  - generic:\n    - button "Save" [ref=e2]\n  - button "Other" [ref=e3]',
-        refsByElement: new Map([
-          [document.body, "e1"],
-          [save, "e2"],
-          [other, "e3"],
-        ]),
-      });
-    pageObjectRoots.mockResolvedValue([{ mark: "Root", element: root }]);
-    expect(await pageStateText()).toContain("s_1 Root");
-
-    // The page changed since, so the action's before capture is recorded
-    // and the refs the action performs on are the new capture's.
-    let named: AriaRef | undefined;
-    await getPageStateSession(document).runAction(
-      createCursors().of("app"),
-      { tool: "click", args: {} },
-      () => {
-        named = getPageStateSession(document).latestRefOfNamed("s_1");
-      }
-    );
-
-    expect(named).toBe(ref("s_1"));
-  });
-
   it("resolves root candidates before capture and correlates only those candidates", async () => {
     document.body.innerHTML = '<button id="pre-capture">Pre-capture</button>';
     const preCaptureRoot = document.querySelector("#pre-capture");
@@ -542,47 +472,6 @@ describe("the page state", () => {
     `);
   });
 
-  it("shares its session with ayme when a structural ref is retargeted", async () => {
-    const original = document.querySelector("#captured");
-    if (!original) throw new Error("Missing original root.");
-
-    captureAriaSnapshot.mockReturnValueOnce({
-      distilledText:
-        '- generic [ref=e1]:\n  - button "Captured omitted" [ref=e2]',
-      fullText: '- generic [ref=e1]:\n  - button "Captured omitted" [ref=e2]',
-      refsByElement: new Map([
-        [document.body, "e1"],
-        [original, "e2"],
-      ]),
-    });
-    pageObjectRoots.mockResolvedValue([]);
-
-    const firstText = await pageStateText();
-    expect(firstText).toContain('e2 button "Captured omitted"');
-
-    original.outerHTML = '<button id="captured">Captured omitted</button>';
-    const replacement = document.querySelector("#captured");
-    if (!replacement) throw new Error("Missing replacement root.");
-
-    captureAriaSnapshot.mockReturnValue({
-      distilledText:
-        '- generic [ref=e3]:\n  - button "Captured omitted" [ref=e4]',
-      fullText: '- generic [ref=e3]:\n  - button "Captured omitted" [ref=e4]',
-      refsByElement: new Map([
-        [document.body, "e3"],
-        [replacement, "e4"],
-      ]),
-    });
-
-    const state = await ayme.getPageState();
-    await expect(state.resolve(ref("e2"))).resolves.toEqual([
-      {
-        status: "resolved",
-        requestedRef: ref("e2"),
-        node: { ref: ref("e4") },
-      },
-    ]);
-  });
   it("drops ignored elements even when they contain a present Page Object Root", async () => {
     document.body.innerHTML = `
       <div id="assistant">
@@ -666,52 +555,6 @@ describe("the page state", () => {
     expect(captureAriaSnapshot).toHaveBeenCalledWith(document.body);
   });
 
-  it("exposes typed capture data through the package-internal interface", async () => {
-    const original = document.querySelector("#captured");
-    if (!original) throw new Error("Missing test root.");
-
-    captureAriaSnapshot.mockReturnValueOnce({
-      distilledText:
-        '- generic [ref=e1]:\n  - button "Captured omitted" [ref=e2]',
-      fullText: '- generic [ref=e1]:\n  - button "Captured omitted" [ref=e2]',
-      refsByElement: new Map([
-        [document.body, "e1"],
-        [original, "e2"],
-      ]),
-    });
-    pageObjectRoots.mockResolvedValue([]);
-
-    const first = await getPageStateSession(document).getPageStateCapture();
-    expect(first.tree.getNode(ref("e2"))?.role).toBe("button");
-    expect(first.tree.getNode(ref("e2"))?.name).toBe("Captured omitted");
-
-    original.outerHTML = '<button id="captured">Captured omitted</button>';
-    const replacement = document.querySelector("#captured");
-    if (!replacement) throw new Error("Missing replacement root.");
-
-    captureAriaSnapshot.mockReturnValue({
-      distilledText:
-        '- generic [ref=e3]:\n  - button "Captured omitted" [ref=e4]',
-      fullText: '- generic [ref=e3]:\n  - button "Captured omitted" [ref=e4]',
-      refsByElement: new Map([
-        [document.body, "e3"],
-        [replacement, "e4"],
-      ]),
-    });
-
-    const second = await getPageStateSession(document).getPageStateCapture();
-    expect(second.tree.getNode(ref("e4"))?.name).toBe("Captured omitted");
-    await expect(
-      getPageStateSession(document).resolveRefs([ref("e2")])
-    ).resolves.toEqual([
-      {
-        status: "resolved",
-        requestedRef: ref("e2"),
-        node: { ref: ref("e4") },
-      },
-    ]);
-  });
-
   it("keeps concurrent capture results scoped to their own capture", async () => {
     const captured = document.querySelector("#captured");
     if (!captured) throw new Error("Missing test root.");
@@ -738,8 +581,8 @@ describe("the page state", () => {
     pageObjectRoots.mockResolvedValue([]);
 
     const [first, second] = await Promise.all([
-      getPageStateSession(document).getPageStateCapture(),
-      getPageStateSession(document).getPageStateCapture(),
+      lookAtPageStateForDocument(document),
+      lookAtPageStateForDocument(document),
     ]);
 
     expect(first.tree.getNode(ref("e2"))?.name).toBe("First capture");
@@ -845,26 +688,6 @@ describe("the look's projected forest", () => {
       prefixes: ["e2", "listpage"],
       role: "generic",
       name: "",
-    });
-  });
-
-  it("renders a node's own lines exactly as the text has them, and counts what nests under it", async () => {
-    const { projected } = await look();
-    const nodes = [...walk(projected.roots)];
-    const node = (ref: string) =>
-      nodes.find((candidate) => candidate.ref === ref)!;
-
-    expect(pageStateNodeEntry(node("e4"))).toEqual({
-      lines: ['- e4 checkbox "Done" [checked]:', '  - /pom: ["Done","Toggle"]'],
-      childCount: 0,
-    });
-    expect(pageStateNodeEntry(node("e2"))).toEqual({
-      lines: ["- e2 listpage:"],
-      childCount: 3,
-    });
-    expect(pageStateNodeEntry(node("e6"))).toEqual({
-      lines: ["- e6 listitem: Milk"],
-      childCount: 0,
     });
   });
 });

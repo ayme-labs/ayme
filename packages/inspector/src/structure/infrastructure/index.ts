@@ -1,1 +1,0 @@
-export { buildStructureTree } from "./structureTree";

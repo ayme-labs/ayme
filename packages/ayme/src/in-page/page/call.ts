@@ -12,9 +12,6 @@ export type CallName =
   | "check"
   | "forget"
   | "measure"
-  | "reachable"
-  | "pick"
-  | "cancelPick"
   | "begin"
   | "settle"
   | "watch"
@@ -24,10 +21,7 @@ export type CallName =
   | "passThrough"
   | "currentRefs"
   | "elementKeys"
-  | "keyedRefs"
-  | "baseURI"
-  | "historyEntry"
-  | "controls";
+  | "keyedRefs";
 
 /** What a host calls: one of the slot's methods, with its arguments. */
 export type CallArgument = {

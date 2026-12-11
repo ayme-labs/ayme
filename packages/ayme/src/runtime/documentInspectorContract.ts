@@ -1,6 +1,6 @@
 import { selectorForRef } from "@ayme-dev/core/structural-observation";
-import { subscribeToRegisteredPoms } from "../page-objects/infrastructure";
 import { inPage } from "../in-page";
+import { subscribeToRegisteredPoms } from "../page-objects/infrastructure";
 import { requestDemoMode } from "../runs/infrastructure";
 import { pageOfDocument } from "../page-state/infrastructure";
 import { getPomDefinitionText } from "../tools/infrastructure";
@@ -10,7 +10,6 @@ import { createHighlights } from "./inspectorHighlights";
 import { createInspectorContract } from "./inspectorContract";
 import {
   lookAtInspectorState,
-  recordedInspectorPageState,
   registeredPageObjects,
   registeredPomDefinitions,
 } from "./inspectorLook";
@@ -49,13 +48,11 @@ export function createDocumentInspectorContract({
       subscribe: (listener) => subscribeToRegisteredPoms(listener),
     },
     look: lookAtInspectorState,
-    recordedPageState: async () => recordedInspectorPageState(),
+    keyedRefs: (keys) => inPage(pageOfDocument(document)).keyedRefs(keys),
     demo: askForDemoMode,
     pomDefinitionText: (names) => getPomDefinitionText(...names),
     highlights: createHighlights((ref) =>
       pageOfDocument(document).locator(selectorForRef(ref))
     ),
-    pick: (refs, signal) =>
-      inPage(pageOfDocument(document)).pick(refs, { signal }),
   });
 }

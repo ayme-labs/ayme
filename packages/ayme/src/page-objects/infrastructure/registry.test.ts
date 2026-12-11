@@ -69,17 +69,10 @@ import type { TestSession } from "../../../testing/session.testSupport";
  * and an action performs at once on a page that never changes.
  */
 const pageStateSession = {
-  getPageStateCapture: async () => ({}),
-  runAction: async (
-    _cursor: unknown,
-    _call: unknown,
-    perform: () => unknown
-  ) => {
+  look: async () => ({}),
+  runAction: async (perform: () => unknown) => {
     const rawResult: unknown = await perform();
-    const out: Record<string, unknown> = {
-      page_changed: false,
-      settled: true,
-    };
+    const out: Record<string, unknown> = { settled: true };
     if (rawResult !== undefined) out.result = rawResult;
     return out;
   },
@@ -87,7 +80,7 @@ const pageStateSession = {
 
 /** The Run context these tools execute in, on a layout every click reaches. */
 const pomRunContext = () =>
-  runContext(undefined, undefined, pageStateSession, alwaysReaches());
+  runContext(undefined, pageStateSession, alwaysReaches());
 
 function brandedLocator(
   overrides: Record<string, unknown> = {},
@@ -1834,7 +1827,6 @@ describe("live Page Object registry", () => {
         pomRunContext()
       )
     ).resolves.toEqual({
-      page_changed: false,
       settled: true,
       result: "second",
     });
@@ -1850,7 +1842,6 @@ describe("live Page Object registry", () => {
         pomRunContext()
       )
     ).resolves.toEqual({
-      page_changed: false,
       settled: true,
       result: "replacement",
     });

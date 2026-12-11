@@ -14,31 +14,6 @@ export type CapturedRoot =
   | { labels: string[]; ref: string }
   | { labels: string[]; syntheticRef: string; descendantRefs: string[] };
 
-/**
- * An element predicate of the Browser Tools (ADR-0023), evaluated in the
- * page: which elements click and hover, type and fill, check, uncheck and
- * select_option take.
- */
-export type Predicate =
-  "clickable" | "fillable" | "checkable" | "uncheckable" | "select";
-
-/**
- * The key a Custom Tool's filter keeps its refs under in `Capture.accepted`,
- * apart from the predicates' keys, so a tool named like a predicate keeps its own.
- */
-export function toolFilterKey(name: string): string {
-  return `tool:${name}`;
-}
-
-/** Every predicate, in the order the Browser Tools use them. */
-export const PREDICATES: readonly Predicate[] = [
-  "clickable",
-  "fillable",
-  "checkable",
-  "uncheckable",
-  "select",
-];
-
 /** One capture of one document: ayme's dual capture, for one host. */
 export type Capture = {
   document: DocumentToken;
@@ -51,13 +26,6 @@ export type Capture = {
   excludedRefs: string[];
   /** This host's present roots: referenced first, then the others from outer to inner. */
   roots: CapturedRoot[];
-  /**
-   * For each predicate the host asked, under its name, and each Custom Tool's
-   * filter it was given, under `tool:<name>`, the refs of the captured elements it keeps,
-   * in capture order: the elements each tool takes.
-   * Absent when the host asked for none.
-   */
-  accepted?: Record<string, string[]>;
   /**
    * The refs of the elements the host asked the capture to keep as nodes of
    * their own, which it gave a node; absent when the host asked for none.
@@ -73,14 +41,10 @@ export type Capture = {
 
 /**
  * What an action came to, once its page settled or a full load started:
- * `stable` says whether the page went quiet before the deadline, and
- * `after` is the page after it. `threw` carries what perform threw, or else
- * why capturing the page after it failed, and then has no `after`. A full
- * load's `after` is the old document's last capture, when the old document
- * saw the load start and what it sent reached the host: over a DevTools
- * connection, Chromium can drop it when the next document commits at once.
+ * `stable` says whether the page went quiet before the deadline. `threw`
+ * carries what perform threw.
  */
 export type ActionOutcome<T> =
-  | { kind: "settled"; result: T; stable: boolean; after: Capture }
-  | { kind: "threw"; error: unknown; stable: boolean; after?: Capture }
-  | { kind: "loading"; url: string; after?: Capture };
+  | { kind: "settled"; result: T; stable: boolean }
+  | { kind: "threw"; error: unknown; stable: boolean }
+  | { kind: "loading"; url: string };

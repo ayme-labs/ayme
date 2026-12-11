@@ -42,7 +42,7 @@ export class ToolPage extends PanelPart {
     return this.root.locator(":scope > p");
   }
 
-  /** What kind of tool it is, e.g. "Browser Tool" or "Custom Tool". */
+  /** What kind of tool it is, e.g. "Page Object Tool" or "Agent Tool". */
   @ayme.child
   get kind(): Locator {
     return this.root.locator("[data-tool-kind]");

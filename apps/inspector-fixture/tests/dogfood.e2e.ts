@@ -5,7 +5,7 @@ import { testIn, type Agent } from "./e2e/fixtures";
 
 // E2E: on the dogfood page the Inspector's own Page Object is a Page Object
 // Model like any other: an agent lists its tools through WebMCP, drives the
-// panel through them, and the panel shows in the page state.
+// panel through them, and the panel's Page Objects show in the tree.
 
 const test = testIn("/dogfood.html", { connected: true });
 
@@ -65,7 +65,7 @@ describe("dogfood", { timeout: 90_000 }, () => {
     await expect.poll(() => agent.toolNames()).toContain("RunCard.fillJson");
   });
 
-  test("an agent finds the forms' actions, and sets a fill_form field to a boolean through one", async ({
+  test("an agent opens a tool's form, whose actions then list", async ({
     appView,
     webMcp,
     inspector,
@@ -74,31 +74,18 @@ describe("dogfood", { timeout: 90_000 }, () => {
     const toolNames = () => agent.toolNames();
     const card = "RunCard";
     /** Opens a tool's card and its form, whose tools then list. */
-    const openForm = async (tool: string, ...actions: string[]) => {
+    const openForm = async (tool: string) => {
       await call(agent, "Inspector.tool", { name: tool });
       await expect.poll(toolNames).toContain(`${card}.openArguments`);
       await call(agent, `${card}.openArguments`, {
         id: await appView.id("RunCard"),
       });
-      await expect
-        .poll(toolNames)
-        .toEqual(expect.arrayContaining([`${card}.fill`, ...actions]));
+      await expect.poll(toolNames).toContain(`${card}.fill`);
     };
 
     // The panel settles before the agent's 1 s action timeout applies.
     await inspector.navigator.showLens("Tools");
-    await openForm("fill_form", `FillForm.set`);
-    const form = inspector.detail.toolPage.card.fillForm;
-    await expect(await form.control("Urgent").front()).not.toBeChecked();
-    // The editor's root surrounds the list that stays out of page state.
-    const editorId = await appView.id("FillForm");
-    await call(agent, `FillForm.set`, {
-      id: editorId,
-      args: { name: "Urgent", value: true },
-    });
-    await expect(await form.control("Urgent").front()).toBeChecked();
-
-    await openForm("generate_locator", `LocatorGroups.toggleFromTree`);
+    await openForm("ListPage.addItem");
   });
 
   test("a rooted single instance is preselected and runs from the panel", async ({
@@ -119,39 +106,12 @@ describe("dogfood", { timeout: 90_000 }, () => {
     );
   });
 
-  test("the page state snapshot gives includes the panel", async ({
+  test("page_objects lists the panel's own Page Objects", async ({
     appView,
     inspector,
   }) => {
     await expect(await inspector.panel.front()).toBeVisible();
-    const structure = await appView.structure();
-    expect(structure).toMatch(/PanelShell po\d+ "ayme"/);
-  });
-
-  test("the panel's renderings of the page stay out of the page state", async ({
-    appView,
-    inspector,
-  }) => {
-    const snapshot = () => appView.structure();
-
-    await inspector.navigator.showStructure();
-    await expect(await inspector.structure.tree.front()).toBeVisible();
-    let structure = await snapshot();
-    expect(structure).toContain(
-      'button "View: Page Structure. Switch to Page Objects."'
-    );
-    expect(structure).not.toContain('tree "Page structure"');
-
-    // Search results carry refs too. Were they in the page state, every look
-    // (one every two seconds while the Page Structure shows) would find the
-    // previous results and the list would grow until its limit.
-    await inspector.navigator.search("Groceries");
-    const results = inspector.navigator.searchResults;
-    await expect(await results.front()).toHaveCount(1);
-    structure = await snapshot();
-    expect(structure).not.toContain('list "Search results"');
-    // Over a look: the count must hold, so there is no state to wait for.
-    await new Promise((resolve) => setTimeout(resolve, 2_500));
-    await expect(await results.front()).toHaveCount(1);
+    const tree = await appView.run("page_objects");
+    expect(tree).toMatch(/PanelShell po\d+/);
   });
 });

@@ -1,7 +1,7 @@
 import { describe } from "@e2e-dev/web";
 import { expect } from "e2e";
 
-import { callAsAgent, INSPECTOR, testIn } from "./e2e/fixtures";
+import { INSPECTOR, testIn } from "./e2e/fixtures";
 
 // E2E: the panel shows the page's live tools as the runtime lists them, and a
 // Page Object Tool as an agent gets it through WebMCP. The expected values
@@ -77,37 +77,9 @@ describe("connected to an agent", () => {
       ).toEqual(["ListPage.clear"]);
     }
   );
-
-  connected(
-    "reading What the model sees leaves the agent's view of the page alone",
-    async ({ browser, page, inspector, webMcp }) => {
-      const { modelSees } = inspector.detail.toolPage;
-      await inspector.tool("ListPage.addItem");
-      await modelSees.open();
-      await expect(await modelSees.definitions.front()).toHaveText(
-        /^ListPage\b/
-      );
-
-      // A toast appears, then the agent's first action changes nothing.
-      // Had the panel's read been recorded as a page observation, it
-      // would be the agent's "before" and the toast would count as the
-      // action's change.
-      await page.front();
-      await browser.evaluate(() => {
-        const toast = document.createElement("p");
-        toast.setAttribute("role", "status");
-        toast.textContent = "Saved";
-        document.body.append(toast);
-        return null;
-      });
-      const result = await callAsAgent(webMcp!, "ListPage.countItems");
-
-      expect(result).not.toHaveProperty("changes");
-    }
-  );
 });
 
-test("a Page Object tool's page shows its model's definition as snapshot returns it", async ({
+test("a Page Object tool's page shows its model's definition as the runtime gives it", async ({
   appView,
   inspector,
 }) => {
@@ -124,11 +96,10 @@ test("a Page Object tool's page shows its model's definition as snapshot returns
 
 describe("with WebMCP publication off", () => {
   unpublished(
-    "the Tools lens lists the live tools, but not the Custom and Browser Tools",
+    "the Tools lens lists the live tools, but not the Agent Tools",
     async ({ appView, inspector }) => {
-      // With WebMCP off the panel leaves out the Custom and Browser Tools.
-      // The runtime's Agent tools list with them, but for page_objects, which
-      // lists with the Page Object Tools.
+      // With WebMCP off the panel leaves out the Agent Tools, but for
+      // page_objects, which lists with the Page Object Tools.
       const shown = (await appView.tools())
         .filter(
           ({ group, name }) => group === "pageObject" || name === "page_objects"

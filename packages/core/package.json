@@ -38,6 +38,6 @@
     "typescript": "^6.0.3",
     "vitest": "^5.1.0"
   },
-  "license": "FSL-1.1-ALv2",
+  "license": "MIT",
   "description": "Shared structural observation, capture history, and projection, and the check of a tool's input against its schema"
 }
