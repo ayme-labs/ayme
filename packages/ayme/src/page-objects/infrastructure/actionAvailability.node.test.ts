@@ -50,6 +50,15 @@ const availableNames = (host: NodeHost) =>
     .filter((tool) => tool.available)
     .map((tool) => tool.name);
 
+/** Each item of the rooted tool `name`, as `host`'s Inspector look lists it. */
+async function rootedInstances(host: NodeHost, name: string) {
+  const look = (await inspectorPortOf(host).request(
+    "look",
+    undefined
+  )) as InspectorLook;
+  return look.rootedInstances[name] ?? [];
+}
+
 describe("Action Availability on a Node Host", () => {
   it.each([
     ["a sync true", () => true, { available: true }],
@@ -422,18 +431,311 @@ describe("Action Availability on a Node Host", () => {
       host.tools.run("Row.archive", { id: covered } as never)
     ).rejects.toThrow(`Row "${covered}" is unavailable: ${reason}.`);
     expect(archived).not.toHaveBeenCalled();
-    const look = (await inspectorPortOf(host).request(
-      "look",
-      undefined
-    )) as InspectorLook;
     expect(
-      look.rootedInstances["Row.archive"]?.map(({ available, reason }) => ({
-        available,
-        reason,
-      }))
+      (await rootedInstances(host, "Row.archive")).map(
+        ({ available, reason }) => ({ available, reason })
+      )
     ).toEqual([
       { available: true, reason: undefined },
       { available: false, reason },
     ]);
+  });
+  it("does not ask the predicates of an item a click would not reach, and still asks the reachable item's", async () => {
+    const asked: string[] = [];
+    class Row {
+      constructor(
+        readonly id: string,
+        readonly root: Locator
+      ) {}
+      archive() {}
+    }
+    ayme({ root: rootOf })(Row);
+    withAvailability(Row, "archive", (self: Row) => {
+      asked.push(self.id);
+      return `${self.id} is read-only`;
+    });
+    class Inbox {
+      readonly rows: Row[];
+      constructor(page: Page) {
+        this.rows = [
+          new Row("open", page.locator("#open")),
+          new Row("covered", page.locator("#covered")),
+        ];
+      }
+    }
+    compiled(Inbox, {
+      className: "Inbox",
+      members: [
+        {
+          memberName: "rows",
+          kind: "component",
+          access: "field",
+          componentClassName: "Row",
+          collection: true,
+        },
+      ],
+      tools: [],
+      components: [
+        {
+          className: "Row",
+          members: [root],
+          tools: [action("Row.archive", "Row.archive")],
+        },
+      ],
+    } satisfies PomManifest);
+    const page = await pageShowing(`
+      <style>body { margin: 0 }</style>
+      <ul style="margin:0;padding:0;list-style:none">
+        <li id="open" style="height:40px">Open</li>
+        <li id="covered" style="height:40px">Covered</li>
+      </ul>
+      <div role="dialog" aria-label="Busy" style="position:fixed;left:0;right:0;top:40px;height:40px"></div>`);
+    const host = await hostOn(page, [Inbox]);
+    await observePageObjects(host);
+    expect(asked).toContain("open");
+    expect(asked).not.toContain("covered");
+    expect(
+      (await rootedInstances(host, "Row.archive")).map(
+        ({ available, reason }) => ({ available, reason })
+      )
+    ).toEqual([
+      { available: false, reason: "open is read-only" },
+      {
+        available: false,
+        reason: 'a click would not reach it; dialog "Busy" is in the way',
+      },
+    ]);
+  });
+
+  it("refuses a collection action owned by an item's singular child by that child's own verdict", async () => {
+    class Editor {
+      constructor(readonly root: Locator) {}
+      async save() {
+        await this.root.evaluate((button) => {
+          button.removeAttribute("data-dirty");
+        });
+      }
+    }
+    ayme({ root: rootOf })(Editor);
+    withAvailability(
+      Editor,
+      "save",
+      async (self: Editor) =>
+        (await self.root.getAttribute("data-dirty")) !== null ||
+        "Nothing to save"
+    );
+    class Item {
+      readonly editor: Editor;
+      constructor(readonly root: Locator) {
+        this.editor = new Editor(root.locator("button"));
+      }
+    }
+    ayme({ root: rootOf })(Item);
+    class Outbox {
+      readonly items: Item[];
+      constructor(page: Page) {
+        this.items = [
+          new Item(page.locator("#clean")),
+          new Item(page.locator("#dirty")),
+        ];
+      }
+    }
+    compiled(Outbox, {
+      className: "Outbox",
+      members: [
+        {
+          memberName: "items",
+          kind: "component",
+          access: "field",
+          componentClassName: "Item",
+          collection: true,
+        },
+      ],
+      tools: [],
+      components: [
+        {
+          className: "Item",
+          members: [
+            root,
+            {
+              memberName: "editor",
+              kind: "component",
+              access: "field",
+              componentClassName: "Editor",
+              collection: false,
+            },
+          ],
+          tools: [],
+        },
+        {
+          className: "Editor",
+          members: [root],
+          tools: [action("Editor.save", "Editor.save")],
+        },
+      ],
+    } satisfies PomManifest);
+    const page = await pageShowing(
+      '<ul><li id="clean"><button id="clean-save">Save</button></li><li id="dirty"><button id="dirty-save" data-dirty>Save</button></li></ul>'
+    );
+    const host = await hostOn(page, [Outbox]);
+    await observePageObjects(host);
+    const clean = await idInTree(host, "Editor", 0);
+    const dirty = await idInTree(host, "Editor", 1);
+
+    // The id names the editor, whose own availability decides the call.
+    expect(listed(host, "Editor.save")).toMatchObject({ available: true });
+    await expect(
+      host.tools.run("Editor.save", { id: clean } as never)
+    ).rejects.toThrow(`Editor "${clean}" is unavailable: Nothing to save.`);
+    await host.tools.run("Editor.save", { id: dirty } as never);
+    expect(
+      await page.locator("#dirty-save").getAttribute("data-dirty")
+    ).toBeNull();
+  });
+
+  it("names what is in the way by its role and name: an overlay, a native modal, an inert ancestor", async () => {
+    // The overlay's pane and the holder's cover have no role but generic:
+    // the reason names the overlay, the nearest ancestor with one, and
+    // nothing for the cover, whose only such ancestor holds the root.
+    class Shell {
+      readonly covered: object;
+      readonly frozen: object;
+      readonly held: object;
+      readonly blocked: object;
+      constructor(page: Page) {
+        this.covered = rooted(page.locator("#covered"), { close() {} });
+        this.frozen = rooted(page.locator("#frozen"), { close() {} });
+        this.held = rooted(page.locator("#held"), { close() {} });
+        this.blocked = rooted(page.locator("#blocked"), { close() {} });
+      }
+    }
+    const child = (memberName: string) =>
+      ({
+        memberName,
+        kind: "component",
+        access: "field",
+        componentClassName: "Panel",
+        collection: false,
+      }) as const;
+    compiled(Shell, {
+      className: "Shell",
+      members: [
+        child("covered"),
+        child("frozen"),
+        child("held"),
+        child("blocked"),
+      ],
+      tools: [],
+      components: [
+        {
+          className: "Panel",
+          members: [root],
+          tools: [action("close", "Panel.close")],
+        },
+      ],
+    });
+    const page = await pageShowing(`
+      <div id="wrapper"><section id="covered" style="height:40px">Covered</section></div>
+      <div id="inertWrapper" role="group" aria-label="Frozen" inert><section id="frozen" style="height:40px">Frozen</section></div>
+      <div id="holder" role="region" aria-label="Holder" style="position:relative"><section id="held" style="height:40px">Held</section><div id="cover" style="position:absolute;inset:0"></div></div>
+      <section id="blocked" style="height:40px">Blocked</section>
+      <div id="overlay" role="dialog" aria-label="Cookie settings" style="position:absolute;left:0;top:0;width:100%;height:40px"><div id="pane" style="height:100%"></div></div>
+      <dialog id="modal" aria-label="Archive item"><button>Confirm</button></dialog>
+      <div role="region" aria-label="Dialogs"><dialog id="quiet" aria-hidden="true"><button>Confirm</button></dialog></div>`);
+    const host = await hostOn(page, [Shell]);
+    await observePageObjects(host);
+
+    const instance = async (id: string) => {
+      for (const found of await rootedInstances(host, "Panel.close"))
+        if (
+          found.ref !== undefined &&
+          (await page.locator(`ayme-ref=${found.ref}`).getAttribute("id")) ===
+            id
+        )
+          return found;
+      return undefined;
+    };
+    expect(listed(host, "Panel.close")).toMatchObject({ available: true });
+    expect(await instance("covered")).toMatchObject({
+      available: false,
+      reason:
+        'a click would not reach it; dialog "Cookie settings" is in the way',
+    });
+    expect(await instance("frozen")).toMatchObject({
+      available: false,
+      reason: 'a click would not reach it; group "Frozen" is in the way',
+    });
+    expect(await instance("held")).toMatchObject({
+      available: false,
+      reason: "a click would not reach it",
+    });
+    expect(await instance("blocked")).toMatchObject({ available: true });
+
+    // The modal is named as soon as the probe finds it, whatever page state
+    // the agent read.
+    await page.evaluate(() => {
+      document.querySelector<HTMLDialogElement>("#modal")!.showModal();
+    });
+    await observePageObjects(host);
+    expect(await instance("blocked")).toMatchObject({
+      available: false,
+      reason: 'a click would not reach it; dialog "Archive item" is in the way',
+    });
+
+    // A modal hidden from the accessibility tree, which no snapshot shows,
+    // is not named, and neither is the region around it.
+    await page.evaluate(() => {
+      document.querySelector<HTMLDialogElement>("#modal")!.close();
+      document.querySelector<HTMLDialogElement>("#quiet")!.showModal();
+    });
+    await observePageObjects(host);
+    expect(await instance("blocked")).toMatchObject({
+      available: false,
+      reason: "a click would not reach it",
+    });
+  });
+
+  /** A rooted `Panel` with one action, `Panel.act`, on a page showing `body`, observed. */
+  async function observedPanel(body: string) {
+    class Panel {
+      readonly root: Locator;
+      constructor(page: Page) {
+        this.root = page.locator("#panel");
+      }
+      act() {}
+    }
+    ayme({ root: rootOf })(Panel);
+    compiled(Panel, {
+      className: "Panel",
+      members: [root],
+      tools: [action("Panel.act", "Panel.act")],
+      components: [],
+    });
+    const host = await hostOn(await pageShowing(body), [Panel]);
+    await observePageObjects(host);
+    return host;
+  }
+
+  it("gives the reason without naming anything when nothing in the way has a role", async () => {
+    const host = await observedPanel(
+      '<style>body { pointer-events: none }</style><section id="panel" aria-label="Panel" style="height:40px"><button>Act</button></section>'
+    );
+
+    expect(listed(host, "Panel.act")).toMatchObject({
+      available: false,
+      reason: "a click would not reach it",
+    });
+  });
+
+  it("names the element over the root's centre when several are in the way", async () => {
+    const host = await observedPanel(`
+      <section id="panel" style="position:absolute;left:0;top:0;width:300px;height:100px"><button>Act</button></section>
+      <div role="banner" aria-label="Top" style="position:absolute;left:0;top:0;width:300px;height:20px"></div>
+      <div role="dialog" aria-label="Middle" style="position:absolute;left:0;top:20px;width:300px;height:80px"></div>`);
+
+    expect(listed(host, "Panel.act")).toMatchObject({
+      available: false,
+      reason: 'a click would not reach it; dialog "Middle" is in the way',
+    });
   });
 });
