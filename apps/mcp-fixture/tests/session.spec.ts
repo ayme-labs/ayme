@@ -53,17 +53,21 @@ test.afterEach(async () => {
   for (const cleanup of cleanups.splice(0)) await cleanup();
 });
 
-test("ayme open <url> starts a browser at the page and prints its address; ayme close ends the Session and closes the browser", async ({
+test("ayme open <url> starts a browser at the page and prints its address, in --json also as the answer's data; ayme close ends the Session and closes the browser", async ({
   ayme,
   baseURL,
   processesLeft,
 }) => {
-  const opened = await ayme("open", `${baseURL}/plain.html`);
+  const opened = await ayme("open", `${baseURL}/plain.html`, "--json");
 
   expect(opened).toMatchObject({ code: 0, stderr: "" });
-  const address = addressIn(opened.stdout);
-  expect(address).toBeDefined();
-  const browser = await automation(address!);
+  const answer = JSON.parse(opened.stdout) as { data: { address: string } };
+  expect(answer).toEqual({
+    ok: true,
+    text: expect.stringContaining(answer.data.address),
+    data: { address: expect.stringMatching(/^http:\/\/127\.0\.0\.1:\d+$/) },
+  });
+  const browser = await automation(answer.data.address);
   expect(
     browser
       .contexts()
