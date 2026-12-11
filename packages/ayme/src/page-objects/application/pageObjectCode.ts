@@ -45,16 +45,22 @@ export function askPresent(
 }
 
 /**
- * What the root predicate `instance`'s class declares or inherits answers,
- * which may be anything; `where` names the instance. Undefined without one.
+ * The locator the root predicate `instance`'s class declares or inherits
+ * answers, or undefined when it answers anything else; `where` names the
+ * instance. Undefined without a predicate.
  */
-export async function askRoot(
+export async function askRoot<L>(
   instance: object,
-  where: string
-): Promise<CodeRun<unknown> | undefined> {
+  where: string,
+  isLocator: (value: unknown) => value is L
+): Promise<CodeRun<L | undefined> | undefined> {
   const predicate = modelOption(instance.constructor, "root");
   if (!predicate) return undefined;
-  return run(where, "root", () => predicate(instance as never));
+  return run(where, "root", async () => {
+    const value: unknown = await predicate(instance as never);
+    // Checking runs the answer's getters, which are Page Object Code too.
+    return isLocator(value) ? value : undefined;
+  });
 }
 
 /**

@@ -244,6 +244,31 @@ describe("Page Object Presence by predicate", () => {
     ]);
   });
 
+  it("lists a root whose answer throws when ayme checks it is a locator as the root's failure", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    class ProjectPage {
+      open() {}
+    }
+    ayme({
+      // Not typed as a Locator: a predicate in plain JavaScript can answer anything.
+      root: (() => ({
+        get evaluateAll() {
+          throw new TypeError("store is undefined");
+        },
+      })) as never,
+    })(ProjectPage);
+    registerCompiledPom(ProjectPage, pageManifest("ProjectPage"));
+    session.pom.register(ProjectPage);
+    await probeRegisteredPomMembers();
+
+    const sentence =
+      "ProjectPage: its root predicate threw TypeError: store is undefined.";
+    expect(logged).toHaveBeenCalledExactlyOnceWith(sentence);
+    expect(await session.tools.run("page_objects", {})).toBe(
+      `Page Object Code threw on this Tab, so ayme leaves out what it reads:\n- ${sentence}\nNo Page Object is on the page.`
+    );
+  });
+
   it("needs the root on the page and the predicate to hold, and still measures availability at the root", async () => {
     document.body.innerHTML =
       '<aside id="drawer" style="width:200px;height:100px">Menu</aside>';

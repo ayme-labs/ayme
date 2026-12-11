@@ -440,12 +440,12 @@ async function observeRoot(
   label: string,
   where: string
 ): Promise<RootObservation | undefined> {
-  const answered = await askRoot(instance, where);
+  const answered = await askRoot(instance, where, driver.isLocator);
   // A rootless Page Object with no predicate is on every page.
   if (!answered) return undefined;
   if (answered.failure)
     return { root: absentPomRoot, count: 0, failure: answered.failure };
-  const locator = driver.isLocator(answered.value) ? answered.value : undefined;
+  const locator = answered.value;
   if (!locator) return { root: absentPomRoot, count: 0 };
   const { count, present, available, ref, inTheWay } = await driver.probe(
     locator,
