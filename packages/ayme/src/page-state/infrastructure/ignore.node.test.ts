@@ -10,7 +10,12 @@ import {
 } from "../../internal";
 import type { InspectorLook } from "../../inspector";
 import { ayme as model } from "../../page-objects/domain";
-import type { ElementFilter, PomManifest, ToolManifest } from "../../shared";
+import {
+  ToolInputError,
+  type ElementFilter,
+  type PomManifest,
+  type ToolManifest,
+} from "../../shared";
 import { rootOf } from "../../../testing/pomRoot.testSupport";
 import {
   compiled,
@@ -151,6 +156,39 @@ describe("the ignore filter in page state capture", () => {
     });
 
     expect(pages).toEqual([page]);
+  });
+
+  it("refuses to start when the function throws or returns no Locator, naming `ignore`", async () => {
+    const page = await pageShowing(
+      '<main>App</main><aside id="assistant">Help</aside>'
+    );
+    const refusal = (ignore: ElementFilter) =>
+      createNodeHost({ page, pageObjects: [], ignore }, selectors)
+        .start()
+        .then(
+          () => undefined,
+          (error: unknown) => error
+        );
+
+    const threw = await refusal(() => {
+      throw new Error("the panel is not mounted");
+    });
+    const gaveNone = await refusal((() => "#assistant") as never);
+
+    expect(threw).toBeInstanceOf(ToolInputError);
+    expect(threw).toHaveProperty(
+      "message",
+      "The `ignore` function threw when the session started: the panel is not mounted"
+    );
+    expect(gaveNone).toBeInstanceOf(ToolInputError);
+    expect(gaveNone).toHaveProperty(
+      "message",
+      expect.stringContaining("The `ignore` function did not return a Locator.")
+    );
+    // Neither left an owner behind: a Node Host that registers starts.
+    await expect(
+      hostOn(page, [], { ignore: "#assistant" })
+    ).resolves.toBeDefined();
   });
 
   it("excludes a marked subtree without mutating capture styles", async () => {
