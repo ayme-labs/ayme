@@ -64,21 +64,6 @@ async function panelTexts(tab: Tab, selector: string): Promise<string[]> {
   }, selector);
 }
 
-/**
- * Drags `handle` by a distance in pixels with the mouse. The Playwright Page
- * Objects dispatch pointer events on the handle; e2e's `swipe` moves the real
- * mouse, which the panel's pointer handlers receive the same way.
- */
-async function dragBy(handle: On, deltaX: number, deltaY: number, tab: Tab) {
-  const box = await (await handle.front()).boundingBox();
-  if (!box) throw new Error("The drag handle is not visible.");
-  const from = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-  await tab.screen.swipe({
-    from,
-    to: { x: from.x + deltaX, y: from.y + deltaY },
-  });
-}
-
 /** Computed styles host CSS would change if it leaked in, of one element inside the Inspector. */
 export type Look = Record<string, string>;
 
@@ -662,23 +647,6 @@ export class RunsView extends Part {
   get clearButton(): On {
     return this.on((root) => root.getByRole("button", "Clear"));
   }
-
-  async clear() {
-    await this.clearButton.click();
-  }
-
-  /** Shows the selection's runs, e.g. "This object". */
-  async showSelection() {
-    await this.on((root) =>
-      root.getByRole("radiogroup", "Runs scope").getByRole("radio").first()
-    ).click();
-  }
-
-  async showAll() {
-    await this.on((root) =>
-      root.getByRole("radiogroup", "Runs scope").getByRole("radio", "All")
-    ).click();
-  }
 }
 
 export type PanelEdge = "left" | "right" | "top" | "bottom";
@@ -692,15 +660,6 @@ export class PanelShell extends Part {
     return this.on((root) =>
       root.getByRole("separator", `Resize from the ${handle} ${kind}`)
     );
-  }
-
-  /** Resizes the panel from one edge or corner by a distance in pixels. */
-  async resizeBy(
-    handle: PanelEdge | PanelCorner,
-    deltaX: number,
-    deltaY: number
-  ) {
-    await dragBy(this.resizeHandle(handle), deltaX, deltaY, this.tab);
   }
 
   async box() {
@@ -823,11 +782,6 @@ export class InspectorHeader extends Part {
 
   async collapse() {
     await this.collapseButton.click();
-  }
-
-  /** Drags the panel by its header. */
-  async dragBy(deltaX: number, deltaY: number) {
-    await dragBy(this.title, deltaX, deltaY, this.tab);
   }
 }
 

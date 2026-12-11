@@ -112,14 +112,13 @@ export function webMcpAgent(page: Page): Agent {
 export async function openFixture(
   page: Page,
   path: FixturePage,
-  { reload = false, agent }: { reload?: boolean; agent?: Agent } = {}
+  { agent }: { agent?: Agent } = {}
 ) {
   await page.addInitScript(openHighlightOverlay);
   const pageErrors: string[] = [];
   const onPageError = (error: Error) => pageErrors.push(error.message);
   page.on("pageerror", onPageError);
-  if (reload) await page.reload();
-  else await page.goto(path);
+  await page.goto(path);
 
   const root = page.locator("html");
   try {
