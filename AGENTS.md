@@ -45,7 +45,7 @@ Before adding or renaming a term in [GLOSSARY.md](GLOSSARY.md), show the user th
 
 ### Architectural decisions
 
-Before writing, changing or retiring an ADR, read [docs/adr/AGENTS.md](docs/adr/AGENTS.md), which names the skill that holds the rules.
+Before proposing, writing, changing or retiring an ADR, load the `adr` skill, which holds the rules, and read [docs/adr/AGENTS.md](docs/adr/AGENTS.md) for this repo's own.
 
 ## Commit types
 
