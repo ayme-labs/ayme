@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: deprecated
 ---
 
 # Build decision requests in the browser; the Decision Endpoint adds the key, provider and model

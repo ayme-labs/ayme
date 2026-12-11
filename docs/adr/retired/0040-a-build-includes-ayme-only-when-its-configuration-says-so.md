@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: deprecated
 ---
 
 # A build includes ayme only when its configuration says so
