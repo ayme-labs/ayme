@@ -162,7 +162,7 @@ describe("a Page Object whose child's getter or method, or available predicate, 
       );
     });
 
-    it("marks a child that threw inside a Page Object that is not on the page, where it would have been, and a Locator child of it not at all", async () => {
+    it("marks a child that threw inside a Page Object that is not on the page at the top level by its path, never as the Page Object itself, and a Locator child of it not at all", async () => {
       class Shell {
         get panel(): never {
           return fail("no panel") as never;
@@ -184,7 +184,7 @@ describe("a Page Object whose child's getter or method, or available predicate, 
 
       const { tree, block } = await read(new Shell(), manifest);
 
-      expect(tree).toBe("Shell\n  panel: (threw, see above)");
+      expect(tree).toBe("Shell.panel: (threw, see above)");
       expect(block).toBe(
         [
           HEAD,

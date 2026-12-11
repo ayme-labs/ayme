@@ -216,15 +216,16 @@ function readNodes(
 ): PageObjectTreeNode[] {
   if (instance.present) return [readNode(read, instance, manifest)];
   const nodes: PageObjectTreeNode[] = [];
-  const threw: PageObjectTreeChild[] = [];
   for (const member of manifest.members) {
     if (member.kind === "locator") continue;
     const failure = instance.memberFailures.get(member.memberName);
     if (failure) {
-      threw.push({
-        kind: "threw",
-        name: member.memberName,
-        error: failure.error,
+      // The child gives no Page Object to promote, and its parent is not on
+      // the page, so the marker stands where the child would have gone.
+      nodes.push({
+        className: failure.where,
+        threw: failure.error,
+        children: [],
       });
       continue;
     }
@@ -234,9 +235,6 @@ function readNodes(
     for (const child of childInstances(read, path, member.collection === true))
       nodes.push(...readNodes(read, child, component));
   }
-  // A child that threw gives no Page Object to promote, but is not left out.
-  if (threw.length)
-    nodes.push({ className: instance.className, children: threw });
   return nodes;
 }
 

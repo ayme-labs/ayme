@@ -15,6 +15,8 @@ export type PageObjectTreeNode = {
   /** Its Page Object id, when its class has a Page Object Root. */
   id?: PageObjectId;
   children: readonly PageObjectTreeChild[];
+  // A child that threw under a Page Object that is not on the page: no node to mark, so this one stands in its place.
+  threw?: string;
 };
 
 /**
@@ -102,13 +104,22 @@ const indent = (lines: readonly string[], by: number) =>
 const label = (node: PageObjectTreeNode) =>
   node.id ? `${node.className} ${node.id}` : node.className;
 
+function shown(node: PageObjectTreeNode, threw: ThrewMarker) {
+  return node.threw === undefined
+    ? label(node)
+    : `${label(node)}: ${threw(node.threw)}`;
+}
+
 /** The Page Object Tree as `page_objects` answers it. */
 export function renderPageObjectTree(
   tree: readonly PageObjectTreeNode[]
 ): string {
   if (tree.length === 0) return "No Page Object is on the page.";
   return tree
-    .flatMap((node) => [label(node), ...indent(bodyLines(node, seeAbove), 2)])
+    .flatMap((node) => [
+      shown(node, seeAbove),
+      ...indent(bodyLines(node, seeAbove), 2),
+    ])
     .join("\n");
 }
 
@@ -139,7 +150,10 @@ function childLines(child: PageObjectTreeChild, threw: ThrewMarker): string[] {
             `${child.name}:`,
             ...child.objects.flatMap((node) =>
               indent(
-                [`- ${label(node)}`, ...indent(bodyLines(node, threw), 4)],
+                [
+                  `- ${shown(node, threw)}`,
+                  ...indent(bodyLines(node, threw), 4),
+                ],
                 2
               )
             ),
@@ -159,8 +173,13 @@ const linesOf = (child: ElementsChild) =>
 const added = (lines: readonly string[]) =>
   lines.length === 0 ? [] : [`+ ${lines[0]}`, ...indent(lines.slice(1), 2)];
 
-const sameNode = (left: PageObjectTreeNode, right: PageObjectTreeNode) =>
-  left.className === right.className && left.id === right.id;
+function sameNode(left: PageObjectTreeNode, right: PageObjectTreeNode) {
+  return (
+    left.className === right.className &&
+    left.id === right.id &&
+    left.threw === right.threw
+  );
+}
 
 /**
  * How the Page Object Tree changed from `before` to `after`, in the tree's
@@ -185,7 +204,10 @@ export function renderPageObjectTreeChanges(
     const old = before.objects.find((candidate) => sameNode(candidate, node));
     if (!old) {
       lines.push(
-        ...added([label(node), ...indent(bodyLines(node, withError), 2)])
+        ...added([
+          shown(node, withError),
+          ...indent(bodyLines(node, withError), 2),
+        ])
       );
       continue;
     }
@@ -316,7 +338,7 @@ class TreeChanges {
       const old = matchOf(node, index);
       if (!old) {
         lines.push(
-          `+ ${label(node)}`,
+          `+ ${shown(node, withError)}`,
           ...indent(bodyLines(node, withError), 4)
         );
         return;

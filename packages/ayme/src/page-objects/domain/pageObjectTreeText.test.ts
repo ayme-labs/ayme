@@ -196,6 +196,34 @@ describe("renderPageObjectTree", () => {
     expect(renderPageObjectTree([])).toBe("No Page Object is on the page.");
   });
 
+  it("marks a child that threw inside a Page Object that is not on the page by its path, never as the absent Page Object", () => {
+    const { objects } = treeRead('- button "Add" [ref=e1]', (elements) => [
+      { className: "Shell.panel", threw: "no panel", children: [] },
+      {
+        className: "ListPage",
+        children: [
+          {
+            kind: "objects",
+            name: "items",
+            objects: [
+              { className: "Shell.rows", threw: "no rows", children: [] },
+            ],
+          },
+          elements("add", "e1"),
+        ],
+      },
+    ]);
+    expect(renderPageObjectTree(objects)).toBe(
+      [
+        "Shell.panel: (threw, see above)",
+        "ListPage",
+        "  items:",
+        "    - Shell.rows: (threw, see above)",
+        '  add: button "Add"',
+      ].join("\n")
+    );
+  });
+
   it("marks a child whose code threw where it would have been, never as [] or left out", () => {
     const { objects } = treeRead('- button "Add" [ref=e1]', (elements) => [
       {
@@ -480,6 +508,32 @@ describe("renderPageObjectTreeChanges", () => {
     ).toBe(["Page", "  rows: (threw no rows) → (threw no list)"].join("\n"));
     expect(renderPageObjectTreeChanges(threw(title), fine(title))).toBe(
       ["Page", "  rows (removed)", "  + rows: []"].join("\n")
+    );
+  });
+
+  it("shows a path marker that appeared or went away, with its error, and one whose error changed as removed and added", () => {
+    const marked = (...errors: string[]) =>
+      treeRead("- heading [ref=e1]", () =>
+        errors.map((threw, at) => ({
+          className: `Shell.panel${at}`,
+          threw,
+          children: [],
+        }))
+      );
+
+    expect(
+      renderPageObjectTreeChanges(marked("no panel"), marked("no panel"))
+    ).toBe(undefined);
+    expect(renderPageObjectTreeChanges(marked(), marked("no panel"))).toBe(
+      "+ Shell.panel0: (threw no panel)"
+    );
+    expect(renderPageObjectTreeChanges(marked("no panel"), marked())).toBe(
+      "- Shell.panel0 (removed)"
+    );
+    expect(
+      renderPageObjectTreeChanges(marked("no panel"), marked("no list"))
+    ).toBe(
+      ["- Shell.panel0 (removed)", "+ Shell.panel0: (threw no list)"].join("\n")
     );
   });
 
