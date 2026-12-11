@@ -5,6 +5,7 @@ flow against the app.
 
 1. **Propose** the page objects and the test to the user before you write any
    file, following
+   [Plain or ayme page objects](../SKILL.md#plain-or-ayme-page-objects),
    [Write page objects from the recording](../SKILL.md#write-page-objects-from-the-recording)
    and [Write the test](#write-the-test). Settle it with them.
 2. **Write** what you agreed, following

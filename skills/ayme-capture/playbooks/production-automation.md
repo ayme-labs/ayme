@@ -22,7 +22,9 @@ final "Confirm" can create a real contract. Only the user approves one.
 2. **Align** with the user before you write code. Take what
    `ayme/CONVENTIONS.md` already settles, and settle the rest:
    - the steps of the flow;
-   - the page objects;
+   - the page objects, plain or ayme ones, as
+     [Plain or ayme page objects](../SKILL.md#plain-or-ayme-page-objects)
+     says;
    - the irreversible steps: propose those the permanent changes from step 1
      point to, and take the list the user confirms; there can be several;
    - for each, the values a person checks before it, such as customer, offer
@@ -112,14 +114,14 @@ ayme/
   runs/<time>/trace.zip            the trace of each live run
 ```
 
-Write plain Playwright page objects by
+Write the page objects by
 [Page object design](../references/page-object-design.md) and
 [Write page objects from the recording](../SKILL.md#write-page-objects-from-the-recording),
-with no ayme decorators. They go in `ayme/pom/`, set up as
+plain or ayme ones as step 2 settled. They go in `ayme/pom/`, set up as
 [The `ayme` folder](https://github.com/ayme-labs/ayme/blob/main/docs/guide/guides/ayme-folder.md#set-the-folder-up-for-page-objects)
 shows, and the flow and the tests import them as `#pom/…`. Each irreversible
-step is its own page object action, and the wait for its result can also be
-called on its own.
+step is its own page object action, marked `destructive: true` in ayme page
+objects, and the wait for its result can also be called on its own.
 
 The flow is one function, `run<Flow>(page, params, { confirm })`. Before each
 irreversible step it reads the agreed values back from the page through the
