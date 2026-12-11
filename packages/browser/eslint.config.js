@@ -2,7 +2,7 @@ import config from "@ayme-dev/eslint-config/base";
 import { packageFolder } from "@ayme-dev/eslint-config/package-folder";
 
 // This file is the source of truth for the package's import rules;
-// packages/browser/AGENTS.md introduces them, and src/layout.test.ts checks
+// packages/browser/AGENTS.md introduces them, and src/layout.check.test.ts checks
 // them.
 
 const testFiles = ["src/**/*.test.ts"];

@@ -23,7 +23,7 @@ const stops: (() => void)[] = [];
 
 beforeAll(async () => {
   const entry = pathToFileURL(join(dist, "playwright.mjs")).href;
-  // The Node lane loads what ships, by path, as builtEntries.test.ts reads it.
+  // The Node lane loads what ships, by path, as builtEntries.check.test.ts reads it.
   // eslint-disable-next-line no-restricted-syntax
   built = (await import(entry)) as typeof Playwright;
   // eslint-disable-next-line no-restricted-syntax
@@ -577,7 +577,7 @@ describe("a Session's Node Host, through the internal entry", () => {
   });
 
   // What a Host decides about each call is the page wrapper's, on a
-  // scripted page in pageInstrumentation.test.ts; here, a Run the Host
+  // scripted page in pageInstrumentation.integration.test.ts; here, a Run the Host
   // stopped.
   describe("the Playwright calls of a Page Object Action's own code", () => {
     const counter =

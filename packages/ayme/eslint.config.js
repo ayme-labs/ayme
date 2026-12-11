@@ -15,7 +15,7 @@ import {
 const packageRoot = import.meta.dirname;
 
 // The slices of src/, and the slices each may use: only those listed before it
-// here. Every folder of src/ is a slice, which src/layout.test.ts checks.
+// here. Every folder of src/ is a slice, which src/layout.check.test.ts checks.
 // runtime is the composition root: only the entries use it.
 const allowedSlices = {
   // The JSON contracts, tool descriptors, errors, Caller names and small
@@ -51,7 +51,7 @@ const sourceFiles = "src/**/*.ts";
 const inPageHost = "src/in-page/host/**/*.ts";
 // Host files that still read the document's slot through the browser's
 // globals: none does, so none is listed. A file listed here needs the issue
-// that lets it go. src/layout.test.ts fails while the list is not empty.
+// that lets it go. src/layout.check.test.ts fails while the list is not empty.
 const inPageHostGlobalsExceptions = [];
 // Test code may use any slice, so a test stays beside the module it is
 // about even when it starts a whole runtime. Test support lives in testing/
@@ -201,7 +201,7 @@ function restrictedImports(files, ownPatterns, ignored = [], values = []) {
 // The layer order holds across slices as inside one (ADR-0046), so a layer
 // reaches another slice only through the front doors of the layers it may
 // use. These files still break it: each may use one layer's front door,
-// until the work named with it is done. src/layout.test.ts fails when one no
+// until the work named with it is done. src/layout.check.test.ts fails when one no
 // longer needs to, so it leaves the list then. New code that needs an
 // exception adds one naming the work that removes it.
 const layerOrderExceptions = [
@@ -217,7 +217,7 @@ const layerOrderExceptions = [
 
 // Playwright Lite's internal entry is browser-only and not Playwright's API,
 // so no production file imports it (ADR-0049). No file still does: the
-// Inspector's demo cue moved into the runtime (#1180). src/layout.test.ts
+// Inspector's demo cue moved into the runtime (#1180). src/layout.check.test.ts
 // fails when a file listed here no longer imports it, so it leaves the list.
 const liteInternalExceptions = [];
 const liteInternal = "@ayme-dev/playwright-lite/internal";

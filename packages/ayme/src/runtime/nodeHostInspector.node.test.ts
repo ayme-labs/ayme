@@ -18,7 +18,7 @@ let internal: typeof Internal;
 let browser: Browser;
 
 beforeAll(async () => {
-  // The Node lane loads what ships, by path, as builtEntries.test.ts reads it.
+  // The Node lane loads what ships, by path, as builtEntries.check.test.ts reads it.
   // eslint-disable-next-line no-restricted-syntax
   built = (await import(
     pathToFileURL(join(dist, "playwright.mjs")).href
