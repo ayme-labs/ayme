@@ -6,4 +6,4 @@ To add ayme to an application, see [`@ayme-dev/ayme`](https://github.com/ayme-la
 
 ## License
 
-[FSL-1.1-ALv2](https://github.com/ayme-labs/ayme/blob/main/LICENSE)
+[MIT](https://github.com/ayme-labs/ayme/blob/main/LICENSE)
