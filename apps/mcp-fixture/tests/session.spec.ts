@@ -80,6 +80,18 @@ test("ayme open <url> starts a browser at the page and prints its address; ayme 
   await expect.poll(processesLeft).toEqual([]);
 });
 
+// The usage text itself is readCommand.test.ts's; this proves the built
+// command prints it.
+test("ayme --help prints the usage text on stdout, and exits with 0", async ({
+  ayme,
+}) => {
+  expect(await ayme("--help")).toEqual({
+    code: 0,
+    stdout: expect.stringContaining("Usage: ayme"),
+    stderr: "",
+  });
+});
+
 test("a command without a Session says so on stderr, and exits with 1", async ({
   ayme,
   project,
