@@ -6,7 +6,7 @@
  * door. One browser per test file; each test's pages and hosts end with it.
  */
 import { chromium, selectors, type Browser, type Page } from "@playwright/test";
-import { afterAll, beforeAll, onTestFinished } from "vitest";
+import { afterAll, beforeAll, expect, onTestFinished } from "vitest";
 
 import {
   createNodeHost,
@@ -120,3 +120,10 @@ export const agentCall = (
   name === "page_objects"
     ? ayme.tools.run(name, input as never, { by: by as never })
     : callerOf(ayme, by).run(name, input);
+
+/** Asserts that `ayme`'s last observation lists the tool `name` available. */
+export function expectAvailable(ayme: NodeHost, name: string): void {
+  expect(ayme.tools.list().find((tool) => tool.name === name)).toMatchObject({
+    available: true,
+  });
+}

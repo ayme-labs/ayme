@@ -6,6 +6,7 @@ import { inspectorPortOf, observePageObjects } from "../../internal";
 import type { InspectorLook, PomManifest } from "../../shared";
 import { rooted } from "../../../testing/pomRoot.testSupport";
 import {
+  expectAvailable,
   compiled,
   hostOn,
   idInTree,
@@ -78,9 +79,7 @@ describe("collection instances targeted by Page Object id", () => {
     compiled(ItemsPage, itemsManifest("getter", "Archive"));
     const host = await hostOn(page, [ItemsPage]);
     await observePageObjects(host);
-    expect(host.tools.list().map((tool) => tool.name)).toContain(
-      "Item.archive"
-    );
+    expectAvailable(host, "Item.archive");
     const id = await idInTree(host, "Item");
     archive = currentArchive;
     await page
@@ -113,8 +112,7 @@ describe("collection instances targeted by Page Object id", () => {
     compiled(ItemsPage, itemsManifest());
     const host = await hostOn(page, [ItemsPage]);
     await observePageObjects(host);
-    if (!host.tools.list().some((tool) => tool.name === "Item.archive"))
-      throw new Error("Expected archive tool.");
+    expectAvailable(host, "Item.archive");
     return { page, host, archiveFns };
   }
 
@@ -175,8 +173,7 @@ describe("collection instances targeted by Page Object id", () => {
     compiled(ItemsPage, itemsManifest());
     const host = await hostOn(page, [ItemsPage]);
     await observePageObjects(host);
-    if (!host.tools.list().some((tool) => tool.name === "Item.archive"))
-      throw new Error("Expected archive tool.");
+    expectAvailable(host, "Item.archive");
 
     await expect(
       host.tools.run("Item.archive", { id: "button.save" })
@@ -213,8 +210,7 @@ describe("collection instances targeted by Page Object id", () => {
     compiled(ItemsPage, itemsManifest());
     const host = await hostOn(page, [ItemsPage]);
     await observePageObjects(host);
-    if (!host.tools.list().some((tool) => tool.name === "Item.archive"))
-      throw new Error("Expected archive tool.");
+    expectAvailable(host, "Item.archive");
 
     expect(await pageStateText(host)).toMatch(/s_\w+ Item/);
     const id = await idInTree(host, "Item");
@@ -288,8 +284,7 @@ describe("collection instances targeted by Page Object id", () => {
     });
     const host = await hostOn(page, [GroupsPage]);
     await observePageObjects(host);
-    if (!host.tools.list().some((tool) => tool.name === "Item.doAction"))
-      throw new Error("Expected doAction tool.");
+    expectAvailable(host, "Item.doAction");
 
     // The id of the second item in the first group.
     const id = await idInTree(host, "Item", 1);
@@ -355,8 +350,7 @@ describe("collection instances targeted by Page Object id", () => {
     });
     const host = await hostOn(page, [ItemsPage]);
     await observePageObjects(host);
-    if (!host.tools.list().some((tool) => tool.name === "Child.open"))
-      throw new Error("Expected open tool.");
+    expectAvailable(host, "Child.open");
 
     const id = await idInTree(host, "Child", 1);
 

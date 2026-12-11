@@ -7,6 +7,7 @@ import { errorText } from "../shared";
 import { rooted } from "../../testing/pomRoot.testSupport";
 import {
   agentCall as callAsAgent,
+  expectAvailable,
   compiled,
   hostOn,
   pageShowing,
@@ -133,7 +134,7 @@ describe("tool failures an agent gets", () => {
     // The overlay blocks the item, which leaves its tool unavailable.
     await page.locator("div").evaluate((overlay) => overlay.remove());
     await observePageObjects(ayme);
-    expect(ayme.tools.list().map(({ name }) => name)).toContain("Item.archive");
+    expectAvailable(ayme, "Item.archive");
 
     expect(
       await agentCall("Item.archive", {
