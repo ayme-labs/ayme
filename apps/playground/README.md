@@ -13,7 +13,8 @@ for people reading the repository; visitors follow the text on the page.
 ayme/pom/    the demo's Page Objects: ListPage, ListItem, ArchiveDialog and
              their base class
 src/demo/    the list app and the view of its Page Object source
-src/host/    the page as the Host of its own document
+src/host/    the page as the Host of its own document, and the Inspector
+             letting a Run's clicks through
 vite/        the app's Vite plugins: the Page Object compiler, and the tag
              manager of the ayme.dev copy
 tests/       the end-to-end test, and the server of the builds it loads
@@ -33,6 +34,15 @@ Inspector port: the panel an app's page shows, which floats, docks, resizes,
 collapses to its logo and remembers which, here fed by the Host instead of by
 an ayme runtime in the page. When the Host cannot start, the page says why and
 shows no Inspector.
+
+While a Run is running, the page makes the Inspector's host `inert`
+(`src/host/runsThroughInspector.ts`), so a Run's click reaches the app where
+the floating panel covers it, as it does on a phone. An ayme runtime in the
+page lets its actions through the panel itself; the Node Host does not, since
+a Session's Inspector is never on the page, and ayme gains a hook for a page
+that hosts the engine only when the page cannot do the thing from its own
+code. This page knows which element is the Inspector and, from `ayme.runs`,
+when a Run starts and ends.
 
 The page imports `@ayme-dev/ayme/internal` at runtime, which
 [the reference](../../docs/guide/reference/ayme.md#entries) tells applications

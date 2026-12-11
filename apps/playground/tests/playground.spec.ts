@@ -139,6 +139,40 @@ test("a Run from the Inspector while the Page Object code shows acts on the app 
   ).toBeInViewport();
 });
 
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test("a Run from the floating panel over the app reaches the app", async ({
+    page,
+  }) => {
+    const inspector = await open(page, "/ayme/");
+    // The panel floats over the whole app, its Add item button included.
+    const addItem = page.getByRole("button", { name: "Add item" });
+    const panel = (await inspector.panel.boundingBox())!;
+    const button = (await addItem.boundingBox())!;
+    expect(button.y).toBeGreaterThan(panel.y);
+    expect(button.y + button.height).toBeLessThan(panel.y + panel.height);
+
+    // A Run that fails gives the panel its clicks back too: the next Run
+    // starts from it.
+    await (await inspector.tool("ListPage.addItem")).run({ text: "   " });
+    await expect
+      .poll(() => inspector.runs.latest("ListPage.addItem").status())
+      .toBe("Failed");
+    await (
+      await inspector.tool("ListPage.addItem")
+    ).run({ text: "Added from a phone" });
+
+    await expect
+      .poll(() => inspector.runs.latest("ListPage.addItem").status())
+      .toBe("Succeeded");
+    await expect(activeItems(page)).toHaveCount(3);
+    // The panel takes clicks again once the Run ended.
+    await inspector.header.layoutMenu.choose("Dock to bottom");
+    expect(await inspector.header.layoutMenu.current()).toBe("Dock to bottom");
+  });
+});
+
 test("docked to a side, the panel sits beside the page, and stays docked after a reload", async ({
   page,
 }) => {
