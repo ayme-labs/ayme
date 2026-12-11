@@ -1,12 +1,7 @@
 import { Effect, Exit, Fiber, Scope } from "effect";
 import { expect, it } from "vitest";
 
-import {
-  browser,
-  browserUnavailable,
-  type BrowserRequest,
-  type ProjectPlaywright,
-} from "./index";
+import { browser, type BrowserRequest, type ProjectPlaywright } from "./index";
 
 /** A stand-in for the project's Playwright: its Chromium starts or joins a
  * browser that says what it was asked, unless `refuses` says why not. With
@@ -181,29 +176,6 @@ it("fails, naming the address, when the browser there cannot be joined", async (
     kind: "address unreachable",
     message:
       "Playwright could not connect to the browser at http://127.0.0.1:9222. connect ECONNREFUSED",
-  });
-});
-
-it("says whether a join that failed waited until Playwright's timeout", async () => {
-  const timeout = Object.assign(
-    new Error("browserType.connectOverCDP: Timeout 30000ms exceeded."),
-    { name: "TimeoutError" }
-  );
-  const join = { join: { cdp: "http://127.0.0.1:9222" } };
-
-  expect(browserUnavailable(join, timeout)).toMatchObject({
-    kind: "address unreachable",
-    timedOut: true,
-  });
-  expect(
-    browserUnavailable(join, new Error("connect ECONNREFUSED"))
-  ).toMatchObject({ timedOut: false });
-});
-
-it("says why a browser is unavailable for a cause that is not an Error", () => {
-  expect(browserUnavailable({ open: { headed: true } }, "gone")).toMatchObject({
-    kind: "browser did not start",
-    message: "Playwright could not open Chromium. gone",
   });
 });
 

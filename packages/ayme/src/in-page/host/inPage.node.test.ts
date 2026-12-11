@@ -29,7 +29,7 @@ let pageRuntime: string;
 
 beforeAll(async () => {
   const entry = pathToFileURL(join(dist, "playwright.mjs")).href;
-  // The Node lane loads what ships, by path, as builtEntries.test.ts reads it.
+  // The Node lane loads what ships, by path, as builtEntries.check.test.ts reads it.
   // eslint-disable-next-line no-restricted-syntax
   built = (await import(entry)) as typeof Playwright;
   pageRuntime = await bundlePageRuntime();
