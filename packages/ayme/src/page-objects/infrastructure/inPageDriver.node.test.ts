@@ -9,6 +9,7 @@ import {
   compiled,
   hostOn,
   pageShowing,
+  probeWindow,
   useChromium,
 } from "../../../testing/nodeHost.testSupport";
 
@@ -16,8 +17,6 @@ import {
 // of the page: the registry must not probe again for it.
 
 useChromium();
-
-const quiet = () => new Promise((resolve) => setTimeout(resolve, 300));
 
 it("a highlight's overlay does not make the registry's page driver probe", async () => {
   const page = await pageShowing(
@@ -47,16 +46,16 @@ it("a highlight's overlay does not make the registry's page driver probe", async
     renderCompactStructuralNodeForest(look.projected)
   )?.[1];
   expect(ref).toBeDefined();
-  await quiet();
+  await probeWindow();
   const started = present.mock.calls.length;
   expect(started).toBeGreaterThan(0);
 
   // The Inspector highlights through Playwright's `locator.highlight`.
   await inspector.request("highlight", { layer: "hover", refs: [ref!] });
-  await quiet();
+  await probeWindow();
   expect(await page.locator("x-pw-glass").count()).toBeGreaterThan(0);
   await inspector.request("highlight", { layer: "hover", refs: [] });
-  await quiet();
+  await probeWindow();
 
   expect(present.mock.calls.length).toBe(started);
 });

@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { SETTLED_PAGE_QUIET_MS } from "@ayme-dev/core/structural-observation";
 import { describe, expect, it } from "vitest";
 
 import { observePageObjects } from "../../internal";
@@ -124,12 +125,15 @@ describe("one Run at a time per page", () => {
     });
     await ayme.tools.run("page_objects", {});
     const readDoneAt = performance.now();
+    const actionDoneBeforeRead = actionDoneAt > 0;
     const after = await text(saverPage);
     await action;
 
+    // The read waited for the action: it answered after it.
+    expect(actionDoneBeforeRead).toBe(true);
     expect(after).toContain("Saved 1");
-    // A settle wait lasts at least the quiet window (250 ms).
-    expect(readDoneAt - actionDoneAt).toBeLessThan(200);
+    // A settle wait of its own would last at least the quiet window.
+    expect(readDoneAt - actionDoneAt).toBeLessThan(SETTLED_PAGE_QUIET_MS);
   });
 
   it("releases the queue after a failing Run", async () => {

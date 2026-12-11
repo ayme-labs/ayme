@@ -9,6 +9,7 @@ import {
   compiled,
   hostOn,
   pageShowing,
+  probeWindow,
   useChromium,
 } from "../../../testing/nodeHost.testSupport";
 
@@ -17,8 +18,6 @@ import {
 // made while it shows still is.
 
 useChromium();
-
-const quiet = () => new Promise((resolve) => setTimeout(resolve, 300));
 
 it("a change of the app still is", async () => {
   const page = await pageShowing(
@@ -48,7 +47,7 @@ it("a change of the app still is", async () => {
     renderCompactStructuralNodeForest(look.projected)
   )?.[1];
   expect(ref).toBeDefined();
-  await quiet();
+  await probeWindow();
   const started = present.mock.calls.length;
 
   await inspector.request("highlight", { layer: "hover", refs: [ref!] });
