@@ -181,3 +181,17 @@ function structuralRefFor(
     new RegExp(`(?:^|\\s)(e\\d+) ${role} "${escapedName}"`)
   )?.[1];
 }
+
+describe("registering a selector filter on a Node Host", () => {
+  it("keeps a selector as data, checked through the page's module, and leaves out what it matches", async () => {
+    const page = await pageShowing(
+      '<main><button>Save</button></main><aside id="panel"><button>Get help</button></aside>'
+    );
+    const ayme = await hostOn(page, [], { ignore: "#panel" });
+
+    const text = await lookAt(ayme);
+
+    expect(text).toContain("Save");
+    expect(text).not.toContain("Get help");
+  });
+});
