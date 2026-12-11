@@ -696,13 +696,15 @@ describe("Action Availability on a Node Host", () => {
   });
 
   /** A rooted `Panel` with one action, `Panel.act`, on a page showing `body`, observed. */
-  async function observedPanel(body: string) {
+  async function observedPanel(body: string, act: () => void = () => {}) {
     class Panel {
       readonly root: Locator;
       constructor(page: Page) {
         this.root = page.locator("#panel");
       }
-      act() {}
+      act() {
+        act();
+      }
     }
     ayme({ root: rootOf })(Panel);
     compiled(Panel, {
@@ -711,13 +713,14 @@ describe("Action Availability on a Node Host", () => {
       tools: [action("Panel.act", "Panel.act")],
       components: [],
     });
-    const host = await hostOn(await pageShowing(body), [Panel]);
+    const page = await pageShowing(body);
+    const host = await hostOn(page, [Panel]);
     await observePageObjects(host);
-    return host;
+    return { page, host };
   }
 
   it("gives the reason without naming anything when nothing in the way has a role", async () => {
-    const host = await observedPanel(
+    const { host } = await observedPanel(
       '<style>body { pointer-events: none }</style><section id="panel" aria-label="Panel" style="height:40px"><button>Act</button></section>'
     );
 
@@ -728,7 +731,7 @@ describe("Action Availability on a Node Host", () => {
   });
 
   it("names the element over the root's centre when several are in the way", async () => {
-    const host = await observedPanel(`
+    const { host } = await observedPanel(`
       <section id="panel" style="position:absolute;left:0;top:0;width:300px;height:100px"><button>Act</button></section>
       <div role="banner" aria-label="Top" style="position:absolute;left:0;top:0;width:300px;height:20px"></div>
       <div role="dialog" aria-label="Middle" style="position:absolute;left:0;top:20px;width:300px;height:80px"></div>`);
@@ -737,5 +740,281 @@ describe("Action Availability on a Node Host", () => {
       available: false,
       reason: 'a click would not reach it; dialog "Middle" is in the way',
     });
+  });
+  /** A rooted `Panel` whose `remove` its predicate judges, on a page showing `body`, observed. */
+  async function observedRemovable(
+    predicate: () => boolean | string,
+    body = '<section id="panel">Panel</section>'
+  ) {
+    class Panel {
+      readonly root: Locator;
+      constructor(page: Page) {
+        this.root = page.locator("#panel");
+      }
+      removed = 0;
+      remove() {
+        this.removed += 1;
+      }
+    }
+    ayme({ root: rootOf })(Panel);
+    withAvailability(Panel, "remove", predicate);
+    compiled(Panel, {
+      className: "Panel",
+      members: [root],
+      tools: [action("Panel.remove", "Panel.remove")],
+      components: [],
+    });
+    const page = await pageShowing(body);
+    const host = await hostOn(page, [Panel]);
+    await observePageObjects(host);
+    return { page, host, panel: () => host.pom.get(Panel) };
+  }
+
+  it("withdraws the tools of a Page Object that is not on the page, whatever its predicates say", async () => {
+    const predicate = vi.fn(() => true);
+    const { page, host } = await observedRemovable(
+      predicate,
+      '<section id="panel" hidden>Panel</section>'
+    );
+
+    expect(listed(host, "Panel.remove")).toBeUndefined();
+    // A predicate is asked only about a Page Object that is on the page.
+    expect(predicate).not.toHaveBeenCalled();
+
+    await page.locator("#panel").evaluate((panel) => {
+      panel.removeAttribute("hidden");
+    });
+    await observePageObjects(host);
+    expect(listed(host, "Panel.remove")).toMatchObject({ available: true });
+    expect(predicate).toHaveBeenCalled();
+  });
+
+  it("decides application code's call by the last observation, though its Run reads the page before the action", async () => {
+    let verdict: boolean | string = true;
+    const { host, panel } = await observedRemovable(() => verdict);
+    expect(listed(host, "Panel.remove")).toMatchObject({ available: true });
+    const panelId = await idInTree(host, "Panel");
+
+    verdict = "Nothing is selected";
+    await host.tools.run("Panel.remove", { id: panelId } as never);
+
+    expect(panel().removed).toBe(1);
+    await observePageObjects(host);
+    expect(listed(host, "Panel.remove")).toMatchObject({
+      available: false,
+      reason: "Nothing is selected",
+    });
+  });
+
+  it("makes an action whose predicate throws unavailable, with the error as its reason", async () => {
+    const { host } = await observedRemovable(() => {
+      throw new TypeError("store is undefined");
+    });
+
+    expect(listed(host, "Panel.remove")).toMatchObject({
+      available: false,
+      reason: "TypeError: store is undefined",
+    });
+  });
+
+  it("applies a predicate to a Page Object without a declared root", async () => {
+    class Rootless {
+      open() {}
+      close() {}
+    }
+    withAvailability(Rootless, "open", () => "Not yet");
+    compiled(Rootless, {
+      className: "Rootless",
+      members: [],
+      tools: [
+        action("Rootless.open", "Rootless.open"),
+        action("Rootless.close", "Rootless.close"),
+      ],
+      components: [],
+    });
+    const host = await hostOn(await pageShowing("<main>App</main>"), [
+      Rootless,
+    ]);
+    // All its tools wait for the observation that asks the predicate, so no
+    // agent sees any of them before it has been.
+    expect(listed(host, "Rootless.open")).toBeUndefined();
+    expect(listed(host, "Rootless.close")).toBeUndefined();
+    await observePageObjects(host);
+
+    expect(listed(host, "Rootless.open")).toMatchObject({
+      available: false,
+      reason: "Not yet",
+    });
+    expect(listed(host, "Rootless.close")).toMatchObject({ available: true });
+  });
+
+  it("keeps the predicate of an action the constructor bound to the instance", async () => {
+    class Panel {
+      constructor() {
+        this.remove = this.remove.bind(this);
+      }
+      remove() {}
+    }
+    withAvailability(Panel, "remove", () => "This dashboard is built in");
+    compiled(Panel, {
+      className: "Panel",
+      members: [],
+      tools: [action("Panel.remove", "Panel.remove")],
+      components: [],
+    });
+    const host = await hostOn(await pageShowing("<main>App</main>"), [Panel]);
+    await observePageObjects(host);
+
+    expect(listed(host, "Panel.remove")).toMatchObject({
+      available: false,
+      reason: "This dashboard is built in",
+    });
+  });
+
+  it("refuses a collection action by the item's verdict when another member shares the item's element", async () => {
+    class Message {
+      recalled = false;
+      constructor(readonly root: Locator) {}
+      recall() {
+        this.recalled = true;
+      }
+    }
+    ayme({ root: rootOf })(Message);
+    withAvailability(
+      Message,
+      "recall",
+      async (self: Message) =>
+        (await self.root.textContent()) === "Sent" || "Not sent yet"
+    );
+    class Preview {
+      constructor(readonly root: Locator) {}
+    }
+    ayme({ root: rootOf })(Preview);
+    class Outbox {
+      readonly preview: Preview;
+      readonly items: Message[];
+      constructor(page: Page) {
+        // Declared before the items, and rooted at the first item's element.
+        this.preview = new Preview(page.locator("#draft"));
+        this.items = [
+          new Message(page.locator("#draft")),
+          new Message(page.locator("#sent")),
+        ];
+      }
+    }
+    compiled(Outbox, {
+      className: "Outbox",
+      members: [
+        {
+          memberName: "preview",
+          kind: "component",
+          access: "field",
+          componentClassName: "Preview",
+          collection: false,
+        },
+        {
+          memberName: "items",
+          kind: "component",
+          access: "field",
+          componentClassName: "Message",
+          collection: true,
+        },
+      ],
+      tools: [],
+      components: [
+        { className: "Preview", members: [root], tools: [] },
+        {
+          className: "Message",
+          members: [root],
+          tools: [action("Message.recall", "Message.recall")],
+        },
+      ],
+    } satisfies PomManifest);
+    const page = await pageShowing(
+      '<ul><li id="draft">Draft</li><li id="sent">Sent</li></ul>'
+    );
+    const host = await hostOn(page, [Outbox]);
+    await observePageObjects(host);
+    const draft = await idInTree(host, "Message", 0);
+
+    await expect(
+      host.tools.run("Message.recall", { id: draft } as never)
+    ).rejects.toThrow(`Message "${draft}" is unavailable: Not sent yet.`);
+    expect(host.pom.get(Outbox).items[0]!.recalled).toBe(false);
+  });
+
+  // A root below the fold shows nothing to hit-test when it is observed, so
+  // the call scrolls to it as its action would and tests it there (ADR-0062).
+  it("scrolls to a below-fold root the observation could not hit-test, and runs the action", async () => {
+    const acted = vi.fn();
+    const { page, host } = await observedPanel(
+      '<div style="height:3000px"></div><section id="panel" aria-label="Panel" style="height:40px"><button>Act</button></section>',
+      acted
+    );
+    const scrollY = () => page.evaluate(() => window.scrollY);
+
+    expect(listed(host, "Panel.act")).toMatchObject({ available: true });
+    expect(await scrollY()).toBe(0);
+    await host.tools.run("Panel.act", {
+      id: await idInTree(host, "Panel"),
+    } as never);
+    expect(acted).toHaveBeenCalledOnce();
+    expect(await scrollY()).toBeGreaterThan(0);
+  });
+
+  // Measuring a root under the Inspector marks the host for the hit test;
+  // the probe's own observer must not take that mark for page activity, or
+  // it would probe the page forever.
+  it("probes a root under the Inspector without the hit-test mark starting another probe", async () => {
+    const { page, host } = await observedPanel(`
+      <section id="panel" style="position:fixed;left:0;top:0;width:200px;height:40px"><button>Act</button></section>
+      <ayme-inspector data-ayme-exclude style="position: fixed; inset: 0; pointer-events: none; z-index: 2147483647"></ayme-inspector>
+      <script>
+        document.querySelector("ayme-inspector").attachShadow({ mode: "closed" }).innerHTML =
+          '<style>:host([data-ayme-hit-test-through]) * { pointer-events: none !important }</style>' +
+          '<div style="position: fixed; inset: 0; pointer-events: auto; background: white"></div>';
+      </script>`);
+    expect(listed(host, "Panel.act")).toMatchObject({ available: true });
+
+    // A probe already pending may still mark the host once; one that probes
+    // without end marks it every tick and never leaves it alone for 100ms.
+    const quiet = await page.evaluate(async () => {
+      let marks = 0;
+      const observer = new MutationObserver(
+        (records) => (marks += records.length)
+      );
+      observer.observe(document.querySelector("ayme-inspector")!, {
+        attributes: true,
+      });
+      let quiet = false;
+      for (let tries = 0; tries < 10 && !quiet; tries++) {
+        const before = marks;
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        quiet = marks === before;
+      }
+      observer.disconnect();
+      return quiet;
+    });
+    expect(quiet).toBe(true);
+  });
+
+  it("refuses a call on a below-fold root covered where the scroll lands, naming the cover", async () => {
+    const acted = vi.fn();
+    const { page, host } = await observedPanel(
+      `
+      <div style="height:3000px"></div>
+      <section id="panel" aria-label="Panel" style="height:40px"><button>Act</button></section>
+      <div style="height:3000px"></div>
+      <div role="dialog" aria-label="Saving" style="position:fixed;left:0;right:0;top:30%;height:40%"></div>`,
+      acted
+    );
+
+    expect(listed(host, "Panel.act")).toMatchObject({ available: true });
+    const id = await idInTree(host, "Panel");
+    await expect(host.tools.run("Panel.act", { id } as never)).rejects.toThrow(
+      `Panel "${id}" is unavailable: a click would not reach it; dialog "Saving" is in the way.`
+    );
+    expect(acted).not.toHaveBeenCalled();
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
   });
 });
