@@ -70,7 +70,7 @@ in-browser agents and the app's own code call on the running page.
   [packages/ayme/src/runtime/inspector.ts](packages/ayme/src/runtime/inspector.ts),
   [packages/ayme/src/page-objects/infrastructure/browserPage.ts](packages/ayme/src/page-objects/infrastructure/browserPage.ts), [packages/ayme/src/page-state/infrastructure/browserInPage.ts](packages/ayme/src/page-state/infrastructure/browserInPage.ts),
   [packages/ayme/src/in-page/](packages/ayme/src/in-page/),
-  [docs/adr/0021-pin-playwright-lite-to-immutable-fork-tags.md](docs/adr/0021-pin-playwright-lite-to-immutable-fork-tags.md)
+  [.agents/skills/update-playwright-lite/SKILL.md](.agents/skills/update-playwright-lite/SKILL.md)
 
 ### Node host runtime
 

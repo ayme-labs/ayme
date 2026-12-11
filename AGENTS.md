@@ -14,7 +14,7 @@
 - Before a pull request goes ready, follow the [change-analysis guidance](docs/testing.md#change-analysis).
 - Before a pull request goes ready, review it with the [product-surfaces skill](skills/product-surfaces/SKILL.md), with evidence, and post the review on it: a reviewer sees what each consumer will notice without reading the code.
 - [docs/releasing.md](docs/releasing.md): how the published packages are versioned and released.
-- [Experimental APIs](docs/guide/reference/experimental-apis.md): the APIs whose shape is not settled yet. Read [ADR-0037](docs/adr/0037-unsettled-apis-ship-marked-experimental.md) before marking an API experimental or graduating one.
+- [Experimental APIs](docs/guide/reference/experimental-apis.md): the APIs whose shape is not settled yet. Read [check-docs.mjs](scripts/check-docs.mjs) before marking an API experimental or graduating one.
 - To move the supported `@playwright/test` range, edit [playwright-range.json](playwright-range.json) and run [playwrightRange.test.ts](packages/browser/src/playwrightRange.test.ts): it names every place that still states the old range.
 
 ## Agent skills

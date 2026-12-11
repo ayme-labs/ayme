@@ -15,8 +15,8 @@ description: >
 fork's `main` mirrors upstream Playwright Lite
 ([enekesabel/playwright-lite](https://github.com/enekesabel/playwright-lite)),
 and each sync publishes an `ayme-<date>` tag: upstream plus the fork's patch
-queue. [ADR-0021](../../../docs/adr/0021-pin-playwright-lite-to-immutable-fork-tags.md)
-records why ayme pins tags.
+queue. ayme pins a tag, as [Pinning](#pinning) says, and bundles the result,
+so a packed consumer neither installs nor builds Playwright Lite.
 
 ## What goes into the fork
 
@@ -28,8 +28,9 @@ records why ayme pins tags.
 
 Pin only the commit SHA of an `ayme-<date>` tag, never a branch or a `main`
 commit: a sync rebases the fork's patch queue, so a commit taken from a branch
-can disappear, while the fork's ruleset keeps `ayme-*` tags immutable
-(ADR-0021).
+can disappear, while the fork's ruleset keeps `ayme-*` and `archive/*` tags
+immutable. Before a sync rewrites the fork's history, an `archive/*` tag keeps
+every commit ayme pinned reachable, so older ayme commits still install.
 
 ## Steps
 

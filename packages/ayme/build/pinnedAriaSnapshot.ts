@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 
-// The InjectedScript of the Playwright that @ayme-dev/playwright-lite pins
-// (ADR-0021), as Playwright's own build generates it: the artifact the
+// The InjectedScript of the Playwright that @ayme-dev/playwright-lite pins,
+// as Playwright's own build generates it: the artifact the
 // pinned Lite tag commits as build/generated/injectedScriptSource.ts,
 // copied byte for byte. `pnpm --filter @ayme-dev/ayme sync:injected` copies
 // it again from the tag package.json pins; a new pin changes these two

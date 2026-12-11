@@ -23,7 +23,7 @@
  *   `docs/guide/`,
  * - a published package's source marks an API experimental that the
  *   Experimental APIs page does not list, or the page lists one that no
- *   published package marks (ADR-0037). A declaration is marked by the TSDoc
+ *   published package marks, so the page is the only list. A declaration is marked by the TSDoc
  *   `@experimental` tag, a CLI flag by a usage-text line that opens with the
  *   flag, after any short form and argument, and whose description, on that
  *   line or the next, opens with `Experimental:`. The page lists an API as a
@@ -32,7 +32,13 @@
  *   span: ``- `ayme.thing(...)` in `@ayme-dev/ayme` `` lists `thing` in
  *   `@ayme-dev/ayme`, and ``- `--flag <value>` of `ayme capture` in
  *   `@ayme-dev/cli` `` lists `--flag` in `@ayme-dev/cli`. An item
- *   that names no package fails.
+ *   that names no package fails. A file a command reads or writes has nothing
+ *   to carry a mark, so it is experimental with the flag or API that uses it,
+ *   and that entry names it. The mark is a tag, not an `experimental` subpath
+ *   export, which would break every import when the API graduates, nor a
+ *   runtime flag, which every such feature would have to thread through the
+ *   runtime. Work not ready even for the mark stays unmerged on its branch,
+ *   since whatever `dev` holds ships at its next release.
  * - a skill under `skills/` lacks a copy of a shared reference in
  *   `skills/shared/` in its `references/`, or a skill's copy of a guide page
  *   in `GUIDE_COPIES` is missing, or a copy differs from its source. A skill is
