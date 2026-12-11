@@ -72,6 +72,21 @@ test.describe("connected to an agent", () => {
   });
 });
 
+test("a Page Object tool's page shows its model's definition as the runtime gives it", async ({
+  page,
+  inspector,
+}) => {
+  const definition = await new AppView(page).pomDefinitions("ListPage");
+  const { toolPage } = inspector.detail;
+
+  await inspector.tool("ListPage.addItem");
+  await toolPage.modelSees.open();
+
+  await expect
+    .poll(() => toolPage.modelSees.definitions.textContent())
+    .toBe(definition);
+});
+
 test.describe("with WebMCP publication off", () => {
   test.use({ fixturePath: "/unpublished.html" });
 
