@@ -1,4 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import type { RecorderUpdate } from "./index";
 import { startScriptedRecorder } from "../testing";
@@ -15,8 +18,17 @@ const click = {
   values: { button: "left" },
 };
 
+// A folder of its own, since a Finish saves into it and the scripted
+// clock gives every save the same name.
+let projectDir: string;
+beforeEach(async () => {
+  projectDir = await mkdtemp(join(tmpdir(), "ayme-recorder-highlight-"));
+});
+afterEach(() => rm(projectDir, { recursive: true }));
+
 async function oneClickRecorded(after = idle) {
   const { recorder, browser } = await startScriptedRecorder({
+    projectDir,
     url: "http://shop.test/",
   });
   browser.showPage(idle);
