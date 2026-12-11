@@ -48,7 +48,7 @@ export function createDocumentInspectorContract({
       subscribe: (listener) => subscribeToRegisteredPoms(listener),
     },
     look: lookAtInspectorState,
-    currentRefs: (refs) => inPage(pageOfDocument(document)).currentRefs(refs),
+    keyedRefs: (keys) => inPage(pageOfDocument(document)).keyedRefs(keys),
     demo: askForDemoMode,
     pomDefinitionText: (names) => getPomDefinitionText(...names),
     highlights: createHighlights((ref) =>

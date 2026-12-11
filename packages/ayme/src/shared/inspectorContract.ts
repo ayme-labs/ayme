@@ -151,8 +151,8 @@ export type InspectorLook = Readonly<{
   /** Each rooted tool's items on the page, by tool name. */
   rootedInstances: Readonly<Record<string, readonly InspectorRootedInstance[]>>;
   /**
-   * The ref each element a Run's Interaction recorded has now, by the ref
-   * it recorded, for the elements still in the document.
+   * The ref each element a Run's Interaction recorded has now, by the
+   * `elementKey` it recorded, for the elements still in the document.
    */
   interactionRefs: Readonly<Record<string, string>>;
 }>;

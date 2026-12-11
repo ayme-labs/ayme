@@ -86,7 +86,7 @@ function mountHighlights(page = fakePage()) {
           look: async () => {
             throw new Error("No session.");
           },
-          currentRefs: async () => [],
+          keyedRefs: async () => [],
           pomDefinitionText: () => "",
           demo: () => {},
         })
@@ -128,10 +128,10 @@ it("moves both highlights to the target's element in each new look", async () =>
 
 it("highlights the element an Interaction acted on by its ref in each look, and nothing once it is gone", async () => {
   const { highlights, page, settle, unmount } = mountHighlights();
-  const recorded = { recordedRef: "s_4" };
-  // The element the Interaction recorded as `s_4` is `e9` in this look.
+  const recorded = { elementKey: "d1:4" };
+  // The element the Interaction recorded as `d1:4` is `e9` in this look.
   highlights.onLook(
-    lookOf({ e9: document.createElement("li") }, { s_4: "e9" })
+    lookOf({ e9: document.createElement("li") }, { "d1:4": "e9" })
   );
   expect(highlights.canHighlight(recorded)).toBe(true);
 

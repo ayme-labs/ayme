@@ -100,7 +100,7 @@ function setup() {
     } as unknown as InspectorSession["webMCP"],
   };
   const highlighted: unknown[] = [];
-  // The ref each element in the document has now, by any ref it was given.
+  // The ref each element in the document has now, by its key.
   const elements = new Map<string, string>();
   const registry = {
     poms: [cartPom] as readonly InspectorPageObject[],
@@ -117,7 +117,7 @@ function setup() {
       },
     },
     look: async () => look,
-    currentRefs: async (refs) => refs.map((ref) => elements.get(ref)),
+    keyedRefs: async (keys) => keys.map((key) => elements.get(key)),
     demo: (on) => void demoRequests.push(on),
     pomDefinitionText: (names) => `text:${names.join(",")}`,
     started: () => session,
@@ -181,19 +181,19 @@ describe("the Inspector contract the runtime serves", () => {
 
   it("names in each look the element each recorded Interaction acted on by its ref now, while it is in the document", async () => {
     const { contract, current, elements } = setup();
-    const acted = (ref: string) => ({
+    const acted = (elementKey: string) => ({
       operation: "click",
       locator: "getByRole('button').nth(1)",
       member: "Cart.items[1].remove",
-      ref,
+      elementKey,
     });
     current.runs = [
-      { ...run, interactions: [acted("s_4"), acted("e7")] },
-      { ...run, id: "2", interactions: [acted("e7")] },
+      { ...run, interactions: [acted("d1:4"), acted("d1:7")] },
+      { ...run, id: "2", interactions: [acted("d1:7")] },
     ];
-    elements.set("s_4", "e9");
+    elements.set("d1:4", "e9");
 
-    expect((await contract.look()).interactionRefs).toEqual({ s_4: "e9" });
+    expect((await contract.look()).interactionRefs).toEqual({ "d1:4": "e9" });
   });
 
   it("turns Demo Mode on and off as the Inspector asks, and answers the state", async () => {
@@ -296,7 +296,7 @@ describe("the Inspector contract the runtime serves", () => {
       look: async () => {
         throw new Error("unused");
       },
-      currentRefs: async () => [],
+      keyedRefs: async () => [],
       pomDefinitionText: () => "",
       demo: () => {},
     });

@@ -102,7 +102,7 @@ Every detail runs its tools through the same run card. For a Page Object Tool on
 **Runs** lists every Run on the page, whoever started it: you from the panel, an agent, or the app. Each Run shows:
 
 - its Interactions, such as clicks and fills, before the result;
-- each Interaction's target by the Page Object member whose locator it used, as it was when the Run acted, such as `ListPage.items[1].nameButton`, otherwise by the locator itself. Hover a member to highlight its element. For an element of a collection, that is the element the call acted on, wherever the Run moved it, while it is still on the page;
+- each Interaction's target by the Page Object member whose locator it used, as it was when the Run acted, such as `ListPage.items[1].nameButton`, otherwise by the locator itself. Hover a member to highlight its element. For an element of a collection, that is the element the call acted on, wherever the Run moved it, while it is still in the document the call acted in;
 - its other arguments, and its result, which you can expand and copy;
 - the Runs it started, underneath it, each with its own Interactions.
 

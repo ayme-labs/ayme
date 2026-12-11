@@ -83,7 +83,7 @@ export function inspectorPortOf(ayme: InspectorSession): InspectorPort {
           look: () => target.pageState().look(),
           registry: target.registry(),
         }),
-      currentRefs: (refs) => inPage(page).currentRefs(refs),
+      keyedRefs: (keys) => inPage(page).keyedRefs(keys),
       demo: () => {},
       pomDefinitionText: (names) =>
         renderPomDefinitions(

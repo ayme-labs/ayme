@@ -659,18 +659,18 @@ function InteractionTarget({
 /**
  * The member's element, while the page shows it. For a member read from a
  * collection, such as `items[1]`, that is the element the call acted on, by
- * the ref recorded as it started, wherever the Run has moved it since.
+ * the key recorded as it started, wherever the Run has moved it since.
  */
 function highlightOf(
-  { member, ref }: RunInteraction,
+  { member, elementKey }: RunInteraction,
   canHighlight: RunsViewProps["canHighlight"]
 ): HighlightTarget | undefined {
   const candidate = !member
     ? undefined
     : !/\[\d+\]/.test(member)
       ? { path: member }
-      : ref === undefined
+      : elementKey === undefined
         ? undefined
-        : { recordedRef: ref };
+        : { elementKey };
   return candidate && canHighlight(candidate) ? candidate : undefined;
 }

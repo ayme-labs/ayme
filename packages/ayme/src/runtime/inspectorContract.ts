@@ -33,10 +33,11 @@ export type InspectorContractPorts = {
   /** One look at the page, as plain data, but for its `interactionRefs`. */
   look(): Promise<Omit<InspectorLook, "interactionRefs">>;
   /**
-   * The ref each of `refs` names its element by now, in the order given;
-   * undefined for one whose element left the document.
+   * The ref the element each of `keys` names has now, in the order given;
+   * undefined for one whose element left the document, and for a key of
+   * another document.
    */
-  currentRefs(refs: readonly string[]): Promise<(string | undefined)[]>;
+  keyedRefs(keys: readonly string[]): Promise<(string | undefined)[]>;
   /** Asks for Demo Mode (or no longer) for the Inspector: it pauses and cues the actions. */
   demo(on: boolean): void;
   /** The definition text of `names`, or of every known one when none are given. */
@@ -203,18 +204,20 @@ export function createInspectorContract(
       const recorded = [
         ...new Set(
           (ports.started()?.runs.list() ?? []).flatMap(({ interactions }) =>
-            interactions.flatMap(({ ref }) => (ref === undefined ? [] : [ref]))
+            interactions.flatMap(({ elementKey }) =>
+              elementKey === undefined ? [] : [elementKey]
+            )
           )
         ),
       ];
       const [look, now] = await Promise.all([
         ports.look(),
-        ports.currentRefs(recorded),
+        ports.keyedRefs(recorded),
       ]);
       const interactionRefs: Record<string, string> = {};
-      recorded.forEach((ref, index) => {
+      recorded.forEach((key, index) => {
         const current = now[index];
-        if (current !== undefined) interactionRefs[ref] = current;
+        if (current !== undefined) interactionRefs[key] = current;
       });
       return { ...look, interactionRefs };
     },

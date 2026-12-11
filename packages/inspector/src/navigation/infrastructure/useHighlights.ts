@@ -124,8 +124,8 @@ function targetRefs(
   look: Look,
   targetsOf: (path: string) => ReadonlySet<string>
 ): string[] {
-  if ("recordedRef" in target) {
-    const now = look.state.interactionRefs[target.recordedRef];
+  if ("elementKey" in target) {
+    const now = look.state.interactionRefs[target.elementKey];
     return now === undefined ? [] : [now];
   }
   const paths = targetsOf(target.path);

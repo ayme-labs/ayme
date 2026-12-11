@@ -742,17 +742,17 @@ describe("a run's arguments", () => {
     // Only `e7`, the element the first call acted on, is still on the page.
     const { onHover } = renderRuns({
       canHighlight: (target) =>
-        "recordedRef" in target && target.recordedRef === "e7",
+        "elementKey" in target && target.elementKey === "d1:7",
       runs: [
         aRun({
           interactions: [
             anInteraction({
               member: "ListPage.items[1].archiveButton",
-              ref: "e7",
+              elementKey: "d1:7",
             }),
             anInteraction({
               member: "ListPage.items[1].archiveButton",
-              ref: "e9",
+              elementKey: "d1:9",
             }),
             anInteraction({ member: "ListPage.items[2].archiveButton" }),
           ],
@@ -765,7 +765,7 @@ describe("a run's arguments", () => {
       .toBe("ListPage.items[1].archiveButton");
     expect(await target(0).getAttribute("data-gone")).toBeNull();
     await target(0).hover();
-    expect(onHover).toHaveBeenLastCalledWith({ recordedRef: "e7" });
+    expect(onHover).toHaveBeenLastCalledWith({ elementKey: "d1:7" });
     await runsView.header.hover();
     onHover.mockClear();
 

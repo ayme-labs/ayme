@@ -230,11 +230,11 @@ export const startedAyme = {
    */
   look: (async () => EMPTY_LOOK) as () => Promise<PageLook>,
   /**
-   * The ref each of `refs` names its element by now, as the contract's
-   * `currentRefs` does: tests set it to the elements they stand in.
+   * The ref the element each of `keys` names has now, as the contract's
+   * `keyedRefs` does: tests set it to the elements they stand in.
    */
-  currentRefs: (async (refs) => refs.map(() => undefined)) as (
-    refs: readonly string[]
+  keyedRefs: (async (keys) => keys.map(() => undefined)) as (
+    keys: readonly string[]
   ) => Promise<(string | undefined)[]>,
   /** Whether the Inspector asked the stand-in's runtime for Demo Mode. */
   demo: false,
@@ -295,7 +295,7 @@ export const startedAyme = {
   reset() {
     startedAyme.registry = { pageObjects: [], pomDefinitions: [] };
     startedAyme.look = async () => EMPTY_LOOK;
-    startedAyme.currentRefs = async (refs) => refs.map(() => undefined);
+    startedAyme.keyedRefs = async (keys) => keys.map(() => undefined);
     startedAyme.demo = false;
     startedAyme.tools.list.mockReset().mockReturnValue(NO_TOOLS);
     startedAyme.tools.run.mockReset();
@@ -339,7 +339,7 @@ replaceInspectorTransport(
       },
     },
     look: () => startedAyme.look(),
-    currentRefs: (refs) => startedAyme.currentRefs(refs),
+    keyedRefs: (keys) => startedAyme.keyedRefs(keys),
     demo: (on) => void (startedAyme.demo = on),
     pomDefinitionText: () => "",
     started: () => session as unknown as InspectorSession,

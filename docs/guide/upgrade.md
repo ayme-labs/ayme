@@ -13,7 +13,7 @@ From your app's code:
 - **`customTools`** in `createAyme`. Make each tool of your own an action of a Page Object Model, which WebMCP publishes as a [Page Object Tool](guides/publish-tools.md).
 - **`navigate`** in `createAyme`, with the router function you passed it.
 - **`BuiltInTools`, `ToolInput` and `ToolResult`**, types `@ayme-dev/ayme` no longer exports. `ayme.tools.run` takes a tool's name and an input object, and resolves as [`ayme.tools`](reference/ayme.md#aymetools) says: `page_objects` with its text, a Page Object Tool with its `PageObjectToolAnswer`.
-- **`ref` on a Run's Interactions, for most of them.** Read `member`: the path of the Page Object member whose locator the call acted on, such as `ListPage.items[1].nameButton`. `ref` stays only beside a member read from a collection, for the element the call acted on. An Interaction on a locator no member handed out has `locator` alone.
+- **`ref` on a Run's Interactions.** Read `member`: the path of the Page Object member whose locator the call acted on, such as `ListPage.items[1].nameButton`. An Interaction's `ref` is gone; `elementKey` names its element for the Inspector's highlight, beside a member read from a collection. An Interaction on a locator no member handed out has `locator` alone.
 - **`INSPECTOR_PAGE_RENDERING_ATTRIBUTE`**, which `@ayme-dev/inspector` no longer exports.
 
 ### 2. What has no replacement
