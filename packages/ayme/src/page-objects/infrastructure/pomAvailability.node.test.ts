@@ -304,12 +304,18 @@ describe("live Page Object availability", () => {
   it("does not publish a disposed registration after its async observation completes", async () => {
     const page = await pageShowing('<section id="root">Panel</section>');
     let release!: () => void;
+    let started!: () => void;
     const pending = new Promise<void>((resolve) => {
       release = resolve;
+    });
+    // The observation is inside the member when the registration goes.
+    const entered = new Promise<void>((resolve) => {
+      started = resolve;
     });
     class Shell {
       constructor(readonly page: Page) {}
       async panels() {
+        started();
         await pending;
         return [rooted(this.page.locator("#root"), { close() {} })];
       }
@@ -321,7 +327,7 @@ describe("live Page Object availability", () => {
     const host = await hostOn(page, []);
     host.pom.register(Shell);
     const probe = observePageObjects(host);
-    await Promise.resolve();
+    await entered;
     host.pom.unregister(Shell);
     release();
     await probe;
