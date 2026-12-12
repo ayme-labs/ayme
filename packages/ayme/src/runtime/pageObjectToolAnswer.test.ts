@@ -3,7 +3,7 @@ import type { PageObjectId, PageObjectTreeRead } from "../page-objects/domain";
 import { treeRead } from "../../testing/pageObjectTree.testSupport";
 import { InPageVersionError } from "../in-page";
 import type { ActionResult } from "../page-state/domain";
-import { markFailedAfterFullLoad } from "../runs/application";
+import { markFailedAfterFullLoad, markRefused } from "../runs/application";
 import { answerPageObjectTool } from "./pageObjectToolAnswer";
 
 // The answer every Caller gets from a Page Object Tool's Run, and the Run
@@ -296,6 +296,145 @@ describe("a Page Object Tool's answer", () => {
 
     expect(error).toMatchObject({ message: "Settings are locked." });
     expect((error as { changes?: string }).changes).toBeUndefined();
+  });
+
+  it("fails with what failed alone when a read of the Page Object Tree failed before the action or after it", async () => {
+    for (const failingRead of [0, 1]) {
+      const failure = new Error("Timeout 5000ms exceeded.");
+      const { stub, readPageObjectTree } = session({
+        trees: [list("Milk"), list("Milk", "Eggs")],
+        answer: () => Promise.reject(failure),
+      });
+      const read = readPageObjectTree.getMockImplementation()!;
+      let reads = 0;
+      readPageObjectTree.mockImplementation(async () => {
+        if (reads++ === failingRead) throw new Error("Target closed");
+        return read();
+      });
+
+      const error = await answerOf(stub).catch((caught: unknown) => caught);
+
+      expect(error).toBe(failure);
+      expect({ ...(error as object) }).toEqual({});
+    }
+  });
+
+  describe("the Page Object Code that threw on the page the call was judged against", () => {
+    const THREW = [
+      {
+        where: "PresentThrows",
+        what: "present",
+        error: "ReferenceError: URLPattern is not defined",
+      },
+    ] as const;
+    const withThrew = (read: PageObjectTreeRead): PageObjectTreeRead => ({
+      ...read,
+      threw: THREW,
+    });
+
+    it("rides on a refusal, as it was before the action", async () => {
+      const refusal = markRefused(new Error("PresentThrows.a is unavailable."));
+      const { stub } = session({
+        trees: [withThrew(list("Milk")), list("Milk")],
+        answer: () => Promise.reject(refusal),
+      });
+
+      const error = await answerOf(stub).catch((caught: unknown) => caught);
+
+      expect(error).toBe(refusal);
+      expect({ ...(error as object) }).toEqual({
+        pageObjectCodeFailures: THREW,
+      });
+    });
+
+    it("rides on a refusal the action's lookup threw before it returned a promise", async () => {
+      const refusal = markRefused(new Error("PresentThrows.a is unavailable."));
+      const { stub } = session({
+        trees: [withThrew(list("Milk"))],
+        answer: () => {
+          throw refusal;
+        },
+      });
+
+      const error = await answerOf(stub).catch((caught: unknown) => caught);
+
+      expect(error).toBe(refusal);
+      expect(error).toHaveProperty("pageObjectCodeFailures", THREW);
+    });
+
+    it("rides on no refusal of a page whose tree could not be read", async () => {
+      const refusal = markRefused(new Error("PresentThrows.a is unavailable."));
+      const { stub, readPageObjectTree } = session({
+        trees: [],
+        answer: () => Promise.reject(refusal),
+      });
+      readPageObjectTree.mockRejectedValue(new Error("Target closed"));
+
+      const error = await answerOf(stub).catch((caught: unknown) => caught);
+
+      expect(error).toBe(refusal);
+      expect(error).not.toHaveProperty("pageObjectCodeFailures");
+    });
+
+    it("rides on no error the action threw, whatever threw on the page", async () => {
+      const failure = new Error("Timeout 5000ms exceeded.");
+      const { stub } = session({
+        trees: [withThrew(list("Milk")), withThrew(list("Milk"))],
+        answer: () => Promise.reject(failure),
+      });
+
+      const error = await answerOf(stub).catch((caught: unknown) => caught);
+
+      expect(error).toBe(failure);
+      expect(error).not.toHaveProperty("pageObjectCodeFailures");
+    });
+
+    it("rides on a frozen refusal, with how the Page Object Tree changed", async () => {
+      const frozen = markRefused(
+        Object.freeze(new Error("Settings are locked."))
+      );
+      const { stub } = session({
+        trees: [withThrew(list("Milk")), withThrew(list("Milk", "Eggs"))],
+        answer: () => Promise.reject(frozen),
+      });
+
+      const error = await answerOf(stub).catch((caught: unknown) => caught);
+
+      expect(error).toMatchObject({
+        message: "Settings are locked.",
+        pageObjectCodeFailures: THREW,
+        changes: expect.stringContaining("+ Item po2"),
+      });
+    });
+
+    it("is left off an error an earlier call left it on, when none threw now or after the full load it started", async () => {
+      const reused = () =>
+        markRefused(
+          Object.assign(new Error("x"), { pageObjectCodeFailures: THREW })
+        );
+      const quiet = session({ answer: () => Promise.reject(reused()) });
+      const loaded = reused();
+      markFailedAfterFullLoad(loaded);
+      const full = session({
+        trees: [withThrew(list("Milk"))],
+        answer: () => Promise.reject(loaded),
+      });
+      const frozen = session({
+        answer: () =>
+          Promise.reject(
+            Object.freeze(
+              Object.assign(new Error("x"), { pageObjectCodeFailures: THREW })
+            )
+          ),
+      });
+
+      for (const { stub } of [quiet, full, frozen]) {
+        const error = await answerOf(stub).catch((caught: unknown) => caught);
+        expect(
+          (error as { pageObjectCodeFailures?: unknown }).pageObjectCodeFailures
+        ).toBeUndefined();
+      }
+    });
   });
 
   it.each([undefined, null])(

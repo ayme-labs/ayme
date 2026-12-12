@@ -564,6 +564,8 @@ describe("a Session's Node Host, through the internal entry", () => {
     await run;
     expect(await listing).toEqual({
       pageObjectTree: 'Gate\n  heading: heading "After" [level=1]',
+      pageObjectCodeThrew: undefined,
+      pageObjectCodeFailures: [],
       tools: expect.arrayContaining([
         expect.objectContaining({ name: "Gate.pass", available: true }),
       ]),
@@ -868,7 +870,9 @@ describe("a Session's Node Host, through the internal entry", () => {
       built.registerCompiledPom(Model, {
         className,
         members: [],
-        tools: [],
+        tools: [
+          { methodName: "a", toolName: `${className}.a`, parameters: [] },
+        ],
         components: [],
       });
       return Model;
@@ -884,11 +888,21 @@ describe("a Session's Node Host, through the internal entry", () => {
       model(fail: () => unknown): Playwright.PageObjectConstructor;
       /** The sentence each output names the failure with. */
       sentence: string;
+      /** The failure as the listing's data field carries it. */
+      failure: { where: string; what: PageObjectCodeKind; error: string };
       tree: string;
-      unavailable?: string;
+      /** The call it refuses, with `input`, and what it is refused with;
+       * `listed` while the tool is still listed, as an unavailable one is. */
+      refused?: {
+        tool: string;
+        input?: object;
+        message: string;
+        listed?: true;
+      };
       /** How the code can fail, when it cannot do both. */
       fails?: readonly (keyof typeof failing)[];
     };
+    const ERROR = "ReferenceError: URLPattern is not defined";
     // One case for each kind of Page Object Code: a kind without one fails
     // the type check, so no kind is left unreported.
     const cases = {
@@ -899,19 +913,63 @@ describe("a Session's Node Host, through the internal entry", () => {
         model: (fail) => constructorThrowing("ConstructorThrows", fail),
         sentence:
           "ConstructorThrows: its constructor threw ReferenceError: URLPattern is not defined.",
+        failure: {
+          where: "ConstructorThrows",
+          what: "constructor",
+          error: ERROR,
+        },
         tree: "No Page Object is on the page.",
+        // The class was left out of the session, so its tool is not listed.
+        refused: {
+          tool: "ConstructorThrows.a",
+          message: `ConstructorThrows.a is unavailable: ConstructorThrows: its constructor threw ${ERROR}.`,
+        },
       },
       present: {
-        model: (fail) => modelWith("PresentThrows", { present: fail as never }),
-        sentence:
-          "PresentThrows: its present predicate threw ReferenceError: URLPattern is not defined.",
+        model: (fail) =>
+          modelWith(
+            "PresentThrows",
+            { present: fail as never },
+            {
+              tools: [
+                {
+                  methodName: "a",
+                  toolName: "PresentThrows.a",
+                  parameters: [],
+                },
+              ],
+              define: defineOn("a", { value: () => {} }),
+            }
+          ),
+        sentence: `PresentThrows: its present predicate threw ${ERROR}.`,
+        failure: { where: "PresentThrows", what: "present", error: ERROR },
         tree: "No Page Object is on the page.",
+        refused: {
+          tool: "PresentThrows.a",
+          message: `PresentThrows.a is unavailable: PresentThrows: its present predicate threw ${ERROR}.`,
+        },
       },
       root: {
-        model: (fail) => modelWith("RootThrows", { root: fail as never }),
-        sentence:
-          "RootThrows: its root predicate threw ReferenceError: URLPattern is not defined.",
+        model: (fail) =>
+          modelWith(
+            "RootThrows",
+            { root: fail as never },
+            {
+              tools: [
+                { methodName: "a", toolName: "RootThrows.a", parameters: [] },
+              ],
+              define: defineOn("a", { value: () => {} }),
+            }
+          ),
+        sentence: `RootThrows: its root predicate threw ${ERROR}.`,
+        failure: { where: "RootThrows", what: "root", error: ERROR },
         tree: "No Page Object is on the page.",
+        // A tool of a rooted Page Object is called by the id it had.
+        refused: {
+          tool: "RootThrows.a",
+          input: { id: "po1" },
+          message: `Cannot call RootThrows.a on Page Object "po1": RootThrows: its root predicate threw ${ERROR}.`,
+        },
       },
       getter: {
         model: (fail) =>
@@ -920,14 +978,33 @@ describe("a Session's Node Host, through the internal entry", () => {
             {},
             {
               members: [
-                { memberName: "panel", kind: "locator", access: "getter" },
+                {
+                  memberName: "panel",
+                  kind: "component",
+                  access: "getter",
+                  componentClassName: "Panel",
+                  collection: false,
+                },
+              ],
+              components: [
+                {
+                  className: "Panel",
+                  members: [],
+                  tools: [
+                    { methodName: "c", toolName: "Panel.c", parameters: [] },
+                  ],
+                },
               ],
               define: defineOn("panel", { get: () => fail() }),
             }
           ),
-        sentence:
-          "GetterThrows.panel: its getter threw ReferenceError: URLPattern is not defined.",
+        sentence: `GetterThrows.panel: its getter threw ${ERROR}.`,
+        failure: { where: "GetterThrows.panel", what: "getter", error: ERROR },
         tree: "GetterThrows\n  panel: (threw, see above)",
+        refused: {
+          tool: "Panel.c",
+          message: `Panel.c is unavailable: GetterThrows.panel: its getter threw ${ERROR}.`,
+        },
       },
       method: {
         model: (fail) =>
@@ -944,13 +1021,26 @@ describe("a Session's Node Host, through the internal entry", () => {
                   collection: true,
                 },
               ],
-              components: [{ className: "Panel", members: [], tools: [] }],
+              components: [
+                {
+                  className: "Panel",
+                  members: [],
+                  tools: [
+                    { methodName: "b", toolName: "Panel.b", parameters: [] },
+                  ],
+                },
+              ],
               define: defineOn("panels", { value: () => fail() }),
             }
           ),
-        sentence:
-          "ChildThrows.panels: its method threw ReferenceError: URLPattern is not defined.",
+        sentence: `ChildThrows.panels: its method threw ${ERROR}.`,
+        failure: { where: "ChildThrows.panels", what: "method", error: ERROR },
         tree: "ChildThrows\n  panels: (threw, see above)",
+        // The tool of a child the method never gave.
+        refused: {
+          tool: "Panel.b",
+          message: `Panel.b is unavailable: ChildThrows.panels: its method threw ${ERROR}.`,
+        },
       },
       available: {
         model: (fail) =>
@@ -976,22 +1066,31 @@ describe("a Session's Node Host, through the internal entry", () => {
               },
             }
           ),
-        sentence:
-          "AvailableThrows.save: its available predicate threw ReferenceError: URLPattern is not defined.",
+        sentence: `AvailableThrows.save: its available predicate threw ${ERROR}.`,
+        failure: {
+          where: "AvailableThrows.save",
+          what: "available",
+          error: ERROR,
+        },
         tree: "AvailableThrows",
-        unavailable: "AvailableThrows.save",
+        // The refusal names the tool once, so its reason leaves the name out.
+        refused: {
+          tool: "AvailableThrows.save",
+          message: `AvailableThrows.save is unavailable: its available predicate threw ${ERROR}.`,
+          listed: true,
+        },
       },
     } satisfies Record<PageObjectCodeKind, Case>;
 
     describe.each(Object.entries(cases) as [string, Case][])(
       "its %s",
-      (_kind, { model, sentence, tree, unavailable, fails }) => {
+      (_kind, { model, sentence, failure, tree, refused, fails }) => {
         it.each(
           Object.entries(failing).filter(
             ([how]) => !fails || fails.includes(how as keyof typeof failing)
           )
         )(
-          "%s: the page_objects answer and the listing name it after the Tab line, the tool says it, and the console logs it once",
+          "%s: the page_objects answer and the listing name it after the Tab line, a call of the tool it affects says it, and the console logs it once",
           async (_how, fail) => {
             const logged = vi
               .spyOn(console, "error")
@@ -1009,18 +1108,26 @@ describe("a Session's Node Host, through the internal entry", () => {
               // The listing hands the tree and the block apart; the app's
               // page_objects answer starts with the block.
               expect(listing.pageObjectTree).toBe(tree);
+              expect(listing.pageObjectCodeFailures).toEqual([failure]);
               expect(await pageObjects(ayme)).toBe(`${block}\n${tree}`);
-              if (unavailable) {
-                expect(listing.tools).toContainEqual(
-                  expect.objectContaining({
-                    name: unavailable,
-                    available: false,
-                    reason: sentence,
-                  })
-                );
-                await expect(ayme.tools.run(unavailable, {})).rejects.toThrow(
-                  `${unavailable} is unavailable: ${sentence}`
-                );
+              if (refused) {
+                if (refused.listed)
+                  expect(listing.tools).toContainEqual(
+                    expect.objectContaining({
+                      name: refused.tool,
+                      available: false,
+                      reason: sentence,
+                    })
+                  );
+                const call = internal
+                  .pageObjectCallerOf(ayme, "ayme-command")
+                  .run(refused.tool, refused.input ?? {});
+                // The refusal carries the failures, as a refused call's
+                // JSON answer lists them.
+                await expect(call).rejects.toMatchObject({
+                  message: refused.message,
+                  pageObjectCodeFailures: [failure],
+                });
               }
               expect(
                 logged.mock.calls.filter(([text]) => text === sentence)
@@ -1032,6 +1139,210 @@ describe("a Session's Node Host, through the internal entry", () => {
         );
       }
     );
+
+    const toolA = [
+      { methodName: "a", toolName: "Absent.a", parameters: [] },
+    ] as const;
+
+    it("answers a call of a tool whose Page Object is simply absent that its Page Object is not on the page, and lists no failure", async () => {
+      const Absent = modelWith(
+        "Absent",
+        { present: () => false },
+        { tools: toolA, define: defineOn("a", { value: () => {} }) }
+      );
+      const page = await pageShowing("<h1>Probe</h1>");
+      const ayme = await hostOn(page, [Absent]);
+      const caller = internal.pageObjectCallerOf(ayme, "ayme-command");
+
+      const refusal = (await caller
+        .run("Absent.a", {})
+        .catch((error: unknown) => error)) as Error;
+      expect(refusal.message).toBe(
+        "Absent.a is unavailable: its Page Object is not on the page."
+      );
+      expect(refusal).not.toHaveProperty("pageObjectCodeFailures");
+      expect((await caller.listing()).pageObjectCodeFailures).toEqual([]);
+    });
+
+    it("names the ancestor whose present predicate threw to a call of a tool of the Page Object it holds", async () => {
+      const Outer = modelWith(
+        "Outer",
+        { present: failing.throws as never },
+        {
+          members: [
+            {
+              memberName: "inner",
+              kind: "component",
+              access: "getter",
+              componentClassName: "Inner",
+              collection: false,
+            },
+          ],
+          components: [
+            {
+              className: "Inner",
+              members: [],
+              tools: [{ methodName: "c", toolName: "Inner.c", parameters: [] }],
+            },
+          ],
+          define: defineOn("inner", { get: () => ({}) }),
+        }
+      );
+      const page = await pageShowing("<h1>Probe</h1>");
+      const ayme = await hostOn(page, [Outer]);
+
+      await expect(
+        internal.pageObjectCallerOf(ayme, "ayme-command").run("Inner.c", {})
+      ).rejects.toMatchObject({
+        message: `Inner.c is unavailable: Outer: its present predicate threw ${ERROR}.`,
+      });
+    });
+
+    it("keeps the path of a nested Page Object's available predicate that threw, and names the tool once", async () => {
+      class Cart {
+        constructor(readonly page: Page) {}
+        save() {}
+      }
+      built.ayme(Cart);
+      built.ayme.action({ available: failing.throws as never })(
+        Cart.prototype,
+        "save",
+        Object.getOwnPropertyDescriptor(Cart.prototype, "save")!
+      );
+      const Shop = modelWith(
+        "Shop",
+        {},
+        {
+          members: [
+            {
+              memberName: "cart",
+              kind: "component",
+              access: "getter",
+              componentClassName: "Cart",
+              collection: false,
+            },
+          ],
+          components: [
+            {
+              className: "Cart",
+              members: [],
+              tools: [
+                { methodName: "save", toolName: "Cart.save", parameters: [] },
+              ],
+            },
+          ],
+          define: defineOn("cart", { get: () => new Cart(undefined as never) }),
+        }
+      );
+      const page = await pageShowing("<h1>Probe</h1>");
+      const ayme = await hostOn(page, [Shop]);
+
+      await expect(
+        internal.pageObjectCallerOf(ayme, "ayme-command").run("Cart.save", {})
+      ).rejects.toMatchObject({
+        message: `Cart.save is unavailable: Shop.cart.save: its available predicate threw ${ERROR}.`,
+      });
+    });
+
+    it("answers a call by id of a rooted Page Object that is not on the page that so, though an ancestor that could hold it threw", async () => {
+      const Cart = pageObjectRootedAt("Cart", "#nope");
+      const Shop = modelWith(
+        "Shop",
+        { present: failing.throws as never },
+        {
+          members: [
+            {
+              memberName: "cart",
+              kind: "component",
+              access: "getter",
+              componentClassName: "Cart",
+              collection: false,
+            },
+          ],
+          components: [
+            {
+              className: "Cart",
+              members: [
+                { memberName: "root", kind: "locator", access: "getter" },
+                { memberName: "button", kind: "locator", access: "getter" },
+              ],
+              tools: [
+                {
+                  methodName: "press",
+                  toolName: "Cart.press",
+                  description: "Press the button",
+                  parameters: [],
+                },
+              ],
+            },
+          ],
+          define: defineOn("cart", {
+            get(this: { page: Page }) {
+              return new Cart(this.page);
+            },
+          }),
+        }
+      );
+      const page = await pageShowing("<h1>Probe</h1>");
+      const ayme = await hostOn(page, [Shop, Cart]);
+
+      await expect(
+        internal
+          .pageObjectCallerOf(ayme, "ayme-command")
+          .run("Cart.press", { id: "po1" })
+      ).rejects.toMatchObject({
+        message:
+          'Cannot call Cart.press on Page Object "po1": it is not on the page.',
+      });
+    });
+
+    it("lists no failures on what a call's action threw, which is no refusal", async () => {
+      class Boom {
+        constructor(readonly page: Page) {}
+        go() {
+          throw new Error("the action threw");
+        }
+      }
+      built.ayme(Boom);
+      built.registerCompiledPom(Boom, {
+        className: "Boom",
+        members: [],
+        tools: [{ methodName: "go", toolName: "Boom.go", parameters: [] }],
+        components: [],
+      });
+      const Broken = modelWith("Broken", { present: failing.throws as never });
+      const page = await pageShowing("<h1>Probe</h1>");
+      const ayme = await hostOn(page, [Boom, Broken]);
+
+      const error = (await internal
+        .pageObjectCallerOf(ayme, "ayme-command")
+        .run("Boom.go", {})
+        .catch((thrown: unknown) => thrown)) as Error;
+
+      expect(error.message).toBe("the action threw");
+      expect(error).not.toHaveProperty("pageObjectCodeFailures");
+    });
+
+    it("names the failure of the Page Object the tool belongs to, not that of a Page Object beside it", async () => {
+      const Broken = modelWith(
+        "Broken",
+        { present: failing.throws as never },
+        { tools: toolA.map((tool) => ({ ...tool, toolName: "Broken.a" })) }
+      );
+      const Absent = modelWith(
+        "Absent",
+        { present: () => false },
+        { tools: toolA, define: defineOn("a", { value: () => {} }) }
+      );
+      const page = await pageShowing("<h1>Probe</h1>");
+      const ayme = await hostOn(page, [Broken, Absent]);
+
+      await expect(
+        internal.pageObjectCallerOf(ayme, "ayme-command").run("Absent.a", {})
+      ).rejects.toMatchObject({
+        message: "Absent.a is unavailable: its Page Object is not on the page.",
+      });
+    });
 
     it("lists one line for a present predicate that throws in a base class shared by 15 classes, naming three and counting the rest", async () => {
       const Base = modelWith("Base", { present: failing.throws as never });

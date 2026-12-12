@@ -3,11 +3,12 @@
 // Run log records it as the Run's result.
 import {
   renderPageObjectTreeChanges,
+  type PageObjectCodeFailure,
   type PageObjectTreeRead,
 } from "../page-objects/domain";
 import { InPageVersionError } from "../in-page";
 import type { ActionResult } from "../page-state/domain";
-import { failedAfterFullLoad } from "../runs/application";
+import { failedAfterFullLoad, wasRefused } from "../runs/application";
 import type { JsonValue } from "../shared";
 
 /** The page as a Page Object Tool's Run reaches it, inside the Run's turn. */
@@ -34,7 +35,10 @@ export type PageObjectToolAnswer = {
 /**
  * Runs `act`, a Page Object Tool's action with its settle wait, between two
  * reads of `page`'s Page Object Tree, and answers with how the tree changed.
- * Its refusal or failure is the error, with `changes` when the tree changed.
+ * Its refusal or failure is the error, with `changes` when the tree changed,
+ * and, as `pageObjectCodeFailures`, the Page Object Code that threw on the
+ * page it was judged against: what a Session lists in a refused call's JSON
+ * answer.
  * The caller runs this inside the Run's turn, so the changes are that
  * action's alone; the read before it probes the page, so `act` looks its
  * tool up against current availability.
@@ -50,39 +54,63 @@ export async function answerPageObjectTool(
     return undefined;
   });
   const url = page.url();
-  const result = await act().catch(async (error: unknown) => {
-    if (failedAfterFullLoad(error)) throw withChanges(error, undefined);
+  // A refusal may throw before `act` returns a promise.
+  const acting = new Promise<ActionResult>((resolve) => resolve(act()));
+  const result = await acting.catch(async (error: unknown) => {
+    if (failedAfterFullLoad(error))
+      throw withFields(error, {
+        changes: undefined,
+        pageObjectCodeFailures: undefined,
+      });
     const after = await page.readPageObjectTree().catch(() => undefined);
-    throw withChanges(
-      error,
-      (before && after && renderPageObjectTreeChanges(before, after)) ||
-        undefined
-    );
+    throw withFields(error, {
+      changes:
+        (before && after && renderPageObjectTreeChanges(before, after)) ||
+        undefined,
+      pageObjectCodeFailures:
+        wasRefused(error) && before?.threw.length ? before.threw : undefined,
+    });
   });
   return answerOf(page, result, before, url);
 }
 
+type ErrorFields = {
+  changes: string | undefined;
+  pageObjectCodeFailures: readonly PageObjectCodeFailure[] | undefined;
+};
+
 /**
  * A failed action's error with how the Page Object Tree changed while it
  * ran, as a successful call's answer carries it, so a Caller sees what a
- * half-run action did; without `changes`, the error has none, not even
- * one an earlier call left on an error the action threw again. A thrown
- * value that is no Error becomes one with its text, keeping the value as
- * its `cause`, and a frozen Error is carried by one that inherits from it.
+ * half-run action did, and the Page Object Code that threw on a refusal's
+ * page; without a field, the error has none, not even one an earlier call
+ * left on an error the action threw again. A thrown value that is no Error
+ * becomes one with its text, keeping the value as its `cause`, and a frozen
+ * Error is carried by one that inherits from it.
  */
-function withChanges(error: unknown, changes: string | undefined): unknown {
+function withFields(error: unknown, fields: ErrorFields): unknown {
+  const entries = Object.entries(fields);
+  const given = Object.fromEntries(
+    entries.filter(([, value]) => value !== undefined)
+  );
   if (!(error instanceof Error))
-    return changes === undefined
+    return Object.keys(given).length === 0
       ? error
-      : Object.assign(new Error(String(error), { cause: error }), { changes });
+      : Object.assign(new Error(String(error), { cause: error }), given);
   try {
-    if (changes === undefined) delete (error as { changes?: string }).changes;
-    else Object.assign(error, { changes });
-    return error;
+    for (const [key] of entries)
+      delete (error as unknown as Record<string, unknown>)[key];
+    return Object.assign(error, given);
   } catch {
-    return Object.create(error, {
-      changes: { value: changes, enumerable: changes !== undefined },
-    }) as Error;
+    return Object.create(
+      error,
+      Object.fromEntries(
+        entries.map(([key, value]) => [
+          key,
+          { value, enumerable: value !== undefined },
+        ])
+      )
+    ) as Error;
   }
 }
 

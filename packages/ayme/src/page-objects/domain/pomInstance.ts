@@ -1,4 +1,5 @@
 import type { Locator } from "@playwright/test";
+import type { PomManifest, PomMemberManifest } from "../../shared";
 import {
   pageObjectCodeSentence,
   type PageObjectCodeFailure,
@@ -161,6 +162,89 @@ export function failuresOf(
     ),
     ...instance.memberFailures.values(),
   ];
+}
+
+type ObservedRegistration = {
+  manifest: PomManifest;
+  instances: readonly PomInstanceObservation[] | undefined;
+};
+
+type ClassGraph = {
+  holds(from: string): boolean;
+  member(className: string, memberName: string): PomMemberManifest | undefined;
+};
+
+function classGraph(manifest: PomManifest, target: string): ClassGraph {
+  const classes = new Map<string, { members: readonly PomMemberManifest[] }>([
+    [manifest.className, manifest],
+    ...manifest.components.map(
+      (component) => [component.className, component] as const
+    ),
+  ]);
+  const membersOf = (className: string) =>
+    classes.get(className)?.members ?? [];
+  // `seen` stops classes that hold each other.
+  const holds = (from: string, seen: Set<string>): boolean => {
+    if (from === target) return true;
+    if (seen.has(from)) return false;
+    seen.add(from);
+    return membersOf(from).some(
+      (member) =>
+        member.kind === "component" && holds(member.componentClassName, seen)
+    );
+  };
+  return {
+    holds: (from) => holds(from, new Set()),
+    member: (className, memberName) =>
+      membersOf(className).find((member) => member.memberName === memberName),
+  };
+}
+
+function failureThatHides(
+  instance: PomInstanceObservation,
+  graph: ClassGraph
+): PageObjectCodeFailure | undefined {
+  if (instance.threw && graph.holds(instance.className)) return instance.threw;
+  for (const [name, failure] of instance.memberFailures) {
+    const member = graph.member(instance.className, name);
+    if (member?.kind === "component" && graph.holds(member.componentClassName))
+      return failure;
+  }
+  return undefined;
+}
+
+/**
+ * Package-internal: the sentence of the Page Object Code that threw, which
+ * is why no Page Object of the class `className` is on the page, for a
+ * refused call; undefined when it is simply absent. A class's own
+ * predicates come first. A class registered on its own is absent for its
+ * own reasons, so no ancestor is blamed. Any other was left out by an
+ * ancestor whose predicate, getter or method threw before it could give
+ * it, though it was observed once, as a member.
+ */
+export function absenceRefusal(
+  className: string,
+  registrations: readonly ObservedRegistration[]
+): string | undefined {
+  const observed = registrations.flatMap(({ manifest, instances = [] }) =>
+    instances.map((instance) => ({ manifest, instance }))
+  );
+  const own = observed.filter(
+    ({ instance }) => instance.className === className
+  );
+  const registeredOnItsOwn = registrations.some(
+    ({ manifest }) => manifest.className === className
+  );
+  const failure =
+    own.find(({ instance }) => instance.threw)?.instance.threw ??
+    (registeredOnItsOwn
+      ? undefined
+      : observed
+          .map(({ manifest, instance }) =>
+            failureThatHides(instance, classGraph(manifest, className))
+          )
+          .find(Boolean));
+  return failure && pageObjectCodeSentence(failure);
 }
 
 export function threwSentences(instance: PomInstanceObservation): string[] {

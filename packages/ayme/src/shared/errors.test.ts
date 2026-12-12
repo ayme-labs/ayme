@@ -44,6 +44,9 @@ describe("ayme errors", () => {
     ["It failed.", "It failed."],
     ["Did you mean it?", "Did you mean it?"],
     ["Stop!", "Stop!"],
+    ["It failed. (ayme/pom/Page.ts:3)", "It failed. (ayme/pom/Page.ts:3)"],
+    ["Is it? (a/b.ts:1)", "Is it? (a/b.ts:1)"],
+    ["It failed (twice)", "It failed (twice)."],
   ])("closes %o as a sentence", (text, sentence) => {
     expect(asSentence(text)).toBe(sentence);
   });

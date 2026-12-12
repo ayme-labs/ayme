@@ -37,7 +37,13 @@ export function unavailableError(
   toolName: string,
   { present, reason }: Pick<ToolAvailability, "present" | "reason">
 ) {
-  const why = present ? reason : "its Page Object is not on the page";
+  // The refusal names the tool already: a reason that starts with its name
+  // and a colon, as the sentence of Page Object Code that threw does, does
+  // not say it again.
+  const prefix = `${toolName}: `;
+  const why = reason?.startsWith(prefix)
+    ? reason.slice(prefix.length)
+    : (reason ?? (present ? undefined : "its Page Object is not on the page"));
   return new RuntimeStateError(
     why === undefined
       ? `${toolName} is unavailable.`

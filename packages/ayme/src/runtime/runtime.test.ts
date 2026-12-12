@@ -512,7 +512,35 @@ function throwingClass(className: string) {
     }
   };
   Object.defineProperty(Throwing, "name", { value: className });
-  registerCompiledPom(Throwing, { ...manifest, className });
+  registerCompiledPom(Throwing, {
+    ...manifest,
+    className,
+    members: [
+      {
+        memberName: "part",
+        kind: "component",
+        access: "getter",
+        componentClassName: "Part",
+        collection: false,
+      },
+    ],
+    tools: [{ methodName: "go", toolName: `${className}.go`, parameters: [] }],
+    // `Product` is no member of any class, only what an action returns.
+    components: [
+      {
+        className: "Part",
+        members: [],
+        tools: [{ methodName: "stop", toolName: "Part.stop", parameters: [] }],
+      },
+      {
+        className: "Product",
+        members: [],
+        tools: [
+          { methodName: "save", toolName: "Product.save", parameters: [] },
+        ],
+      },
+    ],
+  });
   return Throwing;
 }
 
@@ -539,6 +567,17 @@ it("drops only the class of the pageObjects option whose constructor throws, log
   expect(String(await runtime.tools.run("page_objects", {}))).toContain(
     `Page Object Code threw on this Tab, so ayme leaves out what it reads:\n- ${BOOM}\n`
   );
+
+  // Its tools, which no registry lists, are refused with the same sentence,
+  // and a tool no class has is not.
+  for (const tool of ["Bad.go", "Part.stop"])
+    await expect(runtime.tools.run(tool as never, {})).rejects.toThrow(
+      `${tool} is unavailable: ${BOOM}`
+    );
+  for (const tool of ["Other.go", "Product.save"])
+    await expect(runtime.tools.run(tool as never, {})).rejects.toThrow(
+      `There is no tool "${tool}".`
+    );
 
   // Asked for again, it throws again, and stays listed.
   expect(() => runtime.pom.get(Bad)).toThrow(BOOM);

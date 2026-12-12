@@ -5,6 +5,8 @@ import type {
 } from "../page-objects/application";
 import {
   constructPageObject,
+  compiledManifestOf,
+  reachableClasses,
   type Constructed,
   type PageObjectConstructor,
 } from "../page-objects/application";
@@ -16,7 +18,7 @@ import {
   renderPageObjectTree,
 } from "../page-objects/domain";
 import { pageObjectsTool } from "../tools/application";
-import { assertAvailable } from "../page-state/domain";
+import { assertAvailable, unavailableError } from "../page-state/domain";
 import {
   configurePageStateIgnoreOf,
   geometryReach,
@@ -35,6 +37,7 @@ import {
   callerOf,
   createRunQueue,
   executeTopLevelRun,
+  markRefused,
   runLogOf,
   type ActionCalls,
   type AymeRuns,
@@ -249,6 +252,8 @@ export type PageObjectCaller = {
      * Tree was built from; undefined while none did.
      */
     readonly pageObjectCodeThrew: string | undefined;
+    /** The failures that block lists, one for each. */
+    readonly pageObjectCodeFailures: readonly PageObjectCodeFailure[];
     readonly tools: readonly ToolInfo[];
     readonly url: string;
     readonly title: string;
@@ -460,7 +465,12 @@ export function createAymeOn(
   // The parts of the last page_objects answer: a listing hands a Session the
   // tree and the block of Page Object Code that threw apart, read together.
   let lastPageObjectsAnswer:
-    { readonly tree: string; readonly threw: string | undefined } | undefined;
+    | {
+        readonly tree: string;
+        readonly threw: string | undefined;
+        readonly failures: readonly PageObjectCodeFailure[];
+      }
+    | undefined;
   /**
    * The Page Object Tree now, its element children read from one capture
    * of the page that keeps each of them as a node.
@@ -556,8 +566,7 @@ export function createAymeOn(
         };
         // A Page Object Tool's Run answers, and records, how the Page Object
         // Tree changed, so every Caller and the Run log get one answer.
-        if (!owner || resolveTools(sources).get(name)?.group !== "pageObject")
-          return execute();
+        if (!owner || !isPageObjectTool(name)) return execute();
         // The read before the action probes the page. Application code's
         // call goes by the last observation, so it looks its tool up first;
         // an agent channel's goes by the page as that read finds it.
@@ -594,18 +603,39 @@ export function createAymeOn(
    * as failed.
    */
   function lookUpRun(name: string, input: unknown) {
-    if (!owner)
-      throw new RuntimeStateError(
-        `Cannot run the tool "${name}": the ayme runtime session is not started.`
-      );
-    const entry = resolveTools(sources).get(name);
-    if (!entry) throw noSuchTool(name);
-    const checkedInput = checkedToolInput(entry.tool.inputSchema, input);
-    if (!(
-      entry.group === "pageObject" && (entry.tool as CallerAwarePomTool).rooted
-    ))
-      assertAvailable(name, entry);
-    return { tool: entry.tool, checkedInput };
+    try {
+      if (!owner)
+        throw new RuntimeStateError(
+          `Cannot run the tool "${name}": the ayme runtime session is not started.`
+        );
+      const entry = resolveTools(sources).get(name);
+      if (!entry) {
+        const dropped = whyDropped(name);
+        throw dropped === undefined
+          ? noSuchTool(name)
+          : unavailableError(name, { present: false, reason: dropped });
+      }
+      const checkedInput = checkedToolInput(entry.tool.inputSchema, input);
+      if (!(
+        entry.group === "pageObject" &&
+        (entry.tool as CallerAwarePomTool).rooted
+      ))
+        // Only a Page Object Tool is ever absent.
+        assertAvailable(
+          name,
+          entry.present
+            ? entry
+            : {
+                ...entry,
+                reason: target
+                  .registry()
+                  .whyAbsent((entry.tool as CallerAwarePomTool).className),
+              }
+        );
+      return { tool: entry.tool, checkedInput };
+    } catch (error) {
+      throw markRefused(error);
+    }
   }
 
   /**
@@ -648,6 +678,7 @@ export function createAymeOn(
           const answer = {
             tree: renderPageObjectTree(objects),
             threw: pageObjectCodeBlock(threw),
+            failures: threw,
           };
           lastPageObjectsAnswer = answer;
           return answer.threw === undefined
@@ -680,6 +711,21 @@ export function createAymeOn(
     droppedClasses.delete(model);
     return made;
   }
+
+  /** A dropped class has no registered tools, so its tools are found by the
+   * names its compiled manifest gives them. */
+  function whyDropped(toolName: string): string | undefined {
+    for (const [model, failure] of droppedClasses) {
+      for (const { tools } of reachableClasses(compiledManifestOf(model)))
+        if (tools.some((tool) => tool.toolName === toolName))
+          return pageObjectCodeSentence(failure);
+    }
+    return undefined;
+  }
+
+  const isPageObjectTool = (name: string) =>
+    resolveTools(sources).get(name)?.group === "pageObject" ||
+    whyDropped(name) !== undefined;
 
   function reported(failure: PageObjectCodeFailure): string {
     const sentence = pageObjectCodeSentence(failure);
@@ -838,7 +884,7 @@ export function createAymeOn(
   });
   pageObjectCallers.set(ayme.tools, (by) => ({
     run(name, input) {
-      if (resolveTools(sources).get(name)?.group === "pageObject")
+      if (isPageObjectTool(name))
         return queueTopLevelRun(name, input, by, { readsFirst: true });
       // A Session offers Page Object Tools alone: any other is refused in
       // a Run of its own, as a tool there is not is, after the read a Page
@@ -864,11 +910,12 @@ export function createAymeOn(
         await recordTopLevelRun("page_objects", {}, by);
         // The Run just answered it, in this turn, so no other read came
         // between.
-        const { tree, threw } = lastPageObjectsAnswer!;
+        const { tree, threw, failures } = lastPageObjectsAnswer!;
         const page = target.rawPage();
         return {
           pageObjectTree: tree,
           pageObjectCodeThrew: threw,
+          pageObjectCodeFailures: failures,
           tools: ayme.tools.list(),
           url: page.url(),
           title: await page.title(),

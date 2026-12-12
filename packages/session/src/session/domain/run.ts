@@ -1,3 +1,5 @@
+import type { PageObjectCodeFailure } from "./listing";
+
 /** What a Run answered: the short answer an agent reads (ADR-0078). */
 export type RunAnswer = {
   /** Whether the page settled after the action; not while a new document
@@ -14,12 +16,15 @@ export type RunAnswer = {
 /** Why a Run was refused or failed, in the sentence an agent reads today,
  * with how the Page Object Tree changed while it ran, when it changed.
  * `going` is the Run's own work when it is still under way, as after an
- * error its code left uncaught: it keeps the Tab's turn until it settles. */
+ * error its code left uncaught: it keeps the Tab's turn until it settles.
+ * `failures` are the Page Object Code that threw on the page a refusal was
+ * judged against, which the refusal's JSON answer lists. */
 export class RunError extends Error {
   constructor(
     message: string,
     readonly changes?: string,
-    readonly going?: Promise<unknown>
+    readonly going?: Promise<unknown>,
+    readonly failures?: readonly PageObjectCodeFailure[]
   ) {
     super(message);
   }

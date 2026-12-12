@@ -1450,6 +1450,63 @@ describe("live Page Object registry", () => {
     ).toEqual([["save", false]]);
   });
 
+  it("names the failure of a Page Object whose present predicate threw as why its tools are absent, and none for one that is simply absent", async () => {
+    const { registry, session, ayme } = await setup();
+
+    class PresentThrows {
+      save() {}
+    }
+    ayme({
+      present: () => {
+        throw new Error("no URLPattern");
+      },
+    })(PresentThrows);
+    registry.registerCompiledPom(PresentThrows, {
+      ...emptyManifest("PresentThrows"),
+      tools: [action("PresentThrows.save")],
+    });
+    class Absent {
+      save() {}
+    }
+    ayme({ present: () => false })(Absent);
+    registry.registerCompiledPom(Absent, {
+      ...emptyManifest("Absent"),
+      tools: [action("Absent.save")],
+    });
+    session.register(PresentThrows);
+    session.register(Absent);
+    await vi.runOnlyPendingTimersAsync();
+
+    const [threw, absent] = registry.listRegisteredPomTools();
+    expect(threw).toMatchObject({ present: false });
+    expect(absent).toMatchObject({ present: false });
+    expect(registry.browserRegistry().whyAbsent("PresentThrows")).toBe(
+      "PresentThrows: its present predicate threw no URLPattern."
+    );
+    expect(registry.browserRegistry().whyAbsent("Absent")).toBeUndefined();
+  });
+
+  it("refuses a call of a tool whose Page Object no read has observed yet, as not on the page", async () => {
+    const { registry, session, ayme } = await setup();
+    class Unseen {
+      save() {}
+    }
+    ayme({})(Unseen);
+    registry.registerCompiledPom(Unseen, {
+      ...emptyManifest("Unseen"),
+      tools: [action("Unseen.save")],
+    });
+    session.register(Unseen);
+
+    await expect(
+      registry
+        .listRegisteredPomTools()[0]!
+        .tool.execute({ args: {} }, pomRunContext())
+    ).rejects.toThrow(
+      "Unseen.save is unavailable: its Page Object is not on the page."
+    );
+  });
+
   it("lists a root's tools absent once the probe that follows a change finds its element left the page", async () => {
     const { registry, session, ayme, rootOf } = await setup();
     const element = { isConnected: true } as Element;
