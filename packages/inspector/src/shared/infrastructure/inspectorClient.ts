@@ -132,22 +132,29 @@ export function createInspectorClient(
 let client: InspectorClient | undefined;
 
 /**
- * The document's Inspector client, over the inline transport: the runtime's
- * own contract, called directly.
+ * The document's Inspector client: over the inline transport, the runtime's
+ * own contract called directly, unless another transport replaced it.
  */
 export function inspectorClient(): InspectorClient {
   return (client ??= createInspectorClient(inlineInspectorContract()));
 }
 
 /**
- * Tests: serves the client from `transport` instead of the runtime's own
- * contract, which is how a test stands in a session.
+ * Serves the document's client from `transport` instead of the runtime's own
+ * contract: a Session's window, a panel fed by a port, or a test standing in
+ * a session. Returns what puts back the client it replaced, if it is still
+ * the one served.
  */
 export function replaceInspectorTransport(
   transport: InspectorContract,
   options?: { external?: boolean }
 ) {
-  client = createInspectorClient(transport, options);
+  const replaced = client;
+  const served = createInspectorClient(transport, options);
+  client = served;
+  return () => {
+    if (client === served) client = replaced;
+  };
 }
 
 export function useInspectorState(
