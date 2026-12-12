@@ -1,4 +1,4 @@
-// Runtime, not publication. Every store of page-state is keyed by Page
+// Every store of page-state is keyed by Page
 // (ADR-0049): the Page State Session and what a capture reads besides the
 // page. The browser runtime keys them by its own
 // Playwright Lite page, a Node host by the real Playwright Page it was

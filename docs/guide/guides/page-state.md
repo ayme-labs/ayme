@@ -72,7 +72,7 @@ The element and everything in it:
 
 The attribute needs no `ignore`, and it works in a build that leaves ayme out.
 
-`ignore` changes page state only; it does not change which tools are published.
+`ignore` changes page state only; the tool list stays the same.
 
 ## Full page loads
 
@@ -96,7 +96,7 @@ A call answers once its action has returned and the page has settled after it. a
 
 ## A Page Object Tool's answer
 
-Every call of a Page Object Tool gets the same answer: your code's `ayme.tools.run`, an agent's call through WebMCP, and `ayme call` through a Session of the [`ayme` command](connect-an-agent.md). The Run log records it as the Run's `result`, which the Inspector shows:
+Every call of a Page Object Tool gets the same answer: your code's `ayme.tools.run` and `ayme call` through a Session of the [`ayme` command](connect-an-agent.md). The Run log records it as the Run's `result`, which the Inspector shows:
 
 ```ts
 {
@@ -107,7 +107,7 @@ Every call of a Page Object Tool gets the same answer: your code's `ayme.tools.r
 }
 ```
 
-`changes` is in the notation of `page_objects`: a Page Object that went away is marked `(removed)`, one that appeared is shown in full after `+`, with its declared children and its id, and a declared child whose value changed reads `old → new`. It is absent when the Page Objects did not change. When the action starts loading a new document, `settled` is `false`, `url` is the URL it loads when that differs from the page's, as it does not for a reload, and `changes` is absent: list the Page Objects again to read the new page. Through WebMCP, whose ayme ends with the document, the answer comes before the action returns, so it has no `result`.
+`changes` is in the notation of `page_objects`: a Page Object that went away is marked `(removed)`, one that appeared is shown in full after `+`, with its declared children and its id, and a declared child whose value changed reads `old → new`. It is absent when the Page Objects did not change. When the action starts loading a new document, `settled` is `false`, `url` is the URL it loads when that differs from the page's, as it does not for a reload, and `changes` is absent: list the Page Objects again to read the new page. In the browser, where ayme ends with the document, the answer comes before the action returns, so it has no `result`.
 
 ```ts
 {

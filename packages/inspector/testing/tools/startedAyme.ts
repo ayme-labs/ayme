@@ -2,7 +2,6 @@ import { vi } from "vitest";
 
 import type {
   Ayme,
-  AymeWebMcpPublicationStatus,
   Caller,
   Interaction,
   JsonValue,
@@ -215,7 +214,7 @@ const registryListeners = new Set<() => void>();
 
 /**
  * A stand-in for the started session, for tests that replace
- * `getStartedAyme` with it: they set its tools and publication status, mock
+ * `getStartedAyme` with it: they set its tools, mock
  * `tools.run`, and announce a change.
  */
 export const startedAyme = {
@@ -266,13 +265,6 @@ export const startedAyme = {
     },
     run: vi.fn<(name: string, input: object) => Promise<unknown>>(),
   },
-  webMCP: {
-    publicationStatus: {
-      state: "active",
-      message: "",
-    } as AymeWebMcpPublicationStatus,
-    subscribe: () => () => {},
-  },
   /**
    * The document's Run log. `tools.run`, as the session gives it, records
    * its Runs here for the Caller it names;
@@ -287,11 +279,11 @@ export const startedAyme = {
       style: Record<string, string | number>;
     }): Promise<{ dispose(): Promise<void> }>;
   },
-  /** Tells subscribers the tools or the status changed. */
+  /** Tells subscribers the tools changed. */
   announce() {
     for (const listener of listeners) listener(startedAyme.tools.list());
   },
-  /** Back to no tools, an active publication and no listeners. */
+  /** Back to no tools and no listeners. */
   reset() {
     startedAyme.registry = { pageObjects: [], pomDefinitions: [] };
     startedAyme.look = async () => EMPTY_LOOK;
@@ -299,7 +291,6 @@ export const startedAyme = {
     startedAyme.demo = false;
     startedAyme.tools.list.mockReset().mockReturnValue(NO_TOOLS);
     startedAyme.tools.run.mockReset();
-    startedAyme.webMCP.publicationStatus = { state: "active", message: "" };
     listeners.clear();
     runLog.newDocument();
   },
@@ -309,9 +300,6 @@ const byOf = (options: ToolRunOptions | undefined) => options?.by ?? "app";
 
 // The session as the runtime gives it: each run is recorded in the Run log.
 const session = {
-  get webMCP() {
-    return startedAyme.webMCP;
-  },
   tools: {
     list: () => startedAyme.tools.list(),
     subscribe: startedAyme.tools.subscribe,

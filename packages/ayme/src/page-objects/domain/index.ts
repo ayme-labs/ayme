@@ -1,8 +1,4 @@
-export {
-  inputSchemaFor,
-  patternViolations,
-  requiredDescription,
-} from "./actionTool";
+export { inputSchemaFor, patternViolations } from "./actionTool";
 export { ayme } from "./decorators";
 export type {
   ActionAvailability,

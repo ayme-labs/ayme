@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { createPage } from "../../page-objects/infrastructure";
 import { registerCompiledPom } from "../../page-objects/application";
-import { agentTools } from "../../../testing/publication.testSupport";
+import { agentTools } from "../../../testing/agentTools.testSupport";
 import { createAyme, type Ayme } from "../../runtime";
 
 // The test server answers `/__no-content` with 204 and `/__redirect` with a

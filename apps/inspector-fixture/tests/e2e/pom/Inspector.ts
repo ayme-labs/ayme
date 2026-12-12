@@ -759,52 +759,8 @@ export class LayoutMenu extends Part {
   }
 }
 
-/** One row of the Connections popover: how one kind of agent reaches the page. */
-export class ConnectionRow {
-  constructor(
-    private readonly tab: Tab,
-    private readonly name: string
-  ) {}
-
-  /** The row, a region in the popover. */
-  get root(): On {
-    return this.tab.on((screen) =>
-      screen.getByRole("dialog", "Connections").getByRole("region", this.name)
-    );
-  }
-
-  /** Its state, e.g. "Published": the last text of its head, with no role of its own. */
-  get state(): On {
-    return this.tab.css(
-      `section[aria-label=${JSON.stringify(this.name)}] > div > span:last-child`
-    );
-  }
-}
-
-/** The Connections pill in the header, and the popover it opens. */
-export class Connections extends Part {
-  get webMCP(): ConnectionRow {
-    return new ConnectionRow(this.tab, "WebMCP");
-  }
-
-  get pill(): On {
-    return this.on((root) =>
-      root.getByRole("button", { name: /^Connections: / })
-    );
-  }
-
-  async open() {
-    if ((await this.pill.getAttribute("aria-expanded")) !== "true")
-      await this.pill.click();
-  }
-}
-
-/** The panel's header: the title, Connections, the theme, layout and collapse. */
+/** The panel's header: the title, the theme, layout and collapse. */
 export class InspectorHeader extends Part {
-  get connections(): Connections {
-    return new Connections(this.tab, this.root);
-  }
-
   get themeSwitch(): ThemeSwitch {
     return new ThemeSwitch(this.tab, this.root);
   }

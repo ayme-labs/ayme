@@ -193,7 +193,7 @@ export class ProjectRow extends AppComponent {
 }
 ```
 
-An agent that calls the tool through WebMCP gets the mark as the tool's `consequentialHint` annotation, so it or the harness driving it can stop before the call; `ayme tools` prints `destructive` after its name. ayme still runs the tool like any other. Write `true` in the decorator itself: the build reads it from source, as it reads `description`. [Destructive actions](../reference/ayme.md#destructive-actions) has the details.
+`ayme tools` prints `destructive` after the tool's name, so the agent or the harness driving it can stop before the call. ayme still runs the tool like any other. Write `true` in the decorator itself: the build reads it from source, as it reads `description`. [Destructive actions](../reference/ayme.md#destructive-actions) has the details.
 
 ## `@ayme.child`
 

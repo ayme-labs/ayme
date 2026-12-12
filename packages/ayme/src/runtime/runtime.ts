@@ -17,7 +17,6 @@ import {
 } from "../runs/infrastructure";
 import { loadInspector } from "./inspector";
 import { createDocumentInspectorContract } from "./documentInspectorContract";
-import { loadWebMcpPublication } from "./webMcp";
 import { browserToolSources } from "./publishedTools";
 import { publishInspectorContract, type InspectorContract } from "../shared";
 import {
@@ -95,7 +94,6 @@ function browserTarget(options: AymeOptions): SessionTarget {
       );
     },
     surfaces: {
-      loadWebMcpPublication,
       loadInspector,
       publishInspectorContract: () =>
         publishInspectorContract(runtimeInspectorContract()),

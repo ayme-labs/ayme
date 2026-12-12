@@ -298,8 +298,6 @@ test("an Agent App shows the Inspector of the Session -s names, which runs a Pag
   await expect.poll(() => run.status()).toBe("Succeeded");
   expect(await run.caller()).toEqual({ icon: "Run by you from the Inspector" });
   await expect(shop.getByRole("listitem")).toHaveText(["Milk"]);
-  // No agent reaches a Session through WebMCP.
-  await expect(inspector.header.connections.root).toHaveCount(0);
 });
 
 for (const [named, args, env] of [
@@ -432,7 +430,6 @@ test("a window at the address ayme inspect prints connects, and again after a re
   expect(token).toBeDefined();
   expect(`${inspected.stdout}${inspected.stderr}`).not.toContain(token);
   expect(window.url()).toBe(address);
-  await expect(inWindow.header.connections.root).toHaveCount(0);
   expect(sessionLogs(temporary)).not.toContain(token);
   // The stand-in Agent App gives the page, token and all, to its own frame
   // alone, as the Agent App gives it to its own.

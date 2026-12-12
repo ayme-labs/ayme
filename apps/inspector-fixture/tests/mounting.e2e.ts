@@ -84,17 +84,17 @@ describe("mounted by the session's inspector option", () => {
 });
 
 describe("with the inspector option on, without demo", () => {
-  const test = testIn("/session.html", { connected: true });
+  const test = testIn("/session.html");
 
-  test("adds no click cue to an agent's call or a run, and records the run", async ({
-    webMcp,
+  test("adds no click cue to the app's call or a run, and records the run", async ({
+    appView,
     page,
     inspector,
     listPage,
   }) => {
     await countClickCues(page);
 
-    await webMcp!.call("ListPage.addItem", { text: "Eggs" });
+    await appView.run("ListPage.addItem", { text: "Eggs" });
     await expect(await listPage.items.front()).toHaveText(["Eggs"]);
     await (await inspector.tool("ListPage.addItem")).run({ text: "Milk" });
 
@@ -109,16 +109,16 @@ describe("with the inspector option on, without demo", () => {
 });
 
 describe("with the inspector option in demo mode", () => {
-  const test = testIn("/session.html?demo", { connected: true });
+  const test = testIn("/session.html?demo");
 
-  test("shows the click cue of an agent's call", async ({
-    webMcp,
+  test("shows the click cue of the app's call", async ({
+    appView,
     page,
     listPage,
   }) => {
     await countClickCues(page);
 
-    await webMcp!.call("ListPage.addItem", { text: "Eggs" });
+    await appView.run("ListPage.addItem", { text: "Eggs" });
 
     await expect(await listPage.items.front()).toHaveText(["Eggs"]);
     await expect(await html(page).front()).toHaveAttribute(

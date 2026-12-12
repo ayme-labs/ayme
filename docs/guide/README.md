@@ -11,17 +11,16 @@ How to turn your app's Page Object Models into tools that coding agents and your
 
 - [Page Object Models](guides/ayme-page-objects.md): mark a model and its actions, how tools are named, and how children and collections work.
 - [The `ayme` folder](guides/ayme-folder.md): where your Page Objects live, the folder's tsconfig, and which of its files you commit.
-- [Publish tools](guides/publish-tools.md): start ayme and turn WebMCP publication on for agents that run in the browser.
 - [Connect an agent](guides/connect-an-agent.md): let Claude Code, Codex, Cursor or another coding agent call your Page Object Tools with the `ayme` command, beside Playwright CLI, Playwright MCP or agent-browser.
 - [Page state](guides/page-state.md): the Page Object ids, the Page Object Tree and the answers an agent works with, and the parts of the page ayme leaves out.
-- [Build an in-app assistant](guides/in-app-assistant.md): give the assistant inside your app your Page Object Actions as its tools.
+- [Build an in-app assistant](guides/in-app-assistant.md): start ayme in your app, register its Page Objects, and give the assistant inside it your Page Object Actions as its tools.
 - [Inspector](guides/inspector.md): turn on the in-page panel that shows your Page Objects and the tools, and run them by hand.
 - [Coding agent skills](guides/coding-agent-skill.md): the skills ayme ships for your coding agent, what each is for and how to install it.
 - [ayme capture](guides/recorder.md): record a flow in your app for your coding agent to turn into page objects and a test, with the commands, warnings and limits.
 
 ## Reference
 
-- [`@ayme-dev/ayme`](reference/ayme.md): the decorators, `createAyme`, the runtime's tools, Page Objects and publication, and the package entries.
+- [`@ayme-dev/ayme`](reference/ayme.md): the decorators, `createAyme`, the runtime's tools and Page Objects, and the package entries.
 - [Experimental APIs](reference/experimental-apis.md): the APIs whose shape is not settled yet, and what that means for code that uses them.
 - [Errors](reference/errors.md): the errors ayme's packages throw and how an agent sees a failure.
 - [Playwright in the browser](reference/playwright-in-the-browser.md): which Playwright calls a Page Object Model can make when ayme runs it in your app.

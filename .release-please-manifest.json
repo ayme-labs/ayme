@@ -8,6 +8,5 @@
   "packages/mcp": "0.4.0",
   "packages/recorder": "0.4.0",
   "packages/recorder-window": "0.4.0",
-  "packages/session": "0.4.0",
-  "packages/webmcp": "0.4.0"
+  "packages/session": "0.4.0"
 }
