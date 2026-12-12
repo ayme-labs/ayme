@@ -1,8 +1,13 @@
+import type { Page } from "@playwright/test";
 import { describe, expect, it } from "vitest";
 
+import { RuntimeStateError } from "../../shared";
+
 import { ayme } from "../domain/decorators";
+import { registerCompiledPom } from "./compiledPoms";
 import {
   askAvailability,
+  constructPageObject,
   askMember,
   askPresent,
   askRoot,
@@ -214,5 +219,67 @@ describe("asking availability as Page Object Code", () => {
         { methodName: "save", toolName: "Page.save", parameters: [] },
       ])
     ).toEqual(new Map());
+  });
+});
+
+describe("making a Page Object as Page Object Code", () => {
+  const page = {} as Page;
+
+  /** A class named `Shop` whose constructor throws `thrown`. */
+  function throwing(thrown: unknown) {
+    class Shop {
+      constructor() {
+        throw thrown;
+      }
+    }
+    registerCompiledPom(Shop, {
+      className: "Shop",
+      members: [],
+      tools: [],
+      components: [],
+    });
+    return Shop;
+  }
+
+  it("answers the instance the constructor made, given the page", () => {
+    class Shop {
+      constructor(readonly page: Page) {}
+    }
+    registerCompiledPom(Shop, {
+      className: "Shop",
+      members: [],
+      tools: [],
+      components: [],
+    });
+
+    const run = constructPageObject(Shop, page);
+
+    expect(run).toEqual({ value: expect.any(Shop) });
+    expect((run as { value: Shop }).value.page).toBe(page);
+  });
+
+  it("answers the failure of a constructor that throws, naming its class, with its location in the project", () => {
+    const error = new RangeError("no basket");
+    error.stack = `RangeError: no basket\n    at new Shop (${PROJECT}/ayme/pom/Shop.ts:6:11)`;
+
+    expect(constructPageObject(throwing(error), page, PROJECT)).toEqual({
+      failure: {
+        where: "Shop",
+        what: "constructor",
+        error: "RangeError: no basket",
+        location: "ayme/pom/Shop.ts:6",
+      },
+    });
+    expect(constructPageObject(throwing("boom"), page)).toStrictEqual({
+      failure: { where: "Shop", what: "constructor", error: "boom" },
+    });
+  });
+
+  it("throws ayme's own error for a class the build did not compile, which is no Page Object Code that failed", () => {
+    class Uncompiled {}
+
+    expect(() => constructPageObject(Uncompiled, page)).toThrow(
+      RuntimeStateError
+    );
   });
 });

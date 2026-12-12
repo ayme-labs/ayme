@@ -35,9 +35,11 @@ export const rebuildFailedLine = ({ first, message }: SessionStartError) =>
   `Page Object rebuild failed. Keeping the current Page Objects. ${first === undefined ? firstLine(message) : first.replace(/\s*\n\s*/g, " ")}`;
 
 /** The build line while a Tab could not take the last good build it was
- * handed, for `reason`. */
+ * handed, for `reason`: whole, on one line, since a Page Object Code
+ * sentence names its class first and its file and line last, around an
+ * error that may span lines. */
 export const swapRefusedLine = (reason: string) =>
-  `Page Object rebuild failed on this Tab. Keeping its current Page Objects. ${firstLine(reason)}`;
+  `Page Object rebuild failed on this Tab. Keeping its current Page Objects. ${reason.replace(/\s*\n\s*/g, " ")}`;
 
 /** The build line while the source cannot be watched, for `reason`. */
 export const unwatchedLine = (reason: string) =>

@@ -5,11 +5,14 @@ import type {
 } from "../page-objects/application";
 import {
   constructPageObject,
+  type CodeRun,
   type PageObjectConstructor,
 } from "../page-objects/application";
 import { getPomDefinitionsOf } from "../page-objects/infrastructure";
 import {
+  type PageObjectCodeFailure,
   pageObjectCodeBlock,
+  pageObjectCodeSentence,
   renderPageObjectTree,
   requiredDescription,
 } from "../page-objects/domain";
@@ -402,6 +405,9 @@ export type SessionTarget = {
   pageState(): PageStateStore;
   /** The Page Object registry of the key's page. */
   registry(): PomRegistry;
+  /** The project folder of a Session, the only Host that maps a failure's
+   * stack to the source, so the one that gives it a location. */
+  readonly projectDir?: string;
   readonly toolSources: ToolSources;
   /** Makes the session the registry's owner; throws while another is. */
   claim(page: Page): { dispose(): void };
@@ -473,6 +479,10 @@ export function createAymeOn(
   let status = Object.freeze(initialStatus);
   const subscribers = new Set<(status: AymeWebMcpPublicationStatus) => void>();
   const instances = new Map<PageObjectConstructor, object>();
+  // The classes of `options.pageObjects` whose constructor threw as the
+  // session was made, left out of it, which every read of the page lists
+  // until a Swap makes the classes again.
+  const droppedClasses: PageObjectCodeFailure[] = [];
   const registrations = new Map<PageObjectConstructor, Registration>();
   let tools = NO_TOOLS;
   let toolsKey = "[]";
@@ -510,10 +520,12 @@ export function createAymeOn(
    * The Page Object Tree now, its element children read from one capture
    * of the page that keeps each of them as a node.
    */
-  const readPageObjectTreeNow = () =>
-    target
+  const readPageObjectTreeNow = async () => {
+    const read = await target
       .registry()
       .readPageObjectTree((keep) => target.pageState().session.look({ keep }));
+    return { ...read, threw: [...droppedClasses, ...read.threw] };
+  };
   /**
    * The session's tools as the `@ayme-dev/webmcp` package reaches them, its
    * calls as `webmcp` Runs. The package publishes every one of them.
@@ -789,18 +801,68 @@ export function createAymeOn(
     }
   }
 
+  /** The session's one instance of `model`, made when first asked for. */
+  function instanceOf<T extends object>(
+    model: PageObjectConstructor<T>
+  ): CodeRun<T> {
+    const kept = instances.get(model) as T | undefined;
+    if (kept) return { value: kept };
+    // Server rendering gets an inert Page Object and never runs the
+    // factory; it is still the session's one instance of the class.
+    const made: CodeRun<T> = onServer()
+      ? { value: createServerPageObject(model) }
+      : constructPageObject(model, getPage(), target.projectDir);
+    // Stryker disable next-line ConditionalExpression: equivalent, a failure would keep no value, which reads as no instance.
+    if (!made.failure) instances.set(model, made.value);
+    return made;
+  }
+
+  /** The sentence of `failure`, which the console gets as it happens. */
+  function reported(failure: PageObjectCodeFailure): string {
+    const sentence = pageObjectCodeSentence(failure);
+    console.error(sentence);
+    return sentence;
+  }
+
+  /** Registers each class of `options.pageObjects` that could be made; a
+   * class whose constructor threw leaves the session, and no other. */
+  function registerFirstClasses() {
+    for (const model of options.pageObjects ?? []) {
+      const made = instanceOf(model);
+      if (made.failure) {
+        reported(made.failure);
+        droppedClasses.push(made.failure);
+      } else pom.register(model);
+    }
+  }
+
+  /** Every class of `rebuilt` made, each once, before any is swapped in;
+   * the first constructor that throws refuses them all. */
+  function madeAll(rebuilt: readonly PageObjectConstructor[]) {
+    const made = new Map<PageObjectConstructor, object>();
+    for (const model of rebuilt) {
+      if (made.has(model)) continue;
+      const kept = instances.get(model);
+      if (kept) {
+        made.set(model, kept);
+        continue;
+      }
+      const constructed = constructPageObject(
+        model,
+        getPage(),
+        target.projectDir
+      );
+      if (constructed.failure) throw new Error(reported(constructed.failure));
+      made.set(model, constructed.value);
+    }
+    return made;
+  }
+
   const pom: AymePom = {
     get<T extends object>(model: PageObjectConstructor<T>): T {
-      let instance = instances.get(model) as T | undefined;
-      if (!instance) {
-        // Server rendering gets an inert Page Object and never runs the
-        // factory; it is still the session's one instance of the class.
-        instance = onServer()
-          ? createServerPageObject(model)
-          : constructPageObject(model, getPage());
-        instances.set(model, instance);
-      }
-      return instance;
+      const made = instanceOf(model);
+      if (made.failure) throw new Error(pageObjectCodeSentence(made.failure));
+      return made.value;
     },
     register<T extends object>(model: PageObjectConstructor<T>): T {
       const instance = pom.get(model);
@@ -823,7 +885,7 @@ export function createAymeOn(
       registrations.delete(model);
     },
   };
-  for (const model of options.pageObjects ?? []) pom.register(model);
+  registerFirstClasses();
 
   const ayme: Ayme = {
     webMCP,
@@ -890,13 +952,7 @@ export function createAymeOn(
 
   hostedPageObjects.set(ayme.tools, {
     replace(running, rebuilt) {
-      const made = new Map<PageObjectConstructor, object>();
-      for (const model of rebuilt)
-        if (!made.has(model))
-          made.set(
-            model,
-            instances.get(model) ?? constructPageObject(model, getPage())
-          );
+      const made = madeAll(rebuilt);
       target.registry().inOneChange(() => {
         // Every old class leaves before a rebuilt one registers: a rebuilt
         // class keeps its name, and the registry holds back a second class
@@ -911,6 +967,7 @@ export function createAymeOn(
           pom.register(model);
         }
       });
+      droppedClasses.length = 0;
     },
     takesId: (tool) =>
       target

@@ -7,6 +7,7 @@
 // needs a case in the exhaustive test of playwright.node.test.ts, which its
 // type check asks for.
 const codeNames = {
+  constructor: "constructor",
   present: "present predicate",
   root: "root predicate",
   getter: "getter",

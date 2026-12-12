@@ -454,6 +454,30 @@ it("a build a Tab cannot register counts there as a failed build: the Tab keeps 
   expect(browser.swappedIn).toEqual([LATER]);
 });
 
+// What ayme's Page Object Code sentence says of a constructor that threw
+// while the Tab's Swap made the rebuilt classes, whose error spans two lines.
+const CONSTRUCTOR_THREW =
+  "Basket: its constructor threw Error: no basket\non this page. (ayme/pom/Basket.ts:5)";
+
+it("a Swap refused because a constructor threw names the class and the error, whole on one line, and the Tab keeps its classes", async () => {
+  const { session, browser } = await startScriptedSession(opening);
+  browser.show(shop);
+  await session.ask({ tools: {} });
+  browser.refuseSwaps(CONSTRUCTOR_THREW);
+
+  await rebuilt(browser, EDITED);
+  await browser.until(() => browser.swapsTried.length === 1);
+
+  const line =
+    "Page Object rebuild failed on this Tab. Keeping its current Page Objects. Basket: its constructor threw Error: no basket on this page. (ayme/pom/Basket.ts:5)";
+  expect(await session.ask({ tools: {} })).toMatchObject({
+    ok: true,
+    text: expect.stringContaining(`\n${line}\n`),
+    data: expect.objectContaining({ buildFailing: line }),
+  });
+  expect(await session.ask(readHeading)).toMatchObject({ ok: true });
+});
+
 it("a build that fails after a Tab refused the one before is told on that Tab as the failed build, the newer news", async () => {
   const { session, browser } = await startScriptedSession(opening);
   browser.show(shop);

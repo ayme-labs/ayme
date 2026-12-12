@@ -164,6 +164,7 @@ function playwrightTarget(
   };
   return {
     kind: "playwright",
+    projectDir,
     // The Page the host drives outlives each document it shows.
     outlivesFullLoads: true,
     key: () => page,
