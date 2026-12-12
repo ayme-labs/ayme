@@ -250,11 +250,6 @@ const pageObjectCodeTakers = [
     takes: ["keepModelOptions", "keepAvailabilityPredicate"],
     why: "the decorators keep the code they mark",
   },
-  {
-    file: "src/page-objects/application/pomPredicates.ts",
-    takes: ["availabilityPredicateOf"],
-    why: "#1677 moves availability predicates into pageObjectCode.ts",
-  },
 ];
 const pageObjectCodeMessage =
   "Run Page Object Code through pageObjectCode.ts, never from rawPageObjectCode.ts, so every throw is reported, never swallowed or worded twice.";

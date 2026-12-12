@@ -9,6 +9,9 @@
 const codeNames = {
   present: "present predicate",
   root: "root predicate",
+  getter: "getter",
+  method: "method",
+  available: "available predicate",
 } as const;
 
 /** A kind of Page Object Code ayme runs while it reads the page. */
@@ -29,14 +32,33 @@ export type PageObjectCodeFailure = {
   location?: string;
 };
 
-export function pageObjectCodeSentence({
-  where,
-  what,
-  error,
-  location,
-}: PageObjectCodeFailure): string {
-  const sentence = `${where}: its ${codeNames[what]} threw ${error}.`;
+export function pageObjectCodeSentence(failure: PageObjectCodeFailure): string {
+  return sentenceFor(failure.where, "its", failure);
+}
+
+function sentenceFor(
+  who: string,
+  possessive: "its" | "their",
+  { what, error, location }: Omit<PageObjectCodeFailure, "where">
+): string {
+  const sentence = `${who}: ${possessive} ${codeNames[what]} threw ${error}.`;
   return location === undefined ? sentence : `${sentence} (${location})`;
+}
+
+const NAMED = 3;
+
+function groupLine(group: readonly PageObjectCodeFailure[]): string {
+  const [first] = group;
+  // One line cannot give each failure its own location.
+  const shared = group.every(({ location }) => location === first!.location);
+  const line = { ...first!, location: shared ? first!.location : undefined };
+  const names = [...new Set(group.map(({ where }) => where))];
+  if (names.length === 1) return pageObjectCodeSentence(line);
+  const who =
+    names.length > NAMED
+      ? `${names.slice(0, NAMED).join(", ")} and ${names.length - NAMED} more`
+      : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+  return sentenceFor(who, "their", line);
 }
 
 /** The block that lists `failures`, which follows a listing's Tab line;
@@ -45,8 +67,17 @@ export function pageObjectCodeBlock(
   failures: readonly PageObjectCodeFailure[]
 ): string | undefined {
   if (failures.length === 0) return undefined;
+  // One line for the same code and error, so one broken base class does not
+  // flood the answer.
+  const groups = new Map<string, PageObjectCodeFailure[]>();
+  for (const failure of failures) {
+    const key = JSON.stringify([failure.what, failure.error]);
+    const group = groups.get(key);
+    if (group) group.push(failure);
+    else groups.set(key, [failure]);
+  }
   return [
     "Page Object Code threw on this Tab, so ayme leaves out what it reads:",
-    ...failures.map((failure) => `- ${pageObjectCodeSentence(failure)}`),
+    ...[...groups.values()].map((group) => `- ${groupLine(group)}`),
   ].join("\n");
 }

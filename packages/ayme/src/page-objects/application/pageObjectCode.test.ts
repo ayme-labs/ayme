@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import { ayme } from "../domain/decorators";
-import { askPresent, askRoot } from "./pageObjectCode";
+import {
+  askAvailability,
+  askMember,
+  askPresent,
+  askRoot,
+} from "./pageObjectCode";
 
 const PROJECT = "/work/shop";
 
@@ -98,5 +103,116 @@ describe("the location of a failure of Page Object Code", () => {
       what: "root",
       location: "ayme/pom/Page.ts:3",
     });
+  });
+
+  it("is given by a getter or a method of a child, and by an available predicate, that throws", async () => {
+    const at = (name: string, line: number) =>
+      Object.assign(new RangeError(name), {
+        stack: `RangeError: ${name}\n    at x (${PROJECT}/ayme/pom/Page.ts:${line}:5)`,
+      });
+    const instance = {
+      get title(): never {
+        throw at("getter", 4);
+      },
+      rows: () => {
+        throw at("method", 8);
+      },
+    };
+    class Page {
+      save() {}
+    }
+    ayme.action({
+      available: () => {
+        throw at("available", 12);
+      },
+    })(
+      Page.prototype,
+      "save",
+      Object.getOwnPropertyDescriptor(Page.prototype, "save")!
+    );
+
+    const title = await askMember(
+      instance,
+      { memberName: "title", access: "getter" },
+      "Page.title",
+      PROJECT
+    );
+    const rows = await askMember(
+      instance,
+      { memberName: "rows", access: "method" },
+      "Page.rows",
+      PROJECT
+    );
+    const answers = await askAvailability(
+      new Page(),
+      "Page",
+      [{ methodName: "save", toolName: "Page.save", parameters: [] }],
+      PROJECT
+    );
+
+    expect(title.failure).toMatchObject({ location: "ayme/pom/Page.ts:4" });
+    expect(rows.failure).toMatchObject({ location: "ayme/pom/Page.ts:8" });
+    expect(answers.get("save")?.failure).toMatchObject({
+      what: "available",
+      location: "ayme/pom/Page.ts:12",
+    });
+  });
+});
+
+describe("reading a member as Page Object Code", () => {
+  it("answers what a getter or a method gives, awaited, and the failure of one that throws or rejects", async () => {
+    const instance = {
+      get title() {
+        return Promise.resolve("Draft");
+      },
+      rows: () => Promise.resolve([1, 2]),
+      get broken(): never {
+        throw new Error("no broken");
+      },
+    };
+
+    expect(
+      await askMember(
+        instance,
+        { memberName: "title", access: "getter" },
+        "Page.title"
+      )
+    ).toEqual({ value: "Draft" });
+    expect(
+      await askMember(
+        instance,
+        { memberName: "rows", access: "method" },
+        "Page.rows"
+      )
+    ).toEqual({ value: [1, 2] });
+    expect(
+      await askMember(
+        instance,
+        { memberName: "broken", access: "getter" },
+        "Page.broken"
+      )
+    ).toEqual({
+      failure: { where: "Page.broken", what: "getter", error: "no broken" },
+    });
+  });
+
+  it("throws ayme's own error for a method that is not callable, which is no Page Object Code that failed", async () => {
+    await expect(
+      askMember(
+        { rows: 3 },
+        { memberName: "rows", access: "method" },
+        "Page.rows"
+      )
+    ).rejects.toThrow("POM member rows is not callable.");
+  });
+});
+
+describe("asking availability as Page Object Code", () => {
+  it("asks nothing of an instance with no prototype", async () => {
+    expect(
+      await askAvailability(Object.create(null) as object, "Page", [
+        { methodName: "save", toolName: "Page.save", parameters: [] },
+      ])
+    ).toEqual(new Map());
   });
 });

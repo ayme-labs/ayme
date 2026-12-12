@@ -32,6 +32,7 @@ const instance = (
     className: "Item",
     present: observedRoot?.present ?? true,
     root: observedRoot,
+    memberFailures: new Map(),
     predicates: new Map(),
     ...overrides,
   };
@@ -182,6 +183,44 @@ describe("whether two observations of an instance found the same facts", () => {
     expect(
       sameInstance(instance({ root: sameRoot }), threw("store is null"))
     ).toBe(false);
+  });
+
+  it("differ when a child's getter or an availability predicate started or stopped throwing, or says something new", () => {
+    const failure = (what: "getter" | "available", error: string) => ({
+      where: "Item.rows",
+      what,
+      error,
+    });
+    const member = (error?: string) =>
+      instance({
+        root: sameRoot,
+        memberFailures: new Map(
+          error ? [["rows", failure("getter", error)]] : []
+        ),
+      });
+    const predicate = (error?: string) =>
+      instance({
+        root: sameRoot,
+        predicates: new Map([
+          [
+            "save",
+            error
+              ? { available: false, failure: failure("available", error) }
+              : { available: false },
+          ],
+        ]),
+      });
+
+    expect(sameInstance(member(), member("no rows"))).toBe(false);
+    expect(sameInstance(member("no rows"), member("no list"))).toBe(false);
+    expect(sameInstance(member("no rows"), member("no rows"))).toBe(true);
+    expect(sameInstance(predicate(), predicate("no store"))).toBe(false);
+    expect(sameInstance(predicate("no store"), predicate("no cart"))).toBe(
+      false
+    );
+    expect(sameInstance(predicate("no store"), predicate("no store"))).toBe(
+      true
+    );
   });
 
   it("agree when it says the same, though it threw again", () => {
