@@ -77,7 +77,6 @@ function setup() {
     runs: [] as readonly InspectorRun[],
   };
   const calls: unknown[][] = [];
-  const demoRequests: boolean[] = [];
   const session: InspectorSession = {
     tools: {
       list: () => current.tools,
@@ -114,7 +113,6 @@ function setup() {
     },
     look: async () => look,
     keyedRefs: async (keys) => keys.map((key) => elements.get(key)),
-    demo: (on) => void demoRequests.push(on),
     pomDefinitionText: (names) => `text:${names.join(",")}`,
     started: () => session,
     subscribeToStarted: subscribe,
@@ -129,7 +127,6 @@ function setup() {
     announceRegistry: () => registryListeners.forEach((l) => l()),
     announce,
     calls,
-    demoRequests,
     highlighted,
     elements,
   };
@@ -189,14 +186,6 @@ describe("the Inspector contract the runtime serves", () => {
     elements.set("d1:4", "e9");
 
     expect((await contract.look()).interactionRefs).toEqual({ "d1:4": "e9" });
-  });
-
-  it("turns Demo Mode on and off as the Inspector asks, and answers the state", async () => {
-    const { contract, demoRequests } = setup();
-    const on = await contract.demo({ on: true });
-    await contract.demo({ on: false });
-    expect(demoRequests).toEqual([true, false]);
-    expect(on.state.revision).toBeGreaterThan(0);
   });
 
   it("keeps a revision until something changes, then raises it", async () => {
@@ -268,7 +257,6 @@ describe("the Inspector contract the runtime serves", () => {
       await contract.runTool({ name: "Cart.save", input: { note: "gift" } }),
       await contract.runTool({ name: "boom" }),
       await contract.highlight({ layer: "hover", refs: ["e1"] }),
-      await contract.demo({ on: true }),
       await contract.look(),
       await contract.pomDefinitionText({ names: ["Cart"] }),
     ];
@@ -293,7 +281,6 @@ describe("the Inspector contract the runtime serves", () => {
       },
       keyedRefs: async () => [],
       pomDefinitionText: () => "",
-      demo: () => {},
     });
     const state = await none.getState();
     expect(state.tools).toEqual([]);

@@ -784,30 +784,6 @@ export function inPageContract(lane: InPageLane) {
     });
   });
 
-  it("a click cue shows at the centre of the element a locator matches, then goes", async () => {
-    const page = await lane.newPage();
-    await setBody(
-      page,
-      '<button style="position:fixed;left:40px;top:60px;width:100px;height:30px">Go</button>'
-    );
-    const inPage = lane.createHost(page).inPage(page);
-
-    const cue = inPage.cue(page.getByRole("button", { name: "Go" }));
-
-    const where = page.locator("[data-demo-click-cue]");
-    await expect.poll(() => where.count()).toBe(1);
-    expect(
-      await where.evaluate((element) => {
-        const box = element.getBoundingClientRect();
-        return [box.x + box.width / 2, box.y + box.height / 2].map(Math.round);
-      })
-    ).toEqual([90, 75]);
-    await cue;
-    expect(await where.count()).toBe(0);
-    // Nothing matches: no cue, and no wait.
-    await inPage.cue(page.getByRole("button", { name: "Missing" }));
-  });
-
   it("an action answers once the activity it set off has gone quiet", async () => {
     const page = await lane.newPage();
     await setBody(page, '<button>Add</button><ul aria-label="Items"></ul>');

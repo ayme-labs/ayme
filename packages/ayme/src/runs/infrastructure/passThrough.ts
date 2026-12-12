@@ -8,105 +8,39 @@ import {
   type CallSubject,
 } from "../domain/playwrightCalls";
 
-export const DEMO_PAUSE_MS = 500;
-
 /**
- * Demo mode's feedback on the runtime's Pages (the `inspector` option's
- * `demo`): each call that acts pauses before it, each click shows a cue where
- * it lands, and each pointer action reaches the elements under an excluded
- * subtree, which it lets through while it covers one. Reads, waits and
- * configuration run as they are (`kindOf` says which calls act). Every call
- * that acts counts as running while it does, without demo mode's pause
- * and cue before it (`actionsSettled`).
- */
-export function demoFeedback(
-  page: Page,
-  options: DemoFeedbackOptions | (() => DemoFeedbackOptions) = DEMO
-): Page {
-  return wrapPage(
-    page,
-    typeof options === "function" ? options : () => options
-  );
-}
-
-const DEMO: DemoFeedbackOptions = {
-  beforeActionMs: DEMO_PAUSE_MS,
-  clickCue: true,
-};
-const OFF: DemoFeedbackOptions = {};
-const demoRequests = new Set<symbol>();
-
-/**
- * Asks for Demo Mode until the returned release is called: the session's
- * `inspector: { demo: true }` and a panel mounted with `demo` each ask once.
- */
-export function requestDemoMode(): () => void {
-  const request = Symbol("demo");
-  demoRequests.add(request);
-  return () => void demoRequests.delete(request);
-}
-
-/** What the runtime's Pages do now: pause and cue while anyone asks for Demo Mode. */
-export const demoModeOptions = (): DemoFeedbackOptions =>
-  demoRequests.size > 0 ? DEMO : OFF;
-
-export type DemoFeedbackOptions = {
-  /** How long to pause before each acting call; none when 0. */
-  beforeActionMs?: number;
-  /** Whether a click shows its cue where it lands. */
-  clickCue?: boolean;
-};
-
-/** What a call on the runtime's Page does for demo mode. */
-export type CallDescription = {
-  /** The element demo mode cues, for a call that clicks one. */
-  cue?: Locator;
-  /** The elements it hit-tests, which an excluded subtree lets pointer events reach. */
-  hitTargets: Locator[];
-};
-
-/**
- * What a call on the runtime's Page does, as ayme's Playwright call table
+ * What a call on the runtime's Page acts on, as ayme's Playwright call table
  * says: undefined for one that only reads, waits, builds a locator,
- * configures or scrolls, which runs as it is. One that acts is paced in demo
- * mode; one through the pointer is hit-tested, and a click is cued.
+ * configures or scrolls, which runs as it is; else the elements a pointer
+ * action hit-tests, which an excluded subtree lets pointer events reach.
  */
 export function describeCall(
   subject: CallSubject,
   target: object,
   method: string | symbol,
   args: unknown[]
-): CallDescription | undefined {
+): Locator[] | undefined {
   const kind = kindOf(subject, method);
   if (kind === undefined || kind === "none") return undefined;
-  const pointer = kind === "point" || kind === "click";
-  const elements = pointer
+  return kind === "point"
     ? (elementsOf(subject, target, method as string, args) as Locator[])
     : [];
-  return {
-    ...(kind === "click" && elements[0] && { cue: elements[0] }),
-    hitTargets: elements,
-  };
 }
 
-type FeedbackContext = {
-  options: () => DemoFeedbackOptions;
-  wrappers: WeakMap<object, object>;
-};
+const wrappedPages = new WeakMap<object, Page>();
 
-const wrappedPages = new WeakMap<
-  object,
-  { context: FeedbackContext; proxy: Page }
->();
-
-function wrapPage(page: Page, options: () => DemoFeedbackOptions): Page {
-  // Wrapped again, as each install does: the latest options pace and cue it.
+/**
+ * The runtime's Pages (the browser runtime's instrumentation): every call
+ * that acts counts as running while it does (`actionsSettled`), and each
+ * pointer action reaches the elements under an excluded subtree, which it
+ * lets through while it covers one. Reads, waits and configuration run as
+ * they are (`kindOf` says which calls act).
+ */
+export function passThroughPage(page: Page): Page {
+  // Wrapped once: each install of the instrumentation answers the same proxy.
   const existing = wrappedPages.get(page);
-  if (existing) {
-    existing.context.options = options;
-    return existing.proxy;
-  }
-  const context: FeedbackContext = { options, wrappers: new WeakMap() };
+  if (existing) return existing;
+  const wrappers = new WeakMap<object, object>();
 
   function wrapResult(result: unknown): unknown {
     if (result === page) return wrap(page, "page");
@@ -117,7 +51,7 @@ function wrapPage(page: Page, options: () => DemoFeedbackOptions): Page {
   }
 
   function wrap<T extends object>(target: T, subject: CallSubject): T {
-    const cached = context.wrappers.get(target);
+    const cached = wrappers.get(target);
     if (cached) return cached as T;
 
     const proxy = new Proxy(target, {
@@ -133,44 +67,31 @@ function wrapPage(page: Page, options: () => DemoFeedbackOptions): Page {
         if (typeof member !== "function") return member;
 
         return (...args: unknown[]) => {
-          const call = describeCall(subject, target, property, args);
-          if (!call) return wrapResult(member.apply(target, args));
-          // Nothing to pace or cue, and no pointer to let through: the call
-          // runs as it is.
-          const { beforeActionMs, clickCue } = context.options();
-          if (
-            !beforeActionMs &&
-            !(call.cue && clickCue) &&
-            call.hitTargets.length === 0
-          )
+          const hitTargets = describeCall(subject, target, property, args);
+          if (!hitTargets) return wrapResult(member.apply(target, args));
+          // No pointer to let through: the call runs as it is, counted as acting.
+          if (hitTargets.length === 0)
             return wrapResult(
               whileActing(document, () => member.apply(target, args))
             );
-
-          return (async () => {
-            if (beforeActionMs)
-              await new Promise((resolve) =>
-                setTimeout(resolve, beforeActionMs)
-              );
-            if (call.cue && clickCue) await inPage(page).cue(call.cue);
-            return wrapResult(
+          return (async () =>
+            wrapResult(
               await whileActing(document, () =>
-                passThroughWhileCovered(call.hitTargets, () =>
+                passThroughWhileCovered(hitTargets, () =>
                   member.apply(target, args)
                 )
               )
-            );
-          })();
+            ))();
         };
       },
     });
-    context.wrappers.set(target, proxy);
+    wrappers.set(target, proxy);
     return proxy;
   }
 
   const proxy = wrap(page, "page");
-  wrappedPages.set(page, { context, proxy });
-  wrappedPages.set(proxy, { context, proxy });
+  wrappedPages.set(page, proxy);
+  wrappedPages.set(proxy, proxy);
   return proxy;
 }
 

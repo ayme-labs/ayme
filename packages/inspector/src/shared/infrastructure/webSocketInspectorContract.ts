@@ -224,7 +224,6 @@ export function webSocketInspectorContract(
     },
     runTool: (request) => command("runTool", request),
     highlight: (request) => command("highlight", request),
-    demo: (request) => command("demo", request),
     look: async () => (await send("look")) as never,
     pomDefinitionText: async (request) =>
       (await send("pomDefinitionText", request)) as string,

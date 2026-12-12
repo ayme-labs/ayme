@@ -118,7 +118,6 @@ it("sends the panel's commands through the port by the contract's names, and han
 
   await client.runTool({ name: "Cart.save", input: { id: 1 } });
   await client.highlight("pinned", ["e1"]);
-  await client.demo(true);
   expect(await client.look()).toEqual(port.look);
   expect(await client.pomDefinitionText(["Cart"])).toBe("export class Cart {}");
   stop();
@@ -127,7 +126,6 @@ it("sends the panel's commands through the port by the contract's names, and han
     expect.arrayContaining([
       ["runTool", { name: "Cart.save", input: { id: 1 } }],
       ["highlight", { layer: "pinned", refs: ["e1"] }],
-      ["demo", { on: true }],
       ["look", undefined],
       ["pomDefinitionText", { names: ["Cart"] }],
     ])

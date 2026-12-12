@@ -3,7 +3,7 @@ import { createPage } from "@ayme-dev/playwright-lite";
 import type { Locator, Page } from "@playwright/test";
 
 import { EXCLUDE_ATTRIBUTE, HIT_TEST_THROUGH_ATTRIBUTE } from "../../shared";
-import { demoFeedback, passThroughWhileCovered } from "./demoFeedback";
+import { passThroughPage, passThroughWhileCovered } from "./passThrough";
 
 // Component tests: the runtime letting a pointer action through to a page
 // element an excluded subtree covers, on playwright-lite, with a stand-in
@@ -67,7 +67,7 @@ it("costs a call one look for an excluded subtree, and no hit test, while none i
   const button = raw.getByRole("button", { name: "Add item" });
   const evaluateAll = vi.spyOn(Object.getPrototypeOf(button), "evaluateAll");
   const click = vi.spyOn(Object.getPrototypeOf(button), "click");
-  const paged = demoFeedback(raw as unknown as Page, () => ({}));
+  const paged = passThroughPage(raw as unknown as Page);
   const button2 = document.createElement("button");
   button2.textContent = "Add item";
   document.body.append(button2);
@@ -81,4 +81,18 @@ it("costs a call one look for an excluded subtree, and no hit test, while none i
   await result;
   expect(click).toHaveBeenCalledOnce();
   expect(evaluateAll).not.toHaveBeenCalled();
+});
+
+it("forwards fill unchanged and preserves action failures", async () => {
+  const rawPage = createPage();
+  const rawLocator = rawPage.locator("input");
+  vi.spyOn(rawPage, "locator").mockReturnValue(rawLocator);
+  const fill = vi.spyOn(rawLocator, "fill").mockResolvedValue();
+  const failure = new Error("action failed");
+  vi.spyOn(rawLocator, "click").mockRejectedValue(failure);
+  const page = passThroughPage(rawPage as unknown as Page);
+
+  await page.locator("input").fill("abc", { timeout: 75 });
+  expect(fill).toHaveBeenCalledExactlyOnceWith("abc", { timeout: 75 });
+  await expect(page.locator("input").click()).rejects.toBe(failure);
 });

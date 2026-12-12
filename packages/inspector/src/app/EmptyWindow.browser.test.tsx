@@ -30,7 +30,6 @@ function silentTransport(): InspectorContract {
     runTool: never,
     highlight: never,
     look: never,
-    demo: never,
     pomDefinitionText: never,
   };
 }

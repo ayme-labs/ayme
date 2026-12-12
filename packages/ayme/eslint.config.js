@@ -29,7 +29,7 @@ const allowedSlices = {
   // page, and Reach.
   "page-state": ["in-page", "shared"],
   // Runs: the queue, the Run log, Interactions, and the page instrumentation
-  // that records them and gives Demo Mode.
+  // that records them.
   runs: ["page-state", "in-page", "shared"],
   // The @ayme marks, the Page Object registry and tree, and createPage.
   "page-objects": ["runs", "page-state", "in-page", "shared"],
@@ -216,9 +216,8 @@ const layerOrderExceptions = [
 ];
 
 // Playwright Lite's internal entry is browser-only and not Playwright's API,
-// so no production file imports it (ADR-0049). No file still does: the
-// Inspector's demo cue moved into the runtime (#1180). src/layout.test.ts
-// fails when a file listed here no longer imports it, so it leaves the list.
+// so no production file imports it (ADR-0049). src/layout.test.ts fails
+// when a file listed here no longer imports it, so it leaves the list.
 const liteInternalExceptions = [];
 const liteInternal = "@ayme-dev/playwright-lite/internal";
 const liteInternalMessage = `No production file imports Playwright Lite's internal entry, ${liteInternal}: reach the page through Playwright's Page and Locator, or the in-page module (ADR-0049).`;

@@ -1,14 +1,8 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it } from "vitest";
 
 import { createPage } from "@ayme-dev/playwright-lite";
-import {
-  createAyme,
-  EXCLUDE_ATTRIBUTE,
-  type AymePage,
-  type AymeOptions,
-} from "@ayme-dev/ayme";
+import { createAyme, EXCLUDE_ATTRIBUTE, type AymePage } from "@ayme-dev/ayme";
 import { inlineInspectorContract } from "@ayme-dev/ayme/inspector";
-import { registerCompiledPom } from "@ayme-dev/ayme/internal";
 
 import { mountInspector } from "./index";
 import { inspectorShadowRoot } from "./shared/infrastructure";
@@ -89,91 +83,15 @@ it("renders the React Inspector and its stylesheet inside the Shadow Root only",
   expect(shadowRoot?.childNodes).toHaveLength(0);
 });
 
-// The Inspector asks the runtime for Demo Mode; the runtime paces its Pages.
-
-/** Demo mode's pause before each action. */
-const PAUSE_MS = 500;
-
-type Session = ReturnType<typeof startSession>;
-
-/** A Page Object whose action presses Enter. */
-class Keys {
-  constructor(readonly page: AymePage) {}
-  async enter() {
-    await this.page.keyboard.press("Enter");
-  }
-}
-registerCompiledPom(Keys, {
-  className: "Keys",
-  members: [],
-  tools: [{ methodName: "enter", toolName: "Keys.enter", parameters: [] }],
-  components: [],
-});
-
-/** How many demo pauses an agent's key press through `session` waits for. */
-async function pausesOfKeyPress(session: Session) {
-  // The tool is listed once the first observation of the Page Objects has run.
-  await vi.waitFor(() =>
-    expect(session.tools.list().map(({ name }) => name)).toContain("Keys.enter")
-  );
-  const timers = vi.spyOn(globalThis, "setTimeout");
-  try {
-    await session.tools.run("Keys.enter", {});
-    return timers.mock.calls.filter(([, delay]) => delay === PAUSE_MS).length;
-  } finally {
-    timers.mockRestore();
-  }
-}
-
-/** A started session over a Page the test supplies. */
-function startSession(options: AymeOptions = {}) {
-  const runtime = createAyme({
-    pageFactory: () => createPage() as unknown as AymePage,
-    pageObjects: [Keys],
-    ...options,
-  });
-  disposals.push(runtime.start());
-  return runtime;
-}
-
-it("paces a started session's Page while the Inspector is mounted with demo", async () => {
-  disposals.push(mountInspector({ demo: true }).dispose);
-  const runtime = startSession();
-
-  expect(await pausesOfKeyPress(runtime)).toBe(1);
-});
-
-it("paces a session started before the Inspector is mounted, until it is disposed", async () => {
-  const runtime = startSession();
-  expect(await pausesOfKeyPress(runtime)).toBe(0);
-
-  const mounted = mountInspector({ demo: true });
-  disposals.push(mounted.dispose);
-  expect(await pausesOfKeyPress(runtime)).toBe(1);
-  mounted.dispose();
-  expect(await pausesOfKeyPress(runtime)).toBe(0);
-});
-
-it("stops pacing during disposal and resumes once after remount", async () => {
-  const mounted = mountInspector({ demo: true });
-  disposals.push(mounted.dispose);
-  const runtime = startSession();
-  expect(await pausesOfKeyPress(runtime)).toBe(1);
-
-  mounted.dispose();
-  expect(await pausesOfKeyPress(runtime)).toBe(0);
-
-  disposals.push(mountInspector({ demo: true }).dispose);
-  // Once: a second wrapper would pause again.
-  expect(await pausesOfKeyPress(runtime)).toBe(1);
-});
-
 it("excludes the Inspector UI from the runtime's look at the page", async () => {
   document.body.innerHTML = "<main><h1>Consumer application</h1></main>";
   const inspector = mountInspector();
   disposals.push(inspector.dispose);
   await Promise.resolve();
-  startSession();
+  const runtime = createAyme({
+    pageFactory: () => createPage() as unknown as AymePage,
+  });
+  disposals.push(runtime.start());
 
   const state = JSON.stringify(
     (await inlineInspectorContract().look()).projected

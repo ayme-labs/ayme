@@ -216,7 +216,7 @@ const refusals: [path: string, code: string, message: string][] = [
   // An exception lets its file use its door, and no other.
   [
     "src/page-objects/application/pomRegistry.ts",
-    'export { demoModeOptions } from "../../runs/infrastructure";',
+    'export { actionsSettled } from "../../runs/infrastructure";',
     "application may only depend on the allowed horizontal layers",
   ],
   [

@@ -7,7 +7,6 @@ import { getPageStateSession } from "../page-state/infrastructure";
 import { RuntimeStateError } from "../shared";
 import { pageObjectsTool } from "../tools/application";
 import { loadInspector } from "./inspector";
-import { DEMO_PAUSE_MS, demoModeOptions } from "../runs/infrastructure";
 import * as pageState from "../page-state/infrastructure";
 import {
   createAyme,
@@ -117,30 +116,6 @@ it("drops an Inspector load failure once the session has stopped", async () => {
   } finally {
     process.off("unhandledRejection", unhandled);
   }
-});
-
-it("mounts the Inspector in demo mode when inspector asks for it", async () => {
-  const mountInspector = vi.fn(() => ({ dispose: vi.fn() }));
-  vi.mocked(loadInspector).mockResolvedValue({ mountInspector });
-
-  const demoWhileStarted: boolean[] = [];
-  for (const demo of [true, false]) {
-    const runtime = createAyme({
-      pageFactory: () => page,
-      inspector: { demo },
-    });
-    sessions.push(runtime);
-    const stop = start(runtime);
-    await flush();
-    // Demo Mode is the runtime's: it paces the session's own Pages while its
-    // `inspector` option asks, and the panel is mounted the same way.
-    demoWhileStarted.push(demoModeOptions().beforeActionMs === DEMO_PAUSE_MS);
-    stop();
-    expect(demoModeOptions()).toEqual({});
-  }
-
-  expect(demoWhileStarted).toEqual([true, false]);
-  expect(mountInspector.mock.calls).toEqual([[], []]);
 });
 
 it("threads ignore to page state capture for the session lifetime", () => {
