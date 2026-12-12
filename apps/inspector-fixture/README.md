@@ -3,48 +3,44 @@
 The Inspector's end-to-end tests and the fixture app they run against. It is
 private and never published.
 
-The app is a set of plain pages that start the ayme runtime with a real Page
-Object and mount the built Inspector. Its Page Objects are compiled by the
-fixture's own Vite plugin, [`app/compilePageObjects.ts`](app/compilePageObjects.ts),
-over ayme's Page Object compiler.
+The tests run the Inspector the way a user does: a Session of the `ayme`
+command opens a fixture page as its Tab and serves its Inspector window,
+and the tests drive that window. The Session runs the Page Objects in
+[`ayme/`](ayme/), the fixture's project.
 
 ```
-app/         the fixture pages, their startup code and the Vite config
-ayme/pom/    the fixture app's Page Objects
-tests/       Playwright specs and fixtures, plus *.e2e.ts and their tests/e2e/ support
+app/          the fixture pages and the Vite config that serves them
+ayme/         the fixture app's Page Objects, the project the tests' Session runs
+dogfood/      the dogfooding project: the Inspector's own Page Object, for a Session on another Session's window
+tests/        Playwright specs and fixtures, plus *.e2e.ts and their tests/e2e/ support
 ```
 
 The pages:
 
-- `/`: a list app with its Page Object, and no host styles, so the browser's
-  defaults show whether the Inspector's CSS leaks out of its shadow root.
-- `/react.html`: the same list app in the host's own React under StrictMode,
-  with aggressive global CSS that must not reach the Inspector.
+- `/`: a list app with its Page Object, `ListPage`.
 - `/models.html`: a to-do list whose items are child Page Objects.
-- `/late.html`: the list app with the Inspector mounted in demo mode after the
-  runtime started with its Page Object.
-- `/session.html`: the list app whose runtime session mounts the Inspector
-  through its `inspector` option; the tests stop and restart it. With `?demo`,
-  the option turns demo mode on.
-- `/dogfood.html`: the list app with the Inspector mounted for dogfooding: an
-  open shadow root and the Inspector's own Page Object registered, so the
-  page's runtime drives the panel through Page Object Tools. `pnpm dev` serves
-  it.
 
 ## Running
 
 Run from this directory inside the repository's Devbox shell. `pnpm test:e2e`
 tests the built packages, so build first; Turbo's `test:e2e` task does. It runs
 Playwright on Chromium against the fixture pages, served on a free port
-(`AYME_E2E_PORT_INSPECTOR` overrides it). A test that calls Page Object Tools
-itself calls them through the page's runtime, as the app does, through
-[`tests/appView.ts`](tests/appView.ts). The tests drive the panel through the
-Inspector's page objects from `@ayme-dev/inspector/testing`. A fixture page
-that fails to start or a runtime that never lists its tools fails before any
-test assertion, with its own message.
+(`AYME_E2E_PORT_INSPECTOR` overrides it). Each worker starts one Session
+([`tests/session.ts`](tests/session.ts)) and attaches to its browser; a test
+opens a fixture page in the Session's Tab and the Session's Inspector window in
+a page of its own, and drives the panel through the Inspector's page objects
+from `@ayme-dev/inspector/testing`. A test that calls Page Object Tools itself
+calls them with `ayme call`, as an agent does. A window that never shows the
+page's Page Object fails before any test assertion, with its own message.
 
-`pnpm e2e` runs the [e2e](https://e2e.com) port locally, using the same fixture
-pages on a port e2e picks. Its tests drive the in-page Inspector through the
-Page Objects in [`tests/e2e/pom/`](tests/e2e/pom/) and call tools through the
-page's runtime. CI runs the Playwright
+`pnpm e2e` runs the [e2e](https://e2e.com) port locally. Its browser provider,
+[`tests/e2e/aymeSessions.ts`](tests/e2e/aymeSessions.ts), starts one Session per
+worker, and the runner drives that Session's browser: the fixture page is the
+Session's Tab and the window a second tab. Its tests drive the window through
+the Page Objects in [`tests/e2e/pom/`](tests/e2e/pom/). CI runs the Playwright
 suite through `pnpm test:e2e`.
+
+[`tests/dogfood.spec.ts`](tests/dogfood.spec.ts) runs a second Session in
+[`dogfood/`](dogfood/) on the first Session's window, as the
+[inspector-dogfood skill](../../.agents/skills/inspector-dogfood/SKILL.md)
+does by hand.

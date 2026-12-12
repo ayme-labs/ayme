@@ -1,102 +1,144 @@
-import type { Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { Inspector } from "@ayme-dev/inspector/testing";
+import { chromium, type Page } from "@playwright/test";
 
-import { AppView } from "./appView";
-import { expect, test } from "./fixtures";
+import { expect, test as base } from "./fixtures";
+import { AymeSession, DOGFOOD_PROJECT, RUN_LIMIT } from "./session";
 
-// E2E: on the dogfood page the Inspector's own Page Object is a Page Object
-// Model like any other: the page's runtime lists its tools, drives the panel
-// through them, and the panel's Page Objects show in the tree.
+// E2E: dogfooding. A second Session, in the dogfood project, opens the
+// worker's Session's Inspector window as its Tab and runs the Inspector's
+// own Page Object there, as the inspector-dogfood skill does: it lists the
+// panel's Page Object Tools, drives the live panel through them, and its
+// Page Object Tree holds the panel's Page Objects. The test's own Playwright
+// connection to the second Session's browser plays the skill's Playwright
+// CLI, which opens the panel's shadow root with the dogfood project's
+// `openPanelRoot.js`.
 
-test.use({ fixturePath: "/dogfood.html" });
+/** The dogfood project's `openPanelRoot.js`, which Playwright CLI's
+ * run-code runs: one function expression that takes the Tab's page. */
+const openPanelRoot = new Function(
+  `return (${readFileSync(join(DOGFOOD_PROJECT, "openPanelRoot.js"), "utf8")})`
+)() as (page: Page) => Promise<void>;
 
-/** The names of the tools the page's runtime lists now. */
-const toolNames = async (page: Page) =>
-  (await new AppView(page).tools()).map(({ name }) => name);
-// The first load compiles the Inspector's Page Object from source, one
-// TypeScript Program per class, which takes the dev server a while.
-test.setTimeout(90_000);
+const test = base.extend<
+  {
+    /** The dogfooding Session's Tab, on the worker's Session's Inspector
+     * window, loaded afresh for the test. */
+    window: Page;
+  },
+  { dogfooding: { session: AymeSession; tab: Page } }
+>({
+  dogfooding: [
+    // Playwright reads a fixture's dependencies from this pattern.
+    // eslint-disable-next-line no-empty-pattern
+    async ({}, use) => {
+      const session = await AymeSession.open(DOGFOOD_PROJECT);
+      try {
+        const browser = await chromium.connectOverCDP(session.browserAddress);
+        await use({ session, tab: browser.contexts()[0]!.pages()[0]! });
+        await browser.close();
+      } finally {
+        await session.close();
+      }
+    },
+    { scope: "worker" },
+  ],
+  window: async ({ dogfooding: { tab }, session, app }, use) => {
+    // The worker's Session's Tab is on the fixture page first.
+    void app;
+    await tab.goto(session.inspectorAddress);
+    await openPanelRoot(tab);
+    await use(tab);
+  },
+});
 
-test("the page's runtime drives the panel through the Inspector's Page Object Tools", async ({
-  page,
-  inspector,
+/** The panel in the dogfooding Session's Tab, found with plain CSS through
+ * the root `openPanelRoot.js` opened, as the dogfood project's Page Object
+ * finds it. */
+const panelIn = (window: Page) =>
+  new Inspector(window, window.locator("[data-ayme-inspector-root]"));
+
+/** The names of the tools `session` lists now. */
+const toolNames = async (session: AymeSession) =>
+  (await session.tools()).map(({ name }) => name);
+
+test("a Session drives another Session's Inspector window through the Inspector's Page Object Tools", async ({
+  dogfooding: { session: dogfood },
+  window,
 }) => {
-  const app = new AppView(page);
-  // The Inspector's Page Objects register once the panel has mounted.
+  const panel = panelIn(window);
   await expect
-    .poll(() => toolNames(page))
+    .poll(() => toolNames(dogfood))
     .toEqual(
       expect.arrayContaining([
-        "ListPage.addItem",
         "Inspector.open",
         "Navigator.showLens",
         "RunsView.clear",
       ])
     );
 
-  await app.run("Navigator.showLens", {
-    id: await app.id("Navigator"),
+  await dogfood.call("Navigator.showLens", {
+    id: await dogfood.id("Navigator"),
     args: { name: "Tools" },
   });
 
-  await expect(inspector.navigator.lens("Tools")).toHaveAttribute(
+  await expect(panel.navigator.lens("Tools")).toHaveAttribute(
     "aria-checked",
     "true"
   );
   await expect
     .poll(async () =>
-      Object.values(await inspector.navigator.tools.listed()).flat()
+      Object.values(await panel.navigator.tools.listed()).flat()
     )
-    .toContain("Navigator.showLens");
+    .toContain("ListPage.addItem");
 
   // A search in progress does not stop a call from opening a run card, and
   // the card's own actions come alive with it.
-  await app.run("Navigator.search", {
-    id: await app.id("Navigator"),
+  await dogfood.call("Navigator.search", {
+    id: await dogfood.id("Navigator"),
     args: { query: "addItem" },
   });
-  await app.run("Inspector.tool", { name: "ListPage.addItem" });
-  await expect(inspector.detail.toolPage.title).toHaveText("ListPage.addItem");
-  await expect.poll(() => toolNames(page)).toContain("RunCard.fillJson");
+  await dogfood.call("Inspector.tool", { name: "ListPage.addItem" });
+  await expect(panel.detail.toolPage.title).toHaveText("ListPage.addItem");
+  await expect.poll(() => toolNames(dogfood)).toContain("RunCard.fillJson");
 });
 
-test("a call opens a tool's form, whose actions then list", async ({
-  page,
-  inspector,
+test("a call opens a tool's form, whose actions then list, and the Run it fills shows in Runs", async ({
+  dogfooding: { session: dogfood },
+  window,
+  listPage,
 }) => {
-  const app = new AppView(page);
-  const names = () => toolNames(page);
-  const card = "RunCard";
-  /** Opens a tool's card and its form, whose tools then list. */
-  const openForm = async (tool: string) => {
-    await app.run("Inspector.tool", { name: tool });
-    await expect.poll(names).toContain(`${card}.openArguments`);
-    await app.run(`${card}.openArguments`, { id: await app.id("RunCard") });
-    await expect.poll(names).toContain(`${card}.fill`);
-  };
+  const panel = panelIn(window);
+  const names = () => toolNames(dogfood);
+  await dogfood.call("Inspector.tool", { name: "ListPage.addItem" });
+  await expect.poll(names).toContain("RunCard.fill");
 
-  // The panel settles before the page's 1 s action timeout applies.
-  await inspector.navigator.showLens("Tools");
-  await openForm("ListPage.addItem");
+  await dogfood.call("RunCard.fill", {
+    id: await dogfood.id("RunCard"),
+    args: { args: { text: "Milk" } },
+  });
+  // Run is a method of the card, not an action: the skill presses it with
+  // Playwright CLI.
+  await panel.detail.toolPage.card.runButton.click();
+
+  await expect(listPage.items).toHaveText(["Milk"]);
+  const run = panel.runs.latest("ListPage.addItem");
+  await expect
+    .poll(() => run.status(), { timeout: RUN_LIMIT })
+    .toBe("Succeeded");
+  expect((await dogfood.ayme("page-objects")).stdout).toMatch(
+    /- listitem "ListPage\.addItem":/
+  );
 });
 
-test("a rooted single instance is preselected and runs from the panel", async ({
-  page,
-  inspector,
+test("ayme page-objects lists the panel's own Page Objects", async ({
+  dogfooding: { session: dogfood },
+  window,
 }) => {
-  await new AppView(page).run("Inspector.tool", { name: "Navigator.search" });
-  const card = inspector.detail.toolPage.card;
-  await card.openArguments();
-  await expect(card.items).toHaveCount(1);
-  await expect(card.items).toHaveAttribute("aria-checked", "true");
-  await card.run({ query: "ListPage.addItem" });
-  await expect(inspector.navigator.searchBox).toHaveValue("ListPage.addItem");
-});
+  await expect(panelIn(window).panel).toBeVisible();
 
-test("page_objects lists the panel's own Page Objects", async ({
-  page,
-  inspector,
-}) => {
-  await expect(inspector.panel).toBeVisible();
-  const tree = await new AppView(page).run("page_objects");
-  expect(tree).toMatch(/PanelShell po\d+/);
+  const { stdout } = await dogfood.ayme("page-objects");
+
+  expect(stdout).toMatch(/PanelShell po\d+/);
 });

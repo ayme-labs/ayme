@@ -1,8 +1,8 @@
 import type { AymeOptions } from "@ayme-dev/ayme";
 
-import { Inspector } from "./pom/Inspector";
 import { ListPage } from "./pom/ListPage";
+import { TodoPage } from "./pom/TodoPage";
 
-/** The Page Objects a Session of the `ayme` command runs on the dogfood
- * page, `dogfood.html`: the list app's and the Inspector's own. */
-export default [ListPage, Inspector] satisfies AymeOptions["pageObjects"];
+/** The Page Objects the tests' Session runs: the list app's, on `/`, and the
+ * to-do list's, on `/models.html`. */
+export default [ListPage, TodoPage] satisfies AymeOptions["pageObjects"];

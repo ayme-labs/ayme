@@ -64,21 +64,6 @@ async function panelTexts(tab: Tab, selector: string): Promise<string[]> {
   }, selector);
 }
 
-/**
- * Drags `handle` by a distance in pixels with the mouse. The Playwright Page
- * Objects dispatch pointer events on the handle; e2e's `swipe` moves the real
- * mouse, which the panel's pointer handlers receive the same way.
- */
-async function dragBy(handle: On, deltaX: number, deltaY: number, tab: Tab) {
-  const box = await (await handle.front()).boundingBox();
-  if (!box) throw new Error("The drag handle is not visible.");
-  const from = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-  await tab.screen.swipe({
-    from,
-    to: { x: from.x + deltaX, y: from.y + deltaY },
-  });
-}
-
 /** Computed styles host CSS would change if it leaked in, of one element inside the Inspector. */
 export type Look = Record<string, string>;
 
@@ -681,38 +666,7 @@ export class RunsView extends Part {
   }
 }
 
-export type PanelEdge = "left" | "right" | "top" | "bottom";
-export type PanelCorner =
-  "top-left" | "top-right" | "bottom-left" | "bottom-right";
-
-/** The panel's frame: its box and its resize handles. */
-export class PanelShell extends Part {
-  resizeHandle(handle: PanelEdge | PanelCorner): On {
-    const kind = handle.includes("-") ? "corner" : "edge";
-    return this.on((root) =>
-      root.getByRole("separator", `Resize from the ${handle} ${kind}`)
-    );
-  }
-
-  /** Resizes the panel from one edge or corner by a distance in pixels. */
-  async resizeBy(
-    handle: PanelEdge | PanelCorner,
-    deltaX: number,
-    deltaY: number
-  ) {
-    await dragBy(this.resizeHandle(handle), deltaX, deltaY, this.tab);
-  }
-
-  async box() {
-    const box = await (await this.on((root) => root).front()).boundingBox();
-    if (!box) throw new Error("The panel is not visible.");
-    return box;
-  }
-}
-
 export type ThemeChoice = "System" | "Light" | "Dark";
-export type LayoutChoice =
-  "Floating" | "Dock left" | "Dock right" | "Dock to bottom";
 
 /** The theme switch: System, Light, Dark, in turn. */
 export class ThemeSwitch extends Part {
@@ -729,87 +683,19 @@ export class ThemeSwitch extends Part {
   }
 }
 
-/** The layout menu: floating, or docked to a side. It opens in the Inspector's portal. */
-export class LayoutMenu extends Part {
-  get trigger(): On {
-    return this.on((root) => root.getByRole("button", { name: /^Layout: / }));
-  }
-
-  get menu(): On {
-    // Named after its trigger, e.g. "Layout: Floating". Playwright's
-    // `{ name: "Layout" }` matches that as a substring, case aside; e2e
-    // matches whole names, so the regex says the same.
-    return this.tab.on((screen) =>
-      screen.getByRole("menu", { name: /layout/i })
-    );
-  }
-
-  async current(): Promise<LayoutChoice> {
-    const name = (await this.trigger.getAttribute("aria-label")) ?? "";
-    return name.replace(/^Layout: /, "") as LayoutChoice;
-  }
-
-  option(choice: LayoutChoice): On {
-    return this.menu.within((menu) => menu.getByRole("menuitemradio", choice));
-  }
-
-  async choose(choice: LayoutChoice) {
-    await this.trigger.click();
-    await this.option(choice).click();
-  }
-}
-
-/** The panel's header: the title, the theme, layout and collapse. */
+/** The panel's header: the title and the theme. */
 export class InspectorHeader extends Part {
   get themeSwitch(): ThemeSwitch {
     return new ThemeSwitch(this.tab, this.root);
   }
 
-  get layoutMenu(): LayoutMenu {
-    return new LayoutMenu(this.tab, this.root);
-  }
-
   get title(): On {
     return this.on((root) => root.getByRole("heading", "ayme"));
-  }
-
-  get collapseButton(): On {
-    return this.on((root) => root.getByRole("button", "Collapse inspector"));
-  }
-
-  async collapse() {
-    await this.collapseButton.click();
-  }
-
-  /** Drags the panel by its header. */
-  async dragBy(deltaX: number, deltaY: number) {
-    await dragBy(this.title, deltaX, deltaY, this.tab);
-  }
-}
-
-/** The collapsed Inspector: the ayme logo, which opens the panel. */
-export class CollapsedLogo {
-  constructor(private readonly tab: Tab) {}
-
-  get root(): On {
-    return this.tab.on((screen) => screen.getByRole("button", "Open ayme"));
-  }
-
-  async open() {
-    await this.root.click();
   }
 }
 
 export class Inspector {
   constructor(readonly tab: Tab) {}
-
-  get shell(): PanelShell {
-    return new PanelShell(this.tab, panelOf);
-  }
-
-  get logo(): CollapsedLogo {
-    return new CollapsedLogo(this.tab);
-  }
 
   get header(): InspectorHeader {
     return new InspectorHeader(this.tab, panelOf);
@@ -844,10 +730,6 @@ export class Inspector {
    */
   get container(): On {
     return this.tab.css("[data-ayme-inspector-root]");
-  }
-
-  async collapse() {
-    await this.header.collapse();
   }
 
   /** Expands the panel if it is collapsed to the logo. */

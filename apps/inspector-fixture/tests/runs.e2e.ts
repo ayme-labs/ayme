@@ -1,10 +1,11 @@
 import { expect } from "e2e";
 
-import { ASSISTANT, INSPECTOR, outline, testIn } from "./e2e/fixtures";
+import { AYME_COMMAND, INSPECTOR, outline, testIn } from "./e2e/fixtures";
+import { RUN_LIMIT } from "./session";
 
-// E2E: running tools from the panel, on the fixture page with the real
-// ListPage Page Object and the ayme runtime. The app runs tools through its
-// runtime, as itself or as a Caller it names.
+// E2E: running tools from the panel in a Session's Inspector window, on the
+// Session's Tab with the real ListPage Page Object. `ayme call` runs tools
+// on the same Session, as its own Caller.
 
 function firstLine(text: string | null | undefined) {
   return (text ?? "").split("\n")[0]!;
@@ -19,7 +20,9 @@ test("a Page Object Tool run from the panel shows in Runs as the Inspector's, wi
   await (await inspector.tool("ListPage.addItem")).run({ text: "Milk" });
 
   const run = inspector.runs.latest("ListPage.addItem");
-  await expect.poll(() => run.status()).toBe("Succeeded");
+  await expect
+    .poll(() => run.status(), { timeout: RUN_LIMIT })
+    .toBe("Succeeded");
   await expect(await listPage.items.front()).toHaveText(["Milk"]);
   expect(await run.caller()).toEqual(INSPECTOR);
   // ListPage.addItem fills the new item's text, then presses Add item.
@@ -35,14 +38,16 @@ test("a Page Object Tool run from the panel shows in Runs as the Inspector's, wi
     ]);
 });
 
-test("hovering a run's Interaction highlights its element on the page", async ({
+test("hovering a run's Interaction highlights its element on the Session's page", async ({
   browser,
   inspector,
   listPage,
 }) => {
   await (await inspector.tool("ListPage.addItem")).run({ text: "Milk" });
   const run = inspector.runs.latest("ListPage.addItem");
-  await expect.poll(() => run.status()).toBe("Succeeded");
+  await expect
+    .poll(() => run.status(), { timeout: RUN_LIMIT })
+    .toBe("Succeeded");
 
   await expect
     .poll(async () => (await run.interactionList())[1]?.target)
@@ -55,7 +60,7 @@ test("hovering a run's Interaction highlights its element on the page", async ({
 });
 
 // The run card's and Runs' own choices, made with the mouse in the closed
-// shadow root the Inspector mounts in. None of them is a popup that could
+// shadow root the window mounts in. None of them is a popup that could
 // close before the press lands.
 test("a collection action runs on the item and choice picked with the mouse", async ({
   inspector,
@@ -81,6 +86,27 @@ test("a collection action runs on the item and choice picked with the mouse", as
   await expect(await item("Milk").front()).not.toHaveAttribute("data-state");
 });
 
+test("a rooted single instance is preselected and runs from the panel", async ({
+  inspector,
+  listPage,
+}) => {
+  await listPage.addItem("Milk");
+  const card = await inspector.tool("ListItem.mark");
+
+  await card.openArguments();
+  await expect(await card.items.front()).toHaveCount(1);
+  await expect(await card.items.front()).toHaveAttribute(
+    "aria-checked",
+    "true"
+  );
+  await card.run({ state: "todo" });
+
+  await expect(await listPage.items.front()).toHaveAttribute(
+    "data-state",
+    "todo"
+  );
+});
+
 test("Runs switches between the selection's runs and all runs with the mouse", async ({
   inspector,
 }) => {
@@ -98,7 +124,6 @@ test("Runs switches between the selection's runs and all runs with the mouse", a
 });
 
 test("Clear empties Runs, and the run after it is the only one shown", async ({
-  appView,
   inspector,
 }) => {
   await (await inspector.tool("ListPage.countItems")).runButton.click();
@@ -109,24 +134,20 @@ test("Clear empties Runs, and the run after it is the only one shown", async ({
   await expect(await inspector.runs.runs.front()).toHaveCount(0);
   // Another tool, so the run Runs shows next is told apart from the
   // cleared one.
-  await (await inspector.tool("page_objects")).runButton.click();
+  await (await inspector.tool("ListPage.addItem")).run({ text: "Milk" });
 
-  await expect
-    .poll(async () => (await appView.runs()).map(({ tool }) => tool))
-    .toEqual(["ListPage.countItems", "page_objects"]);
-  const newest = (await appView.runs()).at(-1)!;
   await expect(await inspector.runs.runs.front()).toHaveCount(1);
   await expect(await inspector.runs.runs.front()).toHaveAttribute(
     "aria-label",
-    newest.tool
+    "ListPage.addItem"
   );
   await expect
-    .poll(() => inspector.runs.latest(newest.tool).status())
+    .poll(() => inspector.runs.latest("ListPage.addItem").status())
     .toBe("Succeeded");
 });
 
-test("a run's result copies as the page's Run log has it", async ({
-  appView,
+test("a run's result copies as ayme call answers it", async ({
+  session,
   inspector,
   listPage,
 }) => {
@@ -147,12 +168,15 @@ test("a run's result copies as the page's Run log has it", async ({
     },
   };
   await listPage.addItem("Milk");
+  const answer = await session.call("ListPage.countItems");
   // Something else first, so a copy that never lands is told apart.
   await clipboard.write("not copied");
   await (await inspector.tool("ListPage.countItems")).runButton.click();
   const run = inspector.runs.latest("ListPage.countItems");
-  await expect.poll(() => run.status()).toBe("Succeeded");
-  const logged = (await appView.runs()).at(-1)!;
+  await expect.poll(() => run.caller()).toEqual(INSPECTOR);
+  await expect
+    .poll(() => run.status(), { timeout: RUN_LIMIT })
+    .toBe("Succeeded");
 
   await run.copyResultButton.click();
 
@@ -168,20 +192,22 @@ test("a run's result copies as the page's Run log has it", async ({
         return copied;
       }
     })
-    .toEqual(logged.result);
+    .toEqual(answer);
 });
 
-test("a call the app makes as a Caller of its own shows in Runs under that Caller's name", async ({
-  appView,
+test("a call of ayme call shows in Runs under its Caller's name", async ({
+  session,
   inspector,
   listPage,
 }) => {
-  await appView.run("ListPage.addItem", { text: "Milk" }, { by: ASSISTANT });
+  await session.call("ListPage.addItem", { text: "Milk" });
 
   const run = inspector.runs.latest("ListPage.addItem");
-  await expect.poll(() => run.status()).toBe("Succeeded");
+  await expect
+    .poll(() => run.status(), { timeout: RUN_LIMIT })
+    .toBe("Succeeded");
   await expect(await listPage.items.front()).toHaveText(["Milk"]);
-  expect(await run.caller()).toEqual({ text: ASSISTANT });
+  expect(await run.caller()).toEqual({ text: AYME_COMMAND });
   expect((await run.read())?.arguments).toBe('{"text":"Milk"}');
   await expect
     .poll(() => run.interactionList())
@@ -196,41 +222,29 @@ test("a call the app makes as a Caller of its own shows in Runs under that Calle
 });
 
 test("a tool that fails on the page shows its error", async ({
-  appView,
+  session,
   inspector,
   listPage,
 }) => {
   // The tool's target is gone: the page no longer has its Add item button.
   await listPage.removeAddItemButton();
-  const appError = await appView.failure("ListPage.addItem", { text: "Milk" });
+  const commandError = await session.failure("ListPage.addItem", {
+    text: "Milk",
+  });
 
   const addItem = await inspector.tool("ListPage.addItem");
   await addItem.run({ text: "Milk" });
 
   const run = inspector.runs.latest("ListPage.addItem");
-  // The newest run of the tool is the app's until the panel's arrives.
+  // The newest run of the tool is the command's until the panel's arrives.
   await expect.poll(() => run.caller()).toEqual(INSPECTOR);
   await expect.poll(async () => (await run.read())?.earlierPage).toBe(false);
-  await expect.poll(() => run.status()).toBe("Failed");
-  // The panel shows the error the app gets for the same call. Its call log
+  await expect.poll(() => run.status(), { timeout: RUN_LIMIT }).toBe("Failed");
+  // The panel shows the error ayme call prints for the same call. Its call log
   // varies with timing, so the first line is compared. The error shows just
   // after the status: wait for it, as Playwright's `textContent()` waits for
   // the element.
   await expect
     .poll(async () => firstLine((await run.read())?.error))
-    .toBe(firstLine(appError));
-});
-
-test("page_objects runs from the panel and shows its result", async ({
-  inspector,
-}) => {
-  const pageObjects = await inspector.tool("page_objects");
-  await pageObjects.runButton.click();
-
-  const run = inspector.runs.latest("page_objects");
-  await expect.poll(() => run.status()).toBe("Succeeded");
-  await run.resultToggle.click();
-  await expect
-    .poll(async () => (await run.read())?.result)
-    .toContain("ListPage");
+    .toBe(firstLine(commandError));
 });
