@@ -131,6 +131,25 @@ describe("ayme's own diagnostics in the tree read", () => {
     );
   });
 
+  it("lists nothing of a Page Object whose first observation has not run", async () => {
+    const { threw } = await readPageObjectTree(
+      driver,
+      [
+        {
+          manifest,
+          instances: undefined,
+          memberObservations: [],
+          targetSources: [],
+          rootMemberPaths: new Set(),
+        },
+      ],
+      ids,
+      capture
+    );
+
+    expect(threw).toEqual([]);
+  });
+
   it("lists no diagnostic while none stands", async () => {
     class Shell {}
     const observed = await observePageObject(driver, new Shell(), {
