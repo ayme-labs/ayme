@@ -17,6 +17,7 @@ import {
 } from "./runtime";
 import { alwaysReaches } from "../../testing/reach.testSupport";
 import * as registryModule from "../page-objects/infrastructure";
+import { replacePageObjects } from "./session";
 
 vi.mock(
   "../page-state/infrastructure/browserInPage",
@@ -500,4 +501,140 @@ it("probes the Page Objects after an action's Run, and not after a page_objects 
     read.mockRestore();
     runtime.pom.unregister(Saver);
   }
+});
+
+const BOOM_THROWN = new Error("boom");
+
+function throwingClass(className: string) {
+  const Throwing = class {
+    constructor(readonly page: AymePage) {
+      throw BOOM_THROWN;
+    }
+  };
+  Object.defineProperty(Throwing, "name", { value: className });
+  registerCompiledPom(Throwing, { ...manifest, className });
+  return Throwing;
+}
+
+const BOOM = "Bad: its constructor threw boom.";
+
+it("drops only the class of the pageObjects option whose constructor throws, logging its sentence once, and lists it in page_objects until a Swap makes the classes again", async () => {
+  const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+  const Bad = throwingClass("Bad");
+  const runtime = createAyme({
+    pageFactory: () => page,
+    pageObjects: [Bad, Model],
+  });
+  sessions.push(runtime);
+
+  start(runtime);
+  // This test's page cannot be captured: the registry's read answers a tree
+  // of no Page Objects, which is all the block is read against.
+  const read = vi
+    .spyOn(registryModule.browserRegistry(), "readPageObjectTree")
+    .mockResolvedValue({ objects: [], tree: {} as never, threw: [] });
+
+  expect(listRegisteredPoms().map(({ id }) => id)).toEqual(["Model"]);
+  expect(logged.mock.calls.filter(([text]) => text === BOOM)).toHaveLength(1);
+  expect(String(await runtime.tools.run("page_objects", {}))).toContain(
+    `Page Object Code threw on this Tab, so ayme leaves out what it reads:\n- ${BOOM}\n`
+  );
+
+  // Asked for again, it throws again, and stays listed.
+  expect(() => runtime.pom.get(Bad)).toThrow(BOOM);
+  expect(String(await runtime.tools.run("page_objects", {}))).toContain(BOOM);
+
+  replacePageObjects(runtime, [Bad, Model], [Model]);
+
+  expect(String(await runtime.tools.run("page_objects", {}))).not.toContain(
+    "threw"
+  );
+  read.mockRestore();
+  logged.mockRestore();
+});
+
+function thrownBy(call: () => unknown): unknown {
+  try {
+    call();
+  } catch (error) {
+    return error;
+  }
+  return undefined;
+}
+
+it("throws the sentence to an application that asks pom.get or pom.register for a class whose constructor throws, with what the constructor threw as its cause, and keeps no instance of it", () => {
+  const Bad = throwingClass("Bad");
+  const runtime = session();
+
+  for (const ask of [
+    () => runtime.pom.get(Bad),
+    () => runtime.pom.register(Bad),
+  ]) {
+    const error = thrownBy(ask);
+    expect(error).toEqual(new Error(BOOM));
+    expect((error as Error).cause).toBe(BOOM_THROWN);
+  }
+  expect(listRegisteredPoms()).toHaveLength(0);
+});
+
+it("refuses a whole Swap when a rebuilt class's constructor throws, naming the class and the error, and keeps the classes it has", () => {
+  const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+  const runtime = createAyme({ pageFactory: () => page, pageObjects: [Model] });
+  sessions.push(runtime);
+  start(runtime);
+  const kept = runtime.pom.get(Model);
+
+  expect(() =>
+    replacePageObjects(runtime, [Model], [Model, throwingClass("Bad")])
+  ).toThrow(new Error(BOOM));
+
+  expect(listRegisteredPoms().map(({ instance }) => instance)).toEqual([kept]);
+  expect(logged).toHaveBeenCalledWith(BOOM);
+  logged.mockRestore();
+});
+
+it("keeps the instance of a class a Swap rebuilds as it is, and makes the instance of one it does not", () => {
+  const runtime = createAyme({ pageFactory: () => page, pageObjects: [Model] });
+  sessions.push(runtime);
+  start(runtime);
+  const kept = runtime.pom.get(Model);
+  const Added = class {
+    constructor(readonly page: AymePage) {}
+  };
+  registerCompiledPom(Added, { ...manifest, className: "Added" });
+
+  replacePageObjects(runtime, [Model], [Model, Added]);
+
+  expect(runtime.pom.get(Model)).toBe(kept);
+  expect(runtime.pom.get(Added)).toBeInstanceOf(Added);
+  expect(listRegisteredPoms().map(({ id }) => id)).toEqual(["Model", "Added"]);
+});
+
+it("stops listing a class left out at the start once the application registers it, as its constructor no longer throws", async () => {
+  let fail = true;
+  const Flaky = class {
+    constructor(readonly page: AymePage) {
+      if (fail) throw BOOM_THROWN;
+    }
+  };
+  Object.defineProperty(Flaky, "name", { value: "Bad" });
+  registerCompiledPom(Flaky, { ...manifest, className: "Bad" });
+  const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+  const runtime = createAyme({ pageFactory: () => page, pageObjects: [Flaky] });
+  sessions.push(runtime);
+  start(runtime);
+  const read = vi
+    .spyOn(registryModule.browserRegistry(), "readPageObjectTree")
+    .mockResolvedValue({ objects: [], tree: {} as never, threw: [] });
+  expect(String(await runtime.tools.run("page_objects", {}))).toContain(BOOM);
+
+  fail = false;
+  runtime.pom.register(Flaky);
+
+  expect(String(await runtime.tools.run("page_objects", {}))).not.toContain(
+    BOOM
+  );
+  expect(listRegisteredPoms().map(({ id }) => id)).toEqual(["Bad"]);
+  read.mockRestore();
+  logged.mockRestore();
 });

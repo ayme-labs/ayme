@@ -20,7 +20,10 @@ export {
   renderPageObjectTreeChanges,
 } from "./pageObjectTreeText";
 export { elementText } from "./elementText";
-export { pageObjectCodeBlock } from "./pageObjectCodeFailure";
+export {
+  pageObjectCodeBlock,
+  pageObjectCodeSentence,
+} from "./pageObjectCodeFailure";
 export type {
   PageObjectCodeFailure,
   PageObjectCodeKind,

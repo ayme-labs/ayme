@@ -5,16 +5,19 @@ import type {
 } from "../page-objects/application";
 import {
   constructPageObject,
+  compiledManifestOf,
+  type Constructed,
   type PageObjectConstructor,
 } from "../page-objects/application";
 import { getPomDefinitionsOf } from "../page-objects/infrastructure";
 import {
-  pageObjectCodeBlock,
   type PageObjectCodeFailure,
+  pageObjectCodeBlock,
+  pageObjectCodeSentence,
   renderPageObjectTree,
 } from "../page-objects/domain";
 import { pageObjectsTool } from "../tools/application";
-import { assertAvailable } from "../page-state/domain";
+import { assertAvailable, unavailableError } from "../page-state/domain";
 import {
   configurePageStateIgnoreOf,
   geometryReach,
@@ -371,6 +374,9 @@ export type SessionTarget = {
   pageState(): PageStateStore;
   /** The Page Object registry of the key's page. */
   registry(): PomRegistry;
+  /** The project folder of a Session, the only Host that maps a failure's
+   * stack to the source, so the one that gives it a location. */
+  readonly projectDir?: string;
   readonly toolSources: ToolSources;
   /** Makes the session the registry's owner; throws while another is. */
   claim(page: Page): { dispose(): void };
@@ -428,6 +434,13 @@ export function createAymeOn(
       (locator) => elementKeyOfLocator(target.rawPage(), locator)
     ));
   const instances = new Map<PageObjectConstructor, object>();
+  // The classes of `options.pageObjects` whose constructor threw as the
+  // session was made, left out of it: every read of the page lists them,
+  // until the class is made after all or a Swap makes the classes again.
+  const droppedClasses = new Map<
+    PageObjectConstructor,
+    PageObjectCodeFailure
+  >();
   const registrations = new Map<PageObjectConstructor, Registration>();
   let tools = NO_TOOLS;
   let toolsKey = "[]";
@@ -461,10 +474,12 @@ export function createAymeOn(
    * The Page Object Tree now, its element children read from one capture
    * of the page that keeps each of them as a node.
    */
-  const readPageObjectTreeNow = () =>
-    target
+  const readPageObjectTreeNow = async () => {
+    const read = await target
       .registry()
       .readPageObjectTree((keep) => target.pageState().session.look({ keep }));
+    return { ...read, threw: [...droppedClasses.values(), ...read.threw] };
+  };
   function stop() {
     if (!owner) return;
     controller?.abort();
@@ -550,8 +565,7 @@ export function createAymeOn(
         };
         // A Page Object Tool's Run answers, and records, how the Page Object
         // Tree changed, so every Caller and the Run log get one answer.
-        if (!owner || resolveTools(sources).get(name)?.group !== "pageObject")
-          return execute();
+        if (!owner || !isPageObjectTool(name)) return execute();
         // The read before the action probes the page. Application code's
         // call goes by the last observation, so it looks its tool up first;
         // an agent channel's goes by the page as that read finds it.
@@ -594,7 +608,12 @@ export function createAymeOn(
           `Cannot run the tool "${name}": the ayme runtime session is not started.`
         );
       const entry = resolveTools(sources).get(name);
-      if (!entry) throw noSuchTool(name);
+      if (!entry) {
+        const dropped = whyDropped(name);
+        throw dropped === undefined
+          ? noSuchTool(name)
+          : unavailableError(name, { present: false, reason: dropped });
+      }
       const checkedInput = checkedToolInput(entry.tool.inputSchema, input);
       if (!(
         entry.group === "pageObject" &&
@@ -675,18 +694,84 @@ export function createAymeOn(
     }
   }
 
+  function instanceOf<T extends object>(
+    model: PageObjectConstructor<T>
+  ): Constructed<T> {
+    const kept = instances.get(model) as T | undefined;
+    if (kept) return { value: kept };
+    // Server rendering gets an inert Page Object and never runs the
+    // factory; it is still the session's one instance of the class.
+    const made: Constructed<T> = onServer()
+      ? { value: createServerPageObject(model) }
+      : constructPageObject(model, getPage(), target.projectDir);
+    if (made.failure) return made;
+    instances.set(model, made.value);
+    droppedClasses.delete(model);
+    return made;
+  }
+
+  /** A dropped class has no registered tools, so its tools are found by the
+   * names its compiled manifest gives them. */
+  function whyDropped(toolName: string): string | undefined {
+    for (const [model, failure] of droppedClasses) {
+      const { tools, components } = compiledManifestOf(model);
+      const named = (list: readonly { toolName: string }[]) =>
+        list.some((tool) => tool.toolName === toolName);
+      if (named(tools) || components.some(({ tools: own }) => named(own)))
+        return pageObjectCodeSentence(failure);
+    }
+    return undefined;
+  }
+
+  const isPageObjectTool = (name: string) =>
+    resolveTools(sources).get(name)?.group === "pageObject" ||
+    whyDropped(name) !== undefined;
+
+  function reported(failure: PageObjectCodeFailure): string {
+    const sentence = pageObjectCodeSentence(failure);
+    console.error(sentence);
+    return sentence;
+  }
+
+  function registerFirstClasses() {
+    for (const model of options.pageObjects ?? []) {
+      const made = instanceOf(model);
+      if (made.failure) {
+        reported(made.failure);
+        droppedClasses.set(model, made.failure);
+      } else pom.register(model);
+    }
+  }
+
+  function madeAll(rebuilt: readonly PageObjectConstructor[]) {
+    const made = new Map<PageObjectConstructor, object>();
+    for (const model of rebuilt) {
+      if (made.has(model)) continue;
+      const kept = instances.get(model);
+      if (kept) {
+        made.set(model, kept);
+        continue;
+      }
+      const constructed = constructPageObject(
+        model,
+        getPage(),
+        target.projectDir
+      );
+      // Every class is made before any is swapped in, so one that throws changes nothing.
+      if (constructed.failure) throw new Error(reported(constructed.failure));
+      made.set(model, constructed.value);
+    }
+    return made;
+  }
+
   const pom: AymePom = {
     get<T extends object>(model: PageObjectConstructor<T>): T {
-      let instance = instances.get(model) as T | undefined;
-      if (!instance) {
-        // Server rendering gets an inert Page Object and never runs the
-        // factory; it is still the session's one instance of the class.
-        instance = onServer()
-          ? createServerPageObject(model)
-          : constructPageObject(model, getPage());
-        instances.set(model, instance);
-      }
-      return instance;
+      const made = instanceOf(model);
+      if (made.failure)
+        throw new Error(pageObjectCodeSentence(made.failure), {
+          cause: made.thrown,
+        });
+      return made.value;
     },
     register<T extends object>(model: PageObjectConstructor<T>): T {
       const instance = pom.get(model);
@@ -709,7 +794,7 @@ export function createAymeOn(
       registrations.delete(model);
     },
   };
-  for (const model of options.pageObjects ?? []) pom.register(model);
+  registerFirstClasses();
 
   const ayme: Ayme = {
     tools: {
@@ -773,13 +858,7 @@ export function createAymeOn(
 
   hostedPageObjects.set(ayme.tools, {
     replace(running, rebuilt) {
-      const made = new Map<PageObjectConstructor, object>();
-      for (const model of rebuilt)
-        if (!made.has(model))
-          made.set(
-            model,
-            instances.get(model) ?? constructPageObject(model, getPage())
-          );
+      const made = madeAll(rebuilt);
       target.registry().inOneChange(() => {
         // Every old class leaves before a rebuilt one registers: a rebuilt
         // class keeps its name, and the registry holds back a second class
@@ -794,6 +873,7 @@ export function createAymeOn(
           pom.register(model);
         }
       });
+      droppedClasses.clear();
     },
     takesId: (tool) =>
       target
@@ -804,7 +884,7 @@ export function createAymeOn(
   });
   pageObjectCallers.set(ayme.tools, (by) => ({
     run(name, input) {
-      if (resolveTools(sources).get(name)?.group === "pageObject")
+      if (isPageObjectTool(name))
         return queueTopLevelRun(name, input, by, { readsFirst: true });
       // A Session offers Page Object Tools alone: any other is refused in
       // a Run of its own, as a tool there is not is, after the read a Page

@@ -854,6 +854,30 @@ describe("a Session's Node Host, through the internal entry", () => {
       return Model;
     }
 
+    /** The names of the Page Object Tools among `tools`, which also list
+     * ayme's own. */
+    const pageObjectToolNames = (tools: readonly { name: string }[]) =>
+      tools.map(({ name }) => name).filter((name) => name !== "page_objects");
+
+    function constructorThrowing(className: string, fail: () => unknown) {
+      class Model {
+        constructor() {
+          fail();
+        }
+      }
+      Object.defineProperty(Model, "name", { value: className });
+      built.ayme({})(Model);
+      built.registerCompiledPom(Model, {
+        className,
+        members: [],
+        tools: [
+          { methodName: "a", toolName: `${className}.a`, parameters: [] },
+        ],
+        components: [],
+      });
+      return Model;
+    }
+
     const defineOn =
       (name: string, descriptor: PropertyDescriptor) =>
       (Model: Playwright.PageObjectConstructor) =>
@@ -875,11 +899,32 @@ describe("a Session's Node Host, through the internal entry", () => {
         message: string;
         listed?: true;
       };
+      /** How the code can fail, when it cannot do both. */
+      fails?: readonly (keyof typeof failing)[];
     };
     const ERROR = "ReferenceError: URLPattern is not defined";
     // One case for each kind of Page Object Code: a kind without one fails
     // the type check, so no kind is left unreported.
     const cases = {
+      constructor: {
+        // `new` takes what a constructor returns and never awaits it, so a
+        // constructor cannot reject: it only throws.
+        fails: ["throws"],
+        model: (fail) => constructorThrowing("ConstructorThrows", fail),
+        sentence:
+          "ConstructorThrows: its constructor threw ReferenceError: URLPattern is not defined.",
+        failure: {
+          where: "ConstructorThrows",
+          what: "constructor",
+          error: ERROR,
+        },
+        tree: "No Page Object is on the page.",
+        // The class was left out of the session, so its tool is not listed.
+        refused: {
+          tool: "ConstructorThrows.a",
+          message: `ConstructorThrows.a is unavailable: ConstructorThrows: its constructor threw ${ERROR}.`,
+        },
+      },
       present: {
         model: (fail) =>
           modelWith(
@@ -1039,8 +1084,12 @@ describe("a Session's Node Host, through the internal entry", () => {
 
     describe.each(Object.entries(cases) as [string, Case][])(
       "its %s",
-      (_kind, { model, sentence, failure, tree, refused }) => {
-        it.each(Object.entries(failing))(
+      (_kind, { model, sentence, failure, tree, refused, fails }) => {
+        it.each(
+          Object.entries(failing).filter(
+            ([how]) => !fails || fails.includes(how as keyof typeof failing)
+          )
+        )(
           "%s: the page_objects answer and the listing name it after the Tab line, a call of the tool it affects says it, and the console logs it once",
           async (_how, fail) => {
             const logged = vi
@@ -1556,6 +1605,93 @@ describe("a Session's Node Host, through the internal entry", () => {
           pageObjectTree: "No Page Object is on the page.",
           pageObjectCodeThrew: `${BLOCK}\n- Flaky: its present predicate threw ReferenceError: URLPattern is not defined.`,
         });
+      } finally {
+        logged.mockRestore();
+      }
+    });
+
+    it("drops only the class whose constructor throws on a Tab's first start: the other class keeps its tools, and its failure follows the Tab line", async () => {
+      const page = await pageShowing(
+        '<section id="good"><button>Add</button></section>'
+      );
+      const Good = pageObjectRootedAt("Good", "#good");
+      const Bad = constructorThrowing("Bad", failing.throws);
+      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        const ayme = await hostOn(page, [Bad, Good]);
+        const caller = internal.pageObjectCallerOf(ayme, "ayme-command");
+
+        const listing = await caller.listing();
+
+        expect(listing.pageObjectCodeThrew).toBe(
+          `${BLOCK}\n- Bad: its constructor threw ReferenceError: URLPattern is not defined.`
+        );
+        expect(listing.pageObjectTree).toContain("Good");
+        expect(listing.pageObjectTree).not.toContain("Bad");
+        expect(pageObjectToolNames(listing.tools)).toEqual(["Good.press"]);
+        await expect(
+          caller.run("Good.press", { id: "po1" })
+        ).resolves.toMatchObject({ settled: true });
+        expect(
+          logged.mock.calls.filter(
+            ([text]) =>
+              text ===
+              "Bad: its constructor threw ReferenceError: URLPattern is not defined."
+          )
+        ).toHaveLength(1);
+      } finally {
+        logged.mockRestore();
+      }
+    });
+
+    it("refuses a whole Swap when a rebuilt class's constructor throws, naming the class and the error, and the Tab keeps its current Page Objects", async () => {
+      const page = await pageShowing(
+        '<section id="good"><button>Add</button></section>'
+      );
+      const Good = pageObjectRootedAt("Good", "#good");
+      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        const ayme = await hostOn(page, [Good]);
+        const caller = internal.pageObjectCallerOf(ayme, "ayme-command");
+        const rebuilt = [
+          pageObjectRootedAt("Good", "#good"),
+          constructorThrowing("Bad", failing.throws),
+        ];
+
+        expect(() =>
+          internal.replacePageObjects(ayme, [Good], rebuilt)
+        ).toThrow(
+          "Bad: its constructor threw ReferenceError: URLPattern is not defined."
+        );
+
+        const listing = await caller.listing();
+        expect(listing.pageObjectCodeThrew).toBeUndefined();
+        expect(pageObjectToolNames(listing.tools)).toEqual(["Good.press"]);
+        await expect(
+          caller.run("Good.press", { id: "po1" })
+        ).resolves.toMatchObject({ settled: true });
+      } finally {
+        logged.mockRestore();
+      }
+    });
+
+    it("drops a class whose constructor throws a value with no text, as it does any other", async () => {
+      const page = await pageShowing("<h1>Probe</h1>");
+      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        const ayme = await hostOn(page, [
+          constructorThrowing("Bad", () => {
+            throw Object.create(null);
+          }),
+        ]);
+
+        const listing = await internal
+          .pageObjectCallerOf(ayme, "ayme-command")
+          .listing();
+
+        expect(listing.pageObjectCodeThrew).toBe(
+          `${BLOCK}\n- Bad: its constructor threw an unreadable value.`
+        );
       } finally {
         logged.mockRestore();
       }

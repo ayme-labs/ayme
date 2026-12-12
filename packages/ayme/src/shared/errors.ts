@@ -48,9 +48,15 @@ export class RuntimeStateError extends AymeError {
  * that is plain "Error".
  */
 export function errorText(error: unknown): string {
-  if (!(error instanceof Error)) return String(error);
-  if (!error.name || error.name === "Error") return error.message;
-  return `${error.name}: ${error.message}`;
+  try {
+    if (!(error instanceof Error)) return String(error);
+    if (!error.name || error.name === "Error") return error.message;
+    return `${error.name}: ${error.message}`;
+  } catch {
+    // A thrown value can have no text, such as an object with no prototype,
+    // and a report of what threw must not throw in its turn.
+    return "an unreadable value";
+  }
 }
 
 /** `text` closed with a full stop, unless it already ends in `.`, `?` or `!`,

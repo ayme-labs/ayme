@@ -42,8 +42,24 @@ function locationOf(
   return codeLocation(stack, projectDir);
 }
 
-/** `projectDir` is the project folder of a Session, the only Host that
- * maps stacks to the source: it makes a failure carry its `location`. */
+// The error's text and place now: code that throws one Error again with a
+// new message has failed anew. `projectDir` is the project folder of a
+// Session, the only Host that maps stacks to the source.
+function failureOf(
+  where: string,
+  what: PageObjectCodeKind,
+  error: unknown,
+  projectDir: string | undefined
+): PageObjectCodeFailure {
+  const location = locationOf(error, projectDir);
+  return {
+    where,
+    what,
+    error: errorText(error),
+    ...(location !== undefined && { location }),
+  };
+}
+
 async function run<T>(
   where: string,
   what: PageObjectCodeKind,
@@ -53,17 +69,7 @@ async function run<T>(
   try {
     return { value: await code() };
   } catch (error) {
-    // Its text and place now: code that throws one Error again with a new
-    // message has failed anew.
-    const location = locationOf(error, projectDir);
-    return {
-      failure: {
-        where,
-        what,
-        error: errorText(error),
-        ...(location !== undefined && { location }),
-      },
-    };
+    return { failure: failureOf(where, what, error, projectDir) };
   }
 }
 
@@ -184,14 +190,26 @@ function predicateFor(instance: object, methodName: string) {
   );
 }
 
-/**
- * Makes the Page Object of `PomClass` on `page`. A constructor that throws
- * still throws, until #1679 makes its failure one of the list.
- */
+/** What a constructor made, or its failure with what it threw, which an
+ * application that asked for the instance gets as the cause of its error. */
+export type Constructed<T> =
+  | { readonly value: T; readonly failure?: undefined }
+  | { readonly failure: PageObjectCodeFailure; readonly thrown: unknown };
+
 export function constructPageObject<T extends object>(
   PomClass: PageObjectConstructor<T>,
-  page: Page
-): T {
-  compiledManifestOf(PomClass);
-  return new PomClass(page);
+  page: Page,
+  projectDir?: string
+): Constructed<T> {
+  // Not Page Object Code that failed but ayme's own diagnostic (#1680).
+  const { className } = compiledManifestOf(PomClass);
+  try {
+    // Synchronous, since a constructor cannot reject: `new` never awaits what it returns.
+    return { value: new PomClass(page) };
+  } catch (error) {
+    return {
+      failure: failureOf(className, "constructor", error, projectDir),
+      thrown: error,
+    };
+  }
 }
