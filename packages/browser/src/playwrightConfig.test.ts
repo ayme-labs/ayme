@@ -85,21 +85,29 @@ it("names the settings the projects disagree on", async () => {
 
 // The Playwright canary runs this one on the newest Playwright Test, so a
 // minor that breaks the private loader fails there before the bump does.
-it("loads the settings of a real config with the installed Playwright Test", async () => {
-  const config = join(folder, "playwright.config.ts");
-  await writeFile(
-    config,
-    `export default {
+// Loading the real Playwright Test and compiling the config took 5.3 s on a
+// slow CI runner, over Vitest's 5 s default.
+it(
+  "loads the settings of a real config with the installed Playwright Test",
+  { timeout: 30_000 },
+  async () => {
+    const config = join(folder, "playwright.config.ts");
+    await writeFile(
+      config,
+      `export default {
   use: { testIdAttribute: "data-pw", actionTimeout: 11 },
   projects: [{ name: "chromium", use: { navigationTimeout: 22 } }],
 };
 `
-  );
-  const packageRoot = fileURLToPath(new URL("..", import.meta.url));
+    );
+    const packageRoot = fileURLToPath(new URL("..", import.meta.url));
 
-  await expect(playwrightConfigSettings(config, packageRoot)).resolves.toEqual({
-    testIdAttribute: "data-pw",
-    actionTimeout: 11,
-    navigationTimeout: 22,
-  });
-});
+    await expect(
+      playwrightConfigSettings(config, packageRoot)
+    ).resolves.toEqual({
+      testIdAttribute: "data-pw",
+      actionTimeout: 11,
+      navigationTimeout: 22,
+    });
+  }
+);
