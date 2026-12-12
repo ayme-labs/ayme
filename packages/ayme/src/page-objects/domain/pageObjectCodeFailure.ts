@@ -21,14 +21,22 @@ export type PageObjectCodeFailure = {
   what: PageObjectCodeKind;
   /** What it threw or rejected with, as `errorText` gives it when it did. */
   error: string;
+  /**
+   * The file and line of the user's code that threw, relative to the
+   * project folder; only a Session gives one, because only its stack is
+   * mapped to the source (pageObjectCodeLocation.ts).
+   */
+  location?: string;
 };
 
 export function pageObjectCodeSentence({
   where,
   what,
   error,
+  location,
 }: PageObjectCodeFailure): string {
-  return `${where}: its ${codeNames[what]} threw ${error}.`;
+  const sentence = `${where}: its ${codeNames[what]} threw ${error}.`;
+  return location === undefined ? sentence : `${sentence} (${location})`;
 }
 
 /** The block that lists `failures`, which follows a listing's Tab line;

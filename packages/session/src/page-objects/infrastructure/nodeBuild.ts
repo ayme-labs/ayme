@@ -28,6 +28,7 @@ export type NodePageObjects = {
   /** The file of the project's `@ayme-dev/ayme/internal`, which runs
    * them. */
   readonly nodeHost: string;
+  readonly projectDir: string;
 };
 
 /** What the Session uses of the project's `@ayme-dev/ayme/compiler`. */
@@ -217,6 +218,11 @@ const bundle = (
         format: "esm",
         write: false,
         outfile: "page-objects.mjs",
+        // The module loads from a temporary folder that is gone once it
+        // has, so its sources are named by URL from the project folder,
+        // where a source map's relative paths would point into that one.
+        sourcemap: "inline",
+        sourceRoot: `${pathToFileURL(projectDir).href}/`,
         // A class keeps the name it is declared with, which the entry check
         // compares, where two of one name would otherwise be renamed apart.
         keepNames: true,
@@ -285,6 +291,7 @@ const load = (code: string, entry: string) =>
  * project the build reads. */
 const buildForNode = (
   { entry, compiler, nodeHost }: ProjectAyme,
+  projectDir: string,
   reads: (file: string) => void
 ): Effect.Effect<NodePageObjects, SessionStartError> =>
   importFile<CompilerEntry>(
@@ -295,7 +302,7 @@ const buildForNode = (
     Effect.flatMap((compilerEntry) => bundle(entry, compilerEntry, reads)),
     Effect.flatMap((code) => load(code, entry)),
     Effect.flatMap((module) => pageObjectClasses(module, entry)),
-    Effect.map((classes) => ({ classes, nodeHost }))
+    Effect.map((classes) => ({ classes, nodeHost, projectDir }))
   );
 
 /** The build of the Page Objects of the project in `projectDir`, on its own
@@ -317,7 +324,9 @@ export const projectPageObjects = (
           // Watched also when it is missing, so its return is an edit.
           watch.reads(join(projectDir, ENTRY));
           return projectAyme(projectDir, aymeVersion).pipe(
-            Effect.flatMap((project) => buildForNode(project, watch.reads)),
+            Effect.flatMap((project) =>
+              buildForNode(project, projectDir, watch.reads)
+            ),
             Effect.onExit((exit) =>
               Effect.sync(() => watch.finished(Exit.isFailure(exit)))
             )

@@ -21,7 +21,11 @@ export const consumers = {
     name: "Prospect",
     who: "A developer who has not adopted ayme yet",
     goal: "See what ayme does and decide whether it fits their app",
-    sources: ["README.md", "docs/guide/start/what-is-ayme.md"],
+    sources: [
+      "README.md",
+      "docs/guide/start/what-is-ayme.md",
+      "https://ayme.dev/playground/",
+    ],
   },
   codingAgent: {
     name: "Coding agent",
@@ -162,7 +166,7 @@ export const surfaces = {
     sources: [
       "docs/guide",
       "README.md",
-      ".github/workflows/deploy-example-vue.yml",
+      ".github/workflows/deploy-playground-and-docs.yml",
       "https://ayme-labs.github.io/ayme/docs/",
     ],
   },
@@ -186,6 +190,19 @@ export const surfaces = {
       "packages/inspector/README.md",
       "packages/cli/README.md",
       "packages/mcp/README.md",
+    ],
+  },
+  playground: {
+    name: "Playground",
+    what: "A small list app with the Inspector's panel over it, deployed publicly from the main branch: the page hosts ayme itself, so nothing is installed",
+    consumers: {
+      prospect:
+        "Tries the list app, runs its Page Object actions from the Inspector and reads each Run",
+    },
+    sources: [
+      "apps/playground",
+      ".github/workflows/deploy-playground-and-docs.yml",
+      "https://ayme.dev/playground/",
     ],
   },
 } satisfies Surfaces<keyof typeof consumers>;

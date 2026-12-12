@@ -86,7 +86,7 @@ The navigator has three lenses:
 
 - **Page**: the Page Objects on the page, as a tree under the page itself. Only what is not on the page is marked: it shows muted and says "Not present" when you point at it, and you can still select it.
 - **Model**: the Page Object Models the page knows. A model's detail lists its Page Objects on the page, its actions and its declared [Page Object Children](ayme-page-objects.md#aymechild), each child with its description and its state on the page, such as `3 matches`.
-- **Tools**: in the panel in the page, every tool of the page, as Page Object Tools, with `page_objects` first. On a Session, the Page Object Tools alone, since a Session offers no other tool. A Page Object Tool that cannot run now shows dimmed, with its reason under its name; Run stays enabled, so you can check the refusal. A tool marked [destructive](../reference/ayme.md#destructive-actions) shows a Destructive mark beside its name on its page, and so does its action in the Model lens; Run runs it like any other.
+- **Tools**: in a panel your page's ayme runtime feeds, every tool of the page, as Page Object Tools, with `page_objects` first. On a Session, the Page Object Tools alone, since a Session offers no other tool. A Page Object Tool that cannot run now shows dimmed, with its reason under its name; Run stays enabled, so you can check the refusal. A tool marked [destructive](../reference/ayme.md#destructive-actions) shows a Destructive mark beside its name on its page, and so does its action in the Model lens; Run runs it like any other.
 
 Search covers every lens, and finds what each one shows.
 

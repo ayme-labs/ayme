@@ -52,6 +52,7 @@ type NodeHostEntry = {
       pageObjects: readonly unknown[];
       pageObjectIds: IdSource;
       actionCalls: ActionCalls;
+      projectDir: string;
     },
     selectors: unknown
   ): { start(): Promise<() => void> };
@@ -457,7 +458,7 @@ const hostOn =
   (tabIds, pageObjects) =>
     Effect.tryPromise({
       try: async (signal) => {
-        const { classes } = pageObjects as NodePageObjects;
+        const { classes, projectDir } = pageObjects as NodePageObjects;
         const watch = dialogsOf(page);
         // So that the Tab's dialog is known before it is hosted, and the
         // first dialog a Run's action opens is heard.
@@ -496,6 +497,7 @@ const hostOn =
             pageObjects: classes,
             pageObjectIds: { next, released: tabIds.released },
             actionCalls: dialogs.actionCalls,
+            projectDir,
           },
           selectors
         );

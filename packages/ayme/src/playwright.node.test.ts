@@ -484,9 +484,13 @@ describe("a Session's Node Host, through the internal entry", () => {
    * started. */
   async function hostOn(
     page: Page,
-    pageObjects: Playwright.PlaywrightAymeOptions["pageObjects"]
+    pageObjects: Playwright.PlaywrightAymeOptions["pageObjects"],
+    projectDir?: string
   ) {
-    const ayme = internal.createNodeHost({ page, pageObjects }, selectors);
+    const ayme = internal.createNodeHost(
+      { page, pageObjects, projectDir },
+      selectors
+    );
     stops.push(await ayme.start());
     return ayme;
   }
@@ -893,6 +897,78 @@ describe("a Session's Node Host, through the internal entry", () => {
             }
           }
         );
+      }
+    );
+
+    it("ends each output's sentence with the file and line of the code that threw, when the Host is given the project folder", async () => {
+      // This file stands for the project's source: the predicate below
+      // throws in it, and the frames of ayme's own dist, which sit in the
+      // folder too, come after it.
+      const projectDir = join(dirname(fileURLToPath(import.meta.url)), "..");
+      const Located = modelWith("Located", {
+        present: () => {
+          throw new ReferenceError("URLPattern is not defined");
+        },
+      });
+      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        const page = await pageShowing("<h1>Probe</h1>");
+        const ayme = await hostOn(page, [Located], projectDir);
+
+        const listing = await internal
+          .pageObjectCallerOf(ayme, "ayme-command")
+          .listing();
+
+        const sentence = String.raw`Located: its present predicate threw ReferenceError: URLPattern is not defined\. \(src/playwright\.node\.test\.ts:\d+\)`;
+        expect(listing.pageObjectCodeThrew).toMatch(
+          new RegExp(`^${BLOCK}\\n- ${sentence}$`)
+        );
+        expect(await pageObjects(ayme)).toMatch(
+          new RegExp(`^${BLOCK}\\n- ${sentence}\\n`)
+        );
+        expect(logged).toHaveBeenCalledWith(
+          expect.stringMatching(new RegExp(`^${sentence}$`))
+        );
+      } finally {
+        logged.mockRestore();
+      }
+    });
+
+    it.each([
+      ["null", () => null],
+      ["not a string", () => ({ frames: [] })],
+      [
+        "a getter that throws",
+        () => {
+          throw new Error("stack unreadable");
+        },
+      ],
+    ])(
+      "ends the sentence without a location when the error's stack is %s, and throws nothing more",
+      async (_, read) => {
+        const projectDir = join(dirname(fileURLToPath(import.meta.url)), "..");
+        const Odd = modelWith("Odd", {
+          present: () => {
+            const error = new RangeError("odd stack");
+            Object.defineProperty(error, "stack", { get: read });
+            throw error;
+          },
+        });
+        const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+        try {
+          const page = await pageShowing("<h1>Probe</h1>");
+          const ayme = await hostOn(page, [Odd], projectDir);
+
+          const listing = await internal
+            .pageObjectCallerOf(ayme, "ayme-command")
+            .listing();
+
+          expect(listing.pageObjectCodeThrew).toBe(
+            `${BLOCK}\n- Odd: its present predicate threw RangeError: odd stack.`
+          );
+        } finally {
+          logged.mockRestore();
+        }
       }
     );
 

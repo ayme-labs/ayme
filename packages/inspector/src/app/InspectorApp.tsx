@@ -16,7 +16,7 @@ import {
   WindowShell,
 } from "../panel/presentation";
 import { useHostReservation, usePreferences } from "../panel/infrastructure";
-import { type WindowFullscreen } from "../panel/domain";
+import { type Layout, type WindowFullscreen } from "../panel/domain";
 import {
   type Lens,
   type LensId,
@@ -39,15 +39,19 @@ import { decodeViewState, viewStateKey, withSelection } from "./viewState";
  * keeps where the person was in it for the tab. `windowed` fills a window of
  * the Inspector's own, which a Session serves, in place of the dockable
  * panel; `fullscreen` is what an Agent App that shows that window offers.
+ * `layout` is where the panel sits until the person chooses a layout on
+ * this site.
  */
 export function InspectorApp({
   windowed = false,
   fullscreen,
+  layout,
 }: {
   windowed?: boolean;
   fullscreen?: WindowFullscreen;
+  layout?: Layout;
 }) {
-  const [preferences, updatePreferences] = usePreferences();
+  const [preferences, updatePreferences] = usePreferences(layout);
   const reserveHost = useHostReservation();
   const [viewState, setViewState] = useTabState(viewStateKey, decodeViewState);
   const { lens: activeLens, selection } = viewState;
