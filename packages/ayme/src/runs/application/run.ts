@@ -153,8 +153,10 @@ export function markRefused<E>(error: E): E {
 }
 
 /** Package-internal: whether `error` is one {@link markRefused} marked. */
-export const wasRefused = (error: unknown): boolean =>
-  typeof error === "object" && error !== null && refused.has(error);
+export function wasRefused(error: unknown): boolean {
+  // A WeakSet holds no value that is not an object, and answers false for one.
+  return refused.has(error as object);
+}
 
 /** Whether an answer, such as an action result, names a loading URL. */
 function startedFullLoad(answer: unknown): boolean {

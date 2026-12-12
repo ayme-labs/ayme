@@ -619,9 +619,10 @@ export function createAymeOn(
         entry.group === "pageObject" &&
         (entry.tool as CallerAwarePomTool).rooted
       ))
+        // Only a Page Object Tool is ever absent.
         assertAvailable(
           name,
-          entry.present || entry.group !== "pageObject"
+          entry.present
             ? entry
             : {
                 ...entry,

@@ -512,7 +512,18 @@ function throwingClass(className: string) {
     }
   };
   Object.defineProperty(Throwing, "name", { value: className });
-  registerCompiledPom(Throwing, { ...manifest, className });
+  registerCompiledPom(Throwing, {
+    ...manifest,
+    className,
+    tools: [{ methodName: "go", toolName: `${className}.go`, parameters: [] }],
+    components: [
+      {
+        className: "Part",
+        members: [],
+        tools: [{ methodName: "stop", toolName: "Part.stop", parameters: [] }],
+      },
+    ],
+  });
   return Throwing;
 }
 
@@ -538,6 +549,16 @@ it("drops only the class of the pageObjects option whose constructor throws, log
   expect(logged.mock.calls.filter(([text]) => text === BOOM)).toHaveLength(1);
   expect(String(await runtime.tools.run("page_objects", {}))).toContain(
     `Page Object Code threw on this Tab, so ayme leaves out what it reads:\n- ${BOOM}\n`
+  );
+
+  // Its tools, which no registry lists, are refused with the same sentence,
+  // and a tool no class has is not.
+  for (const tool of ["Bad.go", "Part.stop"])
+    await expect(runtime.tools.run(tool as never, {})).rejects.toThrow(
+      `${tool} is unavailable: ${BOOM}`
+    );
+  await expect(runtime.tools.run("Other.go" as never, {})).rejects.toThrow(
+    'There is no tool "Other.go".'
   );
 
   // Asked for again, it throws again, and stays listed.

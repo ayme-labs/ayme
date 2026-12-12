@@ -1486,6 +1486,27 @@ describe("live Page Object registry", () => {
     expect(registry.browserRegistry().whyAbsent("Absent")).toBeUndefined();
   });
 
+  it("refuses a call of a tool whose Page Object no read has observed yet, as not on the page", async () => {
+    const { registry, session, ayme } = await setup();
+    class Unseen {
+      save() {}
+    }
+    ayme({})(Unseen);
+    registry.registerCompiledPom(Unseen, {
+      ...emptyManifest("Unseen"),
+      tools: [action("Unseen.save")],
+    });
+    session.register(Unseen);
+
+    await expect(
+      registry
+        .listRegisteredPomTools()[0]!
+        .tool.execute({ args: {} }, pomRunContext())
+    ).rejects.toThrow(
+      "Unseen.save is unavailable: its Page Object is not on the page."
+    );
+  });
+
   it("lists a root's tools absent once the probe that follows a change finds its element left the page", async () => {
     const { registry, session, ayme, rootOf } = await setup();
     const element = { isConnected: true } as Element;
