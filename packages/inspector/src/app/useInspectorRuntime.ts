@@ -67,11 +67,11 @@ export function useInspectorRuntime() {
     () =>
       buildPageModel(
         registeredPoms,
-        new Set(tools.live.map((tool) => tool.name)),
+        new Set(tools.map((tool) => tool.name)),
         pomDefinitions,
         actionSignature
       ),
-    [registeredPoms, tools.live, pomDefinitions]
+    [registeredPoms, tools, pomDefinitions]
   );
   const members = useMemo(
     () => indexMembers(pageModel, rootTargetPath),
@@ -91,8 +91,8 @@ export function useInspectorRuntime() {
     latestStructure.current = structure;
   }, [structure]);
   const runnableTools = useMemo(
-    () => listRunnableTools(registeredPoms, tools.live),
-    [registeredPoms, tools.live]
+    () => listRunnableTools(registeredPoms, tools),
+    [registeredPoms, tools]
   );
 
   const { hover, pin } = highlight;
@@ -106,10 +106,8 @@ export function useInspectorRuntime() {
      */
     members,
     /**
-     * The tools the panel can run now: `tools.live`, every tool the session
-     * lists in publication order, published or not, available or not, each
-     * described as agents read it; and `tools.publication`, the WebMCP
-     * publication status (a failure carries its error in `message`).
+     * The tools the panel can run now, as the contract lists them,
+     * available or not, each described as agents read it.
      */
     tools,
     /** The POM definition of `className`, as text. Captures no page state. */

@@ -7,7 +7,11 @@ import type {
   InspectorState,
 } from "@ayme-dev/ayme/inspector";
 
-import { createInspectorClient } from "./inspectorClient";
+import {
+  createInspectorClient,
+  inspectorClient,
+  replaceInspectorTransport,
+} from "./inspectorClient";
 
 // Unit tests: the Inspector's contract client over a transport the test
 // drives, the way the inline transport hands it the runtime's contract.
@@ -22,7 +26,6 @@ const state = (revision: number, tool = "Cart.save"): InspectorState => ({
       available: true,
     },
   ],
-  publication: { state: "active", message: "" },
   runs: [],
   pageObjects: [],
   pomDefinitions: [],
@@ -114,4 +117,19 @@ it("asks for Demo Mode through the transport", async () => {
   await client.demo(true);
   expect(t.calls).toEqual([{ on: true }]);
   expect(client.current().revision).toBe(2);
+});
+
+it("puts back the client a transport replaced only while that transport's client is served", () => {
+  const inline = inspectorClient();
+  const restoreFirst = replaceInspectorTransport(transport(state(1)).contract);
+  restoreFirst();
+  expect(inspectorClient()).toBe(inline);
+
+  const restoreSecond = replaceInspectorTransport(transport(state(2)).contract);
+  const second = inspectorClient();
+  restoreFirst();
+  expect(inspectorClient()).toBe(second);
+
+  restoreSecond();
+  expect(inspectorClient()).toBe(inline);
 });

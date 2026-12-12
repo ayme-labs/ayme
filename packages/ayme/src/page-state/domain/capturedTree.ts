@@ -12,14 +12,14 @@ import {
  */
 export type SyntheticAriaRefAllocator = { create(): AriaRef };
 
-/** WebMCP retains captured refs and promotes the children of ref-less wrappers. */
+/** Keeps captured refs and promotes the children of ref-less wrappers. */
 export function parseCapturedTree(
   yaml: string,
   refFactory: SyntheticAriaRefAllocator,
   excludedRefs: ReadonlySet<AriaRef> = new Set()
 ): StructuralTree {
   const temporaryRefs = new Set<AriaRef>();
-  const absentRefs = syntheticRefsAbsentFrom(yaml, "webmcp_parse_");
+  const absentRefs = syntheticRefsAbsentFrom(yaml, "capture_parse_");
   const parsed = StructuralTree.fromAriaSnapshotYaml(yaml, {
     create() {
       const ref = absentRefs.create();

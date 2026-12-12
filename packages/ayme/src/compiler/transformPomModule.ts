@@ -14,9 +14,9 @@ import {
   pomProjectConfig,
   type PomProjectOptions,
 } from "./pomProgram";
-import { rewritePomImports } from "./rewritePomImports";
+import { applyReplacements, pomImportReplacements } from "./rewritePomImports";
 
-const REGISTRATION_MODULE = "@ayme-dev/ayme/internal";
+import { REGISTRATION_MODULE } from "./registerPomModule";
 /**
  * Page Object compile Programs by tsconfig path. The compiler clears them
  * when the bundler adapter that owns it says a build started or ended or a
@@ -65,7 +65,8 @@ export function createPomTransform(
     }
     if (manifests.length === 0) return null;
 
-    const rewrittenCode = rewritePomImports(code, fileName, program);
+    const replacements = pomImportReplacements(code, fileName, program);
+    const rewrittenCode = applyReplacements(code, replacements);
     const registrations = manifests
       .map(
         (manifest) =>
@@ -77,6 +78,8 @@ export function createPomTransform(
       code: `import { registerCompiledPom } from '${REGISTRATION_MODULE}';\n${rewrittenCode}\n${registrations}\n`,
       map: null,
       dependencies,
+      manifests,
+      replacements,
     };
   };
 }

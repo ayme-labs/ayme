@@ -19,8 +19,12 @@ import {
   type ObservedPomRoot,
   type PomInstanceObservation,
 } from "../domain/pomInstance";
-import { askPredicates } from "./pomPredicates";
-import { askPresent, askRoot } from "./pageObjectCode";
+import {
+  askAvailability,
+  askMember,
+  askPresent,
+  askRoot,
+} from "./pageObjectCode";
 import type { PageDriver } from "./pageDriver";
 import {
   componentsOf,
@@ -76,12 +80,14 @@ export async function resolveTargets(
 export async function observePageObject(
   driver: PageDriver,
   instance: object,
-  manifest: PomManifest
+  manifest: PomManifest,
+  projectDir?: string
 ): Promise<PageObjectObservation> {
   // An Interaction names its member from the Page Object it was read from.
   noteRegisteredPageObject(instance, manifest.className);
   const walk: Walk = {
     driver,
+    projectDir,
     label: manifest.className,
     components: componentsOf(manifest),
     instances: [],
@@ -89,28 +95,15 @@ export async function observePageObject(
     targetSources: [],
     rootMemberPaths: new Set(),
   };
-  const place: Place = {
+  const place: InstancePlace = {
     path: "",
     className: manifest.className,
     present: true,
-  };
-  const page = await observeInstance(walk, instance, manifest.tools, {
-    ...place,
     page: true,
-  });
+  };
+  const page = await observeInstance(walk, instance, manifest.tools, place);
   if (page.walk)
-    await walkMembers(
-      walk,
-      instance,
-      manifest.members,
-      {
-        ...place,
-        present: page.observed.present,
-        rootRef: page.observed.root?.ref,
-        rootLocator: page.observed.rootLocator,
-      },
-      new Set()
-    );
+    await walkMembers(walk, page.observed, manifest.members, new Set());
   return {
     instances: walk.instances,
     memberObservations: walk.memberObservations,
@@ -122,26 +115,10 @@ export async function observePageObject(
 /** One walk over a registered Page Object's tree, and what it found. */
 type Walk = PageObjectObservation & {
   driver: PageDriver;
+  projectDir: string | undefined;
   /** The registered Page Object's name, which its targets' paths start with. */
   label: string;
   components: ReadonlyMap<string, PomComponentManifest>;
-};
-
-/** Where in the walk an instance's members are. */
-type Place = Pick<PomInstanceObservation, "path" | "className"> & {
-  /**
-   * Whether the instance is present: what a root-less single child with no
-   * predicate follows.
-   */
-  present: boolean;
-  /**
-   * The ref of the one element the instance's root locator resolved to, when
-   * it did: a locator member resolving to that element alone is the root, not
-   * a child.
-   */
-  rootRef?: string;
-  /** The instance's root locator, which its member targets are read against. */
-  rootLocator?: Locator;
 };
 
 /**
@@ -149,7 +126,8 @@ type Place = Pick<PomInstanceObservation, "path" | "className"> & {
  * single child, or a collection item. `present` is the presence a root-less
  * one with no predicate takes.
  */
-type InstancePlace = Omit<Place, "rootRef" | "rootLocator"> & {
+type InstancePlace = Pick<PomInstanceObservation, "path" | "className"> & {
+  present: boolean;
   page: boolean;
 };
 
@@ -182,26 +160,26 @@ async function observeInstance(
     instance,
     className: place.className,
     present: false,
+    memberFailures: new Map(),
     root: undefined,
     predicates: new Map(),
   };
   const label = instanceLabel(place.className, walk.label, place.path);
-  const presence = await askPresent(instance, label);
+  const at = place.path ? `${walk.label}.${place.path}` : walk.label;
+  const presence = await askPresent(instance, label, walk.projectDir);
   if (presence.failure || presence.value === false) {
     observed.threw = presence.failure;
     walk.instances.push(observed);
     return { observed, walk: false };
   }
-  const root = await observeRoot(walk.driver, instance, place.className, label);
+  const root = await observeRoot(walk, instance, place.className, label);
   if (root) {
     observed.root = root.root;
     observed.rootLocator = root.locator;
     observed.rootCount = root.count;
     if (root.locator)
       walk.targetSources.push({
-        path: rootTargetPath(
-          place.path ? `${walk.label}.${place.path}` : walk.label
-        ),
+        path: rootTargetPath(at),
         locator: root.locator,
       });
     if (!root.locator) {
@@ -227,7 +205,12 @@ async function observeInstance(
   // predicate does, so its predicates are not asked: behind a layer each read
   // can wait out the action timeout, for an answer nobody uses (#962).
   if (observed.present && observed.root?.available !== false)
-    observed.predicates = await askPredicates(instance, tools);
+    observed.predicates = await askAvailability(
+      instance,
+      at,
+      tools,
+      walk.projectDir
+    );
   walk.instances.push(observed);
   return {
     observed,
@@ -265,24 +248,44 @@ function unreadRootObservation(
 
 async function walkMembers(
   walk: Walk,
-  instance: object,
+  observed: PomInstanceObservation,
   members: readonly PomMemberManifest[],
-  place: Place,
   ancestors: ReadonlySet<object>
 ): Promise<void> {
+  const { instance } = observed;
   if (ancestors.has(instance)) return;
   const nextAncestors = new Set(ancestors).add(instance);
+  const rootRef = observed.root?.ref;
   for (const member of members) {
-    const memberPath = joinPath(place.path, member.memberName);
+    const memberPath = joinPath(observed.path, member.memberName);
     let diagnostic = false;
     try {
+      const read = await askMember(
+        instance,
+        member,
+        joinPath(walk.label, memberPath),
+        walk.projectDir
+      );
+      if (read.failure) {
+        // Logged as its instance's failure and not again here.
+        observed.memberFailures.set(member.memberName, read.failure);
+        walk.memberObservations.push(
+          failedObservation(
+            member,
+            memberPath,
+            pageObjectCodeSentence(read.failure),
+            false
+          )
+        );
+        continue;
+      }
       // Noted as a call's read would be: a field's value, which its
       // decorator cannot reach in legacy mode, stays the same object.
       const value = noteMemberRead(
         instance,
         member.memberName,
         member.collection === true,
-        await readMember(instance, member)
+        read.value
       );
       if (member.kind === "locator") {
         if (!walk.driver.isLocator(value)) {
@@ -295,11 +298,11 @@ async function walkMembers(
         walk.targetSources.push({
           path: joinPath(walk.label, memberPath),
           locator: value,
-          root: place.rootLocator,
+          root: observed.rootLocator,
           ...(member.collection === true && { collection: true }),
         });
         const refs = await walk.driver.refs(value);
-        if (place.rootRef !== undefined && isRootRef(refs, [place.rootRef])) {
+        if (isRootRef(refs, [rootRef])) {
           walk.rootMemberPaths.add(memberPath);
           continue;
         }
@@ -313,17 +316,17 @@ async function walkMembers(
           ...(member.collection === false &&
             count >= 2 && {
               diagnostic: true,
-              warning: `${instanceLabel(place.className, walk.label, place.path)}: its ${member.memberName} matches ${count} elements.`,
+              warning: `${instanceLabel(observed.className, walk.label, observed.path)}: its ${member.memberName} matches ${count} elements.`,
             }),
         });
       } else
-        await walkComponentMember(walk, value, member, place, nextAncestors);
+        await walkComponentMember(walk, value, member, observed, nextAncestors);
     } catch (error) {
       walk.memberObservations.push(
         failedObservation(
           member,
           memberPath,
-          `${instanceLabel(place.className, walk.label, place.path)}: ${errorMessage(error)}`,
+          `${instanceLabel(observed.className, walk.label, observed.path)}: ${errorMessage(error)}`,
           diagnostic
         )
       );
@@ -335,19 +338,22 @@ async function walkMembers(
  * Whether `refs` is the one element a root holds, `rootRefs`. By element, not
  * by Locator identity: a getter may build a fresh Locator on each read.
  */
-function isRootRef(refs: readonly string[], rootRefs: readonly string[]) {
+function isRootRef(
+  refs: readonly string[],
+  rootRefs: readonly (string | undefined)[]
+) {
   return rootRefs.length === 1 && refs.length === 1 && refs[0] === rootRefs[0];
 }
 
 /**
  * Walks the component, or each component of the collection, a member of
- * the instance at `place` holds.
+ * the instance `owner` holds.
  */
 async function walkComponentMember(
   walk: Walk,
   value: unknown,
   member: PomComponentMemberManifest,
-  place: Place,
+  owner: PomInstanceObservation,
   ancestors: ReadonlySet<object>
 ) {
   const manifest = walk.components.get(member.componentClassName);
@@ -355,7 +361,7 @@ async function walkComponentMember(
     throw new RuntimeStateError(
       `No metadata found for component ${member.componentClassName}.`
     );
-  const memberPath = joinPath(place.path, member.memberName);
+  const memberPath = joinPath(owner.path, member.memberName);
   const values = member.collection ? asComponents(value) : [value];
   if (member.collection)
     walk.memberObservations.push({
@@ -379,23 +385,11 @@ async function walkComponentMember(
       page: false,
       path,
       className: manifest.className,
-      present: place.present,
+      present: owner.present,
     });
     const { observed } = child;
     if (!child.walk) continue;
-    await walkMembers(
-      walk,
-      component,
-      manifest.members,
-      {
-        path,
-        className: observed.className,
-        present: observed.present,
-        rootRef: observed.root?.ref,
-        rootLocator: observed.rootLocator,
-      },
-      ancestors
-    );
+    await walkMembers(walk, observed, manifest.members, ancestors);
   }
 }
 
@@ -440,12 +434,12 @@ type RootObservation = {
  * absent.
  */
 async function observeRoot(
-  driver: PageDriver,
+  { driver, projectDir }: Walk,
   instance: object,
   label: string,
   where: string
 ): Promise<RootObservation | undefined> {
-  const answered = await askRoot(instance, where, driver.isLocator);
+  const answered = await askRoot(instance, where, driver.isLocator, projectDir);
   // A rootless Page Object with no predicate is on every page.
   if (!answered) return undefined;
   if (answered.failure)
@@ -467,22 +461,6 @@ async function observeRoot(
 
 function joinPath(prefix: string, name: string) {
   return prefix ? `${prefix}.${name}` : name;
-}
-
-async function readMember(instance: object, member: PomMemberManifest) {
-  const value = Reflect.get(instance, member.memberName);
-  if (member.access === "method") {
-    if (!isCallable(value))
-      throw new RuntimeStateError(
-        `POM member ${member.memberName} is not callable.`
-      );
-    return await value.apply(instance, []);
-  }
-  return await value;
-}
-
-function isCallable(value: unknown): value is (...args: unknown[]) => unknown {
-  return typeof value === "function";
 }
 
 function asComponents(value: unknown): unknown[] {

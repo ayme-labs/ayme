@@ -609,6 +609,36 @@ describe("a run's result", () => {
     expect(await run.copyResultButton.count()).toBe(1);
   });
 
+  it("says nothing when the page denies the clipboard, and copies on the next press", async () => {
+    vi.mocked(navigator.clipboard.writeText).mockRejectedValueOnce(
+      new Error("Denied.")
+    );
+    renderRuns({ runs: [aRun({ result: '"Milk"' })] });
+    const run = runsView.run(0);
+    const copied = run.card.getByRole("button", {
+      name: "Copied",
+      exact: true,
+    });
+
+    await run.copyResultButton.click();
+    await expect
+      .poll(() => navigator.clipboard.writeText)
+      .toHaveBeenCalledOnce();
+    // The denial settles, and React renders what it set, before the label is read.
+    await vi
+      .mocked(navigator.clipboard.writeText)
+      .mock.results[0]!.value.catch(() => {});
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(await copied.count()).toBe(0);
+
+    await run.copyResultButton.click();
+
+    await expect
+      .poll(() => navigator.clipboard.writeText)
+      .toHaveBeenCalledTimes(2);
+    await expect.poll(() => copied.count()).toBe(1);
+  });
+
   it("tells assistive technology it copied", async () => {
     renderRuns({ runs: [aRun({ result: '"Milk"' })] });
     const run = runsView.run(0);

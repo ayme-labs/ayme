@@ -1,4 +1,4 @@
-import type { PointerEvent, ReactNode, Ref } from "react";
+import type { PointerEvent, Ref } from "react";
 import {
   CheckIcon,
   ChevronDownIcon,
@@ -31,12 +31,11 @@ const iconButton = cn(
 );
 
 /**
- * The panel's header: the ayme title, the status after it, the theme
- * switch, the layout menu, collapse, and fullscreen where an Agent App
- * offers it. The panel drags by it.
+ * The panel's header: the ayme title, the theme switch, the layout menu,
+ * collapse, and fullscreen where an Agent App offers it. The panel drags by
+ * it.
  */
 export function Header({
-  status,
   layout,
   theme,
   onThemeChange,
@@ -46,8 +45,6 @@ export function Header({
   collapseRef,
   fullscreen,
 }: {
-  /** What follows the title, such as the Connections pill. */
-  status?: ReactNode;
   layout: Layout;
   theme: ThemePreference;
   onThemeChange: (theme: ThemePreference) => void;
@@ -85,7 +82,6 @@ export function Header({
       )}
       <AymeMark className="h-4.5 w-5.5 flex-none dark:fill-foreground" />
       <h2 className="text-sm font-semibold">ayme</h2>
-      {status}
       <span className="flex-1" />
       <ThemeSwitch theme={theme} onChange={onThemeChange} />
       {onLayoutChange && (

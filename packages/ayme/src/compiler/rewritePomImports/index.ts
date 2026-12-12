@@ -2,7 +2,7 @@ import path from "node:path";
 
 import { ts, type TypeScript } from "../typescriptApi";
 
-type Replacement = {
+export type Replacement = {
   start: number;
   end: number;
   text: string;
@@ -15,14 +15,14 @@ type ResolvedImport = {
 };
 
 /**
- * Removes only the Playwright runtime edges that are hidden behind an unused
- * branch of a relative local barrel imported by a POM.
+ * What replaces the Playwright runtime edges that are hidden behind an
+ * unused branch of a relative local barrel imported by a POM.
  */
-export function rewritePomImports(
+export function pomImportReplacements(
   code: string,
   fileName: string,
   program: TypeScript.Program
-) {
+): Replacement[] {
   const sourceFile = ts.createSourceFile(
     fileName,
     code,
@@ -34,10 +34,10 @@ export function rewritePomImports(
     (statement): statement is LocalNamedImport =>
       ts.isImportDeclaration(statement) && isNamedLocalImport(statement)
   );
-  if (candidates.length === 0) return code;
+  if (candidates.length === 0) return [];
 
   const checker = program.getTypeChecker();
-  const replacements = candidates.flatMap((declaration) => {
+  return candidates.flatMap((declaration) => {
     const replacement = replacementFor(
       declaration,
       sourceFile,
@@ -47,8 +47,6 @@ export function rewritePomImports(
     );
     return replacement ? [replacement] : [];
   });
-
-  return applyReplacements(code, replacements);
 }
 
 type LocalNamedImport = TypeScript.ImportDeclaration & {
@@ -589,7 +587,10 @@ function renderImport(
   return `import${typePrefix} { ${bindings} } from ${quote}${moduleSpecifier}${quote};`;
 }
 
-function applyReplacements(code: string, replacements: Replacement[]) {
+export function applyReplacements(
+  code: string,
+  replacements: readonly Replacement[]
+) {
   return [...replacements]
     .sort((left, right) => right.start - left.start)
     .reduce(

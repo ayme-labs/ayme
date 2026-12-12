@@ -23,11 +23,9 @@ const groupIcons: Record<ListedGroup, LucideIcon> = {
 };
 
 /**
- * The Tools lens: the live tools it is given, the ones the panel can run now
- * whether WebMCP publishes them or not, grouped as Page Object Tools and
- * Agent Tools. The app leaves out the Agent Tools while WebMCP is off. A
- * tool's page is its description, the
- * run slot and what the model sees of it.
+ * The Tools lens: the live tools it is given, the ones the panel can run
+ * now, grouped as Page Object Tools and Agent Tools. A tool's page is its
+ * description, the run slot and what the model sees of it.
  */
 export function toolsLens({
   tools,

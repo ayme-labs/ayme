@@ -21,7 +21,6 @@ createAyme({ inspector: import.meta.env.DEV });
 - With the option off, the page requests no Inspector code.
 - If the package cannot be loaded, the error names `@ayme-dev/inspector`.
 - The Inspector reaches Page Objects constructed before it loaded.
-- It works whether WebMCP publication is on or off.
 
 ## In a window of its own
 
@@ -73,13 +72,13 @@ Then ask the agent to show you the Inspector. It calls `ayme_inspect`, and the A
 
 ## Demo mode
 
-To show people what an agent does, pass `inspector: { demo: true }`:
+To show people what a call on the page does, such as one your in-app assistant makes, pass `inspector: { demo: true }`:
 
 ```ts
 createAyme({ inspector: { demo: true } });
 ```
 
-It pauses briefly before each action, though not before `scrollIntoViewIfNeeded`, and shows a cue where each click lands. It applies to every call while it is on, whether it comes from the panel, an agent or WebMCP. `inspector: true` turns the Inspector on without it, so calls run at full speed; Runs records them either way.
+It pauses briefly before each action, though not before `scrollIntoViewIfNeeded`, and shows a cue where each click lands. It applies to every call while it is on, whether it comes from the panel or your app's own code. `inspector: true` turns the Inspector on without it, so calls run at full speed; Runs records them either way.
 
 ## The three lenses
 
@@ -87,7 +86,7 @@ The navigator has three lenses:
 
 - **Page**: the Page Objects on the page, as a tree under the page itself. Only what is not on the page is marked: it shows muted and says "Not present" when you point at it, and you can still select it.
 - **Model**: the Page Object Models the page knows. A model's detail lists its Page Objects on the page, its actions and its declared [Page Object Children](ayme-page-objects.md#aymechild), each child with its description and its state on the page, such as `3 matches`.
-- **Tools**: in the panel in the page, every tool of the page, as Page Object Tools, with `page_objects` first. On a Session, the Page Object Tools alone, since a Session offers no other tool. A Page Object Tool that cannot run now shows dimmed, with its reason under its name; Run stays enabled, so you can check the refusal. A tool marked [destructive](../reference/ayme.md#destructive-actions) shows a Destructive mark beside its name on its page, and so does its action in the Model lens; Run runs it like any other.
+- **Tools**: in a panel your page's ayme runtime feeds, every tool of the page, as Page Object Tools, with `page_objects` first. On a Session, the Page Object Tools alone, since a Session offers no other tool. A Page Object Tool that cannot run now shows dimmed, with its reason under its name; Run stays enabled, so you can check the refusal. A tool marked [destructive](../reference/ayme.md#destructive-actions) shows a Destructive mark beside its name on its page, and so does its action in the Model lens; Run runs it like any other.
 
 Search covers every lens, and finds what each one shows.
 
@@ -109,10 +108,6 @@ Every detail runs its tools through the same run card. For a Page Object Tool on
 ## The panel
 
 The panel floats, docks to the left, right or bottom of the page, or collapses to the ayme logo. It remembers its layout, sizes, positions and theme per site. Within a tab, a reload brings back the open lens, the selection, the Runs region and the newest 50 runs. Its theme follows the system until you change it. While docked, it pads the page's root on that side so the panel sits beside the page.
-
-The pill after the panel's title, WebMCP, says by its dot whether the page publishes its tools through [WebMCP](publish-tools.md): grey while publication is off or stopped, green while it is on or published, amber when the browser has no WebMCP, and red when publication failed. Open it for why, and for the option that turns it on.
-
-A Session's Inspector, in a window or in a chat, has no pill: no agent reaches a Session through WebMCP.
 
 It paints above the page's own UI; only the browser's top layer, such as modal dialogs, popovers and fullscreen, covers it. Outside the panel and the collapsed logo, the page keeps its pointer. When an agent's pointer action targets something under the panel, the action passes through it.
 

@@ -107,7 +107,7 @@ describe("the ignore filter in page state capture", () => {
     expect(state.text).not.toContain("Panel action");
   });
 
-  it("does not hide ignored content from tool publication", async () => {
+  it("does not hide ignored content from the tool list", async () => {
     document.body.innerHTML = `
       <div id="assistant">
         <section id="panel"><button>Panel action</button></section>

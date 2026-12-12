@@ -176,45 +176,6 @@ test("the header's menus and switches work by mouse inside the closed shadow roo
   await expect(await inspector.panel.front()).toBeVisible();
 });
 
-plainTest(
-  "with the tools published, the header says WebMCP is published",
-  async ({ app, browser, screen }) => {
-    const { inspector } = await openFixture({ app, browser, screen }, "/", {
-      connected: true,
-    });
-    const { connections } = inspector.header;
-    await expect(await connections.pill.front()).toHaveAttribute(
-      "aria-label",
-      "Connections: WebMCP published"
-    );
-    await connections.open();
-    await expect(await connections.webMCP.state.front()).toHaveText(
-      "Published"
-    );
-  }
-);
-
-plainTest(
-  "with WebMCP publishing off, the Connections popover says so and offers the option that turns it on",
-  async ({ app, browser, screen }) => {
-    const { inspector } = await openFixture(
-      { app, browser, screen },
-      "/unpublished.html"
-    );
-    const { connections } = inspector.header;
-
-    await connections.open();
-
-    await expect(await connections.webMCP.state.front()).toHaveText("Off");
-    await expect(await connections.webMCP.root.front()).toContainText(
-      "webMCP: { enabled: true }"
-    );
-    await expect(await inspector.container.front()).not.toContainText(
-      "can't call"
-    );
-  }
-);
-
 describe("on a React host with aggressive global CSS", () => {
   const onReact = testIn("/react.html");
 

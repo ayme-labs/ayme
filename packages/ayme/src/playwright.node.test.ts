@@ -15,6 +15,7 @@ import type {
   AymeModelOptions,
   PageObjectCodeKind,
 } from "./page-objects/domain";
+import type { PomManifest } from "./shared";
 import type * as Internal from "./internal";
 import type * as Playwright from "./playwright";
 
@@ -484,9 +485,13 @@ describe("a Session's Node Host, through the internal entry", () => {
    * started. */
   async function hostOn(
     page: Page,
-    pageObjects: Playwright.PlaywrightAymeOptions["pageObjects"]
+    pageObjects: Playwright.PlaywrightAymeOptions["pageObjects"],
+    projectDir?: string
   ) {
-    const ayme = internal.createNodeHost({ page, pageObjects }, selectors);
+    const ayme = internal.createNodeHost(
+      { page, pageObjects, projectDir },
+      selectors
+    );
     stops.push(await ayme.start());
     return ayme;
   }
@@ -822,28 +827,43 @@ describe("a Session's Node Host, through the internal entry", () => {
       rejects: () => Promise.reject(URL_PATTERN),
     };
 
-    /** A Page Object class named `className` whose `options` the case
-     * gives, with no members and no tools. */
-    function modelWith(className: string, options: AymeModelOptions<never>) {
+    function modelWith(
+      className: string,
+      options: AymeModelOptions<never>,
+      parts: {
+        members?: PomManifest["members"];
+        tools?: PomManifest["tools"];
+        components?: PomManifest["components"];
+        define?: (Model: Playwright.PageObjectConstructor) => void;
+      } = {}
+    ) {
       class Model {
         constructor(readonly page: Page) {}
       }
       Object.defineProperty(Model, "name", { value: className });
       built.ayme(options)(Model);
+      parts.define?.(Model);
       built.registerCompiledPom(Model, {
         className,
-        members: [],
-        tools: [],
-        components: [],
+        members: parts.members ?? [],
+        tools: parts.tools ?? [],
+        components: parts.components ?? [],
       });
       return Model;
     }
+
+    const defineOn =
+      (name: string, descriptor: PropertyDescriptor) =>
+      (Model: Playwright.PageObjectConstructor) =>
+        Object.defineProperty(Model.prototype, name, descriptor);
 
     type Case = {
       /** The class whose code fails, with `fail` as that code. */
       model(fail: () => unknown): Playwright.PageObjectConstructor;
       /** The sentence each output names the failure with. */
       sentence: string;
+      tree: string;
+      unavailable?: string;
     };
     // One case for each kind of Page Object Code: a kind without one fails
     // the type check, so no kind is left unreported.
@@ -852,19 +872,89 @@ describe("a Session's Node Host, through the internal entry", () => {
         model: (fail) => modelWith("PresentThrows", { present: fail as never }),
         sentence:
           "PresentThrows: its present predicate threw ReferenceError: URLPattern is not defined.",
+        tree: "No Page Object is on the page.",
       },
       root: {
         model: (fail) => modelWith("RootThrows", { root: fail as never }),
         sentence:
           "RootThrows: its root predicate threw ReferenceError: URLPattern is not defined.",
+        tree: "No Page Object is on the page.",
+      },
+      getter: {
+        model: (fail) =>
+          modelWith(
+            "GetterThrows",
+            {},
+            {
+              members: [
+                { memberName: "panel", kind: "locator", access: "getter" },
+              ],
+              define: defineOn("panel", { get: () => fail() }),
+            }
+          ),
+        sentence:
+          "GetterThrows.panel: its getter threw ReferenceError: URLPattern is not defined.",
+        tree: "GetterThrows\n  panel: (threw, see above)",
+      },
+      method: {
+        model: (fail) =>
+          modelWith(
+            "ChildThrows",
+            {},
+            {
+              members: [
+                {
+                  memberName: "panels",
+                  kind: "component",
+                  access: "method",
+                  componentClassName: "Panel",
+                  collection: true,
+                },
+              ],
+              components: [{ className: "Panel", members: [], tools: [] }],
+              define: defineOn("panels", { value: () => fail() }),
+            }
+          ),
+        sentence:
+          "ChildThrows.panels: its method threw ReferenceError: URLPattern is not defined.",
+        tree: "ChildThrows\n  panels: (threw, see above)",
+      },
+      available: {
+        model: (fail) =>
+          modelWith(
+            "AvailableThrows",
+            {},
+            {
+              tools: [
+                {
+                  methodName: "save",
+                  toolName: "AvailableThrows.save",
+                  description: "Save",
+                  parameters: [],
+                },
+              ],
+              define: (Model) => {
+                defineOn("save", { value: () => {} })(Model);
+                built.ayme.action({ available: fail as never })(
+                  Model.prototype,
+                  "save",
+                  Object.getOwnPropertyDescriptor(Model.prototype, "save")!
+                );
+              },
+            }
+          ),
+        sentence:
+          "AvailableThrows.save: its available predicate threw ReferenceError: URLPattern is not defined.",
+        tree: "AvailableThrows",
+        unavailable: "AvailableThrows.save",
       },
     } satisfies Record<PageObjectCodeKind, Case>;
 
-    describe.each(Object.entries(cases))(
+    describe.each(Object.entries(cases) as [string, Case][])(
       "its %s",
-      (_kind, { model, sentence }) => {
+      (_kind, { model, sentence, tree, unavailable }) => {
         it.each(Object.entries(failing))(
-          "%s: the page_objects answer and the listing name it after the Tab line, and the console logs it",
+          "%s: the page_objects answer and the listing name it after the Tab line, the tool says it, and the console logs it once",
           async (_how, fail) => {
             const logged = vi
               .spyOn(console, "error")
@@ -881,18 +971,212 @@ describe("a Session's Node Host, through the internal entry", () => {
               expect(listing.pageObjectCodeThrew).toBe(block);
               // The listing hands the tree and the block apart; the app's
               // page_objects answer starts with the block.
-              expect(listing.pageObjectTree).toBe(
-                "No Page Object is on the page."
-              );
-              expect(await pageObjects(ayme)).toBe(
-                `${block}\nNo Page Object is on the page.`
-              );
-              expect(logged).toHaveBeenCalledWith(sentence);
+              expect(listing.pageObjectTree).toBe(tree);
+              expect(await pageObjects(ayme)).toBe(`${block}\n${tree}`);
+              if (unavailable) {
+                expect(listing.tools).toContainEqual(
+                  expect.objectContaining({
+                    name: unavailable,
+                    available: false,
+                    reason: sentence,
+                  })
+                );
+                await expect(ayme.tools.run(unavailable, {})).rejects.toThrow(
+                  `${unavailable} is unavailable: ${sentence}`
+                );
+              }
+              expect(
+                logged.mock.calls.filter(([text]) => text === sentence)
+              ).toHaveLength(1);
             } finally {
               logged.mockRestore();
             }
           }
         );
+      }
+    );
+
+    it("lists one line for a present predicate that throws in a base class shared by 15 classes, naming three and counting the rest", async () => {
+      const Base = modelWith("Base", { present: failing.throws as never });
+      const subclasses = Array.from({ length: 15 }, (_, index) => {
+        class Sub extends Base {}
+        Object.defineProperty(Sub, "name", { value: `Sub${index}` });
+        built.ayme(Sub);
+        built.registerCompiledPom(Sub, {
+          className: `Sub${index}`,
+          members: [],
+          tools: [],
+          components: [],
+        });
+        return Sub;
+      });
+      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        const page = await pageShowing("<h1>Probe</h1>");
+        const ayme = await hostOn(page, subclasses);
+
+        const listing = await internal
+          .pageObjectCallerOf(ayme, "ayme-command")
+          .listing();
+
+        expect(listing.pageObjectCodeThrew).toBe(
+          `${BLOCK}\n- Sub0, Sub1, Sub2 and 12 more: their present predicate threw ReferenceError: URLPattern is not defined.`
+        );
+      } finally {
+        logged.mockRestore();
+      }
+    });
+
+    it("ends each output's sentence with the file and line of the code that threw, when the Host is given the project folder", async () => {
+      // This file stands for the project's source: the predicate below
+      // throws in it, and the frames of ayme's own dist, which sit in the
+      // folder too, come after it.
+      const projectDir = join(dirname(fileURLToPath(import.meta.url)), "..");
+      const Located = modelWith("Located", {
+        present: () => {
+          throw new ReferenceError("URLPattern is not defined");
+        },
+      });
+      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        const page = await pageShowing("<h1>Probe</h1>");
+        const ayme = await hostOn(page, [Located], projectDir);
+
+        const listing = await internal
+          .pageObjectCallerOf(ayme, "ayme-command")
+          .listing();
+
+        const sentence = String.raw`Located: its present predicate threw ReferenceError: URLPattern is not defined\. \(src/playwright\.node\.test\.ts:\d+\)`;
+        expect(listing.pageObjectCodeThrew).toMatch(
+          new RegExp(`^${BLOCK}\\n- ${sentence}$`)
+        );
+        expect(await pageObjects(ayme)).toMatch(
+          new RegExp(`^${BLOCK}\\n- ${sentence}\\n`)
+        );
+        expect(logged).toHaveBeenCalledWith(
+          expect.stringMatching(new RegExp(`^${sentence}$`))
+        );
+      } finally {
+        logged.mockRestore();
+      }
+    });
+
+    it("ends the sentence of a getter, a method and an available predicate with their location too, and a group that shares one with it", async () => {
+      const projectDir = join(dirname(fileURLToPath(import.meta.url)), "..");
+      const boom = () => {
+        throw new ReferenceError("URLPattern is not defined");
+      };
+      const WithChildren = modelWith(
+        "WithChildren",
+        {},
+        {
+          members: [
+            { memberName: "panel", kind: "locator", access: "getter" },
+            {
+              memberName: "panels",
+              kind: "component",
+              access: "method",
+              componentClassName: "Panel",
+              collection: true,
+            },
+          ],
+          components: [{ className: "Panel", members: [], tools: [] }],
+          tools: [
+            {
+              methodName: "save",
+              toolName: "WithChildren.save",
+              parameters: [],
+            },
+          ],
+          define: (Model) => {
+            defineOn("panel", { get: boom })(Model);
+            defineOn("panels", { value: boom })(Model);
+            defineOn("save", { value: () => {} })(Model);
+            built.ayme.action({ available: boom as never })(
+              Model.prototype,
+              "save",
+              Object.getOwnPropertyDescriptor(Model.prototype, "save")!
+            );
+          },
+        }
+      );
+      const Base = modelWith("Base", { present: boom as never });
+      const subclasses = ["A", "B", "C", "D"].map((name) => {
+        class Sub extends Base {}
+        Object.defineProperty(Sub, "name", { value: `Sub${name}` });
+        built.ayme(Sub);
+        built.registerCompiledPom(Sub, {
+          className: `Sub${name}`,
+          members: [],
+          tools: [],
+          components: [],
+        });
+        return Sub;
+      });
+      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        const page = await pageShowing("<h1>Probe</h1>");
+        const ayme = await hostOn(
+          page,
+          [WithChildren, ...subclasses],
+          projectDir
+        );
+
+        const { pageObjectCodeThrew } = await internal
+          .pageObjectCallerOf(ayme, "ayme-command")
+          .listing();
+
+        const at = String.raw`\(src/playwright\.node\.test\.ts:\d+\)`;
+        const threw = "threw ReferenceError: URLPattern is not defined\\.";
+        for (const line of [
+          `WithChildren\\.panel: its getter ${threw} ${at}`,
+          `WithChildren\\.panels: its method ${threw} ${at}`,
+          `WithChildren\\.save: its available predicate ${threw} ${at}`,
+          `SubA, SubB, SubC and 1 more: their present predicate ${threw} ${at}`,
+        ])
+          expect(pageObjectCodeThrew).toMatch(
+            new RegExp(`\\n- ${line}(\\n|$)`)
+          );
+      } finally {
+        logged.mockRestore();
+      }
+    });
+
+    it.each([
+      ["null", () => null],
+      ["not a string", () => ({ frames: [] })],
+      [
+        "a getter that throws",
+        () => {
+          throw new Error("stack unreadable");
+        },
+      ],
+    ])(
+      "ends the sentence without a location when the error's stack is %s, and throws nothing more",
+      async (_, read) => {
+        const projectDir = join(dirname(fileURLToPath(import.meta.url)), "..");
+        const Odd = modelWith("Odd", {
+          present: () => {
+            const error = new RangeError("odd stack");
+            Object.defineProperty(error, "stack", { get: read });
+            throw error;
+          },
+        });
+        const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+        try {
+          const page = await pageShowing("<h1>Probe</h1>");
+          const ayme = await hostOn(page, [Odd], projectDir);
+
+          const listing = await internal
+            .pageObjectCallerOf(ayme, "ayme-command")
+            .listing();
+
+          expect(listing.pageObjectCodeThrew).toBe(
+            `${BLOCK}\n- Odd: its present predicate threw RangeError: odd stack.`
+          );
+        } finally {
+          logged.mockRestore();
+        }
       }
     );
 

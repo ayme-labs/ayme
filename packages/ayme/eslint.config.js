@@ -35,7 +35,7 @@ const allowedSlices = {
   "page-objects": ["runs", "page-state", "in-page", "shared"],
   // The page_objects tool and the Page Object definitions' text.
   tools: ["page-objects", "runs", "page-state", "in-page", "shared"],
-  // createAyme and its options, WebMCP publication and the Inspector.
+  // createAyme and its options, and the Inspector.
   runtime: ["tools", "page-objects", "runs", "page-state", "in-page", "shared"],
   // The Page Object compiler, for Node.
   compiler: ["page-objects", "shared"],
@@ -249,11 +249,6 @@ const pageObjectCodeTakers = [
     file: "src/page-objects/domain/decorators.ts",
     takes: ["keepModelOptions", "keepAvailabilityPredicate"],
     why: "the decorators keep the code they mark",
-  },
-  {
-    file: "src/page-objects/application/pomPredicates.ts",
-    takes: ["availabilityPredicateOf"],
-    why: "#1677 moves availability predicates into pageObjectCode.ts",
   },
 ];
 const pageObjectCodeMessage =

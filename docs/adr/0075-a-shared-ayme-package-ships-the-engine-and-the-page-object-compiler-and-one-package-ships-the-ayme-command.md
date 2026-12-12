@@ -16,7 +16,7 @@ A developer installs one package and gets one `ayme` command, so they never have
 ## Decision
 
 - `@ayme-dev/ayme` is the shared package: the engine, the main consumer library and the Page Object compiler. The compiler sits behind an entry that no browser entry carries (ADR-0006), and runs on the TypeScript compiler API the project installs, an optional peer, so a consumer that never compiles Page Object Models installs nothing for it.
-- WebMCP publication and the Inspector stay in packages of their own, as optional peers of `@ayme-dev/ayme`: each carries dependencies the main package must not impose on every consumer.
+- The Inspector stays in a package of its own, as an optional peer of `@ayme-dev/ayme`: it carries dependencies the main package must not impose on every consumer.
 - `@ayme-dev/cli` ships the `ayme` command, for ayme capture and ayme inspect alike, and nothing else: it exports no library.
 - The structural observation engine and the design system stay internal packages, bundled into the published packages that use them. The Session, the Recorder and the code that finds the project's Playwright and starts or joins a browser stay private too, bundled into `@ayme-dev/cli`: a developer reaches them only through the command. Repository tooling ships in no package.
 - Package names within the `@ayme-dev` scope carry no blanket `ayme-` prefix.

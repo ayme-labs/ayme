@@ -155,7 +155,8 @@ const noPageStates: PomPageStates = {
 export function createPomRegistry(
   driver: PageDriver,
   pageStates: PomPageStates = noPageStates,
-  pageObjectIdSource?: PageObjectIdSource
+  pageObjectIdSource?: PageObjectIdSource,
+  projectDir?: string
 ) {
   const registeredPoms = new Set<ObservedRegisteredPom>();
   // Registrations refused for a same-named class, in the order they were
@@ -304,7 +305,8 @@ export function createPomRegistry(
         const observed = await observePageObject(
           driver,
           registration.instance,
-          registration.manifest
+          registration.manifest,
+          projectDir
         );
         if (!signal.aborted && commitObservation(registration, observed))
           notifySubscribers();
@@ -652,7 +654,7 @@ function rootedInstancesOf(
 }
 
 function reachableClasses(manifest: PomManifest) {
-  // Only member edges publish tools. Action return types alone create no instance.
+  // Only member edges list tools. Action return types alone create no instance.
   const components = componentsOf(manifest);
   const classes = new Map<string, PomComponentManifest>([
     [manifest.className, manifest],

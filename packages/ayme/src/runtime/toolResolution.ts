@@ -35,8 +35,8 @@ const always = (): Pick<ResolvedTool, "present" | "available"> => ({
 });
 
 /**
- * Package-internal: every tool of the session by name, available or not, in
- * publication order.
+ * Package-internal: every tool of the session by name, available or not,
+ * `page_objects` first.
  */
 export function resolveTools(sources: ToolSources): Map<string, ResolvedTool> {
   const pomTools = sources.pomTools();
@@ -53,7 +53,7 @@ export function resolveTools(sources: ToolSources): Map<string, ResolvedTool> {
 
 /**
  * Package-internal: every tool of the session that is offered, with its
- * availability, in publication order: a Page Object Tool while its Page
+ * availability, `page_objects` first: a Page Object Tool while its Page
  * Object is present, available or not (ADR-0062).
  */
 export function listTools(sources: ToolSources): readonly ToolInfo[] {

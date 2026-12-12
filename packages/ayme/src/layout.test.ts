@@ -986,12 +986,12 @@ it(
       ],
       // The exceptions take only what they need.
       [
-        "src/page-objects/application/pomPredicates.ts",
-        `import { availabilityPredicateOf, modelOption } from "${raw}";\nexport const read = [availabilityPredicateOf, modelOption];`,
+        "src/page-objects/domain/decorators.ts",
+        'import * as code from "./rawPageObjectCode";\nexport const read = code.availabilityPredicateOf;',
       ],
       [
-        "src/page-objects/application/pomPredicates.ts",
-        `import * as code from "${raw}";\nexport const read = code.availabilityPredicateOf;`,
+        "src/page-objects/domain/decorators.ts",
+        'import { availabilityPredicateOf, keepModelOptions } from "./rawPageObjectCode";\nexport const read = [availabilityPredicateOf, keepModelOptions];',
       ],
       [
         "src/page-objects/domain/decorators.ts",
@@ -1015,10 +1015,6 @@ it(
       [
         "src/page-objects/application/misplaced.ts",
         `import { declaresRoot } from "${raw}";\nexport const read = declaresRoot;`,
-      ],
-      [
-        "src/page-objects/application/pomPredicates.ts",
-        `import { availabilityPredicateOf } from "${raw}";\nexport const read = availabilityPredicateOf;`,
       ],
       [
         "src/page-objects/domain/decorators.ts",
