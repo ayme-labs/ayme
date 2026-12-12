@@ -41,7 +41,7 @@ A page base class that checks the URL makes every page that extends it present o
 
 ```ts
 const onPage = (self: AppPage) =>
-  new URLPattern({ pathname: self.path }).test(self.page.url());
+  new URL(self.page.url()).pathname === self.path;
 
 @ayme({ present: onPage })
 export abstract class AppPage {
@@ -63,13 +63,15 @@ Without `present`, a model is present while its [root](#page-object-root) is on 
 
 A predicate that reads the URL follows client-side routing and the browser's Back and Forward.
 
-A predicate that throws makes the Page Object absent. The console gets the error with the class, such as `ProjectsPage: its present predicate threw TypeError: store is undefined.`, once until the error changes.
+`present` runs in Node in a Session, like all Page Object Code, so it uses no browser-only global: not `window` or `document`, and not `URLPattern`, which Node lacks before 24. [Page Object Models](../guides/ayme-page-objects.md#ayme) says what to use instead.
+
+A predicate that throws makes the Page Object absent. The console gets the error with the class, such as `ProjectsPage: its present predicate threw TypeError: store is undefined.`, once until the error changes. A Session's `ayme page-objects` and `ayme tools` list it right after the Tab line, and [Troubleshooting](../troubleshooting.md#a-page-object-has-no-tools) shows how.
 
 Presence adds and withdraws tools. A present Page Object's availability is still measured at its root. [Register Page Objects](../guides/in-app-assistant.md#register-page-objects) says where a page such as `ProjectsPage` is registered.
 
 #### Typed route parameters
 
-Optional. A page base class can type its route parameters from its `path`, so that an action reads `self.params().id` with the name checked. `onPage` stays the same; the type is the consumer's:
+Optional. A page base class can type its route parameters from its `path`, so that an action reads `self.params().id` with the name checked. A path with `:name` segments needs more than string equality, so `onPage` matches it with a RegExp, in Node as in the browser; the type is the consumer's:
 
 ```ts
 type RouteParams<Path extends string> =
@@ -78,6 +80,12 @@ type RouteParams<Path extends string> =
     : Path extends `${string}:${infer Name}`
       ? { [Key in Name]: string }
       : Record<never, string>;
+
+const matchPath = (path: string, page: Page) =>
+  new RegExp(`^${path.replace(/:(\w+)/g, "(?<$1>[^/]+)")}$`).exec(
+    new URL(page.url()).pathname
+  );
+const onPage = (self: AppPage) => matchPath(self.path, self.page) !== null;
 
 @ayme({ present: onPage })
 export abstract class AppPage<Path extends string = string> {
@@ -90,8 +98,8 @@ export abstract class AppPage<Path extends string = string> {
   }
 
   params(): RouteParams<Path> | undefined {
-    const match = new URLPattern({ pathname: this.path }).exec(this.page.url());
-    return match?.pathname.groups as RouteParams<Path> | undefined;
+    return matchPath(this.path, this.page)?.groups as
+      RouteParams<Path> | undefined;
   }
 }
 
@@ -302,7 +310,7 @@ The user is an admin of Launch plan but not of Q4 survey, so only Launch plan's 
 - `ayme.tools.run("ProjectRow.remove", { id: "po2" })` is refused before anything runs, with Q4 survey's reason: `RuntimeStateError: ProjectRow "po2" is unavailable: Only admins can remove projects.`
 - If no row passed, the tool would be listed with `available: false` and the first failing row's reason.
 
-A predicate that throws makes the action unavailable. The error's text, such as `TypeError: store is undefined`, becomes the reason. Without `available`, an action is available while its Page Object is: its root is present and a click would reach it.
+A predicate that throws makes the action unavailable. Its reason is the sentence the console gets, naming the code and the error, such as `its available predicate threw TypeError: store is undefined.`, and a call is refused with it. [Troubleshooting](../troubleshooting.md#a-page-object-has-no-tools) says where else ayme reports it. Without `available`, an action is available while its Page Object is: its root is present and a click would reach it.
 
 Availability never adds or withdraws a tool. [`ayme.tools`](#aymetools) says how an unavailable tool is listed and refused.
 
