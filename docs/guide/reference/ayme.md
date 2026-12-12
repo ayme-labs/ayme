@@ -41,7 +41,7 @@ A page base class that checks the URL makes every page that extends it present o
 
 ```ts
 const onPage = (self: AppPage) =>
-  new URLPattern({ pathname: self.path }).test(self.page.url());
+  new URL(self.page.url()).pathname === self.path;
 
 @ayme({ present: onPage })
 export abstract class AppPage {
@@ -63,13 +63,15 @@ Without `present`, a model is present while its [root](#page-object-root) is on 
 
 A predicate that reads the URL follows client-side routing and the browser's Back and Forward.
 
-A predicate that throws makes the Page Object absent. The console gets the error with the class, such as `ProjectsPage: its present predicate threw TypeError: store is undefined.`, once until the error changes.
+[Page Object Models](../guides/ayme-page-objects.md#ayme) says where `present` runs and which globals it can use.
+
+A predicate that throws makes the Page Object absent. The console gets the error with the class, such as `ProjectsPage: its present predicate threw TypeError: store is undefined.`, once until the error changes. A Session's `ayme page-objects` and `ayme tools` list it right after the Tab line, and [Troubleshooting](../troubleshooting.md#a-page-object-has-no-tools) shows how.
 
 Presence adds and withdraws tools. A present Page Object's availability is still measured at its root. [Register Page Objects](../guides/in-app-assistant.md#register-page-objects) says where a page such as `ProjectsPage` is registered.
 
 #### Typed route parameters
 
-Optional. A page base class can type its route parameters from its `path`, so that an action reads `self.params().id` with the name checked. `onPage` stays the same; the type is the consumer's:
+Optional. A page base class can type its route parameters from its `path`, so that an action reads `self.params().id` with the name checked. A path with `:name` segments needs more than string equality, so `onPage` compares the path segment by segment; the type is the consumer's:
 
 ```ts
 type RouteParams<Path extends string> =
@@ -78,6 +80,23 @@ type RouteParams<Path extends string> =
     : Path extends `${string}:${infer Name}`
       ? { [Key in Name]: string }
       : Record<never, string>;
+
+// The params of a path with `:name` segments, or undefined when the URL is elsewhere.
+const matchPath = (path: string, page: Page) => {
+  const want = path.split("/");
+  const have = new URL(page.url()).pathname.split("/");
+  if (want.length !== have.length) return undefined;
+  const params: Record<string, string> = {};
+  for (const [i, part] of want.entries()) {
+    const segment = have[i] ?? "";
+    if (!part.startsWith(":")) {
+      if (part !== segment) return undefined;
+    } else if (segment === "") return undefined;
+    else params[part.slice(1)] = segment;
+  }
+  return params;
+};
+const onPage = (self: AppPage) => matchPath(self.path, self.page) !== undefined;
 
 @ayme({ present: onPage })
 export abstract class AppPage<Path extends string = string> {
@@ -90,8 +109,7 @@ export abstract class AppPage<Path extends string = string> {
   }
 
   params(): RouteParams<Path> | undefined {
-    const match = new URLPattern({ pathname: this.path }).exec(this.page.url());
-    return match?.pathname.groups as RouteParams<Path> | undefined;
+    return matchPath(this.path, this.page) as RouteParams<Path> | undefined;
   }
 }
 
@@ -302,7 +320,7 @@ The user is an admin of Launch plan but not of Q4 survey, so only Launch plan's 
 - `ayme.tools.run("ProjectRow.remove", { id: "po2" })` is refused before anything runs, with Q4 survey's reason: `RuntimeStateError: ProjectRow "po2" is unavailable: Only admins can remove projects.`
 - If no row passed, the tool would be listed with `available: false` and the first failing row's reason.
 
-A predicate that throws makes the action unavailable. The error's text, such as `TypeError: store is undefined`, becomes the reason. Without `available`, an action is available while its Page Object is: its root is present and a click would reach it.
+A predicate that throws makes the action unavailable. Its reason is the sentence the console gets, such as `Panel.remove: its available predicate threw TypeError: store is undefined.`. A call is refused with it, leaving out the tool's own name at the start: `Panel.remove is unavailable: its available predicate threw TypeError: store is undefined.` [Troubleshooting](../troubleshooting.md#a-page-object-has-no-tools) says where else ayme reports it. Without `available`, an action is available while its Page Object is: its root is present and a click would reach it.
 
 Availability never adds or withdraws a tool. [`ayme.tools`](#aymetools) says how an unavailable tool is listed and refused.
 
@@ -470,7 +488,7 @@ The reason names what the click would hit instead, by its role and accessible na
 
 An element with no accessible name is named by its role alone, such as `dialog`. A role of `generic`, `none` or `presentation` names nothing, and neither does an element hidden from the accessibility tree. When nothing in the way can be named, such as a plain `div` overlay or `pointer-events: none` on `body`, the reason is just `a click would not reach it`. The role is the element's own: the runtime never infers a kind of widget, such as a modal or popover, from what it measured.
 
-**Your predicate** produces every other reason: the string the action's [availability predicate](#action-availability) returned, or the text of an error it threw.
+**Your predicate** produces every other reason: the string the action's [availability predicate](#action-availability) returned. One that threw gives the sentence of the Page Object Code that threw, as [Action availability](#action-availability) shows.
 
 ## ayme.runs
 
