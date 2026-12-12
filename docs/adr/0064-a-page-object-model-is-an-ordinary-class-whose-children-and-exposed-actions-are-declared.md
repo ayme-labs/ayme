@@ -7,7 +7,7 @@ supersedes: ADR-0007, ADR-0048
 
 ## Why
 
-Consumers should be able to reuse ordinary TypeScript Page Object Models with Playwright and WebMCP without adopting ayme base classes or duplicating their method schemas.
+Consumers should be able to reuse ordinary TypeScript Page Object Models with Playwright without adopting ayme base classes or duplicating their method schemas.
 
 What a model holds cannot all be read from its types. A locator's type cannot say whether it stands for one element or for many: only the author knows. Inferring children from types took in helper locators that are not parts of the page, and guessed that a parameterless method returning Page Objects was a collection.
 
@@ -31,4 +31,4 @@ What a model holds cannot all be read from its types. A locator's type cannot sa
 
 ## Cost
 
-Every model declares its children, with no inference to fall back on. A declaration forgotten on a Page Object member silently removes that child from the model and, unless its model is reached another way, its tools from publication. The declarations buy explicitness, not a smaller compiler: the build's type analysis stays.
+Every model declares its children, with no inference to fall back on. A declaration forgotten on a Page Object member silently removes that child from the model and, unless its model is reached another way, its tools from the tool list. The declarations buy explicitness, not a smaller compiler: the build's type analysis stays.

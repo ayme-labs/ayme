@@ -1,9 +1,9 @@
 # @ayme-dev/ayme
 
-ayme turns the Page Object Models from your Playwright tests into tools that your own app calls in the running page, and that an agent in the page calls through WebMCP. This package holds the decorators that mark a model and its actions, the runtime and `createAyme`.
+ayme turns the Page Object Models from your Playwright tests into tools that your own app calls in the running page. This package holds the decorators that mark a model and its actions, the runtime and `createAyme`.
 
 ```sh
-npm install @ayme-dev/ayme @ayme-dev/webmcp
+npm install @ayme-dev/ayme
 npm install -D @playwright/test
 ```
 

@@ -39,9 +39,9 @@ Measured on 2026-11-29 on GitHub-hosted Ubuntu runners, at [`22fb731`](https://g
 
 ## How it works
 
-You mark a Page Object Model and the actions to expose. A coding agent runs them with the `ayme` command, which runs your Page Objects in Node on your project's Playwright, beside the agent's browser automation, with nothing of ayme in your app. Shipped in your app, they also reach agents in the browser, as an experiment, through WebMCP, the browser's way of offering tools on a page:
+You mark a Page Object Model and the actions to expose. A coding agent runs them with the `ayme` command, which runs your Page Objects in Node on your project's Playwright, beside the agent's browser automation, with nothing of ayme in your app. Shipped in your app, they are your own code's to call:
 
-- **Page Object Tools**: your marked actions, such as `ProjectsPage.createProject`, with `page_objects`, which reads the Page Objects on the page. Both kinds of agent get them; a coding agent reads the Page Objects with `ayme page-objects`.
+- **Page Object Tools**: your marked actions, such as `ProjectsPage.createProject`, with `page_objects`, which reads the Page Objects on the page. A coding agent reads the Page Objects with `ayme page-objects`.
 
 The **Inspector** shows your Page Objects, what the agent sees and the tools it can call, and runs them by hand: as a panel in your page, or in a window of its own for the `ayme` command.
 
@@ -84,7 +84,7 @@ Read the docs at [ayme-labs.github.io/ayme/docs](https://ayme-labs.github.io/aym
 
 ## Your data stays with you
 
-ayme runs in your app and on your machine. It has no backend and no account, and it sends nothing to ayme. Your app's content leaves it in two ways, both set up by you: a coding agent you connect reads the page's Page Objects through the `ayme` command, which runs on your machine, and, with WebMCP publication on, an in-browser agent calls your Page Object Tools.
+ayme runs in your app and on your machine. It has no backend and no account, and it sends nothing to ayme. Your app's content leaves it one way, which you set up: a coding agent you connect reads the page's Page Objects through the `ayme` command, which runs on your machine.
 
 ## License
 

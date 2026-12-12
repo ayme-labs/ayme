@@ -1,44 +1,39 @@
 import { describe } from "@e2e-dev/web";
 import { expect } from "e2e";
 
-import { testIn, type Agent } from "./e2e/fixtures";
+import type { AppView } from "./e2e/appView";
+import { testIn } from "./e2e/fixtures";
 
 // E2E: on the dogfood page the Inspector's own Page Object is a Page Object
-// Model like any other: an agent lists its tools through WebMCP, drives the
-// panel through them, and the panel's Page Objects show in the tree.
+// Model like any other: the page's runtime lists its tools, drives the panel
+// through them, and the panel's Page Objects show in the tree.
 
-const test = testIn("/dogfood.html", { connected: true });
+const test = testIn("/dogfood.html");
 
-/** Fails on a rejected WebMCP call so later reads can't hide it. */
-async function call(
-  agent: Agent,
-  name: string,
-  input: Parameters<Agent["call"]>[1]
-) {
-  const { text, isError } = await agent.call(name, input);
-  if (isError) throw new Error(`${name} failed through WebMCP: ${text}`);
-}
+/** The names of the tools the page's runtime lists now. */
+const toolNames = async (appView: AppView) =>
+  (await appView.tools()).map(({ name }) => name);
 
 // The first load compiles the Inspector's Page Object from source, one
 // TypeScript Program per class, which takes the dev server a while.
 describe("dogfood", { timeout: 90_000 }, () => {
-  test("an agent drives the panel through the Inspector's Page Object Tools", async ({
+  test("the page's runtime drives the panel through the Inspector's Page Object Tools", async ({
     appView,
-    webMcp,
     inspector,
   }) => {
-    const agent = webMcp!;
-    const names = await agent.toolNames();
-    expect(names).toEqual(
-      expect.arrayContaining([
-        "ListPage.addItem",
-        "Inspector.open",
-        "Navigator.showLens",
-        "RunsView.clear",
-      ])
-    );
+    // The Inspector's Page Objects register once the panel has mounted.
+    await expect
+      .poll(() => toolNames(appView))
+      .toEqual(
+        expect.arrayContaining([
+          "ListPage.addItem",
+          "Inspector.open",
+          "Navigator.showLens",
+          "RunsView.clear",
+        ])
+      );
 
-    await call(agent, "Navigator.showLens", {
+    await appView.run("Navigator.showLens", {
       id: await appView.id("Navigator"),
       args: { name: "Tools" },
     });
@@ -52,47 +47,45 @@ describe("dogfood", { timeout: 90_000 }, () => {
       )
       .toContain("Navigator.showLens");
 
-    // A search in progress does not stop the agent from opening a run card,
-    // and the card's own actions come alive with it.
-    await call(agent, "Navigator.search", {
+    // A search in progress does not stop a call from opening a run card, and
+    // the card's own actions come alive with it.
+    await appView.run("Navigator.search", {
       id: await appView.id("Navigator"),
       args: { query: "addItem" },
     });
-    await call(agent, "Inspector.tool", { name: "ListPage.addItem" });
+    await appView.run("Inspector.tool", { name: "ListPage.addItem" });
     await expect(await inspector.detail.toolPage.title.front()).toHaveText(
       "ListPage.addItem"
     );
-    await expect.poll(() => agent.toolNames()).toContain("RunCard.fillJson");
+    await expect.poll(() => toolNames(appView)).toContain("RunCard.fillJson");
   });
 
-  test("an agent opens a tool's form, whose actions then list", async ({
+  test("a call opens a tool's form, whose actions then list", async ({
     appView,
-    webMcp,
     inspector,
   }) => {
-    const agent = webMcp!;
-    const toolNames = () => agent.toolNames();
+    const names = () => toolNames(appView);
     const card = "RunCard";
     /** Opens a tool's card and its form, whose tools then list. */
     const openForm = async (tool: string) => {
-      await call(agent, "Inspector.tool", { name: tool });
-      await expect.poll(toolNames).toContain(`${card}.openArguments`);
-      await call(agent, `${card}.openArguments`, {
+      await appView.run("Inspector.tool", { name: tool });
+      await expect.poll(names).toContain(`${card}.openArguments`);
+      await appView.run(`${card}.openArguments`, {
         id: await appView.id("RunCard"),
       });
-      await expect.poll(toolNames).toContain(`${card}.fill`);
+      await expect.poll(names).toContain(`${card}.fill`);
     };
 
-    // The panel settles before the agent's 1 s action timeout applies.
+    // The panel settles before the page's 1 s action timeout applies.
     await inspector.navigator.showLens("Tools");
     await openForm("ListPage.addItem");
   });
 
   test("a rooted single instance is preselected and runs from the panel", async ({
-    webMcp,
+    appView,
     inspector,
   }) => {
-    await call(webMcp!, "Inspector.tool", { name: "Navigator.search" });
+    await appView.run("Inspector.tool", { name: "Navigator.search" });
     const card = inspector.detail.toolPage.card;
     await card.openArguments();
     await expect(await card.items.front()).toHaveCount(1);

@@ -18,11 +18,10 @@ This decision supersedes ADR-0025.
 The runtime object that application setup creates is the one public
 interface application code uses in the browser.
 
-Every registered tool can be reached through that object by name, whether
-or not WebMCP publication is on. A programmatic call runs the registered
-tool through the same execution path as an agent's call, so there is one
-action implementation. It fails by throwing ayme's errors; only
-publication turns errors into tool results. It acts as a Caller of its own.
+Every registered tool can be reached through that object by name. A
+programmatic call runs the registered tool through the same execution path as
+an agent's call, so there is one action implementation. It fails by throwing
+ayme's errors. It acts as a Caller of its own.
 
 The internal entry is transitional. It holds what has no public interface yet,
 and ayme's own packages move off it as public interfaces appear.

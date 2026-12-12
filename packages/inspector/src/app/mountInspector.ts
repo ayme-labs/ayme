@@ -82,10 +82,10 @@ export function mountInspector(options: InspectorOptions = {}) {
 }
 
 /**
- * Mounts the panel fed by `transport`, without the Connections pill, as the
- * page's one Inspector until it is disposed; disposal puts back the client
- * served before. Throws while another panel is mounted: its Runs and the
- * new one's would read whichever client was served last.
+ * Mounts the panel fed by `transport` as the page's one Inspector until it
+ * is disposed; disposal puts back the client served before. Throws while
+ * another panel is mounted: its Runs and the new one's would read whichever
+ * client was served last.
  */
 export function mountInspectorOver(
   transport: InspectorContract,
@@ -96,7 +96,7 @@ export function mountInspectorOver(
   // inline panel does: not `external`.
   const { host, shadowRoot } = attachInspectorHost();
   const restoreClient = replaceInspectorTransport(runsThrough(transport, host));
-  const unmountUi = renderInspector(shadowRoot, { connections: false, layout });
+  const unmountUi = renderInspector(shadowRoot, { layout });
   const instance: MountedInspector = {
     references: 1,
     ownTransport: true,

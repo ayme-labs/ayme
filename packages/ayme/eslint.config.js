@@ -35,7 +35,7 @@ const allowedSlices = {
   "page-objects": ["runs", "page-state", "in-page", "shared"],
   // The page_objects tool and the Page Object definitions' text.
   tools: ["page-objects", "runs", "page-state", "in-page", "shared"],
-  // createAyme and its options, WebMCP publication and the Inspector.
+  // createAyme and its options, and the Inspector.
   runtime: ["tools", "page-objects", "runs", "page-state", "in-page", "shared"],
   // The Page Object compiler, for Node.
   compiler: ["page-objects", "shared"],

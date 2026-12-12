@@ -1,7 +1,3 @@
-// Runtime, not publication: the Page State Session imports nothing from the
-// publication side (`webMcp.ts`, tool schema rendering, anything touching
-// `document.modelContext`); the publication side calls in, never the reverse.
-//
 // The browser runtime's door to its document's page-state stores, which
 // `pageStates.ts` keys by Page: the browser's Page is its own Playwright Lite
 // page of the document (`browserInPage.ts`). The functions other slices reach

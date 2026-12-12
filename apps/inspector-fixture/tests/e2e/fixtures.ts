@@ -1,17 +1,13 @@
 import { test as base, type Browser, type WebApp } from "@e2e-dev/web";
-import { expect, type JsonValue, type Screen } from "e2e";
-import { e2e as webmcp } from "@ayme-dev/webmcp/testing";
+import { expect, type Screen } from "e2e";
 
-import { toolAnswer, type Agent as FixtureAgent } from "../agent";
 import type { FixturePage } from "../fixtures";
 import { AppView } from "./appView";
 import { Inspector } from "./pom/Inspector";
 import { ListPage } from "./pom/ListPage";
 import { Tab, type On } from "./tab";
 
-export { callAsAgent, INSPECTOR } from "../agent";
-
-export type Agent = FixtureAgent<Record<string, JsonValue>>;
+export { ASSISTANT, INSPECTOR } from "../callers";
 
 // The e2e counterpart of ../fixtures.ts uses init scripts and browser.evaluate
 // because the runner gives tests its own browser API.
@@ -39,12 +35,6 @@ type Fixtures = { app: WebApp; browser: Browser; screen: Screen };
  */
 const prepared = new WeakSet<Browser>();
 
-/**
- * The browsers whose documents get the recording WebMCP driver: its
- * `document.modelContext` can be defined only once.
- */
-const recording = new WeakSet<Browser>();
-
 /** An attribute of the fixture page's `<html>`, read now. */
 const rootAttribute = (browser: Browser, name: string) =>
   browser.evaluate(
@@ -71,17 +61,24 @@ async function fixtureReady(browser: Browser, path: FixturePage) {
     );
 
   // The first page of a cold CI container has listed its tools just after a
-  // 10 s wait gave up, so the runtime gets longer than the script did.
+  // 10 s wait gave up, so the runtime gets longer than the script did. It
+  // waits for a Page Object Tool: `page_objects` is listed as soon as the
+  // runtime starts, before the first probe finds the page's Page Objects.
   await expect
     .poll(
       () =>
-        browser.evaluate(() => window.fixtureAyme?.tools.list().length ?? 0),
+        browser.evaluate(
+          () =>
+            window.fixtureAyme?.tools
+              .list()
+              .some(({ group }) => group === "pageObject") ?? false
+        ),
       {
         timeout: 30_000,
-        message: `The ayme runtime of ${path} never listed its tools.`,
+        message: `The ayme runtime of ${path} never listed its Page Object Tools.`,
       }
     )
-    .toBeGreaterThan(0);
+    .toBe(true);
 }
 
 /** Reloads the fixture page and waits for it as `openFixture` does. */
@@ -91,40 +88,21 @@ export async function reloadFixture(page: Tab, path: FixturePage) {
   await fixtureReady(page.browser, path);
 }
 
-/** Opens the page and, for agent tests, waits for its WebMCP publication. */
+/** Opens the page and waits until its runtime listed its tools. */
 export async function openFixture(
   { app, browser, screen }: Fixtures,
-  path: FixturePage,
-  { connected = false } = {}
+  path: FixturePage
 ) {
   if (!prepared.has(browser)) {
     await browser.addInitScript(openHighlightOverlay);
     prepared.add(browser);
-  }
-  if (connected && !recording.has(browser)) {
-    await webmcp.recordPublishedTools(browser);
-    recording.add(browser);
   }
   await app.open(path);
   const pageTab = browser.tabs().find((tab) => tab.isActive());
   if (!pageTab) throw new Error(`No tab is active after opening ${path}.`);
   await fixtureReady(browser, path);
   const page = new Tab(screen, browser, pageTab);
-  const agent: Agent | undefined = connected
-    ? {
-        toolNames: () => webmcp.publishedToolNames(browser),
-        tool: (name) => webmcp.publishedToolSchema(browser, name),
-        async call(name, input) {
-          return toolAnswer(
-            await webmcp.executePublishedTool(browser, name, input)
-          );
-        },
-      }
-    : undefined;
-  if (agent)
-    await expect.poll(() => agent.toolNames()).toContain("page_objects");
   return {
-    agent,
     page,
     inspector: new Inspector(page),
     listPage: new ListPage(page),
@@ -132,24 +110,19 @@ export async function openFixture(
 }
 
 /** Opens an in-page Inspector fixture on demand, like the Playwright fixtures. */
-export function testIn(path: FixturePage = "/", { connected = false } = {}) {
+export function testIn(path: FixturePage = "/") {
   return base
     .extend<{ opened: Awaited<ReturnType<typeof openFixture>> }>({
       opened: async ({ app, browser, screen }, use) => {
-        await use(
-          await openFixture({ app, browser, screen }, path, { connected })
-        );
+        await use(await openFixture({ app, browser, screen }, path));
       },
     })
     .extend<{
-      webMcp: Agent | undefined;
       inspector: Inspector;
       listPage: ListPage;
       appView: AppView;
       page: Tab;
     }>({
-      // e2e reserves `agent` for its model-driven fixture.
-      webMcp: async ({ opened }, use) => use(opened.agent),
       inspector: async ({ opened }, use) => use(opened.inspector),
       listPage: async ({ opened }, use) => use(opened.listPage),
       appView: async ({ opened }, use) => use(new AppView(opened.page)),
