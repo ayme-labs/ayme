@@ -90,6 +90,65 @@ it("gives no id to a Page Object that has no root, however the ids answer", asyn
   expect(renderPageObjectTree(objects)).toBe("Plain");
 });
 
+describe("ayme's own diagnostics in the tree read", () => {
+  const manifest: PomManifest = {
+    className: "Shell",
+    members: [member("link", "getter", "locator")],
+    tools: [],
+    components: [],
+  };
+
+  it("lists a root that matches several elements and a child that is not a Locator, under the diagnostics' heading", async () => {
+    class Shell {
+      get link() {
+        return {};
+      }
+    }
+    const observed = await observePageObject(driver, new Shell(), manifest);
+
+    const { threw } = await readPageObjectTree(
+      driver,
+      [
+        {
+          manifest,
+          ...observed,
+          instances: observed.instances.map((instance) => ({
+            ...instance,
+            rootCount: 2,
+          })),
+        },
+      ],
+      ids,
+      capture
+    );
+
+    expect(pageObjectCodeBlock(threw)).toBe(
+      [
+        "ayme leaves out what it can't read on this Tab:",
+        "- Shell: its root matches 2 elements.",
+        "- Shell: its link is not a browser locator.",
+      ].join("\n")
+    );
+  });
+
+  it("lists no diagnostic while none stands", async () => {
+    class Shell {}
+    const observed = await observePageObject(driver, new Shell(), {
+      ...manifest,
+      members: [],
+    });
+
+    const { threw } = await readPageObjectTree(
+      driver,
+      [{ manifest, ...observed }],
+      ids,
+      capture
+    );
+
+    expect(threw).toEqual([]);
+  });
+});
+
 describe("a Page Object whose child's getter or method, or available predicate, threw or rejected", () => {
   const panel: PomManifest["components"][number] = {
     className: "Panel",

@@ -112,9 +112,9 @@ function rootMatchesSeveral(
   pomId: string,
   { className, path, rootCount }: PomInstanceObservation
 ): string | undefined {
-  return rootCount !== undefined && rootCount >= 2
-    ? `${instanceLabel(className, pomId, path)}: its root matches ${rootCount} elements.`
-    : undefined;
+  return rootCount === undefined || rootCount < 2
+    ? undefined
+    : `${instanceLabel(className, pomId, path)}: its root matches ${rootCount} elements.`;
 }
 
 /**
