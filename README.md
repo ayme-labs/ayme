@@ -104,16 +104,6 @@ While your coding agent builds features, it needs fast feedback to verify its wo
 
 ayme connects them through the Page Objects your tests already use. What the agent checks while it works is what your suite proves on every run, and what it writes while it's building new features is what the new e2e test covering them can use.
 
-## Record what working looks like
-
-When a flow is quicker to show than to explain, show it to your agent.
-
-![ayme capture recording a flow on a to-do app, while a coding agent waits for it](docs/cli/images/recorder-demo.gif)
-
-Open your app and walk through a flow. ayme records every page you visit, every interaction, and what changed after each one. Your coding agent turns that into Page Objects and a Playwright test in your project. The recording stays on your machine.
-
-Your agent can write them as ayme Page Objects, so it can call what you recorded with the `ayme` command. [ayme capture](docs/guide/guides/recorder.md) covers the commands, the controls, where recordings go, and the limits.
-
 <a name="with-and-without-ayme"></a>
 
 ## With and without ayme Page Objects
@@ -130,6 +120,25 @@ The same task on [Formbricks](https://github.com/formbricks/formbricks), a real 
 | agent-browser, with ayme Page Objects  | 29.5 s | 7          | $0.056 |
 
 Claude Code on Claude Sonnet 5.5, medians of 10 runs each, every run passing. Measured on 29 Nov 2026 at [`22fb731`](https://github.com/ayme-labs/ayme/commit/22fb7318f1b10e15a3b755df0357ec4b05520dd7), before 0.4.0 was packaged. [The full results](apps/eval-formbricks/README.md#latest-results) add a shorter task, the token counts, the ranges and how it was measured.
+
+## Record what working looks like
+
+When a flow is quicker to show than to explain, show it to your agent.
+
+![ayme capture recording a flow on a to-do app, while a coding agent waits for it](docs/cli/images/recorder-demo.gif)
+
+Open your app and walk through a flow. ayme records every page you visit, every interaction, and what changed after each one. Your coding agent turns that into Page Objects and a Playwright test in your project. The recording stays on your machine.
+
+Your agent can write them as ayme Page Objects, so it can call what you recorded with the `ayme` command. [ayme capture](docs/guide/guides/recorder.md) covers the commands, the controls, where recordings go, and the limits.
+
+Given the same nine-step flow on a GitHub repository page, Claude Code wrote Page Objects and a passing test from a recording in about half the time:
+
+| What the agent got                                   | Time to a passing test | Runs with a failed test run | Cost  |
+| ---------------------------------------------------- | ---------------------- | --------------------------- | ----- |
+| The steps in writing, to explore with Playwright MCP | 91 s                   | 2 of 5                      | $0.41 |
+| A recording from ayme capture                        | 47 s                   | 0 of 5                      | $0.39 |
+
+Claude Code on Claude Sonnet 5.5, medians of 5 runs each, every run ending with a passing test; the time ranges overlap by one run. A script made the recording. Measured once, on 23 Nov 2026, on a Mac against live github.com, with the recorder of ayme 0.3. [The write-up](https://github.com/ayme-labs/ayme/issues/1358#issuecomment-7098192006) has each run and the method.
 
 ## Documentation
 
