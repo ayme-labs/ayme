@@ -20,25 +20,32 @@ Your coding agent verifies its work with your own browser automation, and writes
 
 ## What's in it
 
-| Part                                                        | What it does                                                                                                                                                                            |
-| ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [The `ayme` command](docs/guide/guides/connect-an-agent.md) | Your coding agent calls your Playwright Page Objects with it, beside the browser automation it already uses.                                                                            |
-| [The Inspector](docs/guide/guides/inspector.md)             | Shows what your agent sees: the Page Objects on the page and the tools it can call. Every run is listed with its steps, whoever started it: your agent, or you, running a tool by hand. |
-| [`ayme capture`](docs/guide/guides/recorder.md)             | Records every page you visit, every interaction, and what changed after each one. Your coding agent turns that into Page Objects and a Playwright test.                                 |
+| Part                                                        | What it does                                                                                                                                                                                          |
+| ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [The `ayme` command](docs/guide/guides/connect-an-agent.md) | Your coding agent calls your Playwright Page Objects with it, beside the browser automation it already uses.                                                                                          |
+| [`ayme inspect`](docs/guide/guides/inspector.md)            | The Inspector shows what your agent sees: the Page Objects on the page and the tools it can call. Every run is listed with its steps, whoever started it: your agent, or you, running a tool by hand. |
+| [`ayme capture`](docs/guide/guides/recorder.md)             | Records a flow as you walk through your app, for your coding agent to turn into Page Objects and a Playwright test.                                                                                   |
 
 ## Quick start
 
-1. Paste this into your coding agent:
+Paste one of these into your coding agent.
 
-   ```text
-   Install the ayme skill with `npx skills add "ayme-labs/ayme#main" --skill ayme`, then set up ayme in this project so you can call my Page Objects.
-   ```
+**Let your agent explore.** It tries flows with your own browser automation, and maps each new screen into Page Objects as it goes:
 
-2. Ask it to try a flow in your app, and to map the flow into Page Objects as it goes.
-3. To see what it sees, run `npx ayme inspect` while it works and open the address it prints, or ask your agent to show the Inspector in its chat.
+```text
+Install the ayme skill with `npx skills add "ayme-labs/ayme#main" --skill ayme`, then set up ayme in this project so you can call my Page Objects.
+```
+
+**Record a flow yourself.** When a flow is quicker to show than to explain, show it to your agent:
+
+```text
+Install the ayme-capture skill with `npx skills add "ayme-labs/ayme#main" --skill ayme-capture`, then set up the recorder so I can record a flow.
+```
+
+To see what your agent sees, run `npx ayme inspect` while it works and open the address it prints, or ask your agent to show the Inspector in its chat.
 
 <details>
-<summary><b>Set it up by hand</b></summary>
+<summary><b>Set up the <code>ayme</code> command by hand</b></summary>
 
 1. Install the `ayme` command and Playwright as dev dependencies:
 
@@ -91,28 +98,21 @@ Your coding agent verifies its work with your own browser automation, and writes
 
 </details>
 
-<details>
-<summary><b>Record a flow with <code>ayme capture</code></b></summary>
-
-When a flow is quicker to show than to explain, show it to your agent. Paste this into your coding agent:
-
-```text
-Install the ayme-capture skill with `npx skills add "ayme-labs/ayme#main" --skill ayme-capture`, then set up the recorder so I can record a flow.
-```
-
-Open your app and walk through a flow. Your coding agent turns the recording into Page Objects and a Playwright test in your project. It can write them as ayme Page Objects, so it can call what you recorded with the `ayme` command.
-
-![ayme capture recording a flow](docs/cli/images/recorder-demo.gif)
-
-[ayme capture](docs/guide/guides/recorder.md) covers the commands, the controls, where recordings go, and the limits.
-
-</details>
-
 ## Closing the gap
 
 While your coding agent builds features, it needs fast feedback to verify its work as it goes. Your e2e tests check the same features later, slowly, in CI. The two loops never meet, yet a well-written e2e test already holds everything the agent needs.
 
 ayme connects them through the Page Objects your tests already use. What the agent checks while it works is what your suite proves on every run, and what it writes while it's building new features is what the new e2e test covering them can use.
+
+## Record what working looks like
+
+When a flow is quicker to show than to explain, show it to your agent.
+
+![ayme capture recording a flow on a to-do app, while a coding agent waits for it](docs/cli/images/recorder-demo.gif)
+
+Open your app and walk through a flow. ayme records every page you visit, every interaction, and what changed after each one. Your coding agent turns that into Page Objects and a Playwright test in your project. The recording stays on your machine.
+
+Your agent can write them as ayme Page Objects, so it can call what you recorded with the `ayme` command. [ayme capture](docs/guide/guides/recorder.md) covers the commands, the controls, where recordings go, and the limits.
 
 <a name="with-and-without-ayme"></a>
 
