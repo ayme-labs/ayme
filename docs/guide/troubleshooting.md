@@ -19,15 +19,16 @@ The common reasons an ayme setup fails, by what you see.
   Tab t1: Projects (http://localhost:5173/projects)
   Page Object Code threw on this Tab, so ayme leaves out what it reads:
   - LoginPage, SignUpPage, HomePage and 12 more: their present predicate threw ReferenceError: URLPattern is not defined. (ayme/pom/AppPage.ts:12)
-  - ProjectsPage.rows: its method threw TypeError: store is undefined. (ayme/pom/ProjectsPage.ts:30)
-  ProjectsPage
-    rows: (threw, see above)
+  - Sidebar.links: its method threw TypeError: store is undefined. (ayme/pom/Sidebar.ts:30)
+  Sidebar
+    links: (threw, see above)
+  This screen has 1 Page Object Tool: ayme -s=default tools lists it with its parameters.
   ```
 
-  `ayme call` on a tool whose Page Object is absent for that reason is refused with the same sentence, not with "its Page Object is not on the page": `LoginPage.submit is unavailable: LoginPage: its present predicate threw ReferenceError: URLPattern is not defined. (ayme/pom/AppPage.ts:12)`. With `--json`, `data.pageObjectCodeFailures` lists the failures as `{ where, what, error, location }`, and is left out while none threw. The console, in a Session and in an app that ships ayme, gets the same sentence for each failure. A constructor that throws when a Tab starts drops only its class. When ayme's own diagnostics leave something out, a root that matches several elements or a child that is not a Locator, they join the block under `ayme leaves out what it can't read on this Tab:`.
+  `ayme call` on a tool whose Page Object is absent for that reason is refused with the same sentence, not with "its Page Object is not on the page": `LoginPage.submit is unavailable: LoginPage: its present predicate threw ReferenceError: URLPattern is not defined. (ayme/pom/AppPage.ts:12)`. With `--json`, `data.pageObjectCodeFailures` lists the failures as `{ where, what, error, location }`, and is left out while none threw. The console, in a Session and in an app that ships ayme, gets the same sentence for each failure. Identical failures share one line, naming up to three Page Objects and then `and N more`, and `location` is left out when the code's file and line are unknown, as in an app. A constructor that throws when a Tab starts drops only its class. ayme's own diagnostics join the block when they leave something absent or unreadable: a root that matches several elements, a root or child that is not a Locator, a child Page Object that is not an object, and two classes sharing one name. The block's first line then reads `ayme leaves out what it can't read on this Tab:`, and `--json` leaves the diagnostics out.
 
 - **The console shows `The Page Object class "<name>" declares no root and …`**: that class has no `root` and more than one instance. Two registered pages may both declare it, or it may sit below a collection. Its tools are withheld; the other classes keep theirs. Give the class a `root`.
-- **The tool is listed with `available: false`**: its `reason` says why. `a click would not reach it; dialog "Delete" is in the way` names the element a click would hit instead of the Page Object Root by its role and accessible name, such as an open dialog. `a click would not reach it` alone means nothing in the way has a role to name it by, such as a plain `div` overlay. Any other string is what the action's [availability predicate](guides/ayme-page-objects.md#aymeaction) returned, or the text of an error it threw. No reason means the predicate returned `false`. See [Availability Reasons](reference/ayme.md#availability-reasons).
+- **The tool is listed with `available: false`**: its `reason` says why. `a click would not reach it; dialog "Delete" is in the way` names the element a click would hit instead of the Page Object Root by its role and accessible name, such as an open dialog. `a click would not reach it` alone means nothing in the way has a role to name it by, such as a plain `div` overlay. Any other string is what the action's [availability predicate](guides/ayme-page-objects.md#aymeaction) returned. When it threw, the reason is the sentence `<Page Object>.<action>: its available predicate threw <error>.` No reason means the predicate returned `false`. See [Availability Reasons](reference/ayme.md#availability-reasons).
 
 ## The agent cannot reach the page
 
