@@ -569,6 +569,26 @@ describe("renderPageObjectTreeChanges", () => {
     );
   });
 
+  it("takes two Page Objects of different classes at one position of a list, neither with an id, for one removed and one added", () => {
+    const panels = (className: string) =>
+      treeRead("- heading [ref=e1]", () => [
+        {
+          className: "Page",
+          children: [
+            {
+              kind: "objects",
+              name: "panels",
+              objects: [{ className, children: [] }],
+            },
+          ],
+        },
+      ]);
+
+    expect(renderPageObjectTreeChanges(panels("Left"), panels("Right"))).toBe(
+      ["Page", "  panels:", "    - Left (removed)", "    + Right"].join("\n")
+    );
+  });
+
   it("takes two Page Objects of one class with different ids for two, one removed and one added", () => {
     const rows = (n: number) =>
       treeRead("- heading [ref=e1]", () => [
