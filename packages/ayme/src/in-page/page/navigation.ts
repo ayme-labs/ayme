@@ -43,15 +43,17 @@ export function watchSameDocumentNavigations(
  * listener intercepted, such as a router. Nor does one a listener cancelled,
  * or a download. Without the Navigation API no full load is told.
  *
- * Whether a listener intercepted it is known only after every listener ran.
- * A navigation started from script is dispatched on that script's stack, so a
- * microtask reads the outcome as soon as dispatch has ended, while the old
- * document is still there to capture. One a person's click starts, or a
- * trusted click from Playwright, is dispatched from the browser, which runs
- * microtasks between listeners: the read waits a task for the listeners after
- * this one, by when an intercepted navigation may have ended its transition
- * too. A cross-document traversal cannot be intercepted, so for one the
- * listeners' order does not matter.
+ * Whether a listener intercepted it is known only after every listener ran:
+ * then an intercepted navigation is in transition, or has committed its entry
+ * already, while a full load leaves the entry as it was until the new
+ * document commits. A navigation started from script is dispatched on that
+ * script's stack, so a microtask reads the outcome as soon as dispatch has
+ * ended. One a person's click starts, or a trusted click from Playwright, is
+ * dispatched from the browser, which runs microtasks between listeners: the
+ * read waits a task for the listeners after this one. Should the destination
+ * commit first, the read never runs, and a Node host hears of the load as the
+ * old document's context goes. A cross-document traversal cannot be
+ * intercepted, so for one the listeners' order does not matter.
  */
 export function watchFullLoads(
   view: Window,
@@ -59,22 +61,14 @@ export function watchFullLoads(
 ): void {
   const navigation = view.navigation;
   if (!navigation) return;
-  // An intercepted navigation is in transition until its handlers end, and
-  // then fires one of these: a count tells one that ended before the read.
-  let transitionsEnded = 0;
-  const transitionEnded = () => (transitionsEnded += 1);
-  navigation.addEventListener("navigatesuccess", transitionEnded);
-  navigation.addEventListener("navigateerror", transitionEnded);
   navigation.addEventListener("navigate", (event) => {
     if (event.destination.sameDocument || event.downloadRequest !== null)
       return;
-    const endedBefore = transitionsEnded;
+    const entry = navigation.currentEntry;
+    const intercepted = () =>
+      navigation.transition !== null || navigation.currentEntry !== entry;
     const read = () => {
-      if (
-        navigation.transition === null &&
-        transitionsEnded === endedBefore &&
-        !event.defaultPrevented
-      )
+      if (!intercepted() && !event.defaultPrevented)
         onLoad(event.destination.url);
     };
     queueMicrotask(() => {
