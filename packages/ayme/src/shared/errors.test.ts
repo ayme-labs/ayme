@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   asSentence,
   AymeError,
+  errorText,
   RefResolutionError,
   RuntimeStateError,
   ToolInputError,
@@ -45,5 +46,39 @@ describe("ayme errors", () => {
     ["Stop!", "Stop!"],
   ])("closes %o as a sentence", (text, sentence) => {
     expect(asSentence(text)).toBe(sentence);
+  });
+});
+
+describe("errorText", () => {
+  it.each([
+    [new Error("plain"), "plain"],
+    [new RangeError("out"), "RangeError: out"],
+    ["a string", "a string"],
+    [null, "null"],
+    [Symbol("tag"), "Symbol(tag)"],
+  ])("gives %o as %s", (thrown, text) => {
+    expect(errorText(thrown)).toBe(text);
+  });
+
+  it.each([
+    ["an object with no prototype", Object.create(null)],
+    [
+      "an Error whose message cannot be read",
+      Object.defineProperty(new Error("x"), "message", {
+        get: () => {
+          throw new Error("unreadable");
+        },
+      }),
+    ],
+    [
+      "an object whose text cannot be made",
+      {
+        toString: () => {
+          throw new Error("no text");
+        },
+      },
+    ],
+  ])("gives %s as text without throwing", (_, thrown) => {
+    expect(errorText(thrown)).toBe("an unreadable value");
   });
 });

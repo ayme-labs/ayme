@@ -857,7 +857,6 @@ describe("a Session's Node Host, through the internal entry", () => {
     const pageObjectToolNames = (tools: readonly { name: string }[]) =>
       tools.map(({ name }) => name).filter((name) => name !== "page_objects");
 
-    /** A class whose constructor runs `fail`. */
     function constructorThrowing(className: string, fail: () => unknown) {
       class Model {
         constructor() {
@@ -1365,15 +1364,26 @@ describe("a Session's Node Host, through the internal entry", () => {
       }
     });
 
-    it("throws the sentence to the application that asks pom.get for a class whose constructor throws", async () => {
+    it("drops a class whose constructor throws a value with no text, as it does any other", async () => {
       const page = await pageShowing("<h1>Probe</h1>");
-      const ayme = await hostOn(page, []);
+      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        const ayme = await hostOn(page, [
+          constructorThrowing("Bad", () => {
+            throw Object.create(null);
+          }),
+        ]);
 
-      expect(() =>
-        ayme.pom.get(constructorThrowing("Bad", failing.throws))
-      ).toThrow(
-        "Bad: its constructor threw ReferenceError: URLPattern is not defined."
-      );
+        const listing = await internal
+          .pageObjectCallerOf(ayme, "ayme-command")
+          .listing();
+
+        expect(listing.pageObjectCodeThrew).toBe(
+          `${BLOCK}\n- Bad: its constructor threw an unreadable value.`
+        );
+      } finally {
+        logged.mockRestore();
+      }
     });
   });
 });

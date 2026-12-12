@@ -42,10 +42,9 @@ function locationOf(
   return codeLocation(stack, projectDir);
 }
 
-/** The failure of `what` at `where`, with the error's text and place now:
- * code that throws one Error again with a new message has failed anew.
- * `projectDir` is the project folder of a Session, the only Host that maps
- * stacks to the source: it makes a failure carry its `location`. */
+// The error's text and place now: code that throws one Error again with a
+// new message has failed anew. `projectDir` is the project folder of a
+// Session, the only Host that maps stacks to the source.
 function failureOf(
   where: string,
   what: PageObjectCodeKind,
@@ -191,22 +190,26 @@ function predicateFor(instance: object, methodName: string) {
   );
 }
 
-/**
- * Makes the Page Object of `PomClass` on `page`; a failure names the class. A constructor cannot reject, since `new` takes what it returns
- * and never awaits it, so this is synchronous.
- */
+/** What a constructor made, or its failure with what it threw, which an
+ * application that asked for the instance gets as the cause of its error. */
+export type Constructed<T> =
+  | { readonly value: T; readonly failure?: undefined }
+  | { readonly failure: PageObjectCodeFailure; readonly thrown: unknown };
+
 export function constructPageObject<T extends object>(
   PomClass: PageObjectConstructor<T>,
   page: Page,
   projectDir?: string
-): CodeRun<T> {
+): Constructed<T> {
   // Not Page Object Code that failed but ayme's own diagnostic (#1680).
   const { className } = compiledManifestOf(PomClass);
   try {
+    // Synchronous, since a constructor cannot reject: `new` never awaits what it returns.
     return { value: new PomClass(page) };
   } catch (error) {
     return {
       failure: failureOf(className, "constructor", error, projectDir),
+      thrown: error,
     };
   }
 }

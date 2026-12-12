@@ -5,7 +5,7 @@ import type {
 } from "../page-objects/application";
 import {
   constructPageObject,
-  type CodeRun,
+  type Constructed,
   type PageObjectConstructor,
 } from "../page-objects/application";
 import { getPomDefinitionsOf } from "../page-objects/infrastructure";
@@ -480,9 +480,12 @@ export function createAymeOn(
   const subscribers = new Set<(status: AymeWebMcpPublicationStatus) => void>();
   const instances = new Map<PageObjectConstructor, object>();
   // The classes of `options.pageObjects` whose constructor threw as the
-  // session was made, left out of it, which every read of the page lists
-  // until a Swap makes the classes again.
-  const droppedClasses: PageObjectCodeFailure[] = [];
+  // session was made, left out of it: every read of the page lists them,
+  // until the class is made after all or a Swap makes the classes again.
+  const droppedClasses = new Map<
+    PageObjectConstructor,
+    PageObjectCodeFailure
+  >();
   const registrations = new Map<PageObjectConstructor, Registration>();
   let tools = NO_TOOLS;
   let toolsKey = "[]";
@@ -524,7 +527,7 @@ export function createAymeOn(
     const read = await target
       .registry()
       .readPageObjectTree((keep) => target.pageState().session.look({ keep }));
-    return { ...read, threw: [...droppedClasses, ...read.threw] };
+    return { ...read, threw: [...droppedClasses.values(), ...read.threw] };
   };
   /**
    * The session's tools as the `@ayme-dev/webmcp` package reaches them, its
@@ -801,43 +804,38 @@ export function createAymeOn(
     }
   }
 
-  /** The session's one instance of `model`, made when first asked for. */
   function instanceOf<T extends object>(
     model: PageObjectConstructor<T>
-  ): CodeRun<T> {
+  ): Constructed<T> {
     const kept = instances.get(model) as T | undefined;
     if (kept) return { value: kept };
     // Server rendering gets an inert Page Object and never runs the
     // factory; it is still the session's one instance of the class.
-    const made: CodeRun<T> = onServer()
+    const made: Constructed<T> = onServer()
       ? { value: createServerPageObject(model) }
       : constructPageObject(model, getPage(), target.projectDir);
-    // Stryker disable next-line ConditionalExpression: equivalent, a failure would keep no value, which reads as no instance.
-    if (!made.failure) instances.set(model, made.value);
+    if (made.failure) return made;
+    instances.set(model, made.value);
+    droppedClasses.delete(model);
     return made;
   }
 
-  /** The sentence of `failure`, which the console gets as it happens. */
   function reported(failure: PageObjectCodeFailure): string {
     const sentence = pageObjectCodeSentence(failure);
     console.error(sentence);
     return sentence;
   }
 
-  /** Registers each class of `options.pageObjects` that could be made; a
-   * class whose constructor threw leaves the session, and no other. */
   function registerFirstClasses() {
     for (const model of options.pageObjects ?? []) {
       const made = instanceOf(model);
       if (made.failure) {
         reported(made.failure);
-        droppedClasses.push(made.failure);
+        droppedClasses.set(model, made.failure);
       } else pom.register(model);
     }
   }
 
-  /** Every class of `rebuilt` made, each once, before any is swapped in;
-   * the first constructor that throws refuses them all. */
   function madeAll(rebuilt: readonly PageObjectConstructor[]) {
     const made = new Map<PageObjectConstructor, object>();
     for (const model of rebuilt) {
@@ -852,6 +850,7 @@ export function createAymeOn(
         getPage(),
         target.projectDir
       );
+      // Every class is made before any is swapped in, so one that throws changes nothing.
       if (constructed.failure) throw new Error(reported(constructed.failure));
       made.set(model, constructed.value);
     }
@@ -861,7 +860,10 @@ export function createAymeOn(
   const pom: AymePom = {
     get<T extends object>(model: PageObjectConstructor<T>): T {
       const made = instanceOf(model);
-      if (made.failure) throw new Error(pageObjectCodeSentence(made.failure));
+      if (made.failure)
+        throw new Error(pageObjectCodeSentence(made.failure), {
+          cause: made.thrown,
+        });
       return made.value;
     },
     register<T extends object>(model: PageObjectConstructor<T>): T {
@@ -967,7 +969,7 @@ export function createAymeOn(
           pom.register(model);
         }
       });
-      droppedClasses.length = 0;
+      droppedClasses.clear();
     },
     takesId: (tool) =>
       target

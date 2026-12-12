@@ -87,6 +87,16 @@ describe("the location of a failure of Page Object Code", () => {
     }
   );
 
+  it("is a failure of any kind of code when what it threw has no text", async () => {
+    expect(
+      (await askPresent(throwing(Object.create(null)), "Page")).failure
+    ).toStrictEqual({
+      where: "Page",
+      what: "present",
+      error: "an unreadable value",
+    });
+  });
+
   it("is given by a root predicate that throws too", async () => {
     class Page {}
     const error = new RangeError("no root");
@@ -225,7 +235,6 @@ describe("asking availability as Page Object Code", () => {
 describe("making a Page Object as Page Object Code", () => {
   const page = {} as Page;
 
-  /** A class named `Shop` whose constructor throws `thrown`. */
   function throwing(thrown: unknown) {
     class Shop {
       constructor() {
@@ -269,9 +278,24 @@ describe("making a Page Object as Page Object Code", () => {
         error: "RangeError: no basket",
         location: "ayme/pom/Shop.ts:6",
       },
+      thrown: error,
     });
     expect(constructPageObject(throwing("boom"), page)).toStrictEqual({
       failure: { where: "Shop", what: "constructor", error: "boom" },
+      thrown: "boom",
+    });
+  });
+
+  it("answers a constructor that throws a value with no text as a failure too, keeping the value", () => {
+    const bare = Object.create(null) as object;
+
+    expect(constructPageObject(throwing(bare), page)).toStrictEqual({
+      failure: {
+        where: "Shop",
+        what: "constructor",
+        error: "an unreadable value",
+      },
+      thrown: bare,
     });
   });
 
