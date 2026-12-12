@@ -37,6 +37,9 @@ class Links {
   async broken() {
     await this.page.locator("#broken").click();
   }
+  async guarded() {
+    await this.page.locator("#guarded").click();
+  }
   async onward() {
     await this.page.locator("#onward").click();
   }
@@ -70,14 +73,19 @@ beforeAll(async () => {
   built.registerCompiledPom(Links, {
     className: "Links",
     members: [{ memberName: "heading", kind: "locator", access: "getter" }],
-    tools: ["route", "broken", "onward", "away", "leaveWithTimersStopped"].map(
-      (methodName) => ({
-        methodName,
-        toolName: `Links.${methodName}`,
-        description: `Follow ${methodName}.`,
-        parameters: [],
-      })
-    ),
+    tools: [
+      "route",
+      "broken",
+      "guarded",
+      "onward",
+      "away",
+      "leaveWithTimersStopped",
+    ].map((methodName) => ({
+      methodName,
+      toolName: `Links.${methodName}`,
+      description: `Follow ${methodName}.`,
+      parameters: [],
+    })),
     components: [],
   });
   browser = await chromium.launch();
@@ -92,8 +100,8 @@ afterAll(async () => {
 });
 
 /**
- * The fixture on `/start`. The router intercepts `/route`, `/broken` and
- * `/onward`; the app's own `navigatesuccess` listener, there since the page
+ * The fixture on `/start`. The router intercepts `/route`, `/broken`,
+ * `/guarded` and `/onward`; the app's own `navigatesuccess` listener, there since the page
  * loaded, then loads `/__no-content` after `/onward`. The router leaves
  * `/__no-content` and `/elsewhere` to the browser. The server answers
  * `/__no-content` with 204, so the load starts and is then dropped: the
@@ -110,6 +118,7 @@ async function fixturePage(): Promise<Page> {
             <h1>Start</h1>
             <a id="route" href="/route">Route</a>
             <a id="broken" href="/broken">Broken</a>
+            <a id="guarded" href="/guarded">Guarded</a>
             <a id="onward" href="/onward">Onward</a>
             <a id="away" href="/__no-content">Away</a>
             <a id="elsewhere" href="/elsewhere">Elsewhere</a>
@@ -126,19 +135,32 @@ async function fixturePage(): Promise<Page> {
 }
 
 /**
- * Mounts the app's router, which renders a view after `renderMs` and fails to
- * render `/broken`. It mounts after ayme's in-page module is installed, so its
+ * Mounts the app's router, which renders a view after `renderMs`, fails to
+ * render `/broken`, and refuses `/guarded` before it commits, as a guard that
+ * cancels the navigation. It mounts after ayme's in-page module is installed, so its
  * `navigate` listener runs after the module's.
  */
 async function mountRouter(page: Page, renderMs: number): Promise<void> {
   await page.evaluate((renderMs) => {
     navigation.addEventListener("navigate", (event) => {
       const { pathname } = new URL(event.destination.url);
-      if (!["/route", "/broken", "/onward"].includes(pathname)) return;
+      if (!["/route", "/broken", "/guarded", "/onward"].includes(pathname))
+        return;
+      const wait = () =>
+        new Promise((resolve) => setTimeout(resolve, renderMs));
+      if (pathname === "/guarded") {
+        // A precommit handler is newer than the DOM types here.
+        event.intercept({
+          async precommitHandler() {
+            if (renderMs) await wait();
+            throw new Error("Not allowed");
+          },
+        } as NavigationInterceptOptions);
+        return;
+      }
       event.intercept({
         async handler() {
-          if (renderMs)
-            await new Promise((resolve) => setTimeout(resolve, renderMs));
+          if (renderMs) await wait();
           if (pathname === "/broken") throw new Error("No such view");
           document.querySelector("main h1")!.textContent = "Routed page";
         },
@@ -199,6 +221,15 @@ describe("a Session's answer to a real click that starts a navigation", () => {
         settled: true,
         url: `${origin}/broken`,
       });
+    }
+  );
+
+  it.each([0, 50])(
+    "settles on a navigation a router's precommit handler refuses in %i ms",
+    async (renderMs) => {
+      await startOn(renderMs);
+
+      await expect(run("Links.guarded")).resolves.toEqual({ settled: true });
     }
   );
 

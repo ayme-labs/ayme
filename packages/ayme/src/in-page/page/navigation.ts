@@ -41,7 +41,9 @@ export function watchSameDocumentNavigations(
  * starts a full load of another document. A navigation that stays in the
  * document does not: a fragment change, a same-document traversal, or one a
  * listener intercepted, such as a router. Nor does one a listener cancelled,
- * or a download. Without the Navigation API no full load is told.
+ * one aborted before it loads, by a precommit handler that rejected or by a
+ * navigation after it, or a download. Without the Navigation API no full
+ * load is told.
  *
  * Whether a listener intercepted it is known only after every listener ran:
  * then an intercepted navigation is in transition, or has committed its entry
@@ -51,7 +53,7 @@ export function watchSameDocumentNavigations(
  * ended. One a person's click starts, or a trusted click from Playwright, is
  * dispatched from the browser, which runs microtasks between listeners: the
  * read waits a task for the listeners after this one. Should the destination
- * commit first, the read never runs, and a Node host hears of the load as the
+ * commit first, the read never runs, and a Node Host hears of the load as the
  * old document's context goes. A cross-document traversal cannot be
  * intercepted, so for one the listeners' order does not matter.
  */
@@ -65,11 +67,12 @@ export function watchFullLoads(
     if (event.destination.sameDocument || event.downloadRequest !== null)
       return;
     const entry = navigation.currentEntry;
-    const intercepted = () =>
-      navigation.transition !== null || navigation.currentEntry !== entry;
+    const stays = () =>
+      navigation.transition !== null ||
+      navigation.currentEntry !== entry ||
+      event.signal.aborted;
     const read = () => {
-      if (!intercepted() && !event.defaultPrevented)
-        onLoad(event.destination.url);
+      if (!stays() && !event.defaultPrevented) onLoad(event.destination.url);
     };
     queueMicrotask(() => {
       // Dispatch is still on: the listeners after this one have not run.
