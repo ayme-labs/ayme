@@ -73,11 +73,11 @@ function browserTarget(options: AymeOptions): SessionTarget {
               root: document.documentElement,
             }),
     }),
-    feedback: (signal) => {
+    instrumentPages: (signal) => {
       // Every session's Pages let pointer actions through the Inspector's
       // host while it covers them, whoever mounted the panel.
-      const stopFeedback = installRuntimePageInstrumentation(passThroughPage);
-      signal.addEventListener("abort", stopFeedback, { once: true });
+      const uninstall = installRuntimePageInstrumentation(passThroughPage);
+      signal.addEventListener("abort", uninstall, { once: true });
     },
     surfaces: {
       loadInspector,

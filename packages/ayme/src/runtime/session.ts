@@ -375,7 +375,7 @@ export type SessionTarget = {
    * Lets the session's Pages' pointer actions through an excluded subtree
    * that covers them, until `signal` aborts. A Node host has none.
    */
-  feedback?(signal: AbortSignal): void;
+  instrumentPages?(signal: AbortSignal): void;
   /** What only the browser runtime has: the optional Inspector package's loader. */
   readonly surfaces?: {
     loadInspector: typeof loadInspector;
@@ -718,7 +718,7 @@ export function createAymeOn(
         unsubscribeFromPoms = registry.subscribeToRegisteredPoms(refreshTools);
         refreshTools();
         if (target.kind === "browser") setStarted(ayme);
-        target.feedback?.(controller.signal);
+        target.instrumentPages?.(controller.signal);
         // The inline Inspector, mounted by this session or by hand, reads the
         // runtime's contract from the slot the session publishes it in.
         surfaces?.publishInspectorContract();

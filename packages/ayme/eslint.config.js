@@ -216,18 +216,13 @@ const layerOrderExceptions = [
 ];
 
 // Playwright Lite's internal entry is browser-only and not Playwright's API,
-// so no production file imports it (ADR-0049). src/layout.test.ts fails
-// when a file listed here no longer imports it, so it leaves the list.
-const liteInternalExceptions = [];
+// so no production file imports it (ADR-0049).
 const liteInternal = "@ayme-dev/playwright-lite/internal";
 const liteInternalMessage = `No production file imports Playwright Lite's internal entry, ${liteInternal}: reach the page through Playwright's Page and Locator, or the in-page module (ADR-0049).`;
 const liteInternalPattern = {
   regex: `^${liteInternal}$`,
   message: liteInternalMessage,
 };
-const allowlistedEntries = liteInternalExceptions
-  .map(({ file }) => file)
-  .filter((file) => /^src\/[^/]+\.ts$/.test(file));
 
 // Page Object Code runs only in pageObjectCode.ts, whose header says why:
 // no other file reaches rawPageObjectCode.ts, where the decorators keep it,
@@ -379,10 +374,6 @@ export default [
               disallow: { dependency: { source: liteInternal } },
               message: liteInternalMessage,
             },
-            ...liteInternalExceptions.map(({ file }) => ({
-              from: { file: { path: file } },
-              allow: { dependency: { source: liteInternal } },
-            })),
           ],
         },
       ],
@@ -535,25 +526,16 @@ export default [
   // The entries, the package's own tests and the shared test harnesses,
   // which use the slices' front doors. The entries belong to no slice, which
   // the rule against Playwright Lite's internal entry above reads, so they
-  // refuse it here, but for the allowlisted ones.
+  // refuse it here.
   frontDoors(undefined, ["src/*.ts"], {
     tests: false,
-    ignores: [...allowlistedEntries, compilerEntry],
+    ignores: [compilerEntry],
     restricted: [liteInternalPattern, compilerFromItsEntry],
   }),
   frontDoors(undefined, [compilerEntry], {
     tests: false,
-    ignores: allowlistedEntries,
     restricted: [liteInternalPattern],
   }),
-  ...(allowlistedEntries.length > 0
-    ? [
-        frontDoors(undefined, allowlistedEntries, {
-          tests: false,
-          restricted: [compilerFromItsEntry],
-        }),
-      ]
-    : []),
   frontDoors(undefined, ["src/*.test.ts"], { tests: true }),
   // Test support (ADR-0057): a folder of testing/ named after a slice belongs
   // to that slice, so it may use the slice's own files, and other slices

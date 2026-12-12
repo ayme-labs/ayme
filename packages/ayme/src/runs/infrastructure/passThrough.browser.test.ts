@@ -1,5 +1,9 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { createPage } from "@ayme-dev/playwright-lite";
+import {
+  isPlaywrightLiteLocator as isAymeLocator,
+  resolveLocatorElements,
+} from "@ayme-dev/playwright-lite/internal";
 import type { Locator, Page } from "@playwright/test";
 
 import { EXCLUDE_ATTRIBUTE, HIT_TEST_THROUGH_ATTRIBUTE } from "../../shared";
@@ -95,4 +99,33 @@ it("forwards fill unchanged and preserves action failures", async () => {
   await page.locator("input").fill("abc", { timeout: 75 });
   expect(fill).toHaveBeenCalledExactlyOnceWith("abc", { timeout: 75 });
   await expect(page.locator("input").click()).rejects.toBe(failure);
+});
+
+it("preserves observation and composition through chained and array locators", async () => {
+  document.body.innerHTML = `
+    <article><button>First</button></article>
+    <article><button>Second</button></article>
+  `;
+  cleanups.push(() => (document.body.innerHTML = ""));
+  const page = passThroughPage(createPage() as unknown as Page);
+  const rows = await page.locator("article").all();
+  const button = rows[1]!.getByRole("button").and(page.locator("button"));
+
+  expect(button.page()).toBe(page);
+  expect(isAymeLocator(button)).toBe(true);
+  expect(resolveLocatorElements(button)).toEqual([
+    document.querySelectorAll("button")[1],
+  ]);
+  expect(
+    resolveLocatorElements(
+      page
+        .locator("article")
+        .filter({ has: page.getByRole("button", { name: "Second" }) })
+    )
+  ).toEqual([document.querySelectorAll("article")[1]]);
+
+  const otherPage = passThroughPage(createPage() as unknown as Page);
+  expect(() => button.and(otherPage.locator("button"))).toThrow(
+    /same frame|different Page/
+  );
 });

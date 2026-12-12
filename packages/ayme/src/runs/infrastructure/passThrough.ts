@@ -9,12 +9,13 @@ import {
 } from "../domain/playwrightCalls";
 
 /**
- * What a call on the runtime's Page acts on, as ayme's Playwright call table
- * says: undefined for one that only reads, waits, builds a locator,
- * configures or scrolls, which runs as it is; else the elements a pointer
- * action hit-tests, which an excluded subtree lets pointer events reach.
+ * The elements a call on the runtime's Page hit-tests, as ayme's Playwright
+ * call table says, which an excluded subtree lets pointer events reach:
+ * none for a call that acts but not through the pointer, and undefined for
+ * one that only reads, waits, builds a locator, configures or scrolls, which
+ * runs as it is.
  */
-export function describeCall(
+export function hitTargetsOf(
   subject: CallSubject,
   target: object,
   method: string | symbol,
@@ -27,8 +28,6 @@ export function describeCall(
     : [];
 }
 
-const wrappedPages = new WeakMap<object, Page>();
-
 /**
  * The runtime's Pages (the browser runtime's instrumentation): every call
  * that acts counts as running while it does (`actionsSettled`), and each
@@ -37,9 +36,6 @@ const wrappedPages = new WeakMap<object, Page>();
  * they are (`kindOf` says which calls act).
  */
 export function passThroughPage(page: Page): Page {
-  // Wrapped once: each install of the instrumentation answers the same proxy.
-  const existing = wrappedPages.get(page);
-  if (existing) return existing;
   const wrappers = new WeakMap<object, object>();
 
   function wrapResult(result: unknown): unknown {
@@ -67,13 +63,8 @@ export function passThroughPage(page: Page): Page {
         if (typeof member !== "function") return member;
 
         return (...args: unknown[]) => {
-          const hitTargets = describeCall(subject, target, property, args);
+          const hitTargets = hitTargetsOf(subject, target, property, args);
           if (!hitTargets) return wrapResult(member.apply(target, args));
-          // No pointer to let through: the call runs as it is, counted as acting.
-          if (hitTargets.length === 0)
-            return wrapResult(
-              whileActing(document, () => member.apply(target, args))
-            );
           return (async () =>
             wrapResult(
               await whileActing(document, () =>
@@ -89,10 +80,7 @@ export function passThroughPage(page: Page): Page {
     return proxy;
   }
 
-  const proxy = wrap(page, "page");
-  wrappedPages.set(page, proxy);
-  wrappedPages.set(proxy, proxy);
-  return proxy;
+  return wrap(page, "page");
 }
 
 function isLocator(value: unknown): value is Locator {

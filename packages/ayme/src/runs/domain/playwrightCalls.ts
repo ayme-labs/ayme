@@ -6,7 +6,8 @@ export type CallSubject = "locator" | "page" | "keyboard" | "mouse";
 /**
  * What a Playwright call does to the page, for every reader of a call on
  * the runtime's Page: Interaction recording, and the browser runtime's
- * pointer pass-through.
+ * Pages, which count every call but `none` as acting while it runs
+ * (`actionsSettled`) and hit-test the locator targets of `point` calls.
  * - `none` reads, waits, builds a locator, configures or scrolls; it runs
  *   as it is. A scroll is ayme's own before every click it measures
  *   (ADR-0062).
@@ -14,10 +15,11 @@ export type CallSubject = "locator" | "page" | "keyboard" | "mouse";
  *   and is not an Interaction.
  * - `act` acts on the page but is no input (a blur, a focus): recording
  *   ignores it.
- * - `input` is an Interaction that is not through the pointer: a fill, a
- *   key press, a selection, the keyboard's and the mouse's calls.
- * - `point` is an Interaction through the pointer, so the pass-through
- *   also hit-tests its elements.
+ * - `input` is an Interaction with no locator target to hit-test: a fill, a
+ *   key press, a selection, and the keyboard's and the mouse's calls,
+ *   which name keys or coordinates.
+ * - `point` is an Interaction through the pointer on locator targets, which
+ *   the pass-through hit-tests.
  */
 export type CallKind = "none" | "navigate" | "act" | "input" | "point";
 
@@ -221,7 +223,7 @@ const pageCalls = {
   workers: "none",
 } as const satisfies Record<Methods<Page>, CallKind>;
 
-// The input devices act on no element, so there is nothing to hit-test or cue.
+// The input devices name keys or coordinates, no locator, so nothing is hit-tested.
 const keyboardCalls = {
   down: "input",
   insertText: "input",
