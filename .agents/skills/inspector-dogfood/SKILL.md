@@ -28,40 +28,44 @@ the page change.
 
 ## Procedure
 
-Run each command from the repository root inside Devbox, as
-`devbox run -- <command>` or in a persistent Devbox shell. Three scripts of
-the fixture run a tool:
+Work in a persistent Devbox shell (`devbox shell`), so Node and pnpm are the
+versions the scripts expect. Pass `-s=dogfood-app` to the app's Session and
+`-s=dogfood` to the dogfooding Session and to Playwright CLI on every command,
+so this run's sessions stay apart from other agents' on this machine.
 
-- `pnpm -s -C apps/inspector-fixture ayme <command>` runs this checkout's
-  build of the `ayme` command in the fixture's folder, the app's project.
-  Below it is written `ayme <command>`.
-- `pnpm -s -C apps/inspector-fixture ayme:dogfood <command>` runs it in
-  `dogfood/`, the dogfooding project. Below it is written
-  `ayme:dogfood <command>`.
-- `pnpm -s -C apps/inspector-fixture playwright-cli <command>` runs Playwright
-  CLI at the version the script pins. Below it is written
-  `playwright-cli <command>`.
-
-Pass `-s=dogfood-app` to the app's Session and `-s=dogfood` to the dogfooding
-Session and to Playwright CLI on every command, so this run's sessions stay
-apart from other agents' on this machine.
-
-1. **Build what the Sessions load.** The `ayme` scripts run the build of
-   `packages/cli`, which serves the Inspector window from the Inspector's
-   build. Rebuild after every change under `packages/inspector`:
+1. **Define the commands, and build what the Sessions load.** These shell
+   functions, the same in zsh and bash, run the fixture's scripts from any
+   folder of the checkout: `ayme` runs this checkout's build of the `ayme`
+   command in the fixture's folder, the app's project; `ayme_dogfood` runs it
+   in `dogfood/`, the dogfooding project; `playwright_cli` runs Playwright CLI
+   at the version the fixture pins.
 
    ```sh
-   pnpm turbo run build --filter=@ayme-dev/cli --concurrency=2
+   root=$(git rev-parse --show-toplevel)
+   ayme() { pnpm -s -C "$root/apps/inspector-fixture" ayme "$@"; }
+   ayme_dogfood() { pnpm -s -C "$root/apps/inspector-fixture" ayme:dogfood "$@"; }
+   playwright_cli() { pnpm -s -C "$root/apps/inspector-fixture" playwright-cli "$@"; }
    ```
 
-   Done when Turbo reports every task successful.
-
-2. **Serve the fixture on a port of its own.** Other threads serve their own
-   apps on this machine. Check that `lsof -iTCP:4791 -sTCP:LISTEN` prints
-   nothing, then start the server in the background:
+   The `ayme` scripts run the build of `packages/cli`, which serves the
+   Inspector window from the Inspector's build. Build it now, and again after
+   every change under `packages/inspector`:
 
    ```sh
-   pnpm -C apps/inspector-fixture dev --port 4791 --strictPort
+   pnpm -C "$root" exec turbo run build --filter=@ayme-dev/cli --concurrency=2
+   ```
+
+   Done when Turbo reports every task successful. A `pnpm install` before
+   the first build warns `Failed to create bin at …/node_modules/.bin/ayme`:
+   the scripts run the built file directly, so the warning does not matter.
+
+2. **Serve the fixture on a port of its own.** Other threads serve their own
+   apps on this machine. `! lsof -tiTCP:4791 -sTCP:LISTEN` exits 0 when port
+   4791 is free and 1, printing the owner's process id, when it is taken.
+   When it is free, start the server in the background:
+
+   ```sh
+   pnpm -C "$root/apps/inspector-fixture" dev --port 4791 --strictPort &
    ```
 
    Note the server's process id: `lsof -tiTCP:4791 -sTCP:LISTEN` prints it.
@@ -80,51 +84,61 @@ apart from other agents' on this machine.
    root.**
 
    ```sh
-   ayme:dogfood -s=dogfood open <window address>
-   playwright-cli -s=dogfood attach --cdp=<browser address>
-   playwright-cli -s=dogfood run-code --filename=dogfood/openPanelRoot.js
+   ayme_dogfood -s=dogfood open <window address>
+   playwright_cli -s=dogfood attach --cdp=<browser address>
+   playwright_cli -s=dogfood run-code --filename=dogfood/openPanelRoot.js
    ```
 
-   `<browser address>` is the one `ayme:dogfood open` prints. The window
+   `<browser address>` is the one `ayme_dogfood open` prints. The window
    mounts its panel in a closed shadow root, which the Inspector's Page
    Object, finding the panel with plain CSS, cannot reach;
    [openPanelRoot.js](../../../apps/inspector-fixture/dogfood/openPanelRoot.js)
-   reloads the Tab with the root open. Done when `ayme:dogfood -s=dogfood
-page-objects` shows `Inspector` with its `navigator` and `runs`.
+   adds an init script to Playwright CLI's connection and reloads the Tab, so
+   the root is open on that load and every later one, a reload or a remount
+   of the panel included, while Playwright CLI stays attached. Done when
+   `ayme_dogfood -s=dogfood page-objects` shows `Inspector` with its
+   `navigator` and `runs`.
 
 5. **Drive the panel, and read each answer.** Read
-   `ayme:dogfood -s=dogfood page-objects` before each call that takes an
+   `ayme_dogfood -s=dogfood page-objects` before each call that takes an
    `id`: the ids are the Session's, and a page load gives new ones.
-   `ayme:dogfood -s=dogfood tools` lists the Inspector Page Object's tools,
-   some for parts the window does not show, such as `LayoutMenu.choose`:
-   those time out. Tools appear and go as views open and close, such as the
-   `RunCard` tools once a run card opens, and that is a check in itself. A
-   tool's input goes in `--params`, as one JSON object; a call without
-   `--params` passes the tool none:
-
-   ```sh
-   ayme:dogfood -s=dogfood call Navigator.showLens --params '{"id": "<id of Navigator>", "args": {"name": "Tools"}}'
-   ```
+   `ayme_dogfood -s=dogfood tools` lists the Inspector Page Object's tools
+   with their parameters, some for parts the window does not show, such as
+   `LayoutMenu.choose` and `Inspector.collapse`: those time out. Tools appear
+   and go as views open and close, such as the `RunCard` tools once a run
+   card opens, and that is a check in itself. A tool's input goes in
+   `--params`, as one JSON object, in the shape its listed parameters give:
+   `{"id": "<id>", "args": {…}}` when they name `id`, the arguments alone
+   otherwise. A call without `--params` passes the tool none.
 
    Below, "`<tool>` with `<json>`" means
-   `ayme:dogfood -s=dogfood call <tool> --params '<json>'`. Cover at least:
+   `ayme_dogfood -s=dogfood call <tool> --params '<json>'`. Cover at least:
 
    - **Switch lenses**: `Navigator.showLens` with
      `{"id": "<Navigator's id>", "args": {"name": "Tools"}}`, and
-     `Navigator.search`.
+     `Navigator.search` with
+     `{"id": "<Navigator's id>", "args": {"query": "addItem"}}`.
+   - **Switch the theme**: `ThemeSwitch.choose` with `{"choice": "Dark"}`,
+     then `{"choice": "System"}`.
    - **Open a run card and run a tool from the panel**: `Inspector.tool` with
      `{"name": "ListPage.addItem"}` opens the card; `RunCard.fill` with
-     `{"id": "<RunCard's id>", "args": {"args": {"text": "Milk"}}}`, or
-     `RunCard.fillJson`, fills it. Press Run with
-     `playwright-cli -s=dogfood click "getByRole('button', { name: 'Run', exact: true })"`.
+     `{"id": "<RunCard's id>", "args": {"args": {"text": "Milk"}}}` fills its
+     form. `RunCard.fillJson` with
+     `{"id": "<RunCard's id>", "args": {"text": "{\"text\": \"Milk\"}"}}`
+     fills the JSON editor instead and leaves the card on it, where
+     `RunCard.fill` then times out: use one of the two per card. Press Run with
+     `playwright_cli -s=dogfood click "getByRole('button', { name: 'Run', exact: true })"`:
+     the Inspector's Page Object has no action that presses Run
+     (`RunCard.run` is a plain method), so no tool does.
    - **Run a tool as an agent**: `ayme -s=dogfood-app call ListPage.countItems`
      runs on the app's Session; its Run shows in the window under the
      `ayme-command` Caller.
-   - **Read the Runs**: `RunsView.showAll`, then
-     `ayme:dogfood -s=dogfood page-objects`. The `runs: RunsView` entry holds
-     each Run's Caller, arguments, Interactions, and its result or error.
-   - **Read the panel's own structure**: `ayme:dogfood -s=dogfood page-objects`
-     shows it under `Inspector`; `playwright-cli -s=dogfood snapshot` shows
+   - **Read the Runs**: `RunsView.showAll` with `{"id": "<RunsView's id>"}`,
+     then `ayme_dogfood -s=dogfood page-objects`. The `runs: RunsView` entry
+     holds each Run's Caller, arguments, Interactions, and its result or
+     error.
+   - **Read the panel's own structure**: `ayme_dogfood -s=dogfood page-objects`
+     shows it under `Inspector`; `playwright_cli -s=dogfood snapshot` shows
      the whole window.
 
    Done when each of these has run and you have read its answer against what
@@ -133,19 +147,23 @@ page-objects` shows `Inspector` with its `navigator` and `runs`.
 6. **Read every answer as a finding.** A tool that is missing means its Page
    Object member is not visible, or its parameters have no schema. An answer
    with no change after a change you saw means the page settled before the
-   panel finished.
+   panel finished. `page-objects` showing `Inspector` with none of its parts,
+   `tools` listing only `Inspector`'s own three, and a call by an earlier id
+   answering "it is not on the page", after a load means the panel's root is
+   closed: Playwright CLI detached before that load. Attach it again and run `openPanelRoot.js` again,
+   as in step 4.
 
 7. **Stop what you started, by name and by id**:
 
    ```sh
-   playwright-cli -s=dogfood detach
-   ayme:dogfood -s=dogfood close
+   playwright_cli -s=dogfood detach
+   ayme_dogfood -s=dogfood close
    ayme -s=dogfood-app close
    kill <server's process id>
    ```
 
-   Done when `ayme list` and `ayme:dogfood list` name no Session and
-   `lsof -iTCP:4791 -sTCP:LISTEN` prints nothing.
+   Done when `ayme list` and `ayme_dogfood list` name no Session and
+   `! lsof -tiTCP:4791 -sTCP:LISTEN` exits 0.
 
 ## What each Session sees
 
@@ -155,8 +173,9 @@ page-objects` shows `Inspector` with its `navigator` and `runs`.
 - A method of the Inspector's Page Object that is not an action, such as
   `RunCard.run`, has no tool, and neither has an action whose parameters
   have no schema. Use Playwright CLI for those.
-- The panel's root stays open only while Playwright CLI stays attached: it
-  opens it with an init script of its own connection.
+- The panel's root stays open only while Playwright CLI stays attached: the
+  init script belongs to its connection. After it detaches, the page already
+  loaded keeps its open root; the next load closes it.
 
 [dogfood.spec.ts](../../../apps/inspector-fixture/tests/dogfood.spec.ts) runs
 the same setup as a test. `docs/guide/guides/connect-an-agent.md` covers
