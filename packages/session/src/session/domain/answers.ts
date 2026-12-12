@@ -1,5 +1,10 @@
 import type { Dialog } from "./dialog";
-import type { ListedTool, Listing, TabName } from "./listing";
+import type {
+  ListedTool,
+  Listing,
+  PageObjectCodeFailure,
+  TabName,
+} from "./listing";
 import type { SessionAnswer, SessionEnd } from "./requests";
 import type { RunAnswer, RunError } from "./run";
 import type { SessionStartError } from "./startError";
@@ -99,11 +104,21 @@ export function withTabsAlike(
   return { ...answer, text };
 }
 
+/** The data field that lists `failures`, for an answer's data, or nothing
+ * while none threw, as `buildFailing` is left out while the build works. */
+const failuresData = (
+  failures: readonly PageObjectCodeFailure[] | undefined
+): { pageObjectCodeFailures?: readonly PageObjectCodeFailure[] } =>
+  failures === undefined || failures.length === 0
+    ? {}
+    : { pageObjectCodeFailures: failures };
+
 const NO_TOOLS = "This screen has no Page Object Tools.";
 
 /** ayme's block of the Page Object Code that threw, which a listing shows
  * after its Tab line, and after the build line {@link withBuildLine} puts
- * there. Text only: #1678 gives `--json` a field of its own. */
+ * there. Text only: `--json` has the failures themselves, as
+ * {@link failuresData} gives them. */
 const threwLines = (block: string | undefined): string[] =>
   block === undefined ? [] : [block];
 
@@ -125,7 +140,13 @@ function toolCountLine(
 /** The answer to `ayme page-objects` of the Session named `name`, of the
  * Tab `id`, which `--tab` named when `named`. */
 export const pageObjectsAnswer = (
-  { tab, pageObjectTree, pageObjectCodeThrew, tools }: Listing,
+  {
+    tab,
+    pageObjectTree,
+    pageObjectCodeThrew,
+    pageObjectCodeFailures,
+    tools,
+  }: Listing,
   id: string,
   name: string,
   named: boolean
@@ -137,7 +158,12 @@ export const pageObjectsAnswer = (
     pageObjectTree,
     toolCountLine(tools.length, name, named ? id : undefined),
   ].join("\n"),
-  data: { tab: { id, ...tab }, pageObjectTree, tools: tools.length },
+  data: {
+    tab: { id, ...tab },
+    pageObjectTree,
+    tools: tools.length,
+    ...failuresData(pageObjectCodeFailures),
+  },
 });
 
 /** The answer to the command that started the Session named `name` on a
@@ -203,7 +229,7 @@ function toolLines({
 
 /** The answer to `ayme tools`, of the Tab `id`. */
 export const toolsAnswer = (
-  { tab, tools, pageObjectCodeThrew }: Listing,
+  { tab, tools, pageObjectCodeThrew, pageObjectCodeFailures }: Listing,
   id: string
 ): SessionAnswer => ({
   ok: true,
@@ -212,7 +238,7 @@ export const toolsAnswer = (
     ...threwLines(pageObjectCodeThrew),
     ...(tools.length === 0 ? [NO_TOOLS] : tools.flatMap(toolLines)),
   ].join("\n"),
-  data: { tab: { id, ...tab }, tools },
+  data: { tab: { id, ...tab }, tools, ...failuresData(pageObjectCodeFailures) },
 });
 
 /** The answer to a request of a kind the Session does not have, such as one
@@ -258,13 +284,22 @@ export const callAnswer = (answer: RunAnswer): SessionAnswer => ({
 });
 
 /** The answer to `ayme call` when its Run was refused or failed, followed
- * by the tree of its changes as WebMCP publication tells them. */
-export const runFailed = ({ message, changes }: RunError): SessionAnswer =>
-  failed(
+ * by the tree of its changes as WebMCP publication tells them. A refusal
+ * also carries, as data, the Page Object Code that threw on its page. */
+export function runFailed({
+  message,
+  changes,
+  failures,
+}: RunError): SessionAnswer {
+  const text =
     changes === undefined
       ? message
-      : [message, "", ...changesLines(changes)].join("\n")
-  );
+      : [message, "", ...changesLines(changes)].join("\n");
+  const data = failuresData(failures);
+  return "pageObjectCodeFailures" in data
+    ? { ok: false, text, data }
+    : failed(text);
+}
 
 /** The answer to a command whose answer could not be made or written, such
  * as a Run's whose returned value throws when it is turned into text. */

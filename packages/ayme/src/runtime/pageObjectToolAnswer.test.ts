@@ -298,6 +298,116 @@ describe("a Page Object Tool's answer", () => {
     expect((error as { changes?: string }).changes).toBeUndefined();
   });
 
+  it("fails with what failed alone when a read of the Page Object Tree failed before the action or after it", async () => {
+    for (const failingRead of [0, 1]) {
+      const failure = new Error("Timeout 5000ms exceeded.");
+      const { stub, readPageObjectTree } = session({
+        trees: [list("Milk"), list("Milk", "Eggs")],
+        answer: () => Promise.reject(failure),
+      });
+      const read = readPageObjectTree.getMockImplementation()!;
+      let reads = 0;
+      readPageObjectTree.mockImplementation(async () => {
+        if (reads++ === failingRead) throw new Error("Target closed");
+        return read();
+      });
+
+      const error = await answerOf(stub).catch((caught: unknown) => caught);
+
+      expect(error).toBe(failure);
+      expect({ ...(error as object) }).toEqual({});
+    }
+  });
+
+  describe("the Page Object Code that threw on the page the call was judged against", () => {
+    const THREW = [
+      {
+        where: "PresentThrows",
+        what: "present",
+        error: "ReferenceError: URLPattern is not defined",
+      },
+    ] as const;
+    const withThrew = (read: PageObjectTreeRead): PageObjectTreeRead => ({
+      ...read,
+      threw: THREW,
+    });
+
+    it("rides on the refusal, as it was before the action", async () => {
+      const refusal = new Error("PresentThrows.a is unavailable.");
+      const { stub } = session({
+        trees: [withThrew(list("Milk")), list("Milk")],
+        answer: () => Promise.reject(refusal),
+      });
+
+      const error = await answerOf(stub).catch((caught: unknown) => caught);
+
+      expect(error).toBe(refusal);
+      expect({ ...(error as object) }).toEqual({
+        pageObjectCodeFailures: THREW,
+      });
+    });
+
+    it("rides on a refusal the action's lookup threw before it returned a promise", async () => {
+      const refusal = new Error("PresentThrows.a is unavailable.");
+      const { stub } = session({
+        trees: [withThrew(list("Milk"))],
+        answer: () => {
+          throw refusal;
+        },
+      });
+
+      const error = await answerOf(stub).catch((caught: unknown) => caught);
+
+      expect(error).toBe(refusal);
+      expect(error).toHaveProperty("pageObjectCodeFailures", THREW);
+    });
+
+    it("rides on a frozen error, a thrown value that is no Error, and an error with changes", async () => {
+      const frozen = Object.freeze(new Error("Settings are locked."));
+      const trees = [withThrew(list("Milk")), withThrew(list("Milk", "Eggs"))];
+
+      for (const rejected of [frozen, "closed"]) {
+        const { stub } = session({
+          trees,
+          answer: () => Promise.reject(rejected),
+        });
+        const error = await answerOf(stub).catch((caught: unknown) => caught);
+        expect(error).toMatchObject({
+          message: typeof rejected === "string" ? rejected : frozen.message,
+          pageObjectCodeFailures: THREW,
+          changes: expect.stringContaining("+ Item po2"),
+        });
+      }
+    });
+
+    it("is left off an error an earlier call left it on, when none threw now or after the full load it started", async () => {
+      const reused = () =>
+        Object.assign(new Error("x"), { pageObjectCodeFailures: THREW });
+      const quiet = session({ answer: () => Promise.reject(reused()) });
+      const loaded = reused();
+      markFailedAfterFullLoad(loaded);
+      const full = session({
+        trees: [withThrew(list("Milk"))],
+        answer: () => Promise.reject(loaded),
+      });
+      const frozen = session({
+        answer: () =>
+          Promise.reject(
+            Object.freeze(
+              Object.assign(new Error("x"), { pageObjectCodeFailures: THREW })
+            )
+          ),
+      });
+
+      for (const { stub } of [quiet, full, frozen]) {
+        const error = await answerOf(stub).catch((caught: unknown) => caught);
+        expect(
+          (error as { pageObjectCodeFailures?: unknown }).pageObjectCodeFailures
+        ).toBeUndefined();
+      }
+    });
+  });
+
   it.each([undefined, null])(
     "fails with what the action rejected with when it is %s",
     async (rejected) => {

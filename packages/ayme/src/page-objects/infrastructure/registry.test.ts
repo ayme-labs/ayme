@@ -1450,6 +1450,42 @@ describe("live Page Object registry", () => {
     ).toEqual([["save", false]]);
   });
 
+  it("lists a tool whose Page Object's present predicate threw as absent, refused with the sentence of that failure, and one whose Page Object is simply absent without", async () => {
+    const { registry, session, ayme } = await setup();
+
+    class PresentThrows {
+      save() {}
+    }
+    ayme({
+      present: () => {
+        throw new Error("no URLPattern");
+      },
+    })(PresentThrows);
+    registry.registerCompiledPom(PresentThrows, {
+      ...emptyManifest("PresentThrows"),
+      tools: [action("PresentThrows.save")],
+    });
+    class Absent {
+      save() {}
+    }
+    ayme({ present: () => false })(Absent);
+    registry.registerCompiledPom(Absent, {
+      ...emptyManifest("Absent"),
+      tools: [action("Absent.save")],
+    });
+    session.register(PresentThrows);
+    session.register(Absent);
+    await vi.runOnlyPendingTimersAsync();
+
+    const [threw, absent] = registry.listRegisteredPomTools();
+    expect(threw).toMatchObject({
+      present: false,
+      refusal: "PresentThrows: its present predicate threw no URLPattern.",
+    });
+    expect(absent).toMatchObject({ present: false });
+    expect(absent).not.toHaveProperty("refusal");
+  });
+
   it("lists a root's tools absent once the probe that follows a change finds its element left the page", async () => {
     const { registry, session, ayme, rootOf } = await setup();
     const element = { isConnected: true } as Element;

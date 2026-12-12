@@ -13,6 +13,12 @@ export type ToolAvailability = {
   present: boolean;
   available: boolean;
   reason?: string;
+  /**
+   * What a refused call says in place of `reason`, or of "its Page Object is
+   * not on the page", when Page Object Code that threw is why the tool
+   * cannot run.
+   */
+  refusal?: string;
 };
 
 /**
@@ -35,8 +41,16 @@ export function assertAvailable(
  */
 export function unavailableError(
   toolName: string,
-  { present, reason }: Pick<ToolAvailability, "present" | "reason">
+  {
+    present,
+    reason,
+    refusal,
+  }: Pick<ToolAvailability, "present" | "reason" | "refusal">
 ) {
+  // A refusal is a sentence already, which may end in the file and line of
+  // the code that threw, so it takes no full stop of its own.
+  if (refusal !== undefined)
+    return new RuntimeStateError(`${toolName} is unavailable: ${refusal}`);
   const why = present ? reason : "its Page Object is not on the page";
   return new RuntimeStateError(
     why === undefined

@@ -1,4 +1,22 @@
-import type { ListedTool } from "../../session/domain";
+import type { ListedTool, PageObjectCodeFailure } from "../../session/domain";
+
+/** What the Node Host says of the Page Object Code that threw on a listing's
+ * page: ayme's block of it and the failures behind it, each absent while
+ * none threw, or from an ayme too old to give it. */
+type NodeHostThrew = {
+  readonly pageObjectCodeThrew?: string;
+  readonly pageObjectCodeFailures?: readonly PageObjectCodeFailure[];
+};
+
+/** `host`'s account of the Page Object Code that threw, as a listing
+ * carries it: only what the Host gave. */
+export const listedPageObjectCode = ({
+  pageObjectCodeThrew,
+  pageObjectCodeFailures,
+}: NodeHostThrew): NodeHostThrew => ({
+  ...(pageObjectCodeThrew === undefined ? {} : { pageObjectCodeThrew }),
+  ...(pageObjectCodeFailures === undefined ? {} : { pageObjectCodeFailures }),
+});
 
 /** A tool as the Node Host of the project's `@ayme-dev/ayme` lists it. */
 export type NodeHostTool = {

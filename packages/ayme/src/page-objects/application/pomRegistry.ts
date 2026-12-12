@@ -25,6 +25,7 @@ import {
   ToolInputError,
 } from "../../shared";
 import {
+  absenceRefusal,
   availabilityOf,
   combinedAvailability,
   type PomInstanceObservation,
@@ -492,14 +493,21 @@ export function createPomRegistry(
     return [...registeredPoms]
       .flatMap(({ tools }) => tools)
       .filter((tool) => !refusedClasses.has(tool.className))
-      .map((tool) => ({
-        tool,
-        ...combinedAvailability(
+      .map((tool) => {
+        const availability = combinedAvailability(
           instancesOf(tool).map((instance) =>
             availabilityOf(instance, tool.methodName)
           )
-        ),
-      }));
+        );
+        const refusal = availability.present
+          ? undefined
+          : absenceRefusal(tool.className, [...registeredPoms]);
+        return {
+          tool,
+          ...availability,
+          ...(refusal !== undefined && { refusal }),
+        };
+      });
   }
 
   /**

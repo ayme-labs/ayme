@@ -10,6 +10,7 @@ import {
 import { getPomDefinitionsOf } from "../page-objects/infrastructure";
 import {
   pageObjectCodeBlock,
+  type PageObjectCodeFailure,
   renderPageObjectTree,
   requiredDescription,
 } from "../page-objects/domain";
@@ -281,6 +282,12 @@ export type PageObjectCaller = {
      * Tree was built from; undefined while none did.
      */
     readonly pageObjectCodeThrew: string | undefined;
+    /**
+     * The failures that block lists, one for each, with the Page Object,
+     * the code and the error; undefined while none did.
+     */
+    readonly pageObjectCodeFailures:
+      readonly PageObjectCodeFailure[] | undefined;
     readonly tools: readonly ToolInfo[];
     readonly url: string;
     readonly title: string;
@@ -505,7 +512,12 @@ export function createAymeOn(
   // The parts of the last page_objects answer: a listing hands a Session the
   // tree and the block of Page Object Code that threw apart, read together.
   let lastPageObjectsAnswer:
-    { readonly tree: string; readonly threw: string | undefined } | undefined;
+    | {
+        readonly tree: string;
+        readonly threw: string | undefined;
+        readonly failures: readonly PageObjectCodeFailure[];
+      }
+    | undefined;
   /**
    * The Page Object Tree now, its element children read from one capture
    * of the page that keeps each of them as a node.
@@ -772,6 +784,7 @@ export function createAymeOn(
           const answer = {
             tree: renderPageObjectTree(objects),
             threw: pageObjectCodeBlock(threw),
+            failures: threw,
           };
           lastPageObjectsAnswer = answer;
           return answer.threw === undefined
@@ -947,11 +960,12 @@ export function createAymeOn(
         await recordTopLevelRun("page_objects", {}, by);
         // The Run just answered it, in this turn, so no other read came
         // between.
-        const { tree, threw } = lastPageObjectsAnswer!;
+        const { tree, threw, failures } = lastPageObjectsAnswer!;
         const page = target.rawPage();
         return {
           pageObjectTree: tree,
           pageObjectCodeThrew: threw,
+          pageObjectCodeFailures: failures.length === 0 ? undefined : failures,
           tools: ayme.tools.list(),
           url: page.url(),
           title: await page.title(),

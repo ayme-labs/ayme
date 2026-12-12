@@ -270,6 +270,8 @@ describe("a Page Object whose child's getter or method, or available predicate, 
         present: true,
         available: false,
         reason: sentence,
+        // A refused call names the tool already, so it says the rest.
+        refusal: "its available predicate threw no store.",
       });
       expect(answerOf("open")).toEqual({ present: true, available: true });
       expect(tree).toBe("AvailableThrows");

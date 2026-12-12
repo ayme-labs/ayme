@@ -87,3 +87,41 @@ it("tells an error left uncaught before the Run's action started apart too", () 
 
   expect(error).toBeInstanceOf(ActionNotStarted);
 });
+
+const FAILURE = {
+  where: "PresentThrows",
+  what: "present",
+  error: "ReferenceError: URLPattern is not defined",
+};
+
+it("keeps the Page Object Code that threw, which a refusal carries, in a Run that failed before its action started", () => {
+  const error = Object.assign(new Error("PresentThrows.a is unavailable."), {
+    pageObjectCodeFailures: [FAILURE],
+  });
+
+  expect(runErrorOf(error, false).failures).toEqual([FAILURE]);
+  expect(
+    runErrorOf(new LeftUncaught(error, Promise.resolve()), false).failures
+  ).toEqual([FAILURE]);
+});
+
+it("tells no failure of a Run whose action started, or whose error names none", () => {
+  const error = Object.assign(new Error("x"), {
+    pageObjectCodeFailures: [FAILURE],
+  });
+
+  expect(runErrorOf(error).failures).toBeUndefined();
+  expect(runErrorOf(new Error("x"), false).failures).toBeUndefined();
+  expect(
+    runErrorOf(
+      Object.assign(new Error("x"), { pageObjectCodeFailures: [] }),
+      false
+    ).failures
+  ).toBeUndefined();
+  expect(
+    runErrorOf(
+      Object.assign(new Error("x"), { pageObjectCodeFailures: "none" }),
+      false
+    ).failures
+  ).toBeUndefined();
+});
