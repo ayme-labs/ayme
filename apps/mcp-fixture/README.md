@@ -6,7 +6,6 @@ its job: it held the tests of `@ayme-dev/mcp`, which is gone.
 
 ```
 app/         the fixture pages, the stand-in Agent App and the Vite config
-ayme/pom/    the app page's own Page Objects, which `app/main.ts` registers
 command/     the ayme folder of the `ayme` command's projects: the entry and
              the Page Objects of its pages, written as for a Playwright test
 tests/       the `ayme` fixture (aymeCommand.ts) and one spec per concern
@@ -21,22 +20,19 @@ the test, even one that never got as far as its record. The build of the Page
 Objects writes there too, and the three folders are removed after the test.
 The project folder holds a copy of `command/ayme`, whose Page Objects a Session
 builds and runs in Node: they use Playwright only, since nothing of them runs
-in the page. `shop.html` is a page without ayme that they describe:
+in the page. `shop.html` is a page they describe:
 `ShopPage`, and `Basket`, which has a Page Object Root and whose `clear` is
-unavailable while the basket is empty. `sign-in.html` and `account.html`,
-also without ayme, each have a Page Object present there alone:
+unavailable while the basket is empty. `sign-in.html` and `account.html`
+each have a Page Object present there alone:
 `SignInPage`, whose `signIn` submits its form, a full page load, and returns
 `AccountPage`, whose actions wait until the test sets `released` on the
 page's window, throw, or leave an error and a rejection nothing catches.
-`tabs.html`, without ayme, has `TabsPage`, whose action opens a tab, which
-hides its own, and then clicks there. `dialogs.html`, without ayme, has
+`tabs.html` has `TabsPage`, whose action opens a tab, which
+hides its own, and then clicks there. `dialogs.html` has
 `DialogPage`, whose action clicks a button that asks a confirm and then clicks
 Mark, leaving the confirm to the browser automation; its link opens
-`alert-at-once.html`, which shows an alert as it loads. `GroceryList` is a
-Session's Page Object on the app page, `/`, which ships ayme, so the page has
-two Hosts: the page's own runtime registers `GroceriesPage`, and `Basket`
-while Show basket has shown it, and is on `window` as `fixtureAyme`.
-`plain.html` is a document of the same origin without ayme. The test's own Playwright
+`alert-at-once.html`, which shows an alert as it loads. `plain.html` is a
+document of the same origin that no Page Object describes. The test's own Playwright
 connection, at the address `ayme open` printed, plays the developer's browser
 automation. `inspectSession.spec.ts` opens the address `ayme inspect` prints in the
 test's own browser, which stands in for the browser a person opens it in, and

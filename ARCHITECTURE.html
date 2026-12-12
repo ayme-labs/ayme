@@ -1332,27 +1332,27 @@
         },
         "containers": {
           "Browser runtime": {
-            "how": "the fixture apps' pages, served by their Vite dev servers",
-            "node": "the fixture's page in the contributor's browser",
-            "nodeKey": "the fixture's page in the contributor's browser",
+            "how": "started in a page by `@ayme-dev/ayme`'s Browser-lane tests",
+            "node": "Vitest's Chromium on the contributor's machine",
+            "nodeKey": "Vitest's Chromium on the contributor's machine",
             "runs": true,
             "nodeKnown": true,
             "optional": false,
             "evidence": {
-              "text": "verified: `apps/inspector-fixture/app/startAyme.ts`, `apps/inspector-fixture/app/vite.config.ts`",
+              "text": "verified: `packages/ayme/src/tools/application/tools.browser.test.ts`",
               "inferred": false,
               "mixed": false
             }
           },
           "Node host runtime": {
-            "how": "loaded in a Session's process, and driven by the unit tests and the Inspector fixture's `twoHosts` end-to-end test",
+            "how": "loaded in a Session's process, and driven by the unit tests",
             "node": "a Node process on the contributor's machine",
             "nodeKey": "a Node process on the contributor's machine",
             "runs": true,
             "nodeKnown": true,
             "optional": false,
             "evidence": {
-              "text": "verified: `packages/session/src/playwright/infrastructure/live/tabHost.ts`, `apps/inspector-fixture/tests/twoHosts.spec.ts`, `packages/ayme/src/playwright.node.test.ts`",
+              "text": "verified: `packages/session/src/playwright/infrastructure/live/tabHost.ts`, `packages/ayme/src/playwright.node.test.ts`",
               "inferred": false,
               "mixed": false
             }
@@ -1429,7 +1429,7 @@
         },
         "containers": {
           "Browser runtime": {
-            "how": "the fixture apps under test in Chromium",
+            "how": "started in a page by `@ayme-dev/ayme`'s Browser-lane tests, in Chromium",
             "node": "a Playwright container on a GitHub Actions runner",
             "nodeKey": "a Playwright container on a GitHub Actions runner",
             "runs": true,
@@ -1442,14 +1442,14 @@
             }
           },
           "Node host runtime": {
-            "how": "the unit lane drives real Playwright Chromium against the built package: the in-page module's contract suite and the Playwright entry's tests; the end-to-end lane loads it in the MCP fixture's Sessions and attaches it in the Inspector fixture's `twoHosts` test",
+            "how": "the unit lane drives real Playwright Chromium against the built package: the in-page module's contract suite and the Playwright entry's tests; the end-to-end lane loads it in the MCP and Inspector fixtures' Sessions",
             "node": "a Playwright container on a GitHub Actions runner",
             "nodeKey": "a Playwright container on a GitHub Actions runner",
             "runs": true,
             "nodeKnown": true,
             "optional": false,
             "evidence": {
-              "text": "verified: `packages/ayme/src/playwright.node.test.ts`, `packages/ayme/src/in-page/host/inPage.node.test.ts`, `apps/inspector-fixture/tests/twoHosts.spec.ts`",
+              "text": "verified: `packages/ayme/src/playwright.node.test.ts`, `packages/ayme/src/in-page/host/inPage.node.test.ts`, `apps/inspector-fixture/tests/session.ts`",
               "inferred": false,
               "mixed": false
             }

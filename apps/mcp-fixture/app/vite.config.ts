@@ -2,20 +2,10 @@ import { fileURLToPath } from "node:url";
 
 import { defineConfig } from "vite";
 
-import { compilePageObjects } from "./compilePageObjects";
-
-/**
- * Serves the fixture pages with the built runtime: the workspace packages
- * resolve to their `dist`, as they ship.
- */
+/** Serves the fixture pages, which the tests' Sessions open, and the
+ * stand-in Agent App. */
 export default defineConfig({
   root: fileURLToPath(new URL(".", import.meta.url)),
-  plugins: [compilePageObjects()],
-  // Forced, so a rebuilt package is never served from a stale cache.
-  optimizeDeps: {
-    exclude: ["@ayme-dev/ayme"],
-    force: true,
-  },
   // The e2e config picks a free port and passes it with --port.
   server: { host: "127.0.0.1", strictPort: true },
 });

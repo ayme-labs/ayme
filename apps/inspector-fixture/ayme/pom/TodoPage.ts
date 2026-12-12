@@ -5,9 +5,7 @@ import { AppComponent } from "./AppComponent";
 
 /**
  * The model fixture's Page Object: a to-do list whose items are child Page
- * Objects, and an archive dialog that is not on the page. The runtime
- * constructs it on playwright-lite. Its locators are CSS, so they never match
- * the Inspector's own text.
+ * Objects, and an archive dialog that is not on the page.
  */
 @ayme
 export class TodoPage {

@@ -1,17 +1,20 @@
 import { expect } from "e2e";
 
+import { LIST_PAGE_DEFINITION } from "./definitions";
 import { INSPECTOR, testIn } from "./e2e/fixtures";
+import { RUN_LIMIT } from "./session";
 
-// E2E: the panel shows the page's live tools as the runtime lists them. The
-// expected values come from the page's runtime, never from the panel.
+// E2E: the window shows the live tools of the Session's Tab as `ayme tools`
+// lists them. The expected values come from the command, never from the
+// panel.
 
 const test = testIn();
 
-test("the Tools lens lists every live tool of the page", async ({
-  appView,
+test("the Tools lens lists every live tool of the Tab", async ({
+  session,
   inspector,
 }) => {
-  const liveTools = await appView.tools();
+  const liveTools = await session.tools();
 
   await inspector.navigator.showLens("Tools");
 
@@ -24,11 +27,11 @@ test("the Tools lens lists every live tool of the page", async ({
     .toEqual(liveTools.map(({ name }) => name).sort());
 });
 
-test("each tool's page shows the description, schema and destructive mark the runtime lists", async ({
-  appView,
+test("each tool's page shows the description, schema and destructive mark ayme tools lists", async ({
+  session,
   inspector,
 }) => {
-  const liveTools = await appView.tools();
+  const liveTools = await session.tools();
   const { toolPage } = inspector.detail;
   await inspector.navigator.showLens("Tools");
 
@@ -39,9 +42,9 @@ test("each tool's page shows the description, schema and destructive mark the ru
 
     await expect
       .poll(() => toolPage.descriptionText())
-      .toBe(tool.agentDescription ?? "");
+      .toBe(tool.description ?? "");
     expect(await toolPage.modelSees.schemaValue(tool.name)).toEqual(
-      tool.inputSchema
+      tool.parameters
     );
     const destructive = tool.destructive === true;
     expect(await toolPage.destructiveMark.count()).toBe(destructive ? 1 : 0);
@@ -52,11 +55,9 @@ test("each tool's page shows the description, schema and destructive mark the ru
   ).toEqual(["ListPage.clear"]);
 });
 
-test("a Page Object tool's page shows its model's definition as the runtime gives it", async ({
-  appView,
+test("a Page Object tool's page shows its model's definition", async ({
   inspector,
 }) => {
-  const definition = await appView.pomDefinitions("ListPage");
   const { toolPage } = inspector.detail;
 
   await inspector.tool("ListPage.addItem");
@@ -64,21 +65,21 @@ test("a Page Object tool's page shows its model's definition as the runtime give
 
   await expect
     .poll(() => toolPage.modelSees.definitionsText())
-    .toBe(definition);
+    .toBe(LIST_PAGE_DEFINITION);
 });
 
 test("a tool that can't run now shows dimmed with its reason, and Run gives the refusal", async ({
-  appView,
+  session,
   inspector,
 }) => {
-  const clear = (await appView.tools()).find(
+  const clear = (await session.tools()).find(
     ({ name }) => name === "ListPage.clear"
   )!;
   // The fixture's list starts empty, so its ListPage.clear has nothing to
   // clear.
   expect(clear.available).toBe(false);
-  // Asked before the panel runs it: the app's own run is a Run too.
-  const refusal = await appView.failure("ListPage.clear");
+  // Asked before the panel runs it: the command's own call is a Run too.
+  const refusal = await session.failure("ListPage.clear");
 
   const card = await inspector.tool("ListPage.clear");
 
@@ -88,9 +89,9 @@ test("a tool that can't run now shows dimmed with its reason, and Run gives the 
   await expect(await card.reason.front()).toHaveText(clear.reason!);
   await expect(await card.runButton.front()).toBeEnabled();
   await card.runButton.click();
-  // The newest run of the tool is the app's until the panel's arrives.
+  // The newest run of the tool is the command's until the panel's arrives.
   const run = inspector.runs.latest("ListPage.clear");
   await expect.poll(() => run.caller()).toEqual(INSPECTOR);
-  await expect.poll(() => run.status()).toBe("Failed");
+  await expect.poll(() => run.status(), { timeout: RUN_LIMIT }).toBe("Failed");
   await expect.poll(async () => (await run.read())?.error).toBe(refusal);
 });

@@ -1,4 +1,6 @@
 import {
+  chromium,
+  expect,
   test as base,
   selectors,
   type Locator,
@@ -10,9 +12,10 @@ import {
 } from "@ayme-dev/inspector/testing";
 
 import { ListPage } from "#pom/ListPage";
+import { APP_PROJECT, AymeSession } from "./session";
 
 export { expect } from "@playwright/test";
-export { ASSISTANT, INSPECTOR } from "./callers";
+export { AYME_COMMAND, INSPECTOR } from "./callers";
 
 /**
  * Playwright draws the Inspector's highlights in an overlay under `<html>`
@@ -67,85 +70,62 @@ export function outline(element: Locator) {
 }
 
 /**
- * A fixture page: the list app with its Page Object, the runtime and the
- * Inspector. "/models.html" has other Page Objects; "/late.html" mounts the Inspector
- * in demo mode after the runtime started; "/session.html" mounts it through
- * the session's `inspector` option, in demo mode with "?demo"; "/dogfood.html"
- * mounts it for dogfooding, with the Inspector's own Page Object registered.
+ * A fixture page, and the Page Object the Inspector shows on it: the list
+ * app, or a to-do list whose items are child Page Objects.
  */
-export type FixturePage =
-  | "/"
-  | "/react.html"
-  | "/models.html"
-  | "/late.html"
-  | "/session.html"
-  | "/session.html?demo"
-  | "/dogfood.html";
+const FIXTURE_PAGES = { "/": "ListPage", "/models.html": "TodoPage" } as const;
+export type FixturePage = keyof typeof FIXTURE_PAGES;
+
+/** The worker's Session, and its Tab as the test's own Playwright
+ * connection to the Session's browser reaches it. */
+type Worker = { session: AymeSession; tab: Page };
 
 /**
- * Opens a fixture page and fails with its own message, before any test
- * assertion, when the page's script broke or the runtime never listed its
- * tools.
+ * Opens the Session's Inspector window in `page` and waits until it shows
+ * `pageObject` of the Tab, failing with its own message, before any test
+ * assertion, when it never does. Runs earlier tests on the Session made are
+ * cleared from view, so each test reads its own.
  */
-export async function openFixture(
+export async function openWindow(
   page: Page,
-  path: FixturePage,
-  { reload = false }: { reload?: boolean } = {}
+  session: AymeSession,
+  pageObject: string
 ) {
-  await page.addInitScript(openHighlightOverlay);
-  const pageErrors: string[] = [];
-  const onPageError = (error: Error) => pageErrors.push(error.message);
-  page.on("pageerror", onPageError);
-  if (reload) await page.reload();
-  else await page.goto(path);
-
-  const root = page.locator("html");
+  await page.goto(session.inspectorAddress);
+  const inspector = new Inspector(page);
+  await inspector.open();
   try {
-    await root.and(page.locator("[data-fixture]")).waitFor({ timeout: 10_000 });
+    // The first page a cold CI container serves takes the Session a while
+    // to build and probe.
+    await expect
+      .poll(() => inspector.navigator.page.objectPaths(), { timeout: 30_000 })
+      .toContain(pageObject);
   } catch {
     throw new Error(
-      `The fixture page ${path} never ran its script. ${pageErrors.join("; ")}`
+      `The Inspector window never showed ${pageObject} of the Session's Tab.`
     );
   }
-  if ((await root.getAttribute("data-fixture")) !== "ready")
-    throw new Error(
-      `The fixture page ${path} failed to start: ${await root.getAttribute("data-fixture-error")}`
-    );
-
-  // The first page of a cold CI container has listed its tools just after a
-  // 10 s wait gave up, so the runtime gets longer than the script did. It
-  // waits for a Page Object Tool: `page_objects` is listed as soon as the
-  // runtime starts, before the first probe finds the page's Page Objects.
-  try {
-    await page.waitForFunction(
-      () =>
-        window.fixtureAyme?.tools
-          .list()
-          .some(({ group }) => group === "pageObject") ?? false,
-      undefined,
-      { timeout: 30_000 }
-    );
-  } catch {
-    throw new Error(
-      `The ayme runtime of ${path} never listed its Page Object Tools.`
-    );
-  }
-
-  page.off("pageerror", onPageError);
-  return { inspector: new Inspector(page), listPage: new ListPage(page) };
+  // Clear is disabled while there is nothing to clear: the worker's first
+  // test.
+  if (await inspector.runs.clearButton.isEnabled())
+    await inspector.runs.clear();
+  return inspector;
 }
 
 export const test = base.extend<
   {
     fixturePath: FixturePage;
-    opened: Awaited<ReturnType<typeof openFixture>>;
+    /** The Session's Tab, on the fixture page. */
+    app: Page;
+    session: AymeSession;
+    /** The Session's Inspector window, in the test's own page. */
     inspector: Inspector;
     listPage: ListPage;
   },
-  { inspectorSelectors: void }
+  { inspectorSelectors: void; worker: Worker }
 >({
-  // The mounted Inspector lives in a closed shadow root; this engine is how
-  // the page objects reach it on Playwright. Registered before any page.
+  // The window's panel lives in a closed shadow root; this engine is how the
+  // page objects reach it on Playwright. Registered before any page.
   inspectorSelectors: [
     // Playwright reads a fixture's dependencies from this pattern.
     // eslint-disable-next-line no-empty-pattern
@@ -155,14 +135,38 @@ export const test = base.extend<
     },
     { scope: "worker", auto: true },
   ],
+  // One Session per worker: starting one takes seconds, and each test loads
+  // its fixture page afresh in the Session's one Tab.
+  worker: [
+    // eslint-disable-next-line no-empty-pattern
+    async ({}, use) => {
+      const session = await AymeSession.open(APP_PROJECT);
+      try {
+        const browser = await chromium.connectOverCDP(session.browserAddress);
+        const [context] = browser.contexts();
+        await context!.addInitScript(openHighlightOverlay);
+        await use({ session, tab: context!.pages()[0]! });
+        await browser.close();
+      } finally {
+        await session.close();
+      }
+    },
+    { scope: "worker" },
+  ],
   fixturePath: ["/", { option: true }],
-  opened: async ({ page, fixturePath }, use) => {
-    await use(await openFixture(page, fixturePath));
+  session: async ({ worker }, use) => {
+    await use(worker.session);
   },
-  inspector: async ({ opened }, use) => {
-    await use(opened.inspector);
+  app: async ({ worker, fixturePath, baseURL }, use) => {
+    await worker.tab.goto(`${baseURL}${fixturePath}`);
+    await use(worker.tab);
   },
-  listPage: async ({ opened }, use) => {
-    await use(opened.listPage);
+  inspector: async ({ page, app, session, fixturePath }, use) => {
+    // The Tab is on the fixture page before the window opens.
+    void app;
+    await use(await openWindow(page, session, FIXTURE_PAGES[fixturePath]));
+  },
+  listPage: async ({ app }, use) => {
+    await use(new ListPage(app));
   },
 });

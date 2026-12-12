@@ -1,16 +1,16 @@
 import { test as base, type Browser, type WebApp } from "@e2e-dev/web";
 import { expect, type Screen } from "e2e";
 
-import type { FixturePage } from "../fixtures";
-import { AppView } from "./appView";
+import type { AymeSession } from "../session";
+import { currentSession } from "./aymeSessions";
 import { Inspector } from "./pom/Inspector";
 import { ListPage } from "./pom/ListPage";
 import { Tab, type On } from "./tab";
 
-export { ASSISTANT, INSPECTOR } from "../callers";
+export { AYME_COMMAND, INSPECTOR } from "../callers";
 
-// The e2e counterpart of ../fixtures.ts uses init scripts and browser.evaluate
-// because the runner gives tests its own browser API.
+// The e2e counterpart of ../fixtures.ts uses init scripts and
+// browser.evaluate because the runner gives tests its own browser API.
 
 /**
  * In the page: Playwright draws the Inspector's highlights in an overlay
@@ -27,89 +27,47 @@ function openHighlightOverlay() {
   };
 }
 
-type Fixtures = { app: WebApp; browser: Browser; screen: Screen };
+/** A fixture page, and the Page Object the Inspector shows on it. */
+const FIXTURE_PAGES = { "/": "ListPage", "/models.html": "TodoPage" } as const;
+export type FixturePage = keyof typeof FIXTURE_PAGES;
 
 /**
- * The browsers whose documents get the fixture's init script already: a test
- * that opens a second fixture page must not install it twice.
+ * Opens the fixture page as the Session's Tab, then the Session's Inspector
+ * window in a tab of its own, and waits until the window shows the page's
+ * Page Object, failing with its own message, before any test assertion,
+ * when it never does. Runs earlier tests on the Session made are cleared
+ * from view, so each test reads its own.
  */
-const prepared = new WeakSet<Browser>();
-
-/** An attribute of the fixture page's `<html>`, read now. */
-const rootAttribute = (browser: Browser, name: string) =>
-  browser.evaluate(
-    (name: string) => document.documentElement.getAttribute(name),
-    name
-  );
-
-/**
- * Waits until the fixture page in the active tab ran its script and the
- * runtime listed its tools, failing with its own message, before any test
- * assertion, when either never happens.
- */
-async function fixtureReady(browser: Browser, path: FixturePage) {
-  await expect
-    .poll(() => rootAttribute(browser, "data-fixture"), {
-      timeout: 10_000,
-      message: `The fixture page ${path} never ran its script.`,
-    })
-    .not.toBe(null);
-  const fixture = await rootAttribute(browser, "data-fixture");
-  if (fixture !== "ready")
-    throw new Error(
-      `The fixture page ${path} failed to start: ${await rootAttribute(browser, "data-fixture-error")}`
-    );
-
-  // The first page of a cold CI container has listed its tools just after a
-  // 10 s wait gave up, so the runtime gets longer than the script did. It
-  // waits for a Page Object Tool: `page_objects` is listed as soon as the
-  // runtime starts, before the first probe finds the page's Page Objects.
-  await expect
-    .poll(
-      () =>
-        browser.evaluate(
-          () =>
-            window.fixtureAyme?.tools
-              .list()
-              .some(({ group }) => group === "pageObject") ?? false
-        ),
-      {
-        timeout: 30_000,
-        message: `The ayme runtime of ${path} never listed its Page Object Tools.`,
-      }
-    )
-    .toBe(true);
-}
-
-/** Reloads the fixture page and waits for it as `openFixture` does. */
-export async function reloadFixture(page: Tab, path: FixturePage) {
-  await page.front();
-  await page.browser.reload();
-  await fixtureReady(page.browser, path);
-}
-
-/** Opens the page and waits until its runtime listed its tools. */
-export async function openFixture(
-  { app, browser, screen }: Fixtures,
+async function openFixture(
+  { app, browser, screen }: { app: WebApp; browser: Browser; screen: Screen },
   path: FixturePage
 ) {
-  if (!prepared.has(browser)) {
-    await browser.addInitScript(openHighlightOverlay);
-    prepared.add(browser);
-  }
+  await browser.addInitScript(openHighlightOverlay);
   await app.open(path);
   const pageTab = browser.tabs().find((tab) => tab.isActive());
   if (!pageTab) throw new Error(`No tab is active after opening ${path}.`);
-  await fixtureReady(browser, path);
   const page = new Tab(screen, browser, pageTab);
-  return {
-    page,
-    inspector: new Inspector(page),
-    listPage: new ListPage(page),
-  };
+  const session = await currentSession();
+
+  const windowTab = new Tab(screen, browser, await browser.newTab());
+  await browser.goto(session.inspectorAddress);
+  const inspector = new Inspector(windowTab);
+  await inspector.open();
+  await expect
+    .poll(() => inspector.navigator.page.object(FIXTURE_PAGES[path]).count(), {
+      // The first page a Session serves takes it a while to build and probe.
+      timeout: 30_000,
+      message: `The Inspector window never showed ${FIXTURE_PAGES[path]} of the Session's Tab.`,
+    })
+    .toBeGreaterThan(0);
+  // Clear is disabled while there is nothing to clear: the worker's first
+  // test.
+  if ((await inspector.runs.clearButton.getAttribute("disabled")) === null)
+    await inspector.runs.clear();
+  return { page, inspector, listPage: new ListPage(page), session };
 }
 
-/** Opens an in-page Inspector fixture on demand, like the Playwright fixtures. */
+/** Opens a fixture page on the worker's Session, and its Inspector window. */
 export function testIn(path: FixturePage = "/") {
   return base
     .extend<{ opened: Awaited<ReturnType<typeof openFixture>> }>({
@@ -120,12 +78,13 @@ export function testIn(path: FixturePage = "/") {
     .extend<{
       inspector: Inspector;
       listPage: ListPage;
-      appView: AppView;
+      session: AymeSession;
+      /** The Session's Tab, on the fixture page. */
       page: Tab;
     }>({
       inspector: async ({ opened }, use) => use(opened.inspector),
       listPage: async ({ opened }, use) => use(opened.listPage),
-      appView: async ({ opened }, use) => use(new AppView(opened.page)),
+      session: async ({ opened }, use) => use(opened.session),
       page: async ({ opened }, use) => use(opened.page),
     });
 }
