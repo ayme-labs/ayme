@@ -515,12 +515,29 @@ function throwingClass(className: string) {
   registerCompiledPom(Throwing, {
     ...manifest,
     className,
+    members: [
+      {
+        memberName: "part",
+        kind: "component",
+        access: "getter",
+        componentClassName: "Part",
+        collection: false,
+      },
+    ],
     tools: [{ methodName: "go", toolName: `${className}.go`, parameters: [] }],
+    // `Product` is no member of any class, only what an action returns.
     components: [
       {
         className: "Part",
         members: [],
         tools: [{ methodName: "stop", toolName: "Part.stop", parameters: [] }],
+      },
+      {
+        className: "Product",
+        members: [],
+        tools: [
+          { methodName: "save", toolName: "Product.save", parameters: [] },
+        ],
       },
     ],
   });
@@ -557,9 +574,10 @@ it("drops only the class of the pageObjects option whose constructor throws, log
     await expect(runtime.tools.run(tool as never, {})).rejects.toThrow(
       `${tool} is unavailable: ${BOOM}`
     );
-  await expect(runtime.tools.run("Other.go" as never, {})).rejects.toThrow(
-    'There is no tool "Other.go".'
-  );
+  for (const tool of ["Other.go", "Product.save"])
+    await expect(runtime.tools.run(tool as never, {})).rejects.toThrow(
+      `There is no tool "${tool}".`
+    );
 
   // Asked for again, it throws again, and stays listed.
   expect(() => runtime.pom.get(Bad)).toThrow(BOOM);

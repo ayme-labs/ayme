@@ -313,6 +313,18 @@ describe("why a tool's Page Object is absent", () => {
     expect(absenceRefusal("Cart", [shop, own])).toBeUndefined();
   });
 
+  it("is the sentence of an ancestor that threw for a class observed only as a nested member, absent, as it is when none of it was observed", () => {
+    const nested = instance({
+      className: "Cart",
+      present: false,
+      root: undefined,
+    });
+
+    expect(
+      absenceRefusal("Cart", registrationOf(nested, threw("Shop", "Shop")))
+    ).toBe("Shop: its present predicate threw Error: x.");
+  });
+
   it("is nothing for a class registered on its own whose Page Object is not on the page, though an ancestor that could hold it threw", () => {
     const own = {
       manifest: { ...manifest, className: "Cart", members: [], components: [] },

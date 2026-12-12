@@ -666,7 +666,7 @@ function rootedInstancesOf(
   });
 }
 
-function reachableClasses(manifest: PomManifest) {
+export function reachableClasses(manifest: PomManifest) {
   // Only member edges list tools. Action return types alone create no instance.
   const components = componentsOf(manifest);
   const classes = new Map<string, PomComponentManifest>([

@@ -6,6 +6,7 @@ import type {
 import {
   constructPageObject,
   compiledManifestOf,
+  reachableClasses,
   type Constructed,
   type PageObjectConstructor,
 } from "../page-objects/application";
@@ -715,11 +716,9 @@ export function createAymeOn(
    * names its compiled manifest gives them. */
   function whyDropped(toolName: string): string | undefined {
     for (const [model, failure] of droppedClasses) {
-      const { tools, components } = compiledManifestOf(model);
-      const named = (list: readonly { toolName: string }[]) =>
-        list.some((tool) => tool.toolName === toolName);
-      if (named(tools) || components.some(({ tools: own }) => named(own)))
-        return pageObjectCodeSentence(failure);
+      for (const { tools } of reachableClasses(compiledManifestOf(model)))
+        if (tools.some((tool) => tool.toolName === toolName))
+          return pageObjectCodeSentence(failure);
     }
     return undefined;
   }

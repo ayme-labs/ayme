@@ -216,10 +216,11 @@ function failureThatHides(
 /**
  * Package-internal: the sentence of the Page Object Code that threw, which
  * is why no Page Object of the class `className` is on the page, for a
- * refused call; undefined when it is simply absent. A class that was
- * observed, or is registered, on its own is absent for its own reasons, so
- * only its own predicates count. A class never observed was left out by an ancestor
- * whose predicate, getter or method threw before it could give one.
+ * refused call; undefined when it is simply absent. A class's own
+ * predicates come first. A class registered on its own is absent for its
+ * own reasons, so no ancestor is blamed. Any other was left out by an
+ * ancestor whose predicate, getter or method threw before it could give
+ * it, though it was observed once, as a member.
  */
 export function absenceRefusal(
   className: string,
@@ -231,16 +232,18 @@ export function absenceRefusal(
   const own = observed.filter(
     ({ instance }) => instance.className === className
   );
-  const onItsOwn =
-    own.length > 0 ||
-    registrations.some(({ manifest }) => manifest.className === className);
-  const failure = onItsOwn
-    ? own.find(({ instance }) => instance.threw)?.instance.threw
-    : observed
-        .map(({ manifest, instance }) =>
-          failureThatHides(instance, classGraph(manifest, className))
-        )
-        .find(Boolean);
+  const registeredOnItsOwn = registrations.some(
+    ({ manifest }) => manifest.className === className
+  );
+  const failure =
+    own.find(({ instance }) => instance.threw)?.instance.threw ??
+    (registeredOnItsOwn
+      ? undefined
+      : observed
+          .map(({ manifest, instance }) =>
+            failureThatHides(instance, classGraph(manifest, className))
+          )
+          .find(Boolean));
   return failure && pageObjectCodeSentence(failure);
 }
 
