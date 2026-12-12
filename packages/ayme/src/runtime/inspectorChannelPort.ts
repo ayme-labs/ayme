@@ -22,7 +22,7 @@ export type InspectorPort = {
  *
  * Each request calls the contract before it returns, so requests start in
  * the order they arrive. A window that stops its events ends what it asked
- * for in the page: its highlights and its Demo Mode request.
+ * for in the page: its highlights.
  */
 export function inspectorChannelPort(
   contract: InspectorContract
@@ -32,7 +32,6 @@ export function inspectorChannelPort(
     runTool: (params) => contract.runTool(params),
     highlight: (params) => contract.highlight(params),
     look: () => contract.look(),
-    demo: (params) => contract.demo(params),
     pomDefinitionText: (params) => contract.pomDefinitionText(params),
   };
   return {
@@ -59,7 +58,6 @@ export function inspectorChannelPort(
         // The window that asked is gone.
         void contract.highlight({ layer: "hover", refs: [] }).catch(() => {});
         void contract.highlight({ layer: "pinned", refs: [] }).catch(() => {});
-        void contract.demo({ on: false }).catch(() => {});
       };
     },
   };

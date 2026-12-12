@@ -80,7 +80,7 @@ it("knows no symbol-keyed or unknown method, which runs as it is", () => {
   expect(kindOf("locator", Symbol.iterator)).toBeUndefined();
   expect(kindOf("locator", "notAMethod")).toBeUndefined();
   expect(kindOf("page", "toString")).toBeUndefined();
-  expect(kindOf("locator", "click")).toBe("click");
+  expect(kindOf("locator", "click")).toBe("point");
 });
 
 it("acts on no element and is no Interaction for a navigation or a focus, and does nothing for a scroll", () => {

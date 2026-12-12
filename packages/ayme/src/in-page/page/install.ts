@@ -25,7 +25,6 @@ import { createRefWorld, type CaptureAsk, type ElementInputs } from "./capture";
 import { createMatches } from "./filter";
 import { watchFullLoads, watchSameDocumentNavigations } from "./navigation";
 import { createReach } from "./reach";
-import { showCue } from "./cue";
 import { createRoots, type ProbeRequest, type RootState } from "./roots";
 import {
   coveredByExcluded,
@@ -155,8 +154,6 @@ export type Slot = {
   keyedRefs(host: HostKey, keys: readonly string[]): (string | undefined)[];
   /** The connected element under `root` that `ref` names: the `ayme-ref` engine's query. */
   queryRef(ref: string, root?: Node): Element[];
-  /** Shows Demo Mode's click cue on the one element `matched` holds, and answers when it has gone. */
-  cue(host: HostKey, matched: Element[]): Promise<void>;
   /** Whether the document holds a subtree that carries the excluded-subtree mark. */
   excluded(host: HostKey): boolean;
   /** Whether an excluded subtree covers where a pointer action on one of `elements` lands. */
@@ -342,9 +339,6 @@ function createSlot(version: string, installedBy: HostKey): Slot {
       }),
     keyedRefs: (_host: HostKey, keys: readonly string[]) =>
       keys.map((key) => refNow(elementKeys.elementOf(key))),
-    async cue(_host: HostKey, matched: Element[]) {
-      if (matched.length === 1) await showCue(matched[0]!);
-    },
     excluded: () => hasExcludedSubtree(),
     covered: (_host: HostKey, elements: Element[]) =>
       coveredByExcluded(elements),

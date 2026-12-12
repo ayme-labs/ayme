@@ -21,11 +21,10 @@ The pages:
 - `/react.html`: the same list app in the host's own React under StrictMode,
   with aggressive global CSS that must not reach the Inspector.
 - `/models.html`: a to-do list whose items are child Page Objects.
-- `/late.html`: the list app with the Inspector mounted in demo mode after the
-  runtime started with its Page Object.
+- `/late.html`: the list app with the Inspector mounted after the runtime
+  started with its Page Object.
 - `/session.html`: the list app whose runtime session mounts the Inspector
-  through its `inspector` option; the tests stop and restart it. With `?demo`,
-  the option turns demo mode on.
+  through its `inspector` option; the tests stop and restart it.
 - `/dogfood.html`: the list app with the Inspector mounted for dogfooding: an
   open shadow root and the Inspector's own Page Object registered, so the
   page's runtime drives the panel through Page Object Tools. `pnpm dev` serves

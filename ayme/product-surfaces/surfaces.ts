@@ -79,8 +79,7 @@ export const surfaces = {
     name: "Inspector",
     what: "The panel that shows the page's page objects and tools, inside the page, in a separate window or in an agent app's chat",
     consumers: {
-      appDeveloper:
-        "Looks at what the agent sees, runs tools by hand, and shows others what an agent does in demo mode",
+      appDeveloper: "Looks at what the agent sees and runs tools by hand",
       codingAgent:
         "Hands the developer the Inspector's window address or shows it in the chat",
     },

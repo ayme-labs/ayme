@@ -18,8 +18,8 @@ declare global {
  * Mounts the Inspector, then starts the runtime with a Page Object (the
  * ListPage by default), the way the ayme integrations do. `mount: "after"`
  * mounts the Inspector once the runtime started with its Page Object, and
- * `mount: "session"` leaves it to the session's `inspector` option. `demo`
- * mounts it in demo mode. `dogfood` mounts it for dogfooding and registers
+ * `mount: "session"` leaves it to the session's `inspector` option.
+ * `dogfood` mounts it for dogfooding and registers
  * `alsoRegister`, the Inspector's own Page Object compiled by the plugin.
  * The page reports whether it started on <html>, and its runtime on `window`, so the
  * e2e tests can tell a broken fixture or a runtime that never listed its
@@ -28,28 +28,26 @@ declare global {
 export function startAyme({
   PageObject = ListPage,
   mount = "before",
-  demo = false,
   dogfood = false,
   alsoRegister = [],
 }: {
   PageObject?: PageObjectConstructor;
   mount?: "before" | "after" | "session";
-  demo?: boolean;
   dogfood?: boolean;
   alsoRegister?: readonly PageObjectConstructor[];
 } = {}) {
   const root = document.documentElement.dataset;
   try {
     let inspector =
-      mount === "before" ? mountInspector({ demo, dogfood }) : undefined;
+      mount === "before" ? mountInspector({ dogfood }) : undefined;
     const runtime = createAyme({
-      inspector: mount === "session" && (demo ? { demo } : true),
+      inspector: mount === "session",
     });
     window.fixtureAyme = runtime;
     runtime.pom.register(PageObject);
     for (const Other of alsoRegister) runtime.pom.register(Other);
     const stop = runtime.start();
-    if (mount === "after") inspector = mountInspector({ demo, dogfood });
+    if (mount === "after") inspector = mountInspector({ dogfood });
     root.fixture = "ready";
     return () => {
       for (const Other of alsoRegister) runtime.pom.unregister(Other);

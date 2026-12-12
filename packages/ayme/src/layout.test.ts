@@ -216,7 +216,7 @@ const refusals: [path: string, code: string, message: string][] = [
   // An exception lets its file use its door, and no other.
   [
     "src/page-objects/application/pomRegistry.ts",
-    'export { demoModeOptions } from "../../runs/infrastructure";',
+    'export { actionsSettled } from "../../runs/infrastructure";',
     "application may only depend on the allowed horizontal layers",
   ],
   [
@@ -286,8 +286,7 @@ const refusals: [path: string, code: string, message: string][] = [
     "export const store = globalThis as object;",
     "Only the in-page module's page part may use the browser's globals.",
   ],
-  // Playwright Lite's internal entry, from any production file but the
-  // allowlisted ones.
+  // Playwright Lite's internal entry, from any production file.
   [
     "src/tools/infrastructure/misplaced.ts",
     'export { generateLocator } from "@ayme-dev/playwright-lite/internal";',
@@ -307,13 +306,6 @@ const refusals: [path: string, code: string, message: string][] = [
     "src/misplaced.ts",
     'export { isPlaywrightLiteLocator } from "@ayme-dev/playwright-lite/internal";',
     "Playwright Lite's internal entry",
-  ],
-  // An allowlisted file may import the internal entry, but nothing else
-  // there is let off.
-  [
-    "src/runs/infrastructure/pageInstrumentation.ts",
-    'export const title = () => document.title;\nexport { browserPageState } from "../../page-state/infrastructure/pageState";',
-    "Import another slice through its front door",
   ],
   // ayme by its package name, which would pass every rule above.
   [
@@ -778,30 +770,6 @@ it(
         'export { listRegisteredPoms } from "../../page-objects/infrastructure";\nexport { getPomDefinitionText } from "../infrastructure/documentPageContext";\n'
       )
     ).toBe(false);
-  }
-);
-
-it(
-  "every file allowed Playwright Lite's internal entry still imports it",
-  { timeout: 60_000 },
-  async () => {
-    const config = (await eslint.calculateConfigForFile(
-      join(packageRoot, "src/runs/domain/file.ts")
-    )) as {
-      rules?: Record<string, [unknown, { policies: LayerPolicy[] }?]>;
-    };
-    const allowed = (config.rules?.["lite-internal/dependencies"]?.[1]
-      ?.policies ?? []) as { from?: { file?: { path?: string } } }[];
-    const files = allowed.flatMap(({ from }) =>
-      from?.file?.path ? [from.file.path] : []
-    );
-    // The rule itself, so a lookup that finds nothing cannot pass.
-    expect(config.rules?.["lite-internal/dependencies"]).toBeDefined();
-    for (const file of files)
-      expect(
-        readFileSync(join(packageRoot, file), "utf8"),
-        `${file} no longer imports @ayme-dev/playwright-lite/internal: remove it from eslint.config.js's allowlist`
-      ).toContain('"@ayme-dev/playwright-lite/internal"');
   }
 );
 

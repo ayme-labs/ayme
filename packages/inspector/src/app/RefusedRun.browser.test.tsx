@@ -59,7 +59,6 @@ function refusingTransport(why: string): InspectorContract {
     runTool: () => Promise.reject(new Error(why)),
     highlight: never,
     look: never,
-    demo: never,
     pomDefinitionText: async () => "",
   };
 }
@@ -102,7 +101,6 @@ function settledTransport() {
       new Promise((_, reject) => waiting.push((why) => reject(new Error(why)))),
     highlight: never,
     look: never,
-    demo: never,
     pomDefinitionText: async () => "",
   };
   return {

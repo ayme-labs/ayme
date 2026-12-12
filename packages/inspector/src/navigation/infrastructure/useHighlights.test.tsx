@@ -88,7 +88,6 @@ function mountHighlights(page = fakePage()) {
           },
           keyedRefs: async () => [],
           pomDefinitionText: () => "",
-          demo: () => {},
         })
       ),
     });

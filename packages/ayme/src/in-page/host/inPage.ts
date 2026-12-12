@@ -146,12 +146,6 @@ export type InPage = {
    * capture since has marked it, or its name has changed.
    */
   names(target: Locator, ref: string): Promise<boolean>;
-  /**
-   * Shows Demo Mode's click cue where `target` is, if it matches one element
-   * now, and answers when the cue has gone. Reads the element's geometry in
-   * the page and waits for nothing.
-   */
-  cue(target: Locator): Promise<void>;
   /** Whether the document holds a subtree that carries the excluded-subtree mark. */
   hasExcludedSubtree(): Promise<boolean>;
   /**
@@ -485,15 +479,6 @@ export function createInPageHost(version = packageVersion): InPageHost {
         // app renders; past the page's navigation timeout it reads anyway.
         await page.waitForLoadState("domcontentloaded").catch(() => {});
         return watcher.probed();
-      },
-      async cue(target) {
-        await throughModule<void>(() =>
-          target.evaluateAll(callOnInPage, {
-            version,
-            host,
-            name: "cue" as const,
-          })
-        );
       },
       hasExcludedSubtree: () => call<boolean>("excluded", []),
       async coveredByExcluded(target) {

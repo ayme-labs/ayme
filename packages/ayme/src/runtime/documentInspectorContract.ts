@@ -1,7 +1,6 @@
 import { selectorForRef } from "@ayme-dev/core/structural-observation";
 import { inPage } from "../in-page";
 import { subscribeToRegisteredPoms } from "../page-objects/infrastructure";
-import { requestDemoMode } from "../runs/infrastructure";
 import { pageOfDocument } from "../page-state/infrastructure";
 import { getPomDefinitionText } from "../tools/infrastructure";
 import type { InspectorContract } from "../shared";
@@ -13,17 +12,6 @@ import {
   registeredPageObjects,
   registeredPomDefinitions,
 } from "./inspectorLook";
-
-let releaseDemo: (() => void) | undefined;
-
-/** The Inspector's own request for Demo Mode, held until it withdraws it. */
-function askForDemoMode(on: boolean) {
-  if (on) releaseDemo ??= requestDemoMode();
-  else {
-    releaseDemo?.();
-    releaseDemo = undefined;
-  }
-}
 
 /** What the contract reads of the runtime's sessions. */
 export type DocumentRuntime = {
@@ -49,7 +37,6 @@ export function createDocumentInspectorContract({
     },
     look: lookAtInspectorState,
     keyedRefs: (keys) => inPage(pageOfDocument(document)).keyedRefs(keys),
-    demo: askForDemoMode,
     pomDefinitionText: (names) => getPomDefinitionText(...names),
     highlights: createHighlights((ref) =>
       pageOfDocument(document).locator(selectorForRef(ref))
