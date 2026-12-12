@@ -36,8 +36,9 @@ export const rebuildFailedLine = ({ first, message }: SessionStartError) =>
 
 /** The build line while a Tab could not take the last good build it was
  * handed, for `reason`. */
+// Whole, not cut at its first line: a Page Object Code sentence ends with its file and line.
 export const swapRefusedLine = (reason: string) =>
-  `Page Object rebuild failed on this Tab. Keeping its current Page Objects. ${firstLine(reason)}`;
+  `Page Object rebuild failed on this Tab. Keeping its current Page Objects. ${reason.replace(/\s*[\r\n]\s*/g, " ")}`;
 
 /** The build line while the source cannot be watched, for `reason`. */
 export const unwatchedLine = (reason: string) =>

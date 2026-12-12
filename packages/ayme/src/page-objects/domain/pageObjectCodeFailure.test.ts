@@ -39,7 +39,7 @@ describe("the block of Page Object Code that threw", () => {
     );
   });
 
-  describe("grouping the lines with the same code and the same error", () => {
+  describe("grouping the lines with the same code, error and place", () => {
     it("names two or three Page Objects with their, and nothing more", () => {
       expect(
         pageObjectCodeBlock([present("LoginPage"), present("SignUpPage")])
@@ -157,7 +157,7 @@ describe("the block of Page Object Code that threw", () => {
       );
     });
 
-    it("ends a grouped line with the location only when every failure in the group has it", () => {
+    it("ends a grouped line with the location its failures share", () => {
       expect(pageObjectCodeBlock([located("A", AT), located("B", AT)])).toBe(
         `${HEAD}\n- A and B: their present predicate threw Error: x. (${AT})`
       );
@@ -171,17 +171,23 @@ describe("the block of Page Object Code that threw", () => {
       ).toBe(
         `${HEAD}\n- A, B, C and 1 more: their present predicate threw Error: x. (${AT})`
       );
+    });
+
+    it("keeps apart the same error thrown at another place, each line with its own location, and one thrown at none", () => {
       expect(
         pageObjectCodeBlock([
           located("A", AT),
           located("B", "ayme/pom/Other.ts:3"),
+          located("C"),
+          located("D", AT),
         ])
-      ).toBe(`${HEAD}\n- A and B: their present predicate threw Error: x.`);
-      expect(pageObjectCodeBlock([located("A", AT), located("B")])).toBe(
-        `${HEAD}\n- A and B: their present predicate threw Error: x.`
-      );
-      expect(pageObjectCodeBlock([located("A"), located("B", AT)])).toBe(
-        `${HEAD}\n- A and B: their present predicate threw Error: x.`
+      ).toBe(
+        [
+          HEAD,
+          `- A and D: their present predicate threw Error: x. (${AT})`,
+          "- B: its present predicate threw Error: x. (ayme/pom/Other.ts:3)",
+          "- C: its present predicate threw Error: x.",
+        ].join("\n")
       );
     });
 
