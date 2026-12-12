@@ -1,4 +1,5 @@
 import type { InspectorRequest } from "./inspector";
+import type { PageObjectCodeFailure } from "./listing";
 
 type Nothing = Readonly<Record<never, never>>;
 
@@ -35,7 +36,13 @@ type OnTab = { readonly tab?: string };
  * such as the Page Object Code that threw behind a refused call. */
 export type SessionAnswer =
   | { readonly ok: true; readonly text: string; readonly data?: unknown }
-  | { readonly ok: false; readonly text: string; readonly data?: unknown };
+  | {
+      readonly ok: false;
+      readonly text: string;
+      readonly data?: {
+        readonly pageObjectCodeFailures: readonly PageObjectCodeFailure[];
+      };
+    };
 
 /** How a Session ended: stopped or detached by a Caller, because its
  * browser went away, or before it ever started. */

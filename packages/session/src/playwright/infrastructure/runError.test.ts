@@ -114,12 +114,6 @@ it("tells no failure of a Run whose action started, or whose error names none", 
   expect(runErrorOf(new Error("x"), false).failures).toBeUndefined();
   expect(
     runErrorOf(
-      Object.assign(new Error("x"), { pageObjectCodeFailures: [] }),
-      false
-    ).failures
-  ).toBeUndefined();
-  expect(
-    runErrorOf(
       Object.assign(new Error("x"), { pageObjectCodeFailures: "none" }),
       false
     ).failures

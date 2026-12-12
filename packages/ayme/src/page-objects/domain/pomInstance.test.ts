@@ -115,35 +115,6 @@ describe("one instance's availability", () => {
     });
   });
 
-  it("refuses with the sentence of an available predicate that threw, which names the tool's Page Object no more", () => {
-    const failure = {
-      where: "Item.archive",
-      what: "available",
-      error: "TypeError: store is undefined",
-      location: "ayme/pom/Item.ts:8",
-    } as const;
-    const observed = instance({
-      predicates: new Map([
-        [
-          "archive",
-          {
-            available: false,
-            reason:
-              "Item.archive: its available predicate threw TypeError: store is undefined. (ayme/pom/Item.ts:8)",
-            failure,
-          },
-        ],
-      ]),
-    });
-
-    expect(availabilityOf(observed, "archive")).toMatchObject({
-      present: true,
-      available: false,
-      refusal:
-        "its available predicate threw TypeError: store is undefined. (ayme/pom/Item.ts:8)",
-    });
-  });
-
   it("is always present for a Page Object without a declared root", () => {
     expect(availabilityOf(instance({ root: undefined }), "open")).toEqual({
       present: true,
@@ -170,43 +141,53 @@ describe("a tool's availability over its instances", () => {
 });
 
 describe("the refusal of a tool whose Page Object Code threw", () => {
-  const blocked = {
-    present: true,
-    available: false,
-    reason: "Busy",
-    refusal: "its available predicate threw Error: x.",
+  const say = (
+    toolName: string,
+    availability: Parameters<typeof assertAvailable>[1]
+  ) => {
+    try {
+      assertAvailable(toolName, availability);
+    } catch (error) {
+      return (error as Error).message;
+    }
+    return undefined;
   };
+  const unavailable = { present: true, available: false };
 
-  it("gives none when the first present instance has none", () => {
-    const plain = { present: true, available: false, reason: "Busy" };
-
-    expect(combinedAvailability([plain])).toStrictEqual(plain);
-  });
-
-  it("passes on from the first present instance that has one", () => {
+  it("leaves out the tool's own name where its reason begins with it, and keeps the path of a nested one", () => {
     expect(
-      combinedAvailability([{ present: false, available: false }, blocked])
-    ).toEqual(blocked);
-  });
-
-  it("is what a refused call says in place of the reason, or of the page's absence, closed as it is", () => {
-    const say = (availability: Parameters<typeof assertAvailable>[1]) => {
-      try {
-        assertAvailable("Item.archive", availability);
-      } catch (error) {
-        return (error as Error).message;
-      }
-      return undefined;
-    };
-
-    expect(say(blocked)).toBe(
+      say("Item.archive", {
+        ...unavailable,
+        reason: "Item.archive: its available predicate threw Error: x.",
+      })
+    ).toBe(
       "Item.archive is unavailable: its available predicate threw Error: x."
     );
     expect(
-      say({
+      say("Cart.save", {
+        ...unavailable,
+        reason: "Shop.cart.save: its available predicate threw Error: x.",
+      })
+    ).toBe(
+      "Cart.save is unavailable: Shop.cart.save: its available predicate threw Error: x."
+    );
+  });
+
+  it("keeps a reason that only starts with the tool's name, and one that is not about Page Object Code", () => {
+    expect(
+      say("Item.archive", {
+        ...unavailable,
+        reason: "Item.archived: already",
+      })
+    ).toBe("Item.archive is unavailable: Item.archived: already.");
+  });
+
+  it("says why an absent tool's Page Object is absent when it has a reason, closed as it is", () => {
+    expect(
+      say("Item.archive", {
         present: false,
         available: false,
-        refusal: "Item: its present predicate threw Error: x. (ayme/Item.ts:3)",
+        reason: "Item: its present predicate threw Error: x. (ayme/Item.ts:3)",
       })
     ).toBe(
       "Item.archive is unavailable: Item: its present predicate threw Error: x. (ayme/Item.ts:3)"
@@ -317,6 +298,38 @@ describe("why a tool's Page Object is absent", () => {
         )
       )
     ).toBeUndefined();
+  });
+
+  it("is nothing for a class that was observed on its own and is simply absent, though an ancestor that could hold it threw", () => {
+    const own = {
+      manifest: { ...manifest, className: "Cart", members: [], components: [] },
+      instances: [
+        instance({ className: "Cart", present: false, root: undefined }),
+      ],
+    };
+    const shop = { manifest, instances: [threw("Shop", "Shop")] };
+
+    expect(absenceRefusal("Cart", [own, shop])).toBeUndefined();
+    expect(absenceRefusal("Cart", [shop, own])).toBeUndefined();
+  });
+
+  it("is nothing for a class registered on its own whose Page Object is not on the page, though an ancestor that could hold it threw", () => {
+    const own = {
+      manifest: { ...manifest, className: "Cart", members: [], components: [] },
+      instances: [],
+    };
+    const shop = { manifest, instances: [threw("Shop", "Shop")] };
+
+    expect(absenceRefusal("Cart", [own, shop])).toBeUndefined();
+  });
+
+  it("is the sentence of the class's own failure when it was observed on its own and its predicate threw", () => {
+    const own = { manifest, instances: [threw("Cart", "Cart")] };
+    const shop = { manifest, instances: [threw("Shop", "Shop")] };
+
+    expect(absenceRefusal("Cart", [shop, own])).toBe(
+      "Cart: its present predicate threw Error: x."
+    );
   });
 
   it("is nothing when the Page Object Code that threw is of a class that does not hold it, or none threw", () => {

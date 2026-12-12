@@ -109,15 +109,7 @@ export function availabilityOf(
     };
   const answer = instance.predicates.get(methodName);
   if (!answer || answer.available) return { present: true, available: true };
-  return {
-    present: true,
-    available: false,
-    reason: answer.reason,
-    // The refusal names the tool already, so it leaves the tool's name out.
-    ...(answer.failure && {
-      refusal: pageObjectCodeSentence(answer.failure, { named: false }),
-    }),
-  };
+  return { present: true, available: false, reason: answer.reason };
 }
 
 /**
@@ -132,12 +124,7 @@ export function combinedAvailability(
   const [first] = states.filter((state) => state.present);
   if (available || first === undefined)
     return { present: first !== undefined, available };
-  return {
-    present: true,
-    available: false,
-    reason: first.reason,
-    ...(first.refusal !== undefined && { refusal: first.refusal }),
-  };
+  return { present: true, available: false, reason: first.reason };
 }
 
 /**
@@ -177,16 +164,12 @@ export function failuresOf(
   ];
 }
 
-/** A registered Page Object's class and the classes it holds, and what its
- * last observation found. */
 type ObservedRegistration = {
   manifest: PomManifest;
   instances: readonly PomInstanceObservation[] | undefined;
 };
 
-/** What the classes of one manifest hold, for the class `target`. */
 type ClassGraph = {
-  /** Whether the class `from` is `target` or holds it through its members. */
   holds(from: string): boolean;
   member(className: string, memberName: string): PomMemberManifest | undefined;
 };
@@ -200,6 +183,7 @@ function classGraph(manifest: PomManifest, target: string): ClassGraph {
   ]);
   const membersOf = (className: string) =>
     classes.get(className)?.members ?? [];
+  // `seen` stops classes that hold each other.
   const holds = (from: string, seen: Set<string>): boolean => {
     if (from === target) return true;
     if (seen.has(from)) return false;
@@ -216,9 +200,6 @@ function classGraph(manifest: PomManifest, target: string): ClassGraph {
   };
 }
 
-/** The Page Object Code of `instance` that left out the class the graph
- * stands for: its own present or root predicate, or a member of it that
- * gave the class's Page Objects and threw. */
 function failureThatHides(
   instance: PomInstanceObservation,
   graph: ClassGraph
@@ -233,28 +214,38 @@ function failureThatHides(
 }
 
 /**
- * Package-internal: what a call of a tool of the class `className`, which
- * has no Page Object on the page, is refused with when Page Object Code
- * that threw is why: the sentence of the first that left out a Page Object
- * of that class, or an ancestor that holds it. Undefined while none did,
- * when the Page Object is simply absent.
+ * Package-internal: the sentence of the Page Object Code that threw, which
+ * is why no Page Object of the class `className` is on the page, for a
+ * refused call; undefined when it is simply absent. A class that was
+ * observed, or is registered, on its own is absent for its own reasons, so
+ * only its own predicates count. A class never observed was left out by an ancestor
+ * whose predicate, getter or method threw before it could give one.
  */
 export function absenceRefusal(
   className: string,
   registrations: readonly ObservedRegistration[]
 ): string | undefined {
-  for (const { manifest, instances = [] } of registrations) {
-    const graph = classGraph(manifest, className);
-    for (const instance of instances) {
-      const failure = failureThatHides(instance, graph);
-      if (failure) return pageObjectCodeSentence(failure);
-    }
-  }
-  return undefined;
+  const observed = registrations.flatMap(({ manifest, instances = [] }) =>
+    instances.map((instance) => ({ manifest, instance }))
+  );
+  const own = observed.filter(
+    ({ instance }) => instance.className === className
+  );
+  const onItsOwn =
+    own.length > 0 ||
+    registrations.some(({ manifest }) => manifest.className === className);
+  const failure = onItsOwn
+    ? own.find(({ instance }) => instance.threw)?.instance.threw
+    : observed
+        .map(({ manifest, instance }) =>
+          failureThatHides(instance, classGraph(manifest, className))
+        )
+        .find(Boolean);
+  return failure && pageObjectCodeSentence(failure);
 }
 
 export function threwSentences(instance: PomInstanceObservation): string[] {
-  return failuresOf(instance).map((failure) => pageObjectCodeSentence(failure));
+  return failuresOf(instance).map(pageObjectCodeSentence);
 }
 
 function sameSentences(

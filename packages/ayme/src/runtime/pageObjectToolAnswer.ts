@@ -8,7 +8,7 @@ import {
 } from "../page-objects/domain";
 import { InPageVersionError } from "../in-page";
 import type { ActionResult } from "../page-state/domain";
-import { failedAfterFullLoad } from "../runs/application";
+import { failedAfterFullLoad, wasRefused } from "../runs/application";
 import type { JsonValue } from "../shared";
 
 /** The page as a Page Object Tool's Run reaches it, inside the Run's turn. */
@@ -54,7 +54,6 @@ export async function answerPageObjectTool(
     return undefined;
   });
   const url = page.url();
-  const failures = before?.threw.length ? before.threw : undefined;
   // A refusal may throw before `act` returns a promise.
   const acting = new Promise<ActionResult>((resolve) => resolve(act()));
   const result = await acting.catch(async (error: unknown) => {
@@ -68,13 +67,13 @@ export async function answerPageObjectTool(
       changes:
         (before && after && renderPageObjectTreeChanges(before, after)) ||
         undefined,
-      pageObjectCodeFailures: failures,
+      pageObjectCodeFailures:
+        wasRefused(error) && before?.threw.length ? before.threw : undefined,
     });
   });
   return answerOf(page, result, before, url);
 }
 
-/** The fields of an error that a Run's answer adds. */
 type ErrorFields = {
   changes: string | undefined;
   pageObjectCodeFailures: readonly PageObjectCodeFailure[] | undefined;
@@ -83,35 +82,35 @@ type ErrorFields = {
 /**
  * A failed action's error with how the Page Object Tree changed while it
  * ran, as a successful call's answer carries it, so a Caller sees what a
- * half-run action did, and the Page Object Code that threw on its page;
- * without a field, the error has none, not even one an earlier call left
- * on an error the action threw again. A thrown value that is no Error
+ * half-run action did, and the Page Object Code that threw on a refusal's
+ * page; without a field, the error has none, not even one an earlier call
+ * left on an error the action threw again. A thrown value that is no Error
  * becomes one with its text, keeping the value as its `cause`, and a frozen
  * Error is carried by one that inherits from it.
  */
 function withFields(error: unknown, fields: ErrorFields): unknown {
+  const entries = Object.entries(fields);
   const given = Object.fromEntries(
-    Object.entries(fields).filter(([, value]) => value !== undefined)
+    entries.filter(([, value]) => value !== undefined)
   );
   if (!(error instanceof Error))
     return Object.keys(given).length === 0
       ? error
       : Object.assign(new Error(String(error), { cause: error }), given);
   try {
-    for (const key of Object.keys(fields))
+    for (const [key] of entries)
       delete (error as unknown as Record<string, unknown>)[key];
     return Object.assign(error, given);
   } catch {
-    return Object.create(error, {
-      changes: {
-        value: fields.changes,
-        enumerable: fields.changes !== undefined,
-      },
-      pageObjectCodeFailures: {
-        value: fields.pageObjectCodeFailures,
-        enumerable: fields.pageObjectCodeFailures !== undefined,
-      },
-    }) as Error;
+    return Object.create(
+      error,
+      Object.fromEntries(
+        entries.map(([key, value]) => [
+          key,
+          { value, enumerable: value !== undefined },
+        ])
+      )
+    ) as Error;
   }
 }
 

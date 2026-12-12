@@ -64,7 +64,7 @@ export function withBuildLine(
         text,
         data: { ...(answer.data as object), buildFailing: line },
       }
-    : { ok: false, text };
+    : { ...answer, text };
 }
 
 /** The ids of two Tabs or more, in a sentence. */
@@ -104,8 +104,7 @@ export function withTabsAlike(
   return { ...answer, text };
 }
 
-/** The data field that lists `failures`, for an answer's data, or nothing
- * while none threw, as `buildFailing` is left out while the build works. */
+/** Left out while none threw, as `buildFailing` is while the build works. */
 const failuresData = (
   failures: readonly PageObjectCodeFailure[] | undefined
 ): { pageObjectCodeFailures?: readonly PageObjectCodeFailure[] } =>
@@ -115,10 +114,7 @@ const failuresData = (
 
 const NO_TOOLS = "This screen has no Page Object Tools.";
 
-/** ayme's block of the Page Object Code that threw, which a listing shows
- * after its Tab line, and after the build line {@link withBuildLine} puts
- * there. Text only: `--json` has the failures themselves, as
- * {@link failuresData} gives them. */
+/** Text only: `--json` has the failures themselves, as `failuresData`. */
 const threwLines = (block: string | undefined): string[] =>
   block === undefined ? [] : [block];
 
@@ -295,9 +291,8 @@ export function runFailed({
     changes === undefined
       ? message
       : [message, "", ...changesLines(changes)].join("\n");
-  const data = failuresData(failures);
-  return "pageObjectCodeFailures" in data
-    ? { ok: false, text, data }
+  return failures?.length
+    ? { ok: false, text, data: { pageObjectCodeFailures: failures } }
     : failed(text);
 }
 

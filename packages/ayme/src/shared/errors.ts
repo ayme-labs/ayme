@@ -53,6 +53,7 @@ export function errorText(error: unknown): string {
   return `${error.name}: ${error.message}`;
 }
 
-/** `text` closed with a full stop, unless it already ends in `.`, `?` or `!`. */
+/** `text` closed with a full stop, unless it already ends in `.`, `?` or `!`,
+ * which a trailing ` (file:line)` may follow. */
 export const asSentence = (text: string): string =>
-  /[.?!]$/.test(text) ? text : `${text}.`;
+  /[.?!](\s\([^()]*\))?$/.test(text) ? text : `${text}.`;

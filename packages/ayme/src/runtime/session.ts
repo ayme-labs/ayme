@@ -33,6 +33,7 @@ import {
   callerOf,
   createRunQueue,
   executeTopLevelRun,
+  markRefused,
   runLogOf,
   type ActionCalls,
   type AymeRuns,
@@ -247,12 +248,8 @@ export type PageObjectCaller = {
      * Tree was built from; undefined while none did.
      */
     readonly pageObjectCodeThrew: string | undefined;
-    /**
-     * The failures that block lists, one for each, with the Page Object,
-     * the code and the error; undefined while none did.
-     */
-    readonly pageObjectCodeFailures:
-      readonly PageObjectCodeFailure[] | undefined;
+    /** The failures that block lists, one for each. */
+    readonly pageObjectCodeFailures: readonly PageObjectCodeFailure[];
     readonly tools: readonly ToolInfo[];
     readonly url: string;
     readonly title: string;
@@ -591,18 +588,33 @@ export function createAymeOn(
    * as failed.
    */
   function lookUpRun(name: string, input: unknown) {
-    if (!owner)
-      throw new RuntimeStateError(
-        `Cannot run the tool "${name}": the ayme runtime session is not started.`
-      );
-    const entry = resolveTools(sources).get(name);
-    if (!entry) throw noSuchTool(name);
-    const checkedInput = checkedToolInput(entry.tool.inputSchema, input);
-    if (!(
-      entry.group === "pageObject" && (entry.tool as CallerAwarePomTool).rooted
-    ))
-      assertAvailable(name, entry);
-    return { tool: entry.tool, checkedInput };
+    try {
+      if (!owner)
+        throw new RuntimeStateError(
+          `Cannot run the tool "${name}": the ayme runtime session is not started.`
+        );
+      const entry = resolveTools(sources).get(name);
+      if (!entry) throw noSuchTool(name);
+      const checkedInput = checkedToolInput(entry.tool.inputSchema, input);
+      if (!(
+        entry.group === "pageObject" &&
+        (entry.tool as CallerAwarePomTool).rooted
+      ))
+        assertAvailable(
+          name,
+          entry.present || entry.group !== "pageObject"
+            ? entry
+            : {
+                ...entry,
+                reason: target
+                  .registry()
+                  .whyAbsent((entry.tool as CallerAwarePomTool).className),
+              }
+        );
+      return { tool: entry.tool, checkedInput };
+    } catch (error) {
+      throw markRefused(error);
+    }
   }
 
   /**
@@ -823,7 +835,7 @@ export function createAymeOn(
         return {
           pageObjectTree: tree,
           pageObjectCodeThrew: threw,
-          pageObjectCodeFailures: failures.length === 0 ? undefined : failures,
+          pageObjectCodeFailures: failures,
           tools: ayme.tools.list(),
           url: page.url(),
           title: await page.title(),

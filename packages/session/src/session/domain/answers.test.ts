@@ -1,6 +1,11 @@
 import { expect, it } from "vitest";
 
-import { paramsNotJson, paramsUnreadable, unanswerable } from "./answers";
+import {
+  paramsNotJson,
+  paramsUnreadable,
+  unanswerable,
+  withBuildLine,
+} from "./answers";
 
 // The sentences the process answers with, for what went wrong outside the
 // Session: each takes why from an error's message and ends it with its own
@@ -40,4 +45,15 @@ it("an answer that cannot be written says why, its own dots kept and its full st
     ok: false,
     text: "ayme could not write the answer to this command: Basket.items.toJSON threw: no items.",
   });
+});
+
+it("puts the build line after the Tab line of a failed answer too, and keeps the data it carries", () => {
+  const data = { pageObjectCodeFailures: [] };
+
+  expect(
+    withBuildLine(
+      { ok: false, text: "Tab t1: Shop\nNo.", data },
+      "Build failed"
+    )
+  ).toEqual({ ok: false, text: "Tab t1: Shop\nBuild failed\nNo.", data });
 });

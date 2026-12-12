@@ -32,16 +32,13 @@ export function runErrorOf(cause: unknown, acted = true): RunError {
   );
 }
 
-/** The Page Object Code that threw, which `error` lists when ayme refused a
- * call on a page where some did. */
 function failuresOf(
   error: Error
 ): readonly PageObjectCodeFailure[] | undefined {
   const { pageObjectCodeFailures } = error as {
     pageObjectCodeFailures?: unknown;
   };
-  return Array.isArray(pageObjectCodeFailures) &&
-    pageObjectCodeFailures.length > 0
+  return Array.isArray(pageObjectCodeFailures)
     ? (pageObjectCodeFailures as PageObjectCodeFailure[])
     : undefined;
 }

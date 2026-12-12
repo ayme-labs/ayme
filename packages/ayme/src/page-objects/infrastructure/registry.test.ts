@@ -1450,7 +1450,7 @@ describe("live Page Object registry", () => {
     ).toEqual([["save", false]]);
   });
 
-  it("lists a tool whose Page Object's present predicate threw as absent, refused with the sentence of that failure, and one whose Page Object is simply absent without", async () => {
+  it("names the failure of a Page Object whose present predicate threw as why its tools are absent, and none for one that is simply absent", async () => {
     const { registry, session, ayme } = await setup();
 
     class PresentThrows {
@@ -1478,12 +1478,12 @@ describe("live Page Object registry", () => {
     await vi.runOnlyPendingTimersAsync();
 
     const [threw, absent] = registry.listRegisteredPomTools();
-    expect(threw).toMatchObject({
-      present: false,
-      refusal: "PresentThrows: its present predicate threw no URLPattern.",
-    });
+    expect(threw).toMatchObject({ present: false });
     expect(absent).toMatchObject({ present: false });
-    expect(absent).not.toHaveProperty("refusal");
+    expect(registry.browserRegistry().whyAbsent("PresentThrows")).toBe(
+      "PresentThrows: its present predicate threw no URLPattern."
+    );
+    expect(registry.browserRegistry().whyAbsent("Absent")).toBeUndefined();
   });
 
   it("lists a root's tools absent once the probe that follows a change finds its element left the page", async () => {

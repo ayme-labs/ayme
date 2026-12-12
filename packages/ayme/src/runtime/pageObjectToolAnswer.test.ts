@@ -3,7 +3,7 @@ import type { PageObjectId, PageObjectTreeRead } from "../page-objects/domain";
 import { treeRead } from "../../testing/pageObjectTree.testSupport";
 import { InPageVersionError } from "../in-page";
 import type { ActionResult } from "../page-state/domain";
-import { markFailedAfterFullLoad } from "../runs/application";
+import { markFailedAfterFullLoad, markRefused } from "../runs/application";
 import { answerPageObjectTool } from "./pageObjectToolAnswer";
 
 // The answer every Caller gets from a Page Object Tool's Run, and the Run
@@ -332,8 +332,8 @@ describe("a Page Object Tool's answer", () => {
       threw: THREW,
     });
 
-    it("rides on the refusal, as it was before the action", async () => {
-      const refusal = new Error("PresentThrows.a is unavailable.");
+    it("rides on a refusal, as it was before the action", async () => {
+      const refusal = markRefused(new Error("PresentThrows.a is unavailable."));
       const { stub } = session({
         trees: [withThrew(list("Milk")), list("Milk")],
         answer: () => Promise.reject(refusal),
@@ -348,7 +348,7 @@ describe("a Page Object Tool's answer", () => {
     });
 
     it("rides on a refusal the action's lookup threw before it returned a promise", async () => {
-      const refusal = new Error("PresentThrows.a is unavailable.");
+      const refusal = markRefused(new Error("PresentThrows.a is unavailable."));
       const { stub } = session({
         trees: [withThrew(list("Milk"))],
         answer: () => {
@@ -362,27 +362,56 @@ describe("a Page Object Tool's answer", () => {
       expect(error).toHaveProperty("pageObjectCodeFailures", THREW);
     });
 
-    it("rides on a frozen error, a thrown value that is no Error, and an error with changes", async () => {
-      const frozen = Object.freeze(new Error("Settings are locked."));
-      const trees = [withThrew(list("Milk")), withThrew(list("Milk", "Eggs"))];
+    it("rides on no refusal of a page whose tree could not be read", async () => {
+      const refusal = markRefused(new Error("PresentThrows.a is unavailable."));
+      const { stub, readPageObjectTree } = session({
+        trees: [],
+        answer: () => Promise.reject(refusal),
+      });
+      readPageObjectTree.mockRejectedValue(new Error("Target closed"));
 
-      for (const rejected of [frozen, "closed"]) {
-        const { stub } = session({
-          trees,
-          answer: () => Promise.reject(rejected),
-        });
-        const error = await answerOf(stub).catch((caught: unknown) => caught);
-        expect(error).toMatchObject({
-          message: typeof rejected === "string" ? rejected : frozen.message,
-          pageObjectCodeFailures: THREW,
-          changes: expect.stringContaining("+ Item po2"),
-        });
-      }
+      const error = await answerOf(stub).catch((caught: unknown) => caught);
+
+      expect(error).toBe(refusal);
+      expect(error).not.toHaveProperty("pageObjectCodeFailures");
+    });
+
+    it("rides on no error the action threw, whatever threw on the page", async () => {
+      const failure = new Error("Timeout 5000ms exceeded.");
+      const { stub } = session({
+        trees: [withThrew(list("Milk")), withThrew(list("Milk"))],
+        answer: () => Promise.reject(failure),
+      });
+
+      const error = await answerOf(stub).catch((caught: unknown) => caught);
+
+      expect(error).toBe(failure);
+      expect(error).not.toHaveProperty("pageObjectCodeFailures");
+    });
+
+    it("rides on a frozen refusal, with how the Page Object Tree changed", async () => {
+      const frozen = markRefused(
+        Object.freeze(new Error("Settings are locked."))
+      );
+      const { stub } = session({
+        trees: [withThrew(list("Milk")), withThrew(list("Milk", "Eggs"))],
+        answer: () => Promise.reject(frozen),
+      });
+
+      const error = await answerOf(stub).catch((caught: unknown) => caught);
+
+      expect(error).toMatchObject({
+        message: "Settings are locked.",
+        pageObjectCodeFailures: THREW,
+        changes: expect.stringContaining("+ Item po2"),
+      });
     });
 
     it("is left off an error an earlier call left it on, when none threw now or after the full load it started", async () => {
       const reused = () =>
-        Object.assign(new Error("x"), { pageObjectCodeFailures: THREW });
+        markRefused(
+          Object.assign(new Error("x"), { pageObjectCodeFailures: THREW })
+        );
       const quiet = session({ answer: () => Promise.reject(reused()) });
       const loaded = reused();
       markFailedAfterFullLoad(loaded);

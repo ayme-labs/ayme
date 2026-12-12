@@ -32,25 +32,16 @@ export type PageObjectCodeFailure = {
   location?: string;
 };
 
-/**
- * `failure` as the one sentence every output names it with. With
- * `named: false` it leaves out the Page Object, for a sentence that has
- * named it already, such as a refusal of its tool.
- */
-export function pageObjectCodeSentence(
-  failure: PageObjectCodeFailure,
-  { named = true }: { named?: boolean } = {}
-): string {
-  return sentenceFor(named ? failure.where : undefined, "its", failure);
+export function pageObjectCodeSentence(failure: PageObjectCodeFailure): string {
+  return sentenceFor(failure.where, "its", failure);
 }
 
 function sentenceFor(
-  who: string | undefined,
+  who: string,
   possessive: "its" | "their",
   { what, error, location }: Omit<PageObjectCodeFailure, "where">
 ): string {
-  const named = who === undefined ? "" : `${who}: `;
-  const sentence = `${named}${possessive} ${codeNames[what]} threw ${error}.`;
+  const sentence = `${who}: ${possessive} ${codeNames[what]} threw ${error}.`;
   return location === undefined ? sentence : `${sentence} (${location})`;
 }
 

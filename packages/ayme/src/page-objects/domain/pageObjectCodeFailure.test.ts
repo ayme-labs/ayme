@@ -157,17 +157,6 @@ describe("the block of Page Object Code that threw", () => {
       );
     });
 
-    it("leaves the Page Object out of a sentence that has named it already, and keeps the rest and the location", () => {
-      expect(
-        pageObjectCodeSentence(located("AvailableThrows.save", AT), {
-          named: false,
-        })
-      ).toBe(`its present predicate threw Error: x. (${AT})`);
-      expect(
-        pageObjectCodeSentence(located("LoginPage"), { named: false })
-      ).toBe("its present predicate threw Error: x.");
-    });
-
     it("ends a grouped line with the location only when every failure in the group has it", () => {
       expect(pageObjectCodeBlock([located("A", AT), located("B", AT)])).toBe(
         `${HEAD}\n- A and B: their present predicate threw Error: x. (${AT})`
