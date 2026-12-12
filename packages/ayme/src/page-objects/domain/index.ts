@@ -21,12 +21,15 @@ export {
 } from "./pageObjectTreeText";
 export { elementText } from "./elementText";
 export {
+  failuresIn,
   pageObjectCodeBlock,
   pageObjectCodeSentence,
 } from "./pageObjectCodeFailure";
 export type {
+  PageObjectCodeEntry,
   PageObjectCodeFailure,
   PageObjectCodeKind,
+  PageObjectDiagnostic,
 } from "./pageObjectCodeFailure";
 export type {
   PageObjectTreeNode,

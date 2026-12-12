@@ -5,7 +5,10 @@ import {
   threwSentences,
   type PomInstanceObservation,
 } from "./pomInstance";
-import type { PageObjectCodeFailure } from "./pageObjectCodeFailure";
+import type {
+  PageObjectCodeFailure,
+  PageObjectDiagnostic,
+} from "./pageObjectCodeFailure";
 import type { PageObjectObservation } from "./pomTree";
 
 /** Names a page once, or a child by its class and full member path. */
@@ -80,16 +83,12 @@ export function newObservationErrors(
   );
   for (const instance of instances) {
     const before = previous.get(instance.path);
-    const label = instanceLabel(instance.className, pomId, instance.path);
     const threwBefore = new Set(before && threwSentences(before));
     for (const threw of threwSentences(instance))
       if (!threwBefore.has(threw)) errors.push(threw);
-    if (
-      instance.rootCount !== undefined &&
-      instance.rootCount >= 2 &&
-      instance.rootCount !== before?.rootCount
-    )
-      errors.push(`${label}: its root matches ${instance.rootCount} elements.`);
+    const several = rootMatchesSeveral(pomId, instance);
+    if (several && instance.rootCount !== before?.rootCount)
+      errors.push(several);
   }
   const previousErrors = new Set(
     last.memberObservations
@@ -107,6 +106,39 @@ export function newObservationErrors(
       errors.push(text);
   }
   return errors;
+}
+
+function rootMatchesSeveral(
+  pomId: string,
+  { className, path, rootCount }: PomInstanceObservation
+): string | undefined {
+  return rootCount !== undefined && rootCount >= 2
+    ? `${instanceLabel(className, pomId, path)}: its root matches ${rootCount} elements.`
+    : undefined;
+}
+
+/**
+ * Package-internal: ayme's own diagnostics that leave something absent or
+ * unreadable in the last observation of the registered Page Object `pomId`,
+ * in the console's wording: a root that matches several elements, and a
+ * child that is not a Locator. A Locator child that matches several
+ * elements is a warning that leaves nothing out, so it is not listed.
+ */
+export function ownDiagnostics(
+  pomId: string,
+  instances: readonly PomInstanceObservation[],
+  memberObservations: readonly PomMemberObservation[]
+): PageObjectDiagnostic[] {
+  const texts = [
+    ...instances.map((instance) => rootMatchesSeveral(pomId, instance)),
+    // Only a Locator child that is not one fails with a diagnostic error:
+    // its other failures are no diagnostic, and a root that is not a
+    // Locator is a component-root.
+    ...memberObservations.map(({ kind, diagnostic, error }) =>
+      kind === "locator" && diagnostic ? error : undefined
+    ),
+  ];
+  return texts.flatMap((text) => (text ? [{ diagnostic: text }] : []));
 }
 
 /**

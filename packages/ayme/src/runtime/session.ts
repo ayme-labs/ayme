@@ -13,6 +13,7 @@ import {
 import { getPomDefinitionsOf } from "../page-objects/infrastructure";
 import {
   type PageObjectCodeFailure,
+  failuresIn,
   pageObjectCodeBlock,
   pageObjectCodeSentence,
   renderPageObjectTree,
@@ -678,7 +679,7 @@ export function createAymeOn(
           const answer = {
             tree: renderPageObjectTree(objects),
             threw: pageObjectCodeBlock(threw),
-            failures: threw,
+            failures: failuresIn(threw),
           };
           lastPageObjectsAnswer = answer;
           return answer.threw === undefined

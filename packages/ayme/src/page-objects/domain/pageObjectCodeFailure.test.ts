@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  failuresIn,
   pageObjectCodeBlock,
   pageObjectCodeSentence,
   type PageObjectCodeFailure,
@@ -207,5 +208,54 @@ describe("the block of Page Object Code that threw", () => {
         ].join("\n")
       );
     });
+  });
+});
+
+describe("the block when ayme's own diagnostics join it", () => {
+  const DIAGNOSTIC_HEAD = "ayme leaves out what it can't read on this Tab:";
+  const diagnostic = (text: string) => ({ diagnostic: text });
+
+  it("takes the heading of the diagnostics, and one line each, with no grouping, for diagnostics alone", () => {
+    expect(
+      pageObjectCodeBlock([
+        diagnostic("Drawer: its root matches 2 elements."),
+        diagnostic("Drawer: its root matches 2 elements."),
+      ])
+    ).toBe(
+      [
+        DIAGNOSTIC_HEAD,
+        "- Drawer: its root matches 2 elements.",
+        "- Drawer: its root matches 2 elements.",
+      ].join("\n")
+    );
+  });
+
+  it("lists the failures, grouped, before the diagnostics, under the diagnostics' heading", () => {
+    expect(
+      pageObjectCodeBlock([
+        diagnostic("Broken: its link is not a browser locator."),
+        present("A"),
+        present("B"),
+      ])
+    ).toBe(
+      [
+        DIAGNOSTIC_HEAD,
+        "- A and B: their present predicate threw ReferenceError: URLPattern.",
+        "- Broken: its link is not a browser locator.",
+      ].join("\n")
+    );
+  });
+
+  it("keeps the heading of the Page Object Code that threw while no diagnostic is in the list", () => {
+    expect(pageObjectCodeBlock([present("A")])).toBe(
+      `${HEAD}\n- A: its present predicate threw ReferenceError: URLPattern.`
+    );
+  });
+
+  it("gives the failures among entries, in order, without the diagnostics", () => {
+    expect(failuresIn([present("A"), diagnostic("x"), present("B")])).toEqual([
+      present("A"),
+      present("B"),
+    ]);
   });
 });

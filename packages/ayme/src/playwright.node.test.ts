@@ -1697,4 +1697,210 @@ describe("a Session's Node Host, through the internal entry", () => {
       }
     });
   });
+
+  // ayme's own diagnostics that leave something absent or unreadable join
+  // the block the Page Object Code that threw is listed in, under their own
+  // heading, and still go to the console.
+  describe("ayme's own diagnostics that leave something absent", () => {
+    const OWN_BLOCK = "ayme leaves out what it can't read on this Tab:";
+
+    it("lists a root that matches several elements after the Tab line, in its console wording, though no code threw", async () => {
+      const page = await pageShowing(
+        "<ul><li><button>Add</button></li><li><button>Add</button></li></ul>"
+      );
+      const Drawer = pageObjectRootedAt("Drawer", "li");
+      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        const ayme = await hostOn(page, [Drawer]);
+
+        const listing = await internal
+          .pageObjectCallerOf(ayme, "ayme-command")
+          .listing();
+
+        const sentence = "Drawer: its root matches 2 elements.";
+        expect(listing.pageObjectCodeThrew).toBe(`${OWN_BLOCK}\n- ${sentence}`);
+        expect(await pageObjects(ayme)).toMatch(
+          new RegExp(`^${OWN_BLOCK}\\n- ${sentence.replace(".", "\\.")}\\n`)
+        );
+        // Not Page Object Code that threw, so --json's field has none.
+        expect(listing.pageObjectCodeFailures).toEqual([]);
+        expect(logged).toHaveBeenCalledWith(sentence);
+      } finally {
+        logged.mockRestore();
+      }
+    });
+
+    it("lists two classes sharing one name, in the console's wording, and the class that was registered first keeps its tools", async () => {
+      const page = await pageShowing(
+        '<section id="first"><button>Add</button></section>'
+      );
+      const First = pageObjectRootedAt("Dialog", "#first");
+      const Second = pageObjectRootedAt("Dialog", "#second");
+      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        const ayme = await hostOn(page, [First, Second]);
+
+        const listing = await internal
+          .pageObjectCallerOf(ayme, "ayme-command")
+          .listing();
+
+        const sentence =
+          'Cannot register the Page Object "Dialog": a different class with that name is already registered.';
+        expect(listing.pageObjectCodeThrew).toBe(`${OWN_BLOCK}\n- ${sentence}`);
+        expect(listing.pageObjectCodeFailures).toEqual([]);
+        expect(listing.pageObjectTree).toContain("Dialog");
+        expect(logged).toHaveBeenCalledWith(
+          expect.objectContaining({ message: sentence })
+        );
+      } finally {
+        logged.mockRestore();
+      }
+    });
+
+    it("lists a child that is not a Locator, in its console wording", async () => {
+      const page = await pageShowing("<h1>Probe</h1>");
+      class Broken {
+        link = {};
+        get root() {
+          return this.page.locator("h1");
+        }
+        constructor(private readonly page: Page) {}
+      }
+      built.ayme({ root: (self: Broken) => self.root })(Broken);
+      built.registerCompiledPom(Broken, {
+        className: "Broken",
+        members: [
+          { memberName: "root", kind: "locator", access: "getter" },
+          {
+            memberName: "link",
+            kind: "locator",
+            access: "field",
+            collection: false,
+          },
+        ],
+        tools: [],
+        components: [],
+      });
+      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        const ayme = await hostOn(page, [Broken]);
+
+        const listing = await internal
+          .pageObjectCallerOf(ayme, "ayme-command")
+          .listing();
+
+        const sentence = "Broken: its link is not a browser locator.";
+        expect(listing.pageObjectCodeThrew).toBe(`${OWN_BLOCK}\n- ${sentence}`);
+        expect(listing.pageObjectCodeFailures).toEqual([]);
+        expect(logged).toHaveBeenCalledWith(sentence);
+      } finally {
+        logged.mockRestore();
+      }
+    });
+
+    it("keeps the Page Object Code that threw under its own heading when no diagnostic joins it, and lists both under the diagnostics' heading when one does", async () => {
+      const page = await pageShowing("<ul><li>a</li><li>b</li></ul>");
+      const Drawer = pageObjectRootedAt("Drawer", "li");
+      const Throws = (() => {
+        class Throws {}
+        Object.defineProperty(Throws, "name", { value: "PresentThrows" });
+        built.ayme({
+          present: () => {
+            throw new ReferenceError("URLPattern is not defined");
+          },
+        })(Throws);
+        built.registerCompiledPom(Throws, {
+          className: "PresentThrows",
+          members: [],
+          tools: [],
+          components: [],
+        });
+        return Throws;
+      })();
+      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        const ayme = await hostOn(page, [Throws, Drawer]);
+
+        const listing = await internal
+          .pageObjectCallerOf(ayme, "ayme-command")
+          .listing();
+
+        expect(listing.pageObjectCodeThrew).toBe(
+          `${OWN_BLOCK}\n- PresentThrows: its present predicate threw ReferenceError: URLPattern is not defined.\n- Drawer: its root matches 2 elements.`
+        );
+        // Only the Page Object Code that threw is in --json's field.
+        expect(listing.pageObjectCodeFailures).toEqual([
+          {
+            where: "PresentThrows",
+            what: "present",
+            error: "ReferenceError: URLPattern is not defined",
+          },
+        ]);
+      } finally {
+        logged.mockRestore();
+      }
+    });
+
+    it("leaves out a Locator child declared as one that matches several elements, a warning that leaves nothing out", async () => {
+      const page = await pageShowing(
+        '<section id="drawer"><button>A</button><button>B</button></section>'
+      );
+      class Drawer {
+        constructor(private readonly page: Page) {}
+        get root() {
+          return this.page.locator("#drawer");
+        }
+        get close() {
+          return this.root.getByRole("button");
+        }
+      }
+      built.ayme({ root: (self: Drawer) => self.root })(Drawer);
+      built.registerCompiledPom(Drawer, {
+        className: "Drawer",
+        members: [
+          { memberName: "root", kind: "locator", access: "getter" },
+          {
+            memberName: "close",
+            kind: "locator",
+            access: "getter",
+            collection: false,
+          },
+        ],
+        tools: [],
+        components: [],
+      });
+      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        const ayme = await hostOn(page, [Drawer]);
+
+        const listing = await internal
+          .pageObjectCallerOf(ayme, "ayme-command")
+          .listing();
+
+        expect(listing.pageObjectCodeThrew).toBeUndefined();
+        expect(logged).toHaveBeenCalledWith(
+          "Drawer: its close matches 2 elements."
+        );
+      } finally {
+        logged.mockRestore();
+      }
+    });
+
+    it("says nothing of a diagnostic once it has stopped", async () => {
+      const page = await pageShowing("<ul><li>a</li><li>b</li></ul>");
+      const Drawer = pageObjectRootedAt("Drawer", "li");
+      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        const ayme = await hostOn(page, [Drawer]);
+        const caller = internal.pageObjectCallerOf(ayme, "ayme-command");
+        expect((await caller.listing()).pageObjectCodeThrew).toBeDefined();
+
+        await page.evaluate(() => document.querySelector("li")?.remove());
+
+        expect((await caller.listing()).pageObjectCodeThrew).toBeUndefined();
+      } finally {
+        logged.mockRestore();
+      }
+    });
+  });
 });
