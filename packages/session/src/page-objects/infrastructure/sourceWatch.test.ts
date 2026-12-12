@@ -47,19 +47,30 @@ const toldWithin = (watch: ReturnType<typeof sourceWatch>, ms: number) =>
     )
   );
 
+/** Waits `ms`, or until `signal` aborts, when the next `throwIfAborted`
+ * ends the test's loop. */
+const nap = (ms: number, signal: AbortSignal) =>
+  sleep(ms, undefined, { signal }).catch(() => undefined);
+
 /** Writes with `write` until `heard` resolves, again each half second it has
  * not: a watch that was only just made may not hear a write at once on every
  * platform, and it gives no sign when it does. Each write is a different one,
- * by its attempt's number. */
+ * by its attempt's number. Stops with the test: `signal` is the test's, which
+ * aborts when it times out, so no write lands in the next test's time. */
 async function writeUntil(
   heard: Promise<unknown>,
-  write: (attempt: number) => Promise<void>
+  write: (attempt: number) => Promise<void>,
+  signal: AbortSignal
 ) {
   let done = false;
-  void heard.then(() => (done = true));
+  heard.then(
+    () => (done = true),
+    () => undefined
+  );
   for (let attempt = 0; !done; attempt += 1) {
+    signal.throwIfAborted();
     await write(attempt);
-    await Promise.race([heard, sleep(500)]);
+    await Promise.race([heard, nap(500, signal)]);
   }
 }
 
@@ -70,13 +81,23 @@ async function writeUntil(
  * the fake clock leaves alone. */
 function heardAfter(
   armed: { readonly mock: { readonly calls: unknown[] } },
-  write: (attempt: number) => Promise<void>
+  write: (attempt: number) => Promise<void>,
+  signal: AbortSignal
 ) {
   const before = armed.mock.calls.length;
   const heard = (async () => {
-    while (armed.mock.calls.length === before) await sleep(5);
+    while (armed.mock.calls.length === before) {
+      signal.throwIfAborted();
+      await nap(5, signal);
+    }
   })();
-  return writeUntil(heard, write);
+  return writeUntil(heard, write, signal);
+}
+
+/** Moves the quiet timers of the test's watches by hand. */
+function fakeQuietClock() {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  onTestFinished(() => void vi.useRealTimers());
 }
 
 /** Waits `ms`. */
@@ -153,7 +174,6 @@ it("a failed build keeps what the last one read watched, and the file a failed i
   await expect(edited).resolves.toBeDefined();
 });
 
-/** How long a watch of `checkedWatch` waits for the source to be quiet. */
 const QUIET = 200;
 
 /** A watch on `files`, with its checks for edits as they end, each with
@@ -178,7 +198,6 @@ function checkedWatch(files: readonly string[], failed = false) {
     /** Resolves once the next check ends. */
     nextCheck: () =>
       new Promise<void>((resolve) => waiting.push(() => resolve())),
-    /** Resolves once a check ends that found an edit. */
     nextEdit: () =>
       new Promise<void>((resolve) => {
         const wait = (edit: boolean) => (edit ? resolve() : waiting.push(wait));
@@ -187,11 +206,12 @@ function checkedWatch(files: readonly string[], failed = false) {
   };
 }
 
-it("a burst of writes, as a save and a formatter's write after it, is one edit, told once the source was quiet", async () => {
+it("a burst of writes, as a save and a formatter's write after it, is one edit, told once the source was quiet", async ({
+  signal,
+}) => {
   // The quiet window runs on the test's clock, so how long the real writes
   // take on a slow runner cannot split the burst.
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-  onTestFinished(() => void vi.useRealTimers());
+  fakeQuietClock();
   const dir = await folder({ "Basket.ts": "export class Basket {}\n" });
   const basket = join(dir, "Basket.ts");
   const { checks } = checkedWatch([basket]);
@@ -199,12 +219,17 @@ it("a burst of writes, as a save and a formatter's write after it, is one edit, 
   expect(checks).toEqual([false]);
   const armed = vi.spyOn(globalThis, "setTimeout");
 
-  await heardAfter(armed, (attempt) =>
-    writeFile(basket, `export class Basket {a=${attempt + 1}}\n`)
+  await heardAfter(
+    armed,
+    (attempt) => writeFile(basket, `export class Basket {a=${attempt + 1}}\n`),
+    signal
   );
   vi.advanceTimersByTime(QUIET - 50);
-  await heardAfter(armed, (attempt) =>
-    writeFile(basket, `export class Basket { a = ${attempt + 1} }\n`)
+  await heardAfter(
+    armed,
+    (attempt) =>
+      writeFile(basket, `export class Basket { a = ${attempt + 1} }\n`),
+    signal
   );
   // The save's own quiet has passed by now; the formatter's write moved it.
   vi.advanceTimersByTime(QUIET - 50);
@@ -216,20 +241,29 @@ it("a burst of writes, as a save and a formatter's write after it, is one edit, 
   expect(checks).toEqual([false, true]);
 });
 
-it("a write that leaves every input as the build read it is no edit, also after a failed build", async () => {
+it("a write that leaves every input as the build read it is no edit, also after a failed build", async ({
+  signal,
+}) => {
+  fakeQuietClock();
   const dir = await folder({ "Basket.ts": "export class Basket {}\n" });
-  const { watch, checks, nextCheck } = checkedWatch(
-    [join(dir, "Basket.ts")],
-    true
-  );
-  await nextCheck();
-  const checked = nextCheck();
+  const { watch, checks } = checkedWatch([join(dir, "Basket.ts")], true);
+  vi.advanceTimersByTime(QUIET);
+  const armed = vi.spyOn(globalThis, "setTimeout");
 
-  await writeFile(join(dir, "Basket.ts"), "export class Basket {}\n");
-  await writeFile(join(dir, "Basket.js"), "// built beside its source\n");
-  await checked;
+  await heardAfter(
+    armed,
+    () => writeFile(join(dir, "Basket.ts"), "export class Basket {}\n"),
+    signal
+  );
+  await heardAfter(
+    armed,
+    () => writeFile(join(dir, "Basket.js"), "// built beside its source\n"),
+    signal
+  );
+  vi.advanceTimersByTime(QUIET);
 
   expect(checks).toEqual([false, false]);
+  vi.useRealTimers();
   expect(await toldWithin(watch, 50)).toBe(false);
 });
 
@@ -269,22 +303,33 @@ it("a file written after its build began is an edit, also when the build read it
   expect(await toldWithin(watch, 2000)).toBe(true);
 });
 
-it("a file whose folder does not exist either is watched from the nearest folder that does, told once it appears, and again at its next write before a build", async () => {
-  const dir = await folder({});
+it("a file whose folder does not exist either is watched from the nearest folder that does, told once it appears, and again at its next write before a build", async ({
+  signal,
+}) => {
+  const root = await folder({});
+  const dir = join(root, "watched");
+  await mkdir(dir);
+  // Written outside the watched folder, so the watch hears only the rename.
+  await mkdir(join(root, "staged", "cart"), { recursive: true });
+  await writeFile(
+    join(root, "staged", "cart", "Cart.ts"),
+    "export class Cart {}\n"
+  );
   const cart = join(dir, "pom", "cart", "Cart.ts");
   const { watch, nextCheck, nextEdit } = checkedWatch([cart], true);
   expect(watch.lost()).toBeUndefined();
   await nextCheck();
 
   const appeared = nextEdit();
-  await mkdir(join(dir, "pom", "cart"), { recursive: true });
-  await writeUntil(appeared, (attempt) =>
-    writeFile(cart, `export class Cart { a = ${attempt} }\n`)
-  );
+  await mkdir(join(dir, "pom"));
+  await rename(join(root, "staged", "cart"), join(dir, "pom", "cart"));
+  await appeared;
 
   const written = nextEdit();
-  await writeUntil(written, (attempt) =>
-    writeFile(cart, `export class Cart { b = ${attempt} }\n`)
+  await writeUntil(
+    written,
+    (attempt) => writeFile(cart, `export class Cart { a = ${attempt} }\n`),
+    signal
   );
 });
 
@@ -303,7 +348,9 @@ it("a closed watch checks nothing more: neither the check it had coming nor a wr
   expect(checks).toEqual([false]);
 });
 
-it("a folder put in place of a watched one, as on a branch switch, is watched from the next build on", async () => {
+it("a folder put in place of a watched one, as on a branch switch, is watched from the next build on", async ({
+  signal,
+}) => {
   const dir = await folder({});
   await mkdir(join(dir, "pom"));
   const basket = join(dir, "pom", "Basket.ts");
@@ -314,8 +361,11 @@ it("a folder put in place of a watched one, as on a branch switch, is watched fr
   const switched = nextEdit();
   await rename(join(dir, "pom"), join(dir, "pom-before"));
   await mkdir(join(dir, "pom"));
-  await writeUntil(switched, (attempt) =>
-    writeFile(basket, `export class Basket { a = ${attempt + 1} }\n`)
+  await writeUntil(
+    switched,
+    (attempt) =>
+      writeFile(basket, `export class Basket { a = ${attempt + 1} }\n`),
+    signal
   );
   watch.began();
   watch.reads(basket);
@@ -323,8 +373,10 @@ it("a folder put in place of a watched one, as on a branch switch, is watched fr
   await nextCheck();
 
   const edited = nextEdit();
-  await writeUntil(edited, (attempt) =>
-    writeFile(basket, `export class Basket { b = ${attempt} }\n`)
+  await writeUntil(
+    edited,
+    (attempt) => writeFile(basket, `export class Basket { b = ${attempt} }\n`),
+    signal
   );
 });
 
