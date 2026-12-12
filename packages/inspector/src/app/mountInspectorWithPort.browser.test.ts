@@ -91,13 +91,12 @@ function mount(
   return { port, mounted };
 }
 
-it("follows the port while mounted, with no Connections pill, and lets go of it once disposed", async () => {
+it("follows the port while mounted, and lets go of it once disposed", async () => {
   const { port, mounted } = mount();
 
   await inspector.open();
   expect(port.sent).toContainEqual(["getState", undefined]);
   expect(port.listeners).toBe(1);
-  expect(await inspector.header.connections.root.count()).toBe(0);
   expect(await inspector.header.layoutMenu.current()).toBe("Floating");
 
   mounted.dispose();
@@ -145,7 +144,6 @@ it("leaves the panel mounted after it the client it had before", async () => {
   await inspector.open();
 
   expect(port.sent).toEqual([]);
-  expect(await inspector.header.connections.root.count()).toBe(1);
 });
 
 it("refuses a second Inspector in the page, from either entry", () => {

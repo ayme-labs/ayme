@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 
+import { AppView } from "./appView";
 import { expect, test } from "./fixtures";
 
 // E2E: when the Inspector mounts relative to the runtime session, and what
@@ -71,17 +72,16 @@ test.describe("mounted by the session's inspector option", () => {
 });
 
 test.describe("with the inspector option on, without demo", () => {
-  test.use({ fixturePath: "/session.html", connected: true });
+  test.use({ fixturePath: "/session.html" });
 
-  test("adds no click cue to an agent's call or a run, and records the run", async ({
+  test("adds no click cue to the app's call or a run, and records the run", async ({
     page,
-    agent,
     inspector,
     listPage,
   }) => {
     await countClickCues(page);
 
-    await agent!.call("ListPage.addItem", { text: "Eggs" });
+    await new AppView(page).run("ListPage.addItem", { text: "Eggs" });
     await expect(listPage.items).toHaveText(["Eggs"]);
     await (await inspector.tool("ListPage.addItem")).run({ text: "Milk" });
 
@@ -93,16 +93,12 @@ test.describe("with the inspector option on, without demo", () => {
 });
 
 test.describe("with the inspector option in demo mode", () => {
-  test.use({ fixturePath: "/session.html?demo", connected: true });
+  test.use({ fixturePath: "/session.html?demo" });
 
-  test("shows the click cue of an agent's call", async ({
-    page,
-    agent,
-    listPage,
-  }) => {
+  test("shows the click cue of the app's call", async ({ page, listPage }) => {
     await countClickCues(page);
 
-    await agent!.call("ListPage.addItem", { text: "Eggs" });
+    await new AppView(page).run("ListPage.addItem", { text: "Eggs" });
 
     await expect(listPage.items).toHaveText(["Eggs"]);
     await expect(page.locator("html")).toHaveAttribute("data-click-cues", "1");

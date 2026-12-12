@@ -124,14 +124,7 @@ function remountApp() {
   renderApp();
 }
 
-const publicationActive = { state: "active", message: "" } as const;
-const publicationDisabled = {
-  state: "disabled",
-  message: "WebMCP publication is disabled.",
-} as const;
-
 afterEach(() => {
-  startedAyme.webMCP.publicationStatus = publicationActive;
   for (const unmount of unmounts.splice(0)) unmount();
   vi.clearAllMocks();
   startedAyme.reset();
@@ -393,19 +386,6 @@ describe("the Inspector", () => {
     );
   });
 
-  it("lists the live tools when nothing is published", async () => {
-    const tool = saveTool("editor");
-    mockRegistry([editor("editor", tool)], [tool]);
-    startedAyme.webMCP.publicationStatus = publicationDisabled;
-    renderApp();
-
-    await inspector.navigator.showLens("Tools");
-
-    await expect
-      .poll(() => inspector.navigator.tools.listed())
-      .toEqual({ "Page Object Tools": ["Editor.save"] });
-  });
-
   it("drops an open tool that stops being live and shows the page", async () => {
     const tool = saveTool("editor");
     mockRegistry([editor("editor", tool)], [tool]);
@@ -575,76 +555,6 @@ describe("the Inspector", () => {
     } finally {
       await emulate("light");
     }
-  });
-
-  it("names the connected agent in the header, as the runtime reports it", async () => {
-    renderApp();
-    await expect
-      .poll(() => inspector.header.connections.pill.getAttribute("aria-label"))
-      .toBe("Connections: WebMCP published");
-
-    startedAyme.webMCP.publicationStatus = {
-      state: "failed",
-      message: "WebMCP publication failed: boom.",
-    };
-    startedAyme.announce();
-
-    await expect
-      .poll(() => inspector.header.connections.pill.getAttribute("aria-label"))
-      .toBe("Connections: WebMCP failed");
-  });
-
-  it("copies an option's snippet, and keeps going when the page denies the clipboard", async () => {
-    const writeText = vi
-      .spyOn(navigator.clipboard, "writeText")
-      .mockRejectedValueOnce(new Error("Denied."))
-      .mockResolvedValue();
-    startedAyme.webMCP.publicationStatus = { state: "disabled", message: "" };
-    renderApp();
-    const { connections } = inspector.header;
-    await connections.open();
-    const { webMCP } = connections;
-    // What the copy button says when pointed at again.
-    const tooltip = page
-      .locator("[data-ayme-inspector-root]")
-      .getByRole("tooltip");
-    const copyLabel = async () => {
-      // On a loaded CI runner one pointing sometimes opens no tooltip at all,
-      // however long the wait, so point again before giving up.
-      for (let attempt = 1; ; attempt++) {
-        await webMCP.dot.hover();
-        await webMCP.copyButton.hover();
-        try {
-          // The tooltip opens after half a second.
-          await expect.poll(() => tooltip.count(), { timeout: 3_000 }).toBe(1);
-          return await tooltip.textContent();
-        } catch (error) {
-          if (attempt === 3) throw error;
-        }
-      }
-    };
-
-    await webMCP.copyButton.click();
-    expect(await webMCP.checkIcon.count()).toBe(0);
-    expect(await copyLabel()).toBe("Copy");
-    await webMCP.copyButton.click();
-
-    expect(writeText).toHaveBeenCalledTimes(2);
-    expect(writeText).toHaveBeenLastCalledWith("webMCP: { enabled: true }");
-    // Only a copy that went through says so.
-    await expect.poll(() => webMCP.checkIcon.count()).toBe(1);
-    // The button says so for 1.2 seconds, which a loaded CI runner can spend
-    // opening the tooltip, so each try copies again to restart that moment.
-    await expect
-      .poll(
-        async () => {
-          await webMCP.copyButton.click();
-          return copyLabel();
-        },
-        { timeout: 30_000 }
-      )
-      .toBe("Copied");
-    writeText.mockRestore();
   });
 
   it("switches the panel to dark from the header", async () => {

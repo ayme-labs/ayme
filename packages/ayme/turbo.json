@@ -10,8 +10,7 @@
         "build",
         "^build",
         "@ayme-dev/cli#build",
-        "@ayme-dev/mcp#build",
-        "@ayme-dev/webmcp#build"
+        "@ayme-dev/mcp#build"
       ],
       "inputs": [
         "$TURBO_DEFAULT$",
@@ -21,11 +20,6 @@
         "$TURBO_ROOT$/packages/inspector/tsdown.config.ts",
         "$TURBO_ROOT$/packages/inspector/README.md",
         "$TURBO_ROOT$/packages/inspector/LICENSE",
-        "$TURBO_ROOT$/packages/webmcp/src/**",
-        "$TURBO_ROOT$/packages/webmcp/package.json",
-        "$TURBO_ROOT$/packages/webmcp/tsdown.config.ts",
-        "$TURBO_ROOT$/packages/webmcp/README.md",
-        "$TURBO_ROOT$/packages/webmcp/LICENSE",
         "$TURBO_ROOT$/packages/cli/src/**",
         "$TURBO_ROOT$/packages/cli/*.ts",
         "$TURBO_ROOT$/packages/cli/package.json",

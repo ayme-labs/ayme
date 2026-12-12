@@ -739,7 +739,7 @@
 
 <script id="data" type="application/json">
   {
-    "premise": "ayme turns the Page Object Models of an app's Playwright tests into tools that coding agents, in-browser agents and the app's own code call on the running page. ayme is a library: its runtime units run inside the host app's page and Node processes and in the `ayme` command's processes on the developer's machine, so each container's deployment node is the host process it runs in.",
+    "premise": "ayme turns the Page Object Models of an app's Playwright tests into tools that coding agents and the app's own code call on the running page. ayme is a library: its runtime units run inside the host app's page and Node processes and in the `ayme` command's processes on the developer's machine, so each container's deployment node is the host process it runs in.",
     "actors": [
       {
         "name": "App developers",
@@ -757,16 +757,6 @@
         "goal": "drive the developer's running app with their own browser automation, and run the project's Page Object Tools on it through a Session of the `ayme` command",
         "evidence": {
           "text": "verified: `docs/guide/guides/connect-an-agent.md`, `packages/cli/src/readCommand.ts`",
-          "inferred": false,
-          "mixed": false
-        }
-      },
-      {
-        "name": "In-browser agents",
-        "role": "agents that read the page's `document.modelContext`, such as a browser-side assistant or Chrome's own agent",
-        "goal": "call the tools the page publishes through WebMCP",
-        "evidence": {
-          "text": "verified: `packages/webmcp/src/driver.ts`, `docs/guide/guides/publish-tools.md`",
           "inferred": false,
           "mixed": false
         }
@@ -803,15 +793,6 @@
         }
       },
       {
-        "name": "WebMCP driver",
-        "provides": "`document.modelContext`, the page's tool registry for in-browser agents, from Chrome's WebMCP flag or a polyfill the app loads",
-        "evidence": {
-          "text": "verified: `packages/webmcp/src/driver.ts`, `docs/guide/guides/publish-tools.md`",
-          "inferred": false,
-          "mixed": false
-        }
-      },
-      {
         "name": "Browser automation",
         "provides": "the tool the coding agent drives the browser with, such as Playwright MCP, Playwright CLI or agent-browser, connected to the same browser as a Session",
         "evidence": {
@@ -824,10 +805,10 @@
     "containers": [
       {
         "name": "Browser runtime",
-        "responsibility": "the ayme session in the host app's page: the Page Object registry, Structural Page State and interaction history, the Browser, Custom and Page Object tools, and the optional modules it loads on demand: WebMCP publication and the Inspector panel. It captures the page and runs its actions through the document's In-page Module, which it installs unless another host already has",
-        "technology": "TypeScript library (`@ayme-dev/ayme` with `@ayme-dev/webmcp` and `@ayme-dev/inspector`), started by `createAyme`; bundles Playwright Lite, the team's pinned fork of Playwright that runs Page Object Models against the live DOM",
+        "responsibility": "the ayme session in the host app's page: the Page Object registry, Structural Page State and interaction history, the Page Object Tools, and the Inspector panel it loads on demand. It captures the page and runs its actions through the document's In-page Module, which it installs unless another host already has",
+        "technology": "TypeScript library (`@ayme-dev/ayme` with `@ayme-dev/inspector`), started by `createAyme`; bundles Playwright Lite, the team's pinned fork of Playwright that runs Page Object Models against the live DOM",
         "evidence": {
-          "text": "verified: `packages/ayme/src/runtime/runtime.ts`, `packages/ayme/src/runtime/webMcp.ts`, `packages/ayme/src/runtime/inspector.ts`, `packages/ayme/src/page-objects/infrastructure/browserPage.ts`, `packages/ayme/src/page-state/infrastructure/browserInPage.ts`, `packages/ayme/src/in-page/`, `docs/adr/0021-pin-playwright-lite-to-immutable-fork-tags.md`",
+          "text": "verified: `packages/ayme/src/runtime/runtime.ts`, `packages/ayme/src/runtime/inspector.ts`, `packages/ayme/src/page-objects/infrastructure/browserPage.ts`, `packages/ayme/src/page-state/infrastructure/browserInPage.ts`, `packages/ayme/src/in-page/`, `docs/adr/0021-pin-playwright-lite-to-immutable-fork-tags.md`",
           "inferred": false,
           "mixed": false
         }
@@ -986,25 +967,6 @@
         }
       },
       {
-        "from": "In-browser agents",
-        "to": "WebMCP driver",
-        "flows": [
-          {
-            "dir": "→",
-            "text": "calls to the published tools"
-          },
-          {
-            "dir": "←",
-            "text": "tool results"
-          }
-        ],
-        "evidence": {
-          "text": "inferred: the driver is the browser's or a polyfill's; ayme only registers tools with it (`packages/webmcp/src/publication.ts`)",
-          "inferred": true,
-          "mixed": false
-        }
-      },
-      {
         "from": "Host app code",
         "to": "Browser runtime",
         "flows": [
@@ -1019,40 +981,6 @@
         ],
         "evidence": {
           "text": "verified: `docs/guide/guides/in-app-assistant.md`, `packages/ayme/src/runtime/runtime.ts`",
-          "inferred": false,
-          "mixed": false
-        }
-      },
-      {
-        "from": "WebMCP driver",
-        "to": "Browser runtime",
-        "flows": [
-          {
-            "dir": "→",
-            "text": "`execute` of a published tool"
-          },
-          {
-            "dir": "←",
-            "text": "the tool's result or error"
-          }
-        ],
-        "evidence": {
-          "text": "verified: `packages/webmcp/src/publication.ts`",
-          "inferred": false,
-          "mixed": false
-        }
-      },
-      {
-        "from": "Browser runtime",
-        "to": "WebMCP driver",
-        "flows": [
-          {
-            "dir": "→",
-            "text": "`registerTool` for each active tool, kept in step with the registry"
-          }
-        ],
-        "evidence": {
-          "text": "verified: `packages/webmcp/src/publication.ts`, `packages/webmcp/src/synchronize.ts`",
           "inferred": false,
           "mixed": false
         }
@@ -1209,7 +1137,7 @@
         },
         "containers": {
           "Browser runtime": {
-            "how": "the app's development build, with `inspector` on under the bundler's development flag, and WebMCP publication as the app's setup decides",
+            "how": "the app's development build, with `inspector` on under the bundler's development flag",
             "node": "the host app's page in the developer's browser",
             "nodeKey": "the host app's page in the developer's browser",
             "runs": true,
@@ -1283,14 +1211,6 @@
               "mixed": false
             }
           },
-          "WebMCP driver": {
-            "how": "Chrome's flag or a polyfill the app loads before its entry module",
-            "evidence": {
-              "text": "verified: `docs/guide/guides/publish-tools.md`",
-              "inferred": false,
-              "mixed": false
-            }
-          },
           "Browser automation": {
             "how": "Playwright MCP, Playwright CLI or agent-browser, the coding agent's own, connected to the browser of a Session",
             "evidence": {
@@ -1307,15 +1227,15 @@
         "group": "Host app",
         "label": "production",
         "sub": "app's users",
-        "purpose": "the host app serving its users, with ayme's agent surface limited to what the app's setup publishes",
+        "purpose": "the host app serving its users, with ayme's agent surface limited to what the app's own code offers",
         "evidence": {
-          "text": "verified: `docs/adr/0030-application-setup-owns-the-runtime-and-decides-publication.md`",
+          "text": "verified: `docs/guide/guides/in-app-assistant.md`",
           "inferred": false,
           "mixed": false
         },
         "containers": {
           "Browser runtime": {
-            "how": "the production bundle, when the app ships ayme; WebMCP publication as the app's setup decides, the Inspector off",
+            "how": "the production bundle, when the app ships ayme, the Inspector off",
             "node": "the host app's page in its users' browsers",
             "nodeKey": "the host app's page in its users' browsers",
             "runs": true,
@@ -1384,15 +1304,7 @@
           "Host application": {
             "how": "the app itself, in production",
             "evidence": {
-              "text": "verified: `docs/guide/guides/publish-tools.md`",
-              "inferred": false,
-              "mixed": false
-            }
-          },
-          "WebMCP driver": {
-            "how": "whatever the user's browser or the app's polyfill supplies",
-            "evidence": {
-              "text": "verified: `docs/guide/guides/publish-tools.md`",
+              "text": "verified: `docs/guide/guides/in-app-assistant.md`",
               "inferred": false,
               "mixed": false
             }
@@ -1494,14 +1406,6 @@
               "mixed": false
             }
           },
-          "WebMCP driver": {
-            "how": "a recording driver from `@ayme-dev/webmcp/testing`, which the Inspector fixture's tests install",
-            "evidence": {
-              "text": "verified: `apps/inspector-fixture/tests/fixtures.ts`",
-              "inferred": false,
-              "mixed": false
-            }
-          },
           "Browser automation": {
             "how": "beside a Session, the contributor's own, connected to the Session's browser over the DevTools protocol",
             "evidence": {
@@ -1599,14 +1503,6 @@
               "mixed": false
             }
           },
-          "WebMCP driver": {
-            "how": "a recording driver from `@ayme-dev/webmcp/testing`, which the Inspector fixture's end-to-end tests install; the MCP fixture's tests of a Session use none",
-            "evidence": {
-              "text": "verified: `packages/webmcp/testing/index.ts`, `apps/inspector-fixture/tests/fixtures.ts`",
-              "inferred": false,
-              "mixed": false
-            }
-          },
           "Browser automation": {
             "how": "the MCP fixture test's own Playwright connection to a Session's browser over the DevTools protocol, which plays the developer's browser automation",
             "evidence": {
@@ -1700,14 +1596,6 @@
             "how": "the playground's own list app",
             "evidence": {
               "text": "verified: `apps/playground/README.md`",
-              "inferred": false,
-              "mixed": false
-            }
-          },
-          "WebMCP driver": {
-            "how": "not used; the playground publishes nothing",
-            "evidence": {
-              "text": "verified: `apps/playground/package.json`",
               "inferred": false,
               "mixed": false
             }

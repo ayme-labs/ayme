@@ -27,14 +27,12 @@ declare global {
  */
 export function startAyme({
   PageObject = ListPage,
-  publish = true,
   mount = "before",
   demo = false,
   dogfood = false,
   alsoRegister = [],
 }: {
   PageObject?: PageObjectConstructor;
-  publish?: boolean;
   mount?: "before" | "after" | "session";
   demo?: boolean;
   dogfood?: boolean;
@@ -45,7 +43,6 @@ export function startAyme({
     let inspector =
       mount === "before" ? mountInspector({ demo, dogfood }) : undefined;
     const runtime = createAyme({
-      webMCP: { enabled: publish },
       inspector: mount === "session" && (demo ? { demo } : true),
     });
     window.fixtureAyme = runtime;

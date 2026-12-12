@@ -17,7 +17,6 @@ import {
 } from "./runtime";
 import { alwaysReaches } from "../../testing/reach.testSupport";
 import * as registryModule from "../page-objects/infrastructure";
-import { loadWebMcpPublication } from "./webMcp";
 import { replacePageObjects } from "./session";
 
 vi.mock(
@@ -29,7 +28,6 @@ vi.mock(
     ).standInPageOfDocument(),
   })
 );
-vi.mock("./webMcp", () => ({ loadWebMcpPublication: vi.fn() }));
 vi.mock("./inspector", () => ({ loadInspector: vi.fn() }));
 vi.mock("../page-objects/infrastructure/inPageDriver", async () =>
   (await import("../../testing/pageDriver.testSupport")).standInDriverModule()
@@ -40,24 +38,6 @@ vi.mock("../page-objects/infrastructure/browserPage", () => ({
 const page = { url: () => "factory page" } as unknown as AymePage;
 const sessions: ReturnType<typeof createAyme>[] = [];
 const stops: (() => void)[] = [];
-type StartWebMcpPublication = Awaited<
-  ReturnType<typeof loadWebMcpPublication>
->["startWebMcpPublication"];
-const retry = vi.fn<() => Promise<void>>();
-const startWebMcpPublication = vi.fn<StartWebMcpPublication>(() => ({
-  retry,
-}));
-/** The tool source and options the session last started publication with. */
-function published() {
-  const [tools, options] = startWebMcpPublication.mock.lastCall!;
-  return { tools, options };
-}
-/**
- * Waits until the session has started publication `times` times in all: it
- * starts once the package has loaded and the Page Objects have been probed.
- */
-const publicationStarts = (times = 1) =>
-  vi.waitFor(() => expect(startWebMcpPublication).toHaveBeenCalledTimes(times));
 class Model {
   constructor(readonly page: AymePage) {}
 }
@@ -65,11 +45,8 @@ const manifest = { className: "Model", components: [], members: [], tools: [] };
 const flush = async () => {
   for (let i = 0; i < 8; i++) await Promise.resolve();
 };
-function session(enabled = true) {
-  const runtime = createAyme({
-    pageFactory: () => page,
-    webMCP: { enabled },
-  });
+function session() {
+  const runtime = createAyme({ pageFactory: () => page });
   sessions.push(runtime);
   return runtime;
 }
@@ -90,10 +67,6 @@ beforeEach(() => {
     }
   );
   registerCompiledPom(Model, manifest);
-  retry.mockResolvedValue(undefined);
-  vi.mocked(loadWebMcpPublication).mockResolvedValue({
-    startWebMcpPublication,
-  });
 });
 afterEach(() => {
   for (const stop of stops.splice(0)) stop();
@@ -106,7 +79,7 @@ it("mounts the Inspector while a session with inspector is started", async () =>
   const dispose = vi.fn();
   const mountInspector = vi.fn(() => ({ dispose }));
   vi.mocked(loadInspector).mockResolvedValue({ mountInspector });
-  start(session(false))();
+  start(session())();
   expect(loadInspector).not.toHaveBeenCalled();
 
   const runtime = createAyme({
@@ -126,33 +99,26 @@ it("mounts the Inspector while a session with inspector is started", async () =>
   expect(mountInspector).toHaveBeenCalledOnce();
 });
 
-it.each([
-  ["Inspector", { inspector: true }],
-  ["WebMCP publication", { webMCP: { enabled: true } }],
-] as const)(
-  "drops a %s load failure once the session has stopped",
-  async (_, option) => {
-    let failLoad!: (error: Error) => void;
-    const failing = new Promise<never>((_, reject) => (failLoad = reject));
-    vi.mocked(loadInspector).mockReturnValue(failing);
-    vi.mocked(loadWebMcpPublication).mockReturnValue(failing);
-    const unhandled = vi.fn();
-    process.on("unhandledRejection", unhandled);
-    try {
-      const runtime = createAyme({ pageFactory: () => page, ...option });
-      sessions.push(runtime);
-      start(runtime)();
-      // As when a test's environment is torn down before the import ends.
-      failLoad(new Error("Cannot load the package after teardown."));
-      await flush();
-      await new Promise((resolve) => setTimeout(resolve, 0));
+it("drops an Inspector load failure once the session has stopped", async () => {
+  let failLoad!: (error: Error) => void;
+  const failing = new Promise<never>((_, reject) => (failLoad = reject));
+  vi.mocked(loadInspector).mockReturnValue(failing);
+  const unhandled = vi.fn();
+  process.on("unhandledRejection", unhandled);
+  try {
+    const runtime = createAyme({ pageFactory: () => page, inspector: true });
+    sessions.push(runtime);
+    start(runtime)();
+    // As when a test's environment is torn down before the import ends.
+    failLoad(new Error("Cannot load the package after teardown."));
+    await flush();
+    await new Promise((resolve) => setTimeout(resolve, 0));
 
-      expect(unhandled).not.toHaveBeenCalled();
-    } finally {
-      process.off("unhandledRejection", unhandled);
-    }
+    expect(unhandled).not.toHaveBeenCalled();
+  } finally {
+    process.off("unhandledRejection", unhandled);
   }
-);
+});
 
 it("mounts the Inspector in demo mode when inspector asks for it", async () => {
   const mountInspector = vi.fn(() => ({ dispose: vi.fn() }));
@@ -209,16 +175,12 @@ it("threads ignore to page state capture for the session lifetime", () => {
 
 it("creates the default browser page lazily", () => {
   vi.stubGlobal("window", undefined);
-  const runtime = createAyme();
-  expect(runtime.webMCP.publicationStatus).toEqual({
-    state: "disabled",
-    message: "WebMCP publication is disabled.",
-  });
+  createAyme();
   expect(createPage).not.toHaveBeenCalled();
 });
 
 it("builds the default page with createPage() and no options, once", () => {
-  const runtime = session(false);
+  const runtime = session();
   const defaultRuntime = createAyme();
   sessions.push(defaultRuntime);
   expect(createPage).not.toHaveBeenCalled();
@@ -266,25 +228,21 @@ it("C9: starts and registers nothing for concurrent render sessions on the serve
   vi.stubGlobal("window", undefined);
   vi.stubGlobal("document", undefined);
   const factory = vi.fn(() => page);
-  const first = createAyme({ pageFactory: factory, webMCP: { enabled: true } });
+  const first = createAyme({ pageFactory: factory });
   const second = createAyme({ pageFactory: factory });
   sessions.push(first, second);
   const instance = first.pom.register(Model);
   const stopFirst = start(first);
   // A second render session is no owner conflict.
   const stopSecond = start(second);
-  expect(first.webMCP.publicationStatus.state).toBe("waiting");
-  expect(second.webMCP.publicationStatus.state).toBe("disabled");
   expect(first.tools.list()).toEqual([]);
   expect(listRegisteredPoms()).toHaveLength(0);
   first.pom.unregister(Model);
   stopFirst();
   stopSecond();
-  expect(first.webMCP.publicationStatus.state).toBe("waiting");
   expect(instance).toBeInstanceOf(Model);
   expect(factory).not.toHaveBeenCalled();
   expect(createPage).not.toHaveBeenCalled();
-  expect(loadWebMcpPublication).not.toHaveBeenCalled();
 });
 
 it("calls the page factory at most once, lazily, on first use", () => {
@@ -302,7 +260,7 @@ it("calls the page factory at most once, lazily, on first use", () => {
 });
 
 it("rejects a run before start, after stop and for a tool that does not exist", async () => {
-  const runtime = session(false);
+  const runtime = session();
   await expect(runtime.tools.run("Missing.tool", {})).rejects.toThrow(
     'Cannot run the tool "Missing.tool": the ayme runtime session is not started.'
   );
@@ -314,22 +272,6 @@ it("rejects a run before start, after stop and for a tool that does not exist", 
   await expect(runtime.tools.run("Unknown.tool", {})).rejects.toBeInstanceOf(
     RuntimeStateError
   );
-});
-
-it("exposes publication status and retry only under its webMCP member", () => {
-  const runtime = session(false);
-  expect(runtime.webMCP.publicationStatus.state).toBe("disabled");
-  expect(typeof runtime.webMCP.retryPublication).toBe("function");
-  for (const member of [
-    "publicationStatus",
-    "retryPublication",
-    "getSnapshot",
-    "subscribe",
-    "construct",
-    "register",
-    "page",
-  ])
-    expect(runtime).not.toHaveProperty(member);
 });
 
 it("lists the live tools while started, keeping the array until the set changes", () => {
@@ -354,17 +296,11 @@ it("lists the live tools while started, keeping the array until the set changes"
   expect(listener).toHaveBeenCalledTimes(2);
 });
 
-it("runs a tool as the application while publication is unavailable", async () => {
+it("hands an application's Run of a tool the session's page, Page State Session and Reach", async () => {
   const { execute, restore } = recordingTool();
   try {
     const runtime = session();
     start(runtime);
-    await publicationStarts();
-    published().options.onStatus({
-      state: "unavailable",
-      message: "The WebMCP driver is unavailable.",
-    });
-    expect(runtime.webMCP.publicationStatus.state).toBe("unavailable");
     const input = {};
     await expect(runtime.tools.run("page_objects", input)).resolves.toBe(
       "recorded"
@@ -387,7 +323,7 @@ it("runs a tool as the application while publication is unavailable", async () =
 it("hands its Runs the Reach a test handed the session", async () => {
   const { execute, restore } = recordingTool();
   try {
-    const runtime = session(false);
+    const runtime = session();
     const reach = alwaysReaches();
     measureReachWith(runtime, reach);
     expect(sessionReach(runtime)).toBe(reach);
@@ -398,7 +334,7 @@ it("hands its Runs the Reach a test handed the session", async () => {
       input,
       expect.objectContaining({ reach })
     );
-    expect(sessionReach(session(false))).toBe(pageState.geometryReach);
+    expect(sessionReach(session())).toBe(pageState.geometryReach);
   } finally {
     restore();
   }
@@ -428,7 +364,7 @@ it("registers the pageObjects option for the session's lifetime", () => {
 });
 
 it("gets without activation and handles registration before owner startup and replay", () => {
-  const runtime = session(false);
+  const runtime = session();
   const instance = runtime.pom.get(Model);
   expect(instance.page.url()).toBe(page.url());
   expect(listRegisteredPoms()).toHaveLength(0);
@@ -442,11 +378,10 @@ it("gets without activation and handles registration before owner startup and re
   expect(listRegisteredPoms()[0]?.instance).toBe(instance);
   runtime.pom.unregister(Model);
   expect(listRegisteredPoms()).toHaveLength(0);
-  expect(loadWebMcpPublication).not.toHaveBeenCalled();
 });
 
 it("shares one instance between registrations and withdraws it with the last", () => {
-  const runtime = session(false);
+  const runtime = session();
   start(runtime);
   const first = runtime.pom.register(Model);
   expect(runtime.pom.register(Model)).toBe(first);
@@ -466,7 +401,7 @@ it("registers a refused class once the class it clashed with is unregistered, lo
   };
   registerCompiledPom(OtherModel, manifest);
   const logged = vi.spyOn(console, "error").mockImplementation(() => {});
-  const runtime = session(false);
+  const runtime = session();
   start(runtime);
   runtime.pom.register(Model);
   runtime.pom.register(OtherModel);
@@ -489,7 +424,7 @@ it("logs a same-named class instead of throwing, at start and at registration", 
     code: "same-named-class",
     message: expect.stringContaining('Cannot register the Page Object "Model"'),
   });
-  const runtime = session(false);
+  const runtime = session();
   runtime.pom.register(Model);
   runtime.pom.register(OtherModel);
   const stop = start(runtime);
@@ -516,8 +451,8 @@ it("logs a same-named class instead of throwing, at start and at registration", 
 });
 
 it("C3: rejects concurrent owners with the active-owner code and permits a fresh owner after disposal", () => {
-  const first = session(false);
-  const second = session(false);
+  const first = session();
+  const second = session();
   const stop = start(first);
   expect(() => second.start()).toThrow(
     expect.objectContaining({
@@ -528,143 +463,6 @@ it("C3: rejects concurrent owners with the active-owner code and permits a fresh
   );
   stop();
   start(second);
-});
-
-it("publishes while a session with webMCP.enabled is started, under its toolNamePrefix", async () => {
-  start(session(false))();
-  await flush();
-  expect(loadWebMcpPublication).not.toHaveBeenCalled();
-
-  const runtime = createAyme({
-    pageFactory: () => page,
-    webMCP: { enabled: true, toolNamePrefix: "ayme_" },
-  });
-  sessions.push(runtime);
-  const stop = start(runtime);
-  expect(runtime.webMCP.publicationStatus).toEqual({
-    state: "waiting",
-    message: "Waiting for the WebMCP driver.",
-  });
-  await publicationStarts();
-  const { options } = published();
-  expect(options).toEqual({
-    toolNamePrefix: "ayme_",
-    signal: expect.any(AbortSignal),
-    onStatus: expect.any(Function),
-  });
-  expect(options.signal.aborted).toBe(false);
-
-  stop();
-  expect(options.signal.aborted).toBe(true);
-  expect(runtime.webMCP.publicationStatus).toEqual({
-    state: "disposed",
-    message: "The ayme runtime was disposed.",
-  });
-});
-
-it("probes the Page Objects before it publishes", async () => {
-  let finishProbe!: () => void;
-  const probe = vi
-    .spyOn(registryModule, "probeRegisteredPomMembers")
-    .mockReturnValueOnce(new Promise((resolve) => (finishProbe = resolve)));
-  try {
-    start(session());
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(probe).toHaveBeenCalledOnce();
-    expect(loadWebMcpPublication).toHaveBeenCalledOnce();
-    expect(startWebMcpPublication).not.toHaveBeenCalled();
-
-    finishProbe();
-
-    await publicationStarts();
-  } finally {
-    probe.mockRestore();
-  }
-});
-
-it("shows a failed probe as failed publication", async () => {
-  const probe = vi
-    .spyOn(registryModule, "probeRegisteredPomMembers")
-    .mockRejectedValueOnce(new Error("The probe failed."));
-  try {
-    const runtime = session();
-    start(runtime);
-    await vi.waitFor(() =>
-      expect(runtime.webMCP.publicationStatus).toEqual({
-        state: "failed",
-        message: "WebMCP publication failed: The probe failed.",
-      })
-    );
-    expect(startWebMcpPublication).not.toHaveBeenCalled();
-  } finally {
-    probe.mockRestore();
-  }
-});
-
-it("loads nothing while webMCP.enabled is unset", async () => {
-  const runtime = createAyme({
-    pageFactory: () => page,
-    webMCP: { toolNamePrefix: "ayme_" },
-  });
-  sessions.push(runtime);
-  start(runtime);
-  await runtime.webMCP.retryPublication();
-  await flush();
-
-  expect(loadWebMcpPublication).not.toHaveBeenCalled();
-  expect(runtime.webMCP.publicationStatus).toEqual({
-    state: "disabled",
-    message: "WebMCP publication is disabled.",
-  });
-});
-
-it("hands publication the session's tools, and runs an agent's call as a webmcp Run", async () => {
-  class Saver {
-    save() {}
-  }
-  registerCompiledPom(Saver, {
-    className: "Saver",
-    components: [],
-    members: [],
-    tools: [
-      {
-        methodName: "save",
-        toolName: "Saver.save",
-        parameters: [],
-        returnPoms: ["Saver"],
-      },
-    ],
-  });
-  const runtime = session();
-  start(runtime);
-  await publicationStarts();
-  const { tools } = published();
-  const names = () => tools.list().map(({ name }) => name);
-  expect(names()).toEqual(runtime.tools.list().map(({ name }) => name));
-  expect(names()).toContain("page_objects");
-
-  const listener = vi.fn();
-  const unsubscribe = tools.subscribe(listener);
-  runtime.pom.register(Saver);
-  // Its tools are listed once the first observation has run.
-  expect(names()).not.toContain("Saver.save");
-  await registryModule.probeRegisteredPomMembers();
-  expect(listener).toHaveBeenCalledOnce();
-  // WebMCP refuses a tool without a description, so a bare action has one.
-  expect(tools.list().find(({ name }) => name === "Saver.save")).toMatchObject({
-    description: "Run save.",
-  });
-  unsubscribe();
-  runtime.pom.unregister(Saver);
-  expect(listener).toHaveBeenCalledOnce();
-
-  const run = vi.spyOn(runtime.tools, "run").mockResolvedValue("ran" as never);
-  await expect(tools.run("page_objects", {})).resolves.toBe("ran");
-  expect(run).toHaveBeenCalledExactlyOnceWith(
-    "page_objects",
-    {},
-    { by: "webmcp" }
-  );
 });
 
 it("probes the Page Objects after an action's Run, and not after a page_objects read", async () => {
@@ -684,7 +482,7 @@ it("probes the Page Objects after an action's Run, and not after a page_objects 
       },
     ],
   });
-  const runtime = session(false);
+  const runtime = session();
   start(runtime);
   runtime.pom.register(Saver);
   await registryModule.probeRegisteredPomMembers();
@@ -703,127 +501,6 @@ it("probes the Page Objects after an action's Run, and not after a page_objects 
     read.mockRestore();
     runtime.pom.unregister(Saver);
   }
-});
-
-it("shows each status publication reports, frozen, and tells subscribers", async () => {
-  const runtime = session();
-  const listener = vi.fn();
-  const unsubscribe = runtime.webMCP.subscribe(listener);
-  start(runtime);
-  await publicationStarts();
-  expect(listener).toHaveBeenLastCalledWith({
-    state: "waiting",
-    message: "Waiting for the WebMCP driver.",
-  });
-
-  published().options.onStatus({
-    state: "active",
-    message: "Registered 17 WebMCP tools and watching for changes.",
-  });
-
-  expect(runtime.webMCP.publicationStatus).toEqual({
-    state: "active",
-    message: "Registered 17 WebMCP tools and watching for changes.",
-  });
-  expect(Object.isFrozen(runtime.webMCP.publicationStatus)).toBe(true);
-  expect(listener).toHaveBeenLastCalledWith(runtime.webMCP.publicationStatus);
-  unsubscribe();
-});
-
-it("shares the retries made while the package loads, resolving once the publication's attempt ends", async () => {
-  let finishAttempt!: () => void;
-  retry.mockReturnValueOnce(
-    new Promise<void>((resolve) => (finishAttempt = resolve))
-  );
-  const runtime = session();
-  start(runtime);
-  let retried = false;
-
-  const pending = runtime.webMCP.retryPublication();
-  expect(runtime.webMCP.retryPublication()).toBe(pending);
-  const retrying = pending.then(() => {
-    retried = true;
-  });
-  await vi.waitFor(() => expect(retry).toHaveBeenCalledOnce());
-  expect(retried).toBe(false);
-  finishAttempt();
-  await retrying;
-
-  expect(loadWebMcpPublication).toHaveBeenCalledOnce();
-  expect(startWebMcpPublication).toHaveBeenCalledOnce();
-});
-
-it("shows a load failure as failed publication, and loads again on a retry", async () => {
-  vi.mocked(loadWebMcpPublication).mockRejectedValueOnce(
-    new Error(
-      "The webMCP option could not load @ayme-dev/webmcp. Cause: Cannot find package."
-    )
-  );
-  const runtime = session();
-  start(runtime);
-  await flush();
-  expect(runtime.webMCP.publicationStatus).toEqual({
-    state: "failed",
-    message:
-      "WebMCP publication failed: The webMCP option could not load @ayme-dev/webmcp. Cause: Cannot find package.",
-  });
-  expect(startWebMcpPublication).not.toHaveBeenCalled();
-
-  const retrying = runtime.webMCP.retryPublication();
-  expect(runtime.webMCP.publicationStatus.state).toBe("waiting");
-  await retrying;
-
-  expect(loadWebMcpPublication).toHaveBeenCalledTimes(2);
-  expect(startWebMcpPublication).toHaveBeenCalledOnce();
-  expect(published().options.signal.aborted).toBe(false);
-  expect(retry).toHaveBeenCalledOnce();
-});
-
-it("shows a publication that throws as it starts as failed, and starts it again on a retry", async () => {
-  startWebMcpPublication.mockImplementationOnce(() => {
-    throw new Error("A status listener threw.");
-  });
-  const runtime = session();
-  start(runtime);
-  await publicationStarts();
-  await flush();
-  expect(runtime.webMCP.publicationStatus).toEqual({
-    state: "failed",
-    message: "WebMCP publication failed: A status listener threw.",
-  });
-
-  await runtime.webMCP.retryPublication();
-
-  expect(startWebMcpPublication).toHaveBeenCalledTimes(2);
-  expect(retry).toHaveBeenCalledOnce();
-});
-
-it("ignores a load that ends after its session stopped, leaving a later start's publication alone", async () => {
-  let finishLoad!: (loaded: {
-    startWebMcpPublication: StartWebMcpPublication;
-  }) => void;
-  let failLoad!: (error: Error) => void;
-  vi.mocked(loadWebMcpPublication)
-    .mockReturnValueOnce(new Promise((resolve) => (finishLoad = resolve)))
-    .mockReturnValueOnce(new Promise((_, reject) => (failLoad = reject)));
-  const runtime = session();
-  // Two starts stop before their loads end; the third publishes.
-  start(runtime)();
-  start(runtime)();
-  start(runtime);
-  await publicationStarts();
-  published().options.onStatus({ state: "active", message: "Published." });
-
-  finishLoad({ startWebMcpPublication });
-  failLoad(new Error("Cannot load the package after teardown."));
-  // What the late loads set off runs in promise callbacks, before a timer.
-  await new Promise((resolve) => setTimeout(resolve, 0));
-
-  expect(startWebMcpPublication).toHaveBeenCalledOnce();
-  expect(runtime.webMCP.publicationStatus).toEqual({
-    state: "active",
-    message: "Published.",
-  });
 });
 
 const BOOM_THROWN = new Error("boom");
@@ -887,7 +564,7 @@ function thrownBy(call: () => unknown): unknown {
 
 it("throws the sentence to an application that asks pom.get or pom.register for a class whose constructor throws, with what the constructor threw as its cause, and keeps no instance of it", () => {
   const Bad = throwingClass("Bad");
-  const runtime = session(false);
+  const runtime = session();
 
   for (const ask of [
     () => runtime.pom.get(Bad),
