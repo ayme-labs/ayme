@@ -442,30 +442,30 @@ export function createPomRegistry(
     capture: (keep: readonly string[]) => Promise<PageStateCapture>
   ): Promise<PageObjectTreeRead> {
     await probeRegisteredPomMembers();
+    // Read before the capture, which may commit a newer observation, as the
+    // failures are.
+    const clashes = sameNamedClashes();
     const read = await readTree(
       driver,
       [...registeredPoms],
       pageObjectIds,
       capture
     );
-    return { ...read, threw: [...read.threw, ...sameNamedClashes()] };
+    return { ...read, threw: [...read.threw, ...clashes] };
   }
 
   /**
-   * The registrations refused for a same-named class, as the clash stands
-   * now, once for each message: a Page Object registered twice clashes in
-   * the same words twice.
+   * The refusal of each registration waiting for a same-named class, as the
+   * clash stands now. A registration waits only while it is refused.
    */
   function sameNamedClashes(): PageObjectDiagnostic[] {
-    const messages = [...waitingPoms].flatMap(({ pomClass, manifest }) => {
-      const refusal = sameNamedClassRefusal(
+    return [...waitingPoms].map(({ pomClass, manifest }) => ({
+      diagnostic: sameNamedClassRefusal(
         [...registeredPoms],
         pomClass,
         manifest
-      );
-      return refusal ? [refusal.message] : [];
-    });
-    return [...new Set(messages)].map((diagnostic) => ({ diagnostic }));
+      )!.message,
+    }));
   }
 
   /**

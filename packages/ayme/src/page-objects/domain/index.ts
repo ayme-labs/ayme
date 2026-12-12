@@ -26,10 +26,8 @@ export {
   pageObjectCodeSentence,
 } from "./pageObjectCodeFailure";
 export type {
-  PageObjectCodeEntry,
   PageObjectCodeFailure,
   PageObjectCodeKind,
-  PageObjectDiagnostic,
 } from "./pageObjectCodeFailure";
 export type {
   PageObjectTreeNode,

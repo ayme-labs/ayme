@@ -1698,9 +1698,6 @@ describe("a Session's Node Host, through the internal entry", () => {
     });
   });
 
-  // ayme's own diagnostics that leave something absent or unreadable join
-  // the block the Page Object Code that threw is listed in, under their own
-  // heading, and still go to the console.
   describe("ayme's own diagnostics that leave something absent", () => {
     const OWN_BLOCK = "ayme leaves out what it can't read on this Tab:";
 

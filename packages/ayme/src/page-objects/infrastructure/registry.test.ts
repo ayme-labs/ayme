@@ -710,7 +710,7 @@ describe("live Page Object registry", () => {
     logged.mockRestore();
   });
 
-  it("lists the refused registrations in the tree read, once for each message, and no longer once the class it clashed with has left", async () => {
+  it("lists a refused registration in the tree read, and no longer once the class it clashed with has left", async () => {
     const { registry, session } = await setup();
     const manifest = (): PomManifest => emptyManifest("Dialog");
     const FirstDialog = class Dialog {};
@@ -730,8 +730,6 @@ describe("live Page Object registry", () => {
     expect(await read()).toEqual([]);
 
     session.register(FirstDialog);
-    session.register(SecondDialog);
-    // A second refused registration of the class clashes in the same words.
     session.register(SecondDialog);
 
     expect(await read()).toEqual([

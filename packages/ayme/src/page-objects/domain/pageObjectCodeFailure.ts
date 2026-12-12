@@ -76,15 +76,13 @@ function isDiagnostic(
   return "diagnostic" in entry;
 }
 
-function isFailure(entry: PageObjectCodeEntry): entry is PageObjectCodeFailure {
-  return !isDiagnostic(entry);
-}
-
 /** The Page Object Code that threw among `entries`, in their order. */
 export function failuresIn(
   entries: readonly PageObjectCodeEntry[]
 ): PageObjectCodeFailure[] {
-  return entries.filter(isFailure);
+  return entries.filter(
+    (entry): entry is PageObjectCodeFailure => !isDiagnostic(entry)
+  );
 }
 
 function failureLines(failures: readonly PageObjectCodeFailure[]): string[] {
@@ -115,7 +113,7 @@ export function pageObjectCodeBlock(
     heading,
     ...[
       ...failureLines(failuresIn(entries)),
-      ...diagnostics.map(({ diagnostic }) => diagnostic),
+      ...new Set(diagnostics.map(({ diagnostic }) => diagnostic)),
     ].map((line) => `- ${line}`),
   ].join("\n");
 }

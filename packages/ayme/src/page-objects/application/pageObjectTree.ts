@@ -26,6 +26,7 @@ import type { PageObjectIds } from "./pageObjectIds";
 
 /** A registered Page Object as its last observation found it. */
 export type TreeRegistration = {
+  id: string;
   manifest: PomManifest;
   instances: readonly PomInstanceObservation[] | undefined;
   memberObservations: readonly PomMemberObservation[];
@@ -52,9 +53,9 @@ export async function readPageObjectTree(
   const pending: PendingChild[] = [];
   // Read before the capture, which may commit a newer observation.
   const threw = registrations.flatMap(
-    ({ manifest, instances = [], memberObservations }) => [
+    ({ id, instances = [], memberObservations }) => [
       ...pageObjectCodeFailures(instances),
-      ...ownDiagnostics(manifest.className, instances, memberObservations),
+      ...ownDiagnostics(id, instances, memberObservations),
     ]
   );
   const reads = registrations.flatMap((registration) => {

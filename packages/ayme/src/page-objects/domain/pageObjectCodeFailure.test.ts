@@ -215,17 +215,18 @@ describe("the block when ayme's own diagnostics join it", () => {
   const DIAGNOSTIC_HEAD = "ayme leaves out what it can't read on this Tab:";
   const diagnostic = (text: string) => ({ diagnostic: text });
 
-  it("takes the heading of the diagnostics, and one line each, with no grouping, for diagnostics alone", () => {
+  it("takes the heading of the diagnostics and one line each, in order, and one line for identical diagnostics", () => {
     expect(
       pageObjectCodeBlock([
         diagnostic("Drawer: its root matches 2 elements."),
+        diagnostic("Broken: its link is not a browser locator."),
         diagnostic("Drawer: its root matches 2 elements."),
       ])
     ).toBe(
       [
         DIAGNOSTIC_HEAD,
         "- Drawer: its root matches 2 elements.",
-        "- Drawer: its root matches 2 elements.",
+        "- Broken: its link is not a browser locator.",
       ].join("\n")
     );
   });

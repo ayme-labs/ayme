@@ -132,8 +132,6 @@ export function ownDiagnostics(
 ): PageObjectDiagnostic[] {
   const texts = [
     ...instances.map((instance) => rootMatchesSeveral(pomId, instance)),
-    // A diagnostic with an error leaves its member absent; one with a
-    // warning leaves nothing out, and any other failure is no diagnostic.
     ...memberObservations.map(({ diagnostic, error }) =>
       diagnostic ? error : undefined
     ),

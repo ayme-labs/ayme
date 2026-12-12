@@ -57,12 +57,10 @@ describe("ayme's own diagnostics that leave something absent", () => {
             diagnostic: true,
             error: "Shell: its link is not a browser locator.",
           }),
-          // A Locator child that matches several elements leaves nothing out.
           member({
             diagnostic: true,
             warning: "Shell: its link matches 2 elements.",
           }),
-          // A failure that is no documented diagnostic.
           member({ error: "Shell: boom" }),
           member({
             kind: "component-root",

@@ -64,7 +64,6 @@ export async function answerPageObjectTool(
         pageObjectCodeFailures: undefined,
       });
     const after = await page.readPageObjectTree().catch(() => undefined);
-    // A diagnostic is no Page Object Code that threw, so it stays out.
     const failures = failuresIn(before?.threw ?? []);
     throw withFields(error, {
       changes:
