@@ -128,6 +128,15 @@ type Read = {
 const join = (prefix: string, name: string) =>
   prefix ? `${prefix}.${name}` : name;
 
+function addRoot(
+  read: Read,
+  node: MutableNode,
+  instance: PomInstanceObservation
+) {
+  const rootRef = instance.root?.present ? instance.root.ref : undefined;
+  if (rootRef) read.roots.push({ node, ref: rootRef });
+}
+
 function readNode(
   read: Read,
   instance: PomInstanceObservation,
@@ -135,10 +144,18 @@ function readNode(
 ): PageObjectTreeNode {
   const children: PageObjectTreeChild[] = [];
   const node: MutableNode = { className: instance.className, children };
-  const rootRef = instance.root?.present ? instance.root.ref : undefined;
-  if (rootRef) read.roots.push({ node, ref: rootRef });
+  addRoot(read, node, instance);
   for (const member of manifest.members) {
     const path = join(instance.path, member.memberName);
+    const failure = instance.memberFailures.get(member.memberName);
+    if (failure) {
+      children.push({
+        kind: "threw",
+        name: member.memberName,
+        error: failure.error,
+      });
+      continue;
+    }
     if (member.kind === "locator") {
       if (read.rootMemberPaths.has(path)) continue;
       const source = read.sources.get(join(read.label, path));
@@ -209,6 +226,17 @@ function readNodes(
   const nodes: PageObjectTreeNode[] = [];
   for (const member of manifest.members) {
     if (member.kind === "locator") continue;
+    const failure = instance.memberFailures.get(member.memberName);
+    if (failure) {
+      // The child gives no Page Object to promote, and its parent is not on
+      // the page, so the marker stands where the child would have gone.
+      nodes.push({
+        className: failure.where,
+        threw: failure.error,
+        children: [],
+      });
+      continue;
+    }
     const component = read.components.get(member.componentClassName);
     if (!component) continue;
     const path = join(instance.path, member.memberName);

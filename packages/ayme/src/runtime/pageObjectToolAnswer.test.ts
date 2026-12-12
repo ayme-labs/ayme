@@ -158,6 +158,28 @@ describe("a Page Object Tool's answer", () => {
     });
   });
 
+  it("says why a child that started throwing while the action ran threw, since an answer carries no block", async () => {
+    const throwing = treeRead("- generic [ref=e1]: Milk", () => [
+      {
+        className: "ListPage",
+        children: [{ kind: "threw", name: "items", error: "store is null" }],
+      },
+    ]);
+    const { stub } = session({
+      trees: [list("Milk"), throwing],
+      answer: async () => FULL_RECORD,
+    });
+
+    expect(await answerOf(stub)).toEqual({
+      settled: true,
+      changes: [
+        "ListPage",
+        "  items (removed)",
+        "  + items: (threw store is null)",
+      ].join("\n"),
+    });
+  });
+
   it("refuses with the reason alone", async () => {
     const refusal = new Error("Item.archive is unavailable: it is archived.");
     const { stub } = session({
