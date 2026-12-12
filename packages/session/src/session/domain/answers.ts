@@ -284,8 +284,8 @@ export const callAnswer = (answer: RunAnswer): SessionAnswer => ({
 });
 
 /** The answer to `ayme call` when its Run was refused or failed, followed
- * by the tree of its changes as WebMCP publication tells them. A refusal
- * also carries, as data, the Page Object Code that threw on its page. */
+ * by the tree of its changes. A refusal also carries, as data, the Page
+ * Object Code that threw on its page. */
 export function runFailed({
   message,
   changes,

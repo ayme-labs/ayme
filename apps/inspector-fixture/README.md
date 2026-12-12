@@ -21,15 +21,15 @@ The pages:
 - `/react.html`: the same list app in the host's own React under StrictMode,
   with aggressive global CSS that must not reach the Inspector.
 - `/models.html`: a to-do list whose items are child Page Objects.
-- `/unpublished.html`: the list app with WebMCP publication off.
 - `/late.html`: the list app with the Inspector mounted in demo mode after the
   runtime started with its Page Object.
 - `/session.html`: the list app whose runtime session mounts the Inspector
   through its `inspector` option; the tests stop and restart it. With `?demo`,
   the option turns demo mode on.
 - `/dogfood.html`: the list app with the Inspector mounted for dogfooding: an
-  open shadow root and the Inspector's own Page Object registered, so an agent
-  drives the panel through Page Object Tools over WebMCP. `pnpm dev` serves it.
+  open shadow root and the Inspector's own Page Object registered, so the
+  page's runtime drives the panel through Page Object Tools. `pnpm dev` serves
+  it.
 
 ## Running
 
@@ -37,17 +37,14 @@ Run from this directory inside the repository's Devbox shell. `pnpm test:e2e`
 tests the built packages, so build first; Turbo's `test:e2e` task does. It runs
 Playwright on Chromium against the fixture pages, served on a free port
 (`AYME_E2E_PORT_INSPECTOR` overrides it). A test that calls Page Object Tools
-as an agent (`connected`) installs the recording WebMCP driver from
-`@ayme-dev/webmcp/testing` before the page loads and calls the tools the page
-publishes, as an agent in the browser does. The tests drive the panel
-through the Inspector's page objects from `@ayme-dev/inspector/testing`. A
-fixture page that fails to start or a runtime that never lists its tools fails
-before any test assertion, with its own message. Only the tests that call tools
-as an agent, and the test of the Connections popover's WebMCP state, install
-that driver.
+itself calls them through the page's runtime, as the app does, through
+[`tests/appView.ts`](tests/appView.ts). The tests drive the panel through the
+Inspector's page objects from `@ayme-dev/inspector/testing`. A fixture page
+that fails to start or a runtime that never lists its tools fails before any
+test assertion, with its own message.
 
 `pnpm e2e` runs the [e2e](https://e2e.com) port locally, using the same fixture
 pages on a port e2e picks. Its tests drive the in-page Inspector through the
-Page Objects in [`tests/e2e/pom/`](tests/e2e/pom/) and call published tools
-through the e2e adapter of the recording WebMCP driver. CI runs the Playwright
+Page Objects in [`tests/e2e/pom/`](tests/e2e/pom/) and call tools through the
+page's runtime. CI runs the Playwright
 suite through `pnpm test:e2e`.

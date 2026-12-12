@@ -7,30 +7,17 @@ import {
   probeRegisteredPomMembers,
 } from "../page-objects/infrastructure";
 import { rooted } from "../../testing/pomRoot.testSupport";
-import { callers, errorText, type ToolInfo } from "../shared";
-import { createAyme } from "./runtime";
+import { callers, errorText } from "../shared";
+import { createAyme, pageObjectCallerOf, type Ayme } from "./runtime";
 
-// Runtime seam: a Page Object Tool as an agent calls it through WebMCP
-// publication, reached through the source the session hands that package,
-// and as application code calls it.
+// Runtime seam: a Page Object Tool as an agent calls it through a Session's
+// door, and as application code calls it.
 
-type Source = {
-  list(): readonly ToolInfo[];
-  run(name: string, input: unknown): Promise<unknown>;
-};
+/** The Caller of the agent's Runs: a Session's `ayme` commands. */
+const agent = "ayme-command";
 
-// The package loads as a stand-in that keeps the source it is handed.
-const handed = vi.hoisted(() => ({
-  webMcp: undefined as Source | undefined,
-}));
-vi.mock("./webMcp", () => ({
-  loadWebMcpPublication: async () => ({
-    startWebMcpPublication: (tools: Source) => {
-      handed.webMcp = tools;
-      return { retry: async () => {} };
-    },
-  }),
-}));
+/** The session's Page Object Tools as an agent reaches them. */
+const agentOf = (ayme: Ayme) => pageObjectCallerOf(ayme, agent);
 
 const action = (toolName: string) => ({
   methodName: toolName.split(".").at(-1)!,
@@ -39,17 +26,16 @@ const action = (toolName: string) => ({
   returnPoms: [],
 });
 
-describe("a Page Object Tool's answer through WebMCP", () => {
+describe("a Page Object Tool's answer to an agent", () => {
   let stop = () => {};
   afterEach(() => {
     stop();
-    handed.webMcp = undefined;
     document.body.innerHTML = "";
   });
 
   /**
    * A shopping list whose `add` adds a row, `archive` removes its own and
-   * `rename` fails, started with WebMCP publication, once it has its source.
+   * `rename` fails, started once its tools are listed.
    */
   async function shoppingList(...names: string[]) {
     document.body.innerHTML = `<h1>Groceries</h1><ul>${names
@@ -132,21 +118,19 @@ describe("a Page Object Tool's answer through WebMCP", () => {
     });
     const ayme = createAyme({
       pageFactory: () => page,
-      webMCP: { enabled: true },
       pageObjects: [ShoppingListPage],
     });
     stop = ayme.start();
-    await vi.waitFor(() => expect(handed.webMcp).toBeDefined());
     await vi.waitFor(() =>
       expect(ayme.tools.list().map(({ name }) => name)).toContain(
         "ShoppingListPage.add"
       )
     );
-    return { ayme, webMcp: handed.webMcp! };
+    return { ayme, agentCalls: agentOf(ayme) };
   }
 
   /** The id `page_objects` shows for the row named `name`. */
-  async function idOf(ayme: { tools: Source }, name: string) {
+  async function idOf(ayme: Ayme, name: string) {
     const tree = (await ayme.tools.run("page_objects", {})) as string;
     const id = new RegExp(`Item (po\\d+)\\n +name: text: ${name}`).exec(
       tree
@@ -155,28 +139,14 @@ describe("a Page Object Tool's answer through WebMCP", () => {
     return id;
   }
 
-  it("hands WebMCP publication every tool of the session, page_objects and the Page Object Tools among them", async () => {
-    const { ayme, webMcp } = await shoppingList("Milk");
-
-    const names = webMcp.list().map(({ name }) => name);
-    expect(names).toEqual(ayme.tools.list().map(({ name }) => name));
-    expect(names).toEqual(
-      expect.arrayContaining([
-        "page_objects",
-        "ShoppingListPage.add",
-        "Item.archive",
-      ])
-    );
-  });
-
   it("is the short answer: settled, the result, and the Page Object that appeared in full with its id", async () => {
-    const { ayme, webMcp } = await shoppingList("Milk");
+    const { ayme, agentCalls } = await shoppingList("Milk");
 
-    const first = await webMcp.run("ShoppingListPage.add", {
+    const first = await agentCalls.run("ShoppingListPage.add", {
       name: "Eggs",
     });
     const eggs = await idOf(ayme, "Eggs");
-    const second = await webMcp.run("ShoppingListPage.add", {
+    const second = await agentCalls.run("ShoppingListPage.add", {
       name: "Bread",
     });
     const bread = await idOf(ayme, "Bread");
@@ -196,13 +166,13 @@ describe("a Page Object Tool's answer through WebMCP", () => {
   });
 
   it("marks a Page Object that went away, and leaves out the URL and loading while neither changed", async () => {
-    const { ayme, webMcp } = await shoppingList("Milk", "Eggs", "Tea");
+    const { ayme, agentCalls } = await shoppingList("Milk", "Eggs", "Tea");
     const milk = await idOf(ayme, "Milk");
     const eggs = await idOf(ayme, "Eggs");
 
     const answers = [
-      await webMcp.run("Item.archive", { id: milk }),
-      await webMcp.run("Item.archive", { id: eggs }),
+      await agentCalls.run("Item.archive", { id: milk }),
+      await agentCalls.run("Item.archive", { id: eggs }),
     ];
 
     expect(answers).toEqual([
@@ -218,7 +188,7 @@ describe("a Page Object Tool's answer through WebMCP", () => {
   });
 
   it("refuses with the reason alone, and fails with what failed and how the Page Object Tree changed while it ran", async () => {
-    const { ayme, webMcp } = await shoppingList("Milk", "Eggs");
+    const { ayme, agentCalls } = await shoppingList("Milk", "Eggs");
     const milk = await idOf(ayme, "Milk");
     await ayme.tools.run("Item.archive", { id: milk });
     const failureOf = (call: Promise<unknown>) =>
@@ -229,12 +199,12 @@ describe("a Page Object Tool's answer through WebMCP", () => {
         (error: unknown) => errorText(error)
       );
 
-    const gone = await failureOf(webMcp.run("Item.archive", { id: milk }));
+    const gone = await failureOf(agentCalls.run("Item.archive", { id: milk }));
     expect(gone).toMatch(new RegExp(`${milk}`));
     expect(gone).not.toMatch(/changes|snapshot|page_objects|\n/);
 
     document.querySelector("h1")!.textContent = "Groceries";
-    const failure: unknown = await webMcp
+    const failure: unknown = await agentCalls
       .run("ShoppingListPage.rename", {})
       .then(
         () => {
@@ -305,18 +275,16 @@ describe("a Page Object Tool's answer through WebMCP", () => {
     });
     const ayme = createAyme({
       pageFactory: () => page,
-      webMCP: { enabled: true },
       pageObjects: [NotesPage],
     });
     stop = ayme.start();
-    await vi.waitFor(() => expect(handed.webMcp).toBeDefined());
     await vi.waitFor(() =>
       expect(ayme.tools.list().map(({ name }) => name)).toContain(
         "NotesPage.edit"
       )
     );
 
-    expect(await handed.webMcp!.run("page_objects", {})).toBe(
+    expect(await ayme.tools.run("page_objects", {})).toBe(
       [
         "NotesPage",
         '  notes: list "Notes":',
@@ -325,7 +293,7 @@ describe("a Page Object Tool's answer through WebMCP", () => {
         "    - listitem: c",
       ].join("\n")
     );
-    expect(await handed.webMcp!.run("NotesPage.edit", {})).toEqual({
+    expect(await agentOf(ayme).run("NotesPage.edit", {})).toEqual({
       settled: true,
       changes: [
         "NotesPage",
@@ -404,11 +372,9 @@ describe("a Page Object Tool's answer through WebMCP", () => {
     });
     const ayme = createAyme({
       pageFactory: () => page,
-      webMCP: { enabled: true },
       pageObjects: [ShellPage],
     });
     stop = ayme.start();
-    await vi.waitFor(() => expect(handed.webMcp).toBeDefined());
     await vi.waitFor(() =>
       expect(
         ayme.tools.list().find(({ name }) => name === "Panel.close")?.available
@@ -427,18 +393,20 @@ describe("a Page Object Tool's answer through WebMCP", () => {
         '        heading: heading "B" [level=2]',
       ].join("\n")
     );
-    expect(await handed.webMcp!.run("Panel.close", { id: b })).toEqual({
+    expect(await agentOf(ayme).run("Panel.close", { id: b })).toEqual({
       settled: true,
       changes: `ShellPage\n  shell:\n    - Panel ${b} (removed)`,
     });
   });
 
-  it("answers application code as it answers WebMCP, and records that answer as the Run's result", async () => {
-    const { ayme, webMcp } = await shoppingList("Milk");
+  it("answers application code as it answers an agent, and records that answer as the Run's result", async () => {
+    const { ayme, agentCalls } = await shoppingList("Milk");
 
     const app = await ayme.tools.run("ShoppingListPage.add", { name: "Eggs" });
     const eggs = await idOf(ayme, "Eggs");
-    const agent = await webMcp.run("ShoppingListPage.add", { name: "Tea" });
+    const fromAgent = await agentCalls.run("ShoppingListPage.add", {
+      name: "Tea",
+    });
     const tea = await idOf(ayme, "Tea");
 
     const added = (id: string, name: string, count: number) => ({
@@ -452,7 +420,7 @@ describe("a Page Object Tool's answer through WebMCP", () => {
       ].join("\n"),
     });
     expect(app).toEqual(added(eggs, "Eggs", 2));
-    expect(agent).toEqual(added(tea, "Tea", 3));
+    expect(fromAgent).toEqual(added(tea, "Tea", 3));
     const recorded = ayme.runs
       .list()
       .filter(({ tool }) => tool === "ShoppingListPage.add")
@@ -460,7 +428,7 @@ describe("a Page Object Tool's answer through WebMCP", () => {
       .map(({ by, result }) => ({ by, result }));
     expect(recorded).toEqual([
       { by: callers.app, result: app },
-      { by: callers.webmcp, result: agent },
+      { by: agent, result: fromAgent },
     ]);
   });
   it("looks the tool up by the last observation for application code, and by the page as the Run's first read finds it for an agent", async () => {
@@ -481,11 +449,9 @@ describe("a Page Object Tool's answer through WebMCP", () => {
     const page = createPage();
     const runtime = createAyme({
       pageFactory: () => page,
-      webMCP: { enabled: true },
     });
     stop = runtime.start();
     const list = runtime.pom.register(ListPage);
-    await vi.waitFor(() => expect(handed.webMcp).toBeDefined());
     await probeRegisteredPomMembers();
 
     // The page does not change, so no observation runs when the predicate
@@ -496,7 +462,7 @@ describe("a Page Object Tool's answer through WebMCP", () => {
 
     // That Run's reads observed it absent; an agent's call reads first.
     list.onPage = true;
-    await handed.webMcp!.run("ListPage.open", {});
+    await agentOf(runtime).run("ListPage.open", {});
     expect(list.opened).toBe(2);
   });
 });

@@ -26,7 +26,6 @@ const state = (revision: number, tool = "Cart.save"): InspectorState => ({
       available: true,
     },
   ],
-  publication: { state: "active", message: "" },
   runs: [],
   pageObjects: [],
   pomDefinitions: [],

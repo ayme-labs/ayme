@@ -1,5 +1,5 @@
 // What a Page Object Tool's Run answers, whoever its Caller: application
-// code, WebMCP and a Session's `ayme` commands all get this answer, and the
+// code, the Inspector and a Session's `ayme` commands all get this answer, and the
 // Run log records it as the Run's result.
 import {
   renderPageObjectTreeChanges,

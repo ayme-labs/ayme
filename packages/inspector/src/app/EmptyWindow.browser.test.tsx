@@ -52,8 +52,7 @@ it("tells a Session's window, before it heard of a Tab, that the Session has non
   render(true, true);
 
   await expect.poll(() => hint.isVisible()).toBe(true);
-  // With no page, nothing to switch to: no switch, though the state the
-  // window holds until then counts as WebMCP being on.
+  // With no page, nothing to switch to: no switch.
   expect(await page.getByRole("button", { name: /^View: / }).count()).toBe(0);
 });
 

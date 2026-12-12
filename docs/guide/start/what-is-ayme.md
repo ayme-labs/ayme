@@ -17,18 +17,13 @@ A coding agent such as Claude Code, Codex or Cursor runs your Page Objects with 
 
 A Page Object Tool answers the agent with its result, whether the page settled, and how the Page Objects changed.
 
-An agent that runs in the browser gets its tools through WebMCP, the browser's standard for offering tools on a page to agents, when you turn on publication, which is experimental. It sees the Page Object Tools and `page_objects`.
-
 ## Your app calls the same actions
 
 Your own code runs the same Page Object Actions, through the Page Object or by tool name with `ayme.tools.run`. An onboarding checklist's "Show me how" button, or an in-app assistant, can then do a task on the page while the user watches.
 
 ## Your data stays with you
 
-ayme runs entirely in your app: in its page, and in its own Node processes where you start it. It has no backend and no account, and it sends nothing to ayme. Your app's content leaves it in two ways, both set up by you:
-
-- A coding agent reads the page through the `ayme` command, which runs on your machine.
-- With WebMCP publication on, an in-browser agent calls your Page Object Tools.
+ayme runs entirely in your app: in its page, and in its own Node processes where you start it. It has no backend and no account, and it sends nothing to ayme. Your app's content leaves it one way, which you set up: a coding agent reads the page through the `ayme` command, which runs on your machine.
 
 ## The Inspector
 

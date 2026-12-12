@@ -4,7 +4,7 @@ What to change in your project when you move to a new release of ayme.
 
 ## From 0.4 to 0.5
 
-0.5 removes Peeks, the Goal Loop, the page tools and Custom Tools, and the packages that put ayme into your app through its framework or its bundler. A coding agent reaches your Page Objects through a Session, as in 0.4: [Connect an agent](guides/connect-an-agent.md) shows the setup.
+0.5 removes Peeks, the Goal Loop, the page tools and Custom Tools, WebMCP publication, and the packages that put ayme into your app through its framework or its bundler. A coding agent reaches your Page Objects through a Session, as in 0.4: [Connect an agent](guides/connect-an-agent.md) shows the setup.
 
 ### 1. Change the packages
 
@@ -16,7 +16,13 @@ What to change in your project when you move to a new release of ayme.
 
    A Session refuses a page that still runs ayme 0.4 through one of them: `This document runs ayme's in-page module 0.4.0; this host is 0.5.0.`
 
-2. Bring every other `@ayme-dev/*` package your project has to 0.5 at once: `@ayme-dev/cli`, `@ayme-dev/ayme`, `@ayme-dev/inspector`, `@ayme-dev/webmcp` and `@ayme-dev/mcp`. Keep each in the dependency section it is in: `npm install <package>@<version>`, without `-D`.
+2. Uninstall `@ayme-dev/webmcp`, if your project has it. Its last version is 0.4.0:
+
+   ```sh
+   npm uninstall @ayme-dev/webmcp
+   ```
+
+3. Bring every other `@ayme-dev/*` package your project has to 0.5 at once: `@ayme-dev/cli`, `@ayme-dev/ayme`, `@ayme-dev/inspector` and `@ayme-dev/mcp`. Keep each in the dependency section it is in: `npm install <package>@<version>`, without `-D`.
 
 ### 2. Delete what no longer works
 
@@ -33,6 +39,8 @@ From your app's code and build:
 - **The Goal Loop**: the `goalLoop` option, wherever ayme starts, and `decisionEndpoint`, `DecisionEndpointError` and the types `Handover`, `DecisionRequest`, `DecisionResponse`, `DecisionEndpointErrorCode`, `DecisionEndpointOptions` and `GoalLoopDecisionFunction`.
 - **`customTools` and `navigate`** in `createAyme`, with the router function you passed to `navigate`.
 - **`BuiltInTools`, `ToolInput` and `ToolResult`**, types `@ayme-dev/ayme` no longer exports.
+- **WebMCP publication**: the `webMCP` option of `createAyme`, `ayme.webMCP` with its `publicationStatus`, `subscribe` and `retryPublication()`, the types `AymeWebMcp`, `AymeWebMcpOptions` and `AymeWebMcpPublicationStatus`, every import from `@ayme-dev/webmcp`, such as `startWebMcpPublication` and its `WebMcp*` types, the `@ayme-dev/webmcp/testing` helpers in your tests, and the WebMCP polyfill or Chrome flag you loaded for it. The Inspector's WebMCP pill goes with it.
+- **`InspectorPublication`** and the `publication` field of `InspectorState`, from `@ayme-dev/ayme/inspector`.
 - **`ref` on a Run's Interactions.** Read `member`: the path of the Page Object member whose locator the call acted on, such as `ListPage.items[1].nameButton`. An Interaction's `ref` is gone; `elementKey` names its element for the Inspector's highlight, beside a member read from a collection. An Interaction on a locator no member handed out has `locator` alone.
 - **`INSPECTOR_PAGE_RENDERING_ATTRIBUTE`**, which `@ayme-dev/inspector` no longer exports.
 
@@ -116,14 +124,14 @@ To start, open a Session as [Connect an agent](guides/connect-an-agent.md#connec
 
 ### 4. What has no replacement
 
-- **Pairing with a page that ships ayme.** No coding agent reaches the ayme inside your app. It reaches your Page Objects through a Session, which runs them itself. An agent that runs in the page reaches the page's tools through [WebMCP publication](guides/publish-tools.md).
+- **Pairing with a page that ships ayme.** No coding agent reaches the ayme inside your app. It reaches your Page Objects through a Session, which runs them itself. An agent that runs in the page reaches the page's tools through [WebMCP publication](https://github.com/ayme-labs/ayme/blob/webmcp-v0.4.0/docs/guide/guides/publish-tools.md).
 - **Peeks for an agent.** A Peek exists only while `inspector` is on where ayme starts: you run it in the Inspector, and your app's code can run it through `ayme.tools`. ayme gives it to no agent.
 - **Reading your server's state.** App Processes are gone: no Node process of your app offers anything to an agent.
 
 ### 5. What works differently
 
 - **In a Session, your Page Object Actions run on your project's Playwright library**, not on ayme's own in-page version of it. From your Playwright Test config, the Session uses only `testIdAttribute`, `actionTimeout` and `navigationTimeout`, and none of your fixtures: see [Limits](guides/connect-an-agent.md#limits). It finds the config in your project folder itself; the build plugin's `playwright` option does not apply to it. If the config fails to load, or its projects set different values for one of the three, `ayme open` and `ayme attach` stop and say why. Without an `actionTimeout` in the config, a Playwright call that names no timeout gives up after 5 seconds, where the in-page version gave up after 1 second.
-- **The Inspector in your app is rearranged, and shows less while WebMCP is off.** A Page lens replaces the Structure lens, and the Model lens lists your Page Object Models only. The Custom Tools, the Browser Tools and the Page Structure show only while [WebMCP publication](guides/publish-tools.md) is on, and it is off unless you turn it on. See [The lenses](guides/inspector.md#the-three-lenses).
+- **The Inspector in your app is rearranged, and shows less while WebMCP is off.** A Page lens replaces the Structure lens, and the Model lens lists your Page Object Models only. The Custom Tools, the Browser Tools and the Page Structure show only while [WebMCP publication](https://github.com/ayme-labs/ayme/blob/webmcp-v0.4.0/docs/guide/guides/publish-tools.md) is on, and it is off unless you turn it on. See [The lenses](guides/inspector.md#the-three-lenses).
 - **ayme never answers a dialog.** Your browser automation answers it. When an action stops at a dialog, check what changed on the page before you continue. See [Dialogs](guides/connect-an-agent.md#dialogs).
 - **Over Playwright in Node, a call that starts a full load answers later.** It lasts until its action returns, and answers with what the action returned or fails with what it threw, as in a Session. [What a call waits for](guides/page-state.md#what-a-call-waits-for) says more.
 - **`@ayme-dev/inspector/external` shows a Session's Inspector**, as `ayme inspect` and `ayme mcp` serve it, and no longer a paired page's. If you hosted the old external Inspector yourself, use `ayme inspect` or `ayme mcp` instead.

@@ -67,7 +67,7 @@ const lastPlaywright = `${lastSupported}.0`;
 // Every package that is packed and checked: the ones that are not private,
 // which are published, and the private ones listed here, which are held back
 // (docs/releasing.md).
-const PACKED_PACKAGES = ["ayme", "cli", "mcp", "inspector", "webmcp"];
+const PACKED_PACKAGES = ["ayme", "cli", "mcp", "inspector"];
 
 const PRIVATE_PACKAGES = ["@ayme-dev/playwright-lite", "@ayme-dev/core"];
 
@@ -75,7 +75,6 @@ const SHARED_KEYWORDS = [
   "ai-agent",
   "coding-agent",
   "mcp",
-  "webmcp",
   "browser-automation",
   "playwright",
   "page-object-model",
@@ -340,16 +339,13 @@ it("packed manifests carry the keywords, homepage and description npm shows", ()
     const { description, homepage, keywords } = readManifest(
       packed[`@ayme-dev/${name}`]!.dir
     );
-    // The recorder serves no MCP and no WebMCP, so it would mislead searches
-    // for them.
+    // The recorder serves no MCP, so it would mislead searches for it.
     const expected =
       name === "cli"
-        ? SHARED_KEYWORDS.filter((k) => k !== "mcp" && k !== "webmcp")
+        ? SHARED_KEYWORDS.filter((k) => k !== "mcp")
         : SHARED_KEYWORDS;
     expect(keywords, name).toEqual(expect.arrayContaining(expected));
-    if (name === "cli")
-      for (const k of ["mcp", "webmcp"])
-        expect(keywords, name).not.toContain(k);
+    if (name === "cli") expect(keywords, name).not.toContain("mcp");
     expect(homepage, name).toBe("https://ayme.dev");
     expect(description?.trim(), name).toBeTruthy();
   }
@@ -384,7 +380,7 @@ it("the leak check reports non-registry specifiers and local paths", () => {
       version: "0.1.0",
       dependencies: { "@ayme-dev/ayme": "workspace:*", a: "link:../a" },
       devDependencies: { b: "file:../b" },
-      peerDependencies: { "@ayme-dev/webmcp": "^0.0.1" },
+      peerDependencies: { "@ayme-dev/inspector": "^0.0.1" },
     })
   );
   fs.writeFileSync(
@@ -404,14 +400,14 @@ it("the leak check reports non-registry specifiers and local paths", () => {
     fixture,
     new Map([
       ["@ayme-dev/ayme", "0.1.0"],
-      ["@ayme-dev/webmcp", "0.1.0"],
+      ["@ayme-dev/inspector", "0.1.0"],
     ])
   );
   expect(leaks).toEqual([
     "dependencies.@ayme-dev/ayme: workspace:*",
     "dependencies.a: link:../a",
     "devDependencies.b: file:../b",
-    "peerDependencies.@ayme-dev/webmcp: ^0.0.1 is not the sibling version 0.1.0",
+    "peerDependencies.@ayme-dev/inspector: ^0.0.1 is not the sibling version 0.1.0",
     "dist/index.mjs: local path /home/",
     "dist/index.mjs: local path D:/agent/",
     expect.stringMatching(/^dist\/win\.mjs: local path C:/),
@@ -482,7 +478,7 @@ it("the Playwright peer is optional in ayme and required by the inspector", () =
   // ayme's types name Playwright's, and the Inspector requires the peer, so
   // a project with the Inspector has them installed. No other package names
   // Playwright outside its test support, which is not published (ADR-0057).
-  for (const name of ["ayme", "inspector", "webmcp"]) {
+  for (const name of ["ayme", "inspector"]) {
     const manifest = readManifest(path.join(packagesRoot, name));
     expect(manifest.peerDependencies?.["@playwright/test"], name).toBe(
       ["ayme", "inspector"].includes(name) ? playwrightPeerRange : undefined
@@ -559,7 +555,6 @@ for (const version of new Set([
       const { tarballs, workspaceYaml } = tarballDependencies([
         "@ayme-dev/ayme",
         "@ayme-dev/inspector",
-        "@ayme-dev/webmcp",
       ]);
       const consumer = path.join(tmp, version ?? "without-playwright");
       fs.mkdirSync(consumer);
@@ -881,7 +876,7 @@ it(
     expect(hits, "private package references in dist artifacts").toEqual([]);
 
     // ── Assert: consumer can install and import ─────────────────────
-    const consumerDir = path.join(tmp, "webmcp-consumer");
+    const consumerDir = path.join(tmp, "ayme-consumer");
     fs.mkdirSync(consumerDir, { recursive: true });
     fs.writeFileSync(
       path.join(consumerDir, "package.json"),
@@ -889,10 +884,7 @@ it(
         name: "consumer",
         type: "module",
         version: "0.0.0",
-        dependencies: tarballDependencies([
-          "@ayme-dev/ayme",
-          "@ayme-dev/webmcp",
-        ]).tarballs,
+        dependencies: tarballDependencies(["@ayme-dev/ayme"]).tarballs,
       })
     );
     exec("pnpm", ["install", "--ignore-scripts", "--no-lockfile"], consumerDir);
@@ -908,11 +900,6 @@ it(
         'if (typeof main.createPage !== "function") throw new Error("missing createPage");',
         'if (typeof main.createAyme !== "function") throw new Error("missing createAyme");',
         'if ("createAyme" in internal) throw new Error("createAyme must not be on /internal");',
-        'const webmcp = await import("@ayme-dev/webmcp");',
-        'if (JSON.stringify(Object.keys(webmcp)) !== JSON.stringify(["startWebMcpPublication"])) throw new Error("unexpected @ayme-dev/webmcp exports: " + Object.keys(webmcp));',
-        'const testing = await import("@ayme-dev/webmcp/testing").catch((error) => error.code);',
-        'if (testing !== "ERR_PACKAGE_PATH_NOT_EXPORTED") throw new Error("test support must not be published: " + testing);',
-        'if ([main, internal, webmcp].some((entry) => "recordPublishedTools" in entry)) throw new Error("the recording driver is test support, which is not published");',
         'console.log("ok");',
       ].join("\n")
     );
