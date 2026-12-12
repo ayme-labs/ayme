@@ -120,9 +120,10 @@ function rootMatchesSeveral(
 /**
  * Package-internal: ayme's own diagnostics that leave something absent or
  * unreadable in the last observation of the registered Page Object `pomId`,
- * in the console's wording: a root that matches several elements, and a
- * child that is not a Locator. A Locator child that matches several
- * elements is a warning that leaves nothing out, so it is not listed.
+ * in the console's wording: a root that matches several elements, a root or
+ * a child that is not a Locator, and a child Page Object that is not an
+ * object. A Locator child that matches several elements is a warning that
+ * leaves nothing out, so it is not listed.
  */
 export function ownDiagnostics(
   pomId: string,
@@ -131,11 +132,10 @@ export function ownDiagnostics(
 ): PageObjectDiagnostic[] {
   const texts = [
     ...instances.map((instance) => rootMatchesSeveral(pomId, instance)),
-    // Only a Locator child that is not one fails with a diagnostic error:
-    // its other failures are no diagnostic, and a root that is not a
-    // Locator is a component-root.
-    ...memberObservations.map(({ kind, diagnostic, error }) =>
-      kind === "locator" && diagnostic ? error : undefined
+    // A diagnostic with an error leaves its member absent; one with a
+    // warning leaves nothing out, and any other failure is no diagnostic.
+    ...memberObservations.map(({ diagnostic, error }) =>
+      diagnostic ? error : undefined
     ),
   ];
   return texts.flatMap((text) => (text ? [{ diagnostic: text }] : []));

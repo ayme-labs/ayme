@@ -47,7 +47,7 @@ describe("ayme's own diagnostics that leave something absent", () => {
     ]);
   });
 
-  it("lists a child that is not a Locator, and no other member observation", () => {
+  it("lists a child or a root that is not a Locator and a child that is not an object, and no other member observation", () => {
     expect(
       ownDiagnostics(
         "Shell",
@@ -64,14 +64,22 @@ describe("ayme's own diagnostics that leave something absent", () => {
           }),
           // A failure that is no documented diagnostic.
           member({ error: "Shell: boom" }),
-          // A root that is not a Locator is not on this list.
           member({
             kind: "component-root",
             diagnostic: true,
             error: "Shell: its root is not a browser locator.",
           }),
+          member({
+            kind: "component-root",
+            diagnostic: true,
+            error: "Panel at Shell.panel: it is not an object.",
+          }),
         ]
       )
-    ).toEqual([{ diagnostic: "Shell: its link is not a browser locator." }]);
+    ).toEqual([
+      { diagnostic: "Shell: its link is not a browser locator." },
+      { diagnostic: "Shell: its root is not a browser locator." },
+      { diagnostic: "Panel at Shell.panel: it is not an object." },
+    ]);
   });
 });

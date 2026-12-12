@@ -1798,6 +1798,72 @@ describe("a Session's Node Host, through the internal entry", () => {
       }
     });
 
+    it("lists a root that is not a Locator, in its console wording", async () => {
+      const page = await pageShowing("<h1>Probe</h1>");
+      class Shell {}
+      built.ayme({ root: () => undefined as never })(Shell);
+      built.registerCompiledPom(Shell, {
+        className: "Shell",
+        members: [],
+        tools: [],
+        components: [],
+      });
+      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        const ayme = await hostOn(page, [Shell]);
+
+        const listing = await internal
+          .pageObjectCallerOf(ayme, "ayme-command")
+          .listing();
+
+        const sentence = "Shell: its root is not a browser locator.";
+        expect(listing.pageObjectCodeThrew).toBe(`${OWN_BLOCK}\n- ${sentence}`);
+        expect(listing.pageObjectCodeFailures).toEqual([]);
+        expect(logged).toHaveBeenCalledWith(sentence);
+      } finally {
+        logged.mockRestore();
+      }
+    });
+
+    it("lists a component child that is not an object, naming its class and path, in its console wording", async () => {
+      const page = await pageShowing("<h1>Probe</h1>");
+      class Panel {}
+      built.ayme({})(Panel);
+      class Shell {
+        panel: unknown = null;
+      }
+      built.ayme({})(Shell);
+      built.registerCompiledPom(Shell, {
+        className: "Shell",
+        members: [
+          {
+            memberName: "panel",
+            kind: "component",
+            access: "field",
+            componentClassName: "Panel",
+            collection: false,
+          },
+        ],
+        tools: [],
+        components: [{ className: "Panel", members: [], tools: [] }],
+      });
+      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        const ayme = await hostOn(page, [Shell]);
+
+        const listing = await internal
+          .pageObjectCallerOf(ayme, "ayme-command")
+          .listing();
+
+        const sentence = "Panel at Shell.panel: it is not an object.";
+        expect(listing.pageObjectCodeThrew).toBe(`${OWN_BLOCK}\n- ${sentence}`);
+        expect(listing.pageObjectCodeFailures).toEqual([]);
+        expect(logged).toHaveBeenCalledWith(sentence);
+      } finally {
+        logged.mockRestore();
+      }
+    });
+
     it("keeps the Page Object Code that threw under its own heading when no diagnostic joins it, and lists both under the diagnostics' heading when one does", async () => {
       const page = await pageShowing("<ul><li>a</li><li>b</li></ul>");
       const Drawer = pageObjectRootedAt("Drawer", "li");
