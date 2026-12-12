@@ -67,6 +67,29 @@ async function read(instance: object, manifest: PomManifest) {
   };
 }
 
+it("gives no id to a Page Object that has no root, however the ids answer", async () => {
+  class Plain {}
+  const manifest: PomManifest = {
+    className: "Plain",
+    members: [],
+    tools: [],
+    components: [],
+  };
+  const observed = await observePageObject(driver, new Plain(), manifest);
+  const everyone = {
+    rootsOf: async (roots: unknown[]) => roots.map(() => ({ id: "po1" })),
+  } as unknown as PageObjectIds;
+
+  const { objects } = await readPageObjectTree(
+    driver,
+    [{ manifest, ...observed }],
+    everyone,
+    capture
+  );
+
+  expect(renderPageObjectTree(objects)).toBe("Plain");
+});
+
 describe("a Page Object whose child's getter or method, or available predicate, threw or rejected", () => {
   const panel: PomManifest["components"][number] = {
     className: "Panel",
