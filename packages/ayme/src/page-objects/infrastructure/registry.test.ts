@@ -1,4 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  StructuralTree,
+  SyntheticAriaRefFactory,
+} from "@ayme-dev/core/structural-observation";
 import { runContext } from "../../../testing/agentCalls.testSupport";
 import { alwaysReaches } from "../../../testing/reach.testSupport";
 import {
@@ -703,6 +707,41 @@ describe("live Page Object registry", () => {
       registry.listRegisteredPoms().map(({ instance }) => instance.constructor)
     ).toEqual([SecondDialog]);
     expect(logged).toHaveBeenCalledOnce();
+    logged.mockRestore();
+  });
+
+  it("lists a refused registration in the tree read, and no longer once the class it clashed with has left", async () => {
+    const { registry, session } = await setup();
+    const manifest = (): PomManifest => emptyManifest("Dialog");
+    const FirstDialog = class Dialog {};
+    const SecondDialog = class Dialog {};
+    registry.registerCompiledPom(FirstDialog, manifest());
+    registry.registerCompiledPom(SecondDialog, manifest());
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const read = async () =>
+      (
+        await registry.browserRegistry().readPageObjectTree(async () => ({
+          tree: StructuralTree.fromAriaSnapshotYaml(
+            "",
+            new SyntheticAriaRefFactory()
+          ),
+        }))
+      ).threw;
+    expect(await read()).toEqual([]);
+
+    session.register(FirstDialog);
+    session.register(SecondDialog);
+
+    expect(await read()).toEqual([
+      {
+        diagnostic:
+          'Cannot register the Page Object "Dialog": a different class with that name is already registered.',
+      },
+    ]);
+
+    session.unregister(FirstDialog);
+
+    expect(await read()).toEqual([]);
     logged.mockRestore();
   });
 

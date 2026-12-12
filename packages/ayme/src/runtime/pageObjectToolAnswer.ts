@@ -2,6 +2,7 @@
 // code, the Inspector and a Session's `ayme` commands all get this answer, and the
 // Run log records it as the Run's result.
 import {
+  failuresIn,
   renderPageObjectTreeChanges,
   type PageObjectCodeFailure,
   type PageObjectTreeRead,
@@ -63,12 +64,13 @@ export async function answerPageObjectTool(
         pageObjectCodeFailures: undefined,
       });
     const after = await page.readPageObjectTree().catch(() => undefined);
+    const failures = failuresIn(before?.threw ?? []);
     throw withFields(error, {
       changes:
         (before && after && renderPageObjectTreeChanges(before, after)) ||
         undefined,
       pageObjectCodeFailures:
-        wasRefused(error) && before?.threw.length ? before.threw : undefined,
+        wasRefused(error) && failures.length ? failures : undefined,
     });
   });
   return answerOf(page, result, before, url);

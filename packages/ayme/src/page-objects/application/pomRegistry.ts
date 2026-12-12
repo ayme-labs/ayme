@@ -60,6 +60,7 @@ import {
 } from "./pageObjectIds";
 import { readPageObjectTree as readTree } from "./pageObjectTree";
 import type { PageObjectTreeRead } from "../domain/pageObjectTreeText";
+import type { PageObjectDiagnostic } from "../domain/pageObjectCodeFailure";
 import { parsePageObjectId, type PageObjectId } from "../domain/pageObjectId";
 import {
   markFailedAfterFullLoad,
@@ -441,7 +442,30 @@ export function createPomRegistry(
     capture: (keep: readonly string[]) => Promise<PageStateCapture>
   ): Promise<PageObjectTreeRead> {
     await probeRegisteredPomMembers();
-    return readTree(driver, [...registeredPoms], pageObjectIds, capture);
+    // Read before the capture, which may commit a newer observation, as the
+    // failures are.
+    const clashes = sameNamedClashes();
+    const read = await readTree(
+      driver,
+      [...registeredPoms],
+      pageObjectIds,
+      capture
+    );
+    return { ...read, threw: [...read.threw, ...clashes] };
+  }
+
+  /**
+   * The refusal of each registration waiting for a same-named class, as the
+   * clash stands now. A registration waits only while it is refused.
+   */
+  function sameNamedClashes(): PageObjectDiagnostic[] {
+    return [...waitingPoms].map(({ pomClass, manifest }) => ({
+      diagnostic: sameNamedClassRefusal(
+        [...registeredPoms],
+        pomClass,
+        manifest
+      )!.message,
+    }));
   }
 
   /**

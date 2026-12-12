@@ -7,7 +7,7 @@
 import { StructuralTree } from "@ayme-dev/core/structural-observation";
 import { elementChanges, type ChildElement } from "./elementText";
 import type { PageObjectId } from "./pageObjectId";
-import type { PageObjectCodeFailure } from "./pageObjectCodeFailure";
+import type { PageObjectCodeEntry } from "./pageObjectCodeFailure";
 
 /** One Page Object in the tree. */
 export type PageObjectTreeNode = {
@@ -28,9 +28,10 @@ export type PageObjectTreeNode = {
 export type PageObjectTreeRead = {
   objects: readonly PageObjectTreeNode[];
   tree: StructuralTree;
-  /** The Page Object Code that failed in the observation the tree was
-   * built from, so the tree and what it leaves out never disagree. */
-  threw: readonly PageObjectCodeFailure[];
+  /** What failed or could not be read in the observation the tree was built
+   * from, so the tree and what it leaves out never disagree: the Page Object
+   * Code that threw, and ayme's own diagnostics. */
+  threw: readonly PageObjectCodeEntry[];
 };
 
 export type PageObjectTreeChild =

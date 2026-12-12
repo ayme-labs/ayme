@@ -347,6 +347,30 @@ describe("a Page Object Tool's answer", () => {
       });
     });
 
+    it("carries the Page Object Code that threw alone, though ayme's own diagnostics are listed beside it, and nothing when there are only diagnostics", async () => {
+      const diagnostic = { diagnostic: "Drawer: its root matches 2 elements." };
+      const refuse = () =>
+        markRefused(new Error("PresentThrows.a is unavailable."));
+      const { stub } = session({
+        trees: [
+          { ...list("Milk"), threw: [diagnostic, ...THREW] },
+          list("Milk"),
+        ],
+        answer: () => Promise.reject(refuse()),
+      });
+      const error = await answerOf(stub).catch((caught: unknown) => caught);
+      expect(error).toHaveProperty("pageObjectCodeFailures", THREW);
+
+      const { stub: onlyDiagnostics } = session({
+        trees: [{ ...list("Milk"), threw: [diagnostic] }, list("Milk")],
+        answer: () => Promise.reject(refuse()),
+      });
+      const other = await answerOf(onlyDiagnostics).catch(
+        (caught: unknown) => caught
+      );
+      expect(other).not.toHaveProperty("pageObjectCodeFailures");
+    });
+
     it("rides on a refusal the action's lookup threw before it returned a promise", async () => {
       const refusal = markRefused(new Error("PresentThrows.a is unavailable."));
       const { stub } = session({

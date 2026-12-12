@@ -21,6 +21,7 @@ export {
 } from "./pageObjectTreeText";
 export { elementText } from "./elementText";
 export {
+  failuresIn,
   pageObjectCodeBlock,
   pageObjectCodeSentence,
 } from "./pageObjectCodeFailure";

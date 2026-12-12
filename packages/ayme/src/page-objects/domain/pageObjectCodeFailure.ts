@@ -59,12 +59,33 @@ function groupLine(group: readonly PageObjectCodeFailure[]): string {
   return sentenceFor(who, "their", first!);
 }
 
-/** The block that lists `failures`, which follows a listing's Tab line;
- * undefined while none failed. */
-export function pageObjectCodeBlock(
-  failures: readonly PageObjectCodeFailure[]
-): string | undefined {
-  if (failures.length === 0) return undefined;
+/**
+ * One of ayme's own diagnostics that leaves something absent or unreadable,
+ * in the wording the console gives it. It is not Page Object Code that
+ * threw, so it has no `where` or `what` to group by and stays out of the
+ * failures a Session's `--json` answers carry.
+ */
+export type PageObjectDiagnostic = { readonly diagnostic: string };
+
+/** What the block lists: Page Object Code that threw, or a diagnostic. */
+export type PageObjectCodeEntry = PageObjectCodeFailure | PageObjectDiagnostic;
+
+function isDiagnostic(
+  entry: PageObjectCodeEntry
+): entry is PageObjectDiagnostic {
+  return "diagnostic" in entry;
+}
+
+/** The Page Object Code that threw among `entries`, in their order. */
+export function failuresIn(
+  entries: readonly PageObjectCodeEntry[]
+): PageObjectCodeFailure[] {
+  return entries.filter(
+    (entry): entry is PageObjectCodeFailure => !isDiagnostic(entry)
+  );
+}
+
+function failureLines(failures: readonly PageObjectCodeFailure[]): string[] {
   // One line for the same code, error and place, so one broken base class
   // does not flood the answer, and one error thrown at two places keeps both.
   const groups = new Map<string, PageObjectCodeFailure[]>();
@@ -74,8 +95,25 @@ export function pageObjectCodeBlock(
     if (group) group.push(failure);
     else groups.set(key, [failure]);
   }
+  return [...groups.values()].map(groupLine);
+}
+
+/** The block that lists `entries`, which follows a listing's Tab line;
+ * undefined while none failed. */
+export function pageObjectCodeBlock(
+  entries: readonly PageObjectCodeEntry[]
+): string | undefined {
+  if (entries.length === 0) return undefined;
+  const diagnostics = entries.filter(isDiagnostic);
+  const heading =
+    diagnostics.length === 0
+      ? "Page Object Code threw on this Tab, so ayme leaves out what it reads:"
+      : "ayme leaves out what it can't read on this Tab:";
   return [
-    "Page Object Code threw on this Tab, so ayme leaves out what it reads:",
-    ...[...groups.values()].map((group) => `- ${groupLine(group)}`),
+    heading,
+    ...[
+      ...failureLines(failuresIn(entries)),
+      ...new Set(diagnostics.map(({ diagnostic }) => diagnostic)),
+    ].map((line) => `- ${line}`),
   ].join("\n");
 }
