@@ -44,11 +44,14 @@ export function watchSameDocumentNavigations(
  * or a download. Without the Navigation API no full load is told.
  *
  * Whether a listener intercepted it is known only after every listener ran.
- * A page starts its navigations from script, so the event is dispatched on
- * that script's stack and a microtask reads the outcome as soon as dispatch
- * has ended, while the old document is still there to capture. A
- * cross-document traversal cannot be intercepted, so for one the listeners'
- * order does not matter.
+ * A navigation started from script is dispatched on that script's stack, so a
+ * microtask reads the outcome as soon as dispatch has ended, while the old
+ * document is still there to capture. One a person's click starts, or a
+ * trusted click from Playwright, is dispatched from the browser, which runs
+ * microtasks between listeners: the read waits a task for the listeners after
+ * this one, by when an intercepted navigation may have ended its transition
+ * too. A cross-document traversal cannot be intercepted, so for one the
+ * listeners' order does not matter.
  */
 export function watchFullLoads(
   view: Window,
@@ -56,13 +59,28 @@ export function watchFullLoads(
 ): void {
   const navigation = view.navigation;
   if (!navigation) return;
+  // An intercepted navigation is in transition until its handlers end, and
+  // then fires one of these: a count tells one that ended before the read.
+  let transitionsEnded = 0;
+  const transitionEnded = () => (transitionsEnded += 1);
+  navigation.addEventListener("navigatesuccess", transitionEnded);
+  navigation.addEventListener("navigateerror", transitionEnded);
   navigation.addEventListener("navigate", (event) => {
     if (event.destination.sameDocument || event.downloadRequest !== null)
       return;
-    queueMicrotask(() => {
-      // An intercepted navigation is in transition until its handlers end.
-      if (navigation.transition === null && !event.defaultPrevented)
+    const endedBefore = transitionsEnded;
+    const read = () => {
+      if (
+        navigation.transition === null &&
+        transitionsEnded === endedBefore &&
+        !event.defaultPrevented
+      )
         onLoad(event.destination.url);
+    };
+    queueMicrotask(() => {
+      // Dispatch is still on: the listeners after this one have not run.
+      if (event.eventPhase !== Event.NONE) setTimeout(read);
+      else read();
     });
   });
 }
