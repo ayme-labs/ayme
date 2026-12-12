@@ -317,7 +317,8 @@ class TreeChanges {
         ? before.find((old) => old.id === node.id)
         : before[index] &&
             !before[index].id &&
-            before[index].className === node.className
+            before[index].className === node.className &&
+            before[index].threw === node.threw
           ? before[index]
           : undefined;
     const matched = new Set(

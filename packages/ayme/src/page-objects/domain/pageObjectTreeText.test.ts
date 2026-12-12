@@ -537,6 +537,38 @@ describe("renderPageObjectTreeChanges", () => {
     );
   });
 
+  it("shows a path marker inside a list whose error changed as removed and added, and says nothing while it keeps the same error", () => {
+    const nested = (error: string) =>
+      treeRead("- heading [ref=e1]", () => [
+        {
+          className: "Page",
+          children: [
+            {
+              kind: "objects",
+              name: "panels",
+              objects: [
+                { className: "Shell.panel.rows", threw: error, children: [] },
+              ],
+            },
+          ],
+        },
+      ]);
+
+    expect(
+      renderPageObjectTreeChanges(nested("no rows"), nested("no rows"))
+    ).toBe(undefined);
+    expect(
+      renderPageObjectTreeChanges(nested("no rows"), nested("no list"))
+    ).toBe(
+      [
+        "Page",
+        "  panels:",
+        "    - Shell.panel.rows (removed)",
+        "    + Shell.panel.rows: (threw no list)",
+      ].join("\n")
+    );
+  });
+
   it("takes two Page Objects of one class with different ids for two, one removed and one added", () => {
     const rows = (n: number) =>
       treeRead("- heading [ref=e1]", () => [
