@@ -1,5 +1,1 @@
-export {
-  mountInspector,
-  mountInspectorWithPort,
-  type InspectorOptions,
-} from "./app";
+export { mountInspectorWithPort } from "./app";

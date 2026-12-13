@@ -3,7 +3,6 @@ import type { Selectors } from "@playwright/test";
 import type { InspectorLook } from "@ayme-dev/ayme/inspector";
 import { createPage, selectors } from "@ayme-dev/playwright-lite";
 
-import { mountInspector } from "./mountInspector";
 import { mountInspectorWithPort } from "./mountInspectorWithPort";
 import type { Layout } from "../panel/domain";
 import { emptyInspectorState, inspectorClient } from "../shared/infrastructure";
@@ -132,33 +131,28 @@ it("sends the panel's commands through the port by the contract's names, and han
   );
 });
 
-it("leaves the panel mounted after it the client it had before", async () => {
+it("leaves the panel mounted after it the port it is given, and none of the one before", async () => {
   const { port, mounted } = mount();
   await inspector.open();
   mounted.dispose();
   port.sent.length = 0;
 
-  disposals.push(mountInspector().dispose);
+  const next = mount();
   await inspector.open();
 
   expect(port.sent).toEqual([]);
+  expect(next.port.sent).toContainEqual(["getState", undefined]);
 });
 
-it("refuses a second Inspector in the page, from either entry", () => {
+it("refuses a second Inspector in the page, and mounts one once the first is disposed", () => {
   const { mounted } = mount();
 
   expect(() => mountInspectorWithPort(fixturePort())).toThrow(
     "The Inspector is already mounted in this page."
   );
-  expect(() => mountInspector()).toThrow(
-    "The Inspector is already mounted in this page."
-  );
   mounted.dispose();
 
-  disposals.push(mountInspector().dispose);
-  expect(() => mountInspectorWithPort(fixturePort())).toThrow(
-    "The Inspector is already mounted in this page."
-  );
+  expect(() => mount()).not.toThrow();
 });
 
 it("leaves the page's panel alone when one disposed before it is disposed again", () => {
@@ -169,7 +163,7 @@ it("leaves the page's panel alone when one disposed before it is disposed again"
   first.mounted.dispose();
 
   expect(document.querySelector("[data-ayme-inspector-host]")).not.toBeNull();
-  expect(() => mountInspector()).toThrow(
+  expect(() => mountInspectorWithPort(fixturePort())).toThrow(
     "The Inspector is already mounted in this page."
   );
 });
@@ -247,7 +241,6 @@ it("takes clicks again once a port that throws at once refuses a Run, and sends 
 });
 
 it("stays the page's one Inspector until its disposal has put back the client it replaced", async () => {
-  const before = inspectorClient();
   const port = fixturePort();
   const subscribe = port.subscribe;
   // A port whose unsubscribe, which the panel's unmount calls, mounts
@@ -269,7 +262,7 @@ it("stays the page's one Inspector until its disposal has put back the client it
   mounted.dispose();
   for (const dispose of disposals.splice(0).reverse()) dispose();
 
-  expect(inspectorClient()).toBe(before);
+  expect(() => inspectorClient()).toThrow("The Inspector has no transport");
 });
 
 /** The layout the panel opens in, mounted with `layout` and then disposed. */

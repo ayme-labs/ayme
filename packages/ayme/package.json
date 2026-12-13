@@ -1,7 +1,7 @@
 {
   "name": "@ayme-dev/ayme",
   "version": "0.4.0",
-  "description": "ayme's decorators, runtime and createAyme.",
+  "description": "ayme's decorators and runtime for Page Objects.",
   "keywords": [
     "ai-agent",
     "coding-agent",
@@ -68,16 +68,12 @@
     "zod": "^4.5.4"
   },
   "peerDependencies": {
-    "@ayme-dev/inspector": "workspace:*",
     "@playwright/test": ">=1.29 <1.66",
     "@typescript/typescript6": "^6.0.2",
     "typescript": ">=5.4 <8"
   },
   "peerDependenciesMeta": {
     "@playwright/test": {
-      "optional": true
-    },
-    "@ayme-dev/inspector": {
       "optional": true
     },
     "@typescript/typescript6": {

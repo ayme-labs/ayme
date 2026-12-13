@@ -6,9 +6,8 @@ import type {
   InspectorState,
 } from "@ayme-dev/ayme/inspector";
 
-// The channel transport of the Inspector contract (ADR-0049): the same
-// contract the inline transport calls directly, over a WebSocket to the
-// Session's process that serves this window from the Tab it works on. A new
+// The channel transport of the Inspector contract (ADR-0049): the contract
+// over a WebSocket to the Session's process that serves this window from the Tab it works on. A new
 // `{ tab }` says the window shows a new document, whose revisions start
 // again; each request names the Tab the Session told last, and `{ tab,
 // noTab }` says it shows none.

@@ -101,12 +101,9 @@ async function run(t, packages, { answers = {}, npmFails, version } = {}) {
 }
 
 // The published set.
-const RELEASE = [
-  "@ayme-dev/ayme",
-  "@ayme-dev/cli",
-  "@ayme-dev/inspector",
-  "@ayme-dev/mcp",
-].map((name) => ({ name, version: "0.2.0" }));
+const RELEASE = ["@ayme-dev/ayme", "@ayme-dev/cli", "@ayme-dev/mcp"].map(
+  (name) => ({ name, version: "0.2.0" })
+);
 
 const tarballNames = ({ published }) =>
   published.map(([, tarball]) => path.basename(tarball, ".tgz"));
@@ -117,7 +114,6 @@ test("publishes the main package first, then the rest by name", async (t) => {
   assert.deepEqual(tarballNames(result), [
     "ayme-dev-ayme",
     "ayme-dev-cli",
-    "ayme-dev-inspector",
     "ayme-dev-mcp",
   ]);
 });

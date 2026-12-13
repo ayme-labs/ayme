@@ -6,7 +6,7 @@ import type {
   InspectorState,
 } from "@ayme-dev/ayme/inspector";
 
-import { mountInspectorOver } from "./mountInspector";
+import { mountInspectorOver } from "./mountInspectorOver";
 import type { Layout } from "../panel/domain";
 
 /**
@@ -19,18 +19,16 @@ type InspectorPort = {
 };
 
 /**
- * Mounts the Inspector's panel in this page, fed by `port` instead of by an
- * ayme runtime in the page: it floats, docks, resizes and collapses as the
- * panel `mountInspector` mounts, and remembers its layout the same way.
+ * Mounts the Inspector's panel in this page, fed by `port`, the Inspector
+ * port of an engine the page hosts, as the playground mounts it: it floats,
+ * docks, resizes and collapses, and remembers its layout on this site.
  * While a Run it started runs, it lets clicks through to the page under it,
  * so the Run reaches what the panel covers.
- * It is the page's one Inspector: it throws while another is mounted, and
- * `mountInspector` throws while it is.
+ * It is the page's one Inspector: it throws while another is mounted.
  *
  * @param options.layout - Where the panel sits until the visitor chooses a
  *   placement on this site: `"float"`, the default, or docked `"left"`,
  *   `"right"` or `"bottom"`.
- * @experimental
  */
 export function mountInspectorWithPort(
   port: InspectorPort,

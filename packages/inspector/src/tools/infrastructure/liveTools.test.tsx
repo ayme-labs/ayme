@@ -2,7 +2,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it } from "vitest";
 
-import type { Ayme, ToolInfo } from "@ayme-dev/ayme";
+import type { ToolInfo } from "@ayme-dev/ayme";
 import {
   createInspectorContract,
   type InspectorSession,
@@ -38,8 +38,8 @@ const getPageContext: ToolInfo = {
 };
 
 const unmounts: (() => void)[] = [];
-let session: Ayme | undefined = asStartedAyme();
-let announceSession: (ayme: Ayme | undefined) => void = () => {};
+let session: InspectorSession | undefined = asStartedAyme();
+let announceSession: (ayme: InspectorSession | undefined) => void = () => {};
 const client = createInspectorClient(
   createInspectorContract({
     started: () => session as unknown as InspectorSession | undefined,

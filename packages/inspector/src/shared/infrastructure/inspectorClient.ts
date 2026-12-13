@@ -1,7 +1,6 @@
 import { useSyncExternalStore } from "react";
 
 import {
-  inlineInspectorContract,
   mergeInspectorState,
   type Caller,
   type InspectorCommandResult,
@@ -22,13 +21,13 @@ export const emptyInspectorState: InspectorState = Object.freeze({
 }) as InspectorState;
 
 /**
- * The Inspector's client of the contract the runtime serves: it keeps the
+ * The Inspector's client of the contract a Node Host serves: it keeps the
  * newest state it has heard, tells its listeners when that changes, and
  * sends the Inspector's commands. The transport it is built on is the
- * contract itself: inline it is the runtime's own, called directly with no
- * serialization; a channel to a Session is another, for an Inspector in a
- * window of its own. The lenses do not know which they have, but for how
- * the page's changes reach them (`external`).
+ * contract itself: a channel to a Session, for an Inspector in a window of
+ * its own, or the port of an engine the page hosts, for a panel in that
+ * page. The lenses do not know which they have, but for how the page's
+ * changes reach them (`external`).
  */
 export type InspectorClient = {
   /**
@@ -123,18 +122,21 @@ export function createInspectorClient(
 let client: InspectorClient | undefined;
 
 /**
- * The document's Inspector client: over the inline transport, the runtime's
- * own contract called directly, unless another transport replaced it.
+ * The document's Inspector client, over the transport last served. Throws
+ * while none is: the Inspector mounts over a transport.
  */
 export function inspectorClient(): InspectorClient {
-  return (client ??= createInspectorClient(inlineInspectorContract()));
+  if (!client)
+    throw new Error(
+      "The Inspector has no transport: mount it over a port or a Session's window."
+    );
+  return client;
 }
 
 /**
- * Serves the document's client from `transport` instead of the runtime's own
- * contract: a Session's window, a panel fed by a port, or a test standing in
- * a session. Returns what puts back the client it replaced, if it is still
- * the one served.
+ * Serves the document's client from `transport`: a Session's window, a panel
+ * fed by a port, or a test standing in a session. Returns what puts back the
+ * client it replaced, if it is still the one served.
  */
 export function replaceInspectorTransport(
   transport: InspectorContract,
