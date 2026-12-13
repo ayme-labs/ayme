@@ -27,11 +27,28 @@ export type ListedTool = {
   readonly destructive?: true;
 };
 
+/** Page Object Code that threw, as ayme gives it: where (the Page Object and
+ * the path to it), what (which code) and the error, and the file and line of
+ * the code that threw when ayme could map its stack. */
+export type PageObjectCodeFailure = {
+  readonly where: string;
+  readonly what: string;
+  readonly error: string;
+  readonly location?: string;
+};
+
 /** What a listing reads of a Tab: its name, its page's Page Object Tree as
  * text, and every Page Object Tool of that page, available or not. */
 export type Listing = {
   readonly tab: TabName;
   readonly pageObjectTree: string;
+  /** ayme's block of the Page Object Code that threw in the read the Tree
+   * was built from; absent while none did, or from an ayme too old to give
+   * it. */
+  readonly pageObjectCodeThrew?: string;
+  /** The Page Object Code behind that block, one entry for each failure;
+   * absent while none threw, or from an ayme too old to give it. */
+  readonly pageObjectCodeFailures?: readonly PageObjectCodeFailure[];
   readonly tools: readonly ListedTool[];
 };
 

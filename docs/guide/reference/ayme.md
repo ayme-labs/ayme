@@ -12,12 +12,12 @@ Two more entries serve ayme itself: `@ayme-dev/ayme/internal` and `@ayme-dev/aym
 
 ## Decorators
 
-| Decorator                                                                 | Marks                                                                                                                                                                                                                                                                                                                                                                                      |
-| ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `@ayme` or `@ayme({ description, root, present })`                        | A class as a Page Object Model. Its subclasses are Page Object Models too. A subclass inherits `description`, `root` and `present` and may declare its own. `root` is the model's root predicate and `present` its presence predicate; see below.                                                                                                                                          |
-| `@ayme.action` or `@ayme.action({ description, available, destructive })` | A method as a Page Object Action, published as a Page Object Tool. `available` is the action's availability predicate, [Action descriptions](#action-descriptions) says what agents read, and `destructive: true` marks an action that cannot be undone; see [Destructive actions](#destructive-actions). [Page Object Models](../guides/ayme-page-objects.md#aymeaction) covers the rest. |
-| `@ayme.child` or `@ayme.child({ description })`                           | A field or getter as a Page Object Child: a Locator expected to match one element, or one Page Object.                                                                                                                                                                                                                                                                                     |
-| `@ayme.collection` or `@ayme.collection({ description })`                 | A field or getter holding a Locator, or a method without parameters returning Page Objects, as a Child Collection.                                                                                                                                                                                                                                                                         |
+| Decorator                                                                 | Marks                                                                                                                                                                                                                                                                                                                                                                                   |
+| ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@ayme` or `@ayme({ description, root, present })`                        | A class as a Page Object Model. Its subclasses are Page Object Models too. A subclass inherits `description`, `root` and `present` and may declare its own. `root` is the model's root predicate and `present` its presence predicate; see below.                                                                                                                                       |
+| `@ayme.action` or `@ayme.action({ description, available, destructive })` | A method as a Page Object Action, listed as a Page Object Tool. `available` is the action's availability predicate, [Action descriptions](#action-descriptions) says what agents read, and `destructive: true` marks an action that cannot be undone; see [Destructive actions](#destructive-actions). [Page Object Models](../guides/ayme-page-objects.md#aymeaction) covers the rest. |
+| `@ayme.child` or `@ayme.child({ description })`                           | A field or getter as a Page Object Child: a Locator expected to match one element, or one Page Object.                                                                                                                                                                                                                                                                                  |
+| `@ayme.collection` or `@ayme.collection({ description })`                 | A field or getter holding a Locator, or a method without parameters returning Page Objects, as a Child Collection.                                                                                                                                                                                                                                                                      |
 
 [Page Object Models](../guides/ayme-page-objects.md) covers marking a model and its actions, tool names and inputs, Page Object Children and inheritance.
 
@@ -41,12 +41,13 @@ A page base class that checks the URL makes every page that extends it present o
 
 ```ts
 const onPage = (self: AppPage) =>
-  new URLPattern({ pathname: self.path }).test(self.page.url());
+  new URL(self.page.url()).pathname === self.path;
 
 @ayme({ present: onPage })
 export abstract class AppPage {
-  abstract readonly path: string;
   readonly page: Page;
+  // Below a field: see Troubleshooting, "Playwright tests do not load".
+  abstract readonly path: string;
 
   constructor(page: Page) {
     this.page = page;
@@ -62,13 +63,15 @@ Without `present`, a model is present while its [root](#page-object-root) is on 
 
 A predicate that reads the URL follows client-side routing and the browser's Back and Forward.
 
-A predicate that throws makes the Page Object absent. The console gets the error with the class, such as `ProjectsPage: its present predicate threw TypeError: store is undefined.`, once until the error changes.
+[Page Object Models](../guides/ayme-page-objects.md#ayme) says where `present` runs and which globals it can use.
 
-Presence adds and withdraws tools. A present Page Object's availability is still measured at its root. [Register Page Objects](../guides/publish-tools.md#register-page-objects) says where a page such as `ProjectsPage` is registered.
+A predicate that throws makes the Page Object absent. The console gets the error with the class, such as `ProjectsPage: its present predicate threw TypeError: store is undefined.`, once until the error changes. A Session's `ayme page-objects` and `ayme tools` list it right after the Tab line, and [Troubleshooting](../troubleshooting.md#a-page-object-has-no-tools) shows how.
+
+Presence adds and withdraws tools. A present Page Object's availability is still measured at its root. [Register Page Objects](../guides/in-app-assistant.md#register-page-objects) says where a page such as `ProjectsPage` is registered.
 
 #### Typed route parameters
 
-Optional. A page base class can type its route parameters from its `path`, so that an action reads `self.params().id` with the name checked. `onPage` stays the same; the type is the consumer's:
+Optional. A page base class can type its route parameters from its `path`, so that an action reads `self.params().id` with the name checked. A path with `:name` segments needs more than string equality, so `onPage` compares the path segment by segment; the type is the consumer's:
 
 ```ts
 type RouteParams<Path extends string> =
@@ -78,18 +81,35 @@ type RouteParams<Path extends string> =
       ? { [Key in Name]: string }
       : Record<never, string>;
 
+// The params of a path with `:name` segments, or undefined when the URL is elsewhere.
+const matchPath = (path: string, page: Page) => {
+  const want = path.split("/");
+  const have = new URL(page.url()).pathname.split("/");
+  if (want.length !== have.length) return undefined;
+  const params: Record<string, string> = {};
+  for (const [i, part] of want.entries()) {
+    const segment = have[i] ?? "";
+    if (!part.startsWith(":")) {
+      if (part !== segment) return undefined;
+    } else if (segment === "") return undefined;
+    else params[part.slice(1)] = segment;
+  }
+  return params;
+};
+const onPage = (self: AppPage) => matchPath(self.path, self.page) !== undefined;
+
 @ayme({ present: onPage })
 export abstract class AppPage<Path extends string = string> {
-  abstract readonly path: Path;
   readonly page: Page;
+  // Below a field: see Troubleshooting, "Playwright tests do not load".
+  abstract readonly path: Path;
 
   constructor(page: Page) {
     this.page = page;
   }
 
   params(): RouteParams<Path> | undefined {
-    const match = new URLPattern({ pathname: this.path }).exec(this.page.url());
-    return match?.pathname.groups as RouteParams<Path> | undefined;
+    return matchPath(this.path, this.page) as RouteParams<Path> | undefined;
   }
 }
 
@@ -108,7 +128,7 @@ An app with a typed router calls the router's matcher from the predicate instead
 - The Page Object gets a [Page Object id](../guides/page-state.md#page-object-ids), and every tool of the class takes it as `id`.
 - Availability is measured at that element.
 
-Each action is published once per class, however many instances the page shows. Take a component base class, `AppComponent`, whose `root` is the element a component is built on. `ProjectRow` extends it, and `ProjectsPage` holds one `ProjectRow` per list item. A locator is a getter.
+Each action is listed once per class, however many instances the page shows. Take a component base class, `AppComponent`, whose `root` is the element a component is built on. `ProjectRow` extends it, and `ProjectsPage` holds one `ProjectRow` per list item. A locator is a getter.
 
 ```ts
 const rootOf = (self: AppComponent) => self.root;
@@ -300,7 +320,7 @@ The user is an admin of Launch plan but not of Q4 survey, so only Launch plan's 
 - `ayme.tools.run("ProjectRow.remove", { id: "po2" })` is refused before anything runs, with Q4 survey's reason: `RuntimeStateError: ProjectRow "po2" is unavailable: Only admins can remove projects.`
 - If no row passed, the tool would be listed with `available: false` and the first failing row's reason.
 
-A predicate that throws makes the action unavailable. The error's text, such as `TypeError: store is undefined`, becomes the reason. Without `available`, an action is available while its Page Object is: its root is present and a click would reach it.
+A predicate that throws makes the action unavailable. Its reason is the sentence the console gets, such as `Panel.remove: its available predicate threw TypeError: store is undefined.`. A call is refused with it, leaving out the tool's own name at the start: `Panel.remove is unavailable: its available predicate threw TypeError: store is undefined.` [Troubleshooting](../troubleshooting.md#a-page-object-has-no-tools) says where else ayme reports it. Without `available`, an action is available while its Page Object is: its root is present and a click would reach it.
 
 Availability never adds or withdraws a tool. [`ayme.tools`](#aymetools) says how an unavailable tool is listed and refused.
 
@@ -343,7 +363,7 @@ export class ProjectsPage extends AppPage {
 
 An action that may return one of several Page Objects names them all, joined by `or`. An action that returns its own class, as `ProjectRow.remove` does, names none. This text is the tool's `agentDescription` in [`ayme.tools.list()`](#toolinfo).
 
-An action that has no description and returns no other Page Object has no description at all. WebMCP needs one, so it publishes `Run <method>.`, such as `Run remove.` for `ProjectRow.remove`.
+An action that has no description and returns no other Page Object has no description at all.
 
 ### Destructive actions
 
@@ -360,14 +380,13 @@ export class ProjectRow extends AppComponent {
 
 The mark only informs. ayme still lists and runs the tool like any other: it never asks for confirmation, refuses a call or hides the tool. What to do about the mark is up to whoever calls the tool.
 
-| Where the tool is published                   | What a marked tool carries                                                                                                                                 |
-| --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [WebMCP](../guides/publish-tools.md)          | `annotations: { consequentialHint: true }`. WebMCP has no destructive hint; its consequential one is for actions that are significant or cannot be undone. |
-| [`ayme.tools.list()`](#toolinfo)              | `destructive: true`                                                                                                                                        |
-| The [Inspector](../guides/inspector.md)       | A Destructive mark beside the tool's name on its page                                                                                                      |
-| [`ayme tools`](../guides/connect-an-agent.md) | `destructive` after the tool's name, and `"destructive": true` with `--json`                                                                               |
+| Where the tool is listed                      | What a marked tool carries                                                   |
+| --------------------------------------------- | ---------------------------------------------------------------------------- |
+| [`ayme.tools.list()`](#toolinfo)              | `destructive: true`                                                          |
+| The [Inspector](../guides/inspector.md)       | A Destructive mark beside the tool's name on its page                        |
+| [`ayme tools`](../guides/connect-an-agent.md) | `destructive` after the tool's name, and `"destructive": true` with `--json` |
 
-A tool without the mark carries no annotations at all, so ayme never says a tool is safe.
+A tool without the mark carries nothing in its place, so ayme never says a tool is safe.
 
 The build reads `destructive` from source, as it reads `description`, so it must be written as `true` or `false`. `false` is the same as leaving it out. A value from a variable, a spread, options held in a variable, or a computed key the build cannot resolve fails the build. A subclass inherits the mark with the action.
 
@@ -375,13 +394,12 @@ The build reads `destructive` from source, as it reads `description`, so it must
 
 `createAyme(options?)` creates a runtime, of type `Ayme`.
 
-| Option        | Type                                                          | Meaning                                                                                                                                                                                                                                                                     |
-| ------------- | ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pageFactory` | `() => Page`                                                  | Builds the browser Page the runtime drives. Never called during server rendering. Defaults to `createPage()`.                                                                                                                                                               |
-| `ignore`      | `ElementFilter`: a CSS selector, or `(page: Page) => Locator` | Drops matching elements and their descendants from the page state. A function gets the runtime's Page and returns a Locator. An element that matches later is dropped too. See [Page state](../guides/page-state.md).                                                       |
-| `pageObjects` | `PageObjectConstructor[]`                                     | Page Object classes registered for the runtime's lifetime, one [`pom.register`](#aymepom) each when the runtime is created. See [Register Page Objects](../guides/publish-tools.md#register-page-objects).                                                                  |
-| `webMCP`      | `AymeWebMcpOptions`                                           | `{ enabled, toolNamePrefix }`. See [Publish tools](../guides/publish-tools.md).                                                                                                                                                                                             |
-| `inspector`   | `boolean \| { demo?: boolean }`                               | Turns on the [Inspector](../guides/inspector.md), a panel in the page, when the runtime starts in the browser. It loads the optional `@ayme-dev/inspector` package on demand. Off unless set. `{ demo: true }` also turns on [demo mode](../guides/inspector.md#demo-mode). |
+| Option        | Type                                                          | Meaning                                                                                                                                                                                                               |
+| ------------- | ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pageFactory` | `() => Page`                                                  | Builds the browser Page the runtime drives. Never called during server rendering. Defaults to `createPage()`.                                                                                                         |
+| `ignore`      | `ElementFilter`: a CSS selector, or `(page: Page) => Locator` | Drops matching elements and their descendants from the page state. A function gets the runtime's Page and returns a Locator. An element that matches later is dropped too. See [Page state](../guides/page-state.md). |
+| `pageObjects` | `PageObjectConstructor[]`                                     | Page Object classes registered for the runtime's lifetime, one [`pom.register`](#aymepom) each when the runtime is created. See [Register Page Objects](../guides/in-app-assistant.md#register-page-objects).         |
+| `inspector`   | `boolean`                                                     | Turns on the [Inspector](../guides/inspector.md), a panel in the page, when the runtime starts in the browser. It loads the optional `@ayme-dev/inspector` package on demand. Off unless set.                         |
 
 `ignore` takes effect on `start()` and is cleared when the runtime stops.
 
@@ -389,19 +407,19 @@ The build reads `destructive` from source, as it reads `description`, so it must
 
 ## ayme.tools
 
-`ayme.tools` (`AymeTools`) reaches every tool by its unprefixed name, whether or not WebMCP publishes it.
+`ayme.tools` (`AymeTools`) reaches every tool by its name.
 
 Presence decides whether a Page Object Tool is listed. It is listed while any instance of its class is on the page. Availability decides whether a listed tool would run. An unavailable tool stays listed with `available: false`. Each consumer treats it like this:
 
-| Consumer           | An unavailable tool is                        |
-| ------------------ | --------------------------------------------- |
-| WebMCP publication | Published. A call is refused with its reason. |
-| Inspector          | Shown dimmed, with its reason.                |
+| Consumer     | An unavailable tool is                        |
+| ------------ | --------------------------------------------- |
+| `ayme.tools` | Listed. `run` refuses a call with its reason. |
+| Inspector    | Shown dimmed, with its reason.                |
 
 | Member                      | Behavior                                                                                                                                                                                                                                                                                                                                                                                      |
 | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `run(name, input, { by }?)` | Runs the tool as a Run for the Caller `by` names, `"app"` by default, the way an agent's call runs it. `page_objects` resolves with its text. A Page Object Tool resolves with [its answer](../guides/page-state.md#a-page-object-tools-answer), the one an agent gets, typed `PageObjectToolAnswer` for a name of the form `Class.member`. A name typed only as `string` resolves as `string | PageObjectToolAnswer`. |
-| `list()`                    | Every tool, in publication order, as [`ToolInfo`](#toolinfo) objects. Returns the same array until the list changes, and `[]` while the runtime is not started.                                                                                                                                                                                                                               |
+| `list()`                    | Every tool, `page_objects` first, as [`ToolInfo`](#toolinfo) objects. Returns the same array until the list changes, and `[]` while the runtime is not started.                                                                                                                                                                                                                               |
 | `subscribe(listener)`       | Calls `listener` with the new list after it changes: the runtime starts or stops, a class is registered for the first time or unregistered for the last, a Page Object appears on the page or leaves it, or a tool becomes available or unavailable or its reason changes. Returns the function that unsubscribes.                                                                            |
 
 `run` checks a call in this order. Nothing runs until every check passes. Child Runs are checked the same way.
@@ -416,7 +434,7 @@ Presence decides whether a Page Object Tool is listed. It is listed while any in
 
 Errors from the browser Page pass through unchanged.
 
-Every Caller starts its Runs through `run`: WebMCP publication as `"webmcp"`, the Inspector as `"inspector"`, and your code as `"app"` unless it passes another name, such as `{ by: "support-assistant" }` for an in-app assistant. A Caller name is any non-empty string; use lowercase kebab-case, which is not enforced. `callers` holds the built-in names (`callers.app`, `callers.webmcp`, `callers.inspector`); `BuiltInCaller` is one of them, and `Caller` is any name.
+Every Caller starts its Runs through `run`: the Inspector as `"inspector"`, and your code as `"app"` unless it passes another name, such as `{ by: "support-assistant" }` for an in-app assistant. A Caller name is any non-empty string; use lowercase kebab-case, which is not enforced. `callers` holds the built-in names (`callers.app`, `callers.webmcp`, `callers.inspector`); `BuiltInCaller` is one of them, and `Caller` is any name.
 
 Runs take turns: the page runs one at a time, in the order they were started, whatever their Callers. After an action, the next Run starts once the page has settled. A failed Run ends its turn like any other.
 
@@ -441,7 +459,7 @@ A child Run runs inside its parent's turn, so it doesn't wait behind other Runs.
 
 | Field               | Value                                                                                                                                                                                                                                                          |
 | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `name`              | The unprefixed tool name.                                                                                                                                                                                                                                      |
+| `name`              | The tool's name.                                                                                                                                                                                                                                               |
 | `authorDescription` | What the tool's author wrote. Absent when there is none.                                                                                                                                                                                                       |
 | `agentDescription`  | The text ayme's own adapters give agents. Hand this one to an agent of your own. On a Page Object Tool it adds the Page Objects the page shows afterwards; see [Action descriptions](#action-descriptions). On every other tool it equals `authorDescription`. |
 | `inputSchema`       | The JSON Schema of the input. A rooted class's tools take `id` and `args`; see [Page Object root](#page-object-root).                                                                                                                                          |
@@ -470,7 +488,7 @@ The reason names what the click would hit instead, by its role and accessible na
 
 An element with no accessible name is named by its role alone, such as `dialog`. A role of `generic`, `none` or `presentation` names nothing, and neither does an element hidden from the accessibility tree. When nothing in the way can be named, such as a plain `div` overlay or `pointer-events: none` on `body`, the reason is just `a click would not reach it`. The role is the element's own: the runtime never infers a kind of widget, such as a modal or popover, from what it measured.
 
-**Your predicate** produces every other reason: the string the action's [availability predicate](#action-availability) returned, or the text of an error it threw.
+**Your predicate** produces every other reason: the string the action's [availability predicate](#action-availability) returned. One that threw gives the sentence of the Page Object Code that threw, as [Action availability](#action-availability) shows.
 
 ## ayme.runs
 
@@ -503,7 +521,7 @@ A `Run` is one tool call in the log. Say your code removes Launch plan from [Act
 | Field          | Value                                                                                                                                                                                        |
 | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `id`           | Unique within the document.                                                                                                                                                                  |
-| `tool`         | The tool's unprefixed name.                                                                                                                                                                  |
+| `tool`         | The tool's name.                                                                                                                                                                             |
 | `input`        | The input, as JSON. Absent for `undefined`.                                                                                                                                                  |
 | `by`           | Top-level Runs only: the Caller.                                                                                                                                                             |
 | `parent`       | Child Runs only: the `id` of the Run that started it. A child Run has no `by`.                                                                                                               |
@@ -518,17 +536,17 @@ A `Run` is one tool call in the log. Say your code removes Launch plan from [Act
 
 An `Interaction` is one input the Run gave the page. It is an input on an element, such as a click, fill, key press, hover, selection or drag, or a keyboard or mouse input.
 
-| Field       | Value                                                                                                                                                                                                                                                                                                                         |
-| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `operation` | The method, such as `"click"`, or `"keyboard.press"` for the keyboard.                                                                                                                                                                                                                                                        |
-| `locator`   | The locator it acted on. Absent for the keyboard and the mouse.                                                                                                                                                                                                                                                               |
-| `member`    | The Page Object member that locator came from, by its path from the registered Page Object as the member was read for the call, such as `"ListPage.items[1].nameButton"`. An element of a collection keeps the place it had then. Absent for a locator no member handed out, such as one built from `page` inside the action. |
-| `ref`       | For a `member` read from a collection, the Structural Ref of the one element its locator matched as the call started: the element it acted on, wherever it is now.                                                                                                                                                            |
-| `value`     | The value it was given, such as a fill's text or a pressed key.                                                                                                                                                                                                                                                               |
+| Field        | Value                                                                                                                                                                                                                                                                                                                         |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `operation`  | The method, such as `"click"`, or `"keyboard.press"` for the keyboard.                                                                                                                                                                                                                                                        |
+| `locator`    | The locator it acted on. Absent for the keyboard and the mouse.                                                                                                                                                                                                                                                               |
+| `member`     | The Page Object member that locator came from, by its path from the registered Page Object as the member was read for the call, such as `"ListPage.items[1].nameButton"`. An element of a collection keeps the place it had then. Absent for a locator no member handed out, such as one built from `page` inside the action. |
+| `elementKey` | For a `member` read from a collection, the key of the one element its locator matched as the call started: the element it acted on, wherever it is now. The key names that element in the document of the call, for the Inspector's highlight.                                                                                |
+| `value`      | The value it was given, such as a fill's text or a pressed key.                                                                                                                                                                                                                                                               |
 
 Waits, assertions, focus changes, navigations and `scrollIntoViewIfNeeded` are not Interactions. A `mouse.wheel` call is one, as a mouse input. A child Run's Interactions are its own, not its parent's.
 
-A failed Run is still recorded, and `run` still throws. A failed WebMCP call is still an error result. This includes a call whose tool does not exist or is unavailable, and one made while the runtime is not started. Only an empty `by` throws without recording a Run, because there is no Caller to record.
+A failed Run is still recorded, and `run` still throws. This includes a call whose tool does not exist or is unavailable, and one made while the runtime is not started. Only an empty `by` throws without recording a Run, because there is no Caller to record.
 
 ## ayme.pom
 
@@ -545,16 +563,6 @@ Every registration of a class shares one instance, so a Page Object should keep 
 ### Classes with one name
 
 ayme tells classes apart by name. Say `ProjectsPage` is registered, and its `accountMenu` child is the `AccountMenu` in `projects/AccountMenu.ts`. Now you register `SettingsPage`, whose `accountMenu` is a different `AccountMenu`, in `settings/AccountMenu.ts`. `SettingsPage` is not registered, and nothing throws. The console gets a `RuntimeStateError` with `code: "same-named-class"`, and `SettingsPage`'s tools are not listed. Once `ProjectsPage` is unregistered, `SettingsPage` is registered without another call.
-
-## ayme.webMCP
-
-`ayme.webMCP` (`AymeWebMcp`) is the runtime's WebMCP publication.
-
-| Member                | Behavior                                                                                                                                                                                                                                                     |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `publicationStatus`   | `{ state, message }`. `state` is `disabled` (publication off), `waiting` (for a WebMCP driver), `active` (published), `unavailable` (no driver within two seconds), `failed` (such as `@ayme-dev/webmcp` not installed) or `disposed` (the runtime stopped). |
-| `subscribe(listener)` | Calls `listener` with each new status. Returns the function that unsubscribes.                                                                                                                                                                               |
-| `retryPublication()`  | Tries again after `unavailable` or `failed`. Pending attempts are shared, and an active publication is not repeated.                                                                                                                                         |
 
 ## createPage
 

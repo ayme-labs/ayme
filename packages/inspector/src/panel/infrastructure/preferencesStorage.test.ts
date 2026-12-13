@@ -11,6 +11,9 @@ import {
 // Unit tests: how the panel's preferences are remembered per site, and what
 // it falls back to when they can't be.
 
+/** The defaults, with no layout chosen. */
+const unplaced = { ...defaultPreferences, layout: undefined };
+
 function memoryStorage(initial: Record<string, string> = {}): Storage {
   const items = new Map(Object.entries(initial));
   return {
@@ -76,19 +79,23 @@ it.each(["system", "light", "dark"] as const)(
   }
 );
 
-it("falls back to the default layout and theme for empty ones", () => {
+it("keeps no layout and the default theme for empty ones", () => {
   const storage = memoryStorage({
     [preferencesKey]: JSON.stringify({ layout: "", theme: "" }),
   });
-  expect(readPreferences(storage)).toMatchObject({
-    layout: "float",
-    theme: "system",
-  });
+  expect(readPreferences(storage)).toEqual(unplaced);
 });
 
-it("opens with the defaults when nothing is stored yet", () => {
-  expect(readPreferences(memoryStorage())).toEqual({
-    layout: "float",
+it("keeps no layout when the site stored other preferences without one", () => {
+  const storage = memoryStorage({
+    [preferencesKey]: JSON.stringify({ theme: "dark" }),
+  });
+  expect(readPreferences(storage)).toEqual({ ...unplaced, theme: "dark" });
+});
+
+it("opens with the defaults and no layout when nothing is stored yet", () => {
+  expect(readPreferences(memoryStorage())).toStrictEqual({
+    layout: undefined,
     collapsed: false,
     theme: "system",
     sideWidth: 640,
@@ -111,7 +118,6 @@ it("keeps each valid stored value and defaults the malformed ones", () => {
   });
 
   expect(readPreferences(storage)).toEqual({
-    layout: "float",
     collapsed: false,
     theme: "dark",
     sideWidth: 700,
@@ -124,7 +130,7 @@ it("keeps each valid stored value and defaults the malformed ones", () => {
 it("opens with the defaults when the stored preferences aren't JSON", () => {
   const storage = memoryStorage({ [preferencesKey]: "{not json" });
 
-  expect(readPreferences(storage)).toEqual(defaultPreferences);
+  expect(readPreferences(storage)).toEqual(unplaced);
 });
 
 it("opens with the defaults when storage is unavailable", () => {
@@ -132,8 +138,8 @@ it("opens with the defaults when storage is unavailable", () => {
     throw new DOMException("Storage is disabled.", "SecurityError");
   });
 
-  expect(readPreferences(browserStorage())).toEqual(defaultPreferences);
-  expect(readPreferences(unavailableStorage())).toEqual(defaultPreferences);
+  expect(readPreferences(browserStorage())).toEqual(unplaced);
+  expect(readPreferences(unavailableStorage())).toEqual(unplaced);
 });
 
 it("keeps working when the preferences can't be stored", () => {

@@ -8,9 +8,14 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { renderCompactStructuralNodeForest } from "@ayme-dev/core/structural-observation";
 import { chromium, selectors, type Browser, type Page } from "@playwright/test";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import type { InspectorLook } from "./inspector";
+import type {
+  AymeModelOptions,
+  PageObjectCodeKind,
+} from "./page-objects/domain";
+import type { PomManifest } from "./shared";
 import type * as Internal from "./internal";
 import type * as Playwright from "./playwright";
 
@@ -480,9 +485,13 @@ describe("a Session's Node Host, through the internal entry", () => {
    * started. */
   async function hostOn(
     page: Page,
-    pageObjects: Playwright.PlaywrightAymeOptions["pageObjects"]
+    pageObjects: Playwright.PlaywrightAymeOptions["pageObjects"],
+    projectDir?: string
   ) {
-    const ayme = internal.createNodeHost({ page, pageObjects }, selectors);
+    const ayme = internal.createNodeHost(
+      { page, pageObjects, projectDir },
+      selectors
+    );
     stops.push(await ayme.start());
     return ayme;
   }
@@ -555,6 +564,8 @@ describe("a Session's Node Host, through the internal entry", () => {
     await run;
     expect(await listing).toEqual({
       pageObjectTree: 'Gate\n  heading: heading "After" [level=1]',
+      pageObjectCodeThrew: undefined,
+      pageObjectCodeFailures: [],
       tools: expect.arrayContaining([
         expect.objectContaining({ name: "Gate.pass", available: true }),
       ]),
@@ -802,5 +813,1157 @@ describe("a Session's Node Host, through the internal entry", () => {
       .listing();
 
     expect(listing.pageObjectTree).toContain('button: button "Add"');
+  });
+
+  // Page Object Code (GLOSSARY.md) that throws or rejects leaves out what
+  // it would have read, and every output names it: the page_objects answer,
+  // the listing `ayme tools` shows, and the console.
+  describe("Page Object Code that throws or rejects", () => {
+    const BLOCK =
+      "Page Object Code threw on this Tab, so ayme leaves out what it reads:";
+    const URL_PATTERN = new ReferenceError("URLPattern is not defined");
+    const failing = {
+      throws: () => {
+        throw URL_PATTERN;
+      },
+      rejects: () => Promise.reject(URL_PATTERN),
+    };
+
+    function modelWith(
+      className: string,
+      options: AymeModelOptions<never>,
+      parts: {
+        members?: PomManifest["members"];
+        tools?: PomManifest["tools"];
+        components?: PomManifest["components"];
+        define?: (Model: Playwright.PageObjectConstructor) => void;
+      } = {}
+    ) {
+      class Model {
+        constructor(readonly page: Page) {}
+      }
+      Object.defineProperty(Model, "name", { value: className });
+      built.ayme(options)(Model);
+      parts.define?.(Model);
+      built.registerCompiledPom(Model, {
+        className,
+        members: parts.members ?? [],
+        tools: parts.tools ?? [],
+        components: parts.components ?? [],
+      });
+      return Model;
+    }
+
+    /** The names of the Page Object Tools among `tools`, which also list
+     * ayme's own. */
+    const pageObjectToolNames = (tools: readonly { name: string }[]) =>
+      tools.map(({ name }) => name).filter((name) => name !== "page_objects");
+
+    function constructorThrowing(className: string, fail: () => unknown) {
+      class Model {
+        constructor() {
+          fail();
+        }
+      }
+      Object.defineProperty(Model, "name", { value: className });
+      built.ayme({})(Model);
+      built.registerCompiledPom(Model, {
+        className,
+        members: [],
+        tools: [
+          { methodName: "a", toolName: `${className}.a`, parameters: [] },
+        ],
+        components: [],
+      });
+      return Model;
+    }
+
+    const defineOn =
+      (name: string, descriptor: PropertyDescriptor) =>
+      (Model: Playwright.PageObjectConstructor) =>
+        Object.defineProperty(Model.prototype, name, descriptor);
+
+    type Case = {
+      /** The class whose code fails, with `fail` as that code. */
+      model(fail: () => unknown): Playwright.PageObjectConstructor;
+      /** The sentence each output names the failure with. */
+      sentence: string;
+      /** The failure as the listing's data field carries it. */
+      failure: { where: string; what: PageObjectCodeKind; error: string };
+      tree: string;
+      /** The call it refuses, with `input`, and what it is refused with;
+       * `listed` while the tool is still listed, as an unavailable one is. */
+      refused?: {
+        tool: string;
+        input?: object;
+        message: string;
+        listed?: true;
+      };
+      /** How the code can fail, when it cannot do both. */
+      fails?: readonly (keyof typeof failing)[];
+    };
+    const ERROR = "ReferenceError: URLPattern is not defined";
+    // One case for each kind of Page Object Code: a kind without one fails
+    // the type check, so no kind is left unreported.
+    const cases = {
+      constructor: {
+        // `new` takes what a constructor returns and never awaits it, so a
+        // constructor cannot reject: it only throws.
+        fails: ["throws"],
+        model: (fail) => constructorThrowing("ConstructorThrows", fail),
+        sentence:
+          "ConstructorThrows: its constructor threw ReferenceError: URLPattern is not defined.",
+        failure: {
+          where: "ConstructorThrows",
+          what: "constructor",
+          error: ERROR,
+        },
+        tree: "No Page Object is on the page.",
+        // The class was left out of the session, so its tool is not listed.
+        refused: {
+          tool: "ConstructorThrows.a",
+          message: `ConstructorThrows.a is unavailable: ConstructorThrows: its constructor threw ${ERROR}.`,
+        },
+      },
+      present: {
+        model: (fail) =>
+          modelWith(
+            "PresentThrows",
+            { present: fail as never },
+            {
+              tools: [
+                {
+                  methodName: "a",
+                  toolName: "PresentThrows.a",
+                  parameters: [],
+                },
+              ],
+              define: defineOn("a", { value: () => {} }),
+            }
+          ),
+        sentence: `PresentThrows: its present predicate threw ${ERROR}.`,
+        failure: { where: "PresentThrows", what: "present", error: ERROR },
+        tree: "No Page Object is on the page.",
+        refused: {
+          tool: "PresentThrows.a",
+          message: `PresentThrows.a is unavailable: PresentThrows: its present predicate threw ${ERROR}.`,
+        },
+      },
+      root: {
+        model: (fail) =>
+          modelWith(
+            "RootThrows",
+            { root: fail as never },
+            {
+              tools: [
+                { methodName: "a", toolName: "RootThrows.a", parameters: [] },
+              ],
+              define: defineOn("a", { value: () => {} }),
+            }
+          ),
+        sentence: `RootThrows: its root predicate threw ${ERROR}.`,
+        failure: { where: "RootThrows", what: "root", error: ERROR },
+        tree: "No Page Object is on the page.",
+        // A tool of a rooted Page Object is called by the id it had.
+        refused: {
+          tool: "RootThrows.a",
+          input: { id: "po1" },
+          message: `Cannot call RootThrows.a on Page Object "po1": RootThrows: its root predicate threw ${ERROR}.`,
+        },
+      },
+      getter: {
+        model: (fail) =>
+          modelWith(
+            "GetterThrows",
+            {},
+            {
+              members: [
+                {
+                  memberName: "panel",
+                  kind: "component",
+                  access: "getter",
+                  componentClassName: "Panel",
+                  collection: false,
+                },
+              ],
+              components: [
+                {
+                  className: "Panel",
+                  members: [],
+                  tools: [
+                    { methodName: "c", toolName: "Panel.c", parameters: [] },
+                  ],
+                },
+              ],
+              define: defineOn("panel", { get: () => fail() }),
+            }
+          ),
+        sentence: `GetterThrows.panel: its getter threw ${ERROR}.`,
+        failure: { where: "GetterThrows.panel", what: "getter", error: ERROR },
+        tree: "GetterThrows\n  panel: (threw, see above)",
+        refused: {
+          tool: "Panel.c",
+          message: `Panel.c is unavailable: GetterThrows.panel: its getter threw ${ERROR}.`,
+        },
+      },
+      method: {
+        model: (fail) =>
+          modelWith(
+            "ChildThrows",
+            {},
+            {
+              members: [
+                {
+                  memberName: "panels",
+                  kind: "component",
+                  access: "method",
+                  componentClassName: "Panel",
+                  collection: true,
+                },
+              ],
+              components: [
+                {
+                  className: "Panel",
+                  members: [],
+                  tools: [
+                    { methodName: "b", toolName: "Panel.b", parameters: [] },
+                  ],
+                },
+              ],
+              define: defineOn("panels", { value: () => fail() }),
+            }
+          ),
+        sentence: `ChildThrows.panels: its method threw ${ERROR}.`,
+        failure: { where: "ChildThrows.panels", what: "method", error: ERROR },
+        tree: "ChildThrows\n  panels: (threw, see above)",
+        // The tool of a child the method never gave.
+        refused: {
+          tool: "Panel.b",
+          message: `Panel.b is unavailable: ChildThrows.panels: its method threw ${ERROR}.`,
+        },
+      },
+      available: {
+        model: (fail) =>
+          modelWith(
+            "AvailableThrows",
+            {},
+            {
+              tools: [
+                {
+                  methodName: "save",
+                  toolName: "AvailableThrows.save",
+                  description: "Save",
+                  parameters: [],
+                },
+              ],
+              define: (Model) => {
+                defineOn("save", { value: () => {} })(Model);
+                built.ayme.action({ available: fail as never })(
+                  Model.prototype,
+                  "save",
+                  Object.getOwnPropertyDescriptor(Model.prototype, "save")!
+                );
+              },
+            }
+          ),
+        sentence: `AvailableThrows.save: its available predicate threw ${ERROR}.`,
+        failure: {
+          where: "AvailableThrows.save",
+          what: "available",
+          error: ERROR,
+        },
+        tree: "AvailableThrows",
+        // The refusal names the tool once, so its reason leaves the name out.
+        refused: {
+          tool: "AvailableThrows.save",
+          message: `AvailableThrows.save is unavailable: its available predicate threw ${ERROR}.`,
+          listed: true,
+        },
+      },
+    } satisfies Record<PageObjectCodeKind, Case>;
+
+    describe.each(Object.entries(cases) as [string, Case][])(
+      "its %s",
+      (_kind, { model, sentence, failure, tree, refused, fails }) => {
+        it.each(
+          Object.entries(failing).filter(
+            ([how]) => !fails || fails.includes(how as keyof typeof failing)
+          )
+        )(
+          "%s: the page_objects answer and the listing name it after the Tab line, a call of the tool it affects says it, and the console logs it once",
+          async (_how, fail) => {
+            const logged = vi
+              .spyOn(console, "error")
+              .mockImplementation(() => {});
+            try {
+              const page = await pageShowing("<h1>Probe</h1>");
+              const ayme = await hostOn(page, [model(fail)]);
+
+              const listing = await internal
+                .pageObjectCallerOf(ayme, "ayme-command")
+                .listing();
+
+              const block = `${BLOCK}\n- ${sentence}`;
+              expect(listing.pageObjectCodeThrew).toBe(block);
+              // The listing hands the tree and the block apart; the app's
+              // page_objects answer starts with the block.
+              expect(listing.pageObjectTree).toBe(tree);
+              expect(listing.pageObjectCodeFailures).toEqual([failure]);
+              expect(await pageObjects(ayme)).toBe(`${block}\n${tree}`);
+              if (refused) {
+                if (refused.listed)
+                  expect(listing.tools).toContainEqual(
+                    expect.objectContaining({
+                      name: refused.tool,
+                      available: false,
+                      reason: sentence,
+                    })
+                  );
+                const call = internal
+                  .pageObjectCallerOf(ayme, "ayme-command")
+                  .run(refused.tool, refused.input ?? {});
+                // The refusal carries the failures, as a refused call's
+                // JSON answer lists them.
+                await expect(call).rejects.toMatchObject({
+                  message: refused.message,
+                  pageObjectCodeFailures: [failure],
+                });
+              }
+              expect(
+                logged.mock.calls.filter(([text]) => text === sentence)
+              ).toHaveLength(1);
+            } finally {
+              logged.mockRestore();
+            }
+          }
+        );
+      }
+    );
+
+    const toolA = [
+      { methodName: "a", toolName: "Absent.a", parameters: [] },
+    ] as const;
+
+    it("answers a call of a tool whose Page Object is simply absent that its Page Object is not on the page, and lists no failure", async () => {
+      const Absent = modelWith(
+        "Absent",
+        { present: () => false },
+        { tools: toolA, define: defineOn("a", { value: () => {} }) }
+      );
+      const page = await pageShowing("<h1>Probe</h1>");
+      const ayme = await hostOn(page, [Absent]);
+      const caller = internal.pageObjectCallerOf(ayme, "ayme-command");
+
+      const refusal = (await caller
+        .run("Absent.a", {})
+        .catch((error: unknown) => error)) as Error;
+      expect(refusal.message).toBe(
+        "Absent.a is unavailable: its Page Object is not on the page."
+      );
+      expect(refusal).not.toHaveProperty("pageObjectCodeFailures");
+      expect((await caller.listing()).pageObjectCodeFailures).toEqual([]);
+    });
+
+    it("names the ancestor whose present predicate threw to a call of a tool of the Page Object it holds", async () => {
+      const Outer = modelWith(
+        "Outer",
+        { present: failing.throws as never },
+        {
+          members: [
+            {
+              memberName: "inner",
+              kind: "component",
+              access: "getter",
+              componentClassName: "Inner",
+              collection: false,
+            },
+          ],
+          components: [
+            {
+              className: "Inner",
+              members: [],
+              tools: [{ methodName: "c", toolName: "Inner.c", parameters: [] }],
+            },
+          ],
+          define: defineOn("inner", { get: () => ({}) }),
+        }
+      );
+      const page = await pageShowing("<h1>Probe</h1>");
+      const ayme = await hostOn(page, [Outer]);
+
+      await expect(
+        internal.pageObjectCallerOf(ayme, "ayme-command").run("Inner.c", {})
+      ).rejects.toMatchObject({
+        message: `Inner.c is unavailable: Outer: its present predicate threw ${ERROR}.`,
+      });
+    });
+
+    it("keeps the path of a nested Page Object's available predicate that threw, and names the tool once", async () => {
+      class Cart {
+        constructor(readonly page: Page) {}
+        save() {}
+      }
+      built.ayme(Cart);
+      built.ayme.action({ available: failing.throws as never })(
+        Cart.prototype,
+        "save",
+        Object.getOwnPropertyDescriptor(Cart.prototype, "save")!
+      );
+      const Shop = modelWith(
+        "Shop",
+        {},
+        {
+          members: [
+            {
+              memberName: "cart",
+              kind: "component",
+              access: "getter",
+              componentClassName: "Cart",
+              collection: false,
+            },
+          ],
+          components: [
+            {
+              className: "Cart",
+              members: [],
+              tools: [
+                { methodName: "save", toolName: "Cart.save", parameters: [] },
+              ],
+            },
+          ],
+          define: defineOn("cart", { get: () => new Cart(undefined as never) }),
+        }
+      );
+      const page = await pageShowing("<h1>Probe</h1>");
+      const ayme = await hostOn(page, [Shop]);
+
+      await expect(
+        internal.pageObjectCallerOf(ayme, "ayme-command").run("Cart.save", {})
+      ).rejects.toMatchObject({
+        message: `Cart.save is unavailable: Shop.cart.save: its available predicate threw ${ERROR}.`,
+      });
+    });
+
+    it("answers a call by id of a rooted Page Object that is not on the page that so, though an ancestor that could hold it threw", async () => {
+      const Cart = pageObjectRootedAt("Cart", "#nope");
+      const Shop = modelWith(
+        "Shop",
+        { present: failing.throws as never },
+        {
+          members: [
+            {
+              memberName: "cart",
+              kind: "component",
+              access: "getter",
+              componentClassName: "Cart",
+              collection: false,
+            },
+          ],
+          components: [
+            {
+              className: "Cart",
+              members: [
+                { memberName: "root", kind: "locator", access: "getter" },
+                { memberName: "button", kind: "locator", access: "getter" },
+              ],
+              tools: [
+                {
+                  methodName: "press",
+                  toolName: "Cart.press",
+                  description: "Press the button",
+                  parameters: [],
+                },
+              ],
+            },
+          ],
+          define: defineOn("cart", {
+            get(this: { page: Page }) {
+              return new Cart(this.page);
+            },
+          }),
+        }
+      );
+      const page = await pageShowing("<h1>Probe</h1>");
+      const ayme = await hostOn(page, [Shop, Cart]);
+
+      await expect(
+        internal
+          .pageObjectCallerOf(ayme, "ayme-command")
+          .run("Cart.press", { id: "po1" })
+      ).rejects.toMatchObject({
+        message:
+          'Cannot call Cart.press on Page Object "po1": it is not on the page.',
+      });
+    });
+
+    it("lists no failures on what a call's action threw, which is no refusal", async () => {
+      class Boom {
+        constructor(readonly page: Page) {}
+        go() {
+          throw new Error("the action threw");
+        }
+      }
+      built.ayme(Boom);
+      built.registerCompiledPom(Boom, {
+        className: "Boom",
+        members: [],
+        tools: [{ methodName: "go", toolName: "Boom.go", parameters: [] }],
+        components: [],
+      });
+      const Broken = modelWith("Broken", { present: failing.throws as never });
+      const page = await pageShowing("<h1>Probe</h1>");
+      const ayme = await hostOn(page, [Boom, Broken]);
+
+      const error = (await internal
+        .pageObjectCallerOf(ayme, "ayme-command")
+        .run("Boom.go", {})
+        .catch((thrown: unknown) => thrown)) as Error;
+
+      expect(error.message).toBe("the action threw");
+      expect(error).not.toHaveProperty("pageObjectCodeFailures");
+    });
+
+    it("names the failure of the Page Object the tool belongs to, not that of a Page Object beside it", async () => {
+      const Broken = modelWith(
+        "Broken",
+        { present: failing.throws as never },
+        { tools: toolA.map((tool) => ({ ...tool, toolName: "Broken.a" })) }
+      );
+      const Absent = modelWith(
+        "Absent",
+        { present: () => false },
+        { tools: toolA, define: defineOn("a", { value: () => {} }) }
+      );
+      const page = await pageShowing("<h1>Probe</h1>");
+      const ayme = await hostOn(page, [Broken, Absent]);
+
+      await expect(
+        internal.pageObjectCallerOf(ayme, "ayme-command").run("Absent.a", {})
+      ).rejects.toMatchObject({
+        message: "Absent.a is unavailable: its Page Object is not on the page.",
+      });
+    });
+
+    it("lists one line for a present predicate that throws in a base class shared by 15 classes, naming three and counting the rest", async () => {
+      const Base = modelWith("Base", { present: failing.throws as never });
+      const subclasses = Array.from({ length: 15 }, (_, index) => {
+        class Sub extends Base {}
+        Object.defineProperty(Sub, "name", { value: `Sub${index}` });
+        built.ayme(Sub);
+        built.registerCompiledPom(Sub, {
+          className: `Sub${index}`,
+          members: [],
+          tools: [],
+          components: [],
+        });
+        return Sub;
+      });
+      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        const page = await pageShowing("<h1>Probe</h1>");
+        const ayme = await hostOn(page, subclasses);
+
+        const listing = await internal
+          .pageObjectCallerOf(ayme, "ayme-command")
+          .listing();
+
+        expect(listing.pageObjectCodeThrew).toBe(
+          `${BLOCK}\n- Sub0, Sub1, Sub2 and 12 more: their present predicate threw ReferenceError: URLPattern is not defined.`
+        );
+      } finally {
+        logged.mockRestore();
+      }
+    });
+
+    it("ends each output's sentence with the file and line of the code that threw, when the Host is given the project folder", async () => {
+      // This file stands for the project's source: the predicate below
+      // throws in it, and the frames of ayme's own dist, which sit in the
+      // folder too, come after it.
+      const projectDir = join(dirname(fileURLToPath(import.meta.url)), "..");
+      const Located = modelWith("Located", {
+        present: () => {
+          throw new ReferenceError("URLPattern is not defined");
+        },
+      });
+      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        const page = await pageShowing("<h1>Probe</h1>");
+        const ayme = await hostOn(page, [Located], projectDir);
+
+        const listing = await internal
+          .pageObjectCallerOf(ayme, "ayme-command")
+          .listing();
+
+        const sentence = String.raw`Located: its present predicate threw ReferenceError: URLPattern is not defined\. \(src/playwright\.node\.test\.ts:\d+\)`;
+        expect(listing.pageObjectCodeThrew).toMatch(
+          new RegExp(`^${BLOCK}\\n- ${sentence}$`)
+        );
+        expect(await pageObjects(ayme)).toMatch(
+          new RegExp(`^${BLOCK}\\n- ${sentence}\\n`)
+        );
+        expect(logged).toHaveBeenCalledWith(
+          expect.stringMatching(new RegExp(`^${sentence}$`))
+        );
+      } finally {
+        logged.mockRestore();
+      }
+    });
+
+    it("ends the sentence of a getter, a method and an available predicate with their location too, and a group that shares one with it", async () => {
+      const projectDir = join(dirname(fileURLToPath(import.meta.url)), "..");
+      const boom = () => {
+        throw new ReferenceError("URLPattern is not defined");
+      };
+      const WithChildren = modelWith(
+        "WithChildren",
+        {},
+        {
+          members: [
+            { memberName: "panel", kind: "locator", access: "getter" },
+            {
+              memberName: "panels",
+              kind: "component",
+              access: "method",
+              componentClassName: "Panel",
+              collection: true,
+            },
+          ],
+          components: [{ className: "Panel", members: [], tools: [] }],
+          tools: [
+            {
+              methodName: "save",
+              toolName: "WithChildren.save",
+              parameters: [],
+            },
+          ],
+          define: (Model) => {
+            defineOn("panel", { get: boom })(Model);
+            defineOn("panels", { value: boom })(Model);
+            defineOn("save", { value: () => {} })(Model);
+            built.ayme.action({ available: boom as never })(
+              Model.prototype,
+              "save",
+              Object.getOwnPropertyDescriptor(Model.prototype, "save")!
+            );
+          },
+        }
+      );
+      const Base = modelWith("Base", { present: boom as never });
+      const subclasses = ["A", "B", "C", "D"].map((name) => {
+        class Sub extends Base {}
+        Object.defineProperty(Sub, "name", { value: `Sub${name}` });
+        built.ayme(Sub);
+        built.registerCompiledPom(Sub, {
+          className: `Sub${name}`,
+          members: [],
+          tools: [],
+          components: [],
+        });
+        return Sub;
+      });
+      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        const page = await pageShowing("<h1>Probe</h1>");
+        const ayme = await hostOn(
+          page,
+          [WithChildren, ...subclasses],
+          projectDir
+        );
+
+        const { pageObjectCodeThrew } = await internal
+          .pageObjectCallerOf(ayme, "ayme-command")
+          .listing();
+
+        const at = String.raw`\(src/playwright\.node\.test\.ts:\d+\)`;
+        const threw = "threw ReferenceError: URLPattern is not defined\\.";
+        for (const line of [
+          `WithChildren\\.panel: its getter ${threw} ${at}`,
+          `WithChildren\\.panels: its method ${threw} ${at}`,
+          `WithChildren\\.save: its available predicate ${threw} ${at}`,
+          `SubA, SubB, SubC and 1 more: their present predicate ${threw} ${at}`,
+        ])
+          expect(pageObjectCodeThrew).toMatch(
+            new RegExp(`\\n- ${line}(\\n|$)`)
+          );
+      } finally {
+        logged.mockRestore();
+      }
+    });
+
+    it.each([
+      ["null", () => null],
+      ["not a string", () => ({ frames: [] })],
+      [
+        "a getter that throws",
+        () => {
+          throw new Error("stack unreadable");
+        },
+      ],
+    ])(
+      "ends the sentence without a location when the error's stack is %s, and throws nothing more",
+      async (_, read) => {
+        const projectDir = join(dirname(fileURLToPath(import.meta.url)), "..");
+        const Odd = modelWith("Odd", {
+          present: () => {
+            const error = new RangeError("odd stack");
+            Object.defineProperty(error, "stack", { get: read });
+            throw error;
+          },
+        });
+        const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+        try {
+          const page = await pageShowing("<h1>Probe</h1>");
+          const ayme = await hostOn(page, [Odd], projectDir);
+
+          const listing = await internal
+            .pageObjectCallerOf(ayme, "ayme-command")
+            .listing();
+
+          expect(listing.pageObjectCodeThrew).toBe(
+            `${BLOCK}\n- Odd: its present predicate threw RangeError: odd stack.`
+          );
+        } finally {
+          logged.mockRestore();
+        }
+      }
+    );
+
+    it("names a nested Page Object by its path, and leaves a failure that stopped out of the next answer", async () => {
+      let fail = true;
+      const page = await pageShowing("<h1>Probe</h1>");
+      const Panel = modelWith("Panel", {
+        present: () => {
+          if (fail) throw URL_PATTERN;
+          return true;
+        },
+      });
+      class Shell {
+        readonly panel: InstanceType<typeof Panel>;
+        constructor(readonly page: Page) {
+          this.panel = new Panel(page);
+        }
+      }
+      built.ayme(Shell);
+      built.registerCompiledPom(Shell, {
+        className: "Shell",
+        members: [
+          {
+            memberName: "panel",
+            kind: "component",
+            access: "field",
+            componentClassName: "Panel",
+            collection: false,
+          },
+        ],
+        tools: [],
+        components: [{ className: "Panel", members: [], tools: [] }],
+      });
+      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        const ayme = await hostOn(page, [Shell]);
+        const caller = internal.pageObjectCallerOf(ayme, "ayme-command");
+
+        const sentence =
+          "Panel at Shell.panel: its present predicate threw ReferenceError: URLPattern is not defined.";
+        expect((await caller.listing()).pageObjectCodeThrew).toBe(
+          `${BLOCK}\n- ${sentence}`
+        );
+        expect(logged).toHaveBeenCalledWith(sentence);
+
+        fail = false;
+        const listing = await caller.listing();
+        expect(listing.pageObjectCodeThrew).toBeUndefined();
+        expect(listing.pageObjectTree).toBe("Shell\n  panel: Panel");
+      } finally {
+        logged.mockRestore();
+      }
+    });
+
+    it("names the failure the tree was read with, though the predicate recovers before the read ends", async () => {
+      // The read probes the page, builds the tree from that observation,
+      // then captures the page, which probes again: the predicate throws in
+      // the first and holds in the second.
+      let calls = 0;
+      let throwsAt = -1;
+      const page = await pageShowing("<h1>Probe</h1>");
+      const Flaky = modelWith("Flaky", {
+        present: () => {
+          if (calls++ === throwsAt) throw URL_PATTERN;
+          return true;
+        },
+      });
+      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        const ayme = await hostOn(page, [Flaky]);
+        const caller = internal.pageObjectCallerOf(ayme, "ayme-command");
+        await caller.listing();
+        throwsAt = calls;
+
+        const listing = await caller.listing();
+
+        expect(listing).toMatchObject({
+          pageObjectTree: "No Page Object is on the page.",
+          pageObjectCodeThrew: `${BLOCK}\n- Flaky: its present predicate threw ReferenceError: URLPattern is not defined.`,
+        });
+      } finally {
+        logged.mockRestore();
+      }
+    });
+
+    it("drops only the class whose constructor throws on a Tab's first start: the other class keeps its tools, and its failure follows the Tab line", async () => {
+      const page = await pageShowing(
+        '<section id="good"><button>Add</button></section>'
+      );
+      const Good = pageObjectRootedAt("Good", "#good");
+      const Bad = constructorThrowing("Bad", failing.throws);
+      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        const ayme = await hostOn(page, [Bad, Good]);
+        const caller = internal.pageObjectCallerOf(ayme, "ayme-command");
+
+        const listing = await caller.listing();
+
+        expect(listing.pageObjectCodeThrew).toBe(
+          `${BLOCK}\n- Bad: its constructor threw ReferenceError: URLPattern is not defined.`
+        );
+        expect(listing.pageObjectTree).toContain("Good");
+        expect(listing.pageObjectTree).not.toContain("Bad");
+        expect(pageObjectToolNames(listing.tools)).toEqual(["Good.press"]);
+        await expect(
+          caller.run("Good.press", { id: "po1" })
+        ).resolves.toMatchObject({ settled: true });
+        expect(
+          logged.mock.calls.filter(
+            ([text]) =>
+              text ===
+              "Bad: its constructor threw ReferenceError: URLPattern is not defined."
+          )
+        ).toHaveLength(1);
+      } finally {
+        logged.mockRestore();
+      }
+    });
+
+    it("refuses a whole Swap when a rebuilt class's constructor throws, naming the class and the error, and the Tab keeps its current Page Objects", async () => {
+      const page = await pageShowing(
+        '<section id="good"><button>Add</button></section>'
+      );
+      const Good = pageObjectRootedAt("Good", "#good");
+      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        const ayme = await hostOn(page, [Good]);
+        const caller = internal.pageObjectCallerOf(ayme, "ayme-command");
+        const rebuilt = [
+          pageObjectRootedAt("Good", "#good"),
+          constructorThrowing("Bad", failing.throws),
+        ];
+
+        expect(() =>
+          internal.replacePageObjects(ayme, [Good], rebuilt)
+        ).toThrow(
+          "Bad: its constructor threw ReferenceError: URLPattern is not defined."
+        );
+
+        const listing = await caller.listing();
+        expect(listing.pageObjectCodeThrew).toBeUndefined();
+        expect(pageObjectToolNames(listing.tools)).toEqual(["Good.press"]);
+        await expect(
+          caller.run("Good.press", { id: "po1" })
+        ).resolves.toMatchObject({ settled: true });
+      } finally {
+        logged.mockRestore();
+      }
+    });
+
+    it("drops a class whose constructor throws a value with no text, as it does any other", async () => {
+      const page = await pageShowing("<h1>Probe</h1>");
+      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        const ayme = await hostOn(page, [
+          constructorThrowing("Bad", () => {
+            throw Object.create(null);
+          }),
+        ]);
+
+        const listing = await internal
+          .pageObjectCallerOf(ayme, "ayme-command")
+          .listing();
+
+        expect(listing.pageObjectCodeThrew).toBe(
+          `${BLOCK}\n- Bad: its constructor threw an unreadable value.`
+        );
+      } finally {
+        logged.mockRestore();
+      }
+    });
+  });
+
+  describe("ayme's own diagnostics that leave something absent", () => {
+    const OWN_BLOCK = "ayme leaves out what it can't read on this Tab:";
+
+    it("lists a root that matches several elements after the Tab line, in its console wording, though no code threw", async () => {
+      const page = await pageShowing(
+        "<ul><li><button>Add</button></li><li><button>Add</button></li></ul>"
+      );
+      const Drawer = pageObjectRootedAt("Drawer", "li");
+      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        const ayme = await hostOn(page, [Drawer]);
+
+        const listing = await internal
+          .pageObjectCallerOf(ayme, "ayme-command")
+          .listing();
+
+        const sentence = "Drawer: its root matches 2 elements.";
+        expect(listing.pageObjectCodeThrew).toBe(`${OWN_BLOCK}\n- ${sentence}`);
+        expect(await pageObjects(ayme)).toMatch(
+          new RegExp(`^${OWN_BLOCK}\\n- ${sentence.replace(".", "\\.")}\\n`)
+        );
+        // Not Page Object Code that threw, so --json's field has none.
+        expect(listing.pageObjectCodeFailures).toEqual([]);
+        expect(logged).toHaveBeenCalledWith(sentence);
+      } finally {
+        logged.mockRestore();
+      }
+    });
+
+    it("lists two classes sharing one name, in the console's wording, and the class that was registered first keeps its tools", async () => {
+      const page = await pageShowing(
+        '<section id="first"><button>Add</button></section>'
+      );
+      const First = pageObjectRootedAt("Dialog", "#first");
+      const Second = pageObjectRootedAt("Dialog", "#second");
+      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        const ayme = await hostOn(page, [First, Second]);
+
+        const listing = await internal
+          .pageObjectCallerOf(ayme, "ayme-command")
+          .listing();
+
+        const sentence =
+          'Cannot register the Page Object "Dialog": a different class with that name is already registered.';
+        expect(listing.pageObjectCodeThrew).toBe(`${OWN_BLOCK}\n- ${sentence}`);
+        expect(listing.pageObjectCodeFailures).toEqual([]);
+        expect(listing.pageObjectTree).toContain("Dialog");
+        expect(logged).toHaveBeenCalledWith(
+          expect.objectContaining({ message: sentence })
+        );
+      } finally {
+        logged.mockRestore();
+      }
+    });
+
+    it("lists a child that is not a Locator, in its console wording", async () => {
+      const page = await pageShowing("<h1>Probe</h1>");
+      class Broken {
+        link = {};
+        get root() {
+          return this.page.locator("h1");
+        }
+        constructor(private readonly page: Page) {}
+      }
+      built.ayme({ root: (self: Broken) => self.root })(Broken);
+      built.registerCompiledPom(Broken, {
+        className: "Broken",
+        members: [
+          { memberName: "root", kind: "locator", access: "getter" },
+          {
+            memberName: "link",
+            kind: "locator",
+            access: "field",
+            collection: false,
+          },
+        ],
+        tools: [],
+        components: [],
+      });
+      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        const ayme = await hostOn(page, [Broken]);
+
+        const listing = await internal
+          .pageObjectCallerOf(ayme, "ayme-command")
+          .listing();
+
+        const sentence = "Broken: its link is not a browser locator.";
+        expect(listing.pageObjectCodeThrew).toBe(`${OWN_BLOCK}\n- ${sentence}`);
+        expect(listing.pageObjectCodeFailures).toEqual([]);
+        expect(logged).toHaveBeenCalledWith(sentence);
+      } finally {
+        logged.mockRestore();
+      }
+    });
+
+    it("lists a root that is not a Locator, in its console wording", async () => {
+      const page = await pageShowing("<h1>Probe</h1>");
+      class Shell {}
+      built.ayme({ root: () => undefined as never })(Shell);
+      built.registerCompiledPom(Shell, {
+        className: "Shell",
+        members: [],
+        tools: [],
+        components: [],
+      });
+      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        const ayme = await hostOn(page, [Shell]);
+
+        const listing = await internal
+          .pageObjectCallerOf(ayme, "ayme-command")
+          .listing();
+
+        const sentence = "Shell: its root is not a browser locator.";
+        expect(listing.pageObjectCodeThrew).toBe(`${OWN_BLOCK}\n- ${sentence}`);
+        expect(listing.pageObjectCodeFailures).toEqual([]);
+        expect(logged).toHaveBeenCalledWith(sentence);
+      } finally {
+        logged.mockRestore();
+      }
+    });
+
+    it("lists a component child that is not an object, naming its class and path, in its console wording", async () => {
+      const page = await pageShowing("<h1>Probe</h1>");
+      class Panel {}
+      built.ayme({})(Panel);
+      class Shell {
+        panel: unknown = null;
+      }
+      built.ayme({})(Shell);
+      built.registerCompiledPom(Shell, {
+        className: "Shell",
+        members: [
+          {
+            memberName: "panel",
+            kind: "component",
+            access: "field",
+            componentClassName: "Panel",
+            collection: false,
+          },
+        ],
+        tools: [],
+        components: [{ className: "Panel", members: [], tools: [] }],
+      });
+      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        const ayme = await hostOn(page, [Shell]);
+
+        const listing = await internal
+          .pageObjectCallerOf(ayme, "ayme-command")
+          .listing();
+
+        const sentence = "Panel at Shell.panel: it is not an object.";
+        expect(listing.pageObjectCodeThrew).toBe(`${OWN_BLOCK}\n- ${sentence}`);
+        expect(listing.pageObjectCodeFailures).toEqual([]);
+        expect(logged).toHaveBeenCalledWith(sentence);
+      } finally {
+        logged.mockRestore();
+      }
+    });
+
+    it("keeps the Page Object Code that threw under its own heading when no diagnostic joins it, and lists both under the diagnostics' heading when one does", async () => {
+      const page = await pageShowing("<ul><li>a</li><li>b</li></ul>");
+      const Drawer = pageObjectRootedAt("Drawer", "li");
+      const Throws = (() => {
+        class Throws {}
+        Object.defineProperty(Throws, "name", { value: "PresentThrows" });
+        built.ayme({
+          present: () => {
+            throw new ReferenceError("URLPattern is not defined");
+          },
+        })(Throws);
+        built.registerCompiledPom(Throws, {
+          className: "PresentThrows",
+          members: [],
+          tools: [],
+          components: [],
+        });
+        return Throws;
+      })();
+      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        const ayme = await hostOn(page, [Throws, Drawer]);
+
+        const listing = await internal
+          .pageObjectCallerOf(ayme, "ayme-command")
+          .listing();
+
+        expect(listing.pageObjectCodeThrew).toBe(
+          `${OWN_BLOCK}\n- PresentThrows: its present predicate threw ReferenceError: URLPattern is not defined.\n- Drawer: its root matches 2 elements.`
+        );
+        // Only the Page Object Code that threw is in --json's field.
+        expect(listing.pageObjectCodeFailures).toEqual([
+          {
+            where: "PresentThrows",
+            what: "present",
+            error: "ReferenceError: URLPattern is not defined",
+          },
+        ]);
+      } finally {
+        logged.mockRestore();
+      }
+    });
+
+    it("leaves out a Locator child declared as one that matches several elements, a warning that leaves nothing out", async () => {
+      const page = await pageShowing(
+        '<section id="drawer"><button>A</button><button>B</button></section>'
+      );
+      class Drawer {
+        constructor(private readonly page: Page) {}
+        get root() {
+          return this.page.locator("#drawer");
+        }
+        get close() {
+          return this.root.getByRole("button");
+        }
+      }
+      built.ayme({ root: (self: Drawer) => self.root })(Drawer);
+      built.registerCompiledPom(Drawer, {
+        className: "Drawer",
+        members: [
+          { memberName: "root", kind: "locator", access: "getter" },
+          {
+            memberName: "close",
+            kind: "locator",
+            access: "getter",
+            collection: false,
+          },
+        ],
+        tools: [],
+        components: [],
+      });
+      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        const ayme = await hostOn(page, [Drawer]);
+
+        const listing = await internal
+          .pageObjectCallerOf(ayme, "ayme-command")
+          .listing();
+
+        expect(listing.pageObjectCodeThrew).toBeUndefined();
+        expect(logged).toHaveBeenCalledWith(
+          "Drawer: its close matches 2 elements."
+        );
+      } finally {
+        logged.mockRestore();
+      }
+    });
+
+    it("says nothing of a diagnostic once it has stopped", async () => {
+      const page = await pageShowing("<ul><li>a</li><li>b</li></ul>");
+      const Drawer = pageObjectRootedAt("Drawer", "li");
+      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        const ayme = await hostOn(page, [Drawer]);
+        const caller = internal.pageObjectCallerOf(ayme, "ayme-command");
+        expect((await caller.listing()).pageObjectCodeThrew).toBeDefined();
+
+        await page.evaluate(() => document.querySelector("li")?.remove());
+
+        expect((await caller.listing()).pageObjectCodeThrew).toBeUndefined();
+      } finally {
+        logged.mockRestore();
+      }
+    });
   });
 });

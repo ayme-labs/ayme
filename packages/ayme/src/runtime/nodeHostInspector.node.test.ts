@@ -132,14 +132,17 @@ it("offers only the Page Object Tools: page_objects is not listed, and a call of
   expect(await page.locator("output").textContent()).toBe("0");
 });
 
-it("names in each look the element a collection element's call acted on, wherever the Run moved it, and nothing once it is gone", async () => {
-  const page = await browser.newPage();
-  onTestFinished(() => page.close());
-  // A click pins a row to the top; Delete removes it.
-  await page.setContent(
-    '<!doctype html><title>Errands</title><ul><li tabindex="0">Milk</li><li tabindex="0">Eggs</li><li tabindex="0">Bread</li></ul>' +
-      "<script>const list = document.querySelector('ul'); list.onclick = (event) => list.prepend(event.target.closest('li')); list.onkeydown = (event) => event.key === 'Delete' && event.target.closest('li').remove();</script>"
+/** The errands list a click pins to the top and Delete removes from. */
+function errandsPage(errands: readonly string[]) {
+  return (
+    `<!doctype html><title>Errands</title><ul>${errands.map((errand) => `<li tabindex="0">${errand}</li>`).join("")}</ul>` +
+    "<script>const list = document.querySelector('ul'); list.onclick = (event) => list.prepend(event.target.closest('li')); list.onkeydown = (event) => event.key === 'Delete' && event.target.closest('li').remove();</script>"
   );
+}
+
+/** A started Node Host on `page` whose Errands' calls act on the second
+ * row, read from a collection, and the looks its Inspector contract answers. */
+async function errandsHost(page: Page) {
   class Errands {
     constructor(readonly page: Page) {}
     get rows(): ReturnType<Page["locator"]> {
@@ -189,21 +192,55 @@ it("names in each look the element a collection element's call acted on, whereve
         interactionRefs: Record<string, string>;
       }
     ).interactionRefs;
+  /** The step of each Errands Run, in the order they ran. */
+  const steps = () =>
+    ayme.runs
+      .list()
+      .filter(({ tool }) => tool.startsWith("Errands."))
+      .map(({ interactions: [step] }) => step!);
+  return { caller, look, steps };
+}
+
+it("names in each look the element a collection element's call acted on, wherever the Run moved it, and nothing once it is gone", async () => {
+  const page = await browser.newPage();
+  onTestFinished(() => page.close());
+  await page.setContent(errandsPage(["Milk", "Eggs", "Bread"]));
+  const { caller, look, steps } = await errandsHost(page);
   const textOf = (ref: string | undefined) =>
     page.locator(`ayme-ref=${ref}`).textContent();
 
   await caller.run("Errands.pinSecond", {});
   await caller.run("Errands.removeSecond", {});
-  const [pinned, removed] = ayme.runs
-    .list()
-    .filter(({ tool }) => tool.startsWith("Errands."))
-    .map(({ interactions: [step] }) => step!);
+  const [pinned, removed] = steps();
 
   expect(pinned).toMatchObject({ member: "Errands.rows[1]" });
   expect(removed).toMatchObject({ member: "Errands.rows[1]" });
   // Eggs, which the first Run pinned, is on top; Milk, then second, is gone.
   expect(await page.locator("li").allTextContents()).toEqual(["Eggs", "Bread"]);
   const now = await look();
-  expect(await textOf(now[pinned!.ref!])).toBe("Eggs");
-  expect(now[removed!.ref!]).toBeUndefined();
+  expect(await textOf(now[pinned!.elementKey!])).toBe("Eggs");
+  expect(now[removed!.elementKey!]).toBeUndefined();
+});
+
+it("names nothing in a look after a navigation for the element a call acted on before it, though the new document gives its ref to another element", async () => {
+  const page = await browser.newPage();
+  onTestFinished(() => page.close());
+  const at = (errands: readonly string[]) =>
+    `data:text/html,${encodeURIComponent(errandsPage(errands))}`;
+  await page.goto(at(["Milk", "Eggs", "Bread"]));
+  const { caller, look, steps } = await errandsHost(page);
+  const textOf = (ref: string | undefined) =>
+    page.locator(`ayme-ref=${ref}`).textContent();
+  await caller.run("Errands.pinSecond", {});
+  expect(await textOf((await look())[steps()[0]!.elementKey!])).toBe("Eggs");
+
+  // The new document names its elements afresh: the same call on its second
+  // row gives that row the ref Eggs had.
+  await page.goto(at(["Tea", "Rice", "Salt"]));
+  await caller.run("Errands.pinSecond", {});
+  const [before, after] = steps();
+  const now = await look();
+
+  expect(now[before!.elementKey!]).toBeUndefined();
+  expect(await textOf(now[after!.elementKey!])).toBe("Rice");
 });

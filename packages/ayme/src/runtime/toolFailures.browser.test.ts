@@ -8,14 +8,13 @@ import {
 import { registerCompiledPom } from "../page-objects/application";
 import type { PomManifest } from "../shared";
 import { errorText } from "../shared";
-import { agentTools } from "../../testing/publication.testSupport";
+import { agentTools } from "../../testing/agentTools.testSupport";
 import { rooted } from "../../testing/pomRoot.testSupport";
 import { createAyme } from "./runtime";
 
 // Runtime object seam: a failing call an agent makes rejects with the error,
-// whose text `@ayme-dev/webmcp` returns as the MCP `isError` result in place of
-// a bare `UnknownError`. The agent's calls are `webmcp` Runs, through the
-// publication harness.
+// whose text the agent reads in place of a bare `UnknownError`. The agent's
+// calls are Runs of its own Caller, through the agent harness.
 
 const failingManifest: PomManifest = {
   className: "FailingPage",

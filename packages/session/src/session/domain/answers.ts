@@ -1,5 +1,10 @@
 import type { Dialog } from "./dialog";
-import type { ListedTool, Listing, TabName } from "./listing";
+import type {
+  ListedTool,
+  Listing,
+  PageObjectCodeFailure,
+  TabName,
+} from "./listing";
 import type { SessionAnswer, SessionEnd } from "./requests";
 import type { RunAnswer, RunError } from "./run";
 import type { SessionStartError } from "./startError";
@@ -36,8 +41,9 @@ export const rebuildFailedLine = ({ first, message }: SessionStartError) =>
 
 /** The build line while a Tab could not take the last good build it was
  * handed, for `reason`. */
+// Whole, not cut at its first line: a Page Object Code sentence ends with its file and line.
 export const swapRefusedLine = (reason: string) =>
-  `Page Object rebuild failed on this Tab. Keeping its current Page Objects. ${firstLine(reason)}`;
+  `Page Object rebuild failed on this Tab. Keeping its current Page Objects. ${reason.replace(/\s*[\r\n]\s*/g, " ")}`;
 
 /** The build line while the source cannot be watched, for `reason`. */
 export const unwatchedLine = (reason: string) =>
@@ -59,7 +65,7 @@ export function withBuildLine(
         text,
         data: { ...(answer.data as object), buildFailing: line },
       }
-    : { ok: false, text };
+    : { ...answer, text };
 }
 
 /** The ids of two Tabs or more, in a sentence. */
@@ -99,7 +105,19 @@ export function withTabsAlike(
   return { ...answer, text };
 }
 
+/** Left out while none threw, as `buildFailing` is while the build works. */
+const failuresData = (
+  failures: readonly PageObjectCodeFailure[] | undefined
+): { pageObjectCodeFailures?: readonly PageObjectCodeFailure[] } =>
+  failures === undefined || failures.length === 0
+    ? {}
+    : { pageObjectCodeFailures: failures };
+
 const NO_TOOLS = "This screen has no Page Object Tools.";
+
+/** Text only: `--json` has the failures themselves, as `failuresData`. */
+const threwLines = (block: string | undefined): string[] =>
+  block === undefined ? [] : [block];
 
 /** The last line of `ayme page-objects` of the Session named `name`: how
  * many Page Object Tools the screen has, and where they are listed, also
@@ -119,7 +137,13 @@ function toolCountLine(
 /** The answer to `ayme page-objects` of the Session named `name`, of the
  * Tab `id`, which `--tab` named when `named`. */
 export const pageObjectsAnswer = (
-  { tab, pageObjectTree, tools }: Listing,
+  {
+    tab,
+    pageObjectTree,
+    pageObjectCodeThrew,
+    pageObjectCodeFailures,
+    tools,
+  }: Listing,
   id: string,
   name: string,
   named: boolean
@@ -127,10 +151,16 @@ export const pageObjectsAnswer = (
   ok: true,
   text: [
     tabLine(id, tab),
+    ...threwLines(pageObjectCodeThrew),
     pageObjectTree,
     toolCountLine(tools.length, name, named ? id : undefined),
   ].join("\n"),
-  data: { tab: { id, ...tab }, pageObjectTree, tools: tools.length },
+  data: {
+    tab: { id, ...tab },
+    pageObjectTree,
+    tools: tools.length,
+    ...failuresData(pageObjectCodeFailures),
+  },
 });
 
 /** The answer to the command that started the Session named `name` on a
@@ -196,15 +226,16 @@ function toolLines({
 
 /** The answer to `ayme tools`, of the Tab `id`. */
 export const toolsAnswer = (
-  { tab, tools }: Listing,
+  { tab, tools, pageObjectCodeThrew, pageObjectCodeFailures }: Listing,
   id: string
 ): SessionAnswer => ({
   ok: true,
   text: [
     tabLine(id, tab),
+    ...threwLines(pageObjectCodeThrew),
     ...(tools.length === 0 ? [NO_TOOLS] : tools.flatMap(toolLines)),
   ].join("\n"),
-  data: { tab: { id, ...tab }, tools },
+  data: { tab: { id, ...tab }, tools, ...failuresData(pageObjectCodeFailures) },
 });
 
 /** The answer to a request of a kind the Session does not have, such as one
@@ -250,13 +281,21 @@ export const callAnswer = (answer: RunAnswer): SessionAnswer => ({
 });
 
 /** The answer to `ayme call` when its Run was refused or failed, followed
- * by the tree of its changes as WebMCP publication tells them. */
-export const runFailed = ({ message, changes }: RunError): SessionAnswer =>
-  failed(
+ * by the tree of its changes. A refusal also carries, as data, the Page
+ * Object Code that threw on its page. */
+export function runFailed({
+  message,
+  changes,
+  failures,
+}: RunError): SessionAnswer {
+  const text =
     changes === undefined
       ? message
-      : [message, "", ...changesLines(changes)].join("\n")
-  );
+      : [message, "", ...changesLines(changes)].join("\n");
+  return failures?.length
+    ? { ok: false, text, data: { pageObjectCodeFailures: failures } }
+    : failed(text);
+}
 
 /** The answer to a command whose answer could not be made or written, such
  * as a Run's whose returned value throws when it is turned into text. */
@@ -380,7 +419,7 @@ export const dialogOpenInListing = (
 
 /** Why a command read no page: the Tab's main frame started loading a new
  * document at `url` while ayme read it. Waiting for a load belongs to
- * whoever drives the browser (ADR-0070), so the agent waits with its
+ * whoever drives the browser (ADR-0078), so the agent waits with its
  * browser automation; ayme neither waits nor reads again. */
 export const pageLoading = (url: string): string =>
   `The page started loading ${url} while ayme read it. Wait for the load with your browser automation, then run this command again.`;

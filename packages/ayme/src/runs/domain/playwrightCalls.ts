@@ -5,24 +5,23 @@ export type CallSubject = "locator" | "page" | "keyboard" | "mouse";
 
 /**
  * What a Playwright call does to the page, for every reader of a call on
- * the runtime's Page: Interaction recording, and the Inspector's demo
- * feedback.
+ * the runtime's Page: Interaction recording, and the browser runtime's
+ * Pages, which count every call but `none` as acting while it runs
+ * (`actionsSettled`) and hit-test the locator targets of `point` calls.
  * - `none` reads, waits, builds a locator, configures or scrolls; it runs
  *   as it is. A scroll is ayme's own before every click it measures
- *   (ADR-0062), and the click after it is paced.
+ *   (ADR-0062).
  * - `navigate` is one of the Page's navigations: it acts on no element
  *   and is not an Interaction.
- * - `act` acts on the page but is no input (a blur, a focus):
- *   demo mode pauses before it; recording ignores it.
- * - `input` is an Interaction that is not through the pointer: a fill, a
- *   key press, a selection, the keyboard's and the mouse's calls.
- * - `point` is an Interaction through the pointer, so demo mode also
- *   hit-tests its elements.
- * - `click` is a pointer Interaction that clicks its element, so demo mode
- *   also cues it.
+ * - `act` acts on the page but is no input (a blur, a focus): recording
+ *   ignores it.
+ * - `input` is an Interaction with no locator target to hit-test: a fill, a
+ *   key press, a selection, and the keyboard's and the mouse's calls,
+ *   which name keys or coordinates.
+ * - `point` is an Interaction through the pointer on locator targets, which
+ *   the pass-through hit-tests.
  */
-export type CallKind =
-  "none" | "navigate" | "act" | "input" | "point" | "click";
+export type CallKind = "none" | "navigate" | "act" | "input" | "point";
 
 /** The names of `T`'s methods, so a misspelt one fails typecheck. */
 type Methods<T> = Extract<
@@ -46,12 +45,12 @@ const locatorCalls = {
   ariaSnapshotJSON: "none",
   blur: "act",
   boundingBox: "none",
-  check: "click",
+  check: "point",
   clear: "input",
-  click: "click",
+  click: "point",
   contentFrame: "none",
   count: "none",
-  dblclick: "click",
+  dblclick: "point",
   describe: "none",
   description: "none",
   dispatchEvent: "input",
@@ -99,13 +98,13 @@ const locatorCalls = {
   scrollIntoViewIfNeeded: "none",
   selectOption: "input",
   selectText: "input",
-  setChecked: "click",
+  setChecked: "point",
   setInputFiles: "input",
-  tap: "click",
+  tap: "point",
   textContent: "none",
   toString: "none",
   type: "input",
-  uncheck: "click",
+  uncheck: "point",
   visible: "none",
   waitFor: "none",
   waitForFunction: "none",
@@ -127,15 +126,15 @@ const pageCalls = {
   ariaSnapshotJSON: "none",
   bringToFront: "none",
   cancelPickLocator: "none",
-  check: "click",
+  check: "point",
   clearConsoleMessages: "none",
   clearPageErrors: "none",
-  click: "click",
+  click: "point",
   close: "none",
   consoleMessages: "none",
   content: "none",
   context: "none",
-  dblclick: "click",
+  dblclick: "point",
   dispatchEvent: "input",
   dragAndDrop: "point",
   emulateMedia: "none",
@@ -195,18 +194,18 @@ const pageCalls = {
   routeWebSocket: "none",
   screenshot: "none",
   selectOption: "input",
-  setChecked: "click",
+  setChecked: "point",
   setContent: "none",
   setDefaultNavigationTimeout: "none",
   setDefaultTimeout: "none",
   setExtraHTTPHeaders: "none",
   setInputFiles: "input",
   setViewportSize: "none",
-  tap: "click",
+  tap: "point",
   textContent: "none",
   title: "none",
   type: "input",
-  uncheck: "click",
+  uncheck: "point",
   unroute: "none",
   unrouteAll: "none",
   url: "none",
@@ -224,7 +223,7 @@ const pageCalls = {
   workers: "none",
 } as const satisfies Record<Methods<Page>, CallKind>;
 
-// The input devices act on no element, so there is nothing to hit-test or cue.
+// The input devices name keys or coordinates, no locator, so nothing is hit-tested.
 const keyboardCalls = {
   down: "input",
   insertText: "input",
@@ -357,7 +356,7 @@ export function kindOf(
 
 /** Whether a call of this kind is an Interaction: an input a Run gave the page. */
 export function isInteraction(kind: CallKind | undefined): boolean {
-  return kind === "input" || kind === "point" || kind === "click";
+  return kind === "input" || kind === "point";
 }
 
 /**

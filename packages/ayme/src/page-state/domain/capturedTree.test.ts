@@ -34,10 +34,10 @@ describe("Playwright page-state construction", () => {
 
   it("keeps captured refs that resemble temporary parser refs", () => {
     const tree = parseCapturedTree(
-      '- generic:\n  - button "Save" [ref=s_webmcp_parse_1]',
+      '- generic:\n  - button "Save" [ref=s_capture_parse_1]',
       new SyntheticAriaRefFactory()
     );
-    expect(tree.getAllRefs()).toEqual(["s_webmcp_parse_1"]);
+    expect(tree.getAllRefs()).toEqual(["s_capture_parse_1"]);
     expect(tree.root.name).toBe("Save");
   });
 

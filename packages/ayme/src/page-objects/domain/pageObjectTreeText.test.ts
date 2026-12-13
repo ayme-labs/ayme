@@ -195,6 +195,56 @@ describe("renderPageObjectTree", () => {
   it("says when no Page Object is on the page", () => {
     expect(renderPageObjectTree([])).toBe("No Page Object is on the page.");
   });
+
+  it("marks a child that threw inside a Page Object that is not on the page by its path, never as the absent Page Object", () => {
+    const { objects } = treeRead('- button "Add" [ref=e1]', (elements) => [
+      { className: "Shell.panel", threw: "no panel", children: [] },
+      {
+        className: "ListPage",
+        children: [
+          {
+            kind: "objects",
+            name: "items",
+            objects: [
+              { className: "Shell.rows", threw: "no rows", children: [] },
+            ],
+          },
+          elements("add", "e1"),
+        ],
+      },
+    ]);
+    expect(renderPageObjectTree(objects)).toBe(
+      [
+        "Shell.panel: (threw, see above)",
+        "ListPage",
+        "  items:",
+        "    - Shell.rows: (threw, see above)",
+        '  add: button "Add"',
+      ].join("\n")
+    );
+  });
+
+  it("marks a child whose code threw where it would have been, never as [] or left out", () => {
+    const { objects } = treeRead('- button "Add" [ref=e1]', (elements) => [
+      {
+        className: "ListPage",
+        children: [
+          elements("add", "e1"),
+          { kind: "threw", name: "rows", error: "no rows" },
+          { kind: "threw", name: "dialog", error: "no dialog" },
+          elements("error", "e9"),
+        ],
+      },
+    ]);
+    expect(renderPageObjectTree(objects)).toBe(
+      [
+        "ListPage",
+        '  add: button "Add"',
+        "  rows: (threw, see above)",
+        "  dialog: (threw, see above)",
+      ].join("\n")
+    );
+  });
 });
 
 describe("renderPageObjectTreeChanges", () => {
@@ -424,6 +474,129 @@ describe("renderPageObjectTreeChanges", () => {
         "  error: alert: Required (removed)",
         "  + dialog: Dialog po4",
       ].join("\n")
+    );
+  });
+
+  it("shows a child that threw with its error where it appears, since no block comes with a change, and says nothing while it keeps throwing", () => {
+    const threw = (yaml: string, error = "no rows") =>
+      treeRead(yaml, (elements) => [
+        {
+          className: "Page",
+          children: [
+            { kind: "threw", name: "rows", error },
+            elements("title", "e1"),
+          ],
+        },
+      ]);
+    const fine = (yaml: string) =>
+      treeRead(yaml, (elements) => [
+        {
+          className: "Page",
+          children: [elements("rows", []), elements("title", "e1")],
+        },
+      ]);
+    const title = '- heading "Draft" [ref=e1]';
+
+    expect(
+      renderPageObjectTreeChanges(threw(title), threw(title))
+    ).toBeUndefined();
+    expect(renderPageObjectTreeChanges(fine(title), threw(title))).toBe(
+      ["Page", "  rows (removed)", "  + rows: (threw no rows)"].join("\n")
+    );
+    expect(
+      renderPageObjectTreeChanges(threw(title), threw(title, "no list"))
+    ).toBe(["Page", "  rows: (threw no rows) → (threw no list)"].join("\n"));
+    expect(renderPageObjectTreeChanges(threw(title), fine(title))).toBe(
+      ["Page", "  rows (removed)", "  + rows: []"].join("\n")
+    );
+  });
+
+  it("shows a path marker that appeared or went away, with its error, and one whose error changed as removed and added", () => {
+    const marked = (...errors: string[]) =>
+      treeRead("- heading [ref=e1]", () =>
+        errors.map((threw, at) => ({
+          className: `Shell.panel${at}`,
+          threw,
+          children: [],
+        }))
+      );
+
+    expect(
+      renderPageObjectTreeChanges(marked("no panel"), marked("no panel"))
+    ).toBe(undefined);
+    expect(renderPageObjectTreeChanges(marked(), marked("no panel"))).toBe(
+      "+ Shell.panel0: (threw no panel)"
+    );
+    expect(renderPageObjectTreeChanges(marked("no panel"), marked())).toBe(
+      "- Shell.panel0 (removed)"
+    );
+    expect(
+      renderPageObjectTreeChanges(marked("no panel"), marked("no list"))
+    ).toBe(
+      ["- Shell.panel0 (removed)", "+ Shell.panel0: (threw no list)"].join("\n")
+    );
+  });
+
+  it("shows a path marker inside a list whose error changed as removed and added, and says nothing while it keeps the same error", () => {
+    const nested = (error: string) =>
+      treeRead("- heading [ref=e1]", () => [
+        {
+          className: "Page",
+          children: [
+            {
+              kind: "objects",
+              name: "panels",
+              objects: [
+                { className: "Shell.panel.rows", threw: error, children: [] },
+              ],
+            },
+          ],
+        },
+      ]);
+
+    expect(
+      renderPageObjectTreeChanges(nested("no rows"), nested("no rows"))
+    ).toBe(undefined);
+    expect(
+      renderPageObjectTreeChanges(nested("no rows"), nested("no list"))
+    ).toBe(
+      [
+        "Page",
+        "  panels:",
+        "    - Shell.panel.rows (removed)",
+        "    + Shell.panel.rows: (threw no list)",
+      ].join("\n")
+    );
+  });
+
+  it("takes two Page Objects of different classes at one position of a list, neither with an id, for one removed and one added", () => {
+    const panels = (className: string) =>
+      treeRead("- heading [ref=e1]", () => [
+        {
+          className: "Page",
+          children: [
+            {
+              kind: "objects",
+              name: "panels",
+              objects: [{ className, children: [] }],
+            },
+          ],
+        },
+      ]);
+
+    expect(renderPageObjectTreeChanges(panels("Left"), panels("Right"))).toBe(
+      ["Page", "  panels:", "    - Left (removed)", "    + Right"].join("\n")
+    );
+  });
+
+  it("takes two Page Objects of one class with different ids for two, one removed and one added", () => {
+    const rows = (n: number) =>
+      treeRead("- heading [ref=e1]", () => [
+        { className: "Row", id: pageObjectIdOf(n), children: [] },
+      ]);
+
+    expect(renderPageObjectTreeChanges(rows(1), rows(2))).toBe(
+      ["- Row po1 (removed)", "+ Row po2"].join("\n")
     );
   });
 

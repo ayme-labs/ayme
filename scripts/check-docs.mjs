@@ -75,6 +75,10 @@ const GUIDE_COPIES = [
     source: `${GUIDE_DIR}/guides/ayme-page-objects.md`,
     copy: "skills/ayme/references/ayme-page-objects.md",
   },
+  {
+    source: `${GUIDE_DIR}/guides/ayme-page-objects.md`,
+    copy: "skills/ayme-capture/references/ayme-page-objects.md",
+  },
 ];
 const WORD_BUDGETS = "scripts/agents-word-budgets.json";
 /** How many words a budget may stand above its file's count before the check asks for it to be lowered. */

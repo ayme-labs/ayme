@@ -61,8 +61,8 @@ export type ToolSummary = {
 
 /**
  * Every registered Page Object tool once by name, and every other live tool,
- * such as the agent's own tools, as the run card runs them,
- * whether or not WebMCP publishes them. A Page Object tool is present when
+ * such as the agent's own tools, as the run card runs them. A Page Object
+ * tool is present when
  * the session lists it, since the session lists every present one; its
  * availability is the session's word. Each tool's description is the one it
  * is given, on the page or off it.

@@ -64,9 +64,6 @@ skill's defaults. Read its opening part, which holds for every skill, and its
      parameterised automation that does the flow with new data, such as data
      entry that ends in a real submission.
 
-When the page objects should also become ayme tools, use the `ayme` skill,
-which [Coding agent skills](https://github.com/ayme-labs/ayme/blob/main/docs/guide/guides/coding-agent-skill.md#ayme) says how to install.
-
 ## Read the package
 
 The package is YAML-style text; it may not parse as YAML. Its outline:
@@ -349,6 +346,32 @@ A click on an icon or on empty space can have only a candidate made of
 generated ids or hashed class names, and no element in the trace that meets
 the strategy. Do not invent a locator for it. Ask the user whether the click
 matters to the flow.
+
+### Plain or ayme page objects
+
+The page objects are plain Playwright page objects, or ayme page objects,
+whose actions also become tools: the `ayme` command offers them to a coding
+agent, and the Inspector shows them on the page. Take the choice from the `Recorder` section of `ayme/CONVENTIONS.md`.
+When it says nothing, ask the user with your first proposal of page objects,
+and write the answer there, creating the file or the section when it is
+missing, so later recordings follow it. Suggest ayme page
+objects when the project has `@ayme-dev/ayme` or `ayme/page-objects.ts`, and
+plain ones otherwise.
+
+For ayme page objects:
+
+- Set the project up as steps 1 to 3 of
+  [Set up your project](https://github.com/ayme-labs/ayme/blob/main/docs/guide/guides/connect-an-agent.md#set-up-your-project)
+  say, and ask the user before you install or change a package.
+- Design the page objects as for plain ones, then mark them as
+  [Page Object Models](references/ayme-page-objects.md) says. Each page's
+  `path` is the URL path of its visits. List only the page classes, the ones
+  that take a `Page`, in `ayme/page-objects.ts`.
+- Before you hand over, check them in a Session: `<ayme> open <url>` at the
+  recording's start, `<ayme> tools` lists the first page's actions, and
+  `<ayme> close` ends the Session. In between, `<ayme> call` one action the
+  user can take back, such as opening a dialog, when the page objects have
+  one. Never call a `destructive` one.
 
 ## Use the trace
 

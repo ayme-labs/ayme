@@ -16,10 +16,6 @@ import {
 export const emptyInspectorState: InspectorState = Object.freeze({
   revision: 0,
   tools: Object.freeze([]),
-  publication: Object.freeze({
-    state: "disposed",
-    message: "No ayme runtime session has started.",
-  }),
   runs: Object.freeze([]),
   pageObjects: Object.freeze([]),
   pomDefinitions: Object.freeze([]),
@@ -54,8 +50,6 @@ export type InspectorClient = {
   }): Promise<InspectorCommandResult>;
   /** One look at the page: the Structural Page State and what the lenses map onto it. */
   look(): Promise<InspectorLook>;
-  /** Asks the runtime for Demo Mode (or withdraws the ask): it paces and cues its actions. */
-  demo(on: boolean): Promise<void>;
   /** The Page Object Model definitions for `names`, or every known one, as text. */
   pomDefinitionText(names?: readonly string[]): Promise<string>;
   /** Makes `refs` the elements `layer` highlights on the page. */
@@ -119,9 +113,6 @@ export function createInspectorClient(
       return result;
     },
     look: () => transport.look(),
-    async demo(on) {
-      take((await transport.demo({ on })).state);
-    },
     pomDefinitionText: (names = []) => transport.pomDefinitionText({ names }),
     async highlight(layer, refs) {
       take((await transport.highlight({ layer, refs })).state);
@@ -132,22 +123,29 @@ export function createInspectorClient(
 let client: InspectorClient | undefined;
 
 /**
- * The document's Inspector client, over the inline transport: the runtime's
- * own contract, called directly.
+ * The document's Inspector client: over the inline transport, the runtime's
+ * own contract called directly, unless another transport replaced it.
  */
 export function inspectorClient(): InspectorClient {
   return (client ??= createInspectorClient(inlineInspectorContract()));
 }
 
 /**
- * Tests: serves the client from `transport` instead of the runtime's own
- * contract, which is how a test stands in a session.
+ * Serves the document's client from `transport` instead of the runtime's own
+ * contract: a Session's window, a panel fed by a port, or a test standing in
+ * a session. Returns what puts back the client it replaced, if it is still
+ * the one served.
  */
 export function replaceInspectorTransport(
   transport: InspectorContract,
   options?: { external?: boolean }
 ) {
-  client = createInspectorClient(transport, options);
+  const replaced = client;
+  const served = createInspectorClient(transport, options);
+  client = served;
+  return () => {
+    if (client === served) client = replaced;
+  };
 }
 
 export function useInspectorState(

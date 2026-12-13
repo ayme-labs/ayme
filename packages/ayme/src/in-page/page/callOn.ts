@@ -7,8 +7,7 @@
 import type { HostKey, Slot } from "./install";
 
 /** The slot's methods a host calls on the elements a Locator matches. */
-export type CallOnName =
-  "cue" | "probe" | "mint" | "names" | "covered" | "match";
+export type CallOnName = "probe" | "mint" | "names" | "covered" | "match";
 
 export type CallOnArgument = {
   version: string;

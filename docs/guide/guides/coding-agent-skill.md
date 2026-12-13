@@ -16,7 +16,7 @@ Sets up ayme in your project: the agent sets up your `ayme` folder, exposes one 
 
 ## `ayme-capture`
 
-Records a flow while you drive your app, then turns the recording into Playwright page objects and a test that replays the flow. It can also write an automation that does the flow with new data and asks you before each step that can't be undone. To make those page objects ayme tools too, use the `ayme` skill. [ayme capture](recorder.md) covers recording itself. [Read the `ayme-capture` skill](https://github.com/ayme-labs/ayme/blob/main/skills/ayme-capture/SKILL.md).
+Records a flow while you drive your app, then turns the recording into Playwright page objects and a test that replays the flow. It can also write an automation that does the flow with new data and asks you before each step that can't be undone. It asks once whether to write them as ayme page objects, whose actions the `ayme` command offers your agent as tools and the Inspector shows on the page, and keeps your answer in `ayme/CONVENTIONS.md`. [ayme capture](recorder.md) covers recording itself. [Read the `ayme-capture` skill](https://github.com/ayme-labs/ayme/blob/main/skills/ayme-capture/SKILL.md).
 
 ## `product-surfaces`
 

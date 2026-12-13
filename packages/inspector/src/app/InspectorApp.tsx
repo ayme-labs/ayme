@@ -7,8 +7,8 @@ import {
   useInspectorState,
   useTabState,
 } from "../shared/infrastructure";
-import { InspectorRoot, useCopy } from "../shared/presentation";
-import { Connections, DetailPane } from "../panel/view";
+import { InspectorRoot } from "../shared/presentation";
+import { DetailPane } from "../panel/view";
 import {
   InspectorBody,
   InspectorShell,
@@ -16,7 +16,7 @@ import {
   WindowShell,
 } from "../panel/presentation";
 import { useHostReservation, usePreferences } from "../panel/infrastructure";
-import { webMcpOn, type WindowFullscreen } from "../panel/domain";
+import { type Layout, type WindowFullscreen } from "../panel/domain";
 import {
   type Lens,
   type LensId,
@@ -30,7 +30,6 @@ import { pageLens } from "../structure/presentation";
 import { modelLens } from "../page-model/presentation";
 import { knowsMember } from "../page-model/domain";
 import { toolsLens } from "../tools/presentation";
-import { shownTools } from "../tools/domain";
 import { useRunning } from "./useRunning";
 import { decodeViewState, viewStateKey, withSelection } from "./viewState";
 
@@ -40,17 +39,19 @@ import { decodeViewState, viewStateKey, withSelection } from "./viewState";
  * keeps where the person was in it for the tab. `windowed` fills a window of
  * the Inspector's own, which a Session serves, in place of the dockable
  * panel; `fullscreen` is what an Agent App that shows that window offers.
- * No agent reaches a Session through WebMCP, so a window's header leaves out
- * the Connections pill that tells of it.
+ * `layout` is where the panel sits until the person chooses a layout on
+ * this site.
  */
 export function InspectorApp({
   windowed = false,
   fullscreen,
+  layout,
 }: {
   windowed?: boolean;
   fullscreen?: WindowFullscreen;
+  layout?: Layout;
 }) {
-  const [preferences, updatePreferences] = usePreferences();
+  const [preferences, updatePreferences] = usePreferences(layout);
   const reserveHost = useHostReservation();
   const [viewState, setViewState] = useTabState(viewStateKey, decodeViewState);
   const { lens: activeLens, selection } = viewState;
@@ -58,22 +59,18 @@ export function InspectorApp({
     setViewState((current) => ({ ...current, lens }));
   const setSelection = (selection: Selection) =>
     setViewState((current) => withSelection(current, selection));
-  const { copied, copy } = useCopy();
   // A window whose Session told it no Tab, or nothing yet, holds no state.
   const client = inspectorClient();
   const state = useInspectorState(client);
   const heardNothing = state.revision === 0;
   const unserved = windowed && client.external && heardNothing;
-  // WebMCP decides what the panel shows of what only its agents use: the
-  // Agent tools but `page_objects`. With no page yet, none of it shows.
-  const withWebMcp = !heardNothing && webMcpOn(state.publication);
   const runtime = useInspectorRuntime();
   const dark = useDarkTheme(preferences.theme);
   const { renderRun, runsRegion } = useRunning(runtime, selection, {
     view: viewState.runs,
     onViewChange: (runs) => setViewState((current) => ({ ...current, runs })),
   });
-  const live = shownTools(runtime.tools.live, withWebMcp);
+  const live = runtime.tools;
 
   const lenses: Lens[] = [
     pageLens({
@@ -179,14 +176,6 @@ export function InspectorApp({
           preferences={preferences}
           onPreferencesChange={updatePreferences}
           reserveHost={reserveHost}
-          status={
-            <Connections
-              webMCP={runtime.tools.publication}
-              tools={live}
-              onCopy={copy}
-              copied={copied}
-            />
-          }
         >
           {inspectorBody}
         </InspectorShell>

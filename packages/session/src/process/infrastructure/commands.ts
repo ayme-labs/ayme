@@ -231,7 +231,13 @@ export async function openSession({
   const output = openSync(log, "w", 0o600);
   const child = spawn(
     process.execPath,
-    [...processCommand, JSON.stringify({ projectDir, name, request, socket })],
+    [
+      // The stacks of the project's built Page Objects then name its source
+      // files, which the line a failure of Page Object Code ends with reads.
+      "--enable-source-maps",
+      ...processCommand,
+      JSON.stringify({ projectDir, name, request, socket }),
+    ],
     {
       cwd: projectDir,
       detached: true,

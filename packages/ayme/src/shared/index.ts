@@ -69,7 +69,6 @@ export type {
   InspectorLook,
   InspectorObserver,
   InspectorPageObject,
-  InspectorPublication,
   InspectorRootedInstance,
   InspectorRun,
   InspectorState,

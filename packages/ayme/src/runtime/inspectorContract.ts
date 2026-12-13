@@ -8,11 +8,11 @@ import {
   type PomDefinition,
   type ToolInfo,
 } from "../shared";
-import type { InspectorPublication, InspectorRun } from "../shared";
+import type { InspectorRun } from "../shared";
 import type { Ayme } from "./runtime";
 
 /** The part of a started session the contract reads. */
-export type InspectorSession = Pick<Ayme, "tools" | "runs" | "webMCP">;
+export type InspectorSession = Pick<Ayme, "tools" | "runs">;
 
 /** What the contract needs of the runtime around it, each behind a port. */
 export type InspectorContractPorts = {
@@ -33,20 +33,15 @@ export type InspectorContractPorts = {
   /** One look at the page, as plain data, but for its `interactionRefs`. */
   look(): Promise<Omit<InspectorLook, "interactionRefs">>;
   /**
-   * The ref each of `refs` names its element by now, in the order given;
-   * undefined for one whose element left the document.
+   * The ref the element each of `keys` names has now, in the order given;
+   * undefined for one whose element left the document, and for a key of
+   * another document.
    */
-  currentRefs(refs: readonly string[]): Promise<(string | undefined)[]>;
-  /** Asks for Demo Mode (or no longer) for the Inspector: it pauses and cues the actions. */
-  demo(on: boolean): void;
+  keyedRefs(keys: readonly string[]): Promise<(string | undefined)[]>;
   /** The definition text of `names`, or of every known one when none are given. */
   pomDefinitionText(names: readonly string[]): string;
 };
 
-const NO_SESSION: InspectorPublication = Object.freeze({
-  state: "disposed",
-  message: "No ayme runtime session has started.",
-});
 const NO_TOOLS: readonly ToolInfo[] = Object.freeze([]);
 const NO_RUNS: readonly InspectorRun[] = Object.freeze([]);
 
@@ -80,12 +75,11 @@ export function createInspectorContract(
   function read(): InspectorState {
     const session = ports.started();
     const tools = session ? session.tools.list() : NO_TOOLS;
-    const publication = session?.webMCP.publicationStatus ?? NO_SESSION;
     const runs = session
       ? (session.runs.list() as readonly InspectorRun[])
       : NO_RUNS;
     const pomsRead = readRegistry();
-    const parts = [session, tools, publication, runs, pomsRead];
+    const parts = [session, tools, runs, pomsRead];
     if (
       !lastState ||
       parts.length !== last.length ||
@@ -95,7 +89,6 @@ export function createInspectorContract(
       lastState = Object.freeze({
         revision: ++revision,
         tools,
-        publication,
         runs,
         pageObjects: pomsRead.pageObjects,
         pomDefinitions: pomsRead.pomDefinitions,
@@ -138,7 +131,6 @@ export function createInspectorContract(
     const stops = [
       session.tools.subscribe(publish),
       session.runs.subscribe(publish),
-      session.webMCP.subscribe(publish),
     ];
     unfollow = () => stops.forEach((stop) => stop());
   };
@@ -177,7 +169,8 @@ export function createInspectorContract(
     },
     async runTool({ name, input, by }) {
       const session = ports.started();
-      if (!session) return answer({ error: NO_SESSION.message });
+      if (!session)
+        return answer({ error: "No ayme runtime session has started." });
       const options = by === undefined ? undefined : { by };
       try {
         await (
@@ -203,24 +196,22 @@ export function createInspectorContract(
       const recorded = [
         ...new Set(
           (ports.started()?.runs.list() ?? []).flatMap(({ interactions }) =>
-            interactions.flatMap(({ ref }) => (ref === undefined ? [] : [ref]))
+            interactions.flatMap(({ elementKey }) =>
+              elementKey === undefined ? [] : [elementKey]
+            )
           )
         ),
       ];
       const [look, now] = await Promise.all([
         ports.look(),
-        ports.currentRefs(recorded),
+        ports.keyedRefs(recorded),
       ]);
       const interactionRefs: Record<string, string> = {};
-      recorded.forEach((ref, index) => {
+      recorded.forEach((key, index) => {
         const current = now[index];
-        if (current !== undefined) interactionRefs[ref] = current;
+        if (current !== undefined) interactionRefs[key] = current;
       });
       return { ...look, interactionRefs };
-    },
-    async demo({ on }) {
-      ports.demo(on);
-      return answer();
     },
     async pomDefinitionText({ names = [] }) {
       return ports.pomDefinitionText(names);

@@ -9,7 +9,7 @@ import { createPage } from "./browserPage";
 import { rooted, RootedComponent } from "../../../testing/pomRoot.testSupport";
 import { rootId } from "../../../testing/agentCalls.testSupport";
 import { startSession } from "../../../testing/session.testSupport";
-import { callers, type PomManifest } from "../../shared";
+import { type PomManifest } from "../../shared";
 import { ayme } from "../domain/decorators";
 
 it.each([false, true])(
@@ -71,9 +71,9 @@ it.each([false, true])(
       expect(
         session.ayme.tools.list().some(({ name }) => name === "Toolbar.open")
       ).toBe(false);
-      await expect(
-        session.ayme.tools.run("Toolbar.open", {}, { by: callers.webmcp })
-      ).rejects.toThrow('There is no tool "Toolbar.open".');
+      await expect(session.ayme.tools.run("Toolbar.open", {})).rejects.toThrow(
+        'There is no tool "Toolbar.open".'
+      );
     } finally {
       logged.mockRestore();
       session.stop();
@@ -85,7 +85,7 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-it("publishes one class tool across member paths and registrations and calls each root", async () => {
+it("lists one class tool across member paths and registrations and calls each root", async () => {
   document.body.innerHTML =
     '<button id="a">A</button><button id="b">B</button><button id="c">C</button>';
   const page = createPage();
@@ -139,22 +139,16 @@ it("publishes one class tool across member paths and registrations and calls eac
       "FirstPage.second",
       "SecondPage.third",
     ])
-      await session.ayme.tools.run(
-        "Item.open",
-        { id: await rootId(path) },
-        { by: callers.webmcp }
-      );
+      await session.ayme.tools.run("Item.open", { id: await rootId(path) });
     expect(called).toEqual(["a", "b", "c"]);
     session.unregister(FirstPage);
     await probeRegisteredPomMembers();
     expect(
       session.ayme.tools.list().filter(({ name }) => name === "Item.open")
     ).toHaveLength(1);
-    await session.ayme.tools.run(
-      "Item.open",
-      { id: await rootId("SecondPage.third") },
-      { by: callers.webmcp }
-    );
+    await session.ayme.tools.run("Item.open", {
+      id: await rootId("SecondPage.third"),
+    });
     expect(called).toEqual(["a", "b", "c", "c"]);
     session.unregister(SecondPage);
     expect(
@@ -222,7 +216,7 @@ it("offers and calls every recursive instance, coalescing members on the same ro
       {},
     ]);
     const id = await rootId("TreePage.node.child");
-    await session.ayme.tools.run("Node.open", { id }, { by: callers.webmcp });
+    await session.ayme.tools.run("Node.open", { id });
     expect(called).toEqual(["inner"]);
     document.querySelector("#inner")!.remove();
     await probeRegisteredPomMembers();
@@ -284,11 +278,9 @@ it("uses a class instance from a later registration when the first has none", as
           ?.inputSchema.properties ?? {}
       )
     ).toContain("id");
-    await session.ayme.tools.run(
-      "LaterItem.open",
-      { id: await rootId("Second.items[0]") },
-      { by: callers.webmcp }
-    );
+    await session.ayme.tools.run("LaterItem.open", {
+      id: await rootId("Second.items[0]"),
+    });
     expect(called).toHaveBeenCalledOnce();
   } finally {
     session.stop();
@@ -357,11 +349,9 @@ it("keeps each live version's actions while shared classes remount after HMR", a
         .filter(({ group }) => group === "pageObject")
         .map(({ name }) => name)
     ).toEqual(["HotItem.open", "HotItem.remove"]);
-    await session.ayme.tools.run(
-      "HotItem.remove",
-      { id: await rootId("SecondPage.item") },
-      { by: callers.webmcp }
-    );
+    await session.ayme.tools.run("HotItem.remove", {
+      id: await rootId("SecondPage.item"),
+    });
     expect(removed).toHaveBeenCalledOnce();
     session.unregister(SecondPage);
     expect(

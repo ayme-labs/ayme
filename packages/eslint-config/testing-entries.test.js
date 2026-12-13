@@ -18,7 +18,7 @@ function lint(code, filename) {
 }
 
 const staticImport =
-  'import { recordPublishedTools } from "@ayme-dev/webmcp/testing";\nexport { recordPublishedTools };\n';
+  'import { startScriptedSession } from "@ayme-dev/session/testing";\nexport { startScriptedSession };\n';
 
 test("the refusal cites ADR-0057", () => {
   assert.match(
@@ -50,8 +50,8 @@ test("test support may import its own parts and another package's", () => {
 test("source may not import test support", () => {
   for (const code of [
     staticImport,
-    'import type { RecordingDriver } from "@ayme-dev/webmcp/testing";\nexport type { RecordingDriver };\n',
-    'export * from "@ayme-dev/webmcp/testing";\n',
+    'import type { ScriptedSession } from "@ayme-dev/session/testing";\nexport type { ScriptedSession };\n',
+    'export * from "@ayme-dev/session/testing";\n',
     'export { startAgent } from "../testing";\n',
     'import "../testing/index.js";\n',
     'import { Inspector } from "../testing/pom/Inspector";\nexport { Inspector };\n',
@@ -62,11 +62,11 @@ test("source may not import test support", () => {
 
 test("source may not load test support dynamically", () => {
   for (const code of [
-    'export const testing = import("@ayme-dev/webmcp/testing");\n',
+    'export const testing = import("@ayme-dev/session/testing");\n',
     'export const testing = import("../testing");\n',
     'export type Agent = import("../testing").Agent;\n',
     'export const testing = import("../testing/pom/Inspector");\n',
-    'export const testing = require("@ayme-dev/webmcp/testing");\n',
+    'export const testing = require("@ayme-dev/session/testing");\n',
   ])
     assert.deepEqual(lint(code, "src/index.ts"), ["refused"], code);
 });

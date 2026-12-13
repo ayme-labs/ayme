@@ -67,7 +67,7 @@ async function bundlePageRuntime(): Promise<string> {
     platform: "browser",
     write: false,
     // Optional peers the runtime imports lazily, which these tests never load.
-    external: [/^@ayme-dev\/(inspector|mcp|webmcp)(\/|$)/],
+    external: [/^@ayme-dev\/(inspector|mcp)(\/|$)/],
     plugins: [
       {
         name: "page-runtime",

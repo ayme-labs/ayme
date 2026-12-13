@@ -19,8 +19,7 @@
         "mcp",
         "recorder",
         "recorder-window",
-        "session",
-        "webmcp"
+        "session"
       ],
       "merge": false
     }
@@ -55,9 +54,6 @@
     },
     "packages/session": {
       "component": "session"
-    },
-    "packages/webmcp": {
-      "component": "webmcp"
     }
   }
 }

@@ -106,7 +106,6 @@ const RELEASE = [
   "@ayme-dev/cli",
   "@ayme-dev/inspector",
   "@ayme-dev/mcp",
-  "@ayme-dev/webmcp",
 ].map((name) => ({ name, version: "0.2.0" }));
 
 const tarballNames = ({ published }) =>
@@ -120,7 +119,6 @@ test("publishes the main package first, then the rest by name", async (t) => {
     "ayme-dev-cli",
     "ayme-dev-inspector",
     "ayme-dev-mcp",
-    "ayme-dev-webmcp",
   ]);
 });
 
@@ -184,11 +182,11 @@ test("refuses tarballs at another version before publishing anything", async (t)
 });
 
 test("refuses one package left at another version", async (t) => {
-  const stale = { name: "@ayme-dev/webmcp", version: "0.1.0" };
+  const stale = { name: "@ayme-dev/mcp", version: "0.1.0" };
   const result = await run(t, [...RELEASE.slice(0, -1), stale], {
     version: "0.2.0",
   });
   assert.notEqual(result.code, 0);
-  assert.match(result.stderr, /@ayme-dev\/webmcp@0\.1\.0/);
+  assert.match(result.stderr, /@ayme-dev\/mcp@0\.1\.0/);
   assert.deepEqual(result.published, []);
 });

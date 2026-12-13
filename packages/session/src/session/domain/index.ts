@@ -40,6 +40,7 @@ export {
   tabIdNumber,
   type ListedTool,
   type Listing,
+  type PageObjectCodeFailure,
   type TabName,
 } from "./listing";
 export {

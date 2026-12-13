@@ -24,8 +24,8 @@ export type LoggedRun = {
 /**
  * The fixture page's own runtime, read and run as the app does through
  * `ayme.tools`: its live tool list and its tools. A run through here is the
- * app's. The e2e tests take their expected values from here or from the agent, never from
- * the panel.
+ * app's, or of the Caller it names. The e2e tests take their expected values
+ * from here, never from the panel.
  */
 export class AppView {
   constructor(private readonly page: Page) {}
@@ -57,20 +57,6 @@ export class AppView {
     );
   }
 
-  /** The error the app gets when the runtime refuses to run a tool, as text. */
-  refusal(name: string, input: object = {}): Promise<string> {
-    return this.page.evaluate(
-      ([name, input]) =>
-        window.fixtureAyme!.tools.run(name, input as never).then(
-          () => {
-            throw new Error(`${name} ran; it was expected to be refused.`);
-          },
-          (error: Error) => String(error)
-        ),
-      [name, input] as const
-    );
-  }
-
   /** The page's top-level Runs, oldest first, as its Run log has them. */
   runs(): Promise<LoggedRun[]> {
     return this.page.evaluate(() =>
@@ -81,10 +67,36 @@ export class AppView {
     );
   }
 
-  /** Runs a tool as the app, and returns its result. */
-  run(name: string, input: object = {}): Promise<unknown> {
+  /** Runs a tool as the app, or as the Caller `by`, and returns its result. */
+  run(
+    name: string,
+    input: object = {},
+    { by }: { by?: string } = {}
+  ): Promise<unknown> {
     return this.page.evaluate(
-      ([name, input]) => window.fixtureAyme!.tools.run(name, input as never),
+      ([name, input, by]) =>
+        window.fixtureAyme!.tools.run(
+          name,
+          input as never,
+          by === undefined ? undefined : { by }
+        ),
+      [name, input, by] as const
+    );
+  }
+
+  /**
+   * The error the app gets for a call of a tool that fails or that the
+   * runtime refuses, as text with the error's name.
+   */
+  failure(name: string, input: object = {}): Promise<string> {
+    return this.page.evaluate(
+      ([name, input]) =>
+        window.fixtureAyme!.tools.run(name, input as never).then(
+          () => {
+            throw new Error(`${name} ran; it was expected to fail.`);
+          },
+          (error: Error) => String(error)
+        ),
       [name, input] as const
     );
   }

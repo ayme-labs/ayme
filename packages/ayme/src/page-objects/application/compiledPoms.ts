@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { modelOption } from "../domain/decorators";
+import { declaresRoot } from "../domain/rawPageObjectCode";
 import type { PomComponentManifest, PomManifest } from "../../shared";
 import { RuntimeStateError } from "../../shared";
 
@@ -37,10 +37,7 @@ export function compiledRootDeclared(
 
 export function registerCompiledPom(PomClass: object, manifest: PomManifest) {
   compiledPoms.set(PomClass, manifest);
-  compiledRoots.set(
-    declarationKey(manifest),
-    modelOption(PomClass, "root") !== undefined
-  );
+  compiledRoots.set(declarationKey(manifest), declaresRoot(PomClass));
   declaredWith.set(
     PomClass,
     new Map(
@@ -68,12 +65,4 @@ function uncompiledPageObjectError(PomClass: object) {
   return new RuntimeStateError(
     `${label} has no compiler-derived ayme metadata.`
   );
-}
-
-export function constructPageObject<T extends object>(
-  PomClass: PageObjectConstructor<T>,
-  page: Page
-): T {
-  compiledManifestOf(PomClass);
-  return new PomClass(page);
 }

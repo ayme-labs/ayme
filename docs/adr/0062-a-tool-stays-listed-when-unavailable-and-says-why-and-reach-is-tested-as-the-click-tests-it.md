@@ -29,7 +29,6 @@ A live Page Object is available when a user could reach its root through ordinar
 - Lifting the predicate into the compiled metadata through the build. That metadata exists for what must be read statically, and a predicate need not be.
 - A structured reason with a kind. Nothing branches on it.
 - Naming the covering widget, or logic for modals and dialogs in particular. A hit test yields an element, not an intent.
-- Marking unreachable elements in the Goal Loop's page state. It would change what the model reads in every step.
 - Keeping the locator timeout. It says nothing about why the call failed, and is slow to say it.
 - ayme's own hit test, sampling several points over the part of the element a simulated scroll would show. It drifted from the click: a button covered only at Playwright's click point was offered, and the click timed out. Every case the sampler learned was one more place to drift.
 - Playwright's full trial click per candidate. It scrolls the page for real and waits per element, which a pass over every candidate cannot afford.

@@ -193,7 +193,7 @@ describe("collection instances targeted by Page Object id", () => {
       // Remove item-0 (the first instance) between look and act.
       document.querySelector("#item-0")?.remove();
 
-      // The earlier id should still resolve to item-1's element (ADR-0028).
+      // The earlier id should still resolve to item-1's element (ADR-0063).
       await archiveTool.execute({ id, args: {} }, runContext());
 
       expect(archiveFns[0]).not.toHaveBeenCalled();

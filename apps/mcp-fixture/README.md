@@ -35,7 +35,7 @@ Mark, leaving the confirm to the browser automation; its link opens
 `alert-at-once.html`, which shows an alert as it loads. `GroceryList` is a
 Session's Page Object on the app page, `/`, which ships ayme, so the page has
 two Hosts: the page's own runtime registers `GroceriesPage`, and `Basket`
-while Show basket has shown it, and publishes through WebMCP with `?webmcp`.
+while Show basket has shown it, and is on `window` as `fixtureAyme`.
 `plain.html` is a document of the same origin without ayme. The test's own Playwright
 connection, at the address `ayme open` printed, plays the developer's browser
 automation. `inspectSession.spec.ts` opens the address `ayme inspect` prints in the

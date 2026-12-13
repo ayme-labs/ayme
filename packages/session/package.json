@@ -3,7 +3,7 @@
   "version": "0.4.0",
   "private": true,
   "description": "The Session of the ayme command: one running ayme connected to one browser, in a background process the commands talk to",
-  "license": "FSL-1.1-ALv2",
+  "license": "MIT",
   "type": "module",
   "sideEffects": false,
   "exports": {

@@ -15,6 +15,21 @@ export function refsOfLocator(page: Page, locator: Locator): Promise<string[]> {
 }
 
 /**
+ * Package-internal: the key of the one element `locator` matches on `page`,
+ * which names that element for as long as it lives in this document; undefined
+ * when the locator matches no element or several.
+ */
+export async function elementKeyOfLocator(
+  page: Page,
+  locator: Locator
+): Promise<string | undefined> {
+  const refs = await refsOfLocator(page, locator);
+  if (refs.length !== 1) return undefined;
+  const [named] = await inPage(page).elementKeys(refs);
+  return named?.key;
+}
+
+/**
  * Package-internal: refuses the call of `toolName` that clicks the element
  * `ref` names on `page`, when the click would not reach it as
  * `reach` measures it, with the Availability Reason a Page Object Tool

@@ -59,7 +59,7 @@ function pageObjectToolsOf(ayme: InspectorSession): InspectorSession {
  * The Inspector contract of the Node Host `ayme`, as plain data for a
  * window outside its page: the same contract as the page's own runtime
  * serves, read from the Page the Host drives, with its Page Object Tools
- * alone. A Node Host has no Demo Mode. Stopping the last subscription
+ * alone. Stopping the last subscription
  * ends the highlights the windows asked for.
  */
 export function inspectorPortOf(ayme: InspectorSession): InspectorPort {
@@ -83,8 +83,7 @@ export function inspectorPortOf(ayme: InspectorSession): InspectorPort {
           look: () => target.pageState().look(),
           registry: target.registry(),
         }),
-      currentRefs: (refs) => inPage(page).currentRefs(refs),
-      demo: () => {},
+      keyedRefs: (keys) => inPage(page).keyedRefs(keys),
       pomDefinitionText: (names) =>
         renderPomDefinitions(
           getPomDefinitionsOf(target.registry(), ...names).definitions

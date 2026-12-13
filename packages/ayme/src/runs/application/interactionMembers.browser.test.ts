@@ -186,7 +186,7 @@ describe("the member an Interaction acted on, in Chromium", () => {
         operation: "click",
         locator: `locator('li').nth(1).locator('[data-action="archive"]')`,
         member: "ListPage.items[1].archiveButton",
-        ref: expect.any(String),
+        elementKey: expect.any(String),
       },
     ]);
     // Bread is the second item now; the same call names the same place.
@@ -217,7 +217,7 @@ describe("the member an Interaction acted on, in Chromium", () => {
         operation: "click",
         locator: "locator('li').nth(1)",
         member: "ListPage.rows[1]",
-        ref: expect.any(String),
+        elementKey: expect.any(String),
       },
     ]);
   });
@@ -231,8 +231,8 @@ describe("the member an Interaction acted on, in Chromium", () => {
     };
     document.addEventListener("click", pin);
     const contract = runtimeInspectorContract();
-    const textNow = async (ref: string | undefined) => {
-      const now = (await contract.look()).interactionRefs[ref!];
+    const textNow = async (elementKey: string | undefined) => {
+      const now = (await contract.look()).interactionRefs[elementKey!];
       return now === undefined
         ? undefined
         : createPage()
@@ -243,14 +243,14 @@ describe("the member an Interaction acted on, in Chromium", () => {
       const [picked] = await interactionsOf("ListPage.pickSecondRow");
       // Eggs moved to the top, and Milk is the second row now.
       expect(document.querySelector("li")!.textContent).toContain("Eggs");
-      expect(await textNow(picked!.ref)).toContain("Eggs");
+      expect(await textNow(picked!.elementKey)).toContain("Eggs");
 
       const [archived] = await interactionsOf("ListPage.archiveSecond");
       // The archive button of Milk, the second row then, left with its row;
       // the second row's button now is Bread's.
       expect(document.body.textContent).not.toContain("Milk");
-      expect(archived!.ref).toEqual(expect.any(String));
-      expect(await textNow(archived!.ref)).toBeUndefined();
+      expect(archived!.elementKey).toEqual(expect.any(String));
+      expect(await textNow(archived!.elementKey)).toBeUndefined();
     } finally {
       document.removeEventListener("click", pin);
     }

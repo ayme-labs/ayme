@@ -9,7 +9,6 @@ export type {
   InspectorHighlightLayer,
   InspectorInteraction,
   InspectorObserver,
-  InspectorPublication,
   InspectorRun,
   InspectorState,
   ToolInfo,
@@ -18,7 +17,6 @@ export type {
 // of the plain data it shows and the pure rules over it. The Inspector takes
 // these from here, not from the runtime's root or internal entries (ADR-0049).
 export { EXCLUDE_ATTRIBUTE } from "./shared";
-export type { AymeWebMcpPublicationStatus } from "./runtime";
 export type {
   PublishedToolGroup,
   BuiltInCaller,

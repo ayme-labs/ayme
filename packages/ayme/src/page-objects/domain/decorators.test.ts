@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { ayme } from "../../index";
 import { memberPathOf, noteRegisteredPageObject } from "../../runs/domain";
-import { availabilityPredicateOf, modelOption } from "./decorators";
+import { availabilityPredicateOf, modelOption } from "./rawPageObjectCode";
 
 // Vitest does not compile decorator syntax, so these tests apply the
 // decorators as each decorator mode calls them. The build integration's

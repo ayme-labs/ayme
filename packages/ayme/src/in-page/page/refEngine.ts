@@ -1,5 +1,5 @@
 // Stryker disable all
-// The `ayme-ref` selector engine (ADR-0038): it resolves a Structural Ref
+// The `ayme-ref` selector engine (ADR-0080): it resolves a Structural Ref
 // through the document's slot, whichever host captured it. Built on its own
 // into `aymeRefEngine` (build/inPageModule.ts), so it closes over nothing and
 // registers on Playwright Lite's selectors and on Playwright's alike.

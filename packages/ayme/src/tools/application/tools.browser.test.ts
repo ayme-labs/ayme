@@ -13,7 +13,7 @@ import type { PomManifest } from "../../shared";
 import { ToolInputError } from "../../shared";
 import { getPomDefinitionText } from "../infrastructure/documentPageContext";
 import { rooted } from "../../../testing/pomRoot.testSupport";
-import { agentTools } from "../../../testing/publication.testSupport";
+import { agentTools } from "../../../testing/agentTools.testSupport";
 import {
   createAyme,
   listTools,
@@ -23,8 +23,8 @@ import {
 } from "../../runtime";
 
 // Runtime object seam: the session's tools as `ayme.tools` lists and runs
-// them, and the set `@ayme-dev/webmcp` publishes. An agent's call is a
-// `webmcp` Run, through the publication harness.
+// them, and the ones an agent can call now. An agent's call is a Run of its
+// own Caller, through the agent harness.
 
 const pomManifest = (className: string, methodName: string): PomManifest => ({
   className,
@@ -317,7 +317,7 @@ registerCompiledPom(InboxPage, {
   components: [inboxFilters, inboxMenu],
 });
 
-/** Every tool of the fixture session, in publication order, with its group. */
+/** Every tool of the fixture session, in its order, with its group. */
 const EXPECTED_TOOLS: [string, PublishedToolGroup][] = [
   ["page_objects", "agent"],
   ["TodoPage.addTodo", "pageObject"],
@@ -358,7 +358,7 @@ describe("the session's tools in Chromium", () => {
   const agentCall = (name: string, input: unknown) =>
     agentTools().call(name, input);
 
-  it("lists every tool in publication order, each in its group", async () => {
+  it("lists every tool in its order, each in its group", async () => {
     await startSession();
 
     expect(ayme.tools.list().map(({ name, group }) => [name, group])).toEqual(

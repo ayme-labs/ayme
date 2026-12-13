@@ -4,11 +4,6 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium, type Browser, type Page } from "@playwright/test";
-import {
-  executePublishedTool,
-  recordPublishedTools,
-  waitForPublishedTool,
-} from "@ayme-dev/webmcp/testing";
 
 import { expect, test } from "./aymeCommand";
 
@@ -310,9 +305,8 @@ test("on an app that ships ayme, the page's own runtime and the Session are two 
   const opened = await ayme("open");
   const browser = await automation(addressIn(opened.stdout)!);
   const [context] = browser.contexts();
-  await recordPublishedTools(context!);
   const app = context!.pages()[0]!;
-  await app.goto(`${baseURL}/?webmcp&class-tools`);
+  await app.goto(`${baseURL}/?class-tools`);
   await app.getByRole("button", { name: "Show basket" }).click();
   await app.getByRole("button", { name: "Fill basket" }).click();
   await app.getByRole("button", { name: "Fill basket" }).click();
@@ -321,8 +315,14 @@ test("on an app that ships ayme, the page's own runtime and the Session are two 
   expect((await ayme("page-objects")).stdout).toContain("GroceryList po1\n");
   // The page's runtime gives its own ids to its own Page Objects: its po1
   // is a row, which its tool removes.
-  await waitForPublishedTool(app, "BasketItem.remove");
-  await executePublishedTool(app, "BasketItem.remove", { id: "po1" });
+  await expect
+    .poll(() =>
+      app.evaluate(() => window.fixtureAyme!.tools.list().map((t) => t.name))
+    )
+    .toContain("BasketItem.remove");
+  await app.evaluate(() =>
+    window.fixtureAyme!.tools.run("BasketItem.remove", { id: "po1" })
+  );
   await expect(app.getByRole("listitem")).toHaveCount(1);
 
   // The Session's po1 is still its list.

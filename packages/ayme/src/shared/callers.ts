@@ -1,6 +1,6 @@
 /**
  * The names ayme's own Callers start Runs under: the app's code by default,
- * an agent through WebMCP, and the Inspector.
+ * an agent through the page's WebMCP tools, and the Inspector.
  */
 export const callers = Object.freeze({
   app: "app",

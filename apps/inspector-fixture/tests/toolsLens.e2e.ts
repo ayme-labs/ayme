@@ -1,15 +1,11 @@
-import { describe } from "@e2e-dev/web";
 import { expect } from "e2e";
 
 import { INSPECTOR, testIn } from "./e2e/fixtures";
 
-// E2E: the panel shows the page's live tools as the runtime lists them, and a
-// Page Object Tool as an agent gets it through WebMCP. The expected values
-// come from the page's runtime and the agent, never from the panel.
+// E2E: the panel shows the page's live tools as the runtime lists them. The
+// expected values come from the page's runtime, never from the panel.
 
 const test = testIn();
-const connected = testIn("/", { connected: true });
-const unpublished = testIn("/unpublished.html");
 
 test("the Tools lens lists every live tool of the page", async ({
   appView,
@@ -28,55 +24,32 @@ test("the Tools lens lists every live tool of the page", async ({
     .toEqual(liveTools.map(({ name }) => name).sort());
 });
 
-describe("connected to an agent", () => {
-  connected(
-    "each tool's page shows the description, schema and destructive mark an agent gets",
-    async ({ appView, inspector, webMcp }) => {
-      const liveTools = await appView.tools();
-      // The Page Object Tools reach the agent as the runtime lists them; WebMCP
-      // needs a description, so a tool without one is named by its action.
-      const pageObjectTools = liveTools.filter(({ name }) =>
-        name.startsWith("ListPage.")
-      );
-      for (const {
-        name,
-        agentDescription,
-        inputSchema,
-        destructive,
-      } of pageObjectTools)
-        expect(await webMcp!.tool(name)).toEqual({
-          name,
-          description: agentDescription ?? `Run ${name.split(".").at(-1)}.`,
-          inputSchema,
-          ...(destructive && { annotations: { consequentialHint: true } }),
-        });
-      const { toolPage } = inspector.detail;
-      await inspector.navigator.showLens("Tools");
+test("each tool's page shows the description, schema and destructive mark the runtime lists", async ({
+  appView,
+  inspector,
+}) => {
+  const liveTools = await appView.tools();
+  const { toolPage } = inspector.detail;
+  await inspector.navigator.showLens("Tools");
 
-      for (const tool of liveTools) {
-        await inspector.navigator.tools.tool(tool.name).click();
-        await expect(await toolPage.title.front()).toHaveText(tool.name);
-        await toolPage.modelSees.open();
+  for (const tool of liveTools) {
+    await inspector.navigator.tools.tool(tool.name).click();
+    await expect(await toolPage.title.front()).toHaveText(tool.name);
+    await toolPage.modelSees.open();
 
-        await expect
-          .poll(() => toolPage.descriptionText())
-          .toBe(tool.agentDescription ?? "");
-        expect(await toolPage.modelSees.schemaValue(tool.name)).toEqual(
-          tool.inputSchema
-        );
-        const destructive = tool.destructive === true;
-        expect(await toolPage.destructiveMark.count()).toBe(
-          destructive ? 1 : 0
-        );
-      }
-      // The fixture's ListPage.clear is the one marked.
-      expect(
-        liveTools
-          .filter(({ destructive }) => destructive)
-          .map(({ name }) => name)
-      ).toEqual(["ListPage.clear"]);
-    }
-  );
+    await expect
+      .poll(() => toolPage.descriptionText())
+      .toBe(tool.agentDescription ?? "");
+    expect(await toolPage.modelSees.schemaValue(tool.name)).toEqual(
+      tool.inputSchema
+    );
+    const destructive = tool.destructive === true;
+    expect(await toolPage.destructiveMark.count()).toBe(destructive ? 1 : 0);
+  }
+  // The fixture's ListPage.clear is the one marked.
+  expect(
+    liveTools.filter(({ destructive }) => destructive).map(({ name }) => name)
+  ).toEqual(["ListPage.clear"]);
 });
 
 test("a Page Object tool's page shows its model's definition as the runtime gives it", async ({
@@ -94,31 +67,6 @@ test("a Page Object tool's page shows its model's definition as the runtime give
     .toBe(definition);
 });
 
-describe("with WebMCP publication off", () => {
-  unpublished(
-    "the Tools lens lists the live tools, but not the Agent Tools",
-    async ({ appView, inspector }) => {
-      // With WebMCP off the panel leaves out the Agent Tools, but for
-      // page_objects, which lists with the Page Object Tools.
-      const shown = (await appView.tools())
-        .filter(
-          ({ group, name }) => group === "pageObject" || name === "page_objects"
-        )
-        .map(({ name }) => name);
-
-      await inspector.navigator.showLens("Tools");
-
-      await expect
-        .poll(async () =>
-          Object.values(await inspector.navigator.tools.listed())
-            .flat()
-            .sort()
-        )
-        .toEqual(shown.sort());
-    }
-  );
-});
-
 test("a tool that can't run now shows dimmed with its reason, and Run gives the refusal", async ({
   appView,
   inspector,
@@ -130,7 +78,7 @@ test("a tool that can't run now shows dimmed with its reason, and Run gives the 
   // clear.
   expect(clear.available).toBe(false);
   // Asked before the panel runs it: the app's own run is a Run too.
-  const refusal = await appView.refusal("ListPage.clear");
+  const refusal = await appView.failure("ListPage.clear");
 
   const card = await inspector.tool("ListPage.clear");
 

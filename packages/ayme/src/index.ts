@@ -40,13 +40,9 @@ export { createAyme } from "./runtime";
 export type {
   Ayme,
   AymeOptions,
-  InspectorOptions,
   AymePage,
   AymePom,
   AymeTools,
-  AymeWebMcp,
-  AymeWebMcpOptions,
-  AymeWebMcpPublicationStatus,
   PageObjectToolAnswer,
   ToolInfo,
 } from "./runtime";

@@ -1,4 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  StructuralTree,
+  SyntheticAriaRefFactory,
+} from "@ayme-dev/core/structural-observation";
 import { runContext } from "../../../testing/agentCalls.testSupport";
 import { alwaysReaches } from "../../../testing/reach.testSupport";
 import {
@@ -703,6 +707,41 @@ describe("live Page Object registry", () => {
       registry.listRegisteredPoms().map(({ instance }) => instance.constructor)
     ).toEqual([SecondDialog]);
     expect(logged).toHaveBeenCalledOnce();
+    logged.mockRestore();
+  });
+
+  it("lists a refused registration in the tree read, and no longer once the class it clashed with has left", async () => {
+    const { registry, session } = await setup();
+    const manifest = (): PomManifest => emptyManifest("Dialog");
+    const FirstDialog = class Dialog {};
+    const SecondDialog = class Dialog {};
+    registry.registerCompiledPom(FirstDialog, manifest());
+    registry.registerCompiledPom(SecondDialog, manifest());
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const read = async () =>
+      (
+        await registry.browserRegistry().readPageObjectTree(async () => ({
+          tree: StructuralTree.fromAriaSnapshotYaml(
+            "",
+            new SyntheticAriaRefFactory()
+          ),
+        }))
+      ).threw;
+    expect(await read()).toEqual([]);
+
+    session.register(FirstDialog);
+    session.register(SecondDialog);
+
+    expect(await read()).toEqual([
+      {
+        diagnostic:
+          'Cannot register the Page Object "Dialog": a different class with that name is already registered.',
+      },
+    ]);
+
+    session.unregister(FirstDialog);
+
+    expect(await read()).toEqual([]);
     logged.mockRestore();
   });
 
@@ -1448,6 +1487,63 @@ describe("live Page Object registry", () => {
         .listRegisteredPomTools()
         .map(({ tool, available }) => [tool.name, available])
     ).toEqual([["save", false]]);
+  });
+
+  it("names the failure of a Page Object whose present predicate threw as why its tools are absent, and none for one that is simply absent", async () => {
+    const { registry, session, ayme } = await setup();
+
+    class PresentThrows {
+      save() {}
+    }
+    ayme({
+      present: () => {
+        throw new Error("no URLPattern");
+      },
+    })(PresentThrows);
+    registry.registerCompiledPom(PresentThrows, {
+      ...emptyManifest("PresentThrows"),
+      tools: [action("PresentThrows.save")],
+    });
+    class Absent {
+      save() {}
+    }
+    ayme({ present: () => false })(Absent);
+    registry.registerCompiledPom(Absent, {
+      ...emptyManifest("Absent"),
+      tools: [action("Absent.save")],
+    });
+    session.register(PresentThrows);
+    session.register(Absent);
+    await vi.runOnlyPendingTimersAsync();
+
+    const [threw, absent] = registry.listRegisteredPomTools();
+    expect(threw).toMatchObject({ present: false });
+    expect(absent).toMatchObject({ present: false });
+    expect(registry.browserRegistry().whyAbsent("PresentThrows")).toBe(
+      "PresentThrows: its present predicate threw no URLPattern."
+    );
+    expect(registry.browserRegistry().whyAbsent("Absent")).toBeUndefined();
+  });
+
+  it("refuses a call of a tool whose Page Object no read has observed yet, as not on the page", async () => {
+    const { registry, session, ayme } = await setup();
+    class Unseen {
+      save() {}
+    }
+    ayme({})(Unseen);
+    registry.registerCompiledPom(Unseen, {
+      ...emptyManifest("Unseen"),
+      tools: [action("Unseen.save")],
+    });
+    session.register(Unseen);
+
+    await expect(
+      registry
+        .listRegisteredPomTools()[0]!
+        .tool.execute({ args: {} }, pomRunContext())
+    ).rejects.toThrow(
+      "Unseen.save is unavailable: its Page Object is not on the page."
+    );
   });
 
   it("lists a root's tools absent once the probe that follows a change finds its element left the page", async () => {

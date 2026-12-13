@@ -146,12 +146,6 @@ export type InPage = {
    * capture since has marked it, or its name has changed.
    */
   names(target: Locator, ref: string): Promise<boolean>;
-  /**
-   * Shows Demo Mode's click cue where `target` is, if it matches one element
-   * now, and answers when the cue has gone. Reads the element's geometry in
-   * the page and waits for nothing.
-   */
-  cue(target: Locator): Promise<void>;
   /** Whether the document holds a subtree that carries the excluded-subtree mark. */
   hasExcludedSubtree(): Promise<boolean>;
   /**
@@ -486,15 +480,6 @@ export function createInPageHost(version = packageVersion): InPageHost {
         await page.waitForLoadState("domcontentloaded").catch(() => {});
         return watcher.probed();
       },
-      async cue(target) {
-        await throughModule<void>(() =>
-          target.evaluateAll(callOnInPage, {
-            version,
-            host,
-            name: "cue" as const,
-          })
-        );
-      },
       hasExcludedSubtree: () => call<boolean>("excluded", []),
       async coveredByExcluded(target) {
         const answer = await target.evaluateAll(callOnInPage, {
@@ -680,7 +665,7 @@ export function inPage(page: Page): InPage {
 const registered = new WeakSet<Selectors>();
 
 /**
- * Registers the `ayme-ref` selector engine (ADR-0038) on a runtime's
+ * Registers the `ayme-ref` selector engine (ADR-0080) on a runtime's
  * `selectors`, Playwright Lite's or Playwright's, in the page's main world:
  * `ayme-ref=e5` then resolves through the document's in-page module, whichever
  * host captured it. Once per registry, before the pages that use it.

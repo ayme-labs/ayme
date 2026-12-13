@@ -130,7 +130,8 @@ The page's own runtime and the Session are two Hosts of the page, each with
 its own Page Object Ids.
 
 - The panel's Runs show the page runtime's Runs: those from the panel and
-  from WebMCP. A Run of `ayme call` runs in the Session and is not there.
+  from the page's own code. A Run of `ayme call` runs in the Session and is
+  not there.
 - A method of the Inspector's Page Object that is not an action, such as
   `RunCard.run`, has no tool, and neither has an action whose parameters
   have no schema. Use Playwright CLI for those.
@@ -145,4 +146,4 @@ into a closed root, so no answer shows what a call changed.
 The page and its tests live in `apps/inspector-fixture`: see
 `apps/inspector-fixture/README.md`, and
 `apps/inspector-fixture/tests/dogfood.spec.ts`, which drives the panel through
-WebMCP. `docs/guide/guides/connect-an-agent.md` covers Sessions.
+the page's runtime. `docs/guide/guides/connect-an-agent.md` covers Sessions.

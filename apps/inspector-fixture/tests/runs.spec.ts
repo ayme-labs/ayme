@@ -1,17 +1,19 @@
 import { AppView } from "./appView";
-import { expect, INSPECTOR, outline, test, type Agent } from "./fixtures";
+import { ASSISTANT, expect, INSPECTOR, outline, test } from "./fixtures";
 
 // E2E: running tools from the panel, on the fixture page with the real
 // ListPage Page Object and the ayme runtime. The app runs tools through its
-// runtime, and an agent calls Page Object Tools through WebMCP.
+// runtime, as itself or as a Caller it names.
 
 test("a Page Object Tool run from the panel shows in Runs as the Inspector's, with its Interactions", async ({
   inspector,
+  listPage,
 }) => {
   await (await inspector.tool("ListPage.addItem")).run({ text: "Milk" });
 
   const run = inspector.runs.latest("ListPage.addItem");
   await expect.poll(() => run.status()).toBe("Succeeded");
+  await expect(listPage.items).toHaveText(["Milk"]);
   expect(await run.caller()).toEqual(INSPECTOR);
   // ListPage.addItem fills the new item's text, then presses Add item.
   await expect
@@ -40,54 +42,52 @@ test("hovering a run's Interaction highlights its element on the page", async ({
   await expect.poll(outline(listPage.addItemButton)).toBe("dashed");
 });
 
-test.describe("connected to an agent", () => {
-  test.use({ connected: true });
+test("a call the app makes as a Caller of its own shows in Runs under that Caller's name", async ({
+  page,
+  inspector,
+  listPage,
+}) => {
+  await new AppView(page).run(
+    "ListPage.addItem",
+    { text: "Milk" },
+    { by: ASSISTANT }
+  );
 
-  test("an agent's call through WebMCP shows in Runs as the agent's", async ({
-    agent,
-    inspector,
-  }) => {
-    await agent!.call("ListPage.addItem", { text: "Milk" });
+  const run = inspector.runs.latest("ListPage.addItem");
+  await expect.poll(() => run.status()).toBe("Succeeded");
+  await expect(listPage.items).toHaveText(["Milk"]);
+  expect(await run.caller()).toEqual({ text: ASSISTANT });
+  expect(await run.arguments.textContent()).toBe('{"text":"Milk"}');
+  await expect
+    .poll(() => run.interactionList())
+    .toEqual([
+      { operation: "fill", target: "ListPage.newItemInput", value: '"Milk"' },
+      { operation: "click", target: "ListPage.addItemButton" },
+    ]);
+});
 
-    const run = inspector.runs.latest("ListPage.addItem");
-    await expect.poll(() => run.status()).toBe("Succeeded");
-    expect(await run.caller()).toEqual({
-      icon: "Run by an agent through WebMCP",
-    });
-    expect(await run.arguments.textContent()).toBe('{"text":"Milk"}');
-    await expect
-      .poll(() => run.interactionList())
-      .toEqual([
-        { operation: "fill", target: "ListPage.newItemInput", value: '"Milk"' },
-        { operation: "click", target: "ListPage.addItemButton" },
-      ]);
+test("a tool that fails on the page shows its error", async ({
+  page,
+  inspector,
+  listPage,
+}) => {
+  // The tool's target is gone: the page no longer has its Add item button.
+  await listPage.addItemButton.evaluate((button) => button.remove());
+  const appError = await new AppView(page).failure("ListPage.addItem", {
+    text: "Milk",
   });
 
-  test("a tool that fails on the page shows its error", async ({
-    agent,
-    inspector,
-    listPage,
-  }) => {
-    // The tool's target is gone: the page no longer has its Add item button.
-    await listPage.addItemButton.evaluate((button) => button.remove());
-    const agentError = await agentFailure(agent!, "ListPage.addItem", {
-      text: "Milk",
-    });
+  const addItem = await inspector.tool("ListPage.addItem");
+  await addItem.run({ text: "Milk" });
 
-    const addItem = await inspector.tool("ListPage.addItem");
-    await addItem.run({ text: "Milk" });
-
-    const run = inspector.runs.latest("ListPage.addItem");
-    // The newest run of the tool is the agent's until the panel's arrives.
-    await expect.poll(() => run.caller()).toEqual(INSPECTOR);
-    await expect.poll(() => run.earlierPage.count()).toBe(0);
-    await expect.poll(() => run.status()).toBe("Failed");
-    // The panel shows the error an agent gets for the same call. Its call
-    // log varies with timing, so the first line is compared.
-    expect(firstLine(await run.error.textContent())).toBe(
-      firstLine(agentError)
-    );
-  });
+  const run = inspector.runs.latest("ListPage.addItem");
+  // The newest run of the tool is the app's until the panel's arrives.
+  await expect.poll(() => run.caller()).toEqual(INSPECTOR);
+  await expect.poll(() => run.earlierPage.count()).toBe(0);
+  await expect.poll(() => run.status()).toBe("Failed");
+  // The panel shows the error the app gets for the same call. Its call log
+  // varies with timing, so the first line is compared.
+  expect(firstLine(await run.error.textContent())).toBe(firstLine(appError));
 });
 
 // The run card's and Runs' own choices, made with the mouse in the closed
@@ -133,22 +133,6 @@ test("Runs switches between the selection's runs and all runs with the mouse", a
   await expect(inspector.runs.runs).toHaveCount(0);
 });
 
-test.describe("with WebMCP publication off", () => {
-  test.use({ fixturePath: "/unpublished.html" });
-
-  test("a Page Object tool runs from the panel", async ({
-    inspector,
-    listPage,
-  }) => {
-    await (await inspector.tool("ListPage.addItem")).run({ text: "Milk" });
-
-    await expect(listPage.items.filter({ hasText: "Milk" })).toHaveCount(1);
-    await expect
-      .poll(() => inspector.runs.latest("ListPage.addItem").status())
-      .toBe("Succeeded");
-  });
-});
-
 test("page_objects runs from the panel and shows its result", async ({
   inspector,
 }) => {
@@ -160,14 +144,6 @@ test("page_objects runs from the panel and shows its result", async ({
   await run.resultToggle.click();
   await expect(run.result).toContainText("ListPage");
 });
-
-/** The failure text an agent gets calling a tool through WebMCP. */
-async function agentFailure(agent: Agent, name: string, input: object) {
-  const { text, isError } = await agent.call(name, { ...input });
-  if (!isError)
-    throw new Error(`Expected ${name} to fail through WebMCP: ${text}`);
-  return text;
-}
 
 function firstLine(text: string | null) {
   return (text ?? "").split("\n")[0]!;

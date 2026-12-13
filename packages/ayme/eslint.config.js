@@ -29,13 +29,13 @@ const allowedSlices = {
   // page, and Reach.
   "page-state": ["in-page", "shared"],
   // Runs: the queue, the Run log, Interactions, and the page instrumentation
-  // that records them and gives Demo Mode.
+  // that records them.
   runs: ["page-state", "in-page", "shared"],
   // The @ayme marks, the Page Object registry and tree, and createPage.
   "page-objects": ["runs", "page-state", "in-page", "shared"],
   // The page_objects tool and the Page Object definitions' text.
   tools: ["page-objects", "runs", "page-state", "in-page", "shared"],
-  // createAyme and its options, WebMCP publication and the Inspector.
+  // createAyme and its options, and the Inspector.
   runtime: ["tools", "page-objects", "runs", "page-state", "in-page", "shared"],
   // The Page Object compiler, for Node.
   compiler: ["page-objects", "shared"],
@@ -216,19 +216,37 @@ const layerOrderExceptions = [
 ];
 
 // Playwright Lite's internal entry is browser-only and not Playwright's API,
-// so no production file imports it (ADR-0049). No file still does: the
-// Inspector's demo cue moved into the runtime (#1180). src/layout.test.ts
-// fails when a file listed here no longer imports it, so it leaves the list.
-const liteInternalExceptions = [];
+// so no production file imports it (ADR-0049).
 const liteInternal = "@ayme-dev/playwright-lite/internal";
 const liteInternalMessage = `No production file imports Playwright Lite's internal entry, ${liteInternal}: reach the page through Playwright's Page and Locator, or the in-page module (ADR-0049).`;
 const liteInternalPattern = {
   regex: `^${liteInternal}$`,
   message: liteInternalMessage,
 };
-const allowlistedEntries = liteInternalExceptions
-  .map(({ file }) => file)
-  .filter((file) => /^src\/[^/]+\.ts$/.test(file));
+
+// Page Object Code runs only in pageObjectCode.ts, whose header says why:
+// no other file reaches rawPageObjectCode.ts, where the decorators keep it,
+// by any kind of import, but to read whether a class declares a root, which
+// runs nothing. Each other file listed here takes only the names given,
+// for the reason given. src/layout.test.ts fails when one no longer needs
+// to, so it leaves the list then.
+const rawPageObjectCode = "src/page-objects/domain/rawPageObjectCode.ts";
+const rawAccessors = [
+  "modelOption",
+  "availabilityPredicateOf",
+  "keepModelOptions",
+  "keepAvailabilityPredicate",
+];
+const pageObjectCodeTakers = [
+  { file: "src/page-objects/application/pageObjectCode.ts" },
+  {
+    file: "src/page-objects/domain/decorators.ts",
+    takes: ["keepModelOptions", "keepAvailabilityPredicate"],
+    why: "the decorators keep the code they mark",
+  },
+];
+const pageObjectCodeMessage =
+  "Run Page Object Code through pageObjectCode.ts, never from rawPageObjectCode.ts, so every throw is reported, never swallowed or worded twice.";
 
 /** Packages the in-page module may use: core, and on its host side
  * @playwright/test, for its types only. */
@@ -356,10 +374,59 @@ export default [
               disallow: { dependency: { source: liteInternal } },
               message: liteInternalMessage,
             },
-            ...liteInternalExceptions.map(({ file }) => ({
-              from: { file: { path: file } },
-              allow: { dependency: { source: liteInternal } },
-            })),
+          ],
+        },
+      ],
+    },
+  },
+  // Page Object Code's raw accessors, refused in production code but for
+  // the takers above. The last policy that matches decides, and a policy
+  // naming specifiers matches an import that takes any of them.
+  {
+    files: [sourceFiles],
+    ignores: testCode,
+    plugins: { "page-object-code": boundariesPlugin },
+    rules: {
+      "page-object-code/dependencies": [
+        "error",
+        {
+          default: "allow",
+          checkAllOrigins: true,
+          checkUnknownLocals: true,
+          // A module of the same layer folder is no exception.
+          checkInternals: true,
+          policies: [
+            {
+              disallow: { to: { file: { path: rawPageObjectCode } } },
+              message: pageObjectCodeMessage,
+            },
+            {
+              allow: {
+                to: { file: { path: rawPageObjectCode } },
+                dependency: { specifiers: ["declaresRoot"] },
+              },
+            },
+            {
+              disallow: {
+                to: { file: { path: rawPageObjectCode } },
+                dependency: { specifiers: rawAccessors },
+              },
+              message: pageObjectCodeMessage,
+            },
+            ...pageObjectCodeTakers.flatMap(({ file, takes }) => {
+              const from = { file: { path: file } };
+              const to = { file: { path: rawPageObjectCode } };
+              if (!takes) return [{ from, allow: { to } }];
+              const rest = rawAccessors.filter((name) => !takes.includes(name));
+              return [
+                { from, allow: { to, dependency: { specifiers: takes } } },
+                {
+                  from,
+                  disallow: { to, dependency: { specifiers: rest } },
+                  message: pageObjectCodeMessage,
+                },
+              ];
+            }),
           ],
         },
       ],
@@ -459,25 +526,16 @@ export default [
   // The entries, the package's own tests and the shared test harnesses,
   // which use the slices' front doors. The entries belong to no slice, which
   // the rule against Playwright Lite's internal entry above reads, so they
-  // refuse it here, but for the allowlisted ones.
+  // refuse it here.
   frontDoors(undefined, ["src/*.ts"], {
     tests: false,
-    ignores: [...allowlistedEntries, compilerEntry],
+    ignores: [compilerEntry],
     restricted: [liteInternalPattern, compilerFromItsEntry],
   }),
   frontDoors(undefined, [compilerEntry], {
     tests: false,
-    ignores: allowlistedEntries,
     restricted: [liteInternalPattern],
   }),
-  ...(allowlistedEntries.length > 0
-    ? [
-        frontDoors(undefined, allowlistedEntries, {
-          tests: false,
-          restricted: [compilerFromItsEntry],
-        }),
-      ]
-    : []),
   frontDoors(undefined, ["src/*.test.ts"], { tests: true }),
   // Test support (ADR-0057): a folder of testing/ named after a slice belongs
   // to that slice, so it may use the slice's own files, and other slices

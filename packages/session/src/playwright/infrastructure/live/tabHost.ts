@@ -25,11 +25,16 @@ import {
   setupHeld,
   showsWindow,
   TabReadError,
+  type PageObjectCodeFailure,
   type RunAnswer,
   type TabDialog,
 } from "../../../session/domain";
 import type { NodePageObjects } from "../../../page-objects/infrastructure";
-import { listedTools, type NodeHostTool } from "../listedTools";
+import {
+  listedPageObjectCode,
+  listedTools,
+  type NodeHostTool,
+} from "../listedTools";
 import { runErrorOf } from "../runError";
 import { failingOnItsUncaught, LeftUncaught } from "../runUncaught";
 import { dialogBeside, tabDialogs, type ActionCalls } from "../tabDialogs";
@@ -52,6 +57,7 @@ type NodeHostEntry = {
       pageObjects: readonly unknown[];
       pageObjectIds: IdSource;
       actionCalls: ActionCalls;
+      projectDir: string;
     },
     selectors: unknown
   ): { start(): Promise<() => void> };
@@ -71,6 +77,9 @@ type NodeHostEntry = {
     run(name: string, input: unknown): Promise<RunAnswer>;
     listing(): Promise<{
       pageObjectTree: string;
+      // From an ayme too old to give them, absent.
+      pageObjectCodeThrew?: string;
+      pageObjectCodeFailures?: readonly PageObjectCodeFailure[];
       tools: readonly NodeHostTool[];
       url: string;
       title: string;
@@ -381,8 +390,14 @@ const hostedTab = (
   // Each takes the Tab's turn, so it waits for the Run under way.
   listing: Effect.tryPromise({
     try: async () => {
-      const { pageObjectTree, tools, url, title } = await caller.listing();
-      return { pageObjectTree, tools: listedTools(tools), tab: { url, title } };
+      const { pageObjectTree, tools, url, title, ...threw } =
+        await caller.listing();
+      return {
+        pageObjectTree,
+        ...listedPageObjectCode(threw),
+        tools: listedTools(tools),
+        tab: { url, title },
+      };
     },
     catch: (cause) =>
       new TabReadError(`ayme could not read the page: ${reason(cause)}`),
@@ -449,7 +464,7 @@ const hostOn =
   (tabIds, pageObjects) =>
     Effect.tryPromise({
       try: async (signal) => {
-        const { classes } = pageObjects as NodePageObjects;
+        const { classes, projectDir } = pageObjects as NodePageObjects;
         const watch = dialogsOf(page);
         // So that the Tab's dialog is known before it is hosted, and the
         // first dialog a Run's action opens is heard.
@@ -488,6 +503,7 @@ const hostOn =
             pageObjects: classes,
             pageObjectIds: { next, released: tabIds.released },
             actionCalls: dialogs.actionCalls,
+            projectDir,
           },
           selectors
         );

@@ -16,7 +16,7 @@ TypeScript contains the visibility, parameter, and type information needed to de
 
 Derive POM metadata from TypeScript at build time.
 
-Bundler integrations carry the compiled metadata into the browser bundle without creating generated files in the consumer repository.
+A build integration, such as a Session's build for Node, carries the compiled metadata into the code it builds without creating generated files in the consumer repository.
 
 Runtime activation binds compiled metadata to currently live POM instances and owns their lifetime.
 

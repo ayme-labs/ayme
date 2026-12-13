@@ -24,7 +24,7 @@ The agent's browser automation keeps doing everything else: snapshots, clicks ou
 
    The command runs your Page Objects with your project's own `@ayme-dev/ayme` and Playwright, and needs `@ayme-dev/ayme` at exactly its own version. When a version does not fit, it does not start, and says which version to install. `<version>` below is the version of `@ayme-dev/cli`, which `npm ls @ayme-dev/cli` prints.
 
-   - If your app already ships ayme, bring every `@ayme-dev/*` package it has to `<version>` at once: `@ayme-dev/ayme`, and `@ayme-dev/inspector` and `@ayme-dev/webmcp` if you have them. Install each with `npm install <package>@<version>`, without `-D`: `-D` would move `@ayme-dev/ayme` to `devDependencies`, which an install of production dependencies leaves out. Then rebuild and restart your app.
+   - If your app already ships ayme, bring every `@ayme-dev/*` package it has to `<version>` at once: `@ayme-dev/ayme`, and `@ayme-dev/inspector` if you have it. Install each with `npm install <package>@<version>`, without `-D`: `-D` would move `@ayme-dev/ayme` to `devDependencies`, which an install of production dependencies leaves out. Then rebuild and restart your app.
 
      npm does not warn about a package you leave at another version. The Inspector depends on `@ayme-dev/ayme` at exactly its own version, so one left behind brings its own copy, and your page runs that copy. A Session refuses such a page with `This document runs ayme's in-page module <old version>; this host is <version>.`
 

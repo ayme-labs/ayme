@@ -3,6 +3,7 @@ export { browserInPage } from "./browserInPage";
 export {
   assertLocatorReachable,
   assertReachable,
+  elementKeyOfLocator,
   refsOfLocator,
 } from "./elementReach";
 export {

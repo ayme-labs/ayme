@@ -33,4 +33,3 @@ export { ToolPage } from "./pom/ToolPage";
 export { ValueRows } from "./pom/ValueRows";
 export { ToolsLens, type ToolGroupLabel } from "./pom/ToolsLens";
 export { WhatTheModelSees } from "./pom/WhatTheModelSees";
-export { ConnectionRow, Connections } from "./pom/Connections";

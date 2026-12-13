@@ -63,13 +63,6 @@ export type PublishedToolInfo = Readonly<{
 export type ToolInfo = PublishedToolInfo &
   Readonly<{ available: boolean; reason?: string }>;
 
-/** A session's WebMCP publication status. */
-export type InspectorPublication = Readonly<{
-  state:
-    "disabled" | "waiting" | "active" | "unavailable" | "failed" | "disposed";
-  message: string;
-}>;
-
 /** One input a Run gave the page: what the Run log records of it. */
 export type InspectorInteraction = Readonly<{
   operation: string;
@@ -151,8 +144,8 @@ export type InspectorLook = Readonly<{
   /** Each rooted tool's items on the page, by tool name. */
   rootedInstances: Readonly<Record<string, readonly InspectorRootedInstance[]>>;
   /**
-   * The ref each element a Run's Interaction recorded has now, by the ref
-   * it recorded, for the elements still in the document.
+   * The ref each element a Run's Interaction recorded has now, by the
+   * `elementKey` it recorded, for the elements still in the document.
    */
   interactionRefs: Readonly<Record<string, string>>;
 }>;
@@ -164,9 +157,12 @@ export type InspectorLook = Readonly<{
  */
 export type InspectorState = Readonly<{
   revision: number;
-  /** Every tool the session lists, in publication order. */
+  /**
+   * The tools the Inspector can run, in the session's order: in the page,
+   * every tool the session lists, `page_objects` first; on a Session, its
+   * Page Object Tools alone.
+   */
   tools: readonly ToolInfo[];
-  publication: InspectorPublication;
   /** The document's Run log, oldest first. */
   runs: readonly InspectorRun[];
   /** The registered Page Objects, whether or not they are on the page. */
@@ -220,12 +216,6 @@ export type InspectorContract = Readonly<{
    * Page lenses map onto it.
    */
   look(): Promise<InspectorLook>;
-  /**
-   * Turns Demo Mode on or off for the Inspector's own request of it (a panel
-   * mounted with `demo`), beside the session's `inspector` option: while
-   * either asks for it, the runtime paces and cues its Pages' actions.
-   */
-  demo(request: { on: boolean }): Promise<InspectorCommandResult>;
   /**
    * The Page Object Model definitions for `names` (every known one when none
    * are given), as text. Captures no page state.

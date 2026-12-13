@@ -335,6 +335,19 @@ it("the start is answered by its process over the IPC channel, in full, however 
   expect(answer).toEqual({ ok: false, text });
 });
 
+it("the process starts with source maps on, so the stacks of the project's built Page Objects name its source", async () => {
+  const answer = await openSession({
+    projectDir,
+    request: { open: { headed: false } },
+    processCommand: [
+      "-e",
+      'process.once("message", () => process.send({ ok: false, text: String(process.sourceMapsEnabled) }, () => process.exit(1)))',
+    ],
+  });
+
+  expect(answer).toEqual({ ok: false, text: "true" });
+});
+
 it("a process that ends before it answers is answered with what it printed", async () => {
   const answer = await openSession({
     projectDir,

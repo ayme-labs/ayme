@@ -1,6 +1,32 @@
 # Build an in-app assistant
 
-How to give the assistant inside your app, such as an onboarding helper, your Page Object Actions and the Page Objects on the page as its tools.
+How to start ayme in your app and give the assistant inside it, such as an onboarding helper, your Page Object Actions and the Page Objects on the page as its tools.
+
+## Start ayme
+
+Create the runtime with `createAyme` and start it yourself:
+
+```ts
+import { createAyme } from "@ayme-dev/ayme";
+
+const ayme = createAyme();
+const stop = ayme.start();
+```
+
+One runtime owns the current document at a time. `start()` returns the function that stops it. The [`@ayme-dev/ayme` reference](../reference/ayme.md) lists every option.
+
+## Register Page Objects
+
+A Page Object's tools are listed while its class is registered and the Page Object is present, as [`@ayme`](ayme-page-objects.md#ayme) describes. Register pages at app setup, in the `pageObjects` option of `createAyme`. A page states its own presence from the URL, so it can be listed once with all the others. Its tools then come and go with the browser's location. The classes stay registered for the runtime's lifetime.
+
+```ts
+const ayme = createAyme({ pageObjects: [ProjectsPage, SettingsPage] });
+const stop = ayme.start();
+```
+
+A Page Object Child needs no registration of its own: it is reached through the registered Page Object.
+
+A registration counts, so a class registered twice stays registered until both registrations are gone.
 
 ## Your Page Objects are its tools
 
@@ -27,7 +53,7 @@ export function onboardingAssistant(ayme: Ayme) {
 ```
 
 - `ayme.pom.get` returns the same `ProjectsPage` instance the rest of your app uses, so the assistant's actions go through the page's own `Page`.
-- `page_objects` returns the [Page Objects on the page as a tree](page-state.md#page-object-ids), the same view an agent in the browser gets through WebMCP.
+- `page_objects` returns the [Page Objects on the page as a tree](page-state.md#page-object-ids), the same view a coding agent gets from `ayme page-objects`.
 
 ## Hand it every tool
 

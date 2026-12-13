@@ -1,20 +1,10 @@
-import { describe } from "@e2e-dev/web";
 import { expect } from "e2e";
-import type { Agent } from "./e2e/fixtures";
 
-import { INSPECTOR, outline, testIn } from "./e2e/fixtures";
+import { ASSISTANT, INSPECTOR, outline, testIn } from "./e2e/fixtures";
 
 // E2E: running tools from the panel, on the fixture page with the real
 // ListPage Page Object and the ayme runtime. The app runs tools through its
-// runtime, and an agent calls Page Object Tools through WebMCP.
-
-/** The failure text an agent gets calling a tool through WebMCP. */
-async function agentFailure(agent: Agent, name: string, input: object) {
-  const { text, isError } = await agent.call(name, { ...input });
-  if (!isError)
-    throw new Error(`Expected ${name} to fail through WebMCP: ${text}`);
-  return text;
-}
+// runtime, as itself or as a Caller it names.
 
 function firstLine(text: string | null | undefined) {
   return (text ?? "").split("\n")[0]!;
@@ -24,11 +14,13 @@ const test = testIn();
 
 test("a Page Object Tool run from the panel shows in Runs as the Inspector's, with its Interactions", async ({
   inspector,
+  listPage,
 }) => {
   await (await inspector.tool("ListPage.addItem")).run({ text: "Milk" });
 
   const run = inspector.runs.latest("ListPage.addItem");
   await expect.poll(() => run.status()).toBe("Succeeded");
+  await expect(await listPage.items.front()).toHaveText(["Milk"]);
   expect(await run.caller()).toEqual(INSPECTOR);
   // ListPage.addItem fills the new item's text, then presses Add item.
   await expect
@@ -179,80 +171,54 @@ test("a run's result copies as the page's Run log has it", async ({
     .toEqual(logged.result);
 });
 
-const connected = testIn("/", { connected: true });
+test("a call the app makes as a Caller of its own shows in Runs under that Caller's name", async ({
+  appView,
+  inspector,
+  listPage,
+}) => {
+  await appView.run("ListPage.addItem", { text: "Milk" }, { by: ASSISTANT });
 
-describe("connected to an agent", () => {
-  connected(
-    "an agent's call through WebMCP shows in Runs as the agent's",
-    async ({ webMcp, inspector }) => {
-      await webMcp!.call("ListPage.addItem", { text: "Milk" });
-
-      const run = inspector.runs.latest("ListPage.addItem");
-      await expect.poll(() => run.status()).toBe("Succeeded");
-      expect(await run.caller()).toEqual({
-        icon: "Run by an agent through WebMCP",
-      });
-      expect((await run.read())?.arguments).toBe('{"text":"Milk"}');
-      await expect
-        .poll(() => run.interactionList())
-        .toEqual([
-          {
-            operation: "fill",
-            target: "ListPage.newItemInput",
-            value: '"Milk"',
-          },
-          { operation: "click", target: "ListPage.addItemButton" },
-        ]);
-    }
-  );
-
-  connected(
-    "a tool that fails on the page shows its error",
-    async ({ webMcp, inspector, listPage }) => {
-      // The tool's target is gone: the page no longer has its Add item button.
-      await listPage.removeAddItemButton();
-      const agentError = await agentFailure(webMcp!, "ListPage.addItem", {
-        text: "Milk",
-      });
-
-      const addItem = await inspector.tool("ListPage.addItem");
-      await addItem.run({ text: "Milk" });
-
-      const run = inspector.runs.latest("ListPage.addItem");
-      // The newest run of the tool is the agent's until the panel's arrives.
-      await expect.poll(() => run.caller()).toEqual(INSPECTOR);
-      await expect
-        .poll(async () => (await run.read())?.earlierPage)
-        .toBe(false);
-      await expect.poll(() => run.status()).toBe("Failed");
-      // The panel shows the error an agent gets for the same call. Its call
-      // log varies with timing, so the first line is compared.
-      // The error shows just after the status: wait for it, as Playwright's
-      // `textContent()` waits for the element.
-      await expect
-        .poll(async () => firstLine((await run.read())?.error))
-        .toBe(firstLine(agentError));
-    }
-  );
+  const run = inspector.runs.latest("ListPage.addItem");
+  await expect.poll(() => run.status()).toBe("Succeeded");
+  await expect(await listPage.items.front()).toHaveText(["Milk"]);
+  expect(await run.caller()).toEqual({ text: ASSISTANT });
+  expect((await run.read())?.arguments).toBe('{"text":"Milk"}');
+  await expect
+    .poll(() => run.interactionList())
+    .toEqual([
+      {
+        operation: "fill",
+        target: "ListPage.newItemInput",
+        value: '"Milk"',
+      },
+      { operation: "click", target: "ListPage.addItemButton" },
+    ]);
 });
 
-const unpublished = testIn("/unpublished.html");
-describe("with WebMCP publication off", () => {
-  unpublished(
-    "a Page Object tool runs from the panel",
-    async ({ inspector, listPage }) => {
-      await (await inspector.tool("ListPage.addItem")).run({ text: "Milk" });
+test("a tool that fails on the page shows its error", async ({
+  appView,
+  inspector,
+  listPage,
+}) => {
+  // The tool's target is gone: the page no longer has its Add item button.
+  await listPage.removeAddItemButton();
+  const appError = await appView.failure("ListPage.addItem", { text: "Milk" });
 
-      await expect(
-        await listPage.items
-          .within((items) => items.filter({ hasText: "Milk" }))
-          .front()
-      ).toHaveCount(1);
-      await expect
-        .poll(() => inspector.runs.latest("ListPage.addItem").status())
-        .toBe("Succeeded");
-    }
-  );
+  const addItem = await inspector.tool("ListPage.addItem");
+  await addItem.run({ text: "Milk" });
+
+  const run = inspector.runs.latest("ListPage.addItem");
+  // The newest run of the tool is the app's until the panel's arrives.
+  await expect.poll(() => run.caller()).toEqual(INSPECTOR);
+  await expect.poll(async () => (await run.read())?.earlierPage).toBe(false);
+  await expect.poll(() => run.status()).toBe("Failed");
+  // The panel shows the error the app gets for the same call. Its call log
+  // varies with timing, so the first line is compared. The error shows just
+  // after the status: wait for it, as Playwright's `textContent()` waits for
+  // the element.
+  await expect
+    .poll(async () => firstLine((await run.read())?.error))
+    .toBe(firstLine(appError));
 });
 
 test("page_objects runs from the panel and shows its result", async ({

@@ -216,7 +216,7 @@ const refusals: [path: string, code: string, message: string][] = [
   // An exception lets its file use its door, and no other.
   [
     "src/page-objects/application/pomRegistry.ts",
-    'export { demoModeOptions } from "../../runs/infrastructure";',
+    'export { actionsSettled } from "../../runs/infrastructure";',
     "application may only depend on the allowed horizontal layers",
   ],
   [
@@ -286,8 +286,7 @@ const refusals: [path: string, code: string, message: string][] = [
     "export const store = globalThis as object;",
     "Only the in-page module's page part may use the browser's globals.",
   ],
-  // Playwright Lite's internal entry, from any production file but the
-  // allowlisted ones.
+  // Playwright Lite's internal entry, from any production file.
   [
     "src/tools/infrastructure/misplaced.ts",
     'export { generateLocator } from "@ayme-dev/playwright-lite/internal";',
@@ -307,13 +306,6 @@ const refusals: [path: string, code: string, message: string][] = [
     "src/misplaced.ts",
     'export { isPlaywrightLiteLocator } from "@ayme-dev/playwright-lite/internal";',
     "Playwright Lite's internal entry",
-  ],
-  // An allowlisted file may import the internal entry, but nothing else
-  // there is let off.
-  [
-    "src/runs/infrastructure/pageInstrumentation.ts",
-    'export const title = () => document.title;\nexport { browserPageState } from "../../page-state/infrastructure/pageState";',
-    "Import another slice through its front door",
   ],
   // ayme by its package name, which would pass every rule above.
   [
@@ -782,30 +774,6 @@ it(
 );
 
 it(
-  "every file allowed Playwright Lite's internal entry still imports it",
-  { timeout: 60_000 },
-  async () => {
-    const config = (await eslint.calculateConfigForFile(
-      join(packageRoot, "src/runs/domain/file.ts")
-    )) as {
-      rules?: Record<string, [unknown, { policies: LayerPolicy[] }?]>;
-    };
-    const allowed = (config.rules?.["lite-internal/dependencies"]?.[1]
-      ?.policies ?? []) as { from?: { file?: { path?: string } } }[];
-    const files = allowed.flatMap(({ from }) =>
-      from?.file?.path ? [from.file.path] : []
-    );
-    // The rule itself, so a lookup that finds nothing cannot pass.
-    expect(config.rules?.["lite-internal/dependencies"]).toBeDefined();
-    for (const file of files)
-      expect(
-        readFileSync(join(packageRoot, file), "utf8"),
-        `${file} no longer imports @ayme-dev/playwright-lite/internal: remove it from eslint.config.js's allowlist`
-      ).toContain('"@ayme-dev/playwright-lite/internal"');
-  }
-);
-
-it(
   "every in-page host file allowed the browser's globals still reads the slot through them",
   { timeout: 60_000 },
   async () => {
@@ -951,5 +919,110 @@ it(
       folders.filter((folder) => !listed.includes(folder)),
       "folders of src/ that are no slice: lint holds them to no slice's rules"
     ).toEqual([]);
+  }
+);
+
+// Page Object Code runs only in pageObjectCode.ts (eslint.config.js).
+const pageObjectCodeRule = "page-object-code/dependencies";
+const pageObjectCodeRefusal = "Run Page Object Code through pageObjectCode.ts";
+
+it(
+  "lint refuses the raw accessors of Page Object Code outside its module, in every form of import, and lets that module and tests use them",
+  { timeout: 60_000 },
+  async () => {
+    const raw = "../domain/rawPageObjectCode";
+    const refused: [path: string, code: string][] = [
+      [
+        "src/page-objects/application/misplaced.ts",
+        `import { modelOption } from "${raw}";\nexport const read = modelOption;`,
+      ],
+      [
+        "src/page-objects/application/misplaced.ts",
+        `import * as code from "${raw}";\nexport const read = code.modelOption;`,
+      ],
+      [
+        "src/page-objects/application/misplaced.ts",
+        `export const load = () => import("${raw}");`,
+      ],
+      [
+        "src/page-objects/application/misplaced.ts",
+        `import { declaresRoot, modelOption } from "${raw}";\nexport const read = [declaresRoot, modelOption];`,
+      ],
+      [
+        "src/page-objects/domain/misplaced.ts",
+        'import { availabilityPredicateOf } from "./rawPageObjectCode";\nexport const read = availabilityPredicateOf;',
+      ],
+      // The exceptions take only what they need.
+      [
+        "src/page-objects/domain/decorators.ts",
+        'import * as code from "./rawPageObjectCode";\nexport const read = code.availabilityPredicateOf;',
+      ],
+      [
+        "src/page-objects/domain/decorators.ts",
+        'import { availabilityPredicateOf, keepModelOptions } from "./rawPageObjectCode";\nexport const read = [availabilityPredicateOf, keepModelOptions];',
+      ],
+      [
+        "src/page-objects/domain/decorators.ts",
+        'import { modelOption } from "./rawPageObjectCode";\nexport const read = modelOption;',
+      ],
+    ];
+    for (const [path, code] of refused)
+      expect(await lint(path, `${code}\n`), `${path}: ${code}`).toEqual([
+        expect.stringContaining(pageObjectCodeRefusal),
+      ]);
+    const allowed: [path: string, code: string][] = [
+      [
+        "src/page-objects/application/pageObjectCode.ts",
+        `import * as code from "${raw}";\nexport const read = code.modelOption;\nexport const load = () => import("${raw}");`,
+      ],
+      [
+        "src/page-objects/application/misplaced.test.ts",
+        `import { modelOption } from "${raw}";\nexport const read = modelOption;`,
+      ],
+      // Whether a class declares a root is read without running it.
+      [
+        "src/page-objects/application/misplaced.ts",
+        `import { declaresRoot } from "${raw}";\nexport const read = declaresRoot;`,
+      ],
+      [
+        "src/page-objects/domain/decorators.ts",
+        'import { keepAvailabilityPredicate, keepModelOptions } from "./rawPageObjectCode";\nexport const keep = [keepAvailabilityPredicate, keepModelOptions];',
+      ],
+    ];
+    for (const [path, code] of allowed)
+      expect(await lint(path, `${code}\n`), `${path}: ${code}`).toEqual([]);
+  }
+);
+
+it(
+  "every exception to Page Object Code's module still reaches a raw accessor lint would refuse",
+  { timeout: 120_000 },
+  async () => {
+    const config = (await eslint.calculateConfigForFile(
+      join(packageRoot, "src/runtime/file.ts")
+    )) as {
+      rules?: Record<
+        string,
+        [unknown, { policies: { allow?: unknown; from?: unknown }[] }?]
+      >;
+    };
+    const allowed = (config.rules?.[pageObjectCodeRule]?.[1]?.policies ?? [])
+      .flatMap((policy) =>
+        policy.allow && policy.from
+          ? [(policy.from as { file: { path: string } }).file.path]
+          : []
+      )
+      .filter((path) => basename(path) !== "pageObjectCode.ts");
+    expect(allowed).toEqual(expect.arrayContaining([expect.anything()]));
+    for (const path of allowed) {
+      // The file's own imports, read as if it were another file beside it.
+      const code = readFileSync(join(packageRoot, path), "utf8");
+      expect(
+        await lint(join(dirname(path), "misplaced.ts"), code),
+        `${path} no longer reaches a raw accessor of Page Object Code: remove its exception from eslint.config.js`
+      ).toEqual(
+        expect.arrayContaining([expect.stringContaining(pageObjectCodeRefusal)])
+      );
+    }
   }
 );

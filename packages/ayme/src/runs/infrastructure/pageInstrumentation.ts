@@ -41,14 +41,15 @@ export function installRuntimePageInstrumentation(
  *
  * `onInteraction` hears each call that is an Interaction, before it runs,
  * with the member that handed out its locator, when one did, and for a
- * member read from a collection, the ref `refOf` gives its element then.
+ * member read from a collection, the key `elementKeyOf` gives its element
+ * then.
  * `actionCalls`, a Host's, decides when each call starts, or refuses it.
  */
 export function instrumentedPage(
   page: Page,
   onInteraction: ((interaction: Interaction) => void) | undefined,
   actionCalls?: ActionCalls,
-  refOf?: (locator: Locator) => Promise<string | undefined>
+  elementKeyOf?: (locator: Locator) => Promise<string | undefined>
 ): Page {
   const derivePage = () => {
     let instrumented = page;
@@ -246,7 +247,7 @@ export function instrumentedPage(
           if (!interaction) return run();
           const member = subject === "locator" && memberPathOf(proxy);
           const recorded = member ? { ...interaction, member } : interaction;
-          if (!member || !refOf || !isCollectionElement(member)) {
+          if (!member || !elementKeyOf || !isCollectionElement(member)) {
             onInteraction!(recorded);
             return run();
           }
@@ -254,14 +255,18 @@ export function instrumentedPage(
           // element is named as the call starts, before it acts. A dialog may
           // count meanwhile, so the Host is asked again before the call goes
           // on: an action never goes on past a dialog it did not answer.
-          const named = (ref: string | undefined) =>
+          const named = (elementKey: string | undefined) =>
             asked(() => {
               onInteraction!(
-                ref === undefined ? recorded : { ...recorded, ref }
+                elementKey === undefined
+                  ? recorded
+                  : { ...recorded, elementKey }
               );
               return run();
             });
-          return refOf(target as Locator).then(named, () => named(undefined));
+          return elementKeyOf(target as Locator).then(named, () =>
+            named(undefined)
+          );
         };
         return (...args: unknown[]) => asked(() => perform(args));
       },

@@ -23,8 +23,8 @@ import {
   subscribeToRegisteredPoms,
 } from "./registry";
 
-// Observation and publication seam (ADR-0062): a real Page Object with an
-// availability predicate, observed on a real page, and what the published
+// Observation and tool-list seam (ADR-0062): a real Page Object with an
+// availability predicate, observed on a real page, and what the session's
 // tool list and a call say about its actions.
 
 const action = (methodName: string, toolName: string): ToolManifest => ({
@@ -50,7 +50,7 @@ function withAvailability(
 
 const listed = (name: string) =>
   listRegisteredPomTools().find(({ tool }) => tool.name === name);
-const published = (name: string) =>
+const toolInfo = (name: string) =>
   listTools().find((tool) => tool.name === name);
 
 describe("Action Availability", () => {
@@ -114,7 +114,7 @@ describe("Action Availability", () => {
         present: true,
         ...expected,
       });
-      expect(published("Panel.remove")).toMatchObject(expected);
+      expect(toolInfo("Panel.remove")).toMatchObject(expected);
       if (expected.available) {
         expect(listAvailablePomTools().map((tool) => tool.name)).toEqual([
           "Panel.remove",
@@ -122,7 +122,7 @@ describe("Action Availability", () => {
       } else {
         expect(listAvailablePomTools().map((tool) => tool.name)).toEqual([]);
         if (!("reason" in expected))
-          expect(published("Panel.remove")).not.toHaveProperty("reason");
+          expect(toolInfo("Panel.remove")).not.toHaveProperty("reason");
         // The refusal carries the reason, or ends without one.
         const id = await rootId("Panel");
         await expect(
@@ -178,12 +178,12 @@ describe("Action Availability", () => {
     const panel = session.pom.register(Panel);
     await probeRegisteredPomMembers();
 
-    expect(published("Toolbar.reset")).toMatchObject({ available: true });
-    expect(published("Panel.remove")).toMatchObject({
+    expect(toolInfo("Toolbar.reset")).toMatchObject({ available: true });
+    expect(toolInfo("Panel.remove")).toMatchObject({
       available: false,
       reason: "No item is selected",
     });
-    expect(published("Panel.duplicate")).toMatchObject({ available: true });
+    expect(toolInfo("Panel.duplicate")).toMatchObject({ available: true });
     const id = await rootId("Panel");
     await expect(
       session.tools.run("Panel.remove", { id, args: {} })
@@ -231,8 +231,8 @@ describe("Action Availability", () => {
     session.pom.register(Shell);
     await probeRegisteredPomMembers();
 
-    expect(published("Panel.close")).toMatchObject({ available: true });
-    expect(published("Shell.archive")).toMatchObject({
+    expect(toolInfo("Panel.close")).toMatchObject({ available: true });
+    expect(toolInfo("Shell.archive")).toMatchObject({
       available: false,
       reason: "Nothing is selected",
     });
@@ -279,7 +279,7 @@ describe("Action Availability", () => {
 
     expect(seen).toEqual([panel, panel]);
     for (const name of ["Panel.remove", "Panel.duplicate"])
-      expect(published(name)).toMatchObject({
+      expect(toolInfo(name)).toMatchObject({
         available: false,
         reason: "This dashboard is built in or the last of its type",
       });
@@ -287,8 +287,8 @@ describe("Action Availability", () => {
     document.querySelector("#remove")!.removeAttribute("hidden");
     await probeRegisteredPomMembers();
     for (const name of ["Panel.remove", "Panel.duplicate"])
-      expect(published(name)).toMatchObject({ available: true });
-    expect(published("Panel.remove")).not.toHaveProperty("reason");
+      expect(toolInfo(name)).toMatchObject({ available: true });
+    expect(toolInfo("Panel.remove")).not.toHaveProperty("reason");
   });
 
   it("judges a collection action per instance, offers it while one instance passes, and refuses the call on one that does not", async () => {
@@ -361,8 +361,8 @@ describe("Action Availability", () => {
     const draft = await idInTree("Item", 0);
     const sent = await idInTree("Item", 1);
 
-    expect(published("Message.recall")).toMatchObject({ available: true });
-    expect(published("Message.recall")).not.toHaveProperty("reason");
+    expect(toolInfo("Message.recall")).toMatchObject({ available: true });
+    expect(toolInfo("Message.recall")).not.toHaveProperty("reason");
     const { tool } = listed("Message.recall")!;
     await expect(
       tool.execute({ id: draft, args: {} }, runContext())
@@ -378,7 +378,7 @@ describe("Action Availability", () => {
     );
 
     await probeRegisteredPomMembers();
-    expect(published("Message.recall")).toMatchObject({
+    expect(toolInfo("Message.recall")).toMatchObject({
       available: false,
       reason: "Only a sent item can be recalled",
     });
@@ -429,7 +429,7 @@ describe("Action Availability", () => {
     const covered = await idInTree("Row", 1);
     const reason = 'a click would not reach it; dialog "Busy" is in the way';
 
-    expect(published("Row.archive")).toMatchObject({ available: true });
+    expect(toolInfo("Row.archive")).toMatchObject({ available: true });
     await expect(
       listed("Row.archive")!.tool.execute(
         { id: covered, args: {} },
@@ -581,7 +581,7 @@ describe("Action Availability", () => {
     const dirty = await idInTree("Editor", 1);
 
     // The id names the editor, whose own availability decides the call.
-    expect(published("Editor.save")).toMatchObject({
+    expect(toolInfo("Editor.save")).toMatchObject({
       available: true,
     });
     const { tool } = listed("Editor.save")!;
@@ -647,7 +647,7 @@ describe("Action Availability", () => {
         if ((await elementOfRef(found.ref))?.id === id) return found;
       return undefined;
     };
-    expect(published("Panel.close")).toMatchObject({ available: true });
+    expect(toolInfo("Panel.close")).toMatchObject({ available: true });
     expect(await instance("covered")).toMatchObject({
       available: false,
       reason:
@@ -703,7 +703,7 @@ describe("Action Availability", () => {
     session.pom.register(Panel);
     await lookAtPage();
 
-    expect(published("Panel.act")).toMatchObject({
+    expect(toolInfo("Panel.act")).toMatchObject({
       available: false,
       reason: "a click would not reach it",
     });
@@ -730,7 +730,7 @@ describe("Action Availability", () => {
     session.pom.register(Panel);
     await lookAtPage();
 
-    expect(published("Panel.act")).toMatchObject({
+    expect(toolInfo("Panel.act")).toMatchObject({
       available: false,
       reason: 'a click would not reach it; dialog "Middle" is in the way',
     });
@@ -760,13 +760,13 @@ describe("Action Availability", () => {
       present: false,
       available: false,
     });
-    expect(published("Panel.remove")).toBeUndefined();
+    expect(toolInfo("Panel.remove")).toBeUndefined();
     // A predicate is asked only about a Page Object that is on the page.
     expect(predicate).not.toHaveBeenCalled();
 
     document.querySelector("#panel")!.removeAttribute("hidden");
     await probeRegisteredPomMembers();
-    expect(published("Panel.remove")).toMatchObject({ available: true });
+    expect(toolInfo("Panel.remove")).toMatchObject({ available: true });
     expect(predicate).toHaveBeenCalled();
   });
 
@@ -792,7 +792,7 @@ describe("Action Availability", () => {
     });
     const panel = session.pom.register(Panel);
     await probeRegisteredPomMembers();
-    expect(published("Panel.remove")).toMatchObject({ available: true });
+    expect(toolInfo("Panel.remove")).toMatchObject({ available: true });
     // A page state changes nothing about an available tool's listing, so
     // the registry's subscribers hear nothing.
     const changes = vi.fn();
@@ -808,7 +808,7 @@ describe("Action Availability", () => {
     expect(panel.removed).toBe(1);
 
     await probeRegisteredPomMembers();
-    expect(published("Panel.remove")).toMatchObject({
+    expect(toolInfo("Panel.remove")).toMatchObject({
       available: false,
       reason: "Nothing is selected",
     });
@@ -844,7 +844,7 @@ describe("Action Availability", () => {
     expect(panel.removed).toBe(1);
   });
 
-  it("makes an action whose predicate throws unavailable, with the error as its reason", async () => {
+  it("makes an action whose predicate throws unavailable, with the sentence that names the Page Object Code that threw as its reason", async () => {
     document.body.innerHTML = '<section id="panel">Panel</section>';
     class Panel {
       get root() {
@@ -865,9 +865,10 @@ describe("Action Availability", () => {
     session.pom.register(Panel);
     await probeRegisteredPomMembers();
 
-    expect(published("Panel.remove")).toMatchObject({
+    expect(toolInfo("Panel.remove")).toMatchObject({
       available: false,
-      reason: "TypeError: store is undefined",
+      reason:
+        "Panel.remove: its available predicate threw TypeError: store is undefined.",
     });
   });
 
@@ -892,18 +893,18 @@ describe("Action Availability", () => {
     // announced like an appearing root.
     expect(listed("Rootless.open")).toMatchObject({ present: false });
     expect(listed("Rootless.close")).toMatchObject({ present: false });
-    expect(published("Rootless.open")).toBeUndefined();
+    expect(toolInfo("Rootless.open")).toBeUndefined();
     const changes = vi.fn();
     const unsubscribe = subscribeToRegisteredPoms(changes);
     await probeRegisteredPomMembers();
     unsubscribe();
 
     expect(changes).toHaveBeenCalled();
-    expect(published("Rootless.open")).toMatchObject({
+    expect(toolInfo("Rootless.open")).toMatchObject({
       available: false,
       reason: "Not yet",
     });
-    expect(published("Rootless.close")).toMatchObject({ available: true });
+    expect(toolInfo("Rootless.close")).toMatchObject({ available: true });
   });
 
   it("keeps the predicate of an action the constructor bound to the instance", async () => {
@@ -923,7 +924,7 @@ describe("Action Availability", () => {
     session.pom.register(Panel);
     await probeRegisteredPomMembers();
 
-    expect(published("Panel.remove")).toMatchObject({
+    expect(toolInfo("Panel.remove")).toMatchObject({
       available: false,
       reason: "This dashboard is built in",
     });
@@ -1021,7 +1022,7 @@ describe("Action Availability", () => {
     session.pom.register(Panel);
     await probeRegisteredPomMembers();
 
-    expect(published("Panel.act")).toMatchObject({ available: true });
+    expect(toolInfo("Panel.act")).toMatchObject({ available: true });
     expect(window.scrollY).toBe(0);
     await session.tools.run("Panel.act", {
       id: await rootId("Panel"),
@@ -1057,7 +1058,7 @@ describe("Action Availability", () => {
     });
     session.pom.register(Panel);
     await probeRegisteredPomMembers();
-    expect(published("Panel.act")).toMatchObject({ available: true });
+    expect(toolInfo("Panel.act")).toMatchObject({ available: true });
 
     // A probe already pending may still mark the host once; one that probes
     // without end marks it every tick and never leaves it alone for 100ms.
@@ -1101,7 +1102,7 @@ describe("Action Availability", () => {
     session.pom.register(Panel);
     await lookAtPage();
 
-    expect(published("Panel.act")).toMatchObject({ available: true });
+    expect(toolInfo("Panel.act")).toMatchObject({ available: true });
     const id = await rootId("Panel");
     await expect(
       session.tools.run("Panel.act", { id, args: {} })

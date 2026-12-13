@@ -26,11 +26,12 @@ export type Interaction = Readonly<{
    */
   member?: string;
   /**
-   * For a member read from a collection, such as `items[1]`, the Structural
-   * Ref of the one element its locator matched as the call started: the
-   * element it acted on, whichever place that element has since.
+   * For a member read from a collection, such as `items[1]`, the key of the
+   * one element its locator matched as the call started: the element it
+   * acted on, whichever place that element has since. A key names its
+   * element in one document only, so it names none once the page navigates.
    */
-  ref?: string;
+  elementKey?: string;
   /** The value it was given, e.g. a fill's text or a pressed key. */
   value?: string;
 }>;

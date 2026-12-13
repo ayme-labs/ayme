@@ -3,7 +3,7 @@ export type ToolGroup = "pageObject" | "agent";
 
 /**
  * A live tool: one the panel can run now, because its Page Object is on the
- * page. Published to WebMCP or not.
+ * page.
  */
 export type LiveTool = {
   name: string;
@@ -29,17 +29,6 @@ const pageObjectsToolName = "page_objects";
 export function listedGroup(tool: Pick<LiveTool, "name" | "group">) {
   // Tool names are unique, so only the agent tool can be named page_objects.
   return tool.name === pageObjectsToolName ? "pageObject" : tool.group;
-}
-
-/**
- * The tools the panel shows: all of them while WebMCP is on, and otherwise
- * none of the Agent tools but `page_objects`, which only WebMCP's agents call.
- */
-export function shownTools(
-  tools: readonly LiveTool[],
-  webMcpOn: boolean
-): LiveTool[] {
-  return tools.filter((tool) => webMcpOn || listedGroup(tool) !== "agent");
 }
 
 /** The Inspector's label for each group. They are UI labels, not glossary terms. */

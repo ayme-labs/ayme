@@ -1,11 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  listedGroup,
-  listTools,
-  shownTools,
-  type LiveTool,
-} from "./toolGroups";
+import { listedGroup, listTools, type LiveTool } from "./toolGroups";
 
 // Unit: what the Tools lens lists, from the runtime's live tools. The expected
 // groups come from the runtime's grouping, with page_objects moved to the Page
@@ -59,19 +54,5 @@ describe("listTools", () => {
 
   it("lists nothing when no tool is live", () => {
     expect(listTools([])).toEqual([]);
-  });
-});
-
-describe("shownTools", () => {
-  it("shows every tool while WebMCP is on", () => {
-    expect(names(shownTools(live, true))).toEqual(names(live));
-  });
-
-  it("hides the Agent tools but page_objects while WebMCP is off", () => {
-    expect(names(shownTools(live, false))).toEqual([
-      "page_objects",
-      "ListPage.addItem",
-      "ListItem.rename",
-    ]);
   });
 });

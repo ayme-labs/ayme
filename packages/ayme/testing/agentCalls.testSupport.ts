@@ -1,7 +1,7 @@
 /**
  * Test support: the Run context a test hands a tool it executes itself, and
  * the calling agent's reads of a Page Object's root, without a runtime
- * session or a WebMCP driver.
+ * session.
  */
 import type { Page } from "@playwright/test";
 import {

@@ -21,7 +21,7 @@ ayme publishes one Page Object Tool per Page Object Action of a class, named aft
 - An id stays with its Page Object while the root element is on the page and is never given to another, so an agent can keep it across calls without reading the page again. After a full page load the old ids mean nothing: the new document has new Page Objects.
 - A malformed id is refused as wrong input. An id whose Page Object is gone fails with the reason only.
 - A Page Object Id is not a Structural Ref, and neither stands in for the other. The id lives in the Page Object module of the ayme package, as a type of its own that cannot be mixed with a Structural Ref, and core's structural observation model does not change for it. A ref stays the address of a node in one capture and names elements only.
-- The Page Object Tree shows each Page Object's id beside its class, so the names an agent reads are the names it calls. The Goal Loop and the Inspector pass the id too.
+- The Page Object Tree shows each Page Object's id beside its class, so the names an agent reads are the names it calls. The Inspector passes the id too.
 
 ## Considered and rejected
 
