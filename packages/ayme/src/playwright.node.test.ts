@@ -771,16 +771,23 @@ describe("a Session's Node Host, through the internal entry", () => {
     const ayme = await hostOn(page, [SignIn]);
     const caller = internal.pageObjectCallerOf(ayme, "ayme-command");
 
-    const run = caller.run("SignIn.logIn", {});
+    const settled: string[] = [];
+    const run = caller
+      .run("SignIn.logIn", {})
+      .finally(() => settled.push("logIn"));
     // Queued behind the first Run, it reads the title once its turn comes.
-    const next = caller.run("SignIn.title", {});
+    const next = caller
+      .run("SignIn.title", {})
+      .finally(() => settled.push("title"));
+    const [ran, read] = await Promise.all([run, next]);
 
-    expect(await run).toEqual({
+    expect(ran).toEqual({
       settled: false,
       result: "signed in",
       url: "http://app.test/home",
     });
-    expect(await next).toMatchObject({ result: "pressed" });
+    expect(read).toMatchObject({ result: "pressed" });
+    expect(settled).toEqual(["logIn", "title"]);
   });
 
   it("lists a member the document renders once it is parsed, to a read started while it was still loading", async () => {
