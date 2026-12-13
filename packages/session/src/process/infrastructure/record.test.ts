@@ -1,6 +1,7 @@
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
 import {
+  mkdirSync,
   mkdtempSync,
   readdirSync,
   realpathSync,
@@ -31,6 +32,7 @@ import {
   processStart,
   readClaim,
   releaseRecord,
+  thisProcess,
   unusableName,
   type SessionPlace,
   type SessionRecord,
@@ -135,6 +137,81 @@ it("a record that cannot be read is no Session, and the next start claims the ge
   });
   expect(claim(place, { ...owner, socket: "next.sock" })).toBe(2);
 });
+
+it.each([
+  { pid: "not a number", since: "Sun Dec 13 14:30:28 2026" },
+  // A start the record does not name would match any process of its pid.
+  { since: undefined },
+])(
+  "a record whose process is not named by a pid and a start is no Session: $written",
+  async (written) => {
+    const owner = await otherProcess();
+    claim(place, { ...owner, socket: "s.sock" });
+    writeFileSync(
+      join(claimFiles().folder, "1.json"),
+      JSON.stringify({
+        name: "default",
+        ...owner,
+        ...written,
+        socket: "s.sock",
+      })
+    );
+
+    expect(readClaim(place)).toMatchObject({ live: false });
+    expect(claim(place, { ...owner, socket: "next.sock" })).toBe(2);
+  }
+);
+
+it("a start that fails once its claim is out ends that claim, and leaves no Session", async () => {
+  const [gone, owner] = [await otherProcess(), await otherProcess()];
+  releaseRecord(place, claim(place, { ...gone, socket: "1.sock" }));
+  // An end mark the next claim cannot clear: a folder in its place.
+  const ended = join(claimFiles().folder, "1.ended");
+  rmSync(ended);
+  mkdirSync(join(ended, "kept"), { recursive: true });
+
+  expect(() => claim(place, { ...owner, socket: "2.sock" })).toThrow(
+    /is a directory/
+  );
+  expect(readClaim(place)).toMatchObject({ generation: 2, live: false });
+});
+
+// A command started by an agent often runs in another locale or time zone
+// than the terminal the developer started the Session from.
+it.each([
+  { opened: { LC_ALL: "de_DE.UTF-8" }, asked: { LC_ALL: "C" } },
+  { opened: { TZ: "Asia/Tokyo" }, asked: { TZ: "UTC" } },
+])(
+  "a Session started in one locale or time zone is live for a command in another: $opened against $asked",
+  ({ opened, asked }) => {
+    for (const [name, value] of Object.entries(opened)) vi.stubEnv(name, value);
+    claim(place, { ...thisProcess(), socket: "s.sock" });
+
+    for (const [name, value] of Object.entries(asked)) vi.stubEnv(name, value);
+
+    expect(liveRecord(place)).toBeDefined();
+  }
+);
+
+it.runIf(process.platform === "darwin")(
+  "a Session that ayme 0.4.0 started, whose record has its start as ps printed it in that command's locale and time zone, is live for a command in the same ones",
+  async () => {
+    vi.stubEnv("LC_ALL", "de_DE.UTF-8");
+    vi.stubEnv("TZ", "Asia/Tokyo");
+    const owner = await otherProcess();
+    // As ayme 0.4.0 read it.
+    const since = execFileSync("ps", ["-o", "lstart=", "-p", `${owner.pid}`], {
+      encoding: "utf8",
+    })
+      .trim()
+      .split(/\s+/)
+      .join(" ");
+    expect(since).not.toBe(owner.since);
+    claim(place, { pid: owner.pid, since, socket: "s.sock" });
+
+    expect(liveRecord(place)).toMatchObject({ pid: owner.pid });
+  }
+);
 
 it("the marks of a Session's start and end are the user's alone", async () => {
   const owner = await otherProcess();

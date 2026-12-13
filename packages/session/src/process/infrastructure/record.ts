@@ -113,45 +113,101 @@ const endedFile = (folder: string, generation: number) =>
 const startedFile = (folder: string, generation: number) =>
   join(folder, `${generation}.started`);
 
-/** When the process `pid` started, or undefined when there is none. A
+/** Why ayme cannot tell whether a process runs: the system would not say.
+ * A command must not read that as a process that is gone, or it would start
+ * a second Session beside one that runs. */
+export class CannotTellError extends Error {}
+
+/** The environment `ps` reads a start in: fixed, so that a start reads the
+ * same to every command, whatever its locale and time zone. */
+const FIXED_FORMAT = { LC_ALL: "C", TZ: "UTC" };
+
+/**
+ * When the process `pid` started, or undefined when there is none. A
  * process that ended but was never reaped, a zombie, is none: in a container
- * without an init process an orphan stays one for good. */
-export function processStart(pid: number): string | undefined {
+ * without an init process an orphan stays one for good. Throws
+ * {@link CannotTellError} when the system does not say. On macOS, `ps` runs
+ * in `env`.
+ */
+export function processStart(
+  pid: number,
+  env: NodeJS.ProcessEnv = { ...process.env, ...FIXED_FORMAT }
+): string | undefined {
+  return process.platform === "linux" ? procStart(pid) : psStart(pid, env);
+}
+
+function procStart(pid: number): string | undefined {
+  let stat: string;
   try {
-    if (process.platform === "linux") {
-      // Counted after the name, which may hold spaces: the 3rd field is the
-      // state, the 22nd the start.
-      const stat = readFileSync(`/proc/${pid}/stat`, "utf8");
-      const fields = stat.slice(stat.lastIndexOf(")") + 2).split(" ");
-      return fields[0] === "Z" ? undefined : fields[19];
-    }
-    const [state, ...started] = execFileSync(
-      "ps",
-      ["-o", "stat=", "-o", "lstart=", "-p", String(pid)],
-      { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }
-    )
-      .trim()
-      .split(/\s+/);
-    return state === undefined || state.startsWith("Z")
-      ? undefined
-      : started.join(" ") || undefined;
-  } catch {
-    return undefined;
+    stat = readFileSync(`/proc/${pid}/stat`, "utf8");
+  } catch (error) {
+    // ESRCH: the process ended while it was read.
+    if (["ENOENT", "ESRCH"].includes((error as NodeJS.ErrnoException).code!))
+      return undefined;
+    throw new CannotTellError((error as Error).message);
   }
+  // Counted after the name, which may hold spaces: the 3rd field is the
+  // state, the 22nd the start.
+  const fields = stat.slice(stat.lastIndexOf(")") + 2).split(" ");
+  return fields[0] === "Z" ? undefined : fields[19];
+}
+
+function psStart(pid: number, env: NodeJS.ProcessEnv): string | undefined {
+  let printed: string;
+  try {
+    // By its path: a command run without ps on its PATH would read every
+    // Session as gone.
+    printed = execFileSync(
+      "/bin/ps",
+      ["-o", "stat=", "-o", "lstart=", "-p", String(pid)],
+      { encoding: "utf8", env, stdio: ["ignore", "pipe", "pipe"] }
+    );
+  } catch (error) {
+    const { status, stdout, stderr, message } = error as Error & {
+      readonly status?: number | null;
+      readonly stdout?: string | null;
+      readonly stderr?: string | null;
+    };
+    // What ps does when no process has the pid.
+    if (status === 1 && !stdout && !stderr) return undefined;
+    throw new CannotTellError(`/bin/ps failed: ${stderr?.trim() || message}`);
+  }
+  const [state, ...started] = printed.trim().split(/\s+/);
+  return state === undefined || state.startsWith("Z")
+    ? undefined
+    : started.join(" ") || undefined;
 }
 
 /** This process, as a record names it. */
-export const thisProcess = (): Omit<SessionRecord, "socket" | "name"> => ({
-  pid: process.pid,
-  since: processStart(process.pid)!,
-});
+export function thisProcess(): Omit<SessionRecord, "socket" | "name"> {
+  const since = processStart(process.pid);
+  // A record without its start would name any process given its pid.
+  if (since === undefined)
+    throw new CannotTellError("the system does not know this process.");
+  return { pid: process.pid, since };
+}
+
+/** Whether the process of `record` still runs. */
+function runs({ pid, since }: SessionRecord): boolean {
+  const start = processStart(pid);
+  if (start === undefined) return false;
+  // ayme 0.4.0 wrote the start as ps printed it in the starting command's
+  // own locale and time zone, which a command in the same ones still reads:
+  // drop this once no released version writes it.
+  return start === since || processStart(pid, process.env) === since;
+}
 
 function readRecord(file: string): SessionRecord | undefined {
+  let record: Partial<SessionRecord>;
   try {
-    return JSON.parse(readFileSync(file, "utf8")) as SessionRecord;
+    record = JSON.parse(readFileSync(file, "utf8")) as Partial<SessionRecord>;
   } catch {
     return undefined;
   }
+  // Without its start, a record would name any process given its pid.
+  return typeof record.since === "string" && Number.isInteger(record.pid)
+    ? (record as SessionRecord)
+    : undefined;
 }
 
 const generations = (folder: string): number[] => {
@@ -168,7 +224,8 @@ const generations = (folder: string): number[] => {
 };
 
 /** The newest claim of `place`'s Session. It is live while its process
- * runs and its Session has not ended. */
+ * runs and its Session has not ended. Throws {@link CannotTellError} when
+ * the system does not say whether its process runs. */
 export function readClaim(place: SessionPlace): Claim {
   return readClaimIn(claimFolder(place));
 }
@@ -181,7 +238,7 @@ function readClaimIn(folder: string): Claim {
   const live =
     record !== undefined &&
     !existsSync(endedFile(folder, generation)) &&
-    processStart(record.pid) === record.since;
+    runs(record);
   const started = existsSync(startedFile(folder, generation));
   return record
     ? { generation, record, live, started }
@@ -236,11 +293,11 @@ export function claimAfter(
   mkdirSync(folder, { recursive: true, mode: PRIVATE_FOLDER });
   const generation = seen.generation + 1;
   const written = join(folder, `${randomUUID()}.tmp`);
-  writeFileSync(written, JSON.stringify(record), {
-    mode: PRIVATE_FILE,
-    flag: "wx",
-  });
   try {
+    writeFileSync(written, JSON.stringify(record), {
+      mode: PRIVATE_FILE,
+      flag: "wx",
+    });
     linkSync(written, recordFile(folder, generation));
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "EEXIST") return undefined;
@@ -248,6 +305,18 @@ export function claimAfter(
   } finally {
     rmSync(written, { force: true });
   }
+  try {
+    return settle(folder, generation);
+  } catch (error) {
+    // The claim is out, and its start fails: no claim is left of it.
+    end(folder, generation);
+    throw error;
+  }
+}
+
+/** `generation`, just claimed in `folder`, unless a later claim passed it:
+ * the generations before it are cleared. */
+function settle(folder: string, generation: number): number | undefined {
   const all = generations(folder);
   if (all.some((other) => other > generation)) {
     rmSync(recordFile(folder, generation), { force: true });
@@ -293,8 +362,12 @@ export function markStarted(place: SessionPlace, generation: number): void {
 /** Says that the Session of `place`'s claim `generation` ended: from then
  * on the folder has no Session of it. */
 export function releaseRecord(place: SessionPlace, generation: number): void {
+  end(claimFolder(place), generation);
+}
+
+function end(folder: string, generation: number): void {
   try {
-    writeFileSync(endedFile(claimFolder(place), generation), "", {
+    writeFileSync(endedFile(folder, generation), "", {
       mode: PRIVATE_FILE,
       flag: "wx",
     });
@@ -327,6 +400,15 @@ export const notOpen = (
   open.length === 0
     ? `No ${session(place)} is open in ${place.projectDir}. Start one with ${commandFor(place, "open")}.`
     : `No Session named ${nameOf(place)} is open in ${place.projectDir}. The Sessions open there are named: ${open.join(", ")}. Start one with ${commandFor(place, "open")}.`;
+
+/** Why a command cannot tell whether `place`'s Session is open, for `why`
+ * the system did not say. */
+export const cannotTell = (place: SessionPlace, why: string): string =>
+  `ayme cannot tell whether a ${session(place)} is open in ${place.projectDir}: ${why}`;
+
+/** Why a start whose claim could not be written, for `why`, did not start. */
+export const notClaimed = (why: string): string =>
+  `ayme could not write the Session's record in ${sessionsFolder()}, so the Session did not start: ${why}`;
 
 /** Why a command that waited for the Session of `record` to listen has no
  * answer from it. */

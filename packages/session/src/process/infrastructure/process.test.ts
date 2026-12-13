@@ -11,9 +11,23 @@ import {
 } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { Effect, Exit, Scope } from "effect";
 import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
+
+// ps, which a test can make fail, as it does on a system that will not say
+// whether a process runs.
+const ps = vi.hoisted(() => ({ failure: undefined as Error | undefined }));
+vi.mock("node:child_process", async (actual) => {
+  const real = await actual<typeof import("node:child_process")>();
+  return {
+    ...real,
+    execFileSync: ((...args: Parameters<typeof real.execFileSync>) => {
+      if (ps.failure && basename(args[0]) === "ps") throw ps.failure;
+      return real.execFileSync(...args);
+    }) as typeof real.execFileSync,
+  };
+});
 
 import { scriptedBrowser } from "../../../testing";
 import { serveProcess, serveSession, type Opener } from "./background";
@@ -130,6 +144,32 @@ async function goneSession() {
   claimRecord(place, { ...gone, socket: "gone.sock" });
   await gone.end();
 }
+
+/** Makes ps fail with `failure` until the test ends, on macOS, where a
+ * process's start is read from ps. */
+function psFails(failure: Error) {
+  const platform = Object.getOwnPropertyDescriptor(process, "platform")!;
+  Object.defineProperty(process, "platform", { ...platform, value: "darwin" });
+  ps.failure = failure;
+  onTestFinished(() => {
+    Object.defineProperty(process, "platform", platform);
+    ps.failure = undefined;
+  });
+}
+
+/** Script of a started process that notes its pid in the project folder,
+ * and waits for its claim, ending by itself in time. */
+const NOTE_PID = `require("node:fs").writeFileSync(String(process.pid), ""); setTimeout(() => {}, 10_000);`;
+
+/** The processes that noted their pid in the project folder and still run. */
+const notedRunning = () =>
+  readdirSync(projectDir).filter((file) => {
+    try {
+      return process.kill(Number(file), 0);
+    } catch {
+      return false;
+    }
+  });
 
 /** Whether `promise` is still pending after `ms`. */
 async function pendingAfter(
@@ -266,6 +306,84 @@ it("a record whose process id now belongs to another process is no Session", asy
     ok: false,
     text: expect.stringContaining("No Session is open"),
   });
+});
+
+it("when ps cannot run, a command cannot tell whether the Session's process runs: it says so, and a start starts nothing", async () => {
+  const holder = await otherProcess();
+  claimRecord(place, { ...holder, socket: "held.sock" });
+  psFails(
+    Object.assign(new Error("spawnSync /bin/ps ENOENT"), {
+      code: "ENOENT",
+      status: null,
+    })
+  );
+  const why = `ayme cannot tell whether a Session is open in ${projectDir}: /bin/ps failed: spawnSync /bin/ps ENOENT`;
+
+  expect(
+    await openSession({
+      projectDir,
+      request: { open: { headed: false } },
+      processCommand: ["-e", "process.exit(9)"],
+    })
+  ).toEqual({ ok: false, text: why });
+  expect(await askSession(place, { stop: {} })).toEqual({
+    ok: false,
+    text: why,
+  });
+  expect(listSessions(projectDir)).toEqual({ ok: false, text: why });
+});
+
+it("a start whose process ps says nothing of, as when it fails, ends that process and says why, rather than waiting for it", async () => {
+  psFails(
+    Object.assign(new Error("Command failed: /bin/ps"), {
+      status: 1,
+      stdout: "",
+      stderr: "ps: sysctl: Operation not permitted\n",
+    })
+  );
+
+  const answer = await openSession({
+    projectDir,
+    request: { open: { headed: false } },
+    processCommand: ["-e", NOTE_PID],
+  });
+
+  expect(answer).toEqual({
+    ok: false,
+    text: `ayme cannot tell whether a Session is open in ${projectDir}: /bin/ps failed: ps: sysctl: Operation not permitted`,
+  });
+  expect(readClaim(place)).toMatchObject({ generation: 0 });
+  await vi.waitFor(() => expect(notedRunning()).toEqual([]));
+});
+
+it("a start whose claim cannot be written is answered with why, and ends the process it started", async () => {
+  // A cache "folder" that is a file: every write under it fails, as one on
+  // a read-only or full disk does.
+  const cache = join(folder("unwritable"), "cache");
+  writeFileSync(cache, "");
+  vi.stubEnv("AYME_CACHE_DIR", cache);
+  const uncaught: unknown[] = [];
+  const onUncaught = (error: unknown) => uncaught.push(error);
+  process.prependListener("uncaughtException", onUncaught);
+  onTestFinished(() => void process.off("uncaughtException", onUncaught));
+
+  const answer = await openSession({
+    projectDir,
+    request: { open: { headed: false } },
+    processCommand: [
+      "-e",
+      `${NOTE_PID} process.once("message", () => process.exit(0));`,
+    ],
+  });
+
+  expect(uncaught).toEqual([]);
+  expect(answer).toEqual({
+    ok: false,
+    text: expect.stringMatching(
+      /^ayme could not write the Session's record in .*\/cache\/sessions, so the Session did not start: ENOTDIR: not a directory/
+    ),
+  });
+  await vi.waitFor(() => expect(notedRunning()).toEqual([]));
 });
 
 it("a record whose process ended but was never reaped, as in a container without an init process, is no Session", async () => {
