@@ -97,7 +97,7 @@ One execution of a tool, from its start to its outcome. It is started by a Calle
 _Avoid_: tool call, invocation
 
 **Caller**:
-Whoever starts a top-level Run from outside: an agent through the `ayme` commands, a developer through the Inspector, or code that runs a Host, such as a Playwright test. A Caller names itself. A Run started inside another Run has a parent instead.
+Whoever starts a top-level Run from outside: an agent through the `ayme` commands, a developer through the Inspector, or code that calls a Host's tools itself. A Caller names itself. A Run started inside another Run has a parent instead.
 
 **Interaction**:
 One input given to the page, such as a click, fill, key press, hover, selection or drag on an element, or a keyboard or mouse input that names no element. A Run gives it, or a person does while being recorded. A Run's Interactions are the ones it performed itself; its child Runs have their own.
