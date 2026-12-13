@@ -57,6 +57,10 @@ vi.mock(
 import type { Locator, Page } from "@playwright/test";
 import type { PomManifest } from "../../shared";
 import type { TestSession } from "../../../testing/session.testSupport";
+// Loads, while the file is collected, every module the tests import fresh
+// after `vi.resetModules()`, so no test pays for transforming them within
+// its time limit: a loaded CI runner timed the first test out doing so.
+import "../../../testing/session.testSupport";
 
 /**
  * The Page State Session a Run hands these tools: a capture reads nothing,
