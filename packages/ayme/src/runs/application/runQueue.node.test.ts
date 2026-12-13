@@ -1,7 +1,8 @@
 import type { Page } from "@playwright/test";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { observePageObjects } from "../../internal";
+import { ayme as decorate } from "../../page-objects/domain";
 import { callers } from "../../shared";
 import {
   agentCall,
@@ -104,20 +105,103 @@ describe("one Run at a time per page", () => {
     expect(await text(page)).toContain("Saved 2");
   });
 
-  it("runs an agent's call and the app's Run started at once one after the other", async () => {
-    const { page, ayme } = await saving();
+  it("starts the app's Run only once the agent's Run it waits behind has ended", async () => {
+    const happened: string[] = [];
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    /** A Page Object whose `hold` lasts until the test releases it. */
+    const Gate = compiled(
+      class Gate {
+        constructor(readonly page: Page) {}
+        async hold() {
+          happened.push("hold started");
+          await held;
+          happened.push("hold ended");
+        }
+        async mark() {
+          happened.push("mark");
+        }
+      },
+      {
+        className: "Gate",
+        members: [],
+        tools: ["hold", "mark"].map((methodName) => ({
+          methodName,
+          toolName: `Gate.${methodName}`,
+          description: `Run ${methodName}.`,
+          parameters: [],
+        })),
+        components: [],
+      }
+    );
+    const page = await pageShowing("<main>Gate</main>");
+    const ayme = await hostOn(page, [Gate]);
+    await observePageObjects(ayme);
+    const gateRuns = () =>
+      ayme.runs
+        .list()
+        .map(({ tool }) => tool)
+        .filter((tool) => tool.startsWith("Gate."));
 
-    await Promise.all([
-      agentCall(ayme, "Saver.save", {}),
-      ayme.tools.run("Saver.save", {}),
-    ]);
+    const agent = agentCall(ayme, "Gate.hold", {});
+    await expect.poll(() => happened).toEqual(["hold started"]);
+    const app = ayme.tools.run("Gate.mark", {});
+    // A Run enters the Run log as its turn starts, at once when nothing is
+    // ahead of it. A round trip to the page comes after that, so the app's
+    // Run missing from the log then means it waits its turn.
+    await page.evaluate(() => 0);
+    expect(gateRuns()).toEqual(["Gate.hold"]);
+    expect(happened).toEqual(["hold started"]);
 
-    expect(await text(page)).not.toContain("Overlap");
-    expect(await text(page)).toContain("Saved 2");
+    release();
+    await Promise.all([agent, app]);
+    expect(happened).toEqual(["hold started", "hold ended", "mark"]);
+    expect(gateRuns()).toEqual(["Gate.hold", "Gate.mark"]);
   });
 
-  // That a read adds no settle wait of its own is run.test.ts's to check:
-  // a wall clock across CDP round trips cannot tell it here.
+  it("ends an agent's read of page_objects without the probe that ends an action's Run", async () => {
+    const present = vi.fn(() => true);
+    const Probed = compiled(
+      class Probed {
+        constructor(readonly page: Page) {}
+        async touch() {}
+      },
+      {
+        className: "Probed",
+        members: [],
+        tools: [
+          {
+            methodName: "touch",
+            toolName: "Probed.touch",
+            description: "Touch.",
+            parameters: [],
+          },
+        ],
+        components: [],
+      }
+    );
+    decorate({ present })(Probed);
+    const ayme = await hostOn(await pageShowing("<main>Probed</main>"), [
+      Probed,
+    ]);
+    await observePageObjects(ayme);
+    /** How often `run` asks the predicate. */
+    const asked = async (run: () => Promise<unknown>) => {
+      present.mockClear();
+      await run();
+      return present.mock.calls.length;
+    };
+
+    // A probe of the page asks it once; the read probes the page and walks
+    // the Page Object Tree it answers with, which asks it once more. The
+    // probe an action's Run ends with would ask it a third time.
+    expect(await asked(() => observePageObjects(ayme))).toBe(1);
+    expect(await asked(() => agentCall(ayme, "page_objects", {}))).toBe(2);
+    expect(
+      await asked(() => ayme.tools.run("Probed.touch", {}))
+    ).toBeGreaterThan(2);
+  });
+
   it("has a read started during an action wait for it", async () => {
     const { page: saverPage, ayme } = await saving();
     let actionDone = false;
