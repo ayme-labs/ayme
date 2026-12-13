@@ -941,6 +941,7 @@ async function performPageObjectAction(
     returned = Promise.resolve(value);
     return value;
   });
+  // Stryker disable next-line ConditionalExpression: equivalent, without a load runAction has already thrown what the action threw and carries its JSON result.
   const loaded = result.loading !== undefined;
   // The Run lasts until the action returns, past a load it started, with
   // what it returns or throws: ayme adds no time limit to a Run.

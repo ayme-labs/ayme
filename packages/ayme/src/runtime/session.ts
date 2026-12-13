@@ -395,6 +395,7 @@ export function createAymeOn(
     return { ...read, threw: [...droppedClasses.values(), ...read.threw] };
   };
   function stop() {
+    // Stryker disable next-line ConditionalExpression: equivalent, start() calls stop only once it owns the registry, and its returned stop only while that ownership lasts.
     if (!owner) return;
     unsubscribeFromPoms?.();
     unsubscribeFromPoms = undefined;

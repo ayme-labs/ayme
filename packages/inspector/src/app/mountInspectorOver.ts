@@ -90,6 +90,7 @@ function attachInspectorHost() {
   // text, and marked as an excluded subtree, so the capture and Reach of the
   // engine the page hosts leave it out. Tests reach the root through the
   // hook.
+  // Stryker disable next-line StringLiteral: equivalent, the mark is the attribute itself, which its selector matches whatever its value.
   host.setAttribute(EXCLUDE_ATTRIBUTE, "");
   const shadowRoot = host.attachShadow({ mode: "closed" });
   exposeInspectorShadowRoot(host, shadowRoot);
