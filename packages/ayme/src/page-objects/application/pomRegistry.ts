@@ -920,7 +920,7 @@ async function performPageObjectAction(
   { instance, root }: CallTarget,
   tool: ToolManifest,
   args: unknown,
-  { page, pageStateSession, reach, outlivesFullLoads, actionCalls }: RunContext,
+  { page, pageStateSession, reach, actionCalls }: RunContext,
   targetName: string
 ): Promise<ActionResult> {
   const method = Reflect.get(instance, tool.methodName);
@@ -941,10 +941,8 @@ async function performPageObjectAction(
     returned = Promise.resolve(value);
     return value;
   });
+  // Stryker disable next-line ConditionalExpression: equivalent, without a load runAction has already thrown what the action threw and carries its JSON result.
   const loaded = result.loading !== undefined;
-  // A session that ends with its document answers at the load's start: it
-  // would lose the answer while it waited.
-  if (loaded && !outlivesFullLoads) return result;
   // The Run lasts until the action returns, past a load it started, with
   // what it returns or throws: ayme adds no time limit to a Run.
   const value = await returned.catch((error: unknown) => {

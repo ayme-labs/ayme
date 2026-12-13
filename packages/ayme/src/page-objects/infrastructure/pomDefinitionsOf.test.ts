@@ -1,18 +1,8 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { PomManifest, ToolManifest } from "../../shared";
-import type { AymePage } from "../../runtime";
 import type { TestSession } from "../../../testing/session.testSupport";
 
-vi.mock(
-  "../../page-state/infrastructure/browserInPage",
-  async (importOriginal) => ({
-    ...(await importOriginal<object>()),
-    ...(
-      await import("../../../testing/pageOfDocument.testSupport")
-    ).standInPageOfDocument(),
-  })
-);
 vi.mock("./inPageDriver", async () =>
   (
     await import("../../../testing/pageDriver.testSupport")
@@ -48,24 +38,26 @@ let started: TestSession | undefined;
 
 async function setup() {
   vi.resetModules();
-  const registry = await import("./registry");
-  const definitions = await import("./registeredPomDefinitions");
+  const { registerCompiledPom } = await import("../application");
+  const { getPomDefinitionsOf } = await import("./pomDefinitionsOf");
   const { startSession } = await import("../../../testing/session.testSupport");
-  const session = startSession({} as AymePage);
+  const session = await startSession();
   started = session;
-  return { registry, definitions, session };
+  const definitions = {
+    getPomDefinitions: (...names: readonly string[]) =>
+      getPomDefinitionsOf(session.registry, ...names),
+  };
+  return {
+    registry: { ...session.registry, registerCompiledPom },
+    definitions,
+    session,
+  };
 }
 
 describe("POM definition catalog", () => {
-  beforeEach(() => {
-    vi.stubGlobal("window", {});
-    vi.stubGlobal("document", { documentElement: {} });
-  });
-
   afterEach(() => {
     started?.stop();
     started = undefined;
-    vi.unstubAllGlobals();
   });
 
   it("discovers child and return POMs that are not mounted, then drops them on disposal", async () => {

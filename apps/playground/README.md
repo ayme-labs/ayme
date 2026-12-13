@@ -30,9 +30,8 @@ code view and the Inspector carry ayme's excluded-subtree attribute,
 
 Once the Host has started, `src/main.ts` mounts the Inspector's panel in the
 page with `mountInspectorWithPort` from `@ayme-dev/inspector`, over the Host's
-Inspector port: the panel an app's page shows, which floats, docks, resizes,
-collapses to its logo and remembers which, here fed by the Host instead of by
-an ayme runtime in the page. When the Host cannot start, the page says why and
+Inspector port: a panel in the page, which floats, docks, resizes, collapses
+to its logo and remembers which. When the Host cannot start, the page says why and
 shows no Inspector.
 
 The page fills the width it has: the viewport, less the dock's room when the
@@ -43,18 +42,13 @@ Narrower, the panel floats at the top right, over the right part of the app;
 the view switch sits at the left, clear of it, except on a phone, where the
 panel covers it. Each visit takes the placement for its width until the
 visitor chooses one, which holds on later visits. The panel lets the Runs it
-starts click through it
-([Experimental APIs](../../docs/guide/reference/experimental-apis.md#the-inspector-over-a-port)),
-so a Run reaches the app where the floating panel covers it; here only the
-panel starts Runs.
+starts click through it, so a Run reaches the app where the floating panel
+covers it; here only the panel starts Runs.
 
 The page imports `@ayme-dev/ayme/internal` at runtime, which
 [the reference](../../docs/guide/reference/ayme.md#entries) tells applications
-not to do, and uses `mountInspectorWithPort`, an
-[experimental API](../../docs/guide/reference/experimental-apis.md). The
-playground is ayme's own first-party page, released with the packages from the
-same commit, so it may: no public API yet starts a Host on a page the caller
-supplies, and what this page needs is what such an API would offer.
+not to do, and the private `@ayme-dev/inspector`. The playground is ayme's own
+first-party page, released with the packages from the same commit, so it may.
 
 The switch above the app shows its Page Object source, the files in
 `ayme/pom` as they are. The app stays on the page beside the code, a scroll

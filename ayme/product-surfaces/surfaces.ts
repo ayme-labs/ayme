@@ -3,8 +3,8 @@ import type { Consumers, Surfaces } from "./types";
 export const consumers = {
   appDeveloper: {
     name: "App developer",
-    who: "A developer who adds ayme to their web app",
-    goal: "Let agents and the app's own assistant work the app through its page objects, and have their coding agent drive the app while they develop",
+    who: "A developer who uses ayme with their web app",
+    goal: "Have their coding agent drive the app through its page objects while they develop",
     sources: [
       "README.md",
       "docs/guide/start/what-is-ayme.md",
@@ -36,23 +36,15 @@ export const consumers = {
       "docs/guide/guides/coding-agent-skill.md",
     ],
   },
-  inAppAssistant: {
-    name: "In-app assistant",
-    who: "An AI assistant the developer built into the app, which works the page through the app's own code",
-    goal: "Work the page for its user by calling the tools the page offers",
-    sources: ["docs/guide/guides/in-app-assistant.md"],
-  },
 } satisfies Consumers;
 
 export const surfaces = {
   corePackage: {
     name: "Core package (`@ayme-dev/ayme`)",
-    what: "The core package a developer installs into their app, which marks page objects and their actions and starts ayme",
+    what: "The core package a developer installs into their project, which marks page objects and their actions and runs them for a Session or a Playwright test",
     consumers: {
       appDeveloper:
-        "Marks page objects and their actions, starts ayme with the options they want, and reads the errors it reports",
-      inAppAssistant:
-        "Gets the page's tools and Page Objects when the developer's own assistant is built on this package",
+        "Marks page objects and their actions, lists them for a Session, and reads the errors it reports",
     },
     sources: ["packages/ayme", "docs/guide/reference/ayme.md"],
   },
@@ -77,7 +69,7 @@ export const surfaces = {
   },
   inspector: {
     name: "Inspector",
-    what: "The panel that shows the page's page objects and tools, inside the page, in a separate window or in an agent app's chat",
+    what: "The panel that shows the page's page objects and tools, in a Session's window, in an agent app's chat, or over the playground's page",
     consumers: {
       appDeveloper: "Looks at what the agent sees and runs tools by hand",
       codingAgent:
@@ -186,7 +178,6 @@ export const surfaces = {
       ".github/workflows/release.yml",
       "scripts/publish-packages.mjs",
       "packages/ayme/README.md",
-      "packages/inspector/README.md",
       "packages/cli/README.md",
       "packages/mcp/README.md",
     ],

@@ -1,4 +1,3 @@
-export { mountInspector, type InspectorOptions } from "./mountInspector";
 export { mountInspectorWithPort } from "./mountInspectorWithPort";
 export {
   mountExternalInspector,

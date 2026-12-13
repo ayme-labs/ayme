@@ -1,21 +1,6 @@
-export { listTools, resolveTools } from "./publishedTools";
-export type { PublishedToolGroup, ToolInfo } from "./publishedTools";
+export type { PublishedToolGroup, ToolInfo } from "./toolResolution";
 export type { PageObjectToolAnswer } from "./pageObjectToolAnswer";
-export {
-  createAyme,
-  getStartedAyme,
-  measureReachWith,
-  runtimeInspectorContract,
-  sessionReach,
-  subscribeToStartedAyme,
-} from "./runtime";
-export type {
-  Ayme,
-  AymeOptions,
-  AymePage,
-  AymePom,
-  AymeTools,
-} from "./runtime";
+export type { AymeOptions, AymePage } from "./session";
 // The Inspector contract's construction, which only tests use (re-exported by
 // the testing entry); the product's `./inspector` entry has none of it.
 export { createInspectorContract } from "./inspectorContract";
@@ -27,6 +12,7 @@ export { createHighlights } from "./inspectorHighlights";
 export type { Highlightable } from "./inspectorHighlights";
 export { createNodeHost } from "./playwrightRuntime";
 export {
+  measureReachWith,
   observePageObjects,
   pageObjectCallerOf,
   pageObjectToolTakesId,

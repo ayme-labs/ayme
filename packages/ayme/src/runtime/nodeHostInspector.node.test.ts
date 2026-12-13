@@ -6,7 +6,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { chromium, selectors, type Browser, type Page } from "@playwright/test";
-import { afterAll, beforeAll, expect, it, onTestFinished } from "vitest";
+import { afterAll, beforeAll, expect, it, onTestFinished, vi } from "vitest";
 
 import type * as Internal from "../internal";
 import type * as Playwright from "../playwright";
@@ -16,6 +16,9 @@ const dist = join(dirname(fileURLToPath(import.meta.url)), "../../dist");
 let built: typeof Playwright;
 let internal: typeof Internal;
 let browser: Browser;
+
+// A test here drives a real Chromium beside the CI job's other suites, which can hold it past the default 5 s.
+vi.setConfig({ testTimeout: 15_000 });
 
 beforeAll(async () => {
   // The Node lane loads what ships, by path, as builtEntries.test.ts reads it.

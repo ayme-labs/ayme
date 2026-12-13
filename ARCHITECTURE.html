@@ -739,7 +739,7 @@
 
 <script id="data" type="application/json">
   {
-    "premise": "ayme turns the Page Object Models of an app's Playwright tests into tools that coding agents and the app's own code call on the running page. ayme is a library: its runtime units run inside the host app's page and Node processes and in the `ayme` command's processes on the developer's machine, so each container's deployment node is the host process it runs in.",
+    "premise": "ayme turns the Page Object Models of an app's Playwright tests into tools that coding agents call on the running page. ayme is a library: its runtime units run in Node processes on the developer's machine, in the `ayme` command's processes and in the playground's page, so each container's deployment node is the process it runs in.",
     "actors": [
       {
         "name": "App developers",
@@ -757,16 +757,6 @@
         "goal": "drive the developer's running app with their own browser automation, and run the project's Page Object Tools on it through a Session of the `ayme` command",
         "evidence": {
           "text": "verified: `docs/guide/guides/connect-an-agent.md`, `packages/cli/src/readCommand.ts`",
-          "inferred": false,
-          "mixed": false
-        }
-      },
-      {
-        "name": "Host app code",
-        "role": "the app's own features, such as an in-app assistant or a checklist's \"Show me how\" button",
-        "goal": "run Page Object Actions and read the Page Objects on the page from inside the app",
-        "evidence": {
-          "text": "verified: `docs/guide/guides/in-app-assistant.md`",
           "inferred": false,
           "mixed": false
         }
@@ -804,21 +794,11 @@
     ],
     "containers": [
       {
-        "name": "Browser runtime",
-        "responsibility": "the ayme session in the host app's page: the Page Object registry, Structural Page State and interaction history, the Page Object Tools, and the Inspector panel it loads on demand. It captures the page and runs its actions through the document's In-page Module, which it installs unless another host already has",
-        "technology": "TypeScript library (`@ayme-dev/ayme` with `@ayme-dev/inspector`), started by `createAyme`; bundles Playwright Lite, the team's pinned fork of Playwright that runs Page Object Models against the live DOM",
-        "evidence": {
-          "text": "verified: `packages/ayme/src/runtime/runtime.ts`, `packages/ayme/src/runtime/inspector.ts`, `packages/ayme/src/page-objects/infrastructure/browserPage.ts`, `packages/ayme/src/page-state/infrastructure/browserInPage.ts`, `packages/ayme/src/in-page/`, `docs/adr/0021-pin-playwright-lite-to-immutable-fork-tags.md`",
-          "inferred": false,
-          "mixed": false
-        }
-      },
-      {
         "name": "Node host runtime",
-        "responsibility": "the ayme session in a Node process that drives a browser `Page` it is handed, such as a Playwright script or test: it runs the session code the browser runtime shares over that Page, through the In-page Module installed in the document, and carries no browser runtime of its own",
+        "responsibility": "the ayme session in a Node process that drives a browser `Page` it is handed, such as a Playwright script or test: it keeps the Page Object registry, Structural Page State and interaction history and the Page Object Tools, and captures the page and runs its actions through the In-page Module it installs in the document, over that Page",
         "technology": "`createAyme({ page })` from `@ayme-dev/ayme/playwright`, over a real Playwright `Page` (`@playwright/test`)",
         "evidence": {
-          "text": "verified: `packages/ayme/src/playwright.ts`, `packages/ayme/src/runtime/playwrightRuntime.ts`, `docs/adr/0049-one-in-page-module-per-document.md`",
+          "text": "verified: `packages/ayme/src/playwright.ts`, `packages/ayme/src/runtime/playwrightRuntime.ts`, `packages/ayme/src/in-page/`, `docs/adr/0049-one-in-page-module-per-document.md`",
           "inferred": false,
           "mixed": false
         }
@@ -826,9 +806,9 @@
       {
         "name": "Playground",
         "responsibility": "the hosted demo: a small list app whose playground Host reuses the engine a Session uses, with the Inspector's panel over it: it lists the demo's Page Objects, runs their Page Object Tools as Runs of the Inspector and shows each Run. No agent reaches it. The rendered documentation is served beside it",
-        "technology": "Vue single-page app built from `apps/playground`, which runs the Node host runtime's session in its own page: `createNodeHost` from `@ayme-dev/ayme/internal`, over a Playwright Lite page of the document and Playwright Lite's `selectors`, from the pinned fork. Its Page Objects are compiled by a Vite plugin of its own over `@ayme-dev/ayme/compiler`. The Inspector is the Inspector's floating and docking panel, mounted in the page by `mountInspectorWithPort` from `@ayme-dev/inspector` over the Host's Inspector port. The docs are rendered by Jekyll from `docs/guide`",
+        "technology": "Vue single-page app built from `apps/playground`, which runs the Node host runtime's session in its own page: `createNodeHost` from `@ayme-dev/ayme/internal`, over a Playwright Lite page of the document and Playwright Lite's `selectors`, from the pinned fork. Its Page Objects are compiled by a Vite plugin of its own over `@ayme-dev/ayme/compiler`. The Inspector is the Inspector's floating and docking panel, mounted in the page by `mountInspectorWithPort` from `@ayme-dev/inspector`, a private package that ships inside the `ayme` command and the playground, over the Host's Inspector port. The docs are rendered by Jekyll from `docs/guide`",
         "evidence": {
-          "text": "verified: `apps/playground/src/host/host.ts`, `apps/playground/src/main.ts`, `packages/inspector/src/app/mountInspectorWithPort.ts`, `.github/workflows/deploy-playground-and-docs.yml`",
+          "text": "verified: `apps/playground/src/host/host.ts`, `apps/playground/src/main.ts`, `packages/inspector/src/app/mountInspectorWithPort.ts`, `docs/adr/0021-pin-playwright-lite-to-immutable-fork-tags.md`, `.github/workflows/deploy-playground-and-docs.yml`",
           "inferred": false,
           "mixed": false
         }
@@ -855,25 +835,6 @@
       }
     ],
     "connections": [
-      {
-        "from": "App developers",
-        "to": "Browser runtime",
-        "flows": [
-          {
-            "dir": "→",
-            "text": "tool runs and lens navigation in the Inspector panel"
-          },
-          {
-            "dir": "←",
-            "text": "Page Objects, Structural Page State, tools and run results"
-          }
-        ],
-        "evidence": {
-          "text": "verified: `packages/inspector/src/panel/`, `docs/guide/guides/inspector.md`",
-          "inferred": false,
-          "mixed": false
-        }
-      },
       {
         "from": "App developers",
         "to": "Session",
@@ -967,25 +928,6 @@
         }
       },
       {
-        "from": "Host app code",
-        "to": "Browser runtime",
-        "flows": [
-          {
-            "dir": "→",
-            "text": "Page Object registrations through the `pageObjects` setup option and `ayme.pom`, `ayme.tools.list()` and `ayme.tools.run()` calls"
-          },
-          {
-            "dir": "←",
-            "text": "tool definitions and results"
-          }
-        ],
-        "evidence": {
-          "text": "verified: `docs/guide/guides/in-app-assistant.md`, `packages/ayme/src/runtime/runtime.ts`",
-          "inferred": false,
-          "mixed": false
-        }
-      },
-      {
         "from": "Browser automation",
         "to": "Host application",
         "flows": [
@@ -1000,25 +942,6 @@
         ],
         "evidence": {
           "text": "verified: `docs/guide/guides/connect-an-agent.md`",
-          "inferred": false,
-          "mixed": false
-        }
-      },
-      {
-        "from": "Browser runtime",
-        "to": "Host application",
-        "flows": [
-          {
-            "dir": "→",
-            "text": "DOM reads, clicks, fills and key presses"
-          },
-          {
-            "dir": "←",
-            "text": "the page structure captured into Structural Page State"
-          }
-        ],
-        "evidence": {
-          "text": "verified: `packages/ayme/src/page-objects/infrastructure/browserPage.ts`, `packages/ayme/src/page-state/infrastructure/browserInPage.ts`, `packages/ayme/src/in-page/page/capture.ts`",
           "inferred": false,
           "mixed": false
         }
@@ -1136,19 +1059,6 @@
           "mixed": false
         },
         "containers": {
-          "Browser runtime": {
-            "how": "the app's development build, with `inspector` on under the bundler's development flag",
-            "node": "the host app's page in the developer's browser",
-            "nodeKey": "the host app's page in the developer's browser",
-            "runs": true,
-            "nodeKnown": true,
-            "optional": false,
-            "evidence": {
-              "text": "verified: `docs/guide/guides/connect-an-agent.md`",
-              "inferred": false,
-              "mixed": false
-            }
-          },
           "Node host runtime": {
             "how": "a script or test the developer runs, calling `createAyme({ page })` over the Playwright `Page` it launched",
             "node": "a Node process on the developer's machine",
@@ -1227,26 +1137,13 @@
         "group": "Host app",
         "label": "production",
         "sub": "app's users",
-        "purpose": "the host app serving its users, with ayme's agent surface limited to what the app's own code offers",
+        "purpose": "the host app serving its users; ayme is a development and test tool, so its containers run in development and in CI",
         "evidence": {
-          "text": "verified: `docs/guide/guides/in-app-assistant.md`",
+          "text": "verified: `docs/guide/start/install.md`",
           "inferred": false,
           "mixed": false
         },
         "containers": {
-          "Browser runtime": {
-            "how": "the production bundle, when the app ships ayme, the Inspector off",
-            "node": "the host app's page in its users' browsers",
-            "nodeKey": "the host app's page in its users' browsers",
-            "runs": true,
-            "nodeKnown": true,
-            "optional": false,
-            "evidence": {
-              "text": "verified: `docs/guide/guides/connect-an-agent.md`",
-              "inferred": false,
-              "mixed": false
-            }
-          },
           "Node host runtime": {
             "how": "does not run here; a Node host drives a browser it launches, as a development and test tool",
             "node": "",
@@ -1304,7 +1201,7 @@
           "Host application": {
             "how": "the app itself, in production",
             "evidence": {
-              "text": "verified: `docs/guide/guides/in-app-assistant.md`",
+              "text": "verified: `docs/guide/start/install.md`",
               "inferred": false,
               "mixed": false
             }
@@ -1331,19 +1228,6 @@
           "mixed": false
         },
         "containers": {
-          "Browser runtime": {
-            "how": "started in a page by `@ayme-dev/ayme`'s Browser-lane tests",
-            "node": "Vitest's Chromium on the contributor's machine",
-            "nodeKey": "Vitest's Chromium on the contributor's machine",
-            "runs": true,
-            "nodeKnown": true,
-            "optional": false,
-            "evidence": {
-              "text": "verified: `packages/ayme/src/tools/application/tools.browser.test.ts`",
-              "inferred": false,
-              "mixed": false
-            }
-          },
           "Node host runtime": {
             "how": "loaded in a Session's process, and driven by the unit tests",
             "node": "a Node process on the contributor's machine",
@@ -1428,19 +1312,6 @@
           "mixed": false
         },
         "containers": {
-          "Browser runtime": {
-            "how": "started in a page by `@ayme-dev/ayme`'s Browser-lane tests, in Chromium",
-            "node": "a Playwright container on a GitHub Actions runner",
-            "nodeKey": "a Playwright container on a GitHub Actions runner",
-            "runs": true,
-            "nodeKnown": true,
-            "optional": false,
-            "evidence": {
-              "text": "verified: `.github/workflows/ci.yml`, `docs/testing.md`",
-              "inferred": false,
-              "mixed": false
-            }
-          },
           "Node host runtime": {
             "how": "the unit lane drives real Playwright Chromium against the built package: the in-page module's contract suite and the Playwright entry's tests; the end-to-end lane loads it in the MCP and Inspector fixtures' Sessions",
             "node": "a Playwright container on a GitHub Actions runner",
@@ -1525,19 +1396,6 @@
           "mixed": false
         },
         "containers": {
-          "Browser runtime": {
-            "how": "does not run here; the playground runs the Node host runtime's session",
-            "node": "",
-            "nodeKey": "",
-            "runs": false,
-            "nodeKnown": false,
-            "optional": false,
-            "evidence": {
-              "text": "verified: `apps/playground/src/host/host.ts`",
-              "inferred": false,
-              "mixed": false
-            }
-          },
           "Node host runtime": {
             "how": "runs in the playground's page, as the Host of its own document, over Playwright Lite",
             "node": "the playground's page in the visitor's browser",

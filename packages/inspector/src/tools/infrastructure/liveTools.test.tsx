@@ -2,11 +2,8 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it } from "vitest";
 
-import type { Ayme, ToolInfo } from "@ayme-dev/ayme";
-import {
-  createInspectorContract,
-  type InspectorSession,
-} from "@ayme-dev/ayme/internal";
+import type { ToolInfo } from "@ayme-dev/ayme";
+import { createInspectorContract } from "@ayme-dev/ayme/internal";
 
 import { createInspectorClient } from "../../shared/infrastructure";
 import { useLiveTools } from "./liveTools";
@@ -38,15 +35,9 @@ const getPageContext: ToolInfo = {
 };
 
 const unmounts: (() => void)[] = [];
-let session: Ayme | undefined = asStartedAyme();
-let announceSession: (ayme: Ayme | undefined) => void = () => {};
 const client = createInspectorClient(
   createInspectorContract({
-    started: () => session as unknown as InspectorSession | undefined,
-    subscribeToStarted: (listener) => {
-      announceSession = listener;
-      return () => {};
-    },
+    session: asStartedAyme(),
     highlights: { set: async () => {} },
     registry: {
       pageObjects: () => [],
@@ -64,7 +55,6 @@ const client = createInspectorClient(
 afterEach(() => {
   for (const unmount of unmounts.splice(0)) act(unmount);
   startedAyme.reset();
-  session = asStartedAyme();
 });
 
 /** Renders a component that reads the live tools; returns each read. */
@@ -116,18 +106,4 @@ it("hands out the same value until something changes", async () => {
   await act(async () => announce());
 
   expect(seen.at(-1)).toBe(loaded);
-});
-
-it("gives no tools while no session is started, and follows the next one", async () => {
-  session = undefined;
-  list([getPageContext]);
-  const seen = await renderReader();
-  expect(seen.at(-1)).toEqual([]);
-
-  session = asStartedAyme();
-  await act(async () => announceSession(session));
-  list([getPageContext, addItem]);
-  await act(async () => announce());
-
-  expect(seen.at(-1)).toEqual([getPageContext, addItem]);
 });

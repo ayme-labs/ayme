@@ -14,7 +14,7 @@ import {
 } from "./inspectorClient";
 
 // Unit tests: the Inspector's contract client over a transport the test
-// drives, the way the inline transport hands it the runtime's contract.
+// drives, the way a port or a Session's channel hands it the contract.
 
 const state = (revision: number, tool = "Cart.save"): InspectorState => ({
   revision,
@@ -111,10 +111,11 @@ it("stops listening to the transport when the last listener leaves", async () =>
 });
 
 it("puts back the client a transport replaced only while that transport's client is served", () => {
-  const inline = inspectorClient();
+  const restoreBase = replaceInspectorTransport(transport(state(0)).contract);
+  const base = inspectorClient();
   const restoreFirst = replaceInspectorTransport(transport(state(1)).contract);
   restoreFirst();
-  expect(inspectorClient()).toBe(inline);
+  expect(inspectorClient()).toBe(base);
 
   const restoreSecond = replaceInspectorTransport(transport(state(2)).contract);
   const second = inspectorClient();
@@ -122,5 +123,8 @@ it("puts back the client a transport replaced only while that transport's client
   expect(inspectorClient()).toBe(second);
 
   restoreSecond();
-  expect(inspectorClient()).toBe(inline);
+  expect(inspectorClient()).toBe(base);
+
+  restoreBase();
+  expect(() => inspectorClient()).toThrow("The Inspector has no transport");
 });

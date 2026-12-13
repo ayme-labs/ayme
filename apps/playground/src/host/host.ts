@@ -16,7 +16,7 @@ export type PlaygroundHost = {
 };
 
 export async function startPlaygroundHost(): Promise<PlaygroundHost> {
-  // The browser runtime's limits: a read of Playwright Lite waits without
+  // The page's limits: a read of Playwright Lite waits without
   // one otherwise, and an action on an element that is not there would
   // never end.
   const page = createPage({ actionTimeout: 1_000, navigationTimeout: 30_000 });

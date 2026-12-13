@@ -2,14 +2,15 @@
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { createPage } from "./browserPage";
+import { createPage, selectors } from "@ayme-dev/playwright-lite";
+import type { Page } from "@playwright/test";
 
-import { elementOfRef } from "../../../testing/elementRefs.testSupport";
+import { elementOn } from "../../../testing/elementRefs.testSupport";
 import { ayme } from "../domain/decorators";
 import { alwaysReaches } from "../../../testing/reach.testSupport";
 import { rooted, rootOf } from "../../../testing/pomRoot.testSupport";
 import { rootTargetPath } from "../domain/pomTree";
-import { listRegisteredPomTargets, registerCompiledPom } from "./registry";
+import { registerCompiledPom } from "../application";
 import {
   startSession,
   type TestSession,
@@ -18,9 +19,15 @@ import {
 describe("registered Page Object targets", () => {
   let page: ReturnType<typeof createPage>;
   let session: TestSession;
-  beforeEach(() => {
+  const listRegisteredPomTargets = () =>
+    session.registry.listRegisteredPomTargets();
+  const elementOfRef = (ref: string) => elementOn(page as Page, ref);
+  beforeEach(async () => {
     page = createPage();
-    session = startSession(page, { reach: alwaysReaches() });
+    session = await startSession(page as Page, {
+      reach: alwaysReaches(),
+      selectors,
+    });
   });
   afterEach(() => {
     session.stop();

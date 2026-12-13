@@ -1,9 +1,6 @@
-// The runtime session of a Node host over a real Playwright Page (ADR-0049):
-// the same session code and adapters as the browser's, composed over the
-// Page it was handed. Its stores are the Page's, so two pages in one process
-// share nothing. It holds nothing of the browser: Playwright Lite, the
-// document's globals and the Inspector's loaders stay with the browser
-// runtime.
+// The runtime session of a Node host over a Playwright Page (ADR-0049): the
+// session code composed over the Page it was handed. Its stores are the
+// Page's, so two pages in one process share nothing.
 import type { Page, Selectors } from "@playwright/test";
 import { inPage, registerAymeRef } from "../in-page";
 import {
@@ -24,15 +21,11 @@ import {
   type PreparedOptions,
   type SessionTarget,
 } from "./session";
-import type { ToolSources } from "./publishedTools";
 import { checkedIgnore } from "./checkedFilters";
 
 export type { Ayme } from "./session";
 
-/**
- * What a Node host creates a session with: the Playwright Page it drives, and
- * the options of the browser runtime that make sense without a document.
- */
+/** What a Node host creates a session with: the Playwright Page it drives, and the session's options. */
 export type PlaywrightAymeOptions = {
   /** The Playwright Page the session drives; its state is kept under this Page. */
   page: Page;
@@ -70,9 +63,8 @@ export type NodeHostOptions = PlaywrightAymeOptions & {
 };
 
 /**
- * A Node host's session: the runtime object of the browser, but its `start()`
- * checks the options' selectors in the page first, so it resolves with the
- * function that stops the session.
+ * A Node host's session: its `start()` checks the options' selectors in the
+ * page first, so it resolves with the function that stops the session.
  */
 export type PlaywrightAyme = Omit<Ayme, "start"> & {
   start(): Promise<() => void>;
@@ -159,21 +151,12 @@ function playwrightTarget(
       pageObjectIds,
       projectDir,
     });
-  const sources: ToolSources = {
-    pomTools: () => registry().listRegisteredPomTools(),
-  };
   return {
-    kind: "playwright",
     projectDir,
-    // The Page the host drives outlives each document it shows.
-    outlivesFullLoads: true,
-    key: () => page,
-    rawPage: () => page,
+    page,
     pageState,
     registry,
-    toolSources: sources,
-    claim: () => ({ dispose: registry().claim() }),
-    prepare: () => prepared(),
+    prepare: prepared,
     ...(actionCalls ? { actionCalls } : {}),
   };
 }

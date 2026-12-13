@@ -9,14 +9,22 @@ import type { Locator } from "@playwright/test";
 import type { PageDriver } from "../src/page-objects/application";
 import type { RootState } from "../src/shared";
 
-const refsByElement = new WeakMap<object, string>();
-let minted = 0;
+// On the global, so every copy of this module a module reset makes names an
+// element the same: a test names elements through its own copy, the page
+// driver a mock makes reads them through another.
+const named = Symbol.for("ayme.test.standInRefs");
+const refs = ((
+  globalThis as {
+    [named]?: { byElement: WeakMap<object, string>; minted: number };
+  }
+)[named] ??= { byElement: new WeakMap<object, string>(), minted: 0 });
+const refsByElement = refs.byElement;
 
 /** The ref the stand-in names `element` by, the same one each time. */
 export function refOf(element: Element): string {
   let ref = refsByElement.get(element);
   if (ref === undefined) {
-    ref = `t_${++minted}`;
+    ref = `t_${++refs.minted}`;
     refsByElement.set(element, ref);
   }
   return ref;

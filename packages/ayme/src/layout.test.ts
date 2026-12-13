@@ -33,8 +33,8 @@ const refusals: [path: string, code: string, message: string][] = [
     "domain may only depend on the allowed horizontal layers",
   ],
   [
-    "src/tools/application/misplaced.ts",
-    'export { getPomDefinitionText } from "../infrastructure/documentPageContext";',
+    "src/runs/application/misplaced.ts",
+    'export { instrumentedPage } from "../infrastructure/pageInstrumentation";',
     "application may only depend on the allowed horizontal layers",
   ],
   [
@@ -134,7 +134,7 @@ const refusals: [path: string, code: string, message: string][] = [
   ],
   [
     "src/page-state/application/misplaced.ts",
-    'export { capturePageState } from "../infrastructure/pageState";',
+    'export { pageStateOf } from "../infrastructure/pageStates";',
     "application may only depend on the allowed horizontal layers",
   ],
   [

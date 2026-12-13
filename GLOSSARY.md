@@ -1,6 +1,6 @@
 # ayme
 
-ayme turns the Page Object Models of an app's Playwright tests into tools that coding agents and the app's own code call on the running page.
+ayme turns the Page Object Models of an app's Playwright tests into tools that coding agents call on the running page.
 
 ## Language
 
@@ -45,11 +45,11 @@ The one per-document instance of ayme's DOM work that every Host binds to. The f
 _Avoid_: injected script (Playwright's own)
 
 **Host**:
-A side that drives a page through Playwright's `Page`: the page's own runtime, or a Node process such as a Session.
+A side that drives a page through Playwright's `Page`, such as a Session's Node process.
 
 **Session**:
 One running ayme connected to one browser, started with `ayme open` or `ayme attach`. It runs the project's Page Objects in Node, as the Host of each Tab it works on. An agent reaches it through the `ayme` commands, a developer through the Inspector. A project folder can have several, each with a name.
-_Avoid_: daemon, server, background process, front. Not a Page State Session, which is a Host's reading of a page. A page that ships ayme is not a Session.
+_Avoid_: daemon, server, background process, front. Not a Page State Session, which is a Host's reading of a page.
 
 **Tab**:
 One tab of a Session's browser. It shows one page at a time and outlives it: a page load gives the Tab a new page. A Session works on the most recently active Tab unless a command names another. The Session gives each Tab an id, written `t<n>`, the first time it finds the Tab in the browser's tab list. The Tab keeps it across page loads until it closes, and no other Tab is given it. A tab that shows the Inspector window is none of the Session's Tabs and has no id.
@@ -70,11 +70,11 @@ The class name a Structural Page State gives a node that is the Page Object Root
 _Avoid_: label, POM label, Page Object label
 
 **Page Object Id**:
-The name a caller gives a Page Object of a class with a Page Object Root when it calls one of its Page Object Tools, written `po<n>`. It is unique within the Host that gave it: within one page for a page's own runtime, across all its Tabs for a Session. It is good only with that Host. The id belongs to the Page Object, its class and the element of its Page Object Root: two classes rooted at one element are two Page Objects with two ids. It is kept while that element stays on the page and is never given to another Page Object. A Swap keeps it when the class name and the element are unchanged. It is not a Structural Ref and neither can stand in for the other. A Structural Page State an agent reads shows it on the Page Object Root beside the Page Object Root Mark.
+The name a caller gives a Page Object of a class with a Page Object Root when it calls one of its Page Object Tools, written `po<n>`. It is unique within the Host that gave it: across all its Tabs for a Session. It is good only with that Host. The id belongs to the Page Object, its class and the element of its Page Object Root: two classes rooted at one element are two Page Objects with two ids. It is kept while that element stays on the page and is never given to another Page Object. A Swap keeps it when the class name and the element are unchanged. It is not a Structural Ref and neither can stand in for the other. A Structural Page State an agent reads shows it on the Page Object Root beside the Page Object Root Mark.
 _Avoid_: Instance Ref, instance id, Page Object ref
 
 **Page Object Tree**:
-The Page Objects on a page, as an agent reads them through `ayme page-objects` and the app's own code through the `page_objects` tool: each present Page Object under its class name, nested as its model nests its Page Object Children, each declared child shown with its value, and each Page Object of a class with a Page Object Root with its Page Object Id. It names no tool, carries no schema or Page Object definition, and shows no Structural Ref. A Page Object Tool's answer to an agent reports how it changed: the Page Objects that appeared, in full, those that went away, and the values that changed.
+The Page Objects on a page, as an agent reads them through `ayme page-objects`: each present Page Object under its class name, nested as its model nests its Page Object Children, each declared child shown with its value, and each Page Object of a class with a Page Object Root with its Page Object Id. It names no tool, carries no schema or Page Object definition, and shows no Structural Ref. A Page Object Tool's answer to an agent reports how it changed: the Page Objects that appeared, in full, those that went away, and the values that changed.
 _Avoid_: Page Object Screen, POM screen, instance tree, Page Object snapshot
 
 **Page Object Presence**:
@@ -97,7 +97,7 @@ One execution of a tool, from its start to its outcome. It is started by a Calle
 _Avoid_: tool call, invocation
 
 **Caller**:
-Whoever starts a top-level Run from outside: an agent through the `ayme` commands, a developer through the Inspector, or the app's own code. A Caller names itself. A Run started inside another Run has a parent instead.
+Whoever starts a top-level Run from outside: an agent through the `ayme` commands, a developer through the Inspector, or code that calls a Host's tools itself. A Caller names itself. A Run started inside another Run has a parent instead.
 
 **Interaction**:
 One input given to the page, such as a click, fill, key press, hover, selection or drag on an element, or a keyboard or mouse input that names no element. A Run gives it, or a person does while being recorded. A Run's Interactions are the ones it performed itself; its child Runs have their own.
@@ -123,7 +123,7 @@ _Avoid_: assertion interaction
 The page structure after a change, with every node that was added, removed or changed marked. The Recorder writes one for what an Interaction changed, and one for a change it could not tie to an Interaction.
 
 **Inspector**:
-The panel that shows a page's Page Objects and its tools, and lets a developer run those tools by hand. It runs inline in a page that ships ayme, and for a Session in a window of its own or in an Agent App's chat.
+The panel that shows a page's Page Objects and its tools, and lets a developer run those tools by hand. It shows a Session in a window of its own or in an Agent App's chat.
 _Avoid_: debug panel, debugger, POM inspector
 
 **Agent App**:

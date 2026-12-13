@@ -112,7 +112,7 @@ it("registers an undecorated subclass of a decorated base", () => {
 it("builds no program for a module that only imports the main library", () => {
   createPomProgram.mockClear();
   const source =
-    'import { createPage } from "@ayme-dev/ayme";\nexport const page = createPage;\n';
+    'import { callers } from "@ayme-dev/ayme";\nexport const by = callers;\n';
 
   expect(createPomTransform()(source, "/project/src/page.ts")).toBeNull();
   expect(createPomProgram).not.toHaveBeenCalled();

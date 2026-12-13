@@ -1,6 +1,5 @@
 import type { Page } from "@playwright/test";
 import type { PageStateSession, Reach } from "../../page-state/application";
-import type { PomDefinitionsResult } from "../../shared";
 import { callers, RuntimeStateError, type Caller } from "../../shared";
 
 /**
@@ -43,8 +42,6 @@ export type RunContext = {
   readonly run: StartChildRun;
   /** The browser Page the Run acts on: its runtime session's, child Runs included. */
   readonly page: Page;
-  /** The definitions of the Page Object classes the Run's page registered, for `names` or all. */
-  pomDefinitions(...names: readonly string[]): PomDefinitionsResult;
   /**
    * The Page Object Tree of the Run's page now, as the text `page_objects`
    * answers: its Page Objects, their declared children and their ids.
@@ -54,12 +51,6 @@ export type RunContext = {
   readonly pageStateSession: PageStateSession;
   /** How the Run measures whether its input would reach an element: the runtime's Reach. */
   readonly reach: Reach;
-  /**
-   * Whether the Run's runtime session goes on in the document a full load
-   * brings, as a Node host's does; the browser runtime's ends with its
-   * document.
-   */
-  readonly outlivesFullLoads: boolean;
   /** What its Host decides about its Page Object Action's own Playwright
    * calls, when it decides. */
   readonly actionCalls?: ActionCalls;

@@ -1,44 +1,10 @@
 {
   "name": "@ayme-dev/inspector",
   "version": "0.4.0",
-  "description": "ayme's in-page panel for a page's Page Objects, Structural Page State and tools.",
-  "keywords": [
-    "ai-agent",
-    "coding-agent",
-    "mcp",
-    "browser-automation",
-    "playwright",
-    "page-object-model",
-    "testing",
-    "e2e",
-    "inspector",
-    "devtools"
-  ],
-  "homepage": "https://ayme.dev",
+  "private": true,
+  "description": "ayme's Inspector: the panel for a page's Page Objects, Structural Page State and tools, which the ayme command serves to a Session's window and the playground mounts in its page.",
   "license": "MIT",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/ayme-labs/ayme.git",
-    "directory": "packages/inspector"
-  },
-  "publishConfig": {
-    "access": "public",
-    "exports": {
-      ".": {
-        "types": "./dist/index.d.mts",
-        "import": "./dist/index.mjs",
-        "default": "./dist/index.mjs"
-      },
-      "./external": {
-        "import": "./dist/external.mjs",
-        "default": "./dist/external.mjs"
-      }
-    }
-  },
   "type": "module",
-  "files": [
-    "dist"
-  ],
   "exports": {
     ".": {
       "types": "./dist/index.d.mts",
@@ -64,9 +30,6 @@
     "radix-ui": "^1.6.7",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
-  },
-  "peerDependencies": {
-    "@playwright/test": ">=1.29 <1.66"
   },
   "devDependencies": {
     "@ayme-dev/design-system": "workspace:*",

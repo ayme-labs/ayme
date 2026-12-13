@@ -1,10 +1,10 @@
 # Page state
 
-What ayme's runtime in your page shows an agent of the page: the Page Object ids its tools take, the Page Object Tree, and a Page Object Tool's answer, as an agent reads them in the page or with the [`ayme` command](connect-an-agent.md), and the parts of the page you keep out of what ayme reads.
+What a Host of ayme shows of the page: the Page Object ids its tools take, the Page Object Tree, and a Page Object Tool's answer, as an agent reads them with the [`ayme` command](connect-an-agent.md) and your code reads them through [`createAyme`](../reference/ayme.md#createayme), and the parts of the page you keep out of what ayme reads.
 
 ## Page Object ids
 
-A Page Object of a class with a [Page Object Root](../reference/ayme.md#page-object-root) has an id, written `po<n>`, such as `po3`. The Host that runs them, your page's own runtime or a Session of the [`ayme` command](connect-an-agent.md), numbers its Page Objects in the order it first shows them: within one page for the page's runtime, across all its Tabs for a Session. Two classes rooted at one element are two Page Objects, each with its own id. A Page Object keeps its id while the element of its root stays on the page, and an id is never given to another Page Object.
+A Page Object of a class with a [Page Object Root](../reference/ayme.md#page-object-root) has an id, written `po<n>`, such as `po3`. The Host that runs them, a Session of the [`ayme` command](connect-an-agent.md) or `createAyme` over a Playwright `Page`, numbers its Page Objects in the order it first shows them: across all its Tabs for a Session, within its `Page` for `createAyme`. Two classes rooted at one element are two Page Objects, each with its own id. A Page Object keeps its id while the element of its root stays on the page, and an id is never given to another Page Object.
 
 A Page Object Tool of such a class takes the id as `id`, for a page, a single child and a collection item alike: `ProjectRow.archive({ id: "po2" })`. An `id` that is not written `po<n>`, such as `e13`, is refused with a `ToolInputError`, as is a call that gives `ref`. An id whose Page Object is no longer on the page fails with a `RefResolutionError`: `Cannot call ProjectRow.archive on Page Object "po2": it is not on the page.` So does the id of a Page Object of another class: `it is not a ProjectRow on the page`.
 
@@ -20,31 +20,33 @@ ShoppingListPage
         name: text: Eggs
 ```
 
-Every id it prints is one that Page Object's tools take, on the same Host. Use an id only with the Host that printed it: ids from `page_objects` with that runtime's tools, and ids from `ayme page-objects` with `ayme call` on the same Session. Each Host numbers on its own, so `po2` on another Host can be another Page Object. `page_objects` answers `No Page Object is on the page.` when none is.
+Every id it prints is one that Page Object's tools take, on the same Host. Use an id only with the Host that printed it: ids from a `createAyme` Host's `page_objects` with its `tools.run`, and ids from `ayme page-objects` with `ayme call` on the same Session. Each Host numbers on its own, so `po2` on another Host can be another Page Object. `page_objects` answers `No Page Object is on the page.` when none is.
 
 In TypeScript the id is a `PageObjectId`, a type of its own, exported from `@ayme-dev/ayme`.
 
 ## Keep parts of the page out
 
-Pass `ignore` where ayme starts to drop elements, and everything inside them, from the page state: what ayme reads of the page, such as the element children `page_objects` shows. Its value is a CSS selector:
+Pass `ignore` to [`createAyme`](../reference/ayme.md#createayme) to drop elements, and everything inside them, from the page state: what ayme reads of the page, such as the element children `page_objects` shows. Its value is a CSS selector:
 
 ```ts
 createAyme({
+  page,
   ignore: "[data-assistant-panel]",
 });
 ```
 
-For a rule a selector cannot say, pass a function that takes the runtime's Playwright `Page` and returns a `Locator` of the elements to drop. ayme calls it once, when the runtime starts, and keeps the Locator. The function runs in your own code, so it can use anything around it:
+For a rule a selector cannot say, pass a function that takes the Host's Playwright `Page` and returns a `Locator` of the elements to drop. ayme calls it once, when `start()` runs, and keeps the Locator. The function runs in your own code, so it can use anything around it:
 
 ```ts
 const assistantName = "Assistant";
 
 createAyme({
+  page,
   ignore: (page) => page.getByRole("complementary", { name: assistantName }),
 });
 ```
 
-In the browser, `page` is the runtime's Playwright Lite page; through `@ayme-dev/ayme/playwright` it is the Playwright `Page` you passed. A function that throws, or returns anything but a Locator, fails `start()` with a `ToolInputError` that names `ignore`.
+`page` is the Playwright `Page` you passed. A function that throws, or returns anything but a Locator, fails `start()` with a `ToolInputError` that names `ignore`.
 
 An element that matches later is dropped too.
 
@@ -65,18 +67,13 @@ const widget = document.getElementById("support-widget")!;
 widget.setAttribute(EXCLUDE_ATTRIBUTE, "");
 ```
 
-The element and everything in it:
-
-- is out of every capture;
-- lets clicks pass through it.
-
-The attribute needs no `ignore`, and it works in a build that leaves ayme out.
+The element and everything in it are out of every capture. The attribute needs no `ignore`, and it works in a build that leaves ayme out.
 
 `ignore` changes page state only; the tool list stays the same.
 
 ## Full page loads
 
-A Page Object Tool call whose action starts loading a new document, such as a click on a plain link or on a form's submit button, answers at once when ayme sees the load start, before the old document goes away and ayme with it. The answer has `settled: false` and the URL the navigation started for in `url`. For a form submit, `url` is the form's `action`: where the server redirects is not known yet when the answer goes out.
+A Page Object Tool call whose action starts loading a new document, such as a click on a plain link or on a form's submit button, answers once its action has returned, as [What a call waits for](#what-a-call-waits-for) says. The answer has `settled: false` and the URL the navigation started for in `url`. For a form submit, `url` is the form's `action`: where the server redirects is not known yet when the answer goes out.
 
 ```ts
 {
@@ -85,14 +82,13 @@ A Page Object Tool call whose action starts loading a new document, such as a cl
 }
 ```
 
-[A Page Object Tool's answer](#a-page-object-tools-answer) has its other fields. Over Playwright in Node, as in a Session of the `ayme` command, a Page Object Tool's call answers only once its action has returned: see [What a call waits for](#what-a-call-waits-for). A navigation that stays in the document, such as your client router's route change, a fragment change, or going back to an entry of the same document, waits for a Settled Page like any other action.
+[A Page Object Tool's answer](#a-page-object-tools-answer) has its other fields. A navigation that stays in the document, such as your client router's route change, a fragment change, or going back to an entry of the same document, waits for a Settled Page like any other action.
 
 ## What a call waits for
 
 A call answers once its action has returned and the page has settled after it. ayme adds no other wait after an action, whatever the action returns: an action returns when its own work is done. Waiting for a navigation or a load as such is the browser automation's. An action waits only for its own outcome, such as its form going away. The screen it leads to is the agent's to wait for, with its browser automation, before it reads the page again.
 
-- In the browser, where a full load ends ayme with the document, a call that starts one answers at once, before its action returns.
-- Over Playwright in Node, as in a Session of the `ayme` command, ayme outlives the load. A call that starts one lasts until its action returns, however long after the load that is: it answers with what the action returned, or fails with what it threw. ayme puts no time limit on the call, and the next call on the page waits until it ends.
+ayme outlives a full load. A call that starts one lasts until its action returns, however long after the load that is: it answers with what the action returned, or fails with what it threw. ayme puts no time limit on the call, and the next call on the page waits until it ends.
 
 ## A Page Object Tool's answer
 
@@ -107,7 +103,7 @@ Every call of a Page Object Tool gets the same answer: your code's `ayme.tools.r
 }
 ```
 
-`changes` is in the notation of `page_objects`: a Page Object that went away is marked `(removed)`, one that appeared is shown in full after `+`, with its declared children and its id, and a declared child whose value changed reads `old → new`. It is absent when the Page Objects did not change. When the action starts loading a new document, `settled` is `false`, `url` is the URL it loads when that differs from the page's, as it does not for a reload, and `changes` is absent: list the Page Objects again to read the new page. In the browser, where ayme ends with the document, the answer comes before the action returns, so it has no `result`.
+`changes` is in the notation of `page_objects`: a Page Object that went away is marked `(removed)`, one that appeared is shown in full after `+`, with its declared children and its id, and a declared child whose value changed reads `old → new`. It is absent when the Page Objects did not change. When the action starts loading a new document, `settled` is `false`, `url` is the URL it loads when that differs from the page's, as it does not for a reload, `result` is what the action returned once the load had started, and `changes` is absent: list the Page Objects again to read the new page.
 
 ```ts
 {

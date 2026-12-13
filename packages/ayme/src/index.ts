@@ -24,7 +24,6 @@ export type {
   ToolDescriptor,
 } from "./shared";
 export { ayme } from "./page-objects/domain";
-export { createPage } from "./page-objects/infrastructure";
 export type {
   ActionAvailability,
   AvailabilityPredicate,
@@ -35,17 +34,7 @@ export type {
   PresencePredicate,
   RootPredicate,
 } from "./page-objects/domain";
-export type { CreatePageOptions } from "./page-objects/infrastructure";
-export { createAyme } from "./runtime";
-export type {
-  Ayme,
-  AymeOptions,
-  AymePage,
-  AymePom,
-  AymeTools,
-  PageObjectToolAnswer,
-  ToolInfo,
-} from "./runtime";
+export type { AymeOptions, PageObjectToolAnswer, ToolInfo } from "./runtime";
 export type { AymeRuns, Run, ToolRunOptions } from "./runs/application";
 export type { Interaction } from "./runs/domain";
 export type { ActionResult } from "./page-state/domain";

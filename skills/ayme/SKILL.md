@@ -46,9 +46,8 @@ Follow the project's existing Page Object Model (POM) conventions.
   the `ayme-capture` skill, which
   [Coding agent skills](https://github.com/ayme-labs/ayme/blob/main/docs/guide/guides/coding-agent-skill.md#ayme-capture)
   says how to install.
-- To register Page Objects in the app, place or configure the code that
-  starts ayme there, or check which tools are live, read
-  [Runtime integration](references/runtime-integration.md).
+- To list Page Objects for a Session, or check which tools are live, read
+  [Connect an agent](https://github.com/ayme-labs/ayme/blob/main/docs/guide/guides/connect-an-agent.md).
 
 The
 [ayme documentation](https://github.com/ayme-labs/ayme/blob/main/docs/guide/README.md)

@@ -5,9 +5,7 @@ export type CallSubject = "locator" | "page" | "keyboard" | "mouse";
 
 /**
  * What a Playwright call does to the page, for every reader of a call on
- * the runtime's Page: Interaction recording, and the browser runtime's
- * Pages, which count every call but `none` as acting while it runs
- * (`actionsSettled`) and hit-test the locator targets of `point` calls.
+ * the runtime's Page, such as Interaction recording.
  * - `none` reads, waits, builds a locator, configures or scrolls; it runs
  *   as it is. A scroll is ayme's own before every click it measures
  *   (ADR-0062).
@@ -18,8 +16,7 @@ export type CallSubject = "locator" | "page" | "keyboard" | "mouse";
  * - `input` is an Interaction with no locator target to hit-test: a fill, a
  *   key press, a selection, and the keyboard's and the mouse's calls,
  *   which name keys or coordinates.
- * - `point` is an Interaction through the pointer on locator targets, which
- *   the pass-through hit-tests.
+ * - `point` is an Interaction through the pointer on locator targets.
  */
 export type CallKind = "none" | "navigate" | "act" | "input" | "point";
 

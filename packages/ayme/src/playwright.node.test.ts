@@ -26,6 +26,9 @@ let internal: typeof Internal;
 let browser: Browser;
 const stops: (() => void)[] = [];
 
+// A test here drives a real Chromium beside the CI job's other suites, which can hold it past the default 5 s.
+vi.setConfig({ testTimeout: 15_000 });
+
 beforeAll(async () => {
   const entry = pathToFileURL(join(dist, "playwright.mjs")).href;
   // The Node lane loads what ships, by path, as builtEntries.test.ts reads it.

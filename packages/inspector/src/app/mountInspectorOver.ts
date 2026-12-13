@@ -1,6 +1,7 @@
-import { EXCLUDE_ATTRIBUTE } from "@ayme-dev/ayme/inspector";
-
-import type { InspectorContract } from "@ayme-dev/ayme/inspector";
+import {
+  EXCLUDE_ATTRIBUTE,
+  type InspectorContract,
+} from "@ayme-dev/ayme/inspector";
 
 import { renderInspector } from "./renderInspector";
 import type { Layout } from "../panel/domain";
@@ -9,63 +10,8 @@ import {
   replaceInspectorTransport,
 } from "../shared/infrastructure";
 
-export type InspectorOptions = {
-  /**
-   * Dogfooding: mounts the panel in an open shadow root, so the runtime's
-   * page state and locators see it like any part of the page. With the
-   * Inspector's own Page Object registered, agents drive the panel through
-   * Page Object Tools. Off by default: the root is closed and the panel
-   * stays out of what agents see.
-   */
-  dogfood?: boolean;
-};
-
-type MountedInspector = {
-  references: number;
-  disposeUi: () => void;
-  /** Mounted over a transport of its own, which no other mount shares. */
-  ownTransport?: true;
-};
-
-/** The page's one Inspector panel, whichever entry mounted it. */
-let mounted: MountedInspector | undefined;
-
-const alreadyMounted = () =>
-  new Error("The Inspector is already mounted in this page.");
-
-/**
- * Mounts the Inspector once per document; each call returns its own dispose.
- * The first of overlapping mounts decides `dogfood`. Throws while a panel
- * with a transport of its own is mounted.
- */
-export function mountInspector(options: InspectorOptions = {}) {
-  if (mounted?.ownTransport) throw alreadyMounted();
-  if (!mounted) {
-    const { host, shadowRoot } = attachInspectorHost(options);
-    const unmountUi = renderInspector(shadowRoot);
-    mounted = {
-      references: 0,
-      disposeUi() {
-        unmountUi();
-        host.remove();
-      },
-    };
-  }
-
-  const instance = mounted;
-  instance.references += 1;
-  let disposed = false;
-  return {
-    dispose() {
-      if (disposed) return;
-      disposed = true;
-      instance.references -= 1;
-      if (instance.references !== 0 || mounted !== instance) return;
-      instance.disposeUi();
-      mounted = undefined;
-    },
-  };
-}
+/** The page's one Inspector panel. */
+let mounted: { disposeUi(): void } | undefined;
 
 /**
  * Mounts the panel fed by `transport` as the page's one Inspector until it
@@ -77,15 +23,14 @@ export function mountInspectorOver(
   transport: InspectorContract,
   layout?: Layout
 ) {
-  if (mounted) throw alreadyMounted();
-  // The panel shares the page's document, so it sees the page change as the
-  // inline panel does: not `external`.
+  if (mounted)
+    throw new Error("The Inspector is already mounted in this page.");
+  // The panel shares the page's document, so it sees the page change: not
+  // `external`.
   const { host, shadowRoot } = attachInspectorHost();
   const restoreClient = replaceInspectorTransport(runsThrough(transport, host));
   const unmountUi = renderInspector(shadowRoot, { layout });
-  const instance: MountedInspector = {
-    references: 1,
-    ownTransport: true,
+  const instance = {
     disposeUi() {
       unmountUi();
       host.remove();
@@ -135,19 +80,19 @@ function runsThrough(
 }
 
 /** The element the Inspector's panel renders in, added to the page. */
-function attachInspectorHost({ dogfood = false } = {}) {
+function attachInspectorHost() {
   // A custom element name, so the page's `div` rules and queries miss the
   // host. It needs no registration to host a shadow root.
   const host = document.createElement("ayme-inspector");
   host.dataset.aymeInspectorHost = "";
   host.style.pointerEvents = "none";
   // Closed, so the host page's locators never match the Inspector's own
-  // text, and marked as an excluded subtree, so the runtime's capture and
-  // Reach leave it out. Tests reach the root through the
-  // hook. Open and unmarked when dogfooding: the runtime's page state keeps
-  // it then.
-  if (!dogfood) host.setAttribute(EXCLUDE_ATTRIBUTE, "");
-  const shadowRoot = host.attachShadow({ mode: dogfood ? "open" : "closed" });
+  // text, and marked as an excluded subtree, so the capture and Reach of the
+  // engine the page hosts leave it out. Tests reach the root through the
+  // hook.
+  // Stryker disable next-line StringLiteral: equivalent, the mark is the attribute itself, which its selector matches whatever its value.
+  host.setAttribute(EXCLUDE_ATTRIBUTE, "");
+  const shadowRoot = host.attachShadow({ mode: "closed" });
   exposeInspectorShadowRoot(host, shadowRoot);
   document.body.append(host);
   return { host, shadowRoot };

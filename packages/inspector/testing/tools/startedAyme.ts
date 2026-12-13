@@ -1,7 +1,6 @@
 import { vi } from "vitest";
 
 import type {
-  Ayme,
   Caller,
   Interaction,
   JsonValue,
@@ -213,9 +212,8 @@ const EMPTY_LOOK: PageLook = Object.freeze({
 const registryListeners = new Set<() => void>();
 
 /**
- * A stand-in for the started session, for tests that replace
- * `getStartedAyme` with it: they set its tools, mock
- * `tools.run`, and announce a change.
+ * A stand-in for the started session, which the contract below serves:
+ * tests set its tools, mock `tools.run`, and announce a change.
  */
 export const startedAyme = {
   /** The registry's Page Objects and definitions, as the contract reads them. */
@@ -307,8 +305,8 @@ const session = {
   },
   runs: { list: runLog.list, subscribe: runLog.subscribe },
 };
-/** The stand-in as `getStartedAyme` returns it. */
-export const asStartedAyme = () => session as unknown as Ayme;
+/** The stand-in as the contract's `started` port returns it. */
+export const asStartedAyme = () => session as unknown as InspectorSession;
 
 // The Inspector reads the stand-in through the contract the runtime serves,
 // built over it with the runtime's own service: so the lenses are tested
@@ -326,8 +324,7 @@ replaceInspectorTransport(
     look: () => startedAyme.look(),
     keyedRefs: (keys) => startedAyme.keyedRefs(keys),
     pomDefinitionText: () => "",
-    started: () => session as unknown as InspectorSession,
-    subscribeToStarted: () => () => {},
+    session: session as unknown as InspectorSession,
     highlights: createHighlights((ref) => startedAyme.locate(ref)),
   })
 );

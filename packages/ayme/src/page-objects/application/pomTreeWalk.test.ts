@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import type { Locator } from "@playwright/test";
 
-import { createPage } from "../infrastructure/browserPage";
+import { createPage } from "@ayme-dev/playwright-lite";
 import type { PomComponentManifest, PomManifest } from "../../shared";
 import { ayme } from "../domain/decorators";
 import { rooted } from "../../../testing/pomRoot.testSupport";

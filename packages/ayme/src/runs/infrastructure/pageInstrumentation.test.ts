@@ -1,9 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 
-import {
-  installRuntimePageInstrumentation,
-  instrumentedPage,
-} from "./pageInstrumentation";
+import { instrumentedPage } from "./pageInstrumentation";
 import type { AymePage } from "../../runtime";
 import {
   noteMemberRead,
@@ -45,16 +42,8 @@ function fakePage(by: string): FakePage {
   return page;
 }
 const page = fakePage("raw") as unknown as AymePage;
-const traced = fakePage("traced") as unknown as AymePage;
-const lateButton = () =>
-  instrumentedPage(page, undefined).locator("button") as unknown as FakeLocator;
-let uninstall = () => {};
-const installTracing = () => {
-  uninstall = installRuntimePageInstrumentation(() => traced);
-};
 
 afterEach(() => {
-  uninstall();
   clicks.length = 0;
   vi.clearAllMocks();
 });
@@ -78,53 +67,6 @@ it("makes a call that is no Interaction at once", () => {
     .evaluateAll();
 
   expect(heard).not.toHaveBeenCalled();
-});
-
-it("routes a locator derived before an instrumentation was installed through it", () => {
-  const button = lateButton();
-  button.click();
-  installTracing();
-  button.click();
-  uninstall();
-  button.click();
-  expect(clicks).toEqual(["raw button", "traced button", "raw button"]);
-});
-
-it("routes a method saved before an instrumentation was installed through it", () => {
-  const button = lateButton();
-  const click = button.click.bind(button);
-  installTracing();
-  click();
-  expect(clicks).toEqual(["traced button"]);
-});
-
-it("routes all()'s items and a locator's page through a later instrumentation", async () => {
-  const button = lateButton();
-  const [first] = await button.all();
-  const owner = button.page();
-  installTracing();
-  first!.click();
-  owner.locator("link").click();
-  expect(clicks).toEqual(["traced button >> nth=0", "traced link"]);
-});
-
-it("routes a keyboard and a mouse saved before an instrumentation was installed through it", () => {
-  const { keyboard, mouse } = instrumentedPage(
-    page,
-    undefined
-  ) as unknown as FakePage;
-  keyboard.press("a");
-  installTracing();
-  keyboard.press("b");
-  mouse.click(1, 2);
-  uninstall();
-  keyboard.press("c");
-  expect(clicks).toEqual([
-    "raw keyboard a",
-    "traced keyboard b",
-    "traced mouse 1,2",
-    "raw keyboard c",
-  ]);
 });
 
 /** A Host's decision on each call, which a test changes between calls. */

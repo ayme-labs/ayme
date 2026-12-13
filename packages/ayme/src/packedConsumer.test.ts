@@ -67,7 +67,7 @@ const lastPlaywright = `${lastSupported}.0`;
 // Every package that is packed and checked: the ones that are not private,
 // which are published, and the private ones listed here, which are held back
 // (docs/releasing.md).
-const PACKED_PACKAGES = ["ayme", "cli", "mcp", "inspector"];
+const PACKED_PACKAGES = ["ayme", "cli", "mcp"];
 
 const PRIVATE_PACKAGES = ["@ayme-dev/playwright-lite", "@ayme-dev/core"];
 
@@ -380,7 +380,7 @@ it("the leak check reports non-registry specifiers and local paths", () => {
       version: "0.1.0",
       dependencies: { "@ayme-dev/ayme": "workspace:*", a: "link:../a" },
       devDependencies: { b: "file:../b" },
-      peerDependencies: { "@ayme-dev/inspector": "^0.0.1" },
+      peerDependencies: { "@ayme-dev/mcp": "^0.0.1" },
     })
   );
   fs.writeFileSync(
@@ -400,14 +400,14 @@ it("the leak check reports non-registry specifiers and local paths", () => {
     fixture,
     new Map([
       ["@ayme-dev/ayme", "0.1.0"],
-      ["@ayme-dev/inspector", "0.1.0"],
+      ["@ayme-dev/mcp", "0.1.0"],
     ])
   );
   expect(leaks).toEqual([
     "dependencies.@ayme-dev/ayme: workspace:*",
     "dependencies.a: link:../a",
     "devDependencies.b: file:../b",
-    "peerDependencies.@ayme-dev/inspector: ^0.0.1 is not the sibling version 0.1.0",
+    "peerDependencies.@ayme-dev/mcp: ^0.0.1 is not the sibling version 0.1.0",
     "dist/index.mjs: local path /home/",
     "dist/index.mjs: local path D:/agent/",
     expect.stringMatching(/^dist\/win\.mjs: local path C:/),
@@ -433,6 +433,9 @@ it(
           ...tarballs,
           // The compiler entry runs on the project's TypeScript.
           typescript: "6.0.3",
+          // The Playwright entry runs on the project's Playwright, ayme's
+          // optional peer.
+          "@playwright/test": lastPlaywright,
         },
       })
     );
@@ -474,23 +477,20 @@ console.log("ok");
   }
 );
 
-it("the Playwright peer is optional in ayme and required by the inspector", () => {
-  // ayme's types name Playwright's, and the Inspector requires the peer, so
-  // a project with the Inspector has them installed. No other package names
-  // Playwright outside its test support, which is not published (ADR-0057).
-  for (const name of ["ayme", "inspector"]) {
-    const manifest = readManifest(path.join(packagesRoot, name));
-    expect(manifest.peerDependencies?.["@playwright/test"], name).toBe(
-      ["ayme", "inspector"].includes(name) ? playwrightPeerRange : undefined
-    );
-    expect(
-      (
-        manifest as {
-          peerDependenciesMeta?: Record<string, { optional?: boolean }>;
-        }
-      ).peerDependenciesMeta?.["@playwright/test"]?.optional
-    ).toBe(name === "ayme" ? true : undefined);
-  }
+it("the Playwright peer is optional in ayme", () => {
+  // ayme's types name Playwright's. No other package names Playwright
+  // outside its test support, which is not published (ADR-0057).
+  const manifest = readManifest(path.join(packagesRoot, "ayme"));
+  expect(manifest.peerDependencies?.["@playwright/test"]).toBe(
+    playwrightPeerRange
+  );
+  expect(
+    (
+      manifest as {
+        peerDependenciesMeta?: Record<string, { optional?: boolean }>;
+      }
+    ).peerDependenciesMeta?.["@playwright/test"]?.optional
+  ).toBe(true);
 });
 
 it("no packed package carries test support (ADR-0057)", () => {
@@ -554,7 +554,6 @@ for (const version of new Set([
       const canary = version !== undefined && version === canaryPlaywright;
       const { tarballs, workspaceYaml } = tarballDependencies([
         "@ayme-dev/ayme",
-        "@ayme-dev/inspector",
       ]);
       const consumer = path.join(tmp, version ?? "without-playwright");
       fs.mkdirSync(consumer);
@@ -593,7 +592,10 @@ for (const version of new Set([
           compilerOptions: {
             strict: true,
             experimentalDecorators: true,
-            skipLibCheck: false,
+            // ayme's declarations name Playwright's types, an optional peer:
+            // a project without Playwright compiles with its library checks
+            // off.
+            skipLibCheck: version === undefined,
             noEmit: true,
             target: "ES2022",
             module: "NodeNext",
@@ -607,8 +609,6 @@ for (const version of new Set([
         path.join(consumer, "consumer.ts"),
         `
 import { ayme } from '@ayme-dev/ayme';
-import { mountInspector } from '@ayme-dev/inspector';
-void [ayme, mountInspector];
 @ayme({ description: 'A described page.' })
 class DescribedPom {
   @ayme.action
@@ -624,7 +624,8 @@ ${
   version
     ? `
 import type { Page, Locator } from '@playwright/test';
-import { createAyme, type ActionResult, type PageObjectToolAnswer } from '@ayme-dev/ayme';
+import type { ActionResult, PageObjectToolAnswer } from '@ayme-dev/ayme';
+import { createAyme } from '@ayme-dev/ayme/playwright';
 import type { PageObjectConstructor } from '@ayme-dev/ayme/internal';
 @ayme
 class Pom {
@@ -663,7 +664,8 @@ class ChildrenPom {
 }
 void ChildrenPom;
 const ctor: PageObjectConstructor<Pom> = Pom;
-const session = createAyme();
+declare const page: Page;
+const session = createAyme({ page });
 const registered: Pom = session.pom.register(ctor);
 // A Page Object Tool resolves with its answer, page_objects with its text.
 const acted: Promise<PageObjectToolAnswer> = session.tools.run('Pom.act', { value: 'Ada' });
@@ -897,9 +899,7 @@ it(
         'const internal = await import("@ayme-dev/ayme/internal");',
         'if (typeof main.ayme !== "function" || typeof main.ayme.action !== "function" || typeof main.ayme.child !== "function" || typeof main.ayme.collection !== "function") throw new Error("missing the ayme decorators");',
         'if ("default" in main || "getPageState" in main.ayme) throw new Error("the helper object must not be on the main entry");',
-        'if (typeof main.createPage !== "function") throw new Error("missing createPage");',
-        'if (typeof main.createAyme !== "function") throw new Error("missing createAyme");',
-        'if ("createAyme" in internal) throw new Error("createAyme must not be on /internal");',
+        'if (typeof internal.registerCompiledPom !== "function") throw new Error("missing registerCompiledPom");',
         'console.log("ok");',
       ].join("\n")
     );
@@ -1087,24 +1087,6 @@ it("the packed CLI's notices name the third-party code bundled into it, with its
       "utf8"
     )
   );
-});
-
-it("the packed Inspector carries the notice that reserves the ayme name and logos", () => {
-  expect(filesOf(packed["@ayme-dev/inspector"]!.dir)).toContain(
-    "dist/TRADEMARKS.md"
-  );
-});
-
-it("the packed Inspector carries the shadcn/ui MIT notice", () => {
-  const notices = fs.readFileSync(
-    path.join(
-      packed["@ayme-dev/inspector"]!.dir,
-      "dist/THIRD_PARTY_NOTICES.txt"
-    ),
-    "utf8"
-  );
-
-  expect(notices).toContain("Copyright (c) 2023 shadcn");
 });
 
 it(

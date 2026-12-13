@@ -24,8 +24,6 @@ Keep compiler derivation, bundler transport, and runtime activation as separate 
 
 ## Consequences
 
-The browser runtime does not ship the TypeScript compiler.
-
 Bundler adapters can share compiler logic without defining the runtime lifecycle.
 
 Activation APIs may evolve without changing the compiler and bundler boundaries.
