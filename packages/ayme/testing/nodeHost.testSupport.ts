@@ -9,7 +9,7 @@
  */
 import { renderCompactStructuralNodeForest } from "@ayme-dev/core/structural-observation";
 import { chromium, selectors, type Browser, type Page } from "@playwright/test";
-import { afterAll, beforeAll, expect, onTestFinished } from "vitest";
+import { afterAll, beforeAll, expect, onTestFinished, vi } from "vitest";
 
 import {
   createNodeHost,
@@ -26,6 +26,8 @@ let browser: Browser | undefined;
 
 /** Launches Chromium for this test file and closes it after its last test. */
 export function useChromium(): void {
+  // A test of a file that calls this drives a real Chromium beside the CI job's other suites, which can hold it past the default 5 s.
+  vi.setConfig({ testTimeout: 15_000 });
   beforeAll(async () => {
     browser = await chromium.launch();
   }, 120_000);
