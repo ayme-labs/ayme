@@ -99,3 +99,14 @@ it("keeps a child Run that returned as it ended when its parent's Caller is told
     { tool: "Cart.add", status: "succeeded", result: "added" },
   ]);
 });
+
+it("keeps the newest 200 Runs", async () => {
+  const log = runLogOf({} as Page);
+  for (let index = 0; index < 201; index++)
+    await log.record(`Tool.${index}`, {}, { by }, async () => index);
+
+  const runs = log.list();
+  expect(runs).toHaveLength(200);
+  expect(runs[0]).toMatchObject({ tool: "Tool.1" });
+  expect(runs.at(-1)).toMatchObject({ tool: "Tool.200" });
+});
