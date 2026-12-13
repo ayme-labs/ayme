@@ -309,8 +309,8 @@ hosting its playground.
 
 #### production
 
-- Purpose: the host app serving its users; no ayme container runs here, because ayme is a
-  development and test tool
+- Purpose: the host app serving its users; ayme is a development and test tool, so its
+  containers run in development and in CI
 - Evidence: verified: [docs/guide/start/install.md](docs/guide/start/install.md)
 - Containers:
   - **Node host runtime**: does not run here; a Node host drives a browser it launches, as a

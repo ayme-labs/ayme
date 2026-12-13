@@ -324,8 +324,7 @@ replaceInspectorTransport(
     look: () => startedAyme.look(),
     keyedRefs: (keys) => startedAyme.keyedRefs(keys),
     pomDefinitionText: () => "",
-    started: () => session as unknown as InspectorSession,
-    subscribeToStarted: () => () => {},
+    session: session as unknown as InspectorSession,
     highlights: createHighlights((ref) => startedAyme.locate(ref)),
   })
 );

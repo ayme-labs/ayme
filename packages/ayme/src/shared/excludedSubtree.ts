@@ -10,10 +10,9 @@ export const EXCLUDE_ATTRIBUTE = "data-ayme-exclude";
 export const EXCLUDED_SUBTREE_SELECTOR = `[${EXCLUDE_ATTRIBUTE}]`;
 
 /**
- * Package-internal: the mark on an excluded subtree's root while the runtime
- * hit-tests what a click would reach under it, or lets pointer actions
- * through it; a client's own stylesheet then takes everything in it out of
- * hit testing.
+ * Package-internal: the mark on an excluded subtree's root while Reach
+ * hit-tests what a click would reach under it; a client's own stylesheet
+ * then takes everything in it out of hit testing.
  */
 export const HIT_TEST_THROUGH_ATTRIBUTE = "data-ayme-hit-test-through";
 

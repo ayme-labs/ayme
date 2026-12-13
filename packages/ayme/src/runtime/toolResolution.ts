@@ -15,10 +15,8 @@ import type { ToolAvailability } from "../page-state/domain";
 /** A tool of the session: `execute` runs it for a Run. */
 export type PublishedTool = CallerAwarePomTool | typeof pageObjectsTool;
 
-/** Where a session's tools come from: the Page Objects of the Page its Node host was handed. */
-export type ToolSources = {
-  pomTools(): ReturnType<PomRegistry["listRegisteredPomTools"]>;
-};
+/** Where a session's tools come from: the registry of the Page its Node host was handed. */
+type ToolSources = Pick<PomRegistry, "listRegisteredPomTools">;
 
 /** A tool, offered while `present`: a Page Object Tool's Page Object is. */
 type ResolvedTool = {
@@ -37,7 +35,7 @@ const always = (): Pick<ResolvedTool, "present" | "available"> => ({
  * `page_objects` first.
  */
 export function resolveTools(sources: ToolSources): Map<string, ResolvedTool> {
-  const pomTools = sources.pomTools();
+  const pomTools = sources.listRegisteredPomTools();
   const tools = new Map<string, ResolvedTool>([
     [
       pageObjectsTool.name,

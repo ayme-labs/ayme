@@ -24,8 +24,6 @@ import {
 import { nodeHostTargets } from "./playwrightRuntime";
 import { pageObjectCallerOf } from "./session";
 
-const nothing = () => () => {};
-
 /** `ayme` with its Page Object Tools alone, which a Run of the Caller it
  * names reaches through the Page Object Caller, as a Session's commands
  * do: a Session offers no other tool. */
@@ -64,12 +62,11 @@ function pageObjectToolsOf(ayme: InspectorSession): InspectorSession {
 export function inspectorPortOf(ayme: InspectorSession): InspectorPort {
   const target = nodeHostTargets.get(ayme.tools);
   if (!target) throw new Error("This is not a Node Host's session.");
-  const page = target.rawPage();
+  const page = target.page;
   const session = pageObjectToolsOf(ayme);
   return inspectorChannelPort(
     createInspectorContract({
-      started: () => session,
-      subscribeToStarted: nothing,
+      session,
       highlights: createHighlights((ref) => page.locator(selectorForRef(ref))),
       registry: {
         pageObjects: () => registeredPageObjects(target.registry()),

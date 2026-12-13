@@ -14,7 +14,7 @@
 - [docs/testing.md](docs/testing.md): the test lanes and where test-only code lives. Read it before adding tests or test helpers, and read its [Local runs and CI](docs/testing.md#local-runs-and-ci) section before running anything beyond one package's tests.
 - Before a pull request goes ready, follow the [change-analysis guidance](docs/testing.md#change-analysis), and review it with the [product-surfaces skill](skills/product-surfaces/SKILL.md), with evidence, and post the review on it: a reviewer sees what each consumer will notice without reading the code.
 - [docs/releasing.md](docs/releasing.md): how the published packages are versioned and released.
-- [Experimental APIs](docs/guide/reference/experimental-apis.md): the APIs whose shape is not settled yet. Read [check-docs.mjs](scripts/check-docs.mjs) before marking an API experimental or graduating one.
+- Before marking an API experimental or graduating one, read [check-docs.mjs](scripts/check-docs.mjs): it names the page that lists them.
 - To move the supported `@playwright/test` range, edit [playwright-range.json](playwright-range.json) and run [playwrightRange.test.ts](packages/browser/src/playwrightRange.test.ts): it names every place that still states the old range.
 
 ## Agent skills

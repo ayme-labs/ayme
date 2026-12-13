@@ -10,7 +10,6 @@ import {
   type Constructed,
   type PageObjectConstructor,
 } from "../page-objects/application";
-import { getPomDefinitionsOf } from "../page-objects/infrastructure";
 import {
   type PageObjectCodeFailure,
   failuresIn,
@@ -27,12 +26,7 @@ import {
   type PageStateStore,
 } from "../page-state/infrastructure";
 import { type Reach } from "../page-state/application";
-import {
-  listTools,
-  resolveTools,
-  type ToolInfo,
-  type ToolSources,
-} from "./toolResolution";
+import { listTools, resolveTools, type ToolInfo } from "./toolResolution";
 import {
   callerOf,
   createRunQueue,
@@ -310,10 +304,11 @@ const NO_TOOLS: readonly ToolInfo[] = Object.freeze([]);
  * a session keeps is keyed by that Page.
  */
 export type SessionTarget = {
-  /** The Page the session's stores are keyed by. */
-  key(): Page;
-  /** The Page the Page Objects are built on and the Runs act on, before the Runs' instrumentation. */
-  rawPage(): Page;
+  /**
+   * The Page the session's stores are keyed by, which the Page Objects are
+   * built on and the Runs act on, before the Runs' instrumentation.
+   */
+  readonly page: Page;
   /** The Page State Session and captures of the key's page. */
   pageState(): PageStateStore;
   /** The Page Object registry of the key's page. */
@@ -321,16 +316,13 @@ export type SessionTarget = {
   /** The project folder of a Session, the only Host that maps a failure's
    * stack to the source, so the one that gives it a location. */
   readonly projectDir?: string;
-  readonly toolSources: ToolSources;
-  /** Makes the session the registry's owner; throws while another is. */
-  claim(page: Page): { dispose(): void };
   /**
-   * Registers the options' `ignore`, a selector checked where the module
-   * matches it, a function called with `page`, the session's Page: what
-   * `start()` configures. Throws `ToolInputError` for a selector that does
-   * not parse, and for a function that throws or returns no Locator.
+   * The options' `ignore`, registered: a selector checked where the module
+   * matches it, a function called with the session's Page. Throws
+   * `ToolInputError` for a selector that does not parse, and for a function
+   * that throws or returns no Locator.
    */
-  prepare(options: AymeOptions, page: Page): PreparedOptions;
+  prepare(): PreparedOptions;
   /** What the Host decides about a Page Object Action's own Playwright
    * calls, when it decides: a Node host's Session does. */
   readonly actionCalls?: ActionCalls;
@@ -346,15 +338,14 @@ export function createAymeOn(
   target: SessionTarget,
   options: AymeOptions = {}
 ): Ayme {
-  const runLog = () => runLogOf(target.key());
-  const sources = target.toolSources;
+  const runLog = () => runLogOf(target.page);
   let resolvedPage: AymePage | undefined;
   const getPage = () =>
     (resolvedPage ??= instrumentedPage(
-      target.rawPage(),
+      target.page,
       runLog().interact,
       target.actionCalls,
-      (locator) => elementKeyOfLocator(target.rawPage(), locator)
+      (locator) => elementKeyOfLocator(target.page, locator)
     ));
   const instances = new Map<PageObjectConstructor, object>();
   // The classes of `options.pageObjects` whose constructor threw as the
@@ -369,14 +360,15 @@ export function createAymeOn(
   let toolsKey = "[]";
   const toolListeners = new Set<(tools: readonly ToolInfo[]) => void>();
   let unsubscribeFromPoms: (() => void) | undefined;
-  let owner: { dispose(): void } | undefined;
+  // Releases the registry this session owns while it is started.
+  let owner: (() => void) | undefined;
   // The Reach the started session measures with, picked on start.
   let reach: Reach = geometryReach;
   // One top-level Run at a time on this page, whoever its Caller.
   const takeTurn = createRunQueue();
 
   const refreshTools = () => {
-    const next = owner ? listTools(sources) : NO_TOOLS;
+    const next = owner ? listTools(target.registry()) : NO_TOOLS;
     const key = JSON.stringify(next);
     if (key === toolsKey) return;
     tools = next;
@@ -403,6 +395,7 @@ export function createAymeOn(
     return { ...read, threw: [...droppedClasses.values(), ...read.threw] };
   };
   function stop() {
+    // Stryker disable next-line ConditionalExpression: equivalent, start() calls stop only once it owns the registry, and its returned stop only while that ownership lasts.
     if (!owner) return;
     unsubscribeFromPoms?.();
     unsubscribeFromPoms = undefined;
@@ -410,9 +403,9 @@ export function createAymeOn(
       registration.active?.dispose();
       registration.active = undefined;
     }
-    owner.dispose();
+    owner();
     owner = undefined;
-    const key = target.key();
+    const key = target.page;
     configurePageStateIgnoreOf(key, undefined);
     refreshTools();
   }
@@ -493,7 +486,7 @@ export function createAymeOn(
         return answerPageObjectTool(
           {
             readPageObjectTree: readPageObjectTreeNow,
-            url: () => target.rawPage().url(),
+            url: () => target.page.url(),
           },
           () => execute(lookedUp) as Promise<ActionResult>
         );
@@ -527,7 +520,7 @@ export function createAymeOn(
         throw new RuntimeStateError(
           `Cannot run the tool "${name}": the ayme runtime session is not started.`
         );
-      const entry = resolveTools(sources).get(name);
+      const entry = resolveTools(target.registry()).get(name);
       if (!entry) {
         const dropped = whyDropped(name);
         throw dropped === undefined
@@ -590,8 +583,6 @@ export function createAymeOn(
       return await execute({
         run,
         page: getPage(),
-        pomDefinitions: (...names) =>
-          getPomDefinitionsOf(target.registry(), ...names),
         pageObjectTree: async () => {
           const { objects, threw } = await readPageObjectTreeNow();
           const answer = {
@@ -638,7 +629,7 @@ export function createAymeOn(
   }
 
   const isPageObjectTool = (name: string) =>
-    resolveTools(sources).get(name)?.group === "pageObject" ||
+    resolveTools(target.registry()).get(name)?.group === "pageObject" ||
     whyDropped(name) !== undefined;
 
   function reported(failure: PageObjectCodeFailure): string {
@@ -732,9 +723,9 @@ export function createAymeOn(
           { code: "active-owner" }
         );
       // Registered before anything starts: a filter that cannot be throws here.
-      const prepared = target.prepare(options, getPage());
-      const key = target.key();
-      owner = target.claim(getPage());
+      const prepared = target.prepare();
+      const key = target.page;
+      owner = target.registry().claim();
       reach = sessionReach(ayme);
       // Creating the page's Page State Session binds its in-page module.
       void target.pageState().session;
@@ -814,7 +805,7 @@ export function createAymeOn(
         // The Run just answered it, in this turn, so no other read came
         // between.
         const { tree, threw, failures } = lastPageObjectsAnswer!;
-        const page = target.rawPage();
+        const page = target.page;
         return {
           pageObjectTree: tree,
           pageObjectCodeThrew: threw,

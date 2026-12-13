@@ -21,7 +21,6 @@ import {
   type PreparedOptions,
   type SessionTarget,
 } from "./session";
-import type { ToolSources } from "./toolResolution";
 import { checkedIgnore } from "./checkedFilters";
 
 export type { Ayme } from "./session";
@@ -152,18 +151,12 @@ function playwrightTarget(
       pageObjectIds,
       projectDir,
     });
-  const sources: ToolSources = {
-    pomTools: () => registry().listRegisteredPomTools(),
-  };
   return {
     projectDir,
-    key: () => page,
-    rawPage: () => page,
+    page,
     pageState,
     registry,
-    toolSources: sources,
-    claim: () => ({ dispose: registry().claim() }),
-    prepare: () => prepared(),
+    prepare: prepared,
     ...(actionCalls ? { actionCalls } : {}),
   };
 }

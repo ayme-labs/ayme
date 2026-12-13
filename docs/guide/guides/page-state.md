@@ -1,10 +1,10 @@
 # Page state
 
-What ayme's runtime in your page shows an agent of the page: the Page Object ids its tools take, the Page Object Tree, and a Page Object Tool's answer, as an agent reads them in the page or with the [`ayme` command](connect-an-agent.md), and the parts of the page you keep out of what ayme reads.
+What a Host of ayme shows of the page: the Page Object ids its tools take, the Page Object Tree, and a Page Object Tool's answer, as an agent reads them with the [`ayme` command](connect-an-agent.md) and your code reads them through [`createAyme`](../reference/ayme.md#createayme), and the parts of the page you keep out of what ayme reads.
 
 ## Page Object ids
 
-A Page Object of a class with a [Page Object Root](../reference/ayme.md#page-object-root) has an id, written `po<n>`, such as `po3`. The Host that runs them, your page's own runtime or a Session of the [`ayme` command](connect-an-agent.md), numbers its Page Objects in the order it first shows them: within one page for the page's runtime, across all its Tabs for a Session. Two classes rooted at one element are two Page Objects, each with its own id. A Page Object keeps its id while the element of its root stays on the page, and an id is never given to another Page Object.
+A Page Object of a class with a [Page Object Root](../reference/ayme.md#page-object-root) has an id, written `po<n>`, such as `po3`. The Host that runs them, a Session of the [`ayme` command](connect-an-agent.md) or `createAyme` over a Playwright `Page`, numbers its Page Objects in the order it first shows them: across all its Tabs for a Session, within its `Page` for `createAyme`. Two classes rooted at one element are two Page Objects, each with its own id. A Page Object keeps its id while the element of its root stays on the page, and an id is never given to another Page Object.
 
 A Page Object Tool of such a class takes the id as `id`, for a page, a single child and a collection item alike: `ProjectRow.archive({ id: "po2" })`. An `id` that is not written `po<n>`, such as `e13`, is refused with a `ToolInputError`, as is a call that gives `ref`. An id whose Page Object is no longer on the page fails with a `RefResolutionError`: `Cannot call ProjectRow.archive on Page Object "po2": it is not on the page.` So does the id of a Page Object of another class: `it is not a ProjectRow on the page`.
 
@@ -20,7 +20,7 @@ ShoppingListPage
         name: text: Eggs
 ```
 
-Every id it prints is one that Page Object's tools take, on the same Host. Use an id only with the Host that printed it: ids from `page_objects` with that runtime's tools, and ids from `ayme page-objects` with `ayme call` on the same Session. Each Host numbers on its own, so `po2` on another Host can be another Page Object. `page_objects` answers `No Page Object is on the page.` when none is.
+Every id it prints is one that Page Object's tools take, on the same Host. Use an id only with the Host that printed it: ids from a `createAyme` Host's `page_objects` with its `tools.run`, and ids from `ayme page-objects` with `ayme call` on the same Session. Each Host numbers on its own, so `po2` on another Host can be another Page Object. `page_objects` answers `No Page Object is on the page.` when none is.
 
 In TypeScript the id is a `PageObjectId`, a type of its own, exported from `@ayme-dev/ayme`.
 
@@ -35,7 +35,7 @@ createAyme({
 });
 ```
 
-For a rule a selector cannot say, pass a function that takes the runtime's Playwright `Page` and returns a `Locator` of the elements to drop. ayme calls it once, when the runtime starts, and keeps the Locator. The function runs in your own code, so it can use anything around it:
+For a rule a selector cannot say, pass a function that takes the Host's Playwright `Page` and returns a `Locator` of the elements to drop. ayme calls it once, when `start()` runs, and keeps the Locator. The function runs in your own code, so it can use anything around it:
 
 ```ts
 const assistantName = "Assistant";
@@ -103,7 +103,7 @@ Every call of a Page Object Tool gets the same answer: your code's `ayme.tools.r
 }
 ```
 
-`changes` is in the notation of `page_objects`: a Page Object that went away is marked `(removed)`, one that appeared is shown in full after `+`, with its declared children and its id, and a declared child whose value changed reads `old → new`. It is absent when the Page Objects did not change. When the action starts loading a new document, `settled` is `false`, `url` is the URL it loads when that differs from the page's, as it does not for a reload, and `changes` is absent: list the Page Objects again to read the new page. In the browser, where ayme ends with the document, the answer comes before the action returns, so it has no `result`.
+`changes` is in the notation of `page_objects`: a Page Object that went away is marked `(removed)`, one that appeared is shown in full after `+`, with its declared children and its id, and a declared child whose value changed reads `old → new`. It is absent when the Page Objects did not change. When the action starts loading a new document, `settled` is `false`, `url` is the URL it loads when that differs from the page's, as it does not for a reload, `result` is what the action returned once the load had started, and `changes` is absent: list the Page Objects again to read the new page.
 
 ```ts
 {

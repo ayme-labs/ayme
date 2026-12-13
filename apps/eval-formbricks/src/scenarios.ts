@@ -26,7 +26,6 @@ const notForDriving = [
   "references/page-object-design.md",
   "references/ayme-page-objects.md",
   "references/live-mapping.md",
-  "references/runtime-integration.md",
 ];
 
 /** An agent that isn't driving a page never carries the driving guidance. */
@@ -45,7 +44,7 @@ export const startupScenarios: Record<string, StartupScenario> = {
   "set-up-ayme": {
     id: "set-up-ayme",
     framing: "Get ready to set up ayme in this project.",
-    expected: ["references/onboarding.md", "references/runtime-integration.md"],
+    expected: ["references/onboarding.md"],
     allowed: [
       "references/page-object-design.md",
       "references/ayme-page-objects.md",

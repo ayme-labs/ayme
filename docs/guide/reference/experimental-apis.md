@@ -1,7 +1,0 @@
-# Experimental APIs
-
-The APIs whose shape is not settled yet, and what that means for code that uses them.
-
-An experimental API belongs to a feature ayme keeps but whose shape is not settled yet: its names, options and behaviour may change in any release, without a migration note. Its declaration carries the TSDoc `@experimental` tag, which your editor shows; an experimental CLI flag is marked in its command's usage text instead. Its documentation opens with a note that links here.
-
-No API is experimental now.

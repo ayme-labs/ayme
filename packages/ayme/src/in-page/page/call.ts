@@ -17,8 +17,6 @@ export type CallName =
   | "watch"
   | "changes"
   | "endRound"
-  | "excluded"
-  | "passThrough"
   | "currentRefs"
   | "elementKeys"
   | "keyedRefs";

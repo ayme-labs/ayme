@@ -6,7 +6,6 @@ import {
   type InspectorPageObject,
   type InspectorState,
   type PomDefinition,
-  type ToolInfo,
 } from "../shared";
 import type { InspectorRun } from "../shared";
 import type { Ayme } from "./session";
@@ -16,10 +15,8 @@ export type InspectorSession = Pick<Ayme, "tools" | "runs">;
 
 /** What the contract needs of the runtime around it, each behind a port. */
 export type InspectorContractPorts = {
-  /** The started session, if any. */
-  started(): InspectorSession | undefined;
-  /** Calls `listener` after a session starts or stops. */
-  subscribeToStarted(listener: () => void): () => void;
+  /** The started session the contract reads and runs tools on. */
+  session: InspectorSession;
   highlights: {
     set(layer: InspectorHighlightLayer, refs: readonly string[]): Promise<void>;
   };
@@ -42,11 +39,8 @@ export type InspectorContractPorts = {
   pomDefinitionText(names: readonly string[]): string;
 };
 
-const NO_TOOLS: readonly ToolInfo[] = Object.freeze([]);
-const NO_RUNS: readonly InspectorRun[] = Object.freeze([]);
-
 /**
- * The Inspector contract over the runtime's started session: the same reads
+ * The Inspector contract over a started session: the same reads
  * `ayme.tools.list()` and the Run log give, as one plain-data state with a
  * revision that rises on each change, and the Inspector's commands. Nothing
  * here is serialized: `inspectorChannelPort` serializes it for a window.
@@ -54,6 +48,7 @@ const NO_RUNS: readonly InspectorRun[] = Object.freeze([]);
 export function createInspectorContract(
   ports: InspectorContractPorts
 ): InspectorContract {
+  const { session } = ports;
   let revision = 0;
   let last: readonly unknown[] = [];
   let lastState: InspectorState | undefined;
@@ -73,13 +68,10 @@ export function createInspectorContract(
     });
   /** The state now: the revision rises only when a part of it changed. */
   function read(): InspectorState {
-    const session = ports.started();
-    const tools = session ? session.tools.list() : NO_TOOLS;
-    const runs = session
-      ? (session.runs.list() as readonly InspectorRun[])
-      : NO_RUNS;
+    const tools = session.tools.list();
+    const runs = session.runs.list() as readonly InspectorRun[];
     const pomsRead = readRegistry();
-    const parts = [session, tools, runs, pomsRead];
+    const parts = [tools, runs, pomsRead];
     if (
       !lastState ||
       parts.length !== last.length ||
@@ -119,33 +111,14 @@ export function createInspectorContract(
     publish();
   });
 
-  // While anyone listens, follow the started session, across sessions.
-  let unfollow = () => {};
-  const followSession = () => {
-    unfollow();
-    const session = ports.started();
-    if (!session) {
-      unfollow = () => {};
-      return;
-    }
+  // While anyone listens, follow the session's tools and runs.
+  let stopListening: (() => void) | undefined;
+  const listen = () => {
     const stops = [
       session.tools.subscribe(publish),
       session.runs.subscribe(publish),
     ];
-    unfollow = () => stops.forEach((stop) => stop());
-  };
-  let stopListening: (() => void) | undefined;
-  const listen = () => {
-    followSession();
-    const stopStarted = ports.subscribeToStarted(() => {
-      followSession();
-      publish();
-    });
-    stopListening = () => {
-      stopStarted();
-      unfollow();
-      unfollow = () => {};
-    };
+    stopListening = () => stops.forEach((stop) => stop());
     // A state change between the last read and now is pushed at once.
     publish();
   };
@@ -168,9 +141,6 @@ export function createInspectorContract(
       };
     },
     async runTool({ name, input, by }) {
-      const session = ports.started();
-      if (!session)
-        return answer({ error: "No ayme runtime session has started." });
       const options = by === undefined ? undefined : { by };
       try {
         await (
@@ -195,11 +165,13 @@ export function createInspectorContract(
     async look() {
       const recorded = [
         ...new Set(
-          (ports.started()?.runs.list() ?? []).flatMap(({ interactions }) =>
-            interactions.flatMap(({ elementKey }) =>
-              elementKey === undefined ? [] : [elementKey]
+          session.runs
+            .list()
+            .flatMap(({ interactions }) =>
+              interactions.flatMap(({ elementKey }) =>
+                elementKey === undefined ? [] : [elementKey]
+              )
             )
-          )
         ),
       ];
       const [look, now] = await Promise.all([

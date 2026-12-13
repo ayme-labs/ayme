@@ -26,7 +26,7 @@ The agent's browser automation keeps doing everything else: snapshots, clicks ou
 
    Add `@ayme-dev/ayme` as a dev dependency, at that version: `npm install -D @ayme-dev/ayme@<version>`.
 
-   A Session refuses a page whose own code runs another version of ayme, such as an app built with ayme 0.4's `createAyme`, with `This document runs ayme's in-page module <old version>; this host is <version>.` [Upgrade](../upgrade.md#from-04-to-05) says how to take ayme out of the app.
+   A Session refuses a page whose own code runs another version of ayme, such as an app that still starts ayme 0.4 in its page, with `This document runs ayme's in-page module <old version>; this host is <version>.` [Upgrade](../upgrade.md#from-04-to-05) says how to take ayme out of the app.
 
    The command compiles your Page Object Models with your project's own TypeScript, at a version [Install](../start/install.md#supported-versions) lists. If your project has none, install it: `npm install -D typescript`. With TypeScript 7, also install `@typescript/typescript6`.
 

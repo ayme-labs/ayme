@@ -411,47 +411,6 @@ export function inPageContract(lane: InPageLane) {
         )
       ).toBe(false);
     });
-
-    it("says whether the document has a marked subtree, and whether one covers an element's action point", async () => {
-      const page = await lane.newPage();
-      await setBody(page, "<button>Under</button><button>Free</button>");
-      const inPageOf = lane.createHost(page).inPage(page);
-
-      expect(await inPageOf.hasExcludedSubtree()).toBe(false);
-
-      await page.evaluate(`(() => {
-        const cover = document.createElement("div");
-        cover.setAttribute("data-ayme-exclude", "");
-        cover.style.cssText = "position:fixed;left:0;top:0;width:100%;height:20px";
-        document.body.append(cover);
-        const buttons = document.querySelectorAll("button");
-        buttons[0].style.cssText = "position:fixed;left:0;top:0";
-        buttons[1].style.cssText = "position:fixed;left:0;top:100px";
-      })()`);
-
-      expect(await inPageOf.hasExcludedSubtree()).toBe(true);
-      expect(await inPageOf.coveredByExcluded(page.getByText("Under"))).toBe(
-        true
-      );
-      expect(await inPageOf.coveredByExcluded(page.getByText("Free"))).toBe(
-        false
-      );
-    });
-
-    it("lets pointer events through marked subtrees while asked to, then marks nothing", async () => {
-      const page = await lane.newPage();
-      await setBody(page, '<aside id="one" data-ayme-exclude></aside>');
-      const inPageOf = lane.createHost(page).inPage(page);
-      const through = () =>
-        page.evaluate(
-          'document.querySelector("#one").hasAttribute("data-ayme-hit-test-through")'
-        );
-
-      await inPageOf.passThroughExcluded(true);
-      expect(await through()).toBe(true);
-      await inPageOf.passThroughExcluded(false);
-      expect(await through()).toBe(false);
-    });
   });
 
   it("the elements a Locator matched exclude what a selector does, in the captures of the host that handed them", async () => {

@@ -146,20 +146,6 @@ export type InPage = {
    * capture since has marked it, or its name has changed.
    */
   names(target: Locator, ref: string): Promise<boolean>;
-  /** Whether the document holds a subtree that carries the excluded-subtree mark. */
-  hasExcludedSubtree(): Promise<boolean>;
-  /**
-   * Whether an excluded subtree is what a pointer action on an element
-   * `target` matches would meet: the first of them that one covers makes it
-   * so.
-   */
-  coveredByExcluded(target: Locator): Promise<boolean>;
-  /**
-   * Sets or clears the hit-test mark on the roots of the excluded subtrees,
-   * with which their client lets pointer events through while an action
-   * reaches the elements under them.
-   */
-  passThroughExcluded(on: boolean): Promise<void>;
   /**
    * Begins an action: arms the watch for a full load the action starts, one
    * call into the page.
@@ -479,18 +465,6 @@ export function createInPageHost(version = packageVersion): InPageHost {
         // app renders; past the page's navigation timeout it reads anyway.
         await page.waitForLoadState("domcontentloaded").catch(() => {});
         return watcher.probed();
-      },
-      hasExcludedSubtree: () => call<boolean>("excluded", []),
-      async coveredByExcluded(target) {
-        const answer = await target.evaluateAll(callOnInPage, {
-          version,
-          host,
-          name: "covered" as const,
-        });
-        return answer.kind === "ok" && answer.value === true;
-      },
-      async passThroughExcluded(on) {
-        await call<void>("passThrough", [on]);
       },
     };
     return inPage;

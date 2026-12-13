@@ -26,11 +26,6 @@ import { createMatches } from "./filter";
 import { watchFullLoads, watchSameDocumentNavigations } from "./navigation";
 import { createReach } from "./reach";
 import { createRoots, type ProbeRequest, type RootState } from "./roots";
-import {
-  coveredByExcluded,
-  hasExcludedSubtree,
-  passThroughExcluded,
-} from "./excluded";
 
 export type { Capture, DocumentToken, ReachMeasurement };
 export type { CaptureAsk, ElementInputs } from "./capture";
@@ -154,12 +149,6 @@ export type Slot = {
   keyedRefs(host: HostKey, keys: readonly string[]): (string | undefined)[];
   /** The connected element under `root` that `ref` names: the `ayme-ref` engine's query. */
   queryRef(ref: string, root?: Node): Element[];
-  /** Whether the document holds a subtree that carries the excluded-subtree mark. */
-  excluded(host: HostKey): boolean;
-  /** Whether an excluded subtree covers where a pointer action on one of `elements` lands. */
-  covered(host: HostKey, elements: Element[]): boolean;
-  /** Sets or clears the hit-test mark on the roots of the excluded subtrees. */
-  passThrough(host: HostKey, on: boolean): void;
 };
 
 const slotKey = Symbol.for("ayme.inPage");
@@ -339,10 +328,6 @@ function createSlot(version: string, installedBy: HostKey): Slot {
       }),
     keyedRefs: (_host: HostKey, keys: readonly string[]) =>
       keys.map((key) => refNow(elementKeys.elementOf(key))),
-    excluded: () => hasExcludedSubtree(),
-    covered: (_host: HostKey, elements: Element[]) =>
-      coveredByExcluded(elements),
-    passThrough: (_host: HostKey, on: boolean) => passThroughExcluded(on),
   });
 }
 

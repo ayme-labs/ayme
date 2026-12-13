@@ -1,24 +1,12 @@
 // Stands in a page's in-page module where no browser lays the page out, as
 // in jsdom: a capture of the current Document runs the module's own ref
-// world over the dual capture a test gives, in place of Playwright's, and an
-// action waits for a Settled Page with core's wait, as the module does, over
-// a page with no activity.
-import {
-  SETTLED_PAGE_DEADLINE_MS,
-  SETTLED_PAGE_QUIET_MS,
-  waitForSettled,
-} from "@ayme-dev/core/structural-observation";
-
+// world over the dual capture a test gives, in place of Playwright's.
 import {
   createRefWorld,
   type ElementInputs,
 } from "../../src/in-page/page/capture";
 import type { PageStateHost } from "../../src/page-state/infrastructure";
-import {
-  browserMonotonicClock,
-  type ActionOutcome,
-  type DocumentToken,
-} from "../../src/shared";
+import type { DocumentToken } from "../../src/shared";
 
 /** Playwright's dual capture of `root`, as a test gives it. */
 export type DualCapture = (root: Element) => {
@@ -83,25 +71,8 @@ export function standInPageStateHost(
     },
     // A jsdom test hands no Locator's matches, so it has none to drop.
     forget: async () => {},
-    begin: async () => ({
-      async perform<T>(
-        perform: () => T | Promise<T>
-      ): Promise<ActionOutcome<T>> {
-        let done:
-          { kind: "settled"; result: T } | { kind: "threw"; error: unknown };
-        try {
-          done = { kind: "settled", result: await perform() };
-        } catch (error) {
-          done = { kind: "threw", error };
-        }
-        const { stable } = await waitForSettled({
-          activity: { subscribe: () => () => {} },
-          clock: browserMonotonicClock,
-          quietMs: SETTLED_PAGE_QUIET_MS,
-          deadlineMs: SETTLED_PAGE_DEADLINE_MS,
-        });
-        return { ...done, stable };
-      },
-    }),
+    begin: () => {
+      throw new Error("A jsdom test has no in-page module to act in.");
+    },
   };
 }

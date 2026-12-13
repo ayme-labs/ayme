@@ -146,7 +146,6 @@ it("hands an application's Run of a tool the session's page, Page State Session 
     expect(execute).toHaveBeenCalledExactlyOnceWith(input, {
       run: expect.any(Function),
       page: expect.any(Object),
-      pomDefinitions: expect.any(Function),
       pageObjectTree: expect.any(Function),
       pageStateSession: pageState.pageStateOf(page, undefined as never).session,
       // A session handed no Reach measures Chromium's geometry.
