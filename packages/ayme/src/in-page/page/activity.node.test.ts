@@ -1,55 +1,21 @@
-import type { Page } from "@playwright/test";
-import { expect, it, vi } from "vitest";
+import { expect, it } from "vitest";
 
-import { inspectorPortOf, observePageObjects } from "../../internal";
-import { ayme } from "../../page-objects/domain";
-import {
-  compiled,
-  hostOn,
-  pageShowing,
-  probeWindow,
-  useChromium,
-  lookAtPage,
-} from "../../../testing/nodeHost.testSupport";
+import { useChromium } from "../../../testing/nodeHost.testSupport";
+import { savePageProbes } from "../../../testing/savePageProbes.testSupport";
 
 // Playwright's highlight adds an overlay host under <html>; that it is no
-// page activity is checked in inPageDriver.node.test.ts. A change of the app
-// made while it shows still is.
+// page activity is checked in inPageDriver.node.test.ts.
 
 useChromium();
 
-it("a change of the app still is", async () => {
-  const page = await pageShowing(
-    '<main id="host"><button>Save</button></main>'
-  );
-  // Each probe asks the predicate once: its calls count the probes the
-  // page's activity starts, which no Node front door counts itself.
-  const present = vi.fn(() => true);
-  class SavePage {
-    constructor(readonly page: Page) {}
-    get button() {
-      return this.page.getByRole("button", { name: "Save" });
-    }
-  }
-  ayme({ present })(SavePage);
-  compiled(SavePage, {
-    className: "SavePage",
-    members: [{ memberName: "button", kind: "locator", access: "getter" }],
-    tools: [],
-    components: [],
-  });
-  const host = await hostOn(page, [SavePage]);
-  const inspector = inspectorPortOf(host);
-  await observePageObjects(host);
-  const ref = /\b(e\d+) button "Save"/.exec((await lookAtPage(host)).text)?.[1];
-  expect(ref).toBeDefined();
-  await probeWindow();
-  const started = present.mock.calls.length;
+it("probes the page again for a change of the app made while a highlight shows", async () => {
+  const { page, probesWhenQuiet, highlight } = await savePageProbes();
+  const started = await probesWhenQuiet();
 
-  await inspector.request("highlight", { layer: "hover", refs: [ref!] });
+  await highlight(true);
   await page.locator("#host").evaluate((host) => {
     host.append(document.createElement("p"));
   });
 
-  await expect.poll(() => present.mock.calls.length).toBeGreaterThan(started);
+  expect(await probesWhenQuiet()).toBeGreaterThan(started);
 });

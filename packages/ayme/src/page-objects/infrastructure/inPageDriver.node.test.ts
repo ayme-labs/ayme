@@ -1,57 +1,23 @@
-import type { Page } from "@playwright/test";
-import { expect, it, vi } from "vitest";
+import { expect, it } from "vitest";
 
-import { inspectorPortOf, observePageObjects } from "../../internal";
-import { ayme } from "../domain";
-import {
-  compiled,
-  hostOn,
-  pageShowing,
-  probeWindow,
-  useChromium,
-  lookAtPage,
-} from "../../../testing/nodeHost.testSupport";
+import { useChromium } from "../../../testing/nodeHost.testSupport";
+import { savePageProbes } from "../../../testing/savePageProbes.testSupport";
 
 // Playwright's highlight adds an overlay host under <html>. That is no change
 // of the page: the registry must not probe again for it.
 
 useChromium();
 
-it("a highlight's overlay does not make the registry's page driver probe", async () => {
-  const page = await pageShowing(
-    '<main id="host"><button>Save</button></main>'
-  );
-  // Each probe asks the predicate once: its calls count the probes, which
-  // no Node front door counts itself.
-  const present = vi.fn(() => true);
-  class SavePage {
-    constructor(readonly page: Page) {}
-    get button() {
-      return this.page.getByRole("button", { name: "Save" });
-    }
-  }
-  ayme({ present })(SavePage);
-  compiled(SavePage, {
-    className: "SavePage",
-    members: [{ memberName: "button", kind: "locator", access: "getter" }],
-    tools: [],
-    components: [],
-  });
-  const host = await hostOn(page, [SavePage]);
-  const inspector = inspectorPortOf(host);
-  await observePageObjects(host);
-  const ref = /\b(e\d+) button "Save"/.exec((await lookAtPage(host)).text)?.[1];
-  expect(ref).toBeDefined();
-  await probeWindow();
-  const started = present.mock.calls.length;
+it("leaves the registry's page driver idle while a highlight's overlay comes and goes", async () => {
+  const { page, probesWhenQuiet, highlight } = await savePageProbes();
+  const started = await probesWhenQuiet();
   expect(started).toBeGreaterThan(0);
 
   // The Inspector highlights through Playwright's `locator.highlight`.
-  await inspector.request("highlight", { layer: "hover", refs: [ref!] });
-  await probeWindow();
+  await highlight(true);
   expect(await page.locator("x-pw-glass").count()).toBeGreaterThan(0);
-  await inspector.request("highlight", { layer: "hover", refs: [] });
-  await probeWindow();
+  expect(await probesWhenQuiet()).toBe(started);
+  await highlight(false);
 
-  expect(present.mock.calls.length).toBe(started);
+  expect(await probesWhenQuiet()).toBe(started);
 });

@@ -1,7 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { describe, expect, it, vi } from "vitest";
 
-import { inspectorPortOf, observePageObjects } from "../../internal";
+import { inPage, inspectorPortOf, observePageObjects } from "../../internal";
 import type { PomManifest } from "../../shared";
 import { ayme } from "../domain/decorators";
 import { rootOf, rooted } from "../../../testing/pomRoot.testSupport";
@@ -972,7 +972,28 @@ describe("Action Availability on a Node Host", () => {
   // marks the overlay for the hit test; the probe's own observer must not
   // take that mark for page activity, or it would probe the page forever.
   it("probes a root under an excluded overlay without the hit-test mark starting another probe", async () => {
-    const { page, host } = await observedPanel(`
+    let probes = 0;
+    class Panel {
+      readonly root: Locator;
+      constructor(page: Page) {
+        this.root = page.locator("#panel");
+      }
+      act() {}
+    }
+    // Asked once at each probe of the page: its calls count the probes.
+    ayme({
+      root: (panel: Panel) => {
+        probes += 1;
+        return panel.root;
+      },
+    })(Panel);
+    compiled(Panel, {
+      className: "Panel",
+      members: [root],
+      tools: [action("Panel.act", "Panel.act")],
+      components: [],
+    });
+    const page = await pageShowing(`
       <section id="panel" style="position:fixed;left:0;top:0;width:200px;height:40px"><button>Act</button></section>
       <chat-widget data-ayme-exclude style="position: fixed; inset: 0; pointer-events: none; z-index: 2147483647"></chat-widget>
       <script>
@@ -980,28 +1001,17 @@ describe("Action Availability on a Node Host", () => {
           '<style>:host([data-ayme-hit-test-through]) * { pointer-events: none !important }</style>' +
           '<div style="position: fixed; inset: 0; pointer-events: auto; background: white"></div>';
       </script>`);
+    const host = await hostOn(page, [Panel]);
+    await observePageObjects(host);
     expect(listed(host, "Panel.act")).toMatchObject({ available: true });
 
-    // A probe already pending may still mark the host once; one that probes
-    // without end marks it every tick and never leaves it alone for 100ms.
-    const quiet = await page.evaluate(async () => {
-      let marks = 0;
-      const observer = new MutationObserver(
-        (records) => (marks += records.length)
-      );
-      observer.observe(document.querySelector("chat-widget")!, {
-        attributes: true,
-      });
-      let quiet = false;
-      for (let tries = 0; tries < 10 && !quiet; tries++) {
-        const before = marks;
-        await new Promise((resolve) => setTimeout(resolve, 100));
-        quiet = marks === before;
-      }
-      observer.disconnect();
-      return quiet;
-    });
-    expect(quiet).toBe(true);
+    // `probed` counts the changes the page has not told yet and runs the
+    // probe due and at most one follow-up. Were the mark page activity, each
+    // probe would make another due, which the second `probed` would run.
+    await inPage(page).probed();
+    const settled = probes;
+    await inPage(page).probed();
+    expect(probes).toBe(settled);
   });
 
   it("refuses a call on a below-fold root covered where the scroll lands, naming the cover", async () => {

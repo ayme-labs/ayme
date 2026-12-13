@@ -142,14 +142,6 @@ export function expectAvailable(ayme: NodeHost, name: string): void {
 }
 
 /**
- * Waits long enough for a probe that page activity starts to have run, so
- * a check that no probe ran has a window. A change reaches the host in one
- * binding call and the probe follows at once; no constant names this window.
- */
-export const probeWindow = () =>
-  new Promise((resolve) => setTimeout(resolve, 300));
-
-/**
  * The Page Object Id of the instance rooted at the target `label`'s root
  * (`${label}.@root`), as the rooted tool `tool`, or any, lists it.
  */
