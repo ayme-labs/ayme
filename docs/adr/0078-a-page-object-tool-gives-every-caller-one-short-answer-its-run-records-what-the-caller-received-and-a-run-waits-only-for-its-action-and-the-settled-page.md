@@ -13,7 +13,7 @@ An action that starts a full page load, such as a sign-in, can go on working on 
 
 ## Decision
 
-A Page Object Tool gives every Caller the same answer: an agent through a Session's `ayme` commands, application code through `ayme.tools.run` (ADR-0031), and the Inspector. The answer says whether the page settled, what the action returned, the URL when the action changed it, and how the Page Object Tree changed. A page whose new document is still loading has not settled.
+A Page Object Tool gives every Caller the same answer: an agent through a Session's `ayme` commands, code through a Node Host's `ayme.tools.run`, and the Inspector. The answer says whether the page settled, what the action returned, the URL when the action changed it, and how the Page Object Tree changed. A page whose new document is still loading has not settled.
 
 - The change is told in the Page Object Tree: the Page Objects that appeared, in full with their ids, those that went away, and the values that changed.
 - A refused call answers with its Availability Reason alone. A failed one answers with what failed, whatever the action threw, and, when the Page Object Tree changed while it ran, the change in the same tree, so the Caller sees how far a half-run action got.
@@ -21,7 +21,7 @@ A Page Object Tool gives every Caller the same answer: an agent through a Sessio
 - A Run records what its Caller received. A succeeded Run keeps the answer as its result. A failed Run keeps the error and the Page Object Tree change it carried. A refused call is a failed Run with the refusal, whether the tool is unavailable or the Caller's channel offers no tool by that name. When the Host answers the Caller with another error than the Run's own, as when the action's code left an error uncaught, the page started loading, a dialog opened or the tab closed, the Run records that error, even while the action goes on, and keeps beside it the error the Run had failed with, if any. A child Run's Caller is its parent, so a child keeps how it ended. The Inspector's Runs log shows each.
 - A Run waits for its action to return and for the Settled Page, in every Host, so an action's own waits are the only ones a Page Object author reasons about. Waiting for the screen an action leads to belongs to whoever drives the browser.
 - After an action that started a full load, the answer in every Host gives the URL that is loading and says the page has not settled. The Caller reads the page again to learn where the load led. An action that fails after the load answers with its error alone.
-- A Host whose runtime ends with its document, as the browser runtime's does, answers at the load's start. A Host that outlives the load, such as a Session, keeps the Run until the action returns, with what it returns or throws, so the next Run on the page starts after it. A Run's only time limits are its action's own.
+- A Host outlives the load: it keeps the Run until the action returns, with what it returns or throws, so the next Run on the page starts after it. A Run's only time limits are its action's own.
 
 ## Considered and rejected
 
