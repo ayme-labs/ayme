@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: deprecated
 ---
 
 # A change is breaking when something a developer wrote stops working
