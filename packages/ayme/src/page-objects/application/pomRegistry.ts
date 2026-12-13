@@ -946,8 +946,7 @@ async function performPageObjectAction(
   // The Run lasts until the action returns, past a load it started, with
   // what it returns or throws: ayme adds no time limit to a Run.
   const value = await returned.catch((error: unknown) => {
-    if (loaded) markFailedAfterFullLoad(error);
-    throw error;
+    throw loaded ? markFailedAfterFullLoad(error) : error;
   });
   if (loaded && value !== undefined && isJsonValue(value))
     result.result = value;

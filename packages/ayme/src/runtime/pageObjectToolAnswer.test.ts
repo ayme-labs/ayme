@@ -141,6 +141,22 @@ describe("a Page Object Tool's answer", () => {
     expect(readPageObjectTree).toHaveBeenCalledOnce();
   });
 
+  it("fails with the text alone when the action threw a value that is not an Error after the full load it started, and reads no tree for it", async () => {
+    const { stub, readPageObjectTree } = session({
+      trees: [list("Milk"), list("Milk", "Eggs")],
+      answer: () =>
+        Promise.reject(markFailedAfterFullLoad("The next page refused.")),
+    });
+
+    const failure: unknown = await answerOf(stub).catch(
+      (error: unknown) => error
+    );
+
+    expect(String(failure)).toContain("The next page refused.");
+    expect(failure).not.toHaveProperty("changes");
+    expect(readPageObjectTree).toHaveBeenCalledOnce();
+  });
+
   it("carries the change in the Page Object Tree, a Page Object that appeared in full with its children and id", async () => {
     const { stub } = session({
       trees: [list("Milk"), list("Milk", "Eggs")],
