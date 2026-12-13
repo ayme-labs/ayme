@@ -126,10 +126,6 @@ The page structure after a change, with every node that was added, removed or ch
 The panel that shows a page's Page Objects and its tools, and lets a developer run those tools by hand. It runs inline in a page that ships ayme, and for a Session in a window of its own or in an Agent App's chat.
 _Avoid_: debug panel, debugger, POM inspector
 
-**Demo Mode**:
-The Inspector's setting for showing people what a call on the page does, such as an in-app assistant's: it pauses briefly before each action and shows a cue where each click lands, for every call through the page's runtime, from the panel or the app's own code. Off by default, so calls run at full speed.
-_Avoid_: slow mode, demo trace
-
 **Agent App**:
 The program a developer runs an agent in: Cursor, Claude Desktop, T3 Code, Claude Code. It can start `ayme mcp` and connect to it over MCP, and some then show an MCP App, a page the server gives them, inside the chat.
 _Avoid_: host, MCP host (the MCP standard's words for it; Host means something else here), MCP client

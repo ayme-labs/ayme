@@ -2,16 +2,14 @@ import { startAyme } from "./startAyme";
 import { startListApp } from "./listApp";
 
 // The list app whose runtime session mounts the Inspector through its
-// `inspector` option, in demo mode with `?demo`. The tests stop and restart
-// ayme through `window`.
-const demo = new URLSearchParams(location.search).has("demo");
-let stop: (() => void) | undefined = startListApp({ mount: "session", demo });
+// `inspector` option. The tests stop and restart ayme through `window`.
+let stop: (() => void) | undefined = startListApp({ mount: "session" });
 Object.assign(window, {
   stopAyme() {
     stop?.();
     stop = undefined;
   },
   startAyme() {
-    stop ??= startAyme({ mount: "session", demo });
+    stop ??= startAyme({ mount: "session" });
   },
 });

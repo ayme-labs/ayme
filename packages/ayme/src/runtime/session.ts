@@ -60,7 +60,6 @@ import {
   type ElementFilter,
   type SessionFilter,
 } from "../shared";
-import { inspectorSetting } from "./runtimeOptions";
 
 export type AymePage = ConstructorParameters<PageObjectConstructor>[0];
 
@@ -150,12 +149,6 @@ export type Ayme = {
   start(): () => void;
 };
 
-/** The object form of the `inspector` option. */
-export type InspectorOptions = {
-  /** Asks for Demo Mode too. Off by default. */
-  demo?: boolean;
-};
-
 export type AymeOptions = {
   /**
    * Builds the browser Page the session drives. Called at most once, lazily,
@@ -178,11 +171,9 @@ export type AymeOptions = {
   /**
    * Turns the Inspector on while the session is started in the browser. Off
    * unless set. `true` mounts it in the page, from the optional
-   * `@ayme-dev/inspector` package, with no demo; `{ demo: true }` also
-   * pauses before each action and shows a click cue, for every call, whoever
-   * makes it.
+   * `@ayme-dev/inspector` package.
    */
-  inspector?: boolean | InspectorOptions;
+  inspector?: boolean;
 };
 
 type Registration = {
@@ -393,11 +384,10 @@ export type SessionTarget = {
    * calls, when it decides: a Node host's Session does. */
   readonly actionCalls?: ActionCalls;
   /**
-   * Lets the session's Pages pace and cue each call while anyone asks for
-   * Demo Mode (`demo` is this session's own `inspector` option), until
-   * `signal` aborts. A Node host has none.
+   * Lets the session's Pages' pointer actions through an excluded subtree
+   * that covers them, until `signal` aborts. A Node host has none.
    */
-  feedback?(demo: boolean, signal: AbortSignal): void;
+  instrumentPages?(signal: AbortSignal): void;
   /** What only the browser runtime has: the optional Inspector package's loader. */
   readonly surfaces?: {
     loadInspector: typeof loadInspector;
@@ -839,12 +829,11 @@ export function createAymeOn(
         unsubscribeFromPoms = registry.subscribeToRegisteredPoms(refreshTools);
         refreshTools();
         if (target.kind === "browser") setStarted(ayme);
-        const inspector = inspectorSetting(options);
-        target.feedback?.(inspector.demo, controller.signal);
+        target.instrumentPages?.(controller.signal);
         // The inline Inspector, mounted by this session or by hand, reads the
         // runtime's contract from the slot the session publishes it in.
         surfaces?.publishInspectorContract();
-        if (inspector.on && surfaces)
+        if (options.inspector && surfaces)
           mountInspectorUntil(surfaces.loadInspector, controller.signal);
       } catch (error) {
         stop();

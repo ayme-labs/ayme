@@ -1,7 +1,7 @@
 // Stryker disable all
 // The excluded-subtree mark in the document (`shared`): whether any subtree
 // carries it, whether one covers an element where a pointer action would land,
-// and the hit-test mark Demo Mode's pass-through sets on the roots of them.
+// and the hit-test mark the runtime's pass-through sets on the roots of them.
 import {
   EXCLUDED_SUBTREE_SELECTOR,
   HIT_TEST_THROUGH_ATTRIBUTE,

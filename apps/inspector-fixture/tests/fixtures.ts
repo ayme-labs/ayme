@@ -69,8 +69,8 @@ export function outline(element: Locator) {
 /**
  * A fixture page: the list app with its Page Object, the runtime and the
  * Inspector. "/models.html" has other Page Objects; "/late.html" mounts the Inspector
- * in demo mode after the runtime started; "/session.html" mounts it through
- * the session's `inspector` option, in demo mode with "?demo"; "/dogfood.html"
+ * after the runtime started; "/session.html" mounts it through
+ * the session's `inspector` option; "/dogfood.html"
  * mounts it for dogfooding, with the Inspector's own Page Object registered.
  */
 export type FixturePage =
@@ -79,7 +79,6 @@ export type FixturePage =
   | "/models.html"
   | "/late.html"
   | "/session.html"
-  | "/session.html?demo"
   | "/dogfood.html";
 
 /**

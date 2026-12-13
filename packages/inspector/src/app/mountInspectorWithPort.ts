@@ -44,7 +44,6 @@ export function mountInspectorWithPort(
       port.subscribe((event) => observer.onEvent(event as InspectorEvent)),
     runTool: command("runTool"),
     highlight: command("highlight"),
-    demo: command("demo"),
     look: () => port.request("look") as Promise<InspectorLook>,
     pomDefinitionText: (params) =>
       port.request("pomDefinitionText", params) as Promise<string>,

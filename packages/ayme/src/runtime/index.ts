@@ -12,7 +12,6 @@ export {
 export type {
   Ayme,
   AymeOptions,
-  InspectorOptions,
   AymePage,
   AymePom,
   AymeTools,

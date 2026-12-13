@@ -114,7 +114,6 @@ describe("webSocketInspectorContract", () => {
     const { contract, socket } = connect();
 
     void contract.runTool({ name: "Cart.save" });
-    void contract.demo({ on: true });
     socket().openOnTab();
     void contract.highlight({ layer: "hover", refs: [] });
 
@@ -123,12 +122,6 @@ describe("webSocketInspectorContract", () => {
         id: expect.any(Number),
         method: "runTool",
         params: { name: "Cart.save" },
-        tab: 1,
-      },
-      {
-        id: expect.any(Number),
-        method: "demo",
-        params: { on: true },
         tab: 1,
       },
       {
@@ -233,11 +226,11 @@ describe("webSocketInspectorContract", () => {
       socket().answer("getState", state(1));
       await vi.advanceTimersByTimeAsync(0);
 
-      const demo = client.demo(true);
-      socket().answer("demo", { state: state(2, "after demo") });
-      await demo;
+      const highlight = client.highlight("hover", []);
+      socket().answer("highlight", { state: state(2, "after highlight") });
+      await highlight;
 
-      expect(client.current().tools[0]!.name).toBe("after demo");
+      expect(client.current().tools[0]!.name).toBe("after highlight");
     });
   });
 
