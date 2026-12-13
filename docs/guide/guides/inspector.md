@@ -70,16 +70,6 @@ Then ask the agent to show you the Inspector. It calls `ayme_inspect`, and the A
 - The page the Agent App shows holds the key to the Session's Inspector, so whoever can read that page can use the Inspector until the Session ends. An Agent App that lets its model read MCP resources, or records them in a trace, gives the agent that key, and an agent that can also open local network connections could then run your Page Object Tools as Runs listed as run by you from the Inspector.
 - An Agent App that does not show MCP Apps gets only a sentence from `ayme_inspect`. Run `ayme inspect` for a window.
 
-## Demo mode
-
-To show people what a call on the page does, such as one your in-app assistant makes, pass `inspector: { demo: true }`:
-
-```ts
-createAyme({ inspector: { demo: true } });
-```
-
-It pauses briefly before each action, though not before `scrollIntoViewIfNeeded`, and shows a cue where each click lands. It applies to every call while it is on, whether it comes from the panel or your app's own code. `inspector: true` turns the Inspector on without it, so calls run at full speed; Runs records them either way.
-
 ## The three lenses
 
 The navigator has three lenses:

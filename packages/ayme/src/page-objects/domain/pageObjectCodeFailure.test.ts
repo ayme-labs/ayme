@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  failuresIn,
   pageObjectCodeBlock,
   pageObjectCodeSentence,
   type PageObjectCodeFailure,
@@ -39,7 +40,7 @@ describe("the block of Page Object Code that threw", () => {
     );
   });
 
-  describe("grouping the lines with the same code and the same error", () => {
+  describe("grouping the lines with the same code, error and place", () => {
     it("names two or three Page Objects with their, and nothing more", () => {
       expect(
         pageObjectCodeBlock([present("LoginPage"), present("SignUpPage")])
@@ -157,7 +158,7 @@ describe("the block of Page Object Code that threw", () => {
       );
     });
 
-    it("ends a grouped line with the location only when every failure in the group has it", () => {
+    it("ends a grouped line with the location its failures share", () => {
       expect(pageObjectCodeBlock([located("A", AT), located("B", AT)])).toBe(
         `${HEAD}\n- A and B: their present predicate threw Error: x. (${AT})`
       );
@@ -171,17 +172,23 @@ describe("the block of Page Object Code that threw", () => {
       ).toBe(
         `${HEAD}\n- A, B, C and 1 more: their present predicate threw Error: x. (${AT})`
       );
+    });
+
+    it("keeps apart the same error thrown at another place, each line with its own location, and one thrown at none", () => {
       expect(
         pageObjectCodeBlock([
           located("A", AT),
           located("B", "ayme/pom/Other.ts:3"),
+          located("C"),
+          located("D", AT),
         ])
-      ).toBe(`${HEAD}\n- A and B: their present predicate threw Error: x.`);
-      expect(pageObjectCodeBlock([located("A", AT), located("B")])).toBe(
-        `${HEAD}\n- A and B: their present predicate threw Error: x.`
-      );
-      expect(pageObjectCodeBlock([located("A"), located("B", AT)])).toBe(
-        `${HEAD}\n- A and B: their present predicate threw Error: x.`
+      ).toBe(
+        [
+          HEAD,
+          `- A and D: their present predicate threw Error: x. (${AT})`,
+          "- B: its present predicate threw Error: x. (ayme/pom/Other.ts:3)",
+          "- C: its present predicate threw Error: x.",
+        ].join("\n")
       );
     });
 
@@ -201,5 +208,55 @@ describe("the block of Page Object Code that threw", () => {
         ].join("\n")
       );
     });
+  });
+});
+
+describe("the block when ayme's own diagnostics join it", () => {
+  const DIAGNOSTIC_HEAD = "ayme leaves out what it can't read on this Tab:";
+  const diagnostic = (text: string) => ({ diagnostic: text });
+
+  it("takes the heading of the diagnostics and one line each, in order, and one line for identical diagnostics", () => {
+    expect(
+      pageObjectCodeBlock([
+        diagnostic("Drawer: its root matches 2 elements."),
+        diagnostic("Broken: its link is not a browser locator."),
+        diagnostic("Drawer: its root matches 2 elements."),
+      ])
+    ).toBe(
+      [
+        DIAGNOSTIC_HEAD,
+        "- Drawer: its root matches 2 elements.",
+        "- Broken: its link is not a browser locator.",
+      ].join("\n")
+    );
+  });
+
+  it("lists the failures, grouped, before the diagnostics, under the diagnostics' heading", () => {
+    expect(
+      pageObjectCodeBlock([
+        diagnostic("Broken: its link is not a browser locator."),
+        present("A"),
+        present("B"),
+      ])
+    ).toBe(
+      [
+        DIAGNOSTIC_HEAD,
+        "- A and B: their present predicate threw ReferenceError: URLPattern.",
+        "- Broken: its link is not a browser locator.",
+      ].join("\n")
+    );
+  });
+
+  it("keeps the heading of the Page Object Code that threw while no diagnostic is in the list", () => {
+    expect(pageObjectCodeBlock([present("A")])).toBe(
+      `${HEAD}\n- A: its present predicate threw ReferenceError: URLPattern.`
+    );
+  });
+
+  it("gives the failures among entries, in order, without the diagnostics", () => {
+    expect(failuresIn([present("A"), diagnostic("x"), present("B")])).toEqual([
+      present("A"),
+      present("B"),
+    ]);
   });
 });

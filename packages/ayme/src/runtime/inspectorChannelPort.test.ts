@@ -25,7 +25,6 @@ function recordingContract() {
     runTool: record("runTool"),
     highlight: record("highlight"),
     look: record("look"),
-    demo: record("demo"),
     pomDefinitionText: record("pomDefinitionText", "text"),
   } as never;
   return {
@@ -43,7 +42,6 @@ describe("inspectorChannelPort", () => {
     ["runTool", { name: "Cart.save", input: { note: "gift" } }],
     ["highlight", { layer: "hover", refs: ["e1"] }],
     ["look", undefined],
-    ["demo", { on: true }],
     ["pomDefinitionText", { names: ["Cart"] }],
   ])(
     "runs the contract's %s with the params it is given",
@@ -101,19 +99,18 @@ describe("inspectorChannelPort", () => {
     expect(JSON.parse(JSON.stringify(heard[0]))).toEqual(event);
   });
 
-  it("ends the highlights and the Inspector's Demo Mode request when its events stop", async () => {
+  it("ends the highlights when its events stop", async () => {
     const { contract, calls, observers } = recordingContract();
     const stop = inspectorChannelPort(contract).subscribe(() => {});
     expect(observers.size).toBe(1);
 
     stop();
-    await vi.waitFor(() => expect(calls).toHaveLength(3));
+    await vi.waitFor(() => expect(calls).toHaveLength(2));
 
     expect(observers.size).toBe(0);
     expect(calls).toEqual([
       ["highlight", { layer: "hover", refs: [] }],
       ["highlight", { layer: "pinned", refs: [] }],
-      ["demo", { on: false }],
     ]);
   });
 });

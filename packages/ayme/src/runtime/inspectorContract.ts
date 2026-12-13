@@ -38,8 +38,6 @@ export type InspectorContractPorts = {
    * another document.
    */
   keyedRefs(keys: readonly string[]): Promise<(string | undefined)[]>;
-  /** Asks for Demo Mode (or no longer) for the Inspector: it pauses and cues the actions. */
-  demo(on: boolean): void;
   /** The definition text of `names`, or of every known one when none are given. */
   pomDefinitionText(names: readonly string[]): string;
 };
@@ -214,10 +212,6 @@ export function createInspectorContract(
         if (current !== undefined) interactionRefs[key] = current;
       });
       return { ...look, interactionRefs };
-    },
-    async demo({ on }) {
-      ports.demo(on);
-      return answer();
     },
     async pomDefinitionText({ names = [] }) {
       return ports.pomDefinitionText(names);

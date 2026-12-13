@@ -4,7 +4,11 @@ import {
   type AriaRef,
 } from "@ayme-dev/core/structural-observation";
 import type { PageStateCapture } from "../../page-state/domain";
-import type { PomComponentManifest, PomManifest } from "../../shared";
+import type {
+  PomComponentManifest,
+  PomManifest,
+  PomMemberObservation,
+} from "../../shared";
 import type { PomInstanceObservation } from "../domain/pomInstance";
 import { componentsOf, type PomTargetSource } from "../domain/pomTree";
 import { elementText, type ChildElement } from "../domain/elementText";
@@ -14,13 +18,18 @@ import type {
   PageObjectTreeRead,
 } from "../domain/pageObjectTreeText";
 import type { PageDriver } from "./pageDriver";
-import { pageObjectCodeFailures } from "../domain/observationReport";
+import {
+  ownDiagnostics,
+  pageObjectCodeFailures,
+} from "../domain/observationReport";
 import type { PageObjectIds } from "./pageObjectIds";
 
 /** A registered Page Object as its last observation found it. */
 export type TreeRegistration = {
+  id: string;
   manifest: PomManifest;
   instances: readonly PomInstanceObservation[] | undefined;
+  memberObservations: readonly PomMemberObservation[];
   targetSources: readonly PomTargetSource[];
   rootMemberPaths: ReadonlySet<string>;
 };
@@ -43,8 +52,11 @@ export async function readPageObjectTree(
 ): Promise<PageObjectTreeRead> {
   const pending: PendingChild[] = [];
   // Read before the capture, which may commit a newer observation.
-  const threw = registrations.flatMap(({ instances }) =>
-    pageObjectCodeFailures(instances ?? [])
+  const threw = registrations.flatMap(
+    ({ id, instances = [], memberObservations }) => [
+      ...pageObjectCodeFailures(instances),
+      ...ownDiagnostics(id, instances, memberObservations),
+    ]
   );
   const reads = registrations.flatMap((registration) => {
     const instances = new Map(

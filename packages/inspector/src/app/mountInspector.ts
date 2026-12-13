@@ -6,17 +6,10 @@ import { renderInspector } from "./renderInspector";
 import type { Layout } from "../panel/domain";
 import {
   exposeInspectorShadowRoot,
-  inspectorClient,
   replaceInspectorTransport,
 } from "../shared/infrastructure";
 
 export type InspectorOptions = {
-  /**
-   * Asks the runtime for Demo Mode while the panel is mounted: it pauses
-   * before each action and shows a cue where a click lands, for every call,
-   * whoever makes it. Off by default: calls run at full speed.
-   */
-  demo?: boolean;
   /**
    * Dogfooding: mounts the panel in an open shadow root, so the runtime's
    * page state and locators see it like any part of the page. With the
@@ -42,24 +35,17 @@ const alreadyMounted = () =>
 
 /**
  * Mounts the Inspector once per document; each call returns its own dispose.
- * The first of overlapping mounts decides `demo` and `dogfood`. Demo Mode
- * is the runtime's: the panel only asks for it. Throws while a panel with a
- * transport of its own is mounted.
+ * The first of overlapping mounts decides `dogfood`. Throws while a panel
+ * with a transport of its own is mounted.
  */
 export function mountInspector(options: InspectorOptions = {}) {
   if (mounted?.ownTransport) throw alreadyMounted();
   if (!mounted) {
     const { host, shadowRoot } = attachInspectorHost(options);
     const unmountUi = renderInspector(shadowRoot);
-    const askForDemo = (on: boolean) =>
-      void inspectorClient()
-        .demo(on)
-        .catch(() => {});
-    if (options.demo) askForDemo(true);
     mounted = {
       references: 0,
       disposeUi() {
-        if (options.demo) askForDemo(false);
         unmountUi();
         host.remove();
       },

@@ -55,7 +55,7 @@ async function read(instance: object, manifest: PomManifest) {
   const observed = await observePageObject(driver, instance, manifest);
   const { objects, threw } = await readPageObjectTree(
     driver,
-    [{ manifest, ...observed }],
+    [{ id: manifest.className, manifest, ...observed }],
     ids,
     capture
   );
@@ -82,12 +82,123 @@ it("gives no id to a Page Object that has no root, however the ids answer", asyn
 
   const { objects } = await readPageObjectTree(
     driver,
-    [{ manifest, ...observed }],
+    [{ id: manifest.className, manifest, ...observed }],
     everyone,
     capture
   );
 
   expect(renderPageObjectTree(objects)).toBe("Plain");
+});
+
+describe("ayme's own diagnostics in the tree read", () => {
+  const manifest: PomManifest = {
+    className: "Shell",
+    members: [member("link", "getter", "locator")],
+    tools: [],
+    components: [],
+  };
+
+  it("lists a root that matches several elements and a child that is not a Locator, under the diagnostics' heading", async () => {
+    class Shell {
+      get link() {
+        return {};
+      }
+    }
+    const observed = await observePageObject(driver, new Shell(), manifest);
+
+    const { threw } = await readPageObjectTree(
+      driver,
+      [
+        {
+          id: manifest.className,
+          manifest,
+          ...observed,
+          instances: observed.instances.map((instance) => ({
+            ...instance,
+            rootCount: 2,
+          })),
+        },
+      ],
+      ids,
+      capture
+    );
+
+    expect(pageObjectCodeBlock(threw)).toBe(
+      [
+        "ayme leaves out what it can't read on this Tab:",
+        "- Shell: its root matches 2 elements.",
+        "- Shell: its link is not a browser locator.",
+      ].join("\n")
+    );
+  });
+
+  it("lists nothing of a Page Object whose first observation has not run", async () => {
+    const { threw } = await readPageObjectTree(
+      driver,
+      [
+        {
+          id: manifest.className,
+          manifest,
+          instances: undefined,
+          memberObservations: [],
+          targetSources: [],
+          rootMemberPaths: new Set(),
+        },
+      ],
+      ids,
+      capture
+    );
+
+    expect(threw).toEqual([]);
+  });
+
+  it("lists a child that is not a Locator only while it is not one", async () => {
+    let fixed = false;
+    class Shell {
+      get link() {
+        return fixed ? page.locator("#link") : {};
+      }
+    }
+    const shell = new Shell();
+    const blockNow = async () => {
+      const observed = await observePageObject(driver, shell, manifest);
+      const { threw } = await readPageObjectTree(
+        driver,
+        [{ id: "Shell", manifest, ...observed }],
+        ids,
+        capture
+      );
+      return pageObjectCodeBlock(threw);
+    };
+
+    expect(await blockNow()).toBe(
+      [
+        "ayme leaves out what it can't read on this Tab:",
+        "- Shell: its link is not a browser locator.",
+      ].join("\n")
+    );
+
+    fixed = true;
+
+    expect(await blockNow()).toBeUndefined();
+  });
+
+  it("lists no diagnostic while none stands", async () => {
+    class Shell {}
+    const observed = await observePageObject(driver, new Shell(), {
+      ...manifest,
+      members: [],
+    });
+
+    const { threw } = await readPageObjectTree(
+      driver,
+      [{ id: manifest.className, manifest, ...observed }],
+      ids,
+      capture
+    );
+
+    expect(threw).toEqual([]);
+  });
 });
 
 describe("a Page Object whose child's getter or method, or available predicate, threw or rejected", () => {

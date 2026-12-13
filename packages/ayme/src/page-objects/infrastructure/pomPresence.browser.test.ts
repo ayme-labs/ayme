@@ -81,6 +81,33 @@ describe("Page Object Presence by predicate", () => {
     }
   );
 
+  it("refuses a call of an absent Page Object's tool with the Page Object Code that threw, or as not on the page when none did", async () => {
+    class Broken {
+      open() {}
+    }
+    ayme({
+      present: () => {
+        throw new Error("no URLPattern");
+      },
+    })(Broken);
+    class Away {
+      open() {}
+    }
+    ayme({ present: () => false })(Away);
+    for (const Model of [Broken, Away]) {
+      registerCompiledPom(Model, pageManifest(Model.name));
+      session.pom.register(Model);
+    }
+    await probeRegisteredPomMembers();
+
+    await expect(session.tools.run("Broken.open" as never, {})).rejects.toThrow(
+      "Broken.open is unavailable: Broken: its present predicate threw no URLPattern."
+    );
+    await expect(session.tools.run("Away.open" as never, {})).rejects.toThrow(
+      "Away.open is unavailable: its Page Object is not on the page."
+    );
+  });
+
   it("makes a subclass present by the nearest class that declares a predicate", async () => {
     abstract class AppPage {
       onPage = false;

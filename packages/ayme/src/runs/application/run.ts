@@ -143,6 +143,21 @@ export function markFailedAfterFullLoad(error: unknown): void {
 export const failedAfterFullLoad = (error: unknown): boolean =>
   typeof error === "object" && error !== null && afterFullLoad.has(error);
 
+const refused = new WeakSet<object>();
+
+/** Package-internal: marks `error` as a refusal of a call, thrown before its
+ * action started, and returns it. */
+export function markRefused<E>(error: E): E {
+  if (typeof error === "object" && error !== null) refused.add(error);
+  return error;
+}
+
+/** Package-internal: whether `error` is one {@link markRefused} marked. */
+export function wasRefused(error: unknown): boolean {
+  // A WeakSet holds no value that is not an object, and answers false for one.
+  return refused.has(error as object);
+}
+
 /** Whether an answer, such as an action result, names a loading URL. */
 function startedFullLoad(answer: unknown): boolean {
   return (

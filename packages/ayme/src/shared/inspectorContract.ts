@@ -217,12 +217,6 @@ export type InspectorContract = Readonly<{
    */
   look(): Promise<InspectorLook>;
   /**
-   * Turns Demo Mode on or off for the Inspector's own request of it (a panel
-   * mounted with `demo`), beside the session's `inspector` option: while
-   * either asks for it, the runtime paces and cues its Pages' actions.
-   */
-  demo(request: { on: boolean }): Promise<InspectorCommandResult>;
-  /**
    * The Page Object Model definitions for `names` (every known one when none
    * are given), as text. Captures no page state.
    */

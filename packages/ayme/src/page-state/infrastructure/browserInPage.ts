@@ -23,8 +23,7 @@ export function browserInPage(currentDocument: Document = document): InPage {
 
 /**
  * The Playwright Lite page that hosts `currentDocument`'s module: the Page the
- * runtime highlights through for the Inspector contract, and Demo
- * Mode's click cue reads geometry through.
+ * runtime highlights through for the Inspector contract.
  */
 export function pageOfDocument(currentDocument: Document): Page {
   return browserPageOf(currentDocument);

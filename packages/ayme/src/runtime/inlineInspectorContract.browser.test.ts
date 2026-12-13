@@ -2,7 +2,6 @@ import { afterEach, expect, it } from "vitest";
 
 import { registerCompiledPom } from "../page-objects/application";
 import { probeRegisteredPomMembers } from "../page-objects/infrastructure";
-import { demoModeOptions } from "../runs/infrastructure";
 import type { InspectorEvent } from "../shared";
 import { createAyme, type AymePage } from "../index";
 import { runtimeInspectorContract as inlineInspectorContract } from "./runtime";
@@ -133,22 +132,6 @@ it("answers a registered Page Object, its members by path and its definition tex
   expect(text).toContain("Form");
   for (const value of [state, look, text])
     expect(roundTrip(value)).toStrictEqual(value);
-});
-
-it("asks the runtime for Demo Mode on the Inspector's behalf, and withdraws the ask", async () => {
-  const contract = inlineInspectorContract();
-  const ayme = createAyme();
-  stop = ayme.start();
-
-  const on = await contract.demo({ on: true });
-  const paced = demoModeOptions().beforeActionMs;
-  await contract.demo({ on: true });
-  const off = await contract.demo({ on: false });
-
-  expect(paced).toBeGreaterThan(0);
-  expect(demoModeOptions()).toEqual({});
-  for (const value of [on, off]) expect(roundTrip(value)).toStrictEqual(value);
-  void ayme;
 });
 
 /** Resolves once the contract's state shows a running Run's `operation`. */

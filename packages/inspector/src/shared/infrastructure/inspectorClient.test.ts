@@ -46,7 +46,6 @@ function transport(initial: InspectorState) {
       throw new Error("No look in this test.");
     },
     pomDefinitionText: async () => "",
-    demo: async (request) => (calls.push(request), { state: initial }),
   };
   return {
     contract,
@@ -109,14 +108,6 @@ it("stops listening to the transport when the last listener leaves", async () =>
   expect(t.listening()).toBe(1);
   stopB();
   expect(t.listening()).toBe(0);
-});
-
-it("asks for Demo Mode through the transport", async () => {
-  const t = transport(state(2));
-  const client = createInspectorClient(t.contract);
-  await client.demo(true);
-  expect(t.calls).toEqual([{ on: true }]);
-  expect(client.current().revision).toBe(2);
 });
 
 it("puts back the client a transport replaced only while that transport's client is served", () => {

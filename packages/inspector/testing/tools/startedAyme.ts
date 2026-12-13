@@ -235,8 +235,6 @@ export const startedAyme = {
   keyedRefs: (async (keys) => keys.map(() => undefined)) as (
     keys: readonly string[]
   ) => Promise<(string | undefined)[]>,
-  /** Whether the Inspector asked the stand-in's runtime for Demo Mode. */
-  demo: false,
   /**
    * Stands in the page for one look: its projected state, and the elements
    * each ref names, as the runtime's look sees them. The look gives each
@@ -288,7 +286,6 @@ export const startedAyme = {
     startedAyme.registry = { pageObjects: [], pomDefinitions: [] };
     startedAyme.look = async () => EMPTY_LOOK;
     startedAyme.keyedRefs = async (keys) => keys.map(() => undefined);
-    startedAyme.demo = false;
     startedAyme.tools.list.mockReset().mockReturnValue(NO_TOOLS);
     startedAyme.tools.run.mockReset();
     listeners.clear();
@@ -328,7 +325,6 @@ replaceInspectorTransport(
     },
     look: () => startedAyme.look(),
     keyedRefs: (keys) => startedAyme.keyedRefs(keys),
-    demo: (on) => void (startedAyme.demo = on),
     pomDefinitionText: () => "",
     started: () => session as unknown as InspectorSession,
     subscribeToStarted: () => () => {},

@@ -10,10 +10,8 @@ import {
 import { browserPageState, pageOfDocument } from "../page-state/infrastructure";
 import { registerFilter } from "../in-page";
 import {
-  demoFeedback,
-  demoModeOptions,
   installRuntimePageInstrumentation,
-  requestDemoMode,
+  passThroughPage,
 } from "../runs/infrastructure";
 import { loadInspector } from "./inspector";
 import { createDocumentInspectorContract } from "./documentInspectorContract";
@@ -75,23 +73,11 @@ function browserTarget(options: AymeOptions): SessionTarget {
               root: document.documentElement,
             }),
     }),
-    feedback: (demo, signal) => {
+    instrumentPages: (signal) => {
       // Every session's Pages let pointer actions through the Inspector's
-      // host while it covers them, whoever mounted the panel, and pace and
-      // cue each call while anyone asks for Demo Mode: this session's
-      // `inspector` option, or a panel mounted with `demo`.
-      const stopFeedback = installRuntimePageInstrumentation((page) =>
-        demoFeedback(page, demoModeOptions)
-      );
-      const releaseDemo = demo ? requestDemoMode() : () => {};
-      signal.addEventListener(
-        "abort",
-        () => {
-          stopFeedback();
-          releaseDemo();
-        },
-        { once: true }
-      );
+      // host while it covers them, whoever mounted the panel.
+      const uninstall = installRuntimePageInstrumentation(passThroughPage);
+      signal.addEventListener("abort", uninstall, { once: true });
     },
     surfaces: {
       loadInspector,

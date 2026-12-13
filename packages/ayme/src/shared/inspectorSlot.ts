@@ -64,7 +64,6 @@ export function inlineInspectorContract(): InspectorContract {
     runTool: async (request) => (await published()).runTool(request),
     highlight: async (request) => (await published()).highlight(request),
     look: async () => (await published()).look(),
-    demo: async (request) => (await published()).demo(request),
     pomDefinitionText: async (request) =>
       (await published()).pomDefinitionText(request),
   };

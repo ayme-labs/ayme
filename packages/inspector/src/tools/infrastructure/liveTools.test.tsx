@@ -58,7 +58,6 @@ const client = createInspectorClient(
     },
     keyedRefs: async () => [],
     pomDefinitionText: () => "",
-    demo: () => {},
   })
 );
 

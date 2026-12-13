@@ -25,11 +25,16 @@ import {
   setupHeld,
   showsWindow,
   TabReadError,
+  type PageObjectCodeFailure,
   type RunAnswer,
   type TabDialog,
 } from "../../../session/domain";
 import type { NodePageObjects } from "../../../page-objects/infrastructure";
-import { listedTools, type NodeHostTool } from "../listedTools";
+import {
+  listedPageObjectCode,
+  listedTools,
+  type NodeHostTool,
+} from "../listedTools";
 import { runErrorOf } from "../runError";
 import { failingOnItsUncaught, LeftUncaught } from "../runUncaught";
 import { dialogBeside, tabDialogs, type ActionCalls } from "../tabDialogs";
@@ -72,8 +77,9 @@ type NodeHostEntry = {
     run(name: string, input: unknown): Promise<RunAnswer>;
     listing(): Promise<{
       pageObjectTree: string;
-      // From an ayme too old to give it, absent.
+      // From an ayme too old to give them, absent.
       pageObjectCodeThrew?: string;
+      pageObjectCodeFailures?: readonly PageObjectCodeFailure[];
       tools: readonly NodeHostTool[];
       url: string;
       title: string;
@@ -384,11 +390,11 @@ const hostedTab = (
   // Each takes the Tab's turn, so it waits for the Run under way.
   listing: Effect.tryPromise({
     try: async () => {
-      const { pageObjectTree, pageObjectCodeThrew, tools, url, title } =
+      const { pageObjectTree, tools, url, title, ...threw } =
         await caller.listing();
       return {
         pageObjectTree,
-        ...(pageObjectCodeThrew === undefined ? {} : { pageObjectCodeThrew }),
+        ...listedPageObjectCode(threw),
         tools: listedTools(tools),
         tab: { url, title },
       };

@@ -27,7 +27,7 @@ Write it once, on a page base class that checks the URL, so every page is presen
 
 ```ts
 const onPage = (self: AppPage) =>
-  new URLPattern({ pathname: self.path }).test(self.page.url());
+  new URL(self.page.url()).pathname === self.path;
 
 @ayme({ present: onPage })
 export abstract class AppPage {
@@ -46,6 +46,8 @@ export class ProjectsPage extends AppPage {
 ```
 
 Declare the function with a type, since TypeScript types an inline one's `self` as `unknown`. ayme asks it at any time: while it reads the page, and while a call waits for the Page Object its action returned. Keep it to reads, such as the URL, visibility or text.
+
+`present` and all other Page Object Code, which is every predicate, child getter and method, and constructor ayme runs, run in Node in a Session. Browser-only globals such as `window` and `document` don't belong there, and neither does `URLPattern`, which Node lacks before 24: read the URL with `URL`, as above, and match it with a string or a RegExp. A throw there leaves its Page Object absent, and [Troubleshooting](https://github.com/ayme-labs/ayme/blob/main/docs/guide/troubleshooting.md#a-page-object-has-no-tools) says where ayme reports it.
 
 **`root`** returns the Locator of the element a component lives in, its Page Object Root. Write it once, on a component base class that takes that element:
 

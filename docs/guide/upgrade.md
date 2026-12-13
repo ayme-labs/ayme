@@ -43,6 +43,7 @@ From your app's code and build:
 - **`InspectorPublication`** and the `publication` field of `InspectorState`, from `@ayme-dev/ayme/inspector`.
 - **`ref` on a Run's Interactions.** Read `member`: the path of the Page Object member whose locator the call acted on, such as `ListPage.items[1].nameButton`. An Interaction's `ref` is gone; `elementKey` names its element for the Inspector's highlight, beside a member read from a collection. An Interaction on a locator no member handed out has `locator` alone.
 - **`INSPECTOR_PAGE_RENDERING_ATTRIBUTE`**, which `@ayme-dev/inspector` no longer exports.
+- **Demo Mode**: an object as the `inspector` option of `createAyme`, such as `{ demo: true }`, `{ demo: false }` or `{}`: each turned the panel on, so replace it with `inspector: true`. Also the `demo` option of `mountInspector` and the `InspectorOptions` type of `@ayme-dev/ayme`. Calls run at full speed.
 
 From your server:
 

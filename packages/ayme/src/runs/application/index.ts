@@ -4,6 +4,8 @@ export {
   executeTopLevelRun,
   failedAfterFullLoad,
   markFailedAfterFullLoad,
+  markRefused,
+  wasRefused,
 } from "./run";
 export type {
   ActionCalls,

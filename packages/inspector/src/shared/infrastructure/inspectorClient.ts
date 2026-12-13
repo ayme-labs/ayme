@@ -50,8 +50,6 @@ export type InspectorClient = {
   }): Promise<InspectorCommandResult>;
   /** One look at the page: the Structural Page State and what the lenses map onto it. */
   look(): Promise<InspectorLook>;
-  /** Asks the runtime for Demo Mode (or withdraws the ask): it paces and cues its actions. */
-  demo(on: boolean): Promise<void>;
   /** The Page Object Model definitions for `names`, or every known one, as text. */
   pomDefinitionText(names?: readonly string[]): Promise<string>;
   /** Makes `refs` the elements `layer` highlights on the page. */
@@ -115,9 +113,6 @@ export function createInspectorClient(
       return result;
     },
     look: () => transport.look(),
-    async demo(on) {
-      take((await transport.demo({ on })).state);
-    },
     pomDefinitionText: (names = []) => transport.pomDefinitionText({ names }),
     async highlight(layer, refs) {
       take((await transport.highlight({ layer, refs })).state);

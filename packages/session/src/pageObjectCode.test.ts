@@ -1,6 +1,11 @@
 import { expect, it } from "vitest";
 
 import { startScriptedSession } from "../testing";
+import {
+  ActionNotStarted,
+  RunError,
+  type PageObjectCodeFailure,
+} from "./session/domain";
 
 // Page Object Code that threw, as the Session's listings show it, through
 // its interface on the scripted browser: ayme words the block, and the
@@ -11,12 +16,30 @@ const opening = { open: { headed: false } } as const;
 const BLOCK =
   "Page Object Code threw on this Tab, so ayme leaves out what it reads:\n- PresentThrows: its present predicate threw ReferenceError: URLPattern is not defined.";
 
+const FAILURES: readonly PageObjectCodeFailure[] = [
+  {
+    where: "PresentThrows",
+    what: "present",
+    error: "ReferenceError: URLPattern is not defined",
+    location: "ayme/pom/AppPage.ts:12",
+  },
+  {
+    where: "ChildThrows.panels",
+    what: "method",
+    error: "ReferenceError: URLPattern is not defined",
+  },
+];
+
 /** The probe page as ayme lists it, while the Page Object Code `threw`
- * lists threw. */
-const probe = (threw?: string) => ({
+ * lists threw, as `failures`. */
+const probe = (
+  threw?: string,
+  failures?: readonly PageObjectCodeFailure[]
+) => ({
   tab: { url: "http://127.0.0.1:5173/probe.html", title: "Probe" },
   pageObjectTree: "ShopPage",
   ...(threw === undefined ? {} : { pageObjectCodeThrew: threw }),
+  ...(failures === undefined ? {} : { pageObjectCodeFailures: failures }),
   tools: [
     {
       name: "ShopPage.checkout",
@@ -83,4 +106,71 @@ it("the build line stays right after the Tab line, and the block follows it, in 
   expect((await session.ask({ tools: {} })).text).toBe(
     [TAB_LINE, BUILD_LINE, BLOCK, TOOL_LINES].join("\n")
   );
+});
+
+it("ayme page-objects --json and ayme tools --json carry the failures as a data field, each as it was given", async () => {
+  const { session, browser } = await startScriptedSession(opening);
+  browser.show(probe(BLOCK, FAILURES));
+  await session.started;
+
+  expect(await session.ask({ pageObjects: {} })).toMatchObject({
+    data: { pageObjectCodeFailures: FAILURES },
+  });
+  expect(await session.ask({ tools: {} })).toMatchObject({
+    data: { pageObjectCodeFailures: FAILURES },
+  });
+});
+
+it("leaves the failures out of the JSON answers when none threw, as buildFailing is", async () => {
+  const { session, browser } = await startScriptedSession(opening);
+  browser.show(probe(undefined, []));
+  await session.started;
+
+  for (const request of [{ pageObjects: {} }, { tools: {} }] as const) {
+    const answer = await session.ask(request);
+    expect(answer).toMatchObject({ ok: true });
+    expect((answer as { data: object }).data).not.toHaveProperty(
+      "pageObjectCodeFailures"
+    );
+  }
+});
+
+const call = { call: { tool: "ShopPage.checkout", input: {} } } as const;
+
+it("a call --json that was refused carries the failures as a data field, beside its text", async () => {
+  const { session, browser } = await startScriptedSession(opening);
+  browser.show(probe());
+  browser.answerRuns(() =>
+    Promise.reject(
+      new ActionNotStarted(
+        "ShopPage.checkout is unavailable: PresentThrows: its present predicate threw ReferenceError: URLPattern is not defined.",
+        undefined,
+        undefined,
+        FAILURES
+      )
+    )
+  );
+  await session.started;
+
+  expect(await session.ask(call)).toEqual({
+    ok: false,
+    text: "ShopPage.checkout is unavailable: PresentThrows: its present predicate threw ReferenceError: URLPattern is not defined.",
+    data: { pageObjectCodeFailures: FAILURES },
+  });
+});
+
+it("a call that failed with no failure to name answers its text alone", async () => {
+  const { session, browser } = await startScriptedSession(opening);
+  browser.show(probe());
+  browser.answerRuns(() =>
+    Promise.reject(
+      new RunError("Error: the basket is locked.", undefined, undefined, [])
+    )
+  );
+  await session.started;
+
+  expect(await session.ask(call)).toEqual({
+    ok: false,
+    text: "Error: the basket is locked.",
+  });
 });

@@ -69,8 +69,7 @@
  * Its fixed host is a stacking context, so nothing inside the shadow root can
  * escape it; the host itself takes the highest z-index there is, and the
  * z-indices inside only order the Inspector's own parts. Only the top layer
- * (modal dialogs, popovers, fullscreen) paints above it. The demo click cue
- * shares this z-index and, appended after the host, paints above the panel.
+ * (modal dialogs, popovers, fullscreen) paints above it.
  */
 :host {
   all: initial !important;

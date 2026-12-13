@@ -7,6 +7,7 @@
 // needs a case in the exhaustive test of playwright.node.test.ts, which its
 // type check asks for.
 const codeNames = {
+  constructor: "constructor",
   present: "present predicate",
   root: "root predicate",
   getter: "getter",
@@ -49,35 +50,70 @@ const NAMED = 3;
 
 function groupLine(group: readonly PageObjectCodeFailure[]): string {
   const [first] = group;
-  // One line cannot give each failure its own location.
-  const shared = group.every(({ location }) => location === first!.location);
-  const line = { ...first!, location: shared ? first!.location : undefined };
   const names = [...new Set(group.map(({ where }) => where))];
-  if (names.length === 1) return pageObjectCodeSentence(line);
+  if (names.length === 1) return pageObjectCodeSentence(first!);
   const who =
     names.length > NAMED
       ? `${names.slice(0, NAMED).join(", ")} and ${names.length - NAMED} more`
       : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
-  return sentenceFor(who, "their", line);
+  return sentenceFor(who, "their", first!);
 }
 
-/** The block that lists `failures`, which follows a listing's Tab line;
- * undefined while none failed. */
-export function pageObjectCodeBlock(
-  failures: readonly PageObjectCodeFailure[]
-): string | undefined {
-  if (failures.length === 0) return undefined;
-  // One line for the same code and error, so one broken base class does not
-  // flood the answer.
+/**
+ * One of ayme's own diagnostics that leaves something absent or unreadable,
+ * in the wording the console gives it. It is not Page Object Code that
+ * threw, so it has no `where` or `what` to group by and stays out of the
+ * failures a Session's `--json` answers carry.
+ */
+export type PageObjectDiagnostic = { readonly diagnostic: string };
+
+/** What the block lists: Page Object Code that threw, or a diagnostic. */
+export type PageObjectCodeEntry = PageObjectCodeFailure | PageObjectDiagnostic;
+
+function isDiagnostic(
+  entry: PageObjectCodeEntry
+): entry is PageObjectDiagnostic {
+  return "diagnostic" in entry;
+}
+
+/** The Page Object Code that threw among `entries`, in their order. */
+export function failuresIn(
+  entries: readonly PageObjectCodeEntry[]
+): PageObjectCodeFailure[] {
+  return entries.filter(
+    (entry): entry is PageObjectCodeFailure => !isDiagnostic(entry)
+  );
+}
+
+function failureLines(failures: readonly PageObjectCodeFailure[]): string[] {
+  // One line for the same code, error and place, so one broken base class
+  // does not flood the answer, and one error thrown at two places keeps both.
   const groups = new Map<string, PageObjectCodeFailure[]>();
   for (const failure of failures) {
-    const key = JSON.stringify([failure.what, failure.error]);
+    const key = JSON.stringify([failure.what, failure.error, failure.location]);
     const group = groups.get(key);
     if (group) group.push(failure);
     else groups.set(key, [failure]);
   }
+  return [...groups.values()].map(groupLine);
+}
+
+/** The block that lists `entries`, which follows a listing's Tab line;
+ * undefined while none failed. */
+export function pageObjectCodeBlock(
+  entries: readonly PageObjectCodeEntry[]
+): string | undefined {
+  if (entries.length === 0) return undefined;
+  const diagnostics = entries.filter(isDiagnostic);
+  const heading =
+    diagnostics.length === 0
+      ? "Page Object Code threw on this Tab, so ayme leaves out what it reads:"
+      : "ayme leaves out what it can't read on this Tab:";
   return [
-    "Page Object Code threw on this Tab, so ayme leaves out what it reads:",
-    ...[...groups.values()].map((group) => `- ${groupLine(group)}`),
+    heading,
+    ...[
+      ...failureLines(failuresIn(entries)),
+      ...new Set(diagnostics.map(({ diagnostic }) => diagnostic)),
+    ].map((line) => `- ${line}`),
   ].join("\n");
 }

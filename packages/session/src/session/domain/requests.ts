@@ -1,4 +1,5 @@
 import type { InspectorRequest } from "./inspector";
+import type { PageObjectCodeFailure } from "./listing";
 
 type Nothing = Readonly<Record<never, never>>;
 
@@ -30,11 +31,18 @@ export type SessionRequest =
  * Tab. */
 type OnTab = { readonly tab?: string };
 
-/** What a Session answers: the text a command prints, and on success the
- * data `--json` prints with it. */
+/** What a Session answers: the text a command prints, and the data `--json`
+ * prints with it: always on success, on a failure only when it has some,
+ * such as the Page Object Code that threw behind a refused call. */
 export type SessionAnswer =
   | { readonly ok: true; readonly text: string; readonly data?: unknown }
-  | { readonly ok: false; readonly text: string };
+  | {
+      readonly ok: false;
+      readonly text: string;
+      readonly data?: {
+        readonly pageObjectCodeFailures: readonly PageObjectCodeFailure[];
+      };
+    };
 
 /** How a Session ended: stopped or detached by a Caller, because its
  * browser went away, or before it ever started. */
