@@ -600,6 +600,161 @@ describe("renderPageObjectTreeChanges", () => {
     );
   });
 
+  /** A Page Object `Item` whose single element `card` is an article holding `lines`. */
+  const article = (...lines: string[]) =>
+    treeRead(
+      [
+        "- article [ref=e1]:",
+        '  - heading "Milk" [level=3] [ref=e2]',
+        ...lines.map((line) => `  ${line}`),
+      ].join("\n"),
+      (elements) => [{ className: "Item", children: [elements("card", "e1")] }]
+    );
+
+  it("shows a change inside a single element one level below the child's name, not on its line", () => {
+    expect(
+      renderPageObjectTree(article('- button "Remove" [ref=e3]').objects)
+    ).toContain("card: article:");
+    expect(
+      renderPageObjectTreeChanges(
+        article('- button "Remove" [ref=e3]'),
+        article('- button "Remove" [active] [ref=e3]')
+      )
+    ).toBe(
+      [
+        "Item",
+        "  card:",
+        '    - button "Remove" → button "Remove" [active]',
+      ].join("\n")
+    );
+    expect(
+      renderPageObjectTreeChanges(
+        options([
+          ["e2", "A"],
+          ["e3", "B"],
+        ]),
+        options([
+          ["e2", "A"],
+          ["e3", "B2"],
+        ])
+      )
+    ).toBe(["Card", "  options:", "    - listitem: B → B2"].join("\n"));
+  });
+
+  it("keeps a single element's own change on the child's line and the changes inside it below", () => {
+    const row = (selected: boolean, count: number) =>
+      treeRead(
+        [
+          `- row "Milk"${selected ? " [selected]" : ""} [ref=e1]:`,
+          '  - cell "Milk" [ref=e2]',
+          `  - cell [ref=e3]: ${count}`,
+        ].join("\n"),
+        (elements) => [{ className: "Item", children: [elements("row", "e1")] }]
+      );
+    expect(renderPageObjectTreeChanges(row(false, 2), row(true, 3))).toBe(
+      [
+        "Item",
+        '  row: row "Milk" → row "Milk" [selected]',
+        "    - cell: 2 → 3",
+      ].join("\n")
+    );
+  });
+
+  /** A Page Object `Tabs` whose single element `tab` is a link to `url`. */
+  const tab = (url: string, active = false) =>
+    treeRead(
+      [
+        "- navigation [ref=e1]:",
+        `  - link "Settings"${active ? " [active]" : ""} [ref=e2]:`,
+        `    - /url: ${url}`,
+      ].join("\n"),
+      (elements) => [{ className: "Tabs", children: [elements("tab", "e2")] }]
+    );
+
+  it("shows a link that only changed state as its line old → new, without its unchanged URL", () => {
+    expect(renderPageObjectTree(tab("#settings").objects)).toBe(
+      'Tabs\n  tab: link "Settings":\n    - /url: "#settings"'
+    );
+    expect(
+      renderPageObjectTreeChanges(tab("#settings"), tab("#settings", true))
+    ).toBe('Tabs\n  tab: link "Settings" → link "Settings" [active]');
+  });
+
+  it("shows a link whose URL changed with the URL as old → new below its line", () => {
+    expect(
+      renderPageObjectTreeChanges(
+        tab("/results?page=2"),
+        tab("/results?page=3")
+      )
+    ).toBe(
+      [
+        "Tabs",
+        '  tab: link "Settings":',
+        '    - /url: "/results?page=2" → "/results?page=3"',
+      ].join("\n")
+    );
+    expect(
+      renderPageObjectTreeChanges(
+        tab("/results?page=2"),
+        tab("/results?page=3", true)
+      )
+    ).toBe(
+      [
+        "Tabs",
+        '  tab: link "Settings" → link "Settings" [active]',
+        '    - /url: "/results?page=2" → "/results?page=3"',
+      ].join("\n")
+    );
+  });
+
+  it("shows a wrapper without text that went away as its removed children", () => {
+    const editing = article(
+      "- generic [ref=e3]:",
+      '  - button "Save" [ref=e4]',
+      '  - button "Cancel" [ref=e5]'
+    );
+    expect(renderPageObjectTreeChanges(editing, article())).toBe(
+      [
+        "Item",
+        "  card:",
+        '    - button "Save" (removed)',
+        '    - button "Cancel" (removed)',
+      ].join("\n")
+    );
+    expect(renderPageObjectTreeChanges(article(), editing)).toBe(
+      [
+        "Item",
+        "  card:",
+        '    + - button "Save"',
+        '      - button "Cancel"',
+      ].join("\n")
+    );
+  });
+
+  it("shows a wrapper's own text that went away as removed, and text that came as added", () => {
+    const selection = (selected: number) =>
+      treeRead(
+        [
+          '- region "Selection" [ref=e1]:',
+          "  - generic [ref=e2]:",
+          ...(selected ? [`    - text: ${selected} selected`] : []),
+          '    - button "Clear" [ref=e3]',
+        ].join("\n"),
+        (elements) => [
+          { className: "List", children: [elements("selection", "e1")] },
+        ]
+      );
+    expect(renderPageObjectTreeChanges(selection(2), selection(0))).toBe(
+      ["List", "  selection:", "    - text: 2 selected (removed)"].join("\n")
+    );
+    expect(renderPageObjectTreeChanges(selection(0), selection(2))).toBe(
+      ["List", "  selection:", "    + - text: 2 selected"].join("\n")
+    );
+    expect(renderPageObjectTreeChanges(selection(2), selection(3))).toBe(
+      ["List", "  selection:", "    - text: 2 selected → 3 selected"].join("\n")
+    );
+  });
+
   it("names no tool and carries no schema or Structural Ref", () => {
     const text = renderPageObjectTreeChanges(
       editor("Draft", [[1, "Why"]]),

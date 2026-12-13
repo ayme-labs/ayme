@@ -285,22 +285,28 @@ class TreeChanges {
   }
 
   private ofElements(before: ElementsChild, after: ElementsChild): string[] {
-    const one = !after.collection && after.elements.length === 1;
     const lines = elementChanges(
       this.reconciled,
       before.elements,
-      after.elements,
-      one
+      after.elements
     );
+    const now = linesOf(after);
     if (lines.length === 0) {
       // A child that came to hold nothing, or something again.
-      const [old, now] = [linesOf(before), linesOf(after)];
+      const old = linesOf(before);
       if (old?.[0] === now?.[0] || !old || !now) return [];
       return [`${after.name}: ${old[0]} → ${now[0]}`];
     }
-    // One element whose own line alone changed reads on the child's line.
-    if (one && lines.length === 1 && lines[0]!.startsWith("- "))
-      return [`${after.name}: ${lines[0]!.slice(2)}`];
+    // One element whose line follows the child's name, as the tree shows it:
+    // its own change reads on that line, and the changes inside it, already
+    // one level below its own, stay where the tree shows them.
+    const one = !after.collection && after.elements.length === 1;
+    const own = lines.filter((line) => !line.startsWith(" "));
+    if (one && now?.[0]) {
+      if (own.length === 0) return [`${after.name}:`, ...lines];
+      if (own.length === 1 && lines[0]!.startsWith("- "))
+        return [`${after.name}: ${lines[0]!.slice(2)}`, ...lines.slice(1)];
+    }
     return [`${after.name}:`, ...indent(lines, 2)];
   }
 

@@ -65,13 +65,11 @@ function ownLines(node: StructuralNode): string[] {
 }
 
 const indent = (lines: readonly string[], depth: number) =>
-  lines.map((line) => "  ".repeat(Math.max(depth, 0)) + line);
+  lines.map((line) => "  ".repeat(depth) + line);
 
 /** Lines that were added: `+ ` on the first, the rest kept aligned under it. */
-const added = (lines: readonly string[]) => [
-  `+ ${lines[0]}`,
-  ...indent(lines.slice(1), 1),
-];
+const added = (lines: readonly string[]) =>
+  lines.length === 0 ? [] : [`+ ${lines[0]}`, ...indent(lines.slice(1), 1)];
 
 /**
  * One line's change: `key: old → new` when only the value after the role,
@@ -98,14 +96,66 @@ function splitAriaLine(
     : { key: match[1]!, value: match[2] };
 }
 
-/** How `node`'s own line changed from `before`'s. */
+/**
+ * How a list of one-line entries changed: a line whose key stayed as
+ * `key: old → new`, one that went as `(removed)`, one that came after `+`.
+ * Unchanged lines are left out.
+ */
+function lineChanges(old: readonly string[], now: readonly string[]): string[] {
+  const left = [...old];
+  const came = now.filter((line) => {
+    const at = left.indexOf(line);
+    if (at >= 0) left.splice(at, 1);
+    return at < 0;
+  });
+  const keyOf = (line: string) => splitAriaLine(line)?.key;
+  const changes = came.map((line) => {
+    const at = left.findIndex((old) => keyOf(old) === keyOf(line));
+    if (at < 0) return `+ ${line}`;
+    const [old] = left.splice(at, 1);
+    return valueChange(old!, line);
+  });
+  return [...left.map((line) => `${line} (removed)`), ...changes];
+}
+
+/**
+ * How `node`'s own lines changed from `before`'s: its line as `old → new`,
+ * or as it is when it did not change, and below it its property and text
+ * lines that changed. A node that only wraps its children has no line of its
+ * own, only its texts.
+ */
 function ownChange(before: StructuralNode, node: StructuralNode): string[] {
   const old = ownLines(before);
   const now = ownLines(node);
   if (old.length === 1 && now.length === 1)
     return [valueChange(old[0]!, now[0]!)];
-  // A line of several texts: what was there, then what is.
-  return [`${old[0]} (removed)`, ...old.slice(1), ...added(now)];
+  if (wraps(before) || wraps(node)) return lineChanges(old, now);
+  const [oldLine, ...oldBelow] = old;
+  const [line, ...below] = now;
+  // A line with lines below it ends in `:`; the change reads without it.
+  const bare = (line: string, below: readonly string[]) =>
+    below.length ? line.replace(/:$/, "") : line;
+  const was = bare(oldLine!, oldBelow);
+  const is = bare(line!, below);
+  const inner = indent(
+    lineChanges(
+      oldBelow.map((line) => line.slice(2)),
+      below.map((line) => line.slice(2))
+    ),
+    1
+  );
+  if (was !== is) return [valueChange(was, is), ...inner];
+  return inner.length ? [`${is}:`, ...inner] : [];
+}
+
+/** A node that went away: its line marked `(removed)`, a wrapper's texts and children in its place. */
+function removedLines(node: StructuralNode): string[] {
+  if (!wraps(node)) return [`${ownLines(node)[0]} (removed)`];
+  return node.children.flatMap((child) =>
+    typeof child === "string"
+      ? [`${render([child])} (removed)`]
+      : removedLines(child)
+  );
 }
 
 /**
@@ -120,10 +170,11 @@ function subtreeChanges(
   depth: number
 ): string[] {
   const status = node.status;
-  if (status?.kind === "added")
-    return indent(added(render([node]).split("\n")), depth);
-  if (status?.kind === "removed")
-    return indent([`${ownLines(node)[0]} (removed)`], depth);
+  if (status?.kind === "added") {
+    const text = render([node]);
+    return text ? indent(added(text.split("\n")), depth) : [];
+  }
+  if (status?.kind === "removed") return indent(removedLines(node), depth);
   const lines: string[] = [];
   const before = reconciled.getBeforeNode(node.ref);
   if (status?.kind === "updated" && status.selfChanged && before)
@@ -168,15 +219,13 @@ export type ChildElement = {
  * `before` was read from and the one `after` was read from, by `reconciled`,
  * the two reconciled: an element that left the child marked `(removed)` on
  * its first line, one that joined it in full after `+`, and the changes
- * inside each element that stayed. Empty when nothing changed. A `single`
- * element's child nodes are not indented, as the tree shows its first line
- * after the child's name and the rest below it.
+ * inside each element that stayed, one level below its own. Empty when
+ * nothing changed.
  */
 export function elementChanges(
   reconciled: StructuralTree,
   before: readonly ChildElement[],
-  after: readonly ChildElement[],
-  single: boolean
+  after: readonly ChildElement[]
 ): string[] {
   const was = new Map(before.map((element) => [element.ref, element]));
   const stayed = new Set<string>();
@@ -186,7 +235,7 @@ export function elementChanges(
     const found = reconciledNode(reconciled, element.ref as AriaRef);
     if (found?.before !== undefined && was.has(found.before)) {
       stayed.add(found.before);
-      changes.push(...subtreeChanges(reconciled, found.node, single ? -1 : 0));
+      changes.push(...subtreeChanges(reconciled, found.node, 0));
     } else changes.push(...added(element.text.split("\n")));
   }
   const removed = before
