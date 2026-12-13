@@ -66,12 +66,18 @@ const look: Omit<InspectorLook, "interactionRefs"> = {
 
 /** A session and the ports around it, each change announced as the real ones do. */
 function setup() {
-  const listeners = new Set<() => void>();
-  const announce = () => listeners.forEach((listener) => listener());
-  const subscribe = (listener: () => void) => {
-    listeners.add(listener);
-    return () => void listeners.delete(listener);
+  // The listeners the contract holds on the session's tools and on its runs.
+  const listeners = {
+    tools: new Set<() => void>(),
+    runs: new Set<() => void>(),
   };
+  const announce = () =>
+    [...listeners.tools, ...listeners.runs].forEach((listener) => listener());
+  const subscribeTo =
+    (kind: keyof typeof listeners) => (listener: () => void) => {
+      listeners[kind].add(listener);
+      return () => void listeners[kind].delete(listener);
+    };
   const current = {
     tools: [saveTool, unavailable] as readonly ToolInfo[],
     runs: [] as readonly InspectorRun[],
@@ -80,7 +86,7 @@ function setup() {
   const session: InspectorSession = {
     tools: {
       list: () => current.tools,
-      subscribe,
+      subscribe: subscribeTo("tools"),
       run: async (name: string, input: unknown, options?: unknown) => {
         calls.push([name, input, options]);
         if (name === "boom") throw new Error("It broke.");
@@ -91,12 +97,14 @@ function setup() {
     } as unknown as InspectorSession["tools"],
     runs: {
       list: () => current.runs,
-      subscribe,
+      subscribe: subscribeTo("runs"),
     } as unknown as InspectorSession["runs"],
   };
   const highlighted: unknown[] = [];
   // The ref each element in the document has now, by its key.
   const elements = new Map<string, string>();
+  // The keys of each keyedRefs call, in order.
+  const askedKeys: (readonly string[])[] = [];
   const registry = {
     poms: [cartPom] as readonly InspectorPageObject[],
     definitions: [cartDefinition] as readonly PomDefinition[],
@@ -112,7 +120,10 @@ function setup() {
       },
     },
     look: async () => look,
-    keyedRefs: async (keys) => keys.map((key) => elements.get(key)),
+    keyedRefs: async (keys) => {
+      askedKeys.push(keys);
+      return keys.map((key) => elements.get(key));
+    },
     pomDefinitionText: (names) => `text:${names.join(",")}`,
     session,
     highlights: {
@@ -128,6 +139,8 @@ function setup() {
     calls,
     highlighted,
     elements,
+    askedKeys,
+    listeners,
   };
 }
 
@@ -185,6 +198,34 @@ describe("the Inspector contract the runtime serves", () => {
     elements.set("d1:4", "e9");
 
     expect((await contract.look()).interactionRefs).toEqual({ "d1:4": "e9" });
+  });
+
+  it("asks the page for no element of a recorded Interaction that names none", async () => {
+    const { contract, current, askedKeys } = setup();
+    current.runs = [run];
+
+    await contract.look();
+
+    // An extra key would cost a call into the page, which can fail while it loads.
+    expect(askedKeys).toEqual([[]]);
+  });
+
+  it("follows the session's tools and runs only while it has an observer", async () => {
+    const { contract, listeners } = setup();
+    const observer = () => ({ onEvent: () => {}, onError: () => {} });
+    const following = () => [listeners.tools.size, listeners.runs.size];
+
+    const first = contract.subscribe(observer());
+    const second = contract.subscribe(observer());
+    expect(following()).toEqual([1, 1]);
+    first();
+    expect(following()).toEqual([1, 1]);
+    second();
+    expect(following()).toEqual([0, 0]);
+
+    const again = contract.subscribe(observer());
+    expect(following()).toEqual([1, 1]);
+    again();
   });
 
   it("keeps a revision until something changes, then raises it", async () => {
