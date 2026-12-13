@@ -1,4 +1,4 @@
-The published @ayme-dev/inspector bundles the third-party code below into dist. Each license text follows unchanged.
+The Inspector, which the published @ayme-dev/cli carries, bundles the third-party code below into dist. Each license text follows unchanged.
 
 React, React DOM and Scheduler (Meta Platforms)
 Source: https://github.com/facebook/react

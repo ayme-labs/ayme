@@ -32,7 +32,7 @@ Two more entries serve ayme itself: `@ayme-dev/ayme/internal` and `@ayme-dev/aym
 
 A subclass inherits each from the nearest class in its chain that declares it, with or without a decorator of its own. It may declare its own. `root` and `present` are inherited separately, so a subclass can override one and keep the other.
 
-They can run at any time, but never as part of a tool call. So they must only read: they must not scroll, click, focus or change the page.
+They can run at any time, but never as part of a tool call. So they only read the page, as `isVisible()`, `count()` and `page.url()` do.
 
 ### Page Object presence
 
