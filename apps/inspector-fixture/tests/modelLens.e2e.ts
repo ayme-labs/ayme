@@ -1,43 +1,27 @@
 import { expect } from "e2e";
 
-import type { AppView } from "./e2e/appView";
 import { outline, testIn } from "./e2e/fixtures";
-import type { Tab } from "./e2e/tab";
 
-// E2E: the Model and Page lenses on a fixture page whose Page Object has
-// child Page Objects, a collection, and a child that is not on the page, with
-// the ayme runtime.
-
-/** The Page Object Models the runtime describes, run by the page's runtime. */
-async function modelsTheRuntimeDescribes(appView: AppView, page: Tab) {
-  const pomDefinitions = await appView.pomDefinitions();
-  const names = [...pomDefinitions.matchAll(/^(\S+)/gm)].map(
-    (match) => match[1]!
-  );
-  // The fixture's point: one model is described but not on the page.
-  if (
-    !names.includes("ArchiveDialog") ||
-    (await page.locator("#todo-archive").count()) !== 0
-  )
-    throw new Error(
-      "The model fixture needs an ArchiveDialog that is described but not on the page."
-    );
-  return names;
-}
+// E2E: the Model and Page lenses in a Session's Inspector window, on a
+// fixture page whose Page Object has child Page Objects, a collection, and a
+// child that is not on the page.
 
 const test = testIn("/models.html");
 
-test("the model list shows every Page Object Model the runtime describes, including those not on the page", async ({
-  appView,
+test("the model list shows every Page Object Model the Session runs, including those not on the page", async ({
   page,
   inspector,
 }) => {
-  const described = await modelsTheRuntimeDescribes(appView, page);
+  // The fixture's point: ArchiveDialog is described but not on the page.
+  expect(await page.locator("#todo-archive").count()).toBe(0);
+
   await inspector.navigator.showLens("Model");
 
+  // The models of the fixture's `ayme/page-objects.ts`, and the models their
+  // members reach.
   await expect
     .poll(() => inspector.navigator.model.modelNames())
-    .toEqual(described);
+    .toEqual(["ListPage", "ListItem", "TodoPage", "ArchiveDialog", "TodoItem"]);
 });
 
 test("hovering a Page Object highlights it dashed on the page, and selecting it highlights it solid", async ({

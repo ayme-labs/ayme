@@ -4,10 +4,9 @@ import type { Locator, Page } from "@playwright/test";
 import { ListItem } from "./ListItem";
 
 /**
- * The fixture page's Page Object. The page registers it with the ayme
- * runtime, which constructs it on playwright-lite and lists `addItem` as a
- * Page Object Tool; the e2e tests construct the same class on
- * Playwright to read the page.
+ * The list app's Page Object. The tests' Session runs it and lists `addItem`
+ * as a Page Object Tool; the Playwright tests construct the same class on
+ * their own connection to read the page.
  */
 @ayme
 export class ListPage {
@@ -18,18 +17,14 @@ export class ListPage {
     return this.page.getByRole("textbox", { name: "New item" });
   }
 
-  // The Inspector names its own buttons after the page's, inside an open
-  // shadow root on the dogfood page, so the page's own are the ones in main.
   @ayme.child
   get addItemButton(): Locator {
-    return this.page
-      .getByRole("main")
-      .getByRole("button", { name: "Add item" });
+    return this.page.getByRole("button", { name: "Add item" });
   }
 
   @ayme.child
   get clearButton(): Locator {
-    return this.page.getByRole("main").getByRole("button", { name: "Clear" });
+    return this.page.getByRole("button", { name: "Clear" });
   }
 
   @ayme.collection

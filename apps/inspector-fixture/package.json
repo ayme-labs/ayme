@@ -8,27 +8,25 @@
   },
   "scripts": {
     "ayme": "node ../../packages/cli/dist/cli.mjs",
+    "ayme:dogfood": "cd dogfood && node ../../../packages/cli/dist/cli.mjs",
     "playwright-cli": "npx -y @playwright/cli@0.1.25",
     "dev": "vite --config app/vite.config.ts",
     "lint": "eslint . --max-warnings 0",
     "e2e": "E2E_TELEMETRY_DISABLED=1 e2e run",
     "test:e2e": "playwright test --reporter=list",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p ayme"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p ayme && tsc --noEmit -p dogfood/ayme"
   },
   "dependencies": {
     "@ayme-dev/ayme": "workspace:*",
-    "@ayme-dev/inspector": "workspace:*",
-    "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "@ayme-dev/inspector": "workspace:*"
   },
   "devDependencies": {
+    "@ayme-dev/cli": "workspace:*",
     "@ayme-dev/eslint-config": "workspace:*",
     "@ayme-dev/typescript-config": "workspace:*",
     "@e2e-dev/web": "0.17.0",
     "@playwright/test": "^1.65.0",
     "@types/node": "^24.0.0",
-    "@types/react": "^19.0.0",
-    "@types/react-dom": "^19.0.0",
     "e2e": "0.25.0",
     "eslint": "^10.9.1",
     "playwright": "^1.65.0",

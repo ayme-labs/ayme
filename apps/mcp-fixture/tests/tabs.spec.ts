@@ -297,36 +297,3 @@ test("a Run whose action opens a tab, which hides the Run's own, finishes, on a 
   // Chromium let go of the focus emulation with the Session's connection.
   expect(await inFront(background)).toEqual(before);
 });
-
-test("on an app that ships ayme, the page's own runtime and the Session are two Hosts, each with Page Object Ids of its own", async ({
-  ayme,
-  baseURL,
-}) => {
-  const opened = await ayme("open");
-  const browser = await automation(addressIn(opened.stdout)!);
-  const [context] = browser.contexts();
-  const app = context!.pages()[0]!;
-  await app.goto(`${baseURL}/?class-tools`);
-  await app.getByRole("button", { name: "Show basket" }).click();
-  await app.getByRole("button", { name: "Fill basket" }).click();
-  await app.getByRole("button", { name: "Fill basket" }).click();
-
-  // The Session's own Page Object, with the Session's first id.
-  expect((await ayme("page-objects")).stdout).toContain("GroceryList po1\n");
-  // The page's runtime gives its own ids to its own Page Objects: its po1
-  // is a row, which its tool removes.
-  await expect
-    .poll(() =>
-      app.evaluate(() => window.fixtureAyme!.tools.list().map((t) => t.name))
-    )
-    .toContain("BasketItem.remove");
-  await app.evaluate(() =>
-    window.fixtureAyme!.tools.run("BasketItem.remove", { id: "po1" })
-  );
-  await expect(app.getByRole("listitem")).toHaveCount(1);
-
-  // The Session's po1 is still its list.
-  expect(
-    await ayme("call", "GroceryList.count", "--params", '{"id": "po1"}')
-  ).toMatchObject({ code: 0, stdout: expect.stringContaining("result: 1") });
-});

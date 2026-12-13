@@ -2,6 +2,7 @@ import { ayme } from "@ayme-dev/ayme";
 import type { Locator } from "@playwright/test";
 
 import { PanelPart } from "./PanelPart";
+import { RunCard } from "./RunCard";
 
 export type ModelDetailSection =
   "On this page" | "Actions" | "Children" | "Tools";
@@ -53,6 +54,15 @@ export class ModelDetailView extends PanelPart {
   async showElement() {
     if ((await this.elementToggle.getAttribute("aria-expanded")) !== "true")
       await this.elementToggle.click();
+  }
+
+  /** The run cards of a Page Object's actions, each with its head and its
+   * form closed until opened. */
+  @ayme.collection
+  async actionCards(): Promise<RunCard[]> {
+    return (await this.root.getByRole("form").all()).map(
+      (card) => new RunCard(card)
+    );
   }
 
   /** The mark of something not on the page. */

@@ -1,23 +1,22 @@
-import { describe, test as plainTest, type Browser } from "@e2e-dev/web";
 import { expect } from "e2e";
 
-import { openFixture, outline, reloadFixture, testIn } from "./e2e/fixtures";
+import { outline, testIn } from "./e2e/fixtures";
+import { panelLook } from "./e2e/pom/Inspector";
 
-import { panelLook, type Inspector } from "./e2e/pom/Inspector";
-
-// E2E: the built Inspector on fixture pages with a real Page Object and the
-// ayme runtime. Each test has one reason to fail;
-// fixture and runtime problems fail first, in openFixture.
+// E2E: the built Inspector in the window of a Session of the built `ayme`
+// command, whose Tab shows the fixture page with its real Page Object. Each
+// test has one reason to fail; Session and window problems fail first, in
+// the fixtures.
 
 const test = testIn();
 
-test("the page objects reach into the Inspector's closed shadow root", async ({
+test("the page objects reach into the window's closed shadow root", async ({
   inspector,
 }) => {
   await expect(await inspector.header.title.front()).toBeVisible();
 });
 
-test("running a Page Object tool from the panel acts on the page", async ({
+test("running a Page Object tool from the panel acts on the Session's page", async ({
   inspector,
   listPage,
 }) => {
@@ -36,6 +35,7 @@ test("the panel follows the system theme", async ({ browser, inspector }) => {
       "color-scheme"
     ];
 
+  await inspector.tab.front();
   await browser.emulateMedia({ colorScheme: "light" });
   await expect.poll(colorScheme).toBe("light");
 
@@ -43,72 +43,29 @@ test("the panel follows the system theme", async ({ browser, inspector }) => {
   await expect.poll(colorScheme).toBe("dark");
 });
 
-test("the layout and its sizes survive a reload", async ({
-  page,
+test("the header's theme switch works by mouse inside the closed shadow root", async ({
   inspector,
 }) => {
-  const { header, shell } = inspector;
-  await header.dragBy(-100, 50);
-  await shell.resizeBy("left", -60, 0);
-  const floating = await shell.box();
-  await header.layoutMenu.choose("Dock left");
-  await shell.resizeBy("right", 80, 0);
-  const dockedLeft = await shell.box();
-  await header.layoutMenu.choose("Dock to bottom");
-  await shell.resizeBy("top", 0, -60);
-  const dockedBottom = await shell.box();
+  const { themeSwitch } = inspector.header;
 
-  await reloadFixture(page, "/");
-
-  await expect.poll(() => header.layoutMenu.current()).toBe("Dock to bottom");
-  expect(await shell.box()).toEqual(dockedBottom);
-  await header.layoutMenu.choose("Dock left");
-  await expect.poll(() => shell.box()).toEqual(dockedLeft);
-  await header.layoutMenu.choose("Floating");
-  await expect.poll(() => shell.box()).toEqual(floating);
-});
-
-test("a collapsed panel stays collapsed after a reload", async ({
-  page,
-  inspector,
-}) => {
-  await inspector.collapse();
-
-  await reloadFixture(page, "/");
-
-  await expect(await inspector.logo.root.front()).toBeVisible();
-  await expect(await inspector.panel.front()).toHaveCount(0);
-});
-
-test("a docked panel sits beside the page, and floating it gives the space back", async ({
-  page,
-  inspector,
-}) => {
-  const heading = page.on((screen) => screen.getByRole("heading", "Groceries"));
-  const pageLeft = async () => (await (await heading.front()).boundingBox())!.x;
-  const before = await pageLeft();
-
-  await inspector.header.layoutMenu.choose("Dock left");
-  const panel = await inspector.shell.box();
-  await expect.poll(pageLeft).toBeGreaterThanOrEqual(panel.x + panel.width);
-
-  await inspector.header.layoutMenu.choose("Floating");
-  await expect.poll(pageLeft).toBe(before);
+  for (const theme of ["Light", "Dark", "System"] as const) {
+    await themeSwitch.button.click();
+    await expect.poll(() => themeSwitch.current()).toBe(theme);
+  }
 });
 
 test("the app's DOM gains no attribute while an element is highlighted", async ({
   browser,
+  page,
   inspector,
   listPage,
 }) => {
-  /** Every attribute of every element of the app, outside the panel's host and Playwright's overlay. */
-  const attributes = () =>
-    browser.evaluate(() =>
+  /** Every attribute of every element of the app, outside Playwright's overlay. */
+  const attributes = async () => {
+    await page.front();
+    return browser.evaluate(() =>
       [...document.querySelectorAll("*")]
-        .filter(
-          (element) =>
-            !["ayme-inspector", "x-pw-glass"].includes(element.localName)
-        )
+        .filter((element) => element.localName !== "x-pw-glass")
         .map((element) =>
           [
             element.localName,
@@ -118,8 +75,12 @@ test("the app's DOM gains no attribute while an element is highlighted", async (
           ].join(" ")
         )
     );
+  };
   const { navigator } = inspector;
   await listPage.addItem("Milk");
+  await expect
+    .poll(() => navigator.page.object("ListPage.entries[0]").count())
+    .toBe(1);
   const before = await attributes();
 
   await navigator.page.object("ListPage").click();
@@ -131,159 +92,3 @@ test("the app's DOM gains no attribute while an element is highlighted", async (
   await expect.poll(outline(listPage.items, browser)).toBe("dashed");
   expect(await attributes()).toEqual(before);
 });
-
-test("a host member named like one of the panel's controls stays one match, and its tool runs", async ({
-  appView,
-  inspector,
-  listPage,
-}) => {
-  await (await inspector.tool("ListPage.addItem")).run({ text: "Milk" });
-  await expect(await listPage.items.front()).toHaveCount(1);
-  // The panel now shows its own "Clear" button.
-  await expect(await inspector.runs.clearButton.front()).toBeVisible();
-
-  await expect(await listPage.clearButton.front()).toHaveCount(1);
-  await appView.run("ListPage.clear");
-  await expect(await listPage.items.front()).toHaveCount(0);
-});
-
-test("the header's menus and switches work by mouse inside the closed shadow root", async ({
-  inspector,
-}) => {
-  const { header } = inspector;
-
-  // A press inside the panel must not count as a press outside the menu.
-  for (const layout of [
-    "Dock left",
-    "Dock right",
-    "Dock to bottom",
-    "Floating",
-  ] as const) {
-    await header.layoutMenu.trigger.click();
-    await header.layoutMenu.option(layout).click();
-    await expect.poll(() => header.layoutMenu.current()).toBe(layout);
-    await expect(await header.layoutMenu.menu.front()).toHaveCount(0);
-  }
-
-  for (const theme of ["Light", "Dark", "System"] as const) {
-    await header.themeSwitch.button.click();
-    await expect.poll(() => header.themeSwitch.current()).toBe(theme);
-  }
-
-  await inspector.collapse();
-  await expect(await inspector.logo.root.front()).toBeVisible();
-  await inspector.logo.open();
-  await expect(await inspector.panel.front()).toBeVisible();
-});
-
-describe("on a React host with aggressive global CSS", () => {
-  const onReact = testIn("/react.html");
-
-  onReact(
-    "there is exactly one Inspector under React StrictMode",
-    async ({ inspector }) => {
-      await expect(await inspector.container.front()).toHaveCount(1);
-      await expect(await inspector.panel.front()).toBeVisible();
-    }
-  );
-
-  onReact(
-    "the panel works beside the host's own React",
-    async ({ inspector, listPage }) => {
-      await (await inspector.tool("ListPage.addItem")).run({ text: "Eggs" });
-
-      await expect(
-        await listPage.items
-          .within((items) => items.filter({ hasText: "Eggs" }))
-          .front()
-      ).toHaveCount(1);
-    }
-  );
-});
-
-const lookProperties = [
-  "color",
-  "background-color",
-  "font-family",
-  "font-size",
-  "font-weight",
-  "letter-spacing",
-  "line-height",
-  "text-transform",
-  "border-style",
-  "padding",
-  "margin",
-];
-
-/** How the panel looks: the styles host CSS would change if it leaked in. */
-async function panelLooks(inspector: Inspector) {
-  // Waits for each part, as Playwright's `evaluate` on a locator does; a part
-  // the hook can't reach reads null, which must not compare equal.
-  const look = async (selector: string) => {
-    const read = () => panelLook(inspector.tab, selector, lookProperties);
-    await expect
-      .poll(read, { message: `Nothing in the Inspector matches ${selector}.` })
-      .not.toBeNull();
-    return (await read())!;
-  };
-  return {
-    panel: await look('[aria-label="ayme"]'),
-    title: await look("header h2"),
-    button: await look('button[aria-label="Collapse inspector"]'),
-  };
-}
-
-/** The element the pointer meets at the centre of the panel. */
-async function elementOverPanel(browser: Browser, inspector: Inspector) {
-  const box = await inspector.shell.box();
-  return browser.evaluate(
-    ([x, y]: number[]) => document.elementFromPoint(x!, y!)?.localName ?? null,
-    [box.x + box.width / 2, box.y + box.height / 2]
-  );
-}
-
-plainTest(
-  "host CSS does not reach the panel",
-  async ({ app, browser, screen }) => {
-    const plain = await openFixture({ app, browser, screen }, "/");
-    const unstyled = await panelLooks(plain.inspector);
-    const unstyledBox = await plain.inspector.shell.box();
-
-    const styled = await openFixture({ app, browser, screen }, "/react.html");
-
-    expect(await panelLooks(styled.inspector)).toEqual(unstyled);
-    expect(await styled.inspector.shell.box()).toEqual(unstyledBox);
-    expect(await elementOverPanel(browser, styled.inspector)).toBe(
-      "ayme-inspector"
-    );
-  }
-);
-
-plainTest(
-  "the panel's CSS does not reach the host",
-  async ({ app, browser, screen }) => {
-    await openFixture({ app, browser, screen }, "/");
-
-    // The browser's defaults, which the Inspector's CSS reset would change.
-    // Polled, as Playwright's `toHaveCSS` retries.
-    const styles = () =>
-      browser.evaluate(() => {
-        const heading = [...document.querySelectorAll("h1, h2, h3")].find(
-          (candidate) => candidate.textContent?.trim() === "Groceries"
-        )!;
-        const button = [...document.querySelectorAll("main button")].find(
-          (candidate) => candidate.textContent?.trim() === "Add item"
-        )!;
-        return {
-          fontSize: getComputedStyle(heading).fontSize,
-          fontWeight: getComputedStyle(heading).fontWeight,
-          buttonBackground: getComputedStyle(button).backgroundColor,
-        };
-      });
-    await expect.poll(async () => (await styles()).fontSize).toBe("32px");
-    await expect.poll(async () => (await styles()).fontWeight).toBe("700");
-    await expect
-      .poll(async () => (await styles()).buttonBackground)
-      .not.toBe("rgba(0, 0, 0, 0)");
-  }
-);

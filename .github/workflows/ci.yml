@@ -86,8 +86,8 @@ jobs:
         env:
           LANES: |
             # The app installs @typescript/typescript6 beside TypeScript 7, as
-            # a consumer does, and its Session and its pages' plugin compile
-            # its Page Object Models with it. Pin ayme too because the
+            # a consumer does, and its Session compiles its Page Object Models
+            # with it. Pin ayme too because the
             # workspace compiler resolves both from packages/ayme.
             - name: TypeScript 7 compatibility
               package: "@ayme-dev/mcp-fixture"
