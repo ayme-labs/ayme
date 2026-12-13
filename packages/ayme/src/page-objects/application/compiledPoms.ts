@@ -15,39 +15,45 @@ const compiledPoms = new WeakMap<object, PomManifest>();
 // Root declarations are known before any instances exist, even for empty
 // collections. An HMR replacement updates the same compiled declaration.
 const compiledRoots = new Map<string, boolean>();
-// The declarations each class registered with, of its own root and of the
-// classes it reaches, read as it registered: its module's imports register
-// before it, so they come from the same build. A later build loaded beside
-// it, such as a rebuild a Session has not checked yet, leaves them as they
-// were.
-const declaredWith = new WeakMap<object, ReadonlyMap<string, boolean>>();
+// The declarations of one load of Page Object modules: what registers in one
+// synchronous turn, as evaluating a built bundle does. The compiler registers
+// a file's classes in the order it declares them, so a class can register
+// before a class it reaches.
+let loading: Map<string, boolean> | undefined;
+// The load each class registered in, which a later load, such as a rebuild a
+// Session has not checked yet or has refused, leaves as it was.
+const loadOf = new WeakMap<object, ReadonlyMap<string, boolean>>();
 const declarationKey = (manifest: PomComponentManifest) =>
   JSON.stringify([manifest.file, manifest.className]);
 
 /** Whether `manifest`'s class declares a root, as `PomClass`, which reaches
- * it, was compiled with; the newest declaration when `PomClass` registered
- * before it. */
+ * it, was compiled with: in `PomClass`'s load, or else the newest
+ * declaration, such as that of a module evaluated in an earlier turn. */
 export function compiledRootDeclared(
   PomClass: object,
   manifest: PomComponentManifest
 ): boolean | undefined {
   const key = declarationKey(manifest);
-  return declaredWith.get(PomClass)?.get(key) ?? compiledRoots.get(key);
+  return loadOf.get(PomClass)?.get(key) ?? compiledRoots.get(key);
+}
+
+/** The load of this turn. */
+function currentLoad(): Map<string, boolean> {
+  if (loading) return loading;
+  const load = new Map<string, boolean>();
+  loading = load;
+  void Promise.resolve().then(() => (loading = undefined));
+  return load;
 }
 
 export function registerCompiledPom(PomClass: object, manifest: PomManifest) {
+  const key = declarationKey(manifest);
+  const rooted = declaresRoot(PomClass);
+  const load = currentLoad();
   compiledPoms.set(PomClass, manifest);
-  compiledRoots.set(declarationKey(manifest), declaresRoot(PomClass));
-  declaredWith.set(
-    PomClass,
-    new Map(
-      [manifest, ...manifest.components].flatMap((node) => {
-        const key = declarationKey(node);
-        const root = compiledRoots.get(key);
-        return root === undefined ? [] : [[key, root] as const];
-      })
-    )
-  );
+  load.set(key, rooted);
+  compiledRoots.set(key, rooted);
+  loadOf.set(PomClass, load);
 }
 
 /** Package-internal: the manifest the build compiled for `PomClass`. */

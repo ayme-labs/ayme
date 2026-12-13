@@ -1087,6 +1087,136 @@ describe("live Page Object registry", () => {
     expect(rootedNow()).toEqual([["Basket.add", true]]);
   });
 
+  describe("a build of one file where Board reaches Card", () => {
+    type Order = "board-first" | "card-first";
+    const card = {
+      className: "Card",
+      file: "Board.ts",
+      members: [
+        { memberName: "root", kind: "locator", access: "field" } as const,
+      ],
+      tools: [action("Card.open")],
+      components: [],
+    };
+    /** One load of Board.ts, its classes registered in `order`, as the
+     * compiler registers them in the order the file declares them. */
+    function compile(
+      { registry, ayme, rootOf }: Awaited<ReturnType<typeof setup>>,
+      cardRooted: boolean,
+      order: Order
+    ) {
+      const Card = class Card {
+        root = brandedLocator();
+        open() {}
+      };
+      if (cardRooted) ayme({ root: rootOf })(Card);
+      const Board = class Board {
+        card = new Card();
+      };
+      const registerCard = () => registry.registerCompiledPom(Card, card);
+      if (order === "card-first") registerCard();
+      registry.registerCompiledPom(Board, {
+        ...emptyManifest("Board"),
+        file: "Board.ts",
+        members: [
+          {
+            memberName: "card",
+            kind: "component",
+            access: "field",
+            componentClassName: "Card",
+            collection: false,
+          },
+        ],
+        components: [card],
+      });
+      if (order === "board-first") registerCard();
+      return Board;
+    }
+
+    it.each([
+      ["board-first", true],
+      ["card-first", true],
+      ["board-first", false],
+      ["card-first", false],
+    ] as const)(
+      "makes Card's tools take an id as the rebuild declares its root (%s, rooted: %s)",
+      async (order, rootedAfter) => {
+        const setUp = await setup();
+        const { replacePageObjects, pageObjectToolTakesId } =
+          await import("../../runtime");
+        const running = compile(setUp, !rootedAfter, order);
+        setUp.session.register(running);
+        await vi.runOnlyPendingTimersAsync();
+        expect(pageObjectToolTakesId(setUp.session.ayme, "Card.open")).toBe(
+          !rootedAfter
+        );
+
+        const rebuilt = compile(setUp, rootedAfter, order);
+        replacePageObjects(setUp.session.ayme, [running], [rebuilt]);
+
+        expect(pageObjectToolTakesId(setUp.session.ayme, "Card.open")).toBe(
+          rootedAfter
+        );
+      }
+    );
+
+    it("reads Card's root from the rebuild when a class new to it registers before Card", async () => {
+      const setUp = await setup();
+      const { replacePageObjects, pageObjectToolTakesId } =
+        await import("../../runtime");
+      const running = compile(setUp, true, "board-first");
+      setUp.session.register(running);
+      await vi.runOnlyPendingTimersAsync();
+
+      const Header = class Header {
+        card = {};
+      };
+      setUp.registry.registerCompiledPom(Header, {
+        ...emptyManifest("Header"),
+        file: "Board.ts",
+        members: [
+          {
+            memberName: "card",
+            kind: "component",
+            access: "field",
+            componentClassName: "Card",
+            collection: false,
+          },
+        ],
+        components: [card],
+      });
+      compile(setUp, false, "board-first");
+      replacePageObjects(setUp.session.ayme, [running], [Header]);
+
+      expect(pageObjectToolTakesId(setUp.session.ayme, "Card.open")).toBe(
+        false
+      );
+    });
+
+    it.each(["board-first", "card-first"] as const)(
+      "keeps Card's tools as the running build declares its root after a candidate is loaded and refused (%s)",
+      async (order) => {
+        const setUp = await setup();
+        const { pageObjectToolTakesId } = await import("../../runtime");
+        setUp.session.register(compile(setUp, true, order));
+        await vi.runOnlyPendingTimersAsync();
+        expect(pageObjectToolTakesId(setUp.session.ayme, "Card.open")).toBe(
+          true
+        );
+
+        // A Session loads a candidate before it checks it; this one it
+        // refuses, so nothing is swapped.
+        compile(setUp, false, order);
+        pageChanges();
+        await vi.runOnlyPendingTimersAsync();
+
+        expect(pageObjectToolTakesId(setUp.session.ayme, "Card.open")).toBe(
+          true
+        );
+      }
+    );
+  });
+
   describe("a Host's Page Objects replaced by a rebuild", () => {
     /** A compiled class named `className`, as a rebuild loads it, whose
      * constructor runs `made`. */
