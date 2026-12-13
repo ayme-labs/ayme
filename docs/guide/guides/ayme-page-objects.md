@@ -2,7 +2,7 @@
 
 How to mark a Page Object Model, decorator by decorator, so ayme turns what a user does with it into Page Object Tools.
 
-Put marked models in `.ts` files, with `experimentalDecorators` on, and keep them in `ayme/pom/`, as [The `ayme` folder](ayme-folder.md) shows. A [Session](connect-an-agent.md) of the `ayme` command builds them for Node. In an app that ships ayme, they run in the browser, where they use Playwright's types only, as [Playwright in the browser](../reference/playwright-in-the-browser.md) explains. A marked model stays your Page Object Model: it needs no ayme base class, and it keeps working in your Playwright tests.
+Put marked models in `.ts` files, with `experimentalDecorators` on, and keep them in `ayme/pom/`, as [The `ayme` folder](ayme-folder.md) shows. A [Session](connect-an-agent.md) of the `ayme` command builds them for Node. A marked model stays your Page Object Model: it needs no ayme base class, and it keeps working in your Playwright tests.
 
 The [Inspector](inspector.md) shows each model as its definition: the model with its description, its children, then its actions with theirs. An agent reads the Page Object Tree and the tool schemas instead. The examples below add up to this definition:
 

@@ -1,12 +1,10 @@
 # What is ayme
 
-ayme turns the Page Object Models from your Playwright tests into tools that coding agents and your own app call in the running page.
+ayme turns the Page Object Models from your Playwright tests into tools that coding agents call in the running page.
 
 ## Your Page Object Models become tools
 
-A Page Object Model describes a page, or a part of one, through the elements and actions it provides. You mark the model and the actions to expose, and ayme compiles them. When they run, each marked action becomes a Page Object Tool, named after its class and method and typed from the method's signature. The model stays the source of the behavior, and the same class keeps working in your Playwright tests.
-
-In an app that ships ayme, your Page Object Models run in the browser on [playwright-lite](https://github.com/ayme-labs/playwright-lite), an implementation of Playwright's `Page` and `Locator` that drives the current document from inside the page. You write them against Playwright's own `Page` and `Locator` types.
+A Page Object Model describes a page, or a part of one, through the elements and actions it provides. You mark the model and the actions to expose, and ayme compiles them. When they run, each marked action becomes a Page Object Tool, named after its class and method and typed from the method's signature. The model stays the source of the behavior, and the same class keeps working in your Playwright tests. You write it against Playwright's own `Page` and `Locator` types.
 
 ## What an agent gets
 
@@ -17,16 +15,12 @@ A coding agent such as Claude Code, Codex or Cursor runs your Page Objects with 
 
 A Page Object Tool answers the agent with its result, whether the page settled, and how the Page Objects changed.
 
-## Your app calls the same actions
-
-Your own code runs the same Page Object Actions, through the Page Object or by tool name with `ayme.tools.run`. An onboarding checklist's "Show me how" button, or an in-app assistant, can then do a task on the page while the user watches.
-
 ## Your data stays with you
 
-ayme runs entirely in your app: in its page, and in its own Node processes where you start it. It has no backend and no account, and it sends nothing to ayme. Your app's content leaves it one way, which you set up: a coding agent reads the page through the `ayme` command, which runs on your machine.
+ayme runs entirely on your machine, in the Node processes you start. It has no backend and no account, and it sends nothing to ayme. Your app's content leaves it one way, which you set up: a coding agent reads the page through the `ayme` command, which runs on your machine.
 
 ## The Inspector
 
-The Inspector shows your page's Page Objects and its tools, and lets you run those tools by hand. It opens as a panel in your app, or shows a Session in a window of its own or in your Agent App's chat. The [Inspector guide](../guides/inspector.md) shows how to open each.
+The Inspector shows your page's Page Objects and its tools, and lets you run those tools by hand. It shows a Session in a window of its own or in your Agent App's chat. The [Inspector guide](../guides/inspector.md) shows how to open each.
 
 ![The ayme playground with the Inspector open on its Page lens](../images/inspector-page.png)

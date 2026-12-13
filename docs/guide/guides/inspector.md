@@ -1,30 +1,10 @@
 # Inspector
 
-How to turn on the Inspector, the in-page panel that shows your Page Objects and the tools, and lets you run them by hand.
+How to open the Inspector, which shows a Session's Page Objects and the tools, and lets you run them by hand.
 
-## Turn it on
+## Open it
 
-Install `@ayme-dev/inspector` beside `@ayme-dev/ayme`, which declares it as an optional peer dependency:
-
-```sh
-npm install -D @ayme-dev/inspector
-```
-
-Then pass `inspector: true` to `createAyme`. Most apps turn it on in development only, with their bundler's development flag:
-
-```ts
-createAyme({ inspector: import.meta.env.DEV });
-```
-
-- The option is off unless set, and there is no production guard: you decide when it is on.
-- While it is on, the runtime loads the Inspector when it starts in the browser, mounts it, and unmounts it when it stops. Server rendering loads nothing.
-- With the option off, the page requests no Inspector code.
-- If the package cannot be loaded, the error names `@ayme-dev/inspector`.
-- The Inspector reaches Page Objects constructed before it loaded.
-
-## In a window of its own
-
-For a page that ships ayme, the Inspector is the panel in the page. A window of its own shows a [Session](connect-an-agent.md)'s Inspector.
+A [Session](connect-an-agent.md)'s Inspector opens in a window of its own or in your Agent App's chat.
 
 ### On a Session: `ayme inspect`
 
@@ -76,7 +56,7 @@ The navigator has three lenses:
 
 - **Page**: the Page Objects on the page, as a tree under the page itself. Only what is not on the page is marked: it shows muted and says "Not present" when you point at it, and you can still select it.
 - **Model**: the Page Object Models the page knows. A model's detail lists its Page Objects on the page, its actions and its declared [Page Object Children](ayme-page-objects.md#aymechild), each child with its description and its state on the page, such as `3 matches`.
-- **Tools**: in a panel your page's ayme runtime feeds, every tool of the page, as Page Object Tools, with `page_objects` first. On a Session, the Page Object Tools alone, since a Session offers no other tool. A Page Object Tool that cannot run now shows dimmed, with its reason under its name; Run stays enabled, so you can check the refusal. A tool marked [destructive](../reference/ayme.md#destructive-actions) shows a Destructive mark beside its name on its page, and so does its action in the Model lens; Run runs it like any other.
+- **Tools**: the Page Object Tools of the page. A Page Object Tool that cannot run now shows dimmed, with its reason under its name; Run stays enabled, so you can check the refusal. A tool marked [destructive](../reference/ayme.md#destructive-actions) shows a Destructive mark beside its name on its page, and so does its action in the Model lens; Run runs it like any other.
 
 Search covers every lens, and finds what each one shows.
 
@@ -88,21 +68,13 @@ Every detail runs its tools through the same run card. For a Page Object Tool on
 
 ![The run card for ListItem.rename: the instance picker, a text field, Run, and the last result, Succeeded](../images/inspector-run-card.png)
 
-**Runs** lists every Run on the page, whoever started it: you from the panel, an agent, or the app. Each Run shows:
+**Runs** lists every Run on the page, whoever started it: you from the Inspector or an agent. Each Run shows:
 
 - its Interactions, such as clicks and fills, before the result;
 - each Interaction's target by the Page Object member whose locator it used, as it was when the Run acted, such as `ListPage.items[1].nameButton`, otherwise by the locator itself. Hover a member to highlight its element. For an element of a collection, that is the element the call acted on, wherever the Run moved it, while it is still in the document the call acted in;
 - its other arguments, and its result, which you can expand and copy;
 - the Runs it started, underneath it, each with its own Interactions.
 
-## The panel
-
-The panel floats, docks to the left, right or bottom of the page, or collapses to the ayme logo. It remembers its layout, sizes, positions and theme per site. Within a tab, a reload brings back the open lens, the selection, the Runs region and the newest 50 runs. Its theme follows the system until you change it. While docked, it pads the page's root on that side so the panel sits beside the page.
-
-It paints above the page's own UI; only the browser's top layer, such as modal dialogs, popovers and fullscreen, covers it. Outside the panel and the collapsed logo, the page keeps its pointer. When an agent's pointer action targets something under the panel, the action passes through it.
-
 ## What it never changes
 
 The Inspector reads the page for its live view apart from the agents' calls, so an agent gets the same answers with the Inspector open or closed.
-
-It lives in a closed Shadow Root on an `<ayme-inspector>` element at the end of the body. Its styles stay inside it, and no locator on the page, Playwright's or ayme's, sees inside it, so a Page Object member never matches the Inspector's own text. The page state capture leaves the Inspector out. It bundles its own React, so a host app of any framework or React version never shares it.

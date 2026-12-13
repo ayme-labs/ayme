@@ -24,11 +24,9 @@ The agent's browser automation keeps doing everything else: snapshots, clicks ou
 
    The command runs your Page Objects with your project's own `@ayme-dev/ayme` and Playwright, and needs `@ayme-dev/ayme` at exactly its own version. When a version does not fit, it does not start, and says which version to install. `<version>` below is the version of `@ayme-dev/cli`, which `npm ls @ayme-dev/cli` prints.
 
-   - If your app already ships ayme, bring every `@ayme-dev/*` package it has to `<version>` at once: `@ayme-dev/ayme`, and `@ayme-dev/inspector` if you have it. Install each with `npm install <package>@<version>`, without `-D`: `-D` would move `@ayme-dev/ayme` to `devDependencies`, which an install of production dependencies leaves out. Then rebuild and restart your app.
+   Add `@ayme-dev/ayme` as a dev dependency, at that version: `npm install -D @ayme-dev/ayme@<version>`.
 
-     npm does not warn about a package you leave at another version. The Inspector depends on `@ayme-dev/ayme` at exactly its own version, so one left behind brings its own copy, and your page runs that copy. A Session refuses such a page with `This document runs ayme's in-page module <old version>; this host is <version>.`
-
-   - Otherwise, add it as a dev dependency: `npm install -D @ayme-dev/ayme@<version>`.
+   A Session refuses a page whose own code runs another version of ayme, such as an app built with ayme 0.4's `createAyme`, with `This document runs ayme's in-page module <old version>; this host is <version>.` [Upgrade](../upgrade.md#from-04-to-05) says how to take ayme out of the app.
 
    The command compiles your Page Object Models with your project's own TypeScript, at a version [Install](../start/install.md#supported-versions) lists. If your project has none, install it: `npm install -D typescript`. With TypeScript 7, also install `@typescript/typescript6`.
 
@@ -42,8 +40,6 @@ The agent's browser automation keeps doing everything else: snapshots, clicks ou
 
    export default [ProjectsPage] satisfies AymeOptions["pageObjects"];
    ```
-
-   If your app ships ayme, list the same classes it registers.
 
 3. For `ayme open`, which starts its own browser, install Chromium for your project's Playwright once:
 

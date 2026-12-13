@@ -1,12 +1,13 @@
 # @ayme-dev/ayme
 
-The decorators, `createAyme` and the runtime it returns, and the other exports of `@ayme-dev/ayme` and its entries.
+The decorators, `createAyme` and the runtime it returns over a Playwright `Page`, and the other exports of `@ayme-dev/ayme` and its entries.
 
 ## Entries
 
-| Entry            | For                                                                               |
-| ---------------- | --------------------------------------------------------------------------------- |
-| `@ayme-dev/ayme` | Your app: the decorators, `createAyme`, `createPage`, the errors and their types. |
+| Entry                       | For                                                                                           |
+| --------------------------- | --------------------------------------------------------------------------------------------- |
+| `@ayme-dev/ayme`            | Your Page Object Models and `ayme/page-objects.ts`: the decorators, the errors and the types. |
+| `@ayme-dev/ayme/playwright` | Your Playwright tests: [`createAyme`](#createayme), a runtime over a Playwright `Page`.       |
 
 Two more entries serve ayme itself: `@ayme-dev/ayme/internal` and `@ayme-dev/ayme/inspector`. Applications import none of them, and they may change in any release.
 
@@ -31,7 +32,7 @@ Two more entries serve ayme itself: `@ayme-dev/ayme/internal` and `@ayme-dev/aym
 
 A subclass inherits each from the nearest class in its chain that declares it, with or without a decorator of its own. It may declare its own. `root` and `present` are inherited separately, so a subclass can override one and keep the other.
 
-They can run at any time, but never as part of a tool call. So they must only read: they must not scroll, click, focus or change the page. They never run on the server.
+They can run at any time, but never as part of a tool call. So they must only read: they must not scroll, click, focus or change the page.
 
 ### Page Object presence
 
@@ -67,7 +68,7 @@ A predicate that reads the URL follows client-side routing and the browser's Bac
 
 A predicate that throws makes the Page Object absent. The console gets the error with the class, such as `ProjectsPage: its present predicate threw TypeError: store is undefined.`, once until the error changes. A Session's `ayme page-objects` and `ayme tools` list it right after the Tab line, and [Troubleshooting](../troubleshooting.md#a-page-object-has-no-tools) shows how.
 
-Presence adds and withdraws tools. A present Page Object's availability is still measured at its root. [Register Page Objects](../guides/in-app-assistant.md#register-page-objects) says where a page such as `ProjectsPage` is registered.
+Presence adds and withdraws tools. A present Page Object's availability is still measured at its root. [Connect an agent](../guides/connect-an-agent.md#set-up-your-project) says where a page such as `ProjectsPage` is listed.
 
 #### Typed route parameters
 
@@ -195,15 +196,14 @@ ProjectsPage
         removeButton: button "Remove"
 ```
 
-There is one `ProjectRow.remove` tool for both rows. Your code calls it through the runtime that [`createAyme`](#createayme) returns. Create it in your app's entry file, apart from the models, so its name does not clash with the `ayme` decorator:
+There is one `ProjectRow.remove` tool for both rows. A Session's agent calls it with `ayme call`. A Playwright test calls it through the runtime that [`createAyme`](#createayme) returns over the test's `page`:
 
 ```ts
-// main.ts
-import { createAyme } from "@ayme-dev/ayme";
+import { createAyme } from "@ayme-dev/ayme/playwright";
 import { ProjectsPage } from "#pom/ProjectsPage";
 
-const ayme = createAyme({ pageObjects: [ProjectsPage] });
-ayme.start();
+const ayme = createAyme({ page, pageObjects: [ProjectsPage] });
+await ayme.start();
 ```
 
 A rooted class's tool takes two inputs. `id` is the instance's Page Object id, a `PageObjectId`. `args` holds the action's arguments:
@@ -392,18 +392,17 @@ The build reads `destructive` from source, as it reads `description`, so it must
 
 ## createAyme
 
-`createAyme(options?)` creates a runtime, of type `Ayme`.
+`createAyme(options)`, from `@ayme-dev/ayme/playwright`, creates a runtime over a Playwright `Page`, of type `PlaywrightAyme`.
 
-| Option        | Type                                                          | Meaning                                                                                                                                                                                                               |
-| ------------- | ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pageFactory` | `() => Page`                                                  | Builds the browser Page the runtime drives. Never called during server rendering. Defaults to `createPage()`.                                                                                                         |
-| `ignore`      | `ElementFilter`: a CSS selector, or `(page: Page) => Locator` | Drops matching elements and their descendants from the page state. A function gets the runtime's Page and returns a Locator. An element that matches later is dropped too. See [Page state](../guides/page-state.md). |
-| `pageObjects` | `PageObjectConstructor[]`                                     | Page Object classes registered for the runtime's lifetime, one [`pom.register`](#aymepom) each when the runtime is created. See [Register Page Objects](../guides/in-app-assistant.md#register-page-objects).         |
-| `inspector`   | `boolean`                                                     | Turns on the [Inspector](../guides/inspector.md), a panel in the page, when the runtime starts in the browser. It loads the optional `@ayme-dev/inspector` package on demand. Off unless set.                         |
+| Option        | Type                                                          | Meaning                                                                                                                                                                                                                                 |
+| ------------- | ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `page`        | `Page`                                                        | The Playwright Page the runtime drives.                                                                                                                                                                                                 |
+| `ignore`      | `ElementFilter`: a CSS selector, or `(page: Page) => Locator` | Drops matching elements and their descendants from the page state. A function gets `page` and returns a Locator. An element that matches later is dropped too. See [Page state](../guides/page-state.md).                               |
+| `pageObjects` | `PageObjectConstructor[]`                                     | Page Object classes registered for the runtime's lifetime, one [`pom.register`](#aymepom) each when the runtime is created. `AymeOptions["pageObjects"]`, from `@ayme-dev/ayme`, is their type, which `ayme/page-objects.ts` satisfies. |
 
 `ignore` takes effect on `start()` and is cleared when the runtime stops.
 
-`ayme.start()` makes the runtime the owner of the place it runs and turns on what its options ask for, and returns the function that stops it. That place is the document, which has one owner at a time: a start while the document already has one throws a `RuntimeStateError` with `code: "active-owner"`; once that owner stops, a runtime can start again. In Node, `start()` starts nothing, so server rendering needs no guard.
+`await ayme.start()` makes the runtime the owner of its Page and resolves with the function that stops it. A Page has one owner at a time: a start while the Page already has one throws a `RuntimeStateError` with `code: "active-owner"`; once that owner stops, a runtime can start again. It registers the `ayme-ref` selector engine on Playwright's `selectors`, once per process, so a ref a page state prints resolves in your own Playwright calls.
 
 ## ayme.tools
 
@@ -432,9 +431,9 @@ Presence decides whether a Page Object Tool is listed. It is listed while any in
 | A rooted tool's `id` names a Page Object of its class on the page.             | `RefResolutionError`                                                      |
 | The tool, or the instance `id` names, is available.                            | `RuntimeStateError`, with the reason.                                     |
 
-Errors from the browser Page pass through unchanged.
+Errors from the Playwright Page pass through unchanged.
 
-Every Caller starts its Runs through `run`: the Inspector as `"inspector"`, and your code as `"app"` unless it passes another name, such as `{ by: "support-assistant" }` for an in-app assistant. A Caller name is any non-empty string; use lowercase kebab-case, which is not enforced. `callers` holds the built-in names (`callers.app`, `callers.webmcp`, `callers.inspector`); `BuiltInCaller` is one of them, and `Caller` is any name.
+Every Caller starts its Runs through `run`: the Inspector as `"inspector"`, and your code as `"app"` unless it passes another name, such as `{ by: "checkout-test" }`. A Caller name is any non-empty string; use lowercase kebab-case, which is not enforced. `callers` holds the built-in names (`callers.app`, `callers.webmcp`, `callers.inspector`); `BuiltInCaller` is one of them, and `Caller` is any name.
 
 Runs take turns: the page runs one at a time, in the order they were started, whatever their Callers. After an action, the next Run starts once the page has settled. A failed Run ends its turn like any other.
 
@@ -552,25 +551,17 @@ A failed Run is still recorded, and `run` still throws. This includes a call who
 
 `ayme.pom` (`AymePom`) holds one Page Object of each Page Object Model for the runtime.
 
-| Member              | Behavior                                                                                                                                                                                                                                                    |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `get(Model)`        | Returns the instance, created on first use. Safe during rendering: on the server it returns an inert object with the model's prototype and never calls `pageFactory`.                                                                                       |
-| `register(Model)`   | Counts a registration and returns the instance. The class's tools are live while the runtime is started. Registrations made before `start()` take effect on start. On the server it registers nothing. See [Classes with one name](#classes-with-one-name). |
-| `unregister(Model)` | Removes one registration. The tools are withdrawn when the last one is removed.                                                                                                                                                                             |
+| Member              | Behavior                                                                                                                                                                                                                |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `get(Model)`        | Returns the instance, created on first use.                                                                                                                                                                             |
+| `register(Model)`   | Counts a registration and returns the instance. The class's tools are live while the runtime is started. Registrations made before `start()` take effect on start. See [Classes with one name](#classes-with-one-name). |
+| `unregister(Model)` | Removes one registration. The tools are withdrawn when the last one is removed.                                                                                                                                         |
 
 Every registration of a class shares one instance, so a Page Object should keep no per-component state in its own fields.
 
 ### Classes with one name
 
 ayme tells classes apart by name. Say `ProjectsPage` is registered, and its `accountMenu` child is the `AccountMenu` in `projects/AccountMenu.ts`. Now you register `SettingsPage`, whose `accountMenu` is a different `AccountMenu`, in `settings/AccountMenu.ts`. `SettingsPage` is not registered, and nothing throws. The console gets a `RuntimeStateError` with `code: "same-named-class"`, and `SettingsPage`'s tools are not listed. Once `ProjectsPage` is unregistered, `SettingsPage` is registered without another call.
-
-## createPage
-
-`createPage(options?)` builds the browser Page the runtime drives by default. Its options are `testIdAttribute`, `actionTimeout` and `navigationTimeout`. Each one resolves on its own. The value you pass wins, then the built-in default. The built-in defaults are 1 second for `actionTimeout` and 30 seconds for `navigationTimeout`. `createPage()` with no options is the runtime's default Page. `actionTimeout` also bounds element reads such as `boundingBox`, so an action on a locator that matches nothing fails instead of waiting forever. Navigation keeps its own default whatever `actionTimeout` is; pass `navigationTimeout` to change it. Pass a factory as `pageFactory` to own page construction: with a timeout of your own, or wrapped in your own instrumentation.
-
-```ts
-createAyme({ pageFactory: () => createPage({ actionTimeout: 500 }) });
-```
 
 ## Errors
 

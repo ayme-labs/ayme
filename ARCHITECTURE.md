@@ -2,9 +2,9 @@
 
 The system's boundary, the actors and external systems around it, the containers inside
 it, how they communicate, and how each environment realizes them. ayme is a library
-product: its runtime units run inside the host app's own page and Node processes,
-and in the `ayme` command's processes on the developer's machine. The host app is therefore an external system, and
-each ayme container names the host process it runs in as its deployment node. Every claim
+product: its runtime units run in Node processes on the developer's machine, in the
+`ayme` command's processes and in the playground's page. The host app is therefore an external system, and
+each ayme container names the process it runs in as its deployment node. Every claim
 carries its evidence, the file it was verified from or the signal it was inferred from,
 linked relative to the repository root.
 
@@ -16,7 +16,7 @@ change both in the same pull request. After the pull request merges, republish t
 ## Context
 
 ayme turns the Page Object Models of an app's Playwright tests into tools that coding agents
-and the app's own code call on the running page.
+call on the running page.
 
 ### Actors
 
@@ -27,11 +27,6 @@ and the app's own code call on the running page.
   - Goal: drive the developer's running app with their own browser automation, and run the
     project's Page Object Tools on it through a Session of the `ayme` command
   - Evidence: verified: [docs/guide/guides/connect-an-agent.md](docs/guide/guides/connect-an-agent.md), [packages/cli/src/readCommand.ts](packages/cli/src/readCommand.ts)
-- **Host app code**: the app's own features, such as an in-app assistant or a checklist's
-  "Show me how" button
-  - Goal: run Page Object Actions and read the Page Objects on the page from inside the app
-  - Evidence: verified: [docs/guide/guides/in-app-assistant.md](docs/guide/guides/in-app-assistant.md)
-
 - **Playground visitors**: developers evaluating ayme before installing it
   - Goal: see the Page Objects of a hosted demo in the Inspector, run their Page Object
     Tools from it and read each Run
@@ -52,30 +47,13 @@ and the app's own code call on the running page.
 
 ## Containers
 
-### Browser runtime
-
-- Responsibility: the ayme session in the host app's page: the Page Object registry,
-  Structural Page State and interaction history, the Page Object Tools, and the Inspector
-  panel it loads on demand. It captures the page and
-  runs its actions through the document's In-page Module, which it installs unless another
-  host already has
-- Technology: TypeScript library (`@ayme-dev/ayme` with `@ayme-dev/inspector`), started by `createAyme`; bundles Playwright Lite, the team's pinned fork of
-  Playwright that runs Page Object Models against the live DOM
-- Evidence: verified: [packages/ayme/src/runtime/runtime.ts](packages/ayme/src/runtime/runtime.ts),
-  [packages/ayme/src/runtime/inspector.ts](packages/ayme/src/runtime/inspector.ts),
-  [packages/ayme/src/page-objects/infrastructure/browserPage.ts](packages/ayme/src/page-objects/infrastructure/browserPage.ts), [packages/ayme/src/page-state/infrastructure/browserInPage.ts](packages/ayme/src/page-state/infrastructure/browserInPage.ts),
-  [packages/ayme/src/in-page/](packages/ayme/src/in-page/),
-  [docs/adr/0021-pin-playwright-lite-to-immutable-fork-tags.md](docs/adr/0021-pin-playwright-lite-to-immutable-fork-tags.md)
-
 ### Node host runtime
 
-- Responsibility: the ayme session in a Node process that drives a browser `Page` it is
-  handed, such as a Playwright script or test: it runs the session code the browser runtime
-  shares over that Page, through the In-page Module installed in the document, and carries
-  no browser runtime of its own
+- Responsibility: the ayme session in a Node process that drives a browser `Page` it is handed, such as a Playwright script or test: it keeps the Page Object registry, Structural Page State and interaction history and the Page Object Tools, and captures the page and runs its actions through the In-page Module it installs in the document, over that Page
 - Technology: `createAyme({ page })` from `@ayme-dev/ayme/playwright`, over a real
   Playwright `Page` (`@playwright/test`)
 - Evidence: verified: [packages/ayme/src/playwright.ts](packages/ayme/src/playwright.ts), [packages/ayme/src/runtime/playwrightRuntime.ts](packages/ayme/src/runtime/playwrightRuntime.ts),
+  [packages/ayme/src/in-page/](packages/ayme/src/in-page/),
   [docs/adr/0049-one-in-page-module-per-document.md](docs/adr/0049-one-in-page-module-per-document.md)
 
 ### Playground
@@ -89,11 +67,12 @@ and the app's own code call on the running page.
   `@ayme-dev/ayme/internal`, over a Playwright Lite page of the document and Playwright
   Lite's `selectors`, from the pinned fork. Its Page Objects are compiled by a Vite plugin
   of its own over `@ayme-dev/ayme/compiler`. The Inspector is the Inspector's floating and
-  docking panel, mounted in the page by `mountInspectorWithPort` from `@ayme-dev/inspector`
-  over the Host's Inspector port. The docs are rendered by Jekyll from
+  docking panel, mounted in the page by `mountInspectorWithPort` from `@ayme-dev/inspector`,
+  a private package that ships inside the `ayme` command and the playground, over the
+  Host's Inspector port. The docs are rendered by Jekyll from
   [docs/guide](docs/guide)
 - Evidence: verified: [apps/playground/src/host/host.ts](apps/playground/src/host/host.ts), [apps/playground/src/main.ts](apps/playground/src/main.ts),
-  [packages/inspector/src/app/mountInspectorWithPort.ts](packages/inspector/src/app/mountInspectorWithPort.ts), [.github/workflows/deploy-playground-and-docs.yml](.github/workflows/deploy-playground-and-docs.yml)
+  [packages/inspector/src/app/mountInspectorWithPort.ts](packages/inspector/src/app/mountInspectorWithPort.ts), [docs/adr/0021-pin-playwright-lite-to-immutable-fork-tags.md](docs/adr/0021-pin-playwright-lite-to-immutable-fork-tags.md), [.github/workflows/deploy-playground-and-docs.yml](.github/workflows/deploy-playground-and-docs.yml)
 
 ### Recorder
 
@@ -178,11 +157,6 @@ and the app's own code call on the running page.
 
 ## Communication
 
-- **App developers → Browser runtime**
-  - Flows:
-    - → tool runs and lens navigation in the Inspector panel
-    - ← Page Objects, Structural Page State, tools and run results
-  - Evidence: verified: [packages/inspector/src/panel/](packages/inspector/src/panel/), [docs/guide/guides/inspector.md](docs/guide/guides/inspector.md)
 - **Coding agents → Session**
   - Flows:
     - → `ayme open [url]`, `ayme attach --cdp=<url>`, `ayme page-objects`, `ayme tools`,
@@ -199,12 +173,6 @@ and the app's own code call on the running page.
     - ← the Inspector's page, with the Inspector's script, the address of the Session's
       Inspector WebSocket and the token that admits it inside
   - Evidence: verified: [packages/cli/src/readCommand.ts](packages/cli/src/readCommand.ts), [packages/cli/src/answer.ts](packages/cli/src/answer.ts), [packages/session/src/process/infrastructure/wire.ts](packages/session/src/process/infrastructure/wire.ts), [packages/cli/src/mcp.ts](packages/cli/src/mcp.ts), [packages/session/src/process/infrastructure/agentAppPage.ts](packages/session/src/process/infrastructure/agentAppPage.ts)
-- **Host app code → Browser runtime**
-  - Flows:
-    - → Page Object registrations through the `pageObjects` setup option and
-      `ayme.pom`, `ayme.tools.list()` and `ayme.tools.run()` calls
-    - ← tool definitions and results
-  - Evidence: verified: [docs/guide/guides/in-app-assistant.md](docs/guide/guides/in-app-assistant.md), [packages/ayme/src/runtime/runtime.ts](packages/ayme/src/runtime/runtime.ts)
 - **App developers → Session**
   - Flows:
     - → `ayme inspect`, run in the project's folder, which prints the Inspector window's address; then the window's requests over a WebSocket at `/inspector/ws`, admitted by the window's own origin; from the Inspector an Agent App shows in its chat, the same requests over the same WebSocket, admitted by the Session's token from the Agent App's origin
@@ -238,12 +206,6 @@ and the app's own code call on the running page.
       in the browser a Session works on
     - ← snapshots of the page
   - Evidence: verified: [docs/guide/guides/connect-an-agent.md](docs/guide/guides/connect-an-agent.md)
-- **Browser runtime → Host application**
-  - Flows:
-    - → DOM reads, clicks, fills and key presses
-    - ← the page structure captured into Structural Page State
-  - Evidence: verified: [packages/ayme/src/page-objects/infrastructure/browserPage.ts](packages/ayme/src/page-objects/infrastructure/browserPage.ts), [packages/ayme/src/page-state/infrastructure/browserInPage.ts](packages/ayme/src/page-state/infrastructure/browserInPage.ts),
-    [packages/ayme/src/in-page/page/capture.ts](packages/ayme/src/in-page/page/capture.ts)
 - **Node host runtime → Host application**
   - Flows:
     - → the In-page Module's install and calls, evaluated in the document through the `Page`,
@@ -321,10 +283,6 @@ hosting its playground.
 - Purpose: a developer's app running on their machine with a coding agent attached
 - Evidence: verified: [docs/guide/guides/connect-an-agent.md](docs/guide/guides/connect-an-agent.md)
 - Containers:
-  - **Browser runtime**: the app's development build, with `inspector` on under the
-    bundler's development flag
-    - Deployment node: the host app's page in the developer's browser
-    - Evidence: verified: [docs/guide/guides/connect-an-agent.md](docs/guide/guides/connect-an-agent.md)
   - **Node host runtime**: a script or test the developer runs, calling `createAyme({ page })`
     over the Playwright `Page` it launched; optional
     - Deployment node: a Node process on the developer's machine
@@ -351,13 +309,10 @@ hosting its playground.
 
 #### production
 
-- Purpose: the host app serving its users, with ayme's agent surface limited to what the
-  app's own code offers
-- Evidence: verified: [docs/guide/guides/in-app-assistant.md](docs/guide/guides/in-app-assistant.md)
+- Purpose: the host app serving its users; no ayme container runs here, because ayme is a
+  development and test tool
+- Evidence: verified: [docs/guide/start/install.md](docs/guide/start/install.md)
 - Containers:
-  - **Browser runtime**: the production bundle, when the app ships ayme, the Inspector off
-    - Deployment node: the host app's page in its users' browsers
-    - Evidence: verified: [docs/guide/guides/connect-an-agent.md](docs/guide/guides/connect-an-agent.md)
   - **Node host runtime**: does not run here; a Node host drives a browser it launches, as a
     development and test tool
     - Evidence: inferred: nothing in the app's production build reaches `@ayme-dev/ayme/playwright`
@@ -369,7 +324,7 @@ hosting its playground.
     - Evidence: inferred: nothing of a Session is part of an app's build
 - External systems:
   - **Host application**: the app itself, in production
-    - Evidence: verified: [docs/guide/guides/in-app-assistant.md](docs/guide/guides/in-app-assistant.md)
+    - Evidence: verified: [docs/guide/start/install.md](docs/guide/start/install.md)
   - **Browser automation**: not used; it works beside a Session, which does not run here
     - Evidence: verified: [docs/guide/guides/connect-an-agent.md](docs/guide/guides/connect-an-agent.md)
 
@@ -382,9 +337,6 @@ hosting its playground.
   coding agent, beside the contributor's own browser automation
 - Evidence: verified: [apps/inspector-fixture/README.md](apps/inspector-fixture/README.md), [apps/mcp-fixture/tests/inspectSession.spec.ts](apps/mcp-fixture/tests/inspectSession.spec.ts)
 - Containers:
-  - **Browser runtime**: started in a page by `@ayme-dev/ayme`'s Browser-lane tests
-    - Deployment node: Vitest's Chromium on the contributor's machine
-    - Evidence: verified: [packages/ayme/src/tools/application/tools.browser.test.ts](packages/ayme/src/tools/application/tools.browser.test.ts)
   - **Node host runtime**: loaded in a Session's process, and driven by the unit tests
     - Deployment node: a Node process on the contributor's machine
     - Evidence: verified: [packages/session/src/playwright/infrastructure/live/tabHost.ts](packages/session/src/playwright/infrastructure/live/tabHost.ts),
@@ -417,10 +369,6 @@ hosting its playground.
 - Purpose: the checks on every pull request and on `main`
 - Evidence: verified: [.github/workflows/ci.yml](.github/workflows/ci.yml)
 - Containers:
-  - **Browser runtime**: started in a page by `@ayme-dev/ayme`'s Browser-lane tests, in
-    Chromium
-    - Deployment node: a Playwright container on a GitHub Actions runner
-    - Evidence: verified: [.github/workflows/ci.yml](.github/workflows/ci.yml), [docs/testing.md](docs/testing.md)
   - **Node host runtime**: the unit lane drives real Playwright Chromium against the built
     package: the in-page module's contract suite and the Playwright entry's tests; the
     end-to-end lane loads it in the MCP and Inspector fixtures' Sessions
@@ -456,9 +404,6 @@ hosting its playground.
   ayme.dev/playground/, deployed from `main`
 - Evidence: verified: [.github/workflows/deploy-playground-and-docs.yml](.github/workflows/deploy-playground-and-docs.yml)
 - Containers:
-  - **Browser runtime**: does not run here; the playground runs the Node host runtime's
-    session
-    - Evidence: verified: [apps/playground/src/host/host.ts](apps/playground/src/host/host.ts)
   - **Node host runtime**: runs in the playground's page, as the Host of its own document,
     over Playwright Lite
     - Deployment node: the playground's page in the visitor's browser

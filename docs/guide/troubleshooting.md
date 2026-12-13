@@ -55,6 +55,6 @@ These are for a coding agent that runs your Page Object Tools with the `ayme` co
 
 ## ayme starts twice
 
-- **`The ayme runtime already has an active owner`**: start ayme once, at the app's root, and with `@ayme-dev/ayme/playwright` once for each Playwright `Page`.
+- **`The ayme runtime already has an active owner`**: start ayme with `@ayme-dev/ayme/playwright` once for each Playwright `Page`.
 
 [Errors](reference/errors.md) lists every message with its cause.

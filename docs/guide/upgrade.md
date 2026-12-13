@@ -4,7 +4,7 @@ What to change in your project when you move to a new release of ayme.
 
 ## From 0.4 to 0.5
 
-0.5 removes Peeks, the Goal Loop, the page tools and Custom Tools, WebMCP publication, and the packages that put ayme into your app through its framework or its bundler. A coding agent reaches your Page Objects through a Session, as in 0.4: [Connect an agent](guides/connect-an-agent.md) shows the setup.
+0.5 removes Peeks, the Goal Loop, the page tools and Custom Tools, WebMCP publication, the packages that put ayme into your app through its framework or its bundler, and ayme in your app's page: `createAyme` and `createPage` from `@ayme-dev/ayme`, and the `@ayme-dev/inspector` package. A coding agent reaches your Page Objects through a Session, as in 0.4: [Connect an agent](guides/connect-an-agent.md) shows the setup.
 
 ### 1. Change the packages
 
@@ -14,22 +14,24 @@ What to change in your project when you move to a new release of ayme.
    npm uninstall @ayme-dev/vue @ayme-dev/react @ayme-dev/svelte @ayme-dev/angular @ayme-dev/unplugin-ayme
    ```
 
-   A Session refuses a page that still runs ayme 0.4 through one of them: `This document runs ayme's in-page module 0.4.0; this host is 0.5.0.`
+   A Session refuses a page that still runs ayme 0.4, through one of them or through `createAyme`: `This document runs ayme's in-page module 0.4.0; this host is 0.5.0.`
 
-2. Uninstall `@ayme-dev/webmcp`, if your project has it. Its last version is 0.4.0:
+2. Uninstall `@ayme-dev/webmcp` and `@ayme-dev/inspector`, if your project has them. Their last versions are 0.4.0. The `ayme` command carries the Inspector:
 
    ```sh
-   npm uninstall @ayme-dev/webmcp
+   npm uninstall @ayme-dev/webmcp @ayme-dev/inspector
    ```
 
-3. Bring every other `@ayme-dev/*` package your project has to 0.5 at once: `@ayme-dev/cli`, `@ayme-dev/ayme`, `@ayme-dev/inspector` and `@ayme-dev/mcp`. Keep each in the dependency section it is in: `npm install <package>@<version>`, without `-D`.
+3. Bring every other `@ayme-dev/*` package your project has to 0.5 at once: `@ayme-dev/cli`, `@ayme-dev/ayme` and `@ayme-dev/mcp`. Keep each in the dependency section it is in: `npm install <package>@<version>`, without `-D`.
 
 ### 2. Delete what no longer works
 
 From your app's code and build:
 
 - **The framework packages' calls**: `AymeProvider` (Vue, React), `useAyme` and `usePageObject` (Vue, React, Svelte), and `provideAyme`, `injectAyme` and `injectPageObject` (Angular).
-- **The build plugin**, which compiled your Page Object Models into your app's build. Nothing compiles a Page Object Model for your app's build now, so delete every use of one from your app's code: the `pageObjects` option of `createAyme`, and `ayme.pom.register` and `ayme.pom.get` calls. In the browser, each throws `<Class> has no compiler-derived ayme metadata.` for an uncompiled model. To keep ayme out of a build, leave it out of your app's code.
+- **ayme in your app's page**: `createAyme` and `createPage` from `@ayme-dev/ayme`, with the `createAyme` options `pageFactory`, `inspector`, `ignore` and `pageObjects`, the `ayme.start()` call, and every use of the runtime it returned: `ayme.tools`, `ayme.runs` and `ayme.pom`. Also the types `Ayme`, `AymePage`, `AymePom`, `AymeTools` and `CreatePageOptions`. `AymeOptions` stays, for `ayme/page-objects.ts`. In a Playwright test, [`createAyme`](reference/ayme.md#createayme) from `@ayme-dev/ayme/playwright` runs your Page Objects over the test's `page`, with the same `ignore` and `pageObjects` options and the same `tools`, `runs` and `pom`; its `start()` resolves with the function that stops it.
+- **The Inspector in your page**: `mountInspector` and its options from `@ayme-dev/inspector`, and `inlineInspectorContract` from `@ayme-dev/ayme/inspector`. A Session's Inspector opens in a window or in your Agent App's chat: see [Inspector](guides/inspector.md).
+- **The build plugin**, which compiled your Page Object Models into your app's build. Nothing compiles a Page Object Model for your app's build now. To keep ayme out of a build, leave it out of your app's code.
   - Vite: the `ayme` import from `@ayme-dev/unplugin-ayme/vite` and its `ayme()` call, in `vite.config.ts` or in `vite.plugins` of `nuxt.config.ts`. With Nuxt, also delete `@ayme-dev/vue` from `build.transpile`.
   - Next.js: the `@ayme-dev/unplugin-ayme/turbopack-loader` rule, and the `turbopack.resolveAlias` entries for `@ayme-dev/ayme`, `@ayme-dev/ayme/internal` and `@ayme-dev/react`, which point at `absent` entries.
   - Angular: `ayme.plugin.mjs`, and its two entries in `angular.json`: in the `plugins` of the build target's `options` and in the `plugins` of its `development` configuration. `ng add` also installed `@angular-builders/custom-esbuild` and switched the build and serve targets to its `application` and `dev-server` builders. If no other plugin is left, uninstall it and switch the targets back to the builders they had, such as `@angular/build:application` and `@angular/build:dev-server`.
@@ -43,7 +45,7 @@ From your app's code and build:
 - **`InspectorPublication`** and the `publication` field of `InspectorState`, from `@ayme-dev/ayme/inspector`.
 - **`ref` on a Run's Interactions.** Read `member`: the path of the Page Object member whose locator the call acted on, such as `ListPage.items[1].nameButton`. An Interaction's `ref` is gone; `elementKey` names its element for the Inspector's highlight, beside a member read from a collection. An Interaction on a locator no member handed out has `locator` alone.
 - **`INSPECTOR_PAGE_RENDERING_ATTRIBUTE`**, which `@ayme-dev/inspector` no longer exports.
-- **Demo Mode**: an object as the `inspector` option of `createAyme`, such as `{ demo: true }`, `{ demo: false }` or `{}`: each turned the panel on, so replace it with `inspector: true`. Also the `demo` option of `mountInspector` and the `InspectorOptions` type of `@ayme-dev/ayme`. Calls run at full speed.
+- **Demo Mode**: an object as the `inspector` option of `createAyme`, such as `{ demo: true }`, `{ demo: false }` or `{}`, the `demo` option of `mountInspector`, and the `InspectorOptions` type of `@ayme-dev/ayme`. Calls run at full speed.
 
 From your server:
 
@@ -52,7 +54,8 @@ From your server:
 ### 3. What has no replacement
 
 - **Integrating ayme into your app through its framework or its bundler.**
-- **Page Object Tools in your app's page**, for an agent there through WebMCP publication or `ayme.tools`.
+- **Page Object Tools in your app's page**, for an agent or your own code there, such as an in-app assistant, through WebMCP publication or `ayme.tools`.
+- **The Inspector's panel in your app's page.** A Session's Inspector opens in a window or in your Agent App's chat.
 - **The page tools and Custom Tools for an agent in your page**: `snapshot`, `click`, `hover`, `type`, `fill`, `check`, `uncheck`, `select_option`, `fill_form`, `press_key`, `navigate`, `navigate_back`, `navigate_forward`, `reload` and `generate_locator`.
 - **Peeks**, the views of your app's state in the Inspector.
 - **The Goal Loop**, which drove the page toward a goal with a decision model.

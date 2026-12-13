@@ -46,9 +46,8 @@ can disappear, while the fork's ruleset keeps `ayme-*` tags immutable
 
    [The script](../../../scripts/repin-playwright-lite.mjs) puts the new SHA
    wherever a file pins the fork: the four `package.json` files, `allowBuilds`
-   in [pnpm-workspace.yaml](../../../pnpm-workspace.yaml), the ledger link in
-   [Playwright in the browser](../../../docs/guide/reference/playwright-in-the-browser.md)
-   and [THIRD_PARTY_NOTICES.txt](../../../packages/ayme/THIRD_PARTY_NOTICES.txt).
+   in [pnpm-workspace.yaml](../../../pnpm-workspace.yaml) and the source link
+   in [THIRD_PARTY_NOTICES.txt](../../../packages/ayme/THIRD_PARTY_NOTICES.txt).
    It reinstalls and copies the new tag's generated InjectedScript into
    `packages/ayme/build/generated/`, where the in-page module's build reads
    it. Done when it prints `Pinned <new-sha>` and the lockfile diff is a few
