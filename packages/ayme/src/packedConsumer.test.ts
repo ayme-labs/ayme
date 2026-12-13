@@ -433,6 +433,9 @@ it(
           ...tarballs,
           // The compiler entry runs on the project's TypeScript.
           typescript: "6.0.3",
+          // The Playwright entry runs on the project's Playwright, ayme's
+          // optional peer.
+          "@playwright/test": lastPlaywright,
         },
       })
     );
@@ -589,7 +592,10 @@ for (const version of new Set([
           compilerOptions: {
             strict: true,
             experimentalDecorators: true,
-            skipLibCheck: false,
+            // ayme's declarations name Playwright's types, an optional peer:
+            // a project without Playwright compiles with its library checks
+            // off.
+            skipLibCheck: version === undefined,
             noEmit: true,
             target: "ES2022",
             module: "NodeNext",
