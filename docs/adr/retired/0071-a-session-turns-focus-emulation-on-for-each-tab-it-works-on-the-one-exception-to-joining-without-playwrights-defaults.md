@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: deprecated
 ---
 
 # A Session turns focus emulation on for each Tab it works on, the one exception to joining without Playwright's defaults

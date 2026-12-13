@@ -51,8 +51,10 @@ export type PomCompileOptions = {
 
 /**
  * The Page Object compiler of one build. It keeps one TypeScript Program per
- * tsconfig project until `invalidate`; the bundler adapter that owns it says
- * when its inputs may have changed (ADR-0036).
+ * tsconfig project until `invalidate`, because a Program per module made up
+ * most of an example app's build; the bundler adapter that owns it says when
+ * its inputs may have changed, or gives each build a compiler of its own.
+ * Not a process-wide cache: nothing would ever clear it.
  */
 export type PomCompiler = {
   /**

@@ -811,7 +811,7 @@ async function openPage(
   }
 
   /**
-   * A page's activity, for core's wait (ADR-0024): every change to the
+   * A page's activity, for core's `waitForSettled`: every change to the
    * elements of any of its frames, and every document one of its frames
    * goes to or finishes loading. It says only that something happened.
    */
