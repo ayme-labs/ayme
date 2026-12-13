@@ -148,7 +148,7 @@ describe("live Page Object availability", () => {
     ).toBe(0);
   });
 
-  it("refreshes direct page-state capture without publication", async () => {
+  it("refreshes direct page-state capture without a probe", async () => {
     const page = await pageShowing('<aside id="sidebar">Sidebar</aside>');
     class Shell {
       sidebar;
@@ -241,7 +241,7 @@ describe("live Page Object availability", () => {
     ]);
   });
 
-  it("keeps collection indices and publishes a shared tool only for available instances", async () => {
+  it("keeps collection indices and lists a shared tool only for available instances", async () => {
     const page = await pageShowing(
       '<section id="first" hidden>First</section><section id="second">Second</section>'
     );
@@ -308,7 +308,7 @@ describe("live Page Object availability", () => {
       .toEqual(["Panel.close"]);
   });
 
-  it("does not publish a disposed registration after its async observation completes", async () => {
+  it("lists nothing for a disposed registration after its async observation completes", async () => {
     const page = await pageShowing('<section id="root">Panel</section>');
     let release!: () => void;
     let started!: () => void;
@@ -530,7 +530,7 @@ describe("live Page Object availability", () => {
     expect(pageObjectToolNames(host, { available: true })).toEqual([]);
   });
 
-  it("captures and publishes while unrelated content keeps changing", async () => {
+  it("captures and lists tools while unrelated content keeps changing", async () => {
     const page = await pageShowing(
       '<section id="root">Panel</section><span id="ticker"></span>'
     );

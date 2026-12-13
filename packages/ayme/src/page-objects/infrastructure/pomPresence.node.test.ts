@@ -59,6 +59,34 @@ describe("Page Object Presence by predicate", () => {
     }
   );
 
+  it("refuses a call of an absent Page Object's tool with the Page Object Code that threw, or as not on the page when none did", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    onTestFinished(() => logged.mockRestore());
+    class Broken {
+      open() {}
+    }
+    ayme({
+      present: () => {
+        throw new Error("no URLPattern");
+      },
+    })(Broken);
+    class Away {
+      open() {}
+    }
+    ayme({ present: () => false })(Away);
+    for (const Model of [Broken, Away])
+      compiled(Model, pageManifest(Model.name));
+    const host = await hostOn(await pageShowing(""), [Broken, Away]);
+    await observePageObjects(host);
+
+    await expect(host.tools.run("Broken.open" as never, {})).rejects.toThrow(
+      "Broken.open is unavailable: Broken: its present predicate threw no URLPattern."
+    );
+    await expect(host.tools.run("Away.open" as never, {})).rejects.toThrow(
+      "Away.open is unavailable: its Page Object is not on the page."
+    );
+  });
+
   it("makes a subclass present by the nearest class that declares a predicate", async () => {
     abstract class AppPage {
       onPage = false;
@@ -178,7 +206,7 @@ describe("Page Object Presence by predicate", () => {
   });
 
   it.each(["present", "root"] as const)(
-    "makes a model whose %s predicate throws absent, and logs the error once",
+    "makes a model whose %s predicate throws absent, logs the error once, and the page_objects tool names it",
     async (option) => {
       const logged = vi.spyOn(console, "error").mockImplementation(() => {});
       onTestFinished(() => logged.mockRestore());
@@ -195,8 +223,10 @@ describe("Page Object Presence by predicate", () => {
       const host = await hostOn(page, [ProjectPage]);
       await observePageObjects(host);
       expect(pageObjectToolNames(host)).toEqual([]);
-      expect(logged).toHaveBeenCalledExactlyOnceWith(
-        `ProjectPage: its ${option} predicate threw TypeError: store is undefined.`
+      const sentence = `ProjectPage: its ${option} predicate threw TypeError: store is undefined.`;
+      expect(logged).toHaveBeenCalledExactlyOnceWith(sentence);
+      expect(await pageObjectTree(host)).toBe(
+        `Page Object Code threw on this Tab, so ayme leaves out what it reads:\n- ${sentence}\nNo Page Object is on the page.`
       );
 
       await page.evaluate(() => {
@@ -206,6 +236,63 @@ describe("Page Object Presence by predicate", () => {
       expect(logged).toHaveBeenCalledOnce();
     }
   );
+
+  it("logs again when the predicate throws the same Error with a new message", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    onTestFinished(() => logged.mockRestore());
+    const error = new TypeError("store is undefined");
+    class ProjectPage {
+      open() {}
+    }
+    ayme({
+      present: () => {
+        throw error;
+      },
+    })(ProjectPage);
+    compiled(ProjectPage, pageManifest("ProjectPage"));
+    const page = await pageShowing("");
+    const host = await hostOn(page, [ProjectPage]);
+    await observePageObjects(host);
+
+    error.message = "store is null";
+    await page.evaluate(() => {
+      document.body.innerHTML = "<p>Changed</p>";
+    });
+    await observePageObjects(host);
+
+    expect(logged.mock.calls).toEqual([
+      [
+        "ProjectPage: its present predicate threw TypeError: store is undefined.",
+      ],
+      ["ProjectPage: its present predicate threw TypeError: store is null."],
+    ]);
+  });
+
+  it("lists a root whose answer throws when ayme checks it is a locator as the root's failure", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    onTestFinished(() => logged.mockRestore());
+    class ProjectPage {
+      open() {}
+    }
+    ayme({
+      // Not typed as a Locator: a predicate in plain JavaScript can answer anything.
+      root: (() => ({
+        get evaluateAll() {
+          throw new TypeError("store is undefined");
+        },
+      })) as never,
+    })(ProjectPage);
+    compiled(ProjectPage, pageManifest("ProjectPage"));
+    const host = await hostOn(await pageShowing(""), [ProjectPage]);
+    await observePageObjects(host);
+
+    const sentence =
+      "ProjectPage: its root predicate threw TypeError: store is undefined.";
+    expect(logged).toHaveBeenCalledExactlyOnceWith(sentence);
+    expect(await pageObjectTree(host)).toBe(
+      `Page Object Code threw on this Tab, so ayme leaves out what it reads:\n- ${sentence}\nNo Page Object is on the page.`
+    );
+  });
 
   it("needs the root on the page and the predicate to hold, and still measures availability at the root", async () => {
     class SideDrawer {

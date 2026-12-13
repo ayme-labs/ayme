@@ -320,7 +320,7 @@ compiled(InboxPage, {
   components: [inboxFilters, inboxMenu],
 });
 
-/** Every tool of the fixture session, in publication order, with its group. */
+/** Every tool of the fixture session, in its order, with its group. */
 const EXPECTED_TOOLS: [string, string][] = [
   ["page_objects", "agent"],
   ["TodoPage.addTodo", "pageObject"],
@@ -359,7 +359,7 @@ describe("the session's tools", () => {
     })) as string;
   const item = '<ul><li id="item">Draft</li></ul>';
 
-  it("lists every tool in publication order, each in its group", async () => {
+  it("lists every tool in its order, each in its group", async () => {
     await startSession();
 
     expect(ayme.tools.list().map(({ name, group }) => [name, group])).toEqual(

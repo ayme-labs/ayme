@@ -85,7 +85,7 @@ it.each([false, true])(
   }
 );
 
-it("publishes one class tool across member paths and registrations and calls each root", async () => {
+it("lists one class tool across member paths and registrations and calls each root", async () => {
   const page = await pageShowing(
     '<button id="a">A</button><button id="b">B</button><button id="c">C</button>'
   );

@@ -124,7 +124,7 @@ describe("collection instances targeted by Page Object id", () => {
     // Remove item-0 (the first instance) between look and act.
     await page.locator("#item-0").evaluate((item) => item.remove());
 
-    // The earlier id should still resolve to item-1's element (ADR-0028).
+    // The earlier id should still resolve to item-1's element (ADR-0063).
     await host.tools.run("Item.archive", { id });
 
     expect(archiveFns[0]).not.toHaveBeenCalled();

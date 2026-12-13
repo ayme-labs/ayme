@@ -805,14 +805,15 @@ describe("Action Availability on a Node Host", () => {
     });
   });
 
-  it("makes an action whose predicate throws unavailable, with the error as its reason", async () => {
+  it("makes an action whose predicate throws unavailable, with the sentence that names the Page Object Code that threw as its reason", async () => {
     const { host } = await observedRemovable(() => {
       throw new TypeError("store is undefined");
     });
 
     expect(listed(host, "Panel.remove")).toMatchObject({
       available: false,
-      reason: "TypeError: store is undefined",
+      reason:
+        "Panel.remove: its available predicate threw TypeError: store is undefined.",
     });
   });
 

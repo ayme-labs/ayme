@@ -187,7 +187,7 @@ describe("the member an Interaction acted on", () => {
         operation: "click",
         locator: `locator('li').nth(1).locator('[data-action="archive"]')`,
         member: "ListPage.items[1].archiveButton",
-        ref: expect.any(String),
+        elementKey: expect.any(String),
       },
     ]);
     // Bread is the second item now; the same call names the same place.
@@ -218,7 +218,7 @@ describe("the member an Interaction acted on", () => {
         operation: "click",
         locator: "locator('li').nth(1)",
         member: "ListPage.rows[1]",
-        ref: expect.any(String),
+        elementKey: expect.any(String),
       },
     ]);
   });
@@ -232,8 +232,8 @@ describe("the member an Interaction acted on", () => {
         if (row && row === event.target) row.parentElement!.prepend(row);
       })
     );
-    const textNow = async (ref: string | undefined) => {
-      const now = (await lookAtPage(ayme)).look.interactionRefs[ref!];
+    const textNow = async (elementKey: string | undefined) => {
+      const now = (await lookAtPage(ayme)).look.interactionRefs[elementKey!];
       return now === undefined
         ? undefined
         : page.locator(`ayme-ref=${now}`).textContent();
@@ -242,15 +242,15 @@ describe("the member an Interaction acted on", () => {
     const [picked] = await interactionsOf("ListPage.pickSecondRow");
     // Eggs moved to the top, and Milk is the second row now.
     expect(await page.locator("li").first().textContent()).toContain("Eggs");
-    expect(picked!.ref).toEqual(expect.any(String));
-    expect(await textNow(picked!.ref)).toContain("Eggs");
+    expect(picked!.elementKey).toEqual(expect.any(String));
+    expect(await textNow(picked!.elementKey)).toContain("Eggs");
 
     const [archived] = await interactionsOf("ListPage.archiveSecond");
     // The archive button of Milk, the second row then, left with its row;
     // the second row's button now is Bread's.
     expect(await page.locator("main").textContent()).not.toContain("Milk");
-    expect(archived!.ref).toEqual(expect.any(String));
-    expect(await textNow(archived!.ref)).toBeUndefined();
+    expect(archived!.elementKey).toEqual(expect.any(String));
+    expect(await textNow(archived!.elementKey)).toBeUndefined();
   });
 
   it("names each of two members that share a locator by its own name", async () => {
