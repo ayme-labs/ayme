@@ -11,9 +11,10 @@ import {
   type LayoutChoice,
 } from "../../testing";
 
-// Component tests: the panel mounted in a host page over a port, as the
-// hosted playground mounts it, beside the page's own styles and positioned
-// UI. Its closed shadow root keeps the two apart both ways.
+// Browser-lane tests at the integration seam: the whole panel mounted in a
+// host page over a port, as the hosted playground mounts it, beside the
+// page's own styles, controls and positioned UI. Its closed shadow root keeps
+// the two apart both ways.
 
 beforeAll(() => registerInspectorSelectors(selectors as unknown as Selectors));
 
@@ -152,17 +153,22 @@ it("leaves the host page's own elements as the page styles them", async () => {
   expect({ heading: lookOf(heading), button: lookOf(button) }).toEqual(before);
 });
 
-it("leaves a page's control named like one of its own the one match of the page's locators", async () => {
+it("leaves a page's control named like one of its own the one match of the page's locators, and the one a press of it reaches", async () => {
   const main = addToPage(document.createElement("main"));
   main.innerHTML = `<button type="button">Clear</button>`;
+  let cleared = 0;
+  main.querySelector("button")!.addEventListener("click", () => {
+    cleared += 1;
+  });
 
   await mountPanel();
 
   // The panel shows its own Clear, in Runs.
   await expect.poll(() => inspector.runs.clearButton.count()).toBe(1);
-  expect(
-    await page.getByRole("button", { name: "Clear", exact: true }).count()
-  ).toBe(1);
+  const pageClear = page.getByRole("button", { name: "Clear", exact: true });
+  expect(await pageClear.count()).toBe(1);
+  await pageClear.click();
+  expect(cleared).toBe(1);
 });
 
 const layouts: LayoutChoice[] = [
@@ -172,7 +178,8 @@ const layouts: LayoutChoice[] = [
   "Floating",
 ];
 
-/** Covers the page with a fixed widget at `zIndex`. */
+/** Covers the page with a fixed widget at `zIndex`, counting the clicks
+ * that reach it. */
 function coverPage(zIndex: number) {
   const widget = addToPage(document.createElement("div"));
   Object.assign(widget.style, {
@@ -181,16 +188,17 @@ function coverPage(zIndex: number) {
     position: "fixed",
     zIndex: String(zIndex),
   });
-  return widget;
+  const clicks = { count: 0 };
+  widget.addEventListener("click", () => {
+    clicks.count += 1;
+  });
+  return { widget, clicks };
 }
 
+type Box = { x: number; y: number; width: number; height: number };
+
 /** A corner of the viewport `box` leaves free. */
-function cornerOutside(box: {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}) {
+function cornerOutside(box: Box) {
   const right = window.innerWidth - 2;
   const bottom = window.innerHeight - 2;
   const corner = (
@@ -211,28 +219,41 @@ function cornerOutside(box: {
 // 50 is a common modal's, 101 is above the panel's own stacking order
 // within the page's.
 it.each([50, 101])(
-  "stays above a page widget at z-index %i in every layout, collapsed too, and leaves the page the pointer outside it",
+  "stays above a page widget at z-index %i in every layout, collapsed too, and leaves the page the clicks outside it",
   async (zIndex) => {
-    const widget = coverPage(zIndex);
+    const { widget, clicks } = coverPage(zIndex);
     await mountPanel();
+    /** Clicks a corner outside `box`, where the page's widget gets it, and
+     * not only looks like the target: a listener of the panel could
+     * swallow the click there. */
+    const clickOutside = async (box: Box, what: string) => {
+      const corner = cornerOutside(box);
+      expect(elementAt(corner), what).toBe(widget);
+      const before = clicks.count;
+      await page.mouse.click(corner.x, corner.y);
+      expect(clicks.count, what).toBe(before + 1);
+    };
 
     for (const layout of layouts) {
       await inspector.header.layoutMenu.choose(layout);
       await expect
         .poll(() => inspector.header.layoutMenu.current())
         .toBe(layout);
+      // A choice closes the menu, so the next press outside is the page's.
+      await expect
+        .poll(() => inspector.header.layoutMenu.menu.isVisible())
+        .toBe(false);
       const title = (await inspector.header.title.boundingBox())!;
       expect(elementAt(centreOf(title))?.localName, layout).toBe(
         "ayme-inspector"
       );
-      const panel = (await inspector.panel.boundingBox())!;
-      expect(elementAt(cornerOutside(panel)), layout).toBe(widget);
+      await clickOutside((await inspector.panel.boundingBox())!, layout);
     }
 
     await inspector.collapse();
     const logo = (await inspector.logo.root.boundingBox())!;
     expect(elementAt(centreOf(logo))?.localName).toBe("ayme-inspector");
-    expect(elementAt(cornerOutside(logo))).toBe(widget);
+    await clickOutside(logo, "collapsed");
     await inspector.logo.open();
     await expect.poll(() => inspector.panel.isVisible()).toBe(true);
   }

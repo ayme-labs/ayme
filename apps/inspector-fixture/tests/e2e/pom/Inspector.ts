@@ -52,10 +52,9 @@ async function panelTexts(tab: Tab, selector: string): Promise<string[]> {
     const key = Symbol.for("@ayme-dev/inspector/shadow-root");
     return [...document.querySelectorAll("[data-ayme-inspector-host]")].flatMap(
       (host) => {
-        // The dogfood page mounts the Inspector in an open root.
-        const root =
-          (host as unknown as Record<symbol, ShadowRoot | undefined>)[key] ??
-          host.shadowRoot;
+        const root = (
+          host as unknown as Record<symbol, ShadowRoot | undefined>
+        )[key];
         return [...(root?.querySelectorAll(selector) ?? [])].map(
           (match) => match.textContent ?? ""
         );

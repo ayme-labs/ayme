@@ -1481,14 +1481,14 @@
             }
           },
           "Session": {
-            "how": "started by the MCP fixture's end-to-end tests of the `ayme` command, as a child process, with a headless Chromium it launches, or one the test started for it to join, through its own Playwright or as a bare Chromium",
+            "how": "started by the MCP fixture's end-to-end tests of the `ayme` command, as a child process, with a headless Chromium it launches, or one the test started for it to join, through its own Playwright or as a bare Chromium; and by the Inspector fixture's end-to-end tests, one per worker, whose Inspector window they drive",
             "node": "a Playwright container on a GitHub Actions runner",
             "nodeKey": "a Playwright container on a GitHub Actions runner",
             "runs": true,
             "nodeKnown": true,
             "optional": false,
             "evidence": {
-              "text": "verified: `apps/mcp-fixture/tests/aymeCommand.ts`, `.github/workflows/ci.yml`",
+              "text": "verified: `apps/mcp-fixture/tests/aymeCommand.ts`, `apps/inspector-fixture/tests/session.ts`, `.github/workflows/ci.yml`",
               "inferred": false,
               "mixed": false
             }

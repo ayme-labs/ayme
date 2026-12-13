@@ -77,12 +77,12 @@ A package's test support, the fakes, test doubles, page objects, builders and ha
 
 Other workspaces import what the folder's `index.ts` exports, from source, as `@ayme-dev/<package>/testing`. The rest of the folder is for the package's own tests, and a folder named after a slice holds that slice's test support. What test support may import from `src/` is in each package's lint config, such as the Inspector's [`eslint.config.js`](../packages/inspector/eslint.config.js).
 
-| Import                              | Holds                                                                                                                                                |
-| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@ayme-dev/inspector/testing`       | The Inspector's page objects, for its own tests and its e2e tests                                                                                    |
-| `@ayme-dev/cli/testing`             | The built `ayme` command: `aymeCommand` and `runAyme`, which runs it as a child process, for the end-to-end tests of the command                     |
-| `@ayme-dev/recorder/testing`        | `startScriptedRecorder`: a real recorder on a scripted browser that a test plays by hand, for the engine's tests and the recorder window's e2e tests |
-| `@ayme-dev/recorder-window/testing` | The recorder window's and the in-page toolbar's page objects, for the window package's own browser tests and the recorder fixture's e2e tests        |
-| `@ayme-dev/session/testing`         | `startScriptedSession`: a real Session on a scripted browser that a test plays by hand, for the Session's own tests                                  |
+| Import                              | Holds                                                                                                                                                                                |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `@ayme-dev/inspector/testing`       | The Inspector's page objects, for its own tests and its e2e tests                                                                                                                    |
+| `@ayme-dev/cli/testing`             | The built `ayme` command: `aymeCommand` and `runAyme`, which runs it as a child process, and `processesNaming`, which finds what a run left, for the end-to-end tests of the command |
+| `@ayme-dev/recorder/testing`        | `startScriptedRecorder`: a real recorder on a scripted browser that a test plays by hand, for the engine's tests and the recorder window's e2e tests                                 |
+| `@ayme-dev/recorder-window/testing` | The recorder window's and the in-page toolbar's page objects, for the window package's own browser tests and the recorder fixture's e2e tests                                        |
+| `@ayme-dev/session/testing`         | `startScriptedSession`: a real Session on a scripted browser that a test plays by hand, for the Session's own tests                                                                  |
 
 `@ayme-dev/ayme` has test support for its own tests only. Another workspace compiles what it imports from source, and ayme's source needs ayme's own build, so what other workspaces' tests need of ayme comes from its built `@ayme-dev/ayme/internal` entry: the runtime side of the Inspector contract for the Inspector's tests.

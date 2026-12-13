@@ -439,9 +439,10 @@ hosting its playground.
     - Evidence: verified: [apps/recorder-fixture/tests/fixtures.ts](apps/recorder-fixture/tests/fixtures.ts), [.github/workflows/ci.yml](.github/workflows/ci.yml)
   - **Session**: started by the MCP fixture's end-to-end tests of the `ayme` command, as a
     child process, with a headless Chromium it launches, or one the test started for it to
-    join, through its own Playwright or as a bare Chromium
+    join, through its own Playwright or as a bare Chromium; and by the Inspector fixture's
+    end-to-end tests, one per worker, whose Inspector window they drive
     - Deployment node: a Playwright container on a GitHub Actions runner
-    - Evidence: verified: [apps/mcp-fixture/tests/aymeCommand.ts](apps/mcp-fixture/tests/aymeCommand.ts), [.github/workflows/ci.yml](.github/workflows/ci.yml)
+    - Evidence: verified: [apps/mcp-fixture/tests/aymeCommand.ts](apps/mcp-fixture/tests/aymeCommand.ts), [apps/inspector-fixture/tests/session.ts](apps/inspector-fixture/tests/session.ts), [.github/workflows/ci.yml](.github/workflows/ci.yml)
 - External systems:
   - **Host application**: the fixture apps in [apps/](apps/)
     - Evidence: verified: [docs/testing.md](docs/testing.md)

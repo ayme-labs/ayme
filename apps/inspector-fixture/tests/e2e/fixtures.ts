@@ -1,6 +1,13 @@
 import { test as base, type Browser, type WebApp } from "@e2e-dev/web";
 import { expect, type Screen } from "e2e";
 
+import {
+  FIXTURE_PAGES,
+  highlightAt,
+  openHighlightOverlay,
+  type FixturePage,
+  type Highlight,
+} from "../pageSide";
 import type { AymeSession } from "../session";
 import { currentSession } from "./aymeSessions";
 import { Inspector } from "./pom/Inspector";
@@ -8,28 +15,6 @@ import { ListPage } from "./pom/ListPage";
 import { Tab, type On } from "./tab";
 
 export { AYME_COMMAND, INSPECTOR } from "../callers";
-
-// The e2e counterpart of ../fixtures.ts uses init scripts and
-// browser.evaluate because the runner gives tests its own browser API.
-
-/**
- * In the page: Playwright draws the Inspector's highlights in an overlay
- * under `<html>` whose shadow root is closed. Opens it, before the page's
- * scripts run, so `outline` can read the boxes.
- */
-function openHighlightOverlay() {
-  const attachShadow = Element.prototype.attachShadow;
-  Element.prototype.attachShadow = function (init) {
-    return attachShadow.call(
-      this,
-      this.localName === "x-pw-glass" ? { ...init, mode: "open" } : init
-    );
-  };
-}
-
-/** A fixture page, and the Page Object the Inspector shows on it. */
-const FIXTURE_PAGES = { "/": "ListPage", "/models.html": "TodoPage" } as const;
-export type FixturePage = keyof typeof FIXTURE_PAGES;
 
 /**
  * Opens the fixture page as the Session's Tab, then the Session's Inspector
@@ -89,36 +74,13 @@ export function testIn(path: FixturePage = "/") {
     });
 }
 
-/**
- * The highlight Playwright draws over `element` now: its outline style
- * ("dashed" for what is hovered, "solid" for the selection) and colour, or
- * none. The page's own elements carry no mark for it.
- */
+/** The highlight the page draws over `element` now. */
 export function highlightOf(element: On, browser: Browser) {
-  return async () => {
+  return async (): Promise<Highlight> => {
     const box = await (await element.front()).boundingBox();
-    if (!box) return { style: "none", color: "" };
-    return browser.evaluate((rect) => {
-      const boxes = [...document.querySelectorAll("x-pw-glass")].flatMap(
-        (glass) => [
-          ...(glass.shadowRoot?.querySelectorAll("x-pw-highlight") ?? []),
-        ]
-      ) as HTMLElement[];
-      const near = (a: number, b: number) => Math.abs(a - b) < 1;
-      const hit = boxes.find((candidate) => {
-        const at = candidate.getBoundingClientRect();
-        return (
-          candidate.style.display === "block" &&
-          near(at.x, rect.x) &&
-          near(at.y, rect.y) &&
-          near(at.width, rect.width) &&
-          near(at.height, rect.height)
-        );
-      });
-      return hit
-        ? { style: hit.style.outlineStyle, color: hit.style.outlineColor }
-        : { style: "none", color: "" };
-    }, box);
+    return box
+      ? browser.evaluate(highlightAt, box)
+      : { style: "none", color: "" };
   };
 }
 

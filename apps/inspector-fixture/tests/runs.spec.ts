@@ -1,5 +1,6 @@
 import { AYME_COMMAND, expect, INSPECTOR, outline, test } from "./fixtures";
 import { RUN_LIMIT } from "./session";
+import { Inspector } from "@ayme-dev/inspector/testing";
 
 // E2E: running tools from the panel in a Session's Inspector window, on the
 // Session's Tab with the real ListPage Page Object. `ayme call` runs tools
@@ -156,7 +157,9 @@ function firstLine(text: string | null) {
   return (text ?? "").split("\n")[0]!;
 }
 
-test("Clear empties Runs, and the run after it is the only one shown", async ({
+test("Clear empties Runs in its window, the run after it is the only one shown, and the Session keeps both", async ({
+  context,
+  session,
   inspector,
 }) => {
   await (await inspector.tool("ListPage.countItems")).runButton.click();
@@ -174,8 +177,26 @@ test("Clear empties Runs, and the run after it is the only one shown", async ({
     "ListPage.addItem"
   );
   await expect
-    .poll(() => inspector.runs.latest("ListPage.addItem").status())
+    .poll(() => inspector.runs.latest("ListPage.addItem").status(), {
+      timeout: RUN_LIMIT,
+    })
     .toBe("Succeeded");
+
+  // Clear hides Runs from its own window only: a window opened afresh shows
+  // the Session's Runs, newest first, the cleared one among them.
+  const fresh = await context.newPage();
+  await fresh.goto(session.inspectorAddress);
+  const another = new Inspector(fresh);
+  await another.open();
+  await another.runs.showAll();
+  await expect(another.runs.runs.nth(0)).toHaveAttribute(
+    "aria-label",
+    "ListPage.addItem"
+  );
+  await expect(another.runs.runs.nth(1)).toHaveAttribute(
+    "aria-label",
+    "ListPage.countItems"
+  );
 });
 
 test("a run's result copies as ayme call answers it", async ({

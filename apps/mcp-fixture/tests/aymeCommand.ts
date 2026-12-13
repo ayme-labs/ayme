@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { runAyme, type AymeRun } from "@ayme-dev/cli/testing";
+import { processesNaming, runAyme, type AymeRun } from "@ayme-dev/cli/testing";
 import { test as base, expect } from "@playwright/test";
 
 export { expect };
@@ -41,27 +41,6 @@ export function isAlive(pid: number): boolean {
 /** The ayme folder of the command's projects: Page Objects written as for
  * a Playwright test, for `shop.html`. */
 const COMMAND_AYME = fileURLToPath(new URL("../command/ayme", import.meta.url));
-
-/** The processes whose command line names `text`. A zombie has none. */
-function processesNaming(text: string): number[] {
-  if (process.platform === "linux")
-    return readdirSync("/proc").flatMap((name) => {
-      try {
-        return /^\d+$/.test(name) &&
-          readFileSync(`/proc/${name}/cmdline`, "utf8").includes(text)
-          ? [Number(name)]
-          : [];
-      } catch {
-        return [];
-      }
-    });
-  return execFileSync("ps", ["-ax", "-o", "pid=,command="], {
-    encoding: "utf8",
-  })
-    .split("\n")
-    .filter((line) => line.includes(text))
-    .map((line) => Number.parseInt(line, 10));
-}
 
 const signal = (pids: number[], name: NodeJS.Signals) => {
   for (const pid of pids)

@@ -1,16 +1,10 @@
-import { execFileSync, spawn } from "node:child_process";
-import {
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  realpathSync,
-  rmSync,
-} from "node:fs";
+import { spawn, type ChildProcess } from "node:child_process";
+import { mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { runAyme, type AymeRun } from "@ayme-dev/cli/testing";
+import { processesNaming, runAyme, type AymeRun } from "@ayme-dev/cli/testing";
 
 // A Session of the built `ayme` command in a project of this fixture, for
 // the Playwright suite and the e2e suite alike: both run in Node and reach
@@ -47,29 +41,6 @@ export type LiveTool = {
  * settled, and what the action returned. */
 export type CallAnswer = { settled: boolean; result?: unknown };
 
-/** The processes whose command line names `text`. On Linux they are read
- * from /proc, which also leaves out a zombie: CI's container has no init
- * process to reap an orphan, such as a Session's process. */
-function processesNaming(text: string): number[] {
-  if (process.platform === "linux")
-    return readdirSync("/proc").flatMap((name) => {
-      try {
-        return /^\d+$/.test(name) &&
-          readFileSync(`/proc/${name}/cmdline`, "utf8").includes(text)
-          ? [Number(name)]
-          : [];
-      } catch {
-        return [];
-      }
-    });
-  return execFileSync("ps", ["-ax", "-o", "pid=,command="], {
-    encoding: "utf8",
-  })
-    .split("\n")
-    .filter((line) => line.includes(text))
-    .map((line) => Number.parseInt(line, 10));
-}
-
 const signal = (pids: number[], name: NodeJS.Signals) => {
   for (const pid of pids)
     try {
@@ -79,56 +50,26 @@ const signal = (pids: number[], name: NodeJS.Signals) => {
     }
 };
 
-/**
- * What `endWhenGone` runs, as plain JavaScript: the tests' TypeScript is
- * compiled, which renames what it imports, so this cannot be a function's
- * source. It finds processes as `processesNaming` does.
- */
-const WATCH = `
-  const { execFileSync } = require("node:child_process");
-  const { readdirSync, readFileSync, rmSync } = require("node:fs");
-  const [parent, folder] = process.argv.slice(1);
-  const naming = () =>
-    process.platform === "linux"
-      ? readdirSync("/proc").filter((name) => {
-          try {
-            return /^\\d+$/.test(name) &&
-              readFileSync("/proc/" + name + "/cmdline", "utf8").includes(folder);
-          } catch {
-            return false;
-          }
-        }).map(Number)
-      : execFileSync("ps", ["-ax", "-o", "pid=,command="], { encoding: "utf8" })
-          .split("\\n")
-          .filter((line) => line.includes(folder))
-          .map((line) => Number.parseInt(line, 10));
-  setInterval(() => {
-    try {
-      process.kill(Number(parent), 0);
-      return;
-    } catch {}
-    for (const pid of naming())
-      if (pid !== process.pid)
-        try {
-          process.kill(pid, "SIGKILL");
-        } catch {}
-    rmSync(folder, { recursive: true, force: true });
-    process.exit(0);
-  }, 500);
-`;
+/** Each Session's watcher, by its temporary folder, in the process that
+ * started the Session. */
+const watchers = new Map<string, ChildProcess>();
 
 /**
- * Starts a process that ends everything naming `folder`, and removes the
- * folder, once the process `parent` is gone: a runner that is interrupted or
- * killed never reaches its own cleanup, and the Session's process and its
- * Chromium would outlive it. Its own command line names the folder, so the
- * Session's normal end, which ends every process naming it, ends it too.
+ * Starts the watcher of the Session in `folder`, [sessionWatch.ts](sessionWatch.ts),
+ * which ends what is left of the Session and removes the folder once this
+ * process lets go of the IPC channel between them: by `end`, or by dying,
+ * since a runner that is interrupted or killed never reaches its own
+ * cleanup. The channel is unref'd, so it never holds this process open.
  */
-function endWhenGone(parent: number, folder: string) {
-  spawn(process.execPath, ["-e", WATCH, String(parent), folder], {
-    detached: true,
-    stdio: "ignore",
-  }).unref();
+function watch(folder: string) {
+  const watcher = spawn(
+    process.execPath,
+    [fileURLToPath(new URL("sessionWatch.ts", import.meta.url)), folder],
+    { detached: true, stdio: ["ignore", "ignore", "ignore", "ipc"] }
+  );
+  watcher.unref();
+  watcher.channel?.unref();
+  watchers.set(folder, watcher);
 }
 
 /** The address `text` names after "at", such as a Session's browser. */
@@ -140,7 +81,10 @@ const addressIn = (text: string, path = "") =>
  * a cache folder of its own, so it never meets another run's Session. The
  * temporary folder is short, since the Session's socket lives in it, and
  * every process the Session starts names it: its own in the socket's path
- * and Chromium in its profile's.
+ * and Chromium in its profile's. Ending every process that names it is safe
+ * because nothing else does: the folder is a fresh `mkdtemp` of this run,
+ * which the end removes anyway, so a process that reads a file in it, such
+ * as a developer's `tail`, loses that file either way.
  */
 export class AymeSession {
   private constructor(
@@ -154,17 +98,28 @@ export class AymeSession {
   ) {}
 
   /** Starts a Session with `ayme open` on `url`, or a blank page. It ends
-   * with this process at the latest. */
-  static async open(project: string, url?: string): Promise<AymeSession> {
+   * with this process at the latest, and at once when `cancel` aborts while
+   * it starts. */
+  static async open(
+    project: string,
+    url?: string,
+    cancel?: AbortSignal
+  ): Promise<AymeSession> {
     const temporary = realpathSync(mkdtempSync(join(tmpdir(), "ayme-ifx-")));
-    endWhenGone(process.pid, temporary);
-    const opened = await run(project, temporary, [
-      "open",
-      ...(url === undefined ? [] : [url]),
-    ]);
+    watch(temporary);
+    const opened = await run(
+      project,
+      temporary,
+      ["open", ...(url === undefined ? [] : [url])],
+      cancel
+    );
     const browserAddress = addressIn(opened.stdout);
+    if (cancel?.aborted) {
+      await endSession(project, temporary);
+      throw cancel.reason;
+    }
     if (opened.code !== 0 || browserAddress === undefined) {
-      await end(project, temporary);
+      await endSession(project, temporary);
       throw new Error(
         `ayme open failed (${opened.code}): ${opened.stdout}${opened.stderr}`
       );
@@ -172,7 +127,7 @@ export class AymeSession {
     try {
       return await AymeSession.join(project, temporary, browserAddress);
     } catch (error) {
-      await end(project, temporary);
+      await endSession(project, temporary);
       throw error;
     }
   }
@@ -253,13 +208,19 @@ export class AymeSession {
 
   /** Ends the Session as `ayme close` does, then whatever it left. */
   close(): Promise<void> {
-    return end(this.project, this.temporary);
+    return endSession(this.project, this.temporary);
   }
 }
 
-function run(project: string, temporary: string, args: string[]) {
+function run(
+  project: string,
+  temporary: string,
+  args: string[],
+  signal?: AbortSignal
+) {
   return runAyme(args, {
     cwd: project,
+    signal,
     env: {
       ...process.env,
       AYME_CACHE_DIR: join(temporary, "cache"),
@@ -269,14 +230,21 @@ function run(project: string, temporary: string, args: string[]) {
 }
 
 /** Ends the Session in `temporary` with `ayme close`, ends what is left of
- * its processes, its watcher among them, and removes the folder. */
-async function end(project: string, temporary: string) {
-  await run(project, temporary, ["close"]);
-  signal(processesNaming(temporary), "SIGTERM");
+ * its processes, removes the folder, and only then lets its watcher go, so
+ * a runner killed on the way still leaves the watcher to finish. */
+export async function endSession(project: string, temporary: string) {
+  const watcher = watchers.get(temporary);
+  const left = () =>
+    processesNaming(temporary).filter((pid) => pid !== watcher?.pid);
+  // A Session that never answers `close` is ended below all the same.
+  await run(project, temporary, ["close"], AbortSignal.timeout(10_000));
+  signal(left(), "SIGTERM");
   for (let waited = 0; waited < 5_000; waited += 100) {
-    if (processesNaming(temporary).length === 0) break;
+    if (left().length === 0) break;
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
-  signal(processesNaming(temporary), "SIGKILL");
+  signal(left(), "SIGKILL");
   rmSync(temporary, { recursive: true, force: true });
+  watchers.delete(temporary);
+  if (watcher?.connected) watcher.disconnect();
 }

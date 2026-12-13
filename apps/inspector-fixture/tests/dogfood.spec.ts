@@ -21,22 +21,32 @@ const openPanelRoot = new Function(
   `return (${readFileSync(join(DOGFOOD_PROJECT, "openPanelRoot.js"), "utf8")})`
 )() as (page: Page) => Promise<void>;
 
+/** The panel in the dogfooding Session's Tab, found with plain CSS through
+ * the root `openPanelRoot.js` opened, as the dogfood project's Page Object
+ * finds it. */
+const panelIn = (window: Page) =>
+  new Inspector(window, window.locator("[data-ayme-inspector-root]"));
+
 const test = base.extend<
   {
     /** The dogfooding Session's Tab, on the worker's Session's Inspector
-     * window, loaded afresh for the test. */
+     * window, loaded afresh for the test with the window's stored state
+     * cleared, once both Sessions read their pages. */
     window: Page;
   },
   { dogfooding: { session: AymeSession; tab: Page } }
 >({
   dogfooding: [
-    // Playwright reads a fixture's dependencies from this pattern.
-    // eslint-disable-next-line no-empty-pattern
-    async ({}, use) => {
+    async ({ worker }, use) => {
       const session = await AymeSession.open(DOGFOOD_PROJECT);
       try {
         const browser = await chromium.connectOverCDP(session.browserAddress);
-        await use({ session, tab: browser.contexts()[0]!.pages()[0]! });
+        const tab = browser.contexts()[0]!.pages()[0]!;
+        // Once per worker, as the skill runs it once: its init script opens
+        // the panel's root on every later load while this connection lasts.
+        await tab.goto(worker.session.inspectorAddress);
+        await openPanelRoot(tab);
+        await use({ session, tab });
         await browser.close();
       } finally {
         await session.close();
@@ -44,20 +54,35 @@ const test = base.extend<
     },
     { scope: "worker" },
   ],
-  window: async ({ dogfooding: { tab }, session, app }, use) => {
+  window: async (
+    { dogfooding: { session: dogfood, tab }, session, app },
+    use
+  ) => {
     // The worker's Session's Tab is on the fixture page first.
     void app;
     await tab.goto(session.inspectorAddress);
-    await openPanelRoot(tab);
+    // The window keeps its lens, layout and cleared Runs in storage of its
+    // origin, which an earlier test of the worker left behind.
+    await tab.evaluate(() => {
+      localStorage.clear();
+      sessionStorage.clear();
+    });
+    await tab.reload();
+    await expect
+      .poll(() => panelIn(tab).navigator.page.objectPaths(), {
+        message: "The window never showed the worker's Session's ListPage.",
+      })
+      .toContain("ListPage");
+    await expect
+      .poll(
+        async () =>
+          /Navigator po\d+/.test((await dogfood.ayme("page-objects")).stdout),
+        { message: "The dogfooding Session never read the window's panel." }
+      )
+      .toBe(true);
     await use(tab);
   },
 });
-
-/** The panel in the dogfooding Session's Tab, found with plain CSS through
- * the root `openPanelRoot.js` opened, as the dogfood project's Page Object
- * finds it. */
-const panelIn = (window: Page) =>
-  new Inspector(window, window.locator("[data-ayme-inspector-root]"));
 
 /** The names of the tools `session` lists now. */
 const toolNames = async (session: AymeSession) =>
@@ -104,23 +129,34 @@ test("a Session drives another Session's Inspector window through the Inspector'
   await expect.poll(() => toolNames(dogfood)).toContain("RunCard.fillJson");
 });
 
-test("a call opens a tool's form, whose actions then list, and the Run it fills shows in Runs", async ({
+test("a call selects a Page Object, opens its action card's form, whose actions then list, and the Run it fills shows in Runs", async ({
   dogfooding: { session: dogfood },
   window,
   listPage,
 }) => {
   const panel = panelIn(window);
   const names = () => toolNames(dogfood);
-  await dogfood.call("Inspector.tool", { name: "ListPage.addItem" });
-  await expect.poll(names).toContain("RunCard.fill");
+  // A Page Object's model page shows a card per action, its form closed.
+  await dogfood.call("PageLens.pressOnObject", {
+    id: await dogfood.id("PageLens"),
+    args: { path: "ListPage", key: "Enter" },
+  });
+  const card = panel.detail.runCard("addItem");
+  await expect(card.argumentsToggle).toHaveAttribute("aria-expanded", "false");
+  await expect.poll(names).toContain("RunCard.openArguments");
 
+  await dogfood.call("RunCard.openArguments", {
+    id: await dogfood.id("RunCard"),
+  });
+  await expect(card.argumentsToggle).toHaveAttribute("aria-expanded", "true");
+  await expect.poll(names).toContain("RunCard.fill");
   await dogfood.call("RunCard.fill", {
     id: await dogfood.id("RunCard"),
     args: { args: { text: "Milk" } },
   });
   // Run is a method of the card, not an action: the skill presses it with
   // Playwright CLI.
-  await panel.detail.toolPage.card.runButton.click();
+  await card.runButton.click();
 
   await expect(listPage.items).toHaveText(["Milk"]);
   const run = panel.runs.latest("ListPage.addItem");
