@@ -37,8 +37,10 @@
  *   and that entry names it. The mark is a tag, not an `experimental` subpath
  *   export, which would break every import when the API graduates, nor a
  *   runtime flag, which every such feature would have to thread through the
- *   runtime. Work not ready even for the mark stays unmerged on its branch,
- *   since whatever `dev` holds ships at its next release.
+ *   runtime, nor work kept in a private fork until it settles, which would
+ *   add a sync to every change while the source is public anyway. Work not
+ *   ready even for the mark stays unmerged on its branch, since whatever
+ *   `dev` holds ships at its next release.
  * - a skill under `skills/` lacks a copy of a shared reference in
  *   `skills/shared/` in its `references/`, or a skill's copy of a guide page
  *   in `GUIDE_COPIES` is missing, or a copy differs from its source. A skill is

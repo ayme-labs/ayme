@@ -96,10 +96,12 @@ const config: UserConfig = {
       },
     },
   ],
-  // A `!` after the type marks a change breaking when something a developer
-  // wrote stops working or behaves differently: an export, a decorator, an
-  // option, a CLI flag, or a tool's input as application code calls it, so
-  // the changelog shows the old and the new form. What an agent reads, such as
+  // A `!` just before the colon, as in `feat!:` or `feat(cli)!:`, marks a
+  // change breaking when something a developer wrote stops working or
+  // behaves differently: an export, a decorator, an option, a CLI flag, or a
+  // tool's input as application code calls it. Release Please then lists it
+  // as breaking, and its changelog holds only the title, so the title says
+  // what the developer has to change. What an agent reads, such as
   // which tools a channel lists, their descriptions and an agent channel's
   // result format, takes no `!`: the agent learns it from the skill, which
   // changes in the same release, and marking it would teach developers to
