@@ -5,6 +5,7 @@ import { expect, it } from "vitest";
 import {
   createHighlights,
   createInspectorContract,
+  type InspectorSession,
 } from "@ayme-dev/ayme/internal";
 
 import { createInspectorClient, type Look } from "../../shared/infrastructure";
@@ -15,6 +16,12 @@ import { useHighlights } from "./useHighlights";
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
 ).IS_REACT_ACT_ENVIRONMENT = true;
+
+/** A session with no tools and no Runs, which these tests never read. */
+const noSession = {
+  tools: { list: () => [], subscribe: () => () => {} },
+  runs: { list: () => [], subscribe: () => () => {} },
+} as unknown as InspectorSession;
 
 /** A look in which each ref is the element of the target of the same path. */
 function lookOf(
@@ -75,8 +82,7 @@ function mountHighlights(page = fakePage()) {
       targetsOf: (path) => new Set([path]),
       client: createInspectorClient(
         createInspectorContract({
-          started: () => undefined,
-          subscribeToStarted: () => () => {},
+          session: noSession,
           highlights: createHighlights(page.locate),
           registry: {
             pageObjects: () => [],

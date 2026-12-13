@@ -24,8 +24,6 @@ import {
 import { nodeHostTargets } from "./playwrightRuntime";
 import { pageObjectCallerOf } from "./session";
 
-const nothing = () => () => {};
-
 /** `ayme` with its Page Object Tools alone, which a Run of the Caller it
  * names reaches through the Page Object Caller, as a Session's commands
  * do: a Session offers no other tool. */
@@ -68,8 +66,7 @@ export function inspectorPortOf(ayme: InspectorSession): InspectorPort {
   const session = pageObjectToolsOf(ayme);
   return inspectorChannelPort(
     createInspectorContract({
-      started: () => session,
-      subscribeToStarted: nothing,
+      session,
       highlights: createHighlights((ref) => page.locator(selectorForRef(ref))),
       registry: {
         pageObjects: () => registeredPageObjects(target.registry()),

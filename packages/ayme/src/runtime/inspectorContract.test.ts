@@ -114,8 +114,7 @@ function setup() {
     look: async () => look,
     keyedRefs: async (keys) => keys.map((key) => elements.get(key)),
     pomDefinitionText: (names) => `text:${names.join(",")}`,
-    started: () => session,
-    subscribeToStarted: subscribe,
+    session,
     highlights: {
       set: async (layer, refs) => void highlighted.push([layer, refs]),
     },
@@ -263,31 +262,5 @@ describe("the Inspector contract the runtime serves", () => {
     expect(events.map((event) => event.type)).toContain("state");
     for (const value of [...results, ...events])
       expect(roundTrip(value)).toStrictEqual(value);
-  });
-
-  it("answers an empty state while no session has started", async () => {
-    const { contract } = setup();
-    const none = createInspectorContract({
-      started: () => undefined,
-      subscribeToStarted: () => () => {},
-      highlights: { set: async () => {} },
-      registry: {
-        pageObjects: () => [],
-        pomDefinitions: () => [],
-        subscribe: () => () => {},
-      },
-      look: async () => {
-        throw new Error("unused");
-      },
-      keyedRefs: async () => [],
-      pomDefinitionText: () => "",
-    });
-    const state = await none.getState();
-    expect(state.tools).toEqual([]);
-    expect(state.runs).toEqual([]);
-    expect((await none.runTool({ name: "Cart.save" })).error).toBe(
-      "No ayme runtime session has started."
-    );
-    void contract;
   });
 });
