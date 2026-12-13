@@ -81,7 +81,7 @@ it(
 );
 
 it(
-  "lint has test support use a slice through its front door (ADR-0057)",
+  "lint has test support use a slice through its front door",
   slow,
   async () => {
     expect(

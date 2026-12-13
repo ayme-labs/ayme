@@ -15,6 +15,16 @@ export const horizontalLayerElementTypes = [
   "presentation",
   "view",
 ];
+// The order holds across slices as inside one. A layered slice has no front
+// door of its own: each layer other code uses has one, an index.ts in that
+// layer's folder, so lint judges an import by the layer its door sits in, for
+// every kind of import lint reads, and a door cannot pass on a name from a
+// layer its own layer may not use. Each package's config refuses an import
+// past those doors. Rejected: following each name through one slice-wide door
+// to its declaration, which needs a rule of our own repeating what lint
+// already reads and hides a dependency's layer where it is imported; and a
+// door that states which of its names are infrastructure, which needs a check
+// of its own and can still be wrong.
 const allowedLayerDependencies = {
   domain: ["domain"],
   application: ["application", "domain"],

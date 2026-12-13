@@ -52,7 +52,7 @@ export type ScriptedHeldInput =
 const reportAsWritten = (report: Written<InteractionReport>) =>
   report as InteractionReport;
 
-// Test support (ADR-0057): a recorder on a scripted browser, where a
+// Test support: a recorder on a scripted browser, where a
 // test plays the browser by hand, with a clock the test moves.
 
 /** What the file of a scripted browser's trace holds. */

@@ -10,7 +10,7 @@ The slices of `src/`, from the bottom up:
 - `playwright`: the stock Playwright adapter of the recorded browser, on a browser it gets from [`@ayme-dev/browser`](../browser/AGENTS.md). Its `infrastructure/live/` drives the browser, `infrastructure/in-page/` runs in a recorded page, and the plain logic beside them, such as [`pageRules.ts`](src/playwright/infrastructure/pageRules.ts), decides ([docs/testing.md](../../docs/testing.md#code-a-real-browser-runs)).
 - `server`: the window's server and the in-page toolbar's bridge.
 - `engine`: the composition root ([`recorder.ts`](src/engine/recorder.ts)) and the front door.
-- `testing/`, beside `src/`: the package's test support ([ADR-0057](../../docs/adr/0057-test-support-lives-beside-src-and-is-never-published.md)), imported from source as `@ayme-dev/recorder/testing`, with a real recorder on a scripted browser ([`testing/index.ts`](testing/index.ts)).
+- `testing/`, beside `src/`: the package's test support ([docs/testing.md](../../docs/testing.md#test-only-code)), imported from source as `@ayme-dev/recorder/testing`, with a real recorder on a scripted browser ([`testing/index.ts`](testing/index.ts)).
 
 The layers inside a slice: `domain` (pure rules and types), `application` (the flows and the ports they use), `infrastructure` (Playwright, the disk, the network).
 
@@ -18,7 +18,7 @@ The checks:
 
 - [`eslint.config.js`](eslint.config.js), which [`src/layout.test.ts`](src/layout.test.ts) checks, in static and dynamic imports and a type written as `import("…")`:
   - which slices each slice may use, in every file of `src/`, tests included;
-  - the layer order across slices ([ADR-0046](../../docs/adr/0046-the-layer-order-holds-across-slices-through-one-front-door-per-layer.md)), in production files only;
+  - the layer order across slices ([horizontal-boundaries.js](../eslint-config/horizontal-boundaries.js)), in production files only;
   - no import of a slice's own front doors from inside it, tests and its folder of `testing/` included;
   - the front doors (except paths through `testing/`), Playwright only in the `playwright` slice, and where Effect may be imported;
   - which files of the `playwright` slice's `infrastructure/` may reach its `live/` and `in-page/`;

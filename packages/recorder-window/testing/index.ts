@@ -1,4 +1,4 @@
-// Test support (ADR-0057): the recorder window's and the toolbar's
+// Test support: the recorder window's and the toolbar's
 // page objects. Only tests may import it. They take Playwright's Page and
 // Locator types, so they run on Playwright and on playwright-lite alike.
 export { Controls, type CommandName, type ThemeChoice } from "./pom/Controls";

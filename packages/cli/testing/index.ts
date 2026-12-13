@@ -1,4 +1,4 @@
-// Test support (ADR-0057): the built `ayme` command, as a consumer gets it,
+// Test support: the built `ayme` command, as a consumer gets it,
 // for end-to-end tests that run it as a child process.
 import { execFile, execFileSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";

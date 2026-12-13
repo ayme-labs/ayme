@@ -129,7 +129,7 @@ it(
 );
 
 it(
-  "lint lets one slice reach another only through the front door of a layer (ADR-0046)",
+  "lint lets one slice reach another only through the front door of a layer",
   slow,
   async () => {
     for (const [path, code] of [

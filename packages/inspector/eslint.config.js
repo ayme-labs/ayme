@@ -16,7 +16,7 @@ const packageRoot = import.meta.dirname;
 // The slices of src/, and the slices each may use: only those listed before it
 // here. Every folder of src/ is a slice, which src/layout.test.ts checks. app
 // composes them, and nothing uses app. Test support, the Inspector POM
-// included, lives in testing/ beside src/ (ADR-0057).
+// included, lives in testing/ beside src/.
 const allowedSlices = {
   // The contract client and its two transports, rendering into the shadow
   // root, and shared UI bits.
@@ -56,7 +56,7 @@ const testSupport = "testing/**/*.{ts,tsx}";
 
 const index = String.raw`index(\.[jt]sx?)?`;
 const layers = horizontalLayerElementTypes.join("|");
-// Test support's folders are named for the slices they serve (ADR-0057).
+// Test support's folders are named for the slices they serve.
 const sourceImport = String.raw`^\.\.?/(?!(.*/)?testing/)(.*/)?`;
 
 // Layered slices expose their layers so horizontalBoundaries can check
@@ -191,7 +191,7 @@ export default [
   // The package entry and its test, which use the slices' front doors.
   frontDoors(undefined, ["src/*.{ts,tsx}"], { tests: false }),
   frontDoors(undefined, ["src/*.test.{ts,tsx}"], { tests: true }),
-  // Test support (ADR-0057): a folder of testing/ named after a slice belongs
+  // Test support: a folder of testing/ named after a slice belongs
   // to that slice, so it may use the slice's own files, and other slices
   // through their front doors. The rest of testing/ uses front doors only.
   ...slices.map((slice) =>

@@ -504,7 +504,7 @@ it(
 );
 
 it(
-  "lint gives test support its slice's own files, and other slices through their front doors (ADR-0057)",
+  "lint gives test support its slice's own files, and other slices through their front doors",
   { timeout: 60_000 },
   async () => {
     const own =
