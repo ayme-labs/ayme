@@ -550,7 +550,7 @@ describe("the session's tools", () => {
   refresh()`);
   });
 
-  it("publishes tools only through declared children, not through a Page Object an undeclared member holds", async () => {
+  it("lists tools only through declared children, leaving out a Page Object an undeclared member holds", async () => {
     await startSession([InboxPage]);
 
     const listed = names(ayme.tools.list());
