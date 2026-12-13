@@ -182,7 +182,12 @@ describe("the one input check every Run passes", () => {
     `);
     const ayme = await hostOn(page, [InputPage]);
     await observePageObjects(ayme);
-    run = (name, input) => agentCall(ayme, name, input);
+    // An agent's listing hands page_objects no input, so its input check is
+    // reached by application code's Run, as the browser original reaches it.
+    run = (name, input) =>
+      name === "page_objects"
+        ? ayme.tools.run(name, input as never)
+        : agentCall(ayme, name, input);
     tree = () => pageObjectTree(ayme);
     removeOverlay = async () => {
       await page.locator("#overlay").evaluate((overlay) => overlay.remove());

@@ -120,18 +120,18 @@ export async function idInTree(ayme: NodeHost, className: string, index = 0) {
 }
 
 /**
- * An agent's call of `name` as a Session makes it: a Page Object Tool through
- * the Session's caller, which reads the page first; `page_objects`, which that
- * caller refuses, through the engine's own run as the same Caller.
+ * An agent's call of `name` as a Session makes it, through the Session's
+ * caller: a Page Object Tool by its run, which reads the page first;
+ * `page_objects` as the caller's listing reads the Page Object Tree.
  */
-export const agentCall = (
+export const agentCall = async (
   ayme: NodeHost,
   name: string,
   input: unknown,
   by = "ayme-command"
-) =>
+): Promise<unknown> =>
   name === "page_objects"
-    ? ayme.tools.run(name, input as never, { by: by as never })
+    ? (await callerOf(ayme, by).listing()).pageObjectTree
     : callerOf(ayme, by).run(name, input);
 
 /** Asserts that `ayme`'s last observation lists the tool `name` available. */
