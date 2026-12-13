@@ -1,40 +1,107 @@
-import { describe, expect, it } from "vitest";
+import type { Locator, Page } from "@playwright/test";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { inPage } from "../../in-page";
+import { observePageObjects } from "../../internal";
+import { ayme } from "../domain/decorators";
+import { rootOf } from "../../../testing/pomRoot.testSupport";
 import {
+  compiled,
+  hostOn,
   pageShowing,
   useChromium,
+  type NodeHost,
 } from "../../../testing/nodeHost.testSupport";
 
-// Root placement on a real page driven from Node: what the in-page probe,
-// which the registry's page driver calls, finds of a root. The fixtures label
-// each element that may be in the way by its id.
+// Root placement on a Node Host: a Page Object rooted at the fixture's
+// element, observed on a real page, and what its listed tool says of the
+// root. The fixtures label each element that may be in the way by its id.
 
 useChromium();
 
+/** A Page Object `className` rooted at `selector`, with one action, `${className}.act`. */
+function rootedAt(className: string, selector: string) {
+  class Model {
+    readonly root: Locator;
+    constructor(page: Page) {
+      this.root = page.locator(selector);
+    }
+    act() {}
+  }
+  ayme({ root: rootOf })(Model);
+  return compiled(Model, {
+    className,
+    members: [],
+    tools: [
+      {
+        methodName: "act",
+        toolName: `${className}.act`,
+        description: "act",
+        parameters: [],
+      },
+    ],
+    components: [],
+  });
+}
+
+const unreachable = /^a click would not reach it(?:; (.+) is in the way)?$/;
+
 /**
- * A page showing `body`; `observePomRoot` probes the root at one of `roots`'
- * selectors, by name, and `probePomReachability` reads only whether a click
- * would reach it.
+ * What `host`'s last observation found of `className`'s root, in the browser
+ * probe's terms: a root that is absent withdraws the tool; one a click would
+ * not reach lists it unavailable, naming what is in the way. Any other reason
+ * is returned as is, so an assertion shows it.
+ */
+function rootFound(host: NodeHost, className: string) {
+  const tool = host.tools
+    .list()
+    .find(({ name }) => name === `${className}.act`);
+  if (!tool) return { present: false, available: false };
+  if (tool.available) return { present: true, available: true };
+  const found = unreachable.exec(tool.reason ?? "");
+  if (!found) return { present: true, available: false, reason: tool.reason };
+  return found[1] === undefined
+    ? { present: true, available: false }
+    : { present: true, available: false, inTheWay: found[1] };
+}
+
+/**
+ * A page showing `body` and a Node Host over it with a Page Object rooted at
+ * each of `roots`' selectors, by class name; `observePomRoot` observes the
+ * page again and reads what it found of one root.
  */
 async function rootsOn(
   body: string,
   roots: Record<string, string> = { Root: "#root" }
 ) {
   const page = await pageShowing(body);
-  const observePomRoot = async (name = "Root") => {
-    const { present, available, inTheWay } = await inPage(page).probe(
-      page.locator(roots[name]!),
-      "Root"
-    );
-    return { present, available, inTheWay };
+  const host = await hostOn(
+    page,
+    Object.entries(roots).map(([className, selector]) =>
+      rootedAt(className, selector)
+    )
+  );
+  const observePomRoot = async (className = "Root") => {
+    await observePageObjects(host);
+    return rootFound(host, className);
   };
-  const probePomReachability = async (name = "Root") =>
-    (await observePomRoot(name)).available;
-  return { page, observePomRoot, probePomReachability };
+  // The original's reachability verdict: a reason that is no reach verdict
+  // is a fault of the host, not an unreachable root.
+  const probePomReachability = async (className = "Root") => {
+    const found = await observePomRoot(className);
+    if ("reason" in found)
+      throw new Error(
+        `${className}'s root got no reach verdict: ${found.reason}`
+      );
+    return found.available;
+  };
+  return { page, host, observePomRoot, probePomReachability };
 }
 
 describe("POM root reachability", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it("recognizes visible informational and disabled roots without clicking", async () => {
     const { probePomReachability } = await rootsOn(
       '<section id="root">Information</section><button disabled>Disabled</button>',
@@ -56,6 +123,8 @@ describe("POM root reachability", () => {
   });
 
   it("rejects missing and ambiguous roots", async () => {
+    // The ambiguous root's diagnostic is logged in Node, where the host observes.
+    vi.spyOn(console, "error").mockImplementation(() => {});
     const { probePomReachability } = await rootsOn(
       '<div class="root">One</div><div class="root">Two</div>',
       { Missing: "#missing", Ambiguous: ".root" }
