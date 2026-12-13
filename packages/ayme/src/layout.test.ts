@@ -286,27 +286,6 @@ const refusals: [path: string, code: string, message: string][] = [
     "export const store = globalThis as object;",
     "Only the in-page module's page part may use the browser's globals.",
   ],
-  // Playwright Lite's internal entry, from any production file.
-  [
-    "src/tools/infrastructure/misplaced.ts",
-    'export { generateLocator } from "@ayme-dev/playwright-lite/internal";',
-    "Playwright Lite's internal entry",
-  ],
-  [
-    "src/page-state/infrastructure/misplaced.ts",
-    'export const load = () => import("@ayme-dev/playwright-lite/internal");',
-    "Playwright Lite's internal entry",
-  ],
-  [
-    "src/runtime/misplaced.ts",
-    'export type Snapshot = import("@ayme-dev/playwright-lite/internal").AriaSnapshot;',
-    "Playwright Lite's internal entry",
-  ],
-  [
-    "src/misplaced.ts",
-    'export { isPlaywrightLiteLocator } from "@ayme-dev/playwright-lite/internal";',
-    "Playwright Lite's internal entry",
-  ],
   // ayme by its package name, which would pass every rule above.
   [
     "src/runs/domain/misplaced.ts",

@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: deprecated
 supersedes: ADR-0018
 ---
 

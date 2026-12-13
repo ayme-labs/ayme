@@ -231,8 +231,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/inspector
       "@ayme-dev/playwright-lite":
-        specifier: github:ayme-labs/playwright-lite#2b8849cfb31714353d94e6a33095ac3aa5b898bb
-        version: https://codeload.github.com/ayme-labs/playwright-lite/tar.gz/2b8849cfb31714353d94e6a33095ac3aa5b898bb(@playwright/test@1.65.0)
+        specifier: npm:@enekesabel/playwright-lite@0.9.4
+        version: "@enekesabel/playwright-lite@0.9.4(@playwright/test@1.65.0)"
       "@lucide/vue":
         specifier: ^1.47.0
         version: 1.89.0(vue@3.5.47(typescript@6.0.3))
@@ -356,8 +356,8 @@ importers:
         specifier: workspace:*
         version: link:../eslint-config
       "@ayme-dev/playwright-lite":
-        specifier: github:ayme-labs/playwright-lite#2b8849cfb31714353d94e6a33095ac3aa5b898bb
-        version: https://codeload.github.com/ayme-labs/playwright-lite/tar.gz/2b8849cfb31714353d94e6a33095ac3aa5b898bb(@playwright/test@1.65.0)
+        specifier: npm:@enekesabel/playwright-lite@0.9.4
+        version: "@enekesabel/playwright-lite@0.9.4(@playwright/test@1.65.0)"
       "@ayme-dev/test-config":
         specifier: workspace:*
         version: link:../test-config
@@ -674,8 +674,8 @@ importers:
         specifier: workspace:*
         version: link:../eslint-config
       "@ayme-dev/playwright-lite":
-        specifier: github:ayme-labs/playwright-lite#2b8849cfb31714353d94e6a33095ac3aa5b898bb
-        version: https://codeload.github.com/ayme-labs/playwright-lite/tar.gz/2b8849cfb31714353d94e6a33095ac3aa5b898bb(@playwright/test@1.65.0)
+        specifier: npm:@enekesabel/playwright-lite@0.9.4
+        version: "@enekesabel/playwright-lite@0.9.4(@playwright/test@1.65.0)"
       "@ayme-dev/test-config":
         specifier: workspace:*
         version: link:../test-config
@@ -844,8 +844,8 @@ importers:
         specifier: workspace:*
         version: link:../eslint-config
       "@ayme-dev/playwright-lite":
-        specifier: github:ayme-labs/playwright-lite#2b8849cfb31714353d94e6a33095ac3aa5b898bb
-        version: https://codeload.github.com/ayme-labs/playwright-lite/tar.gz/2b8849cfb31714353d94e6a33095ac3aa5b898bb(@playwright/test@1.65.0)
+        specifier: npm:@enekesabel/playwright-lite@0.9.4
+        version: "@enekesabel/playwright-lite@0.9.4(@playwright/test@1.65.0)"
       "@ayme-dev/recorder":
         specifier: workspace:*
         version: link:../recorder
@@ -1023,17 +1023,6 @@ packages:
         integrity: sha512-93Z1N+BQNXysodoicpOIyNh2drHfz/CTf9nnT0FEx72GJcIiwgydD7tGAr78j41LsYn3hlRn+LdGPuBLn1Bl8Q==,
       }
     engines: { node: ^22.13.0 || >=24.0.0 }
-
-  "@ayme-dev/playwright-lite@https://codeload.github.com/ayme-labs/playwright-lite/tar.gz/2b8849cfb31714353d94e6a33095ac3aa5b898bb":
-    resolution:
-      {
-        gitHosted: true,
-        integrity: sha512-63I2P8+8akGbyoEsbLUbdJs/Meq602aujsTcKdLXL+x6tK0Ohum20FPd6APURPI6QhUN+gnut62w/lNQUKN8tA==,
-        tarball: https://codeload.github.com/ayme-labs/playwright-lite/tar.gz/2b8849cfb31714353d94e6a33095ac3aa5b898bb,
-      }
-    version: 0.9.4
-    peerDependencies:
-      "@playwright/test": ">=1.29 <1.63"
 
   "@babel/code-frame@7.29.7":
     resolution:
@@ -1775,6 +1764,14 @@ packages:
       {
         integrity: sha512-uTII7OYF+/Mes/MrcIOYp5yOtSMLBWSIoLPpcgwipoiKbli6k322tcoFsxoIIxPDqW01SQGAgko4EzZi2BNv2w==,
       }
+
+  "@enekesabel/playwright-lite@0.9.4":
+    resolution:
+      {
+        integrity: sha512-b64xSDiPOpucx1G+fScIXmYiC6NQIJPCirqMhGh3zRymUqYpD1TOo8xmQm7fKGHLM9kmOjy98sxi2sfWPBy5Ew==,
+      }
+    peerDependencies:
+      "@playwright/test": ">=1.29 <1.63"
 
   "@esbuild/aix-ppc64@0.28.2":
     resolution:
@@ -6457,6 +6454,7 @@ packages:
         integrity: sha512-1T1f+z+4tl9XD+m+0HBgWoL/nm0bOIffyWaUuUSBlFg/86IWvfx+wjNaO/ybU0AJzG9/Mi5hBUgGV6zCmWEN7Q==,
       }
     engines: { node: ^22.18.0 || >=24.0.0 }
+    deprecated: "Deprecated: oxc-resolver now has a built-in .d.ts resolver. Use ResolverFactory#resolveDtsSync from oxc-resolver >= 11.25.0 instead. See https://github.com/sxzz/dts-resolver#migration"
     peerDependencies:
       oxc-resolver: ">=11.0.0"
     peerDependenciesMeta:
@@ -10079,10 +10077,6 @@ snapshots:
       is-potential-custom-element-name: 1.0.1
       lru-cache: 11.5.2
 
-  "@ayme-dev/playwright-lite@https://codeload.github.com/ayme-labs/playwright-lite/tar.gz/2b8849cfb31714353d94e6a33095ac3aa5b898bb(@playwright/test@1.65.0)":
-    dependencies:
-      "@playwright/test": 1.65.0
-
   "@babel/code-frame@7.29.7":
     dependencies:
       "@babel/helper-validator-identifier": 7.29.7
@@ -10636,6 +10630,10 @@ snapshots:
     dependencies:
       tslib: 2.8.1
     optional: true
+
+  "@enekesabel/playwright-lite@0.9.4(@playwright/test@1.65.0)":
+    dependencies:
+      "@playwright/test": 1.65.0
 
   "@esbuild/aix-ppc64@0.28.2":
     optional: true

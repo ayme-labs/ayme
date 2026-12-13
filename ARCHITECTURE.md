@@ -65,14 +65,14 @@ call on the running page.
 - Technology: Vue single-page app built from [apps/playground](apps/playground), which
   runs the Node host runtime's session in its own page: `createNodeHost` from
   `@ayme-dev/ayme/internal`, over a Playwright Lite page of the document and Playwright
-  Lite's `selectors`, from the pinned fork. Its Page Objects are compiled by a Vite plugin
+  Lite's `selectors`, from the npm package `@enekesabel/playwright-lite`. Its Page Objects are compiled by a Vite plugin
   of its own over `@ayme-dev/ayme/compiler`. The Inspector is the Inspector's floating and
   docking panel, mounted in the page by `mountInspectorWithPort` from `@ayme-dev/inspector`,
   a private package that ships inside the `ayme` command and the playground, over the
   Host's Inspector port. The docs are rendered by Jekyll from
   [docs/guide](docs/guide)
 - Evidence: verified: [apps/playground/src/host/host.ts](apps/playground/src/host/host.ts), [apps/playground/src/main.ts](apps/playground/src/main.ts),
-  [packages/inspector/src/app/mountInspectorWithPort.ts](packages/inspector/src/app/mountInspectorWithPort.ts), [docs/adr/0021-pin-playwright-lite-to-immutable-fork-tags.md](docs/adr/0021-pin-playwright-lite-to-immutable-fork-tags.md), [.github/workflows/deploy-playground-and-docs.yml](.github/workflows/deploy-playground-and-docs.yml)
+  [packages/inspector/src/app/mountInspectorWithPort.ts](packages/inspector/src/app/mountInspectorWithPort.ts), [apps/playground/package.json](apps/playground/package.json), [.github/workflows/deploy-playground-and-docs.yml](.github/workflows/deploy-playground-and-docs.yml)
 
 ### Recorder
 

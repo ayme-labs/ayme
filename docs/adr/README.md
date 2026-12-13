@@ -7,7 +7,6 @@ A replaced or deprecated ADR lives in [retired/](retired/), its text unchanged.
 
 - [ADR-0006: Separate POM compilation from live activation](0006-separate-pom-compilation-from-live-activation.md)
 - [ADR-0009: Let ayme own live Page Object observation](0009-let-ayme-own-live-page-object-observation.md)
-- [ADR-0021: Pin Playwright Lite to immutable fork tags](0021-pin-playwright-lite-to-immutable-fork-tags.md)
 - [ADR-0024: Core owns the meaning of a Settled Page; the activity signal comes from outside](0024-core-owns-the-meaning-of-a-settled-page.md)
 - [ADR-0036: Bundler adapters own the lifetime of compiler state](0036-bundler-adapters-own-the-lifetime-of-compiler-state.md)
 - [ADR-0046: The layer order holds across slices, through one front door per layer](0046-the-layer-order-holds-across-slices-through-one-front-door-per-layer.md)

@@ -806,9 +806,9 @@
       {
         "name": "Playground",
         "responsibility": "the hosted demo: a small list app whose playground Host reuses the engine a Session uses, with the Inspector's panel over it: it lists the demo's Page Objects, runs their Page Object Tools as Runs of the Inspector and shows each Run. No agent reaches it. The rendered documentation is served beside it",
-        "technology": "Vue single-page app built from `apps/playground`, which runs the Node host runtime's session in its own page: `createNodeHost` from `@ayme-dev/ayme/internal`, over a Playwright Lite page of the document and Playwright Lite's `selectors`, from the pinned fork. Its Page Objects are compiled by a Vite plugin of its own over `@ayme-dev/ayme/compiler`. The Inspector is the Inspector's floating and docking panel, mounted in the page by `mountInspectorWithPort` from `@ayme-dev/inspector`, a private package that ships inside the `ayme` command and the playground, over the Host's Inspector port. The docs are rendered by Jekyll from `docs/guide`",
+        "technology": "Vue single-page app built from `apps/playground`, which runs the Node host runtime's session in its own page: `createNodeHost` from `@ayme-dev/ayme/internal`, over a Playwright Lite page of the document and Playwright Lite's `selectors`, from the npm package `@enekesabel/playwright-lite`. Its Page Objects are compiled by a Vite plugin of its own over `@ayme-dev/ayme/compiler`. The Inspector is the Inspector's floating and docking panel, mounted in the page by `mountInspectorWithPort` from `@ayme-dev/inspector`, a private package that ships inside the `ayme` command and the playground, over the Host's Inspector port. The docs are rendered by Jekyll from `docs/guide`",
         "evidence": {
-          "text": "verified: `apps/playground/src/host/host.ts`, `apps/playground/src/main.ts`, `packages/inspector/src/app/mountInspectorWithPort.ts`, `docs/adr/0021-pin-playwright-lite-to-immutable-fork-tags.md`, `.github/workflows/deploy-playground-and-docs.yml`",
+          "text": "verified: `apps/playground/src/host/host.ts`, `apps/playground/src/main.ts`, `packages/inspector/src/app/mountInspectorWithPort.ts`, `apps/playground/package.json`, `.github/workflows/deploy-playground-and-docs.yml`",
           "inferred": false,
           "mixed": false
         }

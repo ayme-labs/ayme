@@ -17,7 +17,7 @@
   "dependencies": {
     "@ayme-dev/ayme": "workspace:*",
     "@ayme-dev/inspector": "workspace:*",
-    "@ayme-dev/playwright-lite": "github:ayme-labs/playwright-lite#2b8849cfb31714353d94e6a33095ac3aa5b898bb",
+    "@ayme-dev/playwright-lite": "npm:@enekesabel/playwright-lite@0.9.4",
     "@lucide/vue": "^1.47.0",
     "@vueuse/core": "^15.0.0",
     "class-variance-authority": "^0.7.1",
