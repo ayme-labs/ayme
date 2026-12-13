@@ -13,6 +13,7 @@ import { afterAll, beforeAll, expect, onTestFinished } from "vitest";
 
 import {
   createNodeHost,
+  inPage,
   inspectorPortOf,
   pageObjectCallerOf,
   registerCompiledPom,
@@ -49,7 +50,17 @@ export async function pageShowing(
 ): Promise<Page> {
   if (!browser) throw new Error("Call useChromium() in the test file.");
   const page = await browser.newPage();
-  onTestFinished(() => page.context().close());
+  onTestFinished(async () => {
+    // A Node Host starts exposing its in-page binding as it starts and
+    // returns before that ends; Playwright throws an uncaught error when a
+    // page closes while a function is being exposed on it (#1708,
+    // https://github.com/ayme-labs/ayme/issues/1708). Binding through the
+    // same in-page host waits for that exposure before the page closes.
+    await inPage(page)
+      .bound()
+      .catch(() => {});
+    await page.context().close();
+  });
   const html = `<!doctype html><title>ayme</title>${body}`;
   if (url === undefined) {
     await page.setContent(html);

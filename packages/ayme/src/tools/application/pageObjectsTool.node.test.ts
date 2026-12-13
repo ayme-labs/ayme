@@ -1,7 +1,6 @@
 import type { Page } from "@playwright/test";
 import { describe, expect, it, vi } from "vitest";
 
-import { observePageObjects } from "../../internal";
 import { ayme as decorate } from "../../page-objects/domain";
 import { rooted, rootOf } from "../../../testing/pomRoot.testSupport";
 import {
@@ -129,10 +128,6 @@ describe("page_objects on a real page", () => {
 
   it("is listed as a tool with no parameters", async () => {
     const { ayme } = await shoppingList("Milk");
-    // The host exposes its in-page module's binding as it starts. A page that
-    // closes while Playwright exposes a function on it throws an uncaught
-    // error, so the test ends after the host's first read.
-    await observePageObjects(ayme);
 
     expect(
       ayme.tools.list().find(({ name }) => name === "page_objects")
