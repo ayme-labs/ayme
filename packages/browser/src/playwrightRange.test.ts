@@ -34,11 +34,10 @@ function statedRanges(file: string, leadIn: string): string[] {
 }
 
 describe(`the supported @playwright/test range (${peerRange})`, () => {
-  // ayme's types name Playwright's, and the Inspector requires the peer so
-  // that a project with the Inspector has them. The others name Playwright
-  // only in their test support, which is not published (ADR-0057).
-  it.each(["ayme", "inspector"])("is the peer range of packages/%s", (name) => {
-    const file = `packages/${name}/package.json`;
+  // ayme's types name Playwright's. The other published packages name
+  // Playwright only in their test support, which is not published (ADR-0057).
+  it("is the peer range of packages/ayme", () => {
+    const file = "packages/ayme/package.json";
     const manifest = JSON.parse(read(file)) as {
       peerDependencies?: Record<string, string>;
     };

@@ -1,6 +1,5 @@
 import type { Page } from "@playwright/test";
 import type { PageStateSession, Reach } from "../../page-state/application";
-import type { PomDefinitionsResult } from "../../shared";
 import { callers, RuntimeStateError, type Caller } from "../../shared";
 
 /**
@@ -43,8 +42,6 @@ export type RunContext = {
   readonly run: StartChildRun;
   /** The browser Page the Run acts on: its runtime session's, child Runs included. */
   readonly page: Page;
-  /** The definitions of the Page Object classes the Run's page registered, for `names` or all. */
-  pomDefinitions(...names: readonly string[]): PomDefinitionsResult;
   /**
    * The Page Object Tree of the Run's page now, as the text `page_objects`
    * answers: its Page Objects, their declared children and their ids.

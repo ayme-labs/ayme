@@ -10,7 +10,6 @@ import {
   type Constructed,
   type PageObjectConstructor,
 } from "../page-objects/application";
-import { getPomDefinitionsOf } from "../page-objects/infrastructure";
 import {
   type PageObjectCodeFailure,
   failuresIn,
@@ -590,8 +589,6 @@ export function createAymeOn(
       return await execute({
         run,
         page: getPage(),
-        pomDefinitions: (...names) =>
-          getPomDefinitionsOf(target.registry(), ...names),
         pageObjectTree: async () => {
           const { objects, threw } = await readPageObjectTreeNow();
           const answer = {

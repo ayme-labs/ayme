@@ -27,7 +27,6 @@ export function runContext(
     page,
     pageStateSession,
     reach,
-    pomDefinitions: outsideASession("Page Object definitions"),
     pageObjectTree: outsideASession("Page Object Tree"),
     run: outsideASession("child Runs"),
   };
