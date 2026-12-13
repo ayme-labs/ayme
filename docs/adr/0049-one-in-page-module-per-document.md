@@ -7,7 +7,7 @@ supersedes: ADR-0045
 
 ## Why
 
-ayme needs the same behaviour in Node, against a real Playwright page, as in the browser: to offer Page Object Tools from a Node Host, and to generate locators under Node Playwright. Playwright Lite matches Playwright's Page and Locator (ADR-0021), so code that reaches the page only through them runs on either. Code that holds a DOM element it found itself, or reads a browser global, runs only where ayme shares the page's JavaScript world.
+ayme needs the same behaviour in Node, against a real Playwright page, as in the browser: to offer Page Object Tools from a Node Host, and to generate locators under Node Playwright. Playwright Lite matches Playwright's Page and Locator, so code that reaches the page only through them runs on either. Code that holds a DOM element it found itself, or reads a browser global, runs only where ayme shares the page's JavaScript world.
 
 ayme reached the page partly through Playwright Lite and partly directly, held DOM elements across its own module boundaries, and keyed its session by the document. A preference for Page and Locator that nothing enforced left all of that in place. And two copies of ayme's capture code on one document handed the same ref to different elements and locked the page's own runtime out.
 
