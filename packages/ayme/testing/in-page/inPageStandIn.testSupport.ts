@@ -1,24 +1,22 @@
-// Stands in the browser runtime's host of its in-page module
-// (page-state/infrastructure/browserInPage.ts) where no browser lays the
-// page out, as in jsdom: a capture runs the module's own ref world over the
-// dual capture a test gives, in place of Playwright's, and an action waits
-// for a Settled Page with core's wait, as the module does, over a page with
-// no activity.
+// Stands in a page's in-page module where no browser lays the page out, as
+// in jsdom: a capture of the current Document runs the module's own ref
+// world over the dual capture a test gives, in place of Playwright's, and an
+// action waits for a Settled Page with core's wait, as the module does, over
+// a page with no activity.
 import {
   SETTLED_PAGE_DEADLINE_MS,
   SETTLED_PAGE_QUIET_MS,
   waitForSettled,
-  type AriaRef,
 } from "@ayme-dev/core/structural-observation";
 
 import {
   createRefWorld,
   type ElementInputs,
 } from "../../src/in-page/page/capture";
+import type { PageStateHost } from "../../src/page-state/infrastructure";
 import {
   browserMonotonicClock,
   type ActionOutcome,
-  type Capture,
   type DocumentToken,
 } from "../../src/shared";
 
@@ -39,15 +37,14 @@ export type StandInRoots = () => Promise<{
 }>;
 
 /**
- * The module `vi.mock` puts in place of browserInPage.ts: each document
- * gets a ref world of its own, and `snapshot`'s refs mark its elements.
+ * The Page State host of the current Document: each document gets a ref
+ * world of its own, and `snapshot`'s refs mark its elements.
  */
-export function standInBrowserInPage(
+export function standInPageStateHost(
   snapshot: DualCapture,
   rootsOf: StandInRoots = async () => ({ roots: [], absentElements: [] })
-) {
+): PageStateHost {
   const worlds = new WeakMap<Document, ReturnType<typeof createRefWorld>>();
-  let latest: ReturnType<typeof createRefWorld> | undefined;
   const worldOf = (currentDocument: Document) => {
     let world = worlds.get(currentDocument);
     if (!world) {
@@ -59,56 +56,34 @@ export function standInBrowserInPage(
       });
       worlds.set(currentDocument, world);
     }
-    return (latest = world);
+    return world;
   };
-  const capture = async (
-    currentDocument: Document,
-    inputs: ElementInputs,
-    keep?: readonly string[]
-  ): Promise<Capture> => {
-    const { roots, absentElements } = await rootsOf();
-    return {
-      document: "standIn" as DocumentToken,
-      url: currentDocument.URL,
-      ...worldOf(currentDocument).capture(
-        currentDocument.body,
-        {
-          ...inputs,
-          roots: roots.map(({ mark, element }) => ({ label: mark, element })),
-          absent: absentElements,
-        },
-        keep && { keep }
-      ),
-    };
-  };
-  // The key of a document's stores in place of its Playwright Lite page: one
-  // object per document, which nothing drives.
-  const serverDocument = {} as Document;
-  const pages = new WeakMap<Document, object>();
   return {
-    pageOfDocument: (document: Document | undefined) => {
-      const currentDocument = document ?? serverDocument;
-      let page = pages.get(currentDocument);
-      if (!page) pages.set(currentDocument, (page = {}));
-      return page;
+    bind: () => {},
+    async capture(inputs: ElementInputs, keep?: readonly string[]) {
+      const { roots, absentElements } = await rootsOf();
+      return {
+        document: "standIn" as DocumentToken,
+        url: document.URL,
+        ...worldOf(document).capture(
+          document.body,
+          {
+            ...inputs,
+            roots: roots.map(({ mark, element }) => ({ label: mark, element })),
+            absent: absentElements,
+          },
+          keep && { keep }
+        ),
+      };
     },
-    bindDocument: () => {},
-    browserInPage: () => {
-      throw new Error("A jsdom test has no in-page module to reach.");
-    },
-    matchInDocument: () => {
+    match: () => {
       throw new Error(
         "A jsdom test has no in-page module to match a Locator in."
       );
     },
     // A jsdom test hands no Locator's matches, so it has none to drop.
-    forgetInDocument: async () => {},
-    captureDocument: (
-      currentDocument: Document,
-      inputs: ElementInputs,
-      keep?: readonly string[]
-    ) => capture(currentDocument, inputs, keep),
-    beginDocumentAction: async () => ({
+    forget: async () => {},
+    begin: async () => ({
       async perform<T>(
         perform: () => T | Promise<T>
       ): Promise<ActionOutcome<T>> {
@@ -128,12 +103,5 @@ export function standInBrowserInPage(
         return { ...done, stable };
       },
     }),
-    elementsOf: (refs: readonly AriaRef[]) =>
-      new Map(
-        refs.flatMap((ref) => {
-          const element = latest?.elementOf(ref);
-          return element ? [[ref, element] as const] : [];
-        })
-      ),
   };
 }

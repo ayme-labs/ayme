@@ -1,13 +1,11 @@
 // Registering an element filter when a session starts: a selector is checked
-// where the module matches it (the browser runtime, whose realm is the page,
-// checks it itself; a Node host asks through the slot's `check`), and kept as
+// where the module matches it, asked through the slot's `check`, and kept as
 // data. A function is called once, with the session's Page, where the session
 // runs, and the Locator it returns is kept, for the host to resolve before
 // each capture.
 import type { Locator, Page } from "@playwright/test";
 
 import {
-  checkFilter,
   ToolInputError,
   type ElementFilter,
   type FilterCheck,
@@ -15,26 +13,11 @@ import {
 } from "../../shared";
 
 /**
- * `filter` for a registration named `name`, such as "`ignore`", in the
- * browser runtime: a selector checked against
- * `root`, the page's root element, in the page's own realm, or the Locator a
- * function returns for `page`. Throws a `ToolInputError` for a selector that
- * does not parse, and for a function that throws or returns no Locator.
- */
-export function registerFilter(
-  name: string,
-  filter: ElementFilter,
-  { page, root }: { page: Page; root: Element }
-): SessionFilter {
-  if (typeof filter !== "string") return locatorOf(name, filter, page);
-  return checkedSelector(name, filter, checkFilter({ selector: filter }, root));
-}
-
-/**
  * `filter` for a registration named `name` on `page`, as a Node host
  * registers it: a selector checked where the module matches it, asked
  * through the slot's `check`, or the Locator a function returns for `page`.
- * Rejects as `registerFilter` throws.
+ * Rejects with a `ToolInputError` for a selector that does not parse, and
+ * for a function that throws or returns no Locator.
  */
 export async function registerFilterThrough(
   check: (filter: { selector: string }) => Promise<FilterCheck>,

@@ -33,7 +33,6 @@ import {
   type ToolInfo,
   type ToolSources,
 } from "./toolResolution";
-import type { loadInspector } from "./inspector";
 import {
   callerOf,
   createRunQueue,
@@ -63,7 +62,7 @@ import {
 
 export type AymePage = ConstructorParameters<PageObjectConstructor>[0];
 
-export type { ToolInfo } from "./publishedTools";
+export type { ToolInfo } from "./toolResolution";
 
 /** Every registered tool, by its name. */
 export type AymeTools = {
@@ -111,10 +110,7 @@ export type AymeTools = {
 
 /** The session's Page Objects: one instance per class. */
 export type AymePom = {
-  /**
-   * The session's instance of `model`, created on first use. On the server,
-   * an inert object with the model's prototype.
-   */
+  /** The session's instance of `model`, created on first use. */
   get<T extends object>(model: PageObjectConstructor<T>): T;
   /**
    * Counts a registration of `model` and returns its instance. Its tools are
@@ -129,32 +125,27 @@ export type AymePom = {
   unregister(model: PageObjectConstructor): void;
 };
 
-/** The runtime object application setup creates. */
+/** A runtime session over a page. */
 export type Ayme = {
   readonly tools: AymeTools;
   /**
-   * The document's Run log: the newest 200 top-level Runs started through
+   * The page's Run log: the newest 200 top-level Runs started through
    * `tools.run`, by any Caller, each with the child Runs a tool started through the `run` in its
-   * context, oldest first. A new document starts an empty one.
+   * context, oldest first.
    */
   readonly runs: AymeRuns;
   readonly pom: AymePom;
   /**
-   * Makes the session the owner of the document and turns on what its
-   * options ask for; returns the function that stops it. One session owns
-   * the document at a time: a second start while one is started throws
-   * `RuntimeStateError` with `code: "active-owner"`. On the server, where
-   * there is no document, it starts nothing.
+   * Makes the session the owner of its page and turns on what its options
+   * ask for; returns the function that stops it. One session owns a page at
+   * a time: a second start while one is started throws `RuntimeStateError`
+   * with `code: "active-owner"`.
    */
   start(): () => void;
 };
 
+/** What a session is created with: the options a Session's project gives its Page Objects in. */
 export type AymeOptions = {
-  /**
-   * Builds the browser Page the session drives. Called at most once, lazily,
-   * on the session's first use in the browser; `createPage()` when absent.
-   */
-  pageFactory?: () => AymePage;
   /**
    * The elements an agent does not see, and everything under them: a CSS
    * selector, or a function `start()` calls once with the session's Page,
@@ -168,21 +159,12 @@ export type AymeOptions = {
    * `pom.register` each when the session is created.
    */
   pageObjects?: readonly PageObjectConstructor[];
-  /**
-   * Turns the Inspector on while the session is started in the browser. Off
-   * unless set. `true` mounts it in the page, from the optional
-   * `@ayme-dev/inspector` package.
-   */
-  inspector?: boolean;
 };
 
 type Registration = {
   count: number;
   active?: { dispose(): void };
 };
-
-// The key a session on the server stores its Runs under.
-export const serverKey = {} as Page;
 
 /** How a top-level Run of a Page Object Tool looks its tool up. */
 type TopLevelRunOptions = {
@@ -194,15 +176,20 @@ type TopLevelRunOptions = {
 const noSuchTool = (name: string) =>
   new RuntimeStateError(`There is no tool "${name}".`);
 
-const handedReaches = new WeakMap<Ayme, Reach>();
+// Keyed by the session's `tools`, which a Node host's session object
+// shares with the core one it spreads.
+const handedReaches = new WeakMap<object, Reach>();
 
 /**
  * Package-internal, for unit tests, which have no layout to measure: the
  * session `ayme` measures reach with `reach` from its next start, instead
  * of Chromium's geometry.
  */
-export function measureReachWith(ayme: Ayme, reach: Reach): void {
-  handedReaches.set(ayme, reach);
+export function measureReachWith(
+  ayme: Pick<Ayme, "tools">,
+  reach: Reach
+): void {
+  handedReaches.set(ayme.tools, reach);
 }
 
 /**
@@ -210,15 +197,8 @@ export function measureReachWith(ayme: Ayme, reach: Reach): void {
  * place that picks it: the one a unit test handed it, else Chromium's
  * geometry, as for every session without one.
  */
-export function sessionReach(ayme?: Ayme): Reach {
-  return (ayme && handedReaches.get(ayme)) ?? geometryReach;
-}
-
-function createServerPageObject<T extends object>(
-  model: PageObjectConstructor<T>
-): T {
-  const prototype = (model as unknown as { prototype: object }).prototype;
-  return Object.create(prototype) as T;
+export function sessionReach(ayme?: Pick<Ayme, "tools">): Reach {
+  return (ayme && handedReaches.get(ayme.tools)) ?? geometryReach;
 }
 
 /**
@@ -321,45 +301,16 @@ export function pageObjectCallerOf(
     throw new RuntimeStateError("This is not an ayme runtime session.");
   return caller(by as Caller);
 }
-let started: Ayme | undefined;
-const startedListeners = new Set<(ayme: Ayme | undefined) => void>();
-
-function setStarted(ayme: Ayme | undefined) {
-  started = ayme;
-  for (const listener of startedListeners) listener(ayme);
-}
-
-/** The session started in this document, if any, for the Inspector. */
-export function getStartedAyme(): Ayme | undefined {
-  return started;
-}
-
-/** Calls `listener` with the started session, or none, after a session starts or stops. */
-export function subscribeToStartedAyme(
-  listener: (ayme: Ayme | undefined) => void
-) {
-  startedListeners.add(listener);
-  return () => {
-    startedListeners.delete(listener);
-  };
-}
 
 const NO_TOOLS: readonly ToolInfo[] = Object.freeze([]);
 
 /**
- * Where a runtime session runs (ADR-0049): the document of the browser, over
- * Playwright Lite, or a real Playwright Page a Node host was handed. The
- * session code is the same; the target is how it reaches its Page, and
- * everything a session keeps is keyed by that Page.
+ * Where a runtime session runs (ADR-0049): the Playwright Page a Node host
+ * was handed. The target is how the session reaches its Page, and everything
+ * a session keeps is keyed by that Page.
  */
 export type SessionTarget = {
-  readonly kind: "browser" | "playwright";
-  /**
-   * Whether the session goes on in the document a full load brings, as a
-   * Node host's does; the browser runtime's ends with its document.
-   */
-  readonly outlivesFullLoads: boolean;
-  /** The Page the session's stores are keyed by, read when needed: a server renders without one. */
+  /** The Page the session's stores are keyed by. */
   key(): Page;
   /** The Page the Page Objects are built on and the Runs act on, before the Runs' instrumentation. */
   rawPage(): Page;
@@ -383,20 +334,6 @@ export type SessionTarget = {
   /** What the Host decides about a Page Object Action's own Playwright
    * calls, when it decides: a Node host's Session does. */
   readonly actionCalls?: ActionCalls;
-  /**
-   * Lets the session's Pages' pointer actions through an excluded subtree
-   * that covers them, until `signal` aborts. A Node host has none.
-   */
-  instrumentPages?(signal: AbortSignal): void;
-  /** What only the browser runtime has: the optional Inspector package's loader. */
-  readonly surfaces?: {
-    loadInspector: typeof loadInspector;
-    /**
-     * Publishes the runtime's Inspector contract in the document's slot, for
-     * an inline Inspector mounted by this session or by hand.
-     */
-    publishInspectorContract(): void;
-  };
 };
 
 /** What a session configures on start: its registered filter. */
@@ -404,17 +341,11 @@ export type PreparedOptions = {
   ignore: SessionFilter | undefined;
 };
 
-/**
- * The runtime session over `target`: the browser's, or a Node host's over a
- * Playwright Page.
- */
+/** The runtime session over `target`, a Node host's over a Playwright Page. */
 export function createAymeOn(
   target: SessionTarget,
   options: AymeOptions = {}
 ): Ayme {
-  const onServer = () =>
-    target.kind === "browser" && typeof window === "undefined";
-  const surfaces = target.surfaces;
   const runLog = () => runLogOf(target.key());
   const sources = target.toolSources;
   let resolvedPage: AymePage | undefined;
@@ -441,7 +372,6 @@ export function createAymeOn(
   let owner: { dispose(): void } | undefined;
   // The Reach the started session measures with, picked on start.
   let reach: Reach = geometryReach;
-  let controller: AbortController | undefined;
   // One top-level Run at a time on this page, whoever its Caller.
   const takeTurn = createRunQueue();
 
@@ -474,7 +404,6 @@ export function createAymeOn(
   };
   function stop() {
     if (!owner) return;
-    controller?.abort();
     unsubscribeFromPoms?.();
     unsubscribeFromPoms = undefined;
     for (const registration of registrations.values()) {
@@ -485,7 +414,6 @@ export function createAymeOn(
     owner = undefined;
     const key = target.key();
     configurePageStateIgnoreOf(key, undefined);
-    if (started === ayme) setStarted(undefined);
     refreshTools();
   }
 
@@ -678,7 +606,6 @@ export function createAymeOn(
         },
         pageStateSession: target.pageState().session,
         reach,
-        outlivesFullLoads: target.outlivesFullLoads,
         ...(target.actionCalls ? { actionCalls: target.actionCalls } : {}),
       });
     } finally {
@@ -692,11 +619,7 @@ export function createAymeOn(
   ): Constructed<T> {
     const kept = instances.get(model) as T | undefined;
     if (kept) return { value: kept };
-    // Server rendering gets an inert Page Object and never runs the
-    // factory; it is still the session's one instance of the class.
-    const made: Constructed<T> = onServer()
-      ? { value: createServerPageObject(model) }
-      : constructPageObject(model, getPage(), target.projectDir);
+    const made = constructPageObject(model, getPage(), target.projectDir);
     if (made.failure) return made;
     instances.set(model, made.value);
     droppedClasses.delete(model);
@@ -766,7 +689,6 @@ export function createAymeOn(
     },
     register<T extends object>(model: PageObjectConstructor<T>): T {
       const instance = pom.get(model);
-      if (onServer()) return instance;
       const registration = registrations.get(model) ?? { count: 0 };
       if (owner && !registration.active)
         registration.active = target
@@ -804,7 +726,6 @@ export function createAymeOn(
     },
     pom,
     start() {
-      if (onServer()) return () => {};
       if (owner)
         throw new RuntimeStateError(
           "The ayme runtime already has an active owner.",
@@ -818,7 +739,6 @@ export function createAymeOn(
       // Creating the page's Page State Session binds its in-page module.
       void target.pageState().session;
       configurePageStateIgnoreOf(key, prepared.ignore);
-      controller = new AbortController();
       try {
         const registry = target.registry();
         for (const [model, registration] of registrations)
@@ -828,13 +748,6 @@ export function createAymeOn(
           );
         unsubscribeFromPoms = registry.subscribeToRegisteredPoms(refreshTools);
         refreshTools();
-        if (target.kind === "browser") setStarted(ayme);
-        target.instrumentPages?.(controller.signal);
-        // The inline Inspector, mounted by this session or by hand, reads the
-        // runtime's contract from the slot the session publishes it in.
-        surfaces?.publishInspectorContract();
-        if (options.inspector && surfaces)
-          mountInspectorUntil(surfaces.loadInspector, controller.signal);
       } catch (error) {
         stop();
         throw error;
@@ -913,29 +826,4 @@ export function createAymeOn(
       }),
   }));
   return ayme;
-}
-
-// A load failure while the session runs stays an unhandled rejection, so it
-// reaches the console. Once the session has stopped, nothing would mount,
-// so the failure is dropped, such as an import cut short by a teardown.
-function mountInspectorUntil(
-  loadInspector: SessionTarget["surfaces"] extends infer S
-    ? S extends { loadInspector: infer L }
-      ? L
-      : never
-    : never,
-  signal: AbortSignal
-) {
-  void loadInspector().then(
-    ({ mountInspector }) => {
-      if (signal.aborted) return;
-      const inspector = mountInspector();
-      signal.addEventListener("abort", () => inspector.dispose(), {
-        once: true,
-      });
-    },
-    (error: unknown) => {
-      if (!signal.aborted) throw error;
-    }
-  );
 }

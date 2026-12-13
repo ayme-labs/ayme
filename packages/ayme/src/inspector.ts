@@ -1,7 +1,6 @@
-// The Inspector entry (ADR-0049): the Inspector contract, plain data only, and
-// the inline Inspector's way to the runtime's contract, through a slot on the
-// document. Nothing here imports the runtime. The Inspector is a client of this.
-export { inlineInspectorContract, mergeInspectorState } from "./shared";
+// The Inspector entry (ADR-0049): the Inspector contract, plain data only.
+// Nothing here imports the runtime. The Inspector is a client of this.
+export { mergeInspectorState } from "./shared";
 export type {
   InspectorCommandResult,
   InspectorContract,

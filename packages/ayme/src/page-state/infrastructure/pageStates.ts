@@ -1,13 +1,11 @@
-// Every store of page-state is keyed by Page
-// (ADR-0049): the Page State Session and what a capture reads besides the
-// page. The browser runtime keys them by its own
-// Playwright Lite page, a Node host by the real Playwright Page it was
-// handed, so two pages in one process share nothing. No store lives on
-// `globalThis`; the document's one shared state is the in-page module's slot.
+// Every store of page-state is keyed by Page (ADR-0049): the Page State
+// Session and what a capture reads besides the page. A Node host keys them
+// by the Page it was handed, so two pages in one process share nothing. No
+// store lives on `globalThis`; the document's one shared state is the
+// in-page module's slot.
 //
 // This file holds nothing of the browser: how a page is reached (its host)
-// is handed in, by `pageState.ts` for the browser and `playwrightHost.ts`
-// for Node.
+// is handed in, by `playwrightHost.ts`.
 
 import type { Locator, Page } from "@playwright/test";
 import type { ElementInputs } from "../../in-page";
@@ -19,9 +17,8 @@ import {
 } from "../application/pageStateSession";
 
 /**
- * How a page is reached for its Page State Session: the browser runtime's
- * host reaches its document through its Playwright Lite page, a Node host
- * the Playwright Page it was handed. Either way the session code is the same.
+ * How a page is reached for its Page State Session: a Node host reaches its
+ * document through the Page it was handed.
  */
 export type PageStateHost = {
   /** Installs the page's in-page module, or binds to the one there. */

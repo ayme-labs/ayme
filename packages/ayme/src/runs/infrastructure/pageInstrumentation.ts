@@ -10,34 +10,14 @@ import { mayHold } from "../domain/playwrightCalls";
 import { memberPathOf, noteCollectionElement } from "../domain/memberReads";
 import type { ActionCalls } from "../application/run";
 
-type PageInstrumentation = (page: Page) => Page;
-
 // The Page's input devices, which a Page Object may save as properties.
 const inputDevices = new Set<string | symbol>(["keyboard", "mouse"]);
 
-const instrumentations = new Set<PageInstrumentation>();
-// Changes on every install and uninstall, so late-bound targets re-derive.
-let generation = 0;
-
-export function installRuntimePageInstrumentation(
-  instrumentation: PageInstrumentation
-) {
-  instrumentations.add(instrumentation);
-  generation += 1;
-  return () => {
-    if (instrumentations.delete(instrumentation)) generation += 1;
-  };
-}
-
 /**
- * Wraps a session's Page so every call goes through the instrumentations
- * installed at the time of the call. Locators derived from it, synchronously
- * or as `all()`'s items, re-derive from the instrumented Page when those
- * change, and a Page a locator returns is the wrapped Page again. So a Page
- * Object constructed before an instrumentation was installed, such as a
- * late-loaded Inspector's, still reaches it. A method read from the Page or a
- * locator resolves its target when it is called, so a saved method does too,
- * and so does a saved keyboard or mouse.
+ * Wraps a session's Page so every call it makes, and every call of a locator,
+ * a keyboard or a mouse derived from it, synchronously or as `all()`'s items,
+ * goes through the wrapper; a Page a locator returns is the wrapped Page
+ * again.
  *
  * `onInteraction` hears each call that is an Interaction, before it runs,
  * with the member that handed out its locator, when one did, and for a
@@ -51,12 +31,6 @@ export function instrumentedPage(
   actionCalls?: ActionCalls,
   elementKeyOf?: (locator: Locator) => Promise<string | undefined>
 ): Page {
-  const derivePage = () => {
-    let instrumented = page;
-    for (const instrumentation of instrumentations)
-      instrumented = instrumentation(instrumented);
-    return instrumented;
-  };
   // Starts `call` once the Host lets an action's call start: a refused call
   // fails as Playwright's own calls do, it rejects.
   const afterAsking = <T>(call: () => T): T | Promise<T> => {
@@ -68,8 +42,7 @@ export function instrumentedPage(
       return Promise.reject(error);
     }
   };
-  let resolvePage = derivePage;
-  const isPage = (value: unknown) => value === page || value === resolvePage();
+  const isPage = (value: unknown) => value === page;
   // What Playwright hands out besides the Page, its locators and its input
   // devices, through which an action can still reach the browser: a Frame,
   // an ElementHandle, the BrowserContext, another Page, a Dialog. Each is
@@ -147,32 +120,21 @@ export function instrumentedPage(
   const device = (property: string | symbol) => {
     let bound = devices.get(property);
     if (!bound) {
-      bound = lateBound(
+      bound = wrapped(
         property as CallSubject,
-        () => Reflect.get(resolvePage(), property) as object
-      ).proxy;
+        Reflect.get(page, property) as object
+      );
       devices.set(property, bound);
     }
     return bound;
   };
 
-  function lateBound<T extends object>(
-    subject: CallSubject,
-    derive: () => T,
-    initial = { generation, target: derive() }
-  ): { proxy: T; resolve: () => T } {
-    let current = initial;
-    const resolve = () => {
-      if (current.generation !== generation)
-        current = { generation, target: derive() };
-      return current.target;
-    };
+  function wrapped<T extends object>(subject: CallSubject, target: T): T {
     const call = (target: T, property: string | symbol, args: unknown[]) =>
       (
         Reflect.get(target, property, target) as (...args: unknown[]) => unknown
       ).apply(target, args);
-    const bindLocator = (locator: object, rederive: () => object) =>
-      lateBound("locator", rederive, { generation, target: locator }).proxy;
+    const bindLocator = (locator: object) => wrapped("locator", locator);
     // An element taken from a member's Locator collection is that member's
     // element at its index.
     const element = (locator: object, index: number) => {
@@ -186,10 +148,7 @@ export function instrumentedPage(
     ): unknown => {
       if (isPage(result)) return proxyPage;
       if (isLocator(result)) {
-        const bound = bindLocator(
-          result as object,
-          () => call(resolve(), property, args) as object
-        );
+        const bound = bindLocator(result as object);
         const [index] = args;
         if (property === "first") return element(bound, 0);
         if (property === "nth" && typeof index === "number" && index >= 0)
@@ -199,20 +158,13 @@ export function instrumentedPage(
       if (result instanceof Promise && property === "all")
         return result.then((locators: unknown[]) =>
           locators.map((locator, index) =>
-            element(
-              bindLocator(
-                locator as object,
-                () => call(resolve(), "nth", [index]) as object
-              ),
-              index
-            )
+            element(bindLocator(locator as object), index)
           )
         );
       return gatedResult(result);
     };
-    const proxy = new Proxy(initial.target, {
+    const proxy: T = new Proxy(target, {
       get(_, property) {
-        const target = resolve();
         const member: unknown = Reflect.get(target, property);
         if (
           inputDevices.has(property) &&
@@ -235,7 +187,6 @@ export function instrumentedPage(
           return call();
         };
         const perform = (args: unknown[]) => {
-          const target = resolve();
           const run = () =>
             bindResult(
               call(target, property, listening(property, args)),
@@ -271,12 +222,10 @@ export function instrumentedPage(
         return (...args: unknown[]) => asked(() => perform(args));
       },
     });
-    return { proxy, resolve };
+    return proxy;
   }
 
-  const root = lateBound("page", derivePage);
-  resolvePage = root.resolve;
-  const proxyPage = root.proxy;
+  const proxyPage = wrapped("page", page);
   return proxyPage;
 }
 

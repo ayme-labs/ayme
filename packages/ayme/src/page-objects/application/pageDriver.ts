@@ -3,8 +3,8 @@ import type { RootState } from "../../shared";
 
 /**
  * Package-internal: what reading Page Objects needs of the page they are
- * read on. One driver over the in-page module serves the browser runtime,
- * over Playwright Lite, and Node, over Playwright; no element crosses it.
+ * read on. One driver over the in-page module serves every Node host, over
+ * Playwright or Playwright Lite; no element crosses it.
  */
 export type PageDriver = {
   /** Whether `value`, a member or a root predicate answered, is a locator. */

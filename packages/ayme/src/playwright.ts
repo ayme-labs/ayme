@@ -1,7 +1,6 @@
 // The Playwright entry (ADR-0049): ayme over a real Playwright Page, for a
-// Node host. It composes the same session code and adapters as the browser
-// runtime over the Page it is handed, and carries no browser code: no
-// Playwright Lite, no document, no Inspector.
+// Node host. It composes the session code over the Page it is handed and
+// carries no browser code: no Playwright Lite, no document, no Inspector.
 import { selectors } from "@playwright/test";
 import {
   createNodeHost,

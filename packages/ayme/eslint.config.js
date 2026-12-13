@@ -31,11 +31,12 @@ const allowedSlices = {
   // Runs: the queue, the Run log, Interactions, and the page instrumentation
   // that records them.
   runs: ["page-state", "in-page", "shared"],
-  // The @ayme marks, the Page Object registry and tree, and createPage.
+  // The @ayme marks, the Page Object registry and tree, and the in-page
+  // driver.
   "page-objects": ["runs", "page-state", "in-page", "shared"],
   // The page_objects tool and the Page Object definitions' text.
   tools: ["page-objects", "runs", "page-state", "in-page", "shared"],
-  // createAyme and its options, and the Inspector.
+  // The session, the Node Host and the Inspector contract.
   runtime: ["tools", "page-objects", "runs", "page-state", "in-page", "shared"],
   // The Page Object compiler, for Node.
   compiler: ["page-objects", "shared"],
@@ -439,7 +440,7 @@ export default [
       tests: false,
       restricted: {
         "in-page": [inPageDependencies(false)],
-        // compiler runs in Node without the browser runtime.
+        // compiler runs in Node without the runtime's page reads.
         compiler: [
           {
             regex: String.raw`^\.\.?/${notTestSupport}(.*/)?page-objects/(?!domain(/|$))`,

@@ -9,7 +9,7 @@ import {
   type ToolInfo,
 } from "../shared";
 import type { InspectorRun } from "../shared";
-import type { Ayme } from "./runtime";
+import type { Ayme } from "./session";
 
 /** The part of a started session the contract reads. */
 export type InspectorSession = Pick<Ayme, "tools" | "runs">;
@@ -49,7 +49,7 @@ const NO_RUNS: readonly InspectorRun[] = Object.freeze([]);
  * The Inspector contract over the runtime's started session: the same reads
  * `ayme.tools.list()` and the Run log give, as one plain-data state with a
  * revision that rises on each change, and the Inspector's commands. Nothing
- * here is serialized: inline, the Inspector calls it directly.
+ * here is serialized: `inspectorChannelPort` serializes it for a window.
  */
 export function createInspectorContract(
   ports: InspectorContractPorts

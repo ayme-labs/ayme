@@ -7,30 +7,30 @@ const { captureAriaSnapshot, pageObjectRoots } = vi.hoisted(() => ({
   pageObjectRoots: vi.fn(),
 }));
 
-vi.mock("./browserInPage", async () =>
-  (
-    await import("../../../testing/in-page/inPageStandIn.testSupport")
-  ).standInBrowserInPage(captureAriaSnapshot, async () => ({
-    roots: await pageObjectRoots(),
-    absentElements: [],
-  }))
-);
-
+import type { Page } from "@playwright/test";
 import {
   AriaRefSchema,
   renderCompactStructuralNodeForest,
   type ProjectedStructuralNode,
 } from "@ayme-dev/core/structural-observation";
-import {
-  configurePageStateIgnore,
-  lookAtPageStateForDocument,
-} from "./pageState";
+import { standInPageStateHost } from "../../../testing/in-page/inPageStandIn.testSupport";
+import { configurePageStateIgnoreOf, pageStateOf } from "./pageStates";
 
 const ref = AriaRefSchema.parse;
 
+// The page each test reads: a key of its own, whose host captures the
+// current Document through the stand-in module.
+let page: Page;
+const host = standInPageStateHost(captureAriaSnapshot, async () => ({
+  roots: await pageObjectRoots(),
+  absentElements: [],
+}));
 /** The page state of the current Document, as a look reads it. */
-const pageStateText = async () =>
-  (await lookAtPageStateForDocument(document)).text;
+const lookAtPage = () => pageStateOf(page, host).look();
+const configurePageStateIgnore = (
+  ignore: Parameters<typeof configurePageStateIgnoreOf>[1]
+) => configurePageStateIgnoreOf(page, ignore);
+const pageStateText = async () => (await lookAtPage()).text;
 
 describe("the page state", () => {
   beforeEach(() => {
@@ -38,6 +38,7 @@ describe("the page state", () => {
       "document",
       document.implementation.createHTMLDocument("Page state test")
     );
+    page = {} as Page;
     document.body.innerHTML = `
       <button id="captured">Captured omitted</button>
       <div id="synthetic" aria-label="Synthetic root"></div>
@@ -580,10 +581,7 @@ describe("the page state", () => {
       });
     pageObjectRoots.mockResolvedValue([]);
 
-    const [first, second] = await Promise.all([
-      lookAtPageStateForDocument(document),
-      lookAtPageStateForDocument(document),
-    ]);
+    const [first, second] = await Promise.all([lookAtPage(), lookAtPage()]);
 
     expect(first.tree.getNode(ref("e2"))?.name).toBe("First capture");
     expect(second.tree.getNode(ref("e4"))?.name).toBe("Second capture");
@@ -596,6 +594,7 @@ describe("the look's projected forest", () => {
       "document",
       document.implementation.createHTMLDocument("Projected forest test")
     );
+    page = {} as Page;
     document.body.innerHTML = `
       <main id="list">
         <h1>Groceries</h1>
@@ -644,7 +643,7 @@ describe("the look's projected forest", () => {
       { mark: "Done", element: element("done") },
       { mark: "Toggle", element: element("done") },
     ]);
-    return lookAtPageStateForDocument(document);
+    return lookAtPage();
   }
 
   function* walk(

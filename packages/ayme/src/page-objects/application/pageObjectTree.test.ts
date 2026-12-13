@@ -6,7 +6,7 @@ import {
   SyntheticAriaRefFactory,
 } from "@ayme-dev/core/structural-observation";
 
-import { createPage } from "../infrastructure/browserPage";
+import { createPage } from "@ayme-dev/playwright-lite";
 import type { PomManifest } from "../../shared";
 import { ayme } from "../domain/decorators";
 import { pageObjectCodeBlock } from "../domain/pageObjectCodeFailure";

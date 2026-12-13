@@ -5,10 +5,7 @@ export {
   registerAymeRef,
 } from "./host/inPage";
 export { highlightStyles } from "./host/highlightStyles";
-export {
-  registerFilter,
-  registerFilterThrough,
-} from "./host/filterRegistration";
+export { registerFilterThrough } from "./host/filterRegistration";
 export type { FilterCheck } from "../shared";
 export type { HighlightStyle } from "./host/highlightStyles";
 export type {

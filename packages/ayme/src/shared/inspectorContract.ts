@@ -13,7 +13,7 @@ import type {
 // The Inspector contract (ADR-0049): what the runtime tells the Inspector and
 // what the Inspector asks of it, as plain data only. Refs, paths, JSON trees,
 // manifests and revisions cross it; an `Element` or a `Locator` never does,
-// so the same client works inline (direct calls) and, later, over a channel.
+// so the same client works over a port in the page or a Session's channel.
 // The shape follows a client of commands that answer canonical state, and
 // state events that carry a revision.
 

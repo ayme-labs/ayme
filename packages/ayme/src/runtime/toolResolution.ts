@@ -6,20 +6,18 @@ import type {
 
 export type { PublishedToolGroup, ToolInfo };
 import { pageObjectsTool } from "../tools/application";
-import type { listRegisteredPomTools } from "../page-objects/infrastructure";
-import { type CallerAwarePomTool } from "../page-objects/application";
+import type {
+  CallerAwarePomTool,
+  PomRegistry,
+} from "../page-objects/application";
 import type { ToolAvailability } from "../page-state/domain";
 
 /** A tool of the session: `execute` runs it for a Run. */
 export type PublishedTool = CallerAwarePomTool | typeof pageObjectsTool;
 
-/**
- * Where a session's tools come from: its page's Page Objects. The browser
- * runtime's are its document's; a Node host's are those of the Page it was
- * handed.
- */
+/** Where a session's tools come from: the Page Objects of the Page its Node host was handed. */
 export type ToolSources = {
-  pomTools(): ReturnType<typeof listRegisteredPomTools>;
+  pomTools(): ReturnType<PomRegistry["listRegisteredPomTools"]>;
 };
 
 /** A tool, offered while `present`: a Page Object Tool's Page Object is. */
