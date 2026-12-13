@@ -62,7 +62,7 @@ function pageObjectToolsOf(ayme: InspectorSession): InspectorSession {
 export function inspectorPortOf(ayme: InspectorSession): InspectorPort {
   const target = nodeHostTargets.get(ayme.tools);
   if (!target) throw new Error("This is not a Node Host's session.");
-  const page = target.rawPage();
+  const page = target.page;
   const session = pageObjectToolsOf(ayme);
   return inspectorChannelPort(
     createInspectorContract({
