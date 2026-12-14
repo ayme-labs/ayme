@@ -383,6 +383,20 @@ it("a compiler that does not load for another reason fails the start with that r
   );
 });
 
+it("a project's @ayme-dev/ayme/internal that does not load fails the start with its reason", async () => {
+  const { dir, installed } = await project({
+    "ayme/page-objects.ts": "export default [];\n",
+  });
+  await writeFile(
+    join(installed, "internal.mjs"),
+    'throw new Error("The registry is broken.");\n'
+  );
+
+  expect(await refusal(dir)).toBe(
+    `The project's @ayme-dev/ayme/internal, ${join(installed, "internal.mjs")}, did not load: The registry is broken.`
+  );
+});
+
 it("an entry that throws as it loads fails the start, naming the entry and what it threw", async () => {
   const { dir } = await project({
     "ayme/page-objects.ts":

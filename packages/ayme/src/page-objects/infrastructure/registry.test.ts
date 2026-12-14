@@ -1230,6 +1230,29 @@ describe("live Page Object registry", () => {
       expect(pageObjectToolTakesId(setUp.session.ayme, "Card.open")).toBe(true);
     });
 
+    it("reads the root of a class an earlier load registered, as of a package a rebuild does not load again", async () => {
+      const setUp = await setup();
+      const { pageObjectToolTakesId } = await import("../../runtime");
+      const Card = class Card {
+        root = brandedLocator();
+        open() {}
+      };
+      setUp.ayme({ root: setUp.rootOf })(Card);
+      setUp.registry.registerCompiledPom(Card, card);
+      const Board = await setUp.registry.loadingPageObjects(async () => {
+        const Board = class Board {
+          card = new Card();
+        };
+        setUp.registry.registerCompiledPom(Board, board);
+        return Board;
+      });
+
+      setUp.session.register(Board);
+
+      // Before any read of the page, so no instance says it either.
+      expect(pageObjectToolTakesId(setUp.session.ayme, "Card.open")).toBe(true);
+    });
+
     it("keeps each of two builds registered in one turn as it declares Card's root", async () => {
       const setUp = await setup();
       const { pageObjectToolTakesId } = await import("../../runtime");
