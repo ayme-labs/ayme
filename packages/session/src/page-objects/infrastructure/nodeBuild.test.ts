@@ -55,8 +55,23 @@ async function aymePackage(installed: string): Promise<string> {
         "./internal": "./internal.mjs",
       },
     }),
-    "internal.mjs":
-      "export const registered = [];\nexport const registerCompiledPom = (pom) => registered.push(pom);\n",
+    "internal.mjs": `
+let loading = false;
+export const registered = [];
+export const registeredOutsideALoad = [];
+export const registerCompiledPom = (pom) => {
+  registered.push(pom);
+  if (!loading) registeredOutsideALoad.push(pom);
+};
+export const loadingPageObjects = async (load) => {
+  loading = true;
+  try {
+    return await load();
+  } finally {
+    loading = false;
+  }
+};
+`,
     "compiler.mjs": `
 import { readFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
@@ -150,6 +165,22 @@ const registeredWith = async (installed: string) =>
   ).registered;
 
 const BASKET = "@pom\nexport class Basket {}\n";
+
+it("loads a build in one load of the project's @ayme-dev/ayme, also past a top-level await, so its classes register as one build", async () => {
+  const { dir, installed } = await project({
+    "ayme/page-objects.ts":
+      'import { Basket } from "./pom/Basket";\nexport default [Basket];\n',
+    "ayme/pom/Basket.ts": `await new Promise((done) => setTimeout(done));\n${BASKET}`,
+  });
+
+  const built = await build(dir);
+
+  const internal = (await import(
+    pathToFileURL(join(installed, "internal.mjs")).href
+  )) as { registered: unknown[]; registeredOutsideALoad: unknown[] };
+  expect(internal.registered).toEqual(built.classes);
+  expect(internal.registeredOutsideALoad).toEqual([]);
+});
 
 it("builds the entry with the project's compiler, and loads the classes it lists, registered with the project's @ayme-dev/ayme", async () => {
   const { dir, installed } = await project({

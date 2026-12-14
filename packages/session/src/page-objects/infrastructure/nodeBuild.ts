@@ -48,15 +48,22 @@ type CompilerEntry = {
   };
 };
 
-/** Imports `file`; what it throws as it loads fails the start, saying
- * `what` did not load, and then what `advice` gives for it. */
+/** What the Session uses of the project's `@ayme-dev/ayme/internal` to load
+ * a build. */
+type LoadingEntry = {
+  loadingPageObjects<A>(load: () => Promise<A>): Promise<A>;
+};
+
+/** Imports `file`, within `loading`; what it throws as it loads fails the
+ * start, saying `what` did not load, and then what `advice` gives for it. */
 const importFile = <A>(
   file: string,
   what: string,
-  advice: (cause: unknown) => string = () => ""
+  advice: (cause: unknown) => string = () => "",
+  loading: (load: () => Promise<A>) => Promise<A> = (load) => load()
 ) =>
   Effect.tryPromise({
-    try: () => import(pathToFileURL(file).href) as Promise<A>,
+    try: () => loading(() => import(pathToFileURL(file).href) as Promise<A>),
     catch: (cause) =>
       new SessionStartError(
         `${what} did not load: ${cause instanceof Error ? cause.message : String(cause)}${advice(cause)}`
@@ -259,8 +266,11 @@ const notWritten = (entry: string, folder: string, cause: unknown) =>
   );
 
 /** Imports `code` as an ES module, from a file of its own that is removed
- * once it loaded. */
-const load = (code: string, entry: string) =>
+ * once it loaded, in one load of `registry`, the project's
+ * `@ayme-dev/ayme`, which its classes register with: each build's root
+ * declarations stay its own, also past a top-level await. The Session loads
+ * one build at a time. */
+const load = (code: string, entry: string, registry: LoadingEntry) =>
   Effect.acquireUseRelease(
     Effect.tryPromise({
       try: () => mkdtemp(join(tmpdir(), "ayme-page-objects-")),
@@ -278,7 +288,9 @@ const load = (code: string, entry: string) =>
         Effect.flatMap((file) =>
           importFile<{ default?: unknown }>(
             file,
-            `The Page Objects of ${entry}`
+            `The Page Objects of ${entry}`,
+            undefined,
+            (importing) => registry.loadingPageObjects(importing)
           )
         )
       ),
@@ -294,13 +306,22 @@ const buildForNode = (
   projectDir: string,
   reads: (file: string) => void
 ): Effect.Effect<NodePageObjects, SessionStartError> =>
-  importFile<CompilerEntry>(
-    compiler,
-    `The Page Object compiler of the project's @ayme-dev/ayme, ${compiler},`,
-    typeScriptAdvice
-  ).pipe(
-    Effect.flatMap((compilerEntry) => bundle(entry, compilerEntry, reads)),
-    Effect.flatMap((code) => load(code, entry)),
+  Effect.all([
+    importFile<CompilerEntry>(
+      compiler,
+      `The Page Object compiler of the project's @ayme-dev/ayme, ${compiler},`,
+      typeScriptAdvice
+    ),
+    importFile<LoadingEntry>(
+      nodeHost,
+      `The project's @ayme-dev/ayme/internal, ${nodeHost},`
+    ),
+  ]).pipe(
+    Effect.flatMap(([compilerEntry, registry]) =>
+      bundle(entry, compilerEntry, reads).pipe(
+        Effect.flatMap((code) => load(code, entry, registry))
+      )
+    ),
     Effect.flatMap((module) => pageObjectClasses(module, entry)),
     Effect.map((classes) => ({ classes, nodeHost, projectDir }))
   );

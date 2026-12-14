@@ -160,9 +160,14 @@ let started: TestSession | undefined;
  */
 async function freshRegistry(page = {} as Page) {
   const { pageRegistry } = await import("../../../testing/session.testSupport");
-  const { registerCompiledPom, constructPageObject } =
+  const { registerCompiledPom, constructPageObject, loadingPageObjects } =
     await import("../application");
-  return { ...pageRegistry(page), registerCompiledPom, constructPageObject };
+  return {
+    ...pageRegistry(page),
+    registerCompiledPom,
+    constructPageObject,
+    loadingPageObjects,
+  };
 }
 
 /**
@@ -1098,6 +1103,20 @@ describe("live Page Object registry", () => {
       tools: [action("Card.open")],
       components: [],
     };
+    const board: PomManifest = {
+      ...emptyManifest("Board"),
+      file: "Board.ts",
+      members: [
+        {
+          memberName: "card",
+          kind: "component",
+          access: "field",
+          componentClassName: "Card",
+          collection: false,
+        },
+      ],
+      components: [card],
+    };
     /** One load of Board.ts, its classes registered in `order`, as the
      * compiler registers them in the order the file declares them. */
     function compile(
@@ -1115,20 +1134,7 @@ describe("live Page Object registry", () => {
       };
       const registerCard = () => registry.registerCompiledPom(Card, card);
       if (order === "card-first") registerCard();
-      registry.registerCompiledPom(Board, {
-        ...emptyManifest("Board"),
-        file: "Board.ts",
-        members: [
-          {
-            memberName: "card",
-            kind: "component",
-            access: "field",
-            componentClassName: "Card",
-            collection: false,
-          },
-        ],
-        components: [card],
-      });
+      registry.registerCompiledPom(Board, board);
       if (order === "board-first") registerCard();
       return Board;
     }
@@ -1191,6 +1197,63 @@ describe("live Page Object registry", () => {
       expect(pageObjectToolTakesId(setUp.session.ayme, "Card.open")).toBe(
         false
       );
+    });
+
+    it("keeps Card's tools as the running build declares its root after a candidate is loaded and refused, when a load spans turns", async () => {
+      const setUp = await setup();
+      const { pageObjectToolTakesId } = await import("../../runtime");
+      // As a Session loads a build whose Board.ts waits at its top level
+      // after Card.ts registered.
+      const loadAcrossTurns = (cardRooted: boolean) =>
+        setUp.registry.loadingPageObjects(async () => {
+          const Card = class Card {
+            root = brandedLocator();
+            open() {}
+          };
+          if (cardRooted) setUp.ayme({ root: setUp.rootOf })(Card);
+          setUp.registry.registerCompiledPom(Card, card);
+          await Promise.resolve();
+          const Board = class Board {
+            card = new Card();
+          };
+          setUp.registry.registerCompiledPom(Board, board);
+          return Board;
+        });
+      const running = await loadAcrossTurns(true);
+      setUp.session.register(running);
+      await vi.runOnlyPendingTimersAsync();
+
+      await loadAcrossTurns(false);
+      pageChanges();
+      await vi.runOnlyPendingTimersAsync();
+
+      expect(pageObjectToolTakesId(setUp.session.ayme, "Card.open")).toBe(true);
+    });
+
+    it("keeps each of two builds registered in one turn as it declares Card's root", async () => {
+      const setUp = await setup();
+      const { pageObjectToolTakesId } = await import("../../runtime");
+      const first = compile(setUp, true, "board-first");
+      compile(setUp, false, "board-first");
+
+      setUp.session.register(first);
+
+      expect(pageObjectToolTakesId(setUp.session.ayme, "Card.open")).toBe(true);
+    });
+
+    it("refuses to load a build while another loads", async () => {
+      const { registry } = await setup();
+      let loaded!: () => void;
+      const loading = registry.loadingPageObjects(
+        () => new Promise<void>((done) => (loaded = done))
+      );
+
+      await expect(registry.loadingPageObjects(async () => {})).rejects.toThrow(
+        "Another build of Page Objects is loading."
+      );
+      loaded();
+      await loading;
+      await expect(registry.loadingPageObjects(async () => 1)).resolves.toBe(1);
     });
 
     it.each(["board-first", "card-first"] as const)(
