@@ -1,4 +1,4 @@
-# Inspector
+# ayme inspect
 
 How to open the Inspector, which shows a Session's Page Objects and the tools, and lets you run them by hand.
 

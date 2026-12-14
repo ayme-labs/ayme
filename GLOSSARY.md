@@ -104,13 +104,16 @@ One input given to the page, such as a click, fill, key press, hover, selection 
 _Avoid_: step, page operation, action (on its own)
 
 **ayme inspect**:
-The product a developer and their agent use to work with an app's Page Objects during development: the `ayme` commands, which an agent runs beside its browser automation, and the Inspector.
+The command that gives a developer a **Session**'s **Inspector**. The developer runs it, or asks their agent to show the **Inspector** in its chat.
+_Avoid_: ayme Inspector
 
 **ayme capture**:
-The product that records a person driving a page: the `ayme capture` command, the Recorder, and the Recording Packages it writes.
+The command that records a person driving a page: it opens the **Recorder**, which writes a **Recording Package**.
+_Avoid_: ayme recorder, codegen
 
 **Recorder**:
-The tool that listens while a person drives a page in a browser, and writes what it saw to a Recording Package.
+The tool that listens while a person drives a page in a browser, and writes what it saw to a **Recording Package**. **ayme capture** opens it.
+_Avoid_: ayme Recorder, recorder (lowercase)
 
 **Recording Package**:
 What the Recorder writes for one recording: the page structure at the start of each Visit, the Interactions in order with a Change Tree for what each one changed, the Recorded Assertions, and the Playwright trace of the whole session.
@@ -124,7 +127,7 @@ The page structure after a change, with every node that was added, removed or ch
 
 **Inspector**:
 The panel that shows a page's Page Objects and its tools, and lets a developer run those tools by hand. It shows a Session in a window of its own or in an Agent App's chat.
-_Avoid_: debug panel, debugger, POM inspector
+_Avoid_: ayme Inspector, inspector (lowercase), debug panel, debugger, POM inspector
 
 **Agent App**:
 The program a developer runs an agent in: Cursor, Claude Desktop, T3 Code, Claude Code. It can start `ayme mcp` and connect to it over MCP, and some then show an MCP App, a page the server gives them, inside the chat.

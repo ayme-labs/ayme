@@ -39,7 +39,7 @@ Install the ayme skill with `npx skills add "ayme-labs/ayme#main" --skill ayme`,
 **Record a flow yourself.** When a flow is quicker to show than to explain, show it to your agent:
 
 ```text
-Install the ayme-capture skill with `npx skills add "ayme-labs/ayme#main" --skill ayme-capture`, then set up the recorder so I can record a flow.
+Install the ayme-capture skill with `npx skills add "ayme-labs/ayme#main" --skill ayme-capture`, then set up the Recorder so I can record a flow.
 ```
 
 To see what your agent sees, run `npx ayme inspect` while it works and open the address it prints, or ask your agent to show the Inspector in its chat.
@@ -138,7 +138,7 @@ Given the same nine-step flow on a GitHub repository page, Claude Code wrote Pag
 | The steps in writing, to explore with Playwright MCP | 91 s                   | 2 of 5                      | $0.41 |
 | A recording from ayme capture                        | 47 s                   | 0 of 5                      | $0.39 |
 
-Claude Code on Claude Sonnet 5.5, medians of 5 runs each, every run ending with a passing test; the time ranges overlap by one run. A script made the recording. Measured once, on 23 Nov 2026, on a Mac against live github.com, with the recorder of ayme 0.3. [The write-up](https://github.com/ayme-labs/ayme/issues/1358#issuecomment-7098192006) has each run and the method.
+Claude Code on Claude Sonnet 5.5, medians of 5 runs each, every run ending with a passing test; the time ranges overlap by one run. A script made the recording. Measured once, on 23 Nov 2026, on a Mac against live github.com, with the Recorder of ayme 0.3. [The write-up](https://github.com/ayme-labs/ayme/issues/1358#issuecomment-7098192006) has each run and the method.
 
 ## Documentation
 
