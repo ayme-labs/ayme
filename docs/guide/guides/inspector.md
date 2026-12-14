@@ -54,8 +54,8 @@ Then ask the agent to show you the Inspector. It calls `ayme_inspect`, and the A
 
 The navigator has three lenses:
 
-- **Page**: the Page Objects on the page, as a tree under the page itself. Only what is not on the page is marked: it shows muted and says "Not present" when you point at it, and you can still select it.
-- **Model**: the Page Object Models the page knows. A model's detail lists its Page Objects on the page, its actions and its declared [Page Object Children](ayme-page-objects.md#aymechild), each child with its description and its state on the page, such as `3 matches`.
+- **Page**: the Page Objects on the page, as a tree under the page itself, its pages in alphabetical order. A registered page with nothing on the page is left out, such as a page whose `present` checks another URL. Inside a page, only what is not on the page is marked: it shows muted and says "Not present" when you point at it, and you can still select it.
+- **Model**: every Page Object Model the page knows, those with a Page Object on the page first, then the rest muted, each in alphabetical order. A model's detail lists its Page Objects on the page, its actions and its declared [Page Object Children](ayme-page-objects.md#aymechild), each child with its description and its state on the page, such as `3 matches`.
 - **Tools**: the Page Object Tools of the page. A Page Object Tool that cannot run now shows dimmed, with its reason under its name; Run stays enabled, so you can check the refusal. A tool marked [destructive](../reference/ayme.md#destructive-actions) shows a Destructive mark beside its name on its page, and so does its action in the Model lens; Run runs it like any other.
 
 Search covers every lens, and finds what each one shows.

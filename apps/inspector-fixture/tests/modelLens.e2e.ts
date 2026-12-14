@@ -21,7 +21,7 @@ test("the model list shows every Page Object Model the Session runs, including t
   // members reach.
   await expect
     .poll(() => inspector.navigator.model.modelNames())
-    .toEqual(["ListPage", "ListItem", "TodoPage", "ArchiveDialog", "TodoItem"]);
+    .toEqual(["ListPage", "TodoItem", "TodoPage", "ArchiveDialog", "ListItem"]);
 });
 
 test("hovering a Page Object highlights it dashed on the page, and selecting it highlights it solid", async ({

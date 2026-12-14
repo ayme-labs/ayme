@@ -15,9 +15,15 @@ import type {
  * tree, and the Page Object Models the page knows.
  */
 export type PageModel = {
-  /** The page Page Objects, each with its tree of children. */
+  /**
+   * The pages with a Page Object on the page, alphabetically, each with its
+   * tree of children.
+   */
   objects: readonly PageObjectNode[];
-  /** The Page Object Models snapshot describes, in its order. */
+  /**
+   * The Page Object Models snapshot describes: those with a Page Object on
+   * the page first, then the rest, each alphabetically.
+   */
   models: readonly PageObjectModel[];
 };
 
@@ -145,16 +151,21 @@ export function buildPageModel(
     descriptionOf(
       descriptions.has(toolName) ? descriptions.get(toolName) : own
     );
-  const objects = registrations.map((registration) =>
+  const registered = registrations.map((registration) =>
     withKeys(
       pageObject(registration, { liveToolNames, signature, describe }),
       registration.id
     )
   );
-  const instances = [...walk(objects)].filter(
+  const instances = [...walk(registered)].filter(
     (node) => node.kind !== "collection" && node.live
   );
-  const rootMembers = rootMemberPaths(registrations, objects);
+  const rootMembers = rootMemberPaths(registrations, registered);
+  // A page with nothing on the page is left out: pages registered at setup
+  // would otherwise crowd the tree on every route. Its model still lists it.
+  const objects = registered
+    .filter((node) => [...walk([node])].some(({ live }) => live))
+    .sort(byName((node) => node.name));
   const models = definitions.map((definition): PageObjectModel => ({
     className: definition.name,
     ...(definition.description === undefined
@@ -178,7 +189,17 @@ export function buildPageModel(
       .filter((node) => node.className === definition.name)
       .map((node) => node.path),
   }));
-  return { objects, models };
+  const onPage = models.filter((model) => model.instancePaths.length > 0);
+  const offPage = models.filter((model) => model.instancePaths.length === 0);
+  const byClassName = byName((model: PageObjectModel) => model.className);
+  return {
+    objects,
+    models: [...onPage.sort(byClassName), ...offPage.sort(byClassName)],
+  };
+}
+
+function byName<T>(name: (item: T) => string) {
+  return (a: T, b: T) => name(a).localeCompare(name(b));
 }
 
 type UnkeyedNode = Omit<PageObjectNode, "key" | "children"> & {
