@@ -24,8 +24,49 @@ vi.mock("node:os", async (actual) => ({
   },
 }));
 
+// ps and /proc, which a test can fake: how macOS and Linux tell whether a
+// process runs.
+const system = vi.hoisted(() => ({
+  ps: undefined as
+    | ((
+        args: readonly string[],
+        env: NodeJS.ProcessEnv,
+        options: { readonly stdio?: unknown }
+      ) => string)
+    | undefined,
+  proc: undefined as ((path: string) => string) | undefined,
+}));
+vi.mock("node:child_process", async (actual) => {
+  const real = await actual<typeof import("node:child_process")>();
+  return {
+    ...real,
+    execFileSync: ((
+      file: string,
+      args: readonly string[],
+      options: import("node:child_process").ExecFileSyncOptions & {
+        readonly env: NodeJS.ProcessEnv;
+      }
+    ) =>
+      system.ps && file === "/bin/ps"
+        ? system.ps(args, options.env, options)
+        : real.execFileSync(file, args, options)) as typeof real.execFileSync,
+  };
+});
+vi.mock("node:fs", async (actual) => {
+  const real = await actual<typeof import("node:fs")>();
+  const read = real.readFileSync as (...args: unknown[]) => unknown;
+  return {
+    ...real,
+    readFileSync: ((path: unknown, ...rest: unknown[]) =>
+      system.proc && String(path).startsWith("/proc/")
+        ? system.proc(String(path))
+        : read(path, ...rest)) as typeof real.readFileSync,
+  };
+});
+
 import { listSessions } from "./commands";
 import {
+  CannotTellError,
   claimRecord,
   liveRecord,
   markStarted,
@@ -49,6 +90,13 @@ function folder(name: string): string {
   return made;
 }
 
+/** Runs the test as if on `platform`. */
+function asOn(platform: NodeJS.Platform) {
+  const real = Object.getOwnPropertyDescriptor(process, "platform")!;
+  Object.defineProperty(process, "platform", { ...real, value: platform });
+  onTestFinished(() => void Object.defineProperty(process, "platform", real));
+}
+
 let cacheDir: string;
 let place: SessionPlace;
 beforeEach(() => {
@@ -59,6 +107,8 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllEnvs();
   home.folder = undefined;
+  system.ps = undefined;
+  system.proc = undefined;
 });
 
 /** Another process, as the owner of a claim: it runs until it is ended or
@@ -138,29 +188,161 @@ it("a record that cannot be read is no Session, and the next start claims the ge
   expect(claim(place, { ...owner, socket: "next.sock" })).toBe(2);
 });
 
+/** ps's failure as execFileSync throws it, having printed `stderr`. */
+const psExit = (stderr: string) =>
+  Object.assign(new Error("Command failed: /bin/ps"), {
+    status: 1,
+    stdout: "",
+    stderr,
+  });
+
+/** Runs the test as on macOS, with `ps` in place of /bin/ps: it is given
+ * ps's arguments and environment, and returns what ps prints or throws as
+ * ps fails. */
+function onMacWithPs(ps: NonNullable<(typeof system)["ps"]>) {
+  asOn("darwin");
+  system.ps = ps;
+}
+
+/** The pid a fake ps is asked about. */
+const pidOf = (args: readonly string[]) => args.at(-1)!;
+
+it("on macOS, a process's start is what /bin/ps prints of it in the C locale and UTC; a zombie, or a pid ps finds nothing of, is no process", () => {
+  const asked: unknown[] = [];
+  onMacWithPs((args, env, { stdio }) => {
+    asked.push({ args, LC_ALL: env.LC_ALL, TZ: env.TZ, stdio });
+    if (pidOf(args) === "3") throw psExit("");
+    return pidOf(args) === "1"
+      ? "Ss   Sun Dec  6 09:14:42 2026\n"
+      : "Z+   Sun Dec 13 19:14:42 2026\n";
+  });
+
+  expect([1, 2, 3].map((pid) => processStart(pid))).toEqual([
+    "Sun Dec 6 09:14:42 2026",
+    undefined,
+    undefined,
+  ]);
+  expect(asked[0]).toEqual({
+    args: ["-o", "stat=", "-o", "lstart=", "-p", "1"],
+    LC_ALL: "C",
+    TZ: "UTC",
+    // Its output, and why it failed when it does.
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+});
+
+it("when ps cannot run, or exits saying why, ayme cannot tell whether a process runs", () => {
+  onMacWithPs((args) => {
+    throw pidOf(args) === "1"
+      ? psExit("ps: sysctl: Operation not permitted\n")
+      : Object.assign(new Error("spawnSync /bin/ps ENOENT"), {
+          code: "ENOENT",
+          status: null,
+        });
+  });
+
+  expect(() => processStart(1)).toThrow(CannotTellError);
+  expect(() => processStart(1)).toThrow(
+    "/bin/ps failed: ps: sysctl: Operation not permitted"
+  );
+  expect(() => processStart(2)).toThrow(
+    "/bin/ps failed: spawnSync /bin/ps ENOENT"
+  );
+});
+
+it("a record of this process is not made without its start", () => {
+  onMacWithPs(() => "");
+
+  expect(() => thisProcess()).toThrow(
+    new CannotTellError("the system does not know this process.")
+  );
+});
+
+it("a record of this version is live only for the start it names; one of ayme 0.4.0 also for that start as ps prints it in the command's own locale and time zone", () => {
+  // A process that ps prints as started at 10:00 in UTC, and at 11:00 in
+  // the command's time zone.
+  onMacWithPs(
+    (_, env) => `Ss   Sun Dec 13 ${env.TZ === "UTC" ? "10" : "11"}:00:00 2026`
+  );
+  vi.stubEnv("TZ", "Europe/Vienna");
+  const atEleven = { pid: 42, since: "Sun Dec 13 11:00:00 2026" };
+  // This version's record of a process that started at 11:00 in UTC,
+  // whose pid the process started an hour earlier now has.
+  claim(place, { ...atEleven, socket: "s.sock" });
+
+  expect(readClaim(place)).toMatchObject({ live: false });
+
+  writeFileSync(
+    join(claimFiles().folder, "1.json"),
+    JSON.stringify({ name: "default", ...atEleven, socket: "s.sock" })
+  );
+
+  expect(readClaim(place)).toMatchObject({ live: true });
+
+  writeFileSync(
+    join(claimFiles().folder, "1.json"),
+    JSON.stringify({
+      name: "default",
+      pid: 42,
+      since: "Sun Dec 13 12:00:00 2026",
+      socket: "s.sock",
+    })
+  );
+
+  expect(readClaim(place)).toMatchObject({ live: false });
+});
+
 it.each([
-  { pid: "not a number", since: "Sun Dec 13 14:30:28 2026" },
-  // A start the record does not name would match any process of its pid.
-  { since: undefined },
+  // ps fails for a pid that is no number.
+  { pid: "not a number", since: "Sun Dec 13 10:00:00 2026" },
+  // A start the record does not name would match a process ps finds
+  // nothing of when it looks again.
+  { pid: 42 },
 ])(
-  "a record whose process is not named by a pid and a start is no Session: $written",
-  async (written) => {
-    const owner = await otherProcess();
+  "a record that does not name its process by a pid and a start is no Session, and the next start claims the generation after it: $pid",
+  (written) => {
+    vi.stubEnv("LC_ALL", "en_US.UTF-8");
+    onMacWithPs((args, env) => {
+      if (!/^\d+$/.test(pidOf(args)))
+        throw psExit(`ps: Invalid process id: ${pidOf(args)}\n`);
+      // It ended between the two looks.
+      if (env.LC_ALL !== "C") throw psExit("");
+      return "Ss   Sun Dec 13 10:00:00 2026";
+    });
+    const owner = { pid: 42, since: "Sun Dec 13 10:00:00 2026" };
     claim(place, { ...owner, socket: "s.sock" });
     writeFileSync(
       join(claimFiles().folder, "1.json"),
-      JSON.stringify({
-        name: "default",
-        ...owner,
-        ...written,
-        socket: "s.sock",
-      })
+      JSON.stringify({ name: "default", ...written, socket: "s.sock" })
     );
 
     expect(readClaim(place)).toMatchObject({ live: false });
     expect(claim(place, { ...owner, socket: "next.sock" })).toBe(2);
   }
 );
+
+it("on Linux, a process whose /proc entry cannot be read is one ayme cannot tell of, and one that ended as it was read is gone", () => {
+  claim(place, { pid: 42, since: "1234", socket: "s.sock" });
+  asOn("linux");
+  system.proc = (path) => {
+    throw Object.assign(
+      new Error(`EACCES: permission denied, open '${path}'`),
+      { code: "EACCES" }
+    );
+  };
+
+  expect(() => readClaim(place)).toThrow(
+    new CannotTellError("EACCES: permission denied, open '/proc/42/stat'")
+  );
+
+  system.proc = () => {
+    throw Object.assign(new Error("ESRCH: no such process, read"), {
+      code: "ESRCH",
+    });
+  };
+
+  expect(readClaim(place)).toMatchObject({ live: false });
+});
 
 it("a start that fails once its claim is out ends that claim, and leaves no Session", async () => {
   const [gone, owner] = [await otherProcess(), await otherProcess()];
@@ -207,7 +389,16 @@ it.runIf(process.platform === "darwin")(
       .split(/\s+/)
       .join(" ");
     expect(since).not.toBe(owner.since);
-    claim(place, { pid: owner.pid, since, socket: "s.sock" });
+    claim(place, { ...owner, socket: "s.sock" });
+    writeFileSync(
+      join(claimFiles().folder, "1.json"),
+      JSON.stringify({
+        name: "default",
+        pid: owner.pid,
+        since,
+        socket: "s.sock",
+      })
+    );
 
     expect(liveRecord(place)).toMatchObject({ pid: owner.pid });
   }
@@ -243,9 +434,7 @@ function onPlatform(platform: NodeJS.Platform): string {
   home.folder = folder("home");
   vi.stubEnv("AYME_CACHE_DIR", undefined);
   vi.stubEnv("XDG_CACHE_HOME", undefined);
-  const real = Object.getOwnPropertyDescriptor(process, "platform")!;
-  Object.defineProperty(process, "platform", { ...real, value: platform });
-  onTestFinished(() => void Object.defineProperty(process, "platform", real));
+  asOn(platform);
   return home.folder;
 }
 
@@ -278,7 +467,9 @@ it("without AYME_CACHE_DIR, a Session's claims are in XDG_CACHE_HOME elsewhere, 
 it.runIf(process.platform === "linux")(
   "on Linux, a process's start is known without ps",
   () => {
-    vi.stubEnv("PATH", "");
+    system.ps = () => {
+      throw new Error("no ps here");
+    };
 
     expect(processStart(process.pid)).toEqual(expect.any(String));
   }

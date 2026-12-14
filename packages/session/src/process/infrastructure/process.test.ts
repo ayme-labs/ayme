@@ -1,4 +1,4 @@
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { EventEmitter, once } from "node:events";
 import {
   existsSync,
@@ -13,11 +13,14 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { Effect, Exit, Scope } from "effect";
-import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 
 // ps, which a test can make fail, as it does on a system that will not say
-// whether a process runs.
-const ps = vi.hoisted(() => ({ failure: undefined as Error | undefined }));
+// whether a process runs; and the processes the test spawned, which it ends.
+const ps = vi.hoisted(() => ({
+  failure: undefined as Error | undefined,
+  spawned: [] as import("node:child_process").ChildProcess[],
+}));
 vi.mock("node:child_process", async (actual) => {
   const real = await actual<typeof import("node:child_process")>();
   return {
@@ -26,6 +29,11 @@ vi.mock("node:child_process", async (actual) => {
       if (ps.failure && basename(args[0]) === "ps") throw ps.failure;
       return real.execFileSync(...args);
     }) as typeof real.execFileSync,
+    spawn: ((...args: Parameters<typeof real.spawn>) => {
+      const child = real.spawn(...args);
+      ps.spawned.push(child);
+      return child;
+    }) as typeof real.spawn,
   };
 });
 
@@ -65,6 +73,11 @@ let cacheDir: string;
 let projectDir: string;
 /** The folder's Session of the default name. */
 let place: SessionPlace;
+// However the test went: a process it never ended would outlive it.
+afterEach(() => {
+  for (const child of ps.spawned.splice(0))
+    if (child.exitCode === null && child.signalCode === null) child.kill();
+});
 beforeEach(() => {
   cacheDir = folder("cache");
   vi.stubEnv("AYME_CACHE_DIR", cacheDir);
@@ -157,19 +170,22 @@ function psFails(failure: Error) {
   });
 }
 
-/** Script of a started process that notes its pid in the project folder,
- * and waits for its claim, ending by itself in time. */
-const NOTE_PID = `require("node:fs").writeFileSync(String(process.pid), ""); setTimeout(() => {}, 10_000);`;
+/** Script of a Session's process that waits for its claim, longer than a
+ * test runs. */
+const WAITS = "setTimeout(() => {}, 10_000);";
 
-/** The processes that noted their pid in the project folder and still run. */
-const notedRunning = () =>
-  readdirSync(projectDir).filter((file) => {
-    try {
-      return process.kill(Number(file), 0);
-    } catch {
-      return false;
-    }
-  });
+/** The Session's processes that the test's starts spawned. */
+const sessionProcesses = () =>
+  ps.spawned.filter(({ spawnargs }) =>
+    spawnargs.includes("--enable-source-maps")
+  );
+
+/** The signal that ended `child`, once it ended. */
+async function endOf(child: ChildProcess): Promise<NodeJS.Signals | null> {
+  if (child.exitCode === null && child.signalCode === null)
+    await once(child, "exit");
+  return child.signalCode;
+}
 
 /** Whether `promise` is still pending after `ms`. */
 async function pendingAfter(
@@ -235,6 +251,7 @@ it("a start in a folder whose Session runs is refused, also when another process
         pid: holder.pid,
         since: holder.since,
         socket: "held.sock",
+        format: 1,
       },
     }
   );
@@ -331,6 +348,29 @@ it("when ps cannot run, a command cannot tell whether the Session's process runs
     text: why,
   });
   expect(listSessions(projectDir)).toEqual({ ok: false, text: why });
+  expect(sessionProcesses()).toEqual([]);
+});
+
+it("a start whose process ps finds already gone claims nothing, and is answered by the process's exit", async () => {
+  psFails(
+    Object.assign(new Error("Command failed: /bin/ps"), {
+      status: 1,
+      stdout: "",
+      stderr: "",
+    })
+  );
+
+  const answer = await openSession({
+    projectDir,
+    request: { open: { headed: false } },
+    processCommand: [
+      "-e",
+      "console.log('gone'); setTimeout(() => process.exit(1), 300)",
+    ],
+  });
+
+  expect(answer).toEqual({ ok: false, text: "gone" });
+  expect(readClaim(place)).toMatchObject({ generation: 0 });
 });
 
 it("a start whose process ps says nothing of, as when it fails, ends that process and says why, rather than waiting for it", async () => {
@@ -345,7 +385,7 @@ it("a start whose process ps says nothing of, as when it fails, ends that proces
   const answer = await openSession({
     projectDir,
     request: { open: { headed: false } },
-    processCommand: ["-e", NOTE_PID],
+    processCommand: ["-e", WAITS],
   });
 
   expect(answer).toEqual({
@@ -353,7 +393,7 @@ it("a start whose process ps says nothing of, as when it fails, ends that proces
     text: `ayme cannot tell whether a Session is open in ${projectDir}: /bin/ps failed: ps: sysctl: Operation not permitted`,
   });
   expect(readClaim(place)).toMatchObject({ generation: 0 });
-  await vi.waitFor(() => expect(notedRunning()).toEqual([]));
+  expect(await endOf(sessionProcesses()[0]!)).toBe("SIGTERM");
 });
 
 it("a start whose claim cannot be written is answered with why, and ends the process it started", async () => {
@@ -372,7 +412,7 @@ it("a start whose claim cannot be written is answered with why, and ends the pro
     request: { open: { headed: false } },
     processCommand: [
       "-e",
-      `${NOTE_PID} process.once("message", () => process.exit(0));`,
+      `${WAITS} process.once("message", () => process.exit(0));`,
     ],
   });
 
@@ -383,7 +423,7 @@ it("a start whose claim cannot be written is answered with why, and ends the pro
       /^ayme could not write the Session's record in .*\/cache\/sessions, so the Session did not start: ENOTDIR: not a directory/
     ),
   });
-  await vi.waitFor(() => expect(notedRunning()).toEqual([]));
+  expect(await endOf(sessionProcesses()[0]!)).toBe("SIGTERM");
 });
 
 it("a record whose process ended but was never reaped, as in a container without an init process, is no Session", async () => {
@@ -694,16 +734,6 @@ const startsAtOnce = [
   'process.once("message", () => process.send({ ok: true, text: "started" }, () => process.disconnect())); setInterval(() => {}, 1e9)',
 ];
 
-/** Ends the process of a place's live Session, if it has one, when the
- * test ends: called before the start, so that the process is ended however
- * the test goes. */
-function endWithTest(of: SessionPlace) {
-  onTestFinished(() => {
-    const record = liveRecord(of);
-    if (record) process.kill(record.pid);
-  });
-}
-
 it("two starts of one name at the same moment: one starts and the other is refused", async () => {
   const review = { projectDir, name: "review" };
   const start = () =>
@@ -713,7 +743,6 @@ it("two starts of one name at the same moment: one starts and the other is refus
       processCommand: startsAtOnce,
     });
 
-  endWithTest(review);
   const answers = await Promise.all([start(), start()]);
 
   expect(answers).toEqual(
@@ -738,8 +767,6 @@ it("two starts of different names at the same moment both start", async () => {
       processCommand: startsAtOnce,
     });
 
-  endWithTest({ projectDir, name: "one" });
-  endWithTest({ projectDir, name: "two" });
   const answers = await Promise.all([start("one"), start("two")]);
 
   expect(answers).toEqual([
@@ -1150,7 +1177,6 @@ it("a process that ends before it answers, having printed nothing, is answered s
 
 it("a Session's process is told its place, its socket and its claim, and runs in a process group of its own, which the terminal's Ctrl+C does not reach", async () => {
   const review = { projectDir, name: "review" };
-  endWithTest(review);
 
   const answer = await openSession({
     ...review,
@@ -1214,8 +1240,6 @@ it("a start that its process says failed is answered once the process ended, and
 });
 
 it("once a start succeeded, the command lets the Session's process go", async () => {
-  endWithTest(place);
-
   const answer = await openSession({
     projectDir,
     request: { open: { headed: false } },
@@ -1248,7 +1272,6 @@ it("a start refused by the claim it lost ends the process it started", async () 
         setTimeout(() => {}, 10_000);`,
       ],
     });
-  endWithTest(review);
 
   const answers = await Promise.all([start(), start()]);
 

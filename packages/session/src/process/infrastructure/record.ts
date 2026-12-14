@@ -64,7 +64,17 @@ export type SessionRecord = {
   readonly since: string;
   /** The local socket it listens on. */
   readonly socket: string;
+  /** How `since` is written: {@link FORMAT} in a record of this version.
+   * ayme 0.4.0 wrote none. */
+  readonly format?: number;
 };
+
+/** The format of the records this version writes: on macOS, `since` is
+ * the start as ps prints it in the C locale and UTC. Without it, as ayme
+ * 0.4.0 wrote it, `since` is as ps printed it in the locale and time zone
+ * of the command that started the Session. 0.4.0 reads the record whatever
+ * fields it has beside its own. */
+const FORMAT = 1;
 
 /** The newest claim of a folder: generation 0 when there is none. */
 export type Claim = {
@@ -163,19 +173,23 @@ function psStart(pid: number, env: NodeJS.ProcessEnv): string | undefined {
       { encoding: "utf8", env, stdio: ["ignore", "pipe", "pipe"] }
     );
   } catch (error) {
-    const { status, stdout, stderr, message } = error as Error & {
-      readonly status?: number | null;
-      readonly stdout?: string | null;
-      readonly stderr?: string | null;
-    };
-    // What ps does when no process has the pid.
-    if (status === 1 && !stdout && !stderr) return undefined;
-    throw new CannotTellError(`/bin/ps failed: ${stderr?.trim() || message}`);
+    return psFailed(error);
   }
   const [state, ...started] = printed.trim().split(/\s+/);
-  return state === undefined || state.startsWith("Z")
-    ? undefined
-    : started.join(" ") || undefined;
+  return state!.startsWith("Z") ? undefined : started.join(" ") || undefined;
+}
+
+/** What ps that failed with `error` says: that no process has the pid,
+ * when it exits 1 having printed nothing, or else nothing ayme can tell
+ * by. */
+function psFailed(error: unknown): undefined {
+  const { status, stdout, stderr, message } = error as Error & {
+    readonly status?: number | null;
+    readonly stdout?: string | null;
+    readonly stderr?: string | null;
+  };
+  if (status === 1 && !stdout && !stderr) return undefined;
+  throw new CannotTellError(`/bin/ps failed: ${stderr?.trim() || message}`);
 }
 
 /** This process, as a record names it. */
@@ -187,14 +201,15 @@ export function thisProcess(): Omit<SessionRecord, "socket" | "name"> {
   return { pid: process.pid, since };
 }
 
-/** Whether the process of `record` still runs. */
-function runs({ pid, since }: SessionRecord): boolean {
-  const start = processStart(pid);
-  if (start === undefined) return false;
-  // ayme 0.4.0 wrote the start as ps printed it in the starting command's
-  // own locale and time zone, which a command in the same ones still reads:
-  // drop this once no released version writes it.
-  return start === since || processStart(pid, process.env) === since;
+/** Whether the process of `record` still runs. `since` is a string, as
+ * {@link readRecord} reads it, so a process ps finds nothing of never
+ * matches. */
+function runs({ pid, since, format }: SessionRecord): boolean {
+  if (processStart(pid) === since) return true;
+  // A command in the locale and time zone that started a Session of ayme
+  // 0.4.0 still reads its start: drop this once no released version
+  // writes a record without a format.
+  return format === undefined && processStart(pid, process.env) === since;
 }
 
 function readRecord(file: string): SessionRecord | undefined {
@@ -286,10 +301,14 @@ export function liveRecords(
 export function claimAfter(
   place: SessionPlace,
   seen: Claim,
-  owner: Omit<SessionRecord, "name">
+  owner: Omit<SessionRecord, "name" | "format">
 ): number | undefined {
   const folder = claimFolder(place);
-  const record: SessionRecord = { name: nameOf(place), ...owner };
+  const record: SessionRecord = {
+    name: nameOf(place),
+    ...owner,
+    format: FORMAT,
+  };
   mkdirSync(folder, { recursive: true, mode: PRIVATE_FOLDER });
   const generation = seen.generation + 1;
   const written = join(folder, `${randomUUID()}.tmp`);
@@ -303,7 +322,11 @@ export function claimAfter(
     if ((error as NodeJS.ErrnoException).code === "EEXIST") return undefined;
     throw error;
   } finally {
-    rmSync(written, { force: true });
+    try {
+      rmSync(written, { force: true });
+    } catch {
+      // A file left behind is no claim: only N.json is read.
+    }
   }
   try {
     return settle(folder, generation);
@@ -337,7 +360,7 @@ function settle(folder: string, generation: number): number | undefined {
  */
 export function claimRecord(
   place: SessionPlace,
-  owner: Omit<SessionRecord, "name">
+  owner: Omit<SessionRecord, "name" | "format">
 ): { readonly generation: number } | { readonly holder: SessionRecord } {
   for (;;) {
     const seen = readClaim(place);
