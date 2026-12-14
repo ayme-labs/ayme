@@ -4,7 +4,7 @@ How to record a flow in your app with ayme capture and hand the recording to you
 
 ayme capture is the `ayme capture` command of the npm package `@ayme-dev/cli`, and the Recorder it starts. You click through a flow in your app, and it saves each step and what that step changed on the page. Your coding agent then turns the recording into Playwright page objects and a test, with the [`ayme-capture` skill](coding-agent-skill.md#ayme-capture).
 
-For a first recording, follow the [package's README](https://github.com/ayme-labs/ayme/blob/main/packages/cli/README.md), which has pictures. This page covers the commands, the controls, where recordings go, the warnings and the limits.
+For a first recording, follow [Hand a flow to your coding agent](#hand-a-flow-to-your-coding-agent), then [Record a flow](#record-a-flow). This page also covers the commands, the controls, where recordings go, the warnings and the limits.
 
 The commands are written `npx ayme`, for a project that has `@ayme-dev/cli` in its `package.json`. Without it, run `npx @ayme-dev/cli` in its place.
 
