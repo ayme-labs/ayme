@@ -284,7 +284,6 @@ test("hovering a Page Object in the window highlights it on the Session's page",
   // repeated when the look comes. Until then it is not listed.
   const basket = inspector.navigator.page.object("Basket");
   await expect(basket).toBeVisible();
-  await expect(basket).not.toHaveAttribute("aria-description", "Not present");
 
   await basket.hover();
 

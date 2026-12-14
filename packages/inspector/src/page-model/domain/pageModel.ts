@@ -157,14 +157,12 @@ export function buildPageModel(
       registration.id
     )
   );
-  const instances = [...walk(registered)].filter(
-    (node) => node.kind !== "collection" && node.live
-  );
+  const instances = [...walk(registered)].filter(isInstanceOnPage);
   const rootMembers = rootMemberPaths(registrations, registered);
   // A page with nothing on the page is left out: pages registered at setup
   // would otherwise crowd the tree on every route. Its model still lists it.
   const objects = registered
-    .filter((node) => [...walk([node])].some(({ live }) => live))
+    .filter((node) => [...walk([node])].some(isInstanceOnPage))
     .sort(byName((node) => node.name));
   const models = definitions.map((definition): PageObjectModel => ({
     className: definition.name,
@@ -196,6 +194,14 @@ export function buildPageModel(
     objects,
     models: [...onPage.sort(byClassName), ...offPage.sort(byClassName)],
   };
+}
+
+/**
+ * A Page Object on the page. A collection is not one: it counts the items
+ * built, present or not.
+ */
+function isInstanceOnPage(node: PageObjectNode) {
+  return node.kind !== "collection" && node.live;
 }
 
 function byName<T>(name: (item: T) => string) {
