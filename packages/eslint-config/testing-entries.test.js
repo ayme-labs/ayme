@@ -2,30 +2,23 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Linter } from "eslint";
 import base from "./base.js";
-import { message as adrMessage, plugin } from "./testing-entries.js";
+import { message as refusal, plugin } from "./testing-entries.js";
 
 const linter = new Linter();
 
 /** What `base` reports under the testing-entries policy for `code` in
- *  `filename`: "refused" for each refusal that cites ADR-0057. */
+ *  `filename`: "refused" for each refusal with the policy's message. */
 function lint(code, filename) {
   return linter
     .verify(code, base, { filename })
     .filter((message) => message.ruleId?.startsWith(`${plugin}/`))
     .map((message) =>
-      message.message.endsWith(adrMessage) ? "refused" : message.message
+      message.message.endsWith(refusal) ? "refused" : message.message
     );
 }
 
 const staticImport =
   'import { startScriptedSession } from "@ayme-dev/session/testing";\nexport { startScriptedSession };\n';
-
-test("the refusal cites ADR-0057", () => {
-  assert.match(
-    adrMessage,
-    /docs\/adr\/0057-test-support-lives-beside-src-and-is-never-published\.md/
-  );
-});
 
 test("a test file may import test support", () => {
   const deepImport =

@@ -1,4 +1,4 @@
-// Test support (ADR-0057): the Inspector's Page Object Model, which
+// Test support: the Inspector's Page Object Model, which
 // only tests may import. It uses Playwright's types only and runs on the
 // test's own Playwright `Page` or on playwright-lite's `createPage()`. On
 // Playwright, register its selector engine first: the mounted Inspector

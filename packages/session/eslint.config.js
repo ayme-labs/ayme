@@ -12,8 +12,7 @@ const packageRoot = import.meta.dirname;
 
 // The slices of src/, and the slices each may use. Every folder of src/ is
 // one, and each is layered (src/<slice>/<layer>/); src/index.ts is the
-// package's front door. Test support lives in testing/ beside src/
-// (ADR-0057).
+// package's front door. Test support lives in testing/ beside src/.
 const allowedSlices = {
   session: [],
   "page-objects": ["session"],
@@ -73,13 +72,14 @@ const otherEffectPackages = {
 };
 // A slice reaches another only through the front door of the layer it uses,
 // its layer folder's index.ts, so the layer rule judges each import by its
-// layer (ADR-0046); a slice has no front door of its own. Code in a slice
+// layer (horizontal-boundaries.js in @ayme-dev/eslint-config says
+// why); a slice has no front door of its own. Code in a slice
 // reaches another slice through "../"; the package's front door, beside the
 // slices, through "./".
 const pastFrontDoor = (prefix) =>
   String.raw`^${prefix}(${slices.join("|")})(/(domain|application|infrastructure)/(?!index(\.[jt]s)?$).+|(/index(\.[jt]s)?)?$)`;
 const frontDoorMessage =
-  "Import another slice through the front door of the layer you use, such as ../../playwright/infrastructure (docs/adr/0046-the-layer-order-holds-across-slices-through-one-front-door-per-layer.md).";
+  "Import another slice through the front door of the layer you use, such as ../../playwright/infrastructure.";
 const frontDoor = {
   regex: pastFrontDoor(String.raw`(\.\./)+(.*/)?`),
   message: frontDoorMessage,
