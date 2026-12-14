@@ -650,6 +650,60 @@ it("tells of a trace that is kept, and of none that is thrown away, and starts a
   await rm(dirname(trace.file), { recursive: true, force: true });
 });
 
+it("counts no mark against the next trace for a read that began before its trace was thrown away", async () => {
+  const browser = await onStockPlaywright(BUTTONS);
+  await browser.ask({ kind: "startTrace" });
+  await browser.toldOf("traceStarted");
+  // The page is busy for a while, so the read waits for it: the engine
+  // gives up on such a read and goes on, as a Clear then a Record do here.
+  await browser.page.evaluate(() =>
+    setTimeout(() => {
+      const until = Date.now() + 3_000;
+      while (Date.now() < until);
+    })
+  );
+  await browser.page.waitForTimeout(100);
+  await browser.ask({
+    kind: "takeSnapshot",
+    snapshot: "snapshot_0",
+    page: "page_1",
+  });
+  await browser.ask({ kind: "stopTrace", keep: false });
+  await browser.toldOf("traceDiscarded");
+  // The read is still under way as the next trace starts.
+  expect(browser.told.map((signal) => signal.kind)).not.toContain(
+    "snapshotTaken"
+  );
+  await browser.ask({ kind: "startTrace" });
+  await expect
+    .poll(
+      () => browser.told.filter((signal) => signal.kind === "traceStarted"),
+      { timeout: 10_000 }
+    )
+    .toHaveLength(2);
+  await browser.toldOf(
+    "snapshotTaken",
+    ({ snapshot }) => snapshot.id === "snapshot_0"
+  );
+  await browser.ask({
+    kind: "takeSnapshot",
+    snapshot: "snapshot_1",
+    page: "page_1",
+  });
+  await browser.toldOf(
+    "snapshotTaken",
+    ({ snapshot }) => snapshot.id === "snapshot_1"
+  );
+  await browser.ask({ kind: "stopTrace", keep: true });
+
+  const { trace } = await browser.toldOf("traceStopped");
+  expect(Object.keys(trace.positions)).toEqual(["snapshot_1"]);
+  expect(
+    browser.told.filter((signal) => signal.kind === "browserWarned")
+  ).toEqual([]);
+  await rm(dirname(trace.file), { recursive: true, force: true });
+});
+
 // The storage state (ticket #1356): --load-storage and --save-storage make
 // the library calls Playwright's own codegen makes, on the recorded context.
 // Playwright reads the local storage of an origin no page is at from a page
