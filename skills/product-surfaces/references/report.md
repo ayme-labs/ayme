@@ -1,8 +1,7 @@
 # Report
 
 Write the developer report from a done [change ledger](changes.md#the-change-ledger): for the people
-who review the change, what each consumer will notice, and the lines that make and prove it. It uses
-the [words](changes.md#words) that Changes defines, and one of its own.
+who review the change, what each consumer will notice, and the lines that make and prove it.
 
 ## Words
 
@@ -10,23 +9,23 @@ the [words](changes.md#words) that Changes defines, and one of its own.
 The changes a consumer meets while pursuing one goal, on every surface where they meet them. The
 report shows each change group once.
 
-## Steps
+## Shape
 
-1. When the ledger has no change, say so in one line: that line is the report.
-2. Open with one line that names the surfaces with a change.
-3. Sort the changes into change groups. For each change group, name the consumers who will notice
-   it, say in one line who meets it but will not notice, and show it
-   [before and after](#before-and-after) on each of its surfaces.
-4. Under each change group, list in a collapsible block the lines that make its changes, under
-   `Made by`, and the tests that prove them, under `Proved by`, as the ledger records them. One line
-   per file, with links on that line to its ranges. Link on the repository's host, pinned to the
-   commit: the after state, or the before state for removed lines. Without a host, write
-   `path:line`.
-5. Close with the lines behind the curtain, in the same collapsible form, grouped as fits the files.
-   Leave it out when it is empty.
+Write the report in the shape of the [example](#example): a line that names the surfaces with a
+change, the possible bugs, then each change group with the consumers who will notice it, its
+[before and after](#before-and-after) on each of its surfaces, and its files as the ledger records
+them. What the example cannot show:
 
-The report is done when every change sits in exactly one change group. The [example](#example) shows
-one change group in full.
+- When the ledger has no change, the report is one line that says so.
+- Show the ledger's possible bugs right under the opening line, those shown running first, each with
+  a link to its change group. Leave them out when there are none.
+- Link each file's ranges on the repository's host, pinned to the commit: the after state, or the
+  before state for removed lines. Without a host, write `path:line`.
+- Close with the lines behind the curtain, in the same collapsible form as the files. Leave it out
+  when there are none.
+
+The report is done when every change sits in exactly one change group, and every change group says
+in one line who meets it but will not notice.
 
 ## Before and after
 
@@ -44,9 +43,9 @@ Use one `diff` block when the surrounding shape stays and a part of it changes. 
 and an after block when most of it is new. One or two sentences beside the view say what the
 consumer will notice.
 
-When the ledger names captures for a change, show them in place of its view. Keep the view beside
-them when the captures alone are hard to comprehend, such as a full-page screenshot or a full JSON
-payload. When the ledger says why a change was not shown running, say so in one line beside the view.
+Captures from the ledger replace a change's view, unless they are hard to read alone, such as a
+full-page screenshot or a full JSON payload: then show both. A change not shown running keeps its
+view, with one line saying why.
 
 Around the views, each change group says:
 
@@ -64,6 +63,11 @@ done:
 
 ````markdown
 Surfaces with a change: Storefront, E-mail
+
+### Possible bugs
+
+- [Placing an order](#placing-an-order), a date picked: the confirmation e-mail can show a different
+  day than the thank-you page near midnight, since it uses the shop's time zone _(inferred)_.
 
 ### Placing an order
 

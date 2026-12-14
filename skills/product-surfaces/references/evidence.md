@@ -16,8 +16,9 @@ after view, the lines the consumer reads, is the evidence.
 3. For each change, capture what its consumer sees in both states, following the same steps in each.
    When the project has ayme, drive a UI through its Page Object Tools, as the `ayme` skill
    describes, and make the same tool calls in the before and the after state.
-4. In the ledger, add `shown running` and the captures to the certainty of each row you showed
-   running. For a row you cannot show running, add `not shown running` and why.
+4. In the change ledger's Certainty column, add `shown running` and the captures to each row you
+   showed running, once you have checked that the capture shows the row's After. For a row you cannot
+   show running, add `not shown running` and why.
 5. Leave the environment as you found it.
 
 Evidence is done when every change taken in step 1 has captures from both states, its before and

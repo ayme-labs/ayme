@@ -12,3 +12,7 @@
   imports and the exported `consumers` and `surfaces` constants. Write no
   computed values, spreads, function calls or other statements. Another tool
   reads this file as text without running it.
+- Post and edit the product surface review with `gh pr comment`: `--attach`
+  attaches images and recordings, and `--edit-last` edits only your last
+  comment on the pull request. A patch through `gh api` edits any comment but
+  cannot attach.
