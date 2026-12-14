@@ -96,56 +96,111 @@ function splitAriaLine(
     : { key: match[1]!, value: match[2] };
 }
 
+const textsOf = (node: StructuralNode) =>
+  node.children.filter((child): child is string => typeof child === "string");
+
 /**
- * How a list of one-line entries changed: a line whose key stayed as
- * `key: old → new`, one that went as `(removed)`, one that came after `+`.
- * Unchanged lines are left out.
+ * How a node's texts changed, compared by position: a text that changed as
+ * `text: old → new`, one that went `(removed)`, one that came after `+`.
  */
-function lineChanges(old: readonly string[], now: readonly string[]): string[] {
-  const left = [...old];
-  const came = now.filter((line) => {
-    const at = left.indexOf(line);
-    if (at >= 0) left.splice(at, 1);
-    return at < 0;
-  });
-  const keyOf = (line: string) => splitAriaLine(line)?.key;
-  const changes = came.map((line) => {
-    const at = left.findIndex((old) => keyOf(old) === keyOf(line));
-    if (at < 0) return `+ ${line}`;
-    const [old] = left.splice(at, 1);
-    return valueChange(old!, line);
-  });
-  return [...left.map((line) => `${line} (removed)`), ...changes];
+function textChanges(
+  old: readonly string[],
+  now: readonly string[]
+): { line: string; paired: boolean }[] {
+  const changes: { line: string; paired: boolean }[] = [];
+  for (let at = 0; at < Math.max(old.length, now.length); at++) {
+    const [was, is] = [old[at], now[at]];
+    if (was === is) continue;
+    if (was === undefined)
+      changes.push({ line: `+ ${render([is!])}`, paired: false });
+    else if (is === undefined)
+      changes.push({ line: `${render([was])} (removed)`, paired: false });
+    else
+      changes.push({
+        line: valueChange(render([was]), render([is])),
+        paired: true,
+      });
+  }
+  return changes;
+}
+
+/** A node's line without its texts, and its property lines by their key. */
+function lineAndProperties(node: StructuralNode) {
+  const [line, ...properties] = render([node], () => []).split("\n");
+  return {
+    // A line with lines below it ends in `:`; the change reads without it.
+    line: properties.length ? line!.replace(/:$/, "") : line!,
+    properties: new Map(
+      properties.map((property) => {
+        const own = property.slice(2);
+        return [splitAriaLine(own)?.key ?? own, own];
+      })
+    ),
+  };
+}
+
+function propertyChanges(
+  old: ReadonlyMap<string, string>,
+  now: ReadonlyMap<string, string>
+): string[] {
+  const changes = [...old]
+    .filter(([key]) => !now.has(key))
+    .map(([, line]) => `${line} (removed)`);
+  for (const [key, line] of now) {
+    const was = old.get(key);
+    if (was === undefined) changes.push(`+ ${line}`);
+    else if (was !== line) changes.push(valueChange(was, line));
+  }
+  return changes;
 }
 
 /**
- * How `node`'s own lines changed from `before`'s: its line as `old → new`,
- * or as it is when it did not change, and below it its property and text
- * lines that changed. A node that only wraps its children has no line of its
- * own, only its texts.
+ * How a node's own lines changed: its line as `old → new` when it changed,
+ * and below it the property and text lines that changed; or, when its role
+ * or name changed, the lines as they read before this change, what was
+ * there and then what is, since whether a renamed node is the same one is
+ * not settled (#1721 leaves it out).
  */
-function ownChange(before: StructuralNode, node: StructuralNode): string[] {
+type OwnChange = { line?: string; below: string[] } | { replaced: string[] };
+
+function ownChange(
+  before: StructuralNode,
+  node: StructuralNode
+): OwnChange | undefined {
   const old = ownLines(before);
   const now = ownLines(node);
-  if (old.length === 1 && now.length === 1)
-    return [valueChange(old[0]!, now[0]!)];
-  if (wraps(before) || wraps(node)) return lineChanges(old, now);
-  const [oldLine, ...oldBelow] = old;
-  const [line, ...below] = now;
-  // A line with lines below it ends in `:`; the change reads without it.
-  const bare = (line: string, below: readonly string[]) =>
-    below.length ? line.replace(/:$/, "") : line;
-  const was = bare(oldLine!, oldBelow);
-  const is = bare(line!, below);
-  const inner = indent(
-    lineChanges(
-      oldBelow.map((line) => line.slice(2)),
-      below.map((line) => line.slice(2))
-    ),
-    1
-  );
-  if (was !== is) return [valueChange(was, is), ...inner];
-  return inner.length ? [`${is}:`, ...inner] : [];
+  const renamed = before.role !== node.role || before.name !== node.name;
+  if (old.length === 1 && now.length === 1) {
+    const line = valueChange(old[0]!, now[0]!);
+    return renamed ? { replaced: [line] } : { line, below: [] };
+  }
+  if (renamed)
+    return {
+      replaced: [
+        ...(old.length ? [`${old[0]} (removed)`, ...old.slice(1)] : []),
+        ...added(now),
+      ],
+    };
+  const [was, is] = [lineAndProperties(before), lineAndProperties(node)];
+  const [oldTexts, texts] = [textsOf(before), textsOf(node)];
+  // A node's one text is its value, which reads on its line, with `""` for none.
+  const valued = oldTexts.length <= 1 && texts.length <= 1;
+  const withValue = (line: string, texts: readonly string[]) =>
+    texts[0] === undefined
+      ? line
+      : `${line}: ${render([texts[0]]).replace(/^- text: /, "")}`;
+  const [lineWas, lineIs] = valued
+    ? [withValue(was.line, oldTexts), withValue(is.line, texts)]
+    : [was.line, is.line];
+  const below = [
+    ...propertyChanges(was.properties, is.properties),
+    ...(valued ? [] : textChanges(oldTexts, texts).map(({ line }) => line)),
+  ];
+  if (lineWas === lineIs && below.length === 0) return undefined;
+  return {
+    line: lineWas === lineIs ? undefined : valueChange(lineWas, lineIs),
+    below,
+  };
 }
 
 /** A node that went away: its line marked `(removed)`, a wrapper's texts and children in its place. */
@@ -158,32 +213,129 @@ function removedLines(node: StructuralNode): string[] {
   );
 }
 
+/** `node`'s line as it is, above changes below it: ending in `:`, as the tree writes a line with lines below it. */
+function asOwner(node: StructuralNode): string {
+  const line = ownLines(node)[0]!;
+  return line.endsWith(":") || splitAriaLine(line)?.value !== undefined
+    ? line
+    : `${line}:`;
+}
+
 /**
- * The changes in the subtree of `node`, a node of `reconciled`: a node whose
- * own line changed as `old → new`, one that went away as its line marked
- * `(removed)`, one that appeared in full after `+`. Unchanged lines are left
- * out; each change keeps the indentation of its line.
+ * A change in an element, kept as structure until it is written, so which
+ * node a line belongs to is never read back from text: lines for what went
+ * or came, a text of a node that only wraps its children, or a node that
+ * stayed with its own change and the changes inside it.
  */
+type Change =
+  | { kind: "lines"; lines: string[]; element?: true }
+  | { kind: "text"; line: string; paired: boolean }
+  | {
+      kind: "node";
+      node: StructuralNode;
+      own?: OwnChange;
+      inner: Change[];
+    };
+
+/** The changes in the subtree of `node`, a node of `reconciled`. */
 function subtreeChanges(
   reconciled: StructuralTree,
-  node: StructuralNode,
-  depth: number
-): string[] {
+  node: StructuralNode
+): Change[] {
   const status = node.status;
   if (status?.kind === "added") {
     const text = render([node]);
-    return text ? indent(added(text.split("\n")), depth) : [];
+    return text ? [{ kind: "lines", lines: added(text.split("\n")) }] : [];
   }
-  if (status?.kind === "removed") return indent(removedLines(node), depth);
-  const lines: string[] = [];
-  const before = reconciled.getBeforeNode(node.ref);
-  if (status?.kind === "updated" && status.selfChanged && before)
-    lines.push(...indent(ownChange(before, node), depth));
-  const below = wraps(node) ? depth : depth + 1;
-  for (const child of node.children)
-    if (typeof child !== "string")
-      lines.push(...subtreeChanges(reconciled, child, below));
-  return lines;
+  if (status?.kind === "removed")
+    return [{ kind: "lines", lines: removedLines(node) }];
+  const before =
+    status?.kind === "updated" && status.selfChanged
+      ? reconciled.getBeforeNode(node.ref)
+      : undefined;
+  const inner = node.children.flatMap((child) =>
+    typeof child === "string" ? [] : subtreeChanges(reconciled, child)
+  );
+  if (wraps(node) && (!before || wraps(before)))
+    return [
+      ...(before ? textChanges(textsOf(before), textsOf(node)) : []).map(
+        (text): Change => ({ kind: "text", ...text })
+      ),
+      ...inner,
+    ];
+  const own = before ? ownChange(before, node) : undefined;
+  return own || inner.length ? [{ kind: "node", node, own, inner }] : [];
+}
+
+/**
+ * `changes` as lines at `depth`: a node that stayed on its own line, as it
+ * changed or, when only what is below it changed, as it is, and the changes
+ * below it one level deeper.
+ */
+function written(changes: readonly Change[], depth: number): string[] {
+  return changes.flatMap((change) => {
+    if (change.kind === "lines") return indent(change.lines, depth);
+    if (change.kind === "text") return indent([change.line], depth);
+    const { own, inner } = change;
+    if (own && "replaced" in own)
+      return [...indent(own.replaced, depth), ...written(inner, depth + 1)];
+    return [
+      ...indent([own?.line ?? asOwner(change.node)], depth),
+      ...indent(own?.below ?? [], depth + 1),
+      ...written(inner, depth + 1),
+    ];
+  });
+}
+
+/** What the tree shows of `children` in the after capture: wrappers by their children, nothing that went away. */
+const shown = (children: readonly Child[]): Child[] =>
+  children.flatMap((child) =>
+    typeof child === "string"
+      ? [child]
+      : child.status?.kind === "removed"
+        ? []
+        : wraps(child)
+          ? shown(child.children)
+          : [child]
+  );
+
+/**
+ * A single element's changes when the tree shows its one node, or its one
+ * text, on the child's line: that node's own change on the line, the changes
+ * inside it below. Undefined when anything else changed beside it, which
+ * then reads below the child's name with the node it belongs to.
+ */
+function onChildLine(
+  changes: readonly Change[],
+  node: StructuralNode | undefined
+): ElementChanges | undefined {
+  if (changes.length !== 1) return undefined;
+  const change = changes[0]!;
+  if (!node)
+    // One element that left a single child, with nothing in its place.
+    return change.kind === "lines" &&
+      change.element &&
+      change.lines.length === 1
+      ? { line: change.lines[0]!.slice(2), lines: [] }
+      : undefined;
+  const roots = shown([node]);
+  if (roots.length !== 1) return undefined;
+  const root = roots[0]!;
+  if (typeof root === "string")
+    return change.kind === "text" && change.paired
+      ? { line: change.line.slice(2), lines: [] }
+      : undefined;
+  if (change.kind !== "node" || change.node !== root) return undefined;
+  const { own, inner } = change;
+  if (own && "replaced" in own)
+    return inner.length === 0 && own.replaced.length === 1
+      ? { line: own.replaced[0]!.slice(2), lines: [] }
+      : { lines: [...own.replaced, ...written(inner, 0)] };
+  const line = own?.line ?? (own?.below.length ? asOwner(root) : undefined);
+  return {
+    line: line?.slice(2),
+    lines: [...(own?.below ?? []), ...written(inner, 0)],
+  };
 }
 
 /**
@@ -215,31 +367,54 @@ export type ChildElement = {
 };
 
 /**
+ * How a declared child's elements changed: `line` to follow the child's
+ * name, when the tree shows a single element's line there, and the lines
+ * below it, indented under the name.
+ */
+export type ElementChanges = { line?: string; lines: string[] };
+
+/**
  * How the elements of a declared child changed between the capture
  * `before` was read from and the one `after` was read from, by `reconciled`,
  * the two reconciled: an element that left the child marked `(removed)` on
- * its first line, one that joined it in full after `+`, and the changes
- * inside each element that stayed, one level below its own. Empty when
- * nothing changed.
+ * each of its top lines, one that joined it in full after `+`, and the
+ * changes inside each element that stayed, each under the node it belongs
+ * to. Empty when nothing changed.
  */
 export function elementChanges(
   reconciled: StructuralTree,
   before: readonly ChildElement[],
-  after: readonly ChildElement[]
-): string[] {
-  const was = new Map(before.map((element) => [element.ref, element]));
+  after: readonly ChildElement[],
+  single: boolean
+): ElementChanges {
+  const was = new Set(before.map(({ ref }) => ref));
   const stayed = new Set<string>();
-  const changes: string[] = [];
+  const changes: Change[] = [];
+  let only: StructuralNode | undefined;
   for (const element of after) {
     if (!element.text) continue;
     const found = reconciledNode(reconciled, element.ref as AriaRef);
     if (found?.before !== undefined && was.has(found.before)) {
       stayed.add(found.before);
-      changes.push(...subtreeChanges(reconciled, found.node, 0));
-    } else changes.push(...added(element.text.split("\n")));
+      only = found.node;
+      changes.push(...subtreeChanges(reconciled, found.node));
+    } else
+      changes.push({ kind: "lines", lines: added(element.text.split("\n")) });
   }
   const removed = before
     .filter(({ ref, text }) => !stayed.has(ref) && text)
-    .map(({ text }) => `${text.split("\n")[0]} (removed)`);
-  return [...removed, ...changes];
+    .map(({ text }): Change => ({
+      kind: "lines",
+      element: true,
+      lines: text
+        .split("\n")
+        .filter((line) => !line.startsWith(" "))
+        .map((line) => `${line} (removed)`),
+    }));
+  const all = [...removed, ...changes];
+  return (
+    (single && after.length === 1 ? onChildLine(all, only) : undefined) ?? {
+      lines: written(all, 0),
+    }
+  );
 }

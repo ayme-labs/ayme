@@ -755,6 +755,202 @@ describe("renderPageObjectTreeChanges", () => {
     );
   });
 
+  /** A Page Object `Page` whose child `name` holds the elements `refs` name in the capture `lines` write. */
+  const holding = (lines: string[], refs: string | string[], name = "el") =>
+    treeRead(lines.join("\n"), (elements) => [
+      { className: "Page", children: [elements(name, refs)] },
+    ]);
+
+  it("shows a link whose name changed as removed and added, as before it was compared line by line", () => {
+    expect(
+      renderPageObjectTreeChanges(
+        holding(['- link "Home" [ref=e1]:', "  - /url: /home"], "e1"),
+        holding(['- link "Next" [ref=e2]:', "  - /url: /next"], "e2")
+      )
+    ).toBe(
+      [
+        "Page",
+        "  el:",
+        '    - link "Home": (removed)',
+        "      - /url: /home",
+        '    + - link "Next":',
+        "        - /url: /next",
+      ].join("\n")
+    );
+  });
+
+  /** A paragraph `e1` with `texts` around a button. */
+  const paragraph = (...texts: string[]) =>
+    holding(
+      [
+        "- paragraph [ref=e1]:",
+        `  - text: ${texts[0]}`,
+        '  - button "B" [ref=e2]',
+        ...texts.slice(1).map((text) => `  - text: ${text}`),
+      ],
+      "e1"
+    );
+
+  it("compares a node's texts by position", () => {
+    expect(
+      renderPageObjectTreeChanges(paragraph("a", "b"), paragraph("b", "a"))
+    ).toBe(
+      [
+        "Page",
+        "  el: paragraph:",
+        "    - text: a → b",
+        "    - text: b → a",
+      ].join("\n")
+    );
+    expect(
+      renderPageObjectTreeChanges(
+        paragraph("Hello", "World"),
+        paragraph("World", "Changed")
+      )
+    ).toBe(
+      [
+        "Page",
+        "  el: paragraph:",
+        "    - text: Hello → World",
+        "    - text: World → Changed",
+      ].join("\n")
+    );
+    expect(
+      renderPageObjectTreeChanges(
+        paragraph("Hello"),
+        paragraph("Hello", "World")
+      )
+    ).toBe(["Page", "  el: paragraph:", "    + - text: World"].join("\n"));
+    expect(
+      renderPageObjectTreeChanges(
+        paragraph("Hello", "World"),
+        paragraph("Hello")
+      )
+    ).toBe(
+      ["Page", "  el: paragraph: Hello", "    - text: World (removed)"].join(
+        "\n"
+      )
+    );
+  });
+
+  it("shows a change inside a node under that node, not under a sibling that went away", () => {
+    const card = (withB: boolean, active: boolean) =>
+      holding(
+        [
+          "- generic [ref=e1]:",
+          ...(withB ? ['  - button "B" [ref=e2]'] : []),
+          "  - article [ref=e3]:",
+          `    - button "A"${active ? " [active]" : ""} [ref=e4]`,
+        ],
+        "e1"
+      );
+    expect(
+      renderPageObjectTreeChanges(card(true, false), card(false, true))
+    ).toBe(
+      [
+        "Page",
+        "  el:",
+        '    - button "B" (removed)',
+        "    - article:",
+        '      - button "A" → button "A" [active]',
+      ].join("\n")
+    );
+    expect(
+      renderPageObjectTreeChanges(card(true, false), card(true, true))
+    ).toBe(
+      [
+        "Page",
+        "  el:",
+        "    - article:",
+        '      - button "A" → button "A" [active]',
+      ].join("\n")
+    );
+    const cards = (active: boolean) =>
+      holding(
+        [
+          "- article [ref=e1]:",
+          `  - button "A"${active ? " [active]" : ""} [ref=e2]`,
+          "- article [ref=e3]:",
+          '  - button "C" [ref=e4]',
+        ],
+        ["e1", "e3"],
+        "els"
+      );
+    expect(renderPageObjectTreeChanges(cards(false), cards(true))).toBe(
+      [
+        "Page",
+        "  els:",
+        "    - article:",
+        '      - button "A" → button "A" [active]',
+      ].join("\n")
+    );
+  });
+
+  /** A textbox `e1` named Name, with `placeholder` and `value` when given. */
+  const textbox = (placeholder?: string, value?: string) =>
+    holding(
+      placeholder === undefined
+        ? [`- textbox "Name" [ref=e1]${value ? `: ${value}` : ""}`]
+        : [
+            '- textbox "Name" [ref=e1]:',
+            `  - /placeholder: ${placeholder}`,
+            ...(value ? [`  - text: ${value}`] : []),
+          ],
+      "e1"
+    );
+
+  it('shows a node\'s value as old → new on its line, with "" for none, beside its properties', () => {
+    expect(
+      renderPageObjectTreeChanges(textbox("Type"), textbox("Type", "Ada"))
+    ).toBe('Page\n  el: textbox "Name": "" → Ada');
+    expect(
+      renderPageObjectTreeChanges(textbox("Type", "Ada"), textbox("Type"))
+    ).toBe('Page\n  el: textbox "Name": Ada → ""');
+    expect(
+      renderPageObjectTreeChanges(
+        textbox(undefined, "Hello"),
+        textbox("Type", "Hello")
+      )
+    ).toBe(
+      ["Page", '  el: textbox "Name":', "    + - /placeholder: Type"].join("\n")
+    );
+    expect(
+      renderPageObjectTreeChanges(
+        textbox("Type", "Hello"),
+        textbox(undefined, "Hello")
+      )
+    ).toBe(
+      [
+        "Page",
+        '  el: textbox "Name": Hello',
+        "    - /placeholder: Type (removed)",
+      ].join("\n")
+    );
+  });
+
+  it("marks each node of a declared wrapper that went away (removed)", () => {
+    const wrapper = [
+      '- heading "Title" [ref=e0]',
+      "- generic [ref=e1]:",
+      '  - button "Save" [ref=e2]',
+      '  - button "Cancel" [ref=e3]',
+    ];
+    const gone = ['- heading "Title" [ref=e0]'];
+    const removed = [
+      '    - button "Save" (removed)',
+      '    - button "Cancel" (removed)',
+    ];
+    expect(
+      renderPageObjectTreeChanges(holding(wrapper, "e1"), holding(gone, "e1"))
+    ).toBe(["Page", "  el:", ...removed].join("\n"));
+    expect(
+      renderPageObjectTreeChanges(
+        holding(wrapper, ["e1"], "els"),
+        holding(gone, ["e1"], "els")
+      )
+    ).toBe(["Page", "  els:", ...removed].join("\n"));
+  });
+
   it("names no tool and carries no schema or Structural Ref", () => {
     const text = renderPageObjectTreeChanges(
       editor("Draft", [[1, "Why"]]),
