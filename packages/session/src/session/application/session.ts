@@ -614,7 +614,8 @@ function untilClosed(
  * the Tab's main frame started a new document while they read the page.
  * It reads the Tab's document before and after them, in the Tab's turn; a
  * document it cannot read leaves the failure as it was, and so does every
- * other failure. Nothing waits for the load, nor reads again (ADR-0078).
+ * other failure. Nothing waits for the load, nor reads again: that belongs
+ * to whoever drives the browser.
  */
 function atLoads(hosted: HostedTab, tab: BrowserTab, id: string): HostedTab {
   const document = Effect.option(hosted.document);
