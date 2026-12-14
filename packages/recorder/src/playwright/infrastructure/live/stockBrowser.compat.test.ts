@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { createServer as createNetServer, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -517,7 +517,7 @@ it("traces the recording, marks each snapshot, and numbers each mark as the stoc
       title
     )
   ).toBe("Two");
-  await rm(dirname(trace.file), { recursive: true, force: true });
+  await rm(trace.file, { force: true });
 });
 
 it("keeps no screenshot in the trace, while its DOM snapshots and network log are there", async () => {
@@ -551,7 +551,7 @@ it("keeps no screenshot in the trace, while its DOM snapshots and network log ar
   expect(await stockToolRequests(trace.file)).toMatch(
     new RegExp(`GET\\s+200\\s+${host.replaceAll(".", "\\.")}\\s`)
   );
-  await rm(dirname(trace.file), { recursive: true, force: true });
+  await rm(trace.file, { force: true });
 });
 
 it.runIf(!attaching)(
@@ -591,7 +591,7 @@ it.runIf(!attaching)(
     expect(await stockToolRequests(trace.file)).toMatch(
       new RegExp(`GET\\s+200\\s+${host.replaceAll(".", "\\.")}\\s`)
     );
-    await rm(dirname(trace.file), { recursive: true, force: true });
+    await rm(trace.file, { force: true });
   }
 );
 
@@ -647,7 +647,7 @@ it("tells of a trace that is kept, and of none that is thrown away, and starts a
   expect(
     browser.told.filter((signal) => signal.kind === "requestFailed")
   ).toEqual([]);
-  await rm(dirname(trace.file), { recursive: true, force: true });
+  await rm(trace.file, { force: true });
 });
 
 it("counts no mark against the next trace for a read that began before its trace was thrown away", async () => {
@@ -701,7 +701,73 @@ it("counts no mark against the next trace for a read that began before its trace
   expect(
     browser.told.filter((signal) => signal.kind === "browserWarned")
   ).toEqual([]);
-  await rm(dirname(trace.file), { recursive: true, force: true });
+  await rm(trace.file, { force: true });
+});
+
+// The temp folder (#1714, #1720): a kept trace is one file of its own there,
+// which the store removes once it is handed it, and the adapter removes one
+// it never handed on once its scope closes. os.tmpdir() reads TMPDIR on each
+// call, so the adapter's temp files land in a folder the test gives it.
+
+/** Runs `use` with the system temp folder set to a fresh one, which it
+ * gets, and puts the temp folder back after. */
+async function inTempFolder(use: (folder: string) => Promise<void>) {
+  const folder = await mkdtemp(join(tmpdir(), "ayme-tmp-"));
+  const before = process.env.TMPDIR;
+  process.env.TMPDIR = folder;
+  try {
+    await use(folder);
+  } finally {
+    process.env.TMPDIR = before;
+    await rm(folder, { recursive: true, force: true });
+  }
+}
+
+/** What the recorder left in the temp folder. */
+const leftIn = async (folder: string) =>
+  (await readdir(folder)).filter((name) => name.startsWith("ayme-recorder-"));
+
+it("keeps a trace as one file of its own in the temp folder, which leaves nothing there once removed", async () => {
+  const browser = await onStockPlaywright(BUTTONS);
+  await browser.ask({ kind: "startTrace" });
+  await browser.toldOf("traceStarted");
+
+  await inTempFolder(async (folder) => {
+    await browser.ask({ kind: "stopTrace", keep: true });
+    const { trace } = await browser.toldOf("traceStopped");
+
+    expect(dirname(trace.file)).toBe(folder);
+    // As the store removes the file it is handed.
+    await rm(trace.file);
+    expect(await leftIn(folder)).toEqual([]);
+  });
+});
+
+it("leaves no trace in the temp folder that it was still numbering when its scope closed", async () => {
+  const browser = await onStockPlaywright(BUTTONS);
+  await browser.ask({ kind: "startTrace" });
+  await browser.toldOf("traceStarted");
+
+  await inTempFolder(async (folder) => {
+    await browser.ask({ kind: "stopTrace", keep: true });
+    // The trace is written, and the tool numbers it in a folder of its own.
+    await expect
+      .poll(
+        async () =>
+          (await leftIn(folder)).some((name) =>
+            name.startsWith("ayme-recorder-trace-")
+          ),
+        { timeout: 10_000, interval: 10 }
+      )
+      .toBe(true);
+    await browser.letGo();
+    // The answer had not come when the scope closed.
+    expect(browser.told.map(({ kind }) => kind)).not.toContain("traceStopped");
+
+    // The trace never handed on goes with the scope, and the tool's folder
+    // as soon as the tool is ended.
+    await expect.poll(() => leftIn(folder), { timeout: 5_000 }).toEqual([]);
+  });
 });
 
 // The storage state (ticket #1356): --load-storage and --save-storage make
@@ -1907,7 +1973,7 @@ it("reads the boxes of every element a selector names in one call per frame, not
     actions.match(/Evaluate[^\n]*\n\s+getByRole\('button'\)/g)?.length
   ).toBe(2);
   await expect.poll(() => drawnCount(browser.page)).toBe(20);
-  await rm(dirname(trace.file), { recursive: true, force: true });
+  await rm(trace.file, { force: true });
 });
 
 /** A to-do list with look-alikes, text with no role, an icon a style
@@ -2129,7 +2195,7 @@ it("keeps the highlight out of the page's structure and out of the trace's numbe
       title
     )
   ).toBe("Two");
-  await rm(dirname(trace.file), { recursive: true, force: true });
+  await rm(trace.file, { force: true });
 });
 
 it.runIf(attaching)(

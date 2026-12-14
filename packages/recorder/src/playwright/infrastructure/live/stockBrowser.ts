@@ -14,7 +14,8 @@ import {
   projectPlaywrightCli,
   type BrowserRequest as BrowserToGet,
 } from "@ayme-dev/browser";
-import { mkdtemp, readFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Effect, Layer, Queue } from "effect";
@@ -249,6 +250,8 @@ export const stockBrowser = (
             message: `Playwright ${version} is newer than the recorder is verified on: it needs ${rangeText}. It records all the same, and may miss or misread an input.`,
           },
         });
+      // The scope closes once the recorder is done, after any save.
+      yield* Effect.addFinalizer(() => Effect.promise(recorded.release));
       // Before its connection closes, an attached browser is put back as
       // it was found: it stays open, in someone else's hands.
       if (attach)
@@ -914,6 +917,13 @@ async function openPage(
     await made.catch(() => {});
   }
 
+  /** The kept traces not yet handed on in "traceStopped": the store
+   * removes a trace it is handed, and `release` every one it never is. */
+  const unhanded = new Set<string>();
+  /** Aborted once the recorder is done, which ends a trace tool's run that
+   * would hold the process open. */
+  const released = new AbortController();
+
   /** The trace is stopped. Kept, it is a file with the place of each mark
    * in it, as the stock trace tool numbers them. */
   async function stopTrace(keep: boolean) {
@@ -921,23 +931,40 @@ async function openPage(
       await context.tracing.stop();
       return tell({ kind: "traceDiscarded" });
     }
-    const file = join(
-      await mkdtemp(join(tmpdir(), "ayme-recorder-")),
-      "trace.zip"
-    );
-    await context.tracing.stop({ path: file });
-    const cli = projectPlaywrightCli(projectDir);
-    const positions = cli ? await snapshotPositions(cli, file, marked) : {};
-    if (Object.keys(positions).length < marked.size)
-      tell({
-        kind: "browserWarned",
-        warning: {
-          kind: "traceWithoutPositions",
-          message:
-            "The project's `playwright trace` could not number the trace's snapshots: the package carries its trace, but not the position numbers that open them.",
-        },
-      });
-    tell({ kind: "traceStopped", trace: { file, positions } });
+    // A file of its own, and no folder, so that the store, which removes
+    // the file it is handed, leaves nothing of the trace behind.
+    const file = join(tmpdir(), `ayme-recorder-${randomUUID()}.zip`);
+    unhanded.add(file);
+    try {
+      await context.tracing.stop({ path: file });
+      const cli = projectPlaywrightCli(projectDir);
+      const positions = cli
+        ? await snapshotPositions(cli, file, marked, released.signal)
+        : {};
+      // Nothing waits for it any more.
+      if (released.signal.aborted) return;
+      if (Object.keys(positions).length < marked.size)
+        tell({
+          kind: "browserWarned",
+          warning: {
+            kind: "traceWithoutPositions",
+            message:
+              "The project's `playwright trace` could not number the trace's snapshots: the package carries its trace, but not the position numbers that open them.",
+          },
+        });
+      unhanded.delete(file);
+      tell({ kind: "traceStopped", trace: { file, positions } });
+    } finally {
+      // Playwright can finish writing it after `release` removed the rest.
+      if (released.signal.aborted) await rm(file, { force: true });
+    }
+  }
+
+  /** Lets go of what the recorder no longer waits for, once it is done: a
+   * trace tool still running, and each trace the store was never handed. */
+  async function release(): Promise<void> {
+    released.abort();
+    await Promise.all([...unhanded].map((file) => rm(file, { force: true })));
   }
 
   type Asked<K extends BrowserRequest["kind"]> = Extract<
@@ -1370,7 +1397,7 @@ async function openPage(
     );
   }
 
-  return { carryOut, letGo };
+  return { carryOut, letGo, release };
 }
 
 /** How a browser begins the value of a file input with a file chosen. */
