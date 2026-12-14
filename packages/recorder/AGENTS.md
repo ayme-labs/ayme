@@ -93,4 +93,4 @@ Each rule the lifecycle must keep is the comment above its check in [`lifecycle-
 
 ## Known limits
 
-Users read the limits in [the ayme capture guide](../../docs/guide/guides/recorder.md#limits), and a coding agent reads what a package holds in [the `ayme-capture` skill](../../skills/ayme-capture/SKILL.md). Why one is so is a comment where the code makes it so, or, for one the model reproduces, under [the model's Known limits](lifecycle-model/README.md#known-limits).
+[The ayme capture guide's Limits](../../docs/guide/guides/recorder.md#limits) lists only the limits a person can act on while recording, since the rest would only lengthen the page they read; a coding agent reads what a package holds in [the `ayme-capture` skill](../../skills/ayme-capture/SKILL.md). Why one is so is a comment where the code makes it so, or, for one the model reproduces, under [the model's Known limits](lifecycle-model/README.md#known-limits).
