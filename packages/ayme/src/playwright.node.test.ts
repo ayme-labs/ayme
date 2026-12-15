@@ -132,6 +132,67 @@ describe("ayme over a Playwright Page", () => {
     expect(await page.locator("output").textContent()).toBe("1");
   });
 
+  it("shows a field the page marks invalid in the Page Object Tree and in the Run's changes", async () => {
+    const page = await pageShowing(
+      "<form id=\"signup\" onsubmit=\"event.preventDefault(); this.querySelector('input').setAttribute('aria-invalid', 'true')\">" +
+        "<label>Email <input></label><button>Sign up</button></form>"
+    );
+    class SignUp {
+      constructor(private readonly page: Page) {}
+      get root(): ReturnType<Page["locator"]> {
+        return this.page.locator("#signup");
+      }
+      get button(): ReturnType<Page["locator"]> {
+        return this.root.getByRole("button");
+      }
+      get email(): ReturnType<Page["locator"]> {
+        return this.root.getByRole("textbox", { name: "Email" });
+      }
+      async press() {
+        await this.button.click();
+      }
+    }
+    built.ayme({ root: (self: SignUp) => self.root })(SignUp);
+    built.registerCompiledPom(SignUp, {
+      className: "SignUp",
+      members: [
+        { memberName: "root", kind: "locator", access: "getter" },
+        { memberName: "button", kind: "locator", access: "getter" },
+        { memberName: "email", kind: "locator", access: "getter" },
+      ],
+      tools: [
+        {
+          methodName: "press",
+          toolName: "SignUp.press",
+          description: "Press the button",
+          parameters: [],
+        },
+      ],
+      components: [],
+    });
+    const ayme = await startedOn(page, { pageObjects: [SignUp] });
+    const before = await pageObjects(ayme);
+    const id = /SignUp (po\d+)/.exec(before)?.[1];
+    expect(id, before).toBeDefined();
+
+    const result = await ayme.tools.run("SignUp.press", { id } as never);
+
+    expect(await page.locator("#signup").ariaSnapshot()).toContain(
+      'textbox "Email" [invalid]'
+    );
+    expect(await pageObjects(ayme)).toContain(
+      'email: textbox "Email" [invalid]'
+    );
+    expect(result).toEqual({
+      settled: true,
+      changes: [
+        `SignUp ${id}`,
+        '  button: button "Sign up" → button "Sign up" [active]',
+        '  email: textbox "Email" → textbox "Email" [invalid]',
+      ].join("\n"),
+    });
+  });
+
   it("refuses to start with a filter the page cannot run", async () => {
     const page = await pageShowing("<button>Save</button>");
 

@@ -71,6 +71,20 @@ describe("how a node changed itself", () => {
     ]);
   });
 
+  it("reads a field the page marked invalid as its invalid state, as the snapshot writes it", () => {
+    const field = (invalid: string) => `- textbox "Email" ${invalid}[ref=e1]`;
+
+    expect(rootChanges(field(""), field("[invalid] "))).toStrictEqual([
+      { property: "invalid", to: "true" },
+    ]);
+    expect(
+      rootChanges(field("[invalid] "), field("[invalid=spelling] "))
+    ).toStrictEqual([{ property: "invalid", from: "true", to: "spelling" }]);
+    expect(rootChanges(field("[invalid=grammar] "), field(""))).toStrictEqual([
+      { property: "invalid", from: "grammar" },
+    ]);
+  });
+
   it("lists nothing for a node that did not change itself", () => {
     const tree = reconciled(
       "- list [ref=e1]:\n  - listitem [ref=e2]: Milk",

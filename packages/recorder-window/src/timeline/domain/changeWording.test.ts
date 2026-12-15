@@ -65,6 +65,7 @@ describe("what a change row says happened", () => {
     ["checked", "became checked", "checked state was cleared"],
     ["disabled", "became disabled", "disabled state was cleared"],
     ["expanded", "became expanded", "expanded state was cleared"],
+    ["invalid", "became invalid", "invalid state was cleared"],
     ["selected", "became selected", "selected state was cleared"],
     ["pressed", "became pressed", "pressed state was cleared"],
   ])("says the state %s was set or cleared", (state, set, cleared) => {

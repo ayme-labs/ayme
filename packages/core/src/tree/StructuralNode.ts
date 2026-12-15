@@ -169,6 +169,7 @@ export type StructuralNodeState = {
   disabled?: boolean;
   expanded?: boolean;
   active?: boolean;
+  invalid?: boolean | "grammar" | "spelling";
   selected?: boolean;
   pressed?: boolean | "mixed";
   level?: number;
@@ -234,6 +235,7 @@ export class StructuralNode {
         disabled: ariaNode.disabled,
         expanded: ariaNode.expanded,
         active: ariaNode.active,
+        invalid: ariaNode.invalid,
         selected: ariaNode.selected,
         pressed: ariaNode.pressed,
         level: ariaNode.level,
@@ -473,6 +475,7 @@ export class StructuralNode {
       disabled: node.state.disabled,
       expanded: node.state.expanded,
       active: node.state.active,
+      invalid: node.state.invalid,
       selected: node.state.selected,
       pressed: node.state.pressed,
       level: node.state.level,

@@ -13,6 +13,7 @@ const STATES = new Set([
   "checked",
   "disabled",
   "expanded",
+  "invalid",
   "selected",
   "pressed",
 ]);
