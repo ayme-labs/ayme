@@ -18,7 +18,7 @@ import {
   type Locator,
   type Page,
 } from "playwright-core";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { projectPlaywright, projectPlaywrightCli } from "@ayme-dev/browser";
 
 import { RecordedBrowser } from "../../../session/application";
@@ -713,12 +713,13 @@ it("counts no mark against the next trace for a read that began before its trace
  * gets, and puts the temp folder back after. */
 async function inTempFolder(use: (folder: string) => Promise<void>) {
   const folder = await mkdtemp(join(tmpdir(), "ayme-tmp-"));
-  const before = process.env.TMPDIR;
-  process.env.TMPDIR = folder;
+  // Put back through Vitest, which deletes a TMPDIR that was unset, as on
+  // Linux: assigned back, `undefined` would become the folder "undefined".
+  vi.stubEnv("TMPDIR", folder);
   try {
     await use(folder);
   } finally {
-    process.env.TMPDIR = before;
+    vi.unstubAllEnvs();
     await rm(folder, { recursive: true, force: true });
   }
 }
