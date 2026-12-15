@@ -1,19 +1,21 @@
-// The guard for a Playwright upgrade: every state Playwright's own aria
-// snapshot writes on a node, core's tree writes on that node too. The page
-// carries every state and property of WAI-ARIA 1.2, not only the ones
-// Playwright writes today, so a Playwright that starts writing one more turns
-// this red in the upgrade's pull request.
-import { chromium, type Browser } from "@playwright/test";
-import { afterAll, beforeAll, expect, it } from "vitest";
+/**
+ * Test support: the contract between an aria snapshot and core's tree. A
+ * page carrying every WAI-ARIA 1.2 state and property, and the states core's
+ * tree drops of those a snapshot of it writes. Core's own test feeds it
+ * Playwright's snapshot, and ayme's the pinned capture core parses in a
+ * Session, so a Playwright upgrade on either side that starts writing a new
+ * state turns its test red.
+ */
+import { renderCompactStructuralNodeForest } from "../src/projection/CompactStructuralTreeRenderer";
+import { projectStructuralNodeForest } from "../src/projection/StructuralProjection";
+import { StructuralTree } from "../src/tree/StructuralTree";
+import { SyntheticAriaRefFactory } from "../src/tree/SyntheticAriaRefFactory";
 
-import { renderCompactStructuralNodeForest } from "../projection/CompactStructuralTreeRenderer";
-import { projectStructuralNodeForest } from "../projection/StructuralProjection";
-import { StructuralTree } from "./StructuralTree";
-import { SyntheticAriaRefFactory } from "./SyntheticAriaRefFactory";
-
-/** One element for each WAI-ARIA 1.2 state and property, on a role that
- * supports it, and the native equivalents a page uses instead. */
-const PAGE = `<!doctype html><title>states</title><main>
+/** A body with one element for each WAI-ARIA 1.2 state and property, on a
+ * role that supports it, and the native equivalents a page uses instead. The
+ * full spec rather than what Playwright writes today, so a state Playwright
+ * starts writing is already on the page. */
+export const ariaStatesBody = `<main>
 <input aria-label="Invalid" aria-invalid="true">
 <input aria-label="Grammar" aria-invalid="grammar">
 <input aria-label="Spelling" aria-invalid="spelling">
@@ -55,16 +57,6 @@ const PAGE = `<!doctype html><title>states</title><main>
 </main>
 <script>document.getElementById("indeterminate").indeterminate = true;</script>`;
 
-let browser: Browser;
-
-beforeAll(async () => {
-  browser = await chromium.launch();
-}, 120_000);
-
-afterAll(async () => {
-  await browser?.close();
-});
-
 /** The `[state]` and `[state=value]` segments of one snapshot line. */
 const statesOf = (line: string) =>
   (line.match(/\[[^\]]+\]/g) ?? []).filter(
@@ -78,12 +70,11 @@ const statesOf = (line: string) =>
 const nodeLines = (snapshot: string) =>
   snapshot.split("\n").filter((line) => /^\s*- (?!text:|\/)/.test(line));
 
-it("writes every state Playwright's aria snapshot writes on a node", async () => {
-  const page = await browser.newPage();
-  await page.setContent(PAGE);
-  const snapshot = await page.locator("body").ariaSnapshot({ mode: "ai" });
-  await page.close();
-
+/**
+ * Each state `snapshot` writes on a node that core's tree of it does not, as
+ * "<snapshot line> → core drops <state>"; empty when core keeps them all.
+ */
+export function statesCoreDrops(snapshot: string): string[] {
   const tree = StructuralTree.fromAriaSnapshotYaml(
     snapshot,
     new SyntheticAriaRefFactory()
@@ -98,15 +89,14 @@ it("writes every state Playwright's aria snapshot writes on a node", async () =>
   // Both write one line per node in the page's order, so the n-th node line
   // of one is the n-th of the other: a node without a ref is checked too.
   const coreNodes = nodeLines(core);
-  const playwrightNodes = nodeLines(snapshot);
-  expect(coreNodes).toHaveLength(playwrightNodes.length);
-
-  const dropped = playwrightNodes.flatMap((line, index) =>
+  const snapshotNodes = nodeLines(snapshot);
+  if (coreNodes.length !== snapshotNodes.length)
+    throw new Error(
+      `Core's tree has ${coreNodes.length} nodes and the snapshot ${snapshotNodes.length}.`
+    );
+  return snapshotNodes.flatMap((line, index) =>
     statesOf(line)
       .filter((state) => !statesOf(coreNodes[index]!).includes(state))
       .map((state) => `${line.trim()} → core drops ${state}`)
   );
-
-  expect(snapshot).toContain("[invalid]");
-  expect(dropped).toStrictEqual([]);
-});
+}

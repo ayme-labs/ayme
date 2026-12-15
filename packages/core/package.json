@@ -13,10 +13,11 @@
       "types": "./dist/toolInput.d.mts",
       "import": "./dist/toolInput.mjs",
       "default": "./dist/toolInput.mjs"
-    }
+    },
+    "./testing": "./testing/index.ts"
   },
   "scripts": {
-    "lint": "eslint src --max-warnings 0",
+    "lint": "eslint src testing --max-warnings 0",
     "test": "vitest run --passWithNoTests",
     "typecheck": "tsc --noEmit",
     "build": "tsdown",
