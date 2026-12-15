@@ -76,7 +76,7 @@ describe("where the recorder window's files are", () => {
 describe("what the terminal is told at the start", () => {
   it("says which page it opened", () => {
     expect(startLine({ launch: { url: "http://localhost:5173/cart" } })).toBe(
-      "Opened http://localhost:5173/cart. Close the browser, or press Ctrl+C here, to end.\n"
+      "Opened http://localhost:5173/cart. Close the page, or press Ctrl+C here, to end.\n"
     );
   });
 
@@ -215,13 +215,13 @@ describe("what the terminal is told once the recorder has started", () => {
 
   it("is the start line and, when the recorder serves a window, its address", () => {
     expect(startLines(launched, "http://127.0.0.1:53124/")).toBe(
-      "Opened http://localhost:3000. Close the browser, or press Ctrl+C here, to end.\nRecorder UI: http://127.0.0.1:53124/\n"
+      "Opened http://localhost:3000. Close the page, or press Ctrl+C here, to end.\nRecorder UI: http://127.0.0.1:53124/\n"
     );
   });
 
   it("is the start line alone when there is no window", () => {
     expect(startLines(launched, undefined)).toBe(
-      "Opened http://localhost:3000. Close the browser, or press Ctrl+C here, to end.\n"
+      "Opened http://localhost:3000. Close the page, or press Ctrl+C here, to end.\n"
     );
   });
 });
