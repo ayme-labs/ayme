@@ -28,7 +28,7 @@ Page Object is a Page Object Tool you can call.
   snapshot: a Page Object Tool does in one call what several clicks and
   keystrokes would, and one command reads both lists in one turn. Call one when it
   does the next step, and take a snapshot only when none does. Before your
-  first call, read [Page tools](references/page-tools.md).
+  first call, read [Page Object Tools](references/page-object-tools.md).
 
 ## Write Page Object Models
 
@@ -47,7 +47,7 @@ Follow the project's existing Page Object Model (POM) conventions.
   [Coding agent skills](https://github.com/ayme-labs/ayme/blob/main/docs/guide/guides/coding-agent-skill.md#ayme-capture)
   says how to install.
 - To list Page Objects for a Session, or check which tools are live, read
-  [Page tools](references/page-tools.md).
+  [Page Object Tools](references/page-object-tools.md).
 
 The
 [ayme documentation](https://github.com/ayme-labs/ayme/blob/main/docs/guide/README.md)

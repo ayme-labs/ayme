@@ -19,7 +19,7 @@ const fixturesDir = path.join(
 const replaying = (fixture: string): StartupScenario => ({
   id: fixture,
   framing: "Get ready.",
-  expected: ["references/page-tools.md"],
+  expected: ["references/page-object-tools.md"],
 });
 
 /** The suite against the stand-in for Claude Code, as the lane's own tests run it. */

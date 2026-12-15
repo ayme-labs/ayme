@@ -108,12 +108,15 @@ describe("a stored startup suite", () => {
       {
         scenario: "drive-the-open-page",
         pass: true,
-        filesRead: ["references/page-tools.md"],
+        filesRead: ["references/page-object-tools.md"],
       },
       {
         scenario: "set-up-ayme",
         pass: false,
-        filesRead: ["references/onboarding.md", "references/page-tools.md"],
+        filesRead: [
+          "references/onboarding.md",
+          "references/page-object-tools.md",
+        ],
       },
     ]);
     const { markdown, written } = await report(suiteId, false);
@@ -123,7 +126,7 @@ describe("a stored startup suite", () => {
     expect(markdown).toContain("| drive-the-open-page | 1 of 1 | 1.0 s");
     expect(markdown).toContain("| set-up-ayme | 0 of 1 | 2.0 s");
     expect(markdown).toContain(
-      "| set-up-ayme | references/page-tools.md | 1 of 1 |"
+      "| set-up-ayme | references/page-object-tools.md | 1 of 1 |"
     );
     const stored = JSON.parse(
       await readFile(path.join(folder, "summary.json"), "utf8")
@@ -141,7 +144,7 @@ describe("a stored startup suite", () => {
       {
         scenario: "drive-the-open-page",
         pass: true,
-        filesRead: ["references/page-tools.md"],
+        filesRead: ["references/page-object-tools.md"],
       },
     ]);
     const { written } = await report(suiteId, true);
@@ -157,7 +160,7 @@ describe("a stored startup suite", () => {
         {
           scenario: "drive-the-open-page",
           pass: true,
-          filesRead: ["references/page-tools.md"],
+          filesRead: ["references/page-object-tools.md"],
         },
       ],
       { error: "The run could not complete", runsPerScenario: 2 }
@@ -178,7 +181,7 @@ describe("a stored startup suite", () => {
         {
           scenario: "drive-the-open-page",
           pass: true,
-          filesRead: ["references/page-tools.md"],
+          filesRead: ["references/page-object-tools.md"],
         },
       ],
       {
