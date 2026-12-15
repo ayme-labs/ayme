@@ -4,7 +4,11 @@ import type { Selection } from "../../navigation/domain";
 
 /** Which runs belong to the selection, and what Runs calls that scope. */
 export type RunScope = {
-  label: "This page" | "This object" | "This tool";
+  /**
+   * "This page", "This object", "This tool", or a pinned child's name, so a
+   * page showing its parent still says Runs lists only that child's runs.
+   */
+  label: string;
   /** Whether a top-level Run, or any Run nested under it, belongs to it. */
   includes: (run: Run) => boolean;
 };
@@ -60,7 +64,7 @@ function runScopeOf(
     case "member": {
       const paths = within(selection.path);
       return {
-        label: "This object",
+        label: selection.path.slice(selection.path.lastIndexOf(".") + 1),
         includes: (run) =>
           runIsOnMember(paths, {
             objectPath: run.objectPath,

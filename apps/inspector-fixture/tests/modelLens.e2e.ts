@@ -77,7 +77,7 @@ test("hovering a member highlights it dashed, beside the selected Page Object's 
   await expect.poll(item).toBe("solid");
 });
 
-test("clicking a member selects it: the page highlights it solid and the panel shows it", async ({
+test("clicking a simple child pins it: the page highlights it solid and the panel stays on its Page Object", async ({
   browser,
   page,
   inspector,
@@ -90,6 +90,6 @@ test("clicking a member selects it: the page highlights it solid and the panel s
   await inspector.header.title.hover();
 
   await expect.poll(input).toBe("solid");
-  await expect(await detail.title.front()).toHaveText("TodoPage.newItemInput");
-  await expect(await detail.fact("On the page").front()).toHaveText("1 match");
+  await expect(await detail.title.front()).toHaveText("TodoPage: TodoPage");
+  await expect.poll(() => detail.memberPinned("newItemInput")).toBe(true);
 });

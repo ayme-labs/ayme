@@ -667,7 +667,7 @@ it("tells a model's locators from its child Page Objects by their icons", async 
   expect(await detail.memberIcon("items")).toBe("Page object");
 });
 
-it("selects a Page Object's member by clicking it, and shows it", async () => {
+it("pins a Page Object's simple child on its page, and unpins it with a second click", async () => {
   const { onSelect } = renderLens({
     selection: { kind: "object", path: "TodoPage" },
   });
@@ -678,12 +678,64 @@ it("selects a Page Object's member by clicking it, and shows it", async () => {
     kind: "member",
     path: "TodoPage.newItemInput",
   });
+  await expect.poll(() => detail.memberPinned("newItemInput")).toBe(true);
+  expect(await detail.title.textContent()).toBe("TodoPage: TodoPage");
+  await detail.member("newItemInput").click();
+
+  expect(onSelect).toHaveBeenLastCalledWith({
+    kind: "object",
+    path: "TodoPage",
+  });
+  await expect.poll(() => detail.memberPinned("newItemInput")).toBe(false);
+});
+
+it("opens a child Page Object's own page from its parent's children", async () => {
+  const { onSelect } = renderLens({
+    selection: { kind: "object", path: "TodoPage" },
+  });
+
+  await detail.member("archiveDialog").click();
+
+  expect(onSelect).toHaveBeenCalledExactlyOnceWith({
+    kind: "object",
+    path: "TodoPage.archiveDialog",
+  });
   await expect
     .poll(() => detail.title.textContent())
-    .toBe("TodoPage.newItemInput");
-  expect(await detail.fact("Declared as").textContent()).toBe("newItemInput");
-  expect(await detail.fact("On the page").textContent()).toBe("1 match");
-  expect(await detail.fact("Owner").textContent()).toBe("TodoPage");
+    .toBe("TodoPage.archiveDialog: ArchiveDialog");
+  await detail.ownerLink.click();
+  await detail.member("items").click();
+  expect(onSelect).toHaveBeenLastCalledWith({
+    kind: "object",
+    path: "TodoPage.items",
+  });
+});
+
+it("says what a Page Object is part of, and opens its owner", async () => {
+  const { onSelect } = renderLens({
+    selection: { kind: "object", path: "TodoPage.items[1]" },
+  });
+
+  // The owner's path is named in full, however narrow the pane.
+  await expect
+    .poll(() =>
+      detail.ownerLink.getByTitle("TodoPage.items", { exact: true }).count()
+    )
+    .toBe(1);
+  await detail.ownerLink.click();
+  expect(onSelect).toHaveBeenLastCalledWith({
+    kind: "object",
+    path: "TodoPage.items",
+  });
+  await expect
+    .poll(() => detail.ownerLink.getByTitle("TodoPage").count())
+    .toBe(1);
+  await detail.ownerLink.click();
+
+  await expect
+    .poll(() => detail.title.textContent())
+    .toBe("TodoPage: TodoPage");
+  expect(await detail.ownerLink.count()).toBe(0);
 });
 
 /** A dashboard whose runs table declares its rows, with a description. */
@@ -725,80 +777,130 @@ function runsDashboard(): PageModel {
   };
 }
 
-it("shows a declared child's description beside its live state", async () => {
+it("shows a declared child's description under its name", async () => {
   renderLens({
-    selection: { kind: "member", path: "Dashboard.runs.rows" },
+    selection: { kind: "object", path: "Dashboard.runs" },
     pageModel: runsDashboard(),
   });
 
   await expect
-    .poll(() => detail.description.textContent())
+    .poll(() => detail.memberNote("rows").textContent())
     .toBe("One row per run.");
-  expect(await detail.fact("Declared as").textContent()).toBe("rows[]");
-  expect(await detail.fact("On the page").textContent()).toBe("3 matches");
+  expect(await detail.memberDescription("rows")).toBe(
+    "locator[] · 3 matches. One row per run."
+  );
 });
 
-it("shows a model's declared child's description", async () => {
+it("shows a model's declared child's description under its name", async () => {
   renderLens({
-    selection: { kind: "member", path: "RunsTable.rows" },
+    selection: { kind: "model", className: "RunsTable" },
     pageModel: runsDashboard(),
   });
 
   await expect
-    .poll(() => detail.description.textContent())
+    .poll(() => detail.memberNote("rows").textContent())
     .toBe("One row per run.");
-  expect(await detail.fact("Owner").textContent()).toBe("RunsTable");
 });
 
-it("goes from a member to the Page Object it belongs to", async () => {
+it("pins a model's simple child across its Page Objects on the model's page", async () => {
   const { onSelect } = renderLens({
-    selection: { kind: "member", path: "TodoPage.items[1].archiveButton" },
+    selection: { kind: "model", className: "TodoItem" },
   });
 
-  await detail.ownerLink.click();
+  await detail.member("archiveButton").click();
 
   expect(onSelect).toHaveBeenCalledExactlyOnceWith({
-    kind: "object",
-    path: "TodoPage.items[1]",
+    kind: "member",
+    path: "TodoItem.archiveButton",
+    model: "TodoItem",
   });
-  await expect
-    .poll(() => detail.title.textContent())
-    .toBe("TodoPage.items[1]: TodoItem");
+  await expect.poll(() => detail.memberPinned("archiveButton")).toBe(true);
+  expect(await detail.title.textContent()).toBe("TodoItem");
+  await detail.member("archiveButton").click();
+  expect(onSelect).toHaveBeenLastCalledWith({
+    kind: "model",
+    className: "TodoItem",
+  });
 });
 
-it("shows how a child Page Object member is declared, and goes to its Page Object", async () => {
+it("keeps a top-level Page Object's model on its own page when pinning a child of the same path", async () => {
   const { onSelect } = renderLens({
-    selection: { kind: "member", path: "TodoPage.items" },
+    selection: { kind: "model", className: "TodoPage" },
   });
 
-  await expect
-    .poll(() => detail.fact("Declared as").textContent())
-    .toBe("items: TodoItem[]");
-  expect(await detail.fact("On the page").textContent()).toBe("2 items");
-  await detail.objectLink("TodoPage.items").click();
+  await detail.member("newItemInput").click();
+
+  expect(onSelect).toHaveBeenCalledExactlyOnceWith({
+    kind: "member",
+    path: "TodoPage.newItemInput",
+    model: "TodoPage",
+  });
+  await expect.poll(() => detail.memberPinned("newItemInput")).toBe(true);
+  expect(await detail.title.textContent()).toBe("TodoPage");
+});
+
+it("goes from a model's child Page Object to its model", async () => {
+  const { onSelect } = renderLens({
+    selection: { kind: "model", className: "TodoPage" },
+  });
+
+  await detail.member("items").click();
+
+  expect(onSelect).toHaveBeenCalledExactlyOnceWith({
+    kind: "model",
+    className: "TodoItem",
+  });
+});
+
+it("opens a simple child found by search on its one Page Object, pinned", async () => {
+  const { onSelect } = renderLens();
+
+  await navigator.search("newItemInput");
+  await navigator.result("TodoPage.newItemInput").click();
+
+  expect(onSelect).toHaveBeenLastCalledWith({
+    kind: "member",
+    path: "TodoPage.newItemInput",
+  });
+  await expect.poll(() => detail.memberPinned("newItemInput")).toBe(true);
+  expect(await detail.title.textContent()).toBe("TodoPage: TodoPage");
+  expect(await lens.object("TodoPage").count()).toBe(1);
+});
+
+it("opens a simple child found by search on its model when the page has several or none of its Page Objects", async () => {
+  const { onSelect } = renderLens();
+
+  await navigator.search("archiveButton");
+  await navigator.result("TodoItem.archiveButton").click();
+
+  expect(onSelect).toHaveBeenLastCalledWith({
+    kind: "member",
+    path: "TodoItem.archiveButton",
+    model: "TodoItem",
+  });
+  await expect.poll(() => detail.memberPinned("archiveButton")).toBe(true);
+  expect(await detail.title.textContent()).toBe("TodoItem");
+  expect(await models.model("TodoItem").count()).toBe(1);
+  await navigator.search("confirmButton");
+  await navigator.result("ArchiveDialog.confirmButton").click();
+  expect(onSelect).toHaveBeenLastCalledWith({
+    kind: "member",
+    path: "ArchiveDialog.confirmButton",
+    model: "ArchiveDialog",
+  });
+  await expect.poll(() => detail.memberPinned("confirmButton")).toBe(true);
+});
+
+it("opens a child Page Object found by search on its page, or else its model", async () => {
+  const { onSelect } = renderLens();
+
+  await navigator.search("items");
+  await navigator.result("ChildTodoPage.items").click();
+
   expect(onSelect).toHaveBeenLastCalledWith({
     kind: "object",
     path: "TodoPage.items",
   });
-});
-
-it("names a member's owner, Page Object and model in full on their links", async () => {
-  renderLens({ selection: { kind: "member", path: "TodoPage.items" } });
-
-  await expect
-    .poll(() =>
-      detail.ownerLink.getByTitle("TodoPage", { exact: true }).count()
-    )
-    .toBe(1);
-  expect(
-    await detail
-      .objectLink("TodoPage.items")
-      .getByTitle("TodoPage.items", { exact: true })
-      .count()
-  ).toBe(1);
-  // The model's name is in the title, which wraps rather than cuts it.
-  expect(await detail.modelLink.textContent()).toBe("TodoItem");
-  expect(await detail.title.textContent()).toBe("TodoPage.items: TodoItem[]");
 });
 
 it("names the tree's objects and the models in full on hover", async () => {
@@ -830,7 +932,7 @@ const longClassName =
 
 it("keeps a child's long class name within the pane, wrapping it in the title", async () => {
   renderLens({
-    selection: { kind: "member", path: "BillingPage.lineItem" },
+    selection: { kind: "object", path: "BillingPage.lineItem" },
     pageModel: {
       objects: [
         pageObject("BillingPage", {
@@ -842,40 +944,6 @@ it("keeps a child's long class name within the pane, wrapping it in the title", 
   });
   await expect.poll(() => detail.modelLink.textContent()).toBe(longClassName);
   expect(await sideways()).toBe(false);
-});
-
-it("goes from a child Page Object member to its model", async () => {
-  const { onSelect } = renderLens({
-    selection: { kind: "member", path: "TodoPage.items" },
-  });
-
-  await detail.modelLink.click();
-
-  expect(onSelect).toHaveBeenLastCalledWith({
-    kind: "model",
-    className: "TodoItem",
-  });
-});
-
-it("selects a model's member across its Page Objects on the page", async () => {
-  const { onSelect } = renderLens({
-    selection: { kind: "model", className: "TodoItem" },
-  });
-
-  await detail.member("archiveButton").click();
-
-  expect(onSelect).toHaveBeenCalledExactlyOnceWith({
-    kind: "member",
-    path: "TodoItem.archiveButton",
-  });
-  await expect
-    .poll(() => detail.fact("On the page").textContent())
-    .toBe("on 2 of 2 TodoItem objects");
-  await detail.ownerLink.click();
-  expect(onSelect).toHaveBeenLastCalledWith({
-    kind: "model",
-    className: "TodoItem",
-  });
 });
 
 it("selects a child that is not on the page, which says so when hovered", async () => {
@@ -902,16 +970,16 @@ it("selects a child that is not on the page, which says so when hovered", async 
   });
 });
 
-it("shows a selected child of a Page Object that is not on the page as not present, once", async () => {
+it("pins a child of a Page Object that is not on the page, on that Page Object's page", async () => {
   renderLens({
     selection: { kind: "member", path: "TodoPage.archiveDialog.confirmButton" },
   });
 
-  await expect.poll(() => detail.notPresentMark.count()).toBe(1);
-  expect(await detail.fact("On the page").count()).toBe(0);
-  expect(await detail.fact("Owner").textContent()).toBe(
-    "TodoPage.archiveDialog"
+  await expect.poll(() => detail.memberPinned("confirmButton")).toBe(true);
+  expect(await detail.title.textContent()).toBe(
+    "TodoPage.archiveDialog: ArchiveDialog"
   );
+  expect(await detail.notPresentMark.count()).toBe(1);
 });
 
 it("says a selected member that is gone is no longer on the page", async () => {

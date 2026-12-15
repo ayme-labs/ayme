@@ -1,7 +1,6 @@
 import { Fragment, type ReactNode } from "react";
 import {
   BoxIcon,
-  BracesIcon,
   ChevronRightIcon,
   CrosshairIcon,
   ListTreeIcon,
@@ -97,20 +96,27 @@ export function PageDetail({
  */
 export function ObjectDetail({
   node,
+  owner,
+  pinned,
   onHover,
   renderRun,
   onOpenModel,
   onOpenObject,
-  onSelectMember,
+  onPin,
 }: {
   node: PageObjectNode;
+  /** The path of the Page Object or collection it is part of, if any. */
+  owner?: string;
+  /** The path of its simple child kept outlined on the page, if any. */
+  pinned?: string;
   /** Called with what the pointer is over, for the page's dashed highlight. */
   onHover: OnHover;
   renderRun: RenderRun;
   onOpenModel: (className: string) => void;
-  /** Goes to a child Page Object or collection, by path. */
+  /** Goes to a Page Object or collection, by path. */
   onOpenObject: (path: string) => void;
-  onSelectMember: (path: string) => void;
+  /** Keeps a simple child outlined, by path. */
+  onPin: (path: string) => void;
 }) {
   const count = node.itemCount ?? 0;
   return (
@@ -127,6 +133,25 @@ export function ObjectDetail({
         }
         missing={!node.live}
       />
+      {owner !== undefined && (
+        <p className="-mt-2 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+          Part of
+          <button
+            type="button"
+            aria-label={`Open its owner ${owner}`}
+            // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
+            className={cn(chip, "font-mono")}
+            onClick={() => onOpenObject(owner)}
+            {...hoverHandlers(onHover, { path: owner })}
+          >
+            <BoxIcon className="size-3" aria-hidden />
+            <span className="min-w-0 truncate" title={owner}>
+              {owner}
+            </span>
+            <ChevronRightIcon className="size-3" aria-hidden />
+          </button>
+        </p>
+      )}
       {node.kind === "collection" && node.actions.length > 0 && (
         <p className="-mt-2 text-xs leading-normal text-muted-foreground">
           Collection actions run on one item.
@@ -166,9 +191,21 @@ export function ObjectDetail({
                 locator={member.kind === "locator"}
                 state={member.state}
                 live={member.live}
+                note={member.description}
                 path={member.path}
                 onHover={onHover}
-                onSelect={onSelectMember}
+                {...(member.kind === "locator"
+                  ? {
+                      pinned: pinned === member.path,
+                      onClick: () =>
+                        pinned === member.path
+                          ? onOpenObject(node.path)
+                          : onPin(member.path),
+                    }
+                  : {
+                      onClick: () =>
+                        onOpenObject(member.objectPath ?? member.path),
+                    })}
               />
             )
           )}
@@ -189,9 +226,10 @@ export function ModelDetail({
   instances,
   onHover,
   renderRun,
+  pinned,
   onOpenModel,
   onOpenObject,
-  onSelectMember,
+  onPin,
 }: {
   model: PageObjectModel;
   /** Its actions, one per live tool, or one not runnable when none is live. */
@@ -201,9 +239,12 @@ export function ModelDetail({
   /** Called with what the pointer is over, for the page's dashed highlight. */
   onHover: OnHover;
   renderRun: RenderRun;
+  /** The path of its simple child kept outlined on the page, if any. */
+  pinned?: string;
   onOpenModel: (className: string) => void;
   onOpenObject: (node: PageObjectNode) => void;
-  onSelectMember: (path: string) => void;
+  /** Keeps a simple child outlined, by path. */
+  onPin: (path: string) => void;
 }) {
   const onPage = instances.length > 0;
   return (
@@ -259,152 +300,23 @@ export function ModelDetail({
                     candidate.name === member.name && candidate.live
                 )
               )}
+              note={member.description}
               path={member.path}
               onHover={onHover}
-              onSelect={onSelectMember}
-              // Off the page, a child Page Object leads to its model.
-              {...(!onPage && member.className
-                ? { onOpen: () => onOpenModel(member.className!) }
-                : {})}
+              {...(member.kind === "locator"
+                ? {
+                    pinned: pinned === member.path,
+                    onClick: () =>
+                      pinned === member.path
+                        ? onOpenModel(model.className)
+                        : onPin(member.path),
+                  }
+                : // A child Page Object's page in this lens is its model's.
+                  { onClick: () => onOpenModel(member.className!) })}
             />
           ))}
         </DetailSection>
       )}
-    </div>
-  );
-}
-
-/** A selected member, with where it sits and what the page has of it. */
-export type MemberView = {
-  /** Its path, e.g. "ListPage.addItemButton" or "ListItem.nameButton". */
-  path: string;
-  name: string;
-  kind: "locator" | "component";
-  className?: string;
-  collection?: boolean;
-  /** The description its child declaration gives. */
-  description?: string;
-  live: boolean;
-  /** What the page has of it beyond its presence, e.g. "2 matches". */
-  state?: string;
-  /** The Page Object it belongs to, or the model for a model's member. */
-  owner:
-    { kind: "object"; path: string } | { kind: "model"; className: string };
-  /** A child Page Object's or collection's path on the page. */
-  objectPath?: string;
-};
-
-/**
- * A Page Object member: what it is, its description, its owner, how
- * snapshot declares it, what the page has of it now, and for a child Page
- * Object a way to it.
- */
-export function MemberDetail({
-  member,
-  onHover,
-  onOpenModel,
-  onOpenObject,
-}: {
-  member: MemberView;
-  onHover: OnHover;
-  onOpenModel: (className: string) => void;
-  onOpenObject: (path: string) => void;
-}) {
-  const locator = member.kind === "locator";
-  const kind = memberKind(member);
-  const { owner } = member;
-  const ownerLabel = owner.kind === "object" ? owner.path : owner.className;
-  return (
-    <div className="grid grid-cols-1 gap-4.5">
-      <DetailHead
-        title={member.path}
-        kind={locator ? "Locator" : "Child page object"}
-        {...(member.className
-          ? {
-              model: member.className,
-              collection: member.collection === true,
-              onOpenModel,
-            }
-          : {})}
-        missing={!member.live}
-      />
-      {member.description && (
-        <p
-          data-description
-          className="-mt-2 text-xs leading-normal text-muted-foreground wrap-anywhere"
-        >
-          {member.description}
-        </p>
-      )}
-      <dl className="grid grid-cols-1 gap-1.5 text-xs">
-        <Fact term="Owner">
-          <button
-            type="button"
-            aria-label={`Open its owner ${ownerLabel}`}
-            // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
-            className={cn(chip, "font-mono")}
-            onClick={() =>
-              owner.kind === "object"
-                ? onOpenObject(owner.path)
-                : onOpenModel(owner.className)
-            }
-            {...hoverHandlers(
-              onHover,
-              owner.kind === "object" ? { path: owner.path } : undefined
-            )}
-          >
-            {owner.kind === "object" ? (
-              <BoxIcon className="size-3" aria-hidden />
-            ) : (
-              <BracesIcon className="size-3" aria-hidden />
-            )}
-            <span className="min-w-0 truncate" title={ownerLabel}>
-              {ownerLabel}
-            </span>
-            <ChevronRightIcon className="size-3" aria-hidden />
-          </button>
-        </Fact>
-        <Fact term="Declared as">
-          <code className="font-mono wrap-anywhere">
-            {locator
-              ? `${member.name}${member.collection ? "[]" : ""}`
-              : `${member.name}: ${kind}`}
-          </code>
-        </Fact>
-        {member.state !== undefined && (
-          <Fact term="On the page">{member.state}</Fact>
-        )}
-        {member.objectPath !== undefined && (
-          <Fact term="Page object">
-            <button
-              type="button"
-              aria-label={`Open ${member.objectPath}`}
-              // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
-              className={cn(chip, "font-mono")}
-              onClick={() => onOpenObject(member.objectPath!)}
-            >
-              <BoxIcon className="size-3" aria-hidden />
-              <span className="min-w-0 truncate" title={member.objectPath}>
-                {member.objectPath}
-              </span>
-              <ChevronRightIcon className="size-3" aria-hidden />
-            </button>
-          </Fact>
-        )}
-      </dl>
-    </div>
-  );
-}
-
-function Fact({ term, children }: { term: string; children: ReactNode }) {
-  return (
-    <div
-      role="group"
-      aria-label={term}
-      className="grid grid-cols-[--spacing(27.5)_minmax(0,1fr)] items-center gap-2"
-    >
-      <dt className="text-muted-foreground">{term}</dt>
-      <dd className="min-w-0">{children}</dd>
     </div>
   );
 }
@@ -616,8 +528,10 @@ function LinkRow({
 
 /**
  * A child of a Page Object or model: hovering it highlights it on the page
- * (dashed) while it is there, and clicking selects it (solid), there or not,
- * or with `onOpen`, goes where that leads.
+ * (dashed) while it is there. A simple child is pinned with `pinned`, which
+ * clicking toggles: it stays highlighted (solid) and looks like the tree's
+ * selected row. A child Page Object leads to its page, which its chevron
+ * says. Its declaration's description shows under its name.
  */
 function MemberRow({
   name,
@@ -625,10 +539,11 @@ function MemberRow({
   locator,
   state,
   live,
+  note,
   path,
+  pinned,
   onHover,
-  onSelect,
-  onOpen,
+  onClick,
 }: {
   name: string;
   kind?: string;
@@ -636,12 +551,14 @@ function MemberRow({
   locator: boolean;
   state?: string;
   live?: boolean;
-  /** Its path, which selects it. */
+  /** The description its child declaration gives. */
+  note?: string;
+  /** Its path, which the page highlights. */
   path: string;
+  /** A simple child's: whether it is pinned. Undefined for one that leads to a page. */
+  pinned?: boolean;
   onHover: OnHover;
-  onSelect: (path: string) => void;
-  /** Where it leads in place of selecting it, e.g. a child's model. */
-  onOpen?: () => void;
+  onClick: () => void;
 }) {
   // Its icon shows a plain locator is one; assistive technology hears it.
   const description = describe(
@@ -654,23 +571,44 @@ function MemberRow({
       <button
         type="button"
         aria-label={name}
-        aria-description={description}
-        className={rowClass}
-        onClick={() => (onOpen ? onOpen() : onSelect(path))}
+        aria-description={
+          [description, note].filter(Boolean).join(". ") || undefined
+        }
+        aria-pressed={pinned}
+        className={cn(
+          rowClass,
+          // Stryker disable next-line StringLiteral,ConditionalExpression: Tailwind classes are styling, which no test reads.
+          note && "h-auto min-h-7.5 flex-col items-stretch gap-0.5 py-1.5",
+          // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
+          pinned && "bg-accent hover:bg-accent"
+        )}
+        onClick={onClick}
         {...hoverHandlers(onHover, live === false ? undefined : { path })}
       >
-        <MemberName
-          name={name}
-          kind={kind}
-          state={state}
-          live={live}
-          icon={locator ? CrosshairIcon : BoxIcon}
-        />
-        {onOpen && (
-          <ChevronRightIcon
-            className="size-3.5 flex-none text-muted-foreground"
-            aria-hidden
+        {/* One line, whether a note goes under it or not. */}
+        <span className="flex w-full min-w-0 items-center gap-2">
+          <MemberName
+            name={name}
+            kind={kind}
+            state={state}
+            live={live}
+            icon={locator ? CrosshairIcon : BoxIcon}
           />
+          {pinned === undefined && (
+            <ChevronRightIcon
+              className="size-3.5 flex-none text-muted-foreground"
+              aria-hidden
+            />
+          )}
+        </span>
+        {note && (
+          // Under the name, past the icon.
+          <span
+            data-note
+            className="pl-5.5 text-2xs leading-snug text-muted-foreground wrap-anywhere"
+          >
+            {note}
+          </span>
         )}
       </button>
     </Missing>

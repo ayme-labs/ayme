@@ -20,7 +20,10 @@ export function searchLenses(
   const needle = query.trim().toLowerCase();
   return lenses
     .flatMap((lens) =>
-      lens.searchEntries.map((entry) => ({ lens: lens.id, entry }))
+      lens.searchEntries.map((entry) => ({
+        lens: entry.lens ?? lens.id,
+        entry,
+      }))
     )
     .filter(({ entry }) =>
       `${entry.label} ${entry.description ?? ""}`.toLowerCase().includes(needle)
