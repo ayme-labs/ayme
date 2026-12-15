@@ -22,21 +22,38 @@ const compiledRoots = new Map<string, boolean>();
 // registers in one synchronous turn until a class registers again.
 let opened: Map<string, boolean> | undefined;
 let loading: Map<string, boolean> | undefined;
-// The load each class registered in, which a later load, such as a rebuild a
-// Session has not checked yet or has refused, leaves as it was.
-const loadOf = new WeakMap<object, ReadonlyMap<string, boolean>>();
+// What each class registered with: its load, and the declarations of its own
+// root and of the classes it reaches as they stood when it registered, in
+// its load and in earlier ones. A later load, such as a rebuild a Session has
+// not checked yet or has refused, or a late registration into its load,
+// leaves them as they were.
+const declaredWith = new WeakMap<
+  object,
+  {
+    load: ReadonlyMap<string, boolean>;
+    inLoad: ReadonlyMap<string, boolean>;
+    earlier: ReadonlyMap<string, boolean>;
+  }
+>();
 const declarationKey = (manifest: PomComponentManifest) =>
   JSON.stringify([manifest.file, manifest.className]);
 
 /** Whether `manifest`'s class declares a root, as `PomClass`, which reaches
- * it, was compiled with: in `PomClass`'s load, or else the newest
- * declaration, such as that of a module evaluated in an earlier turn. */
+ * it, was compiled with: as `PomClass`'s load declared it when `PomClass`
+ * registered, or else as that load declared it later, or else as an earlier
+ * load did, or else the newest declaration. */
 export function compiledRootDeclared(
   PomClass: object,
   manifest: PomComponentManifest
 ): boolean | undefined {
   const key = declarationKey(manifest);
-  return loadOf.get(PomClass)?.get(key) ?? compiledRoots.get(key);
+  const declared = declaredWith.get(PomClass);
+  return (
+    declared?.inLoad.get(key) ??
+    declared?.load.get(key) ??
+    declared?.earlier.get(key) ??
+    compiledRoots.get(key)
+  );
 }
 
 /**
@@ -75,7 +92,14 @@ export function registerCompiledPom(PomClass: object, manifest: PomManifest) {
   compiledPoms.set(PomClass, manifest);
   load.set(key, rooted);
   compiledRoots.set(key, rooted);
-  loadOf.set(PomClass, load);
+  const keys = [manifest, ...manifest.components].map(declarationKey);
+  const pick = (from: ReadonlyMap<string, boolean>) =>
+    new Map(keys.flatMap((k) => (from.has(k) ? [[k, from.get(k)!]] : [])));
+  declaredWith.set(PomClass, {
+    load,
+    inLoad: pick(load),
+    earlier: pick(compiledRoots),
+  });
 }
 
 /** Package-internal: the manifest the build compiled for `PomClass`. */

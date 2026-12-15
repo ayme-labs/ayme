@@ -1253,6 +1253,90 @@ describe("live Page Object registry", () => {
       expect(pageObjectToolTakesId(setUp.session.ayme, "Card.open")).toBe(true);
     });
 
+    it("reads the root of a class that registers in a later turn than the class that reaches it, as in an import cycle without a loader", async () => {
+      const setUp = await setup();
+      const { pageObjectToolTakesId } = await import("../../runtime");
+      const Card = class Card {
+        root = brandedLocator();
+        open() {}
+      };
+      const Board = class Board {
+        card = new Card();
+      };
+      setUp.registry.registerCompiledPom(Board, board);
+      await Promise.resolve();
+      setUp.ayme({ root: setUp.rootOf })(Card);
+      setUp.registry.registerCompiledPom(Card, card);
+
+      setUp.session.register(Board);
+
+      // Before any read of the page, so no instance says it either.
+      expect(pageObjectToolTakesId(setUp.session.ayme, "Card.open")).toBe(true);
+    });
+
+    it("keeps the root of a class an earlier load registered after a candidate that registers that class again is loaded and refused", async () => {
+      const setUp = await setup();
+      const { pageObjectToolTakesId } = await import("../../runtime");
+      const cardClass = (rooted: boolean) => {
+        const Card = class Card {
+          root = brandedLocator();
+          open() {}
+        };
+        if (rooted) setUp.ayme({ root: setUp.rootOf })(Card);
+        setUp.registry.registerCompiledPom(Card, card);
+        return Card;
+      };
+      // As a package a rebuild reuses from Node's module cache.
+      const Card = cardClass(true);
+      const Board = await setUp.registry.loadingPageObjects(async () => {
+        const Board = class Board {
+          card = new Card();
+        };
+        setUp.registry.registerCompiledPom(Board, board);
+        return Board;
+      });
+      setUp.session.register(Board);
+      await vi.runOnlyPendingTimersAsync();
+
+      // The candidate builds Card from its edited source instead.
+      await setUp.registry.loadingPageObjects(async () => cardClass(false));
+      pageChanges();
+      await vi.runOnlyPendingTimersAsync();
+
+      expect(pageObjectToolTakesId(setUp.session.ayme, "Card.open")).toBe(true);
+    });
+
+    it("keeps Card's root as its load declared it when Board registered, past a late registration into that load", async () => {
+      const setUp = await setup();
+      const { pageObjectToolTakesId } = await import("../../runtime");
+      const Board = await setUp.registry.loadingPageObjects(async () => {
+        const Card = class Card {
+          root = brandedLocator();
+          open() {}
+        };
+        setUp.registry.registerCompiledPom(Card, card);
+        const Board = class Board {
+          card = new Card();
+        };
+        setUp.registry.registerCompiledPom(Board, board);
+        // As a dynamic import that an earlier, failed load left running
+        // settles now.
+        const Late = class Card {
+          root = brandedLocator();
+          open() {}
+        };
+        setUp.ayme({ root: setUp.rootOf })(Late);
+        setUp.registry.registerCompiledPom(Late, card);
+        return Board;
+      });
+
+      setUp.session.register(Board);
+
+      expect(pageObjectToolTakesId(setUp.session.ayme, "Card.open")).toBe(
+        false
+      );
+    });
+
     it("keeps each of two builds registered in one turn as it declares Card's root", async () => {
       const setUp = await setup();
       const { pageObjectToolTakesId } = await import("../../runtime");
