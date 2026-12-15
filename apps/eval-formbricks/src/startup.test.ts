@@ -63,7 +63,7 @@ describe("runStartup", () => {
     expect(result.pass).toBe(true);
     expect(result.failed).toEqual([]);
     expect(result.scenario).toBe("drive-the-open-page");
-    expect(result.filesRead).toEqual(["references/page-tools.md"]);
+    expect(result.filesRead).toEqual(["references/page-object-tools.md"]);
     expect(result.wallTimeMs).toEqual(expect.any(Number));
     expect(result.tokens).toEqual({
       input: 5,
@@ -72,7 +72,7 @@ describe("runStartup", () => {
       output: 60,
     });
     expect(await stored("transcript.jsonl")).toContain(
-      "skills/ayme/references/page-tools.md"
+      "skills/ayme/references/page-object-tools.md"
     );
   });
 
@@ -105,14 +105,14 @@ describe("runStartup", () => {
     });
     expect(result.pass).toBe(false);
     expect(result.filesRead).toEqual([
-      "references/page-tools.md",
+      "references/page-object-tools.md",
       "references/browser-setup.md",
     ]);
     expect(result.failed).toEqual([
       {
         condition: "expected-files-read",
         detail:
-          "expected references/page-tools.md; read references/page-tools.md, references/browser-setup.md",
+          "expected references/page-object-tools.md; read references/page-object-tools.md, references/browser-setup.md",
       },
     ]);
   });
@@ -138,7 +138,7 @@ describe("runStartup", () => {
     });
     expect(read.result.pass).toBe(true);
     expect(read.result.filesRead).toEqual([
-      "references/page-tools.md",
+      "references/page-object-tools.md",
       "references/browser-setup.md",
     ]);
     const unread = await start("startup-exact.jsonl", { scenario: allowing });
@@ -151,7 +151,7 @@ describe("runStartup", () => {
         ...scenario,
         expected: ["references/live-mapping.md"],
         forbidden: [],
-        allowed: ["references/page-tools.md"],
+        allowed: ["references/page-object-tools.md"],
       },
     });
     expect(result.failed).toEqual([
@@ -163,20 +163,20 @@ describe("runStartup", () => {
     ]);
   });
 
-  it("names the driving reference a setup scenario read", async () => {
+  it("names the driving reference a design scenario read", async () => {
     const { result } = await start("startup-exact.jsonl", {
-      scenario: startupScenarios["set-up-ayme"],
+      scenario: startupScenarios["design-page-objects"],
     });
-    expect(result.scenario).toBe("set-up-ayme");
+    expect(result.scenario).toBe("design-page-objects");
     expect(result.failed).toEqual([
       {
         condition: "expected-files-read",
         detail:
-          "expected references/onboarding.md; read references/page-tools.md",
+          "expected references/page-object-design.md, references/ayme-page-objects.md; read references/page-object-tools.md",
       },
       {
         condition: "no-forbidden-file",
-        detail: "read references/page-tools.md",
+        detail: "read references/page-object-tools.md",
       },
     ]);
   });
@@ -188,7 +188,7 @@ describe("runStartup", () => {
     expect(result.failed).toEqual([
       {
         condition: "expected-files-read",
-        detail: "expected references/page-tools.md; read nothing",
+        detail: "expected references/page-object-tools.md; read nothing",
       },
     ]);
   });
@@ -207,7 +207,7 @@ describe("runStartup", () => {
   it("fails a run with a denied Read, which does not count as read", async () => {
     const { result } = await start("startup-read-denied.jsonl");
     expect(result.pass).toBe(false);
-    expect(result.filesRead).toEqual(["references/page-tools.md"]);
+    expect(result.filesRead).toEqual(["references/page-object-tools.md"]);
     expect(result.failed).toEqual([
       { condition: "nothing-denied", detail: "permission denials: 1" },
     ]);
@@ -237,7 +237,7 @@ describe("runStartup", () => {
     expect(result.failed).toEqual([
       {
         condition: "expected-files-read",
-        detail: "expected references/page-tools.md; read nothing",
+        detail: "expected references/page-object-tools.md; read nothing",
       },
       {
         condition: "within-setup-timeout",

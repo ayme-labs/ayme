@@ -1,4 +1,4 @@
-# Page tools
+# Page Object Tools
 
 Run the commands as [Browser automation tools](browser-automation-tools.md)
 says; here they are written `ayme <command>`. Each one prints its answer and

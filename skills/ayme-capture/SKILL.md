@@ -360,9 +360,7 @@ plain ones otherwise.
 
 For ayme page objects:
 
-- Set the project up as steps 1 to 3 of
-  [Set up your project](https://github.com/ayme-labs/ayme/blob/main/docs/guide/guides/connect-an-agent.md#set-up-your-project)
-  say, and ask the user before you install or change a package.
+- Set the project up as [Project setup](references/project-setup.md) says.
 - Design the page objects as for plain ones, then mark them as
   [Page Object Models](references/ayme-page-objects.md) says. Each page's
   `path` is the URL path of its visits. List only the page classes, the ones

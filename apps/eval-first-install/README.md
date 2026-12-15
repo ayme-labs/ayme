@@ -27,7 +27,7 @@ node src/run.ts --tool playwright-cli --agent none     # the self-check: the tas
 node src/score.ts results/runs/*/                      # one table over several runs
 ```
 
-The self-check ([src/selfCheck.ts](src/selfCheck.ts)) sets the project up as the guide's Connect an agent page says: `npm install -D @ayme-dev/cli`, which must install the packed version, and `npx playwright install chromium`. It then starts a Session with `npx ayme open`, does the task with `ayme page-objects` and `ayme call`, and ends with `ayme close`. It fails unless the outcome check passes and the recording holds every `ayme` command it ran.
+The self-check ([src/selfCheck.ts](src/selfCheck.ts)) sets the project up as the skill's Project setup reference says: `npm install -D @ayme-dev/cli`, which must install the packed version, and `npx playwright install chromium`. It then starts a Session with `npx ayme open`, does the task with `ayme page-objects` and `ayme call`, and ends with `ayme close`. It fails unless the outcome check passes and the recording holds every `ayme` command it ran.
 
 `--packed <dir>` reuses a packed ref, `--out <dir>` names the run's folder (default `results/runs/<tool>-<time>`), and `--keep` keeps the temporary project.
 

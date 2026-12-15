@@ -60,13 +60,15 @@ describe(`the supported @playwright/test range (${peerRange})`, () => {
         .toBe(`${configLoaderFloor} to ${lastSupported}`);
   });
 
-  it("states the Session's supported range in the guide", () => {
-    const file = "docs/guide/guides/connect-an-agent.md";
+  it.each([
+    "docs/guide/guides/connect-an-agent.md",
+    "skills/shared/project-setup.md",
+  ])("states the Session's supported range in %s", (file) => {
     for (const stated of statedRanges(file, "supports Playwright"))
       expect.soft(stated, file).toBe(`${sessionFloor} to ${lastSupported}`);
   });
 
-  it.each(["docs/guide/guides/connect-an-agent.md", "packages/cli/README.md"])(
+  it.each(["skills/shared/project-setup.md", "packages/cli/README.md"])(
     "bounds the Session's install command in %s",
     (file) => {
       expect(read(file), file).toContain(

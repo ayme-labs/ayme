@@ -26,7 +26,7 @@ describe("the ayme arms' skill", () => {
     expect(aymeSkillSource.startsWith(`${skills}${path.sep}`)).toBe(true);
     expect(existsSync(path.join(aymeSkillSource, "SKILL.md"))).toBe(true);
     expect(
-      existsSync(path.join(aymeSkillSource, "references/page-tools.md"))
+      existsSync(path.join(aymeSkillSource, "references/page-object-tools.md"))
     ).toBe(true);
   });
 

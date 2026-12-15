@@ -73,7 +73,7 @@ export const aymeSkillSource = path.join(repoRoot, "skills", aymeSkillName);
  */
 export const aymeReferences = [
   "references/browser-automation-tools.md",
-  "references/page-tools.md",
+  "references/page-object-tools.md",
 ];
 
 /** Where Claude Code loads user skills from, inside the run's configuration folder. */

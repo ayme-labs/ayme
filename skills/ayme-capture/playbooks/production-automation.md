@@ -118,7 +118,7 @@ Write the page objects by
 [Page object design](../references/page-object-design.md) and
 [Write page objects from the recording](../SKILL.md#write-page-objects-from-the-recording),
 plain or ayme ones as step 2 settled. They go in `ayme/pom/`, set up as
-[The `ayme` folder](https://github.com/ayme-labs/ayme/blob/main/docs/guide/guides/ayme-folder.md#set-the-folder-up-for-page-objects)
+[Project setup](../references/project-setup.md#set-up-the-ayme-folder)
 shows, and the flow and the tests import them as `#pom/…`. Each irreversible
 step is its own page object action, marked `destructive: true` in ayme page
 objects, and the wait for its result can also be called on its own.
