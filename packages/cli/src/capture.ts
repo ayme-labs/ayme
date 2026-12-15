@@ -64,7 +64,7 @@ export function browserOf(
 export function startLine(browser: RecorderOptions["browser"]): string {
   return "attach" in browser
     ? `Attached to the browser at ${browser.attach.cdpEndpoint}. Close its page, or press Ctrl+C here, to end: the browser stays open.\n`
-    : `Opened ${browser.launch.url}. Close the browser, or press Ctrl+C here, to end.\n`;
+    : `Opened ${browser.launch.url}. Close the page, or press Ctrl+C here, to end.\n`;
 }
 
 export function windowLine(url: string): string {
