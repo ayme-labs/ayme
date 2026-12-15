@@ -135,7 +135,8 @@ function subtreeChanges(
     return indent(entered(reconciled, node, kind), depth);
   const changes = selfChangesOf(node);
   if (wraps(node) && !changes.some(isOnLine)) {
-    const text = changes.find(({ property }) => property === "text");
+    // An unnamed `generic` has no props, so a change of its own off its line is its text.
+    const [text] = changes;
     return [
       ...indent(text ? [valueLine("text", text)] : [], depth),
       ...childChanges(reconciled, node, depth),

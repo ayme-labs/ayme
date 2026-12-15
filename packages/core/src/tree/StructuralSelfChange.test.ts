@@ -51,13 +51,18 @@ describe("how a node changed itself", () => {
     ).toStrictEqual([]);
   });
 
-  it("reads a state that went as a value with nothing after it", () => {
-    expect(
-      rootChanges(
-        '- link "Next" [cursor=pointer] [ref=e1]',
-        '- link "Next" [ref=e1]'
-      )
-    ).toStrictEqual([{ property: "cursor", from: "pointer" }]);
+  it("reads a state that came or went as a value with nothing before or after it", () => {
+    const [plain, pointer] = [
+      '- link "Next" [ref=e1]',
+      '- link "Next" [cursor=pointer] [ref=e1]',
+    ];
+
+    expect(rootChanges(plain, pointer)).toStrictEqual([
+      { property: "cursor", to: "pointer" },
+    ]);
+    expect(rootChanges(pointer, plain)).toStrictEqual([
+      { property: "cursor", from: "pointer" },
+    ]);
   });
 
   it("lists nothing for a node that did not change itself", () => {
