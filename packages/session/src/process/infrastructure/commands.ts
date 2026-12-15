@@ -25,11 +25,14 @@ import {
 import type { FromOpener } from "./background";
 import {
   alreadyOpen,
+  CannotTellError,
+  cannotTell,
   claimRecord,
   endedBeforeAnswer,
   liveRecord,
   liveRecords,
   nameOf,
+  notClaimed,
   notOpen,
   privateFolder,
   processStart,
@@ -45,6 +48,14 @@ const notListening = (error: unknown) =>
     (error as NodeJS.ErrnoException).code ?? ""
   );
 
+/** The answer to a command of `place` that met `error`, when the system
+ * would not say whether a Session's process runs; `error` itself otherwise. */
+function unsure(place: SessionPlace, error: unknown): SessionAnswer {
+  if (error instanceof CannotTellError)
+    return failed(cannotTell(place, error.message));
+  throw error;
+}
+
 /** Sends `request` to `place`'s Session. A Session still starting is
  * waited for, as long as its claim is live (rule 10): the command stays
  * with the claim it found, and a later start of the name is not its. */
@@ -54,6 +65,17 @@ export async function askSession(
 ): Promise<SessionAnswer> {
   const unusable = unusableName(place);
   if (unusable) return failed(unusable);
+  try {
+    return await reach(place, request);
+  } catch (error) {
+    return unsure(place, error);
+  }
+}
+
+async function reach(
+  place: SessionPlace,
+  request: SessionRequest
+): Promise<SessionAnswer> {
   const record = liveRecord(place);
   if (!record)
     return failed(
@@ -177,10 +199,21 @@ function startOf(
     );
     child.once("spawn", () => {
       const pid = child.pid!;
-      const since = processStart(pid);
-      // A process already gone is answered by its exit.
-      if (since === undefined) return;
-      const claim = claimRecord(place, { pid, since, socket });
+      let claim: ReturnType<typeof claimRecord>;
+      try {
+        const since = processStart(pid);
+        // A process already gone is answered by its exit.
+        if (since === undefined) return;
+        claim = claimRecord(place, { pid, since, socket });
+      } catch (error) {
+        // The process waits for its claim, which it would never get.
+        child.kill();
+        return resolve(
+          error instanceof CannotTellError
+            ? unsure(place, error)
+            : failed(notClaimed(messageOf(error)))
+        );
+      }
       if ("holder" in claim) {
         child.kill();
         return resolve(failed(alreadyOpen(place, claim.holder)));
@@ -225,7 +258,12 @@ export async function openSession({
   const unusable = unusableName(place);
   if (unusable) return failed(unusable);
   // Also refused by the claim: refused here, no process starts.
-  const holder = liveRecord(place);
+  let holder: ReturnType<typeof liveRecord>;
+  try {
+    holder = liveRecord(place);
+  } catch (error) {
+    return unsure(place, error);
+  }
   if (holder) return failed(alreadyOpen(place, holder));
   const { folder, socket, log } = privateFolder();
   const output = openSync(log, "w", 0o600);
@@ -256,7 +294,13 @@ export async function openSession({
 /** The answer to `ayme list`: the live Sessions of `projectDir`, each by
  * its name and process, and whether it is still starting. */
 export function listSessions(projectDir: string): SessionAnswer {
-  const sessions = liveRecords(projectDir).map(({ name, pid, starting }) => ({
+  let live: ReturnType<typeof liveRecords>;
+  try {
+    live = liveRecords(projectDir);
+  } catch (error) {
+    return unsure({ projectDir }, error);
+  }
+  const sessions = live.map(({ name, pid, starting }) => ({
     name,
     pid,
     starting,
