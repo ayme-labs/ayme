@@ -23,6 +23,7 @@ TimeLimit-Holds:
 Rules-PassOnLate:
 Rules-Pages-PassOnLate:
 Rules-Ends-PassOnLate:
+Rules-ReadsTimeOut-PassOnLate:
 TimeLimit-Holds-PassOnLate:
 Rules-StartRecording:
 Path-StartRecording-Stop:
