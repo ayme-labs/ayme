@@ -12,6 +12,7 @@ import { InputsPage } from "./pom/InputsPage";
 import { LargePage } from "./pom/LargePage";
 import { LatePage } from "./pom/LatePage";
 import { LeavingPage } from "./pom/LeavingPage";
+import { ListPage } from "./pom/ListPage";
 import { LoginPage } from "./pom/LoginPage";
 import { NestedPage } from "./pom/NestedPage";
 import { OutsideClickPage } from "./pom/OutsideClickPage";
@@ -35,6 +36,7 @@ export default [
   LargePage,
   LatePage,
   LeavingPage,
+  ListPage,
   LoginPage,
   NestedPage,
   OutsideClickPage,

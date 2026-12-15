@@ -50,6 +50,12 @@ CONSTANTS
               \* after Playwright and the window left picking (race R9)
   SlowHeldMessage,\* the page's message that it holds a click may reach the
               \* engine after the person's next action, as Stop (race R10)
+  PassOnAnsweredLate,\* the browser may answer the passing on of a held input
+              \* only after the input reached the page and the page handled
+              \* it: a dialog the input opened holds the answer until the
+              \* person answers it (#1764), as a long click handler does.
+              \* Meanwhile Playwright's report of it, reads, and the person's
+              \* commands may come (PassAnswered, PassFails)
   StartBlank, \* codegen --start-recording: the page opens blank (the first
               \* document), Record is the first step, and the page goes to its
               \* address once the pages hold inputs back (SB opening)
@@ -1815,7 +1821,7 @@ TypeMore(i) ==
 
 \* SB passOnHeld, G open: a held input goes to no other document.
 PassGone(i) ==
-  /\ Alive /\ passReq[i] /\ (page = "closed" \/ made[i].doc # doc)
+  /\ Alive /\ passReq[i] /\ at[i] # "page" /\ (page = "closed" \/ made[i].doc # doc)
   /\ at' = [at EXCEPT ![i] = "gone"]
   /\ Commit(OnGone([Eng EXCEPT !.passReq[i] = FALSE], HeldId(i)))
   /\ UNCHANGED <<pageVars, kind, hits, ev, ord, evStamp, made, keys, revFly, revOrd,
@@ -1823,9 +1829,11 @@ PassGone(i) ==
   /\ Publish
 
 \* It reaches the page; the gate closes again when it has arrived (G arrived).
-\* In Playwright's picking mode the picker takes it instead.
+\* In Playwright's picking mode the picker takes it instead. The browser
+\* answers in the same step, or, with PassOnAnsweredLate, once the page has
+\* handled it (PassAnswered): a click the picker takes opens no dialog.
 PassOn(i) ==
-  /\ Alive /\ page = "open" /\ passReq[i] /\ made[i].doc = doc
+  /\ Alive /\ page = "open" /\ passReq[i] /\ at[i] # "page" /\ made[i].doc = doc
   /\ LET picked == mode = "pick"
          stillHeld == WaitingPg - 1
          pg == IF ~gateOn /\ stillHeld = 0 THEN FALSE ELSE holdPg
@@ -1839,11 +1847,35 @@ PassOn(i) ==
         /\ navFlying' = (navFlying \/ (navs[i] /\ ~picked))
         /\ mode' = IF picked THEN "rec" ELSE mode
         /\ pickPg' = IF picked THEN FALSE ELSE pickPg
-        /\ LET s == OnPassedOn([Eng EXCEPT !.passReq[i] = FALSE, !.holdPg = pg], HeldId(i))
-           IN Commit(IF picked THEN OnPicking(s, FALSE) ELSE s)
+        /\ \/ LET s == OnPassedOn([Eng EXCEPT !.passReq[i] = FALSE, !.holdPg = pg], HeldId(i))
+              IN Commit(IF picked THEN OnPicking(s, FALSE) ELSE s)
+           \/ /\ PassOnAnsweredLate /\ ~picked
+              /\ Commit([Eng EXCEPT !.holdPg = pg])
   /\ UNCHANGED <<page, doc, gateOn, gateStart, unpick, tracing, clock, docOf, readFly,
                  kind, made, keys, revFly, revOrd, revMade, revAt, touched, heldEver, navs, wrong,
                  surfVars, miscVars>>
+  /\ Publish
+
+\* SB passOnHeld, with PassOnAnsweredLate: the input reached its page in
+\* PassOn, and the browser answers now that the page has handled it, as when
+\* the person answered the dialog it opened (#1764). The page may have gone
+\* to another document by then: the answer is the input's, not a document's.
+PassAnswered(i) ==
+  /\ PassOnAnsweredLate /\ Alive /\ page = "open" /\ passReq[i] /\ at[i] = "page"
+  /\ Commit(OnPassedOn([Eng EXCEPT !.passReq[i] = FALSE], HeldId(i)))
+  /\ UNCHANGED <<pageVars, personVars, surfVars, miscVars>>
+  /\ Publish
+
+\* SB passOnHeld, with PassOnAnsweredLate: the page closed before the
+\* browser answered, so passing on fails (SB carryOut: requestFailed), and
+\* the engine drops the input as one whose page is gone (L failed,
+\* unanswered), though it reached the page. L unanswered also drops it while
+\* the recording is thrown away, where OnGone does nothing: nothing of that
+\* recording is kept either way.
+PassFails(i) ==
+  /\ PassOnAnsweredLate /\ Alive /\ page = "closed" /\ passReq[i] /\ at[i] = "page"
+  /\ Commit(OnGone([Eng EXCEPT !.passReq[i] = FALSE], HeldId(i)))
+  /\ UNCHANGED <<pageVars, personVars, surfVars, miscVars>>
   /\ Publish
 
 \* SB takeSnapshot: the page is read, marked in the trace, and told.
@@ -2270,7 +2302,7 @@ EngineNext ==
   \/ \E i \in Inputs : PressActs(i) \/ PressReleased(i) \/ PressHeard(i) \/ StrayClick(i)
   \/ \E i \in Inputs : TypeHeld(i) \/ TypeReaches(i) \/ TypeMore(i)
   \/ GatesUnpick \/ \E i \in Inputs : HeldMessageArrives(i)
-  \/ \E i \in Inputs : PassGone(i) \/ PassOn(i)
+  \/ \E i \in Inputs : PassGone(i) \/ PassOn(i) \/ PassAnswered(i) \/ PassFails(i)
   \/ SnapshotTaken \/ SnapshotFails \/ ReadTimesOut \/ NextReadFirst
   \/ \E e \in Ids : PageSettles(e)
   \/ \E d \in 1..MaxDoc : ArrivalSettles(d)
@@ -2299,7 +2331,7 @@ Next == EngineNext \/ NavCommits \/ PageCloses \/ PageGoesElsewhere \/ AddressCh
 
 \* Steps that need nobody to press anything, the time limit left out.
 OnItsOwn ==
-  \/ \E i \in Inputs : PassGone(i) \/ PassOn(i)
+  \/ \E i \in Inputs : PassGone(i) \/ PassOn(i) \/ PassFails(i)
   \/ SnapshotTaken \/ SnapshotFails
   \/ \E e \in Ids : PageSettles(e)
   \/ \E d \in 1..MaxDoc : ArrivalSettles(d)
@@ -2575,10 +2607,13 @@ R04v_FinishSavesAllOffTheBlankPage ==
 \* step that needs nobody can still happen. MayGoOn is ENABLED OnItsOwn
 \* written out from the guards of those steps (TLC evaluates ENABLED of them
 \* far too slowly); L2 checks the same with fairness. Breaks when the page
-\* closes right after a click (README, Known limits).
+\* closes right after a click, and while a dialog a held click opened is
+\* still open (README, Known limits). An input that reached its open page
+\* and waits for the browser's answer (PassAnswered) waits for the person.
 MayGoOn ==
   Alive /\
-  \/ \E i \in Inputs : passReq[i] \/ ev[i] = "flying" \/ revFly[i]
+  \/ \E i \in Inputs : (passReq[i] /\ (at[i] # "page" \/ page = "closed"))
+                      \/ ev[i] = "flying" \/ revFly[i]
   \/ pend # <<>> \/ gateQ # <<>> \/ modeQ # <<>> \/ traceQ # <<>> \/ unpick
   \/ \E i \in Inputs : at[i] \in {"holding", "pressed"}
   \/ arrQ # {}

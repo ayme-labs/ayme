@@ -247,8 +247,13 @@ exports.control = {};
 exports.chromium = {
   launch: async () => {
     const browser = emitter({ close: async () => {} });
+    // Its contexts, as the recorder's dialog listener finds them.
+    const contexts = [];
+    browser.contexts = () => contexts;
     browser.newContext = async () => {
       const context = emitter({});
+      contexts.push(context);
+      browser.emit("context", context);
       const frame = { evaluate: async () => undefined, url: () => "http://stand-in.test/" };
       const page = emitter({
         goto: async () => {},
