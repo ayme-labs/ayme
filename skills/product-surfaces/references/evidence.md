@@ -20,6 +20,8 @@ after view, the lines the consumer reads, is the evidence.
    showed running, once you have checked that the capture shows the row's After. For a row you cannot
    show running, add `not shown running` and why.
 5. Leave the environment as you found it.
+6. When the review is already shown, write the report again from the ledger and edit the review where
+   it is shown, as [Review](review.md) describes.
 
 Evidence is done when every change taken in step 1 has captures from both states, its before and
 after lines for docs and file formats, or says why it was not shown running.

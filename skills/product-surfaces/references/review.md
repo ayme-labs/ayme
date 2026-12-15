@@ -28,5 +28,5 @@ none, ask for one. The review changes nothing in the repository but `ayme/CONVEN
    answer there, and tell them you did. For any other input, show it in the conversation.
 
 The review is done when the change ledger and the report are done, step 4 found nothing or proposed
-its edits, and the review is shown where it is read. When the user asks for evidence after that, add
-it to the ledger, write the report again from the ledger, and edit the review where it is shown.
+its edits, and the review is shown where it is read. When the user asks for evidence after that, follow
+[Evidence](evidence.md).

@@ -119,7 +119,8 @@ it.
   them in the code: go through every function the trigger runs, changed or not, in both states, and
   take every call that sends something out of the product, such as a response, a page, an e-mail, an
   analytics event, a log line, an error report or a metric. Each is an effect on the surface the
-  list gives it. An effect you have not followed yet says `not followed yet`.
+  list gives it, or, when the list has none for it, on a surface you name by the definitions in the
+  skill. An effect you have not followed yet says `not followed yet`.
 - **Certainty**: for each row, strongest first. For a tested one, name the test. For one shown
   running, name the captures.
 - **No change**: one line under the change for what was checked and found the same, each with its

@@ -16,7 +16,8 @@ change, the possible bugs, then each change group with the consumers who will no
 [before and after](#before-and-after) on each of its surfaces, and its files as the ledger records
 them. What the example cannot show:
 
-- When the ledger has no change, the report is one line that says so.
+- When the ledger has no change, the report is one line that says so, followed by the lines behind
+  the curtain.
 - Show the ledger's possible bugs right under the opening line, those shown running first, each with
   a link to its change group. Leave them out when there are none.
 - Link each file's ranges on the repository's host, pinned to the commit: the after state, or the
