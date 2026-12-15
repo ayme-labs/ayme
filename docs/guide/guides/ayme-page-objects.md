@@ -26,6 +26,9 @@ A bare member is a Locator, `[]` marks a collection, `: Model` a child Page Obje
 Write it once, on a page base class that checks the URL, so every page is present on its route and its tools follow the user's navigation:
 
 ```ts
+import { ayme } from "@ayme-dev/ayme";
+import type { Page } from "@playwright/test";
+
 const onPage = (self: AppPage) =>
   new URL(self.page.url()).pathname === self.path;
 
