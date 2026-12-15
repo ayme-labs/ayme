@@ -52,8 +52,8 @@ describe(`the supported @playwright/test range (${peerRange})`, () => {
       expect.soft(stated, file).toBe(`${typesFloor} to ${lastSupported}`);
   });
 
-  it("bounds the config loader in docs/guide/troubleshooting.md", () => {
-    const file = "docs/guide/troubleshooting.md";
+  it("bounds the config loader in docs/guide/reference/errors.md", () => {
+    const file = "docs/guide/reference/errors.md";
     for (const stated of statedRanges(file, "Playwright|`@playwright/test`"))
       expect
         .soft(stated, file)
