@@ -14,8 +14,7 @@ import {
   projectPlaywrightCli,
   type BrowserRequest as BrowserToGet,
 } from "@ayme-dev/browser";
-import { randomUUID } from "node:crypto";
-import { readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Effect, Layer, Queue } from "effect";
@@ -294,6 +293,11 @@ function openWindow(browser: Browser, url: string): void {
     .then((page) => page.goto(url))
     .catch(() => {});
 }
+
+/** Removes a folder of the adapter's own, with all in it. One that cannot
+ * be removed is left: it is no reason to lose the recording's outcome. */
+const removeFolder = (folder: string) =>
+  rm(folder, { recursive: true, force: true }).catch(() => {});
 
 /** Milliseconds on the clock Playwright's own times are on. */
 const now = () => Math.floor(performance.now() * 1e3) / 1e3;
@@ -917,9 +921,10 @@ async function openPage(
     await made.catch(() => {});
   }
 
-  /** The kept traces not yet handed on in "traceStopped": the store
-   * removes a trace it is handed, and `release` every one it never is. */
-  const unhanded = new Set<string>();
+  /** The folder of each kept trace, which `release` removes after any
+   * save: the store removes only the trace it is handed, and a trace told
+   * of after the save went on without it is handed to nothing. */
+  const traceFolders = new Set<string>();
   /** Aborted once the recorder is done, which ends a trace tool's run that
    * would hold the process open. */
   const released = new AbortController();
@@ -931,10 +936,12 @@ async function openPage(
       await context.tracing.stop();
       return tell({ kind: "traceDiscarded" });
     }
-    // A file of its own, and no folder, so that the store, which removes
-    // the file it is handed, leaves nothing of the trace behind.
-    const file = join(tmpdir(), `ayme-recorder-${randomUUID()}.zip`);
-    unhanded.add(file);
+    // A folder only the recorder's user can open, since a trace holds the
+    // pages' snapshots and network, and Playwright writes it readable by
+    // all in what may be a shared temp folder.
+    const folder = await mkdtemp(join(tmpdir(), "ayme-recorder-"));
+    traceFolders.add(folder);
+    const file = join(folder, "trace.zip");
     try {
       await context.tracing.stop({ path: file });
       const cli = projectPlaywrightCli(projectDir);
@@ -952,19 +959,18 @@ async function openPage(
               "The project's `playwright trace` could not number the trace's snapshots: the package carries its trace, but not the position numbers that open them.",
           },
         });
-      unhanded.delete(file);
       tell({ kind: "traceStopped", trace: { file, positions } });
     } finally {
       // Playwright can finish writing it after `release` removed the rest.
-      if (released.signal.aborted) await rm(file, { force: true });
+      if (released.signal.aborted) await removeFolder(folder);
     }
   }
 
   /** Lets go of what the recorder no longer waits for, once it is done: a
-   * trace tool still running, and each trace the store was never handed. */
+   * trace tool still running, and every trace's folder. */
   async function release(): Promise<void> {
     released.abort();
-    await Promise.all([...unhanded].map((file) => rm(file, { force: true })));
+    await Promise.all([...traceFolders].map(removeFolder));
   }
 
   type Asked<K extends BrowserRequest["kind"]> = Extract<
