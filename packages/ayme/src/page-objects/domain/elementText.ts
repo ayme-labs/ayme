@@ -7,6 +7,7 @@ import {
   projectStructuralNodeForest,
   renderCompactStructuralNodeForest,
   type AriaRef,
+  selfChangesOf,
   type StructuralNode,
   type StructuralPropertyChange,
   type StructuralTree,
@@ -81,21 +82,15 @@ function header(node: StructuralNode): string {
 const texts = (node: StructuralNode) =>
   node.children.filter((child): child is string => typeof child === "string");
 
-/** A node's line as its listing writes it when its one text sits on it. */
-function ownLine(node: StructuralNode): string {
-  const own = texts(node);
-  const inline =
-    own.length === 1 && own.length === node.children.length
-      ? `: ${scalar(own[0])}`
-      : "";
-  return header(node) + inline;
-}
+/** Whether a node's listing writes its one text on its own line. */
+const textOnLine = (node: StructuralNode) =>
+  node.children.length === 1 && typeof node.children[0] === "string";
 
-/** How a node changed itself, as the Change Tree lists it. */
-const changesOf = ({
-  status,
-}: StructuralNode): readonly StructuralPropertyChange[] =>
-  status?.kind === "updated" && status.selfChanged ? status.changes : [];
+/** A node's line as its listing writes it, its text on it when it sits there. */
+const ownLine = (node: StructuralNode) =>
+  textOnLine(node)
+    ? `${header(node)}: ${scalar(node.children[0] as string)}`
+    : header(node);
 
 const isOnLine = ({ property }: StructuralPropertyChange) =>
   property !== "text" && !property.startsWith("/");
@@ -126,7 +121,7 @@ function subtreeChanges(
   const kind = node.status?.kind;
   if (kind === "added" || kind === "removed")
     return indent(entered(reconciled, node, kind), depth);
-  const changes = changesOf(node);
+  const changes = selfChangesOf(node);
   const text = changes.find(({ property }) => property === "text");
   const properties = changes.filter(({ property }) => property.startsWith("/"));
   const onLine = changes.some(isOnLine);
@@ -138,6 +133,12 @@ function subtreeChanges(
       ...inner,
     ];
   const before = reconciled.getBeforeNode(node.ref) ?? node;
+  // A changed line shows a text that sits on it; one that sits below the
+  // line on either side is listed below it, as a property is.
+  const below =
+    onLine && text && !(textOnLine(before) && textOnLine(node))
+      ? [valueLine("text", text)]
+      : [];
   const line = onLine
     ? `- ${ownLine(before)} → ${ownLine(node)}`
     : text
@@ -149,7 +150,7 @@ function subtreeChanges(
   return [
     ...indent([line], depth),
     ...indent(
-      properties.map((one) => valueLine(one.property, one)),
+      [...below, ...properties.map((one) => valueLine(one.property, one))],
       depth + 1
     ),
     ...inner,
@@ -197,11 +198,16 @@ function entered(
     return mark(render([node]).split("\n").filter(Boolean));
   if (wraps(node))
     return [
-      ...mark(texts(node).map((text) => render([text]))),
+      ...texts(node).flatMap((text) => mark([render([text])])),
       ...childChanges(reconciled, node, 0),
     ];
   return [
     ...mark([`- ${ownLine(node)}`]),
+    // A text it brought is new; one it took away went with it.
+    ...indent(
+      kind === "added" ? texts(node).map((text) => `+ ${render([text])}`) : [],
+      1
+    ),
     ...childChanges(reconciled, node, 1),
   ];
 }
@@ -267,14 +273,20 @@ export function elementChanges(
     if (found?.before !== undefined && was.has(found.before)) {
       stayed.add(found.before);
       if (!single) changes.push(...subtreeChanges(reconciled, found.node, 0));
-      else if (changesOf(found.node).length === 0)
+      else if (selfChangesOf(found.node).length === 0)
         changes.push(...childChanges(reconciled, found.node, 0));
       else {
-        const [first, ...rest] = subtreeChanges(reconciled, found.node, 0);
+        const all = subtreeChanges(reconciled, found.node, 0);
+        // A wrapper has no line of its own: its text reads on the child's
+        // line only when nothing else changed.
         const shown =
-          !wraps(found.node) || changesOf(found.node).some(isOnLine);
-        head = first?.replace(/^- /, "");
-        changes.push(...rest.map((line) => (shown ? line.slice(2) : line)));
+          !wraps(found.node) || selfChangesOf(found.node).some(isOnLine);
+        if (shown || all.length === 1) {
+          head = all[0]?.replace(/^- /, "");
+          changes.push(
+            ...all.slice(1).map((line) => (shown ? line.slice(2) : line))
+          );
+        } else changes.push(...all);
       }
     } else changes.push(...added(element.text.split("\n")));
   }

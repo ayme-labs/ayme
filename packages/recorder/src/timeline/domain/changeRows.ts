@@ -1,6 +1,7 @@
-import type {
-  StructuralNode,
-  StructuralTree,
+import {
+  selfChangesOf,
+  type StructuralNode,
+  type StructuralTree,
 } from "@ayme-dev/core/structural-observation";
 
 import type { ChangeRow, PropertyChange } from "../../contract";
@@ -76,7 +77,7 @@ export function foundRows(
       return true;
     }
     const element = names.labelNear(node, "after");
-    const changed = ownChanges(node);
+    const changed = selfChangesOf(node);
     rows.push({
       row: { kind: "changed", element: wordsOf(element), changed },
       element,
@@ -98,7 +99,7 @@ export function focusOnly(change: StructuralTree): boolean {
     if (!changedItself(node)) return;
     only &&=
       node.status!.kind === "updated" &&
-      ownChanges(node).every((one) => one.property === "active");
+      selfChangesOf(node).every((one) => one.property === "active");
   });
   return only;
 }
@@ -153,7 +154,3 @@ function placeOf(
     ...(parent ? { parent: { ref: parent.ref, name: parent.name } } : {}),
   };
 }
-
-/** How a node changed itself, as its Change Tree's status lists it. */
-const ownChanges = ({ status }: StructuralNode): readonly PropertyChange[] =>
-  status?.kind === "updated" && status.selfChanged ? status.changes : [];

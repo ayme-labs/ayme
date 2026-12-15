@@ -285,14 +285,7 @@ export class StructuralNode {
   }
 
   hasChangedEnrichment(other: StructuralNode): boolean {
-    const kinds = new Map<string, StructuralEnrichmentKind>();
-    for (const entry of this._enrichments)
-      kinds.set(entry.kind.key, entry.kind);
-    for (const entry of other._enrichments)
-      kinds.set(entry.kind.key, entry.kind);
-    return [...kinds.values()].some((kind) =>
-      kind.hasChanged(this.enrichmentValue(kind), other.enrichmentValue(kind))
-    );
+    return this.enrichmentChanges(other).length > 0;
   }
 
   /** How each enrichment of this node's kinds changed in `other`, under

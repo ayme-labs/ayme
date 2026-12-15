@@ -1,10 +1,11 @@
 import {
   StructuralTree,
   SyntheticAriaRefFactory,
+  type StructuralPropertyChange,
 } from "@ayme-dev/core/structural-observation";
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
 
-import type { ChangeRow } from "../../contract";
+import type { ChangeRow, PropertyChange } from "../../contract";
 import { focusOnly, foundRows } from "./changeRows";
 
 type Change = {
@@ -33,6 +34,10 @@ const page = (...elements: string[]) =>
   [`- generic [ref=e1]:`, ...elements.map((line) => `  ${line}`)].join("\n");
 
 describe("the change rows of a Change Tree", () => {
+  it("say what changed in the shape core's Change Tree lists it", () => {
+    expectTypeOf<PropertyChange>().toEqualTypeOf<StructuralPropertyChange>();
+  });
+
   it("are none when nothing changed", () => {
     const same = page(`- button "Save" [ref=e2]`);
 

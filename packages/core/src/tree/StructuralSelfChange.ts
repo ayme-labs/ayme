@@ -94,3 +94,10 @@ export function selfChanges(
   changes.push(...before.enrichmentChanges(after));
   return changes;
 }
+
+/** How a node of a Change Tree changed itself, as its status lists it; none
+ * for a node that did not. */
+export const selfChangesOf = ({
+  status,
+}: StructuralNode): readonly StructuralPropertyChange[] =>
+  status?.kind === "updated" && status.selfChanged ? status.changes : [];

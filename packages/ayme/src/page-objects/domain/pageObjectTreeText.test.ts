@@ -975,6 +975,130 @@ describe("renderPageObjectTreeChanges", () => {
       ).toBeUndefined();
     });
 
+    it("shows a changed text below a node whose line changed too, when the text does not sit on its line", () => {
+      const item = (selected: boolean, text: string) =>
+        holding(
+          [
+            `- listitem${selected ? " [selected]" : ""} [ref=e1]:`,
+            `  - text: ${text}`,
+            '  - button "B" [ref=e2]',
+          ],
+          "e1"
+        );
+      expect(
+        renderPageObjectTreeChanges(item(false, "Old"), item(true, "New"))
+      ).toBe(
+        [
+          "Page",
+          "  el: listitem → listitem [selected]",
+          "    - text: Old → New",
+        ].join("\n")
+      );
+    });
+
+    it("shows a declared wrapper's own text below the child's name when more than it changed", () => {
+      const selection = (count: number, active: boolean) =>
+        holding(
+          [
+            "- generic [ref=e1]:",
+            `  - text: ${count} selected`,
+            `  - button "Clear"${active ? " [active]" : ""} [ref=e2]`,
+          ],
+          "e1"
+        );
+      expect(
+        renderPageObjectTreeChanges(selection(2, false), selection(3, true))
+      ).toBe(
+        [
+          "Page",
+          "  el:",
+          "    - text: 2 selected → 3 selected",
+          '    - button "Clear" → button "Clear" [active]',
+        ].join("\n")
+      );
+    });
+
+    it("shows the text a named wrapper brought around content that stayed", () => {
+      expect(
+        renderPageObjectTreeChanges(
+          article('- button "Save" [ref=e4]'),
+          article(
+            '- group "Actions" [ref=e3]:',
+            "  - text: Hi",
+            '  - button "Save" [ref=e4]'
+          )
+        )
+      ).toBe(
+        [
+          "Item",
+          "  card:",
+          '    + - group "Actions"',
+          "      + - text: Hi",
+        ].join("\n")
+      );
+    });
+
+    it("shows what changed in content the page moved into a new wrapper, under that content", () => {
+      expect(
+        renderPageObjectTreeChanges(
+          holding(
+            [
+              "- generic [ref=e1]:",
+              "  - article [ref=e2]:",
+              '    - heading "Old" [ref=e3]',
+            ],
+            "e1"
+          ),
+          holding(
+            [
+              "- generic [ref=e1]:",
+              "  - generic [ref=e4]:",
+              "    - article [ref=e2]:",
+              '      - heading "New" [ref=e5]',
+            ],
+            "e1"
+          )
+        )
+      ).toBe(
+        [
+          "Page",
+          "  el:",
+          "    - article:",
+          '      + - heading "New"',
+          '      - heading "Old" (removed)',
+        ].join("\n")
+      );
+      expect(
+        renderPageObjectTreeChanges(
+          holding(
+            [
+              "- generic [ref=e1]:",
+              "  - article [ref=e2]:",
+              '    - button "Go" [ref=e3]',
+            ],
+            "e1"
+          ),
+          holding(
+            [
+              "- generic [ref=e1]:",
+              '  - region "Panel" [ref=e4]:',
+              "    - article [ref=e2]:",
+              '      - button "Go" [disabled] [ref=e3]',
+            ],
+            "e1"
+          )
+        )
+      ).toBe(
+        [
+          "Page",
+          "  el:",
+          '    + - region "Panel"',
+          "      - article:",
+          '        - button "Go" → button "Go" [disabled]',
+        ].join("\n")
+      );
+    });
+
     it("shows a named wrapper that came around content that stayed by its own line alone", () => {
       expect(
         renderPageObjectTreeChanges(
