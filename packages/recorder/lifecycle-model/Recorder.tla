@@ -2365,7 +2365,7 @@ R03c_TracingRunsThroughPause ==
 
 \* 4. Finish saves everything recorded up to that moment, including an
 \*    Interaction that has not settled yet. Closing the page right after an
-\*    input can lose it (Recorder guide, Limits): its report never comes,
+\*    input can lose it (Recorder guide, End a recording): its report never comes,
 \*    or its entry is cut short ("cut", L withoutPage). Gives way once the
 \*    five-second time limit passes, and for input on the blank page a
 \*    --start-recording recording opens on (README, Known limits). A press no
@@ -2760,8 +2760,8 @@ F6_WindowIsWhatIsSaved ==
 \*    before the fill was complete starts from a read taken after it, and
 \*    the fill ends at that read or at one before it that was taken after
 \*    the click as well (README, Known limits). So does a press told as
-\*    such a click (#1529, #1552): the Recorder guide's Limits say what it
-\*    changed is then listed under the step before.
+\*    such a click (#1529, #1552): what it changed is then listed under the
+\*    step before.
 \*    While a fill is live its text may be ahead of its rows: they end at a
 \*    read after its first key, and at a read after its last key once final.
 \*    When its typing makes the page navigate, or the page closes, before it

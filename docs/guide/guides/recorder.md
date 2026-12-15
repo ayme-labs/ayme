@@ -70,7 +70,7 @@ The Recorder window has every control, and lists what you record as you go. The 
 6. **Pages.** A heading starts each page you visit: when you press **Record**, when a new tab or window opens, and when a page goes to another site or another path. A reload, or a change of only the address's query or hash, stays under the same heading.
 7. **Steps.** Each click, typed text, key press, dropdown choice and upload, with the element it acted on. A step named **Pressed** is a press your app acted on with no click after it, as when a menu opens on the press and you let go on one of its items.
 8. **Changes.** Under each step, the elements it made appear, removed or changed, with the old and new value of a changed one. They can show a moment after the step.
-9. **Changes without a step**, under **UI Changed**: something that changed without you doing anything, such as a banner that loaded late.
+9. **Changes without a step**: something that changed without you doing anything, such as a banner that loaded late. Its title says how many elements appeared or were removed, such as **Element appeared**, or reads **UI Changed** for any other change.
 10. **A discarded step**, struck through, with **Restore**, which brings it back.
 
 After **Stop**, **Clear** or **Finish**, the Recorder may need a moment to finish the step in progress. Until it has, the window shows a status that starts with **Wrapping up**, and the buttons wait.
@@ -122,7 +122,7 @@ ayme/
 
 `package.yaml` is the file your agent reads.
 
-The first save creates `ayme/.gitignore` with a `recordings/` line, or adds that line to the one already there. To commit recordings, put `!recordings/` in that file instead: a save leaves the file alone when a line there already names the folder.
+The first save creates `ayme/.gitignore`, which lists `recordings/` and itself, or adds a `recordings/` line to the one already there. To commit recordings, put `!recordings/` in that file instead: a save leaves the file alone when a line there already names the folder. A save that cannot write to the file, such as a read-only one, saves the recording without the line and says nothing, so check the file before you commit.
 
 ### Trace
 
@@ -145,7 +145,7 @@ Two warnings ask something of you:
 
 - **The trace keeps running while paused.** It runs from the first **Record** after the last **Clear** to **Finish**, so what is on the page while paused, including what you type, can show in it. A request the page sent before **Clear** that ends after the next **Record** can show in it too, with what it sent. Do not type a secret while paused and expect it to be left out.
 - **Pasted text, and text from an input method that composes it, may not reach the page exactly as you gave it,** when it is the first thing you type after **Record**, or while an earlier step is still being recorded.
-- **The toolbar on the page cannot be pressed while a `<dialog>` is open as a modal.** The dialog makes the rest of the page inert, the toolbar included. Press **Assert visibility** in the Recorder instead: the dialog stays open, and you can pick an element inside it.
+- **The toolbar on the page cannot be pressed while a `<dialog>` is open as a modal, and its Assert visibility closes a `popover="auto"` inside a shadow root.** The dialog makes the rest of the page inert, the toolbar included. Press **Assert visibility** in the Recorder instead: the dialog or popover stays open, and you can pick an element inside it.
 - **Cross-origin iframes and transformed iframes were not tested.** Same-origin iframes and open shadow roots are.
 - **Very large pages make the Recorder lag.** It reads the page at each click, at the first key you type after **Record** or on a new page, and once on each page as it finishes loading. A page with tens of thousands of elements takes longer to read.
-- **A page the Recorder cannot read is recorded without changes.** Each step on it comes with a warning that the page could not be read.
+- **A page the Recorder cannot read is recorded without changes,** such as one with 60 or more nested elements that each have a role and a name. Each step on it comes with a warning that the page could not be read. An assertion, typing, a dropdown choice or an upload there can also be left out, with a warning that it is not recorded.
