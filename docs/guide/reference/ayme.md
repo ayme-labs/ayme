@@ -47,7 +47,7 @@ const onPage = (self: AppPage) =>
 @ayme({ present: onPage })
 export abstract class AppPage {
   readonly page: Page;
-  // Below a field: see Troubleshooting, "Playwright tests do not load".
+  // Below a field: see Errors, "Playwright tests do not load".
   abstract readonly path: string;
 
   constructor(page: Page) {
@@ -66,7 +66,7 @@ A predicate that reads the URL follows client-side routing and the browser's Bac
 
 [Page Object Models](../guides/ayme-page-objects.md#ayme) says where `present` runs and which globals it can use.
 
-A predicate that throws makes the Page Object absent. The console gets the error with the class, such as `ProjectsPage: its present predicate threw TypeError: store is undefined.`, once until the error changes. A Session's `ayme page-objects` and `ayme tools` list it right after the Tab line, and [Troubleshooting](../troubleshooting.md#a-page-object-has-no-tools) shows how.
+A predicate that throws makes the Page Object absent. The console gets the error with the class, such as `ProjectsPage: its present predicate threw TypeError: store is undefined.`, once until the error changes. A Session's `ayme page-objects` and `ayme tools` list it right after the Tab line, and [Errors](errors.md#a-page-object-has-no-tools) shows how.
 
 Presence adds and withdraws tools. A present Page Object's availability is still measured at its root. [Connect an agent](../guides/connect-an-agent.md#set-up-your-project) says where a page such as `ProjectsPage` is listed.
 
@@ -102,7 +102,7 @@ const onPage = (self: AppPage) => matchPath(self.path, self.page) !== undefined;
 @ayme({ present: onPage })
 export abstract class AppPage<Path extends string = string> {
   readonly page: Page;
-  // Below a field: see Troubleshooting, "Playwright tests do not load".
+  // Below a field: see Errors, "Playwright tests do not load".
   abstract readonly path: Path;
 
   constructor(page: Page) {
@@ -250,7 +250,7 @@ A root-less model's tools are never unavailable because something covers it. Its
 | A single Page Object Child, without `present` | The Page Object it is reached through is present. |
 | Either of the above, with `present`           | The presence predicate returns `true`.            |
 
-A root-less class has no `id`, so it must be reached from exactly one declared member. A class two pages both declare needs a root. So does a collection item, and every Page Object Child below it. [Troubleshooting](../troubleshooting.md#a-page-object-has-no-tools) shows the error you get otherwise.
+A root-less class has no `id`, so it must be reached from exactly one declared member. A class two pages both declare needs a root. So does a collection item, and every Page Object Child below it. [Errors](errors.md#a-page-object-has-no-tools) shows the error you get otherwise.
 
 ### Action availability
 
@@ -320,7 +320,7 @@ The user is an admin of Launch plan but not of Q4 survey, so only Launch plan's 
 - `ayme.tools.run("ProjectRow.remove", { id: "po2" })` is refused before anything runs, with Q4 survey's reason: `RuntimeStateError: ProjectRow "po2" is unavailable: Only admins can remove projects.`
 - If no row passed, the tool would be listed with `available: false` and the first failing row's reason.
 
-A predicate that throws makes the action unavailable. Its reason is the sentence the console gets, such as `Panel.remove: its available predicate threw TypeError: store is undefined.`. A call is refused with it, leaving out the tool's own name at the start: `Panel.remove is unavailable: its available predicate threw TypeError: store is undefined.` [Troubleshooting](../troubleshooting.md#a-page-object-has-no-tools) says where else ayme reports it. Without `available`, an action is available while its Page Object is: its root is present and a click would reach it.
+A predicate that throws makes the action unavailable. Its reason is the sentence the console gets, such as `Panel.remove: its available predicate threw TypeError: store is undefined.`. A call is refused with it, leaving out the tool's own name at the start: `Panel.remove is unavailable: its available predicate threw TypeError: store is undefined.` [Errors](errors.md#a-page-object-has-no-tools) says where else ayme reports it. Without `available`, an action is available while its Page Object is: its root is present and a click would reach it.
 
 Availability never adds or withdraws a tool. [`ayme.tools`](#aymetools) says how an unavailable tool is listed and refused.
 
@@ -423,13 +423,13 @@ Presence decides whether a Page Object Tool is listed. It is listed while any in
 
 `run` checks a call in this order. Nothing runs until every check passes. Child Runs are checked the same way.
 
-| Check                                                                          | Fails with                                                                |
-| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------- |
-| `by` is not empty, and the runtime is started.                                 | `RuntimeStateError`                                                       |
-| A tool has the name.                                                           | `RuntimeStateError`: `There is no tool "<name>".`                         |
-| The input matches the tool's input schema. Leaving `input` out counts as `{}`. | `ToolInputError`, naming every problem. See [Errors](errors.md#messages). |
-| A rooted tool's `id` names a Page Object of its class on the page.             | `RefResolutionError`                                                      |
-| The tool, or the instance `id` names, is available.                            | `RuntimeStateError`, with the reason.                                     |
+| Check                                                                          | Fails with                                                                    |
+| ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------- |
+| `by` is not empty, and the runtime is started.                                 | `RuntimeStateError`                                                           |
+| A tool has the name.                                                           | `RuntimeStateError`: `There is no tool "<name>".`                             |
+| The input matches the tool's input schema. Leaving `input` out counts as `{}`. | `ToolInputError`, naming every problem. See [Errors](errors.md#a-call-fails). |
+| A rooted tool's `id` names a Page Object of its class on the page.             | `RefResolutionError`                                                          |
+| The tool, or the instance `id` names, is available.                            | `RuntimeStateError`, with the reason.                                         |
 
 Errors from the Playwright Page pass through unchanged.
 

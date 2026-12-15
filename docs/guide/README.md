@@ -19,12 +19,8 @@ How to turn your app's Page Object Models into tools that coding agents call.
 ## Reference
 
 - [`@ayme-dev/ayme`](reference/ayme.md): the decorators, `createAyme` over a Playwright `Page`, the runtime's tools and Page Objects, and the package entries.
-- [Errors](reference/errors.md): the errors ayme's packages throw and how an agent sees a failure.
+- [Errors](reference/errors.md): the errors ayme reports, by where you meet them, with the cause and the fix for each.
 
 ## Upgrade
 
 - [Upgrade](upgrade.md): what to change in your project when you move to a new release, newest first.
-
-## Troubleshooting
-
-- [Troubleshooting](troubleshooting.md): the common reasons an ayme setup fails, by what you see.
