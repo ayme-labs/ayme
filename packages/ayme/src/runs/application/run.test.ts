@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { executeTopLevelRun } from "./run";
+import { executeTopLevelRun, markFailedAfterFullLoad } from "./run";
 
 describe("a top-level Run's settle wait", () => {
   it("is skipped by a read, which answers as soon as it has read", async () => {
@@ -22,4 +22,23 @@ describe("a top-level Run's settle wait", () => {
     );
     expect(order).toEqual(["action", "settle"]);
   });
+
+  it.each([
+    ["an Error", new Error("The next page refused.")],
+    ["a value that is not an Error", "The next page refused."],
+  ])(
+    "is skipped when the action throws %s after the full load it started, with the text it threw",
+    async (_, thrown) => {
+      const settle = vi.fn(async () => {});
+
+      const failure: unknown = await executeTopLevelRun(
+        { reads: false },
+        () => Promise.reject(markFailedAfterFullLoad(thrown)),
+        settle
+      ).catch((error: unknown) => error);
+
+      expect(String(failure)).toContain("The next page refused.");
+      expect(settle).not.toHaveBeenCalled();
+    }
+  );
 });

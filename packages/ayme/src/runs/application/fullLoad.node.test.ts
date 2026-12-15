@@ -59,11 +59,16 @@ class Links {
   async section() {
     await this.page.locator("#section-link").click();
   }
+  async awayRefused() {
+    await this.page.locator("#away").click();
+    // A Page Object may throw a value that is not an Error.
+    throw "The next page refused.";
+  }
 }
 compiled(Links, {
   className: "Links",
   members: [{ memberName: "toast", kind: "locator", access: "getter" }],
-  tools: ["away", "signIn", "section"].map((methodName) => ({
+  tools: ["away", "signIn", "section", "awayRefused"].map((methodName) => ({
     methodName,
     toolName: `Links.${methodName}`,
     description: `Follow ${methodName}.`,
@@ -126,6 +131,15 @@ describe("a tool call that starts a full page load", () => {
       settled: false,
       url: NO_CONTENT,
     });
+  });
+
+  it("fails with the text alone when the action throws a value that is not an Error after the load, as it does with an Error", async () => {
+    const failure: unknown = await call("Links.awayRefused").catch(
+      (error: unknown) => error
+    );
+
+    expect(String(failure)).toContain("The next page refused.");
+    expect(failure).not.toHaveProperty("changes");
   });
 
   it("settles as before on a fragment navigation", async () => {
