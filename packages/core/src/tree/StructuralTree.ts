@@ -37,6 +37,7 @@ type ParsedAttributeMap = {
   invalid?: true | "grammar" | "spelling";
   selected?: boolean;
   pressed?: boolean | "mixed";
+  required?: boolean;
   level?: number;
   cursorPointer?: boolean;
 };
@@ -1162,6 +1163,7 @@ export class StructuralTree {
         invalid: parsedNode.attributes.invalid,
         selected: parsedNode.attributes.selected,
         pressed: parsedNode.attributes.pressed,
+        required: parsedNode.attributes.required,
         level: parsedNode.attributes.level,
       },
       cursorPointer: !!parsedNode.attributes.cursorPointer,
@@ -1227,6 +1229,7 @@ export class StructuralTree {
       else if (content === "selected") attributes.selected = true;
       else if (content === "checked") attributes.checked = true;
       else if (content === "pressed") attributes.pressed = true;
+      else if (content === "required") attributes.required = true;
       else if (content === "invalid") attributes.invalid = true;
       else if (content === "invalid=grammar") attributes.invalid = "grammar";
       else if (content === "invalid=spelling") attributes.invalid = "spelling";

@@ -80,7 +80,8 @@ describe("CompactStructuralTreeRenderer", () => {
         '- checkbox "Partial" [checked=mixed] [pressed=mixed] [ref=e2]\n' +
         '- textbox "Email" [invalid] [ref=e3]\n' +
         '- textbox "Bio" [invalid=grammar] [ref=e4]\n' +
-        '- textbox "Name" [invalid=spelling] [ref=e5]'
+        '- textbox "Name" [invalid=spelling] [ref=e5]\n' +
+        '- textbox "Phone" [required] [ref=e6]'
     );
 
     expect(renderBase(tree)).toBe(
@@ -88,7 +89,8 @@ describe("CompactStructuralTreeRenderer", () => {
         '- [ref=e2] checkbox "Partial" [checked=mixed] [pressed=mixed]\n' +
         '- [ref=e3] textbox "Email" [invalid]\n' +
         '- [ref=e4] textbox "Bio" [invalid=grammar]\n' +
-        '- [ref=e5] textbox "Name" [invalid=spelling]'
+        '- [ref=e5] textbox "Name" [invalid=spelling]\n' +
+        '- [ref=e6] textbox "Phone" [required]'
     );
   });
 

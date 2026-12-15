@@ -85,6 +85,20 @@ describe("how a node changed itself", () => {
     ]);
   });
 
+  it("reads a field the page marked required as its required state", () => {
+    const [optional, required] = [
+      '- textbox "Email" [ref=e1]',
+      '- textbox "Email" [required] [ref=e1]',
+    ];
+
+    expect(rootChanges(optional, required)).toStrictEqual([
+      { property: "required", to: "true" },
+    ]);
+    expect(rootChanges(required, optional)).toStrictEqual([
+      { property: "required", from: "true" },
+    ]);
+  });
+
   it("lists nothing for a node that did not change itself", () => {
     const tree = reconciled(
       "- list [ref=e1]:\n  - listitem [ref=e2]: Milk",

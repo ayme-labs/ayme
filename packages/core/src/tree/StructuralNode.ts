@@ -17,6 +17,7 @@ function ariaNodesEqual(left: AriaNode, right: AriaNode): boolean {
     left.invalid !== right.invalid ||
     left.level !== right.level ||
     left.pressed !== right.pressed ||
+    left.required !== right.required ||
     left.selected !== right.selected ||
     (left.box.cursor === "pointer") !== (right.box.cursor === "pointer")
   )
@@ -172,6 +173,7 @@ export type StructuralNodeState = {
   invalid?: boolean | "grammar" | "spelling";
   selected?: boolean;
   pressed?: boolean | "mixed";
+  required?: boolean;
   level?: number;
 };
 
@@ -238,6 +240,7 @@ export class StructuralNode {
         invalid: ariaNode.invalid,
         selected: ariaNode.selected,
         pressed: ariaNode.pressed,
+        required: ariaNode.required,
         level: ariaNode.level,
       },
       cursorPointer: ariaNode.box.cursor === "pointer",
@@ -478,6 +481,7 @@ export class StructuralNode {
       invalid: node.state.invalid,
       selected: node.state.selected,
       pressed: node.state.pressed,
+      required: node.state.required,
       level: node.state.level,
     };
   }

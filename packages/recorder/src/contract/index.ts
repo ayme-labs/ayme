@@ -100,10 +100,10 @@ export type ChangeRow = {
  * pieces, apart from the elements inside it, joined by a space, or, when only
  * where they stand among those elements changed, with `…` for the elements
  * between them), a state (`checked`, `disabled`, `expanded`, `active`,
- * `selected`, `pressed`, `level`), `cursor`, or one of its properties under
- * its name with a slash, such as `/url`. A value is written as the package's
- * trees write it, such as "true", "mixed" or "2"; one that was absent or
- * empty is left out.
+ * `invalid`, `selected`, `pressed`, `required`, `level`), `cursor`, or one of
+ * its properties under its name with a slash, such as `/url`. A value is
+ * written as the package's trees write it, such as "true", "mixed" or "2"; one
+ * that was absent or empty is left out.
  */
 export type PropertyChange = {
   readonly property: string;
