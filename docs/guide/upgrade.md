@@ -106,7 +106,7 @@ From your project's files and your agent's settings:
 
 - **The old `ayme mcp` in your agent's MCP configuration**: the server that runs `npx --no -p @ayme-dev/mcp ayme mcp`, or `npx -y @ayme-dev/mcp@<version> mcp`, in `.mcp.json`, `.codex/config.toml`, `.cursor/mcp.json` or wherever you registered it. On 0.4 that command starts the new [`ayme mcp`](guides/inspector.md#in-your-agent-apps-chat-ayme-mcp), which shows a Session's Inspector in your Agent App's chat and gives the agent no tools. Keep it for that, with `<version>` at 0.4, or remove it. Change it before you delete the init script: the 0.3 server writes the script again each time it starts.
 - **The init script**: delete `ayme/init-script.js`. In `ayme/.gitignore`, delete the line `init-script.js`, and the comment above it that starts `# ayme mcp writes`. Delete the file if nothing else is left in it.
-- **The browser automation's settings for the init script**: `initScript`, `bypassCSP` and the `local-network-access` permission in a Playwright MCP or Playwright CLI config file, such as `.playwright/cli.config.json`, and agent-browser's `--init-script` flag. Playwright MCP needs a fixed debugging port instead, as [Connect an agent](guides/connect-an-agent.md#playwright-mcp) shows.
+- **The browser automation's settings for the init script**: `initScript`, `bypassCSP` and the `local-network-access` permission in a Playwright MCP or Playwright CLI config file, such as `.playwright/cli.config.json`, and agent-browser's `--init-script` flag. Playwright MCP needs a fixed debugging port instead, as the `ayme` skill's [Browser automation tools](https://github.com/ayme-labs/ayme/blob/main/skills/ayme/references/browser-automation-tools.md#playwright-mcp) shows.
 
 ### 3. Use the new commands
 
@@ -124,7 +124,7 @@ From your project's files and your agent's settings:
 | `ayme-recorder install [browser]`, with any flags                                                                                              | `npx playwright install` with the same arguments, or `npx playwright install chromium` without any                                                                                                                    |
 | `ayme-recorder --version`                                                                                                                      | `ayme --version`                                                                                                                                                                                                      |
 
-To start, open a Session as [Connect an agent](guides/connect-an-agent.md#connect-ayme-and-the-browser-automation-to-one-browser) shows for your browser automation, then run `ayme tools` to see what your Page Objects offer.
+To start, open a Session as the `ayme` skill's [Browser automation tools](https://github.com/ayme-labs/ayme/blob/main/skills/ayme/references/browser-automation-tools.md) shows for your browser automation, then run `ayme tools` to see what your Page Objects offer.
 
 ### 4. What has no replacement
 

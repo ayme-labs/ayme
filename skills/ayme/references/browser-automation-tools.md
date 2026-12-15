@@ -72,6 +72,5 @@ End with `ayme detach`, which leaves the browser running.
   `ayme list` lists the Sessions of the project's folder.
 - `-s=<name>`, or `AYME_SESSION`, names a Session, so that two agents in one
   folder each have their own. Pass the same name to every command of that
-  Session, and give your automation a session of its own too, as
-  [Sessions](https://github.com/ayme-labs/ayme/blob/main/docs/guide/guides/connect-an-agent.md#sessions)
-  shows for each automation.
+  Session, and give your automation a session of its own too, as its own
+  documentation says.
