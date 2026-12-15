@@ -494,6 +494,7 @@ describe("StructuralTree.reconcile Structural Ref identity", () => {
         kind: "updated",
         selfChanged: true,
         childListChanged: false,
+        changes: [{ property: "name", to: "Renewing" }],
       });
     });
 
@@ -522,6 +523,7 @@ describe("StructuralTree.reconcile Structural Ref identity", () => {
         kind: "updated",
         selfChanged: true,
         childListChanged: false,
+        changes: [{ property: "name", from: "Renewing" }],
       });
     });
 
@@ -765,6 +767,7 @@ describe("StructuralTree.reconcile enrichment", () => {
       kind: "updated",
       selfChanged: true,
       childListChanged: false,
+      changes: [{ property: "disabled", to: "true" }],
     });
     expect(button!.enrichmentValue(testEnrichment)).toEqual(enrichmentB);
   });
@@ -1001,6 +1004,7 @@ describe("StructuralTree factory-identity reconciliation", () => {
       kind: "updated",
       selfChanged: true,
       childListChanged: false,
+      changes: [{ property: "disabled", to: "true" }],
     });
     expect(reconciled.getBeforeNode(ref("e3"))?.ref).toBe(ref("e2"));
     expect(reconciled.getNodesByStatus("added")).toEqual([]);

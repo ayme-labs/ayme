@@ -48,7 +48,12 @@ describe("StructuralNode", () => {
     it("overrides selected data while preserving omitted fields and typed enrichments", () => {
       const node = new StructuralNode({
         ref: AriaRefSchema.parse("e1"),
-        status: { kind: "updated", selfChanged: true, childListChanged: false },
+        status: {
+          kind: "updated",
+          selfChanged: true,
+          childListChanged: false,
+          changes: [{ property: "disabled", to: "true" }],
+        },
         childListOrderRelevant: true,
         role: "button",
         name: "Save",
@@ -364,6 +369,7 @@ describe("StructuralNode", () => {
         kind: "updated",
         selfChanged: true,
         childListChanged: false,
+        changes: [{ property: "text", to: "now" }],
       });
       expect(reconciled.ref).toBe(after.root.ref);
       expect(reconciled.children).toEqual(["now"]);
@@ -416,6 +422,7 @@ describe("StructuralNode", () => {
         kind: "updated",
         selfChanged: true,
         childListChanged: false,
+        changes: [{ property: "disabled", to: "true" }],
       });
     });
 
@@ -491,6 +498,7 @@ describe("StructuralNode", () => {
         kind: "updated",
         selfChanged: true,
         childListChanged: false,
+        changes: [{ property: "disabled", to: "true" }],
       });
     });
 
@@ -504,6 +512,13 @@ describe("StructuralNode", () => {
         kind: "updated",
         selfChanged: true,
         childListChanged: false,
+        changes: [
+          {
+            property: "/url",
+            from: "https://example.com/a",
+            to: "https://example.com/b",
+          },
+        ],
       });
     });
 
@@ -517,6 +532,7 @@ describe("StructuralNode", () => {
         kind: "updated",
         selfChanged: true,
         childListChanged: false,
+        changes: [{ property: "cursor", to: "pointer" }],
       });
     });
 
@@ -530,6 +546,7 @@ describe("StructuralNode", () => {
         kind: "updated",
         selfChanged: true,
         childListChanged: false,
+        changes: [{ property: "text", from: "draft", to: "final" }],
       });
       expect(child.children).toEqual(["final"]);
     });
@@ -558,7 +575,55 @@ describe("StructuralNode", () => {
 
       const root = expectNode(StructuralTree.reconcile(before, after).root);
       expect(root.status?.kind).toBe("updated");
-      expect(root.status).toMatchObject({ selfChanged: true });
+      expect(root.status).toMatchObject({
+        selfChanged: true,
+        changes: [{ property: "text", from: "Label …", to: "… Label" }],
+      });
+    });
+
+    it("lists every way a node changed itself, in the order a snapshot writes them", () => {
+      const [before, after] = parsePair(
+        '- link "Next" [ref=e1]:\n  - /url: /results?page=2',
+        '- link "Next" [active] [cursor=pointer] [ref=e1]:\n  - /url: /results?page=3'
+      );
+
+      expect(StructuralTree.reconcile(before, after).root?.status).toEqual({
+        kind: "updated",
+        selfChanged: true,
+        childListChanged: false,
+        changes: [
+          { property: "active", to: "true" },
+          { property: "cursor", to: "pointer" },
+          { property: "/url", from: "/results?page=2", to: "/results?page=3" },
+        ],
+      });
+    });
+
+    it("does not count a child element that came or went beside unchanged text as a change of the node itself", () => {
+      const [before, after] = parsePair(
+        '- paragraph [ref=e1]:\n  - text: Hello\n  - button "Go" [ref=e2]',
+        "- paragraph [ref=e1]:\n  - text: Hello"
+      );
+
+      expect(StructuralTree.reconcile(before, after).root?.status).toEqual({
+        kind: "updated",
+        selfChanged: false,
+        childListChanged: true,
+      });
+    });
+
+    it("reads a prop that became empty as one that went", () => {
+      const [before, after] = parsePair(
+        '- textbox "Name" [ref=e1]:\n  - /placeholder: Ada',
+        '- textbox "Name" [ref=e1]:\n  - /placeholder: ""'
+      );
+
+      expect(StructuralTree.reconcile(before, after).root?.status).toEqual({
+        kind: "updated",
+        selfChanged: true,
+        childListChanged: false,
+        changes: [{ property: "/placeholder", from: "Ada" }],
+      });
     });
   });
 });

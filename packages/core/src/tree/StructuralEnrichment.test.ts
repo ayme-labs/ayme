@@ -70,6 +70,13 @@ describe("Structural enrichment", () => {
       kind: "updated",
       selfChanged: true,
       childListChanged: false,
+      changes: [
+        {
+          property: "component",
+          from: JSON.stringify({ name: "SaveButton", tags: ["form"] }),
+          to: JSON.stringify({ name: "PrimarySaveButton", tags: ["form"] }),
+        },
+      ],
     });
     expect(reconciled.root.enrichmentValue(component)).toEqual({
       name: "PrimarySaveButton",

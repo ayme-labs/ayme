@@ -22,6 +22,7 @@ export {
   type StructuralRole,
 } from "./tree/StructuralNode";
 export { StructuralTree, type ReconcileOptions } from "./tree/StructuralTree";
+export type { StructuralPropertyChange } from "./tree/StructuralSelfChange";
 export { SyntheticAriaRefFactory } from "./tree/SyntheticAriaRefFactory";
 export {
   defineStructuralEnrichment,

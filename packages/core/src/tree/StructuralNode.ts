@@ -4,6 +4,7 @@ import type {
   StructuralEnrichmentEntry,
   StructuralEnrichmentKind,
 } from "./StructuralEnrichment";
+import type { StructuralPropertyChange } from "./StructuralSelfChange";
 import type { AriaNode, AriaRole } from "./StructuralTypes";
 
 function ariaNodesEqual(left: AriaNode, right: AriaNode): boolean {
@@ -37,6 +38,11 @@ export type StructuralNodeStatus =
       readonly kind: "updated";
       readonly selfChanged: true;
       readonly childListChanged: boolean;
+      /** How the node changed itself, never empty (`selfChanges`). */
+      readonly changes: readonly [
+        StructuralPropertyChange,
+        ...StructuralPropertyChange[],
+      ];
     }
   | {
       readonly kind: "updated";
@@ -287,6 +293,28 @@ export class StructuralNode {
     return [...kinds.values()].some((kind) =>
       kind.hasChanged(this.enrichmentValue(kind), other.enrichmentValue(kind))
     );
+  }
+
+  /** How each enrichment of this node's kinds changed in `other`, under
+   * the kind's key, its values written as JSON. */
+  enrichmentChanges(other: StructuralNode): StructuralPropertyChange[] {
+    const kinds = new Map<string, StructuralEnrichmentKind>();
+    for (const entry of [...this._enrichments, ...other._enrichments])
+      kinds.set(entry.kind.key, entry.kind);
+    return [...kinds.values()].flatMap((kind) => {
+      const [from, to] = [
+        this.enrichmentValue(kind),
+        other.enrichmentValue(kind),
+      ];
+      if (!kind.hasChanged(from, to)) return [];
+      return [
+        {
+          property: kind.key,
+          ...(from === undefined ? {} : { from: JSON.stringify(from) }),
+          ...(to === undefined ? {} : { to: JSON.stringify(to) }),
+        },
+      ];
+    });
   }
 
   /** Retains prior values only for kinds that declare their disappearance structurally unchanged. */

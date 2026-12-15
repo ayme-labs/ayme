@@ -5,6 +5,7 @@ import {
   SYNTHETIC_ROOT_REF,
 } from "./StructuralRef";
 import type { SyntheticAriaRefAllocator } from "./SyntheticAriaRefFactory";
+import { selfChanges } from "./StructuralSelfChange";
 import {
   parseStructuralRole,
   StructuralNode,
@@ -942,14 +943,13 @@ export class StructuralTree {
       beforeNode.ref,
       afterNode.ref
     );
-    const selfChanged =
-      !beforeNode.isSelfEqualExceptRef(afterNode) ||
-      beforeNode.hasChangedEnrichment(afterNode);
-    const status: StructuralNodeStatus = selfChanged
+    const [change, ...more] = selfChanges(beforeNode, afterNode);
+    const status: StructuralNodeStatus = change
       ? {
           kind: "updated",
           selfChanged: true,
           childListChanged: reconciledChildren.childListChanged,
+          changes: [change, ...more],
         }
       : reconciledChildren.childListChanged
         ? { kind: "updated", selfChanged: false, childListChanged: true }

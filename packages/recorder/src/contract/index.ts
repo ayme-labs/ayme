@@ -96,7 +96,9 @@ export type ChangeRow = {
 
 /**
  * One property of an element that changed: its role, its name, its own text
- * (its text pieces, apart from the elements inside it, joined by a space), a
+ * (its text pieces, apart from the elements inside it, joined by a space, or,
+ * when only where they stand among those elements changed, with `…` for
+ * the elements between them), a
  * state (`checked`, `disabled`, `expanded`, `active`, `selected`,
  * `pressed`, `level`), `cursor`, or one of its properties under its name with
  * a slash, such as `/url`. A value is written as the package's trees write

@@ -695,7 +695,32 @@ describe("the change rows of a Change Tree", () => {
     ]);
   });
 
-  it("list nothing inside an element that changed itself in a way no property names", () => {
+  it("say where an element's text stands among the elements inside it when only that changed", () => {
+    const rows = changeRows(
+      changeFrom(
+        page(
+          `- paragraph [ref=e2]:`,
+          `  - text: Total`,
+          `  - strong [ref=e3]: "5"`
+        ),
+        page(
+          `- paragraph [ref=e2]:`,
+          `  - strong [ref=e3]: "5"`,
+          `  - text: Total`
+        )
+      )
+    );
+
+    expect(rows).toEqual([
+      {
+        kind: "changed",
+        element: "paragraph",
+        changed: [{ property: "text", from: "Total …", to: "… Total" }],
+      },
+    ]);
+  });
+
+  it("list an element that appeared beside an element's text, and not where that text now stands", () => {
     const rows = changeRows(
       changeFrom(
         page(
@@ -713,7 +738,7 @@ describe("the change rows of a Change Tree", () => {
     );
 
     expect(rows).toEqual([
-      { kind: "changed", element: "paragraph", changed: [] },
+      { kind: "added", element: 'button "Undo"', role: "button" },
     ]);
   });
 
@@ -768,6 +793,20 @@ describe("whether a Change Tree changed nothing but where the focus is", () => {
         `- button "Cancel" [active] [ref=e2]`,
         `- status [ref=e3]: Saved`,
       ])
+    ).toBe(false);
+  });
+
+  it("is not when an element's text moved past an element inside it", () => {
+    const paragraph = (...lines: string[]) =>
+      [`- paragraph [ref=e1]:`, ...lines.map((line) => `  ${line}`)].join("\n");
+
+    expect(
+      focusOnly(
+        changeFrom(
+          paragraph(`- text: Total`, `- strong [ref=e2]: "5"`),
+          paragraph(`- strong [ref=e2]: "5"`, `- text: Total`)
+        ).change
+      )
     ).toBe(false);
   });
 });

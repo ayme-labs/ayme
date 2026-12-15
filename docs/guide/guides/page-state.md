@@ -116,4 +116,12 @@ Every call of a Page Object Tool gets the same answer: your code's `ayme.tools.r
 }
 ```
 
+Inside a declared element, only what changed shows, under the element it belongs to. Here selecting a row also changed the count in one of its cells:
+
+```text
+Item po2
+  row: row "Milk" → row "Milk" [selected]
+    - cell: 2 → 3
+```
+
 A refused call answers with its reason alone, such as `RuntimeStateError: Item.archive is unavailable: The item is archived.`, and a failed one with its error and, when the Page Object Tree changed while it ran, `changes:` and that change in the same tree. ayme adds no wait of its own after the action beyond its Settled Page wait: see [What a call waits for](#what-a-call-waits-for).
