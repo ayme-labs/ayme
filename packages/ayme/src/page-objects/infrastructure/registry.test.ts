@@ -160,9 +160,14 @@ let started: TestSession | undefined;
  */
 async function freshRegistry(page = {} as Page) {
   const { pageRegistry } = await import("../../../testing/session.testSupport");
-  const { registerCompiledPom, constructPageObject } =
+  const { registerCompiledPom, buildRegistration, constructPageObject } =
     await import("../application");
-  return { ...pageRegistry(page), registerCompiledPom, constructPageObject };
+  return {
+    ...pageRegistry(page),
+    registerCompiledPom,
+    buildRegistration,
+    constructPageObject,
+  };
 }
 
 /**
@@ -1085,6 +1090,243 @@ describe("live Page Object registry", () => {
     session.register(installed.Basket);
     await vi.runOnlyPendingTimersAsync();
     expect(rootedNow()).toEqual([["Basket.add", true]]);
+  });
+
+  describe("builds of Board.ts, where Board reaches Card", () => {
+    type Order = "board-first" | "card-first";
+    type Register = (PomClass: object, manifest: PomManifest) => void;
+    const card = {
+      className: "Card",
+      file: "Board.ts",
+      members: [
+        { memberName: "root", kind: "locator", access: "field" } as const,
+      ],
+      tools: [action("Card.open")],
+      components: [],
+    };
+    const board: PomManifest = {
+      ...emptyManifest("Board"),
+      file: "Board.ts",
+      members: [
+        {
+          memberName: "card",
+          kind: "component",
+          access: "field",
+          componentClassName: "Card",
+          collection: false,
+        },
+      ],
+      components: [card],
+    };
+    /** A Card class, rooted when `rooted`. */
+    function cardClass(
+      { ayme, rootOf }: Awaited<ReturnType<typeof setup>>,
+      rooted: boolean
+    ) {
+      const Card = class Card {
+        root = brandedLocator();
+        open() {}
+      };
+      if (rooted) ayme({ root: rootOf })(Card);
+      return Card;
+    }
+    /** One build of Board.ts through `register`, a build's own unless
+     * given, its classes registered in `order`, as the compiler registers
+     * them in the order the file declares them. */
+    function compile(
+      setUp: Awaited<ReturnType<typeof setup>>,
+      cardRooted: boolean,
+      order: Order,
+      register: Register = setUp.registry.buildRegistration()
+    ) {
+      const Card = cardClass(setUp, cardRooted);
+      const Board = class Board {
+        card = new Card();
+      };
+      if (order === "card-first") register(Card, card);
+      register(Board, board);
+      if (order === "board-first") register(Card, card);
+      return Board;
+    }
+    const takesId = async (setUp: Awaited<ReturnType<typeof setup>>) => {
+      const { pageObjectToolTakesId } = await import("../../runtime");
+      return pageObjectToolTakesId(setUp.session.ayme, "Card.open");
+    };
+
+    it.each([
+      ["board-first", true],
+      ["card-first", true],
+      ["board-first", false],
+      ["card-first", false],
+    ] as const)(
+      "makes Card's tools take an id as a rebuild swapped in declares its root (%s, rooted: %s)",
+      async (order, rootedAfter) => {
+        const setUp = await setup();
+        const { replacePageObjects } = await import("../../runtime");
+        const running = compile(setUp, !rootedAfter, order);
+        setUp.session.register(running);
+        await vi.runOnlyPendingTimersAsync();
+        expect(await takesId(setUp)).toBe(!rootedAfter);
+
+        const rebuilt = compile(setUp, rootedAfter, order);
+        replacePageObjects(setUp.session.ayme, [running], [rebuilt]);
+
+        expect(await takesId(setUp)).toBe(rootedAfter);
+      }
+    );
+
+    it.each(["board-first", "card-first"] as const)(
+      "keeps Card's tools as the running build declares its root after a candidate is loaded and refused (%s)",
+      async (order) => {
+        const setUp = await setup();
+        setUp.session.register(compile(setUp, true, order));
+        await vi.runOnlyPendingTimersAsync();
+        expect(await takesId(setUp)).toBe(true);
+
+        // A Session loads a candidate before it checks it; this one it
+        // refuses, so nothing is swapped.
+        compile(setUp, false, order);
+        pageChanges();
+        await vi.runOnlyPendingTimersAsync();
+
+        expect(await takesId(setUp)).toBe(true);
+      }
+    );
+
+    it("reads Card's root from the rebuild when a class new to it registers before Card", async () => {
+      const setUp = await setup();
+      const { replacePageObjects, pageObjectToolTakesId } =
+        await import("../../runtime");
+      const running = compile(setUp, true, "board-first");
+      setUp.session.register(running);
+      await vi.runOnlyPendingTimersAsync();
+
+      const register = setUp.registry.buildRegistration();
+      const Header = class Header {
+        card = {};
+      };
+      register(Header, { ...board, className: "Header" });
+      compile(setUp, false, "board-first", register);
+      replacePageObjects(setUp.session.ayme, [running], [Header]);
+
+      expect(pageObjectToolTakesId(setUp.session.ayme, "Card.open")).toBe(
+        false
+      );
+    });
+
+    it("keeps Card's tools as the running build declares its root after a candidate whose load spans turns is loaded and refused", async () => {
+      const setUp = await setup();
+      // As a Session loads a build whose Board.ts waits at its top level
+      // after Card.ts registered, while another build loads.
+      const loadAcrossTurns = async (cardRooted: boolean) => {
+        const register = setUp.registry.buildRegistration();
+        const Card = cardClass(setUp, cardRooted);
+        register(Card, card);
+        await Promise.resolve();
+        const Board = class Board {
+          card = new Card();
+        };
+        register(Board, board);
+        return Board;
+      };
+      const running = loadAcrossTurns(true);
+      const candidate = loadAcrossTurns(false);
+      setUp.session.register(await running);
+      await candidate;
+      await vi.runOnlyPendingTimersAsync();
+
+      expect(await takesId(setUp)).toBe(true);
+    });
+
+    it("reads the root of a shared class, as of an installed package a rebuild does not load again, and keeps it once a candidate registers a class of that file and name", async () => {
+      const setUp = await setup();
+      const Card = cardClass(setUp, true);
+      setUp.registry.registerCompiledPom(Card, card);
+      const register = setUp.registry.buildRegistration();
+      const Board = class Board {
+        card = new Card();
+      };
+      register(Board, board);
+
+      setUp.session.register(Board);
+      // Before any read of the page, so no instance says it either.
+      const before = await takesId(setUp);
+      // The candidate builds Card from its edited source instead.
+      setUp.registry.buildRegistration()(cardClass(setUp, false), card);
+      pageChanges();
+      await vi.runOnlyPendingTimersAsync();
+
+      expect([before, await takesId(setUp)]).toEqual([true, true]);
+    });
+
+    it("reads the root of a shared class that registers after the class that reaches it, as in an import cycle without a Session", async () => {
+      const setUp = await setup();
+      const Card = cardClass(setUp, true);
+      const Board = class Board {
+        card = new Card();
+      };
+      setUp.registry.registerCompiledPom(Board, board);
+      await Promise.resolve();
+      setUp.registry.registerCompiledPom(Card, card);
+
+      setUp.session.register(Board);
+
+      // Before any read of the page, so no instance says it either.
+      expect(await takesId(setUp)).toBe(true);
+    });
+
+    it("keeps the root a class first read for a shared class it reaches when that class registers again", async () => {
+      const setUp = await setup();
+      const Board = compile(
+        setUp,
+        true,
+        "card-first",
+        setUp.registry.registerCompiledPom
+      );
+      setUp.session.register(Board);
+      await vi.runOnlyPendingTimersAsync();
+      expect(await takesId(setUp)).toBe(true);
+
+      setUp.registry.registerCompiledPom(cardClass(setUp, false), card);
+      pageChanges();
+      await vi.runOnlyPendingTimersAsync();
+
+      expect(await takesId(setUp)).toBe(true);
+    });
+
+    it("reads one declaration of Card's root for its refusal and its tools when two registered builds declare it differently", async () => {
+      const setUp = await setup();
+      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+      // Card reached from two places in each build, which refuses a rootless
+      // Card.
+      const twice: PomManifest = {
+        ...board,
+        members: [
+          ...board.members,
+          { ...board.members[0]!, memberName: "other" } as const,
+        ],
+      };
+      const build = (rooted: boolean, className: string) => {
+        const register = setUp.registry.buildRegistration();
+        const Card = cardClass(setUp, rooted);
+        register(Card, card);
+        const Owner = class {
+          card = new Card();
+          other = new Card();
+        };
+        register(Owner, { ...twice, className });
+        return Owner;
+      };
+      setUp.session.register(build(true, "Board"));
+      setUp.session.register(build(false, "Shelf"));
+      await vi.runOnlyPendingTimersAsync();
+
+      expect([
+        await takesId(setUp),
+        logged.mock.calls.flat().map(String).join("\n"),
+      ]).toEqual([true, ""]);
+      logged.mockRestore();
+    });
   });
 
   describe("a Host's Page Objects replaced by a rebuild", () => {

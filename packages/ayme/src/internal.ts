@@ -2,7 +2,8 @@
 // the hosted playground, the Inspector's tests and the Session of the `ayme`
 // command use: the compiled Page Object registration and manifest the
 // compiler writes and the runtime reads (both ship together, so it is no
-// public contract). The Inspector does not come through here: it reads
+// public contract), and the registration of one build, which the Session
+// gives each bundle it loads so a rebuild's classes reach only each other. The Inspector does not come through here: it reads
 // ./inspector. Its tests do, for the runtime side of the Inspector contract
 // they stand a session in with, which must be the built one the Inspector
 // under test talks to. The playground hosts a Node Host over a
@@ -17,10 +18,14 @@
 // that window. `inPage` reaches the in-page module of a page's document,
 // which a host in the page and a Node Host on it share.
 export {
+  buildRegistration,
   createPageObjectIdSource,
   registerCompiledPom,
 } from "./page-objects/application";
-export type { PageObjectConstructor } from "./page-objects/application";
+export type {
+  PageObjectConstructor,
+  RegisterCompiledPom,
+} from "./page-objects/application";
 // The compiled Page Object manifest's types, as the compiler derives it.
 export type {
   NamedToolParameter,
