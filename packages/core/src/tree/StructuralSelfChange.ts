@@ -19,6 +19,7 @@ const STATES = [
   "disabled",
   "expanded",
   "active",
+  "invalid",
   "selected",
   "pressed",
   "level",

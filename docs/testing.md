@@ -79,6 +79,7 @@ Other workspaces import what the folder's `index.ts` exports, from source, as `@
 
 | Import                              | Holds                                                                                                                                                                                |
 | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `@ayme-dev/core/testing`            | The page with every ARIA state and `statesCoreDrops`, for the contract tests that core's tree keeps every state Playwright's snapshot and ayme's pinned capture write                |
 | `@ayme-dev/inspector/testing`       | The Inspector's page objects, for its own tests and its e2e tests                                                                                                                    |
 | `@ayme-dev/cli/testing`             | The built `ayme` command: `aymeCommand` and `runAyme`, which runs it as a child process, and `processesNaming`, which finds what a run left, for the end-to-end tests of the command |
 | `@ayme-dev/recorder/testing`        | `startScriptedRecorder`: a real recorder on a scripted browser that a test plays by hand, for the engine's tests and the recorder window's e2e tests                                 |

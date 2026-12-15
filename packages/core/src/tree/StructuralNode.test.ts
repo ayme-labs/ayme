@@ -126,6 +126,7 @@ describe("StructuralNode", () => {
         disabled: true,
         expanded: true,
         active: undefined,
+        invalid: undefined,
         selected: true,
         pressed: true,
         level: 3,

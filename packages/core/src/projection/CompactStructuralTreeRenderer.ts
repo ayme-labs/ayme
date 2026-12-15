@@ -85,6 +85,9 @@ function formatNodeHeader(node: ProjectedStructuralNode): string {
   if (node.state.disabled) segments.push("[disabled]");
   if (node.state.expanded) segments.push("[expanded]");
   if (node.state.active) segments.push("[active]");
+  if (node.state.invalid === true) segments.push("[invalid]");
+  if (node.state.invalid === "grammar" || node.state.invalid === "spelling")
+    segments.push(`[invalid=${node.state.invalid}]`);
   if (node.state.selected) segments.push("[selected]");
   if (node.state.pressed === true) segments.push("[pressed]");
   if (node.state.pressed === "mixed") segments.push("[pressed=mixed]");

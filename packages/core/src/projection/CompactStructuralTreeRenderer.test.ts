@@ -77,12 +77,18 @@ describe("CompactStructuralTreeRenderer", () => {
   it("formats every projected structural state", () => {
     const tree = parse(
       '- checkbox "Ready" [checked] [expanded] [active] [selected] [pressed] [level=2] [ref=e1] [cursor=pointer]\n' +
-        '- checkbox "Partial" [checked=mixed] [pressed=mixed] [ref=e2]'
+        '- checkbox "Partial" [checked=mixed] [pressed=mixed] [ref=e2]\n' +
+        '- textbox "Email" [invalid] [ref=e3]\n' +
+        '- textbox "Bio" [invalid=grammar] [ref=e4]\n' +
+        '- textbox "Name" [invalid=spelling] [ref=e5]'
     );
 
     expect(renderBase(tree)).toBe(
       '- [ref=e1] checkbox "Ready" [checked] [expanded] [active] [selected] [pressed] [level=2] [cursor=pointer]\n' +
-        '- [ref=e2] checkbox "Partial" [checked=mixed] [pressed=mixed]'
+        '- [ref=e2] checkbox "Partial" [checked=mixed] [pressed=mixed]\n' +
+        '- [ref=e3] textbox "Email" [invalid]\n' +
+        '- [ref=e4] textbox "Bio" [invalid=grammar]\n' +
+        '- [ref=e5] textbox "Name" [invalid=spelling]'
     );
   });
 
