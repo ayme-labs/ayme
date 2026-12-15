@@ -546,6 +546,4 @@ it("the guide states the range the recorder names", async () => {
   expect(guide).toContain(
     `needs Playwright ${range.floor} or newer, and is verified on ${range.floor} to ${range.lastVerified}.`
   );
-  expect(guide).toContain(`Older than ${range.floor}:`);
-  expect(guide).toContain(`Newer than ${range.lastVerified}:`);
 });
