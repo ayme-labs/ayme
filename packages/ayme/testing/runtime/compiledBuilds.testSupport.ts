@@ -19,16 +19,16 @@ import {
 } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { chromium, selectors, type Browser, type Page } from "@playwright/test";
 import { afterAll, beforeAll, onTestFinished, vi } from "vitest";
 
-import type * as Compiler from "../src/compiler";
-import type * as Internal from "../src/internal";
+import type * as Compiler from "../../src/compiler";
+import type * as Internal from "../../src/internal";
 
-const ayme = join(dirname(fileURLToPath(import.meta.url)), "..");
+const ayme = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const dist = (file: string) => pathToFileURL(join(ayme, "dist", file)).href;
 
 let browser: Browser | undefined;
@@ -114,14 +114,21 @@ const BUILD_REGISTRATION = [
  * `installPackage(name, files)` installs a package of compiled `files`, its
  * sources in `vendor/<name>/src`, that the project imports as
  * `name/<file>.js`, and `src/` sources import each other as `./<file>.js`.
+ * A name of `files` may leave `src`, such as `../vendor/<name>/src/Card.ts`,
+ * to build an installed package's source as the project's: its compiled
+ * module leaves the build folder as far, so `src/` sources import it by the
+ * same relative path.
  */
 export async function compiledProject() {
   const dir = await realpath(await mkdtemp(join(tmpdir(), "ayme-builds-")));
   onTestFinished(() => rm(dir, { recursive: true, force: true }));
   onTestFinished(() => signals.clear());
+  // A name of the project's own, so its classes share no file key with
+  // another test's, whose registrations outlive it in this process.
+  const name = basename(dir).toLowerCase();
   await writeFile(
     join(dir, "package.json"),
-    JSON.stringify({ name: "app", version: "1.0.0", type: "module" })
+    JSON.stringify({ name, version: "1.0.0", type: "module" })
   );
   await writeFile(
     join(dir, "tsconfig.json"),
@@ -166,10 +173,9 @@ export async function compiledProject() {
       const code =
         pomCompiler.compile(fileName, text, { emit: "js" })?.code ??
         pomCompiler.transpile(fileName, text);
-      await writeFile(
-        join(out, name.replace(/\.ts$/, ".js")),
-        linked(code, internalEntry)
-      );
+      const target = join(out, name.replace(/\.ts$/, ".js"));
+      await mkdir(dirname(target), { recursive: true });
+      await writeFile(target, linked(code, internalEntry));
     }
   }
 
@@ -187,7 +193,9 @@ export async function compiledProject() {
         join(dir, "src"),
         files,
         out,
-        shared ? dist("internal.mjs") : "./registration.js"
+        shared
+          ? dist("internal.mjs")
+          : pathToFileURL(join(out, "registration.js")).href
       );
       return out;
     },

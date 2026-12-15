@@ -18,7 +18,7 @@ import {
   internal,
   useBuilds,
   type PageObjectClass,
-} from "../../testing/compiledBuilds.testSupport";
+} from "../../testing/runtime/compiledBuilds.testSupport";
 
 useBuilds();
 

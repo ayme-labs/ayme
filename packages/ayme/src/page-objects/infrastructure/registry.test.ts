@@ -1327,6 +1327,128 @@ describe("live Page Object registry", () => {
       ]).toEqual([true, ""]);
       logged.mockRestore();
     });
+
+    it("reads Card's root from the running build once Card registers there, though a candidate's installed Card of that file and name answered first", async () => {
+      const setUp = await setup();
+      const register = setUp.registry.buildRegistration();
+      const Card = cardClass(setUp, true);
+      // Board imports Card lazily, so Card is not registered yet.
+      const Board = class Board {
+        card = new Card();
+      };
+      register(Board, board);
+      setUp.session.register(Board);
+      // A candidate loads an installed rootless Card that compiles to the
+      // same file key, which registers with the shared classes.
+      setUp.registry.registerCompiledPom(cardClass(setUp, false), card);
+      pageChanges();
+      await vi.runOnlyPendingTimersAsync();
+
+      register(Card, card);
+      pageChanges();
+      await vi.runOnlyPendingTimersAsync();
+
+      expect(await takesId(setUp)).toBe(true);
+    });
+
+    it("reads Card's root as Board's build declared it when Board registered, though an older copy of Card registers later in the same build", async () => {
+      const setUp = await setup();
+      const register = setUp.registry.buildRegistration();
+      // Board.ts imports Card from Card.ts, which registers first.
+      const fromCardTs = { ...card, file: "Card.ts" };
+      const Card = cardClass(setUp, true);
+      register(Card, fromCardTs);
+      const Board = class Board {
+        card = new Card();
+      };
+      register(Board, { ...board, components: [fromCardTs] });
+      // The entry imports an older compiled copy of Card.ts for its side
+      // effects.
+      register(cardClass(setUp, false), fromCardTs);
+
+      setUp.session.register(Board);
+      await vi.runOnlyPendingTimersAsync();
+
+      expect(await takesId(setUp)).toBe(true);
+    });
+
+    it.each([
+      ["below a collection, rootless", true, false, false],
+      ["once, rootless", false, false, true],
+      ["below a collection, rooted", true, true, true],
+    ] as const)(
+      "lists Card's tools as Card's root and place in a rebuild say once the rebuild's lazily imported Card registers after the Swap (Card %s)",
+      async (_, collection, cardRooted, listed) => {
+        const setUp = await setup();
+        const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+        const { replacePageObjects } = await import("../../runtime");
+        const reaching: PomManifest = {
+          ...board,
+          members: [{ ...board.members[0]!, collection } as const],
+        };
+        // The running build registers Card eagerly, before Board.
+        const runningRegister = setUp.registry.buildRegistration();
+        const RunningCard = cardClass(setUp, cardRooted);
+        runningRegister(RunningCard, card);
+        const Running = class Board {
+          card = collection ? [new RunningCard()] : new RunningCard();
+        };
+        runningRegister(Running, reaching);
+        setUp.session.register(Running);
+        await vi.runOnlyPendingTimersAsync();
+
+        const register = setUp.registry.buildRegistration();
+        const Card = cardClass(setUp, cardRooted);
+        const Rebuilt = class Board {
+          card = collection ? [new Card()] : new Card();
+        };
+        register(Rebuilt, reaching);
+        replacePageObjects(setUp.session.ayme, [Running], [Rebuilt]);
+        register(Card, card);
+        pageChanges();
+        await vi.runOnlyPendingTimersAsync();
+
+        expect(
+          setUp.registry
+            .listRegisteredPomTools()
+            .map(({ tool }) => tool.name)
+            .includes("Card.open")
+        ).toBe(listed);
+        logged.mockRestore();
+      }
+    );
+
+    it("withholds the tools of a rootless Card reached twice once Card registers after Board was admitted", async () => {
+      const setUp = await setup();
+      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+      const register = setUp.registry.buildRegistration();
+      const Card = cardClass(setUp, false);
+      // Board imports Card lazily, and the compiler cannot tell its root
+      // from options held in a variable.
+      const Board = class Board {
+        card = new Card();
+        other = new Card();
+      };
+      register(Board, {
+        ...board,
+        members: [
+          ...board.members,
+          { ...board.members[0]!, memberName: "other" } as const,
+        ],
+      });
+      setUp.session.register(Board);
+      await vi.runOnlyPendingTimersAsync();
+
+      register(Card, card);
+      pageChanges();
+      await vi.runOnlyPendingTimersAsync();
+
+      expect([
+        setUp.registry.listAvailablePomTools().map(({ name }) => name),
+        logged.mock.calls.flat().map(String).join("\n"),
+      ]).toEqual([[], expect.stringContaining('"Card" declares no root')]);
+      logged.mockRestore();
+    });
   });
 
   describe("a Host's Page Objects replaced by a rebuild", () => {

@@ -240,7 +240,6 @@ export function createPomRegistry(
             waitingPoms.delete(waiting);
             admitRegisteredPom(waiting);
           }
-        refreshRootlessRefusals();
         refreshRegisteredTools();
         notifySubscribers();
       },
@@ -249,7 +248,6 @@ export function createPomRegistry(
 
   function admitRegisteredPom(registration: ObservedRegisteredPom) {
     registeredPoms.add(registration);
-    refreshRootlessRefusals();
     refreshRegisteredTools();
     if (!stopWatchingPage) startObservingPage();
     else driver.refresh();
@@ -270,9 +268,8 @@ export function createPomRegistry(
     return roots;
   }
 
-  function refreshRootlessRefusals() {
+  function refreshRootlessRefusals(roots: ReadonlyMap<string, boolean>) {
     const manifests = [...registeredPoms].map(({ manifest }) => manifest);
-    const roots = declaredRoots();
     const next = rootlessClassRefusals(manifests, (className) =>
       roots.get(className)
     );
@@ -361,7 +358,12 @@ export function createPomRegistry(
     return !same;
   }
 
+  /** Refreshes the rootless refusals and the tools together, from one read
+   * of the declared roots, since a class may register only after the Page
+   * Object that reaches it was admitted, such as one imported lazily. */
   function refreshRegisteredTools() {
+    const roots = declaredRoots();
+    refreshRootlessRefusals(roots);
     const classes = new Map<
       string,
       {
@@ -383,7 +385,6 @@ export function createPomRegistry(
           entry.actions.set(action.toolName, action);
       }
     }
-    const roots = declaredRoots();
     for (const { component, owner, actions } of classes.values()) {
       const instance = instancesOf(component)[0]?.instance;
       const rooted =

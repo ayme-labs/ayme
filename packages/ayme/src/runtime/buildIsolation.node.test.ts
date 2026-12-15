@@ -2,7 +2,6 @@
 // each other, on builds compiled from source: each loaded as a Session loads
 // its bundle, with a registration of its own, or, without a Session, with
 // the shared one. Every wait is a signal a source gives once it got there.
-import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -24,7 +23,7 @@ import {
   useBuilds,
   type PageObjectClass,
   waitFor,
-} from "../../testing/compiledBuilds.testSupport";
+} from "../../testing/runtime/compiledBuilds.testSupport";
 
 useBuilds();
 
@@ -149,14 +148,13 @@ it("2: a rebuild that reuses an installed package's cached rooted Card keeps its
   // The candidate compiles the package's source, edited to drop the root,
   // as a workspace package switched from its build to its source: the same
   // file, so the same class to ayme.
-  await writeFile(
-    join(project.dir, "vendor/shelf/src/Card.ts"),
-    IMPORTS + cardSource(false)
+  await boardOf(
+    await project.build({
+      "../vendor/shelf/src/Card.ts": IMPORTS + cardSource(false),
+      "Board.ts": `${IMPORTS}import { Card } from "../vendor/shelf/src/Card.js";\n${boardSource()}`,
+      "entry.ts": ENTRY,
+    })
   );
-  await project.build({
-    "Board.ts": `${IMPORTS}import { Card } from "../vendor/shelf/src/Card.js";\n${boardSource()}`,
-    "entry.ts": ENTRY,
-  });
   const refused = await cardTool(host);
   await project.installPackage("shelf", {
     "Card.ts": IMPORTS + cardSource(false),

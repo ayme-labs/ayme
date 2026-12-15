@@ -25,12 +25,39 @@ type Declarations = Map<string, object>;
 const sharedDeclarations: Declarations = new Map();
 // The build each class registered with.
 const declarationsOf = new WeakMap<object, Declarations>();
-// Whether the classes each class reaches declare a root, as first read, so a
-// later registration, such as one of a rebuild a Session refuses, cannot
-// change it.
-const rootsRead = new WeakMap<object, Map<string, boolean>>();
+/** Whether the classes one class reaches declare a root, by file and class
+ * name, as first read. */
+type RootsRead = WeakMap<object, Map<string, boolean>>;
+// As each class's own build declares them, so a later class of the same file
+// and name, such as an older copy the entry imports, cannot change them:
+// read as the class registers for itself and the classes of other files,
+// which its module imports and so registers before it, and for the classes
+// of its own file, which the compiler registers in the order the file
+// declares them, as first read after.
+const ownRootsRead: RootsRead = new WeakMap();
+// As the shared classes declare them, for a class whose own build has not
+// registered that file and name: its own build's answer wins once it has,
+// such as when it imports the class lazily after a candidate's installed
+// copy of it answered.
+const sharedRootsRead: RootsRead = new WeakMap();
 const declarationKey = (manifest: PomComponentManifest) =>
   JSON.stringify([manifest.file, manifest.className]);
+
+function readRoot(
+  read: RootsRead,
+  PomClass: object,
+  key: string,
+  declarations: Declarations
+): boolean | undefined {
+  const roots = read.get(PomClass) ?? new Map<string, boolean>();
+  const known = roots.get(key);
+  if (known !== undefined) return known;
+  const reached = declarations.get(key);
+  if (!reached) return undefined;
+  const root = declaresRoot(reached);
+  read.set(PomClass, roots.set(key, root));
+  return root;
+}
 
 /** Whether `manifest`'s class, as `PomClass` reaches it, declares a root: the
  * class of that file and name in `PomClass`'s build, or else among the
@@ -41,15 +68,14 @@ export function compiledRootDeclared(
   manifest: PomComponentManifest
 ): boolean | undefined {
   const key = declarationKey(manifest);
-  const read = rootsRead.get(PomClass) ?? new Map<string, boolean>();
-  const known = read.get(key);
-  if (known !== undefined) return known;
-  const reached =
-    declarationsOf.get(PomClass)?.get(key) ?? sharedDeclarations.get(key);
-  if (!reached) return undefined;
-  const root = declaresRoot(reached);
-  rootsRead.set(PomClass, read.set(key, root));
-  return root;
+  return (
+    readRoot(
+      ownRootsRead,
+      PomClass,
+      key,
+      declarationsOf.get(PomClass) ?? sharedDeclarations
+    ) ?? readRoot(sharedRootsRead, PomClass, key, sharedDeclarations)
+  );
 }
 
 /** Registers `PomClass`, compiled to `manifest`, with the classes of a build
@@ -65,6 +91,12 @@ const registerIn =
     compiledPoms.set(PomClass, manifest);
     declarations.set(declarationKey(manifest), PomClass);
     declarationsOf.set(PomClass, declarations);
+    // A class registered again is compiled again, so it reads afresh.
+    sharedRootsRead.delete(PomClass);
+    ownRootsRead.delete(PomClass);
+    for (const node of [manifest, ...manifest.components])
+      if (node === manifest || node.file !== manifest.file)
+        readRoot(ownRootsRead, PomClass, declarationKey(node), declarations);
   };
 
 /** Registers a class with the shared classes. */
