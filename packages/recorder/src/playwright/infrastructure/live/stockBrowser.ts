@@ -201,9 +201,17 @@ export const stockBrowser = (
       const launch = attach ? undefined : (options as Launch);
       const storageState = yield* loadedStorage(launch?.loadStorage);
       const signals = yield* Queue.unbounded<BrowserSignal>();
+      // Every dialog is the person's to answer, as in Playwright's own
+      // recorder: what they answer is what the recording shows.
       const request: BrowserToGet = attach
-        ? { join: { cdp: attach.cdpEndpoint } }
-        : { open: { headed: !launch!.headless, debugPort: launch!.debugPort } };
+        ? { join: { cdp: attach.cdpEndpoint, leaveDialogsOpen: true } }
+        : {
+            open: {
+              headed: !launch!.headless,
+              debugPort: launch!.debugPort,
+              leaveDialogsOpen: true,
+            },
+          };
       const unavailable = (cause: unknown) =>
         new RecorderStartError(
           "browser-unavailable",

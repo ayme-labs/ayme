@@ -107,6 +107,11 @@ concern and reuse `fixtures.ts`.
   light dismiss of a `popover="auto"`. The panel stays open and what is
   inside it is asserted.
 
+- `dialogs.spec.ts` clicks Delete on `app/list.html`, whose confirm the
+  person answers OK, on a browser the recorder launches and on one it
+  attaches to: the recorder leaves every dialog to the person, and the
+  recording holds what the answer did.
+
 - `review.spec.ts` discards and restores entries while recording and while paused, through the
   engine's handle on real Chromium, and reads the package from disk.
   `windowReview.spec.ts` does it in the recorder window, through its page
@@ -131,8 +136,8 @@ Two environment variables exist for these tests, and `runRecorder` sets both:
   connection of its own, as the person would: `run.closePage(url)` closes a
   page through it.
 
-The Playwright project `attach` runs the first test of `recording.spec.ts`
-and the position-number test of `trace.spec.ts` again on a running browser
+The Playwright project `attach` runs the first test of `recording.spec.ts`,
+the position-number test of `trace.spec.ts` and `dialogs.spec.ts` again on a running browser
 the recorder attaches to; the project `launch` runs every test.
 
 `recording.spec.ts` runs on another Playwright version when

@@ -297,6 +297,9 @@ export const test = base.extend<{
         args: [`--remote-debugging-port=${debugPort}`],
       });
       closes.push(() => launched.close());
+      // A person's running browser has no client that answers its dialogs:
+      // this launch is the test's, and must not answer them either.
+      launched.on("dialog", () => {});
       await launched.pages()[0]!.goto(url);
       // The test's own connection: its page is one this Playwright's
       // `expect` reads, whatever Playwright launched the browser.
