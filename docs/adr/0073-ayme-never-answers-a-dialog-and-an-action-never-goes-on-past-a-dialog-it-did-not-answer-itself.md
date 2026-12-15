@@ -18,8 +18,6 @@ ayme never answers a dialog: the agent answers it with its browser automation, w
 - A stopped Run shows as failed, with the dialog's text, and what its action returns or throws afterwards is not published. Nothing about it reaches a later command.
 - The stopped action keeps the Tab's turn until it has ended, so the next Run never overlaps it.
 
-[The guide](../guide/guides/connect-an-agent.md#dialogs) gives the answers, the timing and every call ayme cannot stop.
-
 ## Considered and rejected
 
 - ayme answering dialogs for the agent, by a fixed rule or by a command that answers one. The answer changes what the page does, and the agent already drives the browser through an automation that can answer it.
