@@ -82,7 +82,7 @@ The pictures on this page are from an earlier version: the settings button besid
 - **Stop** pauses. While paused you can use the page freely: nothing you do is recorded, and neither is anything the page changes in the meantime. Wait until the button reads **Continue recording**. A click you make before that is still recorded.
 - **Continue recording** resumes the same recording.
 - **Assert visibility** records that an element must be visible. Press it, then click the element. An outline shows which element a click would pick, and the click does not reach your app. Press the button again to leave without picking.
-- **Clear** throws away the steps recorded so far and their warnings, so you can start over. Of the warnings printed before it, only the one that Playwright is newer than the Recorder is verified on still applies.
+- **Clear** throws away the steps recorded so far, so you can start over.
 - **Finish** saves the recording, including your last step. You do not need to press **Stop** first.
 
 After **Stop**, **Clear** or **Finish**, the Recorder may need a moment to finish the step in progress. Until it has, the window shows a status that starts with **Wrapping up**, the toolbar shows a spinner, and the buttons wait.
