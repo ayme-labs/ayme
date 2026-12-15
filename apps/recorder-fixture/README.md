@@ -110,7 +110,9 @@ concern and reuse `fixtures.ts`.
 - `dialogs.spec.ts` clicks Delete on `app/list.html`, whose confirm the
   person answers OK, on a browser the recorder launches and on one it
   attaches to: the recorder leaves every dialog to the person, and the
-  recording holds what the answer did.
+  recording holds what the answer did. The person sees and answers the
+  dialog over the test's own connection, as no Page Object can reach a
+  native dialog.
 
 - `review.spec.ts` discards and restores entries while recording and while paused, through the
   engine's handle on real Chromium, and reads the package from disk.

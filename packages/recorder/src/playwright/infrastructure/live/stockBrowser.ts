@@ -202,7 +202,7 @@ export const stockBrowser = (
       const storageState = yield* loadedStorage(launch?.loadStorage);
       const signals = yield* Queue.unbounded<BrowserSignal>();
       // Every dialog is the person's to answer, as in Playwright's own
-      // recorder: what they answer is what the recording shows.
+      // recorder: what their answer did is what the recording shows.
       const request: BrowserToGet = attach
         ? { join: { cdp: attach.cdpEndpoint, leaveDialogsOpen: true } }
         : {
