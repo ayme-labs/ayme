@@ -55,8 +55,17 @@ async function aymePackage(installed: string): Promise<string> {
         "./internal": "./internal.mjs",
       },
     }),
-    "internal.mjs":
-      "export const registered = [];\nexport const registerCompiledPom = (pom) => registered.push(pom);\n",
+    // Each registration a build makes records the classes it registers.
+    "internal.mjs": `export const registered = [];
+export const registerCompiledPom = (pom) => registered.push(pom);
+export const builds = [];
+export const buildRegistration = () => {
+  const build = [];
+  builds.push(build);
+  return (pom) => (registered.push(pom), build.push(pom));
+};
+export const entryName = "the installed internal entry";
+`,
     "compiler.mjs": `
 import { readFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
@@ -141,13 +150,16 @@ const refused = (projectDir: string) =>
 const refusal = (projectDir: string) =>
   refused(projectDir).then((error) => error.message);
 
+/** The internal entry of the copy of @ayme-dev/ayme at `installed`. */
+const internalOf = async (installed: string) =>
+  (await import(pathToFileURL(join(installed, "internal.mjs")).href)) as {
+    registered: unknown[];
+    builds: unknown[][];
+  };
+
 /** The classes registered with the copy of @ayme-dev/ayme at `installed`. */
 const registeredWith = async (installed: string) =>
-  (
-    (await import(pathToFileURL(join(installed, "internal.mjs")).href)) as {
-      registered: unknown[];
-    }
-  ).registered;
+  (await internalOf(installed)).registered;
 
 const BASKET = "@pom\nexport class Basket {}\n";
 
@@ -163,6 +175,45 @@ it("builds the entry with the project's compiler, and loads the classes it lists
   expect(built.classes).toHaveLength(1);
   expect(built.nodeHost).toBe(join(installed, "internal.mjs"));
   expect(await registeredWith(installed)).toEqual(built.classes);
+});
+
+it("gives each build a registration of its own, which every class of the build registers through, one it imports lazily and one registered by hand included", async () => {
+  const { dir, installed } = await project({
+    "ayme/page-objects.ts": `import { Basket } from "./pom/Basket";
+import { Shelf } from "./pom/Shelf";
+const { Lazy } = await import("./pom/Lazy");
+export default [Basket, Shelf, Lazy];
+`,
+    "ayme/pom/Basket.ts": BASKET,
+    "ayme/pom/Lazy.ts": "@pom\nexport class Lazy {}\n",
+    // The import the compiler's TypeScript output writes, in its quotes.
+    "ayme/pom/Shelf.ts": `import { registerCompiledPom } from '@ayme-dev/ayme/internal';
+export class Shelf {}
+registerCompiledPom(Shelf);
+`,
+  });
+  const { builds } = await internalOf(installed);
+  const before = builds.length;
+
+  const first = await build(dir);
+  const second = await build(dir);
+
+  expect(builds.slice(before)).toEqual([first.classes, second.classes]);
+});
+
+it("leaves the rest of the project's @ayme-dev/ayme/internal as the installed entry gives it", async () => {
+  const { dir } = await project({
+    "ayme/page-objects.ts": `import { entryName } from "@ayme-dev/ayme/internal";
+import { Basket } from "./pom/Basket";
+Basket.entry = entryName;
+export default [Basket];
+`,
+    "ayme/pom/Basket.ts": BASKET,
+  });
+
+  const [Basket] = (await build(dir)).classes as { entry: string }[];
+
+  expect(Basket!.entry).toBe("the installed internal entry");
 });
 
 it("carries an inline source map that maps a throw in the project's own files, in a compiled model or a plain one, to the line it is written on", async () => {

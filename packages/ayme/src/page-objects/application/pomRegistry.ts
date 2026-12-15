@@ -240,7 +240,6 @@ export function createPomRegistry(
             waitingPoms.delete(waiting);
             admitRegisteredPom(waiting);
           }
-        refreshRootlessRefusals();
         refreshRegisteredTools();
         notifySubscribers();
       },
@@ -249,22 +248,28 @@ export function createPomRegistry(
 
   function admitRegisteredPom(registration: ObservedRegisteredPom) {
     registeredPoms.add(registration);
-    refreshRootlessRefusals();
     refreshRegisteredTools();
     if (!stopWatchingPage) startObservingPage();
     else driver.refresh();
   }
 
-  function refreshRootlessRefusals() {
+  /** Whether each class the registered Page Objects reach declares a root,
+   * as the first of them that knows reaches it: what both its refusal and
+   * its tools read. */
+  function declaredRoots() {
+    const roots = new Map<string, boolean>();
+    for (const { pomClass, manifest } of registeredPoms)
+      for (const node of [manifest, ...manifest.components]) {
+        const root = roots.has(node.className)
+          ? undefined
+          : compiledRootDeclared(pomClass, node);
+        if (root !== undefined) roots.set(node.className, root);
+      }
+    return roots;
+  }
+
+  function refreshRootlessRefusals(roots: ReadonlyMap<string, boolean>) {
     const manifests = [...registeredPoms].map(({ manifest }) => manifest);
-    const roots = new Map(
-      [...registeredPoms].flatMap(({ pomClass, manifest }) =>
-        [manifest, ...manifest.components].map(
-          (node) =>
-            [node.className, compiledRootDeclared(pomClass, node)] as const
-        )
-      )
-    );
     const next = rootlessClassRefusals(manifests, (className) =>
       roots.get(className)
     );
@@ -353,7 +358,12 @@ export function createPomRegistry(
     return !same;
   }
 
+  /** Refreshes the rootless refusals and the tools together, from one read
+   * of the declared roots, since a class may register only after the Page
+   * Object that reaches it was admitted, such as one imported lazily. */
   function refreshRegisteredTools() {
+    const roots = declaredRoots();
+    refreshRootlessRefusals(roots);
     const classes = new Map<
       string,
       {
@@ -378,7 +388,7 @@ export function createPomRegistry(
     for (const { component, owner, actions } of classes.values()) {
       const instance = instancesOf(component)[0]?.instance;
       const rooted =
-        compiledRootDeclared(owner.pomClass, component) ??
+        roots.get(component.className) ??
         (instance !== undefined && declaresRoot(instance.constructor));
       owner.tools = owner.tools.concat(
         [...actions.values()].map((action) =>

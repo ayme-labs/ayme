@@ -1,6 +1,13 @@
-export { compiledManifestOf, registerCompiledPom } from "./compiledPoms";
+export {
+  buildRegistration,
+  compiledManifestOf,
+  registerCompiledPom,
+} from "./compiledPoms";
 export { constructPageObject, type Constructed } from "./pageObjectCode";
-export type { PageObjectConstructor } from "./compiledPoms";
+export type {
+  PageObjectConstructor,
+  RegisterCompiledPom,
+} from "./compiledPoms";
 export { createPomRegistry, reachableClasses } from "./pomRegistry";
 export type {
   CallerAwarePomTool,

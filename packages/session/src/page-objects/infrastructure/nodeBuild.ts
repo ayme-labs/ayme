@@ -131,6 +131,42 @@ const RESOLVING = Symbol("ayme-project-packages");
 /** An import of `@ayme-dev/ayme` or one of its entries. */
 const AYME_IMPORT = /^@ayme-dev\/ayme(\/|$)/;
 
+/** The entry a compiled Page Object Model imports `registerCompiledPom`
+ * from. */
+const INTERNAL = "@ayme-dev/ayme/internal";
+
+/** The namespace of the module that stands for {@link INTERNAL} in a
+ * bundle. */
+const BUNDLE_REGISTRATION = "ayme-bundle-registration";
+
+/**
+ * Makes each import of the project's `@ayme-dev/ayme/internal` in the build
+ * import one module of the bundle instead, which is that entry with a
+ * `registerCompiledPom` of the bundle's own: each loaded build's classes,
+ * a module it imports lazily included, then reach only each other, and a
+ * rebuild loaded beside them, refused or not, cannot change what they read.
+ * That module imports the entry itself, which stays outside the build, as
+ * `projectPackages` resolves it.
+ */
+const bundleRegistration = (): esbuild.Plugin => ({
+  name: "ayme-bundle-registration",
+  setup(build) {
+    build.onResolve({ filter: /^@ayme-dev\/ayme\/internal$/ }, (args) =>
+      args.namespace === BUNDLE_REGISTRATION || args.pluginData === RESOLVING
+        ? undefined
+        : { path: INTERNAL, namespace: BUNDLE_REGISTRATION }
+    );
+    build.onLoad({ filter: /.*/, namespace: BUNDLE_REGISTRATION }, () => ({
+      contents: [
+        `export * from "${INTERNAL}";`,
+        `import { buildRegistration } from "${INTERNAL}";`,
+        "export const registerCompiledPom = buildRegistration();",
+      ].join("\n"),
+      loader: "js",
+    }));
+  },
+});
+
 /**
  * Leaves every installed package the Page Objects import out of the build,
  * imported from the file the project installed: Node then loads the
@@ -229,6 +265,7 @@ const bundle = (
         logLevel: "silent",
         plugins: [
           readFiles(reads),
+          bundleRegistration(),
           projectPackages(projectDir),
           pageObjectModels(compiler, reads),
         ],
