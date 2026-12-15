@@ -78,6 +78,7 @@ describe("Structural enrichment", () => {
         },
       ],
     });
+    expect(before.hasChangedEnrichment(after)).toBe(true);
     expect(reconciled.root.enrichmentValue(component)).toEqual({
       name: "PrimarySaveButton",
       tags: ["form"],
@@ -115,12 +116,24 @@ describe("Structural enrichment", () => {
     expect(appeared.root.enrichmentValue(evidence)).toEqual({
       label: "SaveButton",
     });
+    expect(appeared.root.status).toStrictEqual({
+      kind: "updated",
+      selfChanged: true,
+      childListChanged: false,
+      changes: [{ property: "evidence", to: '{"label":"SaveButton"}' }],
+    });
 
     calls.length = 0;
     const disappeared = StructuralTree.reconcile(withEvidence, baseline);
     expect(calls).toContainEqual([{ label: "SaveButton" }, undefined]);
     expect(calls.every(([, after]) => after === undefined)).toBe(true);
     expect(disappeared.root.enrichmentValue(evidence)).toBeUndefined();
+    expect(disappeared.root.status).toStrictEqual({
+      kind: "updated",
+      selfChanged: true,
+      childListChanged: false,
+      changes: [{ property: "evidence", from: '{"label":"SaveButton"}' }],
+    });
   });
 
   it("lets a kind preserve matching behavior when its values change", () => {
@@ -143,6 +156,7 @@ describe("Structural enrichment", () => {
       new StructuralTree(after, factory)
     );
 
+    expect(before.hasChangedEnrichment(after)).toBe(false);
     expect(reconciled.root.status).toEqual({ kind: "unchanged" });
   });
 });

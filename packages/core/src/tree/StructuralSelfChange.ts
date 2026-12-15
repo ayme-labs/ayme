@@ -44,7 +44,12 @@ const elementCount = (node: StructuralNode) =>
 const placedText = (node: StructuralNode) =>
   node.children
     .map((child) => (isText(child) ? child : "…"))
-    .filter((part, index, parts) => part !== "…" || parts[index - 1] !== "…")
+    .filter(
+      (part, index, parts) =>
+        part !== "…" ||
+        // Stryker disable next-line ArithmeticOperator: keeping the last of a run of elements instead of the first reads the same
+        parts[index - 1] !== "…"
+    )
     .join(" ");
 
 /**
@@ -100,4 +105,4 @@ export function selfChanges(
 export const selfChangesOf = ({
   status,
 }: StructuralNode): readonly StructuralPropertyChange[] =>
-  status?.kind === "updated" && status.selfChanged ? status.changes : [];
+  status !== undefined && "changes" in status ? status.changes : [];
