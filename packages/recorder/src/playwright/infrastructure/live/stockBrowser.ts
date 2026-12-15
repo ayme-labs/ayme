@@ -812,7 +812,8 @@ async function openPage(
   // toolbar is in no picture.
   if (toolbar) {
     // Playwright puts the binding in every frame, but the toolbar is only in
-    // the top document: a frame inside the page gets no answer.
+    // the top document, so a frame's own call gets no answer. A same-origin
+    // frame can still call it through `parent`, as the page itself.
     await context.exposeBinding(TOOLBAR_BINDING, (source, message: unknown) =>
       source.frame.parentFrame() ? "ignored" : toolbar.answer(message)
     );

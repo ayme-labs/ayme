@@ -129,7 +129,7 @@ test.describe("the in-page toolbar", () => {
     expect(await toolbar.offered()).toEqual(["Stop"]);
   });
 
-  test("answers no frame inside the page: a frame can neither read the recording nor Clear it", async ({
+  test("ignores a frame's own call: through it, a frame can neither read the recording nor Clear it", async ({
     startRecording,
   }) => {
     const recording = await startRecording("/inputs.html");
