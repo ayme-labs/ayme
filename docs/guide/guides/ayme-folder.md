@@ -22,4 +22,4 @@ Your coding agent writes `tsconfig.json`, `pom/` and `page-objects.ts` when it [
 
 ## What you commit
 
-Commit what you and your coding agent write in `ayme/`. `ayme/.gitignore` keeps `recordings/` out of git; commit the `.gitignore` itself.
+Commit what you and your coding agent write in `ayme/`. `ayme/.gitignore` keeps `recordings/` out of git; commit the `.gitignore` itself. When the Recorder created the file, it lists itself too: remove that line to commit it.
