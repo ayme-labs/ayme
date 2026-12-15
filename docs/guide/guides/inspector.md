@@ -15,7 +15,6 @@ npx ayme inspect
 ```
 
 - It shows the Page Objects and the Page Object Tools of the tab the Session works on, and follows the browser to another tab.
-- Hovering or selecting a Page Object highlights it on the page.
 - Closing the window leaves the Session as it was. When the Session ends, the window says so; start a new one and run `ayme inspect` again.
 
 ### In your Agent App's chat: `ayme mcp`
@@ -39,24 +38,34 @@ Then ask the agent to show you the Inspector. The Agent App shows it in the chat
 - The page the Agent App shows holds the key to the Session's Inspector, so whoever can read that page can use the Inspector until the Session ends. An Agent App that lets its model read MCP resources gives the agent that key.
 - An Agent App that does not show MCP Apps gets only a sentence. Run `ayme inspect` for a window.
 
+## The window
+
+![The Inspector window on its Page lens, with numbered parts: search, the lenses, the navigator, ListPage's detail with its actions and children, and two Runs](../images/inspector-window.png)
+
+1. **Search** finds what every lens lists.
+2. **The lenses**: Page, Model and Tools, [below](#the-three-lenses).
+3. **The navigator** lists what the lens shows: here the Page lens's tree of the Page Objects on the page. Hovering or selecting a Page Object highlights it on the page.
+4. **The detail** of what you selected: here the Page Object `ListPage`, of the model `ListPage`.
+5. **Actions**, each with **Run**. The arrow beside an action's name shows its arguments.
+6. **Destructive** marks a [destructive](../reference/ayme.md#destructive-actions) action.
+7. **Children**: the Page Object's declared [Page Object Children](ayme-page-objects.md#aymechild), each with its state on the page, such as `1 match`.
+8. **Runs**: every Run of the selection, or of the page with **All**, whoever started it. **Clear** empties the list.
+9. **A Run**: who started it, `ayme-command` for an `ayme call`, the tool, how long it took, its arguments, the clicks and fills it made, the Runs it started, and its **Result**, which **Copy** copies. Hover the target of a click or fill to highlight its element.
+10. **Theme** switches between your system's theme, light and dark.
+
 ## The three lenses
 
-The navigator has three lenses:
+- **Page**: the Page Objects on the page, as a tree under the page itself, as in the picture above. Inside a Page Object, what is not on the page shows muted and says "Not present" when you point at it.
+- **Model**: every Page Object Model the page knows, those with a Page Object on the page first. A model's detail lists its Page Objects on the page, its actions and its declared Page Object Children, each with its state on the page.
 
-- **Page**: the Page Objects on the page, as a tree under the page itself. Inside a Page Object, what is not on the page shows muted and says "Not present" when you point at it.
-- **Model**: every Page Object Model the page knows, those with a Page Object on the page first. A model's detail lists its Page Objects on the page, its actions and its declared [Page Object Children](ayme-page-objects.md#aymechild), each with its state on the page, such as `3 matches`.
-- **Tools**: the Page Object Tools of the page. A tool that cannot run now shows dimmed, with its reason under its name; Run stays enabled, so you can check the refusal. A tool marked [destructive](../reference/ayme.md#destructive-actions) shows a Destructive mark beside its name.
+  ![The Model lens: the page's models, with ListItem selected, its two Page Objects on the page and its action mark](../images/inspector-model.png)
 
-Search covers every lens. Selecting anything opens its detail, and a tool's page also shows what your agent gets of it.
+- **Tools**: the Page Object Tools of the page. A tool that cannot run now shows dimmed, with its reason under its name; Run stays enabled, so you can check the refusal. A tool's detail shows its run card and, under **What the model sees**, what your agent gets of it.
+
+  ![The Tools lens: the page's Page Object Tools, with ListItem.mark selected, its run card with the instance picker and the state to set, and what the model sees](../images/inspector-tools.png)
 
 ## Running tools
 
-Every detail runs its tools through the same run card. For a Page Object Tool on several components, you pick the instance first:
+Every detail runs its tools through the same run card. For a Page Object Tool on several components, as `ListItem.mark` above, you pick the instance first.
 
-![The run card for ListItem.mark: the instance picker, the state to set, Run, and the last result, Succeeded](../images/inspector-run-card.png)
-
-A tab runs one tool at a time, so a tool you run waits for your agent's call under way there, and the other way round.
-
-**Runs** lists every Run on the page, whoever started it: you from the Inspector or your agent. Each Run shows its clicks and fills before the result, its arguments, its result, and the Runs it started. Hover the target of a click or fill to highlight its element.
-
-Your agent gets the same answers with the Inspector open or closed.
+A tab runs one tool at a time, so a tool you run waits for your agent's call under way there, and the other way round. Your agent gets the same answers with the Inspector open or closed.
