@@ -427,6 +427,41 @@ describe("Clear", () => {
     expect(text).toContain("id: interaction_1");
   });
 
+  it("drops the warnings about the recording it throws away, and keeps the one about the project's Playwright", async () => {
+    const { recorder, browser } = await start();
+    browser.showPage(idle);
+    const updates: RecorderUpdate[] = [];
+    recorder.subscribe((update) => updates.push(update));
+    const unverified = {
+      kind: "playwrightUnverified",
+      message: "Playwright 1.99.0 is newer than the recorder is verified on.",
+    } as const;
+    const shape = {
+      kind: "reportShape",
+      message: "Typing is recorded with its 'after' only.",
+    } as const;
+    browser.warn(unverified);
+    await recorder.send({ type: "record" });
+    await clickOnce(browser, "input_1");
+    browser.warn(shape);
+    await expect
+      .poll(() => updates.at(-1)!.state.warnings)
+      .toEqual([unverified, shape]);
+
+    await recorder.send({ type: "clear" });
+    await expect.poll(() => updates.at(-1)!.state.phase).toBe("notRecording");
+
+    expect(updates.at(-1)!.state.warnings).toEqual([unverified]);
+    // The same warning in the next recording is told again.
+    await recorder.send({ type: "record" });
+    browser.warn(shape);
+    await expect
+      .poll(() => updates.at(-1)!.state.warnings)
+      .toEqual([unverified, shape]);
+    recorder.end();
+    await recorder.done;
+  });
+
   it("clears a paused recorder once its trace is gone", async () => {
     const { recorder, browser } = await start();
     browser.showPage(idle);

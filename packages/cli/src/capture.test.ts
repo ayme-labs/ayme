@@ -134,6 +134,28 @@ describe("what the terminal is told of warnings", () => {
 
     expect(printed).toEqual(["Warning: One.\n", "Warning: Two.\n"]);
   });
+
+  it("prints the warnings told after Clear, which dropped those before it", () => {
+    const printed: string[] = [];
+    const print = warningPrinter((text) => printed.push(text));
+    const unverified = {
+      kind: "playwrightUnverified",
+      message: "New.",
+    } as const;
+    const shape = { kind: "reportShape", message: "One." } as const;
+    const trace = { kind: "traceWithoutPositions", message: "Two." } as const;
+
+    print([unverified, shape, trace]);
+    print([unverified]);
+    print([unverified, shape]);
+
+    expect(printed).toEqual([
+      "Warning: New.\n",
+      "Warning: One.\n",
+      "Warning: Two.\n",
+      "Warning: One.\n",
+    ]);
+  });
 });
 
 describe("what the terminal is told of the window", () => {

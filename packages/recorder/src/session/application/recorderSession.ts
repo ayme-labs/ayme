@@ -307,6 +307,11 @@ export class RecorderSession extends Context.Service<
               // and no element's identity.
               timeline = new Timeline();
               fromTimeline = 0;
+              // Nor its warnings, but the one about the project's
+              // Playwright, which holds for every recording.
+              warnings = warnings.filter(
+                (one) => one.kind === "playwrightUnverified"
+              );
               return publish();
             // Highlight.
             case "locate":
