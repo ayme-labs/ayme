@@ -18,34 +18,12 @@ Paste this into your coding agent:
 Install the ayme skill with `npx skills add "ayme-labs/ayme#main" --skill ayme`, then set up ayme in this project so you can call my Page Objects.
 ```
 
-The agent asks before it installs or changes a package. These are the steps it takes:
+The agent asks before it installs or changes a package. It adds to your project:
 
-1. Install the `ayme` command, `@ayme-dev/cli`, and Playwright as dev dependencies. The command supports Playwright 1.62 to 1.65, and the quotes keep npm to that range:
-
-   ```sh
-   npm install -D @ayme-dev/cli "@playwright/test@>=1.62 <1.66"
-   ```
-
-   Then add `@ayme-dev/ayme` as a dev dependency at the same version as `@ayme-dev/cli`, which `npm ls @ayme-dev/cli` prints: `npm install -D @ayme-dev/ayme@<version>`. When a version does not fit, the command does not start, and says which version to install.
-
-   The command compiles your Page Object Models with your project's own TypeScript, at a version [Install](../start/install.md#supported-versions) lists. If your project has none, install it: `npm install -D typescript`. With TypeScript 7, also install `@typescript/typescript6`.
-
-2. Keep your [Page Object Models](ayme-page-objects.md) in the [`ayme` folder](ayme-folder.md), and list them in `ayme/page-objects.ts`. Its default export is an array of your Page Object classes:
-
-   ```ts
-   // ayme/page-objects.ts
-   import type { AymeOptions } from "@ayme-dev/ayme";
-
-   import { ProjectsPage } from "./pom/ProjectsPage";
-
-   export default [ProjectsPage] satisfies AymeOptions["pageObjects"];
-   ```
-
-3. For `ayme open`, which starts its own browser, install Chromium for your project's Playwright once:
-
-   ```sh
-   npx playwright install chromium
-   ```
+- `@ayme-dev/cli`, `@ayme-dev/ayme` at the same version, and Playwright, as dev dependencies. The `ayme` command supports Playwright 1.62 to 1.65.
+- TypeScript, if your project has none, at a version [Install](../start/install.md#supported-versions) lists. The command compiles your Page Object Models with it.
+- The [`ayme` folder](ayme-folder.md), with your [Page Object Models](ayme-page-objects.md) in `ayme/pom/` and the page classes listed in `ayme/page-objects.ts`.
+- A `#pom/*` import alias in `package.json`, and `tsc --noEmit -p ayme` in your type check, which checks the whole folder.
 
 Then ask your agent to call one of your Page Object Tools, and to confirm the effect in your app.
 
