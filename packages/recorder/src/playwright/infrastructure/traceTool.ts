@@ -93,7 +93,7 @@ export async function snapshotPositions(
       ? positionsOfSnapshots(actions.stdout, snapshots)
       : {};
   } finally {
-    // No `trace close`: in Playwright 1.62 to 1.65 it only removes the
+    // No `trace close`: in Playwright 1.62 to 1.66 it only removes the
     // `.playwright-cli/trace` folder inside `cwd`, which goes with `cwd`.
     await rm(cwd, {
       recursive: true,
