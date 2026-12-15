@@ -82,7 +82,7 @@ The pictures on this page are from an earlier version: the settings button besid
 - **Stop** pauses. While paused you can use the page freely: nothing you do is recorded, and neither is anything the page changes in the meantime. Wait until the button reads **Continue recording**. A click you make before that is still recorded.
 - **Continue recording** resumes the same recording.
 - **Assert visibility** records that an element must be visible. Press it, then click the element. An outline shows which element a click would pick, and the click does not reach your app. Press the button again to leave without picking.
-- **Clear** throws away everything recorded so far, so you can start over.
+- **Clear** throws away the steps recorded so far, so you can start over.
 - **Finish** saves the recording, including your last step. You do not need to press **Stop** first.
 
 After **Stop**, **Clear** or **Finish**, the Recorder may need a moment to finish the step in progress. Until it has, the window shows a status that starts with **Wrapping up**, the toolbar shows a spinner, and the buttons wait.
@@ -206,7 +206,7 @@ If the Recorder cannot start, it prints the reason in one sentence and exits wit
 
 ## Limits
 
-- **The trace keeps running while paused.** It runs from the first **Record** after the last **Clear** to **Finish**, so what is on the page while paused, including what you type, can show in it. Do not type a secret while paused and expect it to be left out.
+- **The trace keeps running while paused.** It runs from the first **Record** after the last **Clear** to **Finish**, so what is on the page while paused, including what you type, can show in it. A request the page sent before **Clear** that ends after the next **Record** can show in it too, with what it sent. Do not type a secret while paused and expect it to be left out.
 - **Closing the page right after your last click can lose that click.** End with **Finish** instead, which saves your last step. After such a close, the Recorder can also take about five seconds to end.
 - **A double click can, rarely, reach the page as a single click.** The Recorder sends your first click on to the page once you have released your second press, or after a second if you still hold it: the click then ends your press. A second press that lands in the few milliseconds while the first click is being sent is cut short by it, or taken for it. A busy machine makes this more likely.
 - **Pasted text, and text from an input method that composes it, may not reach the page exactly as you gave it.** This affects the first thing you type after **Record**, and what you type while an earlier step is still being recorded. The Recorder holds those keys back for a moment and sends them again.
