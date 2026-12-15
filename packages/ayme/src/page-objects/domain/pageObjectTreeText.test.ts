@@ -600,6 +600,682 @@ describe("renderPageObjectTreeChanges", () => {
     );
   });
 
+  /** A Page Object `Item` whose single element `card` is an article holding `lines`. */
+  const article = (...lines: string[]) =>
+    treeRead(
+      [
+        "- article [ref=e1]:",
+        '  - heading "Milk" [level=3] [ref=e2]',
+        ...lines.map((line) => `  ${line}`),
+      ].join("\n"),
+      (elements) => [{ className: "Item", children: [elements("card", "e1")] }]
+    );
+
+  /** A Page Object `Page` whose child `name` holds the elements `refs` name in the capture `lines` write. */
+  const holding = (lines: string[], refs: string | string[], name = "el") =>
+    treeRead(lines.join("\n"), (elements) => [
+      { className: "Page", children: [elements(name, refs)] },
+    ]);
+
+  describe("inside a declared element", () => {
+    it("shows a change inside a single element below the child's name, not on its line", () => {
+      expect(
+        renderPageObjectTree(article('- button "Remove" [ref=e3]').objects)
+      ).toContain("card: article:");
+      expect(
+        renderPageObjectTreeChanges(
+          article('- button "Remove" [ref=e3]'),
+          article('- button "Remove" [active] [ref=e3]')
+        )
+      ).toBe(
+        [
+          "Item",
+          "  card:",
+          '    - button "Remove" → button "Remove" [active]',
+        ].join("\n")
+      );
+    });
+
+    it("keeps a single element's own change on the child's line, and every change inside it below, nested under its own node", () => {
+      const row = (selected: boolean, checked: boolean, count: number) =>
+        treeRead(
+          [
+            `- row "Milk"${selected ? " [selected]" : ""} [ref=e1]:`,
+            `  - checkbox "Pick"${checked ? " [checked]" : ""} [ref=e2]`,
+            `  - cell [ref=e3]: ${count}`,
+          ].join("\n"),
+          (elements) => [
+            { className: "Item", children: [elements("row", "e1")] },
+          ]
+        );
+      expect(
+        renderPageObjectTreeChanges(row(false, false, 2), row(true, true, 3))
+      ).toBe(
+        [
+          "Item",
+          '  row: row "Milk" → row "Milk" [selected]',
+          '    - checkbox "Pick" → checkbox "Pick" [checked]',
+          "    - cell: 2 → 3",
+        ].join("\n")
+      );
+      const grid = (selected: boolean, count: number) =>
+        holding(
+          [
+            '- grid "Cart" [ref=e1]:',
+            `  - row "Milk"${selected ? " [selected]" : ""} [ref=e2]:`,
+            `    - cell [ref=e3]: ${count}`,
+          ],
+          "e1"
+        );
+      expect(renderPageObjectTreeChanges(grid(false, 2), grid(true, 3))).toBe(
+        [
+          "Page",
+          "  el:",
+          '    - row "Milk" → row "Milk" [selected]',
+          "      - cell: 2 → 3",
+        ].join("\n")
+      );
+    });
+
+    /** A Page Object `Tabs` whose single element `tab` is a link to `url`. */
+    const tab = (url: string, active = false) =>
+      treeRead(
+        [
+          "- navigation [ref=e1]:",
+          `  - link "Settings"${active ? " [active]" : ""} [ref=e2]:`,
+          `    - /url: ${url}`,
+        ].join("\n"),
+        (elements) => [{ className: "Tabs", children: [elements("tab", "e2")] }]
+      );
+
+    it("shows a link that only took the focus as its line old → new, without its unchanged URL", () => {
+      expect(
+        renderPageObjectTreeChanges(tab("#settings"), tab("#settings", true))
+      ).toBe('Tabs\n  tab: link "Settings" → link "Settings" [active]');
+    });
+
+    it("shows a link whose URL changed with the URL as old → new below its line", () => {
+      expect(
+        renderPageObjectTreeChanges(
+          tab("/results?page=2"),
+          tab("/results?page=3")
+        )
+      ).toBe(
+        [
+          "Tabs",
+          '  tab: link "Settings":',
+          '    - /url: "/results?page=2" → "/results?page=3"',
+        ].join("\n")
+      );
+      expect(
+        renderPageObjectTreeChanges(
+          tab("/results?page=2"),
+          tab("/results?page=3", true)
+        )
+      ).toBe(
+        [
+          "Tabs",
+          '  tab: link "Settings" → link "Settings" [active]',
+          '    - /url: "/results?page=2" → "/results?page=3"',
+        ].join("\n")
+      );
+    });
+
+    /** A textbox `e1` named Name, with `placeholder` and `value` when given. */
+    const textbox = (placeholder?: string, value?: string) =>
+      holding(
+        placeholder === undefined
+          ? [`- textbox "Name" [ref=e1]${value ? `: ${value}` : ""}`]
+          : [
+              '- textbox "Name" [ref=e1]:',
+              `  - /placeholder: ${placeholder}`,
+              ...(value ? [`  - text: ${value}`] : []),
+            ],
+        "e1"
+      );
+
+    it('shows a value that came or went as old → new with "" for none, and a property that came or went as added or removed', () => {
+      expect(
+        renderPageObjectTreeChanges(textbox("Type"), textbox("Type", "Ada"))
+      ).toBe('Page\n  el: textbox "Name": "" → Ada');
+      expect(
+        renderPageObjectTreeChanges(textbox("Type", "Ada"), textbox("Type"))
+      ).toBe('Page\n  el: textbox "Name": Ada → ""');
+      expect(
+        renderPageObjectTreeChanges(
+          textbox(undefined, "Hello"),
+          textbox("Type", "Hello")
+        )
+      ).toBe(
+        [
+          "Page",
+          '  el: textbox "Name": Hello',
+          "    + - /placeholder: Type",
+        ].join("\n")
+      );
+      expect(
+        renderPageObjectTreeChanges(
+          textbox("Type", "Hello"),
+          textbox(undefined, "Hello")
+        )
+      ).toBe(
+        [
+          "Page",
+          '  el: textbox "Name": Hello',
+          "    - /placeholder: Type (removed)",
+        ].join("\n")
+      );
+    });
+
+    it("shows a wrapper without text that went away as what went with it, and one that came as what it brought", () => {
+      const editing = article(
+        "- generic [ref=e3]:",
+        '  - button "Save" [ref=e4]',
+        '  - button "Cancel" [ref=e5]'
+      );
+      expect(renderPageObjectTreeChanges(editing, article())).toBe(
+        [
+          "Item",
+          "  card:",
+          '    - button "Save" (removed)',
+          '    - button "Cancel" (removed)',
+        ].join("\n")
+      );
+      expect(renderPageObjectTreeChanges(article(), editing)).toBe(
+        [
+          "Item",
+          "  card:",
+          '    + - button "Save"',
+          '      - button "Cancel"',
+        ].join("\n")
+      );
+      const wrapper = [
+        '- heading "Title" [ref=e0]',
+        "- generic [ref=e1]:",
+        '  - button "Save" [ref=e2]',
+        '  - button "Cancel" [ref=e3]',
+      ];
+      const gone = ['- heading "Title" [ref=e0]'];
+      const removed = [
+        '    - button "Save" (removed)',
+        '    - button "Cancel" (removed)',
+      ];
+      expect(
+        renderPageObjectTreeChanges(holding(wrapper, "e1"), holding(gone, "e1"))
+      ).toBe(["Page", "  el:", ...removed].join("\n"));
+      expect(
+        renderPageObjectTreeChanges(
+          holding(wrapper, ["e1"], "els"),
+          holding(gone, ["e1"], "els")
+        )
+      ).toBe(["Page", "  els:", ...removed].join("\n"));
+    });
+
+    it("shows a visible element that went with a wrapper, and nothing when nothing visible went", () => {
+      expect(
+        renderPageObjectTreeChanges(
+          article("- generic [ref=e3]:", "  - img [ref=e4]"),
+          article()
+        )
+      ).toBe(["Item", "  card:", "    - img (removed)"].join("\n"));
+      expect(
+        renderPageObjectTreeChanges(article("- generic [ref=e3]"), article())
+      ).toBeUndefined();
+    });
+
+    it("shows a wrapper's own text that went, came or changed as text", () => {
+      const selection = (selected: number) =>
+        treeRead(
+          [
+            '- region "Selection" [ref=e1]:',
+            "  - generic [ref=e2]:",
+            ...(selected ? [`    - text: ${selected} selected`] : []),
+            '    - button "Clear" [ref=e3]',
+          ].join("\n"),
+          (elements) => [
+            { className: "List", children: [elements("selection", "e1")] },
+          ]
+        );
+      expect(renderPageObjectTreeChanges(selection(2), selection(0))).toBe(
+        ["List", "  selection:", "    - text: 2 selected (removed)"].join("\n")
+      );
+      expect(renderPageObjectTreeChanges(selection(0), selection(2))).toBe(
+        ["List", "  selection:", "    + - text: 2 selected"].join("\n")
+      );
+      expect(renderPageObjectTreeChanges(selection(2), selection(3))).toBe(
+        ["List", "  selection:", "    - text: 2 selected → 3 selected"].join(
+          "\n"
+        )
+      );
+    });
+
+    /** A paragraph `e1` with `texts` around a button. */
+    const paragraph = (...texts: string[]) =>
+      holding(
+        [
+          "- paragraph [ref=e1]:",
+          `  - text: ${texts[0]}`,
+          '  - button "B" [ref=e2]',
+          ...texts.slice(1).map((text) => `  - text: ${text}`),
+        ],
+        "e1"
+      );
+
+    it("shows a node's texts around an element inside it as its texts before and after", () => {
+      expect(
+        renderPageObjectTreeChanges(
+          paragraph("Hello", "World"),
+          holding(
+            [
+              "- paragraph [ref=e1]:",
+              '  - button "B" [ref=e2]',
+              "  - text: World",
+            ],
+            "e1"
+          )
+        )
+      ).toBe("Page\n  el: paragraph: Hello World → World");
+      expect(
+        renderPageObjectTreeChanges(
+          paragraph("Hello", "World"),
+          paragraph("World", "Changed")
+        )
+      ).toBe("Page\n  el: paragraph: Hello World → World Changed");
+      expect(
+        renderPageObjectTreeChanges(
+          paragraph("Hello"),
+          paragraph("Hello", "World")
+        )
+      ).toBe("Page\n  el: paragraph: Hello → Hello World");
+      expect(
+        renderPageObjectTreeChanges(
+          paragraph("Hello"),
+          holding(
+            [
+              "- paragraph [ref=e1]:",
+              '  - button "B" [ref=e2]',
+              "  - text: Hello",
+            ],
+            "e1"
+          )
+        )
+      ).toBe("Page\n  el: paragraph: Hello … → … Hello");
+    });
+
+    it("shows a wrapper that took a role and a name as its line old → new", () => {
+      const tools = (named: boolean) =>
+        holding(
+          [
+            `- ${named ? 'group "Tools"' : "generic"} [ref=e1]:`,
+            '  - button "Cut" [ref=e2]',
+            '  - button "Copy" [ref=e3]',
+          ],
+          "e1"
+        );
+      expect(renderPageObjectTreeChanges(tools(false), tools(true))).toBe(
+        'Page\n  el: generic → group "Tools"'
+      );
+    });
+
+    it("shows a change inside a node under that node, not under a sibling that went away", () => {
+      const card = (withB: boolean, active: boolean) =>
+        holding(
+          [
+            "- generic [ref=e1]:",
+            ...(withB ? ['  - button "B" [ref=e2]'] : []),
+            "  - article [ref=e3]:",
+            `    - button "A"${active ? " [active]" : ""} [ref=e4]`,
+          ],
+          "e1"
+        );
+      expect(
+        renderPageObjectTreeChanges(card(true, false), card(false, true))
+      ).toBe(
+        [
+          "Page",
+          "  el:",
+          '    - button "B" (removed)',
+          "    - article:",
+          '      - button "A" → button "A" [active]',
+        ].join("\n")
+      );
+      const cards = (active: boolean) =>
+        holding(
+          [
+            "- article [ref=e1]:",
+            `  - button "A"${active ? " [active]" : ""} [ref=e2]`,
+            "- article [ref=e3]:",
+            '  - button "C" [ref=e4]',
+          ],
+          ["e1", "e3"],
+          "els"
+        );
+      expect(renderPageObjectTreeChanges(cards(false), cards(true))).toBe(
+        [
+          "Page",
+          "  els:",
+          "    - article:",
+          '      - button "A" → button "A" [active]',
+        ].join("\n")
+      );
+    });
+
+    it("says nothing of a wrapper without a name that went or came around content that stayed", () => {
+      expect(
+        renderPageObjectTreeChanges(
+          article("- generic [ref=e3]:", '  - button "Save" [ref=e4]'),
+          article('- button "Save" [ref=e4]')
+        )
+      ).toBeUndefined();
+      expect(
+        renderPageObjectTreeChanges(
+          article('- button "Save" [ref=e4]'),
+          article("- generic [ref=e3]:", '  - button "Save" [ref=e4]')
+        )
+      ).toBeUndefined();
+    });
+
+    it("shows a changed text below a node whose line changed too, when the text does not sit on its line", () => {
+      const item = (selected: boolean, text: string) =>
+        holding(
+          [
+            `- listitem${selected ? " [selected]" : ""} [ref=e1]:`,
+            `  - text: ${text}`,
+            '  - button "B" [ref=e2]',
+          ],
+          "e1"
+        );
+      expect(
+        renderPageObjectTreeChanges(item(false, "Old"), item(true, "New"))
+      ).toBe(
+        [
+          "Page",
+          "  el: listitem → listitem [selected]",
+          "    - text: Old → New",
+        ].join("\n")
+      );
+    });
+
+    it("shows a declared wrapper's own text below the child's name when more than it changed", () => {
+      const selection = (count: number, active: boolean) =>
+        holding(
+          [
+            "- generic [ref=e1]:",
+            `  - text: ${count} selected`,
+            `  - button "Clear"${active ? " [active]" : ""} [ref=e2]`,
+          ],
+          "e1"
+        );
+      expect(
+        renderPageObjectTreeChanges(selection(2, false), selection(3, true))
+      ).toBe(
+        [
+          "Page",
+          "  el:",
+          "    - text: 2 selected → 3 selected",
+          '    - button "Clear" → button "Clear" [active]',
+        ].join("\n")
+      );
+    });
+
+    it("shows the text a named wrapper brought around content that stayed", () => {
+      expect(
+        renderPageObjectTreeChanges(
+          article('- button "Save" [ref=e4]'),
+          article(
+            '- group "Actions" [ref=e3]:',
+            "  - text: Hi",
+            '  - button "Save" [ref=e4]'
+          )
+        )
+      ).toBe(
+        [
+          "Item",
+          "  card:",
+          '    + - group "Actions"',
+          "      + - text: Hi",
+        ].join("\n")
+      );
+    });
+
+    it("shows what changed in content the page moved into a new wrapper, under that content", () => {
+      expect(
+        renderPageObjectTreeChanges(
+          holding(
+            [
+              "- generic [ref=e1]:",
+              "  - article [ref=e2]:",
+              '    - heading "Old" [ref=e3]',
+            ],
+            "e1"
+          ),
+          holding(
+            [
+              "- generic [ref=e1]:",
+              "  - generic [ref=e4]:",
+              "    - article [ref=e2]:",
+              '      - heading "New" [ref=e5]',
+            ],
+            "e1"
+          )
+        )
+      ).toBe(
+        [
+          "Page",
+          "  el:",
+          "    - article:",
+          '      + - heading "New"',
+          '      - heading "Old" (removed)',
+        ].join("\n")
+      );
+      expect(
+        renderPageObjectTreeChanges(
+          holding(
+            [
+              "- generic [ref=e1]:",
+              "  - article [ref=e2]:",
+              '    - button "Go" [ref=e3]',
+            ],
+            "e1"
+          ),
+          holding(
+            [
+              "- generic [ref=e1]:",
+              '  - region "Panel" [ref=e4]:',
+              "    - article [ref=e2]:",
+              '      - button "Go" [disabled] [ref=e3]',
+            ],
+            "e1"
+          )
+        )
+      ).toBe(
+        [
+          "Page",
+          "  el:",
+          '    + - region "Panel"',
+          "      - article:",
+          '        - button "Go" → button "Go" [disabled]',
+        ].join("\n")
+      );
+    });
+
+    it("shows a named wrapper that came around content that stayed by its own line alone", () => {
+      expect(
+        renderPageObjectTreeChanges(
+          article('- button "Save" [ref=e4]'),
+          article('- group "Actions" [ref=e3]:', '  - button "Save" [ref=e4]')
+        )
+      ).toBe(["Item", "  card:", '    + - group "Actions"'].join("\n"));
+    });
+
+    it("shows the props a named wrapper brought around content that stayed below its line", () => {
+      expect(
+        renderPageObjectTreeChanges(
+          article("- img [ref=e4]"),
+          article(
+            '- link "Open" [ref=e3]:',
+            "  - /url: /details",
+            "  - img [ref=e4]"
+          )
+        )
+      ).toBe(
+        [
+          "Item",
+          "  card:",
+          '    + - link "Open"',
+          "      + - /url: /details",
+        ].join("\n")
+      );
+    });
+
+    it("keeps a text that came to a single wrapper below the child's name, as `+` there would read as the child's", () => {
+      const note = (...text: string[]) =>
+        holding(
+          ["- generic [ref=e1]:", ...text, '  - button "Go" [ref=e2]'],
+          "e1"
+        );
+      expect(renderPageObjectTreeChanges(note(), note("  - text: Hi"))).toBe(
+        ["Page", "  el:", "    + - text: Hi"].join("\n")
+      );
+      expect(renderPageObjectTreeChanges(note("  - text: Hi"), note())).toBe(
+        ["Page", "  el: text: Hi (removed)"].join("\n")
+      );
+    });
+
+    it("shows a named wrapper that went around content that stayed as what went with it, its own text", () => {
+      expect(
+        renderPageObjectTreeChanges(
+          article(
+            '- group "Actions" [ref=e3]:',
+            "  - text: Hi",
+            '  - button "Save" [ref=e4]'
+          ),
+          article('- button "Save" [ref=e4]')
+        )
+      ).toBe(
+        ["Item", "  card:", '    - group "Actions": Hi (removed)'].join("\n")
+      );
+    });
+
+    it("shows the text a wrapper without a name brought or took around content that stayed, and nothing of the wrapper", () => {
+      const save = '- button "Save" [ref=e4]';
+      const wrapped = article(
+        "- generic [ref=e3]:",
+        "  - text: Hi",
+        `  ${save}`
+      );
+      expect(renderPageObjectTreeChanges(article(save), wrapped)).toBe(
+        ["Item", "  card:", "    + - text: Hi"].join("\n")
+      );
+      expect(renderPageObjectTreeChanges(wrapped, article(save))).toBe(
+        ["Item", "  card:", "    - text: Hi (removed)"].join("\n")
+      );
+    });
+
+    it("shows a node whose line and text changed as one line when the text sits on its line on both sides, else the text below it", () => {
+      const item = (...lines: string[]) => holding(lines, "e1");
+      expect(
+        renderPageObjectTreeChanges(
+          item("- listitem [ref=e1]: Milk"),
+          item("- listitem [selected] [ref=e1]: Bread")
+        )
+      ).toBe(
+        ["Page", "  el: listitem: Milk → listitem [selected]: Bread"].join("\n")
+      );
+      expect(
+        renderPageObjectTreeChanges(
+          item("- listitem [ref=e1]: Milk"),
+          item(
+            "- listitem [selected] [ref=e1]:",
+            "  - text: Bread",
+            '  - button "Remove" [ref=e2]'
+          )
+        )
+      ).toBe(
+        [
+          "Page",
+          "  el: listitem: Milk → listitem [selected]",
+          "    - text: Milk → Bread",
+          '    + - button "Remove"',
+        ].join("\n")
+      );
+    });
+
+    it("shows a change below a wrapper without a name as a change of the node that holds it", () => {
+      const list = (selected: boolean) =>
+        holding(
+          [
+            "- list [ref=e1]:",
+            "  - generic [ref=e2]:",
+            `    - listitem${selected ? " [selected]" : ""} [ref=e3]: Milk`,
+          ],
+          "e1"
+        );
+      expect(renderPageObjectTreeChanges(list(false), list(true))).toBe(
+        [
+          "Page",
+          "  el:",
+          "    - listitem: Milk → listitem [selected]: Milk",
+        ].join("\n")
+      );
+    });
+
+    it("shows an element that went, and a node that went inside one, by its first line alone", () => {
+      const items = [
+        "- list [ref=e1]:",
+        "  - listitem [ref=e2]:",
+        "    - text: Milk",
+        '    - button "Remove" [ref=e3]',
+        "  - listitem [ref=e4]: Bread",
+      ];
+      expect(
+        renderPageObjectTreeChanges(
+          holding(items, ["e2", "e4"], "items"),
+          holding(["- list [ref=e1]"], [], "items")
+        )
+      ).toBe(
+        [
+          "Page",
+          "  items:",
+          "    - listitem (removed)",
+          "    - listitem: Bread (removed)",
+        ].join("\n")
+      );
+      expect(
+        renderPageObjectTreeChanges(
+          holding(items, "e1"),
+          holding(["- list [ref=e1]"], "e1")
+        )
+      ).toBe(
+        [
+          "Page",
+          "  el:",
+          "    - listitem (removed)",
+          "    - listitem: Bread (removed)",
+        ].join("\n")
+      );
+    });
+
+    it("keeps a single wrapper's own line on the child's line when it took a role of its own", () => {
+      const tools = (named: boolean, count: number) =>
+        holding(
+          [
+            named ? '- group "Tools" [ref=e1]:' : "- generic [ref=e1]:",
+            `  - text: ${count} tools`,
+            '  - button "Cut" [ref=e2]',
+          ],
+          "e1"
+        );
+      expect(renderPageObjectTreeChanges(tools(true, 2), tools(false, 3))).toBe(
+        [
+          "Page",
+          '  el: group "Tools" → generic',
+          "    - text: 2 tools → 3 tools",
+        ].join("\n")
+      );
+    });
+  });
+
   it("names no tool and carries no schema or Structural Ref", () => {
     const text = renderPageObjectTreeChanges(
       editor("Draft", [[1, "Why"]]),

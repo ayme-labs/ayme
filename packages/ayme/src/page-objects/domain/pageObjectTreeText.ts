@@ -286,22 +286,22 @@ class TreeChanges {
 
   private ofElements(before: ElementsChild, after: ElementsChild): string[] {
     const one = !after.collection && after.elements.length === 1;
-    const lines = elementChanges(
+    const { head, lines } = elementChanges(
       this.reconciled,
       before.elements,
       after.elements,
       one
     );
-    if (lines.length === 0) {
+    if (head === undefined && lines.length === 0) {
       // A child that came to hold nothing, or something again.
       const [old, now] = [linesOf(before), linesOf(after)];
       if (old?.[0] === now?.[0] || !old || !now) return [];
       return [`${after.name}: ${old[0]} → ${now[0]}`];
     }
-    // One element whose own line alone changed reads on the child's line.
-    if (one && lines.length === 1 && lines[0]!.startsWith("- "))
-      return [`${after.name}: ${lines[0]!.slice(2)}`];
-    return [`${after.name}:`, ...indent(lines, 2)];
+    return [
+      head === undefined ? `${after.name}:` : `${after.name}: ${head}`,
+      ...indent(lines, 2),
+    ];
   }
 
   /**
