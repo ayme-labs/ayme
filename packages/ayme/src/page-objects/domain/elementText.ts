@@ -217,8 +217,9 @@ function wholly(node: StructuralNode): boolean {
  * A node that appeared or went away. One that went, in full with its first
  * line marked `(removed)`: what the page moved out of it is no longer in it.
  * One that came, in full after `+` when all it holds came with it, else its
- * own line alone, and below it the texts it brought and how what the page
- * moved into it changed; no line of its own when it only wraps its children.
+ * own line alone, and below it the props and texts it brought and how what
+ * the page moved into it changed; no line of its own when it only wraps its
+ * children.
  */
 function entered(
   reconciled: StructuralTree,
@@ -228,7 +229,12 @@ function entered(
   const lines = render([node]).split("\n").filter(Boolean);
   if (kind === "removed") return removed(lines);
   if (wholly(node)) return added(lines);
-  const brought = texts(node).map((text) => `+ ${render([text])}`);
+  const brought = [
+    ...Object.entries(node.props).map(([key, to]) =>
+      valueLine(`/${key}`, { property: `/${key}`, to })
+    ),
+    ...texts(node).map((text) => `+ ${render([text])}`),
+  ];
   if (wraps(node)) return [...brought, ...childChanges(reconciled, node, 0)];
   return [
     `+ - ${ownLine(node)}`,
@@ -323,11 +329,16 @@ function singleChanges(
   if (changes.length === 0)
     return { head: undefined, lines: childChanges(reconciled, node, 0) };
   const all = subtreeChanges(reconciled, node, 0);
-  // A wrapper has no line of its own: its text reads on the child's line
-  // only when nothing else changed.
-  if (wraps(node) && !changes.some(isOnLine) && all.length !== 1)
-    return { head: undefined, lines: all };
   const [first, ...rest] = all;
+  // A wrapper has no line of its own: its text reads on the child's line
+  // only when nothing else changed and the text did not just come, as a
+  // `+` there would read as the child's.
+  if (
+    wraps(node) &&
+    !changes.some(isOnLine) &&
+    (rest.length > 0 || first!.startsWith("+"))
+  )
+    return { head: undefined, lines: all };
   return {
     head: first!.slice("- ".length),
     lines: rest.map((line) => line.slice("  ".length)),

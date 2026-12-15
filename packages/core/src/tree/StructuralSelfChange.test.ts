@@ -31,15 +31,21 @@ describe("how a node changed itself", () => {
     ]);
   });
 
-  it("reads child elements that stand together as one place among the texts", () => {
-    const buttons = ['  - button "Cut" [ref=e2]', '  - button "Copy" [ref=e3]'];
+  it("reads a text that moved past one of several child elements by where it stands among each", () => {
+    const [cut, copy, paste] = [
+      '  - button "Cut" [ref=e2]',
+      '  - button "Copy" [ref=e3]',
+      '  - button "Paste" [ref=e4]',
+    ];
 
     expect(
       rootChanges(
-        ["- toolbar [ref=e1]:", "  - text: Edit", ...buttons].join("\n"),
-        ["- toolbar [ref=e1]:", ...buttons, "  - text: Edit"].join("\n")
+        ["- toolbar [ref=e1]:", cut, "  - text: Edit", copy, paste].join("\n"),
+        ["- toolbar [ref=e1]:", cut, copy, "  - text: Edit", paste].join("\n")
       )
-    ).toStrictEqual([{ property: "text", from: "Edit …", to: "… Edit" }]);
+    ).toStrictEqual([
+      { property: "text", from: "… Edit … …", to: "… … Edit …" },
+    ]);
   });
 
   it("does not read texts that stayed as a change when an element among them went", () => {

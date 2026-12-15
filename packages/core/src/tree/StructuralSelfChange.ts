@@ -39,18 +39,10 @@ const ownText = (node: StructuralNode) =>
 const elementCount = (node: StructuralNode) =>
   node.children.filter((child) => !isText(child)).length;
 
-/** A node's own texts with `…` where its child elements stand among them,
- * so a text that only moved past a child element reads differently. */
+/** A node's own texts with `…` for each child element among them, so a
+ * text that only moved past a child element reads differently. */
 const placedText = (node: StructuralNode) =>
-  node.children
-    .map((child) => (isText(child) ? child : "…"))
-    .filter(
-      (part, index, parts) =>
-        part !== "…" ||
-        // Stryker disable next-line ArithmeticOperator: keeping the last of a run of elements instead of the first reads the same
-        parts[index - 1] !== "…"
-    )
-    .join(" ");
+  node.children.map((child) => (isText(child) ? child : "…")).join(" ");
 
 /**
  * How `after` changed itself from `before`, the same element in an earlier

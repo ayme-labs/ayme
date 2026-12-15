@@ -1108,6 +1108,40 @@ describe("renderPageObjectTreeChanges", () => {
       ).toBe(["Item", "  card:", '    + - group "Actions"'].join("\n"));
     });
 
+    it("shows the props a named wrapper brought around content that stayed below its line", () => {
+      expect(
+        renderPageObjectTreeChanges(
+          article("- img [ref=e4]"),
+          article(
+            '- link "Open" [ref=e3]:',
+            "  - /url: /details",
+            "  - img [ref=e4]"
+          )
+        )
+      ).toBe(
+        [
+          "Item",
+          "  card:",
+          '    + - link "Open"',
+          "      + - /url: /details",
+        ].join("\n")
+      );
+    });
+
+    it("keeps a text that came to a single wrapper below the child's name, as `+` there would read as the child's", () => {
+      const note = (...text: string[]) =>
+        holding(
+          ["- generic [ref=e1]:", ...text, '  - button "Go" [ref=e2]'],
+          "e1"
+        );
+      expect(renderPageObjectTreeChanges(note(), note("  - text: Hi"))).toBe(
+        ["Page", "  el:", "    + - text: Hi"].join("\n")
+      );
+      expect(renderPageObjectTreeChanges(note("  - text: Hi"), note())).toBe(
+        ["Page", "  el: text: Hi (removed)"].join("\n")
+      );
+    });
+
     it("shows a named wrapper that went around content that stayed as what went with it, its own text", () => {
       expect(
         renderPageObjectTreeChanges(
