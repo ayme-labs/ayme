@@ -16,6 +16,20 @@ import {
   type TestSession,
 } from "../../../testing/session.testSupport";
 
+// jsdom lacks checkVisibility, which Playwright 1.64 and Lite 0.10.0 call for
+// every role query, and ayme runs Lite in jsdom only in tests. jsdom has no
+// layout, so this answers for `display: none` on the element or an ancestor.
+if (!("checkVisibility" in Element.prototype))
+  Object.defineProperty(Element.prototype, "checkVisibility", {
+    configurable: true,
+    value(this: Element): boolean {
+      return (
+        getComputedStyle(this).display !== "none" &&
+        (this.parentElement?.checkVisibility() ?? true)
+      );
+    },
+  });
+
 describe("registered Page Object targets", () => {
   let page: ReturnType<typeof createPage>;
   let session: TestSession;
