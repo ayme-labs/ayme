@@ -78,7 +78,7 @@ One step of the engine (one thing through L `step`) is one step of the model, wr
 
 - the page holding an input and the engine hearing "inputHeld"; with `SlowHeldMessage` a click's message comes later, in order (race R10);
 - the browser reading the page and the engine hearing it, except with `ReadHeardLate`, where the engine may hear a read after the page went elsewhere: such a read is then not the page's latest read (L `keepRead`), and the timeline keeps it in the Visit of the document it was read in, with what starts from it (TL `keepRead`); with `ReadsOutOfOrder` as well, the next read asked may be heard before it, and it is then no newer than the page's latest read (L `keepRead`, `older`);
-- a held input reaching the page and the engine hearing "inputPassedOn";
+- a held input reaching the page and the engine hearing "inputPassedOn"; with `PassOnAnsweredLate` the browser answers later, once the page has handled the input, as when a click opened a dialog that stays open until the person answers it ([#1764](https://github.com/ayme-labs/ayme/issues/1764)): Playwright's report of it, reads and the person's commands may come between (`PassAnswered`), and a page closed meanwhile fails the request, so the input is dropped (`PassFails`; L `failed`, `unanswered`);
 - the gate switching in every document and the engine hearing "inputsHeld"; with `StartBlank`, the first time it switches on, the blank page also starts going to its address (SB `opening`);
 - Playwright's mode changing, the picking start for new documents being added, and the engine hearing "picking". A document keeps the latest picking start, so a document that loads in between starts as it says (G, `startPicking`). Picking's end is two steps, as in SB `pick(false)`: Playwright stops picking and the engine hears it, then the open documents are told (race R9);
 - letting a page's inputs through (no answer is told);
@@ -104,6 +104,7 @@ Assumptions, as yes/no questions (the model's answer in brackets):
 12. Does the browser fire the click of a press, if any, in the task of its release, so that a press with none by the next task had none? [yes; G `onRelease`]
 13. Is every navigation of the page one its frame asked for, so that the adapter tells of a press it keeps before the page is at the new document? [yes; SB `leaving`. A page restored from the back-forward cache is left out]
 14. While the person holds the button down on the page, is their next action its release? [yes with Quick; no in `Race-PressAtAnEnd`, where Stop, Finish or Ctrl+C comes meanwhile, as only a program or a key can give it]
+15. Does the browser answer the passing on of a held input as soon as it reached the page? [yes, except in the `*-PassOnLate` configs: a dialog the input opened holds the answer until the person answers it (#1764)]
 
 The model leaves out:
 
