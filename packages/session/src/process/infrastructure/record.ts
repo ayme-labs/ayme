@@ -225,18 +225,29 @@ function readRecord(file: string): SessionRecord | undefined {
     : undefined;
 }
 
-const generations = (folder: string): number[] => {
-  let names: string[];
+/** The names in `folder`, which `what` names in a sentence: none while it
+ * does not exist. Throws {@link CannotTellError} when it cannot be listed. */
+function namesIn(folder: string, what: string): string[] {
   try {
-    names = readdirSync(folder);
-  } catch {
-    return [];
+    return readdirSync(folder);
+  } catch (error) {
+    // ENOTDIR: a file is where a folder above it should be, so it is not.
+    if (["ENOENT", "ENOTDIR"].includes((error as NodeJS.ErrnoException).code!))
+      return [];
+    // Records are there unseen: read as none, a command would miss a
+    // Session that runs, and a claim retry a taken generation for good.
+    throw new CannotTellError(
+      `${what} ${folder} could not be read: ${(error as Error).message}`
+    );
   }
-  return names.flatMap((name) => {
+}
+
+/** The generations claimed in `folder`. */
+const generations = (folder: string): number[] =>
+  namesIn(folder, "its record folder").flatMap((name) => {
     const found = /^(\d+)\.json$/.exec(name);
     return found ? [Number(found[1])] : [];
   });
-};
 
 /** The newest claim of `place`'s Session. It is live while its process
  * runs and its Session has not ended. Throws {@link CannotTellError} when
@@ -274,13 +285,7 @@ export function liveRecords(
   projectDir: string
 ): readonly (SessionRecord & { readonly starting: boolean })[] {
   const key = folderKey(projectDir);
-  let names: string[];
-  try {
-    names = readdirSync(sessionsFolder());
-  } catch {
-    return [];
-  }
-  return names
+  return namesIn(sessionsFolder(), "the folder of Sessions' records")
     .filter((name) => name.startsWith(key))
     .flatMap((name) => {
       const { record, live, started } = readClaimIn(

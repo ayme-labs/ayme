@@ -35,6 +35,13 @@ const system = vi.hoisted(() => ({
       ) => string)
     | undefined,
   proc: undefined as ((path: string) => string) | undefined,
+  /** A folder whose listing fails as one ayme may write but not list. */
+  unlistable: undefined as string | undefined,
+  /** How often it was listed: a command that lists it again and again
+   * loops, and is given the folder's files after a few times so that it
+   * ends. */
+  listed: 0,
+  spawned: 0,
 }));
 vi.mock("node:child_process", async (actual) => {
   const real = await actual<typeof import("node:child_process")>();
@@ -50,21 +57,34 @@ vi.mock("node:child_process", async (actual) => {
       system.ps && file === "/bin/ps"
         ? system.ps(args, options.env, options)
         : real.execFileSync(file, args, options)) as typeof real.execFileSync,
+    spawn: ((...args: Parameters<typeof real.spawn>) => {
+      system.spawned++;
+      return real.spawn(...args);
+    }) as typeof real.spawn,
   };
 });
 vi.mock("node:fs", async (actual) => {
   const real = await actual<typeof import("node:fs")>();
   const read = real.readFileSync as (...args: unknown[]) => unknown;
+  const list = real.readdirSync as (...args: unknown[]) => unknown;
   return {
     ...real,
     readFileSync: ((path: unknown, ...rest: unknown[]) =>
       system.proc && String(path).startsWith("/proc/")
         ? system.proc(String(path))
         : read(path, ...rest)) as typeof real.readFileSync,
+    readdirSync: ((path: unknown, ...rest: unknown[]) => {
+      if (String(path) === system.unlistable && ++system.listed <= 20)
+        throw Object.assign(
+          new Error(`EACCES: permission denied, scandir '${String(path)}'`),
+          { code: "EACCES" }
+        );
+      return list(path, ...rest);
+    }) as typeof real.readdirSync,
   };
 });
 
-import { listSessions } from "./commands";
+import { askSession, listSessions, openSession } from "./commands";
 import {
   CannotTellError,
   claimRecord,
@@ -109,6 +129,9 @@ afterEach(() => {
   home.folder = undefined;
   system.ps = undefined;
   system.proc = undefined;
+  system.unlistable = undefined;
+  system.listed = 0;
+  system.spawned = 0;
 });
 
 /** Another process, as the owner of a claim: it runs until it is ended or
@@ -186,6 +209,61 @@ it("a record that cannot be read is no Session, and the next start claims the ge
     started: false,
   });
   expect(claim(place, { ...owner, socket: "next.sock" })).toBe(2);
+});
+
+it("a folder with no claim folder yet has no Session", () => {
+  expect(readClaim(place)).toEqual({
+    generation: 0,
+    live: false,
+    started: false,
+  });
+});
+
+// Its records are there, and ayme cannot see them: as one with none, a
+// start would claim a generation that is taken, again and again.
+it("a claim folder that can be written but not listed is one ayme cannot tell of: a start claims nothing and starts nothing, and every command says so", async () => {
+  const owner = await otherProcess();
+  releaseRecord(place, claim(place, { ...owner, socket: "1.sock" }));
+  const { folder: claimFolder } = claimFiles();
+  system.unlistable = claimFolder;
+  system.spawned = 0;
+  const why = `ayme cannot tell whether a Session is open in ${place.projectDir}: its record folder ${claimFolder} could not be read: EACCES: permission denied, scandir '${claimFolder}'`;
+
+  expect(() => claimRecord(place, { ...owner, socket: "2.sock" })).toThrow(
+    new CannotTellError(
+      `its record folder ${claimFolder} could not be read: EACCES: permission denied, scandir '${claimFolder}'`
+    )
+  );
+  expect(
+    await openSession({
+      ...place,
+      request: { open: { headed: false } },
+      processCommand: ["-e", "process.exit(9)"],
+    })
+  ).toEqual({ ok: false, text: why });
+  expect(await askSession(place, { stop: {} })).toEqual({
+    ok: false,
+    text: why,
+  });
+  expect(listSessions(place.projectDir)).toEqual({ ok: false, text: why });
+  expect(system.spawned).toBe(0);
+  expect(system.listed).toBeLessThan(20);
+});
+
+it("a cache folder whose sessions folder can be written but not listed is one ayme cannot tell of: list says so, rather than listing none", async () => {
+  expect(listSessions(place.projectDir)).toMatchObject({
+    ok: true,
+    data: { sessions: [] },
+  });
+  const owner = await otherProcess();
+  claim(place, { ...owner, socket: "s.sock" });
+  const sessions = join(cacheDir, "sessions");
+  system.unlistable = sessions;
+
+  expect(listSessions(place.projectDir)).toEqual({
+    ok: false,
+    text: `ayme cannot tell whether a Session is open in ${place.projectDir}: the folder of Sessions' records ${sessions} could not be read: EACCES: permission denied, scandir '${sessions}'`,
+  });
 });
 
 /** ps's failure as execFileSync throws it, having printed `stderr`. */
