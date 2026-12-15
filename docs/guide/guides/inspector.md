@@ -53,7 +53,7 @@ Search covers every lens. Selecting anything opens its detail, and a tool's page
 
 Every detail runs its tools through the same run card. For a Page Object Tool on several components, you pick the instance first:
 
-![The run card for ListItem.rename: the instance picker, a text field, Run, and the last result, Succeeded](../images/inspector-run-card.png)
+![The run card for ListItem.mark: the instance picker, the state to set, Run, and the last result, Succeeded](../images/inspector-run-card.png)
 
 A tab runs one tool at a time, so a tool you run waits for your agent's call under way there, and the other way round.
 
