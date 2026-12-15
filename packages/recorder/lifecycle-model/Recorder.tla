@@ -2607,10 +2607,13 @@ R04v_FinishSavesAllOffTheBlankPage ==
 \* step that needs nobody can still happen. MayGoOn is ENABLED OnItsOwn
 \* written out from the guards of those steps (TLC evaluates ENABLED of them
 \* far too slowly); L2 checks the same with fairness. Breaks when the page
-\* closes right after a click (README, Known limits).
+\* closes right after a click, and while a dialog a held click opened is
+\* still open (README, Known limits). An input that reached its open page
+\* and waits for the browser's answer (PassAnswered) waits for the person.
 MayGoOn ==
   Alive /\
-  \/ \E i \in Inputs : passReq[i] \/ ev[i] = "flying" \/ revFly[i]
+  \/ \E i \in Inputs : (passReq[i] /\ (at[i] # "page" \/ page = "closed"))
+                      \/ ev[i] = "flying" \/ revFly[i]
   \/ pend # <<>> \/ gateQ # <<>> \/ modeQ # <<>> \/ traceQ # <<>> \/ unpick
   \/ \E i \in Inputs : at[i] \in {"holding", "pressed"}
   \/ arrQ # {}
