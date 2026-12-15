@@ -604,6 +604,18 @@ describe("readCommand for a Session", () => {
     }
   );
 
+  it("reads an option before the command word, its value as its own word, as after it", () => {
+    expect(readCommand(["--tab", "t1", "tools"])).toEqual(
+      readCommand(["tools", "--tab", "t1"])
+    );
+    expect(readCommand(["--params", "{}", "call", "X"])).toEqual(
+      readCommand(["call", "X", "--params", "{}"])
+    );
+    expect(readCommand(["--cdp", "http://127.0.0.1:9222", "attach"])).toEqual(
+      readCommand(["attach", "--cdp", "http://127.0.0.1:9222"])
+    );
+  });
+
   it("names the Session with a bare --session too", () => {
     expect(readCommand(["--session", "review", "close"])).toMatchObject({
       kind: "ask",
