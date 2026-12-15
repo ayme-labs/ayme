@@ -21,43 +21,21 @@ type Declarations = Map<string, object>;
 // test runner. Shared because Node loads an installed package once per
 // process, so its classes cannot change during a Session, and code without a
 // Session loads one build per process; two builds registered here read each
-// other's classes.
+// other's classes. Out of scope too: two copies of one file in one build,
+// such as an older compiled copy the entry imports, register under one key,
+// which cannot tell their classes apart; only a key that tells copies apart,
+// such as the module's URL, could, and none is built.
 const sharedDeclarations: Declarations = new Map();
 // The build each class registered with.
 const declarationsOf = new WeakMap<object, Declarations>();
-/** Whether the classes one class reaches declare a root, by file and class
- * name, as first read. */
-type RootsRead = WeakMap<object, Map<string, boolean>>;
-// As each class's own build declares them, so a later class of the same file
-// and name, such as an older copy the entry imports, cannot change them:
-// read as the class registers for itself and the classes of other files,
-// which its module imports and so registers before it, and for the classes
-// of its own file, which the compiler registers in the order the file
-// declares them, as first read after.
-const ownRootsRead: RootsRead = new WeakMap();
-// As the shared classes declare them, for a class whose own build has not
-// registered that file and name: its own build's answer wins once it has,
-// such as when it imports the class lazily after a candidate's installed
-// copy of it answered.
-const sharedRootsRead: RootsRead = new WeakMap();
+// Whether the classes each class reaches declare a root, as first read in its
+// own build, so a later registration there cannot change an answer it gave.
+// An answer read from the shared classes is not kept, so the build's own
+// class answers once it registers, such as one the build imports lazily
+// after a candidate's installed copy of it registered.
+const rootsRead = new WeakMap<object, Map<string, boolean>>();
 const declarationKey = (manifest: PomComponentManifest) =>
   JSON.stringify([manifest.file, manifest.className]);
-
-function readRoot(
-  read: RootsRead,
-  PomClass: object,
-  key: string,
-  declarations: Declarations
-): boolean | undefined {
-  const roots = read.get(PomClass) ?? new Map<string, boolean>();
-  const known = roots.get(key);
-  if (known !== undefined) return known;
-  const reached = declarations.get(key);
-  if (!reached) return undefined;
-  const root = declaresRoot(reached);
-  read.set(PomClass, roots.set(key, root));
-  return root;
-}
 
 /** Whether `manifest`'s class, as `PomClass` reaches it, declares a root: the
  * class of that file and name in `PomClass`'s build, or else among the
@@ -68,14 +46,17 @@ export function compiledRootDeclared(
   manifest: PomComponentManifest
 ): boolean | undefined {
   const key = declarationKey(manifest);
-  return (
-    readRoot(
-      ownRootsRead,
-      PomClass,
-      key,
-      declarationsOf.get(PomClass) ?? sharedDeclarations
-    ) ?? readRoot(sharedRootsRead, PomClass, key, sharedDeclarations)
-  );
+  const read = rootsRead.get(PomClass) ?? new Map<string, boolean>();
+  const known = read.get(key);
+  if (known !== undefined) return known;
+  const own = declarationsOf.get(PomClass)?.get(key);
+  if (own) {
+    const root = declaresRoot(own);
+    rootsRead.set(PomClass, read.set(key, root));
+    return root;
+  }
+  const shared = sharedDeclarations.get(key);
+  return shared && declaresRoot(shared);
 }
 
 /** Registers `PomClass`, compiled to `manifest`, with the classes of a build
@@ -92,11 +73,7 @@ const registerIn =
     declarations.set(declarationKey(manifest), PomClass);
     declarationsOf.set(PomClass, declarations);
     // A class registered again is compiled again, so it reads afresh.
-    sharedRootsRead.delete(PomClass);
-    ownRootsRead.delete(PomClass);
-    for (const node of [manifest, ...manifest.components])
-      if (node === manifest || node.file !== manifest.file)
-        readRoot(ownRootsRead, PomClass, declarationKey(node), declarations);
+    rootsRead.delete(PomClass);
   };
 
 /** Registers a class with the shared classes. */

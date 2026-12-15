@@ -1351,27 +1351,6 @@ describe("live Page Object registry", () => {
       expect(await takesId(setUp)).toBe(true);
     });
 
-    it("reads Card's root as Board's build declared it when Board registered, though an older copy of Card registers later in the same build", async () => {
-      const setUp = await setup();
-      const register = setUp.registry.buildRegistration();
-      // Board.ts imports Card from Card.ts, which registers first.
-      const fromCardTs = { ...card, file: "Card.ts" };
-      const Card = cardClass(setUp, true);
-      register(Card, fromCardTs);
-      const Board = class Board {
-        card = new Card();
-      };
-      register(Board, { ...board, components: [fromCardTs] });
-      // The entry imports an older compiled copy of Card.ts for its side
-      // effects.
-      register(cardClass(setUp, false), fromCardTs);
-
-      setUp.session.register(Board);
-      await vi.runOnlyPendingTimersAsync();
-
-      expect(await takesId(setUp)).toBe(true);
-    });
-
     it.each([
       ["below a collection, rootless", true, false, false],
       ["once, rootless", false, false, true],
