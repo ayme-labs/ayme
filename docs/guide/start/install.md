@@ -16,7 +16,7 @@ Your coding agent installs them when it sets ayme up, and asks you first: [What 
 
 ## Supported versions
 
-These are ayme's own floors. CI tests the `@playwright/test` and TypeScript floors together with the current release. No CI job runs on the Node.js floor yet: [#1649](https://github.com/ayme-labs/ayme/issues/1649) decides it.
+These are ayme's own floors. CI tests the `@playwright/test` and TypeScript floors together with the current release.
 
 | Dependency         | Supported                                | Notes                                                                                                                                                                                                                                           |
 | ------------------ | ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

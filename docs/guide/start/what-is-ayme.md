@@ -41,4 +41,4 @@ ayme runs entirely on your machine, in the Node processes you start. It has no b
 
 The Inspector shows your page's Page Objects and its tools, and lets you run those tools by hand. It shows a Session in a window of its own or in your Agent App's chat. The [Inspector guide](../guides/inspector.md) shows how to open each.
 
-![The ayme playground with the Inspector open on its Page lens](../images/inspector-page.png)
+![The Inspector window on its Page lens: the page's Page Objects, the actions and children of ListPage, and two Runs from a coding agent](../images/inspector-page.png)
