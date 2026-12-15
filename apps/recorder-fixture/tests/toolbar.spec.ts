@@ -8,6 +8,7 @@ import {
 import { selectors } from "@playwright/test";
 
 import { CartPage } from "#pom/CartPage";
+import { InputsPage } from "#pom/InputsPage";
 import { ShopPage } from "#pom/ShopPage";
 import { expect, test, toolbarScript, type Recording } from "./fixtures";
 
@@ -126,6 +127,36 @@ test.describe("the in-page toolbar", () => {
 
     await expect(toolbar.stopButton).toBeEnabled();
     expect(await toolbar.offered()).toEqual(["Stop"]);
+  });
+
+  test("ignores a frame's own call: through it, a frame can neither read the recording nor Clear it", async ({
+    startRecording,
+  }) => {
+    const recording = await startRecording("/inputs.html");
+    const { recorder, page, person } = recording;
+    const inputs = new InputsPage(page);
+    expect(await recorder.send({ type: "record" })).toBe("applied");
+    await person.click(inputs.itemInput);
+    await person.type("secret");
+    await person.pause();
+
+    const frame = page.frames().find((frame) => frame !== page.mainFrame())!;
+    const call = (message: unknown) =>
+      frame.evaluate(async (message) => {
+        const binding = (
+          window as unknown as {
+            __aymeRecorderToolbar: (message: unknown) => Promise<unknown>;
+          }
+        ).__aymeRecorderToolbar;
+        return JSON.stringify(await binding(message));
+      }, message);
+
+    expect(await call({ kind: "update", after: -1 })).toBe('"ignored"');
+    expect(await call({ kind: "send", command: { type: "clear" } })).toBe(
+      '"ignored"'
+    );
+    expect(await recorder.send({ type: "finish" })).toBe("applied");
+    await expect(recorder.done).resolves.toMatchObject({ kind: "saved" });
   });
 });
 

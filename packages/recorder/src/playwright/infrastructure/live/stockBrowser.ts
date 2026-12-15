@@ -811,8 +811,11 @@ async function openPage(
   // of which can hold the toolbar. The trace holds no screenshots, so the
   // toolbar is in no picture.
   if (toolbar) {
-    await context.exposeBinding(TOOLBAR_BINDING, (_source, message: unknown) =>
-      toolbar.answer(message)
+    // Playwright puts the binding in every frame, but the toolbar is only in
+    // the top document, so a frame's own call gets no answer. A same-origin
+    // frame can still call it through `parent`, as the page itself.
+    await context.exposeBinding(TOOLBAR_BINDING, (source, message: unknown) =>
+      source.frame.parentFrame() ? "ignored" : toolbar.answer(message)
     );
     await context.addInitScript({ content: toolbar.script });
   }
