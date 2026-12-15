@@ -174,6 +174,18 @@ ${then}\n`
 
     expect((await runTraceTool(cli, ["actions"], folder)).code).toBe(1);
   });
+
+  it("ends a trace tool's run that is still going once its signal is aborted, with the exit code 1", async () => {
+    const cli = await cliThat(`setTimeout(() => {}, 60_000);`);
+    const stop = new AbortController();
+
+    const running = runTraceTool(cli, ["actions"], folder, stop.signal);
+    // Aborted once the tool runs, as a recorder that ends lets go of it.
+    await expect.poll(() => existsSync(join(folder, "ran.json"))).toBe(true);
+    stop.abort();
+
+    expect((await running).code).toBe(1);
+  });
 });
 
 // The positions as the engine asks for them: the tool opens the trace, lists
@@ -186,9 +198,13 @@ describe("the positions of a trace's snapshots, from the trace tool", () => {
   });
   afterEach(() => rm(folder, { recursive: true }));
 
-  /** A stand-in trace tool that lists `actions` when asked to, and fails at
-   * the commands in `failing`, after what it printed. */
-  async function tool(failing: readonly string[] = []) {
+  /** A stand-in trace tool that lists `actions` when asked to, fails at
+   * the commands in `failing`, after what it printed, and runs on at those
+   * in `hanging`. */
+  async function tool(
+    failing: readonly string[] = [],
+    hanging: readonly string[] = []
+  ) {
     const cli = join(folder, "cli.js");
     await writeFile(
       cli,
@@ -197,6 +213,7 @@ const [, command] = process.argv.slice(2);
 fs.appendFileSync(${JSON.stringify(join(folder, "runs.jsonl"))}, JSON.stringify({ args: process.argv.slice(2), cwd: process.cwd() }) + "\\n");
 if (command === "actions") process.stdout.write(${JSON.stringify(actions)});
 if (${JSON.stringify(failing)}.includes(command)) process.exit(1);
+if (${JSON.stringify(hanging)}.includes(command)) setTimeout(() => {}, 60_000);
 `
     );
     return cli;
@@ -207,7 +224,7 @@ if (${JSON.stringify(failing)}.includes(command)) process.exit(1);
       .split("\n")
       .map((line) => JSON.parse(line) as { args: string[]; cwd: string });
 
-  it("opens the trace, lists its actions and closes it, in one folder of its own that is gone after", async () => {
+  it("opens the trace and lists its actions, in one folder of its own that is gone after", async () => {
     const cli = await tool();
 
     expect(await snapshotPositions(cli, "/traces/trace.zip", ids)).toEqual({
@@ -218,9 +235,8 @@ if (${JSON.stringify(failing)}.includes(command)) process.exit(1);
     expect(all.map(({ args }) => args)).toEqual([
       ["trace", "open", "/traces/trace.zip"],
       ["trace", "actions"],
-      ["trace", "close"],
     ]);
-    // The tool keeps what it opened per folder: one for these three runs.
+    // The tool keeps what it opened per folder: one for both runs.
     expect(new Set(all.map(({ cwd }) => cwd)).size).toBe(1);
     expect(all[0]!.cwd).not.toContain(folder.split("/").pop()!);
     // Inside the system's temporary folder, as the tool sees it.
@@ -228,23 +244,40 @@ if (${JSON.stringify(failing)}.includes(command)) process.exit(1);
     expect(existsSync(all[0]!.cwd)).toBe(false);
   });
 
-  it("gives none, and still closes the tool's folder, when the tool cannot open the trace", async () => {
+  it("gives none, and still removes the tool's folder, when the tool cannot open the trace", async () => {
     const cli = await tool(["open"]);
 
     expect(await snapshotPositions(cli, "/traces/trace.zip", ids)).toEqual({});
     const all = await runs();
-    expect(all.map(({ args }) => args[1])).toEqual(["open", "close"]);
+    expect(all.map(({ args }) => args[1])).toEqual(["open"]);
     expect(existsSync(all[0]!.cwd)).toBe(false);
   });
 
-  it("gives none, and still closes the tool's folder, when the tool fails to list the actions, whatever it printed", async () => {
+  it("gives none, and still removes the tool's folder, when the tool fails to list the actions, whatever it printed", async () => {
     const cli = await tool(["actions"]);
 
     expect(await snapshotPositions(cli, "/traces/trace.zip", ids)).toEqual({});
-    expect((await runs()).map(({ args }) => args[1])).toEqual([
-      "open",
-      "actions",
-      "close",
-    ]);
+    const all = await runs();
+    expect(all.map(({ args }) => args[1])).toEqual(["open", "actions"]);
+    expect(existsSync(all[0]!.cwd)).toBe(false);
+  });
+
+  it("gives none, and removes the tool's folder, once its signal is aborted while the tool runs", async () => {
+    const cli = await tool([], ["open"]);
+    const stop = new AbortController();
+
+    const numbering = snapshotPositions(
+      cli,
+      "/traces/trace.zip",
+      ids,
+      stop.signal
+    );
+    await expect.poll(() => existsSync(join(folder, "runs.jsonl"))).toBe(true);
+    stop.abort();
+
+    expect(await numbering).toEqual({});
+    const all = await runs();
+    expect(all.map(({ args }) => args[1])).toEqual(["open"]);
+    expect(existsSync(all[0]!.cwd)).toBe(false);
   });
 });
