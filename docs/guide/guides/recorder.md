@@ -58,45 +58,29 @@ npx ayme capture --cdp=http://127.0.0.1:9222
 
 ## Record a flow
 
-The Recorder has every control. The toolbar on the page has two: the button that records, stops and continues, and **Assert visibility**. Both always show the same state, so use whichever is closer.
+The Recorder window has every control, and lists what you record as you go. The toolbar on the page has two of its controls: the button that records, stops and continues, and **Assert visibility**. Both always show the same state, so use whichever is closer.
 
-![The Recorder's controls: Stop, Assert visibility (the eye), Clear and Finish](https://raw.githubusercontent.com/ayme-labs/ayme/main/docs/cli/images/recorder-controls.png)
+![The Recorder window during a recording, with numbered controls, a page heading, steps with their changes, a change without a step, and a discarded step](../images/recorder-window.png)
 
-The pictures on this page are from an earlier version: the settings button beside **Finish** is gone.
-
-- **Record** starts recording. Wait until the button reads **Stop** before your first step. What you do before that is not recorded.
-- **Stop** pauses. While paused you can use the page freely: nothing you do is recorded, and neither is anything the page changes in the meantime. Wait until the button reads **Continue recording**. A click you make before that is still recorded.
-- **Continue recording** resumes the same recording.
-- **Assert visibility** records that an element must be visible. Press it, then click the element. An outline shows which element a click would pick, and the click does not reach your app. Press the button again to leave without picking.
-- **Clear** throws away the steps recorded so far, so you can start over.
-- **Finish** saves the recording, including your last step. You do not need to press **Stop** first.
+1. **Record** starts recording. Wait until the button reads **Stop** before your first step: what you do before that is not recorded. **Stop** pauses: while paused you can use the page freely, and nothing you do is recorded, nor anything the page changes. Wait until the button reads **Continue recording**, which resumes the same recording.
+2. **Assert visibility** records that an element must be visible. Press it, then click the element. An outline shows which element a click would pick, and the click does not reach your app. Press the button again to leave without picking.
+3. **Clear** throws away the steps recorded so far, so you can start over.
+4. **Theme** switches the window between your system's theme, light and dark.
+5. **Finish** saves the recording, including your last step. You do not need to press **Stop** first.
+6. **Pages.** A heading starts each page you visit: when you press **Record**, when a new tab or window opens, and when a page goes to another site or another path. A reload, or a change of only the address's query or hash, stays under the same heading.
+7. **Steps.** Each click, typed text, key press, dropdown choice and upload, with the element it acted on. A step named **Pressed** is a press your app acted on with no click after it, as when a menu opens on the press and you let go on one of its items.
+8. **Changes.** Under each step, the elements it made appear, removed or changed, with the old and new value of a changed one. They can show a moment after the step.
+9. **Changes without a step**, under **UI Changed**: something that changed without you doing anything, such as a banner that loaded late.
+10. **A discarded step**, struck through, with **Restore**, which brings it back.
 
 After **Stop**, **Clear** or **Finish**, the Recorder may need a moment to finish the step in progress. Until it has, the window shows a status that starts with **Wrapping up**, and the buttons wait.
 
-### What the window shows
-
-The window lists what you record as you go.
-
-![The Recorder during a recording: a page heading, the navigation, and each step with what it changed](https://raw.githubusercontent.com/ayme-labs/ayme/main/docs/cli/images/recorder-timeline.png)
-
-- **Pages.** A heading with the page's address starts each page you visit: when you press **Record**, when a new tab or window opens, and when a page goes to another site or another path. A reload, or a change of only the address's query or hash, stays under the same heading.
-- **Steps.** Each click, typed text, key press, dropdown choice and upload, with the element it acted on. A step named **Pressed** is a press your app acted on with no click after it, as when a menu opens on the press and you let go on one of its items.
-- **Changes.** Under each step, the elements it made appear, removed or changed, with the old and new value of a changed one. They can show a moment after the step.
-- **Changes without a step.** Something that changed without you doing anything, such as a banner that loaded late, shows as a row of its own.
-
-Elements are named by their role and name, such as `button "Save"`. Many elements of one role that appear or go at once, such as the items of a list, share one row: expand it to see each of them.
-
-Hover an element in the window to highlight it on the page. Hovering the element of a step also shows its Playwright locator, such as `getByRole('button', { name: 'Save' })`.
+Elements are named by their role and name, such as `button "Add project"`. Many elements of one role that appear or go at once, such as the items of a list, share one row: expand it to see each of them. Hover an element in the window to highlight it on the page. Hovering the element of a step also shows its Playwright locator, such as `getByRole('button', { name: 'Add project' })`.
 
 ### Leave steps out
 
 To leave a step out of the recording, hover it and press **Discard**, at any time between **Record** and **Finish**. A change without a step can be discarded the same way.
 
-![A step hovered in the window, with Discard at its right](https://raw.githubusercontent.com/ayme-labs/ayme/main/docs/cli/images/recorder-entry-before-discard.png)
-
-![The same step after Discard: struck through, its change hidden, with the undo icon at its right](https://raw.githubusercontent.com/ayme-labs/ayme/main/docs/cli/images/recorder-entry-discarded.png)
-
-- A discarded step stays in the list, struck through. Its undo icon, **Restore**, brings it back.
 - Discarding does not undo anything on the page. What you do next is recorded from the page as it is.
 - Discarding does not remove the step from the trace, so it does not hide something you typed by mistake.
 - **Clear** drops your discards with everything else.
