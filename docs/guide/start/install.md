@@ -6,11 +6,10 @@ Your coding agent installs them when it sets ayme up, and asks you first: [What 
 
 ## Packages
 
-| Package          | Owns                                                                                                                                                     | Install                                |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
-| `@ayme-dev/ayme` | The decorators and the runtime. See [`@ayme-dev/ayme`](../reference/ayme.md).                                                                            | Always                                 |
-| `@ayme-dev/cli`  | The `ayme` command: your Page Object Tools for a coding agent, `ayme inspect` and `ayme capture`. See [Connect an agent](../guides/connect-an-agent.md). | As a dev dependency                    |
-| `@ayme-dev/mcp`  | The same `ayme` command as `@ayme-dev/cli`, which it installs. See [Upgrade](../upgrade.md).                                                             | Only in a project that has it from 0.3 |
+| Package          | Owns                                                                                                                                                     | Install             |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
+| `@ayme-dev/ayme` | The decorators and the runtime. See [`@ayme-dev/ayme`](../reference/ayme.md).                                                                            | Always              |
+| `@ayme-dev/cli`  | The `ayme` command: your Page Object Tools for a coding agent, `ayme inspect` and `ayme capture`. See [Connect an agent](../guides/connect-an-agent.md). | As a dev dependency |
 
 `@ayme-dev/ayme` bundles what it needs from ayme's internal packages, so you never install those. `@playwright/test` is not an ayme package; install it as a dev dependency for the `Page` and `Locator` types. Keep all ayme packages on the same version: the `ayme` command runs Page Objects only with the `@ayme-dev/ayme` of its own version.
 

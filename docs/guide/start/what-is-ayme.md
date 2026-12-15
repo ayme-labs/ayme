@@ -1,6 +1,6 @@
 # What is ayme
 
-ayme turns the Page Object Models from your Playwright tests into tools that coding agents call in the running page.
+ayme turns the Page Object Models from your Playwright tests into tools that coding agents call in the running page, and records a flow you click through once so your agent can write page objects and a test from it.
 
 ## Start with your agent
 
@@ -33,12 +33,18 @@ Your agent runs your Page Objects with the `ayme` command, beside its own browse
 
 A Page Object Tool answers the agent with its result, whether the page settled, and how the Page Objects changed.
 
-## Your data stays with you
-
-ayme runs entirely on your machine, in the Node processes you start. It has no backend and no account, and it sends nothing to ayme.
-
 ## The Inspector
 
 The Inspector shows your page's Page Objects and its tools, and lets you run those tools by hand. It shows a Session in a window of its own or in your Agent App's chat. The [Inspector guide](../guides/inspector.md) shows how to open each.
 
 ![The Inspector window on its Page lens: the page's Page Objects, the actions and children of ListPage, and two Runs from a coding agent](../images/inspector-page.png)
+
+## The Recorder
+
+`ayme capture` opens your app in a browser beside the Recorder window. You click through a flow once, and the Recorder saves the pages, each step, what each step changed, and a Playwright trace. Your agent reads the recording with the `ayme-capture` skill and writes page objects and a test from it. The [ayme capture guide](../guides/recorder.md) shows how to record.
+
+![The Recorder window during a recording: a page heading, steps with what each changed, a change without a step, and a discarded step](../images/recorder-page.png)
+
+## Your data stays with you
+
+ayme runs entirely on your machine, in the Node processes you start. It has no backend and no account, and it sends nothing to ayme.
