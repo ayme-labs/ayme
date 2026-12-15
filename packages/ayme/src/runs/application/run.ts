@@ -122,17 +122,25 @@ export async function executeTopLevelRun<T>(
 
 const afterFullLoad = new WeakSet<object>();
 
-/** Package-internal: marks `error` as what an action threw after the full
- * load it started, on a Host that outlives the load. Nothing reads the page
- * for it, as nothing does for an answer after a full load. */
-export function markFailedAfterFullLoad(error: unknown): void {
-  if (typeof error === "object" && error !== null) afterFullLoad.add(error);
+/** Package-internal: `error` marked as what an action threw after the full
+ * load it started, on a Host that outlives the load, to throw in its place.
+ * Nothing reads the page for it, as nothing does for an answer after a full
+ * load. A WeakSet holds no value that is not an object, so such a value is
+ * carried by an Error with its text, as a failed Run's answer carries it. */
+export function markFailedAfterFullLoad(error: unknown): object {
+  const marked =
+    Object(error) === error
+      ? (error as object)
+      : new Error(String(error), { cause: error });
+  afterFullLoad.add(marked);
+  return marked;
 }
 
 /** Package-internal: whether `error` is one {@link markFailedAfterFullLoad}
  * marked. */
 export const failedAfterFullLoad = (error: unknown): boolean =>
-  typeof error === "object" && error !== null && afterFullLoad.has(error);
+  // A WeakSet answers false for a value that is not an object.
+  afterFullLoad.has(error as object);
 
 const refused = new WeakSet<object>();
 
