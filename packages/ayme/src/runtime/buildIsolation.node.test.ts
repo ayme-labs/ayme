@@ -50,7 +50,8 @@ const BOARD = {
 
 /**
  * What a scenario has: `modules(files)` writes modules that import the built
- * package, as a Session's bundle does, into a folder and returns it;
+ * package, as a Session's bundle does, into a folder beside the script and
+ * returns it;
  * `cardClass(rooted)` and `boardClass` are a module's text declaring and
  * registering Card, and Board, which reaches the `Card` in its scope;
  * `imported(dir, file)` imports a module as code that loads no build does;
@@ -63,10 +64,9 @@ const BOARD = {
  * listing gives one; `internal` is the built package's internal entry.
  */
 const harness = (scenario: string) => `
-import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 const pw = await import(${JSON.stringify(playwright)});
 const { chromium, selectors } = pw.default ?? pw;
 const internal = await import(${JSON.stringify(pathToFileURL(join(dist, "internal.mjs")).href)});
@@ -88,7 +88,8 @@ export class Board {
 ayme()(Board);
 registerCompiledPom(Board, ${JSON.stringify(JSON.stringify(BOARD)).slice(1, -1)});
 \`;
-const root = await mkdtemp(join(tmpdir(), "ayme-builds-"));
+// Beside this script, in the folder the test removes.
+const root = join(dirname(fileURLToPath(import.meta.url)), "builds");
 let folders = 0;
 async function modules(files) {
   const dir = join(root, String(folders++));
