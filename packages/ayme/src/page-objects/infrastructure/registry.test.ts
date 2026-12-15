@@ -536,7 +536,7 @@ describe("live Page Object registry", () => {
     logged.mockRestore();
   });
 
-  it("refuses a root-less descendant of an empty collection and restores its tools after a rooted HMR replacement", async () => {
+  it("refuses a root-less descendant of an empty collection and restores its tools after a rooted replacement", async () => {
     const { registry, session, ayme, rootOf } = await setup();
     let Child = class Child {
       root = brandedLocator({ count: async () => 1 });
@@ -839,7 +839,7 @@ describe("live Page Object registry", () => {
     logged.mockRestore();
   });
 
-  it("lets an HMR update of a shared child remount its Page Objects one by one", async () => {
+  it("matches a shared child by its file, so its Page Objects can register two builds of it one by one", async () => {
     const { registry, session } = await setup();
 
     const compile = (className: string, rowTool: string, rowFile: string) => {
@@ -862,8 +862,8 @@ describe("live Page Object registry", () => {
     session.register(Orders);
     session.register(Invoices);
 
-    // Editing Row gives it a new tool. OrdersPage remounts with it while
-    // InvoicesPage still holds the old Row, from the same file.
+    // Editing Row gives it a new tool. OrdersPage registers again with it
+    // while InvoicesPage still holds the old Row, from the same file.
     session.unregister(Orders);
     const UpdatedOrders = compile("OrdersPage", "remove", "src/Row.ts");
     session.register(UpdatedOrders);
@@ -942,7 +942,7 @@ describe("live Page Object registry", () => {
       });
       return PomClass;
     };
-    // An HMR update of Row: one file, two shapes, so A and B match by file.
+    // Two builds of Row: one file, two shapes, so A and B match by file.
     const A = reaching("A", {
       className: "Row",
       file: "src/Row.ts",
@@ -1006,7 +1006,7 @@ describe("live Page Object registry", () => {
     logged.mockRestore();
   });
 
-  it("registers an HMR-updated Page Object after its old class is gone", async () => {
+  it("registers a rebuilt Page Object after its old class is gone", async () => {
     const { registry, session } = await setup();
 
     const OldPage = class SettingsPage {};

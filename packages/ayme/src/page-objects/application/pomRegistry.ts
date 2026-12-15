@@ -380,7 +380,6 @@ export function createPomRegistry(
           entry = { component, owner: registration, actions: new Map() };
           classes.set(component.className, entry);
         }
-        // HMR can leave two versions registered until their pages remount.
         for (const action of component.tools)
           entry.actions.set(action.toolName, action);
       }

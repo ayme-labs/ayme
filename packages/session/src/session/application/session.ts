@@ -90,8 +90,9 @@ export interface Session {
   /** The answer to the command that started the Session, once its start
    * succeeded or failed. */
   readonly started: Effect.Effect<SessionAnswer>;
-  /** Answers one request, after the start: a request that arrives while
-   * the Session starts waits for it. Always answers. */
+  /** Answers one request. One that arrives while the Session starts waits
+   * for the start, except a stop, and a detach from a joined browser, which
+   * end the start at once. Always answers. */
   readonly ask: (request: SessionRequest) => Effect.Effect<SessionAnswer>;
   /** What it tells its Inspector windows, for one window from when it
    * starts listening. */

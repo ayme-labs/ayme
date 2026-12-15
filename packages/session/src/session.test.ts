@@ -58,13 +58,13 @@ it("the Session ends when its browser goes away, and a later stop says so", asyn
   });
 });
 
-it("a request sent while the Session starts waits for the start to succeed", async () => {
+it("a listing sent while the Session starts waits for the start to succeed", async () => {
   const { session, browser } = await startScriptedSession({
     ...opening,
     held: true,
   });
 
-  // A listing waits as every request but stop does.
+  // A listing waits, as every request does but a stop or a detach.
   const answer = session.ask({ tools: {} });
   expect(await pending(answer)).toBe(true);
   browser.open();
