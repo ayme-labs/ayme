@@ -595,10 +595,20 @@ it.runIf(!attaching)(
   }
 );
 
-it("tells of a trace that is kept, and of none that is thrown away, and starts a new one after it", async () => {
-  const browser = await onStockPlaywright(BUTTONS);
+it("tells of a trace that is kept, and of none that is thrown away, and starts a new one after it that holds nothing of the one thrown away", async () => {
+  const browser = await onStockPlaywright(
+    `${BUTTONS}<input id="secret" type="password" />`
+  );
   await browser.ask({ kind: "startTrace" });
   await browser.toldOf("traceStarted");
+  await browser.page.fill("#secret", "typed-before-clear");
+  await browser.ask({
+    kind: "takeSnapshot",
+    snapshot: "snapshot_0",
+    page: "page_1",
+  });
+  await browser.toldOf("snapshotTaken");
+  await browser.page.fill("#secret", "");
   // Each request is asked when the last is told: the adapter orders none.
   await browser.ask({ kind: "stopTrace", keep: false });
   await browser.toldOf("traceDiscarded");
@@ -615,17 +625,81 @@ it("tells of a trace that is kept, and of none that is thrown away, and starts a
     page: "page_1",
   });
   // The engine stops the trace once its snapshots are in.
-  await browser.toldOf("snapshotTaken");
+  await browser.toldOf(
+    "snapshotTaken",
+    ({ snapshot }) => snapshot.id === "snapshot_1"
+  );
 
   await browser.ask({ kind: "stopTrace", keep: true });
 
   const { trace } = await browser.toldOf("traceStopped");
   expect(Object.keys(trace.positions)).toEqual(["snapshot_1"]);
+  const events = await zipText(trace.file, "trace.trace");
+  expect(events).toContain("snapshot_1");
+  expect(events).not.toContain("snapshot_0");
+  expect(events).not.toContain("typed-before-clear");
+  expect(
+    browser.told.filter((signal) => signal.kind === "browserWarned")
+  ).toEqual([]);
   expect(
     browser.told.filter((signal) => signal.kind === "traceStopped")
   ).toHaveLength(1);
   expect(
     browser.told.filter((signal) => signal.kind === "requestFailed")
+  ).toEqual([]);
+  await rm(dirname(trace.file), { recursive: true, force: true });
+});
+
+it("counts no mark against the next trace for a read that began before its trace was thrown away", async () => {
+  const browser = await onStockPlaywright(BUTTONS);
+  await browser.ask({ kind: "startTrace" });
+  await browser.toldOf("traceStarted");
+  // The page is busy for a while, so the read waits for it: the engine
+  // gives up on such a read and goes on, as a Clear then a Record do here.
+  await browser.page.evaluate(() =>
+    setTimeout(() => {
+      const until = Date.now() + 3_000;
+      while (Date.now() < until);
+    })
+  );
+  await browser.page.waitForTimeout(100);
+  await browser.ask({
+    kind: "takeSnapshot",
+    snapshot: "snapshot_0",
+    page: "page_1",
+  });
+  await browser.ask({ kind: "stopTrace", keep: false });
+  await browser.toldOf("traceDiscarded");
+  // The read is still under way as the next trace starts.
+  expect(browser.told.map((signal) => signal.kind)).not.toContain(
+    "snapshotTaken"
+  );
+  await browser.ask({ kind: "startTrace" });
+  await expect
+    .poll(
+      () => browser.told.filter((signal) => signal.kind === "traceStarted"),
+      { timeout: 10_000 }
+    )
+    .toHaveLength(2);
+  await browser.toldOf(
+    "snapshotTaken",
+    ({ snapshot }) => snapshot.id === "snapshot_0"
+  );
+  await browser.ask({
+    kind: "takeSnapshot",
+    snapshot: "snapshot_1",
+    page: "page_1",
+  });
+  await browser.toldOf(
+    "snapshotTaken",
+    ({ snapshot }) => snapshot.id === "snapshot_1"
+  );
+  await browser.ask({ kind: "stopTrace", keep: true });
+
+  const { trace } = await browser.toldOf("traceStopped");
+  expect(Object.keys(trace.positions)).toEqual(["snapshot_1"]);
+  expect(
+    browser.told.filter((signal) => signal.kind === "browserWarned")
   ).toEqual([]);
   await rm(dirname(trace.file), { recursive: true, force: true });
 });

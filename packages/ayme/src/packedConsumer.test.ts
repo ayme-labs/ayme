@@ -479,7 +479,7 @@ console.log("ok");
 
 it("the Playwright peer is optional in ayme", () => {
   // ayme's types name Playwright's. No other package names Playwright
-  // outside its test support, which is not published (ADR-0057).
+  // outside its test support, which is not published.
   const manifest = readManifest(path.join(packagesRoot, "ayme"));
   expect(manifest.peerDependencies?.["@playwright/test"]).toBe(
     playwrightPeerRange
@@ -493,7 +493,7 @@ it("the Playwright peer is optional in ayme", () => {
   ).toBe(true);
 });
 
-it("no packed package carries test support (ADR-0057)", () => {
+it("no packed package carries test support", () => {
   for (const [name, { dir }] of Object.entries(packed)) {
     const manifest = readManifest(dir) as Manifest & {
       exports?: Record<string, unknown>;

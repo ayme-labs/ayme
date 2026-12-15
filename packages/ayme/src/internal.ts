@@ -5,7 +5,7 @@
 // public contract). The Inspector does not come through here: it reads
 // ./inspector. Its tests do, for the runtime side of the Inspector contract
 // they stand a session in with, which must be the built one the Inspector
-// under test talks to (ADR-0057). The playground hosts a Node Host over a
+// under test talks to. The playground hosts a Node Host over a
 // Playwright Lite page of its own document and serves its Inspector port to
 // the panel. The Session of the `ayme` command runs a project's Page Objects
 // through here: it creates a Node Host for each Tab on the Playwright that

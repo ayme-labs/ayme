@@ -22,7 +22,7 @@ skill's defaults. Read its opening part, which holds for every skill, and its
    - When that fails, lists no version or marks the version `invalid`, the
      pinned copy is not installed, and `npx @ayme-dev/cli` would run another
      version. Ask the user to install the project's dependencies, and wait.
-   - When it lists a version before 0.4, that is the old recorder,
+   - When it lists a version before 0.4, that is the old Recorder,
      `ayme-recorder`, which has no `capture`. Ask the user to upgrade, as
      [Upgrade](https://github.com/ayme-labs/ayme/blob/main/docs/guide/upgrade.md)
      describes, and wait.
@@ -112,8 +112,8 @@ the cause is still unclear, ask the user rather than guess. A
 reload of the same address starts no visit, and neither does a change of only
 the address's query or hash.
 
-A package made by the 0.1 recorder differs in a few places; see
-[Packages from the 0.1 recorder](#packages-from-the-01-recorder).
+A package made by the 0.1 Recorder differs in a few places; see
+[Packages from the 0.1 Recorder](#packages-from-the-01-recorder).
 
 Nodes carry no locators. An interaction's `targetSelector` identifies its
 target; read any other locator from the trace, as
@@ -270,7 +270,7 @@ step. What to distrust depends on the warning:
 - `cannot be listed in the recorder window`: nothing. The step's
   `changeTree` is as good as any other.
 - `could not be read before`, `after` or `where … picked its element`: the
-  recorder had no read of the page there. The step has no `changeTree`, or,
+  Recorder had no read of the page there. The step has no `changeTree`, or,
   for typing, one that stops at an earlier read. Without the read before it,
   or the one its element was picked in, its `targetRef` is `null`. No later
   entry lists what the step changed, and a missing `changeTree` does not
@@ -487,13 +487,13 @@ the trace has DOM snapshots of the page throughout, also of what was on the page
 while recording was stopped, and what the user did then, typing included, can
 show in them. The trace has no screenshots.
 
-## Packages from the 0.1 recorder
+## Packages from the 0.1 Recorder
 
-A package made by the 0.1 recorder, `@ayme-dev/cli` 0.1, has text such as
+A package made by the 0.1 Recorder, `@ayme-dev/cli` 0.1, has text such as
 `after@interaction_3` in `beforeSnapshotId` and `afterSnapshotId` rather than
 a number. Read it with these differences:
 
-- Its snapshots open only with that recorder's own trace command.
+- Its snapshots open only with that Recorder's own trace command.
   `npx playwright trace` opens the trace and lists its actions, but finds no
   snapshots in it. Use `npx @ayme-dev/cli@0.1 trace open latest`, then
   `npx @ayme-dev/cli@0.1 trace snapshot <interaction id> --name after eval …`,

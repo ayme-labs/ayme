@@ -206,7 +206,8 @@ function createSlot(version: string, installedBy: HostKey): Slot {
     document: token,
     url: location.href,
     ...refs.capture(
-      document.body,
+      // A document that is not HTML, such as an SVG image, has no body.
+      document.body ?? document.documentElement,
       { ...inputs, ...roots.labelled(host), matched: matches.of(host) },
       ask
     ),

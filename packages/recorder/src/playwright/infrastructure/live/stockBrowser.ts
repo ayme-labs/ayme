@@ -811,7 +811,7 @@ async function openPage(
   }
 
   /**
-   * A page's activity, for core's wait (ADR-0024): every change to the
+   * A page's activity, for core's `waitForSettled`: every change to the
    * elements of any of its frames, and every document one of its frames
    * goes to or finishes loading. It says only that something happened.
    */
@@ -885,20 +885,23 @@ async function openPage(
    * adapter makes by itself, would otherwise share.
    */
   let markers: Promise<unknown> = Promise.resolve();
-  /** The snapshots a mark was made for. A trace that is thrown away leaves
-   * its ids here: the next one looks for them in its own list of actions,
-   * where only the marks it made are. */
-  const marked = new Set<SnapshotId>();
+  /** The snapshots a mark was made for in the trace now running, which also
+   * tells that trace from the next: a read that ran out of time before a
+   * discard can still end after the next trace started, and must not mark
+   * a snapshot of the discarded recording in it. */
+  let marked = new Set<SnapshotId>();
 
   /**
    * Leaves a mark in the trace for a snapshot just read: a group named for
    * the snapshot's id with one call inside it, whose page the stock trace
    * tool opens as the page at that moment. It changes nothing in the page.
    * A mark that cannot be made leaves the snapshot without a place in the
-   * trace, and is no reason to lose the snapshot.
+   * trace, and is no reason to lose the snapshot. A read of a trace that is
+   * no longer running is not marked.
    */
-  async function mark(page: Page, snapshot: SnapshotId) {
-    marked.add(snapshot);
+  async function mark(page: Page, snapshot: SnapshotId, trace: typeof marked) {
+    if (trace !== marked) return;
+    trace.add(snapshot);
     const made = markers.then(async () => {
       await context.tracing.group(snapshot);
       try {
@@ -1008,12 +1011,13 @@ async function openPage(
     // it goes on to while the read is marked is not the one read, and a
     // read that a navigation overtook is not taken for the new document's.
     const url = open.url();
+    const trace = marked;
     const tree = await open.ariaSnapshot({ mode: "ai" });
     // Before marking it, which can take long: a press heard after this came
     // after the read (#1537).
     const endedAt = now();
     // Before the snapshot is told: its input is passed on after that.
-    await mark(open, request.snapshot);
+    await mark(open, request.snapshot, trace);
     tell({
       kind: "snapshotTaken",
       snapshot: { id: request.snapshot, page: request.page, url, at, tree },
@@ -1056,8 +1060,10 @@ async function openPage(
   }
 
   async function startTrace() {
+    marked = new Set();
+    // No name, so Playwright gives each trace a file of its own: under one
+    // name, a trace started after a discard appends to the discarded one's.
     await context.tracing.start({
-      name: "ayme-recording",
       snapshots: true,
       screenshots: false,
     });

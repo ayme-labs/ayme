@@ -62,7 +62,9 @@ it(
       'import { RecorderWindow } from "../../testing";\nexport const Used = RecorderWindow;\n';
     expect(await lint("src/app/placed.browser.test.tsx", code)).toEqual([]);
     expect(await lint("src/app/misplaced.tsx", code)).toEqual([
-      expect.stringContaining("Only test files may import test support"),
+      expect.stringContaining(
+        "Only tests and test support may import test support"
+      ),
     ]);
   }
 );
@@ -81,7 +83,7 @@ it(
 );
 
 it(
-  "lint has test support use a slice through its front door (ADR-0057)",
+  "lint has test support use a slice through its front door",
   slow,
   async () => {
     expect(

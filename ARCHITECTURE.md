@@ -119,7 +119,9 @@ call on the running page.
   `ayme` commands reach, and ends with `ayme close`, which closes the browser only when ayme
   opened it, with `ayme detach`, which leaves a joined browser running and is refused on one
   ayme opened, or when the browser goes away. A command sent while it starts waits for the
-  start, every command gets an answer, and a command still waiting when the Session ends is
+  start, except `ayme close`, and `ayme detach` on a joined browser, which end the start at
+  once, and `ayme detach` on a browser ayme opens, which is refused at once. Every command
+  gets an answer, and a command still waiting when the Session ends is
   told how it ended. It keeps a dialog listener that does nothing, so every dialog stays open
   for the browser automation to answer, except one that opens while a join is still under
   way, which Playwright dismisses. At its start it builds the Page Objects of the project's

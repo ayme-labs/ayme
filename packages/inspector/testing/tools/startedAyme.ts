@@ -9,7 +9,7 @@ import type {
   ToolRunOptions,
 } from "@ayme-dev/ayme";
 
-// Test support, imported by tests only: it stands a session in (ADR-0057).
+// Test support, imported by tests only: it stands a session in.
 import {
   createHighlights,
   createInspectorContract,

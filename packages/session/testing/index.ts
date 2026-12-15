@@ -1,4 +1,4 @@
-// Test support (ADR-0057): a real Session on a scripted browser, where a
+// Test support: a real Session on a scripted browser, where a
 // test plays the browser by hand.
 import {
   Deferred,

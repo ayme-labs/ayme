@@ -14,7 +14,7 @@ const packageRoot = import.meta.dirname;
 
 // The slices of src/, and the slices each may use: only those listed before
 // it here. app composes them, and nothing uses app. Test support, the
-// window's page objects included, lives in testing/ beside src/ (ADR-0057).
+// window's page objects included, lives in testing/ beside src/.
 const allowedSlices = {
   // The window's and the toolbar's channel to the recorder, and the newest
   // state heard on it.
@@ -144,7 +144,7 @@ export default [
     patterns.filter((pattern) => pattern !== playwrightPattern)
   ),
   // A folder of testing/ named after a slice belongs to that slice, so it
-  // may use the slice's own files (ADR-0057).
+  // may use the slice's own files.
   ...slices.map((slice) =>
     restricted(
       [`testing/${slice}/**/*.{ts,tsx}`],

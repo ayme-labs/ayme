@@ -127,7 +127,7 @@ test("the window shows the Page Object Tree and the tools of the Session's Tab, 
 
   const { page } = inspector.navigator;
   await inspector.navigator.showLens("Page");
-  expect(await page.isNotOnPage(page.object("SignInPage"))).toBe(true);
+  await expect(page.object("SignInPage")).toHaveCount(0);
 
   const signIn = await context!.newPage();
   await signIn.goto(`${baseURL}/sign-in.html`);
@@ -137,7 +137,7 @@ test("the window shows the Page Object Tree and the tools of the Session's Tab, 
   await expect
     .poll(() => page.isNotOnPage(page.object("SignInPage")))
     .toBe(false);
-  expect(await page.isNotOnPage(page.object("Basket"))).toBe(true);
+  await expect(page.object("Basket")).toHaveCount(0);
 });
 
 test("when the last Tab closes, the window clears what it showed and says the Session has no Tab, and shows the next Tab that opens", async ({
@@ -281,10 +281,9 @@ test("hovering a Page Object in the window highlights it on the Session's page",
   expect(await highlights()).toBe(0);
   // A row takes hovers once the window knows it is on the page, from the
   // Tab's look: a hover before then highlights nothing, and is not
-  // repeated when the look comes. Until then it is marked not present.
+  // repeated when the look comes. Until then it is not listed.
   const basket = inspector.navigator.page.object("Basket");
   await expect(basket).toBeVisible();
-  await expect(basket).not.toHaveAttribute("aria-description", "Not present");
 
   await basket.hover();
 

@@ -1,6 +1,6 @@
 // Stryker disable all
 // The document's activity watcher, one per document, armed when its module
-// is installed: what a Settled Page waits out (ADR-0024). Its listeners hear
+// is installed: what a Settled Page waits out (core's `waitForSettled`). Its listeners hear
 // of activity in batches, one call per batch of mutations the observer
 // delivers, and never across documents: a new document arms its own.
 import type { PageActivitySource } from "@ayme-dev/core/structural-observation";
