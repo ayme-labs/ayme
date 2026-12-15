@@ -267,6 +267,8 @@ async projects(): Promise<ProjectRow[]> {
 
 A class that extends an `@ayme` class is a Page Object Model too, without a decorator of its own; its actions still need `@ayme.action`. It inherits `present`, `root` and `description`, each from the nearest base class that declares it, and every child its base classes declare.
 
+The build finds the base class's `@ayme` in its source. When the base class comes from a declaration file, such as one in an installed package, the build cannot see the decorator: give the subclass its own `@ayme`. ayme still reads the `root` it inherits from the class as it runs.
+
 A subclass that declares its own `present`, `root` or `description` overrides the inherited one and keeps the others. This drawer keeps `AppComponent`'s `root` and adds a `present`:
 
 ```ts
