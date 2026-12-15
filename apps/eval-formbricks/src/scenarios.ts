@@ -44,7 +44,7 @@ export const startupScenarios: Record<string, StartupScenario> = {
   "set-up-ayme": {
     id: "set-up-ayme",
     framing: "Get ready to set up ayme in this project.",
-    expected: ["references/onboarding.md"],
+    expected: ["references/onboarding.md", "references/project-setup.md"],
     allowed: [
       "references/page-object-design.md",
       "references/ayme-page-objects.md",

@@ -172,7 +172,7 @@ describe("runStartup", () => {
       {
         condition: "expected-files-read",
         detail:
-          "expected references/onboarding.md; read references/page-tools.md",
+          "expected references/onboarding.md, references/project-setup.md; read references/page-tools.md",
       },
       {
         condition: "no-forbidden-file",
