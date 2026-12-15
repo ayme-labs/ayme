@@ -4,7 +4,7 @@ How to record a flow in your app with ayme capture and hand the recording to you
 
 ayme capture is the `ayme capture` command of the npm package `@ayme-dev/cli`, and the Recorder it starts. You click through a flow in your app, and it saves each step and what that step changed on the page. Your coding agent then turns the recording into Playwright page objects and a test, with the [`ayme-capture` skill](coding-agent-skill.md#ayme-capture).
 
-For a first recording, follow the [package's README](https://github.com/ayme-labs/ayme/blob/main/packages/cli/README.md), which has pictures. This page covers the commands, the controls, where recordings go, the warnings and the limits.
+For a first recording, follow [Hand a flow to your coding agent](#hand-a-flow-to-your-coding-agent), then [Record a flow](#record-a-flow). This page also covers the commands, the controls, where recordings go, the warnings and the limits.
 
 The commands are written `npx ayme`, for a project that has `@ayme-dev/cli` in its `package.json`. Without it, run `npx @ayme-dev/cli` in its place.
 
@@ -206,7 +206,7 @@ If the Recorder cannot start, it prints the reason in one sentence and exits wit
 
 ## Limits
 
-- **The trace keeps running while paused.** It runs from the first **Record** to **Finish**, so what is on the page while paused, including what you type, can show in it. Do not type a secret while paused and expect it to be left out.
+- **The trace keeps running while paused.** It runs from the first **Record** after the last **Clear** to **Finish**, so what is on the page while paused, including what you type, can show in it. Do not type a secret while paused and expect it to be left out.
 - **Closing the page right after your last click can lose that click.** End with **Finish** instead, which saves your last step. After such a close, the Recorder can also take about five seconds to end.
 - **A double click can, rarely, reach the page as a single click.** The Recorder sends your first click on to the page once you have released your second press, or after a second if you still hold it: the click then ends your press. A second press that lands in the few milliseconds while the first click is being sent is cut short by it, or taken for it. A busy machine makes this more likely.
 - **Pasted text, and text from an input method that composes it, may not reach the page exactly as you gave it.** This affects the first thing you type after **Record**, and what you type while an earlier step is still being recorded. The Recorder holds those keys back for a moment and sends them again.

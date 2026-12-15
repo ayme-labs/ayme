@@ -944,7 +944,9 @@ async function performPageObjectAction(
   // Stryker disable next-line ConditionalExpression: equivalent, without a load runAction has already thrown what the action threw and carries its JSON result.
   const loaded = result.loading !== undefined;
   // The Run lasts until the action returns, past a load it started, with
-  // what it returns or throws: ayme adds no time limit to a Run.
+  // what it returns or throws, so the next Run on the page cannot act beside
+  // it and what the action returns after the load still reaches its Caller.
+  // ayme adds no time limit to a Run.
   const value = await returned.catch((error: unknown) => {
     if (loaded) markFailedAfterFullLoad(error);
     throw error;

@@ -13,6 +13,7 @@ import type {
 import {
   buildPageModel,
   walk,
+  type PageObjectModel,
   type PageObjectNode,
   type Signature,
 } from "./pageModel";
@@ -216,6 +217,30 @@ const definitions: PomDefinition[] = [
 
 const live = new Set(["TodoPage.addItem", "TodoItem.archive"]);
 
+/** A page with no members, registered beside the to-do page. */
+function page(className: string, presentPaths: readonly string[]) {
+  const registered: InspectorPageObject = {
+    id: className,
+    manifest: { className, members: [], components: [], tools: [] },
+    memberObservations: [],
+    presentPaths,
+    rootMemberPaths: [],
+    tools: [],
+  };
+  const definition: PomDefinition = {
+    name: className,
+    children: [],
+    actions: [],
+  };
+  return { registered, definition };
+}
+
+function modelNamed(models: readonly PageObjectModel[], className: string) {
+  const model = models.find((candidate) => candidate.className === className);
+  if (!model) throw new Error(`No model ${className}.`);
+  return model;
+}
+
 function objectAt(nodes: readonly PageObjectNode[], path: string) {
   const node = [...walk(nodes)].find((candidate) => candidate.path === path);
   if (!node) throw new Error(`No object at ${path}.`);
@@ -267,7 +292,7 @@ describe("the page model", () => {
     ]);
   });
 
-  it("shows a Page Object as not live while the probe found it absent, whatever its members", () => {
+  it("keeps a page that is not on the page while a Page Object under it is, and shows it not live", () => {
     const { objects } = buildPageModel(
       [registration(probed, ["items[0]"])],
       live,
@@ -358,9 +383,9 @@ describe("the page model", () => {
     expect(
       objectAt(objects, "TodoPage.items[0]").members.map(({ name }) => name)
     ).toEqual(["archiveButton"]);
-    expect(models[1]?.members.map(({ name }) => name)).toEqual([
-      "archiveButton",
-    ]);
+    expect(
+      modelNamed(models, "TodoItem").members.map(({ name }) => name)
+    ).toEqual(["archiveButton"]);
   });
 
   it("shows a member named root of a root-less model like any locator member", () => {
@@ -389,15 +414,14 @@ describe("the page model", () => {
       { name: "root", state: "1 match" },
       { name: "confirmButton", state: undefined },
     ]);
-    expect(models[2]?.members.map(({ name }) => name)).toEqual([
-      "root",
-      "confirmButton",
-    ]);
+    expect(
+      modelNamed(models, "ArchiveDialog").members.map(({ name }) => name)
+    ).toEqual(["root", "confirmButton"]);
   });
 
-  it("says a member is pending until the page is first probed", () => {
+  it("says a member is pending while the probe has not reported it", () => {
     const { objects } = buildPageModel(
-      [registration([])],
+      [registration([], [""])],
       live,
       [],
       actionSignature
@@ -562,6 +586,49 @@ describe("the page model", () => {
     ).toEqual(["Tag.remove"]);
   });
 
+  it("leaves out a registered page with nothing on the page, and lists the rest alphabetically", () => {
+    const login = page("LoginPage", []);
+    const about = page("AboutPage", [""]);
+    const { objects } = buildPageModel(
+      [registration(), login.registered, about.registered],
+      live,
+      [...definitions, login.definition, about.definition],
+      actionSignature
+    );
+
+    expect(objects.map(({ path }) => path)).toEqual(["AboutPage", "TodoPage"]);
+  });
+
+  it("leaves out a page whose collection holds items none of which is on the page", () => {
+    const { objects } = buildPageModel(
+      [registration(probed, [])],
+      live,
+      definitions,
+      actionSignature
+    );
+
+    expect(objects).toEqual([]);
+  });
+
+  it("lists the models on the page first, then the rest, each alphabetically", () => {
+    const account = page("AccountPage", []);
+    const about = page("AboutPage", [""]);
+    const { models } = buildPageModel(
+      [registration(), account.registered, about.registered],
+      live,
+      [...definitions, account.definition, about.definition],
+      actionSignature
+    );
+
+    expect(models.map(({ className }) => className)).toEqual([
+      "AboutPage",
+      "TodoItem",
+      "TodoPage",
+      "AccountPage",
+      "ArchiveDialog",
+    ]);
+  });
+
   it("lists every model snapshot describes, with its instances on the page", () => {
     const { models } = buildPageModel(
       [registration()],
@@ -576,11 +643,11 @@ describe("the page model", () => {
         instancePaths,
       }))
     ).toEqual([
-      { className: "TodoPage", instancePaths: ["TodoPage"] },
       {
         className: "TodoItem",
         instancePaths: ["TodoPage.items[0]", "TodoPage.items[1]"],
       },
+      { className: "TodoPage", instancePaths: ["TodoPage"] },
       { className: "ArchiveDialog", instancePaths: [] },
     ]);
   });
@@ -620,7 +687,9 @@ describe("the page model", () => {
       expect(objectAt(objects, "TodoPage.archiveDialog").actions).toEqual([
         expect.objectContaining(expected),
       ]);
-      expect(models[2]?.actions).toEqual([expect.objectContaining(expected)]);
+      expect(modelNamed(models, "ArchiveDialog").actions).toEqual([
+        expect.objectContaining(expected),
+      ]);
     }
   );
 
@@ -635,7 +704,9 @@ describe("the page model", () => {
     expect(objectAt(objects, "TodoPage").actions[0]?.description).toBe(
       "Add an item."
     );
-    expect(models[0]?.actions[0]?.description).toBe("Add an item.");
+    expect(modelNamed(models, "TodoPage").actions[0]?.description).toBe(
+      "Add an item."
+    );
   });
 
   it("gives a declared child its description, on the object and on its model, and keeps its live state", () => {
@@ -698,11 +769,13 @@ describe("the page model", () => {
       },
     ]);
     expect(
-      models[0]?.members.map(({ name, collection, description }) => ({
-        name,
-        collection,
-        description,
-      }))
+      modelNamed(models, "TodoPage").members.map(
+        ({ name, collection, description }) => ({
+          name,
+          collection,
+          description,
+        })
+      )
     ).toEqual([
       {
         name: "heading",
@@ -779,9 +852,10 @@ describe("the page model", () => {
       definitions,
       actionSignature
     );
-    const [page, , dialog] = models;
+    const todoPage = modelNamed(models, "TodoPage");
+    const dialog = modelNamed(models, "ArchiveDialog");
 
-    expect(page?.members).toEqual([
+    expect(todoPage.members).toEqual([
       {
         name: "newItemInput",
         kind: "locator",
@@ -802,7 +876,7 @@ describe("the page model", () => {
         path: "TodoPage.archiveDialog",
       },
     ]);
-    expect(dialog?.actions).toEqual([
+    expect(dialog.actions).toEqual([
       {
         name: "confirm",
         signature: "()",
@@ -858,8 +932,8 @@ describe("the page model", () => {
       ["TodoPage.addItem", undefined],
     ]);
     expect(models.flatMap(({ actions }) => destructive(actions))).toEqual([
-      ["TodoPage.addItem", undefined],
       ["TodoItem.archive", undefined],
+      ["TodoPage.addItem", undefined],
       ["ArchiveDialog.confirm", true],
     ]);
   });

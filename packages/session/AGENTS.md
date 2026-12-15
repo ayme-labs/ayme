@@ -9,7 +9,7 @@ The slices of `src/`, from the bottom up, each in `domain`, `application` and `i
 - `playwright`: the browser seam on [`@ayme-dev/browser`](../browser/AGENTS.md), and the Session as a Tab's Host. Its `infrastructure/live/` drives a real browser; the plain logic beside it, such as the start errors' sentences, is tested without one ([docs/testing.md](../../docs/testing.md#code-a-real-browser-runs)).
 - `process`: the background process and the commands' side of it. `ayme open` and `ayme attach` claim a Session's name in the folder, in the user's cache folder ([`record.ts`](src/process/infrastructure/record.ts)), for the process they spawned, which answers the start over its IPC channel ([`background.ts`](src/process/infrastructure/background.ts)); other commands reach that name's newest live claim over its local socket.
 - `src/index.ts`: the front door, for the CLI.
-- `testing/`, beside `src/`: a real Session on a scripted browser ([ADR-0057](../../docs/adr/0057-test-support-lives-beside-src-and-is-never-published.md)).
+- `testing/`, beside `src/`: a real Session on a scripted browser ([docs/testing.md](../../docs/testing.md#test-only-code)).
 
 The checks: [`eslint.config.js`](eslint.config.js), which [`src/layout.test.ts`](src/layout.test.ts) checks.
 

@@ -1,5 +1,5 @@
 // The dogfooding Session runs the Inspector's test Page Object, which only a
-// test or a dogfooding project does (ADR-0057 keeps apps out).
+// test or a dogfooding project does (no app imports test support).
 // @boundaries-ignore A relative path, not `@ayme-dev/inspector/testing`: a Session of the `ayme` command loads an installed package's entry without building it, and this entry is TypeScript source.
 // eslint-disable-next-line testing-entries/no-restricted-imports
 import { Inspector as InspectorPom } from "../../../../../packages/inspector/testing/index";

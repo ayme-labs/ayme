@@ -41,7 +41,7 @@ it(
   }
 );
 
-// ADR-0046: the layer order holds across slices, because a layered slice is
+// The layer order holds across slices, because a layered slice is
 // reached through the front door of the layer that is used.
 it(
   "lint keeps the layer order across slices, through one front door per layer",

@@ -10,6 +10,14 @@ export const SETTLED_PAGE_DEADLINE_MS = 2_000;
  * `signal` aborts (`"aborted"`). Both of the latter report `stable: false`.
  * `settledAfterMs` is how long the wait took on `clock`. An abort
  * unsubscribes from `activity` and clears the timers at once.
+ *
+ * Core owns the quiet window, the deadline and what stable means, so that a
+ * Settled Page means the same in every context; each context supplies only
+ * a raw "something happened" signal. It waits on that signal rather than
+ * polling captures: a capture runs on the browser's main thread and costs
+ * more as the page grows, and polling a real page kept that thread busy
+ * when measured. Work that starts after the quiet window has ended is not
+ * seen.
  */
 export function waitForSettled(options: {
   activity: PageActivitySource;

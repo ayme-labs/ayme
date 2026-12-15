@@ -175,12 +175,12 @@ const refusals: [path: string, code: string, message: string][] = [
   [
     "src/tools/misplaced.ts",
     'export { startSession } from "../../testing/session.testSupport";',
-    "Only test files may import test support",
+    "Only tests and test support may import test support",
   ],
   [
     "src/tools/misplaced.ts",
     'export { startSession } from "../../testing/session.testSupport.js";',
-    "Only test files may import test support",
+    "Only tests and test support may import test support",
   ],
   [
     "src/tools/misplaced.ts",
@@ -504,7 +504,7 @@ it(
 );
 
 it(
-  "lint gives test support its slice's own files, and other slices through their front doors (ADR-0057)",
+  "lint gives test support its slice's own files, and other slices through their front doors",
   { timeout: 60_000 },
   async () => {
     const own =

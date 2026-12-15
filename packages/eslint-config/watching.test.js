@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
 import { test } from "node:test";
 import { Linter } from "eslint";
 import base from "./base.js";
@@ -29,13 +28,6 @@ function refused(config, message, code, filename) {
     assert.ok(report.message.endsWith(message), report.message);
   return reported.length > 0;
 }
-
-test("each refusal cites an ADR that exists", () => {
-  for (const message of [pageMessage, fileMessage]) {
-    const [adr] = /docs\/adr\/[\w-]+\.md/.exec(message);
-    assert.ok(fs.existsSync(new URL(`../../${adr}`, import.meta.url)), adr);
-  }
-});
 
 test("source that may not watch the page reaches no page global, timer, observer or listener", () => {
   for (const code of [

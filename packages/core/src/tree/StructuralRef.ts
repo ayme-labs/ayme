@@ -8,8 +8,8 @@ import { AriaRefSchema, type AriaRef } from "./StructuralTypes";
  * `f1e4` name different nodes. A synthetic ref is ayme's `s_<word>` (`s_root`,
  * `s_1`, …), minted for a node Playwright's snapshot gave no ref, such as a
  * Page Object Root. The browser Page acts on either through the `ayme-ref=…`
- * selector, which ayme's own selector engine resolves from the current capture
- * (ADR-0080).
+ * selector, which ayme's own selector engine resolves through the document's
+ * in-page module.
  */
 const REAL_REF = /(?:f\d+)?e\d+/;
 const REF = new RegExp(`${REAL_REF.source}|s_\\w+`);

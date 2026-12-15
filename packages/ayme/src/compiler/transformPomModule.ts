@@ -20,7 +20,7 @@ import { REGISTRATION_MODULE } from "./registerPomModule";
 /**
  * Page Object compile Programs by tsconfig path. The compiler clears them
  * when the bundler adapter that owns it says a build started or ended or a
- * watched file changed (ADR-0036).
+ * watched file changed (`PomCompiler` says why).
  */
 export type PomPrograms = Map<string, TypeScript.Program>;
 

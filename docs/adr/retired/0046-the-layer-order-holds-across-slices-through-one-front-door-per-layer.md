@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: deprecated
 ---
 
 # The layer order holds across slices, through one front door per layer
