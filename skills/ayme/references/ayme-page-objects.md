@@ -48,7 +48,7 @@ export class ProjectsPage extends AppPage {
 }
 ```
 
-Declare the function with a type, since TypeScript types an inline one's `self` as `unknown`. ayme asks it at any time: while it reads the page, and while a call waits for the Page Object its action returned. Keep it to reads, such as the URL, visibility or text.
+Declare the function with a type, since TypeScript types an inline one's `self` as `unknown`. ayme asks it whenever it reads the page, so keep it to reads, such as the URL, visibility or text.
 
 `present` and all other Page Object Code, which is every predicate, child getter and method, and constructor ayme runs, run in Node in a Session. Browser-only globals such as `window` and `document` don't belong there, and neither does `URLPattern`, which Node lacks before 24: read the URL with `URL`, as above, and match it with a string or a RegExp. A throw there leaves its Page Object absent, and [Errors](https://github.com/ayme-labs/ayme/blob/main/docs/guide/reference/errors.md#a-page-object-has-no-tools) says where ayme reports it.
 
@@ -76,13 +76,13 @@ export class NewProjectDialog extends AppComponent {
 The root decides two things:
 
 - **Present:** while its root matches exactly one element on the page, the component's tools are listed.
-- **Available:** while a click would reach the root, its tools can run on it. When something covers the root, such as an open dialog, the tools stay listed. A call on that component is refused with a reason that names what is in the way. A tool shared by several components, such as a row's, shows `available: false` only when none of them can run it.
+- **Available:** while a click would reach the root, its tools can run on it. When something covers the root, such as an open dialog, the tools stay listed. A call on that component is refused with a reason that names what is in the way.
 
 Availability is measured at the root, so a component's root should contain everything its actions touch.
 
 A model without `present` or `root` follows something else:
 
-- A registered model is on the page while it is registered.
+- A model listed in `ayme/page-objects.ts` is on the page the whole time.
 - A child is on the page while the model holding it is.
 
 **`description`** says what the model stands for in the product, beyond what the page shows: whose data it holds, how far it reaches, such as one project or the whole workspace, and what it holds that outlives the page. A model whose name and page say enough needs none.
@@ -101,7 +101,7 @@ export class ProjectsPage extends AppPage {
 `@ayme.action` marks a method as a Page Object Action, which becomes a tool named after its class and method, such as `ProjectsPage.openNewProjectDialog`.
 Leave helper methods that only read the page unmarked, such as ones that return a heading's text or count rows; your tests can still call them.
 
-An action can return a Page Object, as `openNewProjectDialog` returns a `NewProjectDialog`. An agent is told what it returns: that tool's description reads `Shows NewProjectDialog.` Returning a Page Object does not make its actions tools. Only a Page Object a model declares, as [`@ayme.child`](#aymechild) shows, has its actions listed.
+An action can return a Page Object, as `openNewProjectDialog` returns a `NewProjectDialog`, and the tool's description then names it. Returning a Page Object does not make its actions tools. Only a Page Object a model declares, as [`@ayme.child`](#aymechild) shows, has its actions listed.
 
 The method's parameters are the tool's inputs. Plain data works: strings, numbers, booleans, unions of literals, arrays, tuples and plain objects. A function, a class instance such as `Date`, an object with methods, `any`, `unknown` or an open generic fails the build, which names the parameter.
 
@@ -141,27 +141,7 @@ export class ProjectRow extends AppComponent {
 }
 ```
 
-**`available`** declares when an action can run, for an action whose control shows only in some states or to some users.
-
-Say a row shows its Remove button only to an admin of that project. The user is an admin of Launch plan but not of Q4 survey. `page_objects` lists each row with its class, `ProjectRow`, and its [Page Object id](https://github.com/ayme-labs/ayme/blob/main/docs/guide/reference/ayme.md#page-object-root):
-
-```text
-ProjectsPage
-  newProjectButton: button "New project"
-  filterChips: []
-  projects:
-    - ProjectRow po1
-        removeButton: button "Remove"
-    - ProjectRow po2
-```
-
-An agent names a row by its id. It calls `ProjectRow.remove({ id: "po2" })` to remove Q4 survey. The call is refused before anything runs:
-
-```text
-RuntimeStateError: ProjectRow "po2" is unavailable: Only admins can remove projects.
-```
-
-The reason comes from `available`. It is a function that gets the live Page Object and answers `true`, `false`, or a string that says why not. The string states why the action cannot run, and nothing about what to do next. It states only what the predicate checked: in this app a row shows Remove only to an admin of its project, so a row without the button is one the user is no admin of:
+**`available`** declares when an action can run, for an action whose control shows only in some states or to some users. It is a function that gets the live Page Object and answers `true`, `false`, or a string that says why not. Say a row shows its Remove button only to an admin of that project:
 
 ```ts
 export class ProjectRow extends AppComponent {
@@ -182,9 +162,15 @@ export class ProjectRow extends AppComponent {
 }
 ```
 
-`ProjectRow.remove` stays listed, because it can run on Launch plan. For a member who is not an admin of any project, no row shows Remove. The tool then stays listed with `available: false` and `reason: "Only admins can remove projects"`. An agent reads that reason in `ayme tools`, or in the refusal when it calls the tool.
+The user is an admin of Launch plan but not of Q4 survey. A call of `ProjectRow.remove` on Q4 survey's row is refused before anything runs:
 
-Like `present`, keep the predicate to reads.
+```text
+RuntimeStateError: ProjectRow "po2" is unavailable: Only admins can remove projects.
+```
+
+`ProjectRow.remove` stays listed, because it can run on Launch plan. When no row can run it, the tool stays listed as unavailable, with that reason, which an agent reads in `ayme tools`.
+
+The string states why the action cannot run, not what to do next, and only what the predicate checked: in this app a row shows Remove only to an admin of its project, so a row without the button is one the user is no admin of. Like `present`, keep the predicate to reads.
 
 **`destructive`** marks an action whose effect cannot be undone. Mark an action that deletes, sends, submits, pays or creates something in the real world, such as removing a project, placing an order or signing a contract. Leave unmarked an action the user can take back, such as opening a dialog, filling a form or archiving into a tab they can restore from.
 
