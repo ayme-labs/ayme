@@ -597,6 +597,7 @@ describe("readCommand for a Session", () => {
     [["--cdp", "close"]],
     [["--params", "close", "now"]],
     [["--tab", "close", "constructor"]],
+    [["-s", "close"]],
   ])(
     "fails with the usage text when an option takes the command's word as its value: `%s`",
     (args) => {
