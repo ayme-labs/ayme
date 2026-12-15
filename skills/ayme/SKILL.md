@@ -47,7 +47,7 @@ Follow the project's existing Page Object Model (POM) conventions.
   [Coding agent skills](https://github.com/ayme-labs/ayme/blob/main/docs/guide/guides/coding-agent-skill.md#ayme-capture)
   says how to install.
 - To list Page Objects for a Session, or check which tools are live, read
-  [Connect an agent](https://github.com/ayme-labs/ayme/blob/main/docs/guide/guides/connect-an-agent.md).
+  [Page tools](references/page-tools.md).
 
 The
 [ayme documentation](https://github.com/ayme-labs/ayme/blob/main/docs/guide/README.md)

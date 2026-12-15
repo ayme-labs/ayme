@@ -2,10 +2,10 @@
 
 Run the commands as [Browser automation tools](browser-automation-tools.md)
 says; here they are written `ayme <command>`. Each one prints its answer and
-exits. An error goes to standard error, with exit code 1. With `--json`, read
-an answer's fields under `data`, as
-[What the agent sees](https://github.com/ayme-labs/ayme/blob/main/docs/guide/guides/connect-an-agent.md#what-the-agent-sees)
-shows.
+exits. An error goes to standard error, with exit code 1. With `--json`, an
+answer is `{"ok": true, "text": …, "data": …}` on standard output, with its
+fields under `data`, and a failure is `{"ok": false, "text": …}` on standard
+error.
 
 A Page Object Tool is named after its class and action, such as
 `ProjectRow.remove`. Drive the rest of the page with your browser
@@ -32,9 +32,8 @@ This screen has 3 Page Object Tools: ayme -s=default tools lists them with their
 ```
 
 - The first line names the Tab: the browser tab ayme works on, by an id
-  such as `t1` that `--tab=t1` takes while the tab stays open.
-  [Sessions](https://github.com/ayme-labs/ayme/blob/main/docs/guide/guides/connect-an-agent.md#sessions)
-  says how to read another.
+  such as `t1` that `--tab=t1` takes while the tab stays open. To read
+  another tab, bring it to the front with your automation, or pass its id.
 - A declared element shows at most 40 lines of what a snapshot shows of it,
   with long lines cut. Take a snapshot for more.
 - `ayme tools` lists each Page Object Tool of the screen with its
@@ -61,9 +60,7 @@ ayme call ProjectRow.rename --params '{"id": "po1", "args": {"name": "Launch pla
 - `ProjectsPage` has no root, so it has no id, and its tools take the
   action's arguments directly, without `id` and `args`.
 - For long input, write the object to a file and pass `--params @<file>`,
-  within the limits
-  [What the agent sees](https://github.com/ayme-labs/ayme/blob/main/docs/guide/guides/connect-an-agent.md#what-the-agent-sees)
-  gives.
+  within the limits `ayme --help` gives.
 
 ## Which Tab a call runs on
 

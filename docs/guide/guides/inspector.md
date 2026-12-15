@@ -27,7 +27,7 @@ Open the address in any browser, when you want it. The window is served by the S
 
 ### In your Agent App's chat: `ayme mcp`
 
-An Agent App that shows MCP Apps, such as Cursor, Claude Desktop or T3 Code, shows the same Inspector in its chat. Register `ayme mcp` in your project's MCP configuration, such as `.mcp.json` for Claude Code, and run it [as the other commands](connect-an-agent.md#connect-ayme-and-the-browser-automation-to-one-browser):
+An Agent App that shows MCP Apps, such as Cursor, Claude Desktop or T3 Code, shows the same Inspector in its chat. Register `ayme mcp` in your project's MCP configuration, such as `.mcp.json` for Claude Code, and run it in your project's folder, as `npx ayme mcp`:
 
 ```json
 {
