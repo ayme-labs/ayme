@@ -225,12 +225,21 @@ function readRecord(file: string): SessionRecord | undefined {
     : undefined;
 }
 
+/** The generations claimed in `folder`: none while it does not exist.
+ * Throws {@link CannotTellError} when it cannot be listed. */
 const generations = (folder: string): number[] => {
   let names: string[];
   try {
     names = readdirSync(folder);
-  } catch {
-    return [];
+  } catch (error) {
+    // ENOTDIR: a file is where a folder above it should be, so it is not.
+    if (["ENOENT", "ENOTDIR"].includes((error as NodeJS.ErrnoException).code!))
+      return [];
+    // Its records are there unseen: as none, a claim would take a taken
+    // generation for good, and a command miss a Session that runs.
+    throw new CannotTellError(
+      `its record folder ${folder} could not be read: ${(error as Error).message}`
+    );
   }
   return names.flatMap((name) => {
     const found = /^(\d+)\.json$/.exec(name);
