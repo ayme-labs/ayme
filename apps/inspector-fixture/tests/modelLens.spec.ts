@@ -75,5 +75,5 @@ test("clicking a simple child pins it: the page highlights it solid and the pane
 
   await expect.poll(input).toBe("solid");
   await expect(detail.title).toHaveText("TodoPage: TodoPage");
-  expect(await detail.memberPinned("newItemInput")).toBe(true);
+  await expect.poll(() => detail.memberPinned("newItemInput")).toBe(true);
 });

@@ -195,6 +195,13 @@ export function pageObjects({
         // A part selected as a member, as an earlier Inspector stored it.
         const part = byPath.get(selected.path);
         if (part) return objectDetail(part);
+        // A model's child, as an earlier Inspector stored it: back to the page.
+        if (
+          pageModel.models.some((model) =>
+            model.members.some((member) => member.path === selected.path)
+          )
+        )
+          return undefined;
         return <Empty>{selected.path} is no longer on the page.</Empty>;
       }
       return undefined;
@@ -225,7 +232,9 @@ function modelSearchEntries(
     const selection: Selection = { kind: "model", className: model.className };
     // The one Page Object of the model on the page, which a child opens in.
     const only = onPage === 1 ? model.instancePaths[0] : undefined;
-    const childSelection = (member: ModelMember): Partial<SearchEntry> => {
+    const childSelection = (
+      member: ModelMember
+    ): Pick<SearchEntry, "selection" | "lens"> => {
       const onObject = only && `${only}.${member.name}`;
       if (member.kind === "locator")
         return onObject
@@ -266,7 +275,6 @@ function modelSearchEntries(
           member.kind === "locator"
             ? `locator${member.collection ? "[]" : ""}`
             : `${member.className}${member.collection ? "[]" : ""}`,
-        selection,
         ...childSelection(member),
         ...(onPage ? { highlightPath: member.path } : {}),
       })),
