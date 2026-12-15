@@ -223,5 +223,7 @@ it("#966 refuses a root-less dialog child of a collection item at registration",
   expect(pageObjectToolNames(host)).toEqual(["ProjectRow.openRename"]);
   await expect(
     agentCall(host, "RenameDialog.confirm", { name: "Wrong project" })
-  ).rejects.toThrow('There is no tool "RenameDialog.confirm".');
+  ).rejects.toThrow(
+    'The Page Object class "RenameDialog" declares no root and has many instances below a collection'
+  );
 });
