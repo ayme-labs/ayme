@@ -524,7 +524,7 @@ export function createAymeOn(
       if (!entry) {
         const dropped = whyDropped(name);
         throw dropped === undefined
-          ? noSuchTool(name)
+          ? missingTool(name)
           : unavailableError(name, { present: false, reason: dropped });
       }
       const checkedInput = checkedToolInput(entry.tool.inputSchema, input);
@@ -626,6 +626,13 @@ export function createAymeOn(
           return pageObjectCodeSentence(failure);
     }
     return undefined;
+  }
+
+  /** A tool of a refused class is answered with the refusal, the reason
+   * otherwise only in the log; raised afresh, as each call's own error. */
+  function missingTool(name: string) {
+    const refusal = target.registry().refusalOf(name);
+    return refusal ? new RuntimeStateError(refusal.message) : noSuchTool(name);
   }
 
   const isPageObjectTool = (name: string) =>
@@ -793,7 +800,7 @@ export function createAymeOn(
             await readPageObjectTreeNow().catch((error: unknown) => {
               if (error instanceof InPageVersionError) throw error;
             });
-            throw noSuchTool(name);
+            throw missingTool(name);
           },
           stoppedRun()
         )

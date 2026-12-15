@@ -547,6 +547,15 @@ export function createPomRegistry(
       }));
   }
 
+  /** Package-internal: why the tool `toolName` is not listed, when its class
+   * is refused for declaring no root. */
+  function refusalOf(toolName: string): RuntimeStateError | undefined {
+    for (const { tools } of registeredPoms)
+      for (const tool of tools)
+        if (tool.name === toolName) return refusedClasses.get(tool.className);
+    return undefined;
+  }
+
   /**
    * Package-internal: the available Page Object tools, the ones a call can
    * run now, with the run that takes a caller.
@@ -663,6 +672,7 @@ export function createPomRegistry(
     pageObjectIdsOf,
     probeRegisteredPomMembers,
     readPageObjectTree,
+    refusalOf,
     registerPageObject,
     resetRegisteredPoms,
     subscribeToRegisteredPoms,

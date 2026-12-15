@@ -80,7 +80,7 @@ it.each([false, true])(
       false
     );
     await expect(agentCall(host, "Toolbar.open", {})).rejects.toThrow(
-      'There is no tool "Toolbar.open".'
+      'The Page Object class "Toolbar" declares no root and is reached from more than one place'
     );
   }
 );

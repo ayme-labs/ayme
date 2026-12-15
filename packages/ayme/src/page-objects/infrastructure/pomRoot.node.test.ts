@@ -782,6 +782,13 @@ describe("Page Object Root by option", () => {
     expect(pageObjectToolNames(host)).toEqual([]);
     await observePageObjects(host);
     expect(logged).toHaveBeenCalledOnce();
+    const refusal =
+      'The Page Object class "Item" declares no root and has many instances below a collection: Outbox.items[] (below a collection).';
+    await expect(host.tools.run("Item.open", {})).rejects.toThrow(refusal);
+    await expect(agentCall(host, "Item.open", {})).rejects.toThrow(refusal);
+    await expect(agentCall(host, "Nothing.open", {})).rejects.toThrow(
+      'There is no tool "Nothing.open".'
+    );
   });
   it.each([
     [
