@@ -20,7 +20,7 @@ Install the ayme skill with `npx skills add "ayme-labs/ayme#main" --skill ayme`,
 
 The agent asks before it installs or changes a package. It adds to your project:
 
-- `@ayme-dev/cli`, `@ayme-dev/ayme` at the same version, and Playwright, as dev dependencies. The `ayme` command supports Playwright 1.62 to 1.65.
+- `@ayme-dev/cli`, `@ayme-dev/ayme` at the same version, and Playwright, as dev dependencies. The `ayme` command supports Playwright 1.62 to 1.66.
 - TypeScript, if your project has none, at a version [Install](../start/install.md#supported-versions) lists. The command compiles your Page Object Models with it.
 - The [`ayme` folder](ayme-folder.md), with your [Page Object Models](ayme-page-objects.md) in `ayme/pom/` and the page classes listed in `ayme/page-objects.ts`.
 - A `#pom/*` import alias in `package.json`, and `tsc --noEmit -p ayme` in your type check, which checks the whole folder.

@@ -11,7 +11,7 @@ The commands are written `npx ayme`, for a project that has `@ayme-dev/cli` in i
 ## Before you start
 
 - Run every command in your project's folder. The Recorder uses that project's Playwright and saves recordings there.
-- The project needs `@playwright/test` installed: the Recorder runs on it, and the test your agent writes runs with it. The Recorder needs Playwright 1.62 or newer, and is verified on 1.62 to 1.65. On a newer version it warns that it may miss or misread an input.
+- The project needs `@playwright/test` installed: the Recorder runs on it, and the test your agent writes runs with it. The Recorder needs Playwright 1.62 or newer, and is verified on 1.62 to 1.66. On a newer version it warns that it may miss or misread an input.
 - Install Chromium once with Playwright's own `npx playwright install chromium`. The Recorder records in Chromium only.
 
 ## Hand a flow to your coding agent
