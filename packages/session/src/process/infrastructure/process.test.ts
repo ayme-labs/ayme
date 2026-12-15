@@ -1259,16 +1259,14 @@ it("once a start succeeded, the command lets the Session's process go", async ()
 
 it("a start refused by the claim it lost ends the process it started", async () => {
   const review = { projectDir, name: "review" };
-  // Each process notes its pid in the project folder, and ends by itself
-  // in time, whatever the test does.
+  // Each process ends by itself in time, whatever the test does.
   const start = () =>
     openSession({
       ...review,
       request: { open: { headed: false } },
       processCommand: [
         "-e",
-        `require("node:fs").writeFileSync(String(process.pid), "");
-        process.once("message", () => process.send({ ok: true, text: "started" }, () => process.disconnect()));
+        `process.once("message", () => process.send({ ok: true, text: "started" }, () => process.disconnect()));
         setTimeout(() => {}, 10_000);`,
       ],
     });
@@ -1277,20 +1275,9 @@ it("a start refused by the claim it lost ends the process it started", async () 
 
   expect(answers.filter(({ ok }) => ok)).toHaveLength(1);
   const winner = liveRecord(review)!.pid;
-  const running = (pid: number) => {
-    try {
-      process.kill(pid, 0);
-      return true;
-    } catch {
-      return false;
-    }
-  };
-  await vi.waitFor(() =>
-    expect(
-      readdirSync(projectDir)
-        .filter((file) => /^\d+$/.test(file))
-        .map(Number)
-        .filter((pid) => pid !== winner && running(pid))
-    ).toEqual([])
+  const [loser, ...others] = sessionProcesses().filter(
+    ({ pid }) => pid !== winner
   );
+  expect(others).toEqual([]);
+  expect(await endOf(loser!)).toBe("SIGTERM");
 });
