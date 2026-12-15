@@ -140,7 +140,7 @@ export class ProjectRow extends AppComponent {
 
 **`available`** declares when an action can run, for an action whose control shows only in some states or to some users.
 
-Say a row shows its Remove button only to an admin of that project. The user is an admin of Launch plan but not of Q4 survey. `page_objects` lists each row with its class, `ProjectRow`, and its [Page Object id](https://github.com/ayme-labs/ayme/blob/main/docs/guide/guides/page-state.md#page-object-ids):
+Say a row shows its Remove button only to an admin of that project. The user is an admin of Launch plan but not of Q4 survey. `page_objects` lists each row with its class, `ProjectRow`, and its [Page Object id](https://github.com/ayme-labs/ayme/blob/main/docs/guide/reference/ayme.md#page-object-root):
 
 ```text
 ProjectsPage

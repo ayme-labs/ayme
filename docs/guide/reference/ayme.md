@@ -126,7 +126,7 @@ An app with a typed router calls the router's matcher from the predicate instead
 `root` is a root predicate, `(self) => Locator | Promise<Locator>` (`RootPredicate`). The Locator it answers names the Page Object Root.
 
 - The Page Object is present while the Locator resolves to one rendered element.
-- The Page Object gets a [Page Object id](../guides/page-state.md#page-object-ids), and every tool of the class takes it as `id`.
+- The Page Object gets a Page Object id, written `po<n>`, such as `po3`, and every tool of the class takes it as `id`. The runtime numbers its Page Objects in the order it first shows them, keeps an id while the root's element stays on the page, and never gives it to another Page Object. An `id` not written `po<n>` is refused with a `ToolInputError`, and one whose Page Object is no longer on the page fails with a `RefResolutionError`.
 - Availability is measured at that element.
 
 Each action is listed once per class, however many instances the page shows. Take a component base class, `AppComponent`, whose `root` is the element a component is built on. `ProjectRow` extends it, and `ProjectsPage` holds one `ProjectRow` per list item. A locator is a getter.
@@ -184,7 +184,7 @@ export class ProjectsPage extends AppPage {
 }
 ```
 
-[`page_objects`](../guides/page-state.md#page-object-ids) lists each row with its class and its Page Object id:
+`page_objects` lists each row with its class and its Page Object id:
 
 ```text
 ProjectsPage
@@ -394,11 +394,11 @@ The build reads `destructive` from source, as it reads `description`, so it must
 
 `createAyme(options)`, from `@ayme-dev/ayme/playwright`, creates a runtime over a Playwright `Page`, of type `PlaywrightAyme`.
 
-| Option        | Type                                                          | Meaning                                                                                                                                                                                                                                 |
-| ------------- | ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `page`        | `Page`                                                        | The Playwright Page the runtime drives.                                                                                                                                                                                                 |
-| `ignore`      | `ElementFilter`: a CSS selector, or `(page: Page) => Locator` | Drops matching elements and their descendants from the page state. A function gets `page` and returns a Locator. An element that matches later is dropped too. See [Page state](../guides/page-state.md).                               |
-| `pageObjects` | `PageObjectConstructor[]`                                     | Page Object classes registered for the runtime's lifetime, one [`pom.register`](#aymepom) each when the runtime is created. `AymeOptions["pageObjects"]`, from `@ayme-dev/ayme`, is their type, which `ayme/page-objects.ts` satisfies. |
+| Option        | Type                                                          | Meaning                                                                                                                                                                                                                                                                                                                                                                                                               |
+| ------------- | ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `page`        | `Page`                                                        | The Playwright Page the runtime drives.                                                                                                                                                                                                                                                                                                                                                                               |
+| `ignore`      | `ElementFilter`: a CSS selector, or `(page: Page) => Locator` | Drops matching elements and their descendants from the page state. A function gets `page` and returns a Locator. An element that matches later is dropped too. A function runs once, on `start()`; one that throws or returns no Locator fails `start()` with a `ToolInputError`. A filter matches only the page's own document, never inside a frame, and changes the page state only: the tool list stays the same. |
+| `pageObjects` | `PageObjectConstructor[]`                                     | Page Object classes registered for the runtime's lifetime, one [`pom.register`](#aymepom) each when the runtime is created. `AymeOptions["pageObjects"]`, from `@ayme-dev/ayme`, is their type, which `ayme/page-objects.ts` satisfies.                                                                                                                                                                               |
 
 `ignore` takes effect on `start()` and is cleared when the runtime stops.
 
@@ -415,11 +415,11 @@ Presence decides whether a Page Object Tool is listed. It is listed while any in
 | `ayme.tools` | Listed. `run` refuses a call with its reason. |
 | Inspector    | Shown dimmed, with its reason.                |
 
-| Member                      | Behavior                                                                                                                                                                                                                                                                                                                                                                                      |
-| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `run(name, input, { by }?)` | Runs the tool as a Run for the Caller `by` names, `"app"` by default, the way an agent's call runs it. `page_objects` resolves with its text. A Page Object Tool resolves with [its answer](../guides/page-state.md#a-page-object-tools-answer), the one an agent gets, typed `PageObjectToolAnswer` for a name of the form `Class.member`. A name typed only as `string` resolves as `string | PageObjectToolAnswer`. |
-| `list()`                    | Every tool, `page_objects` first, as [`ToolInfo`](#toolinfo) objects. Returns the same array until the list changes, and `[]` while the runtime is not started.                                                                                                                                                                                                                               |
-| `subscribe(listener)`       | Calls `listener` with the new list after it changes: the runtime starts or stops, a class is registered for the first time or unregistered for the last, a Page Object appears on the page or leaves it, or a tool becomes available or unavailable or its reason changes. Returns the function that unsubscribes.                                                                            |
+| Member                      | Behavior                                                                                                                                                                                                                                                                                                                                                               |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `run(name, input, { by }?)` | Runs the tool as a Run for the Caller `by` names, `"app"` by default, the way an agent's call runs it. `page_objects` resolves with its text. A Page Object Tool resolves with [its answer](#a-page-object-tools-answer), the one an agent gets, typed `PageObjectToolAnswer` for a name of the form `Class.member`. A name typed only as `string` resolves as `string | PageObjectToolAnswer`. |
+| `list()`                    | Every tool, `page_objects` first, as [`ToolInfo`](#toolinfo) objects. Returns the same array until the list changes, and `[]` while the runtime is not started.                                                                                                                                                                                                        |
+| `subscribe(listener)`       | Calls `listener` with the new list after it changes: the runtime starts or stops, a class is registered for the first time or unregistered for the last, a Page Object appears on the page or leaves it, or a tool becomes available or unavailable or its reason changes. Returns the function that unsubscribes.                                                     |
 
 `run` checks a call in this order. Nothing runs until every check passes. Child Runs are checked the same way.
 
@@ -438,6 +438,42 @@ Every Caller starts its Runs through `run`: the Inspector as `"inspector"`, and 
 Runs take turns: the page runs one at a time, in the order they were started, whatever their Callers. After an action, the next Run starts once the page has settled. A failed Run ends its turn like any other.
 
 A child Run runs inside its parent's turn, so it doesn't wait behind other Runs. A parent's child Runs run one after the other, in the order it starts them. So two started together never act on the page at once.
+
+### A Page Object Tool's answer
+
+A Page Object Tool's `run` answers once its action has returned and the page has settled after it, with the answer an agent gets, typed `PageObjectToolAnswer`. ayme adds no other wait: an action returns when its own work is done, and the screen it leads to is the caller's to wait for.
+
+```ts
+{
+  settled: boolean;   // whether the page settled after the action; false while a new document loads
+  result?: unknown;   // what the action returned, when that is a JSON value
+  url?: string;       // the page's URL, when the action changed it
+  changes?: string;   // how the Page Objects on the page changed
+}
+```
+
+`changes` is in the notation of `page_objects`: a Page Object that went away is marked `(removed)`, one that appeared is shown in full after `+`, with its declared children and its id, and a declared child whose value changed reads `old → new`. It is absent when the Page Objects did not change.
+
+```ts
+{
+  settled: true,
+  result: 2,
+  changes: `ShoppingListPage
+  items:
+    + Item po4
+        name: text: Eggs`,
+}
+```
+
+Inside a declared element, only what changed shows, under the element it belongs to. Here selecting a row also checked the checkbox inside it:
+
+```text
+Item po2
+  row: row "Milk" → row "Milk" [selected]
+    - checkbox "Pick" → checkbox "Pick" [checked]
+```
+
+When the action starts loading a new document, `settled` is `false`, `url` is the URL it loads when that differs from the page's, and `changes` is absent: list the Page Objects again to read the new page. For a form submit, `url` is the form's `action`. Such a call lasts until its action returns, however long after the load that is, with no time limit, and the next call on the page waits until it ends.
 
 ### ToolInfo
 
@@ -517,21 +553,21 @@ A `Run` is one tool call in the log. Say your code removes Launch plan from [Act
 }
 ```
 
-| Field          | Value                                                                                                                                                                                        |
-| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`           | Unique within the document.                                                                                                                                                                  |
-| `tool`         | The tool's name.                                                                                                                                                                             |
-| `input`        | The input, as JSON. Absent for `undefined`.                                                                                                                                                  |
-| `by`           | Top-level Runs only: the Caller.                                                                                                                                                             |
-| `parent`       | Child Runs only: the `id` of the Run that started it. A child Run has no `by`.                                                                                                               |
-| `status`       | `"running"`, `"succeeded"` or `"failed"`.                                                                                                                                                    |
-| `result`       | Succeeded Runs only: what its Caller received, as JSON captured when it returned: a Page Object Tool's [answer](../guides/page-state.md#a-page-object-tools-answer). Absent for `undefined`. |
-| `error`        | Failed Runs only: the error its Caller received: its message, prefixed with its name unless that is plain `Error`.                                                                           |
-| `changes`      | Failed Runs only: how the Page Object Tree changed while it ran, as the error its Caller received carries it. Absent when it did not change.                                                 |
-| `cause`        | Failed Runs only, when its Caller was told another error than the one its action failed with, such as that the page started loading: the error its action failed with.                       |
-| `startedAt`    | Epoch milliseconds.                                                                                                                                                                          |
-| `durationMs`   | Absent while the Run is running.                                                                                                                                                             |
-| `interactions` | The Interactions the Run performed itself on the runtime's Page, in order.                                                                                                                   |
+| Field          | Value                                                                                                                                                                  |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`           | Unique within the document.                                                                                                                                            |
+| `tool`         | The tool's name.                                                                                                                                                       |
+| `input`        | The input, as JSON. Absent for `undefined`.                                                                                                                            |
+| `by`           | Top-level Runs only: the Caller.                                                                                                                                       |
+| `parent`       | Child Runs only: the `id` of the Run that started it. A child Run has no `by`.                                                                                         |
+| `status`       | `"running"`, `"succeeded"` or `"failed"`.                                                                                                                              |
+| `result`       | Succeeded Runs only: what its Caller received, as JSON captured when it returned: a Page Object Tool's [answer](#a-page-object-tools-answer). Absent for `undefined`.  |
+| `error`        | Failed Runs only: the error its Caller received: its message, prefixed with its name unless that is plain `Error`.                                                     |
+| `changes`      | Failed Runs only: how the Page Object Tree changed while it ran, as the error its Caller received carries it. Absent when it did not change.                           |
+| `cause`        | Failed Runs only, when its Caller was told another error than the one its action failed with, such as that the page started loading: the error its action failed with. |
+| `startedAt`    | Epoch milliseconds.                                                                                                                                                    |
+| `durationMs`   | Absent while the Run is running.                                                                                                                                       |
+| `interactions` | The Interactions the Run performed itself on the runtime's Page, in order.                                                                                             |
 
 An `Interaction` is one input the Run gave the page. It is an input on an element, such as a click, fill, key press, hover, selection or drag, or a keyboard or mouse input.
 
