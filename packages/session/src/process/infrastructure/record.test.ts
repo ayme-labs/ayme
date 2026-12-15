@@ -250,6 +250,22 @@ it("a claim folder that can be written but not listed is one ayme cannot tell of
   expect(system.listed).toBeLessThan(20);
 });
 
+it("a cache folder whose sessions folder can be written but not listed is one ayme cannot tell of: list says so, rather than listing none", async () => {
+  expect(listSessions(place.projectDir)).toMatchObject({
+    ok: true,
+    data: { sessions: [] },
+  });
+  const owner = await otherProcess();
+  claim(place, { ...owner, socket: "s.sock" });
+  const sessions = join(cacheDir, "sessions");
+  system.unlistable = sessions;
+
+  expect(listSessions(place.projectDir)).toEqual({
+    ok: false,
+    text: `ayme cannot tell whether a Session is open in ${place.projectDir}: the folder of Sessions' records ${sessions} could not be read: EACCES: permission denied, scandir '${sessions}'`,
+  });
+});
+
 /** ps's failure as execFileSync throws it, having printed `stderr`. */
 const psExit = (stderr: string) =>
   Object.assign(new Error("Command failed: /bin/ps"), {
