@@ -11,7 +11,8 @@ import { expect, test } from "./aymeCommand";
 // ayme works on the browser's most recently active Tab, a Page Object Id
 // chooses its Tab, and a Run works the same on a Tab that is not in front.
 // The test's own Playwright connection plays the developer's browser
-// automation.
+// automation, or its DevTools connection where Playwright's would change
+// the browser.
 
 const cleanups: (() => Promise<unknown>)[] = [];
 test.afterEach(async () => {
@@ -198,13 +199,14 @@ test("a Page Object Id is unique across the Session's Tabs and chooses its Tab; 
 });
 
 /** A target of the browser at an address, as its DevTools list names it. */
-type Tab = { id: string; type: string; webSocketDebuggerUrl: string };
+type Target = { id: string; type: string; webSocketDebuggerUrl: string };
 
-/** What `expression` gives on the page on `tab`. */
-const evaluate = <T>(tab: Tab, expression: string) =>
+/** What `expression` gives on the page of `target`. */
+const evaluate = <T>(target: Target, expression: string) =>
   new Promise<T>((resolve, reject) => {
-    const socket = new WebSocket(tab.webSocketDebuggerUrl);
-    socket.onerror = () => reject(new Error("The tab's DevTools closed."));
+    const socket = new WebSocket(target.webSocketDebuggerUrl);
+    // A no-op once the promise settled.
+    socket.onclose = () => reject(new Error("The page's DevTools closed."));
     socket.onopen = () =>
       socket.send(
         JSON.stringify({
@@ -216,8 +218,10 @@ const evaluate = <T>(tab: Tab, expression: string) =>
     socket.onmessage = ({ data }) => {
       const message = JSON.parse(String(data));
       if (message.id !== 1) return;
+      const failed = message.error ?? message.result.exceptionDetails;
+      if (failed) reject(new Error(JSON.stringify(failed)));
+      else resolve(message.result.result.value);
       socket.close();
-      resolve(message.result.result.value);
     };
   });
 
@@ -227,22 +231,33 @@ const evaluate = <T>(tab: Tab, expression: string) =>
  * connects to, even with `noDefaults`, so each tab would read as in front.
  */
 const devtools = {
-  open: async (address: string, url: string) =>
-    (await (
-      await fetch(`${address}/json/new?${url}`, { method: "PUT" })
-    ).json()) as Tab,
-  tabs: async (address: string) =>
-    ((await (await fetch(`${address}/json/list`)).json()) as Tab[]).filter(
+  /** A new tab, once its page at `url` loaded. */
+  open: async (address: string, url: string) => {
+    const answer = await fetch(
+      `${address}/json/new?${encodeURIComponent(url)}`,
+      { method: "PUT" }
+    );
+    expect(answer.ok).toBe(true);
+    const target = (await answer.json()) as Target;
+    await expect
+      .poll(() =>
+        evaluate(target, "[location.href, document.readyState].join(' ')")
+      )
+      .toBe(`${url} complete`);
+    return target;
+  },
+  pages: async (address: string) =>
+    ((await (await fetch(`${address}/json/list`)).json()) as Target[]).filter(
       ({ type }) => type === "page"
     ),
-  bringToFront: (address: string, tab: Tab) =>
-    fetch(`${address}/json/activate/${tab.id}`),
-  loaded: (tab: Tab) =>
-    expect.poll(() => evaluate(tab, "document.readyState")).toBe("complete"),
-  /** How the page on `tab` reads whether it is in front. */
-  inFront: (tab: Tab) =>
+  bringToFront: async (address: string, target: Target) =>
+    expect((await fetch(`${address}/json/activate/${target.id}`)).ok).toBe(
+      true
+    ),
+  /** How the page of `target` reads whether it is in front. */
+  inFront: (target: Target) =>
     evaluate<{ focused: boolean; visibility: string }>(
-      tab,
+      target,
       "({ focused: document.hasFocus(), visibility: document.visibilityState })"
     ),
 };
@@ -300,12 +315,11 @@ test("a Run whose action opens a tab, which hides the Run's own, finishes, on a 
   baseURL,
 }) => {
   const address = await bareChromium(`${baseURL}/tabs.html`);
-  const [tabs] = await devtools.tabs(address);
+  const [tabs] = await devtools.pages(address);
   const background = await devtools.open(address, `${baseURL}/sign-in.html`);
-  await devtools.loaded(background);
   await devtools.bringToFront(address, tabs!);
-  const before = await devtools.inFront(background);
-  expect(before).toEqual({ focused: false, visibility: "hidden" });
+  const before = { focused: false, visibility: "hidden" };
+  await expect.poll(() => devtools.inFront(background)).toEqual(before);
 
   expect(await ayme("attach", `--cdp=${address}`)).toMatchObject({ code: 0 });
   // The Session works on the background Tab, which turns focus emulation on
