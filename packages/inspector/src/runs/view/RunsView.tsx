@@ -263,7 +263,8 @@ function RunRow({
         >
           <status.Icon className="size-3.5" aria-hidden />
         </span>
-        <span className="my-0.75 w-px flex-1 bg-border" />
+        {/* The last Run of a list has nothing below it to join. */}
+        <span className="my-0.75 w-px flex-1 bg-border [li:last-child>div>&]:hidden" />
       </div>
       <div
         className={cn("flex min-w-0 flex-1 flex-col gap-2", !nested && "mb-2")}

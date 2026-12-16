@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode, Ref } from "react";
 
-import type { Layout } from "../domain/preferences";
+import type { BodyLayout } from "../domain/regions";
 
 /**
  * The panel's body: the navigator beside the detail pane, with Runs below
@@ -18,7 +18,7 @@ export function InspectorBodyView({
   sizes,
   bodyRef,
 }: {
-  layout: Layout;
+  layout: BodyLayout;
   navigator: ReactNode;
   detail: ReactNode;
   runs: ReactNode;

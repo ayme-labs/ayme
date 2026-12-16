@@ -160,7 +160,7 @@ export function InspectorApp({
 
   const inspectorBody = (
     <InspectorBody
-      layout={windowed ? "bottom" : preferences.layout}
+      layout={windowed ? "window" : preferences.layout}
       navigator={
         <Navigator
           lenses={lenses}

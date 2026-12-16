@@ -11,7 +11,8 @@
 /*
  * The panel's own sizes, which no design-system step covers: the navigator
  * and Runs regions in each layout, the header, a region's header, and the
- * panel width below which the navigator narrows.
+ * panel width below which the navigator narrows. The window's Runs height is
+ * a share of its body, which InspectorBody sets with its minimum.
  */
 @theme {
   --spacing-header: 50px;
