@@ -125,7 +125,9 @@ Claude Code on Claude Sonnet 5.5, medians of 10 runs each, every run passing. Me
 
 When a flow is quicker to show than to explain, show it to your agent.
 
-![ayme capture recording a flow on a to-do app, while a coding agent waits for it](docs/cli/images/recorder-demo.gif)
+https://github.com/user-attachments/assets/83f50998-8aed-4c2e-a027-909c985cc7eb
+
+In the clip, a coding agent starts `ayme capture`, a person records a flow on a to-do app while the Recorder lists each step, and the agent writes Page Objects and a passing test from the recording.
 
 Open your app and walk through a flow. ayme records every page you visit, every interaction, and what changed after each one. Your coding agent turns that into Page Objects and a Playwright test in your project. The recording stays on your machine.
 
