@@ -289,6 +289,247 @@ it("joins each icon of a Visit to the next by a line", async () => {
   expect(await recorderWindow.timeline.lines.count()).toBe(4);
 });
 
+/** A Visit of `count` clicks, each with what it changed, but for the
+ * newest when `changed` is false: what it changed comes later. */
+function clicks(count: number, changed = true): RecordedVisit {
+  return {
+    visitId: "visit_1",
+    url: "http://shop.test/",
+    cause: "initial",
+    entries: Array.from({ length: count }, (_, index) => ({
+      kind: "interaction" as const,
+      id: entryId(`interaction_${index + 1}`),
+      timestamp: index,
+      interaction: {
+        id: entryId(`interaction_${index + 1}`),
+        type: "click" as const,
+        targetRef: `e${index + 1}`,
+        targetSelector: `[data-test="item-${index + 1}"]`,
+      },
+      targetElement: `button "Item ${index + 1}"`,
+      changes:
+        changed || index < count - 1
+          ? [
+              {
+                kind: "added" as const,
+                element: `listitem "Item ${index + 1}"`,
+              },
+            ]
+          : null,
+    })),
+  };
+}
+
+/** The steps of the window's one Visit, once it shows `count` of them. */
+async function stepsShown(count: number) {
+  const [visit] = await visits();
+  const steps = (await visit?.steps()) ?? [];
+  return steps.length === count ? steps : null;
+}
+
+/** Whether the window shows the whole of its newest step, the `count`th,
+ * with what it changed when `changed`. */
+async function showsNewest(count: number, changed: boolean) {
+  const newest = (await stepsShown(count))?.at(-1);
+  if (!newest) return false;
+  if ((await newest.whatChangedList.count()) !== Number(changed)) return false;
+  return newest.isInView();
+}
+
+it("follows each new step while the person is at the end, and what it changed when that comes after it", async () => {
+  const { channel, tell } = scriptedChannel();
+  mount(channel);
+
+  // Enough steps to run past the window's end.
+  for (let count = 1; count <= 20; count++) {
+    tell({
+      phase: "recording",
+      visits: [clicks(count, false)],
+      commands: ["stop"],
+    });
+    await expect.poll(() => showsNewest(count, false)).toBe(true);
+    tell({ phase: "recording", visits: [clicks(count)], commands: ["stop"] });
+    await expect.poll(() => showsNewest(count, true)).toBe(true);
+  }
+  expect(await recorderWindow.scrolled()).toBeGreaterThan(0);
+});
+
+it("leaves a person who scrolled up where they are as steps come, and follows again once they are back at the end", async () => {
+  const { channel, tell } = scriptedChannel();
+  mount(channel);
+  const record = (count: number) =>
+    tell({ phase: "recording", visits: [clicks(count)], commands: ["stop"] });
+  record(20);
+  await expect.poll(() => showsNewest(20, true)).toBe(true);
+
+  await userEvent.keyboard("{Home}");
+  await expect.poll(() => recorderWindow.scrolled()).toBe(0);
+  record(21);
+  record(22);
+
+  await expect.poll(async () => (await stepsShown(22)) !== null).toBe(true);
+  const steps = (await stepsShown(22))!;
+  expect(await recorderWindow.scrolled()).toBe(0);
+  expect(await steps[0]!.isInView()).toBe(true);
+  expect(await steps.at(-1)!.isInView()).toBe(false);
+
+  await userEvent.keyboard("{End}");
+  // The person's own scroll takes a moment: they are back once it rests at
+  // the end, which is later than the last step coming into view.
+  await expect.poll(() => recorderWindow.atEnd()).toBe(true);
+  record(23);
+  await expect.poll(() => showsNewest(23, true)).toBe(true);
+});
+
+/** The person does not ask for less motion, as the component tests'
+ * browser does. */
+function fullMotion() {
+  const asked = matchMedia.bind(globalThis);
+  vi.spyOn(globalThis, "matchMedia").mockImplementation((query) =>
+    query === "(prefers-reduced-motion: reduce)"
+      ? ({
+          matches: false,
+          addEventListener: () => {},
+          removeEventListener: () => {},
+        } as unknown as MediaQueryList)
+      : asked(query)
+  );
+}
+
+/** How far down the window is scrolled on each frame for `ms`, and when. */
+async function scrollEachFrame(ms: number) {
+  const tops: number[] = [];
+  const times: number[] = [];
+  const until = performance.now() + ms;
+  while (performance.now() < until) {
+    times.push(await new Promise<number>(requestAnimationFrame));
+    tops.push(await recorderWindow.scrolled());
+  }
+  return Object.assign(tops, { times });
+}
+
+it("glides to a new step over several frames and a quarter of a second or more, down only, and comes to rest with it in view", async () => {
+  fullMotion();
+  const { channel, tell } = scriptedChannel();
+  mount(channel);
+  const record = (count: number) =>
+    tell({ phase: "recording", visits: [clicks(count)], commands: ["stop"] });
+  record(20);
+  await expect.poll(() => showsNewest(20, true)).toBe(true);
+  const before = await recorderWindow.scrolled();
+
+  record(21);
+  const tops = await scrollEachFrame(800);
+
+  expect(new Set(tops).size).toBeGreaterThan(5);
+  // It takes its time, rather than a few long strides.
+  const moved = tops.map((top, index) => top !== (tops[index - 1] ?? before));
+  const took =
+    tops.times[moved.lastIndexOf(true)]! - tops.times[moved.indexOf(true)]!;
+  expect(took).toBeGreaterThan(250);
+  expect(tops.every((top, index) => top >= (tops[index - 1] ?? before))).toBe(
+    true
+  );
+  expect(tops.slice(-5)).toEqual(Array(5).fill(tops.at(-1)));
+  expect(await showsNewest(21, true)).toBe(true);
+});
+
+/** The time of each animation frame the window runs from now on. */
+function windowFrames() {
+  const times: number[] = [];
+  const asked = requestAnimationFrame.bind(globalThis);
+  vi.spyOn(globalThis, "requestAnimationFrame").mockImplementation((callback) =>
+    asked((now) => {
+      times.push(now);
+      callback(now);
+    })
+  );
+  return times;
+}
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+it("carries one glide on when what a step changed comes during it, and runs no frames once at rest", async () => {
+  fullMotion();
+  const { channel, tell } = scriptedChannel();
+  mount(channel);
+  tell({ phase: "recording", visits: [clicks(20)], commands: ["stop"] });
+  await expect.poll(() => showsNewest(20, true)).toBe(true);
+  const frames = windowFrames();
+
+  tell({ phase: "recording", visits: [clicks(21, false)], commands: ["stop"] });
+  await wait(100);
+  tell({ phase: "recording", visits: [clicks(21)], commands: ["stop"] });
+  await expect.poll(() => showsNewest(21, true)).toBe(true);
+  await wait(800);
+
+  const glided = frames.length;
+  expect(glided).toBeGreaterThan(5);
+  // One glide: never two frames of the window's at one time.
+  expect(new Set(frames).size).toBe(glided);
+  await wait(200);
+  expect(frames.length).toBe(glided);
+});
+
+it("goes to a new step at once when the person asks for less motion", async () => {
+  const { channel, tell } = scriptedChannel();
+  mount(channel);
+  const record = (count: number) =>
+    tell({ phase: "recording", visits: [clicks(count)], commands: ["stop"] });
+  record(20);
+  await expect.poll(() => showsNewest(20, true)).toBe(true);
+  const before = await recorderWindow.scrolled();
+
+  record(21);
+  const tops = await scrollEachFrame(300);
+
+  expect(new Set(tops.filter((top) => top !== before)).size).toBe(1);
+  expect(await showsNewest(21, true)).toBe(true);
+});
+
+it("glides on from where the person scrolled down to during a glide, and keeps following", async () => {
+  fullMotion();
+  const { channel, tell } = scriptedChannel();
+  mount(channel);
+  const record = (count: number) =>
+    tell({ phase: "recording", visits: [clicks(count)], commands: ["stop"] });
+  record(20);
+  await expect.poll(() => showsNewest(20, true)).toBe(true);
+
+  record(21);
+  await scrollEachFrame(50);
+  // As a turn of the wheel does: at once, and past where the glide is.
+  scrollBy(0, 200);
+  const reached = await recorderWindow.scrolled();
+  const tops = await scrollEachFrame(800);
+  record(22);
+
+  expect(tops.every((top) => top >= reached)).toBe(true);
+  await expect.poll(() => showsNewest(22, true)).toBe(true);
+});
+
+it("stops gliding when the person scrolls up during it", async () => {
+  fullMotion();
+  const { channel, tell } = scriptedChannel();
+  mount(channel);
+  const record = (count: number) =>
+    tell({ phase: "recording", visits: [clicks(count)], commands: ["stop"] });
+  record(20);
+  await expect.poll(() => showsNewest(20, true)).toBe(true);
+
+  record(21);
+  await scrollEachFrame(50);
+  const gliding = await recorderWindow.scrolled();
+  await userEvent.keyboard("{Home}");
+  // The person's own scroll takes a moment. It moves from where the glide
+  // had got to, which can be a frame further than it showed.
+  await scrollEachFrame(500);
+  const left = await recorderWindow.scrolled();
+
+  expect(left).toBeLessThan(gliding / 2);
+  expect((await scrollEachFrame(600)).every((top) => top === left)).toBe(true);
+});
+
 it("highlights the element of a chip of any Visit while it is hovered, and clears it when left", async () => {
   const { channel, sent, tell } = scriptedChannel();
   mount(channel);

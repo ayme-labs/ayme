@@ -20,7 +20,7 @@ const allowedSlices = {
   // state heard on it.
   channel: [],
   // The recording as the window lists it: its Visits, entries, chips and
-  // change rows, and the window's title.
+  // change rows, the window's title, and keeping the list's end in view.
   timeline: [],
   // The window's controls, its status and theme, and the toolbar's pill.
   controls: [],

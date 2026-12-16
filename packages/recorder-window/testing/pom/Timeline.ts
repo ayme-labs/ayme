@@ -132,6 +132,14 @@ export class Entry extends RecorderPart {
     });
   }
 
+  /** Whether the whole entry shows in the window. */
+  async isInView(): Promise<boolean> {
+    return this.root.evaluate((entry) => {
+      const { top, bottom } = entry.getBoundingClientRect();
+      return top >= 0 && bottom <= innerHeight;
+    });
+  }
+
   /** Whether the entry shows as left out: its title struck through. */
   async looksDiscarded(): Promise<boolean> {
     const line = await this.title.evaluate(
