@@ -168,16 +168,14 @@ it("keeps a child that is not on the page selected once the page has been read",
 
   await inspector.navigator.page.object("Editor.toolbar").click();
   await detail.member("root").click();
-  await expect
-    .poll(() => detail.title.textContent())
-    .toBe("Editor.toolbar.root");
+  await expect.poll(() => detail.memberPinned("root")).toBe(true);
   // The app sends a stale selection back to the page right after it
   // renders: give it the time to, and read the page again.
   startedAyme.announce();
   await new Promise((resolve) => setTimeout(resolve, 300));
 
-  expect(await detail.title.textContent()).toBe("Editor.toolbar.root");
-  expect(await detail.notPresentMark.count()).toBe(1);
+  expect(await detail.memberPinned("root")).toBe(true);
+  expect(await detail.title.textContent()).toMatch(/^Editor\.toolbar: /);
 });
 
 it.each([true, false])(

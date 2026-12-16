@@ -14,6 +14,8 @@ export type SearchEntry = {
   label: string;
   description?: string;
   selection: Selection;
+  /** The lens that shows the selection, when not the one the entry is from. */
+  lens?: LensId;
   /** What the page highlights (dashed) while the entry is hovered. */
   highlight?: HighlightTarget;
   /** Shorthand for `highlight: { path }`. */

@@ -413,22 +413,19 @@ export class ModelDetailView extends Part {
     return this.on((root) => root.getByRole("heading", { level: 3 }));
   }
 
-  /** One fact of a member's detail: "Owner", "Declared as", "On the page". */
-  fact(term: string): On {
-    return this.on((root) =>
-      root
-        .getByRole("group", term)
-        // The `<dd>`. e2e's role type leaves out `definition`, which its
-        // engine matches as Playwright does.
-        .getByRole("definition" as never)
-    );
-  }
-
-  /** A member, by name: it highlights while hovered, and selects on click. */
+  /**
+   * A child, by name: it highlights while hovered. Clicking a child Page
+   * Object opens its page; clicking a simple child pins it.
+   */
   member(name: string): On {
     return this.on((root) =>
       root.getByRole("region", "Children").getByLabel(name)
     );
+  }
+
+  /** Whether a simple child is pinned: kept outlined, with Runs on it. */
+  async memberPinned(name: string): Promise<boolean> {
+    return (await this.member(name).getAttribute("aria-pressed")) === "true";
   }
 }
 

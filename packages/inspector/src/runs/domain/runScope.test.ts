@@ -75,6 +75,15 @@ it("shows the runs on a member, or whose Interactions acted on it", () => {
   expect(onMember("ListPage.newItemInput")).toEqual([]);
 });
 
+it("names a pinned child's scope after it, since its page is its parent's", () => {
+  expect(
+    runScope({ kind: "member", path: "ListPage.items[1].archiveButton" }).label
+  ).toBe("archiveButton");
+  expect(runScope({ kind: "member", path: "ListItem.nameButton" }).label).toBe(
+    "nameButton"
+  );
+});
+
 it("shows the runs of a Page Object Model's actions", () => {
   expect(shown(runScope({ kind: "model", className: "ListItem" }))).toEqual([
     "2",

@@ -28,7 +28,7 @@ import { Navigator } from "../navigation/presentation";
 import { isStaleSelection } from "../structure/application";
 import { pageLens } from "../structure/presentation";
 import { modelLens } from "../page-model/presentation";
-import { knowsMember } from "../page-model/domain";
+import { knowsMember, walk } from "../page-model/domain";
 import { toolsLens } from "../tools/presentation";
 import { useRunning } from "./useRunning";
 import { decodeViewState, viewStateKey, withSelection } from "./viewState";
@@ -130,6 +130,23 @@ export function InspectorApp({
     if (stale && pageStateRead)
       setViewState((current) => ({ ...current, selection: pageSelection }));
   }, [stale, pageStateRead, setViewState]);
+  // An earlier Inspector stored a child Page Object as a member: it becomes
+  // that Page Object's selection, so the tree and Runs name it too.
+  const storedPart =
+    selection.kind === "member" &&
+    selection.model === undefined &&
+    [...walk(runtime.pageModel.objects)].some(
+      (node) => node.path === selection.path
+    )
+      ? selection.path
+      : undefined;
+  useEffect(() => {
+    if (storedPart !== undefined)
+      setViewState((current) => ({
+        ...current,
+        selection: { kind: "object", path: storedPart },
+      }));
+  }, [storedPart, setViewState]);
   const detail = unserved ? (
     <Empty>
       This Session has no Tab open. Once a tab is open in its browser, the

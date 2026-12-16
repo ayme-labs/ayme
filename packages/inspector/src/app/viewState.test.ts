@@ -28,6 +28,7 @@ it("comes back to the lens, selection and Runs region it was left with", () => {
 it.each([
   { kind: "object", path: "ListPage.items[1]" },
   { kind: "member", path: "ListPage.addItemButton" },
+  { kind: "member", path: "ListItem.nameButton", model: "ListItem" },
   { kind: "model", className: "ListPage" },
   { kind: "tool", name: "click" },
 ])("keeps a selected $kind", (selection) => {

@@ -1,6 +1,11 @@
 import type { ReactNode } from "react";
 
-import { walk, type PageModel, type PageObjectNode } from "../domain/pageModel";
+import {
+  walk,
+  type ModelMember,
+  type PageModel,
+  type PageObjectNode,
+} from "../domain/pageModel";
 import type { ObjectTree as ObjectTreeState } from "../domain/objectTree";
 import { Empty } from "../../shared/view";
 import type {
@@ -10,20 +15,14 @@ import type {
   SearchEntry,
   Selection,
 } from "../../navigation/domain";
-import {
-  MemberDetail,
-  ModelDetail,
-  ObjectDetail,
-  PageDetail,
-  type MemberView,
-} from "../view/ModelDetails";
+import { ModelDetail, ObjectDetail, PageDetail } from "../view/ModelDetails";
 import { ModelList } from "./ModelList";
 import { ObjectTree } from "./ObjectTree";
 
 /**
  * The Model lens: the Page Object Models the page knows. It owns the model
- * selections; a model's detail leads to its Page Objects and children,
- * whose details the Page lens shows.
+ * selections and the pins of a model's simple children; a model's detail
+ * leads to its Page Objects, which the Page lens shows.
  */
 export function modelLens({
   pageModel,
@@ -54,11 +53,14 @@ export function modelLens({
         onPickModel={selectModel}
       />
     ),
-    searchEntries: modelSearchEntries(pageModel),
+    searchEntries: modelSearchEntries(pageModel, byPath),
     detail: (selected) => {
-      if (selected.kind !== "model") return undefined;
-      const model = pageModel.models.find(
-        (candidate) => candidate.className === selected.className
+      // A model's simple child is pinned on the model's own detail.
+      const className = selected.kind === "member" ? selected.model : undefined;
+      const model = pageModel.models.find((candidate) =>
+        selected.kind === "model"
+          ? candidate.className === selected.className
+          : candidate.className === className
       );
       // A model the page no longer knows has no detail: the app sends its
       // selection back to the page.
@@ -70,11 +72,14 @@ export function modelLens({
           instances={model.instancePaths.flatMap(
             (path) => byPath.get(path) ?? []
           )}
+          pinned={selected.kind === "member" ? selected.path : undefined}
           onHover={onHover}
           renderRun={renderRun}
           onOpenModel={selectModel}
           onOpenObject={(node) => onSelect({ kind: "object", path: node.path })}
-          onSelectMember={(path) => onSelect({ kind: "member", path })}
+          onPin={(path) =>
+            onSelect({ kind: "member", path, model: model.className })
+          }
         />
       );
     },
@@ -83,9 +88,8 @@ export function modelLens({
 
 /**
  * The Page Objects on the page, for the Page lens: their tree under the page
- * itself, what search finds of them, and the details of the page, a Page
- * Object and a child. A child of a model, selected from the Model lens,
- * shows here too.
+ * itself, what search finds of them, and the details of the page and a Page
+ * Object, which shows its pinned simple child.
  */
 export function pageObjects({
   host,
@@ -114,25 +118,32 @@ export function pageObjects({
 }) {
   const nodes = [...walk(pageModel.objects)];
   const byPath = new Map(nodes.map((node) => [node.path, node]));
+  const ownerOf = new Map(
+    nodes.flatMap((node) =>
+      node.children.map((child) => [child.path, node.path] as const)
+    )
+  );
 
   const selectPage = () => onSelect({ kind: "page" });
   const selectObject = (node: PageObjectNode) =>
     onSelect({ kind: "object", path: node.path });
   const selectModel = (className: string) =>
     onSelect({ kind: "model", className });
-  const selectMember = (path: string) => onSelect({ kind: "member", path });
+  const pin = (path: string) => onSelect({ kind: "member", path });
   const openObject = (path: string) => {
     const node = byPath.get(path);
     if (node) selectObject(node);
   };
-  const objectDetail = (node: PageObjectNode) => (
+  const objectDetail = (node: PageObjectNode, pinned?: string) => (
     <ObjectDetail
       node={node}
+      owner={ownerOf.get(node.path)}
+      pinned={pinned}
       onHover={onHover}
       renderRun={renderRun}
       onOpenModel={selectModel}
       onOpenObject={openObject}
-      onSelectMember={selectMember}
+      onPin={pin}
     />
   );
 
@@ -169,94 +180,33 @@ export function pageObjects({
         // Gone from the page model: no detail, and back to the page.
         return node && objectDetail(node);
       }
-      if (selected.kind === "member") {
-        const member = findMember(pageModel, nodes, selected.path);
-        if (!member)
-          return <Empty>{selected.path} is no longer on the page.</Empty>;
-        return (
-          <MemberDetail
-            member={member}
-            onHover={onHover}
-            onOpenModel={selectModel}
-            onOpenObject={openObject}
-          />
+      // A Page Object's child. A model's, with `model`, is the Model lens's.
+      if (selected.kind === "member" && selected.model === undefined) {
+        // A simple child is pinned on its Page Object's detail.
+        const owner = nodes.find(
+          (node) =>
+            node.kind !== "collection" &&
+            node.members.some(
+              (member) =>
+                member.path === selected.path && member.kind === "locator"
+            )
         );
+        if (owner) return objectDetail(owner, selected.path);
+        // A part selected as a member, as an earlier Inspector stored it.
+        const part = byPath.get(selected.path);
+        if (part) return objectDetail(part);
+        // A model's child, as an earlier Inspector stored it: back to the page.
+        if (
+          pageModel.models.some((model) =>
+            model.members.some((member) => member.path === selected.path)
+          )
+        )
+          return undefined;
+        return <Empty>{selected.path} is no longer on the page.</Empty>;
       }
       return undefined;
     },
   };
-}
-
-/**
- * A selected member: one of a Page Object's members by its path, or one of
- * a model's members by its path on the model.
- */
-function findMember(
-  pageModel: PageModel,
-  nodes: readonly PageObjectNode[],
-  path: string
-): MemberView | undefined {
-  for (const node of nodes) {
-    if (node.kind === "collection") continue;
-    const member = node.members.find((candidate) => candidate.path === path);
-    if (member)
-      return {
-        path,
-        name: member.name,
-        kind: member.kind,
-        ...(member.className === undefined
-          ? {}
-          : { className: member.className }),
-        ...(member.collection === undefined
-          ? {}
-          : { collection: member.collection }),
-        // Stryker disable next-line ConditionalExpression: an undefined description renders the same as none.
-        ...(member.description === undefined
-          ? {}
-          : { description: member.description }),
-        live: member.live,
-        ...(member.state === undefined ? {} : { state: member.state }),
-        owner: { kind: "object", path: node.path },
-        ...(member.objectPath === undefined
-          ? {}
-          : { objectPath: member.objectPath }),
-      };
-  }
-  for (const model of pageModel.models) {
-    const member = model.members.find((candidate) => candidate.path === path);
-    if (!member) continue;
-    const onInstances = model.instancePaths.flatMap(
-      (instancePath) =>
-        nodes
-          .find((node) => node.path === instancePath)
-          ?.members.filter(
-            (candidate) => candidate.name === member.name && candidate.live
-          ) ?? []
-    ).length;
-    return {
-      path,
-      name: member.name,
-      kind: member.kind,
-      ...(member.className === undefined
-        ? {}
-        : { className: member.className }),
-      ...(member.collection === undefined
-        ? {}
-        : { collection: member.collection }),
-      // Stryker disable next-line ConditionalExpression: an undefined description renders the same as none.
-      ...(member.description === undefined
-        ? {}
-        : { description: member.description }),
-      live: onInstances > 0,
-      ...(onInstances
-        ? {
-            state: `on ${onInstances} of ${model.instancePaths.length} ${model.className} objects`,
-          }
-        : {}),
-      owner: { kind: "model", className: model.className },
-    };
-  }
-  return undefined;
 }
 
 function objectSearchEntries(nodes: readonly PageObjectNode[]): SearchEntry[] {
@@ -273,10 +223,33 @@ function objectSearchEntries(nodes: readonly PageObjectNode[]): SearchEntry[] {
   }));
 }
 
-function modelSearchEntries(pageModel: PageModel): SearchEntry[] {
+function modelSearchEntries(
+  pageModel: PageModel,
+  byPath: ReadonlyMap<string, PageObjectNode>
+): SearchEntry[] {
   return pageModel.models.flatMap((model): SearchEntry[] => {
     const onPage = model.instancePaths.length;
     const selection: Selection = { kind: "model", className: model.className };
+    // The one Page Object of the model on the page, which a child opens in.
+    const only = onPage === 1 ? model.instancePaths[0] : undefined;
+    const childSelection = (
+      member: ModelMember
+    ): Pick<SearchEntry, "selection" | "lens"> => {
+      const onObject = only && `${only}.${member.name}`;
+      if (member.kind === "locator")
+        return onObject
+          ? { selection: { kind: "member", path: onObject }, lens: "page" }
+          : {
+              selection: {
+                kind: "member",
+                path: member.path,
+                model: model.className,
+              },
+            };
+      return onObject && byPath.has(onObject)
+        ? { selection: { kind: "object", path: onObject }, lens: "page" }
+        : { selection: { kind: "model", className: member.className! } };
+    };
     return [
       {
         key: `model:${model.className}`,
@@ -294,7 +267,7 @@ function modelSearchEntries(pageModel: PageModel): SearchEntry[] {
           .join(" "),
         selection,
       })),
-      ...model.members.map((member) => ({
+      ...model.members.map((member): SearchEntry => ({
         key: `member:${model.className}.${member.name}`,
         kind: "Child",
         label: `${model.className}.${member.name}`,
@@ -302,7 +275,7 @@ function modelSearchEntries(pageModel: PageModel): SearchEntry[] {
           member.kind === "locator"
             ? `locator${member.collection ? "[]" : ""}`
             : `${member.className}${member.collection ? "[]" : ""}`,
-        selection: { kind: "member", path: member.path } as const,
+        ...childSelection(member),
         ...(onPage ? { highlightPath: member.path } : {}),
       })),
     ];

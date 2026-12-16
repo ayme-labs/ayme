@@ -45,10 +45,10 @@ Then ask the agent to show you the Inspector. The Agent App shows it in the chat
 1. **Search** finds what every lens lists.
 2. **The lenses**: Page, Model and Tools, [below](#the-three-lenses).
 3. **The navigator** lists what the lens shows: here the Page lens's tree of the Page Objects on the page. Hovering or selecting a Page Object highlights it on the page.
-4. **The detail** of what you selected: here the Page Object `ListPage`, of the model `ListPage`.
+4. **The detail** of what you selected: here the Page Object `ListPage`, of the model `ListPage`. A Page Object inside another says which one it is **Part of**, and opens it.
 5. **Actions**, each with **Run**. The arrow beside an action's name shows its arguments.
 6. **Destructive** marks a [destructive](../reference/ayme.md#destructive-actions) action.
-7. **Children**: the Page Object's declared [Page Object Children](ayme-page-objects.md#aymechild), each with its state on the page, such as `1 match`.
+7. **Children**: the Page Object's declared [Page Object Children](ayme-page-objects.md#aymechild), each with its state on the page, such as `1 match`, and its description, if its declaration gives one. A child Page Object opens its own detail. Clicking a locator keeps it highlighted on the page and narrows Runs to it, which the Runs scope names; clicking it again lets it go.
 8. **Runs**: every Run of the selection, or of the page with **All**, whoever started it. **Clear** empties the list.
 9. **A Run**: who started it, `ayme-command` for an `ayme call`, the tool, how long it took, its arguments, the clicks and fills it made, the Runs it started, and its **Result**, which **Copy** copies. Hover the target of a click or fill to highlight its element.
 10. **Theme** switches between your system's theme, light and dark.

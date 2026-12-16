@@ -84,7 +84,13 @@ function decodeObjectTree(stored: unknown): ObjectTree {
 function decodeSelection(stored: unknown): Selection {
   if (!isRecord(stored)) return pageSelection;
   const { kind } = stored;
-  if ((kind === "object" || kind === "member") && isText(stored.path))
+  if (kind === "member" && isText(stored.path))
+    return {
+      kind,
+      path: stored.path,
+      ...(isText(stored.model) ? { model: stored.model } : {}),
+    };
+  if (kind === "object" && isText(stored.path))
     return { kind, path: stored.path };
   if (kind === "model" && isText(stored.className))
     return { kind, className: stored.className };

@@ -20,8 +20,13 @@ export function ModelList({
   selection: Selection;
   onPickModel: (className: string) => void;
 }) {
+  // A child pinned on a model's page shows that model as the selected one.
   const selectedModel =
-    selection.kind === "model" ? selection.className : undefined;
+    selection.kind === "model"
+      ? selection.className
+      : selection.kind === "member"
+        ? selection.model
+        : undefined;
   return (
     <ul aria-label="Page object models">
       {models.map((model) => {
