@@ -17,6 +17,11 @@ export class RecorderWindow extends RecorderPage {
     return new Timeline(this.page.getByRole("main"));
   }
 
+  /** How far down the window is scrolled, in CSS pixels. */
+  async scrolled(): Promise<number> {
+    return this.page.evaluate(() => scrollY);
+  }
+
   /** Opens the window at its address, and waits until it shows the
    * recorder's state. */
   async open(url: string): Promise<this> {
