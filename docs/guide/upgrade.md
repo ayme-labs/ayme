@@ -6,6 +6,8 @@ What to change in your project when you move to a new release of ayme.
 
 0.5 removes Peeks, the Goal Loop, the page tools and Custom Tools, WebMCP publication, the packages that put ayme into your app through its framework or its bundler, and ayme in your app's page: `createAyme` and `createPage` from `@ayme-dev/ayme`, and the `@ayme-dev/inspector` package. A coding agent reaches your Page Objects through a Session, as in 0.4: [Connect an agent](guides/connect-an-agent.md) shows the setup.
 
+From 0.5, every `@ayme-dev` package is open source under the [MIT License](https://github.com/ayme-labs/ayme/blob/main/LICENSE). Up to 0.4, `@ayme-dev/ayme` was under FSL-1.1-ALv2, and the versions already on npm keep the license they were published under.
+
 ### 1. Change the packages
 
 1. Uninstall the framework package and the build plugin, if your project has them. Their last versions are 0.4.0, and each depends on `@ayme-dev/ayme` 0.4.0 exactly:
