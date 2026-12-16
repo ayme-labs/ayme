@@ -1,11 +1,7 @@
 import { clamp } from "./geometry";
 import type { Layout, RegionSizes } from "./preferences";
 
-/**
- * How the body lays out its regions: as the panel in its layout, or as the
- * window of the Inspector's own, which puts Runs below as the floating and
- * side layouts do, at a share of its height.
- */
+/** A panel layout, or the Inspector's own window, which has none to choose. */
 export type BodyLayout = Layout | "window";
 
 /** The body and its regions as laid out now, in pixels. */

@@ -16,7 +16,7 @@ const windowRunsShare = "45%";
 /**
  * The panel's body, with the navigator and Runs at the sizes the person
  * dragged them to, fitted to the room the body has. An unset size keeps
- * the layout's own.
+ * the layout's own, or in the window, a share of its height.
  */
 export function InspectorBody({
   layout,
@@ -50,7 +50,8 @@ export function InspectorBody({
   if (regions[runsKey] !== undefined)
     sizes[layout === "bottom" ? "--spacing-runs-docked" : "--spacing-runs"] =
       `${ranges.runs.value}px`;
-  else if (layout === "window") sizes["--spacing-runs"] = windowRunsShare;
+  else if (layout === "window")
+    sizes["--spacing-runs"] = `max(${windowRunsShare}, ${ranges.runs.min}px)`;
   // Runs never takes the room the navigator and the detail pane keep, at the
   // layout's own size either. Its range reads the body, never Runs itself,
   // and has no end until the body is measured.

@@ -96,6 +96,12 @@ it("gives Runs 45% of a window's height until it is dragged, and again after a d
   await expect.poll(async () => (await box(runs)).height).toBe(270);
 });
 
+it("keeps Runs at its 120px minimum in a short window, where 45% would be less", async () => {
+  renderBody("window", { width: 640, height: 250 });
+
+  await expect.poll(async () => (await box(runs)).height).toBe(120);
+});
+
 it("puts Runs in a third column when docked to the bottom", async () => {
   renderBody("bottom", { width: 1280, height: 360 });
 
