@@ -1,6 +1,13 @@
 import { clamp } from "./geometry";
 import type { Layout, RegionSizes } from "./preferences";
 
+/**
+ * How the body lays out its regions: as the panel in its layout, or as the
+ * window of the Inspector's own, which puts Runs below as the floating and
+ * side layouts do, at a share of its height.
+ */
+export type BodyLayout = Layout | "window";
+
 /** The body and its regions as laid out now, in pixels. */
 export type BodyMeasure = {
   width: number;
@@ -29,7 +36,7 @@ const RUNS_MIN_WIDTH = 240;
 export function regionRanges(
   sizes: RegionSizes,
   measure: BodyMeasure,
-  layout: Layout
+  layout: BodyLayout
 ) {
   const runsColumn = layout === "bottom";
   // Until the body is laid out there's no room to fit to.
