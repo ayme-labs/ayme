@@ -374,7 +374,9 @@ it("leaves a person who scrolled up where they are as steps come, and follows ag
   expect(await steps.at(-1)!.isInView()).toBe(false);
 
   await userEvent.keyboard("{End}");
-  await expect.poll(() => steps.at(-1)!.isInView()).toBe(true);
+  // The person's own scroll takes a moment: they are back once it rests at
+  // the end, which is later than the last step coming into view.
+  await expect.poll(() => recorderWindow.atEnd()).toBe(true);
   record(23);
   await expect.poll(() => showsNewest(23, true)).toBe(true);
 });
@@ -496,10 +498,13 @@ it("glides on from where the person scrolled down to during a glide, and keeps f
 
   record(21);
   await scrollEachFrame(50);
-  await userEvent.keyboard("{ArrowDown}");
-  await scrollEachFrame(800);
+  // As a turn of the wheel does: at once, and past where the glide is.
+  scrollBy(0, 200);
+  const reached = await recorderWindow.scrolled();
+  const tops = await scrollEachFrame(800);
   record(22);
 
+  expect(tops.every((top) => top >= reached)).toBe(true);
   await expect.poll(() => showsNewest(22, true)).toBe(true);
 });
 

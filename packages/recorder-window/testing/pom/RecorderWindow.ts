@@ -22,6 +22,13 @@ export class RecorderWindow extends RecorderPage {
     return this.page.evaluate(() => scrollY);
   }
 
+  /** Whether the window is scrolled to its end. */
+  async atEnd(): Promise<boolean> {
+    return this.page.evaluate(
+      () => scrollY + innerHeight >= document.documentElement.scrollHeight - 1
+    );
+  }
+
   /** Opens the window at its address, and waits until it shows the
    * recorder's state. */
   async open(url: string): Promise<this> {

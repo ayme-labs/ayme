@@ -48,7 +48,10 @@ export function useFollowEnd(content: RefObject<HTMLElement | null>) {
       // A frame late after the window was hidden moves on as one frame does.
       const seconds = Math.min(now - then, 50) / 1000;
       then = now;
-      const next = glide(moving!, end(), seconds);
+      // A person who scrolled further down during the glide is not pulled
+      // back up: it carries on from where they are.
+      const top = Math.max(moving!.top, scroller.scrollTop);
+      const next = glide({ ...moving!, top }, end(), seconds);
       if (arrived(next, end())) {
         scroller.scrollTop = end();
         moving = null;
