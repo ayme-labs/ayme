@@ -95,7 +95,7 @@ const onPage = (self: AppPage) =>
 export abstract class AppPage { … }
 ```
 
-Every page that extends `AppPage` is then present on its own route.
+Every page that extends `AppPage` is then present while the URL's path is its `path`.
 
 | The model declares | It is present                                                                                                          |
 | ------------------ | ---------------------------------------------------------------------------------------------------------------------- |
@@ -127,7 +127,7 @@ The root decides three things:
 
 #### Root-less models
 
-A model without the `root` option is root-less, even when it has a field named `root`. A root-less model has no id, so ayme must reach it through exactly one marked member. Give a class a `root` when two pages both mark it, or when it is a collection item or a child below one. [Errors](errors.md#a-page-object-has-no-tools) shows the error you get otherwise.
+A model with no `root` option, declared or inherited, is root-less, even when it has a field named `root`. A root-less model has no id, so ayme must reach it through exactly one marked member. Give a class a `root` when two pages both mark it, or when it is a collection item or a child below one. [Errors](errors.md#a-page-object-has-no-tools) shows the error you get otherwise.
 
 Nothing that covers a root-less model makes its tools unavailable.
 
@@ -206,8 +206,10 @@ await ayme.start();
 | Option        | Type                                                          | What it is                                                                                                                                                                                                                                |
 | ------------- | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `page`        | `Page`                                                        | The Playwright Page the runtime drives.                                                                                                                                                                                                   |
-| `pageObjects` | `PageObjectConstructor[]`                                     | The Page Object classes to register for the runtime's lifetime, as [`ayme.pom.register`](#aymepom) does. Their type is `AymeOptions["pageObjects"]`, from `@ayme-dev/ayme`, which `ayme/page-objects.ts` satisfies.                       |
+| `pageObjects` | `readonly PageObjectConstructor[]`                            | The Page Object classes to register for the runtime's lifetime, as [`ayme.pom.register`](#aymepom) does. Their type is `AymeOptions["pageObjects"]`, from `@ayme-dev/ayme`, which `ayme/page-objects.ts` satisfies.                       |
 | `ignore`      | `ElementFilter`: a CSS selector, or `(page: Page) => Locator` | Elements to leave out of the page state, with their descendants, including ones that match later. A function runs once, on `start()`. The filter looks only in the page's own document, not in frames, and leaves the tool list as it is. |
+
+Only `page` is required.
 
 `await ayme.start()` starts the runtime and resolves with a function that stops it. A Page has one runtime at a time: a second `start()` on it throws a `RuntimeStateError` with `code: "active-owner"` until the first one stops. `start()` also registers the `ayme-ref` selector engine with Playwright, so a ref from a page state works in your own Playwright calls.
 
