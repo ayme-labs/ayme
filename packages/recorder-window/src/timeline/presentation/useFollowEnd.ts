@@ -36,31 +36,28 @@ export function useFollowEnd(content: RefObject<HTMLElement | null>) {
       cancelAnimationFrame(frame);
       moving = null;
     };
-    /** Notes where the window is scrolled now: the person moved it up
-     * when it is above where it was last, and then it stops following. */
+    /** Notes where the window is scrolled now: the person moved it up when
+     * it is above where it was last, and then it stops following. A scroll
+     * the person starts is told before the glide's next frame. */
     const look = () => {
       following = follows(following, from, scroll());
       from = scroller.scrollTop;
       if (!following) stop();
     };
     const onFrame = (now: number) => {
-      // The person may have moved it since the last frame, and their own
-      // scroll can be under way: it is theirs, not the glide's.
-      look();
-      if (!moving) return;
       // A frame late after the window was hidden moves on as one frame does.
       const seconds = Math.min(now - then, 50) / 1000;
       then = now;
-      const next = glide(
-        { ...moving, top: Math.max(moving.top, from) },
-        end(),
-        seconds
-      );
-      const done = arrived(next, end());
-      scroller.scrollTop = done ? end() : next.top;
+      const next = glide(moving!, end(), seconds);
+      if (arrived(next, end())) {
+        scroller.scrollTop = end();
+        moving = null;
+        return;
+      }
+      scroller.scrollTop = next.top;
       from = scroller.scrollTop;
-      moving = done ? null : next;
-      if (moving) frame = requestAnimationFrame(onFrame);
+      moving = next;
+      frame = requestAnimationFrame(onFrame);
     };
     const grown = new ResizeObserver(() => {
       if (!following || atEnd(scroll())) return;

@@ -382,28 +382,31 @@ it("leaves a person who scrolled up where they are as steps come, and follows ag
 /** The person does not ask for less motion, as the component tests'
  * browser does. */
 function fullMotion() {
-  vi.spyOn(globalThis, "matchMedia").mockImplementation(
-    () =>
-      ({
-        matches: false,
-        addEventListener: () => {},
-        removeEventListener: () => {},
-      }) as unknown as MediaQueryList
+  const asked = matchMedia.bind(globalThis);
+  vi.spyOn(globalThis, "matchMedia").mockImplementation((query) =>
+    query === "(prefers-reduced-motion: reduce)"
+      ? ({
+          matches: false,
+          addEventListener: () => {},
+          removeEventListener: () => {},
+        } as unknown as MediaQueryList)
+      : asked(query)
   );
 }
 
-/** How far down the window is scrolled on each frame, for `ms`. */
+/** How far down the window is scrolled on each frame for `ms`, and when. */
 async function scrollEachFrame(ms: number) {
   const tops: number[] = [];
+  const times: number[] = [];
   const until = performance.now() + ms;
   while (performance.now() < until) {
-    await new Promise(requestAnimationFrame);
+    times.push(await new Promise<number>(requestAnimationFrame));
     tops.push(await recorderWindow.scrolled());
   }
-  return tops;
+  return Object.assign(tops, { times });
 }
 
-it("glides to a new step over several frames, down only, and comes to rest with it in view", async () => {
+it("glides to a new step over several frames and a quarter of a second or more, down only, and comes to rest with it in view", async () => {
   fullMotion();
   const { channel, tell } = scriptedChannel();
   mount(channel);
@@ -417,11 +420,53 @@ it("glides to a new step over several frames, down only, and comes to rest with 
   const tops = await scrollEachFrame(800);
 
   expect(new Set(tops).size).toBeGreaterThan(5);
+  // It takes its time, rather than a few long strides.
+  const moved = tops.map((top, index) => top !== (tops[index - 1] ?? before));
+  const took =
+    tops.times[moved.lastIndexOf(true)]! - tops.times[moved.indexOf(true)]!;
+  expect(took).toBeGreaterThan(250);
   expect(tops.every((top, index) => top >= (tops[index - 1] ?? before))).toBe(
     true
   );
   expect(tops.slice(-5)).toEqual(Array(5).fill(tops.at(-1)));
   expect(await showsNewest(21, true)).toBe(true);
+});
+
+/** The time of each animation frame the window runs from now on. */
+function windowFrames() {
+  const times: number[] = [];
+  const asked = requestAnimationFrame.bind(globalThis);
+  vi.spyOn(globalThis, "requestAnimationFrame").mockImplementation((callback) =>
+    asked((now) => {
+      times.push(now);
+      callback(now);
+    })
+  );
+  return times;
+}
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+it("carries one glide on when what a step changed comes during it, and runs no frames once at rest", async () => {
+  fullMotion();
+  const { channel, tell } = scriptedChannel();
+  mount(channel);
+  tell({ phase: "recording", visits: [clicks(20)], commands: ["stop"] });
+  await expect.poll(() => showsNewest(20, true)).toBe(true);
+  const frames = windowFrames();
+
+  tell({ phase: "recording", visits: [clicks(21, false)], commands: ["stop"] });
+  await wait(100);
+  tell({ phase: "recording", visits: [clicks(21)], commands: ["stop"] });
+  await expect.poll(() => showsNewest(21, true)).toBe(true);
+  await wait(800);
+
+  const glided = frames.length;
+  expect(glided).toBeGreaterThan(5);
+  // One glide: never two frames of the window's at one time.
+  expect(new Set(frames).size).toBe(glided);
+  await wait(200);
+  expect(frames.length).toBe(glided);
 });
 
 it("goes to a new step at once when the person asks for less motion", async () => {
@@ -438,6 +483,24 @@ it("goes to a new step at once when the person asks for less motion", async () =
 
   expect(new Set(tops.filter((top) => top !== before)).size).toBe(1);
   expect(await showsNewest(21, true)).toBe(true);
+});
+
+it("glides on from where the person scrolled down to during a glide, and keeps following", async () => {
+  fullMotion();
+  const { channel, tell } = scriptedChannel();
+  mount(channel);
+  const record = (count: number) =>
+    tell({ phase: "recording", visits: [clicks(count)], commands: ["stop"] });
+  record(20);
+  await expect.poll(() => showsNewest(20, true)).toBe(true);
+
+  record(21);
+  await scrollEachFrame(50);
+  await userEvent.keyboard("{ArrowDown}");
+  await scrollEachFrame(800);
+  record(22);
+
+  await expect.poll(() => showsNewest(22, true)).toBe(true);
 });
 
 it("stops gliding when the person scrolls up during it", async () => {
