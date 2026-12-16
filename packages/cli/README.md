@@ -3,7 +3,7 @@
 `ayme` is the command of `@ayme-dev/cli`. Your coding agent runs it to call your project's Page Object Tools beside the browser automation it already uses, and **ayme inspect** shows you what it sees, in the Inspector. With **ayme capture**, you click through a flow in your app and your coding agent turns the recording into Playwright page objects and a test.
 
 ```sh
-npm install -D @ayme-dev/cli "@playwright/test@>=1.62 <1.66"
+npm install -D @ayme-dev/cli "@playwright/test@>=1.62 <1.67"
 npx playwright install chromium
 ```
 

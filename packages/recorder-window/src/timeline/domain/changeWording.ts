@@ -16,6 +16,7 @@ const STATES = new Set([
   "invalid",
   "selected",
   "pressed",
+  "required",
 ]);
 
 /** A value as a person reads it: quoted, or "empty" when there is none or

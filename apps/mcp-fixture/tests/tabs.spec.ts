@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { chromium, type Browser, type Page } from "@playwright/test";
+import { chromium, type Browser } from "@playwright/test";
 
 import { expect, test } from "./aymeCommand";
 
@@ -11,7 +11,8 @@ import { expect, test } from "./aymeCommand";
 // ayme works on the browser's most recently active Tab, a Page Object Id
 // chooses its Tab, and a Run works the same on a Tab that is not in front.
 // The test's own Playwright connection plays the developer's browser
-// automation.
+// automation, or its DevTools connection where Playwright's would change
+// the browser.
 
 const cleanups: (() => Promise<unknown>)[] = [];
 test.afterEach(async () => {
@@ -24,21 +25,11 @@ const addressIn = (stdout: string) =>
 
 /** The browser automation, connected to the browser at `address`; the
  * connection closes with the test. */
-async function automation(
-  address: string,
-  options?: { noDefaults: true }
-): Promise<Browser> {
-  const browser = await chromium.connectOverCDP(address, options);
+async function automation(address: string): Promise<Browser> {
+  const browser = await chromium.connectOverCDP(address);
   cleanups.push(() => browser.close());
   return browser;
 }
-
-/** How a page reads whether it is in front. */
-const inFront = (page: Page) =>
-  page.evaluate(() => ({
-    focused: document.hasFocus(),
-    visibility: document.visibilityState,
-  }));
 
 /** The first line of a listing: the Tab it describes. */
 const tabLine = (stdout: string) => stdout.split("\n")[0];
@@ -207,6 +198,70 @@ test("a Page Object Id is unique across the Session's Tabs and chooses its Tab; 
   expect((await ayme("page-objects")).stdout).toContain("Basket po1\n");
 });
 
+/** A target of the browser at an address, as its DevTools list names it. */
+type Target = { id: string; type: string; webSocketDebuggerUrl: string };
+
+/** What `expression` gives on the page of `target`. */
+const evaluate = <T>(target: Target, expression: string) =>
+  new Promise<T>((resolve, reject) => {
+    const socket = new WebSocket(target.webSocketDebuggerUrl);
+    // A no-op once the promise settled.
+    socket.onclose = () => reject(new Error("The page's DevTools closed."));
+    socket.onopen = () =>
+      socket.send(
+        JSON.stringify({
+          id: 1,
+          method: "Runtime.evaluate",
+          params: { expression, returnByValue: true },
+        })
+      );
+    socket.onmessage = ({ data }) => {
+      const message = JSON.parse(String(data));
+      if (message.id !== 1) return;
+      const failed = message.error ?? message.result.exceptionDetails;
+      if (failed) reject(new Error(JSON.stringify(failed)));
+      else resolve(message.result.result.value);
+      socket.close();
+    };
+  });
+
+/**
+ * Browser automation that turns no focus emulation on, over the DevTools
+ * protocol alone: from 1.66, Playwright turns it on for every page it
+ * connects to, even with `noDefaults`, so each tab would read as in front.
+ */
+const devtools = {
+  /** A new tab, once its page at `url` loaded. */
+  open: async (address: string, url: string) => {
+    const answer = await fetch(
+      `${address}/json/new?${encodeURIComponent(url)}`,
+      { method: "PUT" }
+    );
+    expect(answer.ok).toBe(true);
+    const target = (await answer.json()) as Target;
+    await expect
+      .poll(() =>
+        evaluate(target, "[location.href, document.readyState].join(' ')")
+      )
+      .toBe(`${url} complete`);
+    return target;
+  },
+  pages: async (address: string) =>
+    ((await (await fetch(`${address}/json/list`)).json()) as Target[]).filter(
+      ({ type }) => type === "page"
+    ),
+  bringToFront: async (address: string, target: Target) =>
+    expect((await fetch(`${address}/json/activate/${target.id}`)).ok).toBe(
+      true
+    ),
+  /** How the page of `target` reads whether it is in front. */
+  inFront: (target: Target) =>
+    evaluate<{ focused: boolean; visibility: string }>(
+      target,
+      "({ focused: document.hasFocus(), visibility: document.visibilityState })"
+    ),
+};
+
 /**
  * A Chromium of the automation's own at `url`, started without Playwright,
  * so nothing has turned focus emulation on in it: headless, but Chromium's
@@ -260,24 +315,20 @@ test("a Run whose action opens a tab, which hides the Run's own, finishes, on a 
   baseURL,
 }) => {
   const address = await bareChromium(`${baseURL}/tabs.html`);
-  // Without Playwright's defaults, so it turns no focus emulation on itself.
-  const [context] = (
-    await automation(address, { noDefaults: true })
-  ).contexts();
-  const [tabs] = context!.pages();
-  const background = await context!.newPage();
-  await background.goto(`${baseURL}/sign-in.html`);
-  await tabs!.bringToFront();
-  const before = await inFront(background);
-  expect(before).toEqual({ focused: false, visibility: "hidden" });
+  const [tabs] = await devtools.pages(address);
+  const background = await devtools.open(address, `${baseURL}/sign-in.html`);
+  await devtools.bringToFront(address, tabs!);
+  const before = { focused: false, visibility: "hidden" };
+  await expect.poll(() => devtools.inFront(background)).toEqual(before);
 
   expect(await ayme("attach", `--cdp=${address}`)).toMatchObject({ code: 0 });
   // The Session works on the background Tab, which turns focus emulation on
-  // for it; the Tab in front stays the most recently active one.
+  // for it (from Playwright 1.66, its connection already did, for every
+  // tab); the Tab in front stays the most recently active one.
   expect(
     await ayme("page-objects", `--tab=${baseURL}/sign-in.html`)
   ).toMatchObject({ code: 0 });
-  expect(await inFront(background)).toEqual({
+  expect(await devtools.inFront(background)).toEqual({
     focused: true,
     visibility: "visible",
   });
@@ -295,5 +346,5 @@ test("a Run whose action opens a tab, which hides the Run's own, finishes, on a 
   expect(await ayme("detach")).toMatchObject({ code: 0 });
 
   // Chromium let go of the focus emulation with the Session's connection.
-  expect(await inFront(background)).toEqual(before);
+  expect(await devtools.inFront(background)).toEqual(before);
 });

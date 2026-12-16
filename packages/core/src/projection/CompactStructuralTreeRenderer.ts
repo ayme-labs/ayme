@@ -91,6 +91,7 @@ function formatNodeHeader(node: ProjectedStructuralNode): string {
   if (node.state.selected) segments.push("[selected]");
   if (node.state.pressed === true) segments.push("[pressed]");
   if (node.state.pressed === "mixed") segments.push("[pressed=mixed]");
+  if (node.state.required) segments.push("[required]");
   if (node.state.level !== undefined)
     segments.push(`[level=${node.state.level}]`);
   if (node.cursorPointer) segments.push("[cursor=pointer]");

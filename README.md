@@ -50,7 +50,7 @@ To see what your agent sees, run `npx ayme inspect` while it works and open the 
 1. Install the `ayme` command and Playwright as dev dependencies:
 
    ```sh
-   npm install -D @ayme-dev/cli @ayme-dev/ayme "@playwright/test@>=1.62 <1.66"
+   npm install -D @ayme-dev/cli @ayme-dev/ayme "@playwright/test@>=1.62 <1.67"
    ```
 
 2. Mark a Page Object Model and the actions to expose, in `ayme/pom/`:

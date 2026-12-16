@@ -22,6 +22,7 @@ const STATES = [
   "invalid",
   "selected",
   "pressed",
+  "required",
   "level",
 ] as const;
 

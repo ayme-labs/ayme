@@ -135,7 +135,7 @@ jobs:
     if: needs.changes.outputs.package_checks == 'true'
     runs-on: ubuntu-latest
     container:
-      image: mcr.microsoft.com/playwright:v1.65.0-noble
+      image: mcr.microsoft.com/playwright:v1.66.0-noble
     env:
       TURBO_TOKEN: ${{ secrets.VERCEL_TOKEN }}
       TURBO_TEAM: ${{ vars.TURBO_TEAM }}
@@ -164,7 +164,7 @@ jobs:
       && (needs.changes.outputs.package_checks == 'true' || needs.changes.outputs.docs_checks == 'true')
     runs-on: ubuntu-latest
     container:
-      image: mcr.microsoft.com/playwright:v1.65.0-noble
+      image: mcr.microsoft.com/playwright:v1.66.0-noble
     env:
       TURBO_TOKEN: ${{ secrets.VERCEL_TOKEN }}
       TURBO_TEAM: ${{ vars.TURBO_TEAM }}
@@ -193,7 +193,7 @@ jobs:
     if: needs.changes.outputs.package_checks == 'true'
     runs-on: ubuntu-latest
     container:
-      image: mcr.microsoft.com/playwright:v1.65.0-noble
+      image: mcr.microsoft.com/playwright:v1.66.0-noble
     env:
       PLAYWRIGHT_BROWSERS_PATH: /ms-playwright
       TURBO_TOKEN: ${{ secrets.VERCEL_TOKEN }}
@@ -211,7 +211,7 @@ jobs:
     if: needs.changes.outputs.e2e_suites != '[]'
     runs-on: ubuntu-latest
     container:
-      image: mcr.microsoft.com/playwright:v1.65.0-noble
+      image: mcr.microsoft.com/playwright:v1.66.0-noble
     env:
       PLAYWRIGHT_BROWSERS_PATH: /ms-playwright
       TURBO_TOKEN: ${{ secrets.VERCEL_TOKEN }}
@@ -245,7 +245,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     container:
-      image: mcr.microsoft.com/playwright:v1.65.0-noble
+      image: mcr.microsoft.com/playwright:v1.66.0-noble
     env:
       PLAYWRIGHT_BROWSERS_PATH: /ms-playwright
       TURBO_TOKEN: ${{ secrets.VERCEL_TOKEN }}

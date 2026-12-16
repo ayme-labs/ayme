@@ -6,11 +6,11 @@ before you install, remove or change a package.
 ## Install the packages
 
 1. Install the `ayme` command, `@ayme-dev/cli`, and Playwright as dev
-   dependencies. The command supports Playwright 1.62 to 1.65, and the quotes
+   dependencies. The command supports Playwright 1.62 to 1.66, and the quotes
    keep npm to that range:
 
    ```sh
-   npm install -D @ayme-dev/cli "@playwright/test@>=1.62 <1.66"
+   npm install -D @ayme-dev/cli "@playwright/test@>=1.62 <1.67"
    ```
 
 2. Add `@ayme-dev/ayme` as a dev dependency at the same version as

@@ -116,7 +116,7 @@ describe("StructuralNode", () => {
 
     it("parses built-in state flags into state and textbox values as string children", () => {
       const tree = parse(
-        '- textbox "Enter document name…" [checked=mixed] [disabled] [expanded] [selected] [pressed] [level=3] [ref=e169]: my document'
+        '- textbox "Enter document name…" [checked=mixed] [disabled] [expanded] [selected] [pressed] [required] [level=3] [ref=e169]: my document'
       );
       const root = expectNode(tree.root);
 
@@ -129,6 +129,7 @@ describe("StructuralNode", () => {
         invalid: undefined,
         selected: true,
         pressed: true,
+        required: true,
         level: 3,
       });
       expect(root.children).toEqual(["my document"]);
