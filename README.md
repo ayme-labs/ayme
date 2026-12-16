@@ -15,7 +15,7 @@
 Your coding agent verifies its work with your own browser automation, and writes Page Objects for the screens that have none yet. The next time it has to try that flow, it calls that method right away. By the time you write the e2e test, you're already 90% there.
 
 <p align="center">
-  <a href="https://ayme.dev"><img src="docs/readme/hero.gif" alt="A coding agent fills a survey editor with Playwright CLI, writes Page Objects for it, calls them with the ayme command, then writes an e2e test from them that passes" width="800"></a>
+  <a href="https://ayme.dev"><img src="docs/readme/hero.webp" alt="A coding agent fills a survey editor with Playwright CLI, writes Page Objects for it, calls them with the ayme command, then writes an e2e test from them that passes" width="800"></a>
 </p>
 
 ## What's in it
