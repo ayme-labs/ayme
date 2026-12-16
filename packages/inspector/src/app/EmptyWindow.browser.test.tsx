@@ -8,8 +8,8 @@ import { replaceInspectorTransport } from "../shared/infrastructure";
 import { ThemeSwitch } from "../../testing";
 
 // Component tests: the Inspector's own window over a transport the test
-// drives: what it says while its Session has told it of no Tab, and its
-// theme.
+// drives: what it says while its Session has told it of no Tab, where it
+// puts Runs, and its theme.
 
 const page = createPage();
 const hint = page.getByText(
@@ -61,6 +61,20 @@ it("says nothing in the inline panel", async () => {
   const navigator = page.getByRole("navigation", { name: "Navigator" });
   await expect.poll(() => navigator.count()).toBe(1);
   expect(await hint.count()).toBe(0);
+});
+
+it("puts Runs below the navigator and the detail in a Session's window, at 45% of the room under the header", async () => {
+  render(true, true);
+  const box = async (name: string) => {
+    const found = await page.getByRole("region", { name }).boundingBox();
+    if (!found) throw new Error(`${name} is not visible.`);
+    return found;
+  };
+
+  const runs = await box("Runs");
+  const detail = await box("Selected");
+  expect(runs.y).toBe(detail.y + detail.height);
+  expect(runs.height).toBeCloseTo(0.45 * (runs.y + runs.height - detail.y), 0);
 });
 
 it("takes the theme chosen in a Session's window's header", async () => {
