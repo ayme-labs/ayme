@@ -451,3 +451,6 @@ td:last-child {
     grid-column: 1;
   }
 }
+.count.all {
+  display: none;
+}

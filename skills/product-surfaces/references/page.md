@@ -1,8 +1,7 @@
 # Page
 
-Draw a done review as one HTML page: its change groups as cards a reader can filter, the captures
-inside it, and the change ledger behind each card. The page runs no script and loads nothing, so a
-host can show it beside the change, and anyone can open it as a file.
+Draw a done review as one HTML page that a host can show beside the change: its change groups as
+cards a reader can filter, the captures inside it, and the change ledger behind each card.
 
 [page.mjs](../assets/page.mjs) draws it from two files:
 
@@ -11,25 +10,24 @@ host can show it beside the change, and anyone can open it as a file.
 - `page.json`, which you write: what the page shows that the ledger does not hold
 
 Keep both, and the captures, in a folder outside the repository, such as the system's temporary
-folder.
+folder, since a [review](review.md) changes nothing in the repository.
 
 ## Steps
 
 1. Save the review's markdown to a file.
 2. Put each capture the report shows in the folder, as a file: the page carries its images inside.
-   Give the files as you took them: the script makes each image small. When a capture is only at an
-   address on the host, download it.
+   Give the files as you took them: the script makes each image small with `cwebp` or `ffmpeg`, when
+   either is installed. When a capture is only at an address on the host, download it.
 3. Write `page.json` from the report and the ledger. Its shape is `PageData` at the top of
    [page.mjs](../assets/page.mjs). Take each part from here:
    - `title`: the change's title, such as the pull request's.
-   - `about`: one line from the review's opening: what was reviewed, at which state, how both
-     states ran, and what the outline on the captures marks.
-   - `lines`: the address of a file's lines on the host, as the report's file links use it, with
-     `{path}`, `{from}` and `{to}` in place of the parts that vary, for the after and the before
-     state. Leave it out without a host.
+   - `about`: the report's first line, on what was reviewed and how.
+   - `lines`: the report's file links, with `{path}`, `{from}` and `{to}` in place of the parts that
+     vary.
    - `surfaces`: each surface the report's opening line names, with its consumers and what it is, from
      [the list](list.md).
-   - `bugs`: each possible bug of the report, with the ID the ledger's line for it starts with.
+   - `bugs`: each possible bug of the report, with the ID the ledger's line for it starts with, and
+     its status when the report gives one, such as `Fixed after this review`.
    - `groups`: each change group of the report, in its order: its heading, the line on who will
      notice, its **When** and its **Differs when**.
    - `changes`, in each group: each change of the ledger the group shows, in the order the report
@@ -40,8 +38,8 @@ folder.
      report or the ledger says why it was not shown running, give that line too.
 4. Run `node <this skill>/assets/page.mjs <review.md> <page.json> <review.html>`. When it lists
    problems, fix `page.json` and run it again, until it writes the page.
-5. When you can open a browser, look at the page in a light and a dark color scheme, and compare each card with the
-   report.
+5. When you can open a browser, look at the page in a light and a dark color scheme, since a host
+   can show either, and compare each card with the report.
 
 The page is done when it shows every change group of the report, and each card shows what the report
 says about its change.
@@ -54,7 +52,7 @@ says about its change.
 ```json
 {
   "title": "Let shoppers pick a delivery date",
-  "about": "Branch `delivery-date` at `4c1e2a9`, against `main` at `9b07f31`. Both states ran on a local server, with one physical and one digital product.",
+  "about": "Branch `delivery-date` at `4c1e2a9`, against `main` at `9b07f31`. Both states ran on a local server, with one physical and one digital product. A red outline marks what is gone in a before capture, and what is new or changed in an after capture.",
   "lines": {
     "after": "https://git.example.com/shop/blob/4c1e2a9/{path}#L{from}-L{to}",
     "before": "https://git.example.com/shop/blob/9b07f31/{path}#L{from}-L{to}"
@@ -82,6 +80,7 @@ says about its change.
       "name": "Placing an order",
       "who": "Shoppers who check out will notice. Shoppers who only browse meet the storefront but will not notice.",
       "when": "the shopper fills in the checkout and places the order.",
+      "differs": "no date is picked: Place order is disabled _(tested)_. Only digital goods in the cart: no date is asked, and the order is placed as before.",
       "changes": [
         {
           "id": "C1",
@@ -113,7 +112,13 @@ says about its change.
           "title": "The order says when it arrives",
           "surfaces": ["Storefront", "E-mail"],
           "notice": "The thank-you page and the confirmation e-mail now say when the order arrives.",
-          "diff": [" Thank you", "+  Arrives on {date}"],
+          "diff": [
+            " Thank you",
+            "+  Arrives on {date}",
+            "",
+            " Subject: Your order is confirmed",
+            "+Arrives on {date}"
+          ],
           "notShown": "Not shown running: the local server sends no e-mail."
         }
       ]

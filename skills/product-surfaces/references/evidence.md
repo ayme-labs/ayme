@@ -17,7 +17,7 @@ after view, the lines the consumer reads, is the evidence.
    Before each capture, outline what differs, so a reader sees it without comparing the two: in the
    before state what is gone, in the after state what is new or changed. Outline it on the screen
    itself, such as with a CSS outline on the element, in one color that stands out there. Say in the
-   review's opening what the outline marks, naming its color.
+   report's [first line](report.md#shape) what the outline marks, naming its color.
    When the project has ayme, drive a UI through its Page Object Tools, as the `ayme` skill
    describes, and make the same tool calls in the before and the after state.
 4. In the change ledger's Certainty column, add `shown running` and the captures to each row you

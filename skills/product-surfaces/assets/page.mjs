@@ -81,7 +81,7 @@ const stop = () => {
   process.exit(1);
 };
 
-// ---- the ledger, read from its tables. Headings of any level, or bold, mark its parts.
+// ---- the ledger, read from its tables. Headings of level 2 to 6, or bold, mark its parts.
 const review = readFileSync(reviewFile, "utf8");
 const ledger = (
   review.split(/<summary>\s*Change ledger\s*<\/summary>/)[1] ?? review
@@ -111,7 +111,7 @@ if (!linesTable) {
   stop();
 }
 const ids = (text) =>
-  [...text.matchAll(/C(\d+)(?:\s*-\s*C?(\d+))?/g)].flatMap(([, a, b]) =>
+  [...text.matchAll(/C(\d+)(?:\s*[-–]\s*C?(\d+))?/g)].flatMap(([, a, b]) =>
     Array.from(
       { length: Math.max(0, (b ?? a) - a) + 1 },
       (_, n) => `C${+a + n}`
@@ -128,7 +128,10 @@ const ledgerChanges = changesText
   .split(/^(?=(?:#{2,6}\s+|\*\*)C\d+\b)/m)
   .slice(1)
   .map((part) => {
-    const [, id, heading] = part.match(/^\S+\s*(C\d+)\s+(.*?)(?:\*\*|$)/m);
+    const [, id, heading = ""] =
+      part.match(/^\S+\s*(C\d+)\W*?\s+(.*?)(?:\*\*|$)/m) ?? [];
+    if (!id)
+      problems.push(`A change's heading has no ID: "${part.split("\n")[0]}".`);
     const rows = tables(part)
       .filter(({ head }) => /condition/i.test(head[0]))
       .flatMap(({ rows }) => rows)
@@ -142,7 +145,11 @@ const ledgerChanges = changesText
       id,
       heading: heading.replace(/\.$/, ""),
       rows,
-      same: part.match(/^(?:\*\*)?No change:?(?:\*\*)?:?\s+(.*)$/m)?.[1],
+      same: part
+        .match(
+          /^(?:\*\*)?No change:?(?:\*\*)?:?\s+([^]*?)(?:\n\s*\n|(?![^]))/m
+        )?.[1]
+        ?.replace(/\s*\n\s*/g, " "),
     };
   });
 // The least certain of a change's rows decides its tag; rows whose After is "same" changed nothing.
@@ -175,7 +182,8 @@ const ledgerBugs = (
   bugsAt < 0 ? "" : ledger.slice(bugsAt).split("\n").slice(1).join("\n")
 )
   .split("\n")
-  .filter((l) => /^\s*-\s/.test(l));
+  .filter((l) => /^\s*-\s/.test(l))
+  .map((l) => l.match(/^\s*-\s*(C\d+)/)?.[1]);
 
 // ---- page.json, checked against the ledger
 const base = path.dirname(dataFile);
@@ -201,7 +209,7 @@ const IMAGE = [
   ["image/png", "89504e47"],
   ["image/jpeg", "ffd8ff"],
   ["image/gif", "47494638"],
-  ["image/webp", "52494646"],
+  ["image/webp", "52494646", 8, "57454250"],
 ];
 const image = (shot, where) => {
   if (!need(shot?.file, `${where}.file`)) return;
@@ -212,8 +220,10 @@ const image = (shot, where) => {
       `${where}.file: ${shot.file} does not exist; give a file, since the page loads nothing from elsewhere.`
     );
   const bytes = readFileSync(file);
+  const at = (offset, magic) =>
+    bytes.subarray(offset, offset + magic.length / 2).toString("hex") === magic;
   const type = IMAGE.find(
-    ([, magic]) => bytes.subarray(0, magic.length / 2).toString("hex") === magic
+    ([, magic, offset, more]) => at(0, magic) && (!more || at(offset, more))
   )?.[0];
   if (!type)
     return problems.push(
@@ -227,13 +237,12 @@ const WIDTH = 1400; // Wide enough to read a screen's labels when zoomed, small 
 // A PNG or JPEG becomes a WebP at most WIDTH wide, with cwebp or ffmpeg when either is installed.
 const scratch = mkdtempSync(path.join(tmpdir(), "review-page-"));
 process.on("exit", () => rmSync(scratch, { recursive: true, force: true }));
-let converter;
 let fullSize = 0;
 function small(shot) {
   if (!["image/png", "image/jpeg"].includes(shot.type)) return shot;
   const out = path.join(scratch, `${Math.random().toString(36).slice(2)}.webp`);
-  const width =
-    shot.type === "image/png" ? shot.bytes.readUInt32BE(16) : Infinity;
+  // A JPEG's width sits deeper in its file; its own size is kept.
+  const width = shot.type === "image/png" ? shot.bytes.readUInt32BE(16) : 0;
   const tools = [
     [
       "cwebp",
@@ -263,12 +272,9 @@ function small(shot) {
       ],
     ],
   ];
-  for (const [tool, args] of tools.filter(
-    ([name]) => !converter || name === converter
-  )) {
+  for (const [tool, args] of tools) {
     try {
       execFileSync(tool, args, { stdio: "ignore" });
-      converter = tool;
       return { ...shot, bytes: readFileSync(out), type: "image/webp" };
     } catch {}
   }
@@ -304,9 +310,21 @@ const groups = data.groups.map((g, n) => {
           pair.before && image(pair.before, `${at}.captures[${k}].before`),
         after: pair.after && image(pair.after, `${at}.captures[${k}].after`),
       }));
+      if (
+        !captures.length &&
+        !c.notShown &&
+        found.rows.some((row) => /(^|;\s*)shown running/i.test(row.certainty))
+      )
+        problems.push(
+          `${at}: the ledger says it was shown running; give its captures, or notShown.`
+        );
+      const { title, surfaces = [], notice, notShown } = c;
       return {
         ...found,
-        ...c,
+        title,
+        surfaces,
+        notice,
+        notShown,
         captures,
         group: n,
         diff: c.diff && [c.diff].flat().join("\n"),
@@ -326,9 +344,10 @@ data.bugs.forEach((b, n) => {
   if (!byId.has(b.change))
     problems.push(`bugs[${n}].change: the ledger has no change ${b.change}.`);
 });
-if (data.bugs.length !== ledgerBugs.length)
+const bugIds = (list) => list.slice().sort().join(", ");
+if (bugIds(data.bugs.map((b) => b.change)) !== bugIds(ledgerBugs))
   problems.push(
-    `The ledger lists ${ledgerBugs.length} possible bugs and bugs holds ${data.bugs.length}.`
+    `The ledger's possible bugs are in ${bugIds(ledgerBugs) || "no change"}, and bugs are in ${bugIds(data.bugs.map((b) => b.change)) || "none"}.`
   );
 if (problems.length) stop();
 const uri = (shot) =>
@@ -341,24 +360,26 @@ for (const c of groups.flatMap((g) => g.changes))
 
 // ---- text
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
-const out = (url, label) =>
-  `<a href="${url}" target="_blank" rel="noopener">${label}</a>`;
+// A link to another page opens a new tab: some hosts' frames break on a plain link away.
+const outside = (url, label) =>
+  `<a href="${esc(url)}" target="_blank" rel="noopener">${label}</a>`;
 const md = (t) =>
   esc(t)
     .replace(/`([^`]+)`/g, "<code>$1</code>")
     .replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>")
     .replace(/(^|\s)_([^_]+)_(?=\W|$)/g, "$1<em>$2</em>")
     .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, (_, label, url) =>
-      out(url, label)
-    );
+      outside(url.replaceAll("&#38;", "&"), label)
+    )
+    .replace(/\[([^\]]+)\]\(#[^)\s]*\)/g, "$1");
 const plural = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`;
 const lineLink = (state, file, range) => {
   const template = data.lines?.[state];
   if (!template) return esc(range);
-  const [from, to = from] = range.split("-");
-  return out(
+  const [from, to = from] = range.split(/[-–]/);
+  return outside(
     template
-      .replaceAll("{path}", file)
+      .replaceAll("{path}", encodeURI(file))
       .replaceAll("{from}", from)
       .replaceAll("{to}", to),
     range
@@ -375,7 +396,7 @@ const ranges = ({ file, ranges }) =>
         .map((item) => {
           const starts = !before && /before/.test(item);
           if (starts) before = true;
-          const range = item.match(/\d+(-\d+)?/)?.[0];
+          const range = item.match(/\d+([-–]\d+)?/)?.[0];
           return range
             ? (starts ? "removed " : "") +
                 lineLink(before ? "before" : "after", file, range)
@@ -459,9 +480,18 @@ groups.forEach((g, n) =>
 bySurface.forEach((s, n) =>
   s.own.forEach((c, m) => (place.get(c.id).s = (n + 1) * 100 + m + 1))
 );
-// A surface that shows none of its changes first, such as one that hosts another, points to where they are.
+// A card shows under its first surface only; another surface it is on points to where it is.
+const elsewhere = (s) => s.cards.filter((c) => c.surfaces[0] !== s.name);
 const shownUnder = (s) =>
-  [...new Set(s.cards.map((c) => c.surfaces[0]))].map(md).join(" and ");
+  [...new Set(elsewhere(s).map((c) => c.surfaces[0]))].map(md).join(" and ");
+const surfaceNote = (s) => {
+  const more = elsewhere(s).length;
+  if (!more) return "";
+  const shown = s.own.length
+    ? `${more} more show under ${shownUnder(s)}`
+    : `Its ${plural(more, "change")} show under ${shownUnder(s)}`;
+  return `<p class="same">${shown}. Pick ${md(s.name)} on the left to see all ${s.cards.length} together.</p>`;
+};
 const heads = [
   ...groups.map(
     (g, n) =>
@@ -469,7 +499,7 @@ const heads = [
   ),
   ...bySurface.map(
     (s, n) =>
-      `<header class="group in-surface h-s-${s.id}" style="--o:${(n + 1) * 100}"><div class="group-title"><h2>${md(s.name)}</h2>${chip(s.consumers)}<span class="count">${plural(s.cards.length, "change")}</span></div><p>${md(s.what)}</p>${s.own.length ? "" : `<p class="same">Its ${plural(s.cards.length, "change")} show under ${shownUnder(s)}. Pick ${md(s.name)} on the left to see only those.</p>`}</header>`
+      `<header class="group in-surface h-s-${s.id}" style="--o:${(n + 1) * 100}"><div class="group-title"><h2>${md(s.name)}</h2>${chip(s.consumers)}<span class="count own">${plural(s.own.length, "change")}</span><span class="count all">${plural(s.cards.length, "change")}</span></div><p>${md(s.what)}</p>${surfaceNote(s)}</header>`
   ),
 ];
 const kinds = ["new", "changed", "removed"].filter((k) =>
@@ -495,7 +525,11 @@ const rules = [
   ...bySurface.flatMap((s) =>
     s.cards.map((c) => `${shows(c.kind, c.level)} .h-s-${s.id}{display:block}`)
   ),
-  ...changes.map((c) => `${shows(c.kind, c.level)} .none{display:none}`),
+  // "No change matches" goes once a card shows under the kind, evidence and story or surface picked.
+  ...changes.map(
+    (c) =>
+      `${shows(c.kind, c.level)}:is(:has(#v-group:checked):is(:has(#pg-all:checked),:has(#pg-${c.group}:checked)),:has(#v-surface:checked):is(:has(#ps-all:checked),${c.surfaces.map((s) => `:has(#ps-${surfaceId[s]}:checked)`).join(",")})) .none{display:none}`
+  ),
   ...groups.map(
     (g) =>
       `.page:has(#v-group:checked):has(#pg-${g.id}:checked) :is(.card:not(.g-${g.id}),.group.in-group:not(.h-g-${g.id})){display:none!important}`
@@ -504,12 +538,10 @@ const rules = [
     (s) =>
       `.page:has(#v-surface:checked):has(#ps-${s.id}:checked) :is(.card:not(.s-${s.id}),.group.in-surface:not(.h-s-${s.id})){display:none!important}`
   ),
-  ...bySurface
-    .filter((s) => !s.own.length)
-    .map(
-      (s) =>
-        `.page:has(#ps-${s.id}:checked) .h-s-${s.id}{order:0} .page:has(#ps-${s.id}:checked) .h-s-${s.id} .same{display:none}`
-    ),
+  ...bySurface.map(
+    (s) =>
+      `.page:has(#ps-${s.id}:checked) .h-s-${s.id}{order:0} .page:has(#ps-${s.id}:checked) .h-s-${s.id} :is(.same,.count.own){display:none} .page:has(#ps-${s.id}:checked) .h-s-${s.id} .count.all{display:inline}`
+  ),
 ];
 const radio = (name, id, label, count, checked) =>
   `<li><input type="radio" class="hidden" name="${name}" id="${id}"${checked ? " checked" : ""}><label for="${id}"><span>${label}</span>${count ? `<span>${count}</span>` : ""}</label></li>`;
@@ -574,7 +606,7 @@ ${tail}
 </section></div></div>`
   : tail;
 const html = `<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Product surface review</title><style>${readFileSync(new URL("page.css", import.meta.url), "utf8")}${rules.join("\n")}</style></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Product surface review</title><style>${readFileSync(new URL("page.css", import.meta.url), "utf8")}${[...new Set(rules)].join("\n")}</style></head>
 <body><div class="page">
 <h1>${md(data.title)}</h1>
 <p class="summary">${summary}${data.about ? ` ${md(data.about)}` : ""}</p>
@@ -590,5 +622,5 @@ if (size > MAX_BYTES) {
 }
 writeFileSync(outFile, html);
 console.log(
-  `Wrote ${outFile}: ${plural(changes.length, "change")}, ${zooms ? plural(zooms, "capture pair") : "no captures"}${fullSize ? `; ${fullSize} PNG or JPEG captures stay full size, since no cwebp or ffmpeg was found` : ""}, ${(size / 1024).toFixed(0)} KB.`
+  `Wrote ${outFile}: ${plural(changes.length, "change")}, ${zooms ? plural(zooms, "capture pair") : "no captures"}${fullSize ? `; ${fullSize} PNG or JPEG captures stay full size: neither cwebp nor ffmpeg converted them` : ""}, ${(size / 1024).toFixed(0)} KB.`
 );
