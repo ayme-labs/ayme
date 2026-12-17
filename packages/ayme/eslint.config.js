@@ -202,22 +202,13 @@ function restrictedImports(files, ownPatterns, ignored = [], values = []) {
 // The layer order holds across slices as inside one (@ayme-dev/eslint-config's
 // horizontal-boundaries.js says why), so a layer
 // reaches another slice only through the front doors of the layers it may
-// use. These files still break it: each may use one layer's front door,
-// until the work named with it is done. src/layout.test.ts fails when one no
+// use. A file listed here still breaks it: it may use one layer's front
+// door, until the work named with it is done. src/layout.test.ts fails when one no
 // longer needs to, so it leaves the list then. New code that needs an
 // exception adds one naming the work that removes it.
 // A named list, not ESLint's bulk suppressions, which count violations per
 // file, so one import could replace another unnoticed, and name no work.
-const layerOrderExceptions = [
-  {
-    file: "src/page-objects/application/pomRegistry.ts",
-    door: "page-state/infrastructure",
-    issues: [
-      "follow-up: reach checks read the per-document Page State store",
-      "follow-up: providePageObjectStructure",
-    ],
-  },
-];
+const layerOrderExceptions = [];
 
 // Page Object Code runs only in pageObjectCode.ts, whose header says why:
 // no other file reaches rawPageObjectCode.ts, where the decorators keep it,

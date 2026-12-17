@@ -15,7 +15,7 @@ import {
   type PageStateCapture,
   type ToolAvailability,
 } from "../../page-state/domain";
-import { assertLocatorReachable } from "../../page-state/infrastructure";
+import { assertReachable } from "../../page-state/application";
 import {
   asSentence,
   isJsonValue,
@@ -827,7 +827,14 @@ function createTool(
           throw markRefused(error);
         }
       );
-      return performPageObjectAction(target, action, args, context, targetName);
+      return performPageObjectAction(
+        driver,
+        target,
+        action,
+        args,
+        context,
+        targetName
+      );
     },
   };
   return tool;
@@ -936,6 +943,7 @@ async function heldRoot(
  * tell for a root it had to scroll to.
  */
 async function performPageObjectAction(
+  driver: PageDriver,
   { instance, root }: CallTarget,
   tool: ToolManifest,
   args: unknown,
@@ -952,7 +960,14 @@ async function performPageObjectAction(
     tool.parameters,
     args as Record<string, unknown>
   );
-  if (root) await assertLocatorReachable(reach, page, targetName, root.locator);
+  // The element a root observation reads: the first the locator matches.
+  if (root)
+    await assertReachable(
+      reach,
+      page,
+      targetName,
+      (await driver.refs(root.locator))[0]
+    );
   let returned: Promise<unknown> = Promise.resolve(undefined);
   const result = await pageStateSession.runAction(() => {
     const act = (): unknown => method.apply(instance, parameters);

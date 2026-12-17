@@ -19,7 +19,7 @@ const outsideASession = (what: string) => () => {
  * Tree or child Runs.
  */
 export function runContext(
-  page: Page = { exposeFunction: async () => {} } as unknown as Page,
+  page: Page = {} as Page,
   pageStateSession: PageStateSession,
   reach: Reach
 ): RunContext {
