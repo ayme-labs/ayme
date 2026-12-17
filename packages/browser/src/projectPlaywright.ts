@@ -53,7 +53,7 @@ function installedPlaywright(projectDir: string): string | undefined {
 
 /**
  * The Playwright the project has installed: resolved from the project
- * folder, never from ayme's own dependencies (ADR-0052). One older than the
+ * folder, never from ayme's own dependencies (ADR-0077). One older than the
  * supported range is refused; a newer one is not.
  */
 export const projectPlaywright = (

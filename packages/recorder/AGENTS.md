@@ -75,7 +75,7 @@ The flows and adapters are written with Effect 4; lint keeps it out of the rest.
 
 The recorder starts on the range [the browser package](../browser/AGENTS.md#the-supported-playwright-range) states, which also says how to verify a new Playwright minor. Below the range, or with no Playwright recorder found, starting fails with an error that names the range; above it, the recorder still records.
 
-A private part of Playwright that the adapter uses gets a test in the compatibility suite (ADR-0052), which proves the adapter works on each supported Playwright version.
+A private part of Playwright that the adapter uses gets a test in the compatibility suite (ADR-0077), which proves the adapter works on each supported Playwright version.
 
 ## Testing
 

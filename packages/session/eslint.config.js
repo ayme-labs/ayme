@@ -49,13 +49,13 @@ function restricted(files, patterns, { ignores } = {}) {
 }
 
 // The Session runs on the project's own Playwright, which @ayme-dev/browser
-// loads (ADR-0052): code names Playwright's types only, and only the
+// loads (ADR-0069): code names Playwright's types only, and only the
 // playwright slice reaches the browser.
 const playwrightTypesOnly = {
   regex: "^(@playwright/|playwright(-core)?(/|$))",
   allowTypeImports: true,
   message:
-    "The Session loads the project's own Playwright through @ayme-dev/browser and imports Playwright's types only (docs/adr/0077-the-recorder-runs-on-stock-playwright-and-records-itself-only-the-presses-playwright-gets-wrong.md).",
+    "The Session loads the project's own Playwright through @ayme-dev/browser and imports Playwright's types only (docs/adr/0069-a-projects-page-objects-run-in-node-in-a-session-beside-the-developers-browser-automation.md).",
 };
 const playwrightOutsideItsSlice = {
   regex: "^(@playwright/|playwright(-core)?(/|$)|@ayme-dev/browser$)",

@@ -8,7 +8,7 @@ import { packageFolder } from "@ayme-dev/eslint-config/package-folder";
 const testFiles = ["src/**/*.test.ts"];
 
 // The package brings no Playwright of its own: it loads the project's
-// (ADR-0052), so its code names Playwright's types only. Its tests drive a
+// (ADR-0077), so its code names Playwright's types only. Its tests drive a
 // browser of their own over this package's Playwright.
 const playwrightTypesOnly = {
   regex: "^(@playwright/|playwright(-core)?(/|$))",

@@ -114,7 +114,7 @@ export function removeOwnElements(remove: string): void {
  * Runs in a document once Playwright's recorder has been switched off:
  * resolves when the document's part of it has heard so, and takes away the
  * mark it leaves on the body, which makes every element look clickable.
- * Private parts of Playwright (ADR-0052): the document asks for the
+ * Private parts of Playwright (ADR-0077): the document asks for the
  * recorder's state on its own, through a binding of Playwright's; asking
  * once more and getting the answer means the document's own earlier
  * question was answered first.

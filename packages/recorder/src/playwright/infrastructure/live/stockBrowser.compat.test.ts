@@ -50,7 +50,7 @@ import { zipText } from "../../../../testing/zip";
 
 // The compatibility suite: the stock adapter on each supported Playwright.
 // Each private detail of Playwright the adapter uses has its test here
-// (ADR-0052), and every test speaks only the recorded browser's seam:
+// (ADR-0077), and every test speaks only the recorded browser's seam:
 // requests asked, signals told. CI runs this file once per supported
 // Playwright version, and the weekly canary against the newest one.
 //
