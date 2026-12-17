@@ -379,7 +379,11 @@ const settings = { seed: 2, numRuns: 1000 };
 const holds = (rule: (flow: Flow) => Promise<void>) =>
   fc.assert(fc.asyncProperty(flow, rule), settings);
 
-describe("the timeline on random pages", () => {
+// The first rule records every flow: half a second alone, but 8 seconds on a
+// CI machine that runs every package's tests at once.
+const slow = { timeout: 60_000 };
+
+describe("the timeline on random pages", slow, () => {
   it("names one element by one ref in every tree of the package", () =>
     holds(async (flow) => {
       expect(refsTwiceInOneTree((await recorded(flow)).text)).toEqual([]);
