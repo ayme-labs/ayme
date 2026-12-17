@@ -372,8 +372,8 @@ const removedUnderAdded = (changeTree: string) =>
   });
 
 // Fixed, so CI and every local run try the same pages and a failure is the
-// same failure everywhere. This seed finds the bugs #1512 and #1513 fixed
-// within 116 runs each, on the code before each fix.
+// same failure everywhere. On the code before #1513, this seed finds the ref
+// listed twice in one tree on run 116.
 const settings = { seed: 2, numRuns: 1000 };
 
 const holds = (rule: (flow: Flow) => Promise<void>) =>
@@ -398,6 +398,7 @@ describe("the timeline on random pages", () => {
       const interactions = changeTreesOf(text).filter(
         (entry) => entry.kind === "interaction"
       );
+      expect(interactions).toHaveLength(changedClicks.length);
       expect(
         interactions.flatMap(({ changeTree }, nth) =>
           changedClicks[nth] && changeTree === null ? [nth + 1] : []
