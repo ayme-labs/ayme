@@ -58,6 +58,12 @@ async function writeSummaries(
   return { markdown, written };
 }
 
+function earlyStopNotes(error: string | null): string[] {
+  return error === null
+    ? []
+    : [`The suite stopped early: ${withoutLocalPaths(error)}`];
+}
+
 async function reportStartupSuite(
   suiteId: string,
   manifest: StartupManifest,
@@ -70,10 +76,7 @@ async function reportStartupSuite(
     requestedRunsPerScenario: manifest.runsPerScenario,
     results: await readResults(manifest.runIds, parseStartupRun),
   });
-  if (manifest.error !== null)
-    summary.notes.unshift(
-      `The suite stopped early: ${withoutLocalPaths(manifest.error)}`
-    );
+  summary.notes.unshift(...earlyStopNotes(manifest.error));
   return writeSummaries(
     summary,
     renderStartupSummaryMarkdown(summary),
@@ -99,10 +102,7 @@ export async function reportSuite(
     requestedRunsPerArm: manifest.runsPerArm,
     results: await readResults(manifest.runIds, parseStoredRun),
   });
-  if (manifest.error !== null)
-    summary.notes.unshift(
-      `The suite stopped early: ${withoutLocalPaths(manifest.error)}`
-    );
+  summary.notes.unshift(...earlyStopNotes(manifest.error));
   return writeSummaries(
     summary,
     renderSummaryMarkdown(summary),
