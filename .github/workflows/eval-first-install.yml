@@ -81,12 +81,12 @@ jobs:
       - name: Self-check
         working-directory: apps/eval-first-install
         run: node src/run.ts --tool playwright-cli --agent none --packed "$RUNNER_TEMP/packed" --out results/self-check
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: packed
           path: ${{ runner.temp }}/packed
       - if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: self-check
           path: apps/eval-first-install/results/self-check
@@ -109,7 +109,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: packed
           path: ${{ runner.temp }}/packed
@@ -133,7 +133,7 @@ jobs:
           --packed "$RUNNER_TEMP/packed"
           --out "results/runs/$TOOL-$RUN"
       - if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: run-${{ matrix.tool }}-${{ matrix.run }}
           path: apps/eval-first-install/results/runs/
@@ -152,7 +152,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: run-*
           path: apps/eval-first-install/results/runs
@@ -173,7 +173,7 @@ jobs:
           node src/score.ts "${dirs[@]}" --json results/scores.json > results/scores.md
           cat results/scores.md >> "$GITHUB_STEP_SUMMARY"
           cat results/scores.md
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: scores
           path: |

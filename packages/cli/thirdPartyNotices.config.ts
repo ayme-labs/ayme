@@ -1,11 +1,10 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Rolldown } from "tsdown";
 
-/** A third-party package whose code a build holds, as the window's build
- * lists it. */
+/** A third-party package whose code a build holds. */
 type BundledPackage = {
   readonly name: string;
   readonly version: string;
@@ -77,7 +76,7 @@ export function thirdPartyNotices(): Rolldown.Plugin {
         for (const pkg of JSON.parse(
           readFileSync(list, "utf8")
         ) as BundledPackage[])
-          add(pkg);
+          add({ ...pkg, dir: resolve(dirname(list), pkg.dir) });
       const entries = [...packages.entries()]
         .sort(([a], [b]) => a.localeCompare(b))
         .map(([key, pkg]) => `${key}\n\n${licenceOf(pkg)}\n`);

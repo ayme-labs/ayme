@@ -61,7 +61,7 @@ jobs:
       - uses: ./.github/actions/setup
       - run: pnpm exec turbo run test:crap --concurrency=1
       - run: node scripts/crap-report.mjs >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: crap-report
           path: reports/crap
@@ -92,7 +92,7 @@ jobs:
       - name: List surviving mutants in the job summary
         if: always()
         run: node scripts/mutation-survivors.mjs >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: ${{ steps.report.outputs.name }}

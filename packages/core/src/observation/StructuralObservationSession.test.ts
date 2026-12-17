@@ -28,18 +28,13 @@ function sessionWithClock(values: number[]): StructuralObservationSession {
 }
 
 describe("StructuralObservationSession", () => {
-  it("stages a navigation until commit and exposes committed visits through a defensive copy", () => {
+  it("exposes recorded visits through a defensive copy", () => {
     const session = sessionWithClock([10]);
-    const prepared = session.prepareNavigation({
+    session.recordNavigation({
       pageId: PAGE,
       url: "https://example.test/one",
       cause: "initial",
     });
-
-    expect(session.getVisits()).toEqual([]);
-    expect(prepared.registration.kind).toBe("visit-started");
-
-    prepared.commit();
     const visits = session.getVisits();
     visits.push({
       id: VisitIdSchema.parse("visit_999"),
@@ -162,22 +157,18 @@ describe("StructuralObservationSession", () => {
 });
 
 it.each(["https://example.test/two", "https://example.test/#details"])(
-  "commits a prepared navigation only once: %s",
+  "records a repeated navigation only once: %s",
   (url) => {
-    const session = sessionWithClock([1, 2]);
+    const session = sessionWithClock([1, 2, 3]);
     session.recordNavigation({
       pageId: PAGE,
       url: "https://example.test/",
       cause: "initial",
     });
-    const prepared = session.prepareNavigation({
-      pageId: PAGE,
-      url,
-      cause: "navigate",
-    });
-    const first = prepared.commit();
+    const signal = { pageId: PAGE, url, cause: "navigate" } as const;
+    expect(session.recordNavigation(signal).kind).not.toBe("ignored");
     const visits = session.getVisits();
-    expect(prepared.commit()).toBe(first);
+    expect(session.recordNavigation(signal)).toEqual({ kind: "ignored" });
     expect(session.getVisits()).toEqual(visits);
   }
 );
@@ -813,16 +804,13 @@ describe("StructuralObservationSession visit-start capture that completes after 
       actionId,
     });
     now = 200;
-    const b = session.prepareNavigation({
+    const b = session.recordNavigation({
       pageId: PAGE,
       url: "https://app.test/b",
       cause: "navigate",
     });
-    if (b.registration.kind !== "visit-started")
-      throw new Error("Expected a visit.");
-    // Captured at the navigation's own timestamp, before the navigation is committed.
-    observe(200, '- heading "B" [ref=e2]', b.registration.visit.id);
-    b.commit();
+    if (b.kind !== "visit-started") throw new Error("Expected a visit.");
+    observe(199, '- heading "B" [ref=e2]', b.visit.id);
     session.recordActionCompleted({
       kind: "action-completed",
       at: MonotonicTimeMsSchema.parse(220),

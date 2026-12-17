@@ -34,8 +34,9 @@
     <div class="docs">
       <nav class="docs-nav">
         <a class="home" href="{{ '/' | relative_url }}">ayme docs</a>
-        {%- assign index = site.pages | where: "path", "README.md" | first -%}
-        {%- assign lines = index.content | split: "
+        {%- comment -%} Read README.md as a file, not as a page: while Jekyll renders README.md itself, the page's content is already HTML. {%- endcomment -%}
+        {%- capture index -%}{% include README.md %}{%- endcapture -%}
+        {%- assign lines = index | split: "
 " -%}
         {%- assign open = false -%}
         {%- for line in lines -%}
