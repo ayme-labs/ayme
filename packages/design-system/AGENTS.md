@@ -10,6 +10,9 @@ The ayme name and logos are not covered by the code license. See
 shadcn/ui; their upstream MIT notice is in
 [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt).
 
+Add components with the shadcn CLI from this package's directory;
+`components.json` points its aliases here.
+
 ## Dark mode
 
 Dark mode is a class. The `.dark` values apply to an element with that class and

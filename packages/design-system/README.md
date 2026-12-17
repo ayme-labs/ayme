@@ -61,9 +61,6 @@ Components:
 import { Button } from "@ayme-dev/design-system/components/button";
 ```
 
-Add more with the shadcn CLI from this package's directory; `components.json`
-points its aliases here.
-
 ## License
 
 [MIT](../../LICENSE). The ayme name and logos are not covered by the code license; see [TRADEMARKS.md](https://github.com/ayme-labs/ayme/blob/main/packages/design-system/TRADEMARKS.md). The components derive from shadcn/ui; their upstream notice is in [THIRD_PARTY_NOTICES.txt](https://github.com/ayme-labs/ayme/blob/main/packages/design-system/THIRD_PARTY_NOTICES.txt).
