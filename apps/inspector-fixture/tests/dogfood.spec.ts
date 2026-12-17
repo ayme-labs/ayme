@@ -99,6 +99,7 @@ test("a Session drives another Session's Inspector window through the Inspector'
       expect.arrayContaining([
         "Inspector.open",
         "Navigator.showLens",
+        "PageLens.toggleObject",
         "RunsView.clear",
       ])
     );
@@ -117,6 +118,10 @@ test("a Session drives another Session's Inspector window through the Inspector'
       Object.values(await panel.navigator.tools.listed()).flat()
     )
     .toContain("ListPage.addItem");
+  // The Page lens's tools went with it.
+  await expect
+    .poll(() => toolNames(dogfood))
+    .not.toContain("PageLens.toggleObject");
 
   // A search in progress does not stop a call from opening a run card, and
   // the card's own actions come alive with it.

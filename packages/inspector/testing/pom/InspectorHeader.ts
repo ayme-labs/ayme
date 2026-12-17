@@ -77,6 +77,10 @@ export class LayoutMenu {
   }
 }
 
+const offersFullscreen = async (self: InspectorHeader) =>
+  (await self.fullscreenButton.isVisible()) ||
+  "Only an Agent App that offers fullscreen shows this button.";
+
 /**
  * The panel's header: the title, the theme switch, the layout menu,
  * collapse, and fullscreen where an Agent App offers it.
@@ -131,6 +135,7 @@ export class InspectorHeader extends PanelPart {
   @ayme.action({
     description:
       "Asks the Agent App for fullscreen, or back from it. Only in an Agent App that offers fullscreen.",
+    available: offersFullscreen,
   })
   async toggleFullscreen() {
     await this.fullscreenButton.click();

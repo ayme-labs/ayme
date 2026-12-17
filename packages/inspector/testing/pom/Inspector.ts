@@ -83,8 +83,10 @@ export class Inspector {
     );
   }
 
-  /** The expanded panel. */
-  @ayme.child
+  /**
+   * The expanded panel. Not a child: its snapshot would repeat every part
+   * in each answer.
+   */
   get panel(): Locator {
     return this.container.getByRole("complementary", {
       name: "ayme",

@@ -1,13 +1,11 @@
 import { ayme } from "@ayme-dev/ayme";
 import type { Locator } from "@playwright/test";
 
-import { PanelPart } from "./PanelPart";
+import { LensPart } from "./LensPart";
 
 /** The Page lens in the navigator: the Page Objects on the page as a tree under the page itself. */
-export class PageLens extends PanelPart {
-  constructor(root: Locator) {
-    super(root);
-  }
+export class PageLens extends LensPart {
+  readonly lens = "Page";
 
   /** The object tree. */
   @ayme.child

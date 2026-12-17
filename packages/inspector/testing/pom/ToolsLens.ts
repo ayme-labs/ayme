@@ -1,6 +1,6 @@
 import type { Locator } from "@playwright/test";
 
-import { PanelPart } from "./PanelPart";
+import { LensPart } from "./LensPart";
 
 /** How the Tools lens labels its groups. */
 export type ToolGroupLabel = "Page Object Tools" | "Agent Tools";
@@ -11,7 +11,9 @@ const groupLabels: readonly ToolGroupLabel[] = [
 ];
 
 /** The Tools lens's tree: the live tools, grouped. */
-export class ToolsLens extends PanelPart {
+export class ToolsLens extends LensPart {
+  readonly lens = "Tools";
+
   /** One group's list. */
   group(label: ToolGroupLabel): Locator {
     return this.root.getByRole("list", { name: label, exact: true });
