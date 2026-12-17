@@ -451,3 +451,18 @@ td:last-child {
     grid-column: 1;
   }
 }
+.shot {
+  position: relative;
+  display: block;
+}
+.mark {
+  position: absolute;
+  border: 2px solid var(--bad);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--bad) 8%, transparent);
+  pointer-events: none;
+}
+.now .mark {
+  border-color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 8%, transparent);
+}

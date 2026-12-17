@@ -17,8 +17,9 @@ folder.
 
 1. Save the review's markdown to a file.
 2. Put each capture the report shows in the folder, as a file: the page carries its images inside.
-   When a capture is only at an address on the host, download it. Shrink a capture larger than a
-   reader needs, such as to WebP at 1400 pixels wide.
+   Give the files as you took them, PNG screenshots where you can: the script marks where a before
+   and its after differ when both are PNGs of the same size, and makes each image small. When a
+   capture is only at an address on the host, download it.
 3. Write `page.json` from the report and the ledger. Its shape is `PageData` at the top of
    [page.mjs](../assets/page.mjs). Take each part from here:
    - `title`: the change's title, such as the pull request's.
