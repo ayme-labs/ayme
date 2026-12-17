@@ -1,4 +1,4 @@
-export { assertLocatorReachable, elementKeyOfLocator } from "./elementReach";
+export { elementKeyOfLocator } from "./elementReach";
 export {
   configurePageStateIgnoreOf,
   pageStateOf,

@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 
-import type { ReachMeasurement } from "../../shared";
+import { RefResolutionError, type ReachMeasurement } from "../../shared";
+import { assertAvailable, obstructionReason } from "../domain/toolAvailability";
 
 // Package-internal: what the layout shows of one element (ADR-0062),
 // measured in the page by the in-page module: it names what is in the way
@@ -22,3 +23,30 @@ export type Reach = {
    */
   measureReachAtCall(page: Page, ref: string): Promise<ReachMeasurement>;
 };
+
+/**
+ * Package-internal: refuses the call of `toolName` that clicks the element
+ * `ref` names on `page`, when the click would not reach it as `reach`
+ * measures it, with the Availability Reason a Page Object Tool gives: the
+ * same measurement and wording as a Page Object Root's (ADR-0062), which
+ * never names a kind of widget. `ref` is undefined when the call's locator
+ * matches no element.
+ */
+export async function assertReachable(
+  reach: Reach,
+  page: Page,
+  toolName: string,
+  ref: string | undefined
+): Promise<void> {
+  if (ref === undefined)
+    throw new RefResolutionError(
+      `${toolName} is unavailable: its locator matches no element.`
+    );
+  const measurement = await reach.measureReachAtCall(page, ref);
+  if (!measurement.available)
+    assertAvailable(toolName, {
+      present: true,
+      available: false,
+      reason: obstructionReason(measurement.inTheWay),
+    });
+}
