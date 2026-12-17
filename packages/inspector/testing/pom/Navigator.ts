@@ -1,12 +1,13 @@
 import { ayme } from "@ayme-dev/ayme";
 import type { Locator } from "@playwright/test";
 
+import type { LensName } from "./LensPart";
 import { ModelLens } from "./ModelLens";
 import { PageLens } from "./PageLens";
 import { PanelPart } from "./PanelPart";
 import { ToolsLens } from "./ToolsLens";
 
-export type LensName = "Page" | "Model" | "Tools";
+export type { LensName } from "./LensPart";
 
 /**
  * The navigator: search, the active lens's control beside it, the lens

@@ -210,7 +210,7 @@ export class RunsView extends PanelPart {
     return this.root.getByRole("button", { name: "Clear", exact: true });
   }
 
-  @ayme.child
+  /** Not a child: `runs` already shows what it holds. */
   get timeline(): Locator {
     return this.root.getByRole("list", { name: "Runs timeline" });
   }
