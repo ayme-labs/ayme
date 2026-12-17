@@ -616,8 +616,9 @@ describe("Page Object registry", () => {
     const second = {} as Element;
     nameElement(first, "e1");
     nameElement(second, "e2");
+    let listed = [first, second];
     class ItemsPage {
-      readonly items = [first, second].map((element) =>
+      readonly items = listed.map((element) =>
         rooted(locator({}, element), { archive() {} })
       );
     }
@@ -653,9 +654,11 @@ describe("Page Object registry", () => {
       ["e2", expect.any(String)],
     ]);
     unregister(ItemsPage);
+    // The second one alone: ids counted afresh would give it the first one's.
+    listed = [second];
     register(ItemsPage);
     await vi.runOnlyPendingTimersAsync();
 
-    expect(await listedIds()).toEqual(ids);
+    expect(await listedIds()).toEqual([ids[1]]);
   });
 });
