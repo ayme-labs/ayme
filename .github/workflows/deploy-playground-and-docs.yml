@@ -107,8 +107,8 @@ jobs:
         with:
           source: ./docs/guide
           destination: ./site/docs
-      # The index page's own sidebar once came out empty, while its body
-      # still carried the links, so the check reads the sidebar alone.
+      # The index page's body links the docs too, so the check reads the
+      # sidebar alone: grepping the whole page passes with an empty sidebar.
       - name: Check the docs index page's sidebar lists the docs under /ayme/docs
         run: |
           sed -n '/<nav class="docs-nav">/,/<\/nav>/p' site/docs/index.html \
