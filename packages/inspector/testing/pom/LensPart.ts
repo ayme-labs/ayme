@@ -17,6 +17,8 @@ export abstract class LensPart extends PanelPart {
 
   /** Whether its lens is selected and no search replaces its tree. */
   async isShown(): Promise<boolean> {
+    // The reads below would wait out the action limit for an absent navigator.
+    if (!(await this.root.isVisible())) return false;
     const selected = await this.root
       .getByRole("radiogroup", { name: "Lens" })
       .getByRole("radio", { name: this.lens, exact: true })
