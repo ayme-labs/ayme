@@ -23,24 +23,26 @@ const slices = Object.keys(allowedSlices);
 const testFiles = ["src/**/*.test.ts"];
 
 // esquery reads `/` as the end of a regex, so selectors match it as `\x2F`.
-const selector = (regex) =>
-  `ImportExpression[source.value=/${regex.replaceAll("/", String.raw`\x2F`)}/]`;
+const selector = (node, regex) =>
+  `${node}[source.value=/${regex.replaceAll("/", String.raw`\x2F`)}/]`;
 
-/** The import rules of one group of files: static imports, and a dynamic
- * import() of a quoted module, which always loads a value. They do not read a
- * type written as import("…"); the slice boundaries do. */
+/** The import rules of one group of files. */
 function restricted(files, patterns, { ignores } = {}) {
   return {
     files,
     ...(ignores ? { ignores } : {}),
     rules: {
       "@typescript-eslint/no-restricted-imports": ["error", { patterns }],
+      // A dynamic import() always loads a value; a type written as
+      // import("…") is refused unless the pattern allows types.
       "no-restricted-syntax": [
         "error",
-        ...patterns.map(({ regex, message }) => ({
-          selector: selector(regex),
-          message,
-        })),
+        ...patterns.flatMap(({ regex, message, allowTypeImports }) => [
+          { selector: selector("ImportExpression", regex), message },
+          ...(allowTypeImports
+            ? []
+            : [{ selector: selector("TSImportType", regex), message }]),
+        ]),
       ],
     },
   };

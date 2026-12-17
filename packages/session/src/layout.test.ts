@@ -109,6 +109,28 @@ it(
   }
 );
 
+it('lint reads a type written as import("…") as an import', slow, async () => {
+  expect(
+    await lint(
+      "src/session/domain/misplaced.ts",
+      'export type E = import("effect").Effect.Effect<void>;\n'
+    )
+  ).toEqual([expect.stringContaining("No Effect here")]);
+  expect(
+    await lint(
+      "src/process/infrastructure/misplaced.ts",
+      'export type B = import("@ayme-dev/browser").ProjectPlaywright;\n'
+    )
+  ).toEqual([expect.stringContaining("Only the playwright slice")]);
+  // Playwright's types are allowed, however they are written.
+  expect(
+    await lint(
+      "src/playwright/infrastructure/placed.ts",
+      'export type B = import("playwright-core").Browser;\n'
+    )
+  ).toEqual([]);
+});
+
 it(
   "lint lets only the layer's front door reach the code that drives a real browser",
   slow,
