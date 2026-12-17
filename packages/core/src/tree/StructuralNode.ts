@@ -4,6 +4,7 @@ import type {
   StructuralEnrichmentEntry,
   StructuralEnrichmentKind,
 } from "./StructuralEnrichment";
+import type { StructuralPropertyChange } from "./StructuralSelfChange";
 import type { AriaNode, AriaRole } from "./StructuralTypes";
 
 function ariaNodesEqual(left: AriaNode, right: AriaNode): boolean {
@@ -16,6 +17,7 @@ function ariaNodesEqual(left: AriaNode, right: AriaNode): boolean {
     left.invalid !== right.invalid ||
     left.level !== right.level ||
     left.pressed !== right.pressed ||
+    left.required !== right.required ||
     left.selected !== right.selected ||
     (left.box.cursor === "pointer") !== (right.box.cursor === "pointer")
   )
@@ -37,6 +39,11 @@ export type StructuralNodeStatus =
       readonly kind: "updated";
       readonly selfChanged: true;
       readonly childListChanged: boolean;
+      /** How the node changed itself, never empty (`selfChanges`). */
+      readonly changes: readonly [
+        StructuralPropertyChange,
+        ...StructuralPropertyChange[],
+      ];
     }
   | {
       readonly kind: "updated";
@@ -163,8 +170,10 @@ export type StructuralNodeState = {
   disabled?: boolean;
   expanded?: boolean;
   active?: boolean;
+  invalid?: boolean | "grammar" | "spelling";
   selected?: boolean;
   pressed?: boolean | "mixed";
+  required?: boolean;
   level?: number;
 };
 
@@ -228,8 +237,10 @@ export class StructuralNode {
         disabled: ariaNode.disabled,
         expanded: ariaNode.expanded,
         active: ariaNode.active,
+        invalid: ariaNode.invalid,
         selected: ariaNode.selected,
         pressed: ariaNode.pressed,
+        required: ariaNode.required,
         level: ariaNode.level,
       },
       cursorPointer: ariaNode.box.cursor === "pointer",
@@ -279,14 +290,29 @@ export class StructuralNode {
   }
 
   hasChangedEnrichment(other: StructuralNode): boolean {
+    return this.enrichmentChanges(other).length > 0;
+  }
+
+  /** How each enrichment of this node's kinds changed in `other`, under
+   * the kind's key, its values written as JSON. */
+  enrichmentChanges(other: StructuralNode): StructuralPropertyChange[] {
     const kinds = new Map<string, StructuralEnrichmentKind>();
-    for (const entry of this._enrichments)
+    for (const entry of [...this._enrichments, ...other._enrichments])
       kinds.set(entry.kind.key, entry.kind);
-    for (const entry of other._enrichments)
-      kinds.set(entry.kind.key, entry.kind);
-    return [...kinds.values()].some((kind) =>
-      kind.hasChanged(this.enrichmentValue(kind), other.enrichmentValue(kind))
-    );
+    return [...kinds.values()].flatMap((kind) => {
+      const [from, to] = [
+        this.enrichmentValue(kind),
+        other.enrichmentValue(kind),
+      ];
+      if (!kind.hasChanged(from, to)) return [];
+      return [
+        {
+          property: kind.key,
+          ...(from === undefined ? {} : { from: JSON.stringify(from) }),
+          ...(to === undefined ? {} : { to: JSON.stringify(to) }),
+        },
+      ];
+    });
   }
 
   /** Retains prior values only for kinds that declare their disappearance structurally unchanged. */
@@ -452,8 +478,10 @@ export class StructuralNode {
       disabled: node.state.disabled,
       expanded: node.state.expanded,
       active: node.state.active,
+      invalid: node.state.invalid,
       selected: node.state.selected,
       pressed: node.state.pressed,
+      required: node.state.required,
       level: node.state.level,
     };
   }

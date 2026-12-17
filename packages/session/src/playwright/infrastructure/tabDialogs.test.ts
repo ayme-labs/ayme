@@ -435,6 +435,22 @@ it("a request the dialog stopped hears why: what its Caller was answered instead
   expect(dialogs.actionCalls.stopped()).toBeUndefined();
 });
 
+it("a request hears what its Host told its Caller in place of what it answers, the first told", async () => {
+  const { dialogs } = scripted();
+  const answered = gate();
+  let stopped: Promise<never> | undefined;
+  const request = dialogs.request(async (_, tell) => {
+    stopped = dialogs.actionCalls.stopped();
+    tell(new Error("The page started loading."));
+    tell(new Error("The tab was closed."));
+    await answered.opened;
+  });
+
+  await expect(stopped).rejects.toThrow("The page started loading.");
+  answered.open();
+  await request;
+});
+
 const window = "http://127.0.0.1:4100/";
 
 it("the dialog beside a Tab is the first that counts as open on another tab, with that tab's URL; one still opening, none, or a tab the Session does not watch names none", () => {

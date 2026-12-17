@@ -13,8 +13,10 @@ const STATES = new Set([
   "checked",
   "disabled",
   "expanded",
+  "invalid",
   "selected",
   "pressed",
+  "required",
 ]);
 
 /** A value as a person reads it: quoted, or "empty" when there is none or

@@ -91,7 +91,7 @@ export function RunCardView({
   toggleOpen: () => void;
   pickItem: (path: string) => void;
   showJson: (shown: boolean) => void;
-  /** The form: fill_form's fields, the typed form, or the JSON editor. */
+  /** The form: the typed form or the JSON editor. */
   form: ReactNode;
 }) {
   const { present, available, reason } = tool;
@@ -176,7 +176,7 @@ export function RunCardView({
 
       {showBody && (
         <>
-          {fields.length > 0 && !tool.fillForm && (
+          {fields.length > 0 && (
             <div className="flex items-center gap-1.5">
               <span className="text-xs font-semibold">Arguments</span>
               <span className="flex-1" />

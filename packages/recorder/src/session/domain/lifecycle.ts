@@ -2136,8 +2136,8 @@ function interactionRevised(
   }
 }
 
-/** Playwright reported an Interaction: an assertion, an input the gate never
- * holds, or the report of a held input. Any other is not recorded. */
+/** Playwright reported a Recorded Assertion, or an Interaction: an input the
+ * gate never holds, or the report of a held input. Any other is not recorded. */
 function interactionReported(
   state: Active,
   draft: Draft,

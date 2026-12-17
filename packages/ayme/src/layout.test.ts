@@ -23,18 +23,18 @@ const refusals: [path: string, code: string, message: string][] = [
     "A relative path may not leave the package",
   ],
   [
-    "src/goal-loop/domain/misplaced.ts",
-    'export { configureGoalLoop } from "../application/goalLoop";',
+    "src/runs/domain/misplaced.ts",
+    'export { createRunQueue } from "../application/run";',
     "domain may only depend on the allowed horizontal layers",
   ],
   [
-    "src/goal-loop/domain/misplaced.ts",
-    'export type Loop = import("../application/goalLoop").GoalLoop;',
+    "src/runs/domain/misplaced.ts",
+    'export type Context = import("../application/run").RunContext;',
     "domain may only depend on the allowed horizontal layers",
   ],
   [
-    "src/tools/application/misplaced.ts",
-    'export { listPublishedBrowserTools } from "../infrastructure/publishedBrowserTools";',
+    "src/runs/application/misplaced.ts",
+    'export { instrumentedPage } from "../infrastructure/pageInstrumentation";',
     "application may only depend on the allowed horizontal layers",
   ],
   [
@@ -53,7 +53,7 @@ const refusals: [path: string, code: string, message: string][] = [
     "Only a slice's infrastructure may use Playwright Lite.",
   ],
   [
-    "src/goal-loop/application/misplaced.ts",
+    "src/page-state/application/misplaced.ts",
     "export const title = () => document.title;",
     "Only a slice's infrastructure may use the browser's globals.",
   ],
@@ -83,7 +83,7 @@ const refusals: [path: string, code: string, message: string][] = [
     "Only a slice's infrastructure may use the browser's globals.",
   ],
   [
-    "src/goal-loop/domain/misplaced.ts",
+    "src/runs/domain/misplaced.ts",
     "export const title = () => self.document.title;",
     "Only a slice's infrastructure may use the browser's globals.",
   ],
@@ -93,7 +93,7 @@ const refusals: [path: string, code: string, message: string][] = [
     "Only a slice's infrastructure may use the browser's globals.",
   ],
   [
-    "src/tools/application/elementTools.ts",
+    "src/tools/application/misplaced.ts",
     "export const title = () => document.title;",
     "Only a slice's infrastructure may use the browser's globals.",
   ],
@@ -103,8 +103,8 @@ const refusals: [path: string, code: string, message: string][] = [
     "Import another slice through its front door",
   ],
   [
-    "src/goal-loop/infrastructure/misplaced.ts",
-    'export { buildToolOptions } from "../application";',
+    "src/tools/infrastructure/misplaced.ts",
+    'export { registerCustomTool } from "../application";',
     "Inside a slice, import the module itself, not the slice's front doors.",
   ],
   [
@@ -134,7 +134,7 @@ const refusals: [path: string, code: string, message: string][] = [
   ],
   [
     "src/page-state/application/misplaced.ts",
-    'export { capturePageState } from "../infrastructure/pageState";',
+    'export { pageStateOf } from "../infrastructure/pageStates";',
     "application may only depend on the allowed horizontal layers",
   ],
   [
@@ -175,12 +175,12 @@ const refusals: [path: string, code: string, message: string][] = [
   [
     "src/tools/misplaced.ts",
     'export { startSession } from "../../testing/session.testSupport";',
-    "Only test files may import test support",
+    "Only tests and test support may import test support",
   ],
   [
     "src/tools/misplaced.ts",
     'export { startSession } from "../../testing/session.testSupport.js";',
-    "Only test files may import test support",
+    "Only tests and test support may import test support",
   ],
   [
     "src/tools/misplaced.ts",
@@ -189,12 +189,12 @@ const refusals: [path: string, code: string, message: string][] = [
   ],
   // The layer order across slices, through each layer's front door.
   [
-    "src/goal-loop/domain/misplaced.ts",
-    'export { acceptedRefNodes } from "../../tools/application";',
+    "src/tools/domain/misplaced.ts",
+    'export { createPageObjectIdSource } from "../../page-objects/application";',
     "domain may only depend on the allowed horizontal layers",
   ],
   [
-    "src/goal-loop/domain/misplaced.ts",
+    "src/tools/domain/misplaced.ts",
     'export type Rooted = import("../../page-objects/application").RootedToolInstance;',
     "domain may only depend on the allowed horizontal layers",
   ],
@@ -204,7 +204,7 @@ const refusals: [path: string, code: string, message: string][] = [
     "domain may only depend on the allowed horizontal layers",
   ],
   [
-    "src/goal-loop/application/misplaced.ts",
+    "src/tools/application/misplaced.ts",
     'export { listRegisteredPoms } from "../../page-objects/infrastructure";',
     "application may only depend on the allowed horizontal layers",
   ],
@@ -215,9 +215,9 @@ const refusals: [path: string, code: string, message: string][] = [
   ],
   // An exception lets its file use its door, and no other.
   [
-    "src/goal-loop/domain/goalLoopQuestions.ts",
-    'export { configureCustomTools } from "../../tools/infrastructure";',
-    "domain may only depend on the allowed horizontal layers",
+    "src/page-objects/application/pomRegistry.ts",
+    'export { actionsSettled } from "../../runs/infrastructure";',
+    "application may only depend on the allowed horizontal layers",
   ],
   [
     "src/tools/misplaced.ts",
@@ -240,8 +240,8 @@ const refusals: [path: string, code: string, message: string][] = [
     "A layered slice has no index.ts",
   ],
   [
-    "src/goal-loop/application/misplaced.ts",
-    'export { planArguments } from "../domain/index";',
+    "src/page-state/application/misplaced.ts",
+    'export { movesUntil } from "../domain/index";',
     "Inside a slice, import the module itself, not the slice's front doors.",
   ],
   // The in-page module: below every slice but shared, used only by a slice's
@@ -268,7 +268,7 @@ const refusals: [path: string, code: string, message: string][] = [
   ],
   [
     "src/in-page/misplaced.ts",
-    'export { cursors } from "../page-state/infrastructure";',
+    'export { browserPageState } from "../page-state/infrastructure";',
     "in-page may only use shared, itself",
   ],
   [
@@ -286,38 +286,9 @@ const refusals: [path: string, code: string, message: string][] = [
     "export const store = globalThis as object;",
     "Only the in-page module's page part may use the browser's globals.",
   ],
-  // Playwright Lite's internal entry, from any production file but the
-  // allowlisted ones.
-  [
-    "src/tools/infrastructure/misplaced.ts",
-    'export { generateLocator } from "@ayme-dev/playwright-lite/internal";',
-    "Playwright Lite's internal entry",
-  ],
-  [
-    "src/page-state/infrastructure/misplaced.ts",
-    'export const load = () => import("@ayme-dev/playwright-lite/internal");',
-    "Playwright Lite's internal entry",
-  ],
-  [
-    "src/runtime/misplaced.ts",
-    'export type Snapshot = import("@ayme-dev/playwright-lite/internal").AriaSnapshot;',
-    "Playwright Lite's internal entry",
-  ],
-  [
-    "src/misplaced.ts",
-    'export { isPlaywrightLiteLocator } from "@ayme-dev/playwright-lite/internal";',
-    "Playwright Lite's internal entry",
-  ],
-  // An allowlisted file may import the internal entry, but nothing else
-  // there is let off.
-  [
-    "src/runs/infrastructure/pageInstrumentation.ts",
-    'export const title = () => document.title;\nexport { cursors } from "../../page-state/infrastructure/pageState";',
-    "Import another slice through its front door",
-  ],
   // ayme by its package name, which would pass every rule above.
   [
-    "src/goal-loop/domain/misplaced.ts",
+    "src/runs/domain/misplaced.ts",
     'export { listRegisteredPoms } from "@ayme-dev/ayme/internal";',
     "ayme's source never imports ayme by its package name",
   ],
@@ -333,7 +304,7 @@ const refusals: [path: string, code: string, message: string][] = [
   ],
   [
     "src/page-state/domain/misplaced.test.ts",
-    'export type Session = import("@ayme-dev/ayme/internal").GoalLoopRunResult;',
+    'export type Session = import("@ayme-dev/ayme/internal").InspectorPort;',
     "ayme's source never imports ayme by its package name",
   ],
   [
@@ -359,12 +330,12 @@ const refusals: [path: string, code: string, message: string][] = [
   ],
   [
     "src/other/misplaced.test.ts",
-    'export type Session = import("@ayme-dev/ayme/internal").GoalLoopRunResult;',
+    'export type Session = import("@ayme-dev/ayme/internal").InspectorPort;',
     "ayme's source never imports ayme by its package name",
   ],
   // ayme's own build output, which would pass every rule above too.
   [
-    "src/goal-loop/domain/misplaced.ts",
+    "src/runs/domain/misplaced.ts",
     'export { listRegisteredPoms } from "../../../dist/internal.mjs";',
     "ayme's source never imports its own build output",
   ],
@@ -385,7 +356,7 @@ const refusals: [path: string, code: string, message: string][] = [
   ],
   [
     "src/misplaced.ts",
-    'export { createDecisionEndpoint } from "../dist/server.mjs";',
+    'export { mergeInspectorState } from "../dist/inspector.mjs";',
     "ayme's source never imports its own build output",
   ],
   [
@@ -452,7 +423,7 @@ const refusals: [path: string, code: string, message: string][] = [
     "Only the ./compiler entry uses compiler",
   ],
   [
-    "src/server.ts",
+    "src/internal.ts",
     'export type Compiler = import("./compiler/index").PomCompiler;',
     "Only the ./compiler entry uses compiler",
   ],
@@ -463,14 +434,14 @@ const refusals: [path: string, code: string, message: string][] = [
     "Only the ./compiler entry uses compiler",
   ],
   [
-    "src/server.ts",
+    "src/inspector.ts",
     'export const load = () => import("./compiler");',
     "Only the ./compiler entry uses compiler",
   ],
   [
     "src/runtime/misplaced.ts",
     'export type Compiler = import("../compiler/index").PomCompiler;',
-    "runtime may only use goal-loop",
+    "runtime may only use tools",
   ],
   // @playwright/test in in-page for types only, on its host side.
   [
@@ -533,20 +504,21 @@ it(
 );
 
 it(
-  "lint gives test support its slice's own files, and other slices through their front doors (ADR-0057)",
+  "lint gives test support its slice's own files, and other slices through their front doors",
   { timeout: 60_000 },
   async () => {
     const own =
-      'export { decisionWire } from "../../src/goal-loop/domain/decisionWire";\n';
-    const deep = 'export { run } from "../../src/runs/application/run";\n';
-    expect(await lint("testing/goal-loop/placed.ts", own)).toEqual([]);
+      'export { createRunQueue } from "../../src/runs/application/run";\n';
+    const deep =
+      'export { movesUntil } from "../../src/page-state/domain/cursors";\n';
+    expect(await lint("testing/runs/placed.ts", own)).toEqual([]);
     expect(
       await lint(
-        "testing/goal-loop/placed.ts",
+        "testing/runs/placed.ts",
         'export { createAyme } from "../../src/runtime";\n'
       )
     ).toEqual([]);
-    expect(await lint("testing/goal-loop/misplaced.ts", deep)).toEqual([
+    expect(await lint("testing/runs/misplaced.ts", deep)).toEqual([
       expect.stringContaining("Import another slice through its front door"),
     ]);
     // Outside a slice's folder, front doors only.
@@ -568,7 +540,7 @@ it(
         'export { createPage } from "@ayme-dev/playwright-lite";\nexport const title = () => document.title;',
       ],
       [
-        "src/goal-loop/application/misplaced.test.ts",
+        "src/tools/application/misplaced.test.ts",
         "export const title = () => document.title;",
       ],
       ["src/page-state/domain/misplaced.ts", "export type Target = Element;"],
@@ -620,12 +592,12 @@ it(
   async () => {
     const allowed: [path: string, code: string][] = [
       [
-        "src/goal-loop/domain/misplaced.ts",
+        "src/tools/domain/misplaced.ts",
         'export type { PageStateCapture } from "../../page-state/domain";\nexport { callers } from "../../shared";',
       ],
       [
-        "src/goal-loop/application/misplaced.ts",
-        'export { acceptedRefNodes } from "../../tools/application";\nexport type Capture = import("../../page-state/domain").PageStateCapture;',
+        "src/tools/application/misplaced.ts",
+        'export { createPageObjectIdSource } from "../../page-objects/application";\nexport type Capture = import("../../page-state/domain").PageStateCapture;',
       ],
       [
         "src/tools/infrastructure/misplaced.ts",
@@ -633,14 +605,14 @@ it(
       ],
       [
         "src/runtime/misplaced.ts",
-        'export { cursors } from "../page-state/infrastructure";',
+        'export { browserPageState } from "../page-state/infrastructure";',
       ],
       [
         "src/misplaced.ts",
         'export { createPage } from "./page-objects/infrastructure";',
       ],
       [
-        "src/goal-loop/domain/misplaced.test.ts",
+        "src/tools/domain/misplaced.test.ts",
         'export { listRegisteredPoms } from "../../page-objects/infrastructure";',
       ],
       [
@@ -767,40 +739,16 @@ it(
       await refusesItsDoor(
         all,
         exception,
-        'export { cursors } from "../../page-state/infrastructure";\n'
+        'export { browserPageState } from "../../page-state/infrastructure";\n'
       )
     ).toBe(true);
     expect(
       await refusesItsDoor(
         all,
         exception,
-        'export { listRegisteredPoms } from "../../page-objects/infrastructure";\nexport { peeksOf } from "../infrastructure/peekRegistry";\n'
+        'export { listRegisteredPoms } from "../../page-objects/infrastructure";\nexport { getPomDefinitionText } from "../infrastructure/documentPageContext";\n'
       )
     ).toBe(false);
-  }
-);
-
-it(
-  "every file allowed Playwright Lite's internal entry still imports it",
-  { timeout: 60_000 },
-  async () => {
-    const config = (await eslint.calculateConfigForFile(
-      join(packageRoot, "src/runs/domain/file.ts")
-    )) as {
-      rules?: Record<string, [unknown, { policies: LayerPolicy[] }?]>;
-    };
-    const allowed = (config.rules?.["lite-internal/dependencies"]?.[1]
-      ?.policies ?? []) as { from?: { file?: { path?: string } } }[];
-    const files = allowed.flatMap(({ from }) =>
-      from?.file?.path ? [from.file.path] : []
-    );
-    // The rule itself, so a lookup that finds nothing cannot pass.
-    expect(config.rules?.["lite-internal/dependencies"]).toBeDefined();
-    for (const file of files)
-      expect(
-        readFileSync(join(packageRoot, file), "utf8"),
-        `${file} no longer imports @ayme-dev/playwright-lite/internal: remove it from eslint.config.js's allowlist`
-      ).toContain('"@ayme-dev/playwright-lite/internal"');
   }
 );
 
@@ -950,5 +898,110 @@ it(
       folders.filter((folder) => !listed.includes(folder)),
       "folders of src/ that are no slice: lint holds them to no slice's rules"
     ).toEqual([]);
+  }
+);
+
+// Page Object Code runs only in pageObjectCode.ts (eslint.config.js).
+const pageObjectCodeRule = "page-object-code/dependencies";
+const pageObjectCodeRefusal = "Run Page Object Code through pageObjectCode.ts";
+
+it(
+  "lint refuses the raw accessors of Page Object Code outside its module, in every form of import, and lets that module and tests use them",
+  { timeout: 60_000 },
+  async () => {
+    const raw = "../domain/rawPageObjectCode";
+    const refused: [path: string, code: string][] = [
+      [
+        "src/page-objects/application/misplaced.ts",
+        `import { modelOption } from "${raw}";\nexport const read = modelOption;`,
+      ],
+      [
+        "src/page-objects/application/misplaced.ts",
+        `import * as code from "${raw}";\nexport const read = code.modelOption;`,
+      ],
+      [
+        "src/page-objects/application/misplaced.ts",
+        `export const load = () => import("${raw}");`,
+      ],
+      [
+        "src/page-objects/application/misplaced.ts",
+        `import { declaresRoot, modelOption } from "${raw}";\nexport const read = [declaresRoot, modelOption];`,
+      ],
+      [
+        "src/page-objects/domain/misplaced.ts",
+        'import { availabilityPredicateOf } from "./rawPageObjectCode";\nexport const read = availabilityPredicateOf;',
+      ],
+      // The exceptions take only what they need.
+      [
+        "src/page-objects/domain/decorators.ts",
+        'import * as code from "./rawPageObjectCode";\nexport const read = code.availabilityPredicateOf;',
+      ],
+      [
+        "src/page-objects/domain/decorators.ts",
+        'import { availabilityPredicateOf, keepModelOptions } from "./rawPageObjectCode";\nexport const read = [availabilityPredicateOf, keepModelOptions];',
+      ],
+      [
+        "src/page-objects/domain/decorators.ts",
+        'import { modelOption } from "./rawPageObjectCode";\nexport const read = modelOption;',
+      ],
+    ];
+    for (const [path, code] of refused)
+      expect(await lint(path, `${code}\n`), `${path}: ${code}`).toEqual([
+        expect.stringContaining(pageObjectCodeRefusal),
+      ]);
+    const allowed: [path: string, code: string][] = [
+      [
+        "src/page-objects/application/pageObjectCode.ts",
+        `import * as code from "${raw}";\nexport const read = code.modelOption;\nexport const load = () => import("${raw}");`,
+      ],
+      [
+        "src/page-objects/application/misplaced.test.ts",
+        `import { modelOption } from "${raw}";\nexport const read = modelOption;`,
+      ],
+      // Whether a class declares a root is read without running it.
+      [
+        "src/page-objects/application/misplaced.ts",
+        `import { declaresRoot } from "${raw}";\nexport const read = declaresRoot;`,
+      ],
+      [
+        "src/page-objects/domain/decorators.ts",
+        'import { keepAvailabilityPredicate, keepModelOptions } from "./rawPageObjectCode";\nexport const keep = [keepAvailabilityPredicate, keepModelOptions];',
+      ],
+    ];
+    for (const [path, code] of allowed)
+      expect(await lint(path, `${code}\n`), `${path}: ${code}`).toEqual([]);
+  }
+);
+
+it(
+  "every exception to Page Object Code's module still reaches a raw accessor lint would refuse",
+  { timeout: 120_000 },
+  async () => {
+    const config = (await eslint.calculateConfigForFile(
+      join(packageRoot, "src/runtime/file.ts")
+    )) as {
+      rules?: Record<
+        string,
+        [unknown, { policies: { allow?: unknown; from?: unknown }[] }?]
+      >;
+    };
+    const allowed = (config.rules?.[pageObjectCodeRule]?.[1]?.policies ?? [])
+      .flatMap((policy) =>
+        policy.allow && policy.from
+          ? [(policy.from as { file: { path: string } }).file.path]
+          : []
+      )
+      .filter((path) => basename(path) !== "pageObjectCode.ts");
+    expect(allowed).toEqual(expect.arrayContaining([expect.anything()]));
+    for (const path of allowed) {
+      // The file's own imports, read as if it were another file beside it.
+      const code = readFileSync(join(packageRoot, path), "utf8");
+      expect(
+        await lint(join(dirname(path), "misplaced.ts"), code),
+        `${path} no longer reaches a raw accessor of Page Object Code: remove its exception from eslint.config.js`
+      ).toEqual(
+        expect.arrayContaining([expect.stringContaining(pageObjectCodeRefusal)])
+      );
+    }
   }
 );

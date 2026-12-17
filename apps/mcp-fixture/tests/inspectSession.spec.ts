@@ -100,8 +100,6 @@ test("the window shows the Page Object Tree and the tools of the Session's Tab, 
   await expect
     .poll(() => inspector.navigator.page.objectPaths())
     .toEqual(expect.arrayContaining(["ShopPage", "Basket"]));
-  // No agent reaches a Session through WebMCP: no page structure to switch to.
-  expect(await inspector.navigator.page.treeSwitch.count()).toBe(0);
   await inspector.navigator.showLens("Tools");
   // A Session offers its Page Object Tools alone.
   await expect
@@ -129,7 +127,7 @@ test("the window shows the Page Object Tree and the tools of the Session's Tab, 
 
   const { page } = inspector.navigator;
   await inspector.navigator.showLens("Page");
-  expect(await page.isNotOnPage(page.object("SignInPage"))).toBe(true);
+  await expect(page.object("SignInPage")).toHaveCount(0);
 
   const signIn = await context!.newPage();
   await signIn.goto(`${baseURL}/sign-in.html`);
@@ -139,7 +137,7 @@ test("the window shows the Page Object Tree and the tools of the Session's Tab, 
   await expect
     .poll(() => page.isNotOnPage(page.object("SignInPage")))
     .toBe(false);
-  expect(await page.isNotOnPage(page.object("Basket"))).toBe(true);
+  await expect(page.object("Basket")).toHaveCount(0);
 });
 
 test("when the last Tab closes, the window clears what it showed and says the Session has no Tab, and shows the next Tab that opens", async ({
@@ -243,6 +241,30 @@ test("a Run from the window whose action waits on a callback that threw is answe
     .toContain("The timer the action waits on failed.");
 });
 
+test("a Run of ayme call whose code left an error uncaught ends failed in the window with the error the command printed, though its action goes on", async ({
+  ayme,
+  baseURL,
+  browser,
+}) => {
+  await ayme("open", `${baseURL}/account.html`);
+  const { inspector } = await openWindow(
+    browser,
+    windowIn((await ayme("inspect")).stdout)!
+  );
+  await expect
+    .poll(() => inspector.navigator.page.objectPaths())
+    .toContain("AccountPage");
+
+  expect(await ayme("call", "AccountPage.throwInTimer")).toMatchObject({
+    code: 1,
+    stderr: "The timer the action waits on failed.\n",
+  });
+
+  const run = runOf(inspector, "AccountPage.throwInTimer");
+  await expect.poll(() => run.status()).toBe("Failed");
+  await expect(run.error).toHaveText("The timer the action waits on failed.");
+});
+
 test("hovering a Page Object in the window highlights it on the Session's page", async ({
   ayme,
   baseURL,
@@ -259,10 +281,9 @@ test("hovering a Page Object in the window highlights it on the Session's page",
   expect(await highlights()).toBe(0);
   // A row takes hovers once the window knows it is on the page, from the
   // Tab's look: a hover before then highlights nothing, and is not
-  // repeated when the look comes. Until then it is marked not present.
+  // repeated when the look comes. Until then it is not listed.
   const basket = inspector.navigator.page.object("Basket");
   await expect(basket).toBeVisible();
-  await expect(basket).not.toHaveAttribute("aria-description", "Not present");
 
   await basket.hover();
 

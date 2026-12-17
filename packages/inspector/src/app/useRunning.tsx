@@ -7,7 +7,6 @@ import type { ViewState } from "./viewState";
 import { RunsRegion } from "../panel/view";
 import type { RenderRun, Selection } from "../navigation/domain";
 import { argumentViolationsOf, schemaText } from "../tools/infrastructure";
-import { findRefNode } from "../tools/domain";
 import { RunCard } from "../tools/presentation";
 
 /**
@@ -27,17 +26,13 @@ export function useRunning(
     onViewChange: (view: ViewState["runs"]) => void;
   }
 ) {
-  const { runs, runnableTools, pageState, highlight, refPicking, members } =
-    runtime;
+  const { runs, runnableTools, highlight, members } = runtime;
   const setAllRuns = (all: boolean) => onViewChange({ open, all });
   const setOpen = (open: boolean) => onViewChange({ open, all: allRuns });
   const [focus, setFocus] = useState<RunFocus>();
 
-  const roots = pageState.structure.roots;
-  const scope = runScope(
-    selection,
-    (ref) => findRefNode(roots, ref)?.members ?? [],
-    (path) => members.within(path, { models: false })
+  const scope = runScope(selection, (path) =>
+    members.within(path, { models: false })
   );
   const shownRuns = allRuns ? runs : runs.filter(scope.includes);
 
@@ -49,26 +44,17 @@ export function useRunning(
     setFocus({ runId, at: Date.now() });
   };
 
-  const renderRun: RenderRun = ({ toolName, item, ref, head }) => {
+  const renderRun: RenderRun = ({ toolName, item, head }) => {
     const tool = runnableTools.get(toolName);
     if (!tool) return null;
     const items = tool.rooted ? runtime.itemsOf(toolName) : [];
     return (
       <RunCard
-        key={`${toolName}|${item ?? ""}|${ref ?? ""}`}
+        key={`${toolName}|${item ?? ""}`}
         tool={tool}
         head={head}
         item={items.find((candidate) => candidate.path === item)}
         items={items}
-        structuralRef={ref}
-        refSource={{
-          roots,
-          canUse: refPicking.canUse(toolName),
-          onPick: refPicking.start,
-          pickPrompt: refPicking.promptOf(toolName),
-          onPreview: (ref) => highlight.hover({ ref }),
-          onPreviewEnd: () => highlight.hover(undefined),
-        }}
         runs={runs.filter(
           (run) => run.toolName === toolName && isPanelRun(run)
         )}

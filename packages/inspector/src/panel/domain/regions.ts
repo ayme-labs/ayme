@@ -1,6 +1,9 @@
 import { clamp } from "./geometry";
 import type { Layout, RegionSizes } from "./preferences";
 
+/** A panel layout, or the Inspector's own window, which has none to choose. */
+export type BodyLayout = Layout | "window";
+
 /** The body and its regions as laid out now, in pixels. */
 export type BodyMeasure = {
   width: number;
@@ -29,7 +32,7 @@ const RUNS_MIN_WIDTH = 240;
 export function regionRanges(
   sizes: RegionSizes,
   measure: BodyMeasure,
-  layout: Layout
+  layout: BodyLayout
 ) {
   const runsColumn = layout === "bottom";
   // Until the body is laid out there's no room to fit to.

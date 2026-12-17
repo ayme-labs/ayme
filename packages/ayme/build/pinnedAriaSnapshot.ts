@@ -1,13 +1,11 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 
-// The InjectedScript of the Playwright that @ayme-dev/playwright-lite pins
-// (ADR-0021), as Playwright's own build generates it: the artifact the
-// pinned Lite tag commits as build/generated/injectedScriptSource.ts,
-// copied byte for byte. `pnpm --filter @ayme-dev/ayme sync:injected` copies
-// it again from the tag package.json pins; a new pin changes these two
-// values after its artifact is reviewed, as Lite's own build does
-// (scripts/repin-playwright-lite.mjs, with --accept).
+// The InjectedScript of the ayme-labs/playwright commit that
+// scripts/syncInjectedScript.mjs names, as Playwright's own build generates
+// it, copied byte for byte. `pnpm --filter @ayme-dev/ayme sync:injected`
+// copies it again and prints the two values below; a new commit changes them
+// after its artifact is reviewed.
 const expectedBytes = 331512;
 const expectedSha256 =
   "8517fd96ce7384ba9068116c21ebe3e2d0b61d123483df938b15aa4382ad92df";
@@ -16,12 +14,6 @@ const expectedSha256 =
 type Edit = { find: string; replace: string; count: number; why: string };
 
 const edits: Edit[] = [
-  {
-    why: "the module builds a selector generator and never acts, so its InjectedScript patches nothing on the page's window",
-    find: "    this._setupGlobalListenersRemovalDetection();\n    this._setupHitTargetInterceptors();\n",
-    replace: "",
-    count: 1,
-  },
   {
     why: "an ES module exporting only the dual capture, so the build drops the rest of the InjectedScript",
     find: [
@@ -85,9 +77,6 @@ const edits: Edit[] = [
  * `virtual:ayme-aria-snapshot`: Playwright's `captureAriaSnapshot` from the
  * pinned InjectedScript, as an ES module whose marks and ref counter come
  * from its caller: `captureAriaSnapshot(root, { mode: "ai", aymeRefs })`.
- * Next to it, Playwright's own selector generator and `asLocator`, which
- * Locator Recommendation uses: `generateSelector(injectedScript, element,
- * { testIdAttributeName, root })` over an `InjectedScript` of the module's.
  * Playwright Lite's and stock Playwright's copies keep their own; this one
  * never reads or writes theirs. It also exports Playwright's `isElementVisible`,
  * the visibility `locator.isVisible()` reads, and the role, accessible name
@@ -109,12 +98,9 @@ export function pinnedAriaSnapshotModule(): string {
       throw new Error(`The pinned InjectedScript still uses ${left}.`);
   return `${source}
 export {
-  asLocator,
   captureAriaSnapshot,
-  generateSelector,
   getAriaRole,
   getElementAccessibleName,
-  InjectedScript,
   isElementHiddenForAria,
   isElementVisible,
   normalizeWhiteSpace,

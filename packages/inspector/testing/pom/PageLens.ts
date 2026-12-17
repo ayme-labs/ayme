@@ -3,15 +3,7 @@ import type { Locator } from "@playwright/test";
 
 import { PanelPart } from "./PanelPart";
 
-/** The Page lens's two trees, as its switch names them. */
-export type PageTreeName = "Page Objects" | "Page Structure";
-
-/**
- * The Page lens in the navigator: the Page Objects on the page as a tree
- * under the page itself, or, while WebMCP is on, the page's structure, which
- * {@link Inspector.structure} reads. The switch beside search flips between
- * the two.
- */
+/** The Page lens in the navigator: the Page Objects on the page as a tree under the page itself. */
 export class PageLens extends PanelPart {
   constructor(root: Locator) {
     super(root);
@@ -21,32 +13,6 @@ export class PageLens extends PanelPart {
   @ayme.child
   get objectTree(): Locator {
     return this.root.getByRole("tree", { name: "Page objects" });
-  }
-
-  /** The switch between the two trees; there is none while WebMCP is off. */
-  @ayme.child
-  get treeSwitch(): Locator {
-    return this.root.getByRole("button", { name: /^View: / });
-  }
-
-  /**
-   * The tree that shows, as the switch names it: the Page Objects while
-   * there is no switch.
-   */
-  async shownTree(): Promise<PageTreeName> {
-    if ((await this.treeSwitch.count()) === 0) return "Page Objects";
-    const name = (await this.treeSwitch.getAttribute("aria-label")) ?? "";
-    return name.startsWith("View: Page Structure.")
-      ? "Page Structure"
-      : "Page Objects";
-  }
-
-  @ayme.action({
-    description:
-      "Shows one of the Page lens's trees: Page Objects or Page Structure.",
-  })
-  async showTree(name: PageTreeName) {
-    if ((await this.shownTree()) !== name) await this.treeSwitch.click();
   }
 
   /** An object in the tree, by its path, e.g. "ListPage.items[1]", or "Page /" for the page. */

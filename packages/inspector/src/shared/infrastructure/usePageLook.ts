@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type {
-  ControlState,
   InspectorLook,
   InspectorPageObject,
   InspectorRootedInstance,
@@ -23,7 +22,7 @@ export type RegistrySnapshot = {
    * on the page or off it.
    */
   registeredPoms: readonly InspectorPageObject[];
-  /** The Page Object Model definitions snapshot returns. */
+  /** The Page Object Model definitions. */
   pomDefinitions: readonly PomDefinition[];
   /**
    * The items each collection tool acts on, by tool name, each with
@@ -33,28 +32,18 @@ export type RegistrySnapshot = {
 };
 
 export type PageStateView = {
-  /** The projected page state: the forest an agent's text is rendered from. */
+  /** The projected page state, which the Inspector maps its targets onto. */
   projected?: ProjectedStructuralNodeForest;
   /** The registry targets' paths whose element each ref is, by ref. */
   targetsByRef: ReadonlyMap<string, readonly string[]>;
-  /**
-   * The refs each published single-element tool can take in this page state, by tool
-   * name, in tree order: what an agent is offered for that tool's ref.
-   */
-  elementToolTargets: ReadonlyMap<string, readonly string[]>;
   /** Every Structural Ref of this page state, in tree order. */
   refs: readonly string[];
-  /** The native form controls' states, by ref. */
-  controls: ReadonlyMap<string, ControlState>;
   /** Each rooted tool's items on the page, by tool name. */
   rootedInstances: ReadonlyMap<string, readonly InspectorRootedInstance[]>;
   capturedAt?: string;
   error?: string;
   loading: boolean;
 };
-
-/** While the Structure view shows, how often it looks at the page anyway. */
-const STRUCTURE_POLL_MS = 2000;
 
 /**
  * How often an Inspector in a window of its own looks at the page: it hears
@@ -64,21 +53,16 @@ const STRUCTURE_POLL_MS = 2000;
 const EXTERNAL_POLL_MS = 1500;
 
 /**
- * The Inspector's live view of the page. Each refresh takes one unrecorded
- * look at the page state through the Inspector contract (it never enters the
- * interaction history, so agents see exactly what they would without the
- * Inspector), and that one look feeds the member mapping (the structure is
- * built from it), the Ref Tools' targets and, through `onLook`, the
+ * The Inspector's live view of the page. Each refresh takes one look at the
+ * page through the Inspector contract, and that one look feeds the member
+ * mapping (the structure is built from it) and, through `onLook`, the
  * highlights. Page changes, input, focus and registry changes schedule
- * refreshes; while the Structure view shows, a slow poll catches the rest.
+ * refreshes.
  */
 export function usePageLook({
-  structureVisible,
   onLook,
   client = inspectorClient(),
 }: {
-  /** Whether the Structure view shows, so the page is looked at often. */
-  structureVisible: boolean;
   /** Called with each new look, before the page state it gives shows. */
   onLook: (look: Look) => void;
   /** The Inspector's client of the contract; the document's own unless given. */
@@ -88,9 +72,7 @@ export function usePageLook({
   const state = useInspectorState(client);
   const [pageState, setPageState] = useState<PageStateView>({
     targetsByRef: new Map(),
-    elementToolTargets: new Map(),
     refs: [],
-    controls: new Map(),
     rootedInstances: new Map(),
     loading: false,
   });
@@ -110,9 +92,7 @@ export function usePageLook({
       setPageState({
         projected: next.state.projected,
         targetsByRef: next.targetsByRef,
-        elementToolTargets: next.elementToolTargets,
         refs: next.state.refs,
-        controls: new Map(Object.entries(next.state.controls)),
         rootedInstances: new Map(Object.entries(next.state.rootedInstances)),
         capturedAt: new Date().toLocaleTimeString([], {
           hour: "2-digit",
@@ -188,14 +168,6 @@ export function usePageLook({
     };
   }, [scheduler, client.external]);
 
-  // Open shadow roots in the app and CSS-only state change nothing the
-  // observer or the listeners see; look again now and then while it shows.
-  useEffect(() => {
-    if (!structureVisible) return;
-    const poll = setInterval(() => scheduler.request(), STRUCTURE_POLL_MS);
-    return () => clearInterval(poll);
-  }, [scheduler, structureVisible]);
-
   const registry: RegistrySnapshot = {
     registeredPoms: state.pageObjects,
     pomDefinitions: state.pomDefinitions,
@@ -212,7 +184,6 @@ export type Look = {
   /** The refs of the page state: only these can be highlighted. */
   refs: ReadonlySet<string>;
   targetsByRef: ReadonlyMap<string, readonly string[]>;
-  elementToolTargets: ReadonlyMap<string, readonly string[]>;
 };
 
 /** Looks at the page through the contract, and maps each ref to its registry targets. */
@@ -226,12 +197,6 @@ async function lookAtPage(client: InspectorClient): Promise<Look> {
       Object.entries(state.targetsByRef).map(([ref, paths]) => [
         ref,
         [...paths],
-      ])
-    ),
-    elementToolTargets: new Map(
-      Object.entries(state.elementToolTargets).map(([name, refs]) => [
-        name,
-        [...refs],
       ])
     ),
   };

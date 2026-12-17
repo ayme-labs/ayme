@@ -28,7 +28,12 @@ import {
 
 export type { StructuralVisitSnapshot } from "./StructuralTimeline";
 
-/** A page's identity ledger and the observations it has not reconciled yet. */
+/**
+ * A page's identity ledger and the observations it has not reconciled yet.
+ * One per page across its same-document Visits, not one per Visit, so an
+ * element seen before a same-document navigation is still known after it.
+ * ayme's runtime keeps none: its in-page module holds each element it names.
+ */
 type PageIdentities = {
   readonly ledger: StructuralIdentityLedger;
   readonly pending: {

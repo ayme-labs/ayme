@@ -2,11 +2,10 @@
 // stores of the Page it drives: what a Session serves to its Inspector
 // window, one contract per Tab.
 import { selectorForRef } from "@ayme-dev/core/structural-observation";
-
 import { inPage } from "../in-page";
+
 import { renderPomDefinitions } from "../page-objects/domain";
 import { getPomDefinitionsOf } from "../page-objects/infrastructure";
-import { existingPageState } from "../page-state/infrastructure";
 import { callers, type ToolInfo } from "../shared";
 import {
   createInspectorContract,
@@ -19,14 +18,11 @@ import {
 import { createHighlights } from "./inspectorHighlights";
 import {
   lookAtInspectorStateOf,
-  recordedPageStateOf,
   registeredPageObjects,
   registeredPomDefinitions,
 } from "./pageInspectorLook";
 import { nodeHostTargets } from "./playwrightRuntime";
 import { pageObjectCallerOf } from "./session";
-
-const nothing = () => () => {};
 
 /** `ayme` with its Page Object Tools alone, which a Run of the Caller it
  * names reaches through the Page Object Caller, as a Session's commands
@@ -59,21 +55,18 @@ function pageObjectToolsOf(ayme: InspectorSession): InspectorSession {
 
 /**
  * The Inspector contract of the Node Host `ayme`, as plain data for a
- * window outside its page: the same contract as the page's own runtime
- * serves, read from the Page the Host drives, with its Page Object Tools
- * alone. A Node Host has no Demo Mode and no picking: none of its Page Object Tools takes a Structural
- * Ref, so a pick answers at once with none. Stopping the last subscription
- * ends the highlights the windows asked for.
+ * window outside its page: read from the Page the Host drives, with its
+ * Page Object Tools alone. Stopping the last subscription ends the
+ * highlights the windows asked for.
  */
 export function inspectorPortOf(ayme: InspectorSession): InspectorPort {
   const target = nodeHostTargets.get(ayme.tools);
   if (!target) throw new Error("This is not a Node Host's session.");
-  const page = target.rawPage();
+  const page = target.page;
   const session = pageObjectToolsOf(ayme);
   return inspectorChannelPort(
     createInspectorContract({
-      started: () => session,
-      subscribeToStarted: nothing,
+      session,
       highlights: createHighlights((ref) => page.locator(selectorForRef(ref))),
       registry: {
         pageObjects: () => registeredPageObjects(target.registry()),
@@ -85,18 +78,12 @@ export function inspectorPortOf(ayme: InspectorSession): InspectorPort {
         lookAtInspectorStateOf({
           look: () => target.pageState().look(),
           registry: target.registry(),
-          // Only a page's own runtime reads its Custom Tools' targets.
-          elementToolTargets: async () => new Map(),
-          controls: (refs) => inPage(page).controls(refs),
         }),
-      recordedPageState: async () =>
-        recordedPageStateOf(existingPageState(page)?.session.latestCapture()),
-      demo: () => {},
+      keyedRefs: (keys) => inPage(page).keyedRefs(keys),
       pomDefinitionText: (names) =>
         renderPomDefinitions(
           getPomDefinitionsOf(target.registry(), ...names).definitions
         ),
-      pick: async () => undefined,
     })
   );
 }

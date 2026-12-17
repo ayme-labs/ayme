@@ -13,7 +13,7 @@ const packageRoot = import.meta.dirname;
 // The slices of src/, and the slices each may use: only those listed before
 // it here. Every folder of src/ is a slice, which src/layout.test.ts checks.
 // engine is the composition root and the front door. Test support lives in
-// testing/ beside src/ (ADR-0057).
+// testing/ beside src/.
 const allowedSlices = {
   contract: [],
   timeline: ["contract"],
@@ -28,7 +28,8 @@ const layeredSlices = ["timeline", "session", "playwright", "server"];
 const sourceFiles = "src/**/*.ts";
 const testFiles = ["src/**/*.test.ts"];
 
-// ADR-0046: the layer order holds across slices. A layered slice has no
+// The layer order holds across slices (horizontal-boundaries.js in
+// @ayme-dev/eslint-config says why). A layered slice has no
 // front door of its own: each of its layers that other code uses has one, an
 // index.ts inside that layer's folder, so the layer rule judges an import
 // through it by the layer it sits in. An unlayered slice's front door is its
@@ -80,7 +81,7 @@ function ownFrontDoors(slice) {
 const playwright = {
   regex: "^(@playwright/|playwright(-core)?(/|$)|@ayme-dev/browser$)",
   message:
-    "Only the playwright slice imports Playwright (docs/adr/0052-the-recorder-runs-on-stock-playwright-and-uses-its-private-parts-only-under-test.md).",
+    "Only the playwright slice imports Playwright (docs/adr/0077-the-recorder-runs-on-stock-playwright-and-records-itself-only-the-presses-playwright-gets-wrong.md).",
 };
 const anyEffect = {
   regex: "^(@effect/|effect(/|$))",
@@ -319,7 +320,7 @@ export default [
   },
   // The package's entry and its tests, which use the slices' front doors.
   ...sliceRestrictions(undefined),
-  // Test support (ADR-0057): a folder of testing/ named after a slice belongs
+  // Test support: a folder of testing/ named after a slice belongs
   // to that slice, so it may use the slice's own files, not its front doors,
   // and other slices through their front doors. The rest of testing/ uses
   // front doors only. It is test-only code, so it may use any Effect package.

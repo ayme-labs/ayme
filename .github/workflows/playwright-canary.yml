@@ -1,8 +1,9 @@
 name: Playwright canary
 
-# Runs the packed packages and the build plugin's config loader against the
+# Runs the packed packages and the config loader a Session uses against the
 # newest @playwright/test, outside the supported peer range, so a minor that
-# breaks the private config loader shows up before the Renovate bump does.
+# breaks their types, the Page Object compiler or the private config loader
+# shows up before the Renovate bump does.
 # It also runs the compatibility suites of the browser package and of the
 # recorder against the newest Playwright, so a minor that breaks how ayme gets
 # a browser, or a private part the recorder uses, shows up when it ships.
@@ -75,7 +76,7 @@ jobs:
           AYME_CANARY_PLAYWRIGHT: ${{ steps.version.outputs.version }}
         run: |
           pnpm --filter @ayme-dev/ayme exec vitest run src/packedConsumer.test.ts \
-            -t "conditional config loading with Playwright $AYME_CANARY_PLAYWRIGHT" 2>&1 | tee packed-consumer.log
+            -t "compile a Page Object Model with Playwright $AYME_CANARY_PLAYWRIGHT" 2>&1 | tee packed-consumer.log
           grep -Eq 'Tests +1 passed' packed-consumer.log
       - name: Config loader test
         id: loader
@@ -84,10 +85,10 @@ jobs:
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
-          pnpm --filter @ayme-dev/unplugin-ayme add --save-dev \
-            "@playwright/test@$VERSION" "playwright@$VERSION" 2>&1 | tee config-loader.log
-          pnpm --filter @ayme-dev/unplugin-ayme exec vitest run src/vite.test.ts \
-            -t "loads top-level settings from a real config" 2>&1 | tee -a config-loader.log
+          pnpm --filter @ayme-dev/browser add --save-dev \
+            "@playwright/test@$VERSION" 2>&1 | tee config-loader.log
+          pnpm --filter @ayme-dev/browser exec vitest run src/playwrightConfig.test.ts \
+            -t "loads the settings of a real config" 2>&1 | tee -a config-loader.log
           grep -Eq 'Tests +1 passed' config-loader.log
       # The whole suites, in a project with only that Playwright, outside the
       # repository: ayme gets its browser with the project's own Playwright.

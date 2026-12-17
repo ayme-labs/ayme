@@ -1,8 +1,6 @@
 import { vi } from "vitest";
 
 import type {
-  Ayme,
-  AymeWebMcpPublicationStatus,
   Caller,
   Interaction,
   JsonValue,
@@ -11,7 +9,7 @@ import type {
   ToolRunOptions,
 } from "@ayme-dev/ayme";
 
-// Test support, imported by tests only: it stands a session in (ADR-0057).
+// Test support, imported by tests only: it stands a session in.
 import {
   createHighlights,
   createInspectorContract,
@@ -20,7 +18,6 @@ import {
 import {
   type InspectorLook,
   type InspectorPageObject,
-  type InspectorRecordedPageState,
   type PomDefinition,
 } from "@ayme-dev/ayme/inspector";
 
@@ -28,6 +25,9 @@ import {
 // internal entry while they load this, and the front door would wait on that mock.
 // eslint-disable-next-line no-restricted-imports
 import { replaceInspectorTransport } from "../../src/shared/infrastructure/inspectorClient";
+
+/** A look as the runtime's port answers it, before the contract adds the recorded elements. */
+type PageLook = Omit<InspectorLook, "interactionRefs">;
 
 // One list until a test sets another, as the session keeps it until it changes.
 const NO_TOOLS: readonly ToolInfo[] = Object.freeze([]);
@@ -140,9 +140,7 @@ export type PageFixture = {
     path: string;
     locator: string;
     element: Element;
-    aliases?: readonly string[];
   }[];
-  elementToolTargets?: Readonly<Record<string, readonly string[]>>;
   rootedInstances?: Readonly<
     Record<
       string,
@@ -161,9 +159,8 @@ export function lookOf({
   projected,
   elementsByRef = new Map(),
   targets = [],
-  elementToolTargets = {},
   rootedInstances = {},
-}: PageFixture): InspectorLook {
+}: PageFixture): PageLook {
   const refOf = (element: Element) => {
     const refs = [...elementsByRef]
       .filter(([, candidate]) => candidate === element)
@@ -186,8 +183,6 @@ export function lookOf({
     refs: [...elementsByRef.keys()],
     targets: plainTargets,
     targetsByRef,
-    elementToolTargets,
-    controls: {},
     rootedInstances: Object.fromEntries(
       Object.entries(rootedInstances).map(([name, instances]) => [
         name,
@@ -206,22 +201,19 @@ export function lookOf({
 }
 
 /** The look a fresh stand-in gives: the page state of nothing. */
-const EMPTY_LOOK: InspectorLook = Object.freeze({
+const EMPTY_LOOK: PageLook = Object.freeze({
   projected: { roots: [] },
   refs: [],
   targets: [],
   targetsByRef: {},
-  elementToolTargets: {},
-  controls: {},
   rootedInstances: {},
 });
 
 const registryListeners = new Set<() => void>();
 
 /**
- * A stand-in for the started session, for tests that replace
- * `getStartedAyme` with it: they set its tools and publication status, mock
- * `tools.run`, and announce a change.
+ * A stand-in for the started session, which the contract below serves:
+ * tests set its tools, mock `tools.run`, and announce a change.
  */
 export const startedAyme = {
   /** The registry's Page Objects and definitions, as the contract reads them. */
@@ -230,17 +222,17 @@ export const startedAyme = {
     pomDefinitions: [] as readonly PomDefinition[],
   },
   /**
-   * What one unrecorded look at the page gives, as the contract's `look`
-   * does: tests set it to the page state they stand in.
+   * What one look at the page gives, as the contract's `look` does: tests
+   * set it to the page state they stand in.
    */
-  look: (async () => EMPTY_LOOK) as () => Promise<InspectorLook>,
+  look: (async () => EMPTY_LOOK) as () => Promise<PageLook>,
   /**
-   * The page state the runtime last recorded, as the contract reads it: none
-   * until a test records one.
+   * The ref the element each of `keys` names has now, as the contract's
+   * `keyedRefs` does: tests set it to the elements they stand in.
    */
-  recordedPage: undefined as InspectorRecordedPageState | undefined,
-  /** Whether the Inspector asked the stand-in's runtime for Demo Mode. */
-  demo: false,
+  keyedRefs: (async (keys) => keys.map(() => undefined)) as (
+    keys: readonly string[]
+  ) => Promise<(string | undefined)[]>,
   /**
    * Stands in the page for one look: its projected state, and the elements
    * each ref names, as the runtime's look sees them. The look gives each
@@ -269,13 +261,6 @@ export const startedAyme = {
     },
     run: vi.fn<(name: string, input: object) => Promise<unknown>>(),
   },
-  webMCP: {
-    publicationStatus: {
-      state: "active",
-      message: "",
-    } as AymeWebMcpPublicationStatus,
-    subscribe: () => () => {},
-  },
   /**
    * The document's Run log. `tools.run`, as the session gives it, records
    * its Runs here for the Caller it names;
@@ -290,19 +275,17 @@ export const startedAyme = {
       style: Record<string, string | number>;
     }): Promise<{ dispose(): Promise<void> }>;
   },
-  /** Tells subscribers the tools or the status changed. */
+  /** Tells subscribers the tools changed. */
   announce() {
     for (const listener of listeners) listener(startedAyme.tools.list());
   },
-  /** Back to no tools, an active publication and no listeners. */
+  /** Back to no tools and no listeners. */
   reset() {
     startedAyme.registry = { pageObjects: [], pomDefinitions: [] };
     startedAyme.look = async () => EMPTY_LOOK;
-    startedAyme.recordedPage = undefined;
-    startedAyme.demo = false;
+    startedAyme.keyedRefs = async (keys) => keys.map(() => undefined);
     startedAyme.tools.list.mockReset().mockReturnValue(NO_TOOLS);
     startedAyme.tools.run.mockReset();
-    startedAyme.webMCP.publicationStatus = { state: "active", message: "" };
     listeners.clear();
     runLog.newDocument();
   },
@@ -312,9 +295,6 @@ const byOf = (options: ToolRunOptions | undefined) => options?.by ?? "app";
 
 // The session as the runtime gives it: each run is recorded in the Run log.
 const session = {
-  get webMCP() {
-    return startedAyme.webMCP;
-  },
   tools: {
     list: () => startedAyme.tools.list(),
     subscribe: startedAyme.tools.subscribe,
@@ -325,8 +305,8 @@ const session = {
   },
   runs: { list: runLog.list, subscribe: runLog.subscribe },
 };
-/** The stand-in as `getStartedAyme` returns it. */
-export const asStartedAyme = () => session as unknown as Ayme;
+/** The stand-in as the contract's `started` port returns it. */
+export const asStartedAyme = () => session as unknown as InspectorSession;
 
 // The Inspector reads the stand-in through the contract the runtime serves,
 // built over it with the runtime's own service: so the lenses are tested
@@ -342,12 +322,9 @@ replaceInspectorTransport(
       },
     },
     look: () => startedAyme.look(),
-    recordedPageState: async () => startedAyme.recordedPage,
-    demo: (on) => void (startedAyme.demo = on),
+    keyedRefs: (keys) => startedAyme.keyedRefs(keys),
     pomDefinitionText: () => "",
-    started: () => session as unknown as InspectorSession,
-    subscribeToStarted: () => () => {},
+    session: session as unknown as InspectorSession,
     highlights: createHighlights((ref) => startedAyme.locate(ref)),
-    pick: async () => undefined,
   })
 );

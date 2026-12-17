@@ -1,15 +1,22 @@
 import type { CSSProperties, ReactNode } from "react";
 
 import { Divider } from "../../shared/presentation";
-import type { Layout, RegionSizes } from "../domain/preferences";
-import { regionRanges } from "../domain/regions";
+import type { RegionSizes } from "../domain/preferences";
+import { regionRanges, type BodyLayout } from "../domain/regions";
 import { InspectorBodyView } from "../view/InspectorBody";
 import { useBodyMeasure } from "./useBodyMeasure";
 
 /**
+ * The share of a window's body Runs takes until the person drags it: a
+ * window's height is the person's or the Agent App's, so a fixed height
+ * would crowd a short one and waste a tall one.
+ */
+const windowRunsShare = "45%";
+
+/**
  * The panel's body, with the navigator and Runs at the sizes the person
  * dragged them to, fitted to the room the body has. An unset size keeps
- * the layout's own.
+ * the layout's own, or in the window, a share of its height.
  */
 export function InspectorBody({
   layout,
@@ -19,7 +26,7 @@ export function InspectorBody({
   regions,
   onRegionsChange,
 }: {
-  layout: Layout;
+  layout: BodyLayout;
   navigator: ReactNode;
   detail: ReactNode;
   runs: ReactNode;
@@ -43,6 +50,8 @@ export function InspectorBody({
   if (regions[runsKey] !== undefined)
     sizes[layout === "bottom" ? "--spacing-runs-docked" : "--spacing-runs"] =
       `${ranges.runs.value}px`;
+  else if (layout === "window")
+    sizes["--spacing-runs"] = `max(${windowRunsShare}, ${ranges.runs.min}px)`;
   // Runs never takes the room the navigator and the detail pane keep, at the
   // layout's own size either. Its range reads the body, never Runs itself,
   // and has no end until the body is measured.

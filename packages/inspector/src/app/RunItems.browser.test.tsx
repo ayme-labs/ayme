@@ -145,11 +145,13 @@ afterEach(() => {
 
 it("scopes an agent's collection Run to the item its id named when it started", async () => {
   // A Run's item is read from the latest look at the page when the Run
-  // appears, so the first look has to land before the Run starts.
-  await inspector.navigator.showStructure();
-  await expect.poll(() => inspector.structure.node("e3").count()).toBe(1);
+  // appears, so the first look has to land before the Run starts: the run
+  // card's items come from it.
+  const card = await inspector.tool("ListItem.archive");
+  await card.openArguments();
+  await expect.poll(() => card.items.count()).toBe(2);
+  await inspector.navigator.showObjects();
   const objects = inspector.navigator.page;
-  await objects.showTree("Page Objects");
   await expect.poll(() => objects.object("ListPage.items[1]").count()).toBe(1);
 
   startedAyme.runs
@@ -182,11 +184,12 @@ it("offers one instance when two class members resolve to the same root", async 
   });
 });
 
-it("does not assign a class instance to a custom tool sharing its namespace", async () => {
-  await inspector.navigator.showStructure();
-  await expect.poll(() => inspector.structure.node("e3").count()).toBe(1);
-  startedAyme.runs.start("ListItem.inspect", { id: "po3" }, "webmcp").succeed();
+it("does not assign a class instance to a tool of no Page Object sharing its namespace", async () => {
   await inspector.navigator.showObjects();
+  await expect
+    .poll(() => inspector.navigator.page.object("ListPage.items[1]").count())
+    .toBe(1);
+  startedAyme.runs.start("ListItem.inspect", { id: "po3" }, "webmcp").succeed();
   await inspector.navigator.page.object("ListPage.items[1]").click();
   await expect.poll(() => inspector.runs.runs.count()).toBe(0);
 });

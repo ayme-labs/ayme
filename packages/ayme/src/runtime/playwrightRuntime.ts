@@ -1,23 +1,11 @@
-// The runtime session of a Node host over a real Playwright Page (ADR-0049):
-// the same session code and adapters as the browser's, composed over the
-// Page it was handed. Its stores are the Page's, so two pages in one process
-// share nothing. It holds nothing of the browser: Playwright Lite, the
-// document's globals and the Inspector's loaders stay with the browser
-// runtime.
-import type { Locator, Page, Selectors } from "@playwright/test";
+// The runtime session of a Node host over a Playwright Page (ADR-0049): the
+// session code composed over the Page it was handed. Its stores are the
+// Page's, so two pages in one process share nothing.
+import type { Page, Selectors } from "@playwright/test";
 import { inPage, registerAymeRef } from "../in-page";
-import { listCustomToolsOf } from "../tools/infrastructure";
 import {
-  registerCustomTool,
-  type CustomTool,
-  type RegisteredElementTool,
-} from "../tools/application";
-import {
-  latestRefOfLocator,
-  pageNavigation,
   pageStateOf,
   playwrightPageHost,
-  providePageObjectIdsOf,
   providePageObjectProbeOf,
 } from "../page-state/infrastructure";
 import { pomRegistryOf } from "../page-objects/infrastructure";
@@ -33,15 +21,11 @@ import {
   type PreparedOptions,
   type SessionTarget,
 } from "./session";
-import type { ToolSources } from "./publishedTools";
-import { checkedFilters } from "./checkedFilters";
+import { checkedIgnore } from "./checkedFilters";
 
 export type { Ayme } from "./session";
 
-/**
- * What a Node host creates a session with: the Playwright Page it drives, and
- * the options of the browser runtime that make sense without a document.
- */
+/** What a Node host creates a session with: the Playwright Page it drives, and the session's options. */
 export type PlaywrightAymeOptions = {
   /** The Playwright Page the session drives; its state is kept under this Page. */
   page: Page;
@@ -51,12 +35,8 @@ export type PlaywrightAymeOptions = {
    * returning the Locator of them, which each capture resolves again.
    */
   ignore?: ElementFilter;
-  /** Custom Tools, acting on the element they are given through a Locator. */
-  customTools?: CustomTool[];
   /** Page Objects registered for the session's lifetime. */
   pageObjects?: readonly PageObjectConstructor[];
-  /** The application's router navigation, called with a same-origin URL. */
-  navigate?: (url: string) => unknown;
   /**
    * Where the Page Object ids of `page` come from, so that a Host that gives
    * one source to several Pages gives no id twice among them. Without one,
@@ -73,12 +53,18 @@ export type PlaywrightAymeOptions = {
  */
 export type NodeHostOptions = PlaywrightAymeOptions & {
   actionCalls?: ActionCalls;
+  /**
+   * The folder of the project whose source the Page Objects were built
+   * from. Only a Session gives one, because only its process maps a stack
+   * to the source: a failure of Page Object Code then names the file and
+   * line of the code that threw, relative to it.
+   */
+  projectDir?: string;
 };
 
 /**
- * A Node host's session: the runtime object of the browser, but its `start()`
- * checks the options' selectors in the page first, so it resolves with the
- * function that stops the session.
+ * A Node host's session: its `start()` checks the options' selectors in the
+ * page first, so it resolves with the function that stops the session.
  */
 export type PlaywrightAyme = Omit<Ayme, "start"> & {
   start(): Promise<() => void>;
@@ -103,12 +89,10 @@ function createPlaywrightAyme(
     page,
     () => prepared!,
     options.pageObjectIds,
-    options.actionCalls
+    options.actionCalls,
+    options.projectDir
   );
-  const core = createAymeOn(target, {
-    pageObjects: options.pageObjects,
-    navigate: options.navigate,
-  });
+  const core = createAymeOn(target, { pageObjects: options.pageObjects });
   nodeHostTargets.set(core.tools, target);
   return {
     ...core,
@@ -133,22 +117,19 @@ export function createNodeHost(
 }
 
 /**
- * The filters registered, selectors checked in the page and functions called
- * with `page`, and the Custom Tools registered.
+ * The filter registered, a selector checked in the page or a function called
+ * with `page`.
  */
 async function prepare(
   page: Page,
   options: PlaywrightAymeOptions
 ): Promise<PreparedOptions> {
-  const { ignore, customFilters } = await checkedFilters(
-    (filter) => inPage(page).checkFilter(filter),
-    page,
-    options
-  );
   return {
-    ignore,
-    customFilters,
-    customTools: options.customTools?.map(registerCustomTool),
+    ignore: await checkedIgnore(
+      (filter) => inPage(page).checkFilter(filter),
+      page,
+      options.ignore
+    ),
   };
 }
 
@@ -156,7 +137,8 @@ function playwrightTarget(
   page: Page,
   prepared: () => PreparedOptions,
   pageObjectIds: PageObjectIdSource | undefined,
-  actionCalls: ActionCalls | undefined
+  actionCalls: ActionCalls | undefined,
+  projectDir: string | undefined
 ): SessionTarget {
   const host = playwrightPageHost(page);
   const pageState = () => pageStateOf(page, host);
@@ -165,33 +147,16 @@ function playwrightTarget(
       pageStates: {
         providePageObjectProbe: (probe) =>
           providePageObjectProbeOf(page, probe),
-        providePageObjectIds: (idsOf) => providePageObjectIdsOf(page, idsOf),
       },
       pageObjectIds,
+      projectDir,
     });
-  const sources: ToolSources = {
-    // The Goal Loop reads the document: a Node host offers none.
-    goalTool: () => null,
-    pomTools: () => registry().listRegisteredPomTools(),
-    customTools: (): readonly RegisteredElementTool[] =>
-      listCustomToolsOf(page),
-    peekTools: () => [],
-  };
   return {
-    kind: "playwright",
-    // The Page the host drives outlives each document it shows.
-    outlivesFullLoads: true,
-    key: () => page,
-    rawPage: () => page,
+    projectDir,
+    page,
     pageState,
     registry,
-    navigation: () => pageNavigation(page),
-    peeks: () => undefined,
-    toolSources: sources,
-    claim: () => ({ dispose: registry().claim() }),
-    prepare: () => prepared(),
-    latestRefOf: (locator: Locator) =>
-      latestRefOfLocator(page, inPage(page), locator),
+    prepare: prepared,
     ...(actionCalls ? { actionCalls } : {}),
   };
 }

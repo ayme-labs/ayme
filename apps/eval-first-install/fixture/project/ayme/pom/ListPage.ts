@@ -4,9 +4,7 @@ import { AppPage } from "./AppPage";
 import { ArchiveDialog, ListItem } from "./components";
 
 export class ListPage extends AppPage {
-  // The playground is served at the site root in development, and under
-  // /playground or /ayme when deployed. ayme.dev drops the trailing slash.
-  readonly path = "/{:base(playground|ayme)}?{/}?";
+  readonly path = "/";
 
   @ayme.child
   get archiveDialog(): ArchiveDialog {

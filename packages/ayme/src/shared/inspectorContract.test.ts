@@ -5,7 +5,6 @@ import { mergeInspectorState, type InspectorState } from "./inspectorContract";
 const state = (revision: number): InspectorState => ({
   revision,
   tools: [],
-  publication: { state: "disabled", message: "off" },
   runs: [],
   pageObjects: [],
   pomDefinitions: [],

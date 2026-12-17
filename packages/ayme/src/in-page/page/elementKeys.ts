@@ -1,6 +1,7 @@
 // Stryker disable all
 // The document's element keys: what names a Page Object Root's element for
-// the Page Object id store, whatever refs captures give it.
+// the Page Object id store, and the element a Run's Interaction acted on for
+// the Inspector's highlight, whatever refs captures give it.
 
 /**
  * The keys of one document's elements, each `<document>:<n>`: a key names

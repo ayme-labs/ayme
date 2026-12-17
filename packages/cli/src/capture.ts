@@ -64,7 +64,7 @@ export function browserOf(
 export function startLine(browser: RecorderOptions["browser"]): string {
   return "attach" in browser
     ? `Attached to the browser at ${browser.attach.cdpEndpoint}. Close its page, or press Ctrl+C here, to end: the browser stays open.\n`
-    : `Opened ${browser.launch.url}. Close the browser, or press Ctrl+C here, to end.\n`;
+    : `Opened ${browser.launch.url}. Close the page, or press Ctrl+C here, to end.\n`;
 }
 
 export function windowLine(url: string): string {
@@ -104,16 +104,23 @@ export function outcomeLine(outcome: RecordingOutcome): string {
 
 /**
  * Writes each warning the recorder tells of once, as it comes: the state
- * carries every warning so far, and only the new ones are written.
+ * carries every warning so far, and only the new ones are written. Clear
+ * drops the warnings of the recording it throws away, so one told again
+ * after it is new again.
  */
 export function warningPrinter(
   write: (text: string) => void
 ): (warnings: readonly RecorderWarning[]) => void {
-  let printed = 0;
+  let last: readonly RecorderWarning[] = [];
   return (warnings) => {
-    for (const warning of warnings.slice(printed))
-      write(`Warning: ${warning.message}\n`);
-    printed = Math.max(printed, warnings.length);
+    for (const warning of warnings)
+      if (
+        !last.some(
+          (one) => one.kind === warning.kind && one.message === warning.message
+        )
+      )
+        write(`Warning: ${warning.message}\n`);
+    last = warnings;
   };
 }
 

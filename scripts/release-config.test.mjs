@@ -27,6 +27,7 @@ const BUNDLED_PRIVATE = [
   "packages/browser",
   "packages/core",
   "packages/design-system",
+  "packages/inspector",
   "packages/recorder",
   "packages/recorder-window",
   "packages/session",

@@ -13,17 +13,15 @@ import type {
 // The Inspector contract (ADR-0049): what the runtime tells the Inspector and
 // what the Inspector asks of it, as plain data only. Refs, paths, JSON trees,
 // manifests and revisions cross it; an `Element` or a `Locator` never does,
-// so the same client works inline (direct calls) and, later, over a channel.
+// so the same client works over a port in the page or a Session's channel.
 // The shape follows a client of commands that answer canonical state, and
 // state events that carry a revision.
 
 /**
- * Where a tool comes from: a Page Object (Page Object Tool), ayme's
- * Browser Tools, the app's Custom Tools, the app's Peeks (Peek Tools), or the
- * agent's own tools (`snapshot`, `goal`).
+ * Where a tool comes from: a Page Object (Page Object Tool), or the agent's own
+ * tool (`page_objects`).
  */
-export type PublishedToolGroup =
-  "pageObject" | "browser" | "custom" | "peek" | "agent";
+export type PublishedToolGroup = "pageObject" | "agent";
 
 /**
  * A published tool, for reading only, with two descriptions: what its
@@ -43,9 +41,9 @@ export type PublishedToolInfo = Readonly<{
   returnPoms?: readonly string[];
   inputSchema: JsonSchema;
   /**
-   * Present on a Page Object Tool whose `@ayme.action`, or a Custom Tool
-   * whose registration, sets `destructive: true`: its author says a call
-   * cannot be undone. A tool without it may still be destructive.
+   * Present on a Page Object Tool whose `@ayme.action` sets
+   * `destructive: true`: its author says a call cannot be undone. A tool
+   * without it may still be destructive.
    */
   destructive?: true;
   group: PublishedToolGroup;
@@ -59,24 +57,17 @@ export type PublishedToolInfo = Readonly<{
  * the component instance it acts on) is and its action's availability
  * predicate, if it has one, holds; every other tool always is. `reason`,
  * when the tool is unavailable and there is one, is its Availability Reason:
- * the runtime's, naming the Structural Ref of the element a click would
- * reach instead, or the predicate's string (ADR-0062).
+ * the runtime's, naming what a click would reach instead by its role and
+ * name, or the predicate's string (ADR-0062).
  */
 export type ToolInfo = PublishedToolInfo &
   Readonly<{ available: boolean; reason?: string }>;
-
-/** A session's WebMCP publication status. */
-export type InspectorPublication = Readonly<{
-  state:
-    "disabled" | "waiting" | "active" | "unavailable" | "failed" | "disposed";
-  message: string;
-}>;
 
 /** One input a Run gave the page: what the Run log records of it. */
 export type InspectorInteraction = Readonly<{
   operation: string;
   locator?: string;
-  ref?: string;
+  member?: string;
   value?: string;
 }>;
 
@@ -89,6 +80,8 @@ export type InspectorRun = Readonly<
     status: "running" | "succeeded" | "failed";
     result?: JsonValue;
     error?: string;
+    changes?: string;
+    cause?: string;
     startedAt: number;
     durationMs?: number;
     interactions: readonly InspectorInteraction[];
@@ -112,33 +105,12 @@ export type InspectorPageObject = Readonly<{
 }>;
 
 /**
- * A control's state the page state leaves out or flattens: see the runtime's
- * control reading. `value` is what `fill_form` takes it as.
- */
-export type ControlState = {
-  /**
-   * Its value as `fill_form` takes it: the text, `"true"` or `"false"` for a
-   * checkbox or radio, the selected option's label for a select.
-   */
-  value: string;
-  /** Whether the text can hold line breaks: a textarea. */
-  multiline?: boolean;
-  /** A select's option labels. */
-  options?: string[];
-  /** A range input's bounds and step. */
-  range?: { min: number; max: number; step: number | "any" };
-  /** A radio's group: radios with the same name in the same form. */
-  group?: string;
-};
-
-/**
  * A Page Object Root or member's locator, at its path, with the Structural Ref
  * of its element in the look when the page state holds it.
  */
 export type InspectorTarget = Readonly<{
   path: string;
   locator: string;
-  aliases?: readonly string[];
   ref?: string;
 }>;
 
@@ -155,13 +127,13 @@ export type InspectorRootedInstance = Readonly<{
 }>;
 
 /**
- * What the Model and Page lenses read of one unrecorded look at the
- * page: the projected Structural Page State (its refs are the page's), the
- * refs each Page Object member and tool can take, and the controls' state.
- * Plain data by ref and path: no element crosses it.
+ * What the Model and Page lenses read of one look at the page: the projected
+ * Structural Page State (its refs are the page's), which the Inspector maps
+ * its targets onto and never shows, and the refs of each Page Object member
+ * and rooted tool's item. Plain data by ref and path: no element crosses it.
  */
 export type InspectorLook = Readonly<{
-  /** The projected page state the agent's text is rendered from. */
+  /** The projected page state the Inspector maps its targets onto. */
   projected: ProjectedStructuralNodeForest;
   /** Every Structural Ref of the page state, in tree order. */
   refs: readonly string[];
@@ -169,22 +141,13 @@ export type InspectorLook = Readonly<{
   targets: readonly InspectorTarget[];
   /** The paths of the targets whose element each ref is, by ref. */
   targetsByRef: Readonly<Record<string, readonly string[]>>;
-  /** The refs each single-element tool can take in this look, by tool name. */
-  elementToolTargets: Readonly<Record<string, readonly string[]>>;
-  /** The native form controls' states, by ref. */
-  controls: Readonly<Record<string, ControlState>>;
   /** Each rooted tool's items on the page, by tool name. */
   rootedInstances: Readonly<Record<string, readonly InspectorRootedInstance[]>>;
-}>;
-
-/**
- * The page state the runtime last recorded (what an agent's last call saw), as
- * plain data: the Runs lens names an Interaction's element from it, by ref.
- */
-export type InspectorRecordedPageState = Readonly<{
-  projected: ProjectedStructuralNodeForest;
-  /** Every Structural Ref of the recorded page state, in tree order. */
-  refs: readonly string[];
+  /**
+   * The ref each element a Run's Interaction recorded has now, by the
+   * `elementKey` it recorded, for the elements still in the document.
+   */
+  interactionRefs: Readonly<Record<string, string>>;
 }>;
 
 /**
@@ -194,14 +157,17 @@ export type InspectorRecordedPageState = Readonly<{
  */
 export type InspectorState = Readonly<{
   revision: number;
-  /** Every tool the session lists, in publication order. */
+  /**
+   * The tools the Inspector can run, in the session's order: in the page,
+   * every tool the session lists, `page_objects` first; on a Session, its
+   * Page Object Tools alone.
+   */
   tools: readonly ToolInfo[];
-  publication: InspectorPublication;
   /** The document's Run log, oldest first. */
   runs: readonly InspectorRun[];
   /** The registered Page Objects, whether or not they are on the page. */
   pageObjects: readonly InspectorPageObject[];
-  /** The Page Object Model definitions snapshot describes, in its order. */
+  /** The Page Object Model definitions, in their order. */
   pomDefinitions: readonly PomDefinition[];
 }>;
 
@@ -214,8 +180,6 @@ export type InspectorHighlightLayer = "hover" | "pinned";
 /** What a command answers: the canonical state after it. */
 export type InspectorCommandResult = Readonly<{
   state: InspectorState;
-  /** For `pick`: the Structural Ref picked; absent when picking was cancelled. */
-  ref?: string;
   /** For `runTool`: why the Run failed, as the log records it. */
   error?: string;
 }>;
@@ -248,35 +212,13 @@ export type InspectorContract = Readonly<{
     refs: readonly string[];
   }): Promise<InspectorCommandResult>;
   /**
-   * Picks a Structural Ref by pointing at the document: elements whose ref is
-   * not in `refs` show greyed and cannot be picked. Answers when a click picks
-   * one or `cancelPick` (or Esc) ends it, and with no ref when a later pick in
-   * the document, from any window, starts.
-   */
-  pick(request: {
-    id: string;
-    refs: readonly string[];
-  }): Promise<InspectorCommandResult>;
-  cancelPick(request: { id: string }): Promise<InspectorCommandResult>;
-  /**
-   * One unrecorded look at the page: the Structural Page State and what the
-   * Model and Page lenses map onto it. Records nothing.
+   * One look at the page: the Structural Page State and what the Model and
+   * Page lenses map onto it.
    */
   look(): Promise<InspectorLook>;
   /**
-   * The runtime's latest recorded page state, none until one is recorded.
-   * Reads it only: nothing is captured or recorded.
-   */
-  recordedPageState(): Promise<InspectorRecordedPageState | undefined>;
-  /**
-   * Turns Demo Mode on or off for the Inspector's own request of it (a panel
-   * mounted with `demo`), beside the session's `inspector` option: while
-   * either asks for it, the runtime paces and cues its Pages' actions.
-   */
-  demo(request: { on: boolean }): Promise<InspectorCommandResult>;
-  /**
    * The Page Object Model definitions for `names` (every known one when none
-   * are given), as `snapshot` renders them. Captures no page state.
+   * are given), as text. Captures no page state.
    */
   pomDefinitionText(request: { names?: readonly string[] }): Promise<string>;
 }>;

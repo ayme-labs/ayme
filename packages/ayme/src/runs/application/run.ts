@@ -1,11 +1,5 @@
 import type { Page } from "@playwright/test";
-import type { Cursor } from "../../page-state/domain";
-import type {
-  Navigation,
-  PageStateSession,
-  Reach,
-} from "../../page-state/application";
-import type { PomDefinitionsResult } from "../../shared";
+import type { PageStateSession, Reach } from "../../page-state/application";
 import { callers, RuntimeStateError, type Caller } from "../../shared";
 
 /**
@@ -42,42 +36,21 @@ export type ToolRunOptions = {
   by?: Caller;
 };
 
-/**
- * Package-internal: what a tool's execution is handed. `cursor` is the
- * Change Record cursor the Run reads from and moves: its Caller's for a
- * top-level Run, the parent's for a child Run.
- */
+/** Package-internal: what a tool's execution is handed. */
 export type RunContext = {
-  readonly cursor: Cursor;
   /** Starts a child Run of this Run. */
   readonly run: StartChildRun;
   /** The browser Page the Run acts on: its runtime session's, child Runs included. */
   readonly page: Page;
-  /** How the Run moves its page and tells where it is: the page's URL and history. */
-  readonly navigation: Navigation;
-  /**
-   * The application's router navigation, when the runtime session was given
-   * one: the `navigate` tool hands it the resolved URL instead of loading a
-   * new document.
-   */
-  readonly routerNavigate?: (url: string) => unknown;
-  /** The definitions of the Page Object classes the Run's page registered, for `names` or all. */
-  pomDefinitions(...names: readonly string[]): PomDefinitionsResult;
   /**
    * The Page Object Tree of the Run's page now, as the text `page_objects`
    * answers: its Page Objects, their declared children and their ids.
    */
   pageObjectTree(): Promise<string>;
-  /** The Page State Session of the Run's page: its actions, captures and refs go through it. */
+  /** The Page State Session of the Run's page: its actions and captures go through it. */
   readonly pageStateSession: PageStateSession;
   /** How the Run measures whether its input would reach an element: the runtime's Reach. */
   readonly reach: Reach;
-  /**
-   * Whether the Run's runtime session goes on in the document a full load
-   * brings, as a Node host's does; the browser runtime's ends with its
-   * document.
-   */
-  readonly outlivesFullLoads: boolean;
   /** What its Host decides about its Page Object Action's own Playwright
    * calls, when it decides. */
   readonly actionCalls?: ActionCalls;
@@ -86,14 +59,9 @@ export type RunContext = {
 /**
  * Package-internal: starts the live tool `name` as a child Run of the
  * current Run, inside its turn, after the child Runs it started before: it
- * never waits on the page's queue. Its Change Record reads from and moves
- * `cursor`, the parent Run's by default.
+ * never waits on the page's queue.
  */
-export type StartChildRun = (
-  name: string,
-  input: unknown,
-  cursor?: Cursor
-) => Promise<unknown>;
+export type StartChildRun = (name: string, input: unknown) => Promise<unknown>;
 
 /**
  * Package-internal: the Caller `options` names, `app` when it names none.
@@ -131,7 +99,7 @@ export function createRunQueue(): RunQueue {
 /**
  * Package-internal: `execute` a top-level Run, then `settle` before
  * resolving, whether it succeeded or failed; a child Run adds no settle wait
- * of its own. A read (`snapshot`, `page_objects`, a Peek Tool: the caller says which) skips
+ * of its own. A read (`page_objects`: the caller says which) skips
  * the settle, and so does an answer saying a full page load started: it goes
  * out at once, before the document goes away.
  */
@@ -154,19 +122,42 @@ export async function executeTopLevelRun<T>(
 
 const afterFullLoad = new WeakSet<object>();
 
-/** Package-internal: marks `error` as what an action threw after the full
- * load it started, on a Host that outlives the load. Nothing reads the page
- * for it, as nothing does for an answer after a full load. */
-export function markFailedAfterFullLoad(error: unknown): void {
-  if (typeof error === "object" && error !== null) afterFullLoad.add(error);
+/** Package-internal: `error` marked as what an action threw after the full
+ * load it started, on a Host that outlives the load, to throw in its place.
+ * Nothing reads the page for it, as nothing does for an answer after a full
+ * load. A WeakSet holds no value that is not an object, so such a value is
+ * carried by an Error with its text, as a failed Run's answer carries it. */
+export function markFailedAfterFullLoad(error: unknown): object {
+  const marked =
+    Object(error) === error
+      ? (error as object)
+      : new Error(String(error), { cause: error });
+  afterFullLoad.add(marked);
+  return marked;
 }
 
 /** Package-internal: whether `error` is one {@link markFailedAfterFullLoad}
  * marked. */
 export const failedAfterFullLoad = (error: unknown): boolean =>
-  typeof error === "object" && error !== null && afterFullLoad.has(error);
+  // A WeakSet answers false for a value that is not an object.
+  afterFullLoad.has(error as object);
 
-/** Whether an answer, an action result or a Handover, names a loading URL. */
+const refused = new WeakSet<object>();
+
+/** Package-internal: marks `error` as a refusal of a call, thrown before its
+ * action started, and returns it. */
+export function markRefused<E>(error: E): E {
+  if (typeof error === "object" && error !== null) refused.add(error);
+  return error;
+}
+
+/** Package-internal: whether `error` is one {@link markRefused} marked. */
+export function wasRefused(error: unknown): boolean {
+  // A WeakSet holds no value that is not an object, and answers false for one.
+  return refused.has(error as object);
+}
+
+/** Whether an answer, such as an action result, names a loading URL. */
 function startedFullLoad(answer: unknown): boolean {
   return (
     typeof answer === "object" &&

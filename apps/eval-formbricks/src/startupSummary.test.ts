@@ -13,7 +13,7 @@ function run(overrides: Partial<SummarizedStartupRun>): SummarizedStartupRun {
     pass: true,
     wallTimeMs: 10_000,
     tokens: { input: 10, cacheCreation: 1000, cacheRead: 9000, output: 90 },
-    filesRead: ["references/page-tools.md"],
+    filesRead: ["references/page-object-tools.md"],
     timeoutSeconds: 120,
     versions: {
       claudeCode: "2.1.281",
@@ -46,7 +46,10 @@ const odd = [
     pass: false,
     wallTimeMs: 30_000,
     tokens: { input: 30, cacheCreation: 3000, cacheRead: 27000, output: 270 },
-    filesRead: ["references/page-tools.md", "references/browser-setup.md"],
+    filesRead: [
+      "references/page-object-tools.md",
+      "references/browser-setup.md",
+    ],
   }),
   run({
     runId: "c",
@@ -83,7 +86,7 @@ describe("a scenario of three runs", () => {
 
   it("says how many runs read each file, the most read first", () => {
     expect(scenario?.filesRead).toEqual([
-      { file: "references/page-tools.md", runs: 3 },
+      { file: "references/page-object-tools.md", runs: 3 },
       { file: "references/browser-setup.md", runs: 1 },
     ]);
   });
@@ -94,7 +97,7 @@ describe("a scenario of three runs", () => {
       "| drive-the-open-page | 2 of 3 | 20.0 s (10.0 s to 30.0 s) | 20,200 (10,100 to 30,300) |"
     );
     expect(markdown).toContain(
-      "| drive-the-open-page | references/page-tools.md | 3 of 3 |"
+      "| drive-the-open-page | references/page-object-tools.md | 3 of 3 |"
     );
     expect(markdown).toContain(
       "| drive-the-open-page | references/browser-setup.md | 1 of 3 |"
@@ -135,11 +138,11 @@ describe("a file read outside the skill's folder", () => {
   it("counts its runs under one line, so no local path is published", () => {
     const summary = summarize([
       run({ filesRead: ["/Users/someone/ayme/package.json", "/etc/hosts"] }),
-      run({ filesRead: ["references/page-tools.md"] }),
+      run({ filesRead: ["references/page-object-tools.md"] }),
     ]);
     expect(summary.scenarios[0]?.filesRead).toEqual([
       { file: "outside the skill's folder", runs: 1 },
-      { file: "references/page-tools.md", runs: 1 },
+      { file: "references/page-object-tools.md", runs: 1 },
     ]);
     expect(JSON.stringify(summary)).not.toContain("/Users/someone");
   });

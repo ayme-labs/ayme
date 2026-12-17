@@ -76,3 +76,118 @@ test("a failed build keeps the Page Objects, and listings say the build is faili
     .poll(async () => (await ayme("tools")).stdout.split("\n")[1])
     .toMatch(/^ShopPage\.readHeading/);
 });
+
+/** A file that declares Shelf above ShelfBasket, which Shelf reaches, so
+ * the compiler registers Shelf first: ShelfBasket declares a root when
+ * `rooted`, and Shelf's tool says `look`. */
+const shelf = (
+  rooted: boolean,
+  look: string
+) => `import { ayme } from "@ayme-dev/ayme";
+import type { Locator, Page } from "@playwright/test";
+
+@ayme
+export class Shelf {
+  constructor(private readonly page: Page) {}
+
+  @ayme.child
+  get basket() {
+    return new ShelfBasket(this.page);
+  }
+
+  @ayme.action({ description: "${look}" })
+  async look() {}
+}
+
+@ayme${rooted ? "({ root: (self: ShelfBasket) => self.root })" : ""}
+export class ShelfBasket {
+  constructor(private readonly page: Page) {}
+
+  get root(): Locator {
+    return this.page.getByRole("region", { name: "Basket" });
+  }
+
+  @ayme.action({ description: "Count the items in the basket." })
+  async count() {
+    return this.root.getByRole("listitem").count();
+  }
+}
+`;
+
+/** Adds Shelf, `rooted` as {@link shelf} says, to the project's Page
+ * Objects. */
+async function addShelf(project: string, rooted: boolean) {
+  await writeFile(
+    join(project, "ayme", "pom", "Shelf.ts"),
+    shelf(rooted, "Look at the shelf.")
+  );
+  await edit(
+    project,
+    "page-objects.ts",
+    'import { ShopPage } from "./pom/ShopPage";',
+    'import { Shelf } from "./pom/Shelf";\nimport { ShopPage } from "./pom/ShopPage";'
+  );
+  await edit(
+    project,
+    "page-objects.ts",
+    "  ShopPage,",
+    "  ShopPage,\n  Shelf,"
+  );
+}
+
+for (const rooted of [true, false])
+  test(`a rebuild that ${rooted ? "gives" : "takes from"} a class declared below the class that reaches it ${rooted ? "a root makes its tool take" : "its root makes its tool take no"} Page Object Id at once`, async ({
+    ayme,
+    project,
+    baseURL,
+  }) => {
+    await addShelf(project, !rooted);
+    await ayme("open", `${baseURL}/shop.html`);
+    const countInput = (listed: string) => {
+      const lines = listed.split("\n");
+      return JSON.parse(
+        lines[
+          lines.findIndex((line) => line.startsWith("ShelfBasket.count")) + 1
+        ]!.replace(/^ {2}parameters: /, "")
+      ) as { properties: Record<string, unknown>; required?: string[] };
+    };
+    const takesId = (listed: string) =>
+      countInput(listed).required?.includes("id") ?? false;
+    expect(takesId((await ayme("tools")).stdout)).toBe(!rooted);
+
+    await writeFile(
+      join(project, "ayme", "pom", "Shelf.ts"),
+      shelf(rooted, "Look at the rebuilt shelf.")
+    );
+
+    // The first listing with the rebuild's Shelf tool, so the first after
+    // the Swap.
+    let listed = "";
+    await expect
+      .poll(async () => (listed = (await ayme("tools")).stdout))
+      .toContain("Shelf.look: Look at the rebuilt shelf.");
+    expect(takesId(listed)).toBe(rooted);
+    const tree = (await ayme("page-objects")).stdout;
+    const id = /basket: ShelfBasket (po\d+)/.exec(tree)?.[1];
+    expect(id !== undefined, tree).toBe(rooted);
+    const refused = (stderr: string) => ({ code: 1, stdout: "", stderr });
+    if (rooted) {
+      expect(
+        await ayme("call", "ShelfBasket.count", "--params", `{"id":"${id}"}`)
+      ).toMatchObject({ code: 0 });
+      expect(
+        await ayme("call", "ShelfBasket.count", "--params", '{"id":"po99"}')
+      ).toEqual(
+        refused(
+          'RefResolutionError: Cannot call ShelfBasket.count on Page Object "po99": it is not on the page.\n'
+        )
+      );
+    } else {
+      expect(await ayme("call", "ShelfBasket.count")).toMatchObject({
+        code: 0,
+      });
+      expect(
+        await ayme("call", "ShelfBasket.count", "--params", '{"id":"po1"}')
+      ).toMatchObject({ code: 1, stdout: "" });
+    }
+  });

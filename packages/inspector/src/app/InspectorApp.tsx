@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 
 import { useInspectorRuntime } from "./useInspectorRuntime";
 import { Empty } from "../shared/view";
@@ -7,8 +7,8 @@ import {
   useInspectorState,
   useTabState,
 } from "../shared/infrastructure";
-import { InspectorRoot, useCopy } from "../shared/presentation";
-import { Connections, DetailPane } from "../panel/view";
+import { InspectorRoot } from "../shared/presentation";
+import { DetailPane } from "../panel/view";
 import {
   InspectorBody,
   InspectorShell,
@@ -16,11 +16,7 @@ import {
   WindowShell,
 } from "../panel/presentation";
 import { useHostReservation, usePreferences } from "../panel/infrastructure";
-import {
-  type PageTree,
-  webMcpOn,
-  type WindowFullscreen,
-} from "../panel/domain";
+import { type Layout, type WindowFullscreen } from "../panel/domain";
 import {
   type Lens,
   type LensId,
@@ -31,11 +27,9 @@ import {
 import { Navigator } from "../navigation/presentation";
 import { isStaleSelection } from "../structure/application";
 import { pageLens } from "../structure/presentation";
-import { unfoldedOnPage } from "../structure/domain";
 import { modelLens } from "../page-model/presentation";
-import { knowsMember } from "../page-model/domain";
+import { knowsMember, walk } from "../page-model/domain";
 import { toolsLens } from "../tools/presentation";
-import { shownTools } from "../tools/domain";
 import { useRunning } from "./useRunning";
 import { decodeViewState, viewStateKey, withSelection } from "./viewState";
 
@@ -45,17 +39,19 @@ import { decodeViewState, viewStateKey, withSelection } from "./viewState";
  * keeps where the person was in it for the tab. `windowed` fills a window of
  * the Inspector's own, which a Session serves, in place of the dockable
  * panel; `fullscreen` is what an Agent App that shows that window offers.
- * No agent reaches a Session through WebMCP, so a window's header leaves out
- * the Connections pill that tells of it.
+ * `layout` is where the panel sits until the person chooses a layout on
+ * this site.
  */
 export function InspectorApp({
   windowed = false,
   fullscreen,
+  layout,
 }: {
   windowed?: boolean;
   fullscreen?: WindowFullscreen;
+  layout?: Layout;
 }) {
-  const [preferences, updatePreferences] = usePreferences();
+  const [preferences, updatePreferences] = usePreferences(layout);
   const reserveHost = useHostReservation();
   const [viewState, setViewState] = useTabState(viewStateKey, decodeViewState);
   const { lens: activeLens, selection } = viewState;
@@ -63,43 +59,21 @@ export function InspectorApp({
     setViewState((current) => ({ ...current, lens }));
   const setSelection = (selection: Selection) =>
     setViewState((current) => withSelection(current, selection));
-  // Like a node selection, unfolded chains name refs, so a reload drops them.
-  const [unfoldedChains, setUnfoldedChains] = useState<ReadonlySet<string>>(
-    () => new Set()
-  );
-  const { copied, copy } = useCopy();
   // A window whose Session told it no Tab, or nothing yet, holds no state.
   const client = inspectorClient();
   const state = useInspectorState(client);
   const heardNothing = state.revision === 0;
   const unserved = windowed && client.external && heardNothing;
-  // WebMCP decides what the panel shows of what only its agents use: the
-  // Browser and Custom Tools, the element tools among them, and the Page
-  // Structure. With no page yet, none of it shows.
-  const withWebMcp = !heardNothing && webMcpOn(state.publication);
-  const pageTree: PageTree = withWebMcp ? preferences.pageTree : "objects";
-  const runtime = useInspectorRuntime({
-    structureVisible:
-      activeLens === "page" &&
-      pageTree === "structure" &&
-      (windowed || !preferences.collapsed),
-  });
+  const runtime = useInspectorRuntime();
   const dark = useDarkTheme(preferences.theme);
   const { renderRun, runsRegion } = useRunning(runtime, selection, {
     view: viewState.runs,
     onViewChange: (runs) => setViewState((current) => ({ ...current, runs })),
   });
-  const live = shownTools(runtime.tools.live, withWebMcp);
+  const live = runtime.tools;
 
   const lenses: Lens[] = [
     pageLens({
-      tree: pageTree,
-      ...(withWebMcp
-        ? {
-            onTreeChange: (tree: PageTree) =>
-              updatePreferences({ pageTree: tree }),
-          }
-        : {}),
       // A window of its own is not on the page it shows, and does not know
       // its host.
       host: windowed ? "page" : window.location.host,
@@ -110,15 +84,10 @@ export function InspectorApp({
       objectTree: viewState.objectTree,
       onObjectTreeChange: (objectTree) =>
         setViewState((current) => ({ ...current, objectTree })),
-      structure: runtime.pageState.structure,
-      capture: runtime.pageState,
       selection,
       onSelect: setSelection,
       onHover: runtime.highlight.hover,
-      elementTools: withWebMcp ? runtime.elementTools : [],
       renderRun,
-      unfoldedChains,
-      onUnfoldedChainsChange: setUnfoldedChains,
     }),
     modelLens({
       pageModel: runtime.pageModel,
@@ -150,13 +119,6 @@ export function InspectorApp({
   // reload waits for the first look at the page, until what it names is
   // there.
   const pageStateRead = runtime.pageState.capturedAt !== undefined;
-  // Unfolded chains whose outermost wrapper left the page are forgotten,
-  // once the page has been read.
-  const { structure } = runtime.pageState;
-  useEffect(() => {
-    if (pageStateRead)
-      setUnfoldedChains((current) => unfoldedOnPage(current, structure.roots));
-  }, [pageStateRead, structure]);
   const stale = isStaleSelection(selection, {
     hasView: view !== undefined,
     structure: runtime.pageState.structure,
@@ -168,6 +130,23 @@ export function InspectorApp({
     if (stale && pageStateRead)
       setViewState((current) => ({ ...current, selection: pageSelection }));
   }, [stale, pageStateRead, setViewState]);
+  // An earlier Inspector stored a child Page Object as a member: it becomes
+  // that Page Object's selection, so the tree and Runs name it too.
+  const storedPart =
+    selection.kind === "member" &&
+    selection.model === undefined &&
+    [...walk(runtime.pageModel.objects)].some(
+      (node) => node.path === selection.path
+    )
+      ? selection.path
+      : undefined;
+  useEffect(() => {
+    if (storedPart !== undefined)
+      setViewState((current) => ({
+        ...current,
+        selection: { kind: "object", path: storedPart },
+      }));
+  }, [storedPart, setViewState]);
   const detail = unserved ? (
     <Empty>
       This Session has no Tab open. Once a tab is open in its browser, the
@@ -181,15 +160,11 @@ export function InspectorApp({
 
   const inspectorBody = (
     <InspectorBody
-      layout={windowed ? "bottom" : preferences.layout}
+      layout={windowed ? "window" : preferences.layout}
       navigator={
         <Navigator
           lenses={lenses}
-          searchPlaceholder={
-            pageTree === "structure"
-              ? "Search objects, actions, refs"
-              : "Search objects, actions"
-          }
+          searchPlaceholder="Search objects, actions"
           activeLens={activeLens}
           onLensChange={setActiveLens}
           onSelect={setSelection}
@@ -218,14 +193,6 @@ export function InspectorApp({
           preferences={preferences}
           onPreferencesChange={updatePreferences}
           reserveHost={reserveHost}
-          status={
-            <Connections
-              webMCP={runtime.tools.publication}
-              tools={live}
-              onCopy={copy}
-              copied={copied}
-            />
-          }
         >
           {inspectorBody}
         </InspectorShell>

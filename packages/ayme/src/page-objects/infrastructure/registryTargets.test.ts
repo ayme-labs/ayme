@@ -2,25 +2,46 @@
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { createPage } from "./browserPage";
+import { createPage, selectors } from "@ayme-dev/playwright-lite";
+import type { Page } from "@playwright/test";
 
-import { elementOfRef } from "../../../testing/elementRefs.testSupport";
+import { elementOn } from "../../../testing/elementRefs.testSupport";
 import { ayme } from "../domain/decorators";
 import { alwaysReaches } from "../../../testing/reach.testSupport";
 import { rooted, rootOf } from "../../../testing/pomRoot.testSupport";
 import { rootTargetPath } from "../domain/pomTree";
-import { listRegisteredPomTargets, registerCompiledPom } from "./registry";
+import { registerCompiledPom } from "../application";
 import {
   startSession,
   type TestSession,
 } from "../../../testing/session.testSupport";
 
+// jsdom lacks checkVisibility, which Playwright 1.64 and Lite 0.10.0 call for
+// every role query, and ayme runs Lite in jsdom only in tests. jsdom has no
+// layout, so this answers for `display: none` on the element or an ancestor.
+if (!("checkVisibility" in Element.prototype))
+  Object.defineProperty(Element.prototype, "checkVisibility", {
+    configurable: true,
+    value(this: Element): boolean {
+      return (
+        getComputedStyle(this).display !== "none" &&
+        (this.parentElement?.checkVisibility() ?? true)
+      );
+    },
+  });
+
 describe("registered Page Object targets", () => {
   let page: ReturnType<typeof createPage>;
   let session: TestSession;
-  beforeEach(() => {
+  const listRegisteredPomTargets = () =>
+    session.registry.listRegisteredPomTargets();
+  const elementOfRef = (ref: string) => elementOn(page as Page, ref);
+  beforeEach(async () => {
     page = createPage();
-    session = startSession(page, { reach: alwaysReaches() });
+    session = await startSession(page as Page, {
+      reach: alwaysReaches(),
+      selectors,
+    });
   });
   afterEach(() => {
     session.stop();

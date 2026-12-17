@@ -22,7 +22,7 @@ skill's defaults. Read its opening part, which holds for every skill, and its
    - When that fails, lists no version or marks the version `invalid`, the
      pinned copy is not installed, and `npx @ayme-dev/cli` would run another
      version. Ask the user to install the project's dependencies, and wait.
-   - When it lists a version before 0.4, that is the old recorder,
+   - When it lists a version before 0.4, that is the old Recorder,
      `ayme-recorder`, which has no `capture`. Ask the user to upgrade, as
      [Upgrade](https://github.com/ayme-labs/ayme/blob/main/docs/guide/upgrade.md)
      describes, and wait.
@@ -64,9 +64,6 @@ skill's defaults. Read its opening part, which holds for every skill, and its
      parameterised automation that does the flow with new data, such as data
      entry that ends in a real submission.
 
-When the page objects should also become ayme tools, use the `ayme` skill,
-which [Coding agent skills](https://github.com/ayme-labs/ayme/blob/main/docs/guide/guides/coding-agent-skill.md#ayme) says how to install.
-
 ## Read the package
 
 The package is YAML-style text; it may not parse as YAML. Its outline:
@@ -79,15 +76,15 @@ url: https://…                  # where the recording started
 tracePath: ayme/recordings/rec_…/trace.zip   # relative to where ayme capture ran
 visits:                         # one per page: where recording started, a tab that opened, or a navigation to another site or path
   - visitId, url, cause
-    baselineTree:               # the page just before the first interaction; with none, the last read
+    baselineTree:               # the page just before the first `interaction` entry; with none, the last read
     timelineEntries:            # in order
       - kind: interaction       # or `change`
         timestamp               # see Timestamps below
         discarded: true         # a stub only; absent on a kept entry
         interaction:            # stub: id, type. Kept adds targetRef, values
         changeTree:             # a kept entry, only when something changed
-traceActionPoints:              # where the trace holds each interaction
-  - interactionId, pageId, beforeSnapshotId, afterSnapshotId, startedAt, endedAt
+traceActionPoints:              # where the trace holds each `interaction` entry
+  - interactionId, pageId, beforeSnapshotId, afterSnapshotId, startedAt, endedAt   # either snapshot id can be absent
 ```
 
 Timestamps are milliseconds on the monotonic clock of the Recorder's Node
@@ -115,8 +112,8 @@ the cause is still unclear, ask the user rather than guess. A
 reload of the same address starts no visit, and neither does a change of only
 the address's query or hash.
 
-A package made by the 0.1 recorder differs in a few places; see
-[Packages from the 0.1 recorder](#packages-from-the-01-recorder).
+A package made by the 0.1 Recorder differs in a few places; see
+[Packages from the 0.1 Recorder](#packages-from-the-01-recorder).
 
 Nodes carry no locators. An interaction's `targetSelector` identifies its
 target; read any other locator from the trace, as
@@ -210,8 +207,10 @@ click on the text or an icon inside a link or a button, the link or the
 button. They can name different elements when that element is not in the
 tree, such as a decoration with no role: `targetRef` is then its nearest
 ancestor the tree lists, while `targetSelector` still names the element
-itself. An `assert*` interaction
-names the element the user picked in the same way. `targetRef` is `null` with
+itself. A Recorded Assertion, a `kind: interaction` entry whose `type` is
+`assertVisible`, names the element the user picked in the same way: they
+marked an element that must be visible, and the click that picked it did not
+reach the app. `targetRef` is `null` with
 the selector present when a key was pressed while nothing on the page had
 focus, as the key then goes to the page's body, which the tree does not list.
 
@@ -255,8 +254,8 @@ A stub has no target, entered value or `changeTree`. When a kept step depends
 on one, ask the user how the flow should reach it.
 
 A kept `targetRef` can name an element a discarded entry added. The trace
-still has the page before and after a discarded interaction: find its
-`interactionId` in `traceActionPoints` and open those position numbers, as
+still has the page around a discarded interaction: find its `interactionId`
+in `traceActionPoints` and open the position numbers it has, as
 [Use the trace](#use-the-trace) describes. A discarded `kind: change` has no
 entry there: open the `afterSnapshotId` of the interaction before it, or the
 `beforeSnapshotId` of the one after it.
@@ -271,7 +270,7 @@ step. What to distrust depends on the warning:
 - `cannot be listed in the recorder window`: nothing. The step's
   `changeTree` is as good as any other.
 - `could not be read before`, `after` or `where … picked its element`: the
-  recorder had no read of the page there. The step has no `changeTree`, or,
+  Recorder had no read of the page there. The step has no `changeTree`, or,
   for typing, one that stops at an earlier read. Without the read before it,
   or the one its element was picked in, its `targetRef` is `null`. No later
   entry lists what the step changed, and a missing `changeTree` does not
@@ -348,11 +347,36 @@ generated ids or hashed class names, and no element in the trace that meets
 the strategy. Do not invent a locator for it. Ask the user whether the click
 matters to the flow.
 
+### Plain or ayme page objects
+
+The page objects are plain Playwright page objects, or ayme page objects,
+whose actions also become tools: the `ayme` command offers them to a coding
+agent, and the Inspector shows them on the page. Take the choice from the `Recorder` section of `ayme/CONVENTIONS.md`.
+When it says nothing, ask the user with your first proposal of page objects,
+and write the answer there, creating the file or the section when it is
+missing, so later recordings follow it. Suggest ayme page
+objects when the project has `@ayme-dev/ayme` or `ayme/page-objects.ts`, and
+plain ones otherwise.
+
+For ayme page objects:
+
+- Set the project up as [Project setup](references/project-setup.md) says.
+- Design the page objects as for plain ones, then mark them as
+  [Page Object Models](references/ayme-page-objects.md) says. Each page's
+  `path` is the URL path of its visits. List only the page classes, the ones
+  that take a `Page`, in `ayme/page-objects.ts`.
+- Before you hand over, check them in a Session: `<ayme> open <url>` at the
+  recording's start, `<ayme> tools` lists the first page's actions, and
+  `<ayme> close` ends the Session. In between, `<ayme> call` one action the
+  user can take back, such as opening a dialog, when the page objects have
+  one. Never call a `destructive` one.
+
 ## Use the trace
 
-The recording's trace holds a DOM snapshot of the page before and after each
-recorded interaction, with the real elements and their attributes. Read it
-when a tree does not settle what a step did, or to find a locator for an
+The recording's trace holds DOM snapshots of the page, as a rule one before
+and one after each recorded interaction, with the real elements and their
+attributes. Read it when a tree does not settle what a step did, or to find a
+locator for an
 element. Open it with the project's own Playwright, `npx playwright trace`,
 run in the project's folder. The tool keeps the trace it opened in that
 folder, so run every command of one lookup from there. It also writes its
@@ -368,8 +392,8 @@ shows its full URL.
 
 `traceActionPoints` says where each interaction is in the trace. Its
 `beforeSnapshotId` and `afterSnapshotId` are position numbers, the numbers the
-tool's `trace actions` list prints. Pass them to `trace snapshot`. Open both
-with the `after` phase: each number points at a small step the Recorder made
+tool's `trace actions` list prints. Pass them to `trace snapshot`. Open each
+one the entry has with the `after` phase: each number points at a small step the Recorder made
 just after reading the page, so its `after` is the page at that moment. The
 flag that picks the phase is `--phase` from Playwright 1.63 and `--name`
 on 1.62; check the version with `npx playwright --version`.
@@ -455,19 +479,19 @@ A click that leaves the page shows its result in the next visit's baseline.
 It has no `afterSnapshotId` when the page left before the Recorder read it
 again. When the page was slower to leave, as an app that loads the next page
 in the background is, the click has an `afterSnapshotId`: that snapshot is of
-the page it was on, not of where it led. An `assert*`
-interaction has the same number in both. A pause is still part of the trace:
+the page it was on, not of where it led. A Recorded
+Assertion has the same number in both, when the trace holds its snapshot. A pause is still part of the trace:
 the trace has DOM snapshots of the page throughout, also of what was on the page
 while recording was stopped, and what the user did then, typing included, can
 show in them. The trace has no screenshots.
 
-## Packages from the 0.1 recorder
+## Packages from the 0.1 Recorder
 
-A package made by the 0.1 recorder, `@ayme-dev/cli` 0.1, has text such as
+A package made by the 0.1 Recorder, `@ayme-dev/cli` 0.1, has text such as
 `after@interaction_3` in `beforeSnapshotId` and `afterSnapshotId` rather than
 a number. Read it with these differences:
 
-- Its snapshots open only with that recorder's own trace command.
+- Its snapshots open only with that Recorder's own trace command.
   `npx playwright trace` opens the trace and lists its actions, but finds no
   snapshots in it. Use `npx @ayme-dev/cli@0.1 trace open latest`, then
   `npx @ayme-dev/cli@0.1 trace snapshot <interaction id> --name after eval …`,

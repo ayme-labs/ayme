@@ -1,6 +1,7 @@
-// Test support (ADR-0057): the built `ayme` command, as a consumer gets it,
+// Test support: the built `ayme` command, as a consumer gets it,
 // for end-to-end tests that run it as a child process.
-import { execFile } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
+import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 /** The file of the built `ayme` command. */
@@ -46,4 +47,28 @@ export function runAyme(
         })
     );
   });
+}
+
+/** The processes whose command line names `text`, such as the temporary
+ * folder of a test's Session, which its process and its Chromium name. On
+ * Linux they are read from /proc, which leaves out a zombie: CI's container
+ * has no init process to reap an orphan, such as a Session's process. */
+export function processesNaming(text: string): number[] {
+  if (process.platform === "linux")
+    return readdirSync("/proc").flatMap((name) => {
+      try {
+        return /^\d+$/.test(name) &&
+          readFileSync(`/proc/${name}/cmdline`, "utf8").includes(text)
+          ? [Number(name)]
+          : [];
+      } catch {
+        return [];
+      }
+    });
+  return execFileSync("ps", ["-ax", "-o", "pid=,command="], {
+    encoding: "utf8",
+  })
+    .split("\n")
+    .filter((line) => line.includes(text))
+    .map((line) => Number.parseInt(line, 10));
 }

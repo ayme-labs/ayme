@@ -24,11 +24,7 @@ function recordingContract() {
     },
     runTool: record("runTool"),
     highlight: record("highlight"),
-    pick: record("pick"),
-    cancelPick: record("cancelPick"),
     look: record("look"),
-    recordedPageState: record("recordedPageState", undefined),
-    demo: record("demo"),
     pomDefinitionText: record("pomDefinitionText", "text"),
   } as never;
   return {
@@ -43,13 +39,9 @@ function recordingContract() {
 describe("inspectorChannelPort", () => {
   it.each([
     ["getState", undefined],
-    ["runTool", { name: "click", input: { target: "e1" } }],
+    ["runTool", { name: "Cart.save", input: { note: "gift" } }],
     ["highlight", { layer: "hover", refs: ["e1"] }],
-    ["pick", { id: "p1", refs: ["e1"] }],
-    ["cancelPick", { id: "p1" }],
     ["look", undefined],
-    ["recordedPageState", undefined],
-    ["demo", { on: true }],
     ["pomDefinitionText", { names: ["Cart"] }],
   ])(
     "runs the contract's %s with the params it is given",
@@ -82,14 +74,14 @@ describe("inspectorChannelPort", () => {
     ).rejects.toThrow('has no "constructor"');
   });
 
-  it("starts each request when it is made, so a cancelPick reaches the pick before it", () => {
+  it("starts each request when it is made, in the order they come", () => {
     const { contract, calls } = recordingContract();
     const port = inspectorChannelPort(contract);
 
-    void port.request("pick", { id: "p1", refs: [] });
-    void port.request("cancelPick", { id: "p1" });
+    void port.request("runTool", { name: "Cart.save" });
+    void port.request("highlight", { layer: "hover", refs: [] });
 
-    expect(calls.map(([name]) => name)).toEqual(["pick", "cancelPick"]);
+    expect(calls.map(([name]) => name)).toEqual(["runTool", "highlight"]);
   });
 
   it("gives the contract's events, in plain data", () => {
@@ -107,83 +99,18 @@ describe("inspectorChannelPort", () => {
     expect(JSON.parse(JSON.stringify(heard[0]))).toEqual(event);
   });
 
-  it("ends the highlights and the Inspector's Demo Mode request when its events stop", async () => {
+  it("ends the highlights when its events stop", async () => {
     const { contract, calls, observers } = recordingContract();
     const stop = inspectorChannelPort(contract).subscribe(() => {});
     expect(observers.size).toBe(1);
 
     stop();
-    await vi.waitFor(() => expect(calls).toHaveLength(3));
+    await vi.waitFor(() => expect(calls).toHaveLength(2));
 
     expect(observers.size).toBe(0);
     expect(calls).toEqual([
       ["highlight", { layer: "hover", refs: [] }],
       ["highlight", { layer: "pinned", refs: [] }],
-      ["demo", { on: false }],
     ]);
-  });
-
-  it("cancels a pick still outstanding when the last window's events stop", async () => {
-    const { contract, calls } = recordingContract();
-    let finishPick: (value: unknown) => void = () => {};
-    (contract as { pick: unknown }).pick = (request: unknown) => {
-      calls.push(["pick", request]);
-      return new Promise((resolve) => (finishPick = resolve));
-    };
-    const port = inspectorChannelPort(contract);
-    const stop = port.subscribe(() => {});
-    void port.request("pick", { id: "p1", refs: [] });
-    void port.request("pick", { id: "p2", refs: [] });
-    finishPick({});
-    await port.request("cancelPick", { id: "p2" });
-
-    stop();
-
-    await vi.waitFor(() =>
-      expect(calls.filter(([name]) => name === "cancelPick")).toEqual([
-        ["cancelPick", { id: "p2" }],
-        ["cancelPick", { id: "p1" }],
-      ])
-    );
-  });
-
-  it("leaves a pick alone while another window still listens", async () => {
-    const { contract, calls } = recordingContract();
-    (contract as { pick: unknown }).pick = () => new Promise(() => {});
-    const port = inspectorChannelPort(contract);
-    const stopFirst = port.subscribe(() => {});
-    const stopSecond = port.subscribe(() => {});
-    void port.request("pick", { id: "p1", refs: [] });
-
-    stopFirst();
-    await vi.waitFor(() => expect(calls.length).toBeGreaterThan(2));
-    expect(calls.some(([name]) => name === "cancelPick")).toBe(false);
-
-    stopSecond();
-    await vi.waitFor(() =>
-      expect(calls).toContainEqual(["cancelPick", { id: "p1" }])
-    );
-  });
-
-  it("cancels every window's pick when the last window leaves, and none before", async () => {
-    const { contract, calls } = recordingContract();
-    (contract as { pick: unknown }).pick = () => new Promise(() => {});
-    const port = inspectorChannelPort(contract);
-    const stopFirst = port.subscribe(() => {});
-    const stopSecond = port.subscribe(() => {});
-    void port.request("pick", { id: "pick-a-1", refs: [] });
-    void port.request("pick", { id: "pick-b-1", refs: [] });
-
-    stopFirst();
-    await vi.waitFor(() => expect(calls.length).toBeGreaterThan(2));
-    expect(calls.some(([name]) => name === "cancelPick")).toBe(false);
-    stopSecond();
-
-    await vi.waitFor(() =>
-      expect(calls.filter(([name]) => name === "cancelPick")).toEqual([
-        ["cancelPick", { id: "pick-a-1" }],
-        ["cancelPick", { id: "pick-b-1" }],
-      ])
-    );
   });
 });

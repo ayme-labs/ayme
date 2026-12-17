@@ -2,7 +2,7 @@ import { ayme } from "@ayme-dev/ayme";
 import type { Page } from "@playwright/test";
 
 const onPage = (self: AppPage) =>
-  new URLPattern({ pathname: self.path }).test(self.page.url());
+  new URL(self.page.url()).pathname === self.path;
 
 /** A page of the app, present while the browser is on its path. */
 @ayme({ present: onPage })

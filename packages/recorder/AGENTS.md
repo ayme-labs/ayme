@@ -1,6 +1,6 @@
 # Recorder engine source layout
 
-The engine of the Recorder: it starts a recorder on the Playwright the project has installed, records every kind of input as Interactions, and ends with a Recording Package or with "empty". It is internal; [the CLI](../cli/README.md) starts it, and [the window](../recorder-window/AGENTS.md) knows only its `./contract` entry. Why it runs on stock Playwright: [ADR-0052](../../docs/adr/0052-the-recorder-runs-on-stock-playwright-and-uses-its-private-parts-only-under-test.md).
+The engine of the Recorder: it starts a recorder on the Playwright the project has installed, records every kind of input as Interactions, and ends with a Recording Package or with "empty". It is internal; [the CLI](../cli/README.md) starts it, and [the window](../recorder-window/AGENTS.md) knows only its `./contract` entry. Why it runs on stock Playwright: [ADR-0077](../../docs/adr/0077-the-recorder-runs-on-stock-playwright-and-records-itself-only-the-presses-playwright-gets-wrong.md).
 
 The slices of `src/`, from the bottom up:
 
@@ -10,7 +10,7 @@ The slices of `src/`, from the bottom up:
 - `playwright`: the stock Playwright adapter of the recorded browser, on a browser it gets from [`@ayme-dev/browser`](../browser/AGENTS.md). Its `infrastructure/live/` drives the browser, `infrastructure/in-page/` runs in a recorded page, and the plain logic beside them, such as [`pageRules.ts`](src/playwright/infrastructure/pageRules.ts), decides ([docs/testing.md](../../docs/testing.md#code-a-real-browser-runs)).
 - `server`: the window's server and the in-page toolbar's bridge.
 - `engine`: the composition root ([`recorder.ts`](src/engine/recorder.ts)) and the front door.
-- `testing/`, beside `src/`: the package's test support ([ADR-0057](../../docs/adr/0057-test-support-lives-beside-src-and-is-never-published.md)), imported from source as `@ayme-dev/recorder/testing`, with a real recorder on a scripted browser ([`testing/index.ts`](testing/index.ts)).
+- `testing/`, beside `src/`: the package's test support ([docs/testing.md](../../docs/testing.md#test-only-code)), imported from source as `@ayme-dev/recorder/testing`, with a real recorder on a scripted browser ([`testing/index.ts`](testing/index.ts)).
 
 The layers inside a slice: `domain` (pure rules and types), `application` (the flows and the ports they use), `infrastructure` (Playwright, the disk, the network).
 
@@ -18,7 +18,7 @@ The checks:
 
 - [`eslint.config.js`](eslint.config.js), which [`src/layout.test.ts`](src/layout.test.ts) checks, in static and dynamic imports and a type written as `import("…")`:
   - which slices each slice may use, in every file of `src/`, tests included;
-  - the layer order across slices ([ADR-0046](../../docs/adr/0046-the-layer-order-holds-across-slices-through-one-front-door-per-layer.md)), in production files only;
+  - the layer order across slices ([horizontal-boundaries.js](../eslint-config/horizontal-boundaries.js)), in production files only;
   - no import of a slice's own front doors from inside it, tests and its folder of `testing/` included;
   - the front doors (except paths through `testing/`), Playwright only in the `playwright` slice, and where Effect may be imported;
   - which files of the `playwright` slice's `infrastructure/` may reach its `live/` and `in-page/`;
@@ -56,7 +56,7 @@ Nothing checks the rules below, nor those under "Changing the lifecycle":
 - Leave whether a recording is empty to the timeline's `package`, since the released recorder writes no package then; rule 9 in [`Recorder.tla`](lifecycle-model/Recorder.tla) says what an end leaves.
 - Write the package text and an entry's change rows from the one Change Tree the timeline keeps for it, so the package is written from the very entries a subscriber was told (rule F6 in [`Recorder.tla`](lifecycle-model/Recorder.tla)).
 - Send what an entry changed across the contract as change rows, plain data made for whoever shows a recorder, never as a tree or as the package's text.
-- Put no quiet window, deadline or retry in the adapter or in a page, since core decides what a Settled Page is ([ADR-0024](../../docs/adr/0024-core-owns-the-meaning-of-a-settled-page.md)): the adapter hands core's `waitForSettled` the page's activity, a clock and core's timings.
+- Put no quiet window, deadline or retry in the adapter or in a page, since core decides what a Settled Page is ([`waitForSettled`](../core/src/observation/waitForSettled.ts) says why): the adapter hands core's `waitForSettled` the page's activity, a clock and core's timings.
 - Keep launching and attaching different only in how the adapter gets its browser and lets go of it, so the compatibility suite's `launch` and `attach` projects test one adapter.
 - Put how each supported Playwright version starts Playwright's own recorder and shapes its reports in [`playwrightRecorder.ts`](src/playwright/infrastructure/playwrightRecorder.ts) alone, so a version's change to Playwright's recorder touches one file.
 - Take the package's trace positions from the stock trace tool's own numbers for the adapter's snapshot marks, never by counting the archive, since a reader opens a snapshot by the tool's number ([`traceTool.ts`](src/playwright/infrastructure/traceTool.ts)).
@@ -93,4 +93,4 @@ Each rule the lifecycle must keep is the comment above its check in [`lifecycle-
 
 ## Known limits
 
-Users read the limits in [the ayme capture guide](../../docs/guide/guides/recorder.md#limits), and a coding agent reads what a package holds in [the `ayme-capture` skill](../../skills/ayme-capture/SKILL.md). Why one is so is a comment where the code makes it so, or, for one the model reproduces, under [the model's Known limits](lifecycle-model/README.md#known-limits).
+[The ayme capture guide's Limits](../../docs/guide/guides/recorder.md#limits) lists only the limits a person can act on while recording, since the rest would only lengthen the page they read; a coding agent reads what a package holds in [the `ayme-capture` skill](../../skills/ayme-capture/SKILL.md). Why one is so is a comment where the code makes it so, or, for one the model reproduces, under [the model's Known limits](lifecycle-model/README.md#known-limits).

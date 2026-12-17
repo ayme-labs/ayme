@@ -11,10 +11,7 @@ import type { On, Tab } from "../tab";
 // name or label, and fall back to `Tab.css` only where nothing else tells
 // the parts apart.
 
-export type LensName = "Model" | "Structure" | "Tools";
-
-/** `text` as a pattern that matches it literally. */
-const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+export type LensName = "Page" | "Model" | "Tools";
 
 /** Where a part is on its tab's screen. */
 type Root = (screen: Screen) => Locator;
@@ -55,31 +52,15 @@ async function panelTexts(tab: Tab, selector: string): Promise<string[]> {
     const key = Symbol.for("@ayme-dev/inspector/shadow-root");
     return [...document.querySelectorAll("[data-ayme-inspector-host]")].flatMap(
       (host) => {
-        // The dogfood page mounts the Inspector in an open root.
-        const root =
-          (host as unknown as Record<symbol, ShadowRoot | undefined>)[key] ??
-          host.shadowRoot;
+        const root = (
+          host as unknown as Record<symbol, ShadowRoot | undefined>
+        )[key];
         return [...(root?.querySelectorAll(selector) ?? [])].map(
           (match) => match.textContent ?? ""
         );
       }
     );
   }, selector);
-}
-
-/**
- * Drags `handle` by a distance in pixels with the mouse. The Playwright Page
- * Objects dispatch pointer events on the handle; e2e's `swipe` moves the real
- * mouse, which the panel's pointer handlers receive the same way.
- */
-async function dragBy(handle: On, deltaX: number, deltaY: number, tab: Tab) {
-  const box = await (await handle.front()).boundingBox();
-  if (!box) throw new Error("The drag handle is not visible.");
-  const from = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-  await tab.screen.swipe({
-    from,
-    to: { x: from.x + deltaX, y: from.y + deltaY },
-  });
 }
 
 /** Computed styles host CSS would change if it leaked in, of one element inside the Inspector. */
@@ -118,78 +99,11 @@ async function panelText(tab: Tab, selector: string): Promise<string | null> {
   return (await panelTexts(tab, selector))[0] ?? null;
 }
 
-/** The Structure lens's tree, in the navigator. */
-export class StructureLens extends Part {
-  private treeOf(root: Locator) {
-    return root.getByRole("tree", "Page structure");
-  }
-
-  get tree(): On {
-    return this.on((root) => this.treeOf(root));
-  }
-
-  /** The tree's text, as the DOM has it. */
-  async treeText(): Promise<string> {
-    return (
-      (await panelText(
-        this.tab,
-        '[role="tree"][aria-label="Page structure"]'
-      )) ?? ""
-    );
-  }
-
-  /** The node tagged with a Page Object member, e.g. "ListPage.addItemButton". */
-  nodeOf(member: string): On {
-    // The tag carries the full member as its title, on an element with no
-    // role; e2e has no `getByTitle`.
-    const tag = this.tab.browser.locator(
-      `[data-member-tag][title=${JSON.stringify(member)}]`
-    );
-    return this.on((root) =>
-      this.treeOf(root).getByRole("treeitem").filter({ has: tag })
-    );
-  }
-
-  /** A node by its role and name, e.g. ("checkbox", "Urgent"). */
-  nodeNamed(role: string, name: string): On {
-    return this.on((root) =>
-      this.treeOf(root).getByRole("treeitem", {
-        name: new RegExp(
-          `^e\\d+ ${escape(role)} ${escape(JSON.stringify(name))}`
-        ),
-      })
-    );
-  }
-}
-
-export type ModelPaneName = "On this page" | "Page object models";
-
-/**
- * The Model lens's tree in the navigator: the Page Objects on this page and
- * the Page Object Models the page knows, in two collapsible panes.
- */
-export class ModelLens extends Part {
-  /** The object tree, "On this page". */
+/** The Page lens in the navigator: the Page Objects on the page as a tree. */
+export class PageLens extends Part {
+  /** The object tree. */
   get objectTree(): On {
     return this.on((root) => root.getByRole("tree", "Page objects"));
-  }
-
-  /** The Page Object Model list, "Page object models". */
-  get modelList(): On {
-    return this.on((root) => root.getByRole("list", "Page object models"));
-  }
-
-  /** The button that collapses or expands a pane. */
-  paneToggle(name: ModelPaneName): On {
-    return this.on((root) =>
-      root
-        .getByRole("region", name)
-        .getByRole("button", { name: new RegExp(`^${name} · \\d+$`) })
-    );
-  }
-
-  async togglePane(name: ModelPaneName) {
-    await this.paneToggle(name).click();
   }
 
   /** An object in the tree, by its path, e.g. "ListPage.items[1]". */
@@ -197,6 +111,14 @@ export class ModelLens extends Part {
     return this.on((root) =>
       root.getByRole("tree", "Page objects").getByRole("treeitem", path)
     );
+  }
+}
+
+/** The Model lens's tree in the navigator: the Page Object Models the page knows. */
+export class ModelLens extends Part {
+  /** The Page Object Model list. */
+  get modelList(): On {
+    return this.on((root) => root.getByRole("list", "Page object models"));
   }
 
   /** The class names in the model list, in order. */
@@ -212,19 +134,11 @@ export class ModelLens extends Part {
 }
 
 /** How the Tools lens labels its groups. */
-export type ToolGroupLabel =
-  | "Page object tools"
-  | "Custom tools"
-  | "Browser tools"
-  | "Peek tools"
-  | "Agent tools";
+export type ToolGroupLabel = "Page Object Tools" | "Agent Tools";
 
 const toolGroupLabels: readonly ToolGroupLabel[] = [
-  "Page object tools",
-  "Custom tools",
-  "Browser tools",
-  "Peek tools",
-  "Agent tools",
+  "Page Object Tools",
+  "Agent Tools",
 ];
 
 /** The Tools lens's tree: the live tools, grouped. */
@@ -232,25 +146,6 @@ export class ToolsLens extends Part {
   /** A tool's entry, by name. Pressing it opens the tool's page. */
   tool(name: string): On {
     return this.on((root) => root.getByRole("button", name));
-  }
-
-  /** A tool's row in its group's list. */
-  row(name: string): On {
-    return this.on((root) =>
-      root
-        .getByRole("listitem")
-        .filter({ has: this.tab.screen.getByRole("button", name) })
-    );
-  }
-
-  /** Whether a tool's row shows the destructive icon in place of the tool icon. */
-  async markedDestructive(name: string): Promise<boolean> {
-    const icon = this.tab.browser.locator("[data-destructive-icon]");
-    return (
-      (await this.row(name)
-        .within((row) => row.filter({ has: icon }))
-        .count()) > 0
-    );
   }
 
   /** The listed tools' names, by group, for the groups that list any. */
@@ -281,21 +176,12 @@ export class Navigator extends Part {
     return new ToolsLens(this.tab, this.root);
   }
 
-  get structure(): StructureLens {
-    return new StructureLens(this.tab, this.root);
+  get page(): PageLens {
+    return new PageLens(this.tab, this.root);
   }
 
   get model(): ModelLens {
     return new ModelLens(this.tab, this.root);
-  }
-
-  /** The legend's counts: live, not on page, refs. */
-  /** The legend's items as the DOM has them, such as "3 live". */
-  legendItems(): Promise<string[]> {
-    return panelTexts(
-      this.tab,
-      'nav[aria-label="Navigator"] [aria-label="Legend"] > span'
-    );
   }
 
   get searchBox(): On {
@@ -339,12 +225,8 @@ export class Navigator extends Part {
 }
 
 /**
- * "What the model sees" in a detail view: a structure node's page state and
- * the Page Object definitions an agent receives. It starts collapsed.
- */
-/**
- * What the model sees of the selected detail, as CSS for the mount's hook:
- * a tool page and a structure node each have one, in the Selected region.
+ * What the model sees of a tool's page, as CSS for the mount's hook, in the
+ * Selected region.
  */
 const inModelSees =
   'section[aria-label="Selected"] section[aria-label="What the model sees"]';
@@ -362,7 +244,7 @@ export class WhatTheModelSees extends Part {
     );
   }
 
-  /** The Page Object definitions, as snapshot renders them. */
+  /** The Page Object definitions an agent receives. */
   get definitions(): On {
     return this.on((root) => root.getByLabel("Page object definitions"));
   }
@@ -387,16 +269,6 @@ export class WhatTheModelSees extends Part {
     return JSON.parse((await read()) ?? "");
   }
 
-  /** The page state's text, line by line as the panel shows it. */
-  pageStateText(): Promise<string | null> {
-    return panelText(this.tab, `${inModelSees} [aria-label="Page state"]`);
-  }
-
-  /** A structure node's own lines of the page state, without its children. */
-  get pageState(): On {
-    return this.on((root) => root.getByLabel("Page state"));
-  }
-
   async open() {
     if ((await this.toggle.getAttribute("aria-expanded")) !== "true")
       await this.toggle.click();
@@ -405,193 +277,6 @@ export class WhatTheModelSees extends Part {
 
 /** A value for one argument, as a person would enter it. */
 export type ArgumentValue = string | number | boolean;
-
-/** `fill_form`'s form: one row per field to fill. */
-export class FillForm extends Part {
-  control(name: string): On {
-    return this.on((list) => list.getByRole("listitem").getByLabel(name));
-  }
-
-  /** Sets a field: text for a textbox, a checked state for a checkbox. */
-  async set(name: string, value: string | boolean) {
-    const control = this.control(name);
-    if (typeof value === "string") await control.fill(value);
-    else if (value) await control.check();
-    else await (await control.front()).uncheck();
-  }
-
-  /** Undoes the change to one field. */
-  async undo(name: string) {
-    await this.on((list) =>
-      list.getByRole("button", `Undo the change to ${name}`)
-    ).click();
-  }
-}
-
-/** A run card's key field: Esc switches it from recording a key press to searching key names. */
-export class KeyField extends Part {
-  constructor(
-    tab: Tab,
-    card: Root,
-    private readonly path: string
-  ) {
-    super(tab, card);
-  }
-
-  get input(): On {
-    return this.on((card) => card.getByRole("combobox", this.path));
-  }
-
-  get modeButton(): On {
-    return this.on((card) =>
-      card.getByRole("button", {
-        name: /^(Search key names|Record a key press) instead$/,
-      })
-    );
-  }
-
-  /** Switches to searching and types a key name, e.g. "F2". */
-  async search(text: string) {
-    await this.input.click();
-    // Recording now: Esc switches it to searching.
-    if (
-      (await this.modeButton.getAttribute("aria-label")) ===
-      "Search key names instead"
-    )
-      await this.tab.browser.keyboard.press("Escape");
-    await this.input.fill(text);
-  }
-}
-
-/** `generate_locator`'s groups of targets, each with the locators a run gave them. */
-export class LocatorGroups extends Part {
-  /** One group, in the card's list of groups. */
-  private group(number: number) {
-    return (card: Locator) =>
-      card
-        .getByRole("list", "Locator groups")
-        .getByRole("listitem", `Group ${number}`);
-  }
-
-  get addGroupButton(): On {
-    return this.on((card) => card.getByRole("button", "Add group"));
-  }
-
-  /** The locator the last run gave a target. */
-  locator(number: number, ref: string): On {
-    return this.on((card) =>
-      this.group(number)(card).getByLabel(`Locator for ${ref}`)
-    );
-  }
-
-  /** Adds targets from a group's tree, or removes ones it has, by ref. */
-  async toggleFromTree(number: number, ...refs: string[]) {
-    const treeButton = this.on((card) =>
-      this.group(number)(card).getByRole("button", "Add from tree")
-    );
-    if ((await treeButton.getAttribute("aria-expanded")) !== "true")
-      await treeButton.click();
-    for (const ref of refs)
-      await this.on((card) =>
-        this.group(number)(card)
-          .getByRole("tree", `Add targets to group ${number}`)
-          .getByRole("treeitem")
-          .filter({ hasText: new RegExp(`^${ref}(?!\\d)`) })
-      ).click();
-  }
-}
-
-/**
- * A run card's ref field: it chooses a ref from a searchable tree of the
- * page's structure, or by pointing at the page. A card has one ref field.
- */
-export class RefField extends Part {
-  constructor(
-    tab: Tab,
-    card: Root,
-    private readonly path: string
-  ) {
-    super(tab, card);
-  }
-
-  /** Shows the ref chosen, e.g. `e6 button "Add item"`, and opens the tree. */
-  get chooser(): On {
-    return this.on((card) => card.getByRole("button", this.path));
-  }
-
-  /** The crosshair: picks a ref by pointing at the page. */
-  get pickButton(): On {
-    return this.on((card) =>
-      card.getByRole("button", "Pick an element on the page")
-    );
-  }
-
-  get search(): On {
-    return this.on((card) =>
-      card.getByRole("textbox", "Search the page structure")
-    );
-  }
-
-  /** The tree's nodes, each read as its ref, role and name. */
-  get nodes(): On {
-    return this.on((card) =>
-      card.getByRole("tree", "Page structure").getByRole("treeitem")
-    );
-  }
-
-  /** The ref chosen, as the field shows it, e.g. `e6 button "Add item"`. */
-  async value(): Promise<string | undefined> {
-    const text = await this.chooser.textContent();
-    return text === "Choose an element" ? undefined : (text ?? undefined);
-  }
-
-  /** A node of the tree, by its ref, e.g. "e6". */
-  node(ref: string): On {
-    return this.nodes.within((nodes) =>
-      nodes.filter({ hasText: new RegExp(`^${ref}(?!\\d)`) })
-    );
-  }
-
-  /** A node of the tree, by its role and name, e.g. button "Add item". */
-  nodeNamed(role: string, name: string): On {
-    // e2e reads rendered text, which may space the ref, role and name apart.
-    const text = `^e\\d+ ?${escape(role)} ?${escape(JSON.stringify(name))}$`;
-    return this.nodes.within((nodes) =>
-      nodes.filter({ hasText: new RegExp(text) })
-    );
-  }
-
-  /** Opens the tree, when it's closed. */
-  async open() {
-    if ((await this.chooser.getAttribute("aria-expanded")) !== "true")
-      await this.chooser.click();
-  }
-
-  async find(query: string) {
-    await this.open();
-    await this.search.fill(query);
-  }
-
-  async choose(ref: string) {
-    await this.find(ref);
-    await this.node(ref).click();
-  }
-
-  /**
-   * Starts picking on the page; the next click on the page picks. Picking
-   * reads the panel's look at the page, so it waits for the structure first.
-   */
-  async pickOnPage() {
-    if ((await this.pickButton.getAttribute("aria-pressed")) === "true") return;
-    await this.open();
-    await (await this.nodes.within((nodes) => nodes.first()).front()).waitFor();
-    await this.pickButton.click();
-  }
-
-  async isPicking() {
-    return (await this.pickButton.getAttribute("aria-pressed")) === "true";
-  }
-}
 
 /**
  * The run card: runs one tool. Run is always there; when the tool needs
@@ -638,29 +323,6 @@ export class RunCard extends Part {
     );
   }
 
-  /** A key argument's field, by its path, e.g. "key". */
-  keyField(path = "key"): KeyField {
-    return new KeyField(this.tab, this.root, path);
-  }
-
-  /** `generate_locator`'s groups. */
-  get locatorGroups(): LocatorGroups {
-    return new LocatorGroups(this.tab, this.root);
-  }
-
-  /** `fill_form`'s form. */
-  get fillForm(): FillForm {
-    return new FillForm(
-      this.tab,
-      this.inside((card) => card.getByRole("list", "Form fields"))
-    );
-  }
-
-  /** A ref argument's field, by its path, e.g. "ref". */
-  refField(path = "ref"): RefField {
-    return new RefField(this.tab, this.root, path);
-  }
-
   /** The items a rooted action can run on. */
   get items(): On {
     return this.on((root) =>
@@ -682,15 +344,6 @@ export class RunCard extends Part {
     await this.openArguments();
     for (const [path, value] of Object.entries(args)) {
       const field = this.field(path);
-      if ((await field.getAttribute("aria-haspopup")) === "tree") {
-        await this.refField(path).choose(String(value));
-        continue;
-      }
-      // A key field is a combobox of its own; a select's role is implicit.
-      if ((await field.getAttribute("role")) === "combobox") {
-        await this.keyField(path).search(String(value));
-        continue;
-      }
       if (typeof value === "boolean") {
         if (value) await field.check();
         else await (await field.front()).uncheck();
@@ -712,33 +365,6 @@ export class RunCard extends Part {
   async run(args: Readonly<Record<string, ArgumentValue>> = {}) {
     await this.fill(args);
     await this.runButton.click();
-  }
-}
-
-/** A structure node's view in the detail pane. */
-export class NodeView extends Part {
-  get modelSees(): WhatTheModelSees {
-    return new WhatTheModelSees(this.tab, this.root);
-  }
-
-  /** The run slot of one single-element tool the node offers, by the tool's name. */
-  tool(name: string): On {
-    return this.on((root) =>
-      root.getByRole("region", "Tools").getByRole("group", name)
-    );
-  }
-
-  /** The run card of one single-element tool the node offers. */
-  runCard(name: string): RunCard {
-    return new RunCard(
-      this.tab,
-      this.inside((root) =>
-        root
-          .getByRole("region", "Tools")
-          .getByRole("group", name)
-          .getByRole("form")
-      )
-    );
   }
 }
 
@@ -781,28 +407,25 @@ export class ToolPage extends Part {
   }
 }
 
-/** The Model lens's detail: the page, a Page Object or a Page Object Model. */
+/** The detail of what the Page or the Model lens selects: the page, a Page Object or a Page Object Model. */
 export class ModelDetailView extends Part {
   get title(): On {
     return this.on((root) => root.getByRole("heading", { level: 3 }));
   }
 
-  /** One fact of a member's detail: "Owner", "Declared as", "On the page". */
-  fact(term: string): On {
+  /**
+   * A child, by name: it highlights while hovered. Clicking a child Page
+   * Object opens its page; clicking a simple child pins it.
+   */
+  member(name: string): On {
     return this.on((root) =>
-      root
-        .getByRole("group", term)
-        // The `<dd>`. e2e's role type leaves out `definition`, which its
-        // engine matches as Playwright does.
-        .getByRole("definition" as never)
+      root.getByRole("region", "Children").getByLabel(name)
     );
   }
 
-  /** A member, by name: it highlights while hovered, and selects on click. */
-  member(name: string): On {
-    return this.on((root) =>
-      root.getByRole("region", "Members").getByLabel(name)
-    );
+  /** Whether a simple child is pinned: kept outlined, with Runs on it. */
+  async memberPinned(name: string): Promise<boolean> {
+    return (await this.member(name).getAttribute("aria-pressed")) === "true";
   }
 }
 
@@ -822,10 +445,6 @@ export class DetailPane extends Part {
 
   get model(): ModelDetailView {
     return new ModelDetailView(this.tab, this.root);
-  }
-
-  get node(): NodeView {
-    return new NodeView(this.tab, this.root);
   }
 
   get toolPage(): ToolPage {
@@ -869,129 +488,96 @@ export type RunSnapshot = {
   result: string | null;
   /** Whether it ran before the page last loaded. */
   earlierPage: boolean;
-  /** The tools of the runs it started, in order. */
-  childTools: string[];
 };
-
-/** Which match of a run's CSS path is the run. */
-type Pick = "first" | "last";
 
 /**
  * Reads one run's card through the Inspector mount's test hook (see
  * `panelTexts`): the Playwright Page Objects read these parts with
  * `evaluate` and DOM text, which e2e's locators do not give.
  */
-/**
- * One step from the timeline to a run: the CSS that matches it and which
- * match to take. A step after the first matches only the runs its previous
- * step's run started.
- */
-type RunStep = { selector: string; pick: Pick };
-
 async function readRun(
   tab: Tab,
-  steps: readonly RunStep[]
+  selector: string
 ): Promise<RunSnapshot | null> {
   await tab.front();
   // As a JSON string: e2e's evaluate types its result as JSON, and a
   // snapshot's optional parts don't fit that type.
-  const json = await tab.browser.evaluate(
-    (steps: RunStep[]) => {
-      const key = Symbol.for("@ayme-dev/inspector/shadow-root");
-      const [first, ...rest] = steps;
-      const roots = [
-        ...document.querySelectorAll("[data-ayme-inspector-host]"),
-      ].flatMap((host) => {
-        const root = (
-          host as unknown as Record<symbol, ShadowRoot | undefined>
-        )[key];
-        return root ? [root] : [];
-      });
-      const take = (matches: Element[], pick: Pick) =>
-        pick === "first" ? matches[0] : matches.at(-1);
-      let run = take(
-        roots.flatMap((root) => [...root.querySelectorAll(first!.selector)]),
-        first!.pick
-      );
-      for (const step of rest) {
-        const parent = run;
-        // The runs this one started, not those its children started.
-        run = take(
-          [...(parent?.querySelectorAll(step.selector) ?? [])].filter(
-            (child) => child.parentElement?.closest("li") === parent
-          ),
-          step.pick
-        );
-      }
-      // An ancestor comes first in document order: the run's own card.
-      const card = run?.querySelector("[data-run-card]");
-      if (!run || !card) return "null";
-      const text = (element: Element | null | undefined) =>
-        element ? (element.textContent ?? "") : null;
-      const toggle = card.querySelector("button[aria-expanded]");
-      const callerMark = card.querySelector('[title^="Run by "]');
-      const childRuns = run.querySelector('[aria-label="Child runs"]');
-      return JSON.stringify({
-        status:
-          run
-            .querySelector(
-              '[role="img"][aria-label="Running"], [role="img"][aria-label="Succeeded"], [role="img"][aria-label="Failed"]'
-            )
-            ?.getAttribute("aria-label") ?? null,
-        caller: callerMark
-          ? callerMark.getAttribute("role") === "img"
-            ? { icon: callerMark.getAttribute("aria-label") ?? "" }
-            : { text: callerMark.textContent ?? "" }
-          : null,
-        toggle: text(toggle) ?? "",
-        targetGone:
-          toggle
-            ?.querySelector('[title^="Not available to highlight:"]')
-            ?.getAttribute("data-gone") === "true",
-        arguments: text(card.querySelector('figure[aria-label="Arguments"]')),
-        interactions: [
-          ...card.querySelectorAll('ol[aria-label="Interactions"] > li'),
-        ].map((item) => {
-          const [operation = "", value] = [
-            ...item.querySelectorAll(":scope > span"),
-          ].map((span) => span.textContent ?? "");
-          return {
-            operation,
-            target: item.querySelector("button")?.textContent ?? "",
-            ...(value === undefined ? {} : { value }),
-          };
-        }),
-        error: text(card.querySelector('[role="note"][aria-label="Error"]')),
-        result: text(card.querySelector('figure[aria-label="Result"]')),
-        earlierPage: [...card.querySelectorAll("*")].some(
-          (element) => element.textContent === "Earlier page"
-        ),
-        childTools: [...(childRuns?.querySelectorAll(":scope > li") ?? [])].map(
-          (item) => item.getAttribute("aria-label") ?? ""
-        ),
-      });
-    },
-    [...steps]
-  );
+  const json = await tab.browser.evaluate((selector: string) => {
+    const key = Symbol.for("@ayme-dev/inspector/shadow-root");
+    const roots = [
+      ...document.querySelectorAll("[data-ayme-inspector-host]"),
+    ].flatMap((host) => {
+      const root = (host as unknown as Record<symbol, ShadowRoot | undefined>)[
+        key
+      ];
+      return root ? [root] : [];
+    });
+    const run = roots.flatMap((root) => [
+      ...root.querySelectorAll(selector),
+    ])[0];
+    // An ancestor comes first in document order: the run's own card.
+    const card = run?.querySelector("[data-run-card]");
+    if (!run || !card) return "null";
+    const text = (element: Element | null | undefined) =>
+      element ? (element.textContent ?? "") : null;
+    const toggle = card.querySelector("button[aria-expanded]");
+    const callerMark = card.querySelector('[title^="Run by "]');
+    return JSON.stringify({
+      status:
+        run
+          .querySelector(
+            '[role="img"][aria-label="Running"], [role="img"][aria-label="Succeeded"], [role="img"][aria-label="Failed"]'
+          )
+          ?.getAttribute("aria-label") ?? null,
+      caller: callerMark
+        ? callerMark.getAttribute("role") === "img"
+          ? { icon: callerMark.getAttribute("aria-label") ?? "" }
+          : { text: callerMark.textContent ?? "" }
+        : null,
+      toggle: text(toggle) ?? "",
+      targetGone:
+        toggle
+          ?.querySelector('[title^="Not available to highlight:"]')
+          ?.getAttribute("data-gone") === "true",
+      arguments: text(card.querySelector('figure[aria-label="Arguments"]')),
+      interactions: [
+        ...card.querySelectorAll('ol[aria-label="Interactions"] > li'),
+      ].map((item) => {
+        const [operation = "", value] = [
+          ...item.querySelectorAll(":scope > span"),
+        ].map((span) => span.textContent ?? "");
+        return {
+          operation,
+          target: item.querySelector("button")?.textContent ?? "",
+          ...(value === undefined ? {} : { value }),
+        };
+      }),
+      error: text(card.querySelector('[role="note"][aria-label="Error"]')),
+      result: text(card.querySelector('figure[aria-label="Result"]')),
+      earlierPage: [...card.querySelectorAll("*")].some(
+        (element) => element.textContent === "Earlier page"
+      ),
+    });
+  }, selector);
   return JSON.parse(json) as RunSnapshot | null;
 }
 
 /**
- * One run in the Runs timeline, top-level or nested under the run that
- * started it, by its CSS path in the panel: the parts that tell runs apart
- * (a list's own items, a run's own card) have no role or name.
+ * One top-level run in the Runs timeline, by its CSS path in the panel: the
+ * parts that tell runs apart (a list's own items, a run's own card) have no
+ * role or name.
  */
 export class RunEntry {
   constructor(
     private readonly tab: Tab,
-    private readonly steps: readonly RunStep[],
+    private readonly selector: string,
     /** The run's element, for pressing or hovering something in it. */
     private readonly root: On
   ) {}
 
   /** What its card shows now, or null while it is not in the timeline. */
   read(): Promise<RunSnapshot | null> {
-    return readRun(this.tab, this.steps);
+    return readRun(this.tab, this.selector);
   }
 
   /** Running, Succeeded or Failed. */
@@ -1007,11 +593,6 @@ export class RunEntry {
   /** Its own Interactions, in order. */
   async interactionList(): Promise<RunInteraction[]> {
     return (await this.read())?.interactions ?? [];
-  }
-
-  /** Its child runs' tools, in the order it started them. */
-  async childTools(): Promise<string[]> {
-    return (await this.read())?.childTools ?? [];
   }
 
   /** What an Interaction acted on; hovering it highlights that element. */
@@ -1040,34 +621,6 @@ export class RunEntry {
   get resultToggle(): On {
     return this.root.within((run) => run.getByRole("button", "Result").first());
   }
-
-  /** Its result as Runs shows it, opened first if it isn't. */
-  async resultText() {
-    if ((await this.resultToggle.getAttribute("aria-expanded")) === "false")
-      await this.resultToggle.click();
-    return (await this.read())?.result ?? null;
-  }
-
-  /** The newest child run of one tool, among the runs this one started. */
-  child(toolName: string): RunEntry {
-    return new RunEntry(
-      this.tab,
-      [
-        ...this.steps,
-        {
-          selector: `[aria-label="Child runs"] > li[aria-label=${JSON.stringify(toolName)}]`,
-          pick: "last",
-        },
-      ],
-      this.root.within((run) =>
-        run
-          .getByRole("list", "Child runs")
-          .first()
-          .getByRole("listitem", toolName)
-          .last()
-      )
-    );
-  }
 }
 
 /** Runs: the timeline of the page's Runs, by any Caller, newest first. */
@@ -1082,7 +635,7 @@ export class RunsView extends Part {
     const selector = `[aria-label="Runs timeline"] > li[aria-label=${JSON.stringify(toolName)}]`;
     return new RunEntry(
       this.tab,
-      [{ selector, pick: "first" }],
+      selector,
       this.tab.css(selector).within((runs) => runs.first())
     );
   }
@@ -1109,38 +662,7 @@ export class RunsView extends Part {
   }
 }
 
-export type PanelEdge = "left" | "right" | "top" | "bottom";
-export type PanelCorner =
-  "top-left" | "top-right" | "bottom-left" | "bottom-right";
-
-/** The panel's frame: its box and its resize handles. */
-export class PanelShell extends Part {
-  resizeHandle(handle: PanelEdge | PanelCorner): On {
-    const kind = handle.includes("-") ? "corner" : "edge";
-    return this.on((root) =>
-      root.getByRole("separator", `Resize from the ${handle} ${kind}`)
-    );
-  }
-
-  /** Resizes the panel from one edge or corner by a distance in pixels. */
-  async resizeBy(
-    handle: PanelEdge | PanelCorner,
-    deltaX: number,
-    deltaY: number
-  ) {
-    await dragBy(this.resizeHandle(handle), deltaX, deltaY, this.tab);
-  }
-
-  async box() {
-    const box = await (await this.on((root) => root).front()).boundingBox();
-    if (!box) throw new Error("The panel is not visible.");
-    return box;
-  }
-}
-
 export type ThemeChoice = "System" | "Light" | "Dark";
-export type LayoutChoice =
-  "Floating" | "Dock left" | "Dock right" | "Dock to bottom";
 
 /** The theme switch: System, Light, Dark, in turn. */
 export class ThemeSwitch extends Part {
@@ -1157,131 +679,19 @@ export class ThemeSwitch extends Part {
   }
 }
 
-/** The layout menu: floating, or docked to a side. It opens in the Inspector's portal. */
-export class LayoutMenu extends Part {
-  get trigger(): On {
-    return this.on((root) => root.getByRole("button", { name: /^Layout: / }));
-  }
-
-  get menu(): On {
-    // Named after its trigger, e.g. "Layout: Floating". Playwright's
-    // `{ name: "Layout" }` matches that as a substring, case aside; e2e
-    // matches whole names, so the regex says the same.
-    return this.tab.on((screen) =>
-      screen.getByRole("menu", { name: /layout/i })
-    );
-  }
-
-  async current(): Promise<LayoutChoice> {
-    const name = (await this.trigger.getAttribute("aria-label")) ?? "";
-    return name.replace(/^Layout: /, "") as LayoutChoice;
-  }
-
-  option(choice: LayoutChoice): On {
-    return this.menu.within((menu) => menu.getByRole("menuitemradio", choice));
-  }
-
-  async choose(choice: LayoutChoice) {
-    await this.trigger.click();
-    await this.option(choice).click();
-  }
-}
-
-/** One row of the Connections popover: how one kind of agent reaches the page. */
-export class ConnectionRow {
-  constructor(
-    private readonly tab: Tab,
-    private readonly name: string
-  ) {}
-
-  /** The row, a region in the popover. */
-  get root(): On {
-    return this.tab.on((screen) =>
-      screen.getByRole("dialog", "Connections").getByRole("region", this.name)
-    );
-  }
-
-  /** Its state, e.g. "Published": the last text of its head, with no role of its own. */
-  get state(): On {
-    return this.tab.css(
-      `section[aria-label=${JSON.stringify(this.name)}] > div > span:last-child`
-    );
-  }
-}
-
-/** The Connections pill in the header, and the popover it opens. */
-export class Connections extends Part {
-  get webMCP(): ConnectionRow {
-    return new ConnectionRow(this.tab, "WebMCP");
-  }
-
-  get pill(): On {
-    return this.on((root) =>
-      root.getByRole("button", { name: /^Connections: / })
-    );
-  }
-
-  async open() {
-    if ((await this.pill.getAttribute("aria-expanded")) !== "true")
-      await this.pill.click();
-  }
-}
-
-/** The panel's header: the title, Connections, the theme, layout and collapse. */
+/** The panel's header: the title and the theme. */
 export class InspectorHeader extends Part {
-  get connections(): Connections {
-    return new Connections(this.tab, this.root);
-  }
-
   get themeSwitch(): ThemeSwitch {
     return new ThemeSwitch(this.tab, this.root);
-  }
-
-  get layoutMenu(): LayoutMenu {
-    return new LayoutMenu(this.tab, this.root);
   }
 
   get title(): On {
     return this.on((root) => root.getByRole("heading", "ayme"));
   }
-
-  get collapseButton(): On {
-    return this.on((root) => root.getByRole("button", "Collapse inspector"));
-  }
-
-  async collapse() {
-    await this.collapseButton.click();
-  }
-
-  /** Drags the panel by its header. */
-  async dragBy(deltaX: number, deltaY: number) {
-    await dragBy(this.title, deltaX, deltaY, this.tab);
-  }
-}
-
-/** The collapsed Inspector: the ayme logo, which opens the panel. */
-export class CollapsedLogo {
-  constructor(private readonly tab: Tab) {}
-
-  get root(): On {
-    return this.tab.on((screen) => screen.getByRole("button", "Open ayme"));
-  }
-
-  async open() {
-    await this.root.click();
-  }
 }
 
 export class Inspector {
   constructor(readonly tab: Tab) {}
-
-  get shell(): PanelShell {
-    return new PanelShell(this.tab, panelOf);
-  }
-
-  get logo(): CollapsedLogo {
-    return new CollapsedLogo(this.tab);
-  }
 
   get header(): InspectorHeader {
     return new InspectorHeader(this.tab, panelOf);
@@ -1291,11 +701,6 @@ export class Inspector {
     return new Navigator(this.tab, (screen) =>
       panelOf(screen).getByRole("navigation", "Navigator")
     );
-  }
-
-  /** The Structure lens's tree, in the navigator. */
-  get structure(): StructureLens {
-    return this.navigator.structure;
   }
 
   get detail(): DetailPane {
@@ -1321,10 +726,6 @@ export class Inspector {
    */
   get container(): On {
     return this.tab.css("[data-ayme-inspector-root]");
-  }
-
-  async collapse() {
-    await this.header.collapse();
   }
 
   /** Expands the panel if it is collapsed to the logo. */

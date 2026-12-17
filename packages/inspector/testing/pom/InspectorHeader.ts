@@ -1,7 +1,6 @@
 import { ayme } from "@ayme-dev/ayme";
 import type { Locator } from "@playwright/test";
 
-import { Connections } from "./Connections";
 import { PanelPart } from "./PanelPart";
 import { dragBy } from "./pointerDrag";
 
@@ -79,26 +78,21 @@ export class LayoutMenu {
 }
 
 /**
- * The panel's header: the title, the Connections pill, the theme switch,
- * the layout menu, collapse, and fullscreen where an Agent App offers it.
+ * The panel's header: the title, the theme switch, the layout menu,
+ * collapse, and fullscreen where an Agent App offers it.
  * The panel drags by it.
  */
 export class InspectorHeader extends PanelPart {
   /**
    * @param root the header.
    * @param portalRoot an element holding the Inspector's portal, where the
-   *   Connections popover and the layout menu open.
+   *   layout menu opens.
    */
   constructor(
     root: Locator,
     private readonly portalRoot: Locator
   ) {
     super(root);
-  }
-
-  @ayme.child
-  get connections(): Connections {
-    return new Connections(this.root, this.portalRoot);
   }
 
   @ayme.child

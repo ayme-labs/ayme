@@ -9,21 +9,6 @@ node_modules/
 .turbo/
 dist/
 test-results/
-apps/example-next/.next/
-apps/example-next/.next-dev/
-apps/example-next/.next-without-ayme/
-apps/example-next/next-env.d.ts
-apps/example-next/*.tsbuildinfo
-apps/example-nuxt/.nuxt/
-apps/example-nuxt/.output/
-apps/example-nuxt/.data/
-apps/example-nuxt/*.tsbuildinfo
-apps/example-sveltekit/.svelte-kit/
-apps/example-sveltekit/build/
-apps/example-sveltekit/build-spa/
-apps/example-vue/dist-without-ayme/
-apps/example-vue/tests/vue-webmcp.spec.ts-snapshots/
-
 
 # Vendored repo-local agent skills, kept byte-for-byte with upstream
 /.agents/skills/typesafe-ai/
@@ -31,8 +16,6 @@ apps/example-vue/tests/vue-webmcp.spec.ts-snapshots/
 /.agents/skills/create-formal-verification-skill/
 /.agents/skills/maintain-formal-verification-skill/
 /.agents/skills/stately/
-
-apps/example-angular/.angular/
 
 # The Formbricks lab app submodule, formatted by its own upstream
 /apps/lab-formbricks/formbricks/

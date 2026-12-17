@@ -40,7 +40,9 @@ export type RecorderPhase =
  */
 export type EntryId = string & { readonly __brand: "EntryId" };
 
-/** One Interaction as it is recorded, and as the Recording Package lists it. */
+/** One Interaction or Recorded Assertion as it is recorded, and as the
+ * Recording Package lists it: both are entries of the kind `interaction`,
+ * so the types that hold either are named for the Interaction. */
 export type InteractionDetails = {
   /** Its entry's id. */
   readonly id: EntryId;
@@ -93,13 +95,15 @@ export type ChangeRow = {
 };
 
 /**
- * One property of an element that changed: its role, its name, its own text
- * (its text pieces, apart from the elements inside it, joined by a space), a
- * state (`checked`, `disabled`, `expanded`, `active`, `selected`,
- * `pressed`, `level`), `cursor`, or one of its properties under its name with
- * a slash, such as `/url`. A value is written as the package's trees write
- * it, such as "true", "mixed" or "2"; one that was absent or empty is left
- * out.
+ * One property of an element that changed, as core's Change Tree lists it
+ * (`StructuralPropertyChange`): its role, its name, its own text (its text
+ * pieces, apart from the elements inside it, joined by a space, or, when only
+ * where they stand among those elements changed, with `…` for the elements
+ * between them), a state (`checked`, `disabled`, `expanded`, `active`,
+ * `invalid`, `selected`, `pressed`, `required`, `level`), `cursor`, or one of
+ * its properties under its name with a slash, such as `/url`. A value is
+ * written as the package's trees write it, such as "true", "mixed" or "2"; one
+ * that was absent or empty is left out.
  */
 export type PropertyChange = {
   readonly property: string;

@@ -2,34 +2,12 @@ packages:
   - apps/*
   - packages/*
 allowBuilds:
-  "@ayme-dev/playwright-lite@https://codeload.github.com/ayme-labs/playwright-lite/tar.gz/2b8849cfb31714353d94e6a33095ac3aa5b898bb": true
   "@parcel/watcher": false
   # agent-browser ships its binaries; its install script only marks them executable, which the eval's setup does.
   agent-browser: false
   esbuild: true
   lefthook: true
-  lmdb: false
-  msgpackr-extract: false
-  # Next before 16.3 brings sharp 0.34, whose install script is not needed.
-  sharp: false
   unrs-resolver: false
-  vue-demi: false
-minimumReleaseAgeExclude:
-  - "@vue/compiler-core@3.5.42"
-  - "@vue/compiler-dom@3.5.42"
-  - "@vue/compiler-sfc@3.5.42"
-  - "@vue/compiler-ssr@3.5.42"
-  - "@vue/reactivity@3.5.42"
-  - "@vue/runtime-core@3.5.42"
-  - "@vue/runtime-dom@3.5.42"
-  - "@vue/server-renderer@3.5.42"
-  - "@vue/shared@3.5.42"
-  - vue@3.5.42
-# rolldown 1.2.12, which vite 8.3.0 (from @angular/build) would bring into
-# Nuxt's peer set, crashes vue-tsc in nuxt typecheck. 1.2.8 is the version
-# @angular/build pins.
-overrides:
-  rolldown@1.2.12: 1.2.8
 patchedDependencies:
   # The runner reports module-load mutants as runtime errors. Keep them in the
   # mutation score by reporting a failed test file, so they count as killed.

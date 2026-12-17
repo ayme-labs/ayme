@@ -54,7 +54,7 @@ describe("an Inspector in a window of its own", () => {
     } as unknown as InspectorContract;
     const client = createInspectorClient(transport, { external });
     function Probe() {
-      usePageLook({ structureVisible: false, onLook: () => {}, client });
+      usePageLook({ onLook: () => {}, client });
       return null;
     }
     const container = document.createElement("div");

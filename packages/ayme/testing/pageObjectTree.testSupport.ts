@@ -39,5 +39,5 @@ export function treeRead(
       return text ? [{ ref, text }] : [];
     }),
   });
-  return { objects: objects(elements), tree };
+  return { objects: objects(elements), tree, threw: [] };
 }

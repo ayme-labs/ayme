@@ -28,6 +28,7 @@ it("comes back to the lens, selection and Runs region it was left with", () => {
 it.each([
   { kind: "object", path: "ListPage.items[1]" },
   { kind: "member", path: "ListPage.addItemButton" },
+  { kind: "member", path: "ListItem.nameButton", model: "ListItem" },
   { kind: "model", className: "ListPage" },
   { kind: "tool", name: "click" },
 ])("keeps a selected $kind", (selection) => {
@@ -98,9 +99,11 @@ it("forgets which selection the Model tree opened up when the selection changes,
     },
   };
 
-  expect(withSelection(current, { kind: "node", ref: "e3" })).toEqual({
+  expect(
+    withSelection(current, { kind: "tool", name: "page_objects" })
+  ).toEqual({
     ...current,
-    selection: { kind: "node", ref: "e3" },
+    selection: { kind: "tool", name: "page_objects" },
     objectTree: { open: { "InboxPage.taskDialog": false } },
   });
 });

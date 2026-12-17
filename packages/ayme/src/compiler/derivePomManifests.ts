@@ -47,15 +47,12 @@ export function derivePomManifests(
 /**
  * `onSkipped` receives the public methods of this file's Page Object Models
  * and their Page Object Children that are neither actions nor declared
- * Page Object Children. With `parameters: false`, no tool's parameters are
- * derived or checked and each tool lists none, for a stand-in, which never
- * reads them.
+ * Page Object Children.
  */
 export function derivePomManifestsFromProgram(
   fileName: string,
   program: TypeScript.Program,
-  onSkipped?: (methods: SkippedPomMethod[]) => void,
-  { parameters = true }: { parameters?: boolean } = {}
+  onSkipped?: (methods: SkippedPomMethod[]) => void
 ): PomManifest[] {
   const absoluteFileName = path.resolve(fileName);
   const sourceFile = program.getSourceFile(absoluteFileName);
@@ -82,14 +79,10 @@ export function derivePomManifestsFromProgram(
       );
 
     const { manifest, components } = toolsCompiledWith(program, () => {
-      const { manifest, references } = classManifest(
-        checker,
-        declaration,
-        parameters
-      );
+      const { manifest, references } = classManifest(checker, declaration);
       return {
         manifest,
-        components: reachableComponents(checker, references, parameters),
+        components: reachableComponents(checker, references),
       };
     });
     rejectSameNamedClasses(declaration, components.keys());
@@ -601,12 +594,11 @@ function skippedMethods(
 /**
  * A class's own members and tools, and the classes they reference: its
  * Page Object Children first, then the return POMs of its actions, each in
- * member order. Without `withParameters`, each tool lists no parameters.
+ * member order.
  */
 function classManifest(
   checker: TypeScript.TypeChecker,
-  declaration: TypeScript.ClassDeclaration,
-  withParameters: boolean
+  declaration: TypeScript.ClassDeclaration
 ): {
   manifest: PomComponentManifest;
   references: TypeScript.ClassDeclaration[];
@@ -625,9 +617,7 @@ function classManifest(
       if (role.child.declaration) childReferences.push(role.child.declaration);
     } else if (role?.role === "action") {
       const { member, methodName, description } = role;
-      const parameters = withParameters
-        ? toolParameters(checker, member, className, methodName)
-        : [];
+      const parameters = toolParameters(checker, member, className, methodName);
       // An inherited action that returns its declaring class shows this one.
       const returnPoms = returnPomClassDeclarations(checker, member).map(
         (pom) => (pom === member.parent ? declaration : pom)
@@ -708,8 +698,7 @@ function namedPackage(dir: string): NamedPackage {
  */
 function reachableComponents(
   checker: TypeScript.TypeChecker,
-  references: readonly TypeScript.ClassDeclaration[],
-  withParameters: boolean
+  references: readonly TypeScript.ClassDeclaration[]
 ) {
   const components = new Map<
     TypeScript.ClassDeclaration,
@@ -718,11 +707,7 @@ function reachableComponents(
   const visit = (declarations: readonly TypeScript.ClassDeclaration[]) => {
     for (const declaration of declarations) {
       if (components.has(declaration)) continue;
-      const { manifest, references } = classManifest(
-        checker,
-        declaration,
-        withParameters
-      );
+      const { manifest, references } = classManifest(checker, declaration);
       components.set(declaration, manifest);
       visit(references);
     }

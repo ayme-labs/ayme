@@ -739,12 +739,12 @@
 
 <script id="data" type="application/json">
   {
-    "premise": "ayme turns the Page Object Models of an app's Playwright tests into tools that coding agents, in-browser agents and the app's own code call on the running page. ayme is a library: its runtime units run inside the host app's page, bundler and Node processes and in the `ayme` command's processes on the developer's machine, so each container's deployment node is the host process it runs in.",
+    "premise": "ayme turns the Page Object Models of an app's Playwright tests into tools that coding agents call on the running page. ayme is a library: its runtime units run in Node processes on the developer's machine, in the `ayme` command's processes and in the playground's page, so each container's deployment node is the process it runs in.",
     "actors": [
       {
         "name": "App developers",
         "role": "the team integrating ayme into their app",
-        "goal": "expose their Page Object Actions as tools, inspect what agents see, and read app state through Peeks in the Inspector while developing",
+        "goal": "expose their Page Object Actions as tools and inspect what agents see",
         "evidence": {
           "text": "verified: `docs/guide/start/install.md`, `packages/inspector/README.md`",
           "inferred": false,
@@ -762,31 +762,11 @@
         }
       },
       {
-        "name": "In-browser agents",
-        "role": "agents that read the page's `document.modelContext`, such as a browser-side assistant or Chrome's own agent",
-        "goal": "call the tools the page publishes through WebMCP",
-        "evidence": {
-          "text": "verified: `packages/webmcp/src/driver.ts`, `docs/guide/guides/publish-tools.md`",
-          "inferred": false,
-          "mixed": false
-        }
-      },
-      {
-        "name": "Host app code",
-        "role": "the app's own features, such as an in-app assistant or a checklist's \"Show me how\" button",
-        "goal": "run Page Object Actions and read the page state from inside the app",
-        "evidence": {
-          "text": "verified: `docs/guide/guides/in-app-assistant.md`",
-          "inferred": false,
-          "mixed": false
-        }
-      },
-      {
         "name": "Playground visitors",
-        "role": "developers evaluating ayme before integrating it",
-        "goal": "try the Inspector and the page's tools on a hosted demo",
+        "role": "developers evaluating ayme before installing it",
+        "goal": "see the Page Objects of a hosted demo in the Inspector, run their Page Object Tools from it and read each Run",
         "evidence": {
-          "text": "verified: `apps/example-vue/README.md`, `apps/example-vue/src/App.vue`",
+          "text": "verified: `apps/playground/README.md`, `apps/playground/src/App.vue`",
           "inferred": false,
           "mixed": false
         }
@@ -795,27 +775,9 @@
     "externals": [
       {
         "name": "Host application",
-        "provides": "the page ayme observes and acts on, the Page Object Models it compiles, the bundler that runs the build plugin, the backend that mounts the Decision Endpoint, the Playwright installation the Recorder and a Session load, and the project folder a recording is saved in",
+        "provides": "the page ayme observes and acts on, the Page Object Models it compiles, the Playwright installation the Recorder and a Session load, and the project folder a recording is saved in",
         "evidence": {
-          "text": "verified: `docs/guide/reference/ayme.md`, `docs/guide/guides/server-rendering.md`, `packages/browser/src/projectPlaywright.ts`",
-          "inferred": false,
-          "mixed": false
-        }
-      },
-      {
-        "name": "Decision model provider",
-        "provides": "Jev, the System One decision model the Goal Loop asks at each step, served by TypeSafe directly or through OpenRouter",
-        "evidence": {
-          "text": "verified: `packages/ayme/src/goal-loop/infrastructure/decisionEndpointHandler.ts`",
-          "inferred": false,
-          "mixed": false
-        }
-      },
-      {
-        "name": "WebMCP driver",
-        "provides": "`document.modelContext`, the page's tool registry for in-browser agents, from Chrome's WebMCP flag or a polyfill the app loads",
-        "evidence": {
-          "text": "verified: `packages/webmcp/src/driver.ts`, `docs/guide/guides/publish-tools.md`",
+          "text": "verified: `docs/guide/reference/ayme.md`, `packages/browser/src/projectPlaywright.ts`",
           "inferred": false,
           "mixed": false
         }
@@ -832,51 +794,21 @@
     ],
     "containers": [
       {
-        "name": "Browser runtime",
-        "responsibility": "the ayme session in the host app's page: the Page Object registry, Structural Page State and interaction history, the Browser, Custom, Page Object and Peek tools, the Goal Loop, and the optional modules it loads on demand: WebMCP publication and the Inspector panel. It captures the page and runs its actions through the document's In-page Module, which it installs unless another host already has",
-        "technology": "TypeScript library (`@ayme-dev/ayme` with `@ayme-dev/webmcp` and `@ayme-dev/inspector`), started by a framework package (`@ayme-dev/vue`, `react`, `svelte`, `angular`) or by `createAyme`; bundles Playwright Lite, the team's pinned fork of Playwright that runs Page Object Models against the live DOM",
-        "evidence": {
-          "text": "verified: `packages/ayme/src/runtime/runtime.ts`, `packages/ayme/src/runtime/webMcp.ts`, `packages/ayme/src/runtime/inspector.ts`, `packages/ayme/src/page-objects/infrastructure/browserPage.ts`, `packages/ayme/src/page-state/infrastructure/browserInPage.ts`, `packages/ayme/src/in-page/`, `docs/adr/0021-pin-playwright-lite-to-immutable-fork-tags.md`",
-          "inferred": false,
-          "mixed": false
-        }
-      },
-      {
-        "name": "Build plugin",
-        "responsibility": "compiles the marked Page Object Models and derives each action's input schema and each `Locator` member into POM metadata placed in the browser bundle; through its `include` option, off by default, also decides whether a build carries ayme at all",
-        "technology": "Unplugin package (`@ayme-dev/unplugin-ayme`) with Vite, Angular CLI and Turbopack entries, over the Page Object compiler in `@ayme-dev/ayme`'s Node-only `compiler` entry",
-        "evidence": {
-          "text": "verified: `packages/unplugin-ayme/src/unplugin.ts`, `packages/ayme/src/compiler/pomCompiler.ts`, `packages/ayme/src/compiler/derivePomManifests.ts`, `docs/adr/0040-a-build-includes-ayme-only-when-its-configuration-says-so.md`",
-          "inferred": false,
-          "mixed": false
-        }
-      },
-      {
         "name": "Node host runtime",
-        "responsibility": "the ayme session in a Node process that drives a browser `Page` it is handed, such as a Playwright script or test: it runs the session code the browser runtime shares over that Page, through the In-page Module installed in the document, and carries no browser runtime of its own",
+        "responsibility": "the ayme session in a Node process that drives a browser `Page` it is handed, such as a Playwright script or test: it keeps the Page Object registry, Structural Page State and interaction history and the Page Object Tools, and captures the page and runs its actions through the In-page Module it installs in the document, over that Page",
         "technology": "`createAyme({ page })` from `@ayme-dev/ayme/playwright`, over a real Playwright `Page` (`@playwright/test`)",
         "evidence": {
-          "text": "verified: `packages/ayme/src/playwright.ts`, `packages/ayme/src/runtime/playwrightRuntime.ts`, `docs/adr/0049-one-in-page-module-per-document.md`",
-          "inferred": false,
-          "mixed": false
-        }
-      },
-      {
-        "name": "Decision Endpoint",
-        "responsibility": "the one route in the host app's backend that gates each Goal Loop decision request, adds the provider key and Jev model, forwards it to the provider and relays the answer; ayme ships the handler, the app mounts and gates it",
-        "technology": "Fetch-API request handler from `@ayme-dev/ayme/server`",
-        "evidence": {
-          "text": "verified: `packages/ayme/src/goal-loop/infrastructure/decisionEndpointHandler.ts`, `docs/guide/reference/decision-endpoint.md`, `docs/adr/0022-build-decision-requests-in-the-browser.md`",
+          "text": "verified: `packages/ayme/src/playwright.ts`, `packages/ayme/src/runtime/playwrightRuntime.ts`, `packages/ayme/src/in-page/`, `docs/adr/0049-one-in-page-module-per-document.md`",
           "inferred": false,
           "mixed": false
         }
       },
       {
         "name": "Playground",
-        "responsibility": "the hosted demo app with the Inspector in demo mode, plus the rendered documentation beside it. An agent reaches it through WebMCP publication only",
-        "technology": "Vue single-page app built from `apps/example-vue`, with the docs rendered by Jekyll from `docs/guide`",
+        "responsibility": "the hosted demo: a small list app whose playground Host reuses the engine a Session uses, with the Inspector's panel over it: it lists the demo's Page Objects, runs their Page Object Tools as Runs of the Inspector and shows each Run. No agent reaches it. The rendered documentation is served beside it",
+        "technology": "Vue single-page app built from `apps/playground`, which runs the Node host runtime's session in its own page: `createNodeHost` from `@ayme-dev/ayme/internal`, over a Playwright Lite page of the document and Playwright Lite's `selectors`, from the npm package `@enekesabel/playwright-lite`. Its Page Objects are compiled by a Vite plugin of its own over `@ayme-dev/ayme/compiler`. The Inspector is the Inspector's floating and docking panel, mounted in the page by `mountInspectorWithPort` from `@ayme-dev/inspector`, a private package that ships inside the `ayme` command and the playground, over the Host's Inspector port. The docs are rendered by Jekyll from `docs/guide`",
         "evidence": {
-          "text": "verified: `apps/example-vue/src/App.vue`, `.github/workflows/deploy-example-vue.yml`",
+          "text": "verified: `apps/playground/src/host/host.ts`, `apps/playground/src/main.ts`, `packages/inspector/src/app/mountInspectorWithPort.ts`, `apps/playground/package.json`, `.github/workflows/deploy-playground-and-docs.yml`",
           "inferred": false,
           "mixed": false
         }
@@ -886,14 +818,14 @@
         "responsibility": "one process per recording: opens a URL in a Chromium it launches with the Playwright the developer's project has installed, or attaches to a running Chromium, and records the input given on the page as Interactions with what each changed. It serves the recorder window at a local address it prints, which shows the recording live and holds Record, Stop, Continue, Assert visibility, Clear and Finish, discard and restore of an entry while it records or is paused, and a highlight on the page of an entry's element while its target is hovered, or of a change row's element while the row's element is hovered; when it launched the browser, it opens the window there as a second window, apart from what it records. Every recorded page also gets an in-page toolbar with Record, Stop and Continue in one control, and Assert visibility, kept out of the page's structure. It ends when Finish is pressed, the last page is closed or it is stopped from the terminal. A recording that was started ends by writing a Recording Package, with its trace beside it, into the project's `ayme/recordings`; without one it ends with \"empty\"",
         "technology": "Node CLI (`ayme capture <url>` and `ayme capture --cdp=<url>`, of the `ayme` command from `@ayme-dev/cli`), over the engine `@ayme-dev/recorder`, whose flows are written with Effect; `@ayme-dev/cli` is published and bundles the engine and `@ayme-dev/recorder-window`, which stay private. The engine gets its browser through the private `@ayme-dev/browser`, bundled into it, which loads Playwright from the project's folder and bundles none, and runs the project's own `playwright trace` as a separate process. It keeps Visits and element identity and compares page structures with `@ayme-dev/core`, which also runs its wait for a Settled Page. `@ayme-dev/recorder-window` is the window, React with the design system, built to one page and one script that the engine serves on plain Node `http` and `ws`; the window talks to the engine over tRPC on a WebSocket, and knows it only through the engine's plain-data contract. The same package builds the toolbar, one script with React and the design system in a closed shadow root, which the engine runs in every recorded document; the toolbar sends commands and pulls the state through one page function the engine exposes in the page",
         "evidence": {
-          "text": "verified: `packages/cli/src/cli.ts`, `packages/cli/src/capture.ts`, `packages/recorder/src/engine/startRecorder.ts`, `packages/recorder/src/session/application/recorderSession.ts`, `packages/recorder/src/playwright/infrastructure/live/stockBrowser.ts`, `packages/recorder/src/playwright/infrastructure/traceTool.ts`, `packages/recorder/src/timeline/domain/timeline.ts`, `packages/recorder/src/timeline/infrastructure/recordingStore.ts`, `packages/recorder/src/server/infrastructure/windowServer.ts`, `packages/recorder-window/src/app/main.tsx`, `packages/recorder/src/server/infrastructure/toolbarBridge.ts`, `packages/recorder-window/src/app/toolbar.tsx`, `docs/adr/0052-the-recorder-runs-on-stock-playwright-and-uses-its-private-parts-only-under-test.md`",
+          "text": "verified: `packages/cli/src/cli.ts`, `packages/cli/src/capture.ts`, `packages/recorder/src/engine/startRecorder.ts`, `packages/recorder/src/session/application/recorderSession.ts`, `packages/recorder/src/playwright/infrastructure/live/stockBrowser.ts`, `packages/recorder/src/playwright/infrastructure/traceTool.ts`, `packages/recorder/src/timeline/domain/timeline.ts`, `packages/recorder/src/timeline/infrastructure/recordingStore.ts`, `packages/recorder/src/server/infrastructure/windowServer.ts`, `packages/recorder-window/src/app/main.tsx`, `packages/recorder/src/server/infrastructure/toolbarBridge.ts`, `packages/recorder-window/src/app/toolbar.tsx`, `docs/adr/0077-the-recorder-runs-on-stock-playwright-and-records-itself-only-the-presses-playwright-gets-wrong.md`",
           "inferred": false,
           "mixed": false
         }
       },
       {
         "name": "Session",
-        "responsibility": "one running ayme connected to one browser; a project folder can have several, each with a name, chosen with `-s=<name>` or `AYME_SESSION`, and `default` without either. It starts with `ayme open`, which opens Chromium with the Playwright the developer's project has installed and prints the address the developer's browser automation connects to, or with `ayme attach --cdp=<url>`, which joins a Chromium the browser automation already started, without Playwright's defaults. A name already in use is refused, also when two starts arrive at once, and `ayme list` shows the folder's Sessions, a start still under way as starting. It lives in a background process that the `ayme` commands reach, and ends with `ayme close`, which closes the browser only when ayme opened it, with `ayme detach`, which leaves a joined browser running and is refused on one ayme opened, or when the browser goes away. A command sent while it starts waits for the start, every command gets an answer, and a command still waiting when the Session ends is told how it ended. It keeps a dialog listener that does nothing, so every dialog stays open for the browser automation to answer, except one that opens while a join is still under way, which Playwright dismisses. At its start it builds the Page Objects of the project's ayme folder for Node while it gets the browser; when that build fails, no Session starts and a browser ayme opened closes. For as long as it runs it watches the source those builds read, builds again after each edit, and swaps a good rebuild in on each Tab in that Tab's turn, between its Runs; a rebuild that fails leaves each Tab's Page Objects as they are, and listings say so. It runs them as the Host of each Tab it works on, through the Node host runtime of the project's own `@ayme-dev/ayme`, and turns focus emulation on for that Tab, the one setting it changes in a browser it joined. It works on the most recently active Tab, in the order of the browser's own tab list, unless `--tab` names another by the id the Session gave it or by its URL or, for a tool of a class with a Page Object Root, the Page Object Id chooses the Tab whose Host gave it; it lists that Tab's Page Object Tree and Page Object Tools, and runs a Page Object Tool on it as a Run, one Run per Tab at a time and with no time limit of its own. A Tab is gone only when Playwright says its page closed; its Host stops then, and a command still waiting on it is told so. An error Page Object code throws, or leaves for nobody to catch, ends only its Run. `ayme inspect` prints the address of the Session's Inspector window, which the developer opens in a browser, outside the Session's browser or as one more tab of it: the background process serves it, and it shows the Tab the Session works on, follows it to another Tab, runs a Page Object Tool there as a Run of the Inspector in that Tab's turn, and says so when the Session ends. A Tab that shows the window is never one the Session works on",
+        "responsibility": "one running ayme connected to one browser; a project folder can have several, each with a name, chosen with `-s=<name>` or `AYME_SESSION`, and `default` without either. It starts with `ayme open`, which opens Chromium with the Playwright the developer's project has installed and prints the address the developer's browser automation connects to, or with `ayme attach --cdp=<url>`, which joins a Chromium the browser automation already started, without Playwright's defaults. A name already in use is refused, also when two starts arrive at once, and `ayme list` shows the folder's Sessions, a start still under way as starting. It lives in a background process that the `ayme` commands reach, and ends with `ayme close`, which closes the browser only when ayme opened it, with `ayme detach`, which leaves a joined browser running and is refused on one ayme opened, or when the browser goes away. A command sent while it starts waits for the start, except `ayme close`, and `ayme detach` on a joined browser, which end the start at once, and `ayme detach` on a browser ayme opens, which is refused at once. Every command gets an answer, and a command still waiting when the Session ends is told how it ended. It keeps a dialog listener that does nothing, so every dialog stays open for the browser automation to answer, except one that opens while a join is still under way, which Playwright dismisses. At its start it builds the Page Objects of the project's ayme folder for Node while it gets the browser; when that build fails, no Session starts and a browser ayme opened closes. For as long as it runs it watches the source those builds read, builds again after each edit, and swaps a good rebuild in on each Tab in that Tab's turn, between its Runs; a rebuild that fails leaves each Tab's Page Objects as they are, and listings say so. It runs them as the Host of each Tab it works on, through the Node host runtime of the project's own `@ayme-dev/ayme`, and turns focus emulation on for that Tab, the one setting it changes in a browser it joined. It works on the most recently active Tab, in the order of the browser's own tab list, unless `--tab` names another by the id the Session gave it or by its URL or, for a tool of a class with a Page Object Root, the Page Object Id chooses the Tab whose Host gave it; it lists that Tab's Page Object Tree and Page Object Tools, and runs a Page Object Tool on it as a Run, one Run per Tab at a time and with no time limit of its own. A Tab is gone only when Playwright says its page closed; its Host stops then, and a command still waiting on it is told so. An error Page Object code throws, or leaves for nobody to catch, ends only its Run. `ayme inspect` prints the address of the Session's Inspector window, which the developer opens in a browser, outside the Session's browser or as one more tab of it: the background process serves it, and it shows the Tab the Session works on, follows it to another Tab, runs a Page Object Tool there as a Run of the Inspector in that Tab's turn, and says so when the Session ends. A Tab that shows the window is never one the Session works on",
         "technology": "the `ayme` command from `@ayme-dev/cli` (`ayme open [url]`, `ayme attach --cdp=<url>`, `ayme call`, `ayme inspect`, `ayme mcp`, `ayme detach`, `ayme close` and `ayme list`), over the private `@ayme-dev/session`, bundled into it, whose flows are written with Effect. A command finds the background process of its folder's Session of its name through that name's claim in the user's cache folder and sends it one JSON line over a local socket; the background process is the same command, started detached. The Session gets its browser through `@ayme-dev/browser`: one it opens on a profile of its own so that every Tab is in one context and one window, with the DevTools protocol on a port Chromium picks, or one it joins at the DevTools protocol address it is given. It reads the browser's tab list over HTTP, at `json/list` under the path of that address, follows no redirect, and gives up on a read after a deadline of its own. It builds the Page Objects with esbuild and the project's own Page Object compiler, `@ayme-dev/ayme/compiler`, and leaves every package they import to the project's install, so the compiled classes and the Node host runtime share the project's one copy of `@ayme-dev/ayme`. The background process also serves the Inspector window on a port of the loopback address: its page, the Inspector's external build, which the command ships beside itself, and a WebSocket per window, which admits only a request to the port's own host that comes from the window's own origin or brings the Session's token. `ayme mcp` is an MCP server over stdio that an Agent App starts: its one tool, `ayme_inspect`, points the Agent App to a page that holds the Inspector's external build and that WebSocket's address with the token",
         "evidence": {
           "text": "verified: `packages/cli/src/session.ts`, `packages/session/src/session/application/session.ts`, `packages/session/src/process/infrastructure/background.ts`, `packages/session/src/process/infrastructure/commands.ts`, `packages/session/src/process/infrastructure/record.ts`, `packages/session/src/playwright/infrastructure/live/stockBrowser.ts`, `packages/session/src/page-objects/infrastructure/nodeBuild.ts`, `packages/session/src/playwright/infrastructure/live/tabHost.ts`, `packages/session/src/process/infrastructure/inspectorWindow.ts`, `docs/adr/0069-a-projects-page-objects-run-in-node-in-a-session-beside-the-developers-browser-automation.md`",
@@ -903,25 +835,6 @@
       }
     ],
     "connections": [
-      {
-        "from": "App developers",
-        "to": "Browser runtime",
-        "flows": [
-          {
-            "dir": "→",
-            "text": "tool runs and lens navigation in the Inspector panel"
-          },
-          {
-            "dir": "←",
-            "text": "Page Objects, Structural Page State, tools and run results"
-          }
-        ],
-        "evidence": {
-          "text": "verified: `packages/inspector/src/panel/`, `docs/guide/guides/inspector.md`",
-          "inferred": false,
-          "mixed": false
-        }
-      },
       {
         "from": "App developers",
         "to": "Session",
@@ -937,6 +850,25 @@
         ],
         "evidence": {
           "text": "verified: `packages/session/src/session/domain/inspector.ts`, `packages/session/src/process/infrastructure/inspectorWindow.ts`, `packages/inspector/src/shared/infrastructure/webSocketInspectorContract.ts`",
+          "inferred": false,
+          "mixed": false
+        }
+      },
+      {
+        "from": "Playground visitors",
+        "to": "Playground",
+        "flows": [
+          {
+            "dir": "→",
+            "text": "list edits by hand, and tool runs, highlights and lens navigation in the Inspector"
+          },
+          {
+            "dir": "←",
+            "text": "the demo page, its Page Object Tree and Page Object Tools, and each Run with its Interactions and its result"
+          }
+        ],
+        "evidence": {
+          "text": "verified: `apps/playground/src/App.vue`, `apps/playground/tests/playground.spec.ts`",
           "inferred": false,
           "mixed": false
         }
@@ -996,135 +928,6 @@
         }
       },
       {
-        "from": "In-browser agents",
-        "to": "WebMCP driver",
-        "flows": [
-          {
-            "dir": "→",
-            "text": "calls to the published tools"
-          },
-          {
-            "dir": "←",
-            "text": "tool results"
-          }
-        ],
-        "evidence": {
-          "text": "inferred: the driver is the browser's or a polyfill's; ayme only registers tools with it (`packages/webmcp/src/publication.ts`)",
-          "inferred": true,
-          "mixed": false
-        }
-      },
-      {
-        "from": "Host app code",
-        "to": "Browser runtime",
-        "flows": [
-          {
-            "dir": "→",
-            "text": "Page Object registrations through the `pageObjects` setup option and `usePageObject`, `ayme.tools.list()` and `ayme.tools.run()` calls, Custom Tool and Peek registrations"
-          },
-          {
-            "dir": "←",
-            "text": "tool definitions, results and Change Records"
-          }
-        ],
-        "evidence": {
-          "text": "verified: `docs/guide/guides/in-app-assistant.md`, `packages/ayme/src/runtime/runtime.ts`",
-          "inferred": false,
-          "mixed": false
-        }
-      },
-      {
-        "from": "Playground visitors",
-        "to": "Playground",
-        "flows": [
-          {
-            "dir": "→",
-            "text": "list edits and Inspector runs"
-          },
-          {
-            "dir": "←",
-            "text": "the demo page, its tools and their run results"
-          }
-        ],
-        "evidence": {
-          "text": "verified: `apps/example-vue/src/App.vue`, `.github/workflows/deploy-example-vue.yml`",
-          "inferred": false,
-          "mixed": false
-        }
-      },
-      {
-        "from": "Host application",
-        "to": "Build plugin",
-        "flows": [
-          {
-            "dir": "→",
-            "text": "Page Object Model sources through the bundler's transform hooks"
-          },
-          {
-            "dir": "←",
-            "text": "transformed modules carrying POM metadata"
-          }
-        ],
-        "evidence": {
-          "text": "verified: `packages/unplugin-ayme/src/unplugin.ts`, `packages/unplugin-ayme/src/vite.ts`",
-          "inferred": false,
-          "mixed": false
-        }
-      },
-      {
-        "from": "WebMCP driver",
-        "to": "Browser runtime",
-        "flows": [
-          {
-            "dir": "→",
-            "text": "`execute` of a published tool"
-          },
-          {
-            "dir": "←",
-            "text": "the tool's result or error"
-          }
-        ],
-        "evidence": {
-          "text": "verified: `packages/webmcp/src/publication.ts`",
-          "inferred": false,
-          "mixed": false
-        }
-      },
-      {
-        "from": "Browser runtime",
-        "to": "Decision Endpoint",
-        "flows": [
-          {
-            "dir": "→",
-            "text": "`POST { state, questions }` per Goal Loop step"
-          },
-          {
-            "dir": "←",
-            "text": "the provider's decision, or an `{ error }` body"
-          }
-        ],
-        "evidence": {
-          "text": "verified: `packages/ayme/src/goal-loop/infrastructure/decisionEndpoint.ts`, `packages/ayme/src/goal-loop/application/goalLoop.ts`",
-          "inferred": false,
-          "mixed": false
-        }
-      },
-      {
-        "from": "Browser runtime",
-        "to": "WebMCP driver",
-        "flows": [
-          {
-            "dir": "→",
-            "text": "`registerTool` for each active tool, kept in step with the registry"
-          }
-        ],
-        "evidence": {
-          "text": "verified: `packages/webmcp/src/publication.ts`, `packages/webmcp/src/synchronize.ts`",
-          "inferred": false,
-          "mixed": false
-        }
-      },
-      {
         "from": "Browser automation",
         "to": "Host application",
         "flows": [
@@ -1139,25 +942,6 @@
         ],
         "evidence": {
           "text": "verified: `docs/guide/guides/connect-an-agent.md`",
-          "inferred": false,
-          "mixed": false
-        }
-      },
-      {
-        "from": "Browser runtime",
-        "to": "Host application",
-        "flows": [
-          {
-            "dir": "→",
-            "text": "DOM reads, clicks, fills and key presses"
-          },
-          {
-            "dir": "←",
-            "text": "the page structure captured into Structural Page State"
-          }
-        ],
-        "evidence": {
-          "text": "verified: `packages/ayme/src/page-objects/infrastructure/browserPage.ts`, `packages/ayme/src/page-state/infrastructure/browserInPage.ts`, `packages/ayme/src/in-page/page/capture.ts`",
           "inferred": false,
           "mixed": false
         }
@@ -1243,20 +1027,20 @@
         }
       },
       {
-        "from": "Decision Endpoint",
-        "to": "Decision model provider",
+        "from": "Playground",
+        "to": "Node host runtime",
         "flows": [
           {
             "dir": "→",
-            "text": "the decision request with the bearer key and the pinned Jev model"
+            "text": "the demo's Page Object classes and a Playwright Lite page of its own document, through `@ayme-dev/ayme/internal`, with the selector engine registered on Playwright Lite's `selectors`; the Inspector panel's calls on the page's Inspector contract, served through `inspectorPortOf`, a tool run among them as the `inspector` Caller"
           },
           {
             "dir": "←",
-            "text": "the provider's status and body"
+            "text": "the Inspector contract's answers and events, and each Run, which the page reports to analytics on the ayme.dev copy"
           }
         ],
         "evidence": {
-          "text": "verified: `packages/ayme/src/goal-loop/infrastructure/decisionEndpointHandler.ts`",
+          "text": "verified: `apps/playground/src/host/host.ts`, `apps/playground/src/main.ts`, `apps/playground/src/analytics.ts`",
           "inferred": false,
           "mixed": false
         }
@@ -1275,32 +1059,6 @@
           "mixed": false
         },
         "containers": {
-          "Browser runtime": {
-            "how": "the app's development build, with `inspector` on under the framework's development flag, and WebMCP publication as the app's setup decides",
-            "node": "the host app's page in the developer's browser",
-            "nodeKey": "the host app's page in the developer's browser",
-            "runs": true,
-            "nodeKnown": true,
-            "optional": false,
-            "evidence": {
-              "text": "verified: `docs/guide/guides/connect-an-agent.md`",
-              "inferred": false,
-              "mixed": false
-            }
-          },
-          "Build plugin": {
-            "how": "runs inside the dev server's bundler on every transform, when its configuration has `include: true`",
-            "node": "the host app's dev server process",
-            "nodeKey": "the host app's dev server process",
-            "runs": true,
-            "nodeKnown": true,
-            "optional": false,
-            "evidence": {
-              "text": "verified: `packages/unplugin-ayme/src/vite.ts`, `docs/guide/reference/build-plugin.md`",
-              "inferred": false,
-              "mixed": false
-            }
-          },
           "Node host runtime": {
             "how": "a script or test the developer runs, calling `createAyme({ page })` over the Playwright `Page` it launched",
             "node": "a Node process on the developer's machine",
@@ -1314,19 +1072,6 @@
               "mixed": false
             }
           },
-          "Decision Endpoint": {
-            "how": "mounted in the dev server with the developer's own key, so the Goal Loop needs no backend while the app is developed",
-            "node": "the host app's dev server process",
-            "nodeKey": "the host app's dev server process",
-            "runs": true,
-            "nodeKnown": true,
-            "optional": true,
-            "evidence": {
-              "text": "verified: `docs/guide/guides/goals-with-jev.md`",
-              "inferred": false,
-              "mixed": false
-            }
-          },
           "Playground": {
             "how": "does not run here; it is ayme's own app",
             "node": "",
@@ -1335,7 +1080,7 @@
             "nodeKnown": false,
             "optional": false,
             "evidence": {
-              "text": "verified: `apps/example-vue/README.md`",
+              "text": "verified: `apps/playground/README.md`",
               "inferred": false,
               "mixed": false
             }
@@ -1376,22 +1121,6 @@
               "mixed": false
             }
           },
-          "Decision model provider": {
-            "how": "the live TypeSafe or OpenRouter API, with the developer's key",
-            "evidence": {
-              "text": "verified: `docs/guide/reference/decision-endpoint.md`",
-              "inferred": false,
-              "mixed": false
-            }
-          },
-          "WebMCP driver": {
-            "how": "Chrome's flag or a polyfill the app loads before its entry module",
-            "evidence": {
-              "text": "verified: `docs/guide/guides/publish-tools.md`",
-              "inferred": false,
-              "mixed": false
-            }
-          },
           "Browser automation": {
             "how": "Playwright MCP, Playwright CLI or agent-browser, the coding agent's own, connected to the browser of a Session",
             "evidence": {
@@ -1408,39 +1137,13 @@
         "group": "Host app",
         "label": "production",
         "sub": "app's users",
-        "purpose": "the host app serving its users, with ayme's agent surface limited to what the app's setup publishes",
+        "purpose": "the host app serving its users; ayme is a development and test tool, so its containers run in development and in CI",
         "evidence": {
-          "text": "verified: `docs/adr/0030-application-setup-owns-the-runtime-and-decides-publication.md`",
+          "text": "verified: `docs/guide/start/install.md`",
           "inferred": false,
           "mixed": false
         },
         "containers": {
-          "Browser runtime": {
-            "how": "the production bundle, only when it was built with `include: true`, otherwise it is a build without ayme and none of it runs; WebMCP publication as the app's setup decides, the Inspector off, Peeks inert",
-            "node": "the host app's page in its users' browsers",
-            "nodeKey": "the host app's page in its users' browsers",
-            "runs": true,
-            "nodeKnown": true,
-            "optional": false,
-            "evidence": {
-              "text": "verified: `docs/adr/0076-peeks-show-only-in-the-inspector-and-only-while-it-is-on.md`, `docs/guide/guides/connect-an-agent.md`, `docs/guide/reference/build-plugin.md`",
-              "inferred": false,
-              "mixed": false
-            }
-          },
-          "Build plugin": {
-            "how": "ran once at build time; nothing of it runs in production",
-            "node": "",
-            "nodeKey": "",
-            "runs": false,
-            "nodeKnown": false,
-            "optional": false,
-            "evidence": {
-              "text": "verified: `docs/guide/guides/server-rendering.md`",
-              "inferred": false,
-              "mixed": false
-            }
-          },
           "Node host runtime": {
             "how": "does not run here; a Node host drives a browser it launches, as a development and test tool",
             "node": "",
@@ -1454,19 +1157,6 @@
               "mixed": false
             }
           },
-          "Decision Endpoint": {
-            "how": "the handler mounted on a route of the app's backend, gated by the app's `authorize`",
-            "node": "the host app's backend",
-            "nodeKey": "the host app's backend",
-            "runs": true,
-            "nodeKnown": true,
-            "optional": false,
-            "evidence": {
-              "text": "verified: `docs/guide/reference/decision-endpoint.md`",
-              "inferred": false,
-              "mixed": false
-            }
-          },
           "Playground": {
             "how": "does not run here",
             "node": "",
@@ -1475,7 +1165,7 @@
             "nodeKnown": false,
             "optional": false,
             "evidence": {
-              "text": "verified: `.github/workflows/deploy-example-vue.yml`",
+              "text": "verified: `.github/workflows/deploy-playground-and-docs.yml`",
               "inferred": false,
               "mixed": false
             }
@@ -1511,23 +1201,7 @@
           "Host application": {
             "how": "the app itself, in production",
             "evidence": {
-              "text": "verified: `docs/guide/guides/server-rendering.md`",
-              "inferred": false,
-              "mixed": false
-            }
-          },
-          "Decision model provider": {
-            "how": "the live API, reached only through the Decision Endpoint",
-            "evidence": {
-              "text": "verified: `packages/ayme/src/goal-loop/infrastructure/decisionEndpointHandler.ts`",
-              "inferred": false,
-              "mixed": false
-            }
-          },
-          "WebMCP driver": {
-            "how": "whatever the user's browser or the app's polyfill supplies",
-            "evidence": {
-              "text": "verified: `docs/guide/guides/publish-tools.md`",
+              "text": "verified: `docs/guide/start/install.md`",
               "inferred": false,
               "mixed": false
             }
@@ -1547,74 +1221,35 @@
         "group": "ayme",
         "label": "development",
         "sub": "contributor's machine",
-        "purpose": "a contributor's machine working in this monorepo: the playground and the framework examples run from the workspace packages, published through WebMCP for an agent in the page; apart from them, a Session of the workspace's `ayme` command serves a coding agent, beside the contributor's own browser automation",
+        "purpose": "a contributor's machine working in this monorepo: the fixture apps run from the workspace packages; apart from them, a Session of the workspace's `ayme` command serves a coding agent, beside the contributor's own browser automation",
         "evidence": {
-          "text": "verified: `apps/example-vue/README.md`, `apps/mcp-fixture/tests/inspectSession.spec.ts`",
+          "text": "verified: `apps/inspector-fixture/README.md`, `apps/mcp-fixture/tests/inspectSession.spec.ts`",
           "inferred": false,
           "mixed": false
         },
         "containers": {
-          "Browser runtime": {
-            "how": "the playground's and the examples' development builds; the playground has WebMCP publication and the Inspector in demo mode, and a `goal` only when its dev server has a model key",
-            "node": "the example's page in the contributor's browser",
-            "nodeKey": "the example's page in the contributor's browser",
-            "runs": true,
-            "nodeKnown": true,
-            "optional": false,
-            "evidence": {
-              "text": "verified: `apps/example-vue/src/App.vue`, `apps/example-vue/vite.config.ts`",
-              "inferred": false,
-              "mixed": false
-            }
-          },
-          "Build plugin": {
-            "how": "the workspace's `@ayme-dev/unplugin-ayme`, consumed from its built `dist`, inside each example's dev server",
-            "node": "each example's dev server process",
-            "nodeKey": "each example's dev server process",
-            "runs": true,
-            "nodeKnown": true,
-            "optional": false,
-            "evidence": {
-              "text": "verified: `packages/unplugin-ayme/package.json`, `apps/example-vue/vite.config.ts`",
-              "inferred": false,
-              "mixed": false
-            }
-          },
           "Node host runtime": {
-            "how": "loaded in a Session's process, and driven by the unit tests and the Inspector fixture's `twoHosts` end-to-end test; the playground and the examples run the browser runtime",
+            "how": "loaded in a Session's process, and driven by the unit tests",
             "node": "a Node process on the contributor's machine",
             "nodeKey": "a Node process on the contributor's machine",
             "runs": true,
             "nodeKnown": true,
             "optional": false,
             "evidence": {
-              "text": "verified: `packages/session/src/playwright/infrastructure/live/tabHost.ts`, `apps/inspector-fixture/tests/twoHosts.spec.ts`, `packages/ayme/src/playwright.node.test.ts`",
-              "inferred": false,
-              "mixed": false
-            }
-          },
-          "Decision Endpoint": {
-            "how": "the playground's Vite plugin, mounted only when `.env.local` holds a TypeSafe or OpenRouter key",
-            "node": "the playground's Vite dev server",
-            "nodeKey": "the playground's Vite dev server",
-            "runs": true,
-            "nodeKnown": true,
-            "optional": true,
-            "evidence": {
-              "text": "verified: `apps/example-vue/vite/decisionEndpoint.dev.ts`, `apps/example-vue/scripts/appEnvironment.ts`, `apps/example-vue/.env.example`",
+              "text": "verified: `packages/session/src/playwright/infrastructure/live/tabHost.ts`, `packages/ayme/src/playwright.node.test.ts`",
               "inferred": false,
               "mixed": false
             }
           },
           "Playground": {
-            "how": "a Vite dev server on port 4190",
-            "node": "the playground's Vite dev server",
-            "nodeKey": "the playground's Vite dev server",
+            "how": "`pnpm dev` in `apps/playground`, a Vite dev server on port 4190 that serves it over the workspace packages' builds; its page runs the Node host runtime's session, over Playwright Lite",
+            "node": "the playground's Vite dev server, and its page in the contributor's browser",
+            "nodeKey": "the playground's Vite dev server, and its page in the contributor's browser",
             "runs": true,
             "nodeKnown": true,
             "optional": false,
             "evidence": {
-              "text": "verified: `apps/example-vue/package.json`, `apps/example-vue/src/App.vue`",
+              "text": "verified: `apps/playground/package.json`, `apps/playground/vite.config.ts`",
               "inferred": false,
               "mixed": false
             }
@@ -1648,33 +1283,17 @@
         },
         "externals": {
           "Host application": {
-            "how": "the playground's list app on 4190, and the React, Next.js, Nuxt, SvelteKit and Angular examples on 4191, 4192, 4193, 4194 and 4196",
+            "how": "the fixture apps' pages in `apps/`",
             "evidence": {
-              "text": "verified: the `dev` scripts in `apps/example-vue/package.json`, `apps/example-react/package.json`, `apps/example-next/package.json`, `apps/example-nuxt/package.json`, `apps/example-sveltekit/package.json`, `apps/example-angular/package.json`",
-              "inferred": false,
-              "mixed": false
-            }
-          },
-          "Decision model provider": {
-            "how": "the live TypeSafe or OpenRouter API, with the contributor's key; not reached without one",
-            "evidence": {
-              "text": "verified: `apps/example-vue/scripts/appEnvironment.ts`",
-              "inferred": false,
-              "mixed": false
-            }
-          },
-          "WebMCP driver": {
-            "how": "the `@mcp-b/webmcp-polyfill` the playground initializes before the Vue app",
-            "evidence": {
-              "text": "verified: `apps/example-vue/src/main.ts`",
+              "text": "verified: `apps/inspector-fixture/README.md`, `apps/mcp-fixture/README.md`",
               "inferred": false,
               "mixed": false
             }
           },
           "Browser automation": {
-            "how": "not part of the playground and example setup; beside a Session, the contributor's own, connected to the Session's browser over the DevTools protocol",
+            "how": "beside a Session, the contributor's own, connected to the Session's browser over the DevTools protocol",
             "evidence": {
-              "text": "verified: `apps/example-vue/README.md`, `apps/mcp-fixture/tests/inspectSession.spec.ts`",
+              "text": "verified: `apps/mcp-fixture/tests/inspectSession.spec.ts`",
               "inferred": false,
               "mixed": false
             }
@@ -1686,74 +1305,35 @@
         "group": "ayme",
         "label": "ci",
         "sub": "GitHub Actions",
-        "purpose": "the checks on every pull request and on `main`, including the live goal lane",
+        "purpose": "the checks on every pull request and on `main`",
         "evidence": {
           "text": "verified: `.github/workflows/ci.yml`",
           "inferred": false,
           "mixed": false
         },
         "containers": {
-          "Browser runtime": {
-            "how": "the fixtures and example apps under test in Chromium",
-            "node": "a Playwright container on a GitHub Actions runner",
-            "nodeKey": "a Playwright container on a GitHub Actions runner",
-            "runs": true,
-            "nodeKnown": true,
-            "optional": false,
-            "evidence": {
-              "text": "verified: `.github/workflows/ci.yml`, `docs/testing.md`",
-              "inferred": false,
-              "mixed": false
-            }
-          },
-          "Build plugin": {
-            "how": "runs in each example's build and dev server under test",
-            "node": "a Playwright container on a GitHub Actions runner",
-            "nodeKey": "a Playwright container on a GitHub Actions runner",
-            "runs": true,
-            "nodeKnown": true,
-            "optional": false,
-            "evidence": {
-              "text": "verified: `.github/workflows/ci.yml`",
-              "inferred": false,
-              "mixed": false
-            }
-          },
           "Node host runtime": {
-            "how": "the unit lane drives real Playwright Chromium against the built package: the in-page module's contract suite and the Playwright entry's tests; the end-to-end lane loads it in the MCP fixture's Sessions and attaches it in the Inspector fixture's `twoHosts` test",
+            "how": "the unit lane drives real Playwright Chromium against the built package: the in-page module's contract suite and the Playwright entry's tests; the end-to-end lane loads it in the MCP and Inspector fixtures' Sessions",
             "node": "a Playwright container on a GitHub Actions runner",
             "nodeKey": "a Playwright container on a GitHub Actions runner",
             "runs": true,
             "nodeKnown": true,
             "optional": false,
             "evidence": {
-              "text": "verified: `packages/ayme/src/playwright.node.test.ts`, `packages/ayme/src/in-page/host/inPage.node.test.ts`, `apps/inspector-fixture/tests/twoHosts.spec.ts`",
-              "inferred": false,
-              "mixed": false
-            }
-          },
-          "Decision Endpoint": {
-            "how": "the playground's dev-server mount, only in the live goal lane with a repository secret",
-            "node": "a Playwright container on a GitHub Actions runner",
-            "nodeKey": "a Playwright container on a GitHub Actions runner",
-            "runs": true,
-            "nodeKnown": true,
-            "optional": true,
-            "evidence": {
-              "text": "verified: `.github/workflows/ci.yml`",
+              "text": "verified: `packages/ayme/src/playwright.node.test.ts`, `packages/ayme/src/in-page/host/inPage.node.test.ts`, `apps/inspector-fixture/tests/session.ts`",
               "inferred": false,
               "mixed": false
             }
           },
           "Playground": {
-            "how": "built on pull requests that change it, not deployed; its build also builds it without ayme and checks that output carries none of ayme",
-            "node": "a GitHub Actions runner",
-            "nodeKey": "a GitHub Actions runner",
+            "how": "built for each address it is deployed to and served by its own end-to-end test; the deploy workflow builds the site, without deploying it, on a pull request that changes the playground, a package it builds from, the docs or the workflow",
+            "node": "a Playwright container on a GitHub Actions runner, and a GitHub Actions runner for the site's build",
+            "nodeKey": "a Playwright container on a GitHub Actions runner, and a GitHub Actions runner for the site's build",
             "runs": true,
             "nodeKnown": true,
             "optional": false,
             "evidence": {
-              "text": "verified: `.github/workflows/deploy-example-vue.yml`, `apps/example-vue/package.json`, `apps/example-vue/scripts/verify-browser-output.mjs`",
+              "text": "verified: `apps/playground/playwright.config.ts`, `.github/workflows/deploy-playground-and-docs.yml`",
               "inferred": false,
               "mixed": false
             }
@@ -1772,14 +1352,14 @@
             }
           },
           "Session": {
-            "how": "started by the MCP fixture's end-to-end tests of the `ayme` command, as a child process, with a headless Chromium it launches, or one the test started for it to join, through its own Playwright or as a bare Chromium",
+            "how": "started by the MCP fixture's end-to-end tests of the `ayme` command, as a child process, with a headless Chromium it launches, or one the test started for it to join, through its own Playwright or as a bare Chromium; and by the Inspector fixture's end-to-end tests, one per worker, whose Inspector window they drive",
             "node": "a Playwright container on a GitHub Actions runner",
             "nodeKey": "a Playwright container on a GitHub Actions runner",
             "runs": true,
             "nodeKnown": true,
             "optional": false,
             "evidence": {
-              "text": "verified: `apps/mcp-fixture/tests/aymeCommand.ts`, `.github/workflows/ci.yml`",
+              "text": "verified: `apps/mcp-fixture/tests/aymeCommand.ts`, `apps/inspector-fixture/tests/session.ts`, `.github/workflows/ci.yml`",
               "inferred": false,
               "mixed": false
             }
@@ -1787,25 +1367,9 @@
         },
         "externals": {
           "Host application": {
-            "how": "the fixture and example apps in `apps/`",
+            "how": "the fixture apps in `apps/`",
             "evidence": {
               "text": "verified: `docs/testing.md`",
-              "inferred": false,
-              "mixed": false
-            }
-          },
-          "Decision model provider": {
-            "how": "the live API in the live goal lane, skipped without a key",
-            "evidence": {
-              "text": "verified: `.github/workflows/ci.yml`",
-              "inferred": false,
-              "mixed": false
-            }
-          },
-          "WebMCP driver": {
-            "how": "a recording driver from `@ayme-dev/webmcp/testing`, which the Inspector fixture's and the examples' end-to-end tests install; the MCP fixture's tests of a Session use none",
-            "evidence": {
-              "text": "verified: `packages/webmcp/testing/index.ts`, `apps/inspector-fixture/tests/fixtures.ts`, `apps/example-certification/src/tests.ts`",
               "inferred": false,
               "mixed": false
             }
@@ -1825,74 +1389,35 @@
         "group": "ayme",
         "label": "playground",
         "sub": "GitHub Pages",
-        "purpose": "the public demo and docs at ayme-labs.github.io/ayme, and the same demo at ayme.dev/playground/",
+        "purpose": "the public demo and docs at ayme-labs.github.io/ayme, and the same demo at ayme.dev/playground/, deployed from `main`",
         "evidence": {
-          "text": "verified: `.github/workflows/deploy-example-vue.yml`",
+          "text": "verified: `.github/workflows/deploy-playground-and-docs.yml`",
           "inferred": false,
           "mixed": false
         },
         "containers": {
-          "Browser runtime": {
-            "how": "the playground's production build with `webMCP` and `inspector` in demo mode, and no `goal` since no Decision Endpoint exists",
-            "node": "the ayme-labs.github.io/ayme GitHub Pages site, and its `/playground/` copy that ayme.dev/playground/ proxies to",
-            "nodeKey": "the ayme-labs.github.io/ayme GitHub Pages site, and its `/playground/` copy that ayme.dev/playground/ proxies to",
+          "Node host runtime": {
+            "how": "runs in the playground's page, as the Host of its own document, over Playwright Lite",
+            "node": "the playground's page in the visitor's browser",
+            "nodeKey": "the playground's page in the visitor's browser",
             "runs": true,
             "nodeKnown": true,
             "optional": false,
             "evidence": {
-              "text": "verified: `apps/example-vue/src/App.vue`, `.github/workflows/deploy-example-vue.yml`",
-              "inferred": false,
-              "mixed": false
-            }
-          },
-          "Build plugin": {
-            "how": "ran in the Pages build; nothing of it runs on the site",
-            "node": "",
-            "nodeKey": "",
-            "runs": false,
-            "nodeKnown": false,
-            "optional": false,
-            "evidence": {
-              "text": "verified: `.github/workflows/deploy-example-vue.yml`",
-              "inferred": false,
-              "mixed": false
-            }
-          },
-          "Node host runtime": {
-            "how": "does not run here; the site is static",
-            "node": "",
-            "nodeKey": "",
-            "runs": false,
-            "nodeKnown": false,
-            "optional": false,
-            "evidence": {
-              "text": "verified: `.github/workflows/deploy-example-vue.yml`",
-              "inferred": false,
-              "mixed": false
-            }
-          },
-          "Decision Endpoint": {
-            "how": "does not run here; the deployed build publishes no `goal`",
-            "node": "",
-            "nodeKey": "",
-            "runs": false,
-            "nodeKnown": false,
-            "optional": false,
-            "evidence": {
-              "text": "verified: `apps/example-vue/README.md`",
+              "text": "verified: `apps/playground/src/host/host.ts`",
               "inferred": false,
               "mixed": false
             }
           },
           "Playground": {
-            "how": "the static Vite build plus the Jekyll-rendered docs under `/docs`, built once for each base path",
+            "how": "the static Vite build, built once for each base path, plus the Jekyll-rendered docs, built once under `/ayme/docs`",
             "node": "the ayme-labs.github.io/ayme GitHub Pages site, and its `/playground/` copy that ayme.dev/playground/ proxies to",
             "nodeKey": "the ayme-labs.github.io/ayme GitHub Pages site, and its `/playground/` copy that ayme.dev/playground/ proxies to",
             "runs": true,
             "nodeKnown": true,
             "optional": false,
             "evidence": {
-              "text": "verified: `.github/workflows/deploy-example-vue.yml`, `docs/guide/_config.yml`",
+              "text": "verified: `.github/workflows/deploy-playground-and-docs.yml`, `docs/guide/_config.yml`",
               "inferred": false,
               "mixed": false
             }
@@ -1905,7 +1430,7 @@
             "nodeKnown": false,
             "optional": false,
             "evidence": {
-              "text": "verified: `.github/workflows/deploy-example-vue.yml`",
+              "text": "verified: `.github/workflows/deploy-playground-and-docs.yml`",
               "inferred": false,
               "mixed": false
             }
@@ -1918,7 +1443,7 @@
             "nodeKnown": false,
             "optional": false,
             "evidence": {
-              "text": "verified: `.github/workflows/deploy-example-vue.yml`",
+              "text": "verified: `.github/workflows/deploy-playground-and-docs.yml`",
               "inferred": false,
               "mixed": false
             }
@@ -1928,31 +1453,15 @@
           "Host application": {
             "how": "the playground's own list app",
             "evidence": {
-              "text": "verified: `apps/example-vue/README.md`",
-              "inferred": false,
-              "mixed": false
-            }
-          },
-          "Decision model provider": {
-            "how": "not reached",
-            "evidence": {
-              "text": "verified: `apps/example-vue/README.md`",
-              "inferred": false,
-              "mixed": false
-            }
-          },
-          "WebMCP driver": {
-            "how": "the `@mcp-b/webmcp-polyfill` initialized before the Vue app",
-            "evidence": {
-              "text": "verified: `apps/example-vue/src/main.ts`",
+              "text": "verified: `apps/playground/README.md`",
               "inferred": false,
               "mixed": false
             }
           },
           "Browser automation": {
-            "how": "not used; the site is static and no Session runs",
+            "how": "not used; no Session runs",
             "evidence": {
-              "text": "verified: `.github/workflows/deploy-example-vue.yml`",
+              "text": "verified: `.github/workflows/deploy-playground-and-docs.yml`",
               "inferred": false,
               "mixed": false
             }

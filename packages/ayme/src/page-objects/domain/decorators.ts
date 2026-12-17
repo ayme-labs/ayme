@@ -1,10 +1,17 @@
 import type { Locator } from "@playwright/test";
 
+import { noteMemberRead } from "../../runs/domain";
+import {
+  keepAvailabilityPredicate,
+  keepModelOptions,
+} from "./rawPageObjectCode";
+
 // The decorators mark a class or member; the build integration reads the
 // marks from source and generates the Page Object Tools and Children. The
-// child marks keep nothing at runtime. The decorators also
-// keep the predicates that only exist at runtime: `@ayme` a model's root and
-// presence predicates, `@ayme.action` an action's availability predicate.
+// decorators also keep what only exists at runtime: `@ayme` a model's root
+// and presence predicates, `@ayme.action` an action's availability
+// predicate, and the child marks note each value a child hands out, so an
+// Interaction on it names its member.
 
 /**
  * A Page Object Model's presence predicate (ADR-0061). It gets the live Page
@@ -75,52 +82,13 @@ export type AymeActionOptions<Self = unknown> = {
   available?: AvailabilityPredicate<Self>;
   /**
    * Marks the action as one that cannot be undone, such as deleting a record
-   * or submitting an order. Its tool published over WebMCP says so with
-   * `consequentialHint`, and the Inspector marks it. ayme still runs it
+   * or submitting an order. The Inspector and `ayme tools` mark its tool.
+   * ayme still runs it
    * like any other tool. The build reads it from source, so it must
    * be `true` or `false` as written; `false` is the same as leaving it out.
    */
   destructive?: boolean;
 };
-
-// Each decorated method's predicate, by the method itself: the registry reads
-// it along an instance's prototype chain, so inherited actions keep theirs.
-const availabilityPredicates = new WeakMap<
-  object,
-  AvailabilityPredicate<never>
->();
-
-/** Package-internal: the availability predicate `@ayme.action` kept for `method`. */
-export function availabilityPredicateOf(
-  method: unknown
-): AvailabilityPredicate<never> | undefined {
-  // A WeakMap answers undefined for a key that is not an object.
-  return availabilityPredicates.get(method as object);
-}
-
-// Each decorated class's options, by the class itself: `modelOption` reads
-// them along the class's own prototype chain, so a subclass inherits its
-// base's and the nearest class declaring that option wins.
-const modelOptions = new WeakMap<object, AymeModelOptions<never>>();
-
-/**
- * Package-internal: the `root` or `present` predicate `@ayme` kept for
- * `PomClass` or, when it declares none, for the nearest base class that does.
- */
-export function modelOption<Key extends "root" | "present">(
-  PomClass: unknown,
-  key: Key
-): AymeModelOptions<never>[Key] {
-  for (
-    let Class: unknown = PomClass;
-    typeof Class === "function";
-    Class = Object.getPrototypeOf(Class)
-  ) {
-    const predicate = modelOptions.get(Class)?.[key];
-    if (predicate) return predicate;
-  }
-  return undefined;
-}
 
 type PageObjectClass = abstract new (...args: never[]) => unknown;
 // The standard decorator context requires a method signature that accepts any arguments.
@@ -178,7 +146,7 @@ function keepingPredicate(
   ) => {
     const method: unknown = descriptor?.value ?? value;
     if (typeof method === "function")
-      availabilityPredicates.set(method, predicate);
+      keepAvailabilityPredicate(method, predicate);
   }) as AymeActionDecorator;
 }
 
@@ -186,15 +154,8 @@ function keepingPredicate(
 function keepingPredicates(
   options: AymeModelOptions<never>
 ): AymeClassDecorator {
-  return ((target: PageObjectClass) => {
-    const { root, present } = options;
-    if (root || present)
-      modelOptions.set(target, {
-        ...modelOptions.get(target),
-        ...(root && { root }),
-        ...(present && { present }),
-      });
-  }) as AymeClassDecorator;
+  return ((target: PageObjectClass) =>
+    keepModelOptions(target, options)) as AymeClassDecorator;
 }
 
 function aymeClass(target: PageObjectClass): void;
@@ -251,8 +212,41 @@ type AymeChildDecorator = LegacyMemberDecorator &
   StandardGetterDecorator;
 type AymeCollectionDecorator = AymeChildDecorator & StandardMethodDecorator;
 
-// The build reads the child marks from source; at runtime they keep nothing.
-const markChild: AymeCollectionDecorator = () => {};
+/**
+ * The child mark: the build reads it from source; at runtime it notes what
+ * the member hands out on each read, as a collection's elements when
+ * `collection`. A field in legacy mode is not reachable from its decorator;
+ * the registry's observation notes it instead, as its value stays the same
+ * object.
+ */
+function markChild(collection: boolean): AymeCollectionDecorator {
+  // A getter or method that notes what it returns, for the member `name`.
+  const noting = (name: string, read: (...args: unknown[]) => unknown) =>
+    function (this: object, ...args: unknown[]) {
+      return noteMemberRead(this, name, collection, read.apply(this, args));
+    };
+  return ((
+    value: unknown,
+    contextOrKey: unknown,
+    descriptor?: PropertyDescriptor
+  ) => {
+    if (typeof contextOrKey !== "object" || contextOrKey === null) {
+      const name = String(contextOrKey);
+      if (descriptor?.get) descriptor.get = noting(name, descriptor.get);
+      else if (typeof descriptor?.value === "function")
+        descriptor.value = noting(name, descriptor.value as () => unknown);
+      return;
+    }
+    const context = contextOrKey as { kind: string; name: string | symbol };
+    const name = String(context.name);
+    if (context.kind === "field")
+      return function (this: object, initial: unknown) {
+        return noteMemberRead(this, name, collection, initial);
+      };
+    if (typeof value === "function")
+      return noting(name, value as () => unknown);
+  }) as AymeCollectionDecorator;
+}
 
 function child(
   target: object,
@@ -268,11 +262,12 @@ function child<This, Value>(
   context: ClassGetterDecoratorContext<This, Value>
 ): void;
 function child(options?: AymeChildOptions): AymeChildDecorator;
-function child(...args: unknown[]): AymeChildDecorator | undefined {
+function child(...args: unknown[]): unknown {
   // Applied directly, a member decorator receives two or three arguments in
   // both decorator modes; the options form receives at most one.
-  if (args.length >= 2) return;
-  return markChild;
+  if (args.length >= 2)
+    return (markChild(false) as (...args: unknown[]) => unknown)(...args);
+  return markChild(false);
 }
 
 function collection(
@@ -293,9 +288,10 @@ function collection<This, Value extends AnyMethod<This>>(
   context: ClassMethodDecoratorContext<This, Value>
 ): void;
 function collection(options?: AymeChildOptions): AymeCollectionDecorator;
-function collection(...args: unknown[]): AymeCollectionDecorator | undefined {
-  if (args.length >= 2) return;
-  return markChild;
+function collection(...args: unknown[]): unknown {
+  if (args.length >= 2)
+    return (markChild(true) as (...args: unknown[]) => unknown)(...args);
+  return markChild(true);
 }
 
 /**

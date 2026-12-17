@@ -14,8 +14,8 @@ let nextRunId = 1000;
 
 /**
  * A settled run of ListPage.addItem from the panel, with a fresh id. A run on an item is on
- * that item's path, and a Browser Tool's run (a name without a dot, e.g.
- * "fill") is on no Page Object.
+ * that item's path, and a run of a tool whose name has no dot, e.g.
+ * "page_objects", is on no Page Object.
  */
 export function aRun(fields: Partial<Run> = {}): Run {
   const toolName = fields.toolName ?? "ListPage.addItem";
@@ -48,7 +48,7 @@ export function aChildRun(fields: Partial<ChildRun> = {}): ChildRun {
 
 /** A click on a button. */
 export function anInteraction(
-  fields: Partial<Omit<RunInteraction, "ref">> & { ref?: string } = {}
+  fields: Partial<RunInteraction> = {}
 ): RunInteraction {
   return {
     operation: "click",

@@ -1,14 +1,12 @@
 import { useSyncExternalStore } from "react";
 
 import {
-  inlineInspectorContract,
   mergeInspectorState,
   type Caller,
   type InspectorCommandResult,
   type InspectorContract,
   type InspectorHighlightLayer,
   type InspectorLook,
-  type InspectorRecordedPageState,
   type InspectorState,
   type JsonValue,
 } from "@ayme-dev/ayme/inspector";
@@ -17,23 +15,19 @@ import {
 export const emptyInspectorState: InspectorState = Object.freeze({
   revision: 0,
   tools: Object.freeze([]),
-  publication: Object.freeze({
-    state: "disposed",
-    message: "No ayme runtime session has started.",
-  }),
   runs: Object.freeze([]),
   pageObjects: Object.freeze([]),
   pomDefinitions: Object.freeze([]),
 }) as InspectorState;
 
 /**
- * The Inspector's client of the contract the runtime serves: it keeps the
+ * The Inspector's client of the contract a Node Host serves: it keeps the
  * newest state it has heard, tells its listeners when that changes, and
  * sends the Inspector's commands. The transport it is built on is the
- * contract itself: inline it is the runtime's own, called directly with no
- * serialization; a channel to a Session is another, for an Inspector in a
- * window of its own. The lenses do not know which they have, but for how
- * the page's changes reach them (`external`).
+ * contract itself: a channel to a Session, for an Inspector in a window of
+ * its own, or the port of an engine the page hosts, for a panel in that
+ * page. The lenses do not know which they have, but for how the page's
+ * changes reach them (`external`).
  */
 export type InspectorClient = {
   /**
@@ -53,12 +47,8 @@ export type InspectorClient = {
     input?: JsonValue;
     by?: Caller;
   }): Promise<InspectorCommandResult>;
-  /** One unrecorded look at the page: the Structural Page State and what the lenses map onto it. */
+  /** One look at the page: the Structural Page State and what the lenses map onto it. */
   look(): Promise<InspectorLook>;
-  /** The page state the runtime last recorded, none until one is. Records nothing. */
-  recordedPageState(): Promise<InspectorRecordedPageState | undefined>;
-  /** Asks the runtime for Demo Mode (or withdraws the ask): it paces and cues its actions. */
-  demo(on: boolean): Promise<void>;
   /** The Page Object Model definitions for `names`, or every known one, as text. */
   pomDefinitionText(names?: readonly string[]): Promise<string>;
   /** Makes `refs` the elements `layer` highlights on the page. */
@@ -66,14 +56,6 @@ export type InspectorClient = {
     layer: InspectorHighlightLayer,
     refs: readonly string[]
   ): Promise<void>;
-  /**
-   * Picks a Structural Ref among `refs` by pointing at the page; none when
-   * Esc cancels or `signal` aborts.
-   */
-  pick(
-    refs: readonly string[],
-    signal: AbortSignal
-  ): Promise<string | undefined>;
 };
 
 export function createInspectorClient(
@@ -83,9 +65,6 @@ export function createInspectorClient(
   let held = emptyInspectorState;
   const listeners = new Set<() => void>();
   let stopTransport: (() => void) | undefined;
-  // Each client names its own picks, so two windows on one page never share one.
-  const pickPrefix = Math.random().toString(36).slice(2, 10);
-  let picks = 0;
 
   const take = (incoming: InspectorState) => {
     const next = mergeInspectorState(held, incoming);
@@ -133,26 +112,9 @@ export function createInspectorClient(
       return result;
     },
     look: () => transport.look(),
-    recordedPageState: () => transport.recordedPageState(),
-    async demo(on) {
-      take((await transport.demo({ on })).state);
-    },
     pomDefinitionText: (names = []) => transport.pomDefinitionText({ names }),
     async highlight(layer, refs) {
       take((await transport.highlight({ layer, refs })).state);
-    },
-    async pick(refs, signal) {
-      if (signal.aborted) return undefined;
-      const id = `pick-${pickPrefix}-${++picks}`;
-      const cancel = () => void transport.cancelPick({ id }).catch(() => {});
-      signal.addEventListener("abort", cancel, { once: true });
-      try {
-        const result = await transport.pick({ id, refs });
-        take(result.state);
-        return result.ref;
-      } finally {
-        signal.removeEventListener("abort", cancel);
-      }
     },
   };
 }
@@ -160,22 +122,32 @@ export function createInspectorClient(
 let client: InspectorClient | undefined;
 
 /**
- * The document's Inspector client, over the inline transport: the runtime's
- * own contract, called directly.
+ * The document's Inspector client, over the transport last served. Throws
+ * while none is: the Inspector mounts over a transport.
  */
 export function inspectorClient(): InspectorClient {
-  return (client ??= createInspectorClient(inlineInspectorContract()));
+  if (!client)
+    throw new Error(
+      "The Inspector has no transport: mount it over a port or a Session's window."
+    );
+  return client;
 }
 
 /**
- * Tests: serves the client from `transport` instead of the runtime's own
- * contract, which is how a test stands in a session.
+ * Serves the document's client from `transport`: a Session's window, a panel
+ * fed by a port, or a test standing in a session. Returns what puts back the
+ * client it replaced, if it is still the one served.
  */
 export function replaceInspectorTransport(
   transport: InspectorContract,
   options?: { external?: boolean }
 ) {
-  client = createInspectorClient(transport, options);
+  const replaced = client;
+  const served = createInspectorClient(transport, options);
+  client = served;
+  return () => {
+    if (client === served) client = replaced;
+  };
 }
 
 export function useInspectorState(

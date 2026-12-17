@@ -103,6 +103,7 @@ type AriaProps = {
   invalid?: boolean | "grammar" | "spelling";
   level?: number;
   pressed?: boolean | "mixed";
+  required?: boolean;
   selected?: boolean;
 };
 

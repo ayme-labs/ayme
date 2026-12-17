@@ -3,7 +3,7 @@
   "version": "0.4.0",
   "private": true,
   "description": "Gets ayme a browser: finds the project's own Playwright, starts Chromium or joins a running browser, and releases it",
-  "license": "FSL-1.1-ALv2",
+  "license": "MIT",
   "type": "module",
   "sideEffects": false,
   "exports": {
@@ -11,11 +11,6 @@
       "types": "./dist/index.d.mts",
       "import": "./dist/index.mjs",
       "default": "./dist/index.mjs"
-    },
-    "./playwright-config": {
-      "types": "./dist/playwright-config.d.mts",
-      "import": "./dist/playwright-config.mjs",
-      "default": "./dist/playwright-config.mjs"
     },
     "./playwright-range.json": "./playwright-range.json"
   },
@@ -35,12 +30,13 @@
     "@ayme-dev/eslint-config": "workspace:*",
     "@ayme-dev/test-config": "workspace:*",
     "@ayme-dev/typescript-config": "workspace:*",
+    "@playwright/test": "^1.66.0",
     "@stryker-mutator/core": "^10.1.1",
     "@stryker-mutator/vitest-runner": "^10.1.1",
     "@types/node": "^24.0.0",
     "@vitest/coverage-v8": "^5.1.0",
     "eslint": "^10.9.1",
-    "playwright-core": "^1.65.0",
+    "playwright-core": "^1.66.0",
     "tsdown": "^0.22.14",
     "typescript": "^6.0.3",
     "vitest": "^5.1.0"

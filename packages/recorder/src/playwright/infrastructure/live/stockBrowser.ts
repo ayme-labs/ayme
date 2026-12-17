@@ -14,7 +14,7 @@ import {
   projectPlaywrightCli,
   type BrowserRequest as BrowserToGet,
 } from "@ayme-dev/browser";
-import { mkdtemp, readFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Effect, Layer, Queue } from "effect";
@@ -201,9 +201,17 @@ export const stockBrowser = (
       const launch = attach ? undefined : (options as Launch);
       const storageState = yield* loadedStorage(launch?.loadStorage);
       const signals = yield* Queue.unbounded<BrowserSignal>();
+      // Every dialog is the person's to answer, as in Playwright's own
+      // recorder: what their answer did is what the recording shows.
       const request: BrowserToGet = attach
-        ? { join: { cdp: attach.cdpEndpoint } }
-        : { open: { headed: !launch!.headless, debugPort: launch!.debugPort } };
+        ? { join: { cdp: attach.cdpEndpoint, leaveDialogsOpen: true } }
+        : {
+            open: {
+              headed: !launch!.headless,
+              debugPort: launch!.debugPort,
+              leaveDialogsOpen: true,
+            },
+          };
       const unavailable = (cause: unknown) =>
         new RecorderStartError(
           "browser-unavailable",
@@ -249,6 +257,8 @@ export const stockBrowser = (
             message: `Playwright ${version} is newer than the recorder is verified on: it needs ${rangeText}. It records all the same, and may miss or misread an input.`,
           },
         });
+      // The scope closes once the recorder is done, after any save.
+      yield* Effect.addFinalizer(() => Effect.promise(recorded.release));
       // Before its connection closes, an attached browser is put back as
       // it was found: it stays open, in someone else's hands.
       if (attach)
@@ -291,6 +301,11 @@ function openWindow(browser: Browser, url: string): void {
     .then((page) => page.goto(url))
     .catch(() => {});
 }
+
+/** Removes a folder of the adapter's own, with all in it. One that cannot
+ * be removed is left: it is no reason to lose the recording's outcome. */
+const removeFolder = (folder: string) =>
+  rm(folder, { recursive: true, force: true }).catch(() => {});
 
 /** Milliseconds on the clock Playwright's own times are on. */
 const now = () => Math.floor(performance.now() * 1e3) / 1e3;
@@ -804,14 +819,17 @@ async function openPage(
   // of which can hold the toolbar. The trace holds no screenshots, so the
   // toolbar is in no picture.
   if (toolbar) {
-    await context.exposeBinding(TOOLBAR_BINDING, (_source, message: unknown) =>
-      toolbar.answer(message)
+    // Playwright puts the binding in every frame, but the toolbar is only in
+    // the top document, so a frame's own call gets no answer. A same-origin
+    // frame can still call it through `parent`, as the page itself.
+    await context.exposeBinding(TOOLBAR_BINDING, (source, message: unknown) =>
+      source.frame.parentFrame() ? "ignored" : toolbar.answer(message)
     );
     await context.addInitScript({ content: toolbar.script });
   }
 
   /**
-   * A page's activity, for core's wait (ADR-0024): every change to the
+   * A page's activity, for core's `waitForSettled`: every change to the
    * elements of any of its frames, and every document one of its frames
    * goes to or finishes loading. It says only that something happened.
    */
@@ -885,20 +903,23 @@ async function openPage(
    * adapter makes by itself, would otherwise share.
    */
   let markers: Promise<unknown> = Promise.resolve();
-  /** The snapshots a mark was made for. A trace that is thrown away leaves
-   * its ids here: the next one looks for them in its own list of actions,
-   * where only the marks it made are. */
-  const marked = new Set<SnapshotId>();
+  /** The snapshots a mark was made for in the trace now running, which also
+   * tells that trace from the next: a read that ran out of time before a
+   * discard can still end after the next trace started, and must not mark
+   * a snapshot of the discarded recording in it. */
+  let marked = new Set<SnapshotId>();
 
   /**
    * Leaves a mark in the trace for a snapshot just read: a group named for
    * the snapshot's id with one call inside it, whose page the stock trace
    * tool opens as the page at that moment. It changes nothing in the page.
    * A mark that cannot be made leaves the snapshot without a place in the
-   * trace, and is no reason to lose the snapshot.
+   * trace, and is no reason to lose the snapshot. A read of a trace that is
+   * no longer running is not marked.
    */
-  async function mark(page: Page, snapshot: SnapshotId) {
-    marked.add(snapshot);
+  async function mark(page: Page, snapshot: SnapshotId, trace: typeof marked) {
+    if (trace !== marked) return;
+    trace.add(snapshot);
     const made = markers.then(async () => {
       await context.tracing.group(snapshot);
       try {
@@ -911,6 +932,14 @@ async function openPage(
     await made.catch(() => {});
   }
 
+  /** The folder of each kept trace, which `release` removes after any
+   * save: the store removes only the trace it is handed, and a trace told
+   * of after the save went on without it is handed to nothing. */
+  const traceFolders = new Set<string>();
+  /** Aborted once the recorder is done, which ends a trace tool's run that
+   * would hold the process open. */
+  const released = new AbortController();
+
   /** The trace is stopped. Kept, it is a file with the place of each mark
    * in it, as the stock trace tool numbers them. */
   async function stopTrace(keep: boolean) {
@@ -918,23 +947,41 @@ async function openPage(
       await context.tracing.stop();
       return tell({ kind: "traceDiscarded" });
     }
-    const file = join(
-      await mkdtemp(join(tmpdir(), "ayme-recorder-")),
-      "trace.zip"
-    );
-    await context.tracing.stop({ path: file });
-    const cli = projectPlaywrightCli(projectDir);
-    const positions = cli ? await snapshotPositions(cli, file, marked) : {};
-    if (Object.keys(positions).length < marked.size)
-      tell({
-        kind: "browserWarned",
-        warning: {
-          kind: "traceWithoutPositions",
-          message:
-            "The project's `playwright trace` could not number the trace's snapshots: the package carries its trace, but not the position numbers that open them.",
-        },
-      });
-    tell({ kind: "traceStopped", trace: { file, positions } });
+    // A folder only the recorder's user can open, since a trace holds the
+    // pages' snapshots and network, and Playwright writes it readable by
+    // all in what may be a shared temp folder.
+    const folder = await mkdtemp(join(tmpdir(), "ayme-recorder-"));
+    traceFolders.add(folder);
+    const file = join(folder, "trace.zip");
+    try {
+      await context.tracing.stop({ path: file });
+      const cli = projectPlaywrightCli(projectDir);
+      const positions = cli
+        ? await snapshotPositions(cli, file, marked, released.signal)
+        : {};
+      // Nothing waits for it any more.
+      if (released.signal.aborted) return;
+      if (Object.keys(positions).length < marked.size)
+        tell({
+          kind: "browserWarned",
+          warning: {
+            kind: "traceWithoutPositions",
+            message:
+              "The project's `playwright trace` could not number the trace's snapshots: the package carries its trace, but not the position numbers that open them.",
+          },
+        });
+      tell({ kind: "traceStopped", trace: { file, positions } });
+    } finally {
+      // Playwright can finish writing it after `release` removed the rest.
+      if (released.signal.aborted) await removeFolder(folder);
+    }
+  }
+
+  /** Lets go of what the recorder no longer waits for, once it is done: a
+   * trace tool still running, and every trace's folder. */
+  async function release(): Promise<void> {
+    released.abort();
+    await Promise.all([...traceFolders].map(removeFolder));
   }
 
   type Asked<K extends BrowserRequest["kind"]> = Extract<
@@ -1008,12 +1055,13 @@ async function openPage(
     // it goes on to while the read is marked is not the one read, and a
     // read that a navigation overtook is not taken for the new document's.
     const url = open.url();
+    const trace = marked;
     const tree = await open.ariaSnapshot({ mode: "ai" });
     // Before marking it, which can take long: a press heard after this came
     // after the read (#1537).
     const endedAt = now();
     // Before the snapshot is told: its input is passed on after that.
-    await mark(open, request.snapshot);
+    await mark(open, request.snapshot, trace);
     tell({
       kind: "snapshotTaken",
       snapshot: { id: request.snapshot, page: request.page, url, at, tree },
@@ -1056,8 +1104,10 @@ async function openPage(
   }
 
   async function startTrace() {
+    marked = new Set();
+    // No name, so Playwright gives each trace a file of its own: under one
+    // name, a trace started after a discard appends to the discarded one's.
     await context.tracing.start({
-      name: "ayme-recording",
       snapshots: true,
       screenshots: false,
     });
@@ -1364,7 +1414,7 @@ async function openPage(
     );
   }
 
-  return { carryOut, letGo };
+  return { carryOut, letGo, release };
 }
 
 /** How a browser begins the value of a file input with a file chosen. */

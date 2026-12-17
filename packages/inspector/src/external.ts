@@ -1,7 +1,7 @@
 // The Inspector's external build (`./external`, ADR-0049): the page a
 // Session's process serves, which shows the Inspector's lenses for the Tab
 // the Session works on. It reads the contract over a WebSocket to that
-// process, where the inline Inspector calls the runtime's own. The process
+// process. The process
 // serves it to a browser window, and, with this script inside the page, to
 // an agent app that shows it in its chat as an MCP App.
 import { App } from "@modelcontextprotocol/ext-apps/app-with-deps";

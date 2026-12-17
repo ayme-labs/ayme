@@ -25,9 +25,6 @@ export type SessionFilter = { selector: string } | { locator: Locator };
  */
 export type FilterData = { selector: string } | { matches: string };
 
-/** A filter that a Custom Tool's refs are captured under, by the tool's name. */
-export type NamedFilter<F = FilterData> = { name: string; filter: F };
-
 /** What checking a selector found: whether the registration may go on. */
 export type FilterCheck =
   { kind: "ok" } | { kind: "bad-selector"; message: string };

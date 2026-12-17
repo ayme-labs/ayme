@@ -12,7 +12,6 @@ export type {
   AymeErrorKind,
   BuiltInCaller,
   Caller,
-  Handover,
   JsonPrimitive,
   JsonSchema,
   JsonValue,
@@ -25,7 +24,6 @@ export type {
   ToolDescriptor,
 } from "./shared";
 export { ayme } from "./page-objects/domain";
-export { createPage } from "./page-objects/infrastructure";
 export type {
   ActionAvailability,
   AvailabilityPredicate,
@@ -36,50 +34,8 @@ export type {
   PresencePredicate,
   RootPredicate,
 } from "./page-objects/domain";
-export type { CreatePageOptions } from "./page-objects/infrastructure";
-export { createAyme } from "./runtime";
-export type {
-  Ayme,
-  AymeOptions,
-  InspectorOptions,
-  AymePage,
-  AymePom,
-  AymeTools,
-  AymeWebMcp,
-  AymeWebMcpOptions,
-  AymeWebMcpPublicationStatus,
-  ToolInfo,
-} from "./runtime";
-export { decisionEndpoint } from "./goal-loop/infrastructure";
-export { DecisionEndpointError } from "./goal-loop/domain";
-export type {
-  DecisionEndpointErrorCode,
-  DecisionRequest,
-  DecisionResponse,
-} from "./goal-loop/domain";
-export type { DecisionEndpointOptions } from "./goal-loop/infrastructure";
-export type { GoalLoopDecisionFunction } from "./goal-loop/application";
+export type { AymeOptions, PageObjectToolAnswer, ToolInfo } from "./runtime";
 export type { AymeRuns, Run, ToolRunOptions } from "./runs/application";
 export type { Interaction } from "./runs/domain";
-export type {
-  BuiltInTools,
-  PageContextPayload,
-  ToolInput,
-  ToolResult,
-} from "./tools/domain";
-export type {
-  CustomTool,
-  CustomToolContext,
-  PageContext,
-  PeekRead,
-  PeekResult,
-} from "./tools/application";
-export type {
-  ActionFailure,
-  ActionResult,
-  AriaRef,
-  AymeNode,
-  PageState,
-  RefResolution,
-} from "./page-state/domain";
+export type { ActionResult } from "./page-state/domain";
 export type { ElementFilter } from "./shared";

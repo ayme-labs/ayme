@@ -3,8 +3,8 @@ import type { Consumers, Surfaces } from "./types";
 export const consumers = {
   appDeveloper: {
     name: "App developer",
-    who: "A developer who adds ayme to their web app",
-    goal: "Let agents and the app's own assistant work the app through its page objects, and have their coding agent drive the app while they develop",
+    who: "A developer who uses ayme with their web app",
+    goal: "Have their coding agent drive the app through its page objects while they develop",
     sources: [
       "README.md",
       "docs/guide/start/what-is-ayme.md",
@@ -36,98 +36,17 @@ export const consumers = {
       "docs/guide/guides/coding-agent-skill.md",
     ],
   },
-  browserAgent: {
-    name: "In-browser agent",
-    who: "An AI agent that runs inside the browser page, such as a browser's own agent or an assistant the developer built into the app",
-    goal: "Work the page for its user by calling the tools the page offers, or hand it a goal to reach",
-    sources: [
-      "docs/guide/guides/publish-tools.md",
-      "docs/guide/guides/in-app-assistant.md",
-    ],
-  },
 } satisfies Consumers;
 
 export const surfaces = {
   corePackage: {
     name: "Core package (`@ayme-dev/ayme`)",
-    what: "The core package a developer installs into their app, which marks page objects and their actions and starts ayme",
+    what: "The core package a developer installs into their project, which marks page objects and their actions and runs them for a Session or a Playwright test",
     consumers: {
       appDeveloper:
-        "Marks page objects and their actions, starts ayme with the options they want, adds Peeks and Custom Tools, and reads the errors it reports",
-      browserAgent:
-        "Gets the page's tools and page state when the developer's own assistant is built on this package",
+        "Marks page objects and their actions, lists them for a Session, and reads the errors it reports",
     },
     sources: ["packages/ayme", "docs/guide/reference/ayme.md"],
-  },
-  vuePackage: {
-    name: "Vue package",
-    what: "The package that starts ayme in a Vue app and ties page objects to its components",
-    consumers: {
-      appDeveloper:
-        "Starts ayme in their Vue app with the options they want and uses page objects from their components",
-      browserAgent:
-        "Gets the page's tools and page state when the developer's own assistant is built on this package",
-    },
-    sources: [
-      "packages/vue",
-      "docs/guide/frameworks/vue.md",
-      "docs/guide/start/quickstart-vue.md",
-    ],
-  },
-  reactPackage: {
-    name: "React package",
-    what: "The package that starts ayme in a React app and ties page objects to its components",
-    consumers: {
-      appDeveloper:
-        "Starts ayme in their React app with the options they want and uses page objects from their components",
-      browserAgent:
-        "Gets the page's tools and page state when the developer's own assistant is built on this package",
-    },
-    sources: [
-      "packages/react",
-      "docs/guide/frameworks/react.md",
-      "docs/guide/start/quickstart-react.md",
-    ],
-  },
-  sveltePackage: {
-    name: "Svelte package",
-    what: "The package that starts ayme in a Svelte app and ties page objects to its components",
-    consumers: {
-      appDeveloper:
-        "Starts ayme in their Svelte app with the options they want and uses page objects from their components",
-      browserAgent:
-        "Gets the page's tools and page state when the developer's own assistant is built on this package",
-    },
-    sources: [
-      "packages/svelte",
-      "docs/guide/frameworks/svelte.md",
-      "docs/guide/start/quickstart-svelte.md",
-    ],
-  },
-  angularPackage: {
-    name: "Angular package",
-    what: "The package that starts ayme in an Angular app and ties page objects to its components, with a setup command (ng add) that installs and wires ayme in one go",
-    consumers: {
-      appDeveloper:
-        "Runs the setup command once or wires ayme by hand, starts it with the options they want and uses page objects from their components",
-      browserAgent:
-        "Gets the page's tools and page state when the developer's own assistant is built on this package",
-    },
-    sources: [
-      "packages/angular",
-      "packages/angular/schematics",
-      "docs/guide/frameworks/angular.md",
-      "docs/guide/start/quickstart-angular.md",
-    ],
-  },
-  buildPlugin: {
-    name: "Build plugin",
-    what: "The plugin added to the app's build that compiles the marked page objects into the app",
-    consumers: {
-      appDeveloper:
-        "Adds it to the build setup and sets its options, such as where Playwright settings come from",
-    },
-    sources: ["packages/unplugin-ayme", "docs/guide/reference/build-plugin.md"],
   },
   aymeCommand: {
     name: "`ayme` command's Sessions",
@@ -148,56 +67,15 @@ export const surfaces = {
       "docs/guide/guides/inspector.md",
     ],
   },
-  webmcpTools: {
-    name: "Tools published in the page (WebMCP)",
-    what: "The experimental publication of the page's tools through the browser's own way for pages to offer tools to agents",
-    consumers: {
-      appDeveloper:
-        "Turns publication on and checks whether the tools are published",
-      browserAgent:
-        "Calls the page's actions, the built-in clicking and typing tools and Custom Tools, and hands the page a goal",
-    },
-    sources: [
-      "packages/webmcp",
-      "docs/guide/guides/publish-tools.md",
-      "docs/guide/reference/browser-tools.md",
-    ],
-  },
   inspector: {
     name: "Inspector",
-    what: "The panel that shows the page's page objects and tools, inside the page, in a separate window or in an agent app's chat; inside the page, while WebMCP is on, it also shows what an agent sees and the Custom and Browser Tools",
+    what: "The panel that shows the page's page objects and tools, in a Session's window, in an agent app's chat, or over the playground's page",
     consumers: {
-      appDeveloper:
-        "Looks at what the agent sees, runs tools by hand, and shows others what an agent does in demo mode",
+      appDeveloper: "Looks at what the agent sees and runs tools by hand",
       codingAgent:
         "Hands the developer the Inspector's window address or shows it in the chat",
     },
     sources: ["packages/inspector", "docs/guide/guides/inspector.md"],
-  },
-  decisionEndpoint: {
-    name: "Decision Endpoint",
-    what: "The experimental route the developer mounts in their backend so the Goal Loop can ask a decision model for each step with the developer's key",
-    consumers: {
-      appDeveloper:
-        "Mounts the route, adds their model key and decides who may use it",
-    },
-    sources: [
-      "docs/guide/reference/decision-endpoint.md",
-      "docs/guide/guides/goals-with-jev.md",
-    ],
-  },
-  modelProvider: {
-    name: "Decision model provider (TypeSafe or OpenRouter)",
-    what: "The outside service that runs the decision model behind the Goal Loop, reached with the developer's own key",
-    consumers: {
-      appDeveloper:
-        "Gets a key from the provider and chooses which provider the Decision Endpoint forwards to",
-    },
-    sources: [
-      "https://api.typesafe.ai/v1/systemone",
-      "https://openrouter.ai/api/v1/systemone",
-      "docs/guide/reference/decision-endpoint.md",
-    ],
   },
   browserAutomation: {
     name: "The agent's own browser automation",
@@ -269,7 +147,7 @@ export const surfaces = {
     what: "The ayme documentation site and the same pages on GitHub, plus the repository's readme",
     consumers: {
       appDeveloper:
-        "Follows the install steps and quickstarts, the guides and the reference, and looks up problems",
+        "Follows the install steps, the guides and the reference, and looks up problems",
       appTester:
         "Reads how to record a flow and turn it into page objects and a test",
       prospect: "Reads what ayme is and what it does",
@@ -279,6 +157,7 @@ export const surfaces = {
     sources: [
       "docs/guide",
       "README.md",
+      ".github/workflows/deploy-playground-and-docs.yml",
       "https://ayme-labs.github.io/ayme/docs/",
     ],
   },
@@ -299,27 +178,20 @@ export const surfaces = {
       ".github/workflows/release.yml",
       "scripts/publish-packages.mjs",
       "packages/ayme/README.md",
-      "packages/vue/README.md",
-      "packages/react/README.md",
-      "packages/svelte/README.md",
-      "packages/angular/README.md",
-      "packages/unplugin-ayme/README.md",
-      "packages/inspector/README.md",
-      "packages/webmcp/README.md",
       "packages/cli/README.md",
       "packages/mcp/README.md",
     ],
   },
   playground: {
     name: "Playground",
-    what: "The Vue example app, deployed publicly from the main branch, with the Inspector in demo mode",
+    what: "A small list app with the Inspector's panel over it, deployed publicly from the main branch: the page hosts ayme itself, so nothing is installed",
     consumers: {
       prospect:
-        "Tries the example app and watches in the Inspector what an agent sees and does",
+        "Tries the list app, runs its Page Object actions from the Inspector and reads each Run",
     },
     sources: [
-      "apps/example-vue",
-      ".github/workflows/deploy-example-vue.yml",
+      "apps/playground",
+      ".github/workflows/deploy-playground-and-docs.yml",
       "https://ayme.dev/playground/",
     ],
   },

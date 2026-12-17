@@ -1,7 +1,6 @@
 import { ayme } from "@ayme-dev/ayme";
 
 import { ModelDetailView } from "./ModelDetailView";
-import { NodeView } from "./NodeView";
 import { PanelPart } from "./PanelPart";
 import { RunCard } from "./RunCard";
 import { ToolPage } from "./ToolPage";
@@ -12,12 +11,6 @@ export class DetailPane extends PanelPart {
   @ayme.child
   get model(): ModelDetailView {
     return new ModelDetailView(this.root);
-  }
-
-  /** A structure node's view. */
-  @ayme.child
-  get node(): NodeView {
-    return new NodeView(this.root);
   }
 
   /** A tool's page, from the Tools lens. */

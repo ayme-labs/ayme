@@ -1,4 +1,5 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
@@ -6,12 +7,9 @@ import { expect, it } from "vitest";
 const dist = join(dirname(fileURLToPath(import.meta.url)), "..", "dist");
 const LOCAL_IMPORT =
   /(?:import|export)\s*(?:[^"']*?\sfrom\s*)?["'](\.\/[^"']+)["']|import\(\s*["'](\.\/[^"']+)["']\s*\)/g;
-// Text only the browser runtime carries: the runtime's own and Playwright
-// Lite's.
-const RUNTIME_MARKERS = [
-  "The ayme browser runtime is not configured.",
-  "Target page, context or browser has been closed",
-];
+// Text only Playwright Lite carries. No entry bundles it: a Node Host
+// drives its page through the Playwright it is handed.
+const LITE_MARKER = "Target page, context or browser has been closed";
 
 /** The built file's code and the code of the chunks it imports. */
 function codeOf(file: string, seen = new Set<string>()): string {
@@ -26,46 +24,38 @@ function codeOf(file: string, seen = new Set<string>()): string {
   ].join("\n");
 }
 
-function runtimeMarkersIn(code: string) {
-  return RUNTIME_MARKERS.filter((marker) => code.includes(marker));
-}
-
-it("the check reads the build: the main entry carries the browser runtime", () => {
-  expect(runtimeMarkersIn(codeOf("index.mjs"))).toEqual(RUNTIME_MARKERS);
+it("the check reads a build: Playwright Lite's own carries its marker", () => {
+  const lite = dirname(
+    createRequire(import.meta.url).resolve("@ayme-dev/playwright-lite")
+  );
+  expect(
+    readdirSync(lite).some(
+      (file) =>
+        file.endsWith(".mjs") &&
+        readFileSync(join(lite, file), "utf8").includes(LITE_MARKER)
+    )
+  ).toBe(true);
 });
 
-it("the built ./server entry carries no browser runtime", () => {
-  const code = codeOf("server.mjs");
-  expect(code).toContain("createDecisionEndpoint");
-  expect(runtimeMarkersIn(code)).toEqual([]);
-});
-
-it("the built ./absent entry carries no browser runtime", () => {
-  const code = codeOf("absent.mjs");
-  expect(code).toContain("absentPageObject");
-  expect(runtimeMarkersIn(code)).toEqual([]);
-});
-
-it("the built ./playwright entry carries no browser runtime", () => {
-  const code = codeOf("playwright.mjs");
-  expect(code).toContain("createInPageHost");
-  expect(runtimeMarkersIn(code)).toEqual([]);
-});
-
-it("the built ./inspector entry carries no browser runtime", () => {
-  const code = codeOf("inspector.mjs");
-  expect(code).toContain("mergeInspectorState");
-  expect(runtimeMarkersIn(code)).toEqual([]);
+it.each([
+  ["index.mjs", "RuntimeStateError"],
+  ["internal.mjs", "createNodeHost"],
+  ["playwright.mjs", "createInPageHost"],
+  ["inspector.mjs", "mergeInspectorState"],
+])("the built %s carries no Playwright Lite", (entry, own) => {
+  const code = codeOf(entry);
+  expect(code).toContain(own);
+  expect(code).not.toContain(LITE_MARKER);
 });
 
 const TYPESCRIPT_IMPORT =
   /from\s*["'](?:typescript|@typescript\/typescript6)["']|\(\s*["'](?:typescript|@typescript\/typescript6)["']\s*\)/;
 
-it("the built ./compiler entry carries no browser runtime", () => {
+it("the built ./compiler entry carries no Playwright Lite", () => {
   const code = codeOf("compiler.mjs");
   expect(code).toContain("createPomCompiler");
   expect(code).toMatch(TYPESCRIPT_IMPORT);
-  expect(runtimeMarkersIn(code)).toEqual([]);
+  expect(code).not.toContain(LITE_MARKER);
 });
 
 it("only the built ./compiler entry imports TypeScript", () => {
@@ -73,8 +63,6 @@ it("only the built ./compiler entry imports TypeScript", () => {
     "index.mjs",
     "internal.mjs",
     "inspector.mjs",
-    "absent.mjs",
-    "server.mjs",
     "playwright.mjs",
   ];
   expect(

@@ -69,21 +69,6 @@ function editor(
   };
 }
 
-/** A Peek tool, as the session lists it. */
-function peekTool(name: string) {
-  return {
-    name,
-    description: "Read the current values of a Peek.",
-    inputSchema: {
-      type: "object" as const,
-      properties: {},
-      additionalProperties: false,
-    },
-    group: "peek" as const,
-    available: true,
-  };
-}
-
 function mockRegistry(
   poms: InspectorPageObject[],
   activeTools: RegisteredPomTool[]
@@ -139,14 +124,7 @@ function remountApp() {
   renderApp();
 }
 
-const publicationActive = { state: "active", message: "" } as const;
-const publicationDisabled = {
-  state: "disabled",
-  message: "WebMCP publication is disabled.",
-} as const;
-
 afterEach(() => {
-  startedAyme.webMCP.publicationStatus = publicationActive;
   for (const unmount of unmounts.splice(0)) unmount();
   vi.clearAllMocks();
   startedAyme.reset();
@@ -408,49 +386,6 @@ describe("the Inspector", () => {
     );
   });
 
-  it("shows the page state an agent receives as the Page lens's Page Structure", async () => {
-    renderApp();
-
-    await inspector.navigator.showStructure();
-
-    await expect.poll(() => inspector.structure.node("e2").count()).toBe(1);
-  });
-
-  it("lists the page's Peek tool among the Peek tools and runs it in the page", async () => {
-    startedAyme.tools.list.mockReturnValue([peekTool("peek.cart")]);
-    startedAyme.tools.run.mockResolvedValue({
-      name: "cart",
-      instances: [{ values: { items: 2 } }],
-    });
-    renderApp();
-    await inspector.navigator.showLens("Tools");
-    await expect
-      .poll(() => inspector.navigator.tools.listed())
-      .toMatchObject({ "Peek Tools": ["peek.cart"] });
-
-    await (await inspector.tool("peek.cart")).run();
-
-    const run = inspector.runs.latest("peek.cart");
-    await expect.poll(() => run.status()).toBe("Succeeded");
-    expect(startedAyme.tools.run).toHaveBeenCalledExactlyOnceWith(
-      "peek.cart",
-      {}
-    );
-  });
-
-  it("lists the live tools when nothing is published", async () => {
-    const tool = saveTool("editor");
-    mockRegistry([editor("editor", tool)], [tool]);
-    startedAyme.webMCP.publicationStatus = publicationDisabled;
-    renderApp();
-
-    await inspector.navigator.showLens("Tools");
-
-    await expect
-      .poll(() => inspector.navigator.tools.listed())
-      .toEqual({ "Page Object Tools": ["Editor.save"] });
-  });
-
   it("drops an open tool that stops being live and shows the page", async () => {
     const tool = saveTool("editor");
     mockRegistry([editor("editor", tool)], [tool]);
@@ -598,19 +533,6 @@ describe("the Inspector", () => {
     expect(await inspector.panel.count()).toBe(0);
   });
 
-  it("remembers the Page lens's tree across a reload", async () => {
-    renderApp();
-    const { navigator } = inspector;
-    await expect.poll(() => navigator.page.shownTree()).toBe("Page Objects");
-    await navigator.showStructure();
-    await expect.poll(() => inspector.structure.tree.count()).toBe(1);
-
-    remountApp();
-
-    await expect.poll(() => inspector.structure.tree.count()).toBe(1);
-    expect(await navigator.page.shownTree()).toBe("Page Structure");
-  });
-
   it("follows the system's colour scheme as it changes", async () => {
     // Playwright's own emulation, which this replaces, sets both: light and
     // reduced motion (vitest.config.ts).
@@ -633,59 +555,6 @@ describe("the Inspector", () => {
     } finally {
       await emulate("light");
     }
-  });
-
-  it("names the connected agent in the header, as the runtime reports it", async () => {
-    renderApp();
-    await expect
-      .poll(() => inspector.header.connections.pill.getAttribute("aria-label"))
-      .toBe("Connections: WebMCP published");
-
-    startedAyme.webMCP.publicationStatus = {
-      state: "failed",
-      message: "WebMCP publication failed: boom.",
-    };
-    startedAyme.announce();
-
-    await expect
-      .poll(() => inspector.header.connections.pill.getAttribute("aria-label"))
-      .toBe("Connections: WebMCP failed");
-  });
-
-  it("copies an option's snippet, and keeps going when the page denies the clipboard", async () => {
-    const writeText = vi
-      .spyOn(navigator.clipboard, "writeText")
-      .mockRejectedValueOnce(new Error("Denied."))
-      .mockResolvedValue();
-    startedAyme.webMCP.publicationStatus = { state: "disabled", message: "" };
-    renderApp();
-    const { connections } = inspector.header;
-    await connections.open();
-    const { webMCP } = connections;
-    // What the copy button says when pointed at again.
-    const tooltip = page
-      .locator("[data-ayme-inspector-root]")
-      .getByRole("tooltip");
-    const copyLabel = async () => {
-      await webMCP.dot.hover();
-      await webMCP.copyButton.hover();
-      // The tooltip opens after half a second, which a loaded CI runner
-      // can stretch past the poll's default second.
-      await expect.poll(() => tooltip.count(), { timeout: 5_000 }).toBe(1);
-      return tooltip.textContent();
-    };
-
-    await webMCP.copyButton.click();
-    expect(await webMCP.checkIcon.count()).toBe(0);
-    expect(await copyLabel()).toBe("Copy");
-    await webMCP.copyButton.click();
-
-    expect(writeText).toHaveBeenCalledTimes(2);
-    expect(writeText).toHaveBeenLastCalledWith("webMCP: { enabled: true }");
-    // Only a copy that went through says so.
-    await expect.poll(() => webMCP.checkIcon.count()).toBe(1);
-    expect(await copyLabel()).toBe("Copied");
-    writeText.mockRestore();
   });
 
   it("switches the panel to dark from the header", async () => {

@@ -1,5 +1,14 @@
 import type { PomMemberObservation } from "../../shared";
-import { sameInstance, type PomInstanceObservation } from "./pomInstance";
+import {
+  failuresOf,
+  sameInstance,
+  threwSentences,
+  type PomInstanceObservation,
+} from "./pomInstance";
+import type {
+  PageObjectCodeFailure,
+  PageObjectDiagnostic,
+} from "./pageObjectCodeFailure";
 import type { PageObjectObservation } from "./pomTree";
 
 /** Names a page once, or a child by its class and full member path. */
@@ -57,8 +66,8 @@ function sameMemberObservations(
 
 /**
  * Package-internal: what `observation` of the registered Page Object `pomId`
- * found wrong that `last` did not, one message each: a presence or root
- * predicate that threw, an invalid member or root, or a root or a Locator
+ * found wrong that `last` did not, one message each: Page Object Code that
+ * threw, an invalid member or root, or a root or a Locator
  * declared as one matching several elements. A problem is reported again only
  * when it changed, or was gone and is back. A root matching none is ordinary
  * absence, never reported.
@@ -74,20 +83,12 @@ export function newObservationErrors(
   );
   for (const instance of instances) {
     const before = previous.get(instance.path);
-    const label = instanceLabel(instance.className, pomId, instance.path);
-    if (
-      instance.presenceError !== undefined &&
-      instance.presenceError !== before?.presenceError
-    )
-      errors.push(
-        `${label}: its present predicate threw ${instance.presenceError}.`
-      );
-    if (
-      instance.rootCount !== undefined &&
-      instance.rootCount >= 2 &&
-      instance.rootCount !== before?.rootCount
-    )
-      errors.push(`${label}: its root matches ${instance.rootCount} elements.`);
+    const threwBefore = new Set(before && threwSentences(before));
+    for (const threw of threwSentences(instance))
+      if (!threwBefore.has(threw)) errors.push(threw);
+    const several = rootMatchesSeveral(pomId, instance);
+    if (several && instance.rootCount !== before?.rootCount)
+      errors.push(several);
   }
   const previousErrors = new Set(
     last.memberObservations
@@ -105,6 +106,47 @@ export function newObservationErrors(
       errors.push(text);
   }
   return errors;
+}
+
+function rootMatchesSeveral(
+  pomId: string,
+  { className, path, rootCount }: PomInstanceObservation
+): string | undefined {
+  return rootCount === undefined || rootCount < 2
+    ? undefined
+    : `${instanceLabel(className, pomId, path)}: its root matches ${rootCount} elements.`;
+}
+
+/**
+ * Package-internal: ayme's own diagnostics that leave something absent or
+ * unreadable in the last observation of the registered Page Object `pomId`,
+ * in the console's wording: a root that matches several elements, a root or
+ * a child that is not a Locator, and a child Page Object that is not an
+ * object. A Locator child that matches several elements is a warning that
+ * leaves nothing out, so it is not listed.
+ */
+export function ownDiagnostics(
+  pomId: string,
+  instances: readonly PomInstanceObservation[],
+  memberObservations: readonly PomMemberObservation[]
+): PageObjectDiagnostic[] {
+  const texts = [
+    ...instances.map((instance) => rootMatchesSeveral(pomId, instance)),
+    ...memberObservations.map(({ diagnostic, error }) =>
+      diagnostic ? error : undefined
+    ),
+  ];
+  return texts.flatMap((text) => (text ? [{ diagnostic: text }] : []));
+}
+
+/**
+ * Package-internal: the Page Object Code that failed in `instances`, the
+ * last observation of the registered Page Objects, in their order.
+ */
+export function pageObjectCodeFailures(
+  instances: readonly PomInstanceObservation[]
+): PageObjectCodeFailure[] {
+  return instances.flatMap(failuresOf);
 }
 
 /** What a member observation's console diagnostic says. */

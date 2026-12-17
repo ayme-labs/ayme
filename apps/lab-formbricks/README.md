@@ -92,11 +92,11 @@ In a Session, the Page Objects run on this folder's Playwright in Node, so a cli
 - `SurveyEditorPage.save` and `saveAsDraft` wait up to five seconds for their save, a round trip to the server that took 0.5 to 0.75 seconds on a warm dev server.
 - `SignInPage.logIn` waits one second for its error message, which a refused sign-in showed after 0.3 seconds, and takes a sign-in without one to have gone through.
 
-A Run waits for its action and for the page to settle, and for nothing else, as [What a call waits for](../../docs/guide/guides/page-state.md#what-a-call-waits-for) describes. An action that leads to another screen does not wait for it, so the screen can still be loading when the Run answers.
+A Run waits for its action and for the page to settle, and for nothing else, as [A Page Object Tool's answer](../../docs/guide/reference/ayme.md#a-page-object-tools-answer) describes. An action that leads to another screen does not wait for it, so the screen can still be loading when the Run answers.
 
 On a fresh dev server Turbopack compiles each route and each server action on its first use, which took 15 to 25 seconds per screen when measured on four cores, so visit the screens once before an agent uses the Page Object Tools. `lab:qualify` and the eval's warm-up do.
 
-The lab app has no Goal Loop, no Decision Endpoint and no lab switch. The `ayme-lab-page-objects` and `ayme-lab-goal-loop` cookies went with the ayme overlay: Formbricks reads neither, so setting them changes nothing.
+The lab app has no lab switch. The `ayme-lab-page-objects` and `ayme-lab-goal-loop` cookies went with the ayme overlay: Formbricks reads neither, so setting them changes nothing.
 
 ## Moving the pin
 

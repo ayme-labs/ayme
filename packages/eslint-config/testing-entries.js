@@ -2,11 +2,21 @@
 // so this policy cannot collide with other uses of them.
 import { builtinRules } from "eslint/use-at-your-own-risk";
 
-// ADR-0057: only tests may import test support, whether another package's
-// `@ayme-dev/<package>/testing`, or inside the package any relative path
-// through its `testing/` folder, such as `../testing/pom/Inspector`.
+// Only tests and test support may import test support, whether another
+// package's `@ayme-dev/<package>/testing`, or inside the package any relative
+// path through its `testing/` folder, such as `../testing/pom/Inspector`.
+// Test support lives in `testing/` beside `src/`, is imported from source and
+// is never built or published: a published test entry once cost every
+// consumer an install of a library only it used, and we knew of no consumer
+// that used it.
+// Rejected: a documented, published test kit, which nobody asked for and
+// which would have to stay stable (if someone asks, it comes back as product
+// code in `src`); the folder as a build entry left out of the tarball, which
+// still compiles test code into `dist`; a private workspace package per
+// owner, a workspace per package away from the package it describes; and a
+// path alias in each importer, repeated in its TypeScript and runner config.
 export const message =
-  "Only test files may import test support (docs/adr/0057-test-support-lives-beside-src-and-is-never-published.md).";
+  "Only tests and test support may import test support: it is imported from source and never published, so product code that used it would break once packed.";
 const packageEntry = String.raw`^@ayme-dev/.+/testing$`;
 const relativeEntry = String.raw`^\.{1,2}/(.+/)?testing(\.[cm]?[jt]sx?|/.+)?$`;
 // esquery reads `/` as the end of a regex, so selectors match it as `\x2F`.

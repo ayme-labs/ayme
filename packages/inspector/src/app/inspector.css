@@ -11,7 +11,8 @@
 /*
  * The panel's own sizes, which no design-system step covers: the navigator
  * and Runs regions in each layout, the header, a region's header, and the
- * panel width below which the navigator narrows.
+ * panel width below which the navigator narrows. The window's Runs height is
+ * a share of its body, which InspectorBody sets with its minimum.
  */
 @theme {
   --spacing-header: 50px;
@@ -69,8 +70,7 @@
  * Its fixed host is a stacking context, so nothing inside the shadow root can
  * escape it; the host itself takes the highest z-index there is, and the
  * z-indices inside only order the Inspector's own parts. Only the top layer
- * (modal dialogs, popovers, fullscreen) paints above it. The demo click cue
- * shares this z-index and, appended after the host, paints above the panel.
+ * (modal dialogs, popovers, fullscreen) paints above it.
  */
 :host {
   all: initial !important;
@@ -82,11 +82,10 @@
 }
 
 /*
- * While a runtime pointer action's target is under the panel, nothing in the
- * Inspector takes pointer events, so the action reaches the page. The runtime
- * marks the host the same way while it hit-tests what a click would reach
- * under the panel; the host's own styles cannot be overridden from the page,
- * since `:host`'s `!important` outranks the page's.
+ * While Reach hit-tests what a click would reach under the panel, nothing in
+ * the Inspector takes pointer events, so Reach measures the page under it.
+ * The host's own styles cannot be overridden from the page, since `:host`'s
+ * `!important` outranks the page's.
  */
 :host([data-ayme-hit-test-through]) * {
   pointer-events: none !important;

@@ -1,8 +1,4 @@
-export {
-  inputSchemaFor,
-  patternViolations,
-  requiredDescription,
-} from "./actionTool";
+export { inputSchemaFor, patternViolations } from "./actionTool";
 export { ayme } from "./decorators";
 export type {
   ActionAvailability,
@@ -24,6 +20,15 @@ export {
   renderPageObjectTreeChanges,
 } from "./pageObjectTreeText";
 export { elementText } from "./elementText";
+export {
+  failuresIn,
+  pageObjectCodeBlock,
+  pageObjectCodeSentence,
+} from "./pageObjectCodeFailure";
+export type {
+  PageObjectCodeFailure,
+  PageObjectCodeKind,
+} from "./pageObjectCodeFailure";
 export type {
   PageObjectTreeNode,
   PageObjectTreeRead,

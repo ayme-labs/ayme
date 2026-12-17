@@ -1,4 +1,4 @@
-import { parseArgs } from "node:util";
+import { parseArgs, type ParseArgsOptionsConfig } from "node:util";
 import type { SessionRequest } from "@ayme-dev/session";
 
 export const USAGE = `Usage: ayme capture <url> [--headless] [--start-recording]
@@ -149,10 +149,13 @@ export function readCommand(
   if (args.length === 1 && args[0] === "--version") return { kind: "version" };
   if (args[0] === SESSION_PROCESS && args.length === 2)
     return { kind: "session process", options: args[1]! };
-  // The first word that is no option, nor the name after a bare -s.
+  // The first word that is no option, nor the value after an option of a
+  // Session's command, unless it names one: then parseArgs sorts them out.
   const word = args.find(
     (arg, at) =>
-      !arg.startsWith("-") && !["-s", "--session"].includes(args[at - 1] ?? "")
+      !arg.startsWith("-") &&
+      (Object.hasOwn(SESSION_COMMANDS, arg) ||
+        !SESSION_VALUE_OPTIONS.includes(args[at - 1] ?? ""))
   );
   if (word !== undefined && Object.hasOwn(SESSION_COMMANDS, word))
     return readSessionCommand(args, AYME_SESSION);
@@ -167,6 +170,26 @@ const SESSION_OPTIONS: readonly SessionOption[] = [
   "params",
   "tab",
 ];
+
+const SESSION_PARSE_OPTIONS = {
+  help: { type: "boolean", short: "h" },
+  headed: { type: "boolean" },
+  json: { type: "boolean" },
+  cdp: { type: "string" },
+  session: { type: "string", short: "s" },
+  params: { type: "string" },
+  tab: { type: "string" },
+} as const satisfies ParseArgsOptionsConfig;
+
+/** The words of the options of a Session's commands that take the next
+ * word as their value, such as --tab and -s. */
+const SESSION_VALUE_OPTIONS: readonly string[] = Object.entries(
+  SESSION_PARSE_OPTIONS
+).flatMap(([name, option]) =>
+  option.type === "string"
+    ? [`--${name}`, ...("short" in option ? [`-${option.short}`] : [])]
+    : []
+);
 
 /** What `parseArgs` reads of the options a Session's commands know. */
 type SessionValues = {
@@ -296,15 +319,7 @@ function readSessionCommand(
         arg.startsWith("-s=") ? `--session=${arg.slice(3)}` : arg
       ),
       allowPositionals: true,
-      options: {
-        help: { type: "boolean", short: "h" },
-        headed: { type: "boolean" },
-        json: { type: "boolean" },
-        cdp: { type: "string" },
-        session: { type: "string", short: "s" },
-        params: { type: "string" },
-        tab: { type: "string" },
-      },
+      options: SESSION_PARSE_OPTIONS,
     }));
   } catch (error) {
     return fail((error as Error).message);

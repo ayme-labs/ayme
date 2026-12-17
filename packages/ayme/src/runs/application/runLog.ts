@@ -39,6 +39,16 @@ type RunFields = {
   result?: JsonValue;
   /** Why it failed: the error's message, prefixed with its name unless that is plain "Error". */
   error?: string;
+  /**
+   * Failed Runs only: how the Page Object Tree changed while it ran, as the
+   * error its Caller received carries it. Absent when it did not change.
+   */
+  changes?: string;
+  /**
+   * Failed Runs only: the error the Run itself failed with, when its Host
+   * told its Caller another one, such as that the page started loading.
+   */
+  cause?: string;
   /** When it started, in epoch milliseconds. */
   startedAt: number;
   /** How long it took; absent while it runs. */
@@ -74,6 +84,15 @@ export type AymeRuns = {
 const KEPT_RUNS = 200;
 
 const NO_RUNS: readonly Run[] = Object.freeze([]);
+
+/** The Page Object Tree change a failed Run's error carries, when it carries one. */
+function changesOf(error: unknown): Pick<RunFields, "changes"> {
+  const changes =
+    typeof error === "object" && error !== null
+      ? (error as { changes?: unknown }).changes
+      : undefined;
+  return typeof changes === "string" && changes !== "" ? { changes } : {};
+}
 const NO_INTERACTIONS: readonly Interaction[] = Object.freeze([]);
 
 export type RunLog = ReturnType<typeof createRunLog>;
@@ -138,9 +157,10 @@ function createRunLog() {
   const log: AymeRuns & {
     /**
      * Records `execute` as a Run of `tool`, started by `origin`, and returns
-     * its answer. `execute` is handed the Run's id. A Run its Host stopped is
-     * recorded failed with why the moment `stopped` fails, and what it
-     * answers later is not recorded: its Caller never received it.
+     * its answer. `execute` is handed the Run's id. When `stopped` fails, the
+     * Run is recorded failed with what its Host told its Caller: at once
+     * while it runs, so what it answers later is never recorded, and in
+     * place of how it ended once a top-level Run has ended.
      */
     record<T>(
       tool: string,
@@ -200,14 +220,36 @@ function createRunLog() {
           )
         );
       };
-      stopped?.catch((why: unknown) =>
-        end({ status: "failed", error: errorText(why) })
-      );
+      // What the Host told the Caller instead ends a running Run, and
+      // corrects an ended top-level one, keeping the error it failed with
+      // beside it. An ended child Run answered its parent, not the Caller.
+      stopped?.catch((why: unknown) => {
+        const told = {
+          status: "failed",
+          error: errorText(why),
+          ...changesOf(why),
+        } as const;
+        if (!over) return end(told);
+        if ("parent" in origin) return;
+        publish(
+          runs.map((run) => {
+            if (run.id !== id || run.error === told.error) return run;
+            const amended: Partial<RunFields> = {
+              ...run,
+              ...told,
+              ...(run.error === undefined ? {} : { cause: run.error }),
+            };
+            // Its Caller never received what it returned.
+            delete amended.result;
+            return Object.freeze(amended) as Run;
+          })
+        );
+      });
       let answer;
       try {
         answer = await execute(id);
       } catch (error) {
-        end({ status: "failed", error: errorText(error) });
+        end({ status: "failed", error: errorText(error), ...changesOf(error) });
         throw error;
       }
       end(withJson({ status: "succeeded" }, "result", answer));

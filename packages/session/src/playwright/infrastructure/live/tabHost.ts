@@ -13,21 +13,28 @@ import type {
   Page,
 } from "playwright-core";
 
-import type {
-  BrowserTab,
-  BrowserTabs,
-  HostedTab,
+import {
+  RunTold,
+  type BrowserTab,
+  type BrowserTabs,
+  type HostedTab,
+  type TabInspector,
 } from "../../../session/application";
 import {
   SessionStartError,
   setupHeld,
   showsWindow,
   TabReadError,
+  type PageObjectCodeFailure,
   type RunAnswer,
   type TabDialog,
 } from "../../../session/domain";
 import type { NodePageObjects } from "../../../page-objects/infrastructure";
-import { listedTools, type NodeHostTool } from "../listedTools";
+import {
+  listedPageObjectCode,
+  listedTools,
+  type NodeHostTool,
+} from "../listedTools";
 import { runErrorOf } from "../runError";
 import { failingOnItsUncaught, LeftUncaught } from "../runUncaught";
 import { dialogBeside, tabDialogs, type ActionCalls } from "../tabDialogs";
@@ -50,6 +57,7 @@ type NodeHostEntry = {
       pageObjects: readonly unknown[];
       pageObjectIds: IdSource;
       actionCalls: ActionCalls;
+      projectDir: string;
     },
     selectors: unknown
   ): { start(): Promise<() => void> };
@@ -69,6 +77,9 @@ type NodeHostEntry = {
     run(name: string, input: unknown): Promise<RunAnswer>;
     listing(): Promise<{
       pageObjectTree: string;
+      // From an ayme too old to give them, absent.
+      pageObjectCodeThrew?: string;
+      pageObjectCodeFailures?: readonly PageObjectCodeFailure[];
       tools: readonly NodeHostTool[];
       url: string;
       title: string;
@@ -333,6 +344,38 @@ const documentOf = async (page: Page) => {
   return { id: loaderId, url: url + urlFragment };
 };
 
+/** The Tab's Inspector contract over `port`, each Run from the window a
+ * request of `dialogs`, which fails on what its code left uncaught, as a
+ * command's does. */
+const windowInspector = (
+  port: InspectorPort,
+  dialogs: Watch["dialogs"]
+): TabInspector => {
+  const plain = tabInspector(port);
+  return {
+    ...plain,
+    request: (method, params) =>
+      method === "runTool"
+        ? Effect.gen(function* () {
+            const told = yield* RunTold;
+            return yield* tabInspector({
+              ...port,
+              request: () =>
+                dialogs.request((_, tell) => {
+                  told.tell = tell;
+                  return failingOnItsUncaught(() =>
+                    port.request(method, params)
+                  ).catch((cause: unknown) => {
+                    if (!(cause instanceof LeftUncaught)) throw cause;
+                    throw new TabReadError(reason(cause.error), cause.ended);
+                  });
+                }),
+            }).request(method, params);
+          })
+        : plain.request(method, params),
+  };
+};
+
 /** The Tab's `page` as its Host reaches it through `caller`, running
  * `classes` on the Node Host `ayme` of `entry`, each Run a request of
  * `dialogs`, which a dialog stops. */
@@ -347,19 +390,27 @@ const hostedTab = (
   // Each takes the Tab's turn, so it waits for the Run under way.
   listing: Effect.tryPromise({
     try: async () => {
-      const { pageObjectTree, tools, url, title } = await caller.listing();
-      return { pageObjectTree, tools: listedTools(tools), tab: { url, title } };
+      const { pageObjectTree, tools, url, title, ...threw } =
+        await caller.listing();
+      return {
+        pageObjectTree,
+        ...listedPageObjectCode(threw),
+        tools: listedTools(tools),
+        tab: { url, title },
+      };
     },
     catch: (cause) =>
       new TabReadError(`ayme could not read the page: ${reason(cause)}`),
   }),
   call: (tool, input) =>
-    Effect.suspend(() => {
+    Effect.gen(function* () {
+      const told = yield* RunTold;
       let acted = () => true;
-      return Effect.tryPromise({
+      return yield* Effect.tryPromise({
         try: () =>
-          dialogs.request((inRequest) => {
+          dialogs.request((inRequest, tell) => {
             acted = inRequest;
+            told.tell = tell;
             return failingOnItsUncaught(() => caller.run(tool, input));
           }),
         catch: (cause) => runErrorOf(cause, acted()),
@@ -372,22 +423,7 @@ const hostedTab = (
         `ayme could not read the tab's document: ${reason(cause)}`
       ),
   }),
-  // A Run from the window fails on what its code left uncaught, as a
-  // command's does.
-  inspector: tabInspector({
-    ...inspector,
-    request: (method, params) =>
-      method === "runTool"
-        ? dialogs.request(() =>
-            failingOnItsUncaught(() => inspector.request(method, params)).catch(
-              (cause: unknown) => {
-                if (!(cause instanceof LeftUncaught)) throw cause;
-                throw new TabReadError(reason(cause.error), cause.ended);
-              }
-            )
-          )
-        : inspector.request(method, params),
-  }),
+  inspector: windowInspector(inspector, dialogs),
   dialog: SubscriptionRef.changes(dialog),
   takesId: (tool) => entry.pageObjectToolTakesId(ayme, tool),
   observe: Effect.tryPromise({
@@ -428,14 +464,20 @@ const hostOn =
   (tabIds, pageObjects) =>
     Effect.tryPromise({
       try: async (signal) => {
-        const { classes } = pageObjects as NodePageObjects;
+        const { classes, projectDir } = pageObjects as NodePageObjects;
         const watch = dialogsOf(page);
         // So that the Tab's dialog is known before it is hosted, and the
         // first dialog a Run's action opens is heard.
         await withinSetup(watch.started, "ayme's watch of its dialogs");
         signal.throwIfAborted();
-        // So that a Run works the same while the Tab is not in front
-        // (ADR-0071).
+        // Chromium draws no frames for a Tab that is not in front, and
+        // Playwright waits for frames before it acts, so without this a Run
+        // stalls once its action opens a popup or the automation switches
+        // tabs. The one setting a Session changes in a browser it joins: the
+        // rest of Playwright's defaults belong to the developer's automation.
+        // It lasts only as long as the DevTools session that set it, and
+        // ending it turns focus emulation off even where another client had
+        // turned it on, since Chromium cannot say whether one had.
         await withinSetup(
           (await devtools(page)).send("Emulation.setFocusEmulationEnabled", {
             enabled: true,
@@ -467,6 +509,7 @@ const hostOn =
             pageObjects: classes,
             pageObjectIds: { next, released: tabIds.released },
             actionCalls: dialogs.actionCalls,
+            projectDir,
           },
           selectors
         );

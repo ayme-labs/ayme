@@ -1,6 +1,6 @@
 # Browser package
 
-Gets ayme a browser: finds the project's installed Playwright, holds the supported Playwright range, starts Chromium or joins a running one over the DevTools protocol without Playwright's defaults, and releases it. A headless join still sets Playwright's font families on its pages; ayme cannot stop that. Private: the recorder bundles it, so `@ayme-dev/cli` carries it. Why it has no Playwright of its own: [ADR-0052](../../docs/adr/0052-the-recorder-runs-on-stock-playwright-and-uses-its-private-parts-only-under-test.md).
+Gets ayme a browser: finds the project's installed Playwright, holds the supported Playwright range, starts Chromium or joins a running one over the DevTools protocol without Playwright's defaults, and releases it. A headless join still sets Playwright's font families on its pages; ayme cannot stop that. Private: the recorder bundles it, so `@ayme-dev/cli` carries it. Why it has no Playwright of its own: [ADR-0077](../../docs/adr/0077-the-recorder-runs-on-stock-playwright-and-records-itself-only-the-presses-playwright-gets-wrong.md).
 
 `src/index.ts` is the front door. Getting and releasing a browser drives a real one, so it sits in [`infrastructure/live/`](src/infrastructure/live/browser.ts), which the [compatibility suite measures](../../docs/testing.md#code-a-real-browser-runs); unit tests measure the plain logic.
 
@@ -19,7 +19,7 @@ Nothing checks these:
 
 ## The supported Playwright range
 
-[`playwright-range.json`](playwright-range.json) here states the range: the oldest Playwright ayme gets a browser with, and the newest verified. This package, CI's per-version job, the packed-consumer test and the recorder's sentences read it; the root one is the published packages' `@playwright/test` range. Below it, finding the project's Playwright fails; above it, it succeeds and a caller may warn.
+[`playwright-range.json`](playwright-range.json) here states the range: the oldest Playwright ayme gets a browser with, and the newest verified. This package, CI's per-version job, the packed-consumer test and the recorder's sentences read it; the root one is the published packages' `@playwright/test` range. [`playwrightRange.test.ts`](src/playwrightRange.test.ts) names every place that states either one. Below it, finding the project's Playwright fails; above it, it succeeds and a caller may warn.
 
 To verify a new Playwright minor, run this package's compatibility suite, the recorder's and the recorder's main end-to-end test on it, then move `lastVerified`.
 

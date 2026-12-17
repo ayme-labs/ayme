@@ -1,44 +1,27 @@
 import { expect } from "e2e";
 
-import type { AppView } from "./e2e/appView";
-import { outline, reloadFixture, testIn } from "./e2e/fixtures";
-import type { Tab } from "./e2e/tab";
+import { outline, testIn } from "./e2e/fixtures";
 
-// E2E: the Model lens on a fixture page whose Page Object has child Page
-// Objects, a collection, and a child that is not on the page, with the ayme
-// runtime.
-
-/** The Page Object Models snapshot describes, run by the page's runtime. */
-async function modelsSnapshotDescribes(appView: AppView, page: Tab) {
-  const { pomDefinitions } = (await appView.run("snapshot")) as {
-    pomDefinitions: string;
-  };
-  const names = [...pomDefinitions.matchAll(/^(\S+)/gm)].map(
-    (match) => match[1]!
-  );
-  // The fixture's point: one model is described but not on the page.
-  if (
-    !names.includes("ArchiveDialog") ||
-    (await page.locator("#todo-archive").count()) !== 0
-  )
-    throw new Error(
-      "The model fixture needs an ArchiveDialog that is described but not on the page."
-    );
-  return names;
-}
+// E2E: the Model and Page lenses in a Session's Inspector window, on a
+// fixture page whose Page Object has child Page Objects, a collection, and a
+// child that is not on the page.
 
 const test = testIn("/models.html");
 
-test("the model list shows every Page Object Model snapshot describes, including those not on the page", async ({
-  appView,
+test("the model list shows every Page Object Model the Session runs, including those not on the page", async ({
   page,
   inspector,
 }) => {
-  const described = await modelsSnapshotDescribes(appView, page);
+  // The fixture's point: ArchiveDialog is described but not on the page.
+  expect(await page.locator("#todo-archive").count()).toBe(0);
 
+  await inspector.navigator.showLens("Model");
+
+  // The models of the fixture's `ayme/page-objects.ts`, and the models their
+  // members reach.
   await expect
     .poll(() => inspector.navigator.model.modelNames())
-    .toEqual(described);
+    .toEqual(["ListPage", "TodoItem", "TodoPage", "ArchiveDialog", "ListItem"]);
 });
 
 test("hovering a Page Object highlights it dashed on the page, and selecting it highlights it solid", async ({
@@ -50,7 +33,7 @@ test("hovering a Page Object highlights it dashed on the page, and selecting it 
     page.locator("#todo-items > li").within((rows) => rows.nth(1)),
     browser
   );
-  const object = inspector.navigator.model.object("TodoPage.items[1]");
+  const object = inspector.navigator.page.object("TodoPage.items[1]");
 
   // The list can still be settling under a resting pointer, which then
   // hovers another row: hover again until it is this one.
@@ -83,7 +66,7 @@ test("hovering a member highlights it dashed, beside the selected Page Object's 
     page.locator("#todo-items > li >> nth=1 >> .todo-archive"),
     browser
   );
-  await inspector.navigator.model.object("TodoPage.items[1]").click();
+  await inspector.navigator.page.object("TodoPage.items[1]").click();
 
   await inspector.detail.model.member("archiveButton").hover();
 
@@ -94,33 +77,19 @@ test("hovering a member highlights it dashed, beside the selected Page Object's 
   await expect.poll(item).toBe("solid");
 });
 
-test("clicking a member selects it: the page highlights it solid and the panel shows it", async ({
+test("clicking a simple child pins it: the page highlights it solid and the panel stays on its Page Object", async ({
   browser,
   page,
   inspector,
 }) => {
   const input = outline(page.locator("#todo-new"), browser);
   const { model: detail } = inspector.detail;
-  await inspector.navigator.model.object("TodoPage").click();
+  await inspector.navigator.page.object("TodoPage").click();
 
   await detail.member("newItemInput").click();
   await inspector.header.title.hover();
 
   await expect.poll(input).toBe("solid");
-  await expect(await detail.title.front()).toHaveText("TodoPage.newItemInput");
-  await expect(await detail.fact("On the page").front()).toHaveText("1 match");
-});
-
-test("the Model lens's panes stay as they were left after a reload", async ({
-  page,
-  inspector,
-}) => {
-  const lens = inspector.navigator.model;
-  await lens.togglePane("Page object models");
-  await expect(await lens.modelList.front()).toHaveCount(0);
-
-  await reloadFixture(page, "/models.html");
-
-  await expect(await lens.objectTree.front()).toBeVisible();
-  await expect(await lens.modelList.front()).toHaveCount(0);
+  await expect(await detail.title.front()).toHaveText("TodoPage: TodoPage");
+  await expect.poll(() => detail.memberPinned("newItemInput")).toBe(true);
 });

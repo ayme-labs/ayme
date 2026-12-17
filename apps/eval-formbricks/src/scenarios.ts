@@ -26,31 +26,30 @@ const notForDriving = [
   "references/page-object-design.md",
   "references/ayme-page-objects.md",
   "references/live-mapping.md",
-  "references/runtime-integration.md",
 ];
 
 /** An agent that isn't driving a page never carries the driving guidance. */
-const onlyForDriving = [
-  "references/page-tools.md",
-  "references/browser-setup.md",
-];
+const onlyForDriving = ["references/page-object-tools.md"];
 
 export const startupScenarios: Record<string, StartupScenario> = {
   "drive-the-open-page": {
     id: "drive-the-open-page",
     framing: driveFraming,
-    expected: ["references/page-tools.md"],
+    expected: ["references/page-object-tools.md"],
     forbidden: notForDriving,
   },
   "set-up-ayme": {
     id: "set-up-ayme",
     framing: "Get ready to set up ayme in this project.",
-    expected: ["references/onboarding.md", "references/runtime-integration.md"],
+    expected: ["references/onboarding.md", "references/project-setup.md"],
     allowed: [
       "references/page-object-design.md",
       "references/ayme-page-objects.md",
+      // Onboarding ends with Browser setup's end-to-end check: a Session, started as Browser automation tools says, and one call.
+      "references/browser-setup.md",
+      "references/browser-automation-tools.md",
+      "references/page-object-tools.md",
     ],
-    forbidden: onlyForDriving,
   },
   "design-page-objects": {
     id: "design-page-objects",

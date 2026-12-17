@@ -2,8 +2,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createPage } from "@ayme-dev/playwright-lite";
 
 import { listRunnableTools, type RunnableTool } from "../domain/runnableTools";
-import { forest, node } from "../../../testing/structure/projected";
-import { buildStructureTree } from "../../structure/infrastructure";
 import {
   aChildRun,
   anInteraction,
@@ -105,6 +103,11 @@ function renderCard(props: Partial<RunCardProps> & Pick<RunCardProps, "tool">) {
     page.getByRole("form", { name: props.tool.action, exact: true })
   );
   return { card, onRun, onShowRun };
+}
+
+/** How a field's outline is drawn: on focus it stands in for the field's border. */
+function outlineStyle(field: ReturnType<RunCardPart["field"]>) {
+  return field.evaluate((element) => getComputedStyle(element).outlineStyle);
 }
 
 describe("the destructive mark", () => {
@@ -507,28 +510,37 @@ describe("the typed form", () => {
     expect(await card.field("text").inputValue()).toBe("Eggs");
     expect(await card.formSwitch.getAttribute("aria-checked")).toBe("true");
   });
+
+  it("outlines the field being typed in", async () => {
+    const { card } = renderCard({ tool: addItem });
+    await card.fill({ text: "Milk" });
+
+    await card.field("text").focus();
+
+    expect(await outlineStyle(card.field("text"))).toBe("solid");
+  });
 });
 
 describe("a map of labelled values", () => {
   const VALUES_DESCRIPTION =
-    "Passed to the Goal Loop with the goal. Where the page has nothing to pick, such as text to type or a URL to open, the loop picks one of these by its label. It never makes up a value.";
+    "The item's details, under labels you choose: text or numbers.";
 
-  // The goal tool's schema: its `values` map takes strings or numbers.
-  const goal: RunnableTool = {
-    name: "goal",
-    action: "goal",
-    description: "Drive the page toward a goal in steps.",
+  // A Page Object Tool whose `values`, a Record of strings or numbers,
+  // compiles to a map.
+  const addItem: RunnableTool = {
+    name: "ListPage.addItem",
+    action: "addItem",
+    description: "Add an item with its details.",
     present: true,
     available: true,
     argumentsSchema: {
       type: "object",
       properties: {
-        goal: { type: "string" },
-        maxSteps: {
+        title: { type: "string" },
+        count: {
           type: "integer",
           minimum: 1,
-          description:
-            "The most steps the loop may take before it hands back with step_budget. Each step runs at most one operation on the page and may ask the model more than once to choose it.",
+          description: "How many of the item to add.",
         },
         values: {
           type: "object",
@@ -540,18 +552,18 @@ describe("a map of labelled values", () => {
           maxProperties: 254,
         },
       },
-      required: ["goal", "maxSteps"],
+      required: ["title", "count"],
     },
   };
 
-  async function openGoal() {
-    const rendered = renderCard({ tool: goal });
-    await rendered.card.fill({ goal: "Add an item called Milk", maxSteps: 5 });
+  async function openAddItem() {
+    const rendered = renderCard({ tool: addItem });
+    await rendered.card.fill({ title: "Milk", count: 5 });
     return { ...rendered, rows: rendered.card.valueRows("values") };
   }
 
   it("edits the map as rows, guessing each value's type as it is typed", async () => {
-    const { card, onRun, rows } = await openGoal();
+    const { card, onRun, rows } = await openAddItem();
 
     expect(await rows.description.textContent()).toBe(VALUES_DESCRIPTION);
     await rows.addButton.click();
@@ -572,14 +584,14 @@ describe("a map of labelled values", () => {
 
     await card.runButton.click();
     expect(onRun).toHaveBeenCalledExactlyOnceWith({
-      goal: "Add an item called Milk",
-      maxSteps: 5,
+      title: "Milk",
+      count: 5,
       values: { "item name": "Milk", quantity: 2, zip: "02134" },
     });
   });
 
   it("keeps a fixed type while the value changes", async () => {
-    const { card, onRun, rows } = await openGoal();
+    const { card, onRun, rows } = await openAddItem();
 
     await rows.addButton.click();
     await rows.label(1).fill("code");
@@ -597,7 +609,7 @@ describe("a map of labelled values", () => {
   });
 
   it("flags a value that is not a number under a fixed number type, and doesn't run", async () => {
-    const { card, onRun, rows } = await openGoal();
+    const { card, onRun, rows } = await openAddItem();
 
     await rows.addButton.click();
     await rows.label(1).fill("quantity");
@@ -617,7 +629,7 @@ describe("a map of labelled values", () => {
   });
 
   it("flags a missing or repeated label, and doesn't run", async () => {
-    const { card, onRun, rows } = await openGoal();
+    const { card, onRun, rows } = await openAddItem();
 
     await rows.fill({ name: "Milk" });
     await rows.addButton.click();
@@ -637,19 +649,19 @@ describe("a map of labelled values", () => {
   });
 
   it("leaves the map out while no row is filled", async () => {
-    const { card, onRun, rows } = await openGoal();
+    const { card, onRun, rows } = await openAddItem();
 
     await rows.addButton.click();
     await card.runButton.click();
 
     expect(onRun).toHaveBeenCalledExactlyOnceWith({
-      goal: "Add an item called Milk",
-      maxSteps: 5,
+      title: "Milk",
+      count: 5,
     });
   });
 
   it("adds a row on Enter in the last value, and removes an empty one on Backspace", async () => {
-    const { rows } = await openGoal();
+    const { rows } = await openAddItem();
 
     await rows.addButton.click();
     await rows.label(1).press("Enter");
@@ -661,8 +673,17 @@ describe("a map of labelled values", () => {
     await expect.poll(() => rows.rows().count()).toBe(1);
   });
 
+  it("outlines the value being typed in", async () => {
+    const { rows } = await openAddItem();
+    await rows.addButton.click();
+
+    await rows.value(1).focus();
+
+    expect(await outlineStyle(rows.value(1))).toBe("solid");
+  });
+
   it("keeps the rows and the JSON editor in step", async () => {
-    const { card, rows } = await openGoal();
+    const { card, rows } = await openAddItem();
 
     await rows.fill({ name: "Milk", count: 2 });
     await card.jsonSwitch.click();
@@ -671,12 +692,12 @@ describe("a map of labelled values", () => {
         JSON.parse((await card.jsonEditor.inputValue()) || "{}")
       )
       .toEqual({
-        goal: "Add an item called Milk",
-        maxSteps: 5,
+        title: "Milk",
+        count: 5,
         values: { name: "Milk", count: 2 },
       });
     await card.jsonEditor.fill(
-      '{ "goal": "Add Milk", "maxSteps": 5, "values": { "code": "7", "count": 3 } }'
+      '{ "title": "Milk", "count": 5, "values": { "code": "7", "count": 3 } }'
     );
     await card.formSwitch.click();
 
@@ -688,96 +709,16 @@ describe("a map of labelled values", () => {
   });
 
   it("names a map value of the wrong type by its label", async () => {
-    const { card } = await openGoal();
+    const { card } = await openAddItem();
 
     await card.jsonSwitch.click();
     await card.jsonEditor.fill(
-      '{ "goal": "Sign up", "maxSteps": 5, "values": { "zip": true } }'
+      '{ "title": "Milk", "count": 5, "values": { "zip": true } }'
     );
 
     await expect
       .poll(() => card.schemaErrors.allTextContents())
       .toEqual(["values.zip: must be a string or a number"]);
-  });
-});
-
-describe("a single-element tool", () => {
-  const fillRef: RunnableTool = {
-    name: "fill",
-    action: "fill",
-    description: "Fill a real editable element ref with text.",
-    present: true,
-    available: true,
-    refField: "ref",
-    argumentsSchema: {
-      type: "object",
-      properties: { ref: { type: "string" }, value: { type: "string" } },
-      required: ["ref", "value"],
-    },
-  };
-
-  it("runs with the ref chosen and the value typed in", async () => {
-    const { card, onRun } = renderCard({
-      tool: fillRef,
-      head: false,
-      refSource: {
-        roots: buildStructureTree(
-          forest(node({ ref: "e12", role: "textbox", name: "New item" })),
-          new Map()
-        ).roots,
-      },
-    });
-
-    await card.run({ ref: "e12", value: "Milk" });
-
-    expect(onRun).toHaveBeenCalledExactlyOnceWith({
-      ref: "e12",
-      value: "Milk",
-    });
-  });
-
-  it("runs on the view's ref, asking only for the rest", async () => {
-    const { card, onRun } = renderCard({
-      tool: fillRef,
-      structuralRef: "e12",
-      refSource: {
-        roots: buildStructureTree(
-          forest(node({ ref: "e12", role: "textbox", name: "New item" })),
-          new Map()
-        ).roots,
-      },
-    });
-
-    await card.runButton.click();
-    expect(await card.refField().value()).toBe('e12 textbox "New item"');
-    expect(onRun).not.toHaveBeenCalled();
-    await card.run({ value: "Milk" });
-
-    expect(onRun).toHaveBeenCalledExactlyOnceWith({
-      ref: "e12",
-      value: "Milk",
-    });
-  });
-
-  it("runs at once on the view's ref when nothing else is needed", async () => {
-    const click: RunnableTool = {
-      name: "click",
-      action: "click",
-      description: "Click a real element ref.",
-      present: true,
-      available: true,
-      refField: "ref",
-      argumentsSchema: {
-        type: "object",
-        properties: { ref: { type: "string" } },
-        required: ["ref"],
-      },
-    };
-    const { card, onRun } = renderCard({ tool: click, structuralRef: "e4" });
-
-    await card.runButton.click();
-
-    expect(onRun).toHaveBeenCalledExactlyOnceWith({ ref: "e4" });
   });
 });
 

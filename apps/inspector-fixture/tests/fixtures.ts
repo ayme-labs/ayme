@@ -1,4 +1,5 @@
 import {
+  chromium,
   expect,
   test as base,
   selectors,
@@ -6,67 +7,31 @@ import {
   type Page,
 } from "@playwright/test";
 import {
-  executePublishedTool,
-  publishedToolNames,
-  publishedToolSchema,
-  recordPublishedTools,
-} from "@ayme-dev/webmcp/testing";
-import {
   Inspector,
   registerInspectorSelectors,
 } from "@ayme-dev/inspector/testing";
 
 import { ListPage } from "#pom/ListPage";
-
-import { toolAnswer, type Agent } from "./agent";
+import {
+  FIXTURE_PAGES,
+  highlightAt,
+  openHighlightOverlay,
+  type FixturePage,
+  type Highlight,
+} from "./pageSide";
+import { APP_PROJECT, AymeSession } from "./session";
 
 export { expect } from "@playwright/test";
-export { callAsAgent, INSPECTOR, type Agent } from "./agent";
+export { AYME_COMMAND, INSPECTOR } from "./callers";
 
-/**
- * Playwright draws the Inspector's highlights in an overlay under `<html>`
- * whose shadow root is closed. Opens it, before the page's scripts run, so
- * `highlightOf` can read the boxes.
- */
-const openHighlightOverlay = () => {
-  const attachShadow = Element.prototype.attachShadow;
-  Element.prototype.attachShadow = function (init) {
-    return attachShadow.call(
-      this,
-      this.localName === "x-pw-glass" ? { ...init, mode: "open" } : init
-    );
-  };
-};
-
-/**
- * The highlight Playwright draws over `element` now: its outline style
- * ("dashed" for what is hovered, "solid" for the selection) and colour, or
- * none. The page's own elements carry no mark for it.
- */
+/** The highlight the page draws over `element` now. */
 export function highlightOf(element: Locator) {
-  return () =>
-    element.evaluate((target) => {
-      const rect = target.getBoundingClientRect();
-      const boxes = [...document.querySelectorAll("x-pw-glass")].flatMap(
-        (glass) => [
-          ...(glass.shadowRoot?.querySelectorAll("x-pw-highlight") ?? []),
-        ]
-      ) as HTMLElement[];
-      const near = (a: number, b: number) => Math.abs(a - b) < 1;
-      const box = boxes.find((candidate) => {
-        const at = candidate.getBoundingClientRect();
-        return (
-          candidate.style.display === "block" &&
-          near(at.x, rect.x) &&
-          near(at.y, rect.y) &&
-          near(at.width, rect.width) &&
-          near(at.height, rect.height)
-        );
-      });
-      return box
-        ? { style: box.style.outlineStyle, color: box.style.outlineColor }
-        : { style: "none", color: "" };
-    });
+  return async (): Promise<Highlight> => {
+    const box = await element.boundingBox();
+    return box
+      ? element.page().evaluate(highlightAt, box)
+      : { style: "none", color: "" };
+  };
 }
 
 /** How the page outlines `element`: "dashed" hovered, "solid" selected, else "none". */
@@ -75,96 +40,57 @@ export function outline(element: Locator) {
   return async () => (await read()).style;
 }
 
-/**
- * A fixture page: the list app with its Page Object, the runtime and the
- * Inspector. "/models.html" has other Page Objects; "/unpublished.html" is
- * the list app with WebMCP publication off; "/late.html" mounts the Inspector
- * in demo mode after the runtime started; "/session.html" mounts it through
- * the session's `inspector` option, in demo mode with "?demo"; "/dogfood.html"
- * mounts it for dogfooding, with the Inspector's own Page Object registered.
- */
-export type FixturePage =
-  | "/"
-  | "/react.html"
-  | "/models.html"
-  | "/unpublished.html"
-  | "/late.html"
-  | "/session.html"
-  | "/session.html?demo"
-  | "/dogfood.html";
-
-/** An agent that calls the tools `page` publishes through WebMCP. */
-export function webMcpAgent(page: Page): Agent {
-  return {
-    toolNames: () => publishedToolNames(page),
-    tool: (name) => publishedToolSchema(page, name),
-    async call(name, input = {}) {
-      return toolAnswer(await executePublishedTool(page, name, input));
-    },
-  };
-}
+/** The worker's Session, and its Tab as the test's own Playwright
+ * connection to the Session's browser reaches it. */
+type Worker = { session: AymeSession; tab: Page };
 
 /**
- * Opens a fixture page and fails with its own message, before any test
- * assertion, when the page's script broke or the runtime never listed its
- * tools. With `agent`, it also waits until the page publishes its tools.
+ * Opens the Session's Inspector window in `page` and waits until it shows
+ * `pageObject` of the Tab, failing with its own message, before any test
+ * assertion, when it never does. Runs earlier tests on the Session made are
+ * cleared from view, so each test reads its own.
  */
-export async function openFixture(
+export async function openWindow(
   page: Page,
-  path: FixturePage,
-  { reload = false, agent }: { reload?: boolean; agent?: Agent } = {}
+  session: AymeSession,
+  pageObject: string
 ) {
-  await page.addInitScript(openHighlightOverlay);
-  const pageErrors: string[] = [];
-  const onPageError = (error: Error) => pageErrors.push(error.message);
-  page.on("pageerror", onPageError);
-  if (reload) await page.reload();
-  else await page.goto(path);
-
-  const root = page.locator("html");
+  await page.goto(session.inspectorAddress);
+  const inspector = new Inspector(page);
+  await inspector.open();
   try {
-    await root.and(page.locator("[data-fixture]")).waitFor({ timeout: 10_000 });
-  } catch {
+    // The first page a cold CI container serves takes the Session a while
+    // to build and probe.
+    await expect
+      .poll(() => inspector.navigator.page.objectPaths(), { timeout: 30_000 })
+      .toContain(pageObject);
+  } catch (cause) {
     throw new Error(
-      `The fixture page ${path} never ran its script. ${pageErrors.join("; ")}`
+      `The Inspector window never showed ${pageObject} of the Session's Tab.`,
+      { cause }
     );
   }
-  if ((await root.getAttribute("data-fixture")) !== "ready")
-    throw new Error(
-      `The fixture page ${path} failed to start: ${await root.getAttribute("data-fixture-error")}`
-    );
-
-  // The first page of a cold CI container has listed its tools just after a
-  // 10 s wait gave up, so the runtime gets longer than the script did.
-  try {
-    await page.waitForFunction(
-      () => (window.fixtureAyme?.tools.list().length ?? 0) > 0,
-      undefined,
-      { timeout: 30_000 }
-    );
-  } catch {
-    throw new Error(`The ayme runtime of ${path} never listed its tools.`);
-  }
-  if (agent)
-    await expect.poll(() => agent.toolNames()).toContain("page_objects");
-
-  page.off("pageerror", onPageError);
-  return { inspector: new Inspector(page), listPage: new ListPage(page) };
+  // Clear is disabled while there is nothing to clear: the worker's first
+  // test.
+  if (await inspector.runs.clearButton.isEnabled())
+    await inspector.runs.clear();
+  return inspector;
 }
 
 export const test = base.extend<
   {
     fixturePath: FixturePage;
-    connected: boolean;
-    agent: Agent | undefined;
-    opened: Awaited<ReturnType<typeof openFixture>>;
+    /** The Session's Tab, on the fixture page. */
+    app: Page;
+    session: AymeSession;
+    /** The Session's Inspector window, in the test's own page. */
     inspector: Inspector;
     listPage: ListPage;
   },
-  { inspectorSelectors: void }
+  { inspectorSelectors: void; worker: Worker }
 >({
-  // The mounted Inspector lives in a closed shadow root; this engine is how
-  // the page objects reach it on Playwright. Registered before any page.
+  // The window's panel lives in a closed shadow root; this engine is how the
+  // page objects reach it on Playwright. Registered before any page.
   inspectorSelectors: [
     // Playwright reads a fixture's dependencies from this pattern.
     // eslint-disable-next-line no-empty-pattern
@@ -174,22 +100,38 @@ export const test = base.extend<
     },
     { scope: "worker", auto: true },
   ],
+  // One Session per worker: starting one takes seconds, and each test loads
+  // its fixture page afresh in the Session's one Tab.
+  worker: [
+    // eslint-disable-next-line no-empty-pattern
+    async ({}, use) => {
+      const session = await AymeSession.open(APP_PROJECT);
+      try {
+        const browser = await chromium.connectOverCDP(session.browserAddress);
+        const [context] = browser.contexts();
+        await context!.addInitScript(openHighlightOverlay);
+        await use({ session, tab: context!.pages()[0]! });
+        await browser.close();
+      } finally {
+        await session.close();
+      }
+    },
+    { scope: "worker" },
+  ],
   fixturePath: ["/", { option: true }],
-  // Whether an agent in the browser reaches the page through WebMCP, which
-  // the tests then call its Page Object Tools through, as an agent does.
-  connected: [false, { option: true }],
-  agent: async ({ page, context, connected }, use) => {
-    if (!connected) return use(undefined);
-    await recordPublishedTools(context);
-    await use(webMcpAgent(page));
+  session: async ({ worker }, use) => {
+    await use(worker.session);
   },
-  opened: async ({ page, fixturePath, agent }, use) => {
-    await use(await openFixture(page, fixturePath, { agent }));
+  app: async ({ worker, fixturePath, baseURL }, use) => {
+    await worker.tab.goto(`${baseURL}${fixturePath}`);
+    await use(worker.tab);
   },
-  inspector: async ({ opened }, use) => {
-    await use(opened.inspector);
+  inspector: async ({ page, app, session, fixturePath }, use) => {
+    // The Tab is on the fixture page before the window opens.
+    void app;
+    await use(await openWindow(page, session, FIXTURE_PAGES[fixturePath]));
   },
-  listPage: async ({ opened }, use) => {
-    await use(opened.listPage);
+  listPage: async ({ app }, use) => {
+    await use(new ListPage(app));
   },
 });

@@ -46,7 +46,7 @@ export class RunEntry extends PanelPart {
     return this.card.getByRole("figure", { name: "Arguments" });
   }
 
-  /** Shows or hides its result, on a successful run that returned one. */
+  /** Shows or hides its result: what its Caller received besides an error. */
   @ayme.child
   get resultToggle(): Locator {
     return this.card.getByRole("button", { name: "Result", exact: true });
@@ -67,6 +67,12 @@ export class RunEntry extends PanelPart {
   @ayme.child
   get error(): Locator {
     return this.card.getByRole("note", { name: "Error" });
+  }
+
+  /** The error its action failed with, when its Caller was told another. */
+  @ayme.child
+  get cause(): Locator {
+    return this.card.getByRole("note", { name: "Cause" });
   }
 
   /** The Interactions it performed itself, in order. */

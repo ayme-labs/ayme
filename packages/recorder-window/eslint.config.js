@@ -14,13 +14,13 @@ const packageRoot = import.meta.dirname;
 
 // The slices of src/, and the slices each may use: only those listed before
 // it here. app composes them, and nothing uses app. Test support, the
-// window's page objects included, lives in testing/ beside src/ (ADR-0057).
+// window's page objects included, lives in testing/ beside src/.
 const allowedSlices = {
   // The window's and the toolbar's channel to the recorder, and the newest
   // state heard on it.
   channel: [],
   // The recording as the window lists it: its Visits, entries, chips and
-  // change rows, and the window's title.
+  // change rows, the window's title, and keeping the list's end in view.
   timeline: [],
   // The window's controls, its status and theme, and the toolbar's pill.
   controls: [],
@@ -49,7 +49,7 @@ const patterns = [
   {
     regex: "^(@playwright/|playwright(-core)?(/|$))",
     message:
-      "Only the engine's playwright slice imports Playwright (docs/adr/0052-the-recorder-runs-on-stock-playwright-and-uses-its-private-parts-only-under-test.md).",
+      "Only the engine's playwright slice imports Playwright (docs/adr/0077-the-recorder-runs-on-stock-playwright-and-records-itself-only-the-presses-playwright-gets-wrong.md).",
   },
   {
     regex: "^(@effect/|effect(/|$))",
@@ -144,7 +144,7 @@ export default [
     patterns.filter((pattern) => pattern !== playwrightPattern)
   ),
   // A folder of testing/ named after a slice belongs to that slice, so it
-  // may use the slice's own files (ADR-0057).
+  // may use the slice's own files.
   ...slices.map((slice) =>
     restricted(
       [`testing/${slice}/**/*.{ts,tsx}`],

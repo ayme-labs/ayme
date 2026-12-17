@@ -1,1 +1,1 @@
-export { modelLens, pageObjects, type ObjectElement } from "./modelLens";
+export { modelLens, pageObjects } from "./modelLens";

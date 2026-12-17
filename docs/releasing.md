@@ -63,8 +63,6 @@ Add a release component under `packages` and in the linked group's `components` 
 
 A public package needs the [first publish](#first-publish) steps. A bundled private package joins so a fix or feature in its code can ship in the public packages that bundle it. It keeps `"private": true` and gets its own GitHub release notes.
 
-Remove the current top-level `bootstrap-sha` once the first release has created the six bundled components' tags and GitHub releases, because it exists to start their initial changelogs after 0.3.3.
-
 ## A package that is built but held back
 
 A package planned for its own npm release can be built, packed and checked while it is held back. [`HELD_BACK` in the release configuration test](../scripts/release-config.test.mjs) keeps it private and outside the linked group, so Release Please creates no tag or GitHub release for it. The packed-consumer check still packs it, installs it in a clean project and checks it, and keeps its tarball out of `AYME_PACKED_DIR`, so the release never publishes it. No package is held back now. The steps below released `@ayme-dev/cli`, the Recorder's command line, for the first time from this repository.

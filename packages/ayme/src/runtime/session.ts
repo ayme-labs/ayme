@@ -1,57 +1,37 @@
-import type { AriaRef } from "@ayme-dev/core/structural-observation";
-import type { Locator, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import type {
   CallerAwarePomTool,
   PomRegistry,
 } from "../page-objects/application";
 import {
   constructPageObject,
+  compiledManifestOf,
+  reachableClasses,
+  type Constructed,
   type PageObjectConstructor,
 } from "../page-objects/application";
-import { getPomDefinitionsOf } from "../page-objects/infrastructure";
 import {
+  type PageObjectCodeFailure,
+  failuresIn,
+  pageObjectCodeBlock,
+  pageObjectCodeSentence,
   renderPageObjectTree,
-  requiredDescription,
 } from "../page-objects/domain";
-import {
-  configureCustomToolsOf,
-  configureRouterNavigateOf,
-  routerNavigateOf,
-} from "../tools/infrastructure";
-import type { peeksOf } from "../tools/infrastructure";
-import {
-  getPageContextTool,
-  pageObjectsTool,
-  peekToolName,
-  type CustomTool,
-  type RegisteredElementTool,
-  type PeekRead,
-} from "../tools/application";
-import { configureGoalLoopOf } from "../goal-loop/infrastructure";
-import { type GoalLoopDecisionFunction } from "../goal-loop/application";
-import { assertAvailable, movesUntil, type Cursor } from "../page-state/domain";
+import { pageObjectsTool } from "../tools/application";
+import { assertAvailable, unavailableError } from "../page-state/domain";
 import {
   configurePageStateIgnoreOf,
-  cursorsOf,
   geometryReach,
+  elementKeyOfLocator,
   type PageStateStore,
 } from "../page-state/infrastructure";
-import {
-  type Navigation as PageNavigation,
-  type Reach,
-} from "../page-state/application";
-import {
-  listTools,
-  resolveTools,
-  configureStartedPageOf,
-  type ToolInfo,
-  type ToolSources,
-} from "./toolResolution";
-import type { loadInspector } from "./inspector";
+import { type Reach } from "../page-state/application";
+import { listTools, resolveTools, type ToolInfo } from "./toolResolution";
 import {
   callerOf,
   createRunQueue,
   executeTopLevelRun,
+  markRefused,
   runLogOf,
   type ActionCalls,
   type AymeRuns,
@@ -60,51 +40,28 @@ import {
   type ToolRunOptions,
 } from "../runs/application";
 import { instrumentedPage } from "../runs/infrastructure";
-import type { loadWebMcpPublication } from "./webMcp";
+import { InPageVersionError } from "../in-page";
 import {
-  pageObjectToolSource,
-  type PageObjectToolSource,
-  type PageObjectToolSourceOptions,
-} from "./pageObjectToolSource";
+  answerPageObjectTool,
+  type PageObjectToolAnswer,
+} from "./pageObjectToolAnswer";
+import type { ActionResult } from "../page-state/domain";
 import {
-  callers,
   checkedToolInput,
   RuntimeStateError,
   type Caller,
   type ElementFilter,
-  type NamedFilter,
   type SessionFilter,
 } from "../shared";
-import type { ToolInput, ToolResult } from "../tools/domain";
-import { inspectorSetting } from "./runtimeOptions";
 
-export type AymeWebMcpPublicationStatus = Readonly<{
-  state:
-    "disabled" | "waiting" | "active" | "unavailable" | "failed" | "disposed";
-  message: string;
-}>;
 export type AymePage = ConstructorParameters<PageObjectConstructor>[0];
 
-/**
- * A runtime session's WebMCP publication: its status, a subscription to status
- * changes, and an explicit retry. The status is `disabled` while publication
- * is off.
- */
-export type AymeWebMcp = {
-  readonly publicationStatus: AymeWebMcpPublicationStatus;
-  /** Calls `listener` with the new status after each change. */
-  subscribe(
-    listener: (status: AymeWebMcpPublicationStatus) => void
-  ): () => void;
-  retryPublication(): Promise<void>;
-};
+export type { ToolInfo } from "./toolResolution";
 
-export type { ToolInfo } from "./publishedTools";
-
-/** Every registered tool, by its unprefixed name, whether or not WebMCP publishes it. */
+/** Every registered tool, by its name. */
 export type AymeTools = {
   /**
-   * Every tool, in publication order, each with whether it is available
+   * Every tool, `page_objects` first, each with whether it is available
    * now. A Page Object Tool stays listed while its Page Object is
    * unavailable; a surface that offers only what can run filters on
    * `available`. The same array comes back until the list changes; empty
@@ -118,27 +75,36 @@ export type AymeTools = {
   subscribe(listener: (tools: readonly ToolInfo[]) => void): () => void;
   /**
    * Starts a Run of an available tool for the Caller `by` names, `"app"`
-   * by default. WebMCP and a Session start a Page Object Tool's
-   * Run in the same queue without coming through here, so the trees they
-   * read around the action share its turn. Runs take turns, one at a time
+   * by default. A Session starts a Page Object Tool's Run in the same
+   * queue without coming through here, so the trees it reads around the
+   * action share its turn. Runs take turns, one at a time
    * per page: an action's turn ends once the page has settled, a read's
    * without a settle wait. Throws ayme's errors, and `RuntimeStateError`
    * for an empty `by`, while the session is not started, when no tool has
-   * the name, or when the tool is not available.
+   * the name, or when the tool is not available. `page_objects` resolves
+   * with its text, a Page Object Tool, whose name is `Class.member`, with
+   * its answer.
    */
-  run<N extends string>(
-    name: N,
-    input: ToolInput<N>,
+  run(
+    name: "page_objects",
+    input: object,
     options?: ToolRunOptions
-  ): Promise<ToolResult<N>>;
+  ): Promise<string>;
+  run(
+    name: `${string}.${string}`,
+    input: object,
+    options?: ToolRunOptions
+  ): Promise<PageObjectToolAnswer>;
+  run(
+    name: string,
+    input: object,
+    options?: ToolRunOptions
+  ): Promise<string | PageObjectToolAnswer>;
 };
 
 /** The session's Page Objects: one instance per class. */
 export type AymePom = {
-  /**
-   * The session's instance of `model`, created on first use. On the server,
-   * an inert object with the model's prototype.
-   */
+  /** The session's instance of `model`, created on first use. */
   get<T extends object>(model: PageObjectConstructor<T>): T;
   /**
    * Counts a registration of `model` and returns its instance. Its tools are
@@ -153,51 +119,27 @@ export type AymePom = {
   unregister(model: PageObjectConstructor): void;
 };
 
-/** The runtime object application setup creates. */
+/** A runtime session over a page. */
 export type Ayme = {
-  readonly webMCP: AymeWebMcp;
   readonly tools: AymeTools;
   /**
-   * The document's Run log: the newest 200 top-level Runs started through
+   * The page's Run log: the newest 200 top-level Runs started through
    * `tools.run`, by any Caller, each with the child Runs a tool started through the `run` in its
-   * context, oldest first. A new document starts an empty one.
+   * context, oldest first.
    */
   readonly runs: AymeRuns;
   readonly pom: AymePom;
   /**
-   * Adds a Peek: `read` returns the values of state the Inspector shows, and
-   * may be async. Its Peek Tool, `peek.<name>`, reads every live instance
-   * when called. There is one instance per (`name`, `id`): a later call with
-   * the same id gives that instance the new `read`, and without an id a later
-   * call replaces the earlier one. Returns what removes the instance. Throws
-   * `RuntimeStateError` when `name` is empty, or when another tool
-   * already uses the Peek Tool's name. Does nothing unless the session has
-   * `inspector` on in the browser.
-   * @experimental
-   */
-  peek(read: PeekRead, name: string, id?: string): () => void;
-  /**
-   * Makes the session the owner of the document and turns on what its
-   * options ask for; returns the function that stops it. One session owns
-   * the document at a time: a second start while one is started throws
-   * `RuntimeStateError` with `code: "active-owner"`. On the server, where
-   * there is no document, it starts nothing.
+   * Makes the session the owner of its page and turns on what its options
+   * ask for; returns the function that stops it. One session owns a page at
+   * a time: a second start while one is started throws `RuntimeStateError`
+   * with `code: "active-owner"`.
    */
   start(): () => void;
 };
 
-/** The object form of the `inspector` option. */
-export type InspectorOptions = {
-  /** Asks for Demo Mode too. Off by default. */
-  demo?: boolean;
-};
-
+/** What a session is created with: the options a Session's project gives its Page Objects in. */
 export type AymeOptions = {
-  /**
-   * Builds the browser Page the session drives. Called at most once, lazily,
-   * on the session's first use in the browser; `createPage()` when absent.
-   */
-  pageFactory?: () => AymePage;
   /**
    * The elements an agent does not see, and everything under them: a CSS
    * selector, or a function `start()` calls once with the session's Page,
@@ -206,73 +148,42 @@ export type AymeOptions = {
    * `ToolInputError`.
    */
   ignore?: ElementFilter;
-  customTools?: CustomTool[];
   /**
    * Page Objects registered for the session's lifetime, as one
    * `pom.register` each when the session is created.
    */
   pageObjects?: readonly PageObjectConstructor[];
-  /** @experimental */
-  goalLoop?: GoalLoopDecisionFunction;
-  /** @experimental */
-  webMCP?: AymeWebMcpOptions;
-  /**
-   * Turns the Inspector on while the session is started in the browser. Off
-   * unless set. `true` mounts it in the page, from the optional
-   * `@ayme-dev/inspector` package, with no demo; `{ demo: true }` also
-   * pauses before each action and shows a click cue, for every call, whoever
-   * makes it.
-   */
-  inspector?: boolean | InspectorOptions;
-  /**
-   * The application's router navigation. The `navigate` tool calls it with
-   * the resolved URL of a page on the document's own origin instead of
-   * loading a new document, so the router keeps its in-memory state.
-   */
-  navigate?: (url: string) => unknown;
 };
 
-/** WebMCP publication, decided where the runtime starts (ADR-0030). */
-export type AymeWebMcpOptions = {
-  /** Publishes the tools through WebMCP. Off unless `true`. */
-  enabled?: boolean;
-  /**
-   * Prepended to every published tool name; `""` by default. Applies at
-   * publication only: the Goal Loop and the registry use unprefixed names.
-   */
-  toolNamePrefix?: string;
-};
 type Registration = {
   count: number;
   active?: { dispose(): void };
 };
 
-export { sameRuntimeOptions, snapshotRuntimeOptions } from "./runtimeOptions";
-
-/** The names of the registered tools, available or not; none while they clash. */
-function registeredToolNames(sources: ToolSources): Set<string> {
-  try {
-    return new Set(resolveTools({ peeks: false }, sources).keys());
-  } catch {
-    return new Set();
-  }
-}
-
-// The key a session on the server stores its Runs under.
-export const serverKey = {} as Page;
+/** How a top-level Run of a Page Object Tool looks its tool up. */
+type TopLevelRunOptions = {
+  /** Look the tool up after the Run's first read of the page, as an agent
+   * channel's call does, rather than by the last observation. */
+  readsFirst?: boolean;
+};
 
 const noSuchTool = (name: string) =>
   new RuntimeStateError(`There is no tool "${name}".`);
 
-const handedReaches = new WeakMap<Ayme, Reach>();
+// Keyed by the session's `tools`, which a Node host's session object
+// shares with the core one it spreads.
+const handedReaches = new WeakMap<object, Reach>();
 
 /**
  * Package-internal, for unit tests, which have no layout to measure: the
  * session `ayme` measures reach with `reach` from its next start, instead
  * of Chromium's geometry.
  */
-export function measureReachWith(ayme: Ayme, reach: Reach): void {
-  handedReaches.set(ayme, reach);
+export function measureReachWith(
+  ayme: Pick<Ayme, "tools">,
+  reach: Reach
+): void {
+  handedReaches.set(ayme.tools, reach);
 }
 
 /**
@@ -280,15 +191,8 @@ export function measureReachWith(ayme: Ayme, reach: Reach): void {
  * place that picks it: the one a unit test handed it, else Chromium's
  * geometry, as for every session without one.
  */
-export function sessionReach(ayme?: Ayme): Reach {
-  return (ayme && handedReaches.get(ayme)) ?? geometryReach;
-}
-
-function createServerPageObject<T extends object>(
-  model: PageObjectConstructor<T>
-): T {
-  const prototype = (model as unknown as { prototype: object }).prototype;
-  return Object.create(prototype) as T;
+export function sessionReach(ayme?: Pick<Ayme, "tools">): Reach {
+  return (ayme && handedReaches.get(ayme.tools)) ?? geometryReach;
 }
 
 /**
@@ -297,10 +201,10 @@ function createServerPageObject<T extends object>(
  */
 export type PageObjectCaller = {
   /**
-   * Runs the Page Object Tool `name`, answered as the agent channels answer
-   * it. Any other tool is refused as one there is not.
+   * Runs the Page Object Tool `name`, answered as every Caller is answered.
+   * Any other tool is refused as one there is not.
    */
-  run: PageObjectToolSource["run"];
+  run(name: string, input: unknown): Promise<unknown>;
   /**
    * Reads what a listing shows in one turn on the page's queue, so it waits
    * for the Run under way and no Run starts before it is complete: the Page
@@ -309,6 +213,13 @@ export type PageObjectCaller = {
    */
   listing(): Promise<{
     readonly pageObjectTree: string;
+    /**
+     * The block that lists the Page Object Code that threw in the read the
+     * Tree was built from; undefined while none did.
+     */
+    readonly pageObjectCodeThrew: string | undefined;
+    /** The failures that block lists, one for each. */
+    readonly pageObjectCodeFailures: readonly PageObjectCodeFailure[];
     readonly tools: readonly ToolInfo[];
     readonly url: string;
     readonly title: string;
@@ -384,299 +295,120 @@ export function pageObjectCallerOf(
     throw new RuntimeStateError("This is not an ayme runtime session.");
   return caller(by as Caller);
 }
-let started: Ayme | undefined;
-const startedListeners = new Set<(ayme: Ayme | undefined) => void>();
-
-function setStarted(ayme: Ayme | undefined) {
-  started = ayme;
-  for (const listener of startedListeners) listener(ayme);
-}
-
-/** The session started in this document, if any, for the Inspector and the Vue integration. */
-export function getStartedAyme(): Ayme | undefined {
-  return started;
-}
-
-/** Calls `listener` with the started session, or none, after a session starts or stops. */
-export function subscribeToStartedAyme(
-  listener: (ayme: Ayme | undefined) => void
-) {
-  startedListeners.add(listener);
-  return () => {
-    startedListeners.delete(listener);
-  };
-}
 
 const NO_TOOLS: readonly ToolInfo[] = Object.freeze([]);
 
 /**
- * Where a runtime session runs (ADR-0049): the document of the browser, over
- * Playwright Lite, or a real Playwright Page a Node host was handed. The
- * session code is the same; the target is how it reaches its Page, and
- * everything a session keeps is keyed by that Page.
+ * Where a runtime session runs (ADR-0049): the Playwright Page a Node host
+ * was handed. The target is how the session reaches its Page, and everything
+ * a session keeps is keyed by that Page.
  */
 export type SessionTarget = {
-  readonly kind: "browser" | "playwright";
   /**
-   * Whether the session goes on in the document a full load brings, as a
-   * Node host's does; the browser runtime's ends with its document.
+   * The Page the session's stores are keyed by, which the Page Objects are
+   * built on and the Runs act on, before the Runs' instrumentation.
    */
-  readonly outlivesFullLoads: boolean;
-  /** The Page the session's stores are keyed by, read when needed: a server renders without one. */
-  key(): Page;
-  /** The Page the Page Objects are built on and the Runs act on, before the Runs' instrumentation. */
-  rawPage(): Page;
+  readonly page: Page;
   /** The Page State Session and captures of the key's page. */
   pageState(): PageStateStore;
   /** The Page Object registry of the key's page. */
   registry(): PomRegistry;
-  /** How a Run moves the page and tells where it is. */
-  navigation(): PageNavigation;
-  /** The Peeks the session keeps; none for a session that offers none. */
-  peeks(): ReturnType<typeof peeksOf> | undefined;
-  readonly toolSources: ToolSources;
-  /** Makes the session the registry's owner; throws while another is. */
-  claim(page: Page): { dispose(): void };
+  /** The project folder of a Session, the only Host that maps a failure's
+   * stack to the source, so the one that gives it a location. */
+  readonly projectDir?: string;
   /**
-   * Registers the options' filters, a selector checked where the module
-   * matches it, a function called with `page`, the session's Page, and the
-   * Custom Tools: what `start()` configures. Throws `ToolInputError` for a
-   * selector that does not parse, and for a function that throws or returns
-   * no Locator.
+   * The options' `ignore`, registered: a selector checked where the module
+   * matches it, a function called with the session's Page. Throws
+   * `ToolInputError` for a selector that does not parse, and for a function
+   * that throws or returns no Locator.
    */
-  prepare(options: AymeOptions, page: Page): PreparedOptions;
-  /** The ref the session's latest page state gave the element a Locator matches. */
-  latestRefOf(locator: Locator): Promise<AriaRef | undefined>;
+  prepare(): PreparedOptions;
   /** What the Host decides about a Page Object Action's own Playwright
    * calls, when it decides: a Node host's Session does. */
   readonly actionCalls?: ActionCalls;
-  /**
-   * Lets the session's Pages pace and cue each call while anyone asks for
-   * Demo Mode (`demo` is this session's own `inspector` option), until
-   * `signal` aborts. A Node host has none.
-   */
-  feedback?(demo: boolean, signal: AbortSignal): void;
-  /**
-   * What only the browser runtime has: the optional WebMCP and Inspector
-   * packages' loaders.
-   */
-  readonly surfaces?: {
-    loadWebMcpPublication: typeof loadWebMcpPublication;
-    loadInspector: typeof loadInspector;
-    /**
-     * Publishes the runtime's Inspector contract in the document's slot, for
-     * an inline Inspector mounted by this session or by hand.
-     */
-    publishInspectorContract(): void;
-  };
 };
 
-/** What a session configures on start: its registered filters and Custom Tools. */
+/** What a session configures on start: its registered filter. */
 export type PreparedOptions = {
   ignore: SessionFilter | undefined;
-  customTools: readonly RegisteredElementTool[] | undefined;
-  customFilters: readonly NamedFilter<SessionFilter>[];
 };
 
-/**
- * The runtime session over `target`: the browser's, or a Node host's over a
- * Playwright Page.
- */
+/** The runtime session over `target`, a Node host's over a Playwright Page. */
 export function createAymeOn(
   target: SessionTarget,
   options: AymeOptions = {}
 ): Ayme {
-  const onServer = () =>
-    target.kind === "browser" && typeof window === "undefined";
-  const surfaces = target.surfaces;
-  const runLog = () => runLogOf(target.key());
-  const sources = target.toolSources;
+  const runLog = () => runLogOf(target.page);
   let resolvedPage: AymePage | undefined;
   const getPage = () =>
     (resolvedPage ??= instrumentedPage(
-      target.rawPage(),
+      target.page,
       runLog().interact,
-      target.latestRefOf,
-      target.actionCalls
+      target.actionCalls,
+      (locator) => elementKeyOfLocator(target.page, locator)
     ));
-  // Publication is decided once, when the session is created.
-  const enabled = options.webMCP?.enabled === true;
-  // Peeks reach the Inspector only, which mounts only in the browser.
-  const peeks = inspectorSetting(options).on && !onServer();
-  const initialStatus: AymeWebMcpPublicationStatus = {
-    state: enabled ? "waiting" : "disabled",
-    message: enabled
-      ? "Waiting for the WebMCP driver."
-      : "WebMCP publication is disabled.",
-  };
-  let status = Object.freeze(initialStatus);
-  const subscribers = new Set<(status: AymeWebMcpPublicationStatus) => void>();
   const instances = new Map<PageObjectConstructor, object>();
+  // The classes of `options.pageObjects` whose constructor threw as the
+  // session was made, left out of it: every read of the page lists them,
+  // until the class is made after all or a Swap makes the classes again.
+  const droppedClasses = new Map<
+    PageObjectConstructor,
+    PageObjectCodeFailure
+  >();
   const registrations = new Map<PageObjectConstructor, Registration>();
   let tools = NO_TOOLS;
   let toolsKey = "[]";
   const toolListeners = new Set<(tools: readonly ToolInfo[]) => void>();
   let unsubscribeFromPoms: (() => void) | undefined;
-  let unsubscribeFromPeeks: (() => void) | undefined;
-  let owner: { dispose(): void } | undefined;
+  // Releases the registry this session owns while it is started.
+  let owner: (() => void) | undefined;
   // The Reach the started session measures with, picked on start.
   let reach: Reach = geometryReach;
-  let controller: AbortController | undefined;
-  // The started session's WebMCP publication; while its package loads, the
-  // attempt that starts it and the retry that waits for that attempt.
-  let publication: { retry(): Promise<void> } | undefined;
-  let loading: Promise<typeof publication> | undefined;
-  let retryingLoad: Promise<void> | undefined;
   // One top-level Run at a time on this page, whoever its Caller.
   const takeTurn = createRunQueue();
 
-  const setStatus = (next: AymeWebMcpPublicationStatus) => {
-    status = Object.freeze(next);
-    for (const listener of subscribers) listener(status);
-  };
   const refreshTools = () => {
-    const next = owner ? listTools({ peeks }, sources) : NO_TOOLS;
+    const next = owner ? listTools(target.registry()) : NO_TOOLS;
     const key = JSON.stringify(next);
     if (key === toolsKey) return;
     tools = next;
     toolsKey = key;
     for (const listener of toolListeners) listener(tools);
   };
+  // The parts of the last page_objects answer: a listing hands a Session the
+  // tree and the block of Page Object Code that threw apart, read together.
+  let lastPageObjectsAnswer:
+    | {
+        readonly tree: string;
+        readonly threw: string | undefined;
+        readonly failures: readonly PageObjectCodeFailure[];
+      }
+    | undefined;
   /**
    * The Page Object Tree now, its element children read from one capture
-   * of the page that records nothing, moves no cursor and keeps each of them
-   * as a node.
+   * of the page that keeps each of them as a node.
    */
-  const readPageObjectTreeNow = () =>
-    target
+  const readPageObjectTreeNow = async () => {
+    const read = await target
       .registry()
       .readPageObjectTree((keep) => target.pageState().session.look({ keep }));
-  /**
-   * How the agent channels run the session's tools, their calls made by
-   * `by`: the one source WebMCP publication and a Session share.
-   */
-  const pageObjectToolsFor = (
-    by: Caller,
-    sourceOptions?: PageObjectToolSourceOptions
-  ) =>
-    pageObjectToolSource(
-      {
-        list: () => ayme.tools.list(),
-        run: (name, input) => ayme.tools.run(name, input as never, { by }),
-        inTurn: (turn) =>
-          takeTurn(() =>
-            turn({
-              run: (name, input) =>
-                recordTopLevelRun(name, input, by, probeAfterAction),
-              readPageObjectTree: readPageObjectTreeNow,
-              url: () => target.rawPage().url(),
-            })
-          ),
-      },
-      sourceOptions
-    );
-
-  /**
-   * The session's tools as the `@ayme-dev/webmcp` package reaches them, its
-   * calls as `webmcp` Runs, a Page Object Tool's answered as the agent
-   * channels answer it. The package decides which of them it publishes.
-   */
-  const webMcpPageObjectTools = pageObjectToolsFor(callers.webmcp);
-  const webMcpTools = {
-    list: () =>
-      ayme.tools.list().map((tool) => ({
-        ...tool,
-        description: requiredDescription(tool),
-      })),
-    subscribe: (listener: () => void) => ayme.tools.subscribe(listener),
-    run: webMcpPageObjectTools.run,
+    return { ...read, threw: [...droppedClasses.values(), ...read.threw] };
   };
-
-  /**
-   * Loads the WebMCP package and starts publication, until `signal` aborts,
-   * once a probe has made the Page Objects' tools current. Failing to load or
-   * start is a failed publication, which a retry starts again.
-   */
-  function startPublication(signal: AbortSignal) {
-    const attempt: Promise<typeof publication> = Promise.all([
-      surfaces!.loadWebMcpPublication(),
-      target.registry().probeRegisteredPomMembers(),
-    ])
-      .then(([{ startWebMcpPublication }]) => {
-        if (signal.aborted) return undefined;
-        publication = startWebMcpPublication(webMcpTools, {
-          toolNamePrefix: options.webMCP?.toolNamePrefix,
-          signal,
-          onStatus: setStatus,
-        });
-        return publication;
-      })
-      .catch((error: unknown) => {
-        if (signal.aborted) return undefined;
-        setStatus({
-          state: "failed",
-          message: `WebMCP publication failed: ${error instanceof Error ? error.message : String(error)}`,
-        });
-        return undefined;
-      })
-      .finally(() => {
-        if (loading === attempt) loading = undefined;
-      });
-    loading = attempt;
-    return attempt;
-  }
-
-  function retryPublication(): Promise<void> {
-    if (!enabled || !owner) return Promise.resolve();
-    if (publication) return publication.retry();
-    if (!loading) setStatus(initialStatus);
-    retryingLoad ??= (loading ?? startPublication(controller!.signal))
-      .then((started) => started?.retry())
-      .finally(() => {
-        retryingLoad = undefined;
-      });
-    return retryingLoad;
-  }
-
   function stop() {
+    // Stryker disable next-line ConditionalExpression: equivalent, start() calls stop only once it owns the registry, and its returned stop only while that ownership lasts.
     if (!owner) return;
-    controller?.abort();
-    publication = undefined;
-    loading = undefined;
-    retryingLoad = undefined;
     unsubscribeFromPoms?.();
     unsubscribeFromPoms = undefined;
-    unsubscribeFromPeeks?.();
-    unsubscribeFromPeeks = undefined;
     for (const registration of registrations.values()) {
       registration.active?.dispose();
       registration.active = undefined;
     }
-    owner.dispose();
+    owner();
     owner = undefined;
-    const key = target.key();
-    configureStartedPageOf(key, undefined);
+    const key = target.page;
     configurePageStateIgnoreOf(key, undefined);
-    configureCustomToolsOf(key, undefined, undefined);
-    configureGoalLoopOf(key, undefined);
-    configureRouterNavigateOf(key, undefined);
-    if (started === ayme) setStarted(undefined);
     refreshTools();
-    setStatus({ state: "disposed", message: "The ayme runtime was disposed." });
   }
-
-  const webMCP: AymeWebMcp = {
-    get publicationStatus() {
-      return status;
-    },
-    subscribe(listener) {
-      subscribers.add(listener);
-      return () => {
-        subscribers.delete(listener);
-      };
-    },
-    retryPublication,
-  };
 
   async function run(
     name: string,
@@ -696,9 +428,10 @@ export function createAymeOn(
   function queueTopLevelRun(
     name: string,
     input: unknown,
-    by: Caller
+    by: Caller,
+    options?: TopLevelRunOptions
   ): Promise<unknown> {
-    return takeTurn(() => recordTopLevelRun(name, input, by, probeAfterAction));
+    return takeTurn(() => recordTopLevelRun(name, input, by, options));
   }
 
   /** The Run log's options for a Run its Host may stop. */
@@ -723,32 +456,55 @@ export function createAymeOn(
     name: string,
     input: unknown,
     by: Caller,
-    settle: () => Promise<void>
+    { readsFirst = false }: TopLevelRunOptions = {}
   ): Promise<unknown> {
     const stopped = target.actionCalls?.stopped();
-    const cursor = movesUntil(cursorsOf(target.key()).of(by), stopped);
     return runLog().record(
       name,
       input,
       { by },
       (id) => {
-        const { tool, checkedInput } = lookUpRun(name, input);
-        return executeTopLevelRun(
+        const execute = ({ tool, checkedInput } = lookUpRun(name, input)) => {
+          return executeTopLevelRun(
+            {
+              reads: tool === pageObjectsTool,
+            },
+            () =>
+              executeWithChildRuns(id, (context): Promise<unknown> =>
+                tool.execute(checkedInput, context)
+              ),
+            probeAfterAction
+          );
+        };
+        // A Page Object Tool's Run answers, and records, how the Page Object
+        // Tree changed, so every Caller and the Run log get one answer.
+        if (!owner || !isPageObjectTool(name)) return execute();
+        // The read before the action probes the page. Application code's
+        // call goes by the last observation, so it looks its tool up first;
+        // an agent channel's goes by the page as that read finds it.
+        const lookedUp = readsFirst ? undefined : observedNow(name, input);
+        return answerPageObjectTool(
           {
-            reads:
-              tool === getPageContextTool ||
-              tool === pageObjectsTool ||
-              (target.peeks()?.isPeekTool(tool) ?? false),
+            readPageObjectTree: readPageObjectTreeNow,
+            url: () => target.page.url(),
           },
-          () =>
-            executeWithChildRuns(id, cursor, (context) =>
-              tool.execute(checkedInput, context)
-            ),
-          settle
+          () => execute(lookedUp) as Promise<ActionResult>
         );
       },
       stopped ? { stopped } : undefined
     );
+  }
+
+  /**
+   * The tool `name` looked up for a Run of application code, which judges
+   * the call by the observation as it is before the Run's first read.
+   */
+  function observedNow(name: string, input: unknown) {
+    const { tool, checkedInput } = lookUpRun(name, input);
+    return {
+      tool: (tool as CallerAwarePomTool).observedNow(),
+      checkedInput,
+    };
   }
 
   /**
@@ -759,18 +515,39 @@ export function createAymeOn(
    * as failed.
    */
   function lookUpRun(name: string, input: unknown) {
-    if (!owner)
-      throw new RuntimeStateError(
-        `Cannot run the tool "${name}": the ayme runtime session is not started.`
-      );
-    const entry = resolveTools({ peeks }, sources).get(name);
-    if (!entry) throw noSuchTool(name);
-    const checkedInput = checkedToolInput(entry.tool.inputSchema, input);
-    if (!(
-      entry.group === "pageObject" && (entry.tool as CallerAwarePomTool).rooted
-    ))
-      assertAvailable(name, entry);
-    return { tool: entry.tool, checkedInput };
+    try {
+      if (!owner)
+        throw new RuntimeStateError(
+          `Cannot run the tool "${name}": the ayme runtime session is not started.`
+        );
+      const entry = resolveTools(target.registry()).get(name);
+      if (!entry) {
+        const dropped = whyDropped(name);
+        throw dropped === undefined
+          ? missingTool(name)
+          : unavailableError(name, { present: false, reason: dropped });
+      }
+      const checkedInput = checkedToolInput(entry.tool.inputSchema, input);
+      if (!(
+        entry.group === "pageObject" &&
+        (entry.tool as CallerAwarePomTool).rooted
+      ))
+        // Only a Page Object Tool is ever absent.
+        assertAvailable(
+          name,
+          entry.present
+            ? entry
+            : {
+                ...entry,
+                reason: target
+                  .registry()
+                  .whyAbsent((entry.tool as CallerAwarePomTool).className),
+              }
+        );
+      return { tool: entry.tool, checkedInput };
+    } catch (error) {
+      throw markRefused(error);
+    }
   }
 
   /**
@@ -780,26 +557,22 @@ export function createAymeOn(
    * tool it names inside the parent's turn, never on the page's queue, and
    * starts its own children the same way. The parent's children run one
    * after the other, in the order it starts them, so two started together
-   * never act on the page at once. Like a Goal Loop step before it, a child
-   * Run adds no settle wait of its own; the parent's turn ends with the
-   * parent's. A child Run reads from and moves its parent's cursor unless
-   * the parent hands it another, as the goal Run hands its steps its fork.
+   * never act on the page at once. A child Run adds no settle wait of its
+   * own; the parent's turn ends with the parent's.
    */
   async function executeWithChildRuns<T>(
     id: string,
-    cursor: Cursor,
     execute: (context: RunContext) => Promise<T>
   ): Promise<T> {
-    const routerNavigate = routerNavigateOf(target.key());
     const takeChildTurn = createRunQueue();
-    const run: StartChildRun = (name, input, childCursor = cursor) =>
+    const run: StartChildRun = (name, input) =>
       takeChildTurn(() =>
         runLog().record(
           name,
           input,
           { parent: id },
           (childId) =>
-            executeWithChildRuns(childId, childCursor, (context) => {
+            executeWithChildRuns(childId, (context): Promise<unknown> => {
               const { tool, checkedInput } = lookUpRun(name, input);
               return tool.execute(checkedInput, context);
             }),
@@ -808,18 +581,22 @@ export function createAymeOn(
       );
     try {
       return await execute({
-        cursor,
         run,
         page: getPage(),
-        navigation: target.navigation(),
-        ...(routerNavigate ? { routerNavigate } : {}),
-        pomDefinitions: (...names) =>
-          getPomDefinitionsOf(target.registry(), ...names),
-        pageObjectTree: async () =>
-          renderPageObjectTree((await readPageObjectTreeNow()).objects),
+        pageObjectTree: async () => {
+          const { objects, threw } = await readPageObjectTreeNow();
+          const answer = {
+            tree: renderPageObjectTree(objects),
+            threw: pageObjectCodeBlock(threw),
+            failures: failuresIn(threw),
+          };
+          lastPageObjectsAnswer = answer;
+          return answer.threw === undefined
+            ? answer.tree
+            : `${answer.threw}\n${answer.tree}`;
+        },
         pageStateSession: target.pageState().session,
         reach,
-        outlivesFullLoads: target.outlivesFullLoads,
         ...(target.actionCalls ? { actionCalls: target.actionCalls } : {}),
       });
     } finally {
@@ -828,22 +605,88 @@ export function createAymeOn(
     }
   }
 
+  function instanceOf<T extends object>(
+    model: PageObjectConstructor<T>
+  ): Constructed<T> {
+    const kept = instances.get(model) as T | undefined;
+    if (kept) return { value: kept };
+    const made = constructPageObject(model, getPage(), target.projectDir);
+    if (made.failure) return made;
+    instances.set(model, made.value);
+    droppedClasses.delete(model);
+    return made;
+  }
+
+  /** A dropped class has no registered tools, so its tools are found by the
+   * names its compiled manifest gives them. */
+  function whyDropped(toolName: string): string | undefined {
+    for (const [model, failure] of droppedClasses) {
+      for (const { tools } of reachableClasses(compiledManifestOf(model)))
+        if (tools.some((tool) => tool.toolName === toolName))
+          return pageObjectCodeSentence(failure);
+    }
+    return undefined;
+  }
+
+  /** A tool of a refused class is answered with the refusal, the reason
+   * otherwise only in the log; raised afresh, as each call's own error. */
+  function missingTool(name: string) {
+    const refusal = target.registry().refusalOf(name);
+    return refusal ? new RuntimeStateError(refusal.message) : noSuchTool(name);
+  }
+
+  const isPageObjectTool = (name: string) =>
+    resolveTools(target.registry()).get(name)?.group === "pageObject" ||
+    whyDropped(name) !== undefined;
+
+  function reported(failure: PageObjectCodeFailure): string {
+    const sentence = pageObjectCodeSentence(failure);
+    console.error(sentence);
+    return sentence;
+  }
+
+  function registerFirstClasses() {
+    for (const model of options.pageObjects ?? []) {
+      const made = instanceOf(model);
+      if (made.failure) {
+        reported(made.failure);
+        droppedClasses.set(model, made.failure);
+      } else pom.register(model);
+    }
+  }
+
+  function madeAll(rebuilt: readonly PageObjectConstructor[]) {
+    const made = new Map<PageObjectConstructor, object>();
+    for (const model of rebuilt) {
+      if (made.has(model)) continue;
+      const kept = instances.get(model);
+      if (kept) {
+        made.set(model, kept);
+        continue;
+      }
+      const constructed = constructPageObject(
+        model,
+        getPage(),
+        target.projectDir
+      );
+      // Every class is made before any is swapped in, so one that throws changes nothing.
+      if (constructed.failure) throw new Error(reported(constructed.failure));
+      made.set(model, constructed.value);
+    }
+    return made;
+  }
+
   const pom: AymePom = {
     get<T extends object>(model: PageObjectConstructor<T>): T {
-      let instance = instances.get(model) as T | undefined;
-      if (!instance) {
-        // Server rendering gets an inert Page Object and never runs the
-        // factory; it is still the session's one instance of the class.
-        instance = onServer()
-          ? createServerPageObject(model)
-          : constructPageObject(model, getPage());
-        instances.set(model, instance);
-      }
-      return instance;
+      const made = instanceOf(model);
+      if (made.failure)
+        throw new Error(pageObjectCodeSentence(made.failure), {
+          cause: made.thrown,
+        });
+      return made.value;
     },
     register<T extends object>(model: PageObjectConstructor<T>): T {
       const instance = pom.get(model);
-      if (onServer()) return instance;
       const registration = registrations.get(model) ?? { count: 0 };
       if (owner && !registration.active)
         registration.active = target
@@ -862,10 +705,9 @@ export function createAymeOn(
       registrations.delete(model);
     },
   };
-  for (const model of options.pageObjects ?? []) pom.register(model);
+  registerFirstClasses();
 
   const ayme: Ayme = {
-    webMCP,
     tools: {
       list: () => tools,
       subscribe(listener) {
@@ -881,37 +723,20 @@ export function createAymeOn(
       subscribe: (listener) => runLog().subscribe(listener),
     },
     pom,
-    peek(read, name, id) {
-      if (typeof name !== "string" || name === "")
-        throw new RuntimeStateError("A Peek needs a name.");
-      if (!peeks) return () => {};
-      const toolName = peekToolName(name);
-      if (registeredToolNames(sources).has(toolName))
-        throw new RuntimeStateError(
-          `Cannot add the Peek "${name}": another tool already uses the name ${toolName}.`
-        );
-      return target.peeks()!.addPeek(read, name, id);
-    },
     start() {
-      if (onServer()) return () => {};
       if (owner)
         throw new RuntimeStateError(
           "The ayme runtime already has an active owner.",
           { code: "active-owner" }
         );
       // Registered before anything starts: a filter that cannot be throws here.
-      const prepared = target.prepare(options, getPage());
-      const key = target.key();
-      owner = target.claim(getPage());
+      const prepared = target.prepare();
+      const key = target.page;
+      owner = target.registry().claim();
       reach = sessionReach(ayme);
-      configureStartedPageOf(key, { page: getPage(), reach });
-      // The page's interaction history starts with its first Visit.
-      void target.pageState().session.history;
+      // Creating the page's Page State Session binds its in-page module.
+      void target.pageState().session;
       configurePageStateIgnoreOf(key, prepared.ignore);
-      configureCustomToolsOf(key, prepared.customTools, prepared.customFilters);
-      configureGoalLoopOf(key, options.goalLoop);
-      configureRouterNavigateOf(key, options.navigate);
-      controller = new AbortController();
       try {
         const registry = target.registry();
         for (const [model, registration] of registrations)
@@ -920,21 +745,7 @@ export function createAymeOn(
             pom.get(model)
           );
         unsubscribeFromPoms = registry.subscribeToRegisteredPoms(refreshTools);
-        if (peeks)
-          unsubscribeFromPeeks = target
-            .peeks()!
-            .subscribeToPeekTools(refreshTools);
         refreshTools();
-        setStatus(initialStatus);
-        if (target.kind === "browser") setStarted(ayme);
-        if (enabled && surfaces) startPublication(controller.signal);
-        const inspector = inspectorSetting(options);
-        target.feedback?.(inspector.demo, controller.signal);
-        // The inline Inspector, mounted by this session or by hand, reads the
-        // runtime's contract from the slot the session publishes it in.
-        surfaces?.publishInspectorContract();
-        if (inspector.on && surfaces)
-          mountInspectorUntil(surfaces.loadInspector, controller.signal);
       } catch (error) {
         stop();
         throw error;
@@ -948,13 +759,7 @@ export function createAymeOn(
 
   hostedPageObjects.set(ayme.tools, {
     replace(running, rebuilt) {
-      const made = new Map<PageObjectConstructor, object>();
-      for (const model of rebuilt)
-        if (!made.has(model))
-          made.set(
-            model,
-            instances.get(model) ?? constructPageObject(model, getPage())
-          );
+      const made = madeAll(rebuilt);
       target.registry().inOneChange(() => {
         // Every old class leaves before a rebuilt one registers: a rebuilt
         // class keeps its name, and the registry holds back a second class
@@ -969,6 +774,7 @@ export function createAymeOn(
           pom.register(model);
         }
       });
+      droppedClasses.clear();
     },
     takesId: (tool) =>
       target
@@ -978,15 +784,39 @@ export function createAymeOn(
     observe: () => target.registry().probeRegisteredPomMembers(),
   });
   pageObjectCallers.set(ayme.tools, (by) => ({
-    run: pageObjectToolsFor(by, { pageObjectToolsOnly: true }).run,
+    run(name, input) {
+      if (isPageObjectTool(name))
+        return queueTopLevelRun(name, input, by, { readsFirst: true });
+      // A Session offers Page Object Tools alone: any other is refused in
+      // a Run of its own, as a tool there is not is, after the read a Page
+      // Object Tool's Run starts with, so a page of another in-page version
+      // is named first, as it is for one.
+      return takeTurn(() =>
+        runLog().record(
+          name,
+          input,
+          { by },
+          async () => {
+            await readPageObjectTreeNow().catch((error: unknown) => {
+              if (error instanceof InPageVersionError) throw error;
+            });
+            throw missingTool(name);
+          },
+          stoppedRun()
+        )
+      );
+    },
     listing: () =>
       takeTurn(async () => {
-        const pageObjectTree = String(
-          await recordTopLevelRun("page_objects", {}, by, probeAfterAction)
-        );
-        const page = target.rawPage();
+        await recordTopLevelRun("page_objects", {}, by);
+        // The Run just answered it, in this turn, so no other read came
+        // between.
+        const { tree, threw, failures } = lastPageObjectsAnswer!;
+        const page = target.page;
         return {
-          pageObjectTree,
+          pageObjectTree: tree,
+          pageObjectCodeThrew: threw,
+          pageObjectCodeFailures: failures,
           tools: ayme.tools.list(),
           url: page.url(),
           title: await page.title(),
@@ -994,29 +824,4 @@ export function createAymeOn(
       }),
   }));
   return ayme;
-}
-
-// A load failure while the session runs stays an unhandled rejection, so it
-// reaches the console. Once the session has stopped, nothing would mount,
-// so the failure is dropped, such as an import cut short by a teardown.
-function mountInspectorUntil(
-  loadInspector: SessionTarget["surfaces"] extends infer S
-    ? S extends { loadInspector: infer L }
-      ? L
-      : never
-    : never,
-  signal: AbortSignal
-) {
-  void loadInspector().then(
-    ({ mountInspector }) => {
-      if (signal.aborted) return;
-      const inspector = mountInspector();
-      signal.addEventListener("abort", () => inspector.dispose(), {
-        once: true,
-      });
-    },
-    (error: unknown) => {
-      if (!signal.aborted) throw error;
-    }
-  );
 }

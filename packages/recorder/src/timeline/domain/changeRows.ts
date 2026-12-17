@@ -1,6 +1,7 @@
-import type {
-  StructuralNode,
-  StructuralTree,
+import {
+  selfChangesOf,
+  type StructuralNode,
+  type StructuralTree,
 } from "@ayme-dev/core/structural-observation";
 
 import type { ChangeRow, PropertyChange } from "../../contract";
@@ -17,17 +18,6 @@ import { changedItself } from "./packageText";
 // crosses to the window and the toolbar as it is. The package's text is the
 // other way to show the same tree (`changeText`).
 
-/** The states a node can have, in the order the package's trees list them. */
-const STATES = [
-  "checked",
-  "disabled",
-  "expanded",
-  "active",
-  "selected",
-  "pressed",
-  "level",
-] as const;
-
 /** A row of a Change Tree, with the element it names: the one a highlight
  * of the row looks for on the page. Null when it names none. */
 export type FoundRow = {
@@ -42,8 +32,8 @@ export type FoundRow = {
  * it, which `pageBefore` builds, for a removed one. One with no role and no name that appeared or was
  * removed is named by the named elements that went with it, a row each;
  * otherwise, as one that changed, by its nearest named ancestor. A changed
- * element says how each of its own properties stood before and after: the
- * tree keeps how each node stood before. One whose only change of its own
+ * element says how each of its own properties stood before and after, as
+ * the tree's status lists them. One whose only change of its own
  * is the cursor or the focus has what changed inside it listed after it
  * (`incidental`). One that appeared or was removed says
  * its own role and the named ancestor it went in or out of (`placeOf`),
@@ -86,11 +76,8 @@ export function foundRows(
         else visit(moved!);
       return true;
     }
-    // Core records how every node it marks as changed stood before; a tree
-    // without that record names no property.
-    const before = change.getBeforeNode(node.ref) ?? node;
     const element = names.labelNear(node, "after");
-    const changed = changedProperties(before, node);
+    const changed = selfChangesOf(node);
     rows.push({
       row: { kind: "changed", element: wordsOf(element), changed },
       element,
@@ -110,10 +97,9 @@ export function focusOnly(change: StructuralTree): boolean {
   let only = true;
   change.walk((node) => {
     if (!changedItself(node)) return;
-    const before = change.getBeforeNode(node.ref) ?? node;
     only &&=
       node.status!.kind === "updated" &&
-      changedProperties(before, node).every((one) => one.property === "active");
+      selfChangesOf(node).every((one) => one.property === "active");
   });
   return only;
 }
@@ -167,50 +153,4 @@ function placeOf(
     role: node.role,
     ...(parent ? { parent: { ref: parent.ref, name: parent.name } } : {}),
   };
-}
-
-/** A value as the package's trees write it; none for one absent or empty. */
-const written = (value: string | number | boolean | undefined) =>
-  value === undefined || value === "" || value === false
-    ? undefined
-    : String(value);
-
-const ownText = (node: StructuralNode) =>
-  node.children.filter((child) => typeof child === "string").join(" ");
-
-function changedProperties(
-  before: StructuralNode,
-  after: StructuralNode
-): PropertyChange[] {
-  const changes: PropertyChange[] = [];
-  const compare = (
-    property: string,
-    from: string | number | boolean | undefined,
-    to: string | number | boolean | undefined
-  ) => {
-    const was = written(from);
-    const is = written(to);
-    if (was !== is)
-      changes.push({
-        property,
-        ...(was === undefined ? {} : { from: was }),
-        ...(is === undefined ? {} : { to: is }),
-      });
-  };
-  compare("role", before.role, after.role);
-  compare("name", before.name, after.name);
-  compare("text", ownText(before), ownText(after));
-  for (const state of STATES)
-    compare(state, before.state[state], after.state[state]);
-  compare(
-    "cursor",
-    before.cursorPointer && "pointer",
-    after.cursorPointer && "pointer"
-  );
-  for (const key of new Set([
-    ...Object.keys(before.props),
-    ...Object.keys(after.props),
-  ]))
-    compare(`/${key}`, before.props[key], after.props[key]);
-  return changes;
 }

@@ -15,7 +15,7 @@ import { describe, expect, it } from "vitest";
 
 import { actionSignature } from "./actionSignature";
 
-// Contract: one schema, three readers. The build plugin compiles a Page
+// Contract: one schema, three readers. The compiler compiles a Page
 // Object's parameters, the runtime derives a schema and validates calls against it,
 // and agents and the Inspector both render it. Each fixture action's schema
 // must accept a matching call, and the Inspector must show the signature

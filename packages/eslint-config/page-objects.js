@@ -18,8 +18,8 @@ export default [
   {
     name: "@ayme-dev/page-objects",
     files: ["**/pom/**/*.{ts,tsx}"],
-    // The compiler's and build plugin's fixtures declare fields on purpose, to
-    // test how ayme reads them.
+    // The compiler's fixtures declare fields on purpose, to test how ayme
+    // reads them.
     ignores: ["**/fixtures/**"],
     plugins: {
       [plugin]: {

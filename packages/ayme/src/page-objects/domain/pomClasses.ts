@@ -13,10 +13,10 @@ export type RegisteredPomClass = {
  * class, and definitions and Page Object Children are looked up by it. So no
  * two different classes the registered Page Objects reach, at any depth, may
  * share a name. Children carry no class at runtime, only their compiled
- * manifest, so two of one name are the same class when the build plugin
- * found them in the same file: an HMR update recompiles a class there while
- * Page Objects reaching its old version are still registered. A manifest
- * without a file is the same class when it is the same manifest.
+ * manifest, so two of one name are the same class when the compiler found
+ * them in the same file, which declares one class of a name. A manifest
+ * without a file is the same class when it declares the same description,
+ * members and tools, as nothing else is left to tell the two apart.
  */
 export function sameNamedClassRefusal(
   registered: readonly RegisteredPomClass[],

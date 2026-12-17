@@ -1,11 +1,11 @@
 import type { Selection } from "./selection";
 
 /**
- * Something to highlight on the page: a Page Object or member by its path
- * (e.g. "ListPage.items[1]" or "ListItem.nameButton"), or a structure node
- * by its ref.
+ * Something to highlight on the page: a Page Object or member by its path,
+ * e.g. "ListPage.items[1]" or "ListItem.nameButton", or the element a Run's
+ * Interaction acted on, by the `elementKey` it recorded.
  */
-export type HighlightTarget = { path: string } | { ref: string };
+export type HighlightTarget = { path: string } | { elementKey: string };
 
 /**
  * What a lens calls while the pointer is over something in the panel: the
@@ -27,8 +27,6 @@ export function selectionHighlight(
       return { path: selection.path };
     case "model":
       return { path: selection.className };
-    case "node":
-      return { ref: selection.ref };
     default:
       return undefined;
   }

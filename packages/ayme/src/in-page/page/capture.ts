@@ -4,15 +4,11 @@
 // this module has, one set per document.
 import {
   EXCLUDED_SUBTREE_SELECTOR,
-  toolFilterKey,
   type Capture,
   type CapturedRoot,
   type FilterData,
-  type NamedFilter,
-  type Predicate,
 } from "../../shared";
 import { filterOf, type Matched } from "./filter";
-import { predicates } from "./predicates";
 
 /** A mark: the ref an element got, kept while its role and name stay. */
 export type Mark = { role: string; name: string; ref: string };
@@ -63,10 +59,6 @@ export type CaptureRoots = {
 
 /** What a host asks of a capture besides the roots and exclusions it hands in. */
 export type CaptureAsk = {
-  /** The predicates whose accepted refs the capture carries. */
-  accepts?: readonly Predicate[];
-  /** The Custom Tools' filters whose accepted refs the capture carries, under each tool's name. */
-  filters?: readonly NamedFilter[];
   /**
    * The refs of elements the capture keeps as nodes of their own, such as a
    * Page Object's declared span of text, which it would show as its
@@ -219,14 +211,11 @@ export function createRefWorld(
       if (ref !== undefined) referenced.push({ labels, ref });
       else omitted.push({ element, labels });
     }
-    // A root the snapshot left out is named by its synthetic ref, and a
-    // predicate keeps it like any element.
-    const named = new Map(snapshot.refsByElement);
+    // A root the snapshot left out is named by its synthetic ref.
     const roots = [
       ...referenced,
       ...outerToInner(omitted).map(({ element, labels }): CapturedRoot => {
         const syntheticRef = syntheticRefOf(element);
-        named.set(element, syntheticRef);
         return {
           labels,
           syntheticRef,
@@ -245,9 +234,6 @@ export function createRefWorld(
       fullText: snapshot.fullText,
       excludedRefs,
       roots,
-      ...(ask.accepts || ask.filters
-        ? { accepted: acceptedBy(ask, named, inputs.matched) }
-        : {}),
       ...(ask.keep
         ? {
             kept: [...kept].flatMap(
@@ -272,8 +258,6 @@ export function createRefWorld(
     elementEverNamed,
     everNamed,
     nameOf,
-    /** The ref a capture gave `element`, if it has one. */
-    refOf: (element: Element): string | undefined => marks.get(element)?.ref,
     /**
      * The ref a ref ever given now names, if its element is still in the
      * document: the one its element has now, a capture's mark or its
@@ -295,31 +279,6 @@ export function createRefWorld(
         : [];
     },
   };
-}
-
-/**
- * For each predicate asked, and each named filter, the refs of the elements
- * it keeps, in capture order: a Locator's matches through `matched`.
- */
-function acceptedBy(
-  ask: CaptureAsk,
-  refsByElement: ReadonlyMap<Element, string>,
-  matched: Matched | undefined
-): Record<string, string[]> {
-  const accepted: Record<string, string[]> = {};
-  for (const predicate of ask.accepts ?? []) {
-    const keeps = predicates[predicate];
-    accepted[predicate] = [...refsByElement]
-      .filter(([element]) => keeps(element))
-      .map(([, ref]) => ref);
-  }
-  for (const { name, filter } of ask.filters ?? []) {
-    const keeps = filterOf(filter, matched);
-    accepted[toolFilterKey(name)] = [...refsByElement]
-      .filter(([element]) => keeps(element))
-      .map(([, ref]) => ref);
-  }
-  return accepted;
 }
 
 /** `element` and its ancestors, across slots and shadow roots. */

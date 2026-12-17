@@ -61,7 +61,13 @@ export function ObjectTree({
   objectTree: ObjectTreeState;
   onObjectTreeChange: (objectTree: ObjectTreeState) => void;
 }) {
-  const selectedPath = selection.kind === "object" ? selection.path : undefined;
+  // A pinned child shows its Page Object's row as the selected one.
+  const selectedPath =
+    selection.kind === "object"
+      ? selection.path
+      : selection.kind === "member" && selection.model === undefined
+        ? selection.path.slice(0, selection.path.lastIndexOf("."))
+        : undefined;
   // The objects around the selection show open, and stay open once shown.
   const shown = revealSelection(objects, objectTree, selectedPath);
   const rows = [...objectRows(objects, shown.open)];

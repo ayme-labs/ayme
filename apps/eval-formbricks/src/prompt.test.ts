@@ -312,7 +312,7 @@ describe("the setup message", () => {
           ? "the `ayme` skill"
           : `the \`${arm.skill}\` skill and the \`ayme\` skill`;
       expect(setupPrompt(arm)).toBe(
-        `Get ready to work in the web page that is already open in your browser interface; the task follows in the next message. Load ${skills} now with the Skill tool, and read \`references/browser-automation-tools.md\` and \`references/page-tools.md\` in the \`ayme\` skill's folder. Read no other file and don't use the browser; just reply ready.\n`
+        `Get ready to work in the web page that is already open in your browser interface; the task follows in the next message. Load ${skills} now with the Skill tool, and read \`references/browser-automation-tools.md\` and \`references/page-object-tools.md\` in the \`ayme\` skill's folder. Read no other file and don't use the browser; just reply ready.\n`
       );
     }
   );
@@ -320,7 +320,7 @@ describe("the setup message", () => {
   it("names references the shipped ayme skill holds and points to", () => {
     expect(aymeReferences).toEqual([
       "references/browser-automation-tools.md",
-      "references/page-tools.md",
+      "references/page-object-tools.md",
     ]);
     const skill = readFileSync(path.join(aymeSkillSource, "SKILL.md"), "utf8");
     for (const reference of aymeReferences) {

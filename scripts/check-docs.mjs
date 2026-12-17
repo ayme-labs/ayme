@@ -23,16 +23,24 @@
  *   `docs/guide/`,
  * - a published package's source marks an API experimental that the
  *   Experimental APIs page does not list, or the page lists one that no
- *   published package marks (ADR-0037). A declaration is marked by the TSDoc
+ *   published package marks, so the page is the only list. A declaration is marked by the TSDoc
  *   `@experimental` tag, a CLI flag by a usage-text line that opens with the
  *   flag, after any short form and argument, and whose description, on that
  *   line or the next, opens with `Experimental:`. The page lists an API as a
  *   list item that opens with a code span, by its last name, or a flag by the
  *   flag without its argument, in each package the item names in a later code
- *   span: ``- `ayme.peek(...)` in `@ayme-dev/ayme` `` lists `peek` in
+ *   span: ``- `ayme.thing(...)` in `@ayme-dev/ayme` `` lists `thing` in
  *   `@ayme-dev/ayme`, and ``- `--flag <value>` of `ayme capture` in
  *   `@ayme-dev/cli` `` lists `--flag` in `@ayme-dev/cli`. An item
- *   that names no package fails.
+ *   that names no package fails. A file a command reads or writes has nothing
+ *   to carry a mark, so it is experimental with the flag or API that uses it,
+ *   and that entry names it. The mark is a tag, not an `experimental` subpath
+ *   export, which would break every import when the API graduates, nor a
+ *   runtime flag, which every such feature would have to thread through the
+ *   runtime, nor work kept in a private fork until it settles, which would
+ *   add a sync to every change while the source is public anyway. Work not
+ *   ready even for the mark stays unmerged on its branch, since whatever
+ *   `dev` holds ships at its next release.
  * - a skill under `skills/` lacks a copy of a shared reference in
  *   `skills/shared/` in its `references/`, or a skill's copy of a guide page
  *   in `GUIDE_COPIES` is missing, or a copy differs from its source. A skill is
@@ -74,6 +82,10 @@ const GUIDE_COPIES = [
   {
     source: `${GUIDE_DIR}/guides/ayme-page-objects.md`,
     copy: "skills/ayme/references/ayme-page-objects.md",
+  },
+  {
+    source: `${GUIDE_DIR}/guides/ayme-page-objects.md`,
+    copy: "skills/ayme-capture/references/ayme-page-objects.md",
   },
 ];
 const WORD_BUDGETS = "scripts/agents-word-budgets.json";
@@ -264,7 +276,7 @@ function experimentalListing(root) {
       const name = span.startsWith("--")
         ? span.split(/\s/)[0]
         : span.replace(/\(.*$/s, "").split(".").pop().trim();
-      // A subpath export such as `@ayme-dev/ayme/server` is its package.
+      // A subpath export such as `@ayme-dev/ayme/playwright` is its package.
       const packages = published.filter((pkg) =>
         rest.some((other) => other === pkg || other.startsWith(`${pkg}/`))
       );

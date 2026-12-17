@@ -12,11 +12,11 @@ npx skills add "ayme-labs/ayme#main" --skill ayme
 
 ## `ayme`
 
-Sets up ayme in your project: the agent follows the quickstart for your framework, exposes one of your existing Page Object Actions, and calls that action with the `ayme` command, beside its browser automation. After setup, it helps you design Page Object Models and use the page's tools. It tells the agent how to connect the `ayme` command and Playwright CLI, Playwright MCP or agent-browser to one browser, as [Connect an agent](connect-an-agent.md) shows. [Read the `ayme` skill](https://github.com/ayme-labs/ayme/blob/main/skills/ayme/SKILL.md); its [onboarding steps](https://github.com/ayme-labs/ayme/blob/main/skills/ayme/references/onboarding.md) list exactly what setup does.
+Sets up ayme in your project, as [Connect an agent](connect-an-agent.md#set-up-your-project) lists: the packages and your `ayme` folder. The agent then exposes one of your existing Page Object Actions and calls it with the `ayme` command, beside its browser automation: Playwright CLI, Playwright MCP or agent-browser. After setup, it helps the agent design your Page Object Models and run your Page Object Tools. [Read the `ayme` skill](https://github.com/ayme-labs/ayme/blob/main/skills/ayme/SKILL.md).
 
 ## `ayme-capture`
 
-Records a flow while you drive your app, then turns the recording into Playwright page objects and a test that replays the flow. It can also write an automation that does the flow with new data and asks you before each step that can't be undone. To make those page objects ayme tools too, use the `ayme` skill. [ayme capture](recorder.md) covers recording itself. [Read the `ayme-capture` skill](https://github.com/ayme-labs/ayme/blob/main/skills/ayme-capture/SKILL.md).
+Records a flow while you drive your app, then turns the recording into Playwright page objects and a test that replays the flow. It can also write an automation that does the flow with new data and asks you before each step that can't be undone. It asks once whether to write them as ayme page objects, whose actions the `ayme` command offers your agent as tools and the Inspector shows on the page, and keeps your answer in `ayme/CONVENTIONS.md`. [ayme capture](recorder.md) covers recording itself. [Read the `ayme-capture` skill](https://github.com/ayme-labs/ayme/blob/main/skills/ayme-capture/SKILL.md).
 
 ## `product-surfaces`
 
@@ -24,4 +24,4 @@ Lists who uses your product and where they meet it, such as a UI, an API, a CLI 
 
 ## `ayme/CONVENTIONS.md`
 
-What you settled for how ayme and its skills work in your repository. Each skill reads it first, and it overrides the skill's defaults. The opening part holds for every skill, and each skill has a section of its own, `ayme`, `Recorder` or `Product surfaces`, where it writes what you settle for later runs. It never holds credentials or real data. [The `ayme` folder](ayme-folder.md) lists what else the folder holds.
+What you settled for how ayme and its skills work in your repository. Each skill reads it first, and it overrides the skill's defaults. The opening part holds for every skill, and each skill has a section of its own, `ayme`, `Recorder` or `Product surfaces`, where it writes what you settle for later runs. The skills never write credentials or real data there. [The `ayme` folder](ayme-folder.md) lists what else the folder holds.

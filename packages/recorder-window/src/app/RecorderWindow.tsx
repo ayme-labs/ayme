@@ -1,12 +1,18 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 
 import { useRecorder, type RecorderChannel } from "../channel";
 import { ControlsView, useTheme } from "../controls";
-import { TimelineView, timelineOf, windowTitle } from "../timeline";
+import {
+  TimelineView,
+  timelineOf,
+  useFollowEnd,
+  windowTitle,
+} from "../timeline";
 
 /** The recorder window: the controls above, the recording below, both the
  * newest state the channel has told. It is dark as the person chose or as
- * the system is, followed live, and its title names the page that is open. */
+ * the system is, followed live, and its title names the page that is open.
+ * While the person is at the end of the recording, it follows each new step. */
 export function RecorderWindow({ channel }: { channel: RecorderChannel }) {
   const { state, send, ask } = useRecorder(channel);
   const { visits, commands } = timelineOf(state);
@@ -22,8 +28,13 @@ export function RecorderWindow({ channel }: { channel: RecorderChannel }) {
       document.title = before;
     };
   }, [title]);
+  const content = useRef<HTMLDivElement>(null);
+  useFollowEnd(content);
   return (
-    <div className="flex min-h-dvh flex-col bg-linear-to-br from-background to-muted/40">
+    <div
+      ref={content}
+      className="flex min-h-dvh flex-col bg-linear-to-br from-background to-muted/40"
+    >
       <ControlsView
         state={state}
         onCommand={send}

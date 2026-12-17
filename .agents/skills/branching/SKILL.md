@@ -9,8 +9,8 @@ description: >
 # Branching
 
 `dev` holds integrated work and `main` holds what is released: npm, the docs
-site, the playground and the consumer skills all follow `main`, so a change
-reaches users when it reaches `main`.
+site and the consumer skills all follow `main`, so a change reaches users
+when it reaches `main`.
 [ADR-0067](../../../docs/adr/0067-main-holds-only-what-is-released-and-work-is-integrated-on-dev.md)
 records why.
 

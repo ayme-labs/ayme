@@ -2,6 +2,7 @@ import { ayme } from "@ayme-dev/ayme";
 import type { Locator } from "@playwright/test";
 
 import { PanelPart } from "./PanelPart";
+import { RunCard } from "./RunCard";
 
 export type ModelDetailSection =
   "On this page" | "Actions" | "Children" | "Tools";
@@ -55,36 +56,25 @@ export class ModelDetailView extends PanelPart {
       await this.elementToggle.click();
   }
 
+  /** The run cards of a Page Object's actions, each with its head and its
+   * form closed until opened. */
+  @ayme.collection
+  async actionCards(): Promise<RunCard[]> {
+    return (await this.root.getByRole("form").all()).map(
+      (card) => new RunCard(card)
+    );
+  }
+
   /** The mark of something not on the page. */
   @ayme.child
   get notPresentMark(): Locator {
     return this.root.getByText("Not present", { exact: true });
   }
 
-  /** A member's link to the Page Object or model it belongs to. */
+  /** A Page Object's "Part of" link to the Page Object it belongs to. */
   @ayme.child
   get ownerLink(): Locator {
     return this.root.getByRole("button", { name: /^Open its owner / });
-  }
-
-  /** A member's description, as its child declaration gives it. */
-  get description(): Locator {
-    return this.root.locator("[data-description]");
-  }
-
-  /**
-   * One fact of a member's detail: "Owner", "Declared as", "On the page" or
-   * "Page object".
-   */
-  fact(term: string): Locator {
-    return this.root
-      .getByRole("group", { name: term, exact: true })
-      .locator("dd");
-  }
-
-  /** A member's link to its child Page Object on the page, by path. */
-  objectLink(path: string): Locator {
-    return this.root.getByRole("button", { name: `Open ${path}`, exact: true });
   }
 
   section(name: ModelDetailSection): Locator {
@@ -93,7 +83,8 @@ export class ModelDetailView extends PanelPart {
 
   /**
    * A child, by name. It highlights on the page while hovered, if it is
-   * there, and is selected on click.
+   * there. Clicking a child Page Object opens its page; clicking a simple
+   * child pins it, and clicking it again unpins it.
    */
   member(name: string): Locator {
     return this.section("Children").getByLabel(name, { exact: true });
@@ -112,6 +103,16 @@ export class ModelDetailView extends PanelPart {
    */
   async memberDescription(name: string) {
     return this.member(name).getAttribute("aria-description");
+  }
+
+  /** The description a child's declaration gives, under its name. */
+  memberNote(name: string): Locator {
+    return this.member(name).locator("[data-note]");
+  }
+
+  /** Whether a simple child is pinned: kept outlined, with Runs on it. */
+  async memberPinned(name: string): Promise<boolean> {
+    return (await this.member(name).getAttribute("aria-pressed")) === "true";
   }
 
   /** A Page Object listed under "On this page", by path. */

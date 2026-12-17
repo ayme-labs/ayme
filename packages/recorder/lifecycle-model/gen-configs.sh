@@ -3,7 +3,7 @@
 # Constants, in order:
 #   N MaxDoc MaxGen MaxRounds MaxKeys MaxStops Closes Surfaces TimeLimit FinishTwice Quick
 #   LateRevisions LeaveOutB2 LateTypingReport, then after what to check, when
-#   not the defaults: SlowFlush SlowPickEnd Buttons SlowHeldMessage StartBlank ActOnBlank ContinueOnBlank PageNavigates NavAfterReports TypeAfterStopOnNewPage ReadHeardLate SameFieldElsewhere AddressChanges StartFails ReadsTimeOut ReadsOutOfOrder
+#   not the defaults: SlowFlush SlowPickEnd Buttons SlowHeldMessage StartBlank ActOnBlank ContinueOnBlank PageNavigates NavAfterReports TypeAfterStopOnNewPage ReadHeardLate SameFieldElsewhere AddressChanges StartFails ReadsTimeOut ReadsOutOfOrder PassOnAnsweredLate
 # LeaveOutB2 leaves a known limit out, to check every other path of the same
 # rule; it is not a fix. LateRevisions, LateTypingReport, SlowFlush,
 # SlowPickEnd and SlowHeldMessage allow five races. Buttons is what the person
@@ -51,23 +51,23 @@ WPROBES="P15_NeverTextAheadOfRows P16_NeverStopsWithTextAhead P17_NeverFinishesW
 # The configs with --save-storage given (SaveStorage), which check the
 # storage save at the end; every other one ends as with no such step. And
 # those in which the package cannot be written (WriteFails).
-SAVES=" Rules-Ends Rules-StartRecording Surfaces TimeLimit-Holds Races Probes-Storage "
-WRITEFAILS=" Rules-Ends Probes-Storage "
+SAVES=" Rules-Ends Rules-StartRecording Surfaces TimeLimit-Holds Races Probes-Storage Rules-Ends-PassOnLate TimeLimit-Holds-PassOnLate "
+WRITEFAILS=" Rules-Ends Probes-Storage Rules-Ends-PassOnLate "
 # The configs in which the page is read as it arrives at a document
 # (Arrivals): every config with a press, the press of a click released on
 # an element above it included, which alone starts from that read,
 # and these, which check that the rest holds with it. Elsewhere it is left
 # out: no other rule sees it, and it makes a config's state space about ten
 # times larger (README, "How the model stands for the engine").
-ARRIVES=" Rules Rules-Pages Rules-ReadsTimeOut Rules-Ends "
+ARRIVES=" Rules Rules-Pages Rules-ReadsTimeOut Rules-Ends Rules-PassOnLate "
 # The configs in which a press comes only while its page has a read from
 # before it and nothing of the page is under way (PressOnRead): not a fix,
 # it leaves the known limit out to check every other path of a press.
 ONREAD=" Presses Presses-Untouched Path-TypingAfterPress "
-mk() { # name "INIT/NEXT or SPECIFICATION" N MaxDoc MaxGen MaxRounds MaxKeys MaxStops Closes Surfaces TimeLimit FinishTwice Quick LateRevisions LeaveOutB2 LateTypingReport "what to check" [SlowFlush SlowPickEnd Buttons SlowHeldMessage StartBlank ActOnBlank ContinueOnBlank PageNavigates NavAfterReports TypeAfterStopOnNewPage ReadHeardLate SameFieldElsewhere AddressChanges StartFails ReadsTimeOut ReadsOutOfOrder]
+mk() { # name "INIT/NEXT or SPECIFICATION" N MaxDoc MaxGen MaxRounds MaxKeys MaxStops Closes Surfaces TimeLimit FinishTwice Quick LateRevisions LeaveOutB2 LateTypingReport "what to check" [SlowFlush SlowPickEnd Buttons SlowHeldMessage StartBlank ActOnBlank ContinueOnBlank PageNavigates NavAfterReports TypeAfterStopOnNewPage ReadHeardLate SameFieldElsewhere AddressChanges StartFails ReadsTimeOut ReadsOutOfOrder PassOnAnsweredLate]
   name=$1; head=$2; shift 2
   laterev=${12}; lob2=${13}; latetype=${14}; what=${15}
-  slowflush=${16:-FALSE}; slowpick=${17:-FALSE}; buttons=${18:-$LR}; slowheld=${19:-FALSE}; startblank=${20:-FALSE}; actonblank=${21:-FALSE}; continueonblank=${22:-FALSE}; pagenavigates=${23:-FALSE}; navafterreports=${24:-TRUE}; typeafterstop=${25:-TRUE}; readlate=${26:-FALSE}; samefield=${27:-FALSE}; addrchanges=${28:-FALSE}; startfails=${29:-FALSE}; readstimeout=${30:-FALSE}; readsoutoforder=${31:-FALSE}
+  slowflush=${16:-FALSE}; slowpick=${17:-FALSE}; buttons=${18:-$LR}; slowheld=${19:-FALSE}; startblank=${20:-FALSE}; actonblank=${21:-FALSE}; continueonblank=${22:-FALSE}; pagenavigates=${23:-FALSE}; navafterreports=${24:-TRUE}; typeafterstop=${25:-TRUE}; readlate=${26:-FALSE}; samefield=${27:-FALSE}; addrchanges=${28:-FALSE}; startfails=${29:-FALSE}; readstimeout=${30:-FALSE}; readsoutoforder=${31:-FALSE}; passlate=${32:-FALSE}
   case $SAVES in *" $name "*) savestorage=TRUE ;; *) savestorage=FALSE ;; esac
   case $WRITEFAILS in *" $name "*) writefails=TRUE ;; *) writefails=FALSE ;; esac
   case "$ARRIVES $buttons" in *" $name "* | *'"press"'* | *'"leftStray'*) arrivals=TRUE ;; *) arrivals=FALSE ;; esac
@@ -93,6 +93,7 @@ CONSTANTS
   SlowFlush = $slowflush
   SlowPickEnd = $slowpick
   SlowHeldMessage = $slowheld
+  PassOnAnsweredLate = $passlate
   StartBlank = $startblank
   ActOnBlank = $actonblank
   ContinueOnBlank = $continueonblank
@@ -198,9 +199,27 @@ mk Rules-WithoutB2-ReadsTimeOut "$IN" 2 1 1 1 1  0     $F     $F   $F   $F    $T
 # an older read is no start for a later click (rule 12).
 mk Rules-ReadsTimeOut-Late "$IN" 2 1 1 2  0    0     $F     $F   $F   $F    $T    $F      $T $F "INVARIANTS R02_OneBeforeOneAfter X2_SnapshotsInTimeOrder X3_NothingYouDidIsDropped
 CONSTRAINT FewReads" $F $F "$LEFT" $F $F $F $F $F $T $T $T $F $F $F $T $T
+# The browser answers the passing on of a held input only once the page has
+# handled it, as when the click opened a dialog that stays open until the
+# person answers it (#1764): Playwright's report of the click, reads and the
+# person's commands may come first, and the page may close or go elsewhere
+# meanwhile. The rules hold as on a page that answers at once. Each config
+# has its namesake's switches but Arrivals, which only Rules-PassOnLate
+# keeps: it makes a config's state space about ten times larger (above).
+mk Rules-PassOnLate "$IN" 2 1   1   1   1    0     $F     $F   $F   $F    $T    $F      $F $F "INVARIANTS $HOLD $FILLS X5_StopWindowIsRecorded D1_TypingWaitsForSomethingNewer
+$PROPS" $F $F "$LR" $F $F $F $F $F $T $T $F $F $F $F $F $F $T
+mk Rules-Pages-PassOnLate "$IN" 2 2 1 1 1    0     $F     $F   $F   $F    $T    $F      $F $F "INVARIANTS $HOLD $FILLS X5_StopWindowIsRecorded
+$PROPS" $F $F "$LR" $F $F $F $F $F $T $T $F $F $F $F $F $F $T
+mk Rules-Ends-PassOnLate "$IN" 2 1 1   1   1    2     $T     $F   $F   $T    $T    $F      $F $F "INVARIANTS $HOLD $FILLS F7_MeasuredFromFirstKey
+$PROPS" $F $F "$LR" $F $F $F $F $F $T $T $F $F $F $T $F $F $T
+mk Rules-ReadsTimeOut-PassOnLate "$IN" 2 1 1 1 1  0     $F     $F   $F   $F    $T    $F      $F $F "INVARIANTS $HOLD $FILLS X5_StopWindowIsRecorded D1_TypingWaitsForSomethingNewer
+$PROPS" $F $F "$LR" $F $F $F $F $F $T $T $F $F $F $F $T $F $T
+mk TimeLimit-Holds-PassOnLate "$IN" 2 1 1 1 1    0     $F     $F   $T   $F    $T    $F      $F $F "INVARIANTS R01_HeldClickReachesThePageOnce R02_OneBeforeOneAfter G1_GiveUpKeepsWhatStarted R03b_StoppedAddsNothing R03c_TracingRunsThroughPause R05_ClearLeavesNothing R06_ReviewUntilFinishOrClear R07_AssertionCarriesNoChanges R09_NeverHalfWritten R10_SavesOnce X6_TypingWrittenWhole X7_EntryHasItsOwnReport S1_StorageSavedOnceTheTraceIsOver S3_EveryEndSavesTheStorage $FILLS
+$PROPS" $F $F "$LR" $F $F $F $F $F $T $T $F $F $F $F $F $F $T
 # Known limits: each its own path.
 mk Limit-TypingThenTyping "$IN" 2 1 1 1  0    0     $F     $F   $F   $F    $T    $F      $F $F "INVARIANTS N3_TypingThenTypingInTimeOrder N5_RecordingInTimeOrder N6_RecordingStartsInTime"
 mk Limit-ClosedPageWaits "$IN" 1 1 1 1   0    0     $T     $F   $F   $F    $T    $F      $F $F "INVARIANT X4_WrapUpNeverGetsStuck"
+mk Limit-DialogOpenAtEnd "$IN" 1 1 1 1   0    0     $F     $F   $F   $F    $T    $F      $F $F "INVARIANT X4_WrapUpNeverGetsStuck" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" $T
 # Paths the engine once broke: each must hold.
 mk Path-AfterStop   "$IN" 2 1   1   1   0    0     $F     $F   $F   $F    $T    $F      $T $F "INVARIANTS N1_AfterStopInTimeOrder N1b_AfterStopBothInTimeOrder N2_AfterStopStartsInTime"
 mk Path-StopClickCtrlC "$IN" 2 1 1   1   0    1     $F     $F   $F   $F    $T    $F      $F $F "INVARIANT X5_StopWindowIsRecorded"

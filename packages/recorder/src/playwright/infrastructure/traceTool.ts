@@ -17,18 +17,20 @@ export type ToolRun = {
 };
 
 /** Runs `playwright trace <args>` with Playwright's own command line, in a
- * folder of its own: the tool keeps what it has opened per folder. */
+ * folder of its own: the tool keeps what it has opened per folder. Aborting
+ * `signal` ends the run, so a recorder that is done is not held open by it. */
 export function runTraceTool(
   cli: string,
   args: readonly string[],
-  cwd: string
+  cwd: string,
+  signal?: AbortSignal
 ): Promise<ToolRun> {
   return new Promise((resolve) => {
     execFile(
       process.execPath,
       [cli, "trace", ...args],
       // Opening a large trace takes a while. A tool that hangs is let go.
-      { cwd, maxBuffer: 1 << 28, timeout: 120_000 },
+      { cwd, maxBuffer: 1 << 28, timeout: 120_000, signal },
       (error, stdout, stderr) =>
         resolve({
           code:
@@ -71,26 +73,28 @@ export function positionsOfSnapshots(
 }
 
 /**
- * The trace's snapshot markers and where each is: the tool opens the trace,
- * lists its actions and closes it again. A tool that cannot be run, or a
- * trace it cannot read, gives none: the trace is still there to be read with
- * the tool, only the package cannot say where to look.
+ * The trace's snapshot markers and where each is: the tool opens the trace
+ * and lists its actions. A tool that cannot be run, or a trace it cannot
+ * read, gives none: the trace is still there to be read with the tool, only
+ * the package cannot say where to look. So does a run `signal` ended.
  */
 export async function snapshotPositions(
   cli: string,
   traceFile: string,
-  snapshots: ReadonlySet<SnapshotId>
+  snapshots: ReadonlySet<SnapshotId>,
+  signal?: AbortSignal
 ): Promise<Readonly<Record<SnapshotId, TracePosition>>> {
   const cwd = await mkdtemp(join(tmpdir(), "ayme-recorder-trace-"));
   try {
-    const opened = await runTraceTool(cli, ["open", traceFile], cwd);
+    const opened = await runTraceTool(cli, ["open", traceFile], cwd, signal);
     if (opened.code !== 0) return {};
-    const actions = await runTraceTool(cli, ["actions"], cwd);
+    const actions = await runTraceTool(cli, ["actions"], cwd, signal);
     return actions.code === 0
       ? positionsOfSnapshots(actions.stdout, snapshots)
       : {};
   } finally {
-    await runTraceTool(cli, ["close"], cwd);
+    // No `trace close`: in Playwright 1.62 to 1.66 it only removes the
+    // `.playwright-cli/trace` folder inside `cwd`, which goes with `cwd`.
     await rm(cwd, {
       recursive: true,
       // Stryker disable next-line BooleanLiteral: equivalent, the folder is always there: mkdtemp made it above, and nothing else removes it

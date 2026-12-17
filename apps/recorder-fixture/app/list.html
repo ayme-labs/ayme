@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>List</title>
+  </head>
+  <body>
+    <h1>List</h1>
+    <ul>
+      <li id="milk">Milk <button id="delete">Delete</button></li>
+    </ul>
+    <p id="count">1 item</p>
+    <script>
+      // Delete asks first, and deletes only when the person clicks OK.
+      document.getElementById("delete").addEventListener("click", () => {
+        if (!confirm("Delete Milk?")) return;
+        document.getElementById("milk").remove();
+        document.getElementById("count").textContent = "0 items";
+      });
+    </script>
+  </body>
+</html>

@@ -30,7 +30,8 @@ export default defineConfig({
   },
   webServer: {
     command: `pnpm exec vite --config app/vite.config.ts --port ${port} --strictPort`,
-    url: baseURL,
+    // The fixture has no page at its root.
+    url: `${baseURL}/shop.html`,
     reuseExistingServer: false,
     timeout: 60_000,
   },

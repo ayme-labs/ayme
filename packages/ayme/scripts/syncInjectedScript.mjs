@@ -1,20 +1,25 @@
-// Copies the pinned Playwright InjectedScript artifact from the Playwright
-// Lite tag package.json pins into build/generated, where the in-page
-// module's build reads it (build/pinnedAriaSnapshot.ts), and prints the
-// size and hash the build checks. scripts/repin-playwright-lite.mjs runs it
-// after moving the pin.
+// Copies the InjectedScript artifact that Playwright generates from the
+// ayme-labs/playwright commit below into build/generated, where the in-page
+// module's build reads it (build/pinnedAriaSnapshot.ts), and prints the size
+// and hash the build checks.
+//
+// To move to another commit: change `playwrightCommit` here and in
+// THIRD_PARTY_NOTICES.txt, run `pnpm --filter @ayme-dev/ayme sync:injected`,
+// review the diff of build/generated/injectedScriptSource.ts, then set
+// expectedBytes and expectedSha256 in build/pinnedAriaSnapshot.ts to the
+// printed values. The build refuses an artifact whose values differ, so those
+// two values say that someone read it. Then run
+// src/in-page/page/ariaStates.node.test.ts: it fails when the new capture
+// writes a state core's tree drops.
 import { createHash } from "node:crypto";
-import { readFileSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 
-const packageJson = JSON.parse(
-  readFileSync(new URL("../package.json", import.meta.url), "utf8")
-);
-const pin = /#([a-f0-9]{40})$/.exec(
-  packageJson.devDependencies["@ayme-dev/playwright-lite"]
-)?.[1];
-if (!pin) throw new Error("@ayme-dev/playwright-lite is not pinned to a SHA.");
+// A commit of the fork, not a branch: a branch moves, and a commit keeps the
+// artifact's bytes the same for every checkout.
+const playwrightCommit = "b25d782e3fbdf21abdae60e974e49b78ca07e828";
+
 const response = await fetch(
-  `https://raw.githubusercontent.com/ayme-labs/playwright-lite/${pin}/build/generated/injectedScriptSource.ts`
+  `https://raw.githubusercontent.com/ayme-labs/playwright/${playwrightCommit}/packages/playwright-core/src/generated/injectedScriptSource.ts`
 );
 if (!response.ok) throw new Error(`Fetching the artifact: ${response.status}`);
 const artifact = Buffer.from(await response.arrayBuffer());

@@ -116,7 +116,6 @@ export function actionFacts(
 } {
   const returnPoms =
     action.returnPoms?.filter((name) => name !== ownClassName) ?? [];
-  // A blank description says nothing, and WebMCP refuses an empty one.
   const authorDescription = action.description?.trim()
     ? action.description
     : undefined;
@@ -144,22 +143,6 @@ function describeAction(
   return authorDescription === undefined
     ? `Shows ${shown}.`
     : `${authorDescription} Then shows ${shown}.`;
-}
-
-/**
- * A tool's description for a reader that needs one of every tool: its Agent
- * Description, or `Run addItem.` when it has none. WebMCP refuses a tool
- * without a description, and the Goal Loop's model chooses an operation by
- * it.
- */
-export function requiredDescription(tool: {
-  name: string;
-  agentDescription?: string;
-}): string {
-  return (
-    tool.agentDescription ??
-    `Run ${tool.name.slice(tool.name.lastIndexOf(".") + 1)}.`
-  );
 }
 
 /**

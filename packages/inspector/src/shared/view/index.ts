@@ -1,4 +1,3 @@
-export { NodeDetail } from "./NodeDetail";
 export { AymeMark } from "./AymeMark";
 export { DestructiveMark } from "./DestructiveMark";
 export { Empty } from "./common";

@@ -1,29 +1,39 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it } from "vitest";
 
-import { createPage } from "@ayme-dev/playwright-lite";
+import { createPage, selectors } from "@ayme-dev/playwright-lite";
+import { EXCLUDE_ATTRIBUTE } from "@ayme-dev/ayme";
+import { createNodeHost, inspectorPortOf } from "@ayme-dev/ayme/internal";
+
+import { mountInspectorWithPort } from "./index";
 import {
-  createAyme,
-  EXCLUDE_ATTRIBUTE,
-  type AymePage,
-  type AymeOptions,
-} from "@ayme-dev/ayme";
-
-import { mountInspector } from "./index";
-import { inspectorShadowRoot } from "./shared/infrastructure";
+  emptyInspectorState,
+  inspectorShadowRoot,
+} from "./shared/infrastructure";
 
 const disposals: (() => void)[] = [];
 
 afterEach(() => {
-  for (const dispose of disposals.splice(0)) dispose();
+  for (const dispose of disposals.splice(0).reverse()) dispose();
   document.body.innerHTML = "";
 });
 
+/** A port that answers as the contract does for an empty page. */
+function emptyPort() {
+  const state = { ...emptyInspectorState, revision: 1 };
+  return {
+    request: async (method: string) =>
+      method === "getState" ? state : { state },
+    subscribe: () => () => {},
+  };
+}
+
+const hostOf = () => document.body.querySelector("[data-ayme-inspector-host]");
+
 it("mounts one Inspector in a closed Shadow Root and supports disposal and remount", async () => {
-  const first = mountInspector();
-  const duplicate = mountInspector();
+  const first = mountInspectorWithPort(emptyPort());
   await Promise.resolve();
 
-  const host = document.body.querySelector("[data-ayme-inspector-host]");
+  const host = hostOf();
   expect(
     document.body.querySelectorAll("[data-ayme-inspector-host]")
   ).toHaveLength(1);
@@ -32,12 +42,10 @@ it("mounts one Inspector in a closed Shadow Root and supports disposal and remou
   expect(host?.shadowRoot).toBeNull();
   expect(inspectorShadowRoot(host!)?.mode).toBe("closed");
 
-  duplicate.dispose();
-  expect(host?.isConnected).toBe(true);
   first.dispose();
   expect(host?.isConnected).toBe(false);
 
-  const remounted = mountInspector();
+  const remounted = mountInspectorWithPort(emptyPort());
   await Promise.resolve();
   expect(
     document.body.querySelectorAll("[data-ayme-inspector-host]")
@@ -45,27 +53,18 @@ it("mounts one Inspector in a closed Shadow Root and supports disposal and remou
   remounted.dispose();
 });
 
-it("marks its host as an excluded subtree, unless it is mounted for dogfooding", () => {
-  const hostOf = () =>
-    document.body.querySelector("[data-ayme-inspector-host]")!;
+it("marks its host as an excluded subtree", () => {
+  disposals.push(mountInspectorWithPort(emptyPort()).dispose);
 
-  const panel = mountInspector();
-  expect(hostOf().hasAttribute(EXCLUDE_ATTRIBUTE)).toBe(true);
-  panel.dispose();
-
-  const dogfooded = mountInspector({ dogfood: true });
-  expect(hostOf().hasAttribute(EXCLUDE_ATTRIBUTE)).toBe(false);
-  dogfooded.dispose();
+  expect(hostOf()!.hasAttribute(EXCLUDE_ATTRIBUTE)).toBe(true);
 });
 
 it("renders the React Inspector and its stylesheet inside the Shadow Root only", () => {
   const headStylesBefore = document.head.querySelectorAll(
     "style, link[rel=stylesheet]"
   ).length;
-  const inspector = mountInspector();
-  const shadowRoot = inspectorShadowRoot(
-    document.body.querySelector("[data-ayme-inspector-host]")!
-  );
+  const inspector = mountInspectorWithPort(emptyPort());
+  const shadowRoot = inspectorShadowRoot(hostOf()!);
 
   expect(
     shadowRoot?.querySelector('aside[aria-label="ayme"] h2')?.textContent
@@ -87,74 +86,20 @@ it("renders the React Inspector and its stylesheet inside the Shadow Root only",
   expect(shadowRoot?.childNodes).toHaveLength(0);
 });
 
-// The Inspector asks the runtime for Demo Mode; the runtime paces its Pages.
-
-/** Demo mode's pause before each action. */
-const PAUSE_MS = 500;
-
-type Session = ReturnType<typeof startSession>;
-
-/** How many demo pauses an agent's key press through `session` waits for. */
-async function pausesOfKeyPress(session: Session) {
-  const timers = vi.spyOn(globalThis, "setTimeout");
-  try {
-    await session.tools.run("press_key", { key: "Enter" });
-    return timers.mock.calls.filter(([, delay]) => delay === PAUSE_MS).length;
-  } finally {
-    timers.mockRestore();
-  }
-}
-
-/** A started session over a Page the test supplies. */
-function startSession(options: AymeOptions = {}) {
-  const runtime = createAyme({
-    pageFactory: () => createPage() as unknown as AymePage,
-    ...options,
-  });
-  disposals.push(runtime.start());
-  return runtime;
-}
-
-it("paces a started session's Page while the Inspector is mounted with demo", async () => {
-  disposals.push(mountInspector({ demo: true }).dispose);
-  const runtime = startSession();
-
-  expect(await pausesOfKeyPress(runtime)).toBe(1);
-});
-
-it("paces a session started before the Inspector is mounted, until it is disposed", async () => {
-  const runtime = startSession();
-  expect(await pausesOfKeyPress(runtime)).toBe(0);
-
-  const mounted = mountInspector({ demo: true });
-  disposals.push(mounted.dispose);
-  expect(await pausesOfKeyPress(runtime)).toBe(1);
-  mounted.dispose();
-  expect(await pausesOfKeyPress(runtime)).toBe(0);
-});
-
-it("stops pacing during disposal and resumes once after remount", async () => {
-  const mounted = mountInspector({ demo: true });
-  disposals.push(mounted.dispose);
-  const runtime = startSession();
-  expect(await pausesOfKeyPress(runtime)).toBe(1);
-
-  mounted.dispose();
-  expect(await pausesOfKeyPress(runtime)).toBe(0);
-
-  disposals.push(mountInspector({ demo: true }).dispose);
-  // Once: a second wrapper would pause again.
-  expect(await pausesOfKeyPress(runtime)).toBe(1);
-});
-
-it("excludes the Inspector UI from structural page-state capture", async () => {
+it("leaves the Inspector UI out of the look of the engine the page hosts", async () => {
   document.body.innerHTML = "<main><h1>Consumer application</h1></main>";
-  const inspector = mountInspector();
-  disposals.push(inspector.dispose);
+  // The playground's shape: a Node Host over a Playwright Lite page of this
+  // document, and the panel over its Inspector port.
+  const ayme = createNodeHost({ page: createPage() }, selectors);
+  disposals.push(await ayme.start());
+  const port = inspectorPortOf(ayme);
+  disposals.push(mountInspectorWithPort(port).dispose);
   await Promise.resolve();
-  const runtime = startSession();
 
-  const state = JSON.stringify(await runtime.tools.run("snapshot", {}));
+  const look = (await port.request("look", undefined)) as {
+    projected: unknown;
+  };
+  const state = JSON.stringify(look.projected);
 
   expect(state).toContain("Consumer application");
   // The panel is titled and labelled "ayme"; the host page never says it.

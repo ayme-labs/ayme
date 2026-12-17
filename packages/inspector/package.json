@@ -1,45 +1,10 @@
 {
   "name": "@ayme-dev/inspector",
   "version": "0.4.0",
-  "description": "ayme's in-page panel for a page's Page Objects, Structural Page State and tools.",
-  "keywords": [
-    "ai-agent",
-    "coding-agent",
-    "mcp",
-    "webmcp",
-    "browser-automation",
-    "playwright",
-    "page-object-model",
-    "testing",
-    "e2e",
-    "inspector",
-    "devtools"
-  ],
-  "homepage": "https://ayme.dev",
-  "license": "FSL-1.1-ALv2",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/ayme-labs/ayme.git",
-    "directory": "packages/inspector"
-  },
-  "publishConfig": {
-    "access": "public",
-    "exports": {
-      ".": {
-        "types": "./dist/index.d.mts",
-        "import": "./dist/index.mjs",
-        "default": "./dist/index.mjs"
-      },
-      "./external": {
-        "import": "./dist/external.mjs",
-        "default": "./dist/external.mjs"
-      }
-    }
-  },
+  "private": true,
+  "description": "ayme's Inspector: the panel for a page's Page Objects, Structural Page State and tools, which the ayme command serves to a Session's window and the playground mounts in its page.",
+  "license": "MIT",
   "type": "module",
-  "files": [
-    "dist"
-  ],
   "exports": {
     ".": {
       "types": "./dist/index.d.mts",
@@ -66,17 +31,14 @@
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
-  "peerDependencies": {
-    "@playwright/test": ">=1.29 <1.66"
-  },
   "devDependencies": {
     "@ayme-dev/design-system": "workspace:*",
     "@ayme-dev/eslint-config": "workspace:*",
-    "@ayme-dev/playwright-lite": "github:ayme-labs/playwright-lite#2b8849cfb31714353d94e6a33095ac3aa5b898bb",
+    "@ayme-dev/playwright-lite": "npm:@enekesabel/playwright-lite@0.10.0",
     "@ayme-dev/test-config": "workspace:*",
     "@ayme-dev/typescript-config": "workspace:*",
     "@modelcontextprotocol/ext-apps": "^2.0.4",
-    "@playwright/test": "^1.65.0",
+    "@playwright/test": "^1.66.0",
     "@stryker-mutator/core": "^10.1.1",
     "@stryker-mutator/vitest-runner": "^10.1.1",
     "@types/node": "^24.0.0",
@@ -87,7 +49,7 @@
     "eslint": "^10.9.1",
     "jsdom": "^30.0.1",
     "lucide-react": "^1.0.0",
-    "playwright": "^1.65.0",
+    "playwright": "^1.66.0",
     "sugar-high": "^2.4.1",
     "tailwindcss": "^4.3.3",
     "tsdown": "^0.22.14",

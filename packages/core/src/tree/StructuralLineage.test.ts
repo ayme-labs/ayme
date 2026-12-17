@@ -74,6 +74,7 @@ describe("StructuralTree.reconcile Structural Ref identity", () => {
       kind: "updated",
       selfChanged: true,
       childListChanged: false,
+      changes: [{ property: "checked", to: "true" }],
     });
     expect(reconciled.getBeforeNode(updated.ref)?.ref).toBe(ref("e2"));
     expect(reconciled.getBeforeNodeForAfterRef(ref("e4"))?.ref).toBe(ref("e2"));
@@ -177,6 +178,7 @@ describe("StructuralTree.reconcile Structural Ref identity", () => {
       kind: "updated",
       selfChanged: true,
       childListChanged: false,
+      changes: [{ property: "role", from: "button", to: "link" }],
     });
     expect(reconciled.getNode(ref("e5"))?.status).toEqual({ kind: "added" });
     expect(reconciled.getBeforeNode(beforeId)?.role).toBe("button");

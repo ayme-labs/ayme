@@ -5,6 +5,7 @@ flow against the app.
 
 1. **Propose** the page objects and the test to the user before you write any
    file, following
+   [Plain or ayme page objects](../SKILL.md#plain-or-ayme-page-objects),
    [Write page objects from the recording](../SKILL.md#write-page-objects-from-the-recording)
    and [Write the test](#write-the-test). Settle it with them.
 2. **Write** what you agreed, following
@@ -44,7 +45,7 @@ Turn the timeline into assertions:
 - Leave out the acted element's own change, such as a filled value, focus or a
   checked box, what the page already showed, and changes unrelated to the
   flow, such as animations or clocks.
-- An `assert*` interaction, such as `assertVisible`, marks a point where the
+- A Recorded Assertion, an `assertVisible` entry, marks a point where the
   user checked something: from its `targetSelector` and the changes around
   it, work out what they meant to check, and assert that.
 - Each assertion checks one fact. An `<added>` node can take the place of a

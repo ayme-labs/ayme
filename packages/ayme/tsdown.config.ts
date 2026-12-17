@@ -3,11 +3,10 @@ import { defineConfig } from "tsdown";
 
 import { inPageModule } from "./build/inPageModule.ts";
 
-// Private workspace packages, copied into the output instead of imported.
-// Core is bundled but its third-party dependency zod is declared in
-// package.json and left external, so a consumer's own zod dedupes and
-// `npm audit` sees it.
-const bundled = ["@ayme-dev/playwright-lite", "@ayme-dev/core"];
+// The private workspace package core, copied into the output instead of
+// imported. Its third-party dependency zod is declared in package.json and
+// left external, so a consumer's own zod dedupes and `npm audit` sees it.
+const bundled = ["@ayme-dev/core"];
 const ownSource = join(import.meta.dirname, "src") + sep;
 
 export default defineConfig({
@@ -22,15 +21,11 @@ export default defineConfig({
   entry: [
     "src/index.ts",
     "src/internal.ts",
-    // The Inspector contract and the runtime's inline serving of it.
+    // The Inspector contract, plain data.
     "src/inspector.ts",
-    // What a Build without ayme resolves the two entries above to.
-    "src/absent.ts",
-    "src/server.ts",
     // ayme over a real Playwright Page, for a Node host (ADR-0049).
     "src/playwright.ts",
-    // The Page Object compiler, for Node: the bundler integrations and a
-    // Session (ADR-0006: no browser entry ships TypeScript).
+    // The Page Object compiler, for Node alone (compiler.ts says why).
     "src/compiler.ts",
   ],
   format: ["esm"],

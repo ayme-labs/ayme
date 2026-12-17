@@ -18,6 +18,13 @@ Surfaces:
 # The time limit.
 TimeLimit: R03a_StoppedClicksAreUntouched R04_FinishSavesEverything X1_NothingOvertakesAHeldClick X3_NothingYouDidIsDropped X5_StopWindowIsRecorded X2_SnapshotsInTimeOrder X8_StartsNoLaterThanTheInput
 TimeLimit-Holds:
+# A held input whose passing on the browser answers only once the page has
+# handled it, as a click that opened a dialog (#1764).
+Rules-PassOnLate:
+Rules-Pages-PassOnLate:
+Rules-Ends-PassOnLate:
+Rules-ReadsTimeOut-PassOnLate:
+TimeLimit-Holds-PassOnLate:
 Rules-StartRecording:
 Path-StartRecording-Stop:
 Path-StartRecording-BlankPage:
@@ -39,6 +46,7 @@ Rules-ReadsTimeOut-Late:
 # Known limits: each breaks its own rule.
 Limit-TypingThenTyping: N3_TypingThenTypingInTimeOrder
 Limit-ClosedPageWaits: X4_WrapUpNeverGetsStuck
+Limit-DialogOpenAtEnd: X4_WrapUpNeverGetsStuck
 Limit-BlankPageInput: X3_NothingYouDidIsDropped R04_FinishSavesEverything F1_ShowsOnceItHasItsPlace
 # Paths the engine once broke: each holds.
 Path-AfterStop:

@@ -1,7 +1,6 @@
 // The Playwright entry (ADR-0049): ayme over a real Playwright Page, for a
-// Node host. It composes the same session code and adapters as the browser
-// runtime over the Page it is handed, and carries no browser code: no
-// Playwright Lite, no document, no Inspector.
+// Node host. It composes the session code over the Page it is handed and
+// carries no browser code: no Playwright Lite, no document, no Inspector.
 import { selectors } from "@playwright/test";
 import {
   createNodeHost,
@@ -10,7 +9,6 @@ import {
 } from "./runtime";
 
 export type { PlaywrightAyme, PlaywrightAymeOptions };
-export type { CustomTool } from "./tools/application";
 
 /**
  * A runtime session over the Playwright `Page` `options.page`, inert until
@@ -30,7 +28,6 @@ export {
   registerAymeRef,
 } from "./in-page";
 export type {
-  ActionOptions,
   Bound,
   Capture,
   CaptureOptions,
@@ -38,8 +35,6 @@ export type {
   InPage,
   InPageAction,
   InPageHost,
-  PickOptions,
-  VisitSignal,
   RootState,
 } from "./in-page";
 

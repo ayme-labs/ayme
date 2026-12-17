@@ -5,6 +5,7 @@ import { expect, it } from "vitest";
 import {
   createHighlights,
   createInspectorContract,
+  type InspectorSession,
 } from "@ayme-dev/ayme/internal";
 
 import { createInspectorClient, type Look } from "../../shared/infrastructure";
@@ -16,22 +17,31 @@ import { useHighlights } from "./useHighlights";
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
 ).IS_REACT_ACT_ENVIRONMENT = true;
 
-function lookOf(elementsByRef: Record<string, Element>): Look {
+/** A session with no tools and no Runs, which these tests never read. */
+const noSession = {
+  tools: { list: () => [], subscribe: () => () => {} },
+  runs: { list: () => [], subscribe: () => () => {} },
+} as unknown as InspectorSession;
+
+/** A look in which each ref is the element of the target of the same path. */
+function lookOf(
+  elementsByRef: Record<string, Element>,
+  interactionRefs: Record<string, string> = {}
+): Look {
   const refs = Object.keys(elementsByRef);
+  const targets = refs.map((ref) => ({ path: ref, locator: ref, ref }));
   return {
     state: {
       projected: { roots: [] },
       refs,
-      targets: [],
+      targets,
       targetsByRef: {},
-      elementToolTargets: {},
-      controls: {},
       rootedInstances: {},
+      interactionRefs,
     },
     refs: new Set(refs),
-    targets: [],
+    targets,
     targetsByRef: new Map(),
-    elementToolTargets: new Map(),
   };
 }
 
@@ -69,13 +79,11 @@ function mountHighlights(page = fakePage()) {
   let highlights!: ReturnType<typeof useHighlights>;
   function Probe() {
     highlights = useHighlights({
-      targetsOf: () => new Set(),
+      targetsOf: (path) => new Set([path]),
       client: createInspectorClient(
         createInspectorContract({
-          started: () => undefined,
-          subscribeToStarted: () => () => {},
+          session: noSession,
           highlights: createHighlights(page.locate),
-          pick: async () => undefined,
           registry: {
             pageObjects: () => [],
             pomDefinitions: () => [],
@@ -84,9 +92,8 @@ function mountHighlights(page = fakePage()) {
           look: async () => {
             throw new Error("No session.");
           },
+          keyedRefs: async () => [],
           pomDefinitionText: () => "",
-          recordedPageState: async () => undefined,
-          demo: () => {},
         })
       ),
     });
@@ -107,8 +114,8 @@ it("moves both highlights to the target's element in each new look", async () =>
   const { highlights, page, settle, unmount } = mountHighlights();
 
   highlights.onLook(lookOf({ e1: document.createElement("button") }));
-  highlights.hover({ ref: "e1" });
-  highlights.pin({ ref: "e2" });
+  highlights.hover({ path: "e1" });
+  highlights.pin({ path: "e2" });
   highlights.onLook(
     lookOf({
       e1: document.createElement("button"),
@@ -124,12 +131,32 @@ it("moves both highlights to the target's element in each new look", async () =>
   unmount();
 });
 
+it("highlights the element an Interaction acted on by its ref in each look, and nothing once it is gone", async () => {
+  const { highlights, page, settle, unmount } = mountHighlights();
+  const recorded = { elementKey: "d1:4" };
+  // The element the Interaction recorded as `d1:4` is `e9` in this look.
+  highlights.onLook(
+    lookOf({ e9: document.createElement("li") }, { "d1:4": "e9" })
+  );
+  expect(highlights.canHighlight(recorded)).toBe(true);
+
+  highlights.hover(recorded);
+  await settle();
+  expect(shown(page)).toEqual({ e9: "hover" });
+
+  highlights.onLook(lookOf({ e9: document.createElement("li") }));
+  await settle();
+  expect(highlights.canHighlight(recorded)).toBe(false);
+  expect(shown(page)).toEqual({});
+  unmount();
+});
+
 it("shows the selection's highlight on an element both layers want", async () => {
   const { highlights, page, settle, unmount } = mountHighlights();
   highlights.onLook(lookOf({ e1: document.createElement("button") }));
 
-  highlights.hover({ ref: "e1" });
-  highlights.pin({ ref: "e1" });
+  highlights.hover({ path: "e1" });
+  highlights.pin({ path: "e1" });
   await settle();
 
   expect(shown(page)).toEqual({ e1: "pinned" });
@@ -147,8 +174,8 @@ it("removes both highlights when it unmounts", async () => {
       e2: document.createElement("button"),
     })
   );
-  highlights.hover({ ref: "e1" });
-  highlights.pin({ ref: "e2" });
+  highlights.hover({ path: "e1" });
+  highlights.pin({ path: "e2" });
   await settle();
   expect(page.showing.size).toBe(2);
 
@@ -163,8 +190,8 @@ it("sets nothing on the app's elements", async () => {
   const element = document.createElement("button");
   highlights.onLook(lookOf({ e1: element }));
 
-  highlights.hover({ ref: "e1" });
-  highlights.pin({ ref: "e1" });
+  highlights.hover({ path: "e1" });
+  highlights.pin({ path: "e1" });
   await settle();
 
   expect(element.getAttributeNames()).toEqual([]);
@@ -175,13 +202,13 @@ it("only offers a highlight while its target is connected in the latest look", (
   const { highlights, unmount } = mountHighlights();
   const element = document.createElement("button");
   document.body.append(element);
-  expect(highlights.canHighlight({ ref: "e1" })).toBe(false);
+  expect(highlights.canHighlight({ path: "e1" })).toBe(false);
   highlights.onLook(lookOf({ e1: element }));
-  expect(highlights.canHighlight({ ref: "e1" })).toBe(true);
-  expect(highlights.canHighlight({ ref: "unknown" })).toBe(false);
+  expect(highlights.canHighlight({ path: "e1" })).toBe(true);
+  expect(highlights.canHighlight({ path: "unknown" })).toBe(false);
   element.remove();
   // The page state is the latest look's: a look that no longer holds e1 ends it.
   highlights.onLook(lookOf({}));
-  expect(highlights.canHighlight({ ref: "e1" })).toBe(false);
+  expect(highlights.canHighlight({ path: "e1" })).toBe(false);
   unmount();
 });

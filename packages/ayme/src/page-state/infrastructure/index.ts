@@ -1,43 +1,9 @@
-export { pageOfDocument } from "./browserInPage";
-export { browserInPage } from "./browserInPage";
+export { assertLocatorReachable, elementKeyOfLocator } from "./elementReach";
 export {
-  assertLocatorReachable,
-  assertReachable,
-  refsOfLocator,
-} from "./elementReach";
-export type { ElementInput } from "./elementReach";
-export {
-  documentNavigation,
-  pageNavigation,
-  startNavigation,
-} from "./navigation";
-export {
-  browserPageState,
-  capturePageState,
-  configurePageStateFilters,
-  configurePageStateIgnore,
-  cursors,
-  getInteractionHistory,
-  getPageStateForDocument,
-  getPageStateSession,
-  latestPageStateCapture,
-  latestPageStateRefOf,
-  lookAtPageStateForDocument,
-  providePageObjectIds,
-  providePageObjectProbe,
-} from "./pageState";
-export {
-  configurePageStateFiltersOf,
   configurePageStateIgnoreOf,
-  cursorsOf,
-  existingPageState,
-  latestRefOfLocator,
-  pageObjectsProbed,
   pageStateOf,
-  providePageObjectIdsOf,
   providePageObjectProbeOf,
 } from "./pageStates";
 export type { PageStateHost, PageStateStore } from "./pageStates";
 export { playwrightPageHost } from "./playwrightHost";
 export { geometryReach } from "./reachMeasurement";
-export { registerRefSelectorEngine } from "./refSelectorEngine";

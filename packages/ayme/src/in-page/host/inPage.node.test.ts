@@ -1,18 +1,12 @@
 // The in-page module's contract in Node, over real Playwright Chromium and
 // against the built package: real Playwright sends the install function's
 // source into the page, so a function that closes over host state fails here.
-// Beside it, the page's own runtime over Playwright Lite and a Node host share
-// one document.
+// Beside it, a host in the page over Playwright Lite, as the playground hosts
+// one, and a Node host share one document.
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import {
-  chromium,
-  selectors,
-  type Browser,
-  type JSHandle,
-  type Page,
-} from "@playwright/test";
+import { chromium, selectors, type Browser, type Page } from "@playwright/test";
 import { Rolldown } from "tsdown";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -30,8 +24,11 @@ const origin = "http://ayme.test";
 
 let built: typeof Playwright;
 let browser: Browser;
-// The page's own runtime: the built package in the page, over Playwright Lite.
+// The page's own host: the built package in the page, over Playwright Lite.
 let pageRuntime: string;
+
+// A test here drives a real Chromium beside the CI job's other suites, which can hold it past the default 5 s.
+vi.setConfig({ testTimeout: 15_000 });
 
 beforeAll(async () => {
   const entry = pathToFileURL(join(dist, "playwright.mjs")).href;
@@ -47,7 +44,7 @@ afterAll(async () => {
   await browser?.close();
 });
 
-/** A page of its own context, on an empty document that may run the page's own runtime. */
+/** A page of its own context, on an empty document that runs a host of its own. */
 async function newPage(): Promise<Page> {
   const page = await browser.newPage();
   await page.route(`${origin}/**`, (route) =>
@@ -63,8 +60,9 @@ async function newPage(): Promise<Page> {
 }
 
 /**
- * The built entries as the page's own runtime uses them, in one script: it
- * binds this document through `aymePageRuntime.bound()`.
+ * The built internal entry as a host in the page uses it over Playwright
+ * Lite, in one script: it binds this document through
+ * `aymePageRuntime.bound()`.
  */
 async function bundlePageRuntime(): Promise<string> {
   const entry = "\0page-runtime";
@@ -72,8 +70,6 @@ async function bundlePageRuntime(): Promise<string> {
     input: entry,
     platform: "browser",
     write: false,
-    // Optional peers the runtime imports lazily, which these tests never load.
-    external: [/^@ayme-dev\/(inspector|mcp|webmcp)(\/|$)/],
     plugins: [
       {
         name: "page-runtime",
@@ -81,14 +77,14 @@ async function bundlePageRuntime(): Promise<string> {
         load: (id) =>
           id === entry
             ? [
-                `import { createAyme, createPage } from ${JSON.stringify(join(dist, "index.mjs"))};`,
+                'import { createPage } from "@ayme-dev/playwright-lite";',
                 `import { inPage } from ${JSON.stringify(join(dist, "internal.mjs"))};`,
-                "let ayme;",
+                "const page = createPage();",
                 "window.aymePageRuntime = {",
-                "  bound: () => inPage(createPage()).bound(),",
-                "  elementKeys: (refs) => inPage(createPage()).elementKeys(refs),",
-                "  start() { ayme = createAyme(); ayme.start(); },",
-                '  snapshot: async () => (await ayme.tools.run("snapshot", {})).structure,',
+                "  bound: () => inPage(page).bound(),",
+                "  elementKeys: (refs) => inPage(page).elementKeys(refs),",
+                // The full capture the page's host reads, as its Inspector would.
+                "  snapshot: async () => (await inPage(page).capture()).fullText,",
                 "};",
               ].join("\n")
             : undefined,
@@ -102,17 +98,10 @@ async function bundlePageRuntime(): Promise<string> {
 type PageRuntime = {
   bound(): Promise<Playwright.Bound>;
   elementKeys: Playwright.InPage["elementKeys"];
-  start(): void;
   snapshot(): Promise<string>;
 };
 
 const pageRuntimeOf = (page: Page) => ({
-  start: () =>
-    page.evaluate(() =>
-      (
-        window as unknown as { aymePageRuntime: PageRuntime }
-      ).aymePageRuntime.start()
-    ),
   snapshot: () =>
     page.evaluate(() =>
       (
@@ -215,11 +204,8 @@ describe("an action in Node", () => {
     const action = await node.begin();
     const outcome = await action.perform(() => page.locator("button").click());
 
-    expect(outcome).toMatchObject({
-      kind: "settled",
-      stable: true,
-      after: { distilledText: expect.stringContaining("Item 3") },
-    });
+    expect(outcome).toMatchObject({ kind: "settled", stable: true });
+    expect(await raw.locator("li").count()).toBe(3);
     expect(evaluations).toEqual(["evaluate", "evaluate"]);
   });
 
@@ -262,15 +248,10 @@ describe("an action in Node", () => {
   it("rejects a settle that fails for anything but a load", async () => {
     const page = await newPage();
     const node = built.createInPageHost().inPage(page);
-    const elements = (await page.evaluateHandle(() => ({}))) as Extract<
-      Playwright.ActionOptions["elements"],
-      JSHandle
-    >;
-    const action = await node.begin({ elements });
+    const action = await node.begin();
 
-    // The settle reads the inputs again, through a handle gone by then: the
-    // evaluate's own error, and no load.
-    await expect(action.perform(() => elements.dispose())).rejects.toThrow(
+    // A closed page is no load: the settle's own error.
+    await expect(action.perform(() => page.close())).rejects.toThrow(
       "page.evaluate"
     );
   });
@@ -313,8 +294,8 @@ describe("a host's binding in Node", () => {
   });
 });
 
-describe("the page's own runtime and a Node host on one document", () => {
-  it("the Node host binds to the module the page's runtime installed", async () => {
+describe("a host in the page and a Node host on one document", () => {
+  it("the Node host binds to the module the page's host installed", async () => {
     const page = await newPage();
 
     const runtime = await pageRuntimeBound(page);
@@ -326,7 +307,7 @@ describe("the page's own runtime and a Node host on one document", () => {
     expect(node.host).not.toBe(runtime.host);
   });
 
-  it("the page's runtime binds to the module a Node host installed", async () => {
+  it("the page's host binds to the module a Node host installed", async () => {
     const page = await newPage();
 
     const node = await built.inPage(page).bound();
@@ -337,7 +318,7 @@ describe("the page's own runtime and a Node host on one document", () => {
     expect(runtime.installedBy).toBe(node.host);
   });
 
-  it("the page's own runtime and a Node host get one key for one element", async () => {
+  it("the page's host and a Node host get one key for one element", async () => {
     const page = await newPage();
     await page.evaluate(() => {
       document.body.innerHTML = "<button>Save</button>";
@@ -369,13 +350,12 @@ describe("the page's own runtime and a Node host on one document", () => {
     expect((await built.inPage(page).bound()).installedBy).toBe(runtime.host);
   });
 
-  it("the page's own runtime and a Node host share one ref world over 100 additions, and the runtime never refuses a capture", async () => {
+  it("the page's host and a Node host share one ref world over 100 additions", async () => {
     const page = await newPage();
     await page.evaluate(() => {
       document.body.innerHTML = '<ul aria-label="Items"></ul>';
     });
     const runtime = pageRuntimeOf(page);
-    await runtime.start();
     const node = built.inPage(page);
     // Elements only one side ever sees, which a ref counter per copy of the
     // capture code would count on that side alone.
@@ -400,8 +380,8 @@ describe("the page's own runtime and a Node host on one document", () => {
             `<li><button>Item ${item}</button></li>`
           );
       }, item);
-      // Node sees each new element before the page's runtime does, as in
-      // tracer bullet 5, every other time.
+      // Node sees each new element before the page's host does, every
+      // other time.
       const nodeFirst = item % 2 === 1;
       if (item === 50) await seenBy(() => runtime.snapshot());
       const pageText = nodeFirst ? undefined : await runtime.snapshot();
@@ -415,7 +395,7 @@ describe("the page's own runtime and a Node host on one document", () => {
       const nodeRef = /- button "Item (\d+)" \[ref=(e\d+)\]/.exec(
         fullText.split("\n").find((line) => line.includes(`"Item ${item}"`))!
       )?.[2];
-      expect(text).toContain(`- ${nodeRef} button "Item ${item}"`);
+      expect(text).toContain(`button "Item ${item}" [ref=${nodeRef}]`);
     }
 
     for (const item of [1, 50, 100]) {

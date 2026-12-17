@@ -6,7 +6,7 @@ import type {
   ToolManifest,
   RegisteredPomTool,
 } from "../../shared";
-import { modelOption } from "../domain/decorators";
+import { declaresRoot } from "../domain/rawPageObjectCode";
 import { methodArguments, patternViolations } from "../domain/actionTool";
 import {
   assertAvailable,
@@ -25,6 +25,7 @@ import {
   ToolInputError,
 } from "../../shared";
 import {
+  absenceRefusal,
   availabilityOf,
   combinedAvailability,
   type PomInstanceObservation,
@@ -59,9 +60,11 @@ import {
 } from "./pageObjectIds";
 import { readPageObjectTree as readTree } from "./pageObjectTree";
 import type { PageObjectTreeRead } from "../domain/pageObjectTreeText";
+import type { PageObjectDiagnostic } from "../domain/pageObjectCodeFailure";
 import { parsePageObjectId, type PageObjectId } from "../domain/pageObjectId";
 import {
   markFailedAfterFullLoad,
+  markRefused,
   type RunContext,
 } from "../../runs/application";
 
@@ -72,6 +75,11 @@ import {
  */
 export type CallerAwarePomTool = RegisteredPomTool & {
   execute(input: unknown, context: RunContext): Promise<ActionResult>;
+  /**
+   * This tool, judging its call by the observation of the page as it is
+   * now, however a read of the page before the call changes it.
+   */
+  observedNow(): CallerAwarePomTool;
 };
 
 export type RegisteredPom = {
@@ -127,7 +135,7 @@ export type RootedToolInstance = {
 /**
  * What a runtime session adds to the registry of its page, which reads the
  * page by Structural Ref and Locator alone: how it tells the session's
- * captures to wait for the probe and to read the Page Object ids.
+ * captures to wait for the probe.
  */
 export type PomPageStates = {
   /**
@@ -135,21 +143,10 @@ export type PomPageStates = {
    * registry observes it; cleared when it stops.
    */
   providePageObjectProbe(probe: (() => Promise<void>) | undefined): void;
-  /**
-   * What the page's state text reads the id of each Page Object from, by
-   * its class and the Structural Ref of its root, set while the registry
-   * observes it; cleared when it stops.
-   */
-  providePageObjectIds(
-    idsOf:
-      | ((roots: readonly PageObjectRoot[]) => Promise<(string | undefined)[]>)
-      | undefined
-  ): void;
 };
 
 const noPageStates: PomPageStates = {
   providePageObjectProbe: () => {},
-  providePageObjectIds: () => {},
 };
 
 /**
@@ -161,7 +158,8 @@ const noPageStates: PomPageStates = {
 export function createPomRegistry(
   driver: PageDriver,
   pageStates: PomPageStates = noPageStates,
-  pageObjectIdSource?: PageObjectIdSource
+  pageObjectIdSource?: PageObjectIdSource,
+  projectDir?: string
 ) {
   const registeredPoms = new Set<ObservedRegisteredPom>();
   // Registrations refused for a same-named class, in the order they were
@@ -242,7 +240,6 @@ export function createPomRegistry(
             waitingPoms.delete(waiting);
             admitRegisteredPom(waiting);
           }
-        refreshRootlessRefusals();
         refreshRegisteredTools();
         notifySubscribers();
       },
@@ -251,22 +248,28 @@ export function createPomRegistry(
 
   function admitRegisteredPom(registration: ObservedRegisteredPom) {
     registeredPoms.add(registration);
-    refreshRootlessRefusals();
     refreshRegisteredTools();
     if (!stopWatchingPage) startObservingPage();
     else driver.refresh();
   }
 
-  function refreshRootlessRefusals() {
+  /** Whether each class the registered Page Objects reach declares a root,
+   * as the first of them that knows reaches it: what both its refusal and
+   * its tools read. */
+  function declaredRoots() {
+    const roots = new Map<string, boolean>();
+    for (const { pomClass, manifest } of registeredPoms)
+      for (const node of [manifest, ...manifest.components]) {
+        const root = roots.has(node.className)
+          ? undefined
+          : compiledRootDeclared(pomClass, node);
+        if (root !== undefined) roots.set(node.className, root);
+      }
+    return roots;
+  }
+
+  function refreshRootlessRefusals(roots: ReadonlyMap<string, boolean>) {
     const manifests = [...registeredPoms].map(({ manifest }) => manifest);
-    const roots = new Map(
-      [...registeredPoms].flatMap(({ pomClass, manifest }) =>
-        [manifest, ...manifest.components].map(
-          (node) =>
-            [node.className, compiledRootDeclared(pomClass, node)] as const
-        )
-      )
-    );
     const next = rootlessClassRefusals(manifests, (className) =>
       roots.get(className)
     );
@@ -280,14 +283,12 @@ export function createPomRegistry(
     stopWatchingPage = driver.watch(probeRegistrations);
     // A capture waits for the roots of a completed probe run.
     pageStates.providePageObjectProbe(probeRegisteredPomMembers);
-    pageStates.providePageObjectIds(pageObjectIdsOf);
   }
 
   function stopObservingPage() {
     stopWatchingPage?.();
     stopWatchingPage = undefined;
     pageStates.providePageObjectProbe(undefined);
-    pageStates.providePageObjectIds(undefined);
   }
 
   /**
@@ -312,7 +313,8 @@ export function createPomRegistry(
         const observed = await observePageObject(
           driver,
           registration.instance,
-          registration.manifest
+          registration.manifest,
+          projectDir
         );
         if (!signal.aborted && commitObservation(registration, observed))
           notifySubscribers();
@@ -356,7 +358,12 @@ export function createPomRegistry(
     return !same;
   }
 
+  /** Refreshes the rootless refusals and the tools together, from one read
+   * of the declared roots, since a class may register only after the Page
+   * Object that reaches it was admitted, such as one imported lazily. */
   function refreshRegisteredTools() {
+    const roots = declaredRoots();
+    refreshRootlessRefusals(roots);
     const classes = new Map<
       string,
       {
@@ -373,7 +380,6 @@ export function createPomRegistry(
           entry = { component, owner: registration, actions: new Map() };
           classes.set(component.className, entry);
         }
-        // HMR can leave two versions registered until their pages remount.
         for (const action of component.tools)
           entry.actions.set(action.toolName, action);
       }
@@ -381,9 +387,8 @@ export function createPomRegistry(
     for (const { component, owner, actions } of classes.values()) {
       const instance = instancesOf(component)[0]?.instance;
       const rooted =
-        compiledRootDeclared(owner.pomClass, component) ??
-        (instance !== undefined &&
-          modelOption(instance.constructor, "root") !== undefined);
+        roots.get(component.className) ??
+        (instance !== undefined && declaresRoot(instance.constructor));
       owner.tools = owner.tools.concat(
         [...actions.values()].map((action) =>
           createTool(
@@ -391,7 +396,8 @@ export function createPomRegistry(
             pomToolFacts(component.className, rooted, action),
             action,
             instancesOf,
-            pageObjectIds
+            pageObjectIds,
+            whyAbsent
           )
         )
       );
@@ -445,7 +451,30 @@ export function createPomRegistry(
     capture: (keep: readonly string[]) => Promise<PageStateCapture>
   ): Promise<PageObjectTreeRead> {
     await probeRegisteredPomMembers();
-    return readTree(driver, [...registeredPoms], pageObjectIds, capture);
+    // Read before the capture, which may commit a newer observation, as the
+    // failures are.
+    const clashes = sameNamedClashes();
+    const read = await readTree(
+      driver,
+      [...registeredPoms],
+      pageObjectIds,
+      capture
+    );
+    return { ...read, threw: [...read.threw, ...clashes] };
+  }
+
+  /**
+   * The refusal of each registration waiting for a same-named class, as the
+   * clash stands now. A registration waits only while it is refused.
+   */
+  function sameNamedClashes(): PageObjectDiagnostic[] {
+    return [...waitingPoms].map(({ pomClass, manifest }) => ({
+      diagnostic: sameNamedClassRefusal(
+        [...registeredPoms],
+        pomClass,
+        manifest
+      )!.message,
+    }));
   }
 
   /**
@@ -465,6 +494,15 @@ export function createPomRegistry(
       driver,
       [...registeredPoms].flatMap((registration) => registration.targetSources)
     );
+  }
+
+  /**
+   * Package-internal: the sentence of the Page Object Code that threw, which
+   * is why no Page Object of the class `className` is on the page; undefined
+   * while it is simply absent.
+   */
+  function whyAbsent(className: string): string | undefined {
+    return absenceRefusal(className, [...registeredPoms]);
   }
 
   /** Each distinct root of the tool's class, across all registrations. */
@@ -507,6 +545,15 @@ export function createPomRegistry(
           )
         ),
       }));
+  }
+
+  /** Package-internal: why the tool `toolName` is not listed, when its class
+   * is refused for declaring no root. */
+  function refusalOf(toolName: string): RuntimeStateError | undefined {
+    for (const { tools } of registeredPoms)
+      for (const tool of tools)
+        if (tool.name === toolName) return refusedClasses.get(tool.className);
+    return undefined;
   }
 
   /**
@@ -625,9 +672,11 @@ export function createPomRegistry(
     pageObjectIdsOf,
     probeRegisteredPomMembers,
     readPageObjectTree,
+    refusalOf,
     registerPageObject,
     resetRegisteredPoms,
     subscribeToRegisteredPoms,
+    whyAbsent,
   };
 }
 
@@ -637,7 +686,7 @@ export type PomRegistry = ReturnType<typeof createPomRegistry>;
 /**
  * The present items `tool` of `registration` goes through, as last observed,
  * each with the tool's verdict on it and the ref its root had in that
- * observation: what the Goal Loop offers and what a call on an item is
+ * observation: what the Inspector lists and what a call on an item is
  * refused by.
  */
 function rootedInstancesOf(
@@ -660,8 +709,8 @@ function rootedInstancesOf(
   });
 }
 
-function reachableClasses(manifest: PomManifest) {
-  // Only member edges publish tools. Action return types alone create no instance.
+export function reachableClasses(manifest: PomManifest) {
+  // Only member edges list tools. Action return types alone create no instance.
   const components = componentsOf(manifest);
   const classes = new Map<string, PomComponentManifest>([
     [manifest.className, manifest],
@@ -686,74 +735,98 @@ function createTool(
   facts: RegisteredPomTool,
   action: ToolManifest,
   instancesOf: (tool: RegisteredPomTool) => readonly PomInstanceObservation[],
-  pageObjectIds: PageObjectIds
+  pageObjectIds: PageObjectIds,
+  whyAbsent: (className: string) => string | undefined,
+  observedBefore?: readonly PomInstanceObservation[]
 ): CallerAwarePomTool {
+  /** What the call acts on, or why it is refused: nothing of its action has
+   * run yet. */
+  async function judge(input: unknown, context: RunContext) {
+    let args = input;
+    let targetName = tool.name;
+    // The rule a defaulted pattern keeps beside the input schema.
+    refuseViolations(
+      tool.rooted
+        ? patternViolations(
+            action.parameters,
+            (input as { args?: Record<string, unknown> }).args ?? {},
+            "args"
+          )
+        : patternViolations(action.parameters, input as Record<string, unknown>)
+    );
+    const instances = observedBefore ?? instancesOf(tool);
+    let observed: PomInstanceObservation | undefined = instances[0];
+    if (tool.rooted) {
+      const { id: given, args: actionArgs = {} } = input as {
+        id?: unknown;
+        args?: object;
+      };
+      args = actionArgs;
+      const label = `call ${tool.name} on`;
+      const id = givenPageObjectId(given);
+      // A capture of the page as it is now, which the call is judged
+      // against.
+      await context.pageStateSession.look();
+      const resolved = await pageObjectIds.rootOf(id);
+      if (resolved === undefined)
+        throw new RefResolutionError(
+          pageObjectFailure(
+            label,
+            id,
+            whyAbsent(tool.className) ?? "it is not on the page"
+          )
+        );
+      // The id names a Page Object of one class: an instance of another
+      // class rooted at the same element is not it.
+      const ofItsClass = (list: readonly PomInstanceObservation[]) =>
+        list.filter(({ className }) => className === resolved.className);
+      const previous = await rootedAt(
+        driver,
+        ofItsClass(instances),
+        resolved.ref
+      );
+      observed = await rootedAt(
+        driver,
+        ofItsClass(instancesOf(tool)),
+        resolved.ref
+      );
+      // That capture may observe a replacement model. Keep the pre-call
+      // verdict only for the same live instance.
+      if (previous && (!observed || previous.instance === observed.instance))
+        observed = previous;
+      if (!observed)
+        throw new RefResolutionError(
+          pageObjectFailure(
+            label,
+            id,
+            whyAbsent(tool.className) ??
+              `it is not ${article(tool.className)} ${tool.className} on the page`
+          )
+        );
+      targetName = `${tool.className} "${id}"`;
+      assertAvailable(targetName, availabilityOf(observed, tool.methodName));
+    }
+    const target = await callTarget(driver, targetName, observed, whyAbsent);
+    return { target, args, targetName };
+  }
   const tool: CallerAwarePomTool = {
     ...facts,
+    observedNow: () =>
+      createTool(
+        driver,
+        facts,
+        action,
+        instancesOf,
+        pageObjectIds,
+        whyAbsent,
+        instancesOf(tool)
+      ),
     execute: async (input, context) => {
-      let args = input;
-      let targetName = tool.name;
-      // The rule a defaulted pattern keeps beside the input schema.
-      refuseViolations(
-        tool.rooted
-          ? patternViolations(
-              action.parameters,
-              (input as { args?: Record<string, unknown> }).args ?? {},
-              "args"
-            )
-          : patternViolations(
-              action.parameters,
-              input as Record<string, unknown>
-            )
+      const { target, args, targetName } = await judge(input, context).catch(
+        (error: unknown) => {
+          throw markRefused(error);
+        }
       );
-      const instances = instancesOf(tool);
-      let observed: PomInstanceObservation | undefined = instances[0];
-      if (tool.rooted) {
-        const { id: given, args: actionArgs = {} } = input as {
-          id?: unknown;
-          args?: object;
-        };
-        args = actionArgs;
-        const label = `call ${tool.name} on`;
-        const id = givenPageObjectId(given);
-        // A capture ayme makes for itself, which moves no cursor: the call
-        // is judged against the page as it is now.
-        await context.pageStateSession.getPageStateCapture();
-        const resolved = await pageObjectIds.rootOf(id);
-        if (resolved === undefined)
-          throw new RefResolutionError(
-            pageObjectFailure(label, id, "it is not on the page")
-          );
-        // The id names a Page Object of one class: an instance of another
-        // class rooted at the same element is not it.
-        const ofItsClass = (list: readonly PomInstanceObservation[]) =>
-          list.filter(({ className }) => className === resolved.className);
-        const previous = await rootedAt(
-          driver,
-          ofItsClass(instances),
-          resolved.ref
-        );
-        observed = await rootedAt(
-          driver,
-          ofItsClass(instancesOf(tool)),
-          resolved.ref
-        );
-        // That capture may observe a replacement model. Keep the pre-call
-        // verdict only for the same live instance.
-        if (previous && (!observed || previous.instance === observed.instance))
-          observed = previous;
-        if (!observed)
-          throw new RefResolutionError(
-            pageObjectFailure(
-              label,
-              id,
-              `it is not ${article(tool.className)} ${tool.className} on the page`
-            )
-          );
-        targetName = `${tool.className} "${id}"`;
-        assertAvailable(targetName, availabilityOf(observed, tool.methodName));
-      }
-      const target = await callTarget(driver, targetName, observed);
       return performPageObjectAction(target, action, args, context, targetName);
     },
   };
@@ -825,11 +898,15 @@ type CallTarget = {
 async function callTarget(
   driver: PageDriver,
   toolName: string,
-  observed: PomInstanceObservation | undefined
+  observed: PomInstanceObservation | undefined,
+  whyAbsent: (className: string) => string | undefined
 ): Promise<CallTarget> {
   const root = observed && (await heldRoot(driver, observed));
   if (!observed || root === false)
-    throw unavailableError(toolName, { present: false });
+    throw unavailableError(toolName, {
+      present: false,
+      reason: observed && whyAbsent(observed.className),
+    });
   return { instance: observed.instance, root };
 }
 
@@ -853,8 +930,7 @@ async function heldRoot(
 }
 
 /**
- * Performs a Page Object Action for a Run, on its Document, whose Change
- * Record reads from its cursor. With a root, checks whether a click would
+ * Performs a Page Object Action for a Run, on its Document. With a root, checks whether a click would
  * reach the root where the action would find it, as the Run's Reach
  * measures it (ADR-0062): the observation that listed the tool could not
  * tell for a root it had to scroll to.
@@ -863,14 +939,7 @@ async function performPageObjectAction(
   { instance, root }: CallTarget,
   tool: ToolManifest,
   args: unknown,
-  {
-    cursor,
-    page,
-    pageStateSession,
-    reach,
-    outlivesFullLoads,
-    actionCalls,
-  }: RunContext,
+  { page, pageStateSession, reach, actionCalls }: RunContext,
   targetName: string
 ): Promise<ActionResult> {
   const method = Reflect.get(instance, tool.methodName);
@@ -883,36 +952,22 @@ async function performPageObjectAction(
     tool.parameters,
     args as Record<string, unknown>
   );
-  if (root)
-    await assertLocatorReachable(
-      reach,
-      page,
-      targetName,
-      root.locator,
-      "click"
-    );
-  // A tool may be called without the Caller ever having read the page; the
-  // Change Record then starts from the page right before the action.
+  if (root) await assertLocatorReachable(reach, page, targetName, root.locator);
   let returned: Promise<unknown> = Promise.resolve(undefined);
-  const result = await pageStateSession.runAction(
-    cursor,
-    { tool: tool.toolName, args },
-    () => {
-      const act = (): unknown => method.apply(instance, parameters);
-      const value = actionCalls ? actionCalls.run(act) : act();
-      returned = Promise.resolve(value);
-      return value;
-    }
-  );
+  const result = await pageStateSession.runAction(() => {
+    const act = (): unknown => method.apply(instance, parameters);
+    const value = actionCalls ? actionCalls.run(act) : act();
+    returned = Promise.resolve(value);
+    return value;
+  });
+  // Stryker disable next-line ConditionalExpression: equivalent, without a load runAction has already thrown what the action threw and carries its JSON result.
   const loaded = result.loading !== undefined;
-  // A session that ends with its document answers at the load's start: it
-  // would lose the answer while it waited.
-  if (loaded && !outlivesFullLoads) return result;
   // The Run lasts until the action returns, past a load it started, with
-  // what it returns or throws: ayme adds no time limit to a Run.
+  // what it returns or throws, so the next Run on the page cannot act beside
+  // it and what the action returns after the load still reaches its Caller.
+  // ayme adds no time limit to a Run.
   const value = await returned.catch((error: unknown) => {
-    if (loaded) markFailedAfterFullLoad(error);
-    throw error;
+    throw loaded ? markFailedAfterFullLoad(error) : error;
   });
   if (loaded && value !== undefined && isJsonValue(value))
     result.result = value;

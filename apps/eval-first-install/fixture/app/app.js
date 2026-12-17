@@ -1,5 +1,6 @@
 // A small list app with no ayme in it. Its DOM matches the Page Objects in
-// ../project/ayme/pom/, which were written for apps/example-vue's list demo.
+// ../project/ayme/pom/, which were written for the former Vue example's list
+// demo.
 // Every change is sent to the server, which keeps the list so the harness can
 // check the outcome and a reload shows the same list.
 
@@ -39,8 +40,7 @@ function button(text, attributes, onClick) {
 
 // Rows are kept by item id and updated in place, as a keyed framework list
 // does, so a row's element stays the same while its item is on the list.
-// A Page Object rooted at a row keeps its id across changes, as it does on
-// apps/example-vue.
+// A Page Object rooted at a row keeps its id across changes.
 const rows = { active: new Map(), archived: new Map() };
 
 function activeRow(item) {

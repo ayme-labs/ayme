@@ -4,14 +4,12 @@
   "initial-version": "0.1.0",
   "bump-minor-pre-major": true,
   "bump-patch-for-minor-pre-major": true,
-  "bootstrap-sha": "9a3dae41154dd54a4bd49ef326ed5bb48b2189ca",
   "group-pull-request-title-pattern": "chore: release ${branch}",
   "plugins": [
     {
       "type": "linked-versions",
       "groupName": "ayme",
       "components": [
-        "angular",
         "ayme",
         "browser",
         "cli",
@@ -19,34 +17,43 @@
         "design-system",
         "inspector",
         "mcp",
-        "react",
         "recorder",
         "recorder-window",
-        "session",
-        "svelte",
-        "unplugin-ayme",
-        "vue",
-        "webmcp"
+        "session"
       ],
       "merge": false
     }
   ],
   "packages": {
-    "packages/angular": { "component": "angular" },
-    "packages/ayme": { "component": "ayme" },
-    "packages/browser": { "component": "browser" },
-    "packages/cli": { "component": "cli" },
-    "packages/core": { "component": "core" },
-    "packages/design-system": { "component": "design-system" },
-    "packages/inspector": { "component": "inspector" },
-    "packages/mcp": { "component": "mcp" },
-    "packages/react": { "component": "react" },
-    "packages/recorder": { "component": "recorder" },
-    "packages/recorder-window": { "component": "recorder-window" },
-    "packages/session": { "component": "session" },
-    "packages/svelte": { "component": "svelte" },
-    "packages/unplugin-ayme": { "component": "unplugin-ayme" },
-    "packages/vue": { "component": "vue" },
-    "packages/webmcp": { "component": "webmcp" }
+    "packages/ayme": {
+      "component": "ayme"
+    },
+    "packages/browser": {
+      "component": "browser"
+    },
+    "packages/cli": {
+      "component": "cli"
+    },
+    "packages/core": {
+      "component": "core"
+    },
+    "packages/design-system": {
+      "component": "design-system"
+    },
+    "packages/inspector": {
+      "component": "inspector"
+    },
+    "packages/mcp": {
+      "component": "mcp"
+    },
+    "packages/recorder": {
+      "component": "recorder"
+    },
+    "packages/recorder-window": {
+      "component": "recorder-window"
+    },
+    "packages/session": {
+      "component": "session"
+    }
   }
 }

@@ -1,7 +1,6 @@
-// The Page Object registry, kept per Page (ADR-0049): the browser runtime's
-// is that of its own Playwright Lite page, a Node host's that of the Page it
-// was handed, so two pages in one process register, probe and list Page
-// Objects apart. Both read the page through the same driver over the
+// The Page Object registry, kept per Page (ADR-0049): a Node host's is that
+// of the Page it was handed, so two pages in one process register, probe and
+// list Page Objects apart. Each reads its page through the driver over the
 // document's in-page module.
 import type { Page } from "@playwright/test";
 import { inPage } from "../../in-page";
@@ -18,6 +17,7 @@ export type PomRegistryHost = {
   pageStates: PomPageStates;
   /** Where the page's Page Object ids come from; the page's own when absent. */
   pageObjectIds?: PageObjectIdSource;
+  projectDir?: string;
 };
 
 const registries = new WeakMap<Page, PomRegistry>();
@@ -25,7 +25,7 @@ const registries = new WeakMap<Page, PomRegistry>();
 /**
  * The registry of `page`, created on first use with `host`: a later host's
  * `pageObjectIds` is not read, since an id is never given to another Page
- * Object of the page.
+ * Object of the page, and nor is its `projectDir`.
  */
 export function pomRegistryOf(page: Page, host: PomRegistryHost): PomRegistry {
   let found = registries.get(page);
@@ -35,7 +35,8 @@ export function pomRegistryOf(page: Page, host: PomRegistryHost): PomRegistry {
       (found = createPomRegistry(
         inPageDriver(() => inPage(page)),
         host.pageStates,
-        host.pageObjectIds
+        host.pageObjectIds,
+        host.projectDir
       ))
     );
   return found;

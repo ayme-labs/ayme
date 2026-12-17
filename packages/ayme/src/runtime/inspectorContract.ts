@@ -4,23 +4,19 @@ import {
   type InspectorHighlightLayer,
   type InspectorLook,
   type InspectorPageObject,
-  type InspectorRecordedPageState,
   type InspectorState,
   type PomDefinition,
-  type ToolInfo,
 } from "../shared";
-import type { InspectorPublication, InspectorRun } from "../shared";
-import type { Ayme } from "./runtime";
+import type { InspectorRun } from "../shared";
+import type { Ayme } from "./session";
 
 /** The part of a started session the contract reads. */
-export type InspectorSession = Pick<Ayme, "tools" | "runs" | "webMCP">;
+export type InspectorSession = Pick<Ayme, "tools" | "runs">;
 
 /** What the contract needs of the runtime around it, each behind a port. */
 export type InspectorContractPorts = {
-  /** The started session, if any. */
-  started(): InspectorSession | undefined;
-  /** Calls `listener` after a session starts or stops. */
-  subscribeToStarted(listener: () => void): () => void;
+  /** The started session the contract reads and runs tools on. */
+  session: InspectorSession;
   highlights: {
     set(layer: InspectorHighlightLayer, refs: readonly string[]): Promise<void>;
   };
@@ -31,42 +27,32 @@ export type InspectorContractPorts = {
     /** Calls `listener` when a Page Object is registered or unregistered. */
     subscribe(listener: () => void): () => void;
   };
-  /** One unrecorded look at the page, as plain data. */
-  look(): Promise<InspectorLook>;
-  /** The runtime's latest recorded page state, as plain data; none until one is recorded. */
-  recordedPageState(): Promise<InspectorRecordedPageState | undefined>;
-  /** Asks for Demo Mode (or no longer) for the Inspector: it pauses and cues the actions. */
-  demo(on: boolean): void;
+  /** One look at the page, as plain data, but for its `interactionRefs`. */
+  look(): Promise<Omit<InspectorLook, "interactionRefs">>;
+  /**
+   * The ref the element each of `keys` names has now, in the order given;
+   * undefined for one whose element left the document, and for a key of
+   * another document.
+   */
+  keyedRefs(keys: readonly string[]): Promise<(string | undefined)[]>;
   /** The definition text of `names`, or of every known one when none are given. */
   pomDefinitionText(names: readonly string[]): string;
-  /** Picks a ref among `refs`; none when `signal` aborts first or Esc cancels. */
-  pick(
-    refs: readonly string[],
-    signal: AbortSignal
-  ): Promise<string | undefined>;
 };
 
-const NO_SESSION: InspectorPublication = Object.freeze({
-  state: "disposed",
-  message: "No ayme runtime session has started.",
-});
-const NO_TOOLS: readonly ToolInfo[] = Object.freeze([]);
-const NO_RUNS: readonly InspectorRun[] = Object.freeze([]);
-
 /**
- * The Inspector contract over the runtime's started session: the same reads
+ * The Inspector contract over a started session: the same reads
  * `ayme.tools.list()` and the Run log give, as one plain-data state with a
  * revision that rises on each change, and the Inspector's commands. Nothing
- * here is serialized: inline, the Inspector calls it directly.
+ * here is serialized: `inspectorChannelPort` serializes it for a window.
  */
 export function createInspectorContract(
   ports: InspectorContractPorts
 ): InspectorContract {
+  const { session } = ports;
   let revision = 0;
   let last: readonly unknown[] = [];
   let lastState: InspectorState | undefined;
   const observers = new Set<Parameters<InspectorContract["subscribe"]>[0]>();
-  const picks = new Map<string, AbortController>();
   // The registry's read, kept until it changes so that its arrays keep their
   // identity, which the revision reads.
   let registry:
@@ -82,14 +68,10 @@ export function createInspectorContract(
     });
   /** The state now: the revision rises only when a part of it changed. */
   function read(): InspectorState {
-    const session = ports.started();
-    const tools = session ? session.tools.list() : NO_TOOLS;
-    const publication = session?.webMCP.publicationStatus ?? NO_SESSION;
-    const runs = session
-      ? (session.runs.list() as readonly InspectorRun[])
-      : NO_RUNS;
+    const tools = session.tools.list();
+    const runs = session.runs.list() as readonly InspectorRun[];
     const pomsRead = readRegistry();
-    const parts = [session, tools, publication, runs, pomsRead];
+    const parts = [tools, runs, pomsRead];
     if (
       !lastState ||
       parts.length !== last.length ||
@@ -99,7 +81,6 @@ export function createInspectorContract(
       lastState = Object.freeze({
         revision: ++revision,
         tools,
-        publication,
         runs,
         pageObjects: pomsRead.pageObjects,
         pomDefinitions: pomsRead.pomDefinitions,
@@ -130,39 +111,19 @@ export function createInspectorContract(
     publish();
   });
 
-  // While anyone listens, follow the started session, across sessions.
-  let unfollow = () => {};
-  const followSession = () => {
-    unfollow();
-    const session = ports.started();
-    if (!session) {
-      unfollow = () => {};
-      return;
-    }
+  // While anyone listens, follow the session's tools and runs.
+  let stopListening: (() => void) | undefined;
+  const listen = () => {
     const stops = [
       session.tools.subscribe(publish),
       session.runs.subscribe(publish),
-      session.webMCP.subscribe(publish),
     ];
-    unfollow = () => stops.forEach((stop) => stop());
-  };
-  let stopListening: (() => void) | undefined;
-  const listen = () => {
-    followSession();
-    const stopStarted = ports.subscribeToStarted(() => {
-      followSession();
-      publish();
-    });
-    stopListening = () => {
-      stopStarted();
-      unfollow();
-      unfollow = () => {};
-    };
+    stopListening = () => stops.forEach((stop) => stop());
     // A state change between the last read and now is pushed at once.
     publish();
   };
 
-  const answer = (extra: { ref?: string; error?: string } = {}) => ({
+  const answer = (extra: { error?: string } = {}) => ({
     state: read(),
     ...extra,
   });
@@ -180,8 +141,6 @@ export function createInspectorContract(
       };
     },
     async runTool({ name, input, by }) {
-      const session = ports.started();
-      if (!session) return answer({ error: NO_SESSION.message });
       const options = by === undefined ? undefined : { by };
       try {
         await (
@@ -203,26 +162,28 @@ export function createInspectorContract(
       await ports.highlights.set(layer, refs);
       return answer();
     },
-    async pick({ id, refs }) {
-      picks.get(id)?.abort();
-      const controller = new AbortController();
-      picks.set(id, controller);
-      try {
-        const ref = await ports.pick(refs, controller.signal);
-        return answer(ref === undefined ? {} : { ref });
-      } finally {
-        if (picks.get(id) === controller) picks.delete(id);
-      }
-    },
-    async cancelPick({ id }) {
-      picks.get(id)?.abort();
-      return answer();
-    },
-    look: () => ports.look(),
-    recordedPageState: () => ports.recordedPageState(),
-    async demo({ on }) {
-      ports.demo(on);
-      return answer();
+    async look() {
+      const recorded = [
+        ...new Set(
+          session.runs
+            .list()
+            .flatMap(({ interactions }) =>
+              interactions.flatMap(({ elementKey }) =>
+                elementKey === undefined ? [] : [elementKey]
+              )
+            )
+        ),
+      ];
+      const [look, now] = await Promise.all([
+        ports.look(),
+        ports.keyedRefs(recorded),
+      ]);
+      const interactionRefs: Record<string, string> = {};
+      recorded.forEach((key, index) => {
+        const current = now[index];
+        if (current !== undefined) interactionRefs[key] = current;
+      });
+      return { ...look, interactionRefs };
     },
     async pomDefinitionText({ names = [] }) {
       return ports.pomDefinitionText(names);

@@ -4,7 +4,8 @@ import { createPage } from "@ayme-dev/playwright-lite";
 
 import { renderPart } from "../../../testing/renderPart";
 import { dragBy } from "../../../testing/pom/pointerDrag";
-import type { Layout, RegionSizes } from "../domain/preferences";
+import type { RegionSizes } from "../domain/preferences";
+import type { BodyLayout } from "../domain/regions";
 import { DetailPane, RunsRegion } from "../view/InspectorBody";
 import { InspectorBody } from "./InspectorBody";
 
@@ -25,7 +26,7 @@ afterEach(() => {
   for (const unmount of unmounts.splice(0)) unmount();
 });
 
-function Body({ layout }: { layout: Layout }) {
+function Body({ layout }: { layout: BodyLayout }) {
   const [regions, setRegions] = useState<RegionSizes>({});
   return (
     <InspectorBody
@@ -44,7 +45,10 @@ function Body({ layout }: { layout: Layout }) {
   );
 }
 
-function renderBody(layout: Layout, size: { width: number; height: number }) {
+function renderBody(
+  layout: BodyLayout,
+  size: { width: number; height: number }
+) {
   unmounts.push(
     renderPart(
       <div
@@ -68,8 +72,8 @@ async function box(locator: typeof runs) {
   return found;
 }
 
-it.each(["float", "left", "right"] as const)(
-  "puts Runs below the navigator and the detail when %s",
+it.each(["float", "left", "right", "window"] as const)(
+  "puts Runs below the navigator and the detail in the %s layout",
   async (layout) => {
     renderBody(layout, { width: 760, height: 700 });
 
@@ -80,6 +84,23 @@ it.each(["float", "left", "right"] as const)(
     expect(runsTop).toBeGreaterThan((await box(navigator)).y);
   }
 );
+
+it("gives Runs 45% of a window's height until it is dragged, and again after a double-click", async () => {
+  renderBody("window", { width: 640, height: 600 });
+  await expect.poll(async () => (await box(runs)).height).toBe(270);
+
+  await dragBy(runsDivider, 0, -100);
+  await expect.poll(async () => (await box(runs)).height).toBe(370);
+
+  await runsDivider.dblclick();
+  await expect.poll(async () => (await box(runs)).height).toBe(270);
+});
+
+it("keeps Runs at its 120px minimum in a short window, where 45% would be less", async () => {
+  renderBody("window", { width: 640, height: 250 });
+
+  await expect.poll(async () => (await box(runs)).height).toBe(120);
+});
 
 it("puts Runs in a third column when docked to the bottom", async () => {
   renderBody("bottom", { width: 1280, height: 360 });

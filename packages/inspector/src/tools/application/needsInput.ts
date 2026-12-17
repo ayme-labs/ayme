@@ -2,24 +2,14 @@ import type { RunnableTool } from "../domain/runnableTools";
 
 /**
  * Whether Run must open the form before it runs the tool: the tool has a
- * required argument the view doesn't give, or it's a rooted action whose
- * item isn't given.
+ * required argument, or it's a rooted action whose item isn't given.
  */
 export function needsInput(
   tool: Pick<RunnableTool, "argumentsSchema" | "rooted">,
-  {
-    itemGiven,
-    givenArguments = [],
-  }: {
-    itemGiven: boolean;
-    /** Arguments the view fills in, e.g. a structure node's `ref`. */
-    givenArguments?: readonly string[];
-  }
+  { itemGiven }: { itemGiven: boolean }
 ) {
   return (
     (tool.rooted === true && !itemGiven) ||
-    (tool.argumentsSchema.required ?? []).some(
-      (name) => !givenArguments.includes(name)
-    )
+    (tool.argumentsSchema.required ?? []).length > 0
   );
 }

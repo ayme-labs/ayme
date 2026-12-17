@@ -1,0 +1,31 @@
+---
+status: deprecated
+---
+
+# Let ayme own live Page Object observation
+
+## Context
+
+Which Page Objects are on the page, and which of their tools would run, follows the page as it changes. Requiring each host application to schedule probes would duplicate lifecycle logic and could leave the listed tools stale.
+
+## Considered options
+
+- OC1: Let host applications schedule probes.
+- OC2: Let ayme's Page Object registry observe the page while Page Objects are registered.
+- OC3: Let each tool publisher observe the page independently.
+
+## Decision
+
+ayme's Page Object registry owns one observation of the page while it contains at least one registered Page Object.
+
+The first registration starts observation and schedules an initial probe. Changes to the page schedule coalesced probes. Only changed observations notify subscribers. The final disposal stops observation and cancels pending work.
+
+What a probe measures, Page Object Presence and Page Object Availability, is decided in ADR-0061 and ADR-0062.
+
+ayme owns the set of Page Object Tools. Whatever offers those tools, such as the Inspector, mirrors that set and adds no observer of its own.
+
+## Consequences
+
+Host applications install no observer for Page Objects.
+
+One coalesced observation runs while the registry is non-empty.

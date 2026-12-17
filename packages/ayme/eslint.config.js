@@ -4,6 +4,10 @@ import {
   boundariesPlugin,
   horizontalBoundaries,
 } from "@ayme-dev/eslint-config/horizontal-boundaries";
+import {
+  browserGlobals,
+  noFileWatching,
+} from "@ayme-dev/eslint-config/watching";
 
 // The source layout's rules; this file is the source of truth.
 // packages/ayme/AGENTS.md holds the rules lint cannot see.
@@ -21,59 +25,25 @@ const allowedSlices = {
   // its refs and runs actions there. Only a slice's infrastructure and
   // runtime may use it, which the layered slices' block below enforces.
   "in-page": ["shared"],
-  // The Structural Page State, its session and history, Change Records,
-  // Structural Refs, acting on the page, and Reach.
+  // The Structural Page State, its session, Structural Refs, acting on the
+  // page, and Reach.
   "page-state": ["in-page", "shared"],
   // Runs: the queue, the Run log, Interactions, and the page instrumentation
-  // that records them and gives Demo Mode.
+  // that records them.
   runs: ["page-state", "in-page", "shared"],
-  // The @ayme marks, the Page Object registry and tree, and createPage.
+  // The @ayme marks, the Page Object registry and tree, and the in-page
+  // driver.
   "page-objects": ["runs", "page-state", "in-page", "shared"],
-  // The Browser Tools, Custom Tools, Peek Tools and page context.
+  // The page_objects tool and the Page Object definitions' text.
   tools: ["page-objects", "runs", "page-state", "in-page", "shared"],
-  // The Goal Loop and its Decision Endpoint.
-  "goal-loop": [
-    "tools",
-    "page-objects",
-    "runs",
-    "page-state",
-    "in-page",
-    "shared",
-  ],
-  // createAyme and its options, WebMCP publication and the Inspector.
-  runtime: [
-    "goal-loop",
-    "tools",
-    "page-objects",
-    "runs",
-    "page-state",
-    "in-page",
-    "shared",
-  ],
+  // The session, the Node Host and the Inspector contract.
+  runtime: ["tools", "page-objects", "runs", "page-state", "in-page", "shared"],
   // The Page Object compiler, for Node.
   compiler: ["page-objects", "shared"],
 };
 const slices = Object.keys(allowedSlices);
 // The layered slices; the others stay unlayered.
-const layeredSlices = [
-  "page-state",
-  "runs",
-  "page-objects",
-  "goal-loop",
-  "tools",
-];
-// The globals that reach the browser, or another copy of the bundle.
-const browserGlobals = [
-  "document",
-  "window",
-  "globalThis",
-  "location",
-  "history",
-  "navigator",
-  "self",
-  "localStorage",
-  "sessionStorage",
-];
+const layeredSlices = ["page-state", "runs", "page-objects", "tools"];
 const sourceFiles = "src/**/*.ts";
 // The in-page module's host part. Its page part runs in the document and
 // is built
@@ -86,7 +56,7 @@ const inPageHost = "src/in-page/host/**/*.ts";
 const inPageHostGlobalsExceptions = [];
 // Test code may use any slice, so a test stays beside the module it is
 // about even when it starts a whole runtime. Test support lives in testing/
-// beside src/ (ADR-0057).
+// beside src/.
 const testCode = ["src/**/*.test.ts"];
 
 // A layered slice has a front door, an index.ts, in each layer folder that
@@ -229,12 +199,15 @@ function restrictedImports(files, ownPatterns, ignored = [], values = []) {
   };
 }
 
-// The layer order holds across slices as inside one (ADR-0046), so a layer
+// The layer order holds across slices as inside one (@ayme-dev/eslint-config's
+// horizontal-boundaries.js says why), so a layer
 // reaches another slice only through the front doors of the layers it may
 // use. These files still break it: each may use one layer's front door,
-// until the issues named with it are done. src/layout.test.ts fails when one no longer needs
-// to, so it leaves the list then. New code that needs an exception before its
-// issue is done adds one naming that issue. A "follow-up" has no issue yet.
+// until the work named with it is done. src/layout.test.ts fails when one no
+// longer needs to, so it leaves the list then. New code that needs an
+// exception adds one naming the work that removes it.
+// A named list, not ESLint's bulk suppressions, which count violations per
+// file, so one import could replace another unnoticed, and name no work.
 const layerOrderExceptions = [
   {
     file: "src/page-objects/application/pomRegistry.ts",
@@ -244,67 +217,31 @@ const layerOrderExceptions = [
       "follow-up: providePageObjectStructure",
     ],
   },
-  {
-    file: "src/tools/application/browserTools.ts",
-    door: "page-state/infrastructure",
-    issues: ["follow-up: reach checks read the per-document Page State store"],
-  },
-  {
-    file: "src/tools/application/elementTools.ts",
-    door: "page-state/infrastructure",
-    issues: ["follow-up: reach checks read the per-document Page State store"],
-  },
-  {
-    file: "src/goal-loop/application/goalLoop.ts",
-    door: "page-objects/infrastructure",
-    issues: ["follow-up: Page Object registry reads"],
-  },
-  {
-    file: "src/goal-loop/application/toolOptions.ts",
-    door: "page-objects/infrastructure",
-    issues: ["follow-up: Page Object registry reads"],
-  },
-  {
-    file: "src/goal-loop/application/toolOptions.ts",
-    door: "tools/infrastructure",
-    issues: ["follow-up: Custom Tool and router store reads"],
-  },
-  {
-    file: "src/goal-loop/domain/goalLoopOperations.ts",
-    door: "runs/application",
-    issues: ["follow-up: goal-loop domain uses other slices' application"],
-  },
-  {
-    file: "src/goal-loop/domain/goalLoopOperations.ts",
-    door: "page-objects/application",
-    issues: ["follow-up: goal-loop domain uses other slices' application"],
-  },
-  {
-    file: "src/goal-loop/domain/goalLoopOperations.ts",
-    door: "tools/application",
-    issues: ["follow-up: goal-loop domain uses other slices' application"],
-  },
-  {
-    file: "src/goal-loop/domain/goalLoopQuestions.ts",
-    door: "page-objects/application",
-    issues: ["follow-up: goal-loop domain uses other slices' application"],
-  },
 ];
 
-// Playwright Lite's internal entry is browser-only and not Playwright's API,
-// so no production file imports it (ADR-0049). No file still does: the
-// Inspector's demo cue moved into the runtime (#1180). src/layout.test.ts
-// fails when a file listed here no longer imports it, so it leaves the list.
-const liteInternalExceptions = [];
-const liteInternal = "@ayme-dev/playwright-lite/internal";
-const liteInternalMessage = `No production file imports Playwright Lite's internal entry, ${liteInternal}: reach the page through Playwright's Page and Locator, or the in-page module (ADR-0049).`;
-const liteInternalPattern = {
-  regex: `^${liteInternal}$`,
-  message: liteInternalMessage,
-};
-const allowlistedEntries = liteInternalExceptions
-  .map(({ file }) => file)
-  .filter((file) => /^src\/[^/]+\.ts$/.test(file));
+// Page Object Code runs only in pageObjectCode.ts, whose header says why:
+// no other file reaches rawPageObjectCode.ts, where the decorators keep it,
+// by any kind of import, but to read whether a class declares a root, which
+// runs nothing. Each other file listed here takes only the names given,
+// for the reason given. src/layout.test.ts fails when one no longer needs
+// to, so it leaves the list then.
+const rawPageObjectCode = "src/page-objects/domain/rawPageObjectCode.ts";
+const rawAccessors = [
+  "modelOption",
+  "availabilityPredicateOf",
+  "keepModelOptions",
+  "keepAvailabilityPredicate",
+];
+const pageObjectCodeTakers = [
+  { file: "src/page-objects/application/pageObjectCode.ts" },
+  {
+    file: "src/page-objects/domain/decorators.ts",
+    takes: ["keepModelOptions", "keepAvailabilityPredicate"],
+    why: "the decorators keep the code they mark",
+  },
+];
+const pageObjectCodeMessage =
+  "Run Page Object Code through pageObjectCode.ts, never from rawPageObjectCode.ts, so every throw is reported, never swallowed or worded twice.";
 
 /** Packages the in-page module may use: core, and on its host side
  * @playwright/test, for its types only. */
@@ -349,6 +286,7 @@ export default [
   // The compiler's fixtures are Page Object Models as a project writes them,
   // importing ayme by its package name. The compiler's tests read them.
   { ignores: ["src/compiler/**/fixtures/**"] },
+  ...noFileWatching({ files: ["src/compiler/**", "src/compiler.ts"] }),
   ...horizontalBoundaries({
     packageRoot,
     enforcedSlices: layeredSlices,
@@ -413,28 +351,54 @@ export default [
       ],
     },
   },
-  // Playwright Lite's internal entry, refused in production code but for the
-  // allowlist above. The last policy that matches decides.
+  // Page Object Code's raw accessors, refused in production code but for
+  // the takers above. The last policy that matches decides, and a policy
+  // naming specifiers matches an import that takes any of them.
   {
     files: [sourceFiles],
     ignores: testCode,
-    plugins: { "lite-internal": boundariesPlugin },
+    plugins: { "page-object-code": boundariesPlugin },
     rules: {
-      "lite-internal/dependencies": [
+      "page-object-code/dependencies": [
         "error",
         {
           default: "allow",
           checkAllOrigins: true,
           checkUnknownLocals: true,
+          // A module of the same layer folder is no exception.
+          checkInternals: true,
           policies: [
             {
-              disallow: { dependency: { source: liteInternal } },
-              message: liteInternalMessage,
+              disallow: { to: { file: { path: rawPageObjectCode } } },
+              message: pageObjectCodeMessage,
             },
-            ...liteInternalExceptions.map(({ file }) => ({
-              from: { file: { path: file } },
-              allow: { dependency: { source: liteInternal } },
-            })),
+            {
+              allow: {
+                to: { file: { path: rawPageObjectCode } },
+                dependency: { specifiers: ["declaresRoot"] },
+              },
+            },
+            {
+              disallow: {
+                to: { file: { path: rawPageObjectCode } },
+                dependency: { specifiers: rawAccessors },
+              },
+              message: pageObjectCodeMessage,
+            },
+            ...pageObjectCodeTakers.flatMap(({ file, takes }) => {
+              const from = { file: { path: file } };
+              const to = { file: { path: rawPageObjectCode } };
+              if (!takes) return [{ from, allow: { to } }];
+              const rest = rawAccessors.filter((name) => !takes.includes(name));
+              return [
+                { from, allow: { to, dependency: { specifiers: takes } } },
+                {
+                  from,
+                  disallow: { to, dependency: { specifiers: rest } },
+                  message: pageObjectCodeMessage,
+                },
+              ];
+            }),
           ],
         },
       ],
@@ -447,7 +411,7 @@ export default [
       tests: false,
       restricted: {
         "in-page": [inPageDependencies(false)],
-        // compiler runs in Node without the browser runtime.
+        // compiler runs in Node without the runtime's page reads.
         compiler: [
           {
             regex: String.raw`^\.\.?/${notTestSupport}(.*/)?page-objects/(?!domain(/|$))`,
@@ -491,12 +455,6 @@ export default [
     ];
     return block;
   }),
-  // elementTools.ts resolves a selector target with Playwright Lite until
-  // page-state does (#943).
-  frontDoors("tools", ["src/tools/application/elementTools.ts"], {
-    tests: false,
-    restricted: [inPageImport],
-  }),
   // The in-page module's host side is DOM-free: only its page part, which
   // runs in the document, may use the browser's globals.
   {
@@ -538,29 +496,15 @@ export default [
     },
   },
   // The entries, the package's own tests and the shared test harnesses,
-  // which use the slices' front doors. The entries belong to no slice, which
-  // the rule against Playwright Lite's internal entry above reads, so they
-  // refuse it here, but for the allowlisted ones.
+  // which use the slices' front doors.
   frontDoors(undefined, ["src/*.ts"], {
     tests: false,
-    ignores: [...allowlistedEntries, compilerEntry],
-    restricted: [liteInternalPattern, compilerFromItsEntry],
+    ignores: [compilerEntry],
+    restricted: [compilerFromItsEntry],
   }),
-  frontDoors(undefined, [compilerEntry], {
-    tests: false,
-    ignores: allowlistedEntries,
-    restricted: [liteInternalPattern],
-  }),
-  ...(allowlistedEntries.length > 0
-    ? [
-        frontDoors(undefined, allowlistedEntries, {
-          tests: false,
-          restricted: [compilerFromItsEntry],
-        }),
-      ]
-    : []),
+  frontDoors(undefined, [compilerEntry], { tests: false }),
   frontDoors(undefined, ["src/*.test.ts"], { tests: true }),
-  // Test support (ADR-0057): a folder of testing/ named after a slice belongs
+  // Test support: a folder of testing/ named after a slice belongs
   // to that slice, so it may use the slice's own files, and other slices
   // through their front doors. The rest of testing/ uses front doors only.
   ...slices.map((slice) =>

@@ -115,16 +115,19 @@ function wantedRefs(
 }
 
 /**
- * A target's refs in a look: a ref the page state holds, or the refs of the
- * registry targets a path stands for, each target's element named by its one
- * ref in the page state.
+ * A target's refs in a look: the refs of the registry targets a path stands
+ * for, each target's element named by its one ref in the page state, or the
+ * ref a recorded element has now, while it is in the document.
  */
 function targetRefs(
   target: HighlightTarget,
   look: Look,
   targetsOf: (path: string) => ReadonlySet<string>
 ): string[] {
-  if ("ref" in target) return look.refs.has(target.ref) ? [target.ref] : [];
+  if ("elementKey" in target) {
+    const now = look.state.interactionRefs[target.elementKey];
+    return now === undefined ? [] : [now];
+  }
   const paths = targetsOf(target.path);
   return [
     ...new Set(

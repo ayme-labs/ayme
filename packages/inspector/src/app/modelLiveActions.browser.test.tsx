@@ -12,10 +12,10 @@ import { renderInspector } from "./renderInspector";
 import { Inspector } from "../../testing";
 
 // Component tests through the whole panel and its runtime wiring: whether a Model
-// lens action runs from the panel follows the live tools, not WebMCP
-// publication. The runtime is mocked with an editor page whose toolbar has a
-// "save" action, and publication is off. As the runtime does, the mock lists
-// a tool only while its Page Object is on the page, available or not.
+// lens action runs from the panel follows the live tools. The runtime is
+// mocked with an editor page whose toolbar has a "save" action. As the
+// runtime does, the mock lists a tool only while its Page Object is on the
+// page, available or not.
 
 const noArguments = {
   type: "object" as const,
@@ -108,10 +108,6 @@ function renderApp({
   live: ToolInfo[];
   registrations?: InspectorPageObject[];
 }) {
-  startedAyme.webMCP.publicationStatus = {
-    state: "disabled",
-    message: "WebMCP publication is disabled.",
-  };
   startedAyme.tools.list.mockReturnValue(live);
   startedAyme.setRegistry({
     pageObjects: registrations ?? [editor(toolbarOnPage)],
@@ -132,7 +128,7 @@ afterEach(() => {
   sessionStorage.clear();
 });
 
-it("runs a live action from the panel while WebMCP publication is off", async () => {
+it("runs a live action from the panel", async () => {
   renderApp({ toolbarOnPage: true, live: saveTool(true) });
 
   await inspector.navigator.page.object("Editor.toolbar").click();
@@ -172,16 +168,14 @@ it("keeps a child that is not on the page selected once the page has been read",
 
   await inspector.navigator.page.object("Editor.toolbar").click();
   await detail.member("root").click();
-  await expect
-    .poll(() => detail.title.textContent())
-    .toBe("Editor.toolbar.root");
+  await expect.poll(() => detail.memberPinned("root")).toBe(true);
   // The app sends a stale selection back to the page right after it
   // renders: give it the time to, and read the page again.
   startedAyme.announce();
   await new Promise((resolve) => setTimeout(resolve, 300));
 
-  expect(await detail.title.textContent()).toBe("Editor.toolbar.root");
-  expect(await detail.notPresentMark.count()).toBe(1);
+  expect(await detail.memberPinned("root")).toBe(true);
+  expect(await detail.title.textContent()).toMatch(/^Editor\.toolbar: /);
 });
 
 it.each([true, false])(

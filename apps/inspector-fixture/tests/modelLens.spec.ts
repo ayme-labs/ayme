@@ -1,49 +1,32 @@
-import type { Page } from "@playwright/test";
-import { AppView } from "./appView";
-import { expect, openFixture, outline, test } from "./fixtures";
+import { expect, outline, test } from "./fixtures";
 
-// E2E: the Model and Page lenses on a fixture page whose Page Object has
-// child Page Objects, a collection, and a child that is not on the page, with
-// the ayme runtime.
+// E2E: the Model and Page lenses in a Session's Inspector window, on a
+// fixture page whose Page Object has child Page Objects, a collection, and a
+// child that is not on the page.
 
 test.use({ fixturePath: "/models.html" });
 
-/** The Page Object Models snapshot describes, run by the page's runtime. */
-async function modelsSnapshotDescribes(page: Page) {
-  const { pomDefinitions } = (await new AppView(page).run("snapshot")) as {
-    pomDefinitions: string;
-  };
-  const names = [...pomDefinitions.matchAll(/^(\S+)/gm)].map(
-    (match) => match[1]!
-  );
-  // The fixture's point: one model is described but not on the page.
-  if (
-    !names.includes("ArchiveDialog") ||
-    (await page.locator("#todo-archive").count()) !== 0
-  )
-    throw new Error(
-      "The model fixture needs an ArchiveDialog that is described but not on the page."
-    );
-  return names;
-}
-
-test("the model list shows every Page Object Model snapshot describes, including those not on the page", async ({
-  page,
+test("the model list shows every Page Object Model the Session runs, including those not on the page", async ({
+  app,
   inspector,
 }) => {
-  const described = await modelsSnapshotDescribes(page);
+  // The fixture's point: ArchiveDialog is described but not on the page.
+  expect(await app.locator("#todo-archive").count()).toBe(0);
+
   await inspector.navigator.showLens("Model");
 
+  // The models of the fixture's `ayme/page-objects.ts`, and the models their
+  // members reach.
   await expect
     .poll(() => inspector.navigator.model.modelNames())
-    .toEqual(described);
+    .toEqual(["ListPage", "TodoItem", "TodoPage", "ArchiveDialog", "ListItem"]);
 });
 
 test("hovering a Page Object highlights it dashed on the page, and selecting it highlights it solid", async ({
-  page,
+  app,
   inspector,
 }) => {
-  const secondItem = outline(page.locator("#todo-items > li").nth(1));
+  const secondItem = outline(app.locator("#todo-items > li").nth(1));
   const object = inspector.navigator.page.object("TodoPage.items[1]");
 
   // The list can still be settling under a resting pointer, which then hovers
@@ -62,10 +45,10 @@ test("hovering a Page Object highlights it dashed on the page, and selecting it 
 });
 
 test("hovering a member highlights it dashed, beside the selected Page Object's solid highlight", async ({
-  page,
+  app,
   inspector,
 }) => {
-  const secondRow = page.locator("#todo-items > li").nth(1);
+  const secondRow = app.locator("#todo-items > li").nth(1);
   const item = outline(secondRow);
   const archiveButton = outline(secondRow.locator(".todo-archive"));
   await inspector.navigator.page.object("TodoPage.items[1]").click();
@@ -79,11 +62,11 @@ test("hovering a member highlights it dashed, beside the selected Page Object's 
   await expect.poll(item).toBe("solid");
 });
 
-test("clicking a member selects it: the page highlights it solid and the panel shows it", async ({
-  page,
+test("clicking a simple child pins it: the page highlights it solid and the panel stays on its Page Object", async ({
+  app,
   inspector,
 }) => {
-  const input = outline(page.locator("#todo-new"));
+  const input = outline(app.locator("#todo-new"));
   const { model: detail } = inspector.detail;
   await inspector.navigator.page.object("TodoPage").click();
 
@@ -91,19 +74,6 @@ test("clicking a member selects it: the page highlights it solid and the panel s
   await inspector.header.title.hover();
 
   await expect.poll(input).toBe("solid");
-  await expect(detail.title).toHaveText("TodoPage.newItemInput");
-  await expect(detail.fact("On the page")).toHaveText("1 match");
-});
-
-test("the Page lens's tree stays as it was left after a reload", async ({
-  page,
-  inspector,
-}) => {
-  await inspector.navigator.showStructure();
-  await expect(inspector.structure.tree).toBeVisible();
-
-  await openFixture(page, "/models.html", { reload: true });
-
-  await expect(inspector.structure.tree).toBeVisible();
-  await expect(inspector.navigator.page.objectTree).toHaveCount(0);
+  await expect(detail.title).toHaveText("TodoPage: TodoPage");
+  await expect.poll(() => detail.memberPinned("newItemInput")).toBe(true);
 });

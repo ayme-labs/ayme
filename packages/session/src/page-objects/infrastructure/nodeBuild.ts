@@ -28,6 +28,7 @@ export type NodePageObjects = {
   /** The file of the project's `@ayme-dev/ayme/internal`, which runs
    * them. */
   readonly nodeHost: string;
+  readonly projectDir: string;
 };
 
 /** What the Session uses of the project's `@ayme-dev/ayme/compiler`. */
@@ -87,6 +88,8 @@ const pageObjectModels = (
 ): esbuild.Plugin => ({
   name: "ayme-page-object-models",
   setup(build) {
+    // A project's @ayme-dev/ayme up to 0.4 compiles each Page Object Model
+    // to a stand-in without `include: true`; later ones have no such option.
     const compiler = createPomCompiler({ include: true });
     build.onLoad({ filter: /\.ts$/ }, async ({ path }) => {
       if (installed(path)) return undefined;
@@ -127,6 +130,42 @@ const RESOLVING = Symbol("ayme-project-packages");
 
 /** An import of `@ayme-dev/ayme` or one of its entries. */
 const AYME_IMPORT = /^@ayme-dev\/ayme(\/|$)/;
+
+/** The entry a compiled Page Object Model imports `registerCompiledPom`
+ * from. */
+const INTERNAL = "@ayme-dev/ayme/internal";
+
+/** The namespace of the module that stands for {@link INTERNAL} in a
+ * bundle. */
+const BUNDLE_REGISTRATION = "ayme-bundle-registration";
+
+/**
+ * Makes each import of the project's `@ayme-dev/ayme/internal` in the build
+ * import one module of the bundle instead, which is that entry with a
+ * `registerCompiledPom` of the bundle's own: each loaded build's classes,
+ * a module it imports lazily included, then reach only each other, and a
+ * rebuild loaded beside them, refused or not, cannot change what they read.
+ * That module imports the entry itself, which stays outside the build, as
+ * `projectPackages` resolves it.
+ */
+const bundleRegistration = (): esbuild.Plugin => ({
+  name: "ayme-bundle-registration",
+  setup(build) {
+    build.onResolve({ filter: /^@ayme-dev\/ayme\/internal$/ }, (args) =>
+      args.namespace === BUNDLE_REGISTRATION || args.pluginData === RESOLVING
+        ? undefined
+        : { path: INTERNAL, namespace: BUNDLE_REGISTRATION }
+    );
+    build.onLoad({ filter: /.*/, namespace: BUNDLE_REGISTRATION }, () => ({
+      contents: [
+        `export * from "${INTERNAL}";`,
+        `import { buildRegistration } from "${INTERNAL}";`,
+        "export const registerCompiledPom = buildRegistration();",
+      ].join("\n"),
+      loader: "js",
+    }));
+  },
+});
 
 /**
  * Leaves every installed package the Page Objects import out of the build,
@@ -215,12 +254,18 @@ const bundle = (
         format: "esm",
         write: false,
         outfile: "page-objects.mjs",
+        // The module loads from a temporary folder that is gone once it
+        // has, so its sources are named by URL from the project folder,
+        // where a source map's relative paths would point into that one.
+        sourcemap: "inline",
+        sourceRoot: `${pathToFileURL(projectDir).href}/`,
         // A class keeps the name it is declared with, which the entry check
         // compares, where two of one name would otherwise be renamed apart.
         keepNames: true,
         logLevel: "silent",
         plugins: [
           readFiles(reads),
+          bundleRegistration(),
           projectPackages(projectDir),
           pageObjectModels(compiler, reads),
         ],
@@ -283,6 +328,7 @@ const load = (code: string, entry: string) =>
  * project the build reads. */
 const buildForNode = (
   { entry, compiler, nodeHost }: ProjectAyme,
+  projectDir: string,
   reads: (file: string) => void
 ): Effect.Effect<NodePageObjects, SessionStartError> =>
   importFile<CompilerEntry>(
@@ -293,7 +339,7 @@ const buildForNode = (
     Effect.flatMap((compilerEntry) => bundle(entry, compilerEntry, reads)),
     Effect.flatMap((code) => load(code, entry)),
     Effect.flatMap((module) => pageObjectClasses(module, entry)),
-    Effect.map((classes) => ({ classes, nodeHost }))
+    Effect.map((classes) => ({ classes, nodeHost, projectDir }))
   );
 
 /** The build of the Page Objects of the project in `projectDir`, on its own
@@ -315,7 +361,9 @@ export const projectPageObjects = (
           // Watched also when it is missing, so its return is an edit.
           watch.reads(join(projectDir, ENTRY));
           return projectAyme(projectDir, aymeVersion).pipe(
-            Effect.flatMap((project) => buildForNode(project, watch.reads)),
+            Effect.flatMap((project) =>
+              buildForNode(project, projectDir, watch.reads)
+            ),
             Effect.onExit((exit) =>
               Effect.sync(() => watch.finished(Exit.isFailure(exit)))
             )

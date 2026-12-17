@@ -79,7 +79,8 @@ const INTERACTION_VALUES = [
   "options",
 ];
 
-/** An Interaction as the package lists it, in the released order of fields. */
+/** An Interaction or a Recorded Assertion as the package lists it, in the
+ * released order of fields. */
 export function interactionDetails(
   id: EntryId,
   report: InteractionReport,
@@ -188,8 +189,8 @@ const entryLines = ({ entry, change }: KeptEntry) =>
   entry.discarded ? stubLines(entry) : keptLines(entry, change);
 
 /** What the released recorder keeps of an entry the person left out: where
- * it was, and for an Interaction its id and type. No target, no value, no
- * Change Tree. */
+ * it was, and for an Interaction or a Recorded Assertion its id and type.
+ * No target, no value, no Change Tree. */
 const stubLines = (entry: TimelineEntry) =>
   fields(
     entry.kind === "interaction"

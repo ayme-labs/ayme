@@ -1,7 +1,7 @@
 import type { JsonSchema, JsonValue } from "@ayme-dev/ayme/inspector";
 
 /**
- * A map of labelled values, such as `goal`'s `values`, edited as rows: a
+ * A map of labelled values, such as a `Record<string, string>` parameter's entries, edited as rows: a
  * label, a value typed as text, and the type it is sent as.
  */
 

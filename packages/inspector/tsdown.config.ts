@@ -18,6 +18,12 @@ function thirdPartyNotices(): Rolldown.Plugin {
         fileName: "THIRD_PARTY_NOTICES.txt",
         source: `${read("./THIRD_PARTY_NOTICES.txt")}\n${read("../design-system/THIRD_PARTY_NOTICES.txt")}`,
       });
+      // The bundle draws the ayme mark, which the package's license leaves out.
+      this.emitFile({
+        type: "asset",
+        fileName: "TRADEMARKS.md",
+        source: read("../design-system/TRADEMARKS.md"),
+      });
     },
   };
 }

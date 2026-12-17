@@ -12,25 +12,15 @@
  * 3. A clean consumer installs all packages together and imports every
  *    declared export subpath.
  * 4. The packed @ayme-dev/ayme does not expose private workspace packages.
- * 5. Consumers type-check and load config with and without Playwright, and
- *    each quickstart's Page Object Model type-checks under create-vite's
- *    TypeScript template options.
- * 6. A Vite config type-checks the library declarations with only Vite
- *    installed beside the packages.
- * 7. An Angular consumer type-checks at Angular's and TypeScript's floor.
- * 8. React, Vue and Svelte consumers type-check the published declarations
- *    at each adapter's framework floor.
- * 9. A fresh Vite app from the React quickstart loads once on its first dev
- *    server start, without the optimizer finding a dependency late.
- * 10. A Next.js app configured as the build plugin reference shows compiles
- *     its Page Object Model with the packed Turbopack loader, and the
- *     production build runs it.
- *
- * 11. The packed `@ayme-dev/cli` carries the recorder engine and window
- *     and nothing of Playwright, and a clean project that installs it
- *     records a flow once and lists its Page Objects in a Session.
- * 12. A clean project that installs only the packed `@ayme-dev/mcp` gets
- *     the CLI's `ayme` command.
+ * 5. Consumers type-check with and without Playwright, and the packed
+ *    compiler compiles a Page Object Model against each Playwright.
+ * 6. The packed `@ayme-dev/cli` carries the recorder engine and window
+ *    and nothing of Playwright, and a clean project that installs it
+ *    records a flow once and lists its Page Objects in a Session.
+ * 7. A clean project that installs only the packed `@ayme-dev/mcp` gets
+ *    the CLI's `ayme` command.
+ * 8. Every complete TypeScript or JavaScript block of the consumer guide
+ *    type-checks against the packed packages.
  *
  * With `AYME_PACKED_DIR` set, the tarballs are packed into that empty
  * directory and kept, so the release workflow publishes exactly the
@@ -44,6 +34,7 @@
  */
 import { execFile, execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
+import { createRequire } from "node:module";
 import { createServer as createHttpServer } from "node:http";
 import { createServer as createNetServer, type AddressInfo } from "node:net";
 import os from "node:os";
@@ -65,34 +56,18 @@ const packagesRoot = path.dirname(aymeRoot);
 const repoRoot = path.dirname(packagesRoot);
 
 // The supported @playwright/test range, from the repo root's
-// playwright-range.json: the types floor, the config loader's floor and the
-// last supported minor, each installed at its first release.
-const { typesFloor, configLoaderFloor, lastSupported } = playwrightRange;
+// playwright-range.json: the types floor and the last supported minor, each
+// installed at its first release.
+const { typesFloor, lastSupported } = playwrightRange;
 const minorOf = (version: string) => Number(version.split(".")[1]);
 const playwrightPeerRange = `>=${typesFloor} <1.${minorOf(lastSupported) + 1}`;
 const floorPlaywright = `${typesFloor}.0`;
-const loaderFloorPlaywright = `${configLoaderFloor}.0`;
 const lastPlaywright = `${lastSupported}.0`;
-// Whether a consumer's Playwright can load a config through the build plugin.
-const loadsConfig = (version: string) =>
-  minorOf(version) >= minorOf(configLoaderFloor) &&
-  minorOf(version) <= minorOf(lastSupported);
 
 // Every package that is packed and checked: the ones that are not private,
 // which are published, and the private ones listed here, which are held back
 // (docs/releasing.md).
-const PACKED_PACKAGES = [
-  "ayme",
-  "cli",
-  "mcp",
-  "inspector",
-  "webmcp",
-  "vue",
-  "react",
-  "angular",
-  "svelte",
-  "unplugin-ayme",
-];
+const PACKED_PACKAGES = ["ayme", "cli", "mcp"];
 
 const PRIVATE_PACKAGES = ["@ayme-dev/playwright-lite", "@ayme-dev/core"];
 
@@ -100,7 +75,6 @@ const SHARED_KEYWORDS = [
   "ai-agent",
   "coding-agent",
   "mcp",
-  "webmcp",
   "browser-automation",
   "playwright",
   "page-object-model",
@@ -285,7 +259,7 @@ beforeAll(() => {
     fs.mkdirSync(staging, { recursive: true });
     for (const file of ["package.json", "README.md", "LICENSE"])
       fs.copyFileSync(path.join(root, file), path.join(staging, file));
-    // Published files other than the build, such as Angular's schematics.
+    // Published files other than the build.
     const { files = [] } = readManifest(root) as { files?: string[] };
     for (const entry of files.filter((entry) => entry !== "dist"))
       fs.cpSync(path.join(root, entry), path.join(staging, entry), {
@@ -365,16 +339,13 @@ it("packed manifests carry the keywords, homepage and description npm shows", ()
     const { description, homepage, keywords } = readManifest(
       packed[`@ayme-dev/${name}`]!.dir
     );
-    // The recorder serves no MCP and no WebMCP, so it would mislead searches
-    // for them.
+    // The recorder serves no MCP, so it would mislead searches for it.
     const expected =
       name === "cli"
-        ? SHARED_KEYWORDS.filter((k) => k !== "mcp" && k !== "webmcp")
+        ? SHARED_KEYWORDS.filter((k) => k !== "mcp")
         : SHARED_KEYWORDS;
     expect(keywords, name).toEqual(expect.arrayContaining(expected));
-    if (name === "cli")
-      for (const k of ["mcp", "webmcp"])
-        expect(keywords, name).not.toContain(k);
+    if (name === "cli") expect(keywords, name).not.toContain("mcp");
     expect(homepage, name).toBe("https://ayme.dev");
     expect(description?.trim(), name).toBeTruthy();
   }
@@ -409,7 +380,7 @@ it("the leak check reports non-registry specifiers and local paths", () => {
       version: "0.1.0",
       dependencies: { "@ayme-dev/ayme": "workspace:*", a: "link:../a" },
       devDependencies: { b: "file:../b" },
-      peerDependencies: { "@ayme-dev/vue": "^0.0.1" },
+      peerDependencies: { "@ayme-dev/mcp": "^0.0.1" },
     })
   );
   fs.writeFileSync(
@@ -429,14 +400,14 @@ it("the leak check reports non-registry specifiers and local paths", () => {
     fixture,
     new Map([
       ["@ayme-dev/ayme", "0.1.0"],
-      ["@ayme-dev/vue", "0.1.0"],
+      ["@ayme-dev/mcp", "0.1.0"],
     ])
   );
   expect(leaks).toEqual([
     "dependencies.@ayme-dev/ayme: workspace:*",
     "dependencies.a: link:../a",
     "devDependencies.b: file:../b",
-    "peerDependencies.@ayme-dev/vue: ^0.0.1 is not the sibling version 0.1.0",
+    "peerDependencies.@ayme-dev/mcp: ^0.0.1 is not the sibling version 0.1.0",
     "dist/index.mjs: local path /home/",
     "dist/index.mjs: local path D:/agent/",
     expect.stringMatching(/^dist\/win\.mjs: local path C:/),
@@ -460,14 +431,11 @@ it(
         type: "module",
         dependencies: {
           ...tarballs,
-          react: "19.2.8",
-          svelte: "5.57.1",
-          vue: "3.5.42",
-          "@angular/core": "22.2.1",
-          rxjs: "7.8.2",
-          // The compiler entry and the build plugin run on the project's
-          // TypeScript.
+          // The compiler entry runs on the project's TypeScript.
           typescript: "6.0.3",
+          // The Playwright entry runs on the project's Playwright, ayme's
+          // optional peer.
+          "@playwright/test": lastPlaywright,
         },
       })
     );
@@ -475,8 +443,8 @@ it(
     exec("pnpm", ["install", "--ignore-scripts", "--no-lockfile"], consumer);
     const specifiers = Object.entries(packed).flatMap(([name, { dir }]) =>
       Object.entries(readManifest(dir).exports ?? {})
-        // A manifest export, for tools like the Angular CLI, is not a module,
-        // and neither is an export of types only.
+        // A manifest export is not a module, and neither is an export of
+        // types only.
         .filter(
           ([subpath, target]) =>
             subpath !== "./package.json" &&
@@ -487,12 +455,13 @@ it(
         )
         .map(([subpath]) => path.posix.join(name, subpath))
     );
+    // The filter above must keep module exports, or nothing here would import
+    // them: the compiler, which a Session loads from the project, and the
+    // public Playwright entry.
     expect(specifiers).toEqual(
       expect.arrayContaining([
-        "@ayme-dev/angular",
-        "@ayme-dev/unplugin-ayme/vite",
-        "@ayme-dev/unplugin-ayme/turbopack-loader",
-        "@ayme-dev/unplugin-ayme/angular",
+        "@ayme-dev/ayme/compiler",
+        "@ayme-dev/ayme/playwright",
       ])
     );
     fs.writeFileSync(
@@ -508,35 +477,23 @@ console.log("ok");
   }
 );
 
-it("the Playwright peer is optional in ayme and required by the inspector", () => {
-  // ayme's types name Playwright's, and the Inspector requires the peer, so
-  // a project with the Inspector has them installed. No other package names
-  // Playwright outside its test support, which is not published (ADR-0057).
-  for (const name of [
-    "ayme",
-    "vue",
-    "react",
-    "svelte",
-    "angular",
-    "inspector",
-    "unplugin-ayme",
-    "webmcp",
-  ]) {
-    const manifest = readManifest(path.join(packagesRoot, name));
-    expect(manifest.peerDependencies?.["@playwright/test"], name).toBe(
-      ["ayme", "inspector"].includes(name) ? playwrightPeerRange : undefined
-    );
-    expect(
-      (
-        manifest as {
-          peerDependenciesMeta?: Record<string, { optional?: boolean }>;
-        }
-      ).peerDependenciesMeta?.["@playwright/test"]?.optional
-    ).toBe(name === "ayme" ? true : undefined);
-  }
+it("the Playwright peer is optional in ayme", () => {
+  // ayme's types name Playwright's. No other package names Playwright
+  // outside its test support, which is not published.
+  const manifest = readManifest(path.join(packagesRoot, "ayme"));
+  expect(manifest.peerDependencies?.["@playwright/test"]).toBe(
+    playwrightPeerRange
+  );
+  expect(
+    (
+      manifest as {
+        peerDependenciesMeta?: Record<string, { optional?: boolean }>;
+      }
+    ).peerDependenciesMeta?.["@playwright/test"]?.optional
+  ).toBe(true);
 });
 
-it("no packed package carries test support (ADR-0057)", () => {
+it("no packed package carries test support", () => {
   for (const [name, { dir }] of Object.entries(packed)) {
     const manifest = readManifest(dir) as Manifest & {
       exports?: Record<string, unknown>;
@@ -585,12 +542,11 @@ const canaryPlaywright = process.env.AYME_CANARY_PLAYWRIGHT || undefined;
 for (const version of new Set([
   undefined,
   floorPlaywright,
-  loaderFloorPlaywright,
   lastPlaywright,
   canaryPlaywright,
 ]))
   it.concurrent(
-    `packed packages support consumer Playwright types and conditional config loading ${
+    `packed packages support consumer Playwright types and compile a Page Object Model ${
       version ? `with Playwright ${version}` : "without Playwright"
     }`,
     { timeout: 150_000 },
@@ -598,11 +554,6 @@ for (const version of new Set([
       const canary = version !== undefined && version === canaryPlaywright;
       const { tarballs, workspaceYaml } = tarballDependencies([
         "@ayme-dev/ayme",
-        "@ayme-dev/vue",
-        "@ayme-dev/svelte",
-        "@ayme-dev/inspector",
-        "@ayme-dev/unplugin-ayme",
-        "@ayme-dev/webmcp",
       ]);
       const consumer = path.join(tmp, version ?? "without-playwright");
       fs.mkdirSync(consumer);
@@ -617,9 +568,6 @@ for (const version of new Set([
             // Playwright 1.29 uses namespace syntax removed in TypeScript 6.
             typescript: version === floorPlaywright ? "5.9.3" : "6.0.3",
             "@types/node": "24.13.3",
-            vue: "3.5.42",
-            svelte: "5.57.1",
-            vite: "8.0.0",
             ...(version ? { "@playwright/test": version } : {}),
           },
         })
@@ -644,7 +592,10 @@ for (const version of new Set([
           compilerOptions: {
             strict: true,
             experimentalDecorators: true,
-            skipLibCheck: false,
+            // ayme's declarations name Playwright's types, an optional peer:
+            // a project without Playwright compiles with its library checks
+            // off.
+            skipLibCheck: version === undefined,
             noEmit: true,
             target: "ES2022",
             module: "NodeNext",
@@ -658,8 +609,6 @@ for (const version of new Set([
         path.join(consumer, "consumer.ts"),
         `
 import { ayme } from '@ayme-dev/ayme';
-import { mountInspector } from '@ayme-dev/inspector';
-void [ayme, mountInspector];
 @ayme({ description: 'A described page.' })
 class DescribedPom {
   @ayme.action
@@ -675,10 +624,9 @@ ${
   version
     ? `
 import type { Page, Locator } from '@playwright/test';
-import { createAyme, type ActionResult } from '@ayme-dev/ayme';
+import type { ActionResult, PageObjectToolAnswer } from '@ayme-dev/ayme';
+import { createAyme } from '@ayme-dev/ayme/playwright';
 import type { PageObjectConstructor } from '@ayme-dev/ayme/internal';
-import { usePageObject } from '@ayme-dev/vue';
-import { usePageObject as useSveltePageObject } from '@ayme-dev/svelte';
 @ayme
 class Pom {
   constructor(private readonly page: Page) {}
@@ -716,73 +664,25 @@ class ChildrenPom {
 }
 void ChildrenPom;
 const ctor: PageObjectConstructor<Pom> = Pom;
-const instance: Pom = usePageObject(ctor);
-const svelteInstance: Pom = useSveltePageObject(ctor);
-const session = createAyme();
+declare const page: Page;
+const session = createAyme({ page });
 const registered: Pom = session.pom.register(ctor);
-const clicked: Promise<ActionResult> = session.tools.run('click', { target: 'e1' });
-void [instance, svelteInstance, registered, clicked];
+// A Page Object Tool resolves with its answer, page_objects with its text.
+const acted: Promise<PageObjectToolAnswer> = session.tools.run('Pom.act', { value: 'Ada' });
+const listed: Promise<string> = session.tools.run('page_objects', {});
+// A name known only as a string may be page_objects, so it resolves with either.
+const named: string = 'Pom.act';
+const either: Promise<string | PageObjectToolAnswer> = session.tools.run(named, {});
+// @ts-expect-error a name known only as a string may name page_objects
+const narrowed: Promise<PageObjectToolAnswer> = session.tools.run(named, {});
+const answer: ActionResult = { settled: true, result: 'done' };
+void [registered, acted, listed, either, narrowed, answer];
 `
     : ""
 }
 `
       );
       await execAsync("pnpm", ["exec", "tsc", "--pretty", "false"], consumer);
-      if (version === lastPlaywright && !canary) {
-        // Each quickstart's Page Object Model, under create-vite's TypeScript
-        // template options, so an example only plain tsc accepts fails here.
-        const quickstarts = path.join(repoRoot, "docs/guide/start");
-        const models: string[] = [];
-        fs.mkdirSync(path.join(consumer, "quickstart"));
-        for (const page of fs.readdirSync(quickstarts)) {
-          if (!page.startsWith("quickstart-")) continue;
-          const model = /^```ts\n(\/\/ \S*\/pom\/[^\n]*\n[\s\S]*?)^```$/m.exec(
-            fs.readFileSync(path.join(quickstarts, page), "utf8")
-          );
-          expect(
-            model,
-            `${page} has no Page Object Model block`
-          ).not.toBeNull();
-          const file = `quickstart/${path.basename(page, ".md")}.ts`;
-          fs.writeFileSync(path.join(consumer, file), model![1]!);
-          models.push(file);
-        }
-        fs.writeFileSync(
-          path.join(consumer, "tsconfig.vite.json"),
-          JSON.stringify({
-            // create-vite's react-ts tsconfig.app.json, without jsx and types.
-            compilerOptions: {
-              target: "ES2022",
-              useDefineForClassFields: true,
-              lib: ["ES2022", "DOM", "DOM.Iterable"],
-              module: "ESNext",
-              skipLibCheck: true,
-              moduleResolution: "bundler",
-              allowImportingTsExtensions: true,
-              verbatimModuleSyntax: true,
-              moduleDetection: "force",
-              noEmit: true,
-              strict: true,
-              noUnusedLocals: true,
-              noUnusedParameters: true,
-              erasableSyntaxOnly: true,
-              noFallthroughCasesInSwitch: true,
-              noUncheckedSideEffectImports: true,
-              experimentalDecorators: true,
-            },
-            files: models,
-          })
-        );
-        await execAsync(
-          "pnpm",
-          ["exec", "tsc", "-p", "tsconfig.vite.json", "--pretty", "false"],
-          consumer
-        );
-      }
-      fs.writeFileSync(
-        path.join(consumer, "playwright.config.ts"),
-        "export default { use: { testIdAttribute: 'data-config', actionTimeout: 17 } };\n"
-      );
       fs.writeFileSync(
         path.join(consumer, "check.mjs"),
         `
@@ -790,23 +690,15 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { ayme } from '@ayme-dev/unplugin-ayme/vite';
-const resolveSettings = async (playwright) =>
-  ayme({ playwright }).config({ root: process.cwd() });
-const defaults = await resolveSettings(undefined);
-assert.equal(defaults.define.__AYME_PLAYWRIGHT_TEST_ID_ATTRIBUTE__, '"data-testid"');
-const direct = await resolveSettings({ use: { testIdAttribute: 'data-direct', actionTimeout: 9 } });
-assert.equal(direct.define.__AYME_PLAYWRIGHT_ACTION_TIMEOUT__, '9');
+import { createPomCompiler } from '@ayme-dev/ayme/compiler';
 ${
   version
     ? `
 const sourcePath = resolve('consumer.ts');
-// Vite calls the hook with a plugin context that carries the environment and the watch-file method.
-const context = { environment: { config: { consumer: 'client' } }, addWatchFile() {} };
-const transformed = await ayme({ include: true }).transform.handler.call(context, readFileSync(sourcePath, 'utf8'), sourcePath);
-assert.ok(transformed, 'Decorated POM must produce registration metadata');
-const registration = transformed.code.split('\\n').find(line => line.startsWith('registerCompiledPom(Pom, '));
-assert.ok(registration, 'Transformed POM must register its compiled manifest');
+const compiled = createPomCompiler().compile(sourcePath, readFileSync(sourcePath, 'utf8'), { emit: 'ts' });
+assert.ok(compiled, 'Decorated POM must produce registration metadata');
+const registration = compiled.code.split('\\n').find(line => line.startsWith('registerCompiledPom(Pom, '));
+assert.ok(registration, 'Compiled POM must register its compiled manifest');
 const manifest = JSON.parse(registration.slice('registerCompiledPom(Pom, '.length, -2));
 assert.deepEqual(manifest.members, [{ memberName: 'input', kind: 'locator', access: 'getter', collection: false }]);
 assert.deepEqual(manifest.tools, [{
@@ -816,20 +708,8 @@ assert.deepEqual(manifest.tools, [{
   parameters: [{ name: 'value', optional: false, schema: { type: 'string' } }],
 }]);
 `
-    : ""
-}
-${
-  (version && loadsConfig(version)) || canary
-    ? `
-const loaded = await resolveSettings({ config: './playwright.config.ts' });
-assert.equal(loaded.define.__AYME_PLAYWRIGHT_TEST_ID_ATTRIBUTE__, '"data-config"');
-assert.equal(loaded.define.__AYME_PLAYWRIGHT_ACTION_TIMEOUT__, '17');
-`
-    : version
-      ? `
-await assert.rejects(resolveSettings({ config: './playwright.config.ts' }), /could not resolve the consumer's playwright package/);
-`
-      : `
+    : `
+assert.equal(typeof createPomCompiler, 'function');
 assert.throws(() => createRequire(import.meta.url).resolve('@playwright/test/package.json'), /Cannot find module/);
 `
 }
@@ -839,354 +719,108 @@ assert.throws(() => createRequire(import.meta.url).resolve('@playwright/test/pac
     }
   );
 
-// The floors of the plugin's Vite peer range.
-for (const vite of ["7.0.0", "8.0.0"])
-  it(
-    `a packed Vite config type-checks its library declarations with Vite ${vite} alone`,
-    { timeout: 120_000 },
-    () => {
-      const consumer = path.join(tmp, `vite-${vite}-consumer`);
-      fs.mkdirSync(consumer);
-      const { tarballs, workspaceYaml } = tarballDependencies([
-        "@ayme-dev/ayme",
-        "@ayme-dev/inspector",
-        "@ayme-dev/unplugin-ayme",
-      ]);
-      fs.writeFileSync(
-        path.join(consumer, "package.json"),
-        JSON.stringify({
-          name: "ayme-vite-consumer",
-          private: true,
-          type: "module",
-          dependencies: tarballs,
-          // Vite's own declarations import Node's.
-          devDependencies: {
-            typescript: "6.0.3",
-            "@types/node": "24.13.3",
-            vite,
-          },
-        })
-      );
-      fs.writeFileSync(
-        path.join(consumer, "pnpm-workspace.yaml"),
-        workspaceYaml
-      );
-      exec(
-        "pnpm",
-        [
-          "install",
-          "--ignore-scripts",
-          "--no-lockfile",
-          "--strict-peer-dependencies",
-        ],
-        consumer
-      );
-      fs.writeFileSync(
-        path.join(consumer, "tsconfig.json"),
-        JSON.stringify({
-          compilerOptions: {
-            strict: true,
-            skipLibCheck: false,
-            noEmit: true,
-            target: "ES2022",
-            module: "NodeNext",
-            moduleResolution: "NodeNext",
-            types: ["node"],
-          },
-          files: ["vite.config.ts"],
-        })
-      );
-      fs.writeFileSync(
-        path.join(consumer, "vite.config.ts"),
-        `
-import { defineConfig, type Plugin } from 'vite';
-import aymeDefault, { ayme, type AymeOptions } from '@ayme-dev/unplugin-ayme/vite';
-import type { AymePlaywrightOptions } from '@ayme-dev/unplugin-ayme';
-import turbopackLoader from '@ayme-dev/unplugin-ayme/turbopack-loader';
-import {
-  createPomCompiler,
-  type PomCompilerOptions,
-} from '@ayme-dev/ayme/compiler';
-const options: AymeOptions = { playwright: { use: { testIdAttribute: 'data-id' } } };
-const plugin: Plugin = ayme(options);
-const playwright: AymePlaywrightOptions | undefined = options.playwright;
-const compilerOptions: PomCompilerOptions = {};
-void [turbopackLoader, createPomCompiler, playwright, compilerOptions];
-export default defineConfig({ plugins: [plugin, aymeDefault()] });
-`
-      );
-      exec("pnpm", ["exec", "tsc", "--pretty", "false"], consumer);
-      for (const entry of ["index.d.mts", "vite.d.mts"])
-        expect(
-          fs.readFileSync(
-            path.join(packed["@ayme-dev/unplugin-ayme"]!.dir, "dist", entry),
-            "utf8"
-          )
-        ).not.toContain("unplugin");
+// The guide blocks that stand on their own: they import something, and nothing
+// from the reader's own project.
+function completeGuideBlocks(ts: {
+  preProcessFile(
+    code: string,
+    readImportFiles: boolean,
+    detectJavaScriptImports: boolean
+  ): { importedFiles: { fileName: string }[] };
+}) {
+  const guide = path.join(repoRoot, "docs/guide");
+  const blocks: { page: string; line: number; lang: string; code: string }[] =
+    [];
+  for (const page of fs.readdirSync(guide, {
+    recursive: true,
+    encoding: "utf8",
+  })) {
+    if (!page.endsWith(".md")) continue;
+    const markdown = fs.readFileSync(path.join(guide, page), "utf8");
+    // A whole fence at a time, so a block shown inside a longer fence is not one.
+    for (const match of markdown.matchAll(
+      /^([ \t]*)(`{3,}|~{3,})([^\n]*)\n([\s\S]*?)^[ \t]*\2[`~]*[ \t]*$/gm
+    )) {
+      const [, indent, , info, body] = match as unknown as string[];
+      const lang = info!.trim().split(/[\s{]/)[0]!;
+      if (!["ts", "tsx", "js"].includes(lang)) continue;
+      const code = body!.replace(new RegExp(`^${indent}`, "gm"), "");
+      const imports = ts
+        .preProcessFile(code, true, true)
+        .importedFiles.map(({ fileName }) => fileName);
+      if (imports.length === 0 || imports.some((s) => /^(\.|#|@\/)/.test(s)))
+        continue;
+      const line = markdown.slice(0, match.index).split("\n").length;
+      blocks.push({ page, line, lang, code });
     }
-  );
+  }
+  return blocks;
+}
 
 it(
-  "packed Angular packages type-check in a consumer on Angular 19.0 and TypeScript 5.5",
-  { timeout: 120_000 },
+  "the consumer guide's complete code blocks type-check against the packed packages",
+  { timeout: 240_000 },
   () => {
-    const consumer = path.join(tmp, "angular-consumer");
+    const consumer = path.join(tmp, "guide-consumer");
     fs.mkdirSync(consumer);
-    const { tarballs, workspaceYaml } = tarballDependencies([
-      "@ayme-dev/ayme",
-      "@ayme-dev/angular",
-      "@ayme-dev/inspector",
-      "@ayme-dev/unplugin-ayme",
-    ]);
+    const { tarballs, workspaceYaml } = tarballDependencies(
+      Object.keys(packed)
+    );
     fs.writeFileSync(
       path.join(consumer, "package.json"),
       JSON.stringify({
-        name: "ayme-angular-consumer",
+        name: "ayme-guide-consumer",
         private: true,
         type: "module",
         dependencies: {
           ...tarballs,
-          "@angular/core": "19.0.0",
-          rxjs: "7.8.2",
-        },
-        devDependencies: {
-          // The lowest TypeScript and esbuild Angular 19.0 supports.
-          typescript: "5.5.4",
-          esbuild: "0.24.0",
-          // What the Angular CLI provides when it runs ng add.
-          "@angular-devkit/schematics": "19.0.0",
-          "@schematics/angular": "19.0.0",
-          "@types/node": "22.10.10",
+          "@playwright/test": lastPlaywright,
+          "@types/node": "24.13.3",
+          typescript: "6.0.3",
         },
       })
     );
     fs.writeFileSync(path.join(consumer, "pnpm-workspace.yaml"), workspaceYaml);
-    exec(
-      "pnpm",
-      [
-        "install",
-        "--ignore-scripts",
-        "--no-lockfile",
-        "--strict-peer-dependencies",
-      ],
-      consumer
-    );
+    exec("pnpm", ["install", "--ignore-scripts", "--no-lockfile"], consumer);
+
+    // Each block's path names its page and line, so tsc's errors do too.
+    // The consumer's TypeScript finds each block's imports, dynamic ones too.
+    const files = completeGuideBlocks(
+      createRequire(path.join(consumer, "package.json"))("typescript")
+    ).map(({ page, line, lang, code }) => {
+      const file = `docs/guide/${page}/line-${line}.${lang}`;
+      fs.mkdirSync(path.dirname(path.join(consumer, file)), {
+        recursive: true,
+      });
+      fs.writeFileSync(path.join(consumer, file), code);
+      return file;
+    });
+    expect(files).not.toHaveLength(0);
     fs.writeFileSync(
       path.join(consumer, "tsconfig.json"),
       JSON.stringify({
         compilerOptions: {
           strict: true,
+          // A block with only a dynamic import is still a module of its own.
+          moduleDetection: "force",
           experimentalDecorators: true,
-          skipLibCheck: false,
+          // The tests above check the published declarations.
+          skipLibCheck: true,
           noEmit: true,
+          allowJs: true,
+          checkJs: true,
           target: "ES2022",
-          lib: ["ES2022", "ESNext.Disposable", "DOM"],
+          lib: ["ES2022", "DOM", "DOM.Iterable"],
           module: "preserve",
           moduleResolution: "bundler",
           types: ["node"],
         },
-        files: ["consumer.ts"],
+        files,
       })
     );
-    fs.writeFileSync(
-      path.join(consumer, "consumer.ts"),
-      `
-import type { ApplicationConfig } from '@angular/core';
-import { ayme } from '@ayme-dev/ayme';
-import {
-  injectAyme,
-  injectPageObject,
-  provideAyme,
-  type AymeOptions,
-  type AymeSetup,
-  type AymeWebMcpPublicationStatus,
-} from '@ayme-dev/angular';
-import aymeAngularPlugin, { aymeAngular, type AymeAngularOptions } from '@ayme-dev/unplugin-ayme/angular';
-@ayme
-class Pom {
-  @ayme.action({ description: 'Act.' })
-  act() {}
-}
-const options: AymeOptions = { webMCP: { enabled: true, toolNamePrefix: 'demo_' } };
-export const appConfig: ApplicationConfig = { providers: [provideAyme(options)] };
-export function inComponent() {
-  const setup: AymeSetup = injectAyme();
-  const status: AymeWebMcpPublicationStatus = setup.webMCP.publicationStatus();
-  const retried: Promise<void> = setup.webMCP.retryPublication();
-  const pom: Pom = injectPageObject(Pom);
-  void [setup.ayme.tools.run, status.state, retried, pom.act()];
-}
-const pluginOptions: AymeAngularOptions = { tsconfigPath: 'tsconfig.app.json' };
-const name: string = aymeAngularPlugin(pluginOptions).name + aymeAngular().name;
-void name;
-`
-    );
     exec("pnpm", ["exec", "tsc", "--pretty", "false"], consumer);
-
-    // `ng add` reads the collection the installed manifest names, then
-    // requires its factory beside the CLI's schematics packages.
-    fs.writeFileSync(
-      path.join(consumer, "load-ng-add.cjs"),
-      `const fs = require("node:fs");
-const path = require("node:path");
-const manifestPath = require.resolve("@ayme-dev/angular/package.json");
-const collectionPath = path.resolve(path.dirname(manifestPath), require(manifestPath).schematics);
-const ngAdd = JSON.parse(fs.readFileSync(collectionPath, "utf8")).schematics["ng-add"];
-const [factory, name] = ngAdd.factory.split("#");
-if (!fs.existsSync(path.resolve(path.dirname(collectionPath), ngAdd.schema))) throw new Error("ng-add schema missing");
-if (typeof require(path.resolve(path.dirname(collectionPath), factory))[name] !== "function") throw new Error("ng-add factory missing");
-console.log("ok");
-`
-    );
-    expect(exec(process.execPath, ["load-ng-add.cjs"], consumer).trim()).toBe(
-      "ok"
-    );
   }
 );
-
-const POM_SOURCE = `
-import type { Locator, Page } from '@playwright/test';
-import { ayme } from '@ayme-dev/ayme';
-@ayme
-export class Pom {
-  constructor(private readonly page: Page) {}
-  get button(): Locator { return this.page.getByRole('button', { name: 'Count' }); }
-  @ayme.action({ description: 'Count once.' })
-  async count() { await this.button.click(); }
-}
-`;
-
-// Floors from the adapters' peer ranges. Vue 3.2.0–3.2.38 declarations fail
-// under skipLibCheck: false in Vue's own runtime-core.d.ts, so its declaration
-// floor is 3.2.39; the Vue compatibility lane covers the 3.2.0 runtime.
-const FRAMEWORK_FLOORS = [
-  {
-    adapter: "@ayme-dev/react",
-    framework: "React 18.0.0",
-    dependencies: {
-      react: "18.0.0",
-      "react-dom": "18.0.0",
-      "@types/react": "18.3.31",
-      "@types/react-dom": "18.3.7",
-    },
-    source: `
-import { createElement } from 'react';
-import { AymeProvider, useAyme, usePageObject } from '@ayme-dev/react';
-import { Pom } from './pom.js';
-function Counter() {
-  const pom: Pom = usePageObject(Pom);
-  const { webMCP } = useAyme();
-  return createElement('button', { onClick: () => void pom.count() }, webMCP.publicationStatus.state);
-}
-export const app = createElement(AymeProvider, { webMCP: { enabled: true } }, createElement(Counter));
-// @ts-expect-error pageFactory must return a Page.
-createElement(AymeProvider, { pageFactory: () => 42 });
-`,
-  },
-  {
-    adapter: "@ayme-dev/vue",
-    framework: "Vue 3.2.39",
-    dependencies: { vue: "3.2.39", "@vue/server-renderer": "3.2.39" },
-    source: `
-import { defineComponent, h } from 'vue';
-import { AymeProvider, useAyme, usePageObject } from '@ayme-dev/vue';
-import { Pom } from './pom.js';
-const Counter = defineComponent({
-  setup() {
-    const pom: Pom = usePageObject(Pom);
-    const { webMCP } = useAyme();
-    return () => h('button', { onClick: () => void pom.count() }, webMCP.publicationStatus.state);
-  },
-});
-export const app = h(AymeProvider, { webMCP: { enabled: true } }, () => h(Counter));
-// @ts-expect-error webMCP is an options object.
-h(AymeProvider, { webMCP: 'on' });
-`,
-  },
-  {
-    adapter: "@ayme-dev/svelte",
-    framework: "Svelte 3.54.0",
-    dependencies: { svelte: "3.54.0" },
-    source: `
-import { get } from 'svelte/store';
-import { useAyme, usePageObject } from '@ayme-dev/svelte';
-import { Pom } from './pom.js';
-export function root() {
-  const { webMCP } = useAyme({ webMCP: { enabled: true } });
-  return get(webMCP.publicationStatus).state;
-}
-export function counter() {
-  const pom: Pom = usePageObject(Pom);
-  return () => pom.count();
-}
-`,
-  },
-];
-
-for (const floor of FRAMEWORK_FLOORS)
-  it(
-    `packed ${floor.adapter} type-checks in a consumer on ${floor.framework}`,
-    { timeout: 120_000 },
-    () => {
-      const consumer = path.join(
-        tmp,
-        `${floor.adapter.replace("@ayme-dev/", "")}-floor-consumer`
-      );
-      fs.mkdirSync(consumer);
-      const { tarballs, workspaceYaml } = tarballDependencies([
-        "@ayme-dev/ayme",
-        floor.adapter,
-      ]);
-      fs.writeFileSync(
-        path.join(consumer, "package.json"),
-        JSON.stringify({
-          name: "ayme-floor-consumer",
-          private: true,
-          type: "module",
-          dependencies: { ...tarballs, ...floor.dependencies },
-          devDependencies: {
-            typescript: "6.0.3",
-            "@playwright/test": lastPlaywright,
-            "@types/node": "24.13.3",
-          },
-        })
-      );
-      fs.writeFileSync(
-        path.join(consumer, "pnpm-workspace.yaml"),
-        workspaceYaml
-      );
-      exec(
-        "pnpm",
-        [
-          "install",
-          "--ignore-scripts",
-          "--no-lockfile",
-          "--strict-peer-dependencies",
-        ],
-        consumer
-      );
-      fs.writeFileSync(
-        path.join(consumer, "tsconfig.json"),
-        JSON.stringify({
-          compilerOptions: {
-            strict: true,
-            experimentalDecorators: true,
-            skipLibCheck: false,
-            noEmit: true,
-            target: "ES2022",
-            lib: ["ES2022", "DOM"],
-            module: "preserve",
-            moduleResolution: "bundler",
-            types: ["node"],
-          },
-          files: ["pom.ts", "consumer.ts"],
-        })
-      );
-      fs.writeFileSync(path.join(consumer, "pom.ts"), POM_SOURCE);
-      fs.writeFileSync(path.join(consumer, "consumer.ts"), floor.source);
-      exec("pnpm", ["exec", "tsc", "--pretty", "false"], consumer);
-    }
-  );
 
 it(
   "packed @ayme-dev/ayme contains no private workspace leaks and is importable",
@@ -1244,7 +878,7 @@ it(
     expect(hits, "private package references in dist artifacts").toEqual([]);
 
     // ── Assert: consumer can install and import ─────────────────────
-    const consumerDir = path.join(tmp, "webmcp-consumer");
+    const consumerDir = path.join(tmp, "ayme-consumer");
     fs.mkdirSync(consumerDir, { recursive: true });
     fs.writeFileSync(
       path.join(consumerDir, "package.json"),
@@ -1252,10 +886,7 @@ it(
         name: "consumer",
         type: "module",
         version: "0.0.0",
-        dependencies: tarballDependencies([
-          "@ayme-dev/ayme",
-          "@ayme-dev/webmcp",
-        ]).tarballs,
+        dependencies: tarballDependencies(["@ayme-dev/ayme"]).tarballs,
       })
     );
     exec("pnpm", ["install", "--ignore-scripts", "--no-lockfile"], consumerDir);
@@ -1268,392 +899,13 @@ it(
         'const internal = await import("@ayme-dev/ayme/internal");',
         'if (typeof main.ayme !== "function" || typeof main.ayme.action !== "function" || typeof main.ayme.child !== "function" || typeof main.ayme.collection !== "function") throw new Error("missing the ayme decorators");',
         'if ("default" in main || "getPageState" in main.ayme) throw new Error("the helper object must not be on the main entry");',
-        'if (typeof main.createPage !== "function") throw new Error("missing createPage");',
-        'if (typeof main.createAyme !== "function") throw new Error("missing createAyme");',
-        'if ("createAyme" in internal) throw new Error("createAyme must not be on /internal");',
-        'const webmcp = await import("@ayme-dev/webmcp");',
-        'if (JSON.stringify(Object.keys(webmcp)) !== JSON.stringify(["startWebMcpPublication"])) throw new Error("unexpected @ayme-dev/webmcp exports: " + Object.keys(webmcp));',
-        'const testing = await import("@ayme-dev/webmcp/testing").catch((error) => error.code);',
-        'if (testing !== "ERR_PACKAGE_PATH_NOT_EXPORTED") throw new Error("test support must not be published: " + testing);',
-        'if ([main, internal, webmcp].some((entry) => "recordPublishedTools" in entry)) throw new Error("the recording driver is test support, which is not published");',
+        'if (typeof internal.registerCompiledPom !== "function") throw new Error("missing registerCompiledPom");',
         'console.log("ok");',
       ].join("\n")
     );
 
     const result = exec(process.execPath, [checkFile], consumerDir);
     expect(result.trim()).toBe("ok");
-  }
-);
-
-it(
-  "a fresh Vite app from the quickstart loads once, without re-optimizing",
-  { timeout: 180_000 },
-  async () => {
-    const consumer = path.join(tmp, "vite-dev-consumer");
-    fs.mkdirSync(path.join(consumer, "src"), { recursive: true });
-    fs.mkdirSync(path.join(consumer, "ayme", "pom"), { recursive: true });
-    const { tarballs, workspaceYaml } = tarballDependencies([
-      "@ayme-dev/ayme",
-      "@ayme-dev/react",
-      "@ayme-dev/unplugin-ayme",
-      "@ayme-dev/inspector",
-    ]);
-    fs.writeFileSync(
-      path.join(consumer, "package.json"),
-      JSON.stringify({
-        name: "ayme-vite-dev-consumer",
-        private: true,
-        type: "module",
-        imports: { "#pom/*": "./ayme/pom/*.ts" },
-        dependencies: { ...tarballs, react: "19.2.8", "react-dom": "19.2.8" },
-        devDependencies: {
-          "@playwright/test": lastPlaywright,
-          "@vitejs/plugin-react": "6.1.1",
-          // create-vite's React template installs TypeScript 7, so the
-          // compiler needs the compatibility package, as the quickstart says.
-          "@typescript/typescript6": "6.0.2",
-          typescript: "7.0.2",
-          vite: "8.3.4",
-        },
-      })
-    );
-    fs.writeFileSync(path.join(consumer, "pnpm-workspace.yaml"), workspaceYaml);
-    await execAsync(
-      "pnpm",
-      ["install", "--ignore-scripts", "--no-lockfile"],
-      consumer
-    );
-    // The quickstart's app, with its Page Object Model in `ayme/pom/`, the
-    // folder's tsconfig, the `#pom/*` alias and AymeProvider. The tsconfigs
-    // are split as Vite's template splits them: the options are in
-    // `tsconfig.app.json`, which the folder's tsconfig extends.
-    const files: Record<string, string> = {
-      "tsconfig.json": JSON.stringify({
-        files: [],
-        references: [{ path: "./tsconfig.app.json" }],
-      }),
-      "tsconfig.app.json": JSON.stringify({
-        compilerOptions: {
-          experimentalDecorators: true,
-          target: "ES2022",
-          module: "ESNext",
-          moduleResolution: "bundler",
-          jsx: "react-jsx",
-        },
-        include: ["src"],
-      }),
-      "ayme/tsconfig.json": JSON.stringify({
-        extends: "../tsconfig.app.json",
-        include: ["**/*.ts"],
-      }),
-      "vite.config.ts": `
-import react from '@vitejs/plugin-react';
-import { ayme } from '@ayme-dev/unplugin-ayme/vite';
-import { defineConfig } from 'vite';
-export default defineConfig(({ command }) => ({ plugins: [react(), ayme({ include: command === 'serve' })] }));
-`,
-      "index.html": `<!doctype html>
-<html><body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body></html>
-`,
-      "ayme/pom/ProjectsPage.ts": `
-import { ayme } from '@ayme-dev/ayme';
-import type { Page } from '@playwright/test';
-@ayme
-export class ProjectsPage {
-  private readonly page: Page;
-  constructor(page: Page) { this.page = page; }
-  @ayme.action({ description: 'Create a project with the given name.' })
-  async createProject(name: string) {
-    await this.page.getByRole('button', { name: 'New project' }).click();
-  }
-}
-`,
-      "src/main.tsx": `
-import { createRoot } from 'react-dom/client';
-import { AymeProvider, usePageObject } from '@ayme-dev/react';
-import { ProjectsPage } from '#pom/ProjectsPage';
-function Projects() {
-  const pom = usePageObject(ProjectsPage);
-  return <button onClick={() => void pom.createProject('x')}>New project</button>;
-}
-createRoot(document.getElementById('root')!).render(
-  <AymeProvider inspector={import.meta.env.DEV}>
-    <Projects />
-  </AymeProvider>
-);
-`,
-    };
-    for (const [file, contents] of Object.entries(files))
-      fs.writeFileSync(path.join(consumer, file), contents);
-
-    const { chromium } = await import("playwright");
-    const browser = await chromium.launch();
-    // A fresh install has no optimizer cache, as on a first `npm run dev`.
-    const server = spawn(
-      process.execPath,
-      ["node_modules/vite/bin/vite.js", "--port", "0", "--strictPort"],
-      // Vite colours its output under CI, which would split the URL it logs.
-      { cwd: consumer, env: { ...process.env, NODE_PATH: "", NO_COLOR: "1" } }
-    );
-    let log = "";
-    const url = new Promise<string>((resolveUrl, reject) => {
-      server.on("exit", (code) =>
-        reject(new Error(`vite exited with ${code}\n${log}`))
-      );
-      const onData = (chunk: Buffer) => {
-        log += chunk;
-        const match = /Local:\s+(http:\/\/\S+)/.exec(log);
-        if (match) resolveUrl(match[1]!);
-      };
-      server.stdout.on("data", onData);
-      server.stderr.on("data", onData);
-    });
-    try {
-      const appUrl = await url;
-      // A user opens the page after the server's first optimizer run, which
-      // only sees the dependencies its scan found.
-      await expect
-        .poll(
-          () =>
-            fs.existsSync(
-              path.join(consumer, "node_modules/.vite/deps/_metadata.json")
-            ),
-          { timeout: 30_000 }
-        )
-        .toBe(true);
-      const page = await browser.newPage();
-      let documentLoads = 0;
-      page.on("request", (request) => {
-        if (
-          request.isNavigationRequest() &&
-          request.frame() === page.mainFrame()
-        )
-          documentLoads++;
-      });
-      await page.goto(appUrl);
-      // A dependency found late reruns the optimizer, which then reloads the
-      // page, so wait past the lazily loaded Inspector until it settles.
-      await page.locator("[data-ayme-inspector-host]").waitFor({
-        state: "attached",
-      });
-      await new Promise((settle) => setTimeout(settle, 2_000));
-      await page.waitForLoadState("networkidle");
-      expect(log).not.toContain("optimized dependencies changed");
-      expect(documentLoads, log).toBe(1);
-    } finally {
-      await browser.close();
-      server.kill();
-    }
-  }
-);
-
-it(
-  "a Next.js app compiles its Page Object Model with the packed Turbopack loader",
-  { timeout: 300_000 },
-  async () => {
-    const consumer = path.join(tmp, "next-consumer");
-    fs.mkdirSync(path.join(consumer, "app"), { recursive: true });
-    fs.mkdirSync(path.join(consumer, "ayme", "pom"), { recursive: true });
-    const { tarballs, workspaceYaml } = tarballDependencies([
-      "@ayme-dev/ayme",
-      "@ayme-dev/react",
-      "@ayme-dev/unplugin-ayme",
-    ]);
-    fs.writeFileSync(
-      path.join(consumer, "package.json"),
-      JSON.stringify({
-        name: "ayme-next-consumer",
-        private: true,
-        type: "module",
-        imports: { "#pom/*": "./ayme/pom/*.ts" },
-        dependencies: {
-          ...tarballs,
-          next: "16.3.4",
-          react: "19.2.8",
-          "react-dom": "19.2.8",
-        },
-        devDependencies: {
-          "@playwright/test": lastPlaywright,
-          "@types/node": "24.0.0",
-          "@types/react": "19.2.0",
-          typescript: "6.0.3",
-        },
-      })
-    );
-    fs.writeFileSync(path.join(consumer, "pnpm-workspace.yaml"), workspaceYaml);
-    await execAsync(
-      "pnpm",
-      ["install", "--ignore-scripts", "--no-lockfile"],
-      consumer
-    );
-    // create-next-app's tsconfig with decorators, the `ayme` folder's
-    // tsconfig as its guide page shows for Next.js, and the build plugin
-    // reference's Next.js config as written there.
-    const files: Record<string, string> = {
-      "tsconfig.json": JSON.stringify({
-        compilerOptions: {
-          target: "ES2017",
-          lib: ["dom", "dom.iterable", "esnext"],
-          skipLibCheck: true,
-          strict: true,
-          noEmit: true,
-          esModuleInterop: true,
-          module: "esnext",
-          moduleResolution: "bundler",
-          resolveJsonModule: true,
-          isolatedModules: true,
-          jsx: "react-jsx",
-          incremental: true,
-          experimentalDecorators: true,
-          plugins: [{ name: "next" }],
-        },
-        include: ["next-env.d.ts", "**/*.ts", "**/*.tsx"],
-        exclude: ["node_modules"],
-      }),
-      "ayme/tsconfig.json": JSON.stringify({
-        extends: "../tsconfig.json",
-        compilerOptions: { incremental: false },
-        include: ["**/*.ts"],
-      }),
-      "next.config.mjs": `
-import { fileURLToPath } from "node:url";
-
-export default {
-  turbopack: {
-    rules: {
-      "*.ts": {
-        condition: {
-          all: ["browser", { not: "foreign" }, { content: /@ayme|extends/ }],
-        },
-        loaders: [
-          {
-            loader: "@ayme-dev/unplugin-ayme/turbopack-loader",
-            options: {
-              include: true,
-              tsconfigPath: fileURLToPath(
-                new URL("./ayme/tsconfig.json", import.meta.url)
-              ),
-            },
-          },
-        ],
-        as: "*.js",
-      },
-    },
-  },
-};
-`,
-      "ayme/pom/CounterPage.ts": `
-import { ayme } from '@ayme-dev/ayme';
-import type { Page } from '@playwright/test';
-@ayme
-export class CounterPage {
-  private readonly page: Page;
-  constructor(page: Page) { this.page = page; }
-  @ayme.action({ description: 'Increment the counter.' })
-  async increment() {
-    await this.page.getByRole('button', { name: 'Increment' }).click();
-  }
-}
-`,
-      "app/layout.tsx": `
-import type { ReactNode } from 'react';
-import Runtime from './runtime';
-export default function RootLayout({ children }: { children: ReactNode }) {
-  return <html lang="en"><body><Runtime>{children}</Runtime></body></html>;
-}
-`,
-      "app/runtime.tsx": `
-'use client';
-import type { ReactNode } from 'react';
-import { AymeProvider } from '@ayme-dev/react';
-export default function Runtime({ children }: { children: ReactNode }) {
-  return <AymeProvider>{children}</AymeProvider>;
-}
-`,
-      "app/counter.tsx": `
-'use client';
-import { useState } from 'react';
-import { usePageObject } from '@ayme-dev/react';
-import { CounterPage } from '#pom/CounterPage';
-export default function Counter() {
-  const [count, setCount] = useState(0);
-  const pom = usePageObject(CounterPage);
-  return (
-    <>
-      <output>{count}</output>
-      <button onClick={() => setCount((value) => value + 1)}>Increment</button>
-      <button onClick={() => void pom.increment()}>Call Page Object</button>
-    </>
-  );
-}
-`,
-      "app/page.tsx": `
-import Counter from './counter';
-export default function Home() {
-  return <main><Counter /></main>;
-}
-`,
-    };
-    for (const [file, contents] of Object.entries(files))
-      fs.writeFileSync(path.join(consumer, file), contents);
-
-    const env = { ...process.env, NODE_PATH: "", NEXT_TELEMETRY_DISABLED: "1" };
-    const next = path.join(consumer, "node_modules/next/dist/bin/next");
-    try {
-      await promisify(execFile)(process.execPath, [next, "build"], {
-        cwd: consumer,
-        env,
-      });
-    } catch (error) {
-      throw execFailure(error);
-    }
-
-    // The loader ran on the browser graph: a client chunk registers the
-    // compiled Page Object Model with its tool.
-    const chunks = path.join(consumer, ".next/static/chunks");
-    const registrations = fs
-      .readdirSync(chunks, { recursive: true, encoding: "utf8" })
-      .filter((file) => file.endsWith(".js"))
-      .map((file) => fs.readFileSync(path.join(chunks, file), "utf8"))
-      .filter((code) => /toolName"?:\s*"CounterPage\.increment"/.test(code));
-    expect(registrations).toHaveLength(1);
-
-    // The production app hydrates and runs the compiled Page Object Model.
-    const { chromium } = await import("playwright");
-    const browser = await chromium.launch();
-    const server = spawn(
-      process.execPath,
-      [next, "start", "--hostname", "127.0.0.1", "--port", "0"],
-      { cwd: consumer, env: { ...env, NO_COLOR: "1" } }
-    );
-    try {
-      let log = "";
-      // Awaited at once, so an early exit is never an unhandled rejection.
-      const appUrl = await new Promise<string>((resolveUrl, reject) => {
-        server.on("exit", (code) =>
-          reject(new Error(`next start exited with ${code}\n${log}`))
-        );
-        const onData = (chunk: Buffer) => {
-          log += chunk;
-          const match = /Local:\s+(http:\/\/\S+)/.exec(log);
-          if (match) resolveUrl(match[1]!);
-        };
-        server.stdout.on("data", onData);
-        server.stderr.on("data", onData);
-      });
-      const page = await browser.newPage();
-      const errors: string[] = [];
-      page.on("pageerror", (error) => errors.push(error.message));
-      await page.goto(appUrl);
-      await page.getByRole("button", { name: "Call Page Object" }).click();
-      await expect
-        .poll(() => page.locator("output").textContent(), { timeout: 10_000 })
-        .toBe("1");
-      expect(errors).toEqual([]);
-    } finally {
-      server.kill();
-      await browser.close();
-    }
   }
 );
 
@@ -1762,6 +1014,7 @@ it("the packed CLI carries its engine, its window, its toolbar, its Inspector an
     "LICENSE",
     "README.md",
     "dist/THIRD_PARTY_NOTICES.txt",
+    "dist/TRADEMARKS.md",
     "dist/cli.mjs",
     "dist/inspector/THIRD_PARTY_NOTICES.txt",
     "dist/inspector/external.mjs",
@@ -1834,18 +1087,6 @@ it("the packed CLI's notices name the third-party code bundled into it, with its
       "utf8"
     )
   );
-});
-
-it("the packed Inspector carries the shadcn/ui MIT notice", () => {
-  const notices = fs.readFileSync(
-    path.join(
-      packed["@ayme-dev/inspector"]!.dir,
-      "dist/THIRD_PARTY_NOTICES.txt"
-    ),
-    "utf8"
-  );
-
-  expect(notices).toContain("Copyright (c) 2023 shadcn");
 });
 
 it(

@@ -14,7 +14,7 @@ const playwrightTypesOnly = {
   regex: "^(@playwright/|playwright(-core)?(/|$))",
   allowTypeImports: true,
   message:
-    "The browser package loads the project's own Playwright and imports Playwright's types only (docs/adr/0052-the-recorder-runs-on-stock-playwright-and-uses-its-private-parts-only-under-test.md).",
+    "The browser package loads the project's own Playwright and imports Playwright's types only (docs/adr/0077-the-recorder-runs-on-stock-playwright-and-records-itself-only-the-presses-playwright-gets-wrong.md).",
 };
 const otherEffectPackages = {
   regex: "^(@effect/|effect/unstable(/|$))",
@@ -71,10 +71,10 @@ export default [
   ...config,
   packageFolder({ packageRoot: import.meta.dirname }),
   // The Playwright config loader reads the repository's playwright-range.json,
-  // the build plugin's range for it, which the build bundles in: data in no
-  // package this one depends on.
+  // the config loader's range, which the build bundles in, and the range's
+  // check reads it too: data in no package this one depends on.
   {
-    files: ["src/playwrightConfig.ts"],
+    files: ["src/playwrightConfig.ts", "src/playwrightRange.test.ts"],
     rules: { "package-folder/imports": "off" },
   },
   restricted(

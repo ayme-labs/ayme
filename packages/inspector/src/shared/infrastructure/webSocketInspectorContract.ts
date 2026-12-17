@@ -6,9 +6,8 @@ import type {
   InspectorState,
 } from "@ayme-dev/ayme/inspector";
 
-// The channel transport of the Inspector contract (ADR-0049): the same
-// contract the inline transport calls directly, over a WebSocket to the
-// Session's process that serves this window from the Tab it works on. A new
+// The channel transport of the Inspector contract (ADR-0049): the contract
+// over a WebSocket to the Session's process that serves this window from the Tab it works on. A new
 // `{ tab }` says the window shows a new document, whose revisions start
 // again; each request names the Tab the Session told last, and `{ tab,
 // noTab }` says it shows none.
@@ -62,8 +61,7 @@ export type WebSocketInspectorOptions = {
 
 /**
  * The Inspector contract over the channel at `url`. Requests leave in the
- * order they are made, those made before the socket opens too, so a
- * `cancelPick` never overtakes its `pick`. Each request waits until the
+ * order they are made, those made before the socket opens too. Each request waits until the
  * Session told the Tab the window shows, and names that Tab, so the Session
  * refuses one made for a Tab it no longer shows; an answer to a request made
  * on the Tab before is dropped. A new Tab is a new page: its revisions start
@@ -225,12 +223,7 @@ export function webSocketInspectorContract(
     },
     runTool: (request) => command("runTool", request),
     highlight: (request) => command("highlight", request),
-    pick: (request) => command("pick", request),
-    cancelPick: (request) => command("cancelPick", request),
-    demo: (request) => command("demo", request),
     look: async () => (await send("look")) as never,
-    recordedPageState: async () =>
-      ((await send("recordedPageState")) ?? undefined) as never,
     pomDefinitionText: async (request) =>
       (await send("pomDefinitionText", request)) as string,
   };

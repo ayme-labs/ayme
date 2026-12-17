@@ -80,15 +80,17 @@ function decodeObjectTree(stored: unknown): ObjectTree {
   };
 }
 
-/**
- * A stored selection. A structure node's ref is renumbered with every look
- * at the page, so after a reload it could name another element: it goes
- * back to the page instead.
- */
+/** A stored selection; anything else goes back to the page. */
 function decodeSelection(stored: unknown): Selection {
   if (!isRecord(stored)) return pageSelection;
   const { kind } = stored;
-  if ((kind === "object" || kind === "member") && isText(stored.path))
+  if (kind === "member" && isText(stored.path))
+    return {
+      kind,
+      path: stored.path,
+      ...(isText(stored.model) ? { model: stored.model } : {}),
+    };
+  if (kind === "object" && isText(stored.path))
     return { kind, path: stored.path };
   if (kind === "model" && isText(stored.className))
     return { kind, className: stored.className };

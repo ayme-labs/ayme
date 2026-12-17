@@ -7,7 +7,6 @@ import { afterEach, expect, it, vi } from "vitest";
 import type { PageStateLook } from "../page-state/domain";
 import {
   lookAtInspectorStateOf,
-  recordedPageStateOf,
   registeredPageObjects,
   registeredPomDefinitions,
   type LookSources,
@@ -33,7 +32,6 @@ function sources(
     rooted: Awaited<
       ReturnType<LookSources["registry"]["listRootedToolInstances"]>
     >;
-    elementToolTargets: ReadonlyMap<string, readonly string[]>;
   }>
 ): LookSources {
   return {
@@ -42,8 +40,6 @@ function sources(
       listRegisteredPomTargets: async () => registry.targets ?? [],
       listRootedToolInstances: async () => registry.rooted ?? new Map(),
     },
-    elementToolTargets: async () => registry.elementToolTargets ?? new Map(),
-    controls: async () => ({}),
   };
 }
 
@@ -51,18 +47,18 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-it("names a target's element by its ref only when the look holds that ref, and keeps its aliases", async () => {
+it("names a target's element by its ref only when the look holds that ref", async () => {
   const look = await lookAtInspectorStateOf(
     sources({
       targets: [
-        { path: "Cart.add", locator: "button", ref: "e1", aliases: ["plus"] },
+        { path: "Cart.add", locator: "button", ref: "e1" },
         { path: "Cart.gone", locator: "#gone", ref: "e9" },
       ] as never,
     })
   );
 
   expect(look.targets).toStrictEqual([
-    { path: "Cart.add", locator: "button", aliases: ["plus"], ref: "e1" },
+    { path: "Cart.add", locator: "button", ref: "e1" },
     { path: "Cart.gone", locator: "#gone" },
   ]);
   expect(look.targetsByRef).toStrictEqual({ e1: ["Cart.add"] });
@@ -104,18 +100,10 @@ it("names a rooted tool's item by its Page Object id, its root's ref when the lo
   });
 });
 
-it("hands over each Custom Tool's targets and the look's refs as plain lists", async () => {
-  const look = await lookAtInspectorStateOf(
-    sources({ elementToolTargets: new Map([["fill", ["e2"]]]) })
-  );
+it("hands over the look's refs as a plain list", async () => {
+  const look = await lookAtInspectorStateOf(sources({}));
 
-  expect(look.elementToolTargets).toStrictEqual({ fill: ["e2"] });
   expect(look.refs).toEqual(["e1", "e2"]);
-});
-
-it("has no recorded page state before the Host recorded one, and the refs of the one it recorded", () => {
-  expect(recordedPageStateOf(undefined)).toBeUndefined();
-  expect(recordedPageStateOf({ tree })?.refs).toEqual(["e1", "e2"]);
 });
 
 it("hands over each registered Page Object's sets as lists", () => {

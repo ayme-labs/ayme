@@ -1,7 +1,6 @@
-// The Inspector entry (ADR-0049): the Inspector contract, plain data only, and
-// the inline Inspector's way to the runtime's contract, through a slot on the
-// document. Nothing here imports the runtime. The Inspector is a client of this.
-export { inlineInspectorContract, mergeInspectorState } from "./shared";
+// The Inspector entry (ADR-0049): the Inspector contract, plain data only.
+// Nothing here imports the runtime. The Inspector is a client of this.
+export { mergeInspectorState } from "./shared";
 export type {
   InspectorCommandResult,
   InspectorContract,
@@ -9,7 +8,6 @@ export type {
   InspectorHighlightLayer,
   InspectorInteraction,
   InspectorObserver,
-  InspectorPublication,
   InspectorRun,
   InspectorState,
   ToolInfo,
@@ -18,17 +16,14 @@ export type {
 // of the plain data it shows and the pure rules over it. The Inspector takes
 // these from here, not from the runtime's root or internal entries (ADR-0049).
 export { EXCLUDE_ATTRIBUTE } from "./shared";
-export type { AymeWebMcpPublicationStatus } from "./runtime";
 export type {
   PublishedToolGroup,
   BuiltInCaller,
   Caller,
   InspectorLook,
-  InspectorRecordedPageState,
   InspectorPageObject,
   InspectorRootedInstance,
   InspectorTarget,
-  ControlState,
 } from "./shared";
 export type {
   DestructuredToolParameter,
@@ -48,7 +43,6 @@ export type {
   ToolManifest,
   ToolParameter,
 } from "./shared";
-export type { ToolInput, ToolResult } from "./tools/domain";
 export { callers } from "./shared";
 export type { Interaction } from "./runs/domain";
 export type { CallSubject } from "./runs/domain";
@@ -58,7 +52,6 @@ export type {
   ProjectedStructuralNodeForest,
 } from "@ayme-dev/core/structural-observation";
 export type { SchemaViolation } from "@ayme-dev/core/tool-input";
-export { pageStateNodeEntry } from "./page-state/domain";
 export { toolInputViolations } from "@ayme-dev/core/tool-input";
 export {
   inputSchemaFor,

@@ -5,6 +5,7 @@ import {
   SYNTHETIC_ROOT_REF,
 } from "./StructuralRef";
 import type { SyntheticAriaRefAllocator } from "./SyntheticAriaRefFactory";
+import { selfChanges } from "./StructuralSelfChange";
 import {
   parseStructuralRole,
   StructuralNode,
@@ -33,8 +34,10 @@ type ParsedAttributeMap = {
   disabled?: boolean;
   expanded?: boolean;
   active?: boolean;
+  invalid?: true | "grammar" | "spelling";
   selected?: boolean;
   pressed?: boolean | "mixed";
+  required?: boolean;
   level?: number;
   cursorPointer?: boolean;
 };
@@ -942,14 +945,13 @@ export class StructuralTree {
       beforeNode.ref,
       afterNode.ref
     );
-    const selfChanged =
-      !beforeNode.isSelfEqualExceptRef(afterNode) ||
-      beforeNode.hasChangedEnrichment(afterNode);
-    const status: StructuralNodeStatus = selfChanged
+    const [change, ...more] = selfChanges(beforeNode, afterNode);
+    const status: StructuralNodeStatus = change
       ? {
           kind: "updated",
           selfChanged: true,
           childListChanged: reconciledChildren.childListChanged,
+          changes: [change, ...more],
         }
       : reconciledChildren.childListChanged
         ? { kind: "updated", selfChanged: false, childListChanged: true }
@@ -1158,8 +1160,10 @@ export class StructuralTree {
         disabled: parsedNode.attributes.disabled,
         expanded: parsedNode.attributes.expanded,
         active: parsedNode.attributes.active,
+        invalid: parsedNode.attributes.invalid,
         selected: parsedNode.attributes.selected,
         pressed: parsedNode.attributes.pressed,
+        required: parsedNode.attributes.required,
         level: parsedNode.attributes.level,
       },
       cursorPointer: !!parsedNode.attributes.cursorPointer,
@@ -1225,6 +1229,10 @@ export class StructuralTree {
       else if (content === "selected") attributes.selected = true;
       else if (content === "checked") attributes.checked = true;
       else if (content === "pressed") attributes.pressed = true;
+      else if (content === "required") attributes.required = true;
+      else if (content === "invalid") attributes.invalid = true;
+      else if (content === "invalid=grammar") attributes.invalid = "grammar";
+      else if (content === "invalid=spelling") attributes.invalid = "spelling";
       else if (content === "cursor=pointer") attributes.cursorPointer = true;
       else if (ref !== undefined) attributes.ref = ref;
       else if (content.startsWith("level="))

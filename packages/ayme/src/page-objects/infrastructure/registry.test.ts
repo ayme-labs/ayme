@@ -1,4 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  StructuralTree,
+  SyntheticAriaRefFactory,
+} from "@ayme-dev/core/structural-observation";
 import { runContext } from "../../../testing/agentCalls.testSupport";
 import { alwaysReaches } from "../../../testing/reach.testSupport";
 import {
@@ -23,17 +27,8 @@ const { locatorElements, testLocators, pageObjectProbe, rootMeasure } =
     locatorElements: new WeakMap<object, Element[]>(),
     testLocators: new WeakSet<object>(),
   }));
-// A jsdom test has no in-page module: it stands in a page driver whose refs
+// A unit test has no in-page module: it stands in a page driver whose refs
 // name the elements its locators hold.
-vi.mock(
-  "../../page-state/infrastructure/browserInPage",
-  async (importOriginal) => ({
-    ...(await importOriginal<object>()),
-    ...(
-      await import("../../../testing/pageOfDocument.testSupport")
-    ).standInPageOfDocument(),
-  })
-);
 vi.mock("./inPageDriver", async () => {
   const { standInPageDriver } =
     await import("../../../testing/pageDriver.testSupport");
@@ -51,35 +46,31 @@ vi.mock("./inPageDriver", async () => {
   };
 });
 vi.mock(
-  "../../page-state/infrastructure/pageState",
+  "../../page-state/infrastructure/pageStates",
   async (importOriginal) => ({
     ...(await importOriginal<object>()),
-    providePageObjectProbe: (source: unknown) => {
+    providePageObjectProbeOf: (_page: unknown, source: unknown) => {
       pageObjectProbe.source = source;
     },
   })
 );
 import type { Locator, Page } from "@playwright/test";
 import type { PomManifest } from "../../shared";
-import type { AymePage } from "../../runtime";
 import type { TestSession } from "../../../testing/session.testSupport";
+// Loads, while the file is collected, every module the tests import fresh
+// after `vi.resetModules()`, so no test pays for transforming them within
+// its time limit: a loaded CI runner timed the first test out doing so.
+import "../../../testing/session.testSupport";
 
 /**
  * The Page State Session a Run hands these tools: a capture reads nothing,
  * and an action performs at once on a page that never changes.
  */
 const pageStateSession = {
-  getPageStateCapture: async () => ({}),
-  runAction: async (
-    _cursor: unknown,
-    _call: unknown,
-    perform: () => unknown
-  ) => {
+  look: async () => ({}),
+  runAction: async (perform: () => unknown) => {
     const rawResult: unknown = await perform();
-    const out: Record<string, unknown> = {
-      page_changed: false,
-      settled: true,
-    };
+    const out: Record<string, unknown> = { settled: true };
     if (rawResult !== undefined) out.result = rawResult;
     return out;
   },
@@ -87,7 +78,7 @@ const pageStateSession = {
 
 /** The Run context these tools execute in, on a layout every click reaches. */
 const pomRunContext = () =>
-  runContext(undefined, undefined, pageStateSession, alwaysReaches());
+  runContext(undefined, pageStateSession, alwaysReaches());
 
 function brandedLocator(
   overrides: Record<string, unknown> = {},
@@ -164,17 +155,34 @@ const action = (methodName: string) => ({
 let started: TestSession | undefined;
 
 /**
+ * A fresh registry of a page of its own, with the functions that compile
+ * and construct a Page Object, before any session starts on the page.
+ */
+async function freshRegistry(page = {} as Page) {
+  const { pageRegistry } = await import("../../../testing/session.testSupport");
+  const { registerCompiledPom, buildRegistration, constructPageObject } =
+    await import("../application");
+  return {
+    ...pageRegistry(page),
+    registerCompiledPom,
+    buildRegistration,
+    constructPageObject,
+  };
+}
+
+/**
  * Imports a fresh registry and starts a session on a page of its own, which
  * measures reach with `reach`: a layout every click reaches by default.
  */
 async function setup(reach: Reach = alwaysReaches()) {
-  const registry = await import("./registry");
+  const page = {} as Page;
   const { startSession } = await import("../../../testing/session.testSupport");
   // The decorators the registry reads: the module reset makes them fresh too.
   const { ayme } = await import("../domain/decorators");
   const { rootOf, rooted } =
     await import("../../../testing/pomRoot.testSupport");
-  const session = startSession({} as AymePage, { reach });
+  const session = await startSession(page, { reach });
+  const registry = await freshRegistry(page);
   started = session;
   return { registry, session, ayme, rootOf, rooted };
 }
@@ -183,8 +191,6 @@ describe("live Page Object registry", () => {
   beforeEach(() => {
     vi.resetModules();
     vi.useFakeTimers();
-    vi.stubGlobal("window", {});
-    vi.stubGlobal("document", { documentElement: {} });
   });
 
   afterEach(() => {
@@ -192,20 +198,16 @@ describe("live Page Object registry", () => {
     started = undefined;
     rootMeasure.current = undefined;
     vi.useRealTimers();
-    vi.unstubAllGlobals();
   });
 
   it("allows one runtime owner and permits a fresh owner after disposal", async () => {
-    const registry = await import("./registry");
-    const { createAymeRuntime } = await import("./aymeRuntime");
-    const firstPage = {} as Page;
-    const first = createAymeRuntime(firstPage);
+    const registry = await freshRegistry();
+    const first = registry.claim();
 
-    expect(first.page).toBe(firstPage);
-    expect(() => createAymeRuntime({} as Page)).toThrow(
+    expect(() => registry.claim()).toThrow(
       "The ayme runtime already has an active owner."
     );
-    expect(() => createAymeRuntime({} as Page)).toThrow(
+    expect(() => registry.claim()).toThrow(
       expect.objectContaining({
         name: "RuntimeStateError",
         kind: "runtime",
@@ -218,18 +220,16 @@ describe("live Page Object registry", () => {
     registry.registerPageObject(OwnedPage, new OwnedPage());
     expect(registry.listRegisteredPoms()).toHaveLength(1);
 
-    first.dispose();
+    first();
     expect(registry.listRegisteredPoms()).toHaveLength(0);
     expect(vi.getTimerCount()).toBe(0);
 
-    const secondPage = {} as Page;
-    const second = createAymeRuntime(secondPage);
-    expect(second.page).toBe(secondPage);
-    second.dispose();
+    const second = registry.claim();
+    second();
   });
 
   it("names the uncompiled class when constructing or registering it", async () => {
-    const registry = await import("./registry");
+    const registry = await freshRegistry();
     class SignInPage {}
     const uncompiled = expect.objectContaining({
       name: "RuntimeStateError",
@@ -245,7 +245,7 @@ describe("live Page Object registry", () => {
   });
 
   it("labels an anonymous uncompiled class", async () => {
-    const registry = await import("./registry");
+    const registry = await freshRegistry();
     const Anonymous = (() => class {})();
     const message =
       "An anonymous page object class has no compiler-derived ayme metadata.";
@@ -260,7 +260,7 @@ describe("live Page Object registry", () => {
   });
 
   it("labels an uncompiled class whose static name is not a string", async () => {
-    const registry = await import("./registry");
+    const registry = await freshRegistry();
     class SymbolNamed {}
     Object.defineProperty(SymbolNamed, "name", {
       value: Symbol("SignInPage"),
@@ -467,7 +467,7 @@ describe("live Page Object registry", () => {
     session.stop();
     const { startSession } =
       await import("../../../testing/session.testSupport");
-    const restarted = startSession({} as AymePage, {
+    const restarted = await startSession(session.page, {
       reach: alwaysReaches(),
     });
     started = restarted;
@@ -536,7 +536,7 @@ describe("live Page Object registry", () => {
     logged.mockRestore();
   });
 
-  it("refuses a root-less descendant of an empty collection and restores its tools after a rooted HMR replacement", async () => {
+  it("refuses a root-less descendant of an empty collection and restores its tools after a rooted replacement", async () => {
     const { registry, session, ayme, rootOf } = await setup();
     let Child = class Child {
       root = brandedLocator({ count: async () => 1 });
@@ -713,6 +713,41 @@ describe("live Page Object registry", () => {
     logged.mockRestore();
   });
 
+  it("lists a refused registration in the tree read, and no longer once the class it clashed with has left", async () => {
+    const { registry, session } = await setup();
+    const manifest = (): PomManifest => emptyManifest("Dialog");
+    const FirstDialog = class Dialog {};
+    const SecondDialog = class Dialog {};
+    registry.registerCompiledPom(FirstDialog, manifest());
+    registry.registerCompiledPom(SecondDialog, manifest());
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const read = async () =>
+      (
+        await registry.readPageObjectTree(async () => ({
+          tree: StructuralTree.fromAriaSnapshotYaml(
+            "",
+            new SyntheticAriaRefFactory()
+          ),
+        }))
+      ).threw;
+    expect(await read()).toEqual([]);
+
+    session.register(FirstDialog);
+    session.register(SecondDialog);
+
+    expect(await read()).toEqual([
+      {
+        diagnostic:
+          'Cannot register the Page Object "Dialog": a different class with that name is already registered.',
+      },
+    ]);
+
+    session.unregister(FirstDialog);
+
+    expect(await read()).toEqual([]);
+    logged.mockRestore();
+  });
+
   it("rejects a Page Object reaching a different class with a reached name", async () => {
     const { registry, session } = await setup();
 
@@ -804,7 +839,7 @@ describe("live Page Object registry", () => {
     logged.mockRestore();
   });
 
-  it("lets an HMR update of a shared child remount its Page Objects one by one", async () => {
+  it("matches a shared child by its file, so its Page Objects can register two builds of it one by one", async () => {
     const { registry, session } = await setup();
 
     const compile = (className: string, rowTool: string, rowFile: string) => {
@@ -827,8 +862,8 @@ describe("live Page Object registry", () => {
     session.register(Orders);
     session.register(Invoices);
 
-    // Editing Row gives it a new tool. OrdersPage remounts with it while
-    // InvoicesPage still holds the old Row, from the same file.
+    // Editing Row gives it a new tool. OrdersPage registers again with it
+    // while InvoicesPage still holds the old Row, from the same file.
     session.unregister(Orders);
     const UpdatedOrders = compile("OrdersPage", "remove", "src/Row.ts");
     session.register(UpdatedOrders);
@@ -907,7 +942,7 @@ describe("live Page Object registry", () => {
       });
       return PomClass;
     };
-    // An HMR update of Row: one file, two shapes, so A and B match by file.
+    // Two builds of Row: one file, two shapes, so A and B match by file.
     const A = reaching("A", {
       className: "Row",
       file: "src/Row.ts",
@@ -971,7 +1006,7 @@ describe("live Page Object registry", () => {
     logged.mockRestore();
   });
 
-  it("registers an HMR-updated Page Object after its old class is gone", async () => {
+  it("registers a rebuilt Page Object after its old class is gone", async () => {
     const { registry, session } = await setup();
 
     const OldPage = class SettingsPage {};
@@ -1055,6 +1090,344 @@ describe("live Page Object registry", () => {
     session.register(installed.Basket);
     await vi.runOnlyPendingTimersAsync();
     expect(rootedNow()).toEqual([["Basket.add", true]]);
+  });
+
+  describe("builds of Board.ts, where Board reaches Card", () => {
+    type Order = "board-first" | "card-first";
+    type Register = (PomClass: object, manifest: PomManifest) => void;
+    const card = {
+      className: "Card",
+      file: "Board.ts",
+      members: [
+        { memberName: "root", kind: "locator", access: "field" } as const,
+      ],
+      tools: [action("Card.open")],
+      components: [],
+    };
+    const board: PomManifest = {
+      ...emptyManifest("Board"),
+      file: "Board.ts",
+      members: [
+        {
+          memberName: "card",
+          kind: "component",
+          access: "field",
+          componentClassName: "Card",
+          collection: false,
+        },
+      ],
+      components: [card],
+    };
+    /** A Card class, rooted when `rooted`. */
+    function cardClass(
+      { ayme, rootOf }: Awaited<ReturnType<typeof setup>>,
+      rooted: boolean
+    ) {
+      const Card = class Card {
+        root = brandedLocator();
+        open() {}
+      };
+      if (rooted) ayme({ root: rootOf })(Card);
+      return Card;
+    }
+    /** One build of Board.ts through `register`, a build's own unless
+     * given, its classes registered in `order`, as the compiler registers
+     * them in the order the file declares them. */
+    function compile(
+      setUp: Awaited<ReturnType<typeof setup>>,
+      cardRooted: boolean,
+      order: Order,
+      register: Register = setUp.registry.buildRegistration()
+    ) {
+      const Card = cardClass(setUp, cardRooted);
+      const Board = class Board {
+        card = new Card();
+      };
+      if (order === "card-first") register(Card, card);
+      register(Board, board);
+      if (order === "board-first") register(Card, card);
+      return Board;
+    }
+    const takesId = async (setUp: Awaited<ReturnType<typeof setup>>) => {
+      const { pageObjectToolTakesId } = await import("../../runtime");
+      return pageObjectToolTakesId(setUp.session.ayme, "Card.open");
+    };
+
+    it.each([
+      ["board-first", true],
+      ["card-first", true],
+      ["board-first", false],
+      ["card-first", false],
+    ] as const)(
+      "makes Card's tools take an id as a rebuild swapped in declares its root (%s, rooted: %s)",
+      async (order, rootedAfter) => {
+        const setUp = await setup();
+        const { replacePageObjects } = await import("../../runtime");
+        const running = compile(setUp, !rootedAfter, order);
+        setUp.session.register(running);
+        await vi.runOnlyPendingTimersAsync();
+        expect(await takesId(setUp)).toBe(!rootedAfter);
+
+        const rebuilt = compile(setUp, rootedAfter, order);
+        replacePageObjects(setUp.session.ayme, [running], [rebuilt]);
+
+        expect(await takesId(setUp)).toBe(rootedAfter);
+      }
+    );
+
+    it.each(["board-first", "card-first"] as const)(
+      "keeps Card's tools as the running build declares its root after a candidate is loaded and refused (%s)",
+      async (order) => {
+        const setUp = await setup();
+        setUp.session.register(compile(setUp, true, order));
+        await vi.runOnlyPendingTimersAsync();
+        expect(await takesId(setUp)).toBe(true);
+
+        // A Session loads a candidate before it checks it; this one it
+        // refuses, so nothing is swapped.
+        compile(setUp, false, order);
+        pageChanges();
+        await vi.runOnlyPendingTimersAsync();
+
+        expect(await takesId(setUp)).toBe(true);
+      }
+    );
+
+    it("reads Card's root from the rebuild when a class new to it registers before Card", async () => {
+      const setUp = await setup();
+      const { replacePageObjects, pageObjectToolTakesId } =
+        await import("../../runtime");
+      const running = compile(setUp, true, "board-first");
+      setUp.session.register(running);
+      await vi.runOnlyPendingTimersAsync();
+
+      const register = setUp.registry.buildRegistration();
+      const Header = class Header {
+        card = {};
+      };
+      register(Header, { ...board, className: "Header" });
+      compile(setUp, false, "board-first", register);
+      replacePageObjects(setUp.session.ayme, [running], [Header]);
+
+      expect(pageObjectToolTakesId(setUp.session.ayme, "Card.open")).toBe(
+        false
+      );
+    });
+
+    it("keeps Card's tools as the running build declares its root after a candidate whose load spans turns is loaded and refused", async () => {
+      const setUp = await setup();
+      // As a Session loads a build whose Board.ts waits at its top level
+      // after Card.ts registered, while another build loads.
+      const loadAcrossTurns = async (cardRooted: boolean) => {
+        const register = setUp.registry.buildRegistration();
+        const Card = cardClass(setUp, cardRooted);
+        register(Card, card);
+        await Promise.resolve();
+        const Board = class Board {
+          card = new Card();
+        };
+        register(Board, board);
+        return Board;
+      };
+      const running = loadAcrossTurns(true);
+      const candidate = loadAcrossTurns(false);
+      setUp.session.register(await running);
+      await candidate;
+      await vi.runOnlyPendingTimersAsync();
+
+      expect(await takesId(setUp)).toBe(true);
+    });
+
+    it("reads the root of a shared class, as of an installed package a rebuild does not load again, and keeps it once a candidate registers a class of that file and name", async () => {
+      const setUp = await setup();
+      const Card = cardClass(setUp, true);
+      setUp.registry.registerCompiledPom(Card, card);
+      const register = setUp.registry.buildRegistration();
+      const Board = class Board {
+        card = new Card();
+      };
+      register(Board, board);
+
+      setUp.session.register(Board);
+      // Before any read of the page, so no instance says it either.
+      const before = await takesId(setUp);
+      // The candidate builds Card from its edited source instead.
+      setUp.registry.buildRegistration()(cardClass(setUp, false), card);
+      pageChanges();
+      await vi.runOnlyPendingTimersAsync();
+
+      expect([before, await takesId(setUp)]).toEqual([true, true]);
+    });
+
+    it("reads the root of a shared class that registers after the class that reaches it, as in an import cycle without a Session", async () => {
+      const setUp = await setup();
+      const Card = cardClass(setUp, true);
+      const Board = class Board {
+        card = new Card();
+      };
+      setUp.registry.registerCompiledPom(Board, board);
+      await Promise.resolve();
+      setUp.registry.registerCompiledPom(Card, card);
+
+      setUp.session.register(Board);
+
+      // Before any read of the page, so no instance says it either.
+      expect(await takesId(setUp)).toBe(true);
+    });
+
+    it("keeps the root a class first read for a shared class it reaches when that class registers again", async () => {
+      const setUp = await setup();
+      const Board = compile(
+        setUp,
+        true,
+        "card-first",
+        setUp.registry.registerCompiledPom
+      );
+      setUp.session.register(Board);
+      await vi.runOnlyPendingTimersAsync();
+      expect(await takesId(setUp)).toBe(true);
+
+      setUp.registry.registerCompiledPom(cardClass(setUp, false), card);
+      pageChanges();
+      await vi.runOnlyPendingTimersAsync();
+
+      expect(await takesId(setUp)).toBe(true);
+    });
+
+    it("reads one declaration of Card's root for its refusal and its tools when two registered builds declare it differently", async () => {
+      const setUp = await setup();
+      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+      // Card reached from two places in each build, which refuses a rootless
+      // Card.
+      const twice: PomManifest = {
+        ...board,
+        members: [
+          ...board.members,
+          { ...board.members[0]!, memberName: "other" } as const,
+        ],
+      };
+      const build = (rooted: boolean, className: string) => {
+        const register = setUp.registry.buildRegistration();
+        const Card = cardClass(setUp, rooted);
+        register(Card, card);
+        const Owner = class {
+          card = new Card();
+          other = new Card();
+        };
+        register(Owner, { ...twice, className });
+        return Owner;
+      };
+      setUp.session.register(build(true, "Board"));
+      setUp.session.register(build(false, "Shelf"));
+      await vi.runOnlyPendingTimersAsync();
+
+      expect([
+        await takesId(setUp),
+        logged.mock.calls.flat().map(String).join("\n"),
+      ]).toEqual([true, ""]);
+      logged.mockRestore();
+    });
+
+    it("reads Card's root from the running build once Card registers there, though a candidate's installed Card of that file and name answered first", async () => {
+      const setUp = await setup();
+      const register = setUp.registry.buildRegistration();
+      const Card = cardClass(setUp, true);
+      // Board imports Card lazily, so Card is not registered yet.
+      const Board = class Board {
+        card = new Card();
+      };
+      register(Board, board);
+      setUp.session.register(Board);
+      // A candidate loads an installed rootless Card that compiles to the
+      // same file key, which registers with the shared classes.
+      setUp.registry.registerCompiledPom(cardClass(setUp, false), card);
+      pageChanges();
+      await vi.runOnlyPendingTimersAsync();
+
+      register(Card, card);
+      pageChanges();
+      await vi.runOnlyPendingTimersAsync();
+
+      expect(await takesId(setUp)).toBe(true);
+    });
+
+    it.each([
+      ["below a collection, rootless", true, false, false],
+      ["once, rootless", false, false, true],
+      ["below a collection, rooted", true, true, true],
+    ] as const)(
+      "lists Card's tools as Card's root and place in a rebuild say once the rebuild's lazily imported Card registers after the Swap (Card %s)",
+      async (_, collection, cardRooted, listed) => {
+        const setUp = await setup();
+        const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+        const { replacePageObjects } = await import("../../runtime");
+        const reaching: PomManifest = {
+          ...board,
+          members: [{ ...board.members[0]!, collection } as const],
+        };
+        // The running build registers Card eagerly, before Board.
+        const runningRegister = setUp.registry.buildRegistration();
+        const RunningCard = cardClass(setUp, cardRooted);
+        runningRegister(RunningCard, card);
+        const Running = class Board {
+          card = collection ? [new RunningCard()] : new RunningCard();
+        };
+        runningRegister(Running, reaching);
+        setUp.session.register(Running);
+        await vi.runOnlyPendingTimersAsync();
+
+        const register = setUp.registry.buildRegistration();
+        const Card = cardClass(setUp, cardRooted);
+        const Rebuilt = class Board {
+          card = collection ? [new Card()] : new Card();
+        };
+        register(Rebuilt, reaching);
+        replacePageObjects(setUp.session.ayme, [Running], [Rebuilt]);
+        register(Card, card);
+        pageChanges();
+        await vi.runOnlyPendingTimersAsync();
+
+        expect(
+          setUp.registry
+            .listRegisteredPomTools()
+            .map(({ tool }) => tool.name)
+            .includes("Card.open")
+        ).toBe(listed);
+        logged.mockRestore();
+      }
+    );
+
+    it("withholds the tools of a rootless Card reached twice once Card registers after Board was admitted", async () => {
+      const setUp = await setup();
+      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+      const register = setUp.registry.buildRegistration();
+      const Card = cardClass(setUp, false);
+      // Board imports Card lazily, and the compiler cannot tell its root
+      // from options held in a variable.
+      const Board = class Board {
+        card = new Card();
+        other = new Card();
+      };
+      register(Board, {
+        ...board,
+        members: [
+          ...board.members,
+          { ...board.members[0]!, memberName: "other" } as const,
+        ],
+      });
+      setUp.session.register(Board);
+      await vi.runOnlyPendingTimersAsync();
+
+      register(Card, card);
+      pageChanges();
+      await vi.runOnlyPendingTimersAsync();
+
+      expect([
+        setUp.registry.listAvailablePomTools().map(({ name }) => name),
+        logged.mock.calls.flat().map(String).join("\n"),
+      ]).toEqual([[], expect.stringContaining('"Card" declares no root')]);
+      logged.mockRestore();
+    });
   });
 
   describe("a Host's Page Objects replaced by a rebuild", () => {
@@ -1219,7 +1592,7 @@ describe("live Page Object registry", () => {
       replacePageObjects(session.ayme, running, rebuilt);
 
       session.stop();
-      started = { ...session, stop: session.ayme.start() };
+      started = { ...session, stop: await session.ayme.start() };
 
       expect(
         registry
@@ -1455,6 +1828,63 @@ describe("live Page Object registry", () => {
         .listRegisteredPomTools()
         .map(({ tool, available }) => [tool.name, available])
     ).toEqual([["save", false]]);
+  });
+
+  it("names the failure of a Page Object whose present predicate threw as why its tools are absent, and none for one that is simply absent", async () => {
+    const { registry, session, ayme } = await setup();
+
+    class PresentThrows {
+      save() {}
+    }
+    ayme({
+      present: () => {
+        throw new Error("no URLPattern");
+      },
+    })(PresentThrows);
+    registry.registerCompiledPom(PresentThrows, {
+      ...emptyManifest("PresentThrows"),
+      tools: [action("PresentThrows.save")],
+    });
+    class Absent {
+      save() {}
+    }
+    ayme({ present: () => false })(Absent);
+    registry.registerCompiledPom(Absent, {
+      ...emptyManifest("Absent"),
+      tools: [action("Absent.save")],
+    });
+    session.register(PresentThrows);
+    session.register(Absent);
+    await vi.runOnlyPendingTimersAsync();
+
+    const [threw, absent] = registry.listRegisteredPomTools();
+    expect(threw).toMatchObject({ present: false });
+    expect(absent).toMatchObject({ present: false });
+    expect(registry.whyAbsent("PresentThrows")).toBe(
+      "PresentThrows: its present predicate threw no URLPattern."
+    );
+    expect(registry.whyAbsent("Absent")).toBeUndefined();
+  });
+
+  it("refuses a call of a tool whose Page Object no read has observed yet, as not on the page", async () => {
+    const { registry, session, ayme } = await setup();
+    class Unseen {
+      save() {}
+    }
+    ayme({})(Unseen);
+    registry.registerCompiledPom(Unseen, {
+      ...emptyManifest("Unseen"),
+      tools: [action("Unseen.save")],
+    });
+    session.register(Unseen);
+
+    await expect(
+      registry
+        .listRegisteredPomTools()[0]!
+        .tool.execute({ args: {} }, pomRunContext())
+    ).rejects.toThrow(
+      "Unseen.save is unavailable: its Page Object is not on the page."
+    );
   });
 
   it("lists a root's tools absent once the probe that follows a change finds its element left the page", async () => {
@@ -1834,7 +2264,6 @@ describe("live Page Object registry", () => {
         pomRunContext()
       )
     ).resolves.toEqual({
-      page_changed: false,
       settled: true,
       result: "second",
     });
@@ -1850,7 +2279,6 @@ describe("live Page Object registry", () => {
         pomRunContext()
       )
     ).resolves.toEqual({
-      page_changed: false,
       settled: true,
       result: "replacement",
     });
@@ -2120,11 +2548,11 @@ describe("live Page Object registry", () => {
       expect(tool.parameters.map(({ name }) => name)).toEqual(["id", "args"]);
     });
 
-    it("says where the id comes from, and tells the agent nothing to do", async () => {
+    it("says the id is the one shown with the Page Object, and tells the agent nothing to do", async () => {
       const { tool } = await twoItems();
 
       expect(tool.inputSchema.properties?.id?.description).toBe(
-        "The Page Object's id, written po<n>. The page state shows it on the Page Object Root."
+        "The Page Object's id, written po<n>, as shown with the Page Object."
       );
     });
 
