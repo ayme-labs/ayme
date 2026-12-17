@@ -16,3 +16,14 @@
   attaches images and recordings, and `--edit-last` edits only your last
   comment on the pull request. A patch through `gh api` edits any comment but
   cannot attach.
+- Show the review's page as the pull request's artifact named
+  `Product surface review`, published with
+  `gh pr-artifact publish <pr> 'review.html#Product surface review' --commit <sha>`
+  from the `github/gh-pr-artifact` extension, with the commit the review
+  reviewed, since without it the page goes on the pull request's newest commit.
+  Publishing it again under the same name makes a new version. Readers find it under the pull
+  request's Artifacts tab once they turn on GitHub's preview of pull request
+  artifacts.
+- End the page's `about` with "Links open with ⌘-click or Ctrl-click: GitHub's
+  preview blocks a plain click.", because a plain click on a link to another
+  page does nothing in GitHub's artifact preview.
