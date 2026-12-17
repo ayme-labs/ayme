@@ -16,7 +16,6 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { inflateSync } from "node:zlib";
 
 /**
  * @typedef {object} PageData
@@ -223,110 +222,8 @@ const image = (shot, where) => {
   return { file, bytes, type, alt: shot.alt };
 };
 
-// ---- captures: where a before and an after differ, and the images made small
+// ---- captures, made small
 const WIDTH = 1400; // Wide enough to read a screen's labels when zoomed, small enough for the page's budget.
-const CELL = 8; // Pixels compared as one cell; a cell differs when any of its pixels does.
-// Decodes an 8-bit, non-interlaced RGB or RGBA PNG, as browsers' screenshots are. Others give no marks.
-function pixels(bytes) {
-  if (bytes.subarray(0, 4).toString("hex") !== "89504e47") return;
-  let at = 8;
-  let header;
-  const idat = [];
-  while (at < bytes.length) {
-    const length = bytes.readUInt32BE(at);
-    const kind = bytes.toString("latin1", at + 4, at + 8);
-    const chunk = bytes.subarray(at + 8, at + 8 + length);
-    if (kind === "IHDR") header = chunk;
-    if (kind === "IDAT") idat.push(chunk);
-    at += 12 + length;
-  }
-  const [width, height] = [header.readUInt32BE(0), header.readUInt32BE(4)];
-  const channels = { 2: 3, 6: 4 }[header[9]];
-  if (header[8] !== 8 || !channels || header[12] !== 0) return;
-  const raw = inflateSync(Buffer.concat(idat));
-  const row = width * channels;
-  const data = Buffer.alloc(row * height);
-  for (let y = 0; y < height; y++) {
-    const filter = raw[y * (row + 1)];
-    const line = raw.subarray(y * (row + 1) + 1, (y + 1) * (row + 1));
-    for (let x = 0; x < row; x++) {
-      const a = x >= channels ? data[y * row + x - channels] : 0;
-      const b = y ? data[(y - 1) * row + x] : 0;
-      const c = x >= channels && y ? data[(y - 1) * row + x - channels] : 0;
-      const p = a + b - c;
-      const paeth =
-        Math.abs(p - a) <= Math.abs(p - b) && Math.abs(p - a) <= Math.abs(p - c)
-          ? a
-          : Math.abs(p - b) <= Math.abs(p - c)
-            ? b
-            : c;
-      const add = [0, a, b, (a + b) >> 1, paeth][filter];
-      data[y * row + x] = (line[x] + add) & 255;
-    }
-  }
-  return { width, height, channels, data };
-}
-// The boxes, in percent of the image, around the regions where two same-sized screenshots differ.
-function differences(before, after) {
-  const [one, two] = [pixels(before.bytes), pixels(after.bytes)];
-  if (!one || !two || one.width !== two.width || one.height !== two.height)
-    return [];
-  const cols = Math.ceil(one.width / CELL);
-  const rows = Math.ceil(one.height / CELL);
-  const changed = new Uint8Array(cols * rows);
-  for (let y = 0; y < one.height; y++)
-    for (let x = 0; x < one.width; x++) {
-      const [i, j] = [
-        (y * one.width + x) * one.channels,
-        (y * one.width + x) * two.channels,
-      ];
-      const delta =
-        Math.abs(one.data[i] - two.data[j]) +
-        Math.abs(one.data[i + 1] - two.data[j + 1]) +
-        Math.abs(one.data[i + 2] - two.data[j + 2]);
-      if (delta > 24)
-        changed[Math.floor(y / CELL) * cols + Math.floor(x / CELL)] = 1;
-    }
-  // Cells within two of each other belong to one region, so a changed line of text is one box.
-  const seen = new Uint8Array(cols * rows);
-  const boxes = [];
-  let area = 0;
-  for (let start = 0; start < changed.length; start++) {
-    if (!changed[start] || seen[start]) continue;
-    const box = { x0: cols, y0: rows, x1: 0, y1: 0, cells: 0 };
-    const todo = [start];
-    seen[start] = 1;
-    while (todo.length) {
-      const cell = todo.pop();
-      const [cx, cy] = [cell % cols, Math.floor(cell / cols)];
-      Object.assign(box, {
-        x0: Math.min(box.x0, cx),
-        y0: Math.min(box.y0, cy),
-        x1: Math.max(box.x1, cx),
-        y1: Math.max(box.y1, cy),
-        cells: box.cells + 1,
-      });
-      for (let dy = -2; dy <= 2; dy++)
-        for (let dx = -2; dx <= 2; dx++) {
-          const [nx, ny] = [cx + dx, cy + dy];
-          const next = ny * cols + nx;
-          if (nx < 0 || ny < 0 || nx >= cols || ny >= rows) continue;
-          if (changed[next] && !seen[next]) ((seen[next] = 1), todo.push(next));
-        }
-    }
-    area += (box.x1 - box.x0 + 1) * (box.y1 - box.y0 + 1);
-    boxes.push(box);
-  }
-  // When most of the screen changed, boxes point at nothing in particular.
-  if (area > cols * rows * 0.4) return [];
-  const pad = 0.5;
-  return boxes.map((b) => ({
-    left: Math.max(0, ((b.x0 - pad) / cols) * 100),
-    top: Math.max(0, ((b.y0 - pad) / rows) * 100),
-    width: ((b.x1 - b.x0 + 1 + 2 * pad) / cols) * 100,
-    height: ((b.y1 - b.y0 + 1 + 2 * pad) / rows) * 100,
-  }));
-}
 // A PNG or JPEG becomes a WebP at most WIDTH wide, with cwebp or ffmpeg when either is installed.
 const scratch = mkdtempSync(path.join(tmpdir(), "review-page-"));
 process.on("exit", () => rmSync(scratch, { recursive: true, force: true }));
@@ -335,7 +232,8 @@ let fullSize = 0;
 function small(shot) {
   if (!["image/png", "image/jpeg"].includes(shot.type)) return shot;
   const out = path.join(scratch, `${Math.random().toString(36).slice(2)}.webp`);
-  const width = pixels(shot.bytes)?.width ?? WIDTH;
+  const width =
+    shot.type === "image/png" ? shot.bytes.readUInt32BE(16) : Infinity;
   const tools = [
     [
       "cwebp",
@@ -433,15 +331,11 @@ if (data.bugs.length !== ledgerBugs.length)
     `The ledger lists ${ledgerBugs.length} possible bugs and bugs holds ${data.bugs.length}.`
   );
 if (problems.length) stop();
-let marked = 0;
 const uri = (shot) =>
   `data:${shot.type};base64,${shot.bytes.toString("base64")}`;
 for (const c of groups.flatMap((g) => g.changes))
   c.captures = c.captures.map(({ before, after }) => {
-    const marks = before && after ? differences(before, after) : [];
-    if (marks.length) marked++;
-    const draw = (shot) =>
-      shot && { src: uri(small(shot)), alt: shot.alt, marks };
+    const draw = (shot) => shot && { src: uri(small(shot)), alt: shot.alt };
     return { before: draw(before), after: draw(after) };
   });
 
@@ -517,7 +411,7 @@ const captures = (list) =>
         s
           ? pane(
               side,
-              `<label for="${id}" class="shot"><img src="${s.src}" alt="${esc(s.alt)}">${s.marks.map((m) => `<span class="mark" style="left:${m.left.toFixed(2)}%;top:${m.top.toFixed(2)}%;width:${m.width.toFixed(2)}%;height:${m.height.toFixed(2)}%"></span>`).join("")}</label><p class="caption">${md(s.alt)}</p>`
+              `<label for="${id}"><img src="${s.src}" alt="${esc(s.alt)}"></label><p class="caption">${md(s.alt)}</p>`
             )
           : "";
       return `<div class="shots"><input type="checkbox" id="${id}" class="hidden" aria-label="Show these captures larger"><div class="before-after">${shot("before", before)}${shot("now", after)}</div></div>`;
@@ -696,5 +590,5 @@ if (size > MAX_BYTES) {
 }
 writeFileSync(outFile, html);
 console.log(
-  `Wrote ${outFile}: ${plural(changes.length, "change")}, ${zooms ? `${plural(zooms, "capture pair")}, ${marked} with the differences marked` : "no captures"}${fullSize ? `; ${fullSize} PNG or JPEG captures stay full size, since no cwebp or ffmpeg was found` : ""}, ${(size / 1024).toFixed(0)} KB.`
+  `Wrote ${outFile}: ${plural(changes.length, "change")}, ${zooms ? plural(zooms, "capture pair") : "no captures"}${fullSize ? `; ${fullSize} PNG or JPEG captures stay full size, since no cwebp or ffmpeg was found` : ""}, ${(size / 1024).toFixed(0)} KB.`
 );
