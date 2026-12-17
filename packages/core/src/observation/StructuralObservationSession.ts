@@ -64,11 +64,6 @@ export type NavigationRegistration =
       visit: StructuralVisitSnapshot;
     };
 
-export type PreparedNavigation = {
-  registration: NavigationRegistration;
-  commit(): NavigationRegistration;
-};
-
 export class StructuralObservationSession {
   private readonly _visitIdSource = new VisitIdFactory();
   private readonly _clock: { now(): number };
@@ -81,23 +76,16 @@ export class StructuralObservationSession {
   }
 
   recordNavigation(signal: NavigationSignal): NavigationRegistration {
-    return this.prepareNavigation(signal).commit();
-  }
-
-  prepareNavigation(signal: NavigationSignal): PreparedNavigation {
     const fromUrl = this._timeline.latestNavigationUrlForPage(signal.pageId);
     const url = signal.url;
 
     if (
       fromUrl !== null &&
       normalizeNavigationUrl(fromUrl) === normalizeNavigationUrl(url)
-    ) {
-      const registration = { kind: "ignored" } as const;
-      return { registration, commit: () => registration };
-    }
+    )
+      return { kind: "ignored" };
 
     const startedAt = this._monotonicNow();
-    let committed = false;
 
     if (!startsNewVisit(fromUrl, url)) {
       const entry = {
@@ -108,17 +96,8 @@ export class StructuralObservationSession {
         toUrl: url,
         cause: signal.cause,
       } as const;
-      const registration = { kind: "navigation-recorded", entry } as const;
-      return {
-        registration,
-        commit: () => {
-          if (!committed) {
-            this._timeline.recordNavigation(entry);
-            committed = true;
-          }
-          return registration;
-        },
-      };
+      this._timeline.recordNavigation(entry);
+      return { kind: "navigation-recorded", entry };
     }
 
     const visitId = this._visitIdSource.create();
@@ -131,22 +110,13 @@ export class StructuralObservationSession {
       cause: signal.cause,
       startedVisitId: visitId,
     };
+    this._timeline.recordNavigation(entry);
     const visit: StructuralVisitSnapshot = {
       id: visitId,
       pageId: signal.pageId,
       urls: [url],
     };
-    const registration = { kind: "visit-started", entry, visit } as const;
-    return {
-      registration,
-      commit: () => {
-        if (!committed) {
-          this._timeline.recordNavigation(entry);
-          committed = true;
-        }
-        return registration;
-      },
-    };
+    return { kind: "visit-started", entry, visit };
   }
 
   recordObservation(
