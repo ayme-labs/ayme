@@ -277,6 +277,10 @@ summary:focus-visible {
   margin: 8px 0;
   min-width: 0;
 }
+/* A card a link points at shows, whatever the filters hide. */
+.card:target {
+  display: block;
+}
 .change:target {
   outline: 2px solid var(--wait);
 }

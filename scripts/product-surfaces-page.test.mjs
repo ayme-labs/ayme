@@ -6,6 +6,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
+import { fileURLToPath } from "node:url";
 
 const skill = new URL("../skills/product-surfaces/", import.meta.url);
 const block = (file, lang) =>
@@ -33,7 +34,7 @@ const draw = (data) => {
   const run = spawnSync(
     process.execPath,
     [
-      new URL("assets/page.mjs", skill).pathname,
+      fileURLToPath(new URL("assets/page.mjs", skill)),
       path.join(dir, "review.md"),
       path.join(dir, "page.json"),
       out,

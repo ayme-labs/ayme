@@ -307,6 +307,10 @@ const groups = data.groups.map((g, n) => {
           problems.push(
             `${at}.surfaces names "${s}", which is not in surfaces.`
           );
+      (c.captures ?? []).forEach((pair, k) => {
+        if (!pair?.before && !pair?.after)
+          problems.push(`${at}.captures[${k}] has no before and no after.`);
+      });
       const captures = (c.captures ?? []).map((pair, k) => ({
         before:
           pair.before && image(pair.before, `${at}.captures[${k}].before`),
@@ -534,11 +538,11 @@ const rules = [
   ),
   ...groups.map(
     (g) =>
-      `.page:has(#v-group:checked):has(#pg-${g.id}:checked) :is(.card:not(.g-${g.id}),.group.in-group:not(.h-g-${g.id})){display:none!important}`
+      `.page:has(#v-group:checked):has(#pg-${g.id}:checked) :is(.card:not(.g-${g.id}):not(:target),.group.in-group:not(.h-g-${g.id})){display:none!important}`
   ),
   ...bySurface.map(
     (s) =>
-      `.page:has(#v-surface:checked):has(#ps-${s.id}:checked) :is(.card:not(.s-${s.id}),.group.in-surface:not(.h-s-${s.id})){display:none!important}`
+      `.page:has(#v-surface:checked):has(#ps-${s.id}:checked) :is(.card:not(.s-${s.id}):not(:target),.group.in-surface:not(.h-s-${s.id})){display:none!important}`
   ),
   ...bySurface.map(
     (s) =>
