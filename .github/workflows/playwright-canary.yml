@@ -125,7 +125,7 @@ jobs:
           AYME_RECORDER_PLAYWRIGHT_PROJECT="${{ steps.install.outputs.project }}" \
             pnpm --filter @ayme-dev/recorder test:compat 2>&1 | tee recorder-compat.log
           grep -Fxq "Compatibility run: every test ran and passed where it belongs" recorder-compat.log
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: playwright-canary-logs
@@ -142,7 +142,7 @@ jobs:
     permissions:
       issues: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: playwright-canary-logs
       - name: Open or update the canary issue

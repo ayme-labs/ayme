@@ -144,7 +144,7 @@ jobs:
 
       - name: Upload the results
         if: ${{ !cancelled() && !inputs.qualify_only }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: eval-formbricks-results
           path: apps/eval-formbricks/results
@@ -152,7 +152,7 @@ jobs:
 
       - name: Upload the qualification results
         if: ${{ failure() && inputs.qualify_only }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: lab-formbricks-qualification
           path: apps/lab-formbricks/test-results
@@ -161,7 +161,7 @@ jobs:
 
       - name: Upload the lab app log
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: lab-formbricks-log
           path: ${{ runner.temp }}/lab-dev.log
