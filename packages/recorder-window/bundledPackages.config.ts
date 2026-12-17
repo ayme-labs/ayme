@@ -1,8 +1,10 @@
 import { readFileSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { Rolldown } from "tsdown";
 
-/** A third-party package whose code a build holds. */
+/** A third-party package whose code a build holds. In the list `dir` is
+ * relative to the list's folder, since Turbo's cache hands a build to other
+ * checkouts. */
 type BundledPackage = {
   readonly name: string;
   readonly version: string;
@@ -47,9 +49,17 @@ export function bundledPackages(
           }
     },
     writeBundle(options) {
+      const list = resolve(options.dir!, "..", file);
       writeFileSync(
-        resolve(options.dir!, "..", file),
-        JSON.stringify([...packages.values()], null, 2)
+        list,
+        JSON.stringify(
+          [...packages.values()].map((pkg) => ({
+            ...pkg,
+            dir: relative(dirname(list), pkg.dir),
+          })),
+          null,
+          2
+        )
       );
     },
   };
