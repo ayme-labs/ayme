@@ -26,6 +26,10 @@ permissions:
 jobs:
   scope:
     name: Decide whether to analyze
+    # A release (dev into main) and the merge of main back into dev gather
+    # changes their own pull requests had analyzed. The check is on the source
+    # branch, because a fix sent straight to main is analyzed nowhere else.
+    if: github.head_ref != 'dev' && github.head_ref != 'main'
     runs-on: ubuntu-latest
     permissions:
       actions: read

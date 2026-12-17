@@ -175,7 +175,10 @@ jobs:
       - uses: ./.github/actions/setup
       - name: Lint commits
         if: github.event_name == 'pull_request'
-        run: pnpm run commitlint --from "${{ github.event.pull_request.base.sha }}" --to "${{ github.event.pull_request.head.sha }}"
+        # Only the branch's own commits: a merge also brings in commits that are
+        # already on another branch and cannot be reworded, such as main's
+        # release commit. commitlint ignores Git's own spelling, --first-parent.
+        run: pnpm run commitlint --from "${{ github.event.pull_request.base.sha }}" --to "${{ github.event.pull_request.head.sha }}" --git-log-args=--firstParent
       - run: pnpm run boundaries
       - run: pnpm run cycles
       - run: pnpm run docs:check

@@ -10,6 +10,7 @@ import {
   suiteDirectory,
   writeManifest,
   type StartupManifest,
+  type SuiteManifest,
 } from "./store.ts";
 
 describe("the published summary's folder", () => {
@@ -210,5 +211,41 @@ describe("a stored startup suite", () => {
     await expect(report(suiteId, false)).rejects.toThrow(
       "result.json: expected boolean pass"
     );
+  });
+});
+
+describe("a stored mission suite", () => {
+  it("keeps a local path in the manifest's error out of its summary", async () => {
+    const suiteId = `test-mission-suite-${randomBytes(3).toString("hex")}`;
+    const folder = suiteDirectory(suiteId);
+    const runFolder = "/Users/someone/ayme/results/runs/a-run";
+    const manifest: SuiteManifest = {
+      suiteId,
+      startedAt: "2000-01-02T10:00:00.000Z",
+      finishedAt: null,
+      model: "claude-sonnet-5",
+      timeoutSeconds: 600,
+      mission: "rename-survey-and-question",
+      arms: ["playwright-cli"],
+      runsPerArm: 1,
+      runIds: [],
+      error: `The run could not complete. The transcript is in ${runFolder}.`,
+    };
+    try {
+      await writeManifest(manifest);
+      const { markdown } = await reportSuite(suiteId, { publish: false });
+      expect(markdown).toContain(
+        "- The suite stopped early: The run could not complete. The transcript is in the run folder."
+      );
+      for (const file of ["summary.md", "summary.json"])
+        expect(await readFile(path.join(folder, file), "utf8")).not.toContain(
+          "/Users/someone"
+        );
+      expect(await readFile(path.join(folder, "suite.json"), "utf8")).toContain(
+        runFolder
+      );
+    } finally {
+      await rm(folder, { recursive: true, force: true });
+    }
   });
 });

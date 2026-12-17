@@ -46,3 +46,4 @@ exists. Every entry of the list names its sources, and the check verifies the pa
 - To review a commit range, a branch or a pull request by the surfaces it changes, read
   [Review](references/review.md).
 - To show a reviewed change running, before and after, read [Evidence](references/evidence.md).
+- To draw a review as one HTML page, read [Page](references/page.md).

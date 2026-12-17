@@ -26,7 +26,11 @@ none, ask for one. The review changes nothing in the repository but `ayme/CONVEN
    attach only new or changed files. How to post, attach and edit on this host belongs under
    `Product surfaces` in `ayme/CONVENTIONS.md`: when it is missing there, ask the user, write their
    answer there, and tell them you did. For any other input, show it in the conversation.
+6. Draw the review as a page, as [Page](page.md) describes, and show the page where the
+   `Product surfaces` section of `ayme/CONVENTIONS.md` says. When it says nothing about the page,
+   ask the user, write their answer there, and tell them you did. For any other input, give the
+   page's path. Each time you edit the review, draw the page again and show it again.
 
 The review is done when the change ledger and the report are done, step 4 found nothing or proposed
-its edits, and the review is shown where it is read. When the user asks for evidence after that, follow
-[Evidence](evidence.md).
+its edits, and the review and its page are shown where they are read. When the user asks for
+evidence after that, follow [Evidence](evidence.md).
