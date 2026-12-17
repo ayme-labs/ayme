@@ -544,6 +544,7 @@ it("hands the recorder the window it serves: its handle says where", async () =>
 // in playwright-range.json fails here until the guide says the same.
 it("the guide states the range the recorder names", async () => {
   const guide = await readFile(
+    // eslint-disable-next-line package-folder/paths -- the guide belongs to no package.
     new URL("../../../docs/guide/guides/recorder.md", import.meta.url),
     "utf8"
   );

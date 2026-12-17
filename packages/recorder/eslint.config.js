@@ -75,7 +75,7 @@ function ownFrontDoors(slice) {
       "Inside a slice, import the module itself, not the slice's front doors.",
   };
 }
-// Types included: no Playwright type leaves the slice either (ADR-0052).
+// Types included: no Playwright type leaves the slice either (ADR-0077).
 // The browser package's front door hands out Playwright's objects, so it
 // counts as Playwright; its range file does not.
 const playwright = {

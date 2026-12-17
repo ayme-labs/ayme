@@ -23,6 +23,11 @@ const refusals: [path: string, code: string, message: string][] = [
     "A relative path may not leave the package",
   ],
   [
+    "src/shared/misplaced.ts",
+    'export const data = new URL("../../../core/package.json", import.meta.url);',
+    "A relative file path may not leave the package",
+  ],
+  [
     "src/runs/domain/misplaced.ts",
     'export { createRunQueue } from "../application/run";',
     "domain may only depend on the allowed horizontal layers",

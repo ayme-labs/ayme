@@ -1,7 +1,7 @@
 import type { BrowserContext, Page } from "playwright-core";
 
 // Playwright's own recorder, started on a context without its window: a
-// private part of Playwright (ADR-0052). Where the supported versions differ
+// private part of Playwright (ADR-0077). Where the supported versions differ
 // in reaching it, this module bridges them, and nothing else does.
 
 /** What Playwright's recorder says of one action. */

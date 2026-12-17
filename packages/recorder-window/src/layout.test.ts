@@ -126,6 +126,11 @@ it(
       ],
       [
         "src/app/misplaced.ts",
+        'export const data = new URL("../../../recorder/package.json", import.meta.url);',
+        "A relative file path may not leave the package",
+      ],
+      [
+        "src/app/misplaced.ts",
         'export type Engine = import("@ayme-dev/recorder").Recorder;',
         "The window knows the engine only through @ayme-dev/recorder/contract",
       ],

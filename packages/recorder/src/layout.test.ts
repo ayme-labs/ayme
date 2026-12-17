@@ -327,6 +327,11 @@ const refusals: [path: string, code: string, message: string][] = [
     'export const load = () => import("../../../recorder-window/src/app/main");',
     "A relative path may not leave the package",
   ],
+  [
+    "src/engine/misplaced.ts",
+    'export const data = new URL("../../../recorder-window/package.json", import.meta.url);',
+    "A relative file path may not leave the package",
+  ],
   // A type written as import("…").
   [
     "src/engine/misplaced.ts",
