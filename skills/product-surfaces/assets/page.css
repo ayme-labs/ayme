@@ -85,23 +85,16 @@ small {
   background: color-mix(in srgb, currentColor 14%, transparent);
 }
 .tag-new .tag,
-.filters .l-tested .tag {
+.tag.tag-new {
   color: var(--ok);
 }
-.tag-changed .tag {
+.tag-changed .tag,
+.tag.tag-changed {
   color: var(--wait);
 }
-.tag-removed .tag {
+.tag-removed .tag,
+.tag.tag-removed {
   color: var(--gone);
-}
-.filters .l-shown .tag {
-  color: var(--ok);
-}
-.filters .l-stated .tag {
-  color: var(--muted);
-}
-.filters .l-inferred .tag {
-  color: var(--bad);
 }
 .bugs {
   border: 1px solid var(--line);
@@ -155,7 +148,14 @@ small {
   cursor: pointer;
 }
 .filters {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+}
+.filter-set {
+  display: flex;
   gap: 6px;
+  align-items: center;
   flex-wrap: wrap;
 }
 .filters label {
@@ -163,8 +163,22 @@ small {
   gap: 6px;
   align-items: center;
 }
-.filters .gap {
-  width: 10px;
+.filters .n {
+  color: var(--muted);
+}
+.filters .level {
+  margin: 0;
+  font-size: inherit;
+}
+.filters .level::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  vertical-align: 1px;
 }
 :checked + label {
   background: color-mix(in srgb, currentColor 12%, transparent);

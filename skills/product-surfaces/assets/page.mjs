@@ -449,17 +449,57 @@ const rules = [
 ];
 const radio = (name, id, label, count, checked) =>
   `<li><input type="radio" class="hidden" name="${name}" id="${id}"${checked ? " checked" : ""}><label for="${id}"><span>${label}</span>${count ? `<span>${count}</span>` : ""}</label></li>`;
-const nav = `<nav class="review-nav"><fieldset class="switch"><legend class="hidden">Group the changes</legend><input type="radio" class="hidden" name="view" id="v-group" checked><label for="v-group">By group</label><input type="radio" class="hidden" name="view" id="v-surface"><label for="v-surface">By surface</label></fieldset>
+const nav = `<nav class="review-nav"><fieldset class="switch"><legend class="hidden">Group the changes</legend><input type="radio" class="hidden" name="view" id="v-group" checked><label for="v-group">By story</label><input type="radio" class="hidden" name="view" id="v-surface"><label for="v-surface">By surface</label></fieldset>
 <ul class="nav-list in-group">${radio("pg", "pg-all", "Everything", "", true)}${groups.map((g) => radio("pg", `pg-${g.id}`, md(g.name), g.changes.length)).join("")}</ul>
 <ul class="nav-list in-surface">${radio("ps", "ps-all", "Everything", "", true)}${bySurface.map((s) => `<li class="nav-who"><small>${md(s.consumers)}</small></li>${radio("ps", `ps-${s.id}`, md(s.name), s.cards.length)}`).join("")}</ul></nav>`;
-const filter = (cls, id, tagClass, name, n) =>
-  `<input type="checkbox" class="hidden ${cls}" id="${id}"><label for="${id}" class="${tagClass}"><span class="tag">${name}</span> ${n}</label>`;
-const filters = `<div class="filters" role="group" aria-label="Show only">${kinds.map((k) => filter("fk", `k-${k}`, `tag-${k}`, k, changes.filter((c) => c.kind === k).length)).join("")}<span class="gap"></span>${levels.map((l) => filter("fl", `l-${l}`, `l-${l}`, LEVEL_NAME[l], changes.filter((c) => c.level === l).length)).join("")}</div>`;
+const filter = (cls, id, name, n) =>
+  `<input type="checkbox" class="hidden ${cls}" id="${id}"><label for="${id}">${name}<span class="n">${n}</span></label>`;
+const filterSet = (label, cls, items) =>
+  `<div class="filter-set ${cls}" role="group" aria-label="${label}"><small>${label}</small>${items.join("")}</div>`;
+const filters = `<div class="filters">${filterSet(
+  "Change",
+  "kinds",
+  kinds.map((k) =>
+    filter(
+      "fk",
+      `k-${k}`,
+      `<span class="tag tag-${k}">${k}</span>`,
+      changes.filter((c) => c.kind === k).length
+    )
+  )
+)}${filterSet(
+  "Evidence",
+  "levels",
+  levels.map((l) =>
+    filter(
+      "fl",
+      `l-${l}`,
+      `<span class="level l-${l}">${LEVEL_NAME[l]}</span>`,
+      changes.filter((c) => c.level === l).length
+    )
+  )
+)}</div>`;
+// A filter that would show no card beside those picked in the other set is greyed out.
+const dim = (own, ownCls, other, otherCls, has) =>
+  own.map(
+    (x) =>
+      `.page:has(.${otherCls}:checked)${other
+        .filter((y) => has(x, y))
+        .map((y) => `:not(:has(#${otherCls[1]}-${y}:checked))`)
+        .join(
+          ""
+        )} #${ownCls[1]}-${x}:not(:checked) + label{opacity:.35;pointer-events:none}`
+  );
+const holds = (k, l) => changes.some((c) => c.kind === k && c.level === l);
+rules.push(
+  ...dim(levels, "fl", kinds, "fk", (l, k) => holds(k, l)),
+  ...dim(kinds, "fk", levels, "fl", holds)
+);
 const behind = lines.filter((l) => l.outcome.startsWith("behind the curtain"));
 const tail = `<div class="behind">${behind.length ? `<details><summary>Behind the curtain: ${plural(fileCount(behind), "file")} that change no surface</summary>${fileList(behind, (l) => l.outcome.replace(/^behind the curtain:?\s*/, ""))}</details>` : ""}
 <details><summary>Every changed line: ${plural(fileCount(lines), "file")}</summary>${fileList(lines, (l) => l.outcome)}</details></div>`;
 const summary = changes.length
-  ? `${plural(changes.length, "change")} on ${plural(surfaces.length, "surface")}, in ${plural(groups.length, "change group")}.`
+  ? `${plural(changes.length, "change")} on ${plural(surfaces.length, "surface")}, in ${plural(groups.length, "story", "stories")}.`
   : "No change on any surface.";
 
 const body = changes.length
