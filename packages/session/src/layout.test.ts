@@ -177,4 +177,12 @@ it("lint refuses a relative path out of the package", slow, async () => {
   ).toEqual([
     expect.stringContaining("A relative path may not leave the package"),
   ]);
+  expect(
+    await lint(
+      "src/session/domain/misplaced.ts",
+      'export const data = new URL("../../../../browser/package.json", import.meta.url);\n'
+    )
+  ).toEqual([
+    expect.stringContaining("A relative file path may not leave the package"),
+  ]);
 });

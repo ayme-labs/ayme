@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { Linter } from "eslint";
 import tseslint from "typescript-eslint";
-import { message, packageFolder } from "./package-folder.js";
+import { message, packageFolder, pathMessage } from "./package-folder.js";
 
 const packageRoot = join(import.meta.dirname, "example");
 const linter = new Linter();
@@ -59,4 +59,32 @@ test("reads a backslash as TypeScript does", () => {
     lint(String.raw`export type T = import("..\\..\\..\\other").T;`),
     [message]
   );
+});
+
+test("refuses a file path from the module's own location out of the package", () => {
+  for (const code of [
+    'new URL("../../../other/data.json", import.meta.url);',
+    "new URL(`../../../other/${name}.ts`, import.meta.url);",
+    'fileURLToPath(new URL("../../../", import.meta.url));',
+    'join(import.meta.dirname, "../../../other");',
+    'resolve(import.meta.dirname, "..", "..", "..", "other");',
+    'path.join(__dirname, "../../..", name);',
+    'path.resolve(dirname(fileURLToPath(import.meta.url)), "../../../other");',
+    'join(import.meta.dirname, "../../node_modules/@ayme-dev/other");',
+  ])
+    assert.deepEqual(lint(code), [pathMessage], code);
+});
+
+test("allows a file path that stays in the package, or is not built from the module's location", () => {
+  for (const code of [
+    'new URL("../../package.json", import.meta.url);',
+    "new URL(`../${name}/fixture.ts`, import.meta.url);",
+    'new URL("../../../other", "https://example.com/a/b/c/");',
+    'new URL("file:///elsewhere", import.meta.url);',
+    'join(import.meta.dirname, "fixtures", name);',
+    'join(import.meta.dirname, "..", name, "../../../..");',
+    'resolve(import.meta.dirname, "/tmp", "../x");',
+    'join(process.cwd(), "../../../other");',
+  ])
+    assert.deepEqual(lint(code), [], code);
 });

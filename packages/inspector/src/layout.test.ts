@@ -34,6 +34,11 @@ const refusals: [path: string, code: string, message: string][] = [
     "A relative path may not leave the package",
   ],
   [
+    "src/app/misplaced.ts",
+    'export const data = new URL("../../../ayme/package.json", import.meta.url);',
+    "A relative file path may not leave the package",
+  ],
+  [
     "src/runs/domain/misplaced.ts",
     'export type { LensId } from "../../navigation/domain/lens";',
     frontDoor,

@@ -10,6 +10,7 @@ import playwrightRange from "../../../playwright-range.json";
 // @playwright/test range for the types and config loader. This test checks
 // the places that spell out its bounds because they can drift from the data.
 const { typesFloor, configLoaderFloor, lastSupported } = playwrightRange;
+// eslint-disable-next-line package-folder/paths -- the places that state the range are spread over the repository, outside any one package.
 const repoRoot = fileURLToPath(new URL("../../../", import.meta.url));
 const read = (file: string) => readFileSync(repoRoot + file, "utf8");
 // Read through the repo root, not imported: Stryker's sandbox resolves a path
