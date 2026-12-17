@@ -74,7 +74,6 @@ export { StructuralObservationSession } from "./observation/StructuralObservatio
 export type {
   NavigationRegistration,
   NavigationSignal,
-  PreparedNavigation,
 } from "./observation/StructuralObservationSession";
 export {
   startsNewVisit,
