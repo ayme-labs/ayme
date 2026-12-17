@@ -5,6 +5,7 @@ import type { TimelineAddition } from "./recorded";
 import {
   header,
   page,
+  refsTwiceInOneTree,
   snapshot,
   timelineOf,
   visit,
@@ -41,30 +42,6 @@ const click = (
     at: 15,
   },
 });
-
-/**
- * The refs that appear more than once in one tree of a package: in a
- * Visit's first tree, or in one Change Tree. A tree starts at its key and
- * holds the lines below it that stand further in.
- */
-function refsTwiceInOneTree(text: string): string[] {
-  const twice: string[] = [];
-  const lines = text.split("\n");
-  lines.forEach((line, start) => {
-    const key = /^(\s*)(baselineTree|changeTree):$/.exec(line);
-    if (!key) return;
-    const seen = new Set<string>();
-    for (const below of lines.slice(start + 1)) {
-      if (below.search(/\S/) <= key[1]!.length) break;
-      for (const [, ref] of below.matchAll(/\[ref=([^\]]+)\]/g)) {
-        if (seen.has(ref!))
-          twice.push(`${ref} in the ${key[2]} at line ${start + 1}`);
-        seen.add(ref!);
-      }
-    }
-  });
-  return twice;
-}
 
 const fixture = (name: string) =>
   readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8");
