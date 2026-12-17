@@ -16,6 +16,8 @@ change, the possible bugs, then each change group with the consumers who will no
 [before and after](#before-and-after) on each of its surfaces, and its files as the ledger records
 them. What the example cannot show:
 
+- Before the line that names the surfaces, write one line on what was reviewed: the after and the
+  before state, and how both states ran when [evidence](evidence.md) ran them.
 - When the ledger has no change, the report is one line that says so, followed by the lines behind
   the curtain.
 - Show the ledger's possible bugs right under the opening line, those shown running first, each with
