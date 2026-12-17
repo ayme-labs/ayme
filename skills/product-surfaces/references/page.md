@@ -22,8 +22,8 @@ folder.
 3. Write `page.json` from the report and the ledger. Its shape is `PageData` at the top of
    [page.mjs](../assets/page.mjs). Take each part from here:
    - `title`: the change's title, such as the pull request's.
-   - `about`: one line from the review's opening: what was reviewed, at which state, and how both
-     states ran.
+   - `about`: one line from the review's opening: what was reviewed, at which state, how both
+     states ran, and what the outline on the captures marks.
    - `lines`: the address of a file's lines on the host, as the report's file links use it, with
      `{path}`, `{from}` and `{to}` in place of the parts that vary, for the after and the before
      state. Leave it out without a host.
