@@ -100,7 +100,9 @@ export async function reportSuite(
     results: await readResults(manifest.runIds, parseStoredRun),
   });
   if (manifest.error !== null)
-    summary.notes.unshift(`The suite stopped early: ${manifest.error}`);
+    summary.notes.unshift(
+      `The suite stopped early: ${withoutLocalPaths(manifest.error)}`
+    );
   return writeSummaries(
     summary,
     renderSummaryMarkdown(summary),
