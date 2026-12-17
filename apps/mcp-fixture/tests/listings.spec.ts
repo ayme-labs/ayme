@@ -179,7 +179,9 @@ test("ayme close ends a start whose Page Objects never finish loading, and ayme 
   await expect.poll(sessionProcess).toBeDefined();
   await intoTheImport();
 
-  expect(await ayme("close")).toEqual({
+  // Soft, so a failed close also shows what ayme open answered, which says
+  // why the start had already ended.
+  expect.soft(await ayme("close")).toEqual({
     code: 0,
     stdout: "The Session ended and its browser was closed.\n",
     stderr: "",
