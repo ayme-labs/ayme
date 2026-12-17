@@ -1,6 +1,6 @@
 {
   "name": "@ayme-dev/browser",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "description": "Gets ayme a browser: finds the project's own Playwright, starts Chromium or joins a running browser, and releases it",
   "license": "MIT",

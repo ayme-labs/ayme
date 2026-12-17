@@ -1,6 +1,6 @@
 {
   "name": "@ayme-dev/ayme",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "ayme's decorators and runtime for Page Objects.",
   "keywords": [
     "ai-agent",
