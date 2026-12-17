@@ -23,6 +23,10 @@ permissions:
 jobs:
   packages:
     name: List analyzed packages
+    # A release (dev into main) and the merge of main back into dev gather
+    # changes their own pull requests had analyzed. The check is on the source
+    # branch, because a fix sent straight to main is analyzed nowhere else.
+    if: github.head_ref != 'dev' && github.head_ref != 'main'
     runs-on: ubuntu-latest
     outputs:
       jobs: ${{ steps.list.outputs.jobs }}
@@ -45,6 +49,8 @@ jobs:
 
   crap:
     name: CRAP
+    # Not on a release, as for the job above.
+    if: github.head_ref != 'dev' && github.head_ref != 'main'
     runs-on: ubuntu-latest
     container:
       image: mcr.microsoft.com/playwright:v1.66.0-noble
