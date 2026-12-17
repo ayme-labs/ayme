@@ -152,12 +152,13 @@ const ledgerChanges = changesText
         ?.replace(/\s*\n\s*/g, " "),
     };
   });
-// The least certain of a change's rows decides its tag; rows whose After is "same" changed nothing.
+// A row is as certain as the strongest way its Certainty names, a change as its least certain row;
+// rows whose After is "same" changed nothing.
 const LEVELS = [
+  ["tested", /(^|;\s*)tested\b/i],
+  ["shown", /(^|;\s*)shown running/i],
+  ["stated", /(^|;\s*)stated/i],
   ["inferred", /inferred/i],
-  ["stated", /^stated/i],
-  ["shown", /^shown running/i],
-  ["tested", /^tested/i],
 ];
 const LEVEL_NAME = {
   tested: "Tested",
@@ -167,10 +168,11 @@ const LEVEL_NAME = {
 };
 for (const c of ledgerChanges) {
   const changed = c.rows.filter((row) => row.after !== "same");
-  c.level =
-    LEVELS.find(([, re]) =>
-      changed.some((row) => re.test(row.certainty))
-    )?.[0] ?? "stated";
+  const rank = (row) => {
+    const n = LEVELS.findIndex(([, re]) => re.test(row.certainty));
+    return n < 0 ? 2 : n;
+  };
+  c.level = LEVELS[Math.max(0, ...changed.map(rank))][0];
   c.kind = changed.every((row) => DASH.test(row.before))
     ? "new"
     : changed.every((row) => DASH.test(row.after))

@@ -1,7 +1,8 @@
 # Page
 
-Draw a done review as one HTML page that a host can show beside the change: its change groups as
-cards a reader can filter, the captures inside it, and the change ledger behind each card.
+Draw a done review as one HTML page that a host can show beside the change: a card for each change,
+grouped by change group or by surface, that a reader can filter, the captures inside it, and the
+change ledger behind each card.
 
 [page.mjs](../assets/page.mjs) draws it from two files:
 
