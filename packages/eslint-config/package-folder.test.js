@@ -70,6 +70,7 @@ test("refuses a file path from the module's own location out of the package", ()
     'resolve(import.meta.dirname, "..", "..", "..", "other");',
     'path.join(__dirname, "../../..", name);',
     'path.resolve(dirname(fileURLToPath(import.meta.url)), "../../../other");',
+    'path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), "../../../other");',
     'join(import.meta.dirname, "../../node_modules/@ayme-dev/other");',
   ])
     assert.deepEqual(lint(code), [pathMessage], code);

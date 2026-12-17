@@ -62,23 +62,20 @@ const isImportMeta = (node, property) =>
   node.object.meta.name === "import" &&
   node.property.name === property;
 
+const calleeName = (node) =>
+  node?.type !== "CallExpression"
+    ? undefined
+    : node.callee.type === "MemberExpression"
+      ? node.callee.property.name
+      : node.callee.name;
+
 /** `import.meta.dirname`, `__dirname` or `dirname(fileURLToPath(import.meta.url))`. */
 const isOwnFolder = (node) =>
   isImportMeta(node, "dirname") ||
   (node?.type === "Identifier" && node.name === "__dirname") ||
-  (node?.type === "CallExpression" &&
-    node.callee.type === "Identifier" &&
-    node.callee.name === "dirname" &&
-    node.arguments[0]?.type === "CallExpression" &&
-    node.arguments[0].callee.name === "fileURLToPath" &&
+  (calleeName(node) === "dirname" &&
+    calleeName(node.arguments[0]) === "fileURLToPath" &&
     isImportMeta(node.arguments[0].arguments[0], "url"));
-
-const calleeName = ({ callee }) =>
-  callee.type === "Identifier"
-    ? callee.name
-    : callee.type === "MemberExpression"
-      ? callee.property.name
-      : undefined;
 
 const paths = {
   meta: {
