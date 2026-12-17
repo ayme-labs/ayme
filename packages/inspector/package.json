@@ -1,6 +1,6 @@
 {
   "name": "@ayme-dev/inspector",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "description": "ayme's Inspector: the panel for a page's Page Objects, Structural Page State and tools, which the ayme command serves to a Session's window and the playground mounts in its page.",
   "license": "MIT",
