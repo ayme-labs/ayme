@@ -2,3 +2,6 @@
 # Markdown with its defaults; the sidebar comes from _layouts/default.html.
 title: ayme docs
 baseurl: /ayme/docs
+# The layout includes README.md to build the sidebar, so includes come from the
+# site root.
+includes_dir: .

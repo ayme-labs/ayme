@@ -107,8 +107,12 @@ jobs:
         with:
           source: ./docs/guide
           destination: ./site/docs
-      - name: Check the docs links point at /ayme/docs
-        run: grep -q 'href="/ayme/docs/start/what-is-ayme.html"' site/docs/index.html
+      # The index page's body links the docs too, so the check reads the
+      # sidebar alone: grepping the whole page passes with an empty sidebar.
+      - name: Check the docs index page's sidebar lists the docs under /ayme/docs
+        run: |
+          sed -n '/<nav class="docs-nav">/,/<\/nav>/p' site/docs/index.html \
+            | grep -q 'href="/ayme/docs/start/what-is-ayme.html"'
       - name: Configure Pages
         if: github.event_name != 'pull_request'
         uses: actions/configure-pages@v5
