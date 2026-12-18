@@ -442,16 +442,19 @@ it("a record whose process ended but was never reaped, as in a container without
 
 it("a command sent while the Session's process starts, before it listens, waits for the start", async () => {
   const { socket } = sessionFolder();
-  claimRecord(place, { ...thisProcess(), socket });
+  const claimed = claimRecord(place, { ...thisProcess(), socket });
+  if (!("generation" in claimed)) throw new Error("not claimed");
 
-  const answer = askSession(place, { stop: {} });
+  // Not a stop, which would end this process if the command took the Session
+  // for one that cannot be reached.
+  const answer = askSession(place, { tools: {} });
   expect(await pendingAfter(answer, 100)).toBe(true);
   await serve({ socket });
+  // As the process does once it listens: the command may find the mark
+  // before it tries the socket again.
+  markStarted(place, claimed.generation);
 
-  expect(await answer).toEqual({
-    ok: true,
-    text: "The Session ended and its browser was closed.",
-  });
+  expect(await answer).toMatchObject({ ok: true });
 });
 
 it("a command waiting for a start stays with the claim it found: when another start of the name replaces it, the command is answered about the first, and the replacement goes on", async () => {
@@ -1124,15 +1127,8 @@ it("a command leaves no file open: --params it refuses, and a start that fails",
   expect(openFiles()).toBeLessThan(before + 5);
 });
 
-it("a command that finds the Session's socket but nobody listening on it waits, as for a start not listening yet", async () => {
-  const { socket } = sessionFolder();
-  // A process that listened and was killed leaves its socket behind.
-  const listener = spawn(process.execPath, [
-    "-e",
-    `require("node:net").createServer().listen(${JSON.stringify(socket)}, () => process.kill(process.pid, "SIGKILL"))`,
-  ]);
-  await once(listener, "exit");
-  expect(existsSync(socket)).toBe(true);
+it("a command that finds the socket of a Session not yet started but nobody listening on it waits, as for a start not listening yet", async () => {
+  const socket = await socketNotListenedOn();
   const owner = await otherProcess();
   const claimed = claimRecord(place, { ...owner, socket });
   if (!("generation" in claimed)) throw new Error("not claimed");
@@ -1145,6 +1141,64 @@ it("a command that finds the Session's socket but nobody listening on it waits, 
     ok: false,
     text: `The Session in process ${owner.pid} ended before it answered.`,
   });
+});
+
+/** A socket file nobody listens on, as a process that listened and was
+ * killed leaves it. */
+async function socketNotListenedOn(): Promise<string> {
+  const { socket } = sessionFolder();
+  const listener = spawn(process.execPath, [
+    "-e",
+    `require("node:net").createServer().listen(${JSON.stringify(socket)}, () => process.kill(process.pid, "SIGKILL"))`,
+  ]);
+  await once(listener, "exit");
+  expect(existsSync(socket)).toBe(true);
+  return socket;
+}
+
+/** Another process, which runs until the test ends, as a started Session
+ * on `socket`. */
+async function startedProcess(socket: string): Promise<ChildProcess> {
+  const child = spawn(process.execPath, ["-e", "setInterval(() => {}, 1e9)"], {
+    stdio: "ignore",
+  });
+  await once(child, "spawn");
+  onTestFinished(() => void child.kill());
+  startedSession(place, {
+    pid: child.pid!,
+    since: processStart(child.pid!)!,
+    socket,
+  });
+  return child;
+}
+
+it.each([
+  // As when the system cleaned the temporary folder the socket is in.
+  ["is gone", () => Promise.resolve(sessionFolder().socket)],
+  ["is not listened on", socketNotListenedOn],
+])(
+  "a command to a started Session whose socket %s answers at once that it cannot be reached, and names ayme close",
+  async (_, socketOf) => {
+    const socket = await socketOf();
+    const child = await startedProcess(socket);
+
+    expect(await askSession(place, { tools: {} })).toEqual({
+      ok: false,
+      text: `The Session in process ${child.pid} cannot be reached at its socket ${socket}. End it with ayme -s=default close.`,
+    });
+    expect(child.exitCode).toBeNull();
+  }
+);
+
+it("ayme close ends a started Session that cannot be reached with SIGTERM, and its name is free once its process ends", async () => {
+  const child = await startedProcess(sessionFolder().socket);
+
+  expect(await askSession(place, { stop: {} })).toEqual({
+    ok: true,
+    text: `The Session in process ${child.pid} could not be reached at its socket, so ayme ended its process with SIGTERM.`,
+  });
+  expect(await endOf(child)).toBe("SIGTERM");
+  expect(liveRecord(place)).toBeUndefined();
 });
 
 it("a command whose Session's process answers with something that is no answer says so", async () => {
