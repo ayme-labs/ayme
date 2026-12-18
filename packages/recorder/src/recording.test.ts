@@ -59,8 +59,8 @@ const savedClick = [
   `traceActionPoints:`,
   `  - interactionId: interaction_1`,
   `    pageId: page_1`,
-  `    beforeSnapshotId: "10"`,
-  `    afterSnapshotId: "20"`,
+  `    beforeSnapshotId: call@10`,
+  `    afterSnapshotId: call@20`,
   `    startedAt: 2`,
   `    endedAt: 3`,
   ``,
@@ -374,7 +374,7 @@ describe("a recording", () => {
         `  - interactionId: interaction_1`,
         `    pageId: page_1`,
         // A click that leaves the page has its "before" only.
-        `    beforeSnapshotId: "10"`,
+        `    beforeSnapshotId: call@10`,
         `    startedAt: 2`,
         `    endedAt: 3`,
         ``,
@@ -680,7 +680,7 @@ describe("a recording on a page that is slow to read", () => {
       [
         `  - interactionId: interaction_2`,
         `    pageId: page_1`,
-        `    beforeSnapshotId: "20"`,
+        `    beforeSnapshotId: call@20`,
       ].join("\n")
     );
   });

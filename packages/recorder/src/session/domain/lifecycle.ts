@@ -375,7 +375,7 @@ export const WRAP_UP_LIMIT_MS = 5_000;
 
 /**
  * How long stopping a trace may take, kept or thrown away: Playwright writes
- * the file, and the stock trace tool reads the snapshots' positions from it.
+ * the file, and the snapshots' call ids are read from it.
  * It is there for a browser that never answers: the package is then written
  * without its trace, and a cleared recording is over all the same.
  */

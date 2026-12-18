@@ -59,7 +59,7 @@ concern and reuse `fixtures.ts`.
 
 - `trace.spec.ts` opens a recording's trace with the stock `playwright trace`
   of the project's own Playwright (`stockTrace.ts`), as a reader does: by the
-  position numbers the package gives. `stockTrace.ts` names the flag that picks
+  call ids the package gives. `stockTrace.ts` names the flag that picks
   a snapshot's phase by the installed version: `--name` on Playwright 1.62,
   `--phase` from 1.63.
 
@@ -139,7 +139,7 @@ Two environment variables exist for these tests, and `runRecorder` sets both:
   page through it.
 
 The Playwright project `attach` runs the first test of `recording.spec.ts`,
-the position-number test of `trace.spec.ts` and the first test of `dialogs.spec.ts` again on a running browser
+the call-id test of `trace.spec.ts` and the first test of `dialogs.spec.ts` again on a running browser
 the recorder attaches to; the project `launch` runs every test.
 
 `recording.spec.ts` runs on another Playwright version when

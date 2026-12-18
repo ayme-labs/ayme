@@ -288,7 +288,7 @@ on one, ask the user how the flow should reach it.
 
 A kept `targetRef` can name an element a discarded entry added. The trace
 still has the page around a discarded interaction: find its `interactionId`
-in `traceActionPoints` and open the position numbers it has, as
+in `traceActionPoints` and open the call ids it has, as
 [Use the trace](#use-the-trace) describes. A discarded `kind: change` has no
 entry there: open the `afterSnapshotId` of the interaction before it, or the
 `beforeSnapshotId` of the one after it.
@@ -320,9 +320,9 @@ step. What to distrust depends on the warning:
 For all but the first, read the page before and after the step from the
 trace, by its entry in `traceActionPoints`, as
 [Use the trace](#use-the-trace) describes. That takes a `tracePath` and the
-entry's position numbers; when the package lacks either, ask the user what
+entry's call ids; when the package lacks either, ask the user what
 the step did. A step that `picked its element` in a read that failed has the
-positions of the read it was placed at, not of that one: open the position a
+call ids of the read it was placed at, not of that one: open the call id a
 `could not be kept` warning gives for the failed read, when one does. In
 every case the step's `type`, its `targetSelector` and the values the user
 entered are as Playwright reported them.
@@ -339,7 +339,7 @@ A warning can also name what is no step:
   starts. With an empty one, a ref of that visit first shows in a
   `changeTree`, or as a `targetRef` alone.
 - A read of the page that could not be kept, by its time and, when the
-  package has position numbers, its position in the trace. The page may have
+  package has call ids, its call id in the trace. The page may have
   changed by itself around it without an entry for it. When recording
   resumed at that read after a pause, the page may have loaded again: the
   same element can have another ref after it than before.
@@ -424,24 +424,28 @@ read. The list names a request by the last part of its path; `trace request`
 shows its full URL.
 
 `traceActionPoints` says where each interaction is in the trace. Its
-`beforeSnapshotId` and `afterSnapshotId` are position numbers, the numbers the
-tool's `trace actions` list prints. Pass them to `trace snapshot`. Open each
-one the entry has with the `after` phase: each number points at a small step the Recorder made
+`beforeSnapshotId` and `afterSnapshotId` are call ids, the trace's own names
+for its calls, such as `mukz@44`. Pass them to `trace snapshot` as they are.
+The `trace actions` list prints numbers, not these ids: `trace action <id>`
+shows the call an id names.
+A package from a Recorder before call ids has a number from the tool's
+`trace actions` list there: pass it the same way. Open each
+one the entry has with the `after` phase: each id names a small step the Recorder made
 just after reading the page, so its `after` is the page at that moment. The
 flag that picks the phase is `--phase` from Playwright 1.63 and `--name`
 on 1.62; check the version with `npx playwright --version`.
 
 Do not look for the user's steps by name in `trace actions`. The list shows
 the Recorder's own calls: its reads of the page (`Aria snapshot`, then a
-`snapshot_<n>` group whose one call inside has the number the package
-gives), and the mouse moves, presses and releases of the clicks it held
+`snapshot_<n>` group whose one call inside is the one the package's id
+names), and the mouse moves, presses and releases of the clicks it held
 back and sent on. Keys the Recorder held back show as key presses; text the
 user typed or pasted otherwise is not an action there. Go to a step by the
-package's position numbers.
+package's call ids.
 
 ```sh
 npx playwright trace open ayme/recordings/rec_…/trace.zip   # the package's tracePath
-npx playwright trace snapshot 44 --phase after \
+npx playwright trace snapshot mukz@44 --phase after \
   eval "Object.fromEntries(['#count', 'button#add', 'main [data-test=\"cart\"]'].map(selector => [selector, document.querySelector(selector)?.cloneNode(false).outerHTML ?? null]))" \
   | sed -n '/^### Result/,/^### Ran/{//!p;}'
 npx playwright trace close
@@ -473,7 +477,7 @@ Playwright's own `x-pw-glass` and `template` elements, whose styles fill the
 output.
 
 ```sh
-npx playwright trace snapshot 44 --phase after \
+npx playwright trace snapshot mukz@44 --phase after \
   eval "(() => { const body = document.body.cloneNode(true); body.querySelectorAll('ayme-recorder-toolbar, ayme-recorder-highlight, x-pw-glass, template, script, style').forEach((element) => element.remove()); return body.outerHTML; })()" \
   | sed -n '/^### Result/,/^### Ran/{//!p;}'
 ```

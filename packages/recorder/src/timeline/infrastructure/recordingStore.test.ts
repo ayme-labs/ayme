@@ -123,7 +123,7 @@ describe("saving a recording", () => {
       saveRecording(new Timeline(), {
         projectDir: project,
         createdAt,
-        trace: { file, positions: {} },
+        trace: { file, callIds: {} },
       })
     ).resolves.toBeNull();
     expect(await exists(file)).toBe(false);
@@ -133,7 +133,7 @@ describe("saving a recording", () => {
       saveRecording(new Timeline(), {
         projectDir: project,
         createdAt,
-        trace: { file, positions: {} },
+        trace: { file, callIds: {} },
       })
     ).resolves.toBeNull();
     expect(await exists(join(project, "ayme"))).toBe(false);
@@ -153,7 +153,7 @@ describe("saving a recording", () => {
       saveRecording(await recorded(), {
         projectDir: project,
         createdAt,
-        trace: { file: join(project, "no-such-trace.zip"), positions: {} },
+        trace: { file: join(project, "no-such-trace.zip"), callIds: {} },
       })
     ).rejects.toMatchObject({ code: "ENOENT" });
 

@@ -208,8 +208,8 @@ export type RecorderWarning = {
    *   was reported.
    * - playwrightUnverified: the project's Playwright is newer than the
    *   versions the recorder is verified on.
-   * - traceWithoutPositions: the package carries its trace, but not the
-   *   position numbers that open its snapshots.
+   * - traceWithoutCallIds: the package carries its trace, but not the call
+   *   ids that open its snapshots.
    * - uploadNamesUnknown: an upload is recorded with its first file's name
    *   only, as the names of the others could not be read.
    * - notRecorded: something is left out of the recording: an assertion,
@@ -227,7 +227,7 @@ export type RecorderWarning = {
   readonly kind:
     | "reportShape"
     | "playwrightUnverified"
-    | "traceWithoutPositions"
+    | "traceWithoutCallIds"
     | "uploadNamesUnknown"
     | "notRecorded"
     | "storageNotSaved"

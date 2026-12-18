@@ -19,7 +19,7 @@ import {
   pageId,
   snapshotId,
   snapshotRefOf,
-  tracePositions,
+  traceCallIds,
 } from "../../../testing/ids";
 
 const fixture = (name: string) =>
@@ -50,10 +50,10 @@ const click = (
 
 async function packageOf(
   additions: readonly TimelineAddition[],
-  positions: Readonly<Record<string, string>> = {}
+  callIds: Readonly<Record<string, string>> = {}
 ) {
   const timeline = await timelineOf(additions);
-  return timeline.package(header, tracePositions(positions));
+  return timeline.package(header, traceCallIds(callIds));
 }
 
 // What the page looks like, as Playwright's AI-mode snapshot writes it.
@@ -229,7 +229,7 @@ describe("the timeline", () => {
     await timeline.add({ kind: "restore", entry: entryId("interaction_1") });
     const text = await timeline.package(
       header,
-      tracePositions({ snapshot_1: "11", snapshot_3: "19" })
+      traceCallIds({ snapshot_1: "11", snapshot_3: "19" })
     );
     expect(text).toContain('beforeSnapshotId: "11"\n    afterSnapshotId: "19"');
     expect(text).toContain("clickCount: 2");
@@ -276,7 +276,7 @@ describe("the timeline", () => {
     ]);
     const text = await timeline.package(
       header,
-      tracePositions({ snapshot_1: "11", snapshot_2: "12", snapshot_3: "13" })
+      traceCallIds({ snapshot_1: "11", snapshot_2: "12", snapshot_3: "13" })
     );
     expect(counts(timeline)).toEqual([2]);
     expect(text).toContain('beforeSnapshotId: "11"');
@@ -298,7 +298,7 @@ describe("the timeline", () => {
   });
 
   describe("the trace", () => {
-    it("tells where an Interaction's snapshots are in the trace, as the stock trace tool numbers them", async () => {
+    it("tells where an Interaction's snapshots are in the trace, by the call ids the trace gives them", async () => {
       const text = await packageOf(
         [
           visit,
@@ -403,7 +403,7 @@ describe("the timeline", () => {
       );
     });
 
-    it("lists the Interactions in the order they were recorded, each with its own positions", async () => {
+    it("lists the Interactions in the order they were recorded, each with its own call ids", async () => {
       const text = await packageOf(
         [
           visit,
@@ -1432,7 +1432,7 @@ describe("the timeline, for an input known from its report", () => {
     const traceOf = async (timeline: Timeline) => {
       const text = (await timeline.package(
         header,
-        tracePositions({ snapshot_1: "1", snapshot_2: "2", snapshot_3: "3" })
+        traceCallIds({ snapshot_1: "1", snapshot_2: "2", snapshot_3: "3" })
       ))!;
       return text.slice(text.indexOf("traceActionPoints:"));
     };
@@ -2466,7 +2466,7 @@ describe("the timeline, for discard and restore", () => {
     expect(
       await timeline.package(
         header,
-        tracePositions({ snapshot_1: "11", snapshot_3: "31" })
+        traceCallIds({ snapshot_1: "11", snapshot_3: "31" })
       )
     ).toContain(
       [
