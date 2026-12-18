@@ -169,6 +169,41 @@ describe("Runs", () => {
     expect(await runsView.run(0).reads.count()).toBe(0);
   });
 
+  it("keeps an opened fold of reads open as a newer read joins it, and marks one from before the page loaded", async () => {
+    const read = (id: string) =>
+      aRun({
+        id,
+        toolName: "page_objects",
+        by: "ayme-command",
+        earlierDocument: true,
+      });
+    const { showRuns } = renderRuns({
+      runs: [read("3"), read("2"), read("1")],
+    });
+    const fold = runsView.run(0);
+    await fold.toggle.click();
+    await expect.poll(() => fold.reads.count()).toBe(3);
+    expect(await fold.earlierPage.count()).toBe(1);
+
+    showRuns([read("4"), read("3"), read("2"), read("1")]);
+
+    await expect.poll(() => fold.reads.count()).toBe(4);
+  });
+
+  it("slides in a fold of reads that forms while Runs shows, but not one that was there as it opened", async () => {
+    const read = (id: string, startedAt = 0) =>
+      aRun({ id, toolName: "page_objects", by: "ayme-command", startedAt });
+    const older = [aRun({ id: "3", by: "ayme-command" }), read("2"), read("1")];
+    const { showRuns } = renderRuns({ runs: older });
+
+    showRuns([read("5", Date.now() + 1), read("4", Date.now() + 1), ...older]);
+
+    await expect.poll(() => runsView.runs.count()).toBe(3);
+    expect(await fadesIn(runsView.run(0).root)).toBe(true);
+    expect(await fadesIn(runsView.run(2).root)).toBe(false);
+    expect(await runsView.run(0).earlierPage.count()).toBe(0);
+  });
+
   it("lists the runs, newest first", async () => {
     renderRuns();
 
