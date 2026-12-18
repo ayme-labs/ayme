@@ -475,11 +475,15 @@ element.
 `trace snapshot <number> --phase after snapshot` prints the page structure of
 a snapshot with refs of its own; they are not the package's refs.
 
-A click that leaves the page shows its result in the next visit's baseline.
-It has no `afterSnapshotId` when the page left before the Recorder read it
-again. When the page was slower to leave, as an app that loads the next page
-in the background is, the click has an `afterSnapshotId`: that snapshot is of
-the page it was on, not of where it led. A Recorded
+A step's "after" is the page a moment after it: the Recorder reads it once the
+page stops changing, a couple of seconds after the step at most, or sooner
+when the next step comes first. It shows what the step did right away, such
+as a loading state, not always where the step ended up. A click whose page
+left before that read has no `afterSnapshotId`, and its result is the next
+visit's baseline. A page that goes on later, as an app that loads the next
+page in the background does, has the click's `afterSnapshotId` on the page it
+was on, and the next visit's baseline shows where it went. Whether the click
+led there is the question the visit's `cause` paragraph tells you to check. A Recorded
 Assertion has the same number in both, when the trace holds its snapshot. A pause is still part of the trace:
 the trace has DOM snapshots of the page throughout, also of what was on the page
 while recording was stopped, and what the user did then, typing included, can
