@@ -1181,12 +1181,15 @@ it.each([
   async (_, socketOf) => {
     const socket = await socketOf();
     const child = await startedProcess(socket);
+    const kill = vi.spyOn(process, "kill");
+    onTestFinished(() => kill.mockRestore());
 
     expect(await askSession(place, { tools: {} })).toEqual({
       ok: false,
       text: `The Session in process ${child.pid} cannot be reached at its socket ${socket}. End it with ayme -s=default close.`,
     });
-    expect(child.exitCode).toBeNull();
+    // Not `child.exitCode`: it stays null when a signal ends the process.
+    expect(kill).not.toHaveBeenCalledWith(child.pid, "SIGTERM");
   }
 );
 
