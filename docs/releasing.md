@@ -14,11 +14,17 @@ Merging runs [`.github/workflows/release.yml`](../.github/workflows/release.yml)
 
 ## `next` builds of `dev`
 
-Every push to `dev`, a merged pull request or `main` brought back, runs [`.github/workflows/release.yml`](../.github/workflows/release.yml) too, so the trusted publishers need no second entry. It skips Release Please and stamps every package of the linked group with the version [`scripts/next-version.mjs`](../scripts/next-version.mjs) computes, such as `0.5.1-next.<n>` after 0.5.0, with `<n>` the run number. It then builds, packs and checks the packages as a release does, and the publish job publishes them under the dist-tag `next`, so `latest` stays on the last release.
+Every night [`.github/workflows/release.yml`](../.github/workflows/release.yml) builds `dev` too, not on every merge, so npm lists about one `next` version a day rather than one per merge. It runs in that workflow so the trusted publishers need no second entry; its `schedule` sets the hour. It skips Release Please and stamps every package of the linked group with the version [`scripts/next-version.mjs`](../scripts/next-version.mjs) computes, such as `0.5.1-next.<n>` after 0.5.0, with `<n>` the run number. It then builds, packs and checks the packages as a release does, and the publish job publishes them under the dist-tag `next`, so `latest` stays on the last release. When `next` already holds a build of the same commit, it publishes nothing, so a night with no merge adds no version. GitHub emails a failed nightly run only to whoever last edited its `schedule`.
 
-After a release, `next` keeps the last build of `dev`, older than `latest`, until `main` is brought back into `dev`: that push publishes a build of the patch after the new release.
+To publish `dev` before the night's run, such as a fix someone is waiting to try:
 
-A failed `next` build marks its `dev` commit red and blocks nothing, and the next push to `dev` publishes a newer build. A rerun publishes only while `next` names no later build: npm moves `next` to whatever a publish names, so a late rerun would point `next` back at an older build, or at different builds for different packages, which the `ayme` command refuses to run together.
+```sh
+gh workflow run release.yml --ref dev -f publish=true
+```
+
+After a release, `next` keeps the last build of `dev`, older than `latest`, until `main` is brought back into `dev`: the next nightly run then publishes a build of the patch after the new release.
+
+A failed `next` build blocks nothing, and the next night's run publishes a newer build. A rerun publishes only while `next` names no later build: npm moves `next` to whatever a publish names, so a late rerun would point `next` back at an older build, or at different builds for different packages, which the `ayme` command refuses to run together.
 
 ## Dry run
 
@@ -28,7 +34,7 @@ Run the workflow on any branch to get the `packages` artifact, which holds the t
 gh workflow run release.yml --ref <branch>
 ```
 
-Such a run skips Release Please and publishes nothing. Add `-f next=true` to stamp the packages with a `next` version first, as a push to `dev` does. GitHub only dispatches a workflow that exists on the default branch, but the run may target any branch.
+Such a run skips Release Please and publishes nothing, unless it asks to publish `dev` [as above](#next-builds-of-dev). Add `-f next=true` to stamp the packages with a `next` version first, as the nightly run does. GitHub only dispatches a workflow that exists on the default branch, but the run may target any branch.
 
 To produce and check the same tarballs locally:
 
@@ -86,4 +92,4 @@ To release a held-back package, change each of these in one pull request:
 
 `packages/ayme/src/packedConsumer.test.ts` needs no change: it lists `cli` in `PACKED_PACKAGES` and treats a private package in that list as held back, so the CLI's tarball then goes into `AYME_PACKED_DIR` with the rest.
 
-`@ayme-dev/cli` is already on npm, so the [first publish](#first-publish) bootstrap does not apply, but its package settings on npmjs.com still need a trusted publisher for `release.yml`, added before the change reaches `dev`, whose next push publishes it under `next`. The publish script skips a version the registry already has, so a first version that npm holds is skipped without an error.
+`@ayme-dev/cli` is already on npm, so the [first publish](#first-publish) bootstrap does not apply, but its package settings on npmjs.com still need a trusted publisher for `release.yml`, added before the change reaches `dev`, whose next nightly run, or a manual publish, publishes it under `next`. The publish script skips a version the registry already has, so a first version that npm holds is skipped without an error.

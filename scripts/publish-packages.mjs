@@ -9,7 +9,10 @@
  * A version the registry already has is skipped, so the rerun of a release
  * that failed partway finishes it; any other registry answer fails the run.
  * With a dist-tag, it publishes nothing when the tag already names a later
- * build of `@ayme-dev/ayme`, so a late rerun cannot move the tag back.
+ * build of `@ayme-dev/ayme`, so a late rerun cannot move the tag back. It also
+ * publishes nothing when the tag names, for every package, the same earlier
+ * build of the commit `GITHUB_SHA`, so a nightly run of an unchanged `dev`
+ * adds no version.
  * Uses only `node:` modules so it runs without `pnpm install`.
  */
 import { execFileSync } from "node:child_process";
@@ -68,6 +71,30 @@ async function taggedVersion(name) {
   return (await response.json())[tag];
 }
 
+// The commit a version was built from, as its provenance on npm records it;
+// undefined when it has none, as a version published by hand.
+async function commitOf(name, version) {
+  const response = await fetch(
+    `${registry}/-/npm/v1/attestations/${name.replace("/", "%2f")}@${version}`
+  );
+  if (response.status === 404) return undefined;
+  if (!response.ok) {
+    throw new Error(
+      `${registry} answered ${response.status} for the provenance of ${name}@${version}`
+    );
+  }
+  const { attestations } = await response.json();
+  const slsa = attestations.find(
+    ({ predicateType }) => predicateType === "https://slsa.dev/provenance/v1"
+  );
+  if (!slsa) return undefined;
+  const statement = JSON.parse(
+    Buffer.from(slsa.bundle.dsseEnvelope.payload, "base64").toString("utf8")
+  );
+  return statement.predicate.buildDefinition.resolvedDependencies[0]?.digest
+    .gitCommit;
+}
+
 const packages = fs
   .readdirSync(directory)
   .filter((file) => file.endsWith(".tgz"))
@@ -88,6 +115,23 @@ const current = tag && (await taggedVersion(MAIN_PACKAGE));
 if (current && buildOf(current) > buildOf(version)) {
   console.log(
     `Publishing nothing: ${tag} already names ${MAIN_PACKAGE}@${current}, a later build than ${version}`
+  );
+  process.exit(0);
+}
+// An equal build is one that failed partway, which the loop below finishes. A
+// tag that names other builds of other packages is mended by a new build.
+const commit = process.env.GITHUB_SHA;
+if (
+  current &&
+  commit &&
+  buildOf(current) < buildOf(version) &&
+  (await commitOf(MAIN_PACKAGE, current)) === commit &&
+  (await Promise.all(packages.map(({ name }) => taggedVersion(name)))).every(
+    (tagged) => tagged === current
+  )
+) {
+  console.log(
+    `Publishing nothing: ${tag} already names ${MAIN_PACKAGE}@${current}, built from ${commit}`
   );
   process.exit(0);
 }
