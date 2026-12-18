@@ -1435,7 +1435,7 @@ it("reports files chosen in a file input as an upload, with their names", async 
   expect(report.values).not.toHaveProperty("text");
 });
 
-it("warns, and keeps the first name, when the file input of an upload cannot be read any more", async () => {
+it("keeps the first name, and lists the names as incomplete, when the file input of an upload cannot be read any more", async () => {
   // The page takes the input away as soon as files are chosen in it.
   const browser = await onStockPlaywright(
     `<label>Photos <input id="photos" type="file" multiple oninput="this.remove()" /></label>`
@@ -1447,23 +1447,17 @@ it("warns, and keeps the first name, when the file input of an upload cannot be 
     { name: "two.png", mimeType: "image/png", buffer: Buffer.from("2") },
   ]);
 
-  const { warning } = await browser.toldOf("browserWarned");
-  expect(warning).toEqual({
-    kind: "uploadNamesUnknown",
-    message: expect.stringContaining(
-      "could not all be read: the upload is recorded with the first, one.png."
-    ),
-  });
   const { report } = await browser.toldOf("interactionReported");
   expect(report).toMatchObject({
     type: "setInputFiles",
     values: { files: ["one.png"] },
+    incomplete: ["files"],
   });
-  // The warning comes before the report it is about.
-  expect(
-    browser.told.findIndex((signal) => signal.kind === "browserWarned")
-  ).toBeLessThan(
-    browser.told.findIndex((signal) => signal.kind === "interactionReported")
+  // The page took the input away from under the read, which is no error
+  // of the recorder's own.
+  expect(report).not.toHaveProperty("detail");
+  expect(browser.told.map((signal) => signal.kind)).not.toContain(
+    "browserWarned"
   );
 });
 

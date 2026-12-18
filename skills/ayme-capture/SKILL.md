@@ -87,6 +87,7 @@ visits:                         # one per page: where recording started, a tab t
         discarded: true         # a stub only; absent on a kept entry
         interaction:            # stub: id, type. Kept adds targetRef, values, dialog
         incomplete: [changeTree]   # a kept entry, only when a part is missing or may be wrong
+        detail: …               # with `incomplete`, only when the Recorder's own error caused it
         changeTree:             # a kept entry, only when something changed
 traceActionPoints:              # where the trace holds each `interaction` entry
   - interactionId, pageId, beforeSnapshotId, afterSnapshotId, startedAt, endedAt   # either snapshot id can be absent
@@ -351,8 +352,17 @@ full.
   rest of the package, or show as `<removed>` and `<added>` though the page
   kept it. For typing, a choice or an upload, it can stop at an earlier read
   of the page, or hold what the page changed just before the step.
-- `targetRef`: the step's element is known by its `targetSelector` only, and
-  its `targetRef` is `null`.
+- `targetRef` `null`: the step's element is known by its `targetSelector`
+  only, or, with no `targetSelector` either, not at all: find it in the
+  trace.
+- `targetRef` with a ref: it can name an element near the one the user
+  acted on.
+- `files`: the user chose more files than the upload's `files` names. It
+  names the first; ask the user which files the others were.
+
+An entry with `detail` carries the text of the Recorder's own error that
+left it short. It says nothing about the app: keep it out of the test, and
+quote it when you tell the user of a bug in the Recorder.
 
 On a `kind: change` entry, `incomplete: [changeTree]` means the same as on a
 step: its `changeTree` is there, and may be wrong.

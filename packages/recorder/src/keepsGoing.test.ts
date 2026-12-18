@@ -229,8 +229,8 @@ describe("a recorder that breaks at anything else it carries out", () => {
   it("says that a part of its work was not done, and goes on", async () => {
     const { recorder, browser, latest } = await start();
     const warning = {
-      kind: "uploadNamesUnknown",
-      message: "An upload is recorded with its first file's name only.",
+      kind: "traceWithoutCallIds",
+      message: "The Recorder could not read the call ids from the trace.",
     } as const;
     // Telling a warning reads the timeline's Visits: that read breaks once.
     vi.spyOn(Timeline.prototype, "visits").mockImplementationOnce(() => {

@@ -142,6 +142,8 @@ When your project's Playwright is newer than ayme supports, the Recorder window 
 
 A step whose changes the Recorder could not read says so in the Recorder window, in place of its changes: **What changed after this step is missing.** If the step matters, discard it and do it again while you are on the page. Your agent reads the same from the recording.
 
+A step the Recorder read only in part, such as an upload whose file names it could not all read, shows in the Recorder window as any other step. Your agent reads from the recording what is missing, and asks you when it needs it.
+
 A line in the terminal that starts with `Warning:` says the Recorder may have missed or misread part of the recording. The recording goes on. If you ran `ayme capture` yourself, pass its warnings on to your agent with the recording: the `ayme-capture` skill tells it what each one means for the steps it names.
 
 A page whose inputs may not be recorded says so in the Recorder window, under its heading: **What you do on this page may not be recorded. Tell your agent what you did here.** The page replaced `JSON.stringify`, or changed how it writes an object, as Prototype.js 1.6 does for arrays, and Playwright reports every input through it. Part of what you do on that page can be missing from the recording, and the toolbar may not answer there: stop and finish in the Recorder window. Your agent reads the same from the recording, and asks you what you did there.

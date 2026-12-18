@@ -229,6 +229,7 @@ const keptLines = (entry: TimelineEntry, change: StructuralTree | null) => {
     ...(entry.incomplete
       ? [`incomplete: [${entry.incomplete.join(", ")}]`]
       : []),
+    ...(entry.detail === undefined ? [] : fields({ detail: entry.detail })),
     ...(change === null ? [] : tree("changeTree", changeText(change))),
   ];
 };

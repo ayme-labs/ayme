@@ -182,6 +182,9 @@ export type TimelineEntry = (
    * that is there may be wrong, and one that is not is missing. Absent when
    * none is. */
   readonly incomplete?: readonly EntryPart[];
+  /** The text of the recorder's own error that left a part `incomplete`,
+   * for a bug report of the recorder. Absent when no error of its own did. */
+  readonly detail?: string;
 };
 
 /** What a Recording Gap missed: Playwright's name for the input, and its
@@ -195,9 +198,10 @@ export type MissedInput = {
  * A part of an entry the recorder can fall short on, by its name in the
  * Recording Package:
  * - targetRef: the Interaction's target in the page's structure.
+ * - files: the names of the files an upload chose.
  * - changeTree: what the entry changed.
  */
-export type EntryPart = "targetRef" | "changeTree";
+export type EntryPart = "targetRef" | "files" | "changeTree";
 
 /** One Visit of the recording, with the entries recorded in it so far. */
 export type RecordedVisit = {
@@ -249,13 +253,8 @@ export type UnverifiedPlaywright = {
 export type RecorderWarning = {
   /**
    * What it is about, stable for code to tell warnings apart:
-   * - reportShape: typing, a choice or an upload is recorded with what it
-   *   changed up to its "after" only, as its page could not be read when it
-   *   was reported.
    * - traceWithoutCallIds: the package carries its trace, but not the call
    *   ids that open its snapshots.
-   * - uploadNamesUnknown: an upload is recorded with its first file's name
-   *   only, as the names of the others could not be read.
    * - notRecorded: something is left out of the recording: a step or
    *   another part that the recorder itself failed to keep, which the
    *   message names. An input the recorder gives up on is a Recording Gap
@@ -271,9 +270,7 @@ export type RecorderWarning = {
    *   changes could not be worked out says so itself, as its `incomplete`.
    */
   readonly kind:
-    | "reportShape"
     | "traceWithoutCallIds"
-    | "uploadNamesUnknown"
     | "notRecorded"
     | "storageNotSaved"
     | "pageNotRead"

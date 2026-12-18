@@ -3755,8 +3755,8 @@ describe("the lifecycle, for a click made while the recorder wraps up", () => {
 
 describe("the lifecycle, for a warning", () => {
   const warning = {
-    kind: "uploadNamesUnknown",
-    message: "An upload is recorded with its first file's name only.",
+    kind: "traceWithoutCallIds",
+    message: "The Recorder could not read the call ids from the trace.",
   } as const;
 
   it("passes on what the browser or the timeline warns of, whatever the phase", () => {
@@ -7263,14 +7263,26 @@ describe("the lifecycle, for a snapshot that cannot be taken for an input no pag
       },
     },
   });
-  const afterOnly: ToDo = {
-    kind: "warn",
-    warning: {
-      kind: "reportShape",
-      message:
-        "A page could not be read when typing, a choice or an upload was reported on it: it is recorded with its 'after' only.",
+  /** Written from its "after" alone, as its page could not be read when it
+   * was reported: the timeline lists its Change Tree as incomplete. */
+  const writtenAfterOnly = (
+    report: InteractionReport,
+    snapshot: SnapshotId,
+    at: number
+  ): ToDo => ({
+    kind: "timeline",
+    add: {
+      kind: "interaction",
+      interaction: {
+        page: page1,
+        report,
+        before: snapshot,
+        after: snapshot,
+        at,
+        afterOnly: true,
+      },
     },
-  };
+  });
   /** Left out: a Recording Gap of what Playwright reported, at `at`. */
   const leftOut = (report: InteractionReport, at = 0): ToDo => ({
     kind: "timeline",
@@ -7362,7 +7374,7 @@ describe("the lifecycle, for a snapshot that cannot be taken for an input no pag
 
     // An input known from its report.
     {
-      name: "a choice whose first snapshot cannot be taken is recorded with its 'after' only, with a warning; typing reported after it is still written, starting where the choice ends",
+      name: "a choice whose first snapshot cannot be taken is recorded with its 'after' only, and marked so; typing reported after it is still written, starting where the choice ends",
       happened: [
         opened,
         ...started,
@@ -7378,12 +7390,12 @@ describe("the lifecycle, for a snapshot that cannot be taken for an input no pag
       ],
       todo: [
         [readAfter(snapshot1)],
-        [waitForSettled(reported1), afterOnly],
+        [waitForSettled(reported1)],
         [readAfter(snapshot2)],
         [
           keep(snapshot2),
           waitForSettled(reported2),
-          written(choice, snapshot2, snapshot2, 10),
+          writtenAfterOnly(choice, snapshot2, 10),
           letThrough(null),
         ],
         [readAfter(snapshot3)],
@@ -7412,12 +7424,12 @@ describe("the lifecycle, for a snapshot that cannot be taken for an input no pag
         taken(snapshot3),
       ],
       todo: [
-        [waitForSettled(reported1), afterOnly],
+        [waitForSettled(reported1)],
         [readAfter(snapshot2)],
         [keep(snapshot2), letThrough(null)],
         [...wrapUp, reply("applied")],
         [readAfter(snapshot3)],
-        [keep(snapshot3), written(choice, snapshot2, snapshot2, 10), stopTrace],
+        [keep(snapshot3), writtenAfterOnly(choice, snapshot2, 10), stopTrace],
       ],
       state: { phase: "saving" },
     },
@@ -7472,7 +7484,7 @@ describe("the lifecycle, for a snapshot that cannot be taken for an input no pag
       ],
       todo: [
         [readAfter(snapshot2)],
-        [waitForSettled(reported2), afterOnly, leftOut(choice)],
+        [waitForSettled(reported2), leftOut(choice)],
         [readAfter(snapshot3)],
         [keep(snapshot3), letThrough(null)],
       ],
@@ -7502,7 +7514,6 @@ describe("the lifecycle, for a snapshot that cannot be taken for an input no pag
               input: reported1,
             },
           },
-          afterOnly,
         ],
       ],
       state: { phase: "recording" },

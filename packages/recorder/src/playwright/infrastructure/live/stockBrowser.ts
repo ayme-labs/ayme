@@ -103,7 +103,7 @@ import {
   notOnePageMessage,
 } from "../attachAddress";
 import { rangeText, recorderStartError } from "../startErrors";
-import { readInPart, reportLost, toldOfUnread } from "../unreadReports";
+import { reportLost, toldInPart, toldOfUnread } from "../unreadReports";
 import { heldByPageIn, inputNoteIn, type InputNote } from "../pageValues";
 import { storageStateIn } from "../storageFile";
 import { snapshotCallIds } from "../traceCallIds";
@@ -886,7 +886,8 @@ async function openPage(
    * names of all files are the input's own state, set before the event
    * that Playwright reports: they are read from the input itself, however
    * late the report comes. An input that can no longer be read, or that
-   * holds other files by then, leaves the first name only, and a warning.
+   * holds other files by then, leaves the first name only, and the names
+   * listed as incomplete.
    */
   const asUpload = async (
     report: InteractionReport,
@@ -906,21 +907,12 @@ async function openPage(
     );
     markers = read.catch(() => {});
     const names = await read;
-    if (names?.[0] !== first)
-      tell({
-        kind: "browserWarned",
-        warning: {
-          kind: "uploadNamesUnknown",
-          message: `The names of the files chosen in ${selector} could not all be read: the upload is recorded with the first, ${first}.`,
-        },
-      });
+    const allRead = names?.[0] === first;
     return {
       ...report,
       type: "setInputFiles",
-      values: {
-        ...values,
-        files: names?.[0] === first ? names : [first],
-      },
+      values: { ...values, files: allRead ? names : [first] },
+      ...(allRead ? {} : { incomplete: ["files"] }),
     };
   };
   /** Reports are told in the order Playwright gave them, also when one
@@ -1468,8 +1460,7 @@ async function openPage(
               )
             );
           } catch (cause) {
-            warn(readInPart(action.name, cause));
-            return told(report);
+            return told(toldInPart(report, cause));
           }
         });
       },
@@ -1487,13 +1478,13 @@ async function openPage(
       },
       unread: (reported, unread) => {
         const pageId = idOf.get(reported);
-        const { warning, report } = toldOfUnread(pageId !== undefined, unread);
-        warn(warning);
-        if (pageId && report)
+        const told = toldOfUnread(pageId !== undefined, unread);
+        if ("warning" in told) warn(told.warning);
+        else if (pageId)
           inReportOrder(async () => ({
             kind: "interactionReported",
             page: pageId,
-            report,
+            report: told.report,
           }));
       },
     });

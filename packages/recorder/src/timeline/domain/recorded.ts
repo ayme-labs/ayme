@@ -5,6 +5,7 @@ import type { PageId } from "@ayme-dev/core/structural-observation";
 
 import type {
   EntryId,
+  EntryPart,
   MissedInput,
   RecordedDialog,
   RecordedVisit,
@@ -96,6 +97,13 @@ export type InteractionReport = {
   };
   /** Everything else Playwright said: the button, the modifiers and so on. */
   readonly values: Readonly<Record<string, unknown>>;
+  /** The parts of its entry the adapter could not read for it, as an
+   * upload's file names: its entry lists them as `incomplete`. Absent when
+   * it read all it set out to. */
+  readonly incomplete?: readonly EntryPart[];
+  /** The text of the adapter's own error that left it so, as its entry's
+   * `detail`. */
+  readonly detail?: string;
 };
 
 /**
@@ -128,6 +136,9 @@ export type RecordedInteraction = {
    * stood at the moment of the input.
    */
   readonly beforeFromReport?: boolean;
+  /** Known from its report, whose page could not be read when it was
+   * reported: it starts at its "after" too, so what it changed is missing. */
+  readonly afterOnly?: true;
   /**
    * Its `before` was read before its press, so the timeline gives it no
    * focus change against the read before (`pressedAfter`): that change is

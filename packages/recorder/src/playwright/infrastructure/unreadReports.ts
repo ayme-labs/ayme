@@ -26,8 +26,8 @@ export function bareReportOf(action: PlaywrightAction): InteractionReport {
   };
 }
 
-/** An error as a warning can show it. Anything can be thrown, also a value
- * no text can be made of. */
+/** An error as text. Anything can be thrown, also a value no text can be
+ * made of. */
 function shown(cause: unknown): string {
   try {
     // Made text here, where a throw is caught: a message can be any value.
@@ -42,20 +42,18 @@ const notRecorded = (lost: string, cause: unknown): RecorderWarning => ({
   message: `${lost} The recorder's error: ${shown(cause)}`,
 });
 
-export const withoutElement = (name: string, cause: unknown) =>
-  notRecorded(
-    `A step is in the recording without its element: the recorder could not read Playwright's report of a ${name}.`,
-    cause
-  );
-
-/** A step told as Playwright reported it, without what the adapter reads
- * of the page besides: an element's ancestors, a picked element's ref, an
- * upload's file names. */
-export const readInPart = (name: string, cause: unknown) =>
-  notRecorded(
-    `A step is in the recording as Playwright reported it, without what the recorder reads of the page besides: the recorder could not finish reading the ${name}.`,
-    cause
-  );
+/** A report told as far as the adapter read it, after its own error: its
+ * entry lists its target as incomplete and carries that error. It is told
+ * without its element, or without what the adapter reads of the page
+ * besides, as an element's ancestors or a picked element's ref. */
+export const toldInPart = (
+  report: InteractionReport,
+  cause: unknown
+): InteractionReport => ({
+  ...report,
+  incomplete: ["targetRef"],
+  detail: shown(cause),
+});
 
 export const revisionLost = (cause: unknown) =>
   notRecorded(
@@ -69,8 +67,8 @@ export const reportLost = (cause: unknown) =>
     cause
   );
 
-/** What is told of a report that could not be read: a warning, and the
- * report told bare when one keeps its place (`bareReportOf`). A revision
+/** What is told of a report that could not be read: the report told bare
+ * when one keeps its place (`bareReportOf`), or else a warning. A revision
  * has no place of its own, and a report of no open page none to keep. */
 export function toldOfUnread(
   ofOpenPage: boolean,
@@ -79,12 +77,9 @@ export function toldOfUnread(
     readonly revision: boolean;
     readonly cause: unknown;
   }
-): { warning: RecorderWarning; report?: InteractionReport } {
+): { warning: RecorderWarning } | { report: InteractionReport } {
   const { action, revision, cause } = unread;
   if (revision) return { warning: revisionLost(cause) };
   if (!ofOpenPage || !action) return { warning: reportLost(cause) };
-  return {
-    warning: withoutElement(action.name, cause),
-    report: bareReportOf(action),
-  };
+  return { report: toldInPart(bareReportOf(action), cause) };
 }

@@ -380,6 +380,11 @@ it("says on a step whose changes are missing that they are, in place of its chan
           // There, and may be wrong: for the agent alone.
           step("interaction_2", rows, ["changeTree"]),
           step("interaction_3", null, ["targetRef"]),
+          // Its parts read in part, after the recorder's own error.
+          {
+            ...step("interaction_5", rows, ["targetRef", "files"]),
+            detail: "Target page closed.",
+          },
           // It changed nothing.
           step("interaction_4", null),
           {
@@ -395,15 +400,23 @@ it("says on a step whose changes are missing that they are, in place of its chan
   });
 
   await expect.poll(async () => (await visits()).length).toBe(1);
-  const [missing, mayBeWrong, noTarget, unchanged, change] = await (
+  const [missing, mayBeWrong, noTarget, readInPart, unchanged, change] = await (
     await visits()
   )[0]!.entries();
   expect(await missing!.notes()).toEqual([
     "What changed after this step is missing. If it matters, discard the step and do it again.",
   ]);
   expect(await missing!.whatChangedList.count()).toBe(0);
-  for (const entry of [mayBeWrong!, noTarget!, unchanged!, change!])
+  for (const entry of [
+    mayBeWrong!,
+    noTarget!,
+    readInPart!,
+    unchanged!,
+    change!,
+  ])
     expect(await entry.noteList.count()).toBe(0);
+  // The recorder's error is for a bug report, not for the person.
+  expect(document.body.textContent).not.toContain("Target page closed.");
   expect(await mayBeWrong!.whatChanged()).toEqual([
     { element: "button “Remove”", effect: "appeared" },
   ]);

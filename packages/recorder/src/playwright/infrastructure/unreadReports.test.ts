@@ -2,11 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import {
   bareReportOf,
-  readInPart,
   reportLost,
   revisionLost,
+  toldInPart,
   toldOfUnread,
-  withoutElement,
 } from "./unreadReports";
 
 describe("a report of Playwright's the adapter could not read", () => {
@@ -54,20 +53,6 @@ describe("a report of Playwright's the adapter could not read", () => {
 describe("what a person is told of a report the adapter could not read", () => {
   const failed = new Error("Cannot read properties of null.");
 
-  it("says the step is in the recording without its element", () => {
-    expect(withoutElement("click", failed)).toEqual({
-      kind: "notRecorded",
-      message:
-        "A step is in the recording without its element: the recorder could not read Playwright's report of a click. The recorder's error: Cannot read properties of null.",
-    });
-  });
-
-  it("says the step is in the recording as Playwright reported it, when what the adapter reads of the page besides failed", () => {
-    expect(readInPart("setInputFiles", failed).message).toBe(
-      "A step is in the recording as Playwright reported it, without what the recorder reads of the page besides: the recorder could not finish reading the setInputFiles. The recorder's error: Cannot read properties of null."
-    );
-  });
-
   it("says typing may lack its latest keys when a revision is lost", () => {
     expect(revisionLost(failed).message).toBe(
       "Typing may be missing its latest keys in the recording: the recorder could not read Playwright's revision of it. The trace still holds them. The recorder's error: Cannot read properties of null."
@@ -90,20 +75,44 @@ describe("what a person is told of a report the adapter could not read", () => {
   });
 });
 
+describe("a report the adapter read only in part", () => {
+  const report = {
+    type: "assertVisible",
+    selector: 'internal:role=heading[name="Cart"i]',
+    target: null,
+    values: {},
+  };
+
+  it("is told as Playwright reported it, its target listed as incomplete, with the recorder's error", () => {
+    expect(toldInPart(report, new Error("Target page closed."))).toEqual({
+      ...report,
+      incomplete: ["targetRef"],
+      detail: "Target page closed.",
+    });
+  });
+
+  it("carries an error that cannot be shown as such", () => {
+    expect(toldInPart(report, Object.create(null)).detail).toBe(
+      "an error that cannot be shown"
+    );
+  });
+});
+
 describe("what is told of a report that could not be read", () => {
   const cause = new Error("It broke.");
   const click = { name: "click", button: "left", clickCount: 1 };
 
-  it("is the report told bare, with a warning that it has no element, for a report of an open page", () => {
+  it("is the report told bare, its target listed as incomplete, with the recorder's error, for a report of an open page: no warning", () => {
     expect(
       toldOfUnread(true, { action: click, revision: false, cause })
     ).toEqual({
-      warning: withoutElement("click", cause),
       report: {
         type: "click",
         selector: null,
         target: null,
         values: { button: "left", clickCount: 1 },
+        incomplete: ["targetRef"],
+        detail: "It broke.",
       },
     });
   });

@@ -2893,7 +2893,7 @@ function showOrWrite(draft: Draft, input: Input, final: boolean) {
         before: input.before!,
         after: input.after,
         at: input.passedOnAt ?? 0,
-        ...(input.unread ? {} : { beforeFromReport: true }),
+        ...(input.unread ? { afterOnly: true } : { beforeFromReport: true }),
       },
     },
   });
@@ -3332,17 +3332,11 @@ function withoutItsSnapshot(draft: Draft, owner: Input, lost: LostRead) {
   // It finds its start again: the page's latest snapshot when there is one.
   change(draft, owner.id, { stage: "waiting", asked: null });
   if (latest) return;
-  // With none, it is recorded with its "after" only: it waits for the
-  // Settled Page, and the one snapshot taken then is its start too.
+  // With none, it is recorded with its "after" only, and marked so
+  // (`showOrWrite`): it waits for the Settled Page, and the one snapshot
+  // taken then is its start too.
   change(draft, owner.id, { stage: "settling", unread: true });
-  draft.todo.push(settleAfter(owner), {
-    kind: "warn",
-    warning: {
-      kind: "reportShape",
-      message:
-        "A page could not be read when typing, a choice or an upload was reported on it: it is recorded with its 'after' only.",
-    },
-  });
+  draft.todo.push(settleAfter(owner));
 }
 
 /** Leaves an input out of the recording that cannot be placed in it: it

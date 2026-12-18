@@ -435,14 +435,14 @@ describe("Clear", () => {
     browser.showPage(idle);
     const updates: RecorderUpdate[] = [];
     recorder.subscribe((update) => updates.push(update));
-    const shape = {
-      kind: "reportShape",
-      message: "Typing is recorded with its 'after' only.",
+    const unread = {
+      kind: "pageNotRead",
+      message: "A read of the page could not be kept.",
     } as const;
     await recorder.send({ type: "record" });
     await clickOnce(browser, "input_1");
-    browser.warn(shape);
-    await expect.poll(() => updates.at(-1)!.state.warnings).toEqual([shape]);
+    browser.warn(unread);
+    await expect.poll(() => updates.at(-1)!.state.warnings).toEqual([unread]);
 
     await recorder.send({ type: "clear" });
     await expect.poll(() => updates.at(-1)!.state.phase).toBe("notRecording");
@@ -451,8 +451,8 @@ describe("Clear", () => {
     expect(updates.at(-1)!.state.playwright).toEqual(newer);
     // The same warning in the next recording is told again.
     await recorder.send({ type: "record" });
-    browser.warn(shape);
-    await expect.poll(() => updates.at(-1)!.state.warnings).toEqual([shape]);
+    browser.warn(unread);
+    await expect.poll(() => updates.at(-1)!.state.warnings).toEqual([unread]);
     recorder.end();
     await recorder.done;
   });

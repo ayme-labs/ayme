@@ -124,13 +124,13 @@ describe("what the terminal is told of warnings", () => {
   it("prints each new warning once, as it comes", () => {
     const printed: string[] = [];
     const print = warningPrinter((text) => printed.push(text));
-    const shape = { kind: "reportShape", message: "One." } as const;
+    const read = { kind: "pageNotRead", message: "One." } as const;
     const trace = { kind: "traceWithoutCallIds", message: "Two." } as const;
 
     print([]);
-    print([shape]);
-    print([shape]);
-    print([shape, trace]);
+    print([read]);
+    print([read]);
+    print([read, trace]);
 
     expect(printed).toEqual(["Warning: One.\n", "Warning: Two.\n"]);
   });
@@ -138,16 +138,13 @@ describe("what the terminal is told of warnings", () => {
   it("prints the warnings told after Clear, which dropped those before it", () => {
     const printed: string[] = [];
     const print = warningPrinter((text) => printed.push(text));
-    const unverified = {
-      kind: "uploadNamesUnknown",
-      message: "New.",
-    } as const;
-    const shape = { kind: "reportShape", message: "One." } as const;
+    const lost = { kind: "notRecorded", message: "New." } as const;
+    const read = { kind: "pageNotRead", message: "One." } as const;
     const trace = { kind: "traceWithoutCallIds", message: "Two." } as const;
 
-    print([unverified, shape, trace]);
-    print([unverified]);
-    print([unverified, shape]);
+    print([lost, read, trace]);
+    print([lost]);
+    print([lost, read]);
 
     expect(printed).toEqual([
       "Warning: New.\n",

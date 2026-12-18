@@ -164,7 +164,7 @@ type Measured = {
 };
 
 /** The parts of an entry in the order the package lists them. */
-const PARTS: readonly EntryPart[] = ["targetRef", "changeTree"];
+const PARTS: readonly EntryPart[] = ["targetRef", "files", "changeTree"];
 
 /** An entry's `incomplete`, from the parts it falls short on in any order:
  * none when it falls short on none. */
@@ -1426,10 +1426,12 @@ export class Timeline {
     const changed = change && changedSomething(change) ? change : null;
     const told = changed && this.rowsOf(changed);
     if (told) this.warnOfShortfall(`The changes of ${written.id}`, told);
+    const { report } = interaction;
     const incomplete = incompleteOf([
+      ...(report.incomplete ?? []),
       ...this.unreadParts(written.visit, interaction),
       ...lacks,
-      ...(withoutItsPicture(written) || told?.otherRefs
+      ...(withoutItsPicture(written) || told?.otherRefs || interaction.afterOnly
         ? (["changeTree"] as const)
         : []),
     ]);
@@ -1451,6 +1453,7 @@ export class Timeline {
         changes: told && told.changes,
         ...(discarded ? { discarded } : {}),
         ...incomplete,
+        ...(report.detail === undefined ? {} : { detail: report.detail }),
       },
       change: changed,
       rows: told ? told.rows : [],
