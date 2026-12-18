@@ -21,8 +21,9 @@ const comparable = (text: string) =>
     .replace(/^createdAt: .*$/m, "createdAt: <time>")
     .replaceAll(/http:\/\/127\.0\.0\.1:\d+/g, "http://127.0.0.1:<port>")
     .replaceAll(/(timestamp|startedAt|endedAt): [\d.]+/g, "$1: <time>")
-    // Where the trace holds a snapshot is the stock trace tool's number.
-    .replaceAll(/(SnapshotId): "\d+"/g, '$1: "<position>"');
+    // A snapshot's call id starts with letters Playwright draws anew for each
+    // browser.
+    .replaceAll(/(SnapshotId): [a-z]+@\d+/g, "$1: <call id>");
 
 /** Presses Finish and reads the package the recorder says it saved. */
 async function finish({ recorder, projectDir }: Recording) {

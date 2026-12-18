@@ -81,7 +81,7 @@ visits:                         # one per page: where recording started, a tab t
       - kind: interaction       # or `change`
         timestamp               # see Timestamps below
         discarded: true         # a stub only; absent on a kept entry
-        interaction:            # stub: id, type. Kept adds targetRef, values
+        interaction:            # stub: id, type. Kept adds targetRef, values, dialog
         changeTree:             # a kept entry, only when something changed
 traceActionPoints:              # where the trace holds each `interaction` entry
   - interactionId, pageId, beforeSnapshotId, afterSnapshotId, startedAt, endedAt   # either snapshot id can be absent
@@ -202,6 +202,39 @@ interaction:
   text: standard_user
 ```
 
+A step that made the page open an `alert`, `confirm`, `prompt` or
+`beforeunload` dialog carries it as `dialog`: its `type`, its `message`, and
+the user's `answer`, `accept` for OK or `dismiss` for Cancel, with the
+`promptText` a prompt was accepted with. Its `changeTree` shows what the page
+did after that answer. Only the first dialog a step opened is recorded: one
+the page opened after it, as the alert a confirmed delete shows, is not in
+the package. Playwright dismisses a dialog nothing handles, so register the
+handler before the step, with the recorded answer:
+
+```text
+interaction:
+  id: interaction_4
+  type: click
+  targetRef: e7
+  targetSelector: internal:role=button[name="Delete"i]
+  button: left
+  dialog:
+    type: confirm
+    message: Delete Milk?
+    answer: accept
+```
+
+```ts
+page.once("dialog", (dialog) => dialog.accept()); // `dismiss` for Cancel
+await page.getByRole("button", { name: "Delete" }).click();
+```
+
+With `answer: unanswered`, the dialog was still open when the recording
+ended or stopped, or when its page closed, and the step has no `changeTree`:
+ask the user which answer the flow needs. A dialog that opened with no step
+held back by the Recorder, such as on a timer or after typing, is not in the
+package.
+
 `targetRef` and `targetSelector` name the element the user acted on: for a
 click on the text or an icon inside a link or a button, the link or the
 button. They can name different elements when that element is not in the
@@ -255,7 +288,7 @@ on one, ask the user how the flow should reach it.
 
 A kept `targetRef` can name an element a discarded entry added. The trace
 still has the page around a discarded interaction: find its `interactionId`
-in `traceActionPoints` and open the position numbers it has, as
+in `traceActionPoints` and open the call ids it has, as
 [Use the trace](#use-the-trace) describes. A discarded `kind: change` has no
 entry there: open the `afterSnapshotId` of the interaction before it, or the
 `beforeSnapshotId` of the one after it.
@@ -287,9 +320,9 @@ step. What to distrust depends on the warning:
 For all but the first, read the page before and after the step from the
 trace, by its entry in `traceActionPoints`, as
 [Use the trace](#use-the-trace) describes. That takes a `tracePath` and the
-entry's position numbers; when the package lacks either, ask the user what
+entry's call ids; when the package lacks either, ask the user what
 the step did. A step that `picked its element` in a read that failed has the
-positions of the read it was placed at, not of that one: open the position a
+call ids of the read it was placed at, not of that one: open the call id a
 `could not be kept` warning gives for the failed read, when one does. In
 every case the step's `type`, its `targetSelector` and the values the user
 entered are as Playwright reported them.
@@ -306,7 +339,7 @@ A warning can also name what is no step:
   starts. With an empty one, a ref of that visit first shows in a
   `changeTree`, or as a `targetRef` alone.
 - A read of the page that could not be kept, by its time and, when the
-  package has position numbers, its position in the trace. The page may have
+  package has call ids, its call id in the trace. The page may have
   changed by itself around it without an entry for it. When recording
   resumed at that read after a pause, the page may have loaded again: the
   same element can have another ref after it than before.
@@ -391,24 +424,28 @@ read. The list names a request by the last part of its path; `trace request`
 shows its full URL.
 
 `traceActionPoints` says where each interaction is in the trace. Its
-`beforeSnapshotId` and `afterSnapshotId` are position numbers, the numbers the
-tool's `trace actions` list prints. Pass them to `trace snapshot`. Open each
-one the entry has with the `after` phase: each number points at a small step the Recorder made
+`beforeSnapshotId` and `afterSnapshotId` are call ids, the trace's own names
+for its calls, such as `mukz@44`. Pass them to `trace snapshot` as they are.
+The `trace actions` list prints numbers, not these ids: `trace action <id>`
+shows the call an id names.
+A package from a Recorder before call ids has a number from the tool's
+`trace actions` list there: pass it the same way. Open each
+one the entry has with the `after` phase: each id names a small step the Recorder made
 just after reading the page, so its `after` is the page at that moment. The
 flag that picks the phase is `--phase` from Playwright 1.63 and `--name`
 on 1.62; check the version with `npx playwright --version`.
 
 Do not look for the user's steps by name in `trace actions`. The list shows
 the Recorder's own calls: its reads of the page (`Aria snapshot`, then a
-`snapshot_<n>` group whose one call inside has the number the package
-gives), and the mouse moves, presses and releases of the clicks it held
+`snapshot_<n>` group whose one call inside is the one the package's id
+names), and the mouse moves, presses and releases of the clicks it held
 back and sent on. Keys the Recorder held back show as key presses; text the
 user typed or pasted otherwise is not an action there. Go to a step by the
-package's position numbers.
+package's call ids.
 
 ```sh
 npx playwright trace open ayme/recordings/rec_…/trace.zip   # the package's tracePath
-npx playwright trace snapshot 44 --phase after \
+npx playwright trace snapshot mukz@44 --phase after \
   eval "Object.fromEntries(['#count', 'button#add', 'main [data-test=\"cart\"]'].map(selector => [selector, document.querySelector(selector)?.cloneNode(false).outerHTML ?? null]))" \
   | sed -n '/^### Result/,/^### Ran/{//!p;}'
 npx playwright trace close
@@ -440,7 +477,7 @@ Playwright's own `x-pw-glass` and `template` elements, whose styles fill the
 output.
 
 ```sh
-npx playwright trace snapshot 44 --phase after \
+npx playwright trace snapshot mukz@44 --phase after \
   eval "(() => { const body = document.body.cloneNode(true); body.querySelectorAll('ayme-recorder-toolbar, ayme-recorder-highlight, x-pw-glass, template, script, style').forEach((element) => element.remove()); return body.outerHTML; })()" \
   | sed -n '/^### Result/,/^### Ran/{//!p;}'
 ```
@@ -475,11 +512,15 @@ element.
 `trace snapshot <number> --phase after snapshot` prints the page structure of
 a snapshot with refs of its own; they are not the package's refs.
 
-A click that leaves the page shows its result in the next visit's baseline.
-It has no `afterSnapshotId` when the page left before the Recorder read it
-again. When the page was slower to leave, as an app that loads the next page
-in the background is, the click has an `afterSnapshotId`: that snapshot is of
-the page it was on, not of where it led. A Recorded
+A step's "after" is the page a moment after it: the Recorder reads it once the
+page stops changing, a couple of seconds after the step at most, or sooner
+when the next step comes first. It shows what the step did right away, such
+as a loading state, not always where the step ended up. A click whose page
+left before that read has no `afterSnapshotId`, and its result is the next
+visit's baseline. A page that goes on later, as an app that loads the next
+page in the background does, has the click's `afterSnapshotId` on the page it
+was on, and the next visit's baseline shows where it went. Whether the click
+led there is the question the visit's `cause` paragraph tells you to check. A Recorded
 Assertion has the same number in both, when the trace holds its snapshot. A pause is still part of the trace:
 the trace has DOM snapshots of the page throughout, also of what was on the page
 while recording was stopped, and what the user did then, typing included, can

@@ -121,15 +121,15 @@ describe("Page Object Presence by predicate", () => {
 
   it("lists a page present by its URL across history.pushState and back, without a DOM mutation", async () => {
     abstract class AppPage {
-      abstract readonly path: string;
+      abstract readonly path: RegExp;
       constructor(readonly page: Page) {}
       open() {}
     }
     const onPage = (self: AppPage) =>
-      new URLPattern({ pathname: self.path }).test(self.page.url());
+      self.path.test(new URL(self.page.url()).pathname);
     ayme({ present: onPage })(AppPage);
     class ProjectPage extends AppPage {
-      readonly path = "/projects/:id";
+      readonly path = /^\/projects\/[^/]+$/;
     }
     compiled(ProjectPage, pageManifest("ProjectPage"));
     const page = await pageShowing("", { url: "/" });

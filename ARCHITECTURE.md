@@ -95,7 +95,7 @@ call on the running page.
   flows are written with Effect; `@ayme-dev/cli` is published and bundles the engine and
   `@ayme-dev/recorder-window`, which stay private. The engine gets its browser through the private
   `@ayme-dev/browser`, bundled into it, which loads Playwright from the project's folder and bundles
-  none, and runs the project's own `playwright trace` as a separate process. It keeps
+  none. It keeps
   Visits and element identity and compares page structures with `@ayme-dev/core`, which
   also runs its wait for a Settled Page. `@ayme-dev/recorder-window` is the window, React
   with the design system, built to one page and one script that the engine serves on plain
@@ -104,7 +104,7 @@ call on the running page.
   one script with React and the design system in a closed shadow root, which the engine
   runs in every recorded document; the toolbar sends commands and pulls the state through
   one page function the engine exposes in the page
-- Evidence: verified: [packages/cli/src/cli.ts](packages/cli/src/cli.ts), [packages/cli/src/capture.ts](packages/cli/src/capture.ts), [packages/recorder/src/engine/startRecorder.ts](packages/recorder/src/engine/startRecorder.ts), [packages/recorder/src/session/application/recorderSession.ts](packages/recorder/src/session/application/recorderSession.ts), [packages/recorder/src/playwright/infrastructure/live/stockBrowser.ts](packages/recorder/src/playwright/infrastructure/live/stockBrowser.ts), [packages/recorder/src/playwright/infrastructure/traceTool.ts](packages/recorder/src/playwright/infrastructure/traceTool.ts), [packages/recorder/src/timeline/domain/timeline.ts](packages/recorder/src/timeline/domain/timeline.ts), [packages/recorder/src/timeline/infrastructure/recordingStore.ts](packages/recorder/src/timeline/infrastructure/recordingStore.ts), [packages/recorder/src/server/infrastructure/windowServer.ts](packages/recorder/src/server/infrastructure/windowServer.ts), [packages/recorder-window/src/app/main.tsx](packages/recorder-window/src/app/main.tsx), [packages/recorder/src/server/infrastructure/toolbarBridge.ts](packages/recorder/src/server/infrastructure/toolbarBridge.ts), [packages/recorder-window/src/app/toolbar.tsx](packages/recorder-window/src/app/toolbar.tsx), [docs/adr/0077-the-recorder-runs-on-stock-playwright-and-records-itself-only-the-presses-playwright-gets-wrong.md](docs/adr/0077-the-recorder-runs-on-stock-playwright-and-records-itself-only-the-presses-playwright-gets-wrong.md)
+- Evidence: verified: [packages/cli/src/cli.ts](packages/cli/src/cli.ts), [packages/cli/src/capture.ts](packages/cli/src/capture.ts), [packages/recorder/src/engine/startRecorder.ts](packages/recorder/src/engine/startRecorder.ts), [packages/recorder/src/session/application/recorderSession.ts](packages/recorder/src/session/application/recorderSession.ts), [packages/recorder/src/playwright/infrastructure/live/stockBrowser.ts](packages/recorder/src/playwright/infrastructure/live/stockBrowser.ts), [packages/recorder/src/playwright/infrastructure/traceCallIds.ts](packages/recorder/src/playwright/infrastructure/traceCallIds.ts), [packages/recorder/src/timeline/domain/timeline.ts](packages/recorder/src/timeline/domain/timeline.ts), [packages/recorder/src/timeline/infrastructure/recordingStore.ts](packages/recorder/src/timeline/infrastructure/recordingStore.ts), [packages/recorder/src/server/infrastructure/windowServer.ts](packages/recorder/src/server/infrastructure/windowServer.ts), [packages/recorder-window/src/app/main.tsx](packages/recorder-window/src/app/main.tsx), [packages/recorder/src/server/infrastructure/toolbarBridge.ts](packages/recorder/src/server/infrastructure/toolbarBridge.ts), [packages/recorder-window/src/app/toolbar.tsx](packages/recorder-window/src/app/toolbar.tsx), [docs/adr/0077-the-recorder-runs-on-stock-playwright-and-records-itself-only-the-presses-playwright-gets-wrong.md](docs/adr/0077-the-recorder-runs-on-stock-playwright-and-records-itself-only-the-presses-playwright-gets-wrong.md)
 
 ### Session
 
@@ -221,15 +221,16 @@ call on the running page.
       address; in the page, holding a click or key press back and sending it on, and
       reading the page's structure; running the toolbar's script and its page function in
       every document, switching Playwright's own recorder into picking for Assert
-      visibility, and drawing a highlight through a DevTools session of the page; tracing
+      visibility, and opening a DevTools session on each page, which draws a highlight and
+      listens for the page's dialogs without answering them; tracing
       the recording, and writing the Recording Package with its trace into the project's
-      `ayme/recordings`; running the project's own `playwright trace` as a separate
-      process
+      `ayme/recordings`
     - ← the opening, navigating and closing of a page, and the closing of the browser; a
       click or key press the page held back, the page's activity, the Interactions and
       assertions Playwright's own recorder reports, the toolbar's commands and requests
-      for the state, and the trace's position numbers
-  - Evidence: verified: [packages/browser/src/projectPlaywright.ts](packages/browser/src/projectPlaywright.ts), [packages/recorder/src/playwright/infrastructure/live/stockBrowser.ts](packages/recorder/src/playwright/infrastructure/live/stockBrowser.ts), [packages/recorder/src/playwright/infrastructure/in-page/gate.ts](packages/recorder/src/playwright/infrastructure/in-page/gate.ts), [packages/recorder/src/playwright/infrastructure/in-page/watches.ts](packages/recorder/src/playwright/infrastructure/in-page/watches.ts), [packages/recorder/src/playwright/infrastructure/traceTool.ts](packages/recorder/src/playwright/infrastructure/traceTool.ts), [packages/recorder/src/timeline/infrastructure/recordingStore.ts](packages/recorder/src/timeline/infrastructure/recordingStore.ts)
+      for the state, the trace's file, with the call ids of its snapshots, and each
+      dialog the page opens with the person's answer to it
+  - Evidence: verified: [packages/browser/src/projectPlaywright.ts](packages/browser/src/projectPlaywright.ts), [packages/recorder/src/playwright/infrastructure/live/stockBrowser.ts](packages/recorder/src/playwright/infrastructure/live/stockBrowser.ts), [packages/recorder/src/playwright/infrastructure/in-page/gate.ts](packages/recorder/src/playwright/infrastructure/in-page/gate.ts), [packages/recorder/src/playwright/infrastructure/in-page/watches.ts](packages/recorder/src/playwright/infrastructure/in-page/watches.ts), [packages/recorder/src/playwright/infrastructure/traceCallIds.ts](packages/recorder/src/playwright/infrastructure/traceCallIds.ts), [packages/recorder/src/timeline/infrastructure/recordingStore.ts](packages/recorder/src/timeline/infrastructure/recordingStore.ts)
 - **Session → Host application**
   - Flows:
     - → loading the Playwright installed in the project's folder, launching Chromium with it on

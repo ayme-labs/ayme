@@ -105,7 +105,7 @@ Do not end by quitting the whole browser. The Recorder ends then too, but the re
 The Recorder does not keep you logged in between recordings. Unless you use the storage flags, each `ayme capture <url>` opens a browser with no cookies and no local storage. To record an app that needs a login, do one of these:
 
 - **Log in before you press Record.** Recording is off at first, so the login is not recorded.
-- **Load a saved login** with `--load-storage <file>`. To save one, run `ayme capture` with `--save-storage <file>`, log in, then close the page or press Ctrl+C. A file from `npx playwright codegen --save-storage <file>` or from your project's own login setup (`context.storageState()`) works too.
+- **Load a saved login** with `--load-storage <file>`. To save one, run `ayme capture` with `--save-storage <file>`, log in, then close the page or press Ctrl+C. The file holds your login, so keep it out of git. A file from `npx playwright codegen --save-storage <file>` or from your project's own login setup (`context.storageState()`) works too.
 - **Record a browser that is already logged in**, with `ayme capture --cdp=<url>`.
 
 ## Where recordings are stored
@@ -124,7 +124,7 @@ ayme/
 
 `package.yaml` is the file your agent reads.
 
-The first save creates `ayme/.gitignore`, which lists `recordings/` and itself, or adds a `recordings/` line to the one already there. To commit recordings, put `!recordings/` in that file instead: a save leaves the file alone when a line there already names the folder. A save that cannot write to the file, such as a read-only one, saves the recording without the line and says nothing, so check the file before you commit.
+The first save creates `ayme/.gitignore`, which lists `recordings/` and itself, or adds a `recordings/` line to the one already there. A recording holds what you typed and the cookies the site set, so commit one only when it was made without a login. To commit recordings, put `!recordings/` in that file instead: a save leaves the file alone when a line there already names the folder. A save that cannot write to the file, such as a read-only one, saves the recording without the line and says nothing, so check the file before you commit.
 
 ### Trace
 
@@ -148,7 +148,7 @@ Two warnings ask something of you:
 - **The trace keeps running while paused.** It runs from the first **Record** after the last **Clear** to **Finish**, so what is on the page while paused, including what you type, can show in it. A request the page sent before **Clear** that ends after the next **Record** can show in it too, with what it sent. Do not type a secret while paused and expect it to be left out.
 - **Pasted text, and text from an input method that composes it, may not reach the page exactly as you gave it,** when it is the first thing you type after **Record**, or while an earlier step is still being recorded.
 - **The toolbar on the page cannot be pressed while a `<dialog>` is open as a modal, and its Assert visibility closes a `popover="auto"` inside a shadow root.** The dialog makes the rest of the page inert, the toolbar included. Press **Assert visibility** in the Recorder instead: the dialog or popover stays open, and you can pick an element inside it.
-- **Answer a dialog the page opens before you press Stop or Finish, or close the page.** The Recorder records what your answer did: a step whose `alert`, `confirm` or `prompt` is still open is saved without what it changed, after a wait of a few seconds, and can be lost if you close the page. With `--cdp`, a dialog still open when the recording ends is closed as with Cancel. A script that drives the page answers its dialogs itself, with Playwright's `page.on("dialog")`, or Playwright dismisses them.
+- **Answer a dialog the page opens before you press Stop or Finish, or close the page.** The step that opened the `alert`, `confirm`, `prompt` or "Leave page?" dialog records the first one it opened with your answer and what that answer did. A step whose dialog is still open then is saved at once, with its dialog marked as not answered and without what it changed. With `--cdp`, a dialog still open when the recording ends is closed as with Cancel. A script that drives the page answers its dialogs itself, with Playwright's `page.on("dialog")`, or Playwright dismisses them.
 - **Cross-origin iframes and transformed iframes were not tested.** Same-origin iframes and open shadow roots are.
 - **Very large pages make the Recorder lag.** It reads the page at each click, at the first key you type after **Record** or on a new page, and once on each page as it finishes loading. A page with tens of thousands of elements takes longer to read.
 - **A page the Recorder cannot read is recorded without changes,** such as one with 60 or more nested elements that each have a role and a name. Each step on it comes with a warning that the page could not be read. An assertion, typing, a dropdown choice or an upload there can also be left out, with a warning that it is not recorded.

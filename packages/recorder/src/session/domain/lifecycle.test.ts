@@ -23,6 +23,7 @@ import {
   type Happening,
   type LifecycleState,
   type ArrivalId,
+  type DialogAnswer,
   type HeldInput,
   type HighlightTarget,
   type InputId,
@@ -225,7 +226,7 @@ const startTimeLimit: ToDo = { kind: "startTimeLimit", ms: WRAP_UP_LIMIT_MS };
 /** A wrap-up with nothing under way: the pages hold inputs back no more at
  * once. */
 const wrapUp: ToDo[] = [holdNoMore, startTimeLimit];
-const trace = { file: "/tmp/trace.zip", positions: { snapshot_1: "11" } };
+const trace = { file: "/tmp/trace.zip", callIds: { snapshot_1: "call@11" } };
 // Stopping a trace is given a time: a browser that never answers keeps
 // neither a save nor a Clear waiting for ever.
 const stopTrace: ToDo = {
@@ -10161,5 +10162,313 @@ describe("the lifecycle, for the read of a page as it arrives", () => {
     expect(todo.at(-1)).toContainEqual(
       expect.objectContaining({ ask: readOf(snapshot1, page2) })
     );
+  });
+});
+
+// Ticket #1765: the click that opened a dialog carries it, with the
+// person's answer; an end while it is open waits for neither the answer nor
+// a read of its page, and a page closed meanwhile keeps the click.
+describe("the lifecycle, for a dialog a held input opened", () => {
+  const confirmOpened: Happening = {
+    kind: "dialogOpened",
+    input: input1,
+    at: 15,
+    dialog: { type: "confirm", message: "Delete Milk?" },
+  };
+  /** The second dialog the click opens, told with the first one. */
+  const alertOpened = {
+    ...confirmOpened,
+    at: 18,
+  } as const;
+  /** The click is passed on, and the person answered its dialog so. */
+  const passedWith = (answer: DialogAnswer): Happening => ({
+    kind: "inputPassedOn",
+    input: input1,
+    at: 20,
+    answer,
+  });
+  /** The click on its way to the page, which opened the dialog. */
+  const clickOpensDialog = [
+    opened,
+    ...started,
+    clickHeld(input1),
+    taken(snapshot1),
+    confirmOpened,
+    reported,
+  ];
+  const withDialog = (
+    written: ToDo,
+    dialog: NonNullable<
+      Extract<
+        Extract<ToDo, { kind: "timeline" }>["add"],
+        { kind: "interaction" }
+      >["interaction"]["dialog"]
+    >
+  ): ToDo => {
+    if (written.kind !== "timeline" || written.add.kind !== "interaction")
+      throw new Error("Not an Interaction.");
+    return {
+      ...written,
+      add: {
+        ...written.add,
+        interaction: { ...written.add.interaction, dialog },
+      },
+    };
+  };
+  const unanswered = {
+    type: "confirm",
+    message: "Delete Milk?",
+    answer: "unanswered",
+  } as const;
+
+  it.each<{
+    name: string;
+    happened: Happening[];
+    todo: ToDo[][];
+    state: Partial<RecorderPhase>;
+  }>([
+    {
+      name: "the click carries the dialog and the person's OK, and is passed on once they gave it",
+      happened: [
+        ...clickOpensDialog,
+        passedWith({ answer: "accept" }),
+        settled(input1),
+        taken(snapshot2),
+      ],
+      todo: [
+        [waitForSettled(input1)],
+        [readAfter(snapshot2)],
+        [
+          keep(snapshot2),
+          withDialog(interaction(snapshot1, snapshot2), {
+            type: "confirm",
+            message: "Delete Milk?",
+            answer: "accept",
+          }),
+          letThrough(input1),
+        ],
+      ],
+      state: { phase: "recording" },
+    },
+    {
+      name: "a prompt carries the text it was accepted with",
+      happened: [
+        opened,
+        ...started,
+        clickHeld(input1),
+        taken(snapshot1),
+        {
+          kind: "dialogOpened",
+          input: input1,
+          at: 15,
+          dialog: { type: "prompt", message: "Name?" },
+        },
+        reported,
+        passedWith({ answer: "accept", promptText: "Ada" }),
+        settled(input1),
+        taken(snapshot2),
+      ],
+      todo: [
+        [
+          keep(snapshot2),
+          withDialog(interaction(snapshot1, snapshot2), {
+            type: "prompt",
+            message: "Name?",
+            answer: "accept",
+            promptText: "Ada",
+          }),
+          letThrough(input1),
+        ],
+      ],
+      state: { phase: "recording" },
+    },
+    {
+      name: "Finish while the dialog is open writes the click at once, with no 'after' and its dialog unanswered, and saves without a read of its page",
+      happened: [
+        ...clickOpensDialog,
+        finish,
+        gateOff,
+        failed(readAfter(snapshot2)),
+      ],
+      todo: [
+        [
+          startTimeLimit,
+          holdNoMore,
+          withDialog(interaction(snapshot1, null, 15), unanswered),
+          reply("applied"),
+        ],
+        [readAfter(snapshot2)],
+        [stopTrace],
+      ],
+      state: { phase: "saving" },
+    },
+    {
+      name: "Finish after the person answered the dialog waits for the click to be passed on, with their answer",
+      happened: [
+        ...clickOpensDialog,
+        { kind: "dialogClosed", input: input1 },
+        finish,
+        passedWith({ answer: "dismiss" }),
+        settled(input1),
+        taken(snapshot2),
+      ],
+      todo: [
+        [startTimeLimit, reply("applied")],
+        [waitForSettled(input1)],
+        [readAfter(snapshot2)],
+        [
+          keep(snapshot2),
+          holdNoMore,
+          withDialog(interaction(snapshot1, snapshot2), {
+            type: "confirm",
+            message: "Delete Milk?",
+            answer: "dismiss",
+          }),
+        ],
+      ],
+      state: { phase: "wrappingUp" },
+    },
+    {
+      name: "a click whose page closed with its dialog open is kept unanswered, though the closing closed the dialog first",
+      happened: [
+        ...clickOpensDialog,
+        { kind: "dialogClosed", input: input1 },
+        failed(passOn(input1)),
+      ],
+      todo: [
+        [
+          withDialog(interaction(snapshot1, null, 15), unanswered),
+          letThrough(input1),
+        ],
+      ],
+      state: { phase: "recording" },
+    },
+    {
+      name: "Finish while a second dialog of the click is open writes the click at once, with the person's answer to the first",
+      happened: [
+        ...clickOpensDialog,
+        { kind: "dialogClosed", input: input1 },
+        { ...alertOpened, answer: { answer: "accept" } },
+        finish,
+        gateOff,
+        failed(readAfter(snapshot2)),
+      ],
+      todo: [
+        [
+          startTimeLimit,
+          holdNoMore,
+          withDialog(interaction(snapshot1, null, 15), {
+            ...unanswered,
+            answer: "accept",
+          }),
+          reply("applied"),
+        ],
+        [readAfter(snapshot2)],
+        [stopTrace],
+      ],
+      state: { phase: "saving" },
+    },
+    {
+      name: "a click whose page closed with its second dialog open keeps the person's answer to the first",
+      happened: [
+        ...clickOpensDialog,
+        { kind: "dialogClosed", input: input1 },
+        { ...alertOpened, answer: { answer: "accept" } },
+        { kind: "dialogClosed", input: input1 },
+        failed(passOn(input1)),
+      ],
+      todo: [
+        [
+          withDialog(interaction(snapshot1, null, 15), {
+            ...unanswered,
+            answer: "accept",
+          }),
+          letThrough(input1),
+        ],
+      ],
+      state: { phase: "recording" },
+    },
+    {
+      name: "a dialog that opens while the recording wraps up is waited for no more",
+      happened: [
+        opened,
+        ...started,
+        clickHeld(input1),
+        finish,
+        taken(snapshot1),
+        confirmOpened,
+      ],
+      todo: [[holdNoMore]],
+      state: { phase: "wrappingUp" },
+    },
+    {
+      name: "a click whose page closed with its dialog open is kept, with no 'after' and its dialog unanswered",
+      happened: [...clickOpensDialog, failed(passOn(input1))],
+      todo: [
+        [
+          withDialog(interaction(snapshot1, null, 15), unanswered),
+          letThrough(input1),
+        ],
+      ],
+      state: { phase: "recording" },
+    },
+    {
+      name: "closing the last page with a dialog open saves the click that opened it",
+      happened: [
+        ...clickOpensDialog,
+        { kind: "pageClosed", page: page1, pagesLeft: 0 },
+        gateOff,
+      ],
+      todo: [
+        [
+          holdNoMore,
+          startTimeLimit,
+          withDialog(interaction(snapshot1, null, 15), unanswered),
+        ],
+        [stopTrace],
+      ],
+      state: { phase: "saving" },
+    },
+    {
+      name: "a key whose dialog is left open as the recording wraps up waits for its page to settle, and lets the click held after it start at once",
+      happened: [
+        opened,
+        ...started,
+        {
+          kind: "inputHeld",
+          input: input1,
+          page: page1,
+          held: { kind: "typing" },
+        },
+        taken(snapshot1),
+        clickHeld(input2),
+        finish,
+        {
+          kind: "dialogOpened",
+          input: input1,
+          at: 15,
+          dialog: { type: "alert", message: "Saved" },
+        },
+      ],
+      todo: [[waitForSettled(input1), takeSnapshot(snapshot2)]],
+      state: { phase: "wrappingUp" },
+    },
+    {
+      name: "a click that opened no dialog and cannot be passed on is still dropped",
+      happened: [
+        opened,
+        ...started,
+        clickHeld(input1),
+        taken(snapshot1),
+        reported,
+        failed(passOn(input1)),
+      ],
+      todo: [[letThrough(input1)]],
+      state: { phase: "recording" },
+    },
+  ])("$name", ({ happened, todo, state }) => {
+    const result = run(happened);
+    expect(writes(result).slice(-todo.length)).toEqual(todo);
+    expect(result.state).toMatchObject(state);
   });
 });

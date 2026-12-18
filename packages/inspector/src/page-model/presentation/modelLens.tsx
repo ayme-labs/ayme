@@ -15,7 +15,12 @@ import type {
   SearchEntry,
   Selection,
 } from "../../navigation/domain";
-import { ModelDetail, ObjectDetail, PageDetail } from "../view/ModelDetails";
+import {
+  ModelDetail,
+  memberKind,
+  ObjectDetail,
+  PageDetail,
+} from "../view/ModelDetails";
 import { ModelList } from "./ModelList";
 import { ObjectTree } from "./ObjectTree";
 
@@ -271,10 +276,7 @@ function modelSearchEntries(
         key: `member:${model.className}.${member.name}`,
         kind: "Child",
         label: `${model.className}.${member.name}`,
-        description:
-          member.kind === "locator"
-            ? `locator${member.collection ? "[]" : ""}`
-            : `${member.className}${member.collection ? "[]" : ""}`,
+        description: memberKind(member),
         ...childSelection(member),
         ...(onPage ? { highlightPath: member.path } : {}),
       })),

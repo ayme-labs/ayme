@@ -65,8 +65,24 @@ export type InteractionDetails = {
    * alike. With no selector either, it is how a reader finds the element.
    * Absent for any other. */
   readonly pressedElement?: string;
+  /** The dialog the page opened as it reached the page, with the person's
+   * answer. Absent when it opened none. */
+  readonly dialog?: RecordedDialog;
   /** Whatever else Playwright said of it: the button, the modifiers and so on. */
   readonly [value: string]: unknown;
+};
+
+/** A dialog a page opened, in the words of Playwright's `Dialog`, which a
+ * test answers it with: its `type()`, its `message()`, and `accept()` or
+ * `dismiss()`. */
+export type RecordedDialog = {
+  readonly type: "alert" | "confirm" | "prompt" | "beforeunload";
+  readonly message: string;
+  /** OK is "accept" and Cancel is "dismiss". "unanswered": it was still
+   * open when the recording ended or stopped, or when its page closed. */
+  readonly answer: "accept" | "dismiss" | "unanswered";
+  /** The text a prompt was accepted with. Absent for any other answer. */
+  readonly promptText?: string;
 };
 
 /**
@@ -192,8 +208,8 @@ export type RecorderWarning = {
    *   was reported.
    * - playwrightUnverified: the project's Playwright is newer than the
    *   versions the recorder is verified on.
-   * - traceWithoutPositions: the package carries its trace, but not the
-   *   position numbers that open its snapshots.
+   * - traceWithoutCallIds: the package carries its trace, but not the call
+   *   ids that open its snapshots.
    * - uploadNamesUnknown: an upload is recorded with its first file's name
    *   only, as the names of the others could not be read.
    * - notRecorded: something is left out of the recording: an assertion,
@@ -211,7 +227,7 @@ export type RecorderWarning = {
   readonly kind:
     | "reportShape"
     | "playwrightUnverified"
-    | "traceWithoutPositions"
+    | "traceWithoutCallIds"
     | "uploadNamesUnknown"
     | "notRecorded"
     | "storageNotSaved"

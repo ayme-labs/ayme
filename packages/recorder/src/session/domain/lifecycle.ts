@@ -3,6 +3,7 @@ import type {
   EntryId,
   RecorderCommand,
   RecorderCommandType,
+  RecordedDialog,
   RecorderPhase,
   RecorderWarning,
   RecordingOutcome,
@@ -72,12 +73,33 @@ export type BrowserSignal =
       readonly snapshot: PageSnapshot;
       readonly endedAt: number;
     }
-  /** A held input has reached its page. `at` is on the clock of snapshots. */
+  /** A held input has reached its page. `at` is on the clock of snapshots.
+   * `answer`: the person's answer to the dialog the page opened as the
+   * input reached it, which the browser told of ("dialogOpened"). */
   | {
       readonly kind: "inputPassedOn";
       readonly input: InputId;
       readonly at: number;
+      readonly answer?: DialogAnswer;
     }
+  /** The page opened a dialog as a held input reached it, at `at` on the
+   * clock of snapshots: the input is passed on once the person answers it,
+   * and fails if the page closes first. Told of every dialog the input
+   * opens, each time with the first one's `dialog`; from the second on with
+   * the person's `answer` to the first, as a page that opens another dialog
+   * was not closed. */
+  | {
+      readonly kind: "dialogOpened";
+      readonly input: InputId;
+      readonly at: number;
+      readonly dialog: Pick<RecordedDialog, "type" | "message">;
+      readonly answer?: DialogAnswer;
+    }
+  /** A dialog an input opened ("dialogOpened") is closed: answered, or
+   * gone with its page. What the answer was comes with the input's
+   * "inputPassedOn", which a page that closed never tells, or with the next
+   * dialog it opens. */
+  | { readonly kind: "dialogClosed"; readonly input: InputId }
   /** The wait asked for after `input` is over: the page is a Settled Page, or
    * the wait's deadline passed. */
   | {
@@ -136,6 +158,11 @@ export type BrowserSignal =
   /** The storage state is saved, as "saveStorage" asked, or there was no
    * file to save it to. */
   | { readonly kind: "storageSaved" };
+
+/** How the person answered a dialog: OK or Cancel, and a prompt's text. */
+export type DialogAnswer = Pick<RecordedDialog, "promptText"> & {
+  readonly answer: "accept" | "dismiss";
+};
 
 /** The element a highlight is drawn on: the page it is on, and how the
  * page as it is now is asked for it. */
@@ -348,7 +375,7 @@ export const WRAP_UP_LIMIT_MS = 5_000;
 
 /**
  * How long stopping a trace may take, kept or thrown away: Playwright writes
- * the file, and the stock trace tool reads the snapshots' positions from it.
+ * the file, and the snapshots' call ids are read from it.
  * It is there for a browser that never answers: the package is then written
  * without its trace, and a cleared recording is over all the same.
  */
@@ -489,6 +516,12 @@ type Input = {
    * was reported, and had no snapshot yet: its "after" is its "before" too,
    * and Playwright's picture of the page is not set against it. */
   readonly unread: boolean;
+  /** The dialog its page opened as it reached the page: "unanswered" until
+   * it is passed on. */
+  readonly dialog?: RecordedDialog;
+  /** That dialog is still open: the input is passed on only once the
+   * person answers it. */
+  readonly dialogOpen?: boolean;
   /** Known from its report, on a page that went to another document since:
    * what Playwright reports as a revision of it is typing of its own there. */
   readonly elsewhere?: boolean;
@@ -1684,8 +1717,15 @@ function heard(state: Active, draft: Draft, happening: BrowserSignal): Active {
         draft,
         happening.input,
         happening.at,
-        state.phase === "wrappingUp"
+        state.phase === "wrappingUp",
+        happening.answer
       );
+      return state;
+    case "dialogOpened":
+      dialogOpened(draft, happening);
+      return state;
+    case "dialogClosed":
+      change(draft, happening.input, { dialogOpen: false });
       return state;
     case "pageSettled":
       pageSettled(state, draft, happening.page, happening.input);
@@ -2005,13 +2045,19 @@ function inputPassedOn(
   draft: Draft,
   id: InputId,
   at: number,
-  wrappingUp: boolean
+  wrappingUp: boolean,
+  answer?: DialogAnswer
 ) {
   const input = draft.inputs.find(
     (held) => held.id === id && held.stage === "passingOn"
   );
   if (!input) return;
-  change(draft, input.id, { passedOnAt: at });
+  change(draft, input.id, {
+    passedOnAt: at,
+    ...(input.dialog && answer
+      ? { dialog: { ...input.dialog, ...answer } }
+      : {}),
+  });
   // The lost read it starts at is no later than this.
   const latest = gateOf(draft, input.page)?.latest;
   if (latest?.lost && latest.id === input.before)
@@ -2047,6 +2093,47 @@ function inputPassedOn(
       kind: "browser",
       ask: { kind: "waitForSettled", page: input.page, input: input.id },
     });
+  }
+}
+
+/** The page opened a dialog as a held input reached it: the input has
+ * reached its page, and keeps the first dialog it opened. */
+function dialogOpened(
+  draft: Draft,
+  {
+    input: id,
+    at,
+    dialog,
+    answer,
+  }: Extract<Happening, { kind: "dialogOpened" }>
+) {
+  const input = draft.inputs.find(
+    (held) => held.id === id && held.stage === "passingOn"
+  );
+  if (!input) return;
+  change(draft, input.id, {
+    passedOnAt: input.passedOnAt ?? at,
+    dialog: {
+      ...(input.dialog ?? { ...dialog, answer: "unanswered" }),
+      ...answer,
+    },
+    dialogOpen: true,
+  });
+}
+
+/** An input whose dialog is open is waited for no more: its passing on is
+ * answered only once the person answers the dialog, and nothing of its
+ * page can be read until then. It ends here, with no "after", its dialog
+ * unanswered. */
+function leaveDialogsOpen(draft: Draft) {
+  for (const input of draft.inputs) {
+    if (input.stage !== "passingOn" || !input.dialogOpen) continue;
+    // Typing still waits for its page to settle, as in inputPassedOn: its
+    // report may be on its way, and the pages hold inputs until it comes.
+    if (input.held.kind === "typing") {
+      change(draft, input.id, { stage: "settling" });
+      draft.todo.push(settleAfter(input));
+    } else change(draft, input.id, { stage: "settled", asked: null });
   }
 }
 
@@ -2517,6 +2604,8 @@ function proceed(
     reportedOnly: state.reportedOnly,
     todo: [...done],
   };
+  // Over before startNext, so that the input after it starts now.
+  if (state.phase === "wrappingUp") leaveDialogsOpen(draft);
   startNext(draft);
   for (const input of draft.inputs) carryOnReported(draft, input.id);
   // Typing that reached its page is done with.
@@ -2726,6 +2815,7 @@ function written(
     at: input.passedOnAt ?? 0,
     ...(input.targetRead ? { targetRead: input.targetRead } : {}),
     ...(input.startsBeforeItsPress ? { startsBeforeItsPress: true } : {}),
+    ...(input.dialog ? { dialog: input.dialog } : {}),
   };
 }
 
@@ -3245,10 +3335,16 @@ function unanswered(
   };
   let next = state;
   if (request.kind === "passOn") {
-    // It cannot reach its page: it is dropped, as one whose page is gone.
-    draft.inputs = draft.inputs.filter(
-      (input) => input.id !== request.input || input.stage !== "passingOn"
+    const input = draft.inputs.find(
+      (held) => held.id === request.input && held.stage === "passingOn"
     );
+    // One that opened a dialog reached its page, and is kept as one whose
+    // page closed after it: with no "after", its dialog unanswered.
+    if (input?.dialog)
+      change(draft, input.id, { stage: "settled", asked: null });
+    // Any other cannot reach its page: it is dropped, as one whose page is
+    // gone.
+    else draft.inputs = draft.inputs.filter((held) => held !== input);
   } else {
     const page = state.pages.find((open) => open.id === request.page);
     const owners = draft.inputs.filter(

@@ -265,6 +265,7 @@ exports.chromium = {
             ? Promise.resolve('- button "Save" [ref=e1]')
             : new Promise(() => {}),
       });
+      frame.page = () => page;
       context.pages = () => [page];
       context.addInitScript = async () => {};
       context.exposeBinding = async (name, held) => {

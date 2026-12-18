@@ -34,7 +34,7 @@ Nothing checks the rules below, nor those under "Changing the lifecycle":
 - Write a path with no spare `./`, trailing slash or detour, since the slice checks read the string, not where it leads.
 - Hand an application module what it needs done on the disk or in the browser from the composition root, as the session is handed the function that saves a package and the recorded browser as a layer, since lint keeps it from importing another slice's infrastructure.
 - Let nothing but promises, callbacks and plain data leave `src/index.ts`, and turn Effect into promises only in `startRecorderOn`, so callers need neither Effect's nor Playwright's types; the public type test sees another package's type, not an object that is not plain data.
-- Give each id or ref that could be taken for another a type of its own, under a name no other type in the repository has, as `EntryId`, core's `PageId`, `InputId`, `SnapshotId`, `TracePosition` and the refs in [`refs.ts`](src/timeline/domain/refs.ts) are, so the compiler tells them apart.
+- Give each id or ref that could be taken for another a type of its own, under a name no other type in the repository has, as `EntryId`, core's `PageId`, `InputId`, `SnapshotId`, `TraceCallId` and the refs in [`refs.ts`](src/timeline/domain/refs.ts) are, so the compiler tells them apart.
 - Give a value its id type only where it is made or where it arrives, never by a cast on its way, so the type says where the value came from. In tests, write ids with the builders in [`testing/ids.ts`](testing/ids.ts), which serves every slice's tests since lint keeps a slice's tests out of another slice's `src/` folders; the scripted browser and the compatibility suite's harness take them as plain strings (`Written`).
 
 ## Changing the lifecycle
@@ -59,7 +59,7 @@ Nothing checks the rules below, nor those under "Changing the lifecycle":
 - Put no quiet window, deadline or retry in the adapter or in a page, since core decides what a Settled Page is ([`waitForSettled`](../core/src/observation/waitForSettled.ts) says why): the adapter hands core's `waitForSettled` the page's activity, a clock and core's timings.
 - Keep launching and attaching different only in how the adapter gets its browser and lets go of it, so the compatibility suite's `launch` and `attach` projects test one adapter.
 - Put how each supported Playwright version starts Playwright's own recorder and shapes its reports in [`playwrightRecorder.ts`](src/playwright/infrastructure/playwrightRecorder.ts) alone, so a version's change to Playwright's recorder touches one file.
-- Take the package's trace positions from the stock trace tool's own numbers for the adapter's snapshot marks, never by counting the archive, since a reader opens a snapshot by the tool's number ([`traceTool.ts`](src/playwright/infrastructure/traceTool.ts)).
+- Take the package's trace call ids from the trace file's own events for the adapter's snapshot marks, never from the stock trace tool's list, since the tool opens a snapshot by its call id too, and running it would put a second program in the save ([`traceCallIds.ts`](src/playwright/infrastructure/traceCallIds.ts)).
 - Reach the recorder from `server` only through the handle every caller gets, attached by the composition root, so `server` needs no Effect.
 
 ## Effect

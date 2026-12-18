@@ -21,7 +21,7 @@ import {
   pageId,
   snapshotId,
   snapshotRefOf,
-  tracePositions,
+  traceCallIds,
 } from "../../../testing/ids";
 
 // A recording goes on when a read of the page cannot be kept or a step's
@@ -171,7 +171,7 @@ describe("a read of the page that could not be taken", () => {
 
     const text = (await timeline.package(
       header,
-      tracePositions({ snapshot_2: "20", snapshot_3: "30" })
+      traceCallIds({ snapshot_2: "20", snapshot_3: "30" })
     ))!;
 
     expect(changeTreesOf(text)).toEqual([
@@ -407,7 +407,7 @@ describe("a read of the page that cannot be kept", () => {
 
     const text = (await timeline.package(
       header,
-      tracePositions({ snapshot_3: "33" })
+      traceCallIds({ snapshot_3: "call@33" })
     ))!;
 
     expect(baselineOf(text, "visit_2")).toBe(" []");
@@ -420,7 +420,7 @@ describe("a read of the page that cannot be kept", () => {
     ]);
     expect(messages(timeline)).toEqual([
       notReadBefore("interaction_2"),
-      lostStart("visit_2", "at 30 (trace position 33)"),
+      lostStart("visit_2", "at 30 (trace call id call@33)"),
     ]);
   });
 
@@ -439,7 +439,7 @@ describe("a read of the page that cannot be kept", () => {
 
     const text = (await timeline.package(
       header,
-      tracePositions({ snapshot_3: "33" })
+      traceCallIds({ snapshot_3: "call@33" })
     ))!;
 
     expect(changeTreesOf(text)).toEqual([
@@ -453,7 +453,7 @@ describe("a read of the page that cannot be kept", () => {
       },
     ]);
     expect(messages(timeline)).toEqual([
-      lostRead("visit_1", "at 30 (trace position 33)"),
+      lostRead("visit_1", "at 30 (trace call id call@33)"),
     ]);
   });
 
@@ -731,14 +731,14 @@ describe("a read of the page that cannot be kept", () => {
         typing(s(3), "mi"),
         typing(s(3), "mil"),
       ]);
-      const positions = tracePositions({
+      const callIds = traceCallIds({
         snapshot_1: "11",
         snapshot_2: "22",
         snapshot_3: "33",
         snapshot_4: "44",
       });
 
-      const lost = (await timeline.package(header, positions))!;
+      const lost = (await timeline.package(header, callIds))!;
 
       expect(lost).toContain("text: mil");
       expect(changeTreesOf(lost).at(-1)).toEqual({
@@ -752,7 +752,7 @@ describe("a read of the page that cannot be kept", () => {
       await timeline.add(typing(s(4), "milk"));
 
       expect(
-        changeTreesOf((await timeline.package(header, positions))!).at(-1)
+        changeTreesOf((await timeline.package(header, callIds))!).at(-1)
       ).toEqual({
         kind: "interaction",
         changeTree: changed(`[ref=e2] textbox "Item": milk`),
@@ -784,13 +784,13 @@ describe("a read of the page that cannot be kept", () => {
       fill(s(1)),
       fill(s(1)),
     ]);
-    const positions = tracePositions({
+    const callIds = traceCallIds({
       snapshot_1: "11",
       snapshot_2: "22",
       snapshot_3: "33",
     });
 
-    expect(await timeline.package(header, positions)).toContain(
+    expect(await timeline.package(header, callIds)).toContain(
       [
         `    afterSnapshotId: "11"`,
         `    startedAt: 15`,
@@ -805,7 +805,7 @@ describe("a read of the page that cannot be kept", () => {
     await timeline.add(snapshot(s(3), 30, unreadable));
     await timeline.add(fill(s(3)));
 
-    expect(await timeline.package(header, positions)).toContain(
+    expect(await timeline.package(header, callIds)).toContain(
       [
         `    afterSnapshotId: "33"`,
         `    startedAt: 15`,
@@ -882,7 +882,7 @@ describe("a read of the page that cannot be kept", () => {
     expect(
       await timeline.package(
         header,
-        tracePositions({ snapshot_1: "11", snapshot_2: "17" })
+        traceCallIds({ snapshot_1: "11", snapshot_2: "17" })
       )
     ).toContain(
       [
@@ -1111,7 +1111,7 @@ describe("a step whose changes cannot be worked out", () => {
 
     const text = (await timeline.package(
       header,
-      tracePositions({ snapshot_3: "31", snapshot_4: "42" })
+      traceCallIds({ snapshot_3: "31", snapshot_4: "42" })
     ))!;
 
     expect(text.split("traceActionPoints:")[0]).toBe(

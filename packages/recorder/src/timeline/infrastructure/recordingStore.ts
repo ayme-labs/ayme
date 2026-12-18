@@ -66,7 +66,7 @@ async function write(
       // recorder writes it.
       tracePath: trace ? `ayme/recordings/${recordingId}/trace.zip` : null,
     },
-    trace?.positions
+    trace?.callIds
   );
   if (text === null) return null;
   // A `.gitignore` that cannot be read or added to, a read-only one for

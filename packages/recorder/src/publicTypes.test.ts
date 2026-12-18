@@ -75,9 +75,10 @@ it(
       "yaml",
       "zod",
     ]);
-    // zod comes with core's wait for a Settled Page, which the adapter drives.
+    // zod comes with core's wait for a Settled Page, which the adapter drives,
+    // and yauzl reads the trace's file.
     expect(reachablePackages("src/playwright/infrastructure/index.ts")).toEqual(
-      ["effect", "playwright-core", "zod"]
+      ["@types/yauzl", "effect", "playwright-core", "zod"]
     );
   }
 );
@@ -111,7 +112,7 @@ function importsOf(file: string, seen = new Set<string>()): string[] {
   );
 }
 
-it("the built engine imports Effect, core, a YAML writer, the window's server and Node, and nothing of Playwright", () => {
+it("the built engine imports Effect, core, a YAML writer, a zip reader, the window's server and Node, and nothing of Playwright", () => {
   const packages = new Set(
     importsOf("index.mjs").filter((specifier) => !specifier.startsWith("node:"))
   );
@@ -122,6 +123,7 @@ it("the built engine imports Effect, core, a YAML writer, the window's server an
     "effect",
     "ws",
     "yaml",
+    "yauzl",
     "zod/mini",
   ]);
 });

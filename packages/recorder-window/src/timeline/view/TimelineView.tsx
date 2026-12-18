@@ -167,6 +167,14 @@ function EntryCard({
           <Discard command={card.discard} onCommand={onCommand} />
           <Restore command={card.restore} onCommand={onCommand} />
         </div>
+        {card.dialog && (
+          <p
+            data-testid="entry-dialog"
+            className="text-xs break-all text-muted-foreground"
+          >
+            {card.dialog}
+          </p>
+        )}
         <Changes card={card} onCommand={onCommand} />
       </article>
     </EntryFrame>

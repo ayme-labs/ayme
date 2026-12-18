@@ -36,7 +36,7 @@ import type {
   RecordedInteraction,
   SnapshotId,
   TimelineAddition,
-  TracePosition,
+  TraceCallId,
   VisitCause,
 } from "./recorded";
 import type { InteractionReport } from "./recorded";
@@ -75,7 +75,7 @@ type Kept = Read & {
 
 /**
  * A read that could not be kept, as one core's parser refuses or one with a
- * ref on two elements. It holds its place: its id, its position in the
+ * ref on two elements. It holds its place: its id, its call id in the
  * trace, and the numbering of the steps around it. It has no tree, and no
  * other read stands in for it, so nothing is compared with it: a step that
  * starts or ends at it has no Change Tree, and a warning says so, since a
@@ -836,20 +836,20 @@ export class Timeline {
   private warnOfLostReads(
     visit: Visit,
     start: number,
-    positions: Readonly<Record<SnapshotId, TracePosition>>
+    callIds: Readonly<Record<SnapshotId, TraceCallId>>
   ) {
     const ends = new Set(
       this.recorded.flatMap(({ before, after }) => [before, after])
     );
     visit.snapshots.forEach((read, place) => {
       if (!read.lost) return;
-      const position = positions[read.snapshot.id];
+      const callId = callIds[read.snapshot.id];
       const at = read.snapshot.at;
       const where =
         at === undefined
           ? ""
           : `, at ${at}` +
-            (position === undefined ? "" : ` (trace position ${position})`);
+            (callId === undefined ? "" : ` (trace call id ${callId})`);
       if (place === start)
         this.warn(
           "pageNotRead",
@@ -1375,7 +1375,8 @@ export class Timeline {
         interaction: interactionDetails(
           written.id,
           interaction.report,
-          target ?? null
+          target ?? null,
+          interaction.dialog
         ),
         ...targetWords(named, interaction.report),
         ...(interaction.report.locator
@@ -1606,13 +1607,13 @@ export class Timeline {
    * recording. Making the package ends the recording: what changed after
    * the last Interaction of each Visit becomes a change of its own.
    *
-   * `positions` says where each snapshot is in the recording's trace, by the
+   * `callIds` says where each snapshot is in the recording's trace, by the
    * snapshot's id; without a trace it is empty, and so is the list of where
    * the trace holds each Interaction.
    */
   async package(
     header: PackageHeader,
-    positions: Readonly<Record<SnapshotId, TracePosition>> = {}
+    callIds: Readonly<Record<SnapshotId, TraceCallId>> = {}
   ): Promise<string | null> {
     if (this.interactions === 0) return null;
     const visits = [];
@@ -1621,7 +1622,7 @@ export class Timeline {
       if (visit.start === null)
         visit.through = visit.start = visit.snapshots.length - 1;
       await this.produce(visit);
-      this.warnOfLostReads(visit, visit.start, positions);
+      this.warnOfLostReads(visit, visit.start, callIds);
       visits.push({
         visitId: visit.id,
         url: visit.url,
@@ -1630,7 +1631,7 @@ export class Timeline {
         baselineTree: this.firstTree(visit, visit.start),
       });
     }
-    return renderPackage(header, visits, this.tracePoints(positions));
+    return renderPackage(header, visits, this.tracePoints(callIds));
   }
 
   /**
@@ -1653,24 +1654,24 @@ export class Timeline {
     return wholeTreeText(renamed ?? first.tree);
   }
 
-  /** Where the trace holds each Interaction: the position of its "before"
+  /** Where the trace holds each Interaction: the call id of its "before"
    * and of its "after", for as many as the trace has. */
   private tracePoints(
-    positions: Readonly<Record<SnapshotId, TracePosition>>
+    callIds: Readonly<Record<SnapshotId, TraceCallId>>
   ): TracePoint[] {
-    if (Object.keys(positions).length === 0) return [];
-    // No snapshot has no position, like a snapshot the trace does not hold.
-    const position: ReadonlyMap<string | null, TracePosition> = new Map(
-      Object.entries(positions)
+    if (Object.keys(callIds).length === 0) return [];
+    // No snapshot has no call id, like a snapshot the trace does not hold.
+    const callId: ReadonlyMap<string | null, TraceCallId> = new Map(
+      Object.entries(callIds)
     );
     return this.recorded.map((interaction) => ({
       interactionId: interaction.id,
       pageId: interaction.page,
       // A field with no value is left out of the package.
-      beforeSnapshotId: position.get(interaction.before),
+      beforeSnapshotId: callId.get(interaction.before),
       // An Interaction that left its Visit has no "after" in it: the next
       // Visit's first picture shows where it led.
-      afterSnapshotId: position.get(interaction.afterInVisit),
+      afterSnapshotId: callId.get(interaction.afterInVisit),
       startedAt: interaction.at,
       endedAt: this.readAt.get(interaction.after) ?? interaction.at,
     }));

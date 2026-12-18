@@ -3,7 +3,7 @@
 
 import type { PageId } from "@ayme-dev/core/structural-observation";
 
-import type { EntryId, RecordedVisit } from "../../contract";
+import type { EntryId, RecordedDialog, RecordedVisit } from "../../contract";
 import type { PictureRef, SnapshotRef } from "./refs";
 
 export type { PageId } from "@ayme-dev/core/structural-observation";
@@ -13,12 +13,12 @@ export type { PageId } from "@ayme-dev/core/structural-observation";
 export type SnapshotId = string & { readonly __brand: "SnapshotId" };
 
 /**
- * Where the recording's trace holds a snapshot: the number the stock
- * `playwright trace` tool takes to open its page, kept as the text it is
- * printed as. The package's `beforeSnapshotId` and `afterSnapshotId` hold
- * one, by their released names.
+ * Where the recording's trace holds a snapshot: the id Playwright gave the
+ * call in the snapshot's marker, which the stock `playwright trace` tool
+ * takes to open its page. The package's `beforeSnapshotId` and
+ * `afterSnapshotId` hold one, by their released names.
  */
-export type TracePosition = string & { readonly __brand: "TracePosition" };
+export type TraceCallId = string & { readonly __brand: "TraceCallId" };
 
 /** Why a Visit started. The first Visit of a recording is "initial". */
 export type VisitCause = RecordedVisit["cause"];
@@ -138,6 +138,8 @@ export type RecordedInteraction = {
    * be one only its own read has.
    */
   readonly targetRead?: SnapshotId;
+  /** The dialog the page opened as the input reached it. */
+  readonly dialog?: RecordedDialog;
 };
 
 /** One thing added to the timeline, in the order it happened. */
@@ -201,6 +203,6 @@ export type TimelineAddition =
 export type RecordingTrace = {
   /** An absolute path. The file is the recording's to keep or remove. */
   readonly file: string;
-  /** From a snapshot's id to its position in the trace. */
-  readonly positions: Readonly<Record<SnapshotId, TracePosition>>;
+  /** From a snapshot's id to the call that marks it in the trace. */
+  readonly callIds: Readonly<Record<SnapshotId, TraceCallId>>;
 };

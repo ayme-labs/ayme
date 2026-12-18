@@ -46,6 +46,29 @@ const editor = (name: string, questions: [number, string][]) =>
     ]
   );
 
+/**
+ * A `ShoppingList` whose collection `items` holds a list item for each of
+ * `order`, by its ref and name: an item keeps its ref when it moves.
+ */
+const shoppingList = (order: [string, string][]) =>
+  treeRead(
+    [
+      "- list [ref=e1]:",
+      ...order.map(([ref, name]) => `  - listitem [ref=${ref}]: ${name}`),
+    ].join("\n"),
+    (elements) => [
+      {
+        className: "ShoppingList",
+        children: [
+          elements(
+            "items",
+            order.map(([ref]) => ref)
+          ),
+        ],
+      },
+    ]
+  );
+
 /** A Page Object `Card` whose child `name` is the element `line` writes, as `e1`. */
 const cardWith = (name: string, line: string) =>
   treeRead(
@@ -380,6 +403,129 @@ describe("renderPageObjectTreeChanges", () => {
         "  selected:",
         '    - row "a" (removed)',
         '    + - row "c"',
+      ].join("\n")
+    );
+  });
+
+  it("shows a collection whose elements only changed order as (reordered), with its elements in their new order", () => {
+    expect(
+      renderPageObjectTreeChanges(
+        shoppingList([
+          ["e2", "Milk"],
+          ["e3", "Bread"],
+          ["e4", "Apples"],
+        ]),
+        shoppingList([
+          ["e4", "Apples"],
+          ["e3", "Bread"],
+          ["e2", "Milk"],
+        ])
+      )
+    ).toBe(
+      [
+        "ShoppingList",
+        "  items: (reordered)",
+        "    - listitem: Apples",
+        "    - listitem: Bread",
+        "    - listitem: Milk",
+      ].join("\n")
+    );
+  });
+
+  it("says nothing of the order when something else in the collection changed too", () => {
+    expect(
+      renderPageObjectTreeChanges(
+        shoppingList([
+          ["e2", "Milk"],
+          ["e3", "Bread"],
+        ]),
+        shoppingList([
+          ["e3", "Bread"],
+          ["e2", "Milk"],
+          ["e4", "Apples"],
+        ])
+      )
+    ).toBe(["ShoppingList", "  items:", "    + - listitem: Apples"].join("\n"));
+  });
+
+  it("shows elements the page made anew in another order as (reordered), since core pairs them by their content", () => {
+    expect(
+      renderPageObjectTreeChanges(
+        shoppingList([
+          ["e2", "Milk"],
+          ["e3", "Bread"],
+        ]),
+        shoppingList([
+          ["e5", "Bread"],
+          ["e6", "Milk"],
+        ])
+      )
+    ).toBe(
+      [
+        "ShoppingList",
+        "  items: (reordered)",
+        "    - listitem: Bread",
+        "    - listitem: Milk",
+      ].join("\n")
+    );
+  });
+
+  it("says nothing of the order of an element child that is not a collection, though its Locator matched several", () => {
+    const list = (order: [string, string][]) =>
+      treeRead(
+        [
+          "- list [ref=e1]:",
+          ...order.map(([ref, name]) => `  - listitem [ref=${ref}]: ${name}`),
+        ].join("\n"),
+        (elements) => [
+          {
+            className: "ShoppingList",
+            children: [
+              {
+                ...elements(
+                  "item",
+                  order.map(([ref]) => ref)
+                ),
+                collection: false,
+              },
+            ],
+          },
+        ]
+      );
+    expect(
+      renderPageObjectTreeChanges(
+        list([
+          ["e2", "Milk"],
+          ["e3", "Bread"],
+        ]),
+        list([
+          ["e3", "Bread"],
+          ["e2", "Milk"],
+        ])
+      )
+    ).toBeUndefined();
+  });
+
+  it("shows a collection whose Page Objects only changed order as (reordered), with them in their new order", () => {
+    expect(
+      renderPageObjectTreeChanges(
+        editor("Draft", [
+          [1, "Why"],
+          [2, "Age"],
+        ]),
+        editor("Draft", [
+          [2, "Age"],
+          [1, "Why"],
+        ])
+      )
+    ).toBe(
+      [
+        "SurveyEditorPage",
+        "  questions: (reordered)",
+        "    - QuestionCard po2",
+        '        headline: textbox "Question": Age',
+        "    - QuestionCard po1",
+        '        headline: textbox "Question": Why',
       ].join("\n")
     );
   });

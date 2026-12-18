@@ -125,7 +125,7 @@ describe("what the terminal is told of warnings", () => {
     const printed: string[] = [];
     const print = warningPrinter((text) => printed.push(text));
     const shape = { kind: "reportShape", message: "One." } as const;
-    const trace = { kind: "traceWithoutPositions", message: "Two." } as const;
+    const trace = { kind: "traceWithoutCallIds", message: "Two." } as const;
 
     print([]);
     print([shape]);
@@ -143,7 +143,7 @@ describe("what the terminal is told of warnings", () => {
       message: "New.",
     } as const;
     const shape = { kind: "reportShape", message: "One." } as const;
-    const trace = { kind: "traceWithoutPositions", message: "Two." } as const;
+    const trace = { kind: "traceWithoutCallIds", message: "Two." } as const;
 
     print([unverified, shape, trace]);
     print([unverified]);

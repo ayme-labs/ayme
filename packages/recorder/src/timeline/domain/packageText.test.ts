@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import type { RecordedDialog } from "../../contract";
 import { pressedWords } from "./packageText";
 import type { TimelineAddition } from "./recorded";
 import { Timeline, type PackageHeader } from "./timeline";
@@ -22,6 +23,7 @@ async function clicked(input: {
   after: string;
   selector?: string | null;
   values?: Record<string, unknown>;
+  dialog?: RecordedDialog;
 }) {
   const timeline = new Timeline();
   const additions: TimelineAddition[] = [
@@ -49,6 +51,7 @@ async function clicked(input: {
         before: snapshotId("snapshot_1"),
         after: snapshotId("snapshot_2"),
         at: 15,
+        ...(input.dialog ? { dialog: input.dialog } : {}),
       },
     },
   ];
@@ -126,6 +129,34 @@ describe("the Recording Package's text", () => {
       files: ["report.pdf"],
       options: ["Large"],
     });
+  });
+
+  // Ticket #1765.
+  it("lists the dialog a click opened last, with the person's answer", async () => {
+    const timeline = await clicked({
+      before: idle,
+      after: idle,
+      selector: "internal:role=button",
+      values: { button: "left" },
+      dialog: {
+        type: "prompt",
+        message: "Name the list:",
+        answer: "accept",
+        promptText: "Groceries",
+      },
+    });
+
+    expect(await timeline.package(header)).toContain(
+      lines(
+        `          targetSelector: internal:role=button`,
+        `          button: left`,
+        `          dialog:`,
+        `            type: prompt`,
+        `            message: "Name the list:"`,
+        `            answer: accept`,
+        `            promptText: Groceries`
+      )
+    );
   });
 
   it("writes a long selector on one line, as the released recorder does", async () => {

@@ -1,4 +1,7 @@
-import type { InteractionDetails } from "@ayme-dev/recorder/contract";
+import type {
+  InteractionDetails,
+  RecordedDialog,
+} from "@ayme-dev/recorder/contract";
 
 /** What an Interaction is called in the window, such as "Press Enter",
  * "Right-click", "Middle-click", or "Pressed" for a press the page acted on
@@ -12,4 +15,25 @@ export function interactionTitle(interaction: InteractionDetails): string {
   if (type === "fill" && typeof text === "string") return `Fill '${text}'`;
   if (type === "assertVisible") return "Assert";
   return type.charAt(0).toUpperCase() + type.slice(1);
+}
+
+const DIALOG_NAMES: Record<RecordedDialog["type"], string> = {
+  alert: "Alert",
+  confirm: "Confirm",
+  prompt: "Prompt",
+  beforeunload: "Leave page",
+};
+
+/** The dialog an Interaction opened and the person's answer, such as
+ * `Confirm "Delete Milk?": OK`, or `Prompt "Name?": OK with "Ada"`. */
+export function dialogText(dialog: RecordedDialog): string {
+  const { type, message, answer, promptText } = dialog;
+  const opened = message
+    ? `${DIALOG_NAMES[type]} "${message}"`
+    : DIALOG_NAMES[type];
+  if (answer === "unanswered") return `${opened}: not answered`;
+  if (answer === "dismiss") return `${opened}: Cancel`;
+  return promptText === undefined
+    ? `${opened}: OK`
+    : `${opened}: OK with "${promptText}"`;
 }

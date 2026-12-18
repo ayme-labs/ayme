@@ -24,6 +24,7 @@ import { Effect, ManagedRuntime, Queue } from "effect";
 import {
   chromium,
   type BrowserContext,
+  type Dialog,
   type Locator,
   type Page,
 } from "playwright-core";
@@ -382,6 +383,157 @@ it("reports a click the page held back once, after it is passed on", async () =>
   ).toEqual([expect.stringContaining("First")]);
 });
 
+// Ticket #1765: the page's dialogs are heard on a DevTools session of the
+// adapter's own, which answers none.
+const DIALOGS = `
+  <button id="name" onclick="this.textContent = prompt('Name the list:', 'Shopping') ?? 'No name'">Name</button>
+  <button id="delete" onclick="this.textContent = confirm('Delete Milk?') ? 'Deleted' : 'Kept'">Delete</button>
+  <button id="chain" onclick="if (confirm('Delete Milk?')) alert('Deleted')">Delete and tell</button>`;
+
+/** The person's answers: the test's own connection keeps each dialog open
+ * until the test answers it, as the person would. */
+function dialogsOf(page: Page) {
+  const open: Dialog[] = [];
+  page.on("dialog", (dialog) => open.push(dialog));
+  return {
+    next: async () => {
+      await expect.poll(() => open.length).toBeGreaterThan(0);
+      return open.shift()!;
+    },
+  };
+}
+
+async function heldClickOn(browser: Harness, target: string) {
+  await browser.ask({ kind: "holdInputs", on: true });
+  await browser.toldOf("inputsHeld");
+  await browser.click(browser.page.locator(target));
+  const { input } = await browser.toldOf("inputHeld");
+  await browser.ask({ kind: "passOn", input });
+  return input;
+}
+
+it("tells of the dialog a held click opened, leaves it to the person, and answers the passing on with their answer once they gave it", async () => {
+  const browser = await onStockPlaywright(DIALOGS);
+  const dialogs = dialogsOf(browser.page);
+  await reporting(browser);
+
+  const input = await heldClickOn(browser, "#name");
+
+  expect(await browser.toldOf("dialogOpened")).toMatchObject({
+    input,
+    dialog: { type: "prompt", message: "Name the list:" },
+  });
+  const dialog = await dialogs.next();
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  expect(browser.told.map(({ kind }) => kind)).not.toContain("inputPassedOn");
+  await dialog.accept("Groceries");
+  expect(await browser.toldOf("inputPassedOn")).toMatchObject({
+    input,
+    answer: { answer: "accept", promptText: "Groceries" },
+  });
+  // The closing first, since the release is answered once the page has
+  // handled it.
+  expect(
+    browser.told
+      .map(({ kind }) => kind)
+      .filter((kind) => kind === "dialogClosed" || kind === "inputPassedOn")
+  ).toEqual(["dialogClosed", "inputPassedOn"]);
+  await expect
+    .poll(() => browser.page.locator("#name").textContent())
+    .toBe("Groceries");
+});
+
+it("tells of Cancel as the answer to a confirm dialog", async () => {
+  const browser = await onStockPlaywright(DIALOGS);
+  const dialogs = dialogsOf(browser.page);
+
+  const input = await heldClickOn(browser, "#delete");
+  await (await dialogs.next()).dismiss();
+
+  expect(await browser.toldOf("inputPassedOn")).toMatchObject({
+    input,
+    answer: { answer: "dismiss" },
+  });
+});
+
+it("waits for no page whose dialog is open: a read of it fails at once, and the pages hold inputs back no more without it", async () => {
+  const browser = await onStockPlaywright(DIALOGS);
+  const dialogs = dialogsOf(browser.page);
+  await heldClickOn(browser, "#delete");
+  await browser.toldOf("dialogOpened");
+
+  await browser.ask({
+    kind: "takeSnapshot",
+    snapshot: "snapshot_1",
+    page: "page_1",
+  });
+  await browser.ask({ kind: "holdInputs", on: false });
+
+  expect(await browser.toldOf("requestFailed")).toMatchObject({
+    request: { kind: "takeSnapshot" },
+  });
+  await browser.toldOf("inputsHeld", ({ on }) => !on);
+  await (await dialogs.next()).accept();
+});
+
+it("fails the passing on of a held click whose page closed with its dialog open", async () => {
+  const browser = await onStockPlaywright(DIALOGS);
+  const dialogs = dialogsOf(browser.page);
+  await heldClickOn(browser, "#delete");
+  await dialogs.next();
+
+  await browser.page.close();
+
+  expect(await browser.toldOf("requestFailed")).toMatchObject({
+    request: { kind: "passOn" },
+  });
+});
+
+it("tells of a second dialog the click opened with the first one and the person's answer to it, which a page closed meanwhile keeps", async () => {
+  const browser = await onStockPlaywright(DIALOGS);
+  const dialogs = dialogsOf(browser.page);
+  const input = await heldClickOn(browser, "#chain");
+  await (await dialogs.next()).accept();
+
+  expect(
+    await browser.toldOf("dialogOpened", ({ answer }) => answer !== undefined)
+  ).toMatchObject({
+    input,
+    dialog: { type: "confirm", message: "Delete Milk?" },
+    answer: { answer: "accept" },
+  });
+  expect(browser.told.map(({ kind }) => kind)).not.toContain("inputPassedOn");
+  await dialogs.next();
+  await browser.page.close();
+
+  expect(await browser.toldOf("requestFailed")).toMatchObject({
+    request: { kind: "passOn" },
+  });
+  expect(
+    browser.told
+      .map(({ kind }) => kind)
+      .filter((kind) => kind === "dialogOpened" || kind === "dialogClosed")
+  ).toEqual(["dialogOpened", "dialogClosed", "dialogOpened", "dialogClosed"]);
+});
+
+it("tells of the 'Leave page?' dialog a held click on a link opened", async () => {
+  const browser = await onStockPlaywright(`
+    <a id="leave" href="about:blank">Leave</a>
+    <script>addEventListener("beforeunload", (event) => event.preventDefault())</script>`);
+  const dialogs = dialogsOf(browser.page);
+  const input = await heldClickOn(browser, "#leave");
+
+  expect(await browser.toldOf("dialogOpened")).toMatchObject({
+    input,
+    dialog: { type: "beforeunload" },
+  });
+  await (await dialogs.next()).dismiss();
+  expect(await browser.toldOf("inputPassedOn")).toMatchObject({
+    input,
+    answer: { answer: "dismiss" },
+  });
+});
+
 it("switches Playwright's recorder off and on again by its mode", async () => {
   const browser = await onStockPlaywright(BUTTONS);
   await reporting(browser);
@@ -412,15 +564,16 @@ it("switches Playwright's recorder off and on again by its mode", async () => {
 });
 
 // The trace (ticket #1274): one trace for a recording, a mark for each
-// snapshot, and the stock trace tool's own number for each mark. The tool is
-// run as a reader runs it, on the project's own Playwright; it names the flag
-// that picks the phase of a snapshot differently on 1.62 than from 1.63.
+// snapshot, and for each mark the call id the stock trace tool opens it by.
+// The tool is run as a reader runs it, on the project's own Playwright; it
+// names the flag that picks the phase of a snapshot differently on 1.62 than
+// from 1.63.
 
 /** What `expression` gives on the page the stock trace tool opens at
- * `position` of the trace in `file`, in the "after" phase. */
+ * the call `callId` of the trace in `file`, in the "after" phase. */
 async function stockToolEvaluates(
   file: string,
-  position: string,
+  callId: string,
   expression: string
 ) {
   const cli = projectPlaywrightCli(projectDir)!;
@@ -440,7 +593,7 @@ async function stockToolEvaluates(
     await tool("open", file);
     const output = await tool(
       "snapshot",
-      position,
+      callId,
       phase,
       "after",
       "eval",
@@ -474,7 +627,7 @@ async function stockToolList(file: string, list: "actions" | "requests") {
   }
 }
 
-it("traces the recording, marks each snapshot, and numbers each mark as the stock trace tool does", async () => {
+it("traces the recording, marks each snapshot, and gives each mark the call id the stock trace tool opens it by", async () => {
   const browser = await onStockPlaywright(BUTTONS);
   await browser.ask({ kind: "startTrace" });
   // The engine asks for a snapshot once the trace is told started.
@@ -507,22 +660,26 @@ it("traces the recording, marks each snapshot, and numbers each mark as the stoc
   await browser.ask({ kind: "stopTrace", keep: true });
   const { trace } = await browser.toldOf("traceStopped");
 
-  expect(Object.keys(trace.positions).sort()).toEqual([
+  expect(Object.keys(trace.callIds).sort()).toEqual([
     "snapshot_1",
     "snapshot_2",
   ]);
+  // An id of Playwright's own, never a place in the tool's list: the tool
+  // reads its argument as a number first.
+  for (const callId of Object.values(trace.callIds))
+    expect(callId).toMatch(/^[a-z]+@\d+$/);
   const title = "document.querySelector('h1').textContent";
   expect(
     await stockToolEvaluates(
       trace.file,
-      trace.positions[snapshotId("snapshot_1")]!,
+      trace.callIds[snapshotId("snapshot_1")]!,
       title
     )
   ).toBe("One");
   expect(
     await stockToolEvaluates(
       trace.file,
-      trace.positions[snapshotId("snapshot_2")]!,
+      trace.callIds[snapshotId("snapshot_2")]!,
       title
     )
   ).toBe("Two");
@@ -639,7 +796,7 @@ it("tells of a trace that is kept, and of none that is thrown away, and starts a
   await browser.ask({ kind: "stopTrace", keep: true });
 
   const { trace } = await browser.toldOf("traceStopped");
-  expect(Object.keys(trace.positions)).toEqual(["snapshot_1"]);
+  expect(Object.keys(trace.callIds)).toEqual(["snapshot_1"]);
   const events = await zipText(trace.file, "trace.trace");
   expect(events).toContain("snapshot_1");
   expect(events).not.toContain("snapshot_0");
@@ -702,7 +859,7 @@ it("counts no mark against the next trace for a read that began before its trace
   await browser.ask({ kind: "stopTrace", keep: true });
 
   const { trace } = await browser.toldOf("traceStopped");
-  expect(Object.keys(trace.positions)).toEqual(["snapshot_1"]);
+  expect(Object.keys(trace.callIds)).toEqual(["snapshot_1"]);
   expect(
     browser.told.filter((signal) => signal.kind === "browserWarned")
   ).toEqual([]);
@@ -786,29 +943,24 @@ it("lets go all the same when a trace's folder cannot be removed", async () => {
   });
 });
 
-it("leaves no trace in the temp folder that it was still numbering when its scope closed", async () => {
+it("leaves no trace in the temp folder when its scope closes while the trace is being written", async () => {
   const browser = await onStockPlaywright(BUTTONS);
   await browser.ask({ kind: "startTrace" });
   await browser.toldOf("traceStarted");
 
   await inTempFolder(async (folder) => {
     await browser.ask({ kind: "stopTrace", keep: true });
-    // The trace is written, and the tool numbers it in a folder of its own.
+    // The trace's folder is made before Playwright writes the trace into it.
     await expect
-      .poll(
-        async () =>
-          (await leftIn(folder)).some((name) =>
-            name.startsWith("ayme-recorder-trace-")
-          ),
-        { timeout: 10_000, interval: 10 }
-      )
-      .toBe(true);
+      .poll(async () => (await leftIn(folder)).length, {
+        timeout: 10_000,
+        interval: 1,
+      })
+      .toBe(1);
     await browser.letGo();
-    // The answer had not come when the scope closed.
-    expect(browser.told.map(({ kind }) => kind)).not.toContain("traceStopped");
 
-    // The trace never handed on goes with the scope, and the tool's folder
-    // as soon as the tool is ended.
+    // Whichever ended first, the writing or the scope, the trace was handed
+    // to nothing: it goes with the scope.
     await expect.poll(() => leftIn(folder), { timeout: 5_000 }).toEqual([]);
   });
 });
@@ -2197,7 +2349,7 @@ it("draws nothing, and says so, for an element the page no longer has", async ()
   expect(await drawn(browser.page)).toBeNull();
 });
 
-it("keeps the highlight out of the page's structure and out of the trace's numbering of snapshots", async () => {
+it("keeps the highlight out of the page's structure and out of the call ids of the trace's snapshots", async () => {
   const browser = await onStockPlaywright(PLACES);
   await browser.ask({ kind: "startTrace" });
   await browser.toldOf("traceStarted");
@@ -2226,14 +2378,14 @@ it("keeps the highlight out of the page's structure and out of the trace's numbe
   expect(
     await stockToolEvaluates(
       trace.file,
-      trace.positions[snapshotId("snapshot_1")]!,
+      trace.callIds[snapshotId("snapshot_1")]!,
       title
     )
   ).toBe("One");
   expect(
     await stockToolEvaluates(
       trace.file,
-      trace.positions[snapshotId("snapshot_3")]!,
+      trace.callIds[snapshotId("snapshot_3")]!,
       title
     )
   ).toBe("Two");

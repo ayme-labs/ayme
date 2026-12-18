@@ -15,7 +15,7 @@ import {
   entryId,
   pageId,
   snapshotId,
-  tracePositions,
+  traceCallIds,
 } from "../../../testing/ids";
 
 // Rules of the timeline that the change analysis found unpinned: what it
@@ -293,7 +293,7 @@ describe("what changed before an input known from its report", () => {
 });
 
 describe("where the trace holds an Interaction", () => {
-  it("tells of as many snapshots as the trace has: one it does not hold has no position", async () => {
+  it("tells of as many snapshots as the trace has: one it does not hold has no call id", async () => {
     const timeline = await timelineOf([
       visit,
       snapshot(snapshotId("snapshot_1"), 10, idle),
@@ -305,7 +305,7 @@ describe("where the trace holds an Interaction", () => {
     ]);
 
     expect(
-      await timeline.package(header, tracePositions({ snapshot_2: "17" }))
+      await timeline.package(header, traceCallIds({ snapshot_2: "17" }))
     ).toContain(
       [
         `traceActionPoints:`,
