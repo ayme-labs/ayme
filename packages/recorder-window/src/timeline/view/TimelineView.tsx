@@ -3,7 +3,6 @@ import type {
   RecorderCommand,
   RecorderCommandType,
   RecordedVisit,
-  TimelineEntry,
 } from "@ayme-dev/recorder/contract";
 import { Button } from "@ayme-dev/design-system/components/button";
 import {
@@ -14,6 +13,7 @@ import {
   MousePointer2,
   RefreshCw,
   SquareMousePointer,
+  TriangleAlert,
   Type,
   Undo2,
   type LucideIcon,
@@ -23,6 +23,7 @@ import { useId, useState } from "react";
 import {
   entryCardOf,
   entryShows,
+  type CardEntry,
   type ChangeItem,
   type ChangeLine,
   type Chip,
@@ -111,15 +112,19 @@ function VisitSection({
           {visit.cause === "openPage" ? "Opened" : "Navigated to"} {visit.url}
         </p>
       </EntryFrame>
-      {entries.map((entry, index) => (
-        <EntryCard
-          key={entry.id}
-          entry={entry}
-          line={index < last}
-          card={entryCardOf(entry, commands)}
-          onCommand={onCommand}
-        />
-      ))}
+      {entries.map((entry, index) =>
+        entry.kind === "gap" ? (
+          <GapRow key={entry.id} id={entry.id} line={index < last} />
+        ) : (
+          <EntryCard
+            key={entry.id}
+            entry={entry}
+            line={index < last}
+            card={entryCardOf(entry, commands)}
+            onCommand={onCommand}
+          />
+        )
+      )}
     </section>
   );
 }
@@ -134,7 +139,7 @@ function EntryCard({
   card,
   onCommand,
 }: {
-  entry: TimelineEntry;
+  entry: CardEntry;
   line: boolean;
   card: Card;
   onCommand: OnCommand;
@@ -178,6 +183,30 @@ function EntryCard({
         <Changes card={card} onCommand={onCommand} />
       </article>
     </EntryFrame>
+  );
+}
+
+/** A Recording Gap: a row of its own between the entries, marked, with
+ * one sentence whatever was missed, since the person can act on nothing
+ * more (the package names what was missed for the agent). */
+function GapRow({ id, line }: { id: string; line: boolean }) {
+  return (
+    <div
+      data-testid="recording-gap"
+      data-entry={id}
+      data-kind="gap"
+      className="flex gap-3"
+    >
+      <div aria-hidden className="flex w-7 shrink-0 flex-col items-center">
+        <div className="flex size-7 shrink-0 items-center justify-center rounded-full border border-warning/60 bg-card text-warning">
+          <TriangleAlert className="size-3.5" />
+        </div>
+        <Line shown={line} />
+      </div>
+      <p className="min-w-0 flex-1 rounded-lg border border-dashed border-warning/60 bg-warning/10 px-3 py-2 text-xs">
+        Something you did here may not be recorded. If it matters, do it again.
+      </p>
+    </div>
   );
 }
 

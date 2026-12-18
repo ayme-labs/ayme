@@ -162,6 +162,20 @@ export class Entry extends RecorderPart {
   }
 }
 
+/** A Recording Gap: a row of its own, where something the person did may
+ * not be recorded. */
+export class RecordingGap extends RecorderPart {
+  @ayme.child
+  get message(): Locator {
+    return this.root.getByRole("paragraph");
+  }
+
+  /** What it says, as a person reads it. */
+  async read(): Promise<string> {
+    return (await this.message.innerText()).trim();
+  }
+}
+
 /** One Visit: a page of the flow, with its entries. */
 export class Visit extends RecorderPart {
   @ayme.child
@@ -184,8 +198,31 @@ export class Visit extends RecorderPart {
     return this.entryCards.and(this.root.locator('[data-kind="interaction"]'));
   }
 
+  /** Its Recording Gaps, each a row between its entries. */
+  @ayme.collection
+  get gapRows(): Locator {
+    return this.root.getByTestId("recording-gap");
+  }
+  /** Every row after its start, entries and Recording Gaps alike. */
+  @ayme.collection
+  get rows(): Locator {
+    return this.root.locator("[data-kind]");
+  }
+
   async entries(): Promise<Entry[]> {
     return (await this.entryCards.all()).map((card) => new Entry(card));
+  }
+
+  async gaps(): Promise<RecordingGap[]> {
+    return (await this.gapRows.all()).map((row) => new RecordingGap(row));
+  }
+
+  /** What each row is, in the order shown: "interaction", "change" or
+   * "gap". */
+  async order(): Promise<string[]> {
+    return this.rows.evaluateAll((rows) =>
+      rows.map((row) => row.getAttribute("data-kind") ?? "")
+    );
   }
 
   /** The steps, in the order shown. */

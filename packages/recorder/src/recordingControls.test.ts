@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import type { RecorderUpdate } from "./index";
 import { startScriptedRecorder, type ScriptedBrowser } from "../testing";
+import { changesOf } from "../testing/timeline/timelineBuilders";
 
 // Stop, Continue, Clear and the ways a recorder ends, on the scripted
 // browser with a test clock: what the handle answers and shows, what it asks
@@ -340,7 +341,7 @@ describe("Continue", () => {
       .toEqual(["interaction_1", "interaction_2"]);
 
     expect(
-      entriesOf(updates.at(-1)!).map((entry) => [entry.kind, entry.changes])
+      entriesOf(updates.at(-1)!).map((entry) => [entry.kind, changesOf(entry)])
     ).toEqual([
       ["interaction", null],
       [

@@ -7,6 +7,7 @@ import {
   snapshot,
   timelineOf,
   visit,
+  changesOf,
 } from "../../../testing/timeline/timelineBuilders";
 import type { Timeline } from "./timeline";
 import type { SnapshotId } from "./recorded";
@@ -371,7 +372,7 @@ describe("where an entry's target is now, for the highlight", () => {
         tree: choice,
       }),
     ]);
-    expect(timeline.visits()[0]!.entries[0]!.changes).toEqual([
+    expect(changesOf(timeline.visits()[0]!.entries[0])).toEqual([
       expect.objectContaining({ element: 'option "Large"' }),
     ]);
 

@@ -1,3 +1,4 @@
+import type { TimelineEntry } from "../../src/contract";
 import type {
   PageSnapshot,
   TimelineAddition,
@@ -105,3 +106,8 @@ export function refsTwiceInOneTree(text: string): string[] {
   });
   return twice;
 }
+
+/** What an entry changed, as subscribers are told it; undefined for a
+ * Recording Gap, which changes nothing. */
+export const changesOf = (entry: TimelineEntry | undefined) =>
+  entry && entry.kind !== "gap" ? entry.changes : undefined;

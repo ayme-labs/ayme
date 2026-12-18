@@ -209,8 +209,14 @@ const stubLines = (entry: TimelineEntry) =>
   );
 
 const keptLines = (entry: TimelineEntry, change: StructuralTree | null) => {
-  // A change of its own has no Interaction, and a field with no value is
-  // left out.
+  // A field with no value is left out.
+  if (entry.kind === "gap")
+    return fields({
+      kind: entry.kind,
+      timestamp: entry.timestamp,
+      missed: entry.missed,
+    });
+  // A change of its own has no Interaction.
   const { kind, timestamp, interaction } = { interaction: undefined, ...entry };
   return [
     ...fields({ kind, timestamp, interaction }),

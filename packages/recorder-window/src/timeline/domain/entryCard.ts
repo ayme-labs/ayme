@@ -91,7 +91,11 @@ function targetOf(
   return targetRef ? { text: `[ref=${targetRef}]`, highlight } : null;
 }
 
-function headingOf(entry: TimelineEntry): Pick<EntryCard, "icon" | "title"> {
+/** An entry the window shows as a card: an Interaction's, or a change's. A
+ * Recording Gap is a row of its own. */
+export type CardEntry = Exclude<TimelineEntry, { kind: "gap" }>;
+
+function headingOf(entry: CardEntry): Pick<EntryCard, "icon" | "title"> {
   if (entry.kind !== "interaction")
     return { icon: "change", title: changeTitle(entry.changes) };
   const { interaction } = entry;
@@ -128,7 +132,7 @@ export const entryShows = (entry: TimelineEntry): boolean =>
  * element of a Visit its page has left on the page as it is now.
  */
 export function entryCardOf(
-  entry: TimelineEntry,
+  entry: CardEntry,
   commands: readonly RecorderCommandType[]
 ): EntryCard {
   const applies = (type: RecorderCommandType) => commands.includes(type);
