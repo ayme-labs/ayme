@@ -197,7 +197,10 @@ VARIABLES
   ent,            \* per entry: none | click | key | rep | assert
                   \*   (L Input.held: click/press, typing, reported, asserted)
   stage,          \* per entry: none | waiting | takingBefore | passingOn |
-                  \*   settling | takingAfter | settled | keyDone | written | out
+                  \*   settling | takingAfter | settled | keyDone | written | out,
+                  \*   or, for an input passing on that opened a dialog (L
+                  \*   Input.dialog, passedOnAt set), dialog while it is open
+                  \*   (L Input.dialogOpen) and answered once it closed
   rep,            \* per entry: the engine has its report
   repOf,          \* per entry: whose report it has (an input)
   unrep, revised, \* L Input.unreported, L Input.revised
@@ -249,7 +252,9 @@ VARIABLES
   \* --- the toolbar and the window ---
   tb, tbAns, tbFresh, ansFresh, win, winBehind,
   \* --- the rest ---
-  stops, rounds, finishAgain, asserts
+  stops, rounds, finishAgain, asserts,
+  dlg             \* per input: no | open | closed. The dialog it opened as it
+                  \* reached its page (PassOnAnsweredLate; SB dialogOpened)
 
 engVars == <<phase, boot, resumed, picking, goal, gateOffAsked, gateOff, finals, switchingOff,
              traceStarting, discarding, stopping, savedTold, storage, gen, pgHold, pgLatest, pgMoved,
@@ -264,7 +269,7 @@ personVars == <<kind, at, hits, ev, ord, evStamp, made, keys, revFly, revOrd,
                 revMade, revAt, touched, heldEver, navs, wrong, overtook>>
 pubVars == <<tbFresh, ansFresh, winBehind>>
 surfVars == <<tb, tbAns, win>>
-miscVars == <<stops, rounds, finishAgain, asserts>>
+miscVars == <<stops, rounds, finishAgain, asserts, dlg>>
 vars == <<engVars, pageVars, personVars, pubVars, surfVars, miscVars>>
 
 -----------------------------------------------------------------------------
@@ -424,6 +429,9 @@ PerDoc(rows, d) == SelectSeq(rows, LAMBDA r : r.d = d)
 Active(s) == s.phase \in {"recording", "wrap"}
 \* L browserTold: a recording whose trace is thrown away hears nothing more.
 During(s) == Active(s) /\ ~s.discarding
+
+\* L stage "passingOn": with or without a dialog it opened.
+Passing(s, e) == s.stage[e] \in {"passingOn", "dialog", "answered"}
 
 \* L Input.passedOnAt is set (withoutPage keeps such an input).
 PassedOn(s, e) ==
@@ -587,7 +595,7 @@ StartRep(s0, e) ==
       ahead == IF fold THEN ahead0 \ reading ELSE ahead0 IN
   \* a held key whose read ran out starts the typing at a lost read: the
   \* typing waits for that key to reach the page (L startReported)
-  IF \E f \in Elems(s.lst) : s.ent[f] = "key" /\ s.stage[f] = "passingOn"
+  IF \E f \in Elems(s.lst) : s.ent[f] = "key" /\ Passing(s, f)
                              /\ s.pgLatest # 0 /\ s.bsnap[f] = s.pgLatest
                              /\ s.pgLatest \notin s.keptSn THEN <<FALSE, s>>
   ELSE IF \E f \in ahead : s.ent[f] # "rep" THEN <<FALSE, s>>
@@ -781,8 +789,15 @@ LetGo(s) ==
   LET gone == {f \in Elems(s.lst) : s.stage[f] = "settled" /\ s.rep[f] /\ s.bsnap[f] = 0} IN
   [s EXCEPT !.lst = SelectSeq(@, LAMBDA x : x \notin gone),
             !.stage = [f \in Ids |-> IF f \in gone THEN "cut" ELSE @[f]]]
+\* L leaveDialogsOpen, in a wrap-up: a key still waits for its page to
+\* settle, as in OnPassedOn
+LeaveDialogsOpen(s) ==
+  IF s.phase # "wrap" THEN s
+  ELSE [s EXCEPT !.stage = [f \in Ids |-> IF InL(s, f) /\ s.stage[f] = "dialog"
+                                          THEN IF s.ent[f] = "key" THEN "settling" ELSE "settled"
+                                          ELSE s.stage[f]]]
 Proceed(s0, reportsOff) ==
-  LET s == LetGo(s0)
+  LET s == LeaveDialogsOpen(LetGo(s0))
       s1 == StartNext(s)
       s2 == CarryFrom(s1, s1.lst, 1)
       ks == {f \in Elems(s2.lst) : s2.ent[f] = "key" /\ s2.stage[f] = "settled"}
@@ -986,7 +1001,7 @@ PressTold(s, j) ==
 \* L inputPassedOn: the page has moved since its latest read.
 OnPassedOn(s0, e) ==
   IF ~During(s0) THEN s0
-  ELSE IF ~InL(s0, e) \/ s0.stage[e] # "passingOn" THEN Proceed(s0, FALSE)
+  ELSE IF ~InL(s0, e) \/ ~Passing(s0, e) THEN Proceed(s0, FALSE)
   ELSE
   LET s == [s0 EXCEPT !.pgMoved = TRUE] IN
   IF s.ent[e] = "key"
@@ -999,6 +1014,18 @@ OnPassedOn(s0, e) ==
 OnGone(s, e) ==
   IF ~During(s) THEN s
   ELSE Proceed(IF InL(s, e) /\ ~PassedOn(s, e) THEN Drop(s, e, "out") ELSE s, FALSE)
+
+\* L heard "dialogOpened"
+OnDialogOpened(s, e) ==
+  IF ~During(s) THEN s
+  ELSE Proceed(IF InL(s, e) /\ s.stage[e] = "passingOn" THEN [s EXCEPT !.stage[e] = "dialog"]
+               ELSE s, FALSE)
+
+\* L heard "dialogClosed"
+OnDialogClosed(s, e) ==
+  IF ~During(s) THEN s
+  ELSE Proceed(IF InL(s, e) /\ s.stage[e] = "dialog" THEN [s EXCEPT !.stage[e] = "answered"]
+               ELSE s, FALSE)
 
 \* L pageSettled
 OnSettled(s, e) ==
@@ -1377,6 +1404,7 @@ Init ==
   /\ tb = "off" /\ tbAns = "none" /\ tbFresh = TRUE /\ ansFresh = TRUE
   /\ win = "off" /\ winBehind = FALSE
   /\ stops = 0 /\ rounds = 0 /\ finishAgain = FALSE /\ asserts = 0
+  /\ dlg = [i \in Inputs |-> "no"]
 
 -----------------------------------------------------------------------------
 \* Commands (L commandIn). A command that does not apply is answered
@@ -1385,14 +1413,14 @@ Init ==
 YouPressRecord ==
   /\ (PersonMayAct \/ RecordFirst) /\ Pressable("record") /\ phase = "off" /\ page = "open" /\ rounds < MaxRounds
   /\ Commit(Record(Eng)) /\ rounds' = rounds + 1
-  /\ UNCHANGED <<pageVars, personVars, surfVars, stops, finishAgain, asserts>>
+  /\ UNCHANGED <<pageVars, personVars, surfVars, stops, finishAgain, asserts, dlg>>
   /\ Publish
 
 YouPressContinue ==
   /\ PersonMayAct /\ Pressable("continue") /\ phase = "paused" /\ rounds < MaxRounds
   /\ (ContinueOnBlank \/ ~BlankHere)
   /\ Commit(Resume(Eng)) /\ rounds' = rounds + 1
-  /\ UNCHANGED <<pageVars, personVars, surfVars, stops, finishAgain, asserts>>
+  /\ UNCHANGED <<pageVars, personVars, surfVars, stops, finishAgain, asserts, dlg>>
   /\ Publish
 
 YouPressStop ==
@@ -1412,7 +1440,7 @@ YouPressFinish ==
 YouPressFinishAgain ==
   /\ FinishTwice /\ ~finishAgain /\ ((phase = "wrap" /\ goal = "save") \/ phase = "saving")
   /\ finishAgain' = TRUE
-  /\ UNCHANGED <<engVars, pageVars, personVars, surfVars, stops, rounds, asserts>>
+  /\ UNCHANGED <<engVars, pageVars, personVars, surfVars, stops, rounds, asserts, dlg>>
   /\ Publish
 
 YouPressClear ==
@@ -1428,7 +1456,7 @@ YouPressAssert ==
   /\ asserts' = asserts + 1
   /\ Commit(IF AnyHeldE(Eng) THEN [Eng EXCEPT !.picking = "waiting"]
             ELSE [Eng EXCEPT !.picking = "asked", !.modeQ = Append(@, "pickOn")])
-  /\ UNCHANGED <<pageVars, personVars, surfVars, stops, rounds, finishAgain>>
+  /\ UNCHANGED <<pageVars, personVars, surfVars, stops, rounds, finishAgain, dlg>>
   /\ Publish
 
 \* L leaveAssertVisibility
@@ -1862,6 +1890,7 @@ PassOn(i) ==
 \* to another document by then: the answer is the input's, not a document's.
 PassAnswered(i) ==
   /\ PassOnAnsweredLate /\ Alive /\ page = "open" /\ passReq[i] /\ at[i] = "page"
+  /\ dlg[i] # "open"
   /\ Commit(OnPassedOn([Eng EXCEPT !.passReq[i] = FALSE], HeldId(i)))
   /\ UNCHANGED <<pageVars, personVars, surfVars, miscVars>>
   /\ Publish
@@ -1871,11 +1900,31 @@ PassAnswered(i) ==
 \* the engine drops the input as one whose page is gone (L failed,
 \* unanswered), though it reached the page. L unanswered also drops it while
 \* the recording is thrown away, where OnGone does nothing: nothing of that
-\* recording is kept either way.
+\* recording is kept either way. One that opened a dialog the engine heard
+\* of is kept (L unanswered), as WithoutPage, which came first, keeps it.
 PassFails(i) ==
   /\ PassOnAnsweredLate /\ Alive /\ page = "closed" /\ passReq[i] /\ at[i] = "page"
   /\ Commit(OnGone([Eng EXCEPT !.passReq[i] = FALSE], HeldId(i)))
   /\ UNCHANGED <<pageVars, personVars, surfVars, miscVars>>
+  /\ Publish
+
+\* SB dialogOpened, with PassOnAnsweredLate: the input that reached its page
+\* opened a dialog, which holds the browser's answer to its passing on until
+\* it closes (#1765). Nobody in the recorder answers it.
+DialogOpens(i) ==
+  /\ PassOnAnsweredLate /\ Alive /\ page = "open" /\ passReq[i] /\ at[i] = "page"
+  /\ dlg[i] = "no"
+  /\ dlg' = [dlg EXCEPT ![i] = "open"]
+  /\ Commit(OnDialogOpened(Eng, HeldId(i)))
+  /\ UNCHANGED <<pageVars, personVars, surfVars, stops, rounds, finishAgain, asserts>>
+  /\ Publish
+
+\* SB dialogClosed: the person answered the dialog, or its page closed.
+DialogCloses(i) ==
+  /\ Alive /\ dlg[i] = "open"
+  /\ dlg' = [dlg EXCEPT ![i] = "closed"]
+  /\ Commit(OnDialogClosed(Eng, HeldId(i)))
+  /\ UNCHANGED <<pageVars, personVars, surfVars, stops, rounds, finishAgain, asserts>>
   /\ Publish
 
 \* SB takeSnapshot: the page is read, marked in the trace, and told.
@@ -1936,7 +1985,10 @@ SnapshotFails ==
 \* out too: its answer then belongs to nothing (ReadHeard). The clock moves,
 \* as the lost read's stamp, in the document the page is at.
 ReadTimesOut ==
-  /\ ReadsTimeOut /\ Alive /\ page = "open" /\ ~FastFlying
+  \* SB takeSnapshot fails at once on a page whose dialog is open (#1765;
+  \* unlessDialog)
+  /\ ReadsTimeOut \/ \E j \in Inputs : dlg[j] = "open"
+  /\ Alive /\ page = "open" /\ ~FastFlying
   /\ \E k \in 1..Len(pend) :
        /\ \A o \in pend[k] : IF o[1] = 0 THEN TRUE ELSE ent[o[1]] \in {"click", "key"}
        /\ Commit(OnReadFailed(Eng, k, clock + 1,
@@ -2259,7 +2311,7 @@ TerminalStop ==
   /\ PersonMayAct /\ Alive /\ stops < MaxStops
   /\ stops' = stops + 1
   /\ Commit(EndFromOutside(Eng))
-  /\ UNCHANGED <<pageVars, personVars, surfVars, rounds, finishAgain, asserts>>
+  /\ UNCHANGED <<pageVars, personVars, surfVars, rounds, finishAgain, asserts, dlg>>
   /\ Publish
 
 -----------------------------------------------------------------------------
@@ -2303,6 +2355,7 @@ EngineNext ==
   \/ \E i \in Inputs : TypeHeld(i) \/ TypeReaches(i) \/ TypeMore(i)
   \/ GatesUnpick \/ \E i \in Inputs : HeldMessageArrives(i)
   \/ \E i \in Inputs : PassGone(i) \/ PassOn(i) \/ PassAnswered(i) \/ PassFails(i)
+                       \/ DialogOpens(i) \/ DialogCloses(i)
   \/ SnapshotTaken \/ SnapshotFails \/ ReadTimesOut \/ NextReadFirst
   \/ \E e \in Ids : PageSettles(e)
   \/ \E d \in 1..MaxDoc : ArrivalSettles(d)
@@ -2331,7 +2384,9 @@ Next == EngineNext \/ NavCommits \/ PageCloses \/ PageGoesElsewhere \/ AddressCh
 
 \* Steps that need nobody to press anything, the time limit left out.
 OnItsOwn ==
-  \/ \E i \in Inputs : PassGone(i) \/ PassOn(i) \/ PassFails(i)
+  \/ \E i \in Inputs : PassGone(i) \/ PassOn(i) \/ PassFails(i) \/ DialogOpens(i)
+  \* a dialog's answer is the person's; with none open, the page answers
+  \/ \E i \in Inputs : PassAnswered(i)
   \/ SnapshotTaken \/ SnapshotFails
   \/ \E e \in Ids : PageSettles(e)
   \/ \E d \in 1..MaxDoc : ArrivalSettles(d)
@@ -2370,10 +2425,11 @@ R01_HeldClickReachesThePageOnce ==
   /\ ~Alive => \A i \in Inputs : HeldHere(i) /\ page = "open" => passReq[i]
 
 \* 2. Every recorded Interaction gets one "before" and one "after"; one whose
-\*    page closed keeps its "before" only. A read that runs out is one too:
+\*    page closed, or that opened a dialog, keeps its "before" only (the
+\*    dialog may have been left open at the end, #1765). A read that runs out is one too:
 \*    a read the timeline is told was lost (L withoutItsSnapshot).
 R02_OneBeforeOneAfter ==
-  \A e \in tl \cup pkgHas : bsnap[e] # 0 /\ (asnap[e] # 0 \/ page = "closed")
+  \A e \in tl \cup pkgHas : bsnap[e] # 0 /\ (asnap[e] # 0 \/ page = "closed" \/ dlg[In(e)] # "no")
 
 \* 2, at the wrap-up's time limit (L giveUp): no entry that has its report
 \* and a "before" is left out; it ends at a lost read and is written.
@@ -2607,12 +2663,12 @@ R04v_FinishSavesAllOffTheBlankPage ==
 \* step that needs nobody can still happen. MayGoOn is ENABLED OnItsOwn
 \* written out from the guards of those steps (TLC evaluates ENABLED of them
 \* far too slowly); L2 checks the same with fairness. Breaks when the page
-\* closes right after a click, and while a dialog a held click opened is
-\* still open (README, Known limits). An input that reached its open page
-\* and waits for the browser's answer (PassAnswered) waits for the person.
+\* closes right after a click (README, Known limits). An input that reached
+\* its open page and waits for the browser's answer (PassAnswered) waits for
+\* the person only while the dialog it opened is open.
 MayGoOn ==
   Alive /\
-  \/ \E i \in Inputs : (passReq[i] /\ (at[i] # "page" \/ page = "closed"))
+  \/ \E i \in Inputs : (passReq[i] /\ (at[i] # "page" \/ page = "closed" \/ dlg[i] # "open"))
                       \/ ev[i] = "flying" \/ revFly[i]
   \/ pend # <<>> \/ gateQ # <<>> \/ modeQ # <<>> \/ traceQ # <<>> \/ unpick
   \/ \E i \in Inputs : at[i] \in {"holding", "pressed"}
@@ -3038,6 +3094,7 @@ StartedRecording ==
   /\ tb = "off" /\ tbAns = "none" /\ tbFresh = TRUE /\ ansFresh = TRUE
   /\ win = "off" /\ winBehind = FALSE
   /\ stops = 0 /\ rounds = 1 /\ finishAgain = FALSE /\ asserts = 0
+  /\ dlg = [i \in Inputs |-> "no"]
 
 PageClosesWhileHeld == (\E i \in Inputs : at[i] = "held") /\ PageCloses
 

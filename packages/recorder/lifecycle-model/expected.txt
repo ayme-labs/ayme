@@ -46,9 +46,9 @@ Rules-ReadsTimeOut-Late:
 # Known limits: each breaks its own rule.
 Limit-TypingThenTyping: N3_TypingThenTypingInTimeOrder
 Limit-ClosedPageWaits: X4_WrapUpNeverGetsStuck
-Limit-DialogOpenAtEnd: X4_WrapUpNeverGetsStuck
 Limit-BlankPageInput: X3_NothingYouDidIsDropped R04_FinishSavesEverything F1_ShowsOnceItHasItsPlace
 # Paths the engine once broke: each holds.
+Path-DialogOpenAtEnd:
 Path-AfterStop:
 Path-StopClickCtrlC:
 Path-HeldKeyAfterStop:
