@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { interactionTitle } from "./entryText";
+import { dialogText, interactionTitle } from "./entryText";
 import { entryId } from "../../../testing/ids";
 
 const interaction = (details: Record<string, unknown>) => ({
@@ -63,5 +63,41 @@ describe("how an Interaction reads in the window", () => {
 
   it("names any other kind by its own name", () => {
     expect(interactionTitle(interaction({ type: "uncheck" }))).toBe("Uncheck");
+  });
+});
+
+// Ticket #1765.
+describe("how the dialog an Interaction opened reads in the window", () => {
+  it("names the dialog by its kind and its message, and the person's answer", () => {
+    expect(
+      dialogText({ type: "confirm", message: "Delete Milk?", answer: "accept" })
+    ).toBe('Confirm "Delete Milk?": OK');
+    expect(
+      dialogText({
+        type: "confirm",
+        message: "Delete Milk?",
+        answer: "dismiss",
+      })
+    ).toBe('Confirm "Delete Milk?": Cancel');
+    expect(
+      dialogText({ type: "alert", message: "Saved", answer: "accept" })
+    ).toBe('Alert "Saved": OK');
+  });
+
+  it("gives the text a prompt was accepted with", () => {
+    expect(
+      dialogText({
+        type: "prompt",
+        message: "Name?",
+        answer: "accept",
+        promptText: "Ada",
+      })
+    ).toBe('Prompt "Name?": OK with "Ada"');
+  });
+
+  it("says when the dialog was not answered, and names a dialog with no message by its kind alone", () => {
+    expect(
+      dialogText({ type: "beforeunload", message: "", answer: "unanswered" })
+    ).toBe("Leave page: not answered");
   });
 });

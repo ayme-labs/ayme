@@ -3,7 +3,7 @@
 
 import type { PageId } from "@ayme-dev/core/structural-observation";
 
-import type { EntryId, RecordedVisit } from "../../contract";
+import type { EntryId, RecordedDialog, RecordedVisit } from "../../contract";
 import type { PictureRef, SnapshotRef } from "./refs";
 
 export type { PageId } from "@ayme-dev/core/structural-observation";
@@ -138,6 +138,8 @@ export type RecordedInteraction = {
    * be one only its own read has.
    */
   readonly targetRead?: SnapshotId;
+  /** The dialog the page opened as the input reached it. */
+  readonly dialog?: RecordedDialog;
 };
 
 /** One thing added to the timeline, in the order it happened. */

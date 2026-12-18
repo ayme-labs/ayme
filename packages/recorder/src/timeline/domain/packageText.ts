@@ -11,6 +11,7 @@ import { stringify } from "yaml";
 import type {
   EntryId,
   InteractionDetails,
+  RecordedDialog,
   RecordedVisit,
   TimelineEntry,
 } from "../../contract";
@@ -84,7 +85,8 @@ const INTERACTION_VALUES = [
 export function interactionDetails(
   id: EntryId,
   report: InteractionReport,
-  targetRef: FirstRef | null
+  targetRef: FirstRef | null,
+  dialog?: RecordedDialog
 ): InteractionDetails {
   const details: Record<string, unknown> = {
     id,
@@ -103,6 +105,7 @@ export function interactionDetails(
   // to find its element by, as whoever shows the entry names it (#1537).
   const pressed = targetRef === null ? pressedWords(report.pressed) : undefined;
   if (pressed) details["pressedElement"] = pressed;
+  if (dialog) details["dialog"] = dialog;
   return details as InteractionDetails;
 }
 
