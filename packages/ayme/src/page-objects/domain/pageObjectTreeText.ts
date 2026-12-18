@@ -239,10 +239,12 @@ function removedChild(child: PageObjectTreeChild): string {
  * A collection that only changed order: marked `(reordered)` after its name,
  * its items listed below in their new order, as the tree lists them.
  */
-const reorderedLines = (after: PageObjectTreeChild) => [
-  `${after.name}: (reordered)`,
-  ...childLines(after, withError).slice(1),
-];
+function reorderedLines(after: PageObjectTreeChild): string[] {
+  return [
+    `${after.name}: (reordered)`,
+    ...childLines(after, withError).slice(1),
+  ];
+}
 
 /** The changes between two reads of the tree, by their captures reconciled. */
 class TreeChanges {
