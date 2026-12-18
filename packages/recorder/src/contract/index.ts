@@ -202,8 +202,9 @@ export type MissedInput = {
  * Recording Package:
  * - targetRef: the Interaction's target in the page's structure.
  * - changeTree: what the entry changed.
+ * - text: typing's text, which may be missing its latest keys.
  */
-export type EntryPart = "targetRef" | "changeTree";
+export type EntryPart = "targetRef" | "changeTree" | "text";
 
 /** One Visit of the recording, with the entries recorded in it so far. */
 export type RecordedVisit = {
@@ -262,10 +263,10 @@ export type RecorderWarning = {
    *   ids that open its snapshots.
    * - uploadNamesUnknown: an upload is recorded with its first file's name
    *   only, as the names of the others could not be read.
-   * - notRecorded: something is left out of the recording: a step or
-   *   another part that the recorder itself failed to keep, which the
-   *   message names. An input the recorder gives up on is a Recording Gap
-   *   instead.
+   * - notRecorded: a step is in the recording with less than the recorder
+   *   reads of it, for an error of the recorder's own, which the message
+   *   names. An input the recorder gives up on, and what it loses with no
+   *   place in the recording, is a Recording Gap instead.
    * - storageNotSaved: the storage state could not be saved to the file the
    *   recorder was asked to save it to; the recording is saved all the same.
    */

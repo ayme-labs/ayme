@@ -3769,6 +3769,174 @@ describe("the lifecycle, for a warning", () => {
   });
 });
 
+describe("the lifecycle, for a problem with no known place", () => {
+  const detail = "Cannot read properties of null (reading 'name')";
+  const opened2: Happening = {
+    kind: "pageOpened",
+    page: page2,
+    url: "http://shop.test/help",
+  };
+  const noticed = (
+    page: PageId | null,
+    more: { missed?: { type: string; targetSelector?: string } } = {}
+  ): ToDo => ({
+    kind: "timeline",
+    add: { kind: "gapNoticed", page, detail, ...more },
+  });
+
+  it.each<{ name: string; problem: Happening; todo: ToDo }>([
+    {
+      name: "a report of Playwright's the browser could not read",
+      problem: { kind: "reportLost", detail },
+      todo: noticed(page2),
+    },
+    {
+      name: "a part of the worker's own work that broke",
+      problem: { kind: "workBroke", detail },
+      todo: noticed(page2),
+    },
+    {
+      name: "an Interaction the timeline could not take, with what was missed",
+      problem: {
+        kind: "workBroke",
+        detail,
+        missed: { type: "click", targetSelector: "internal:role=button" },
+      },
+      todo: noticed(page2, {
+        missed: { type: "click", targetSelector: "internal:role=button" },
+      }),
+    },
+  ])(
+    "has $name be a Recording Gap in the Visit of the page that is open, the one that opened last",
+    ({ problem, todo }) => {
+      expect(run([opened, opened2, ...started, problem]).todo.at(-1)).toEqual([
+        todo,
+      ]);
+    }
+  );
+
+  it("keeps it while paused, when the recording is still to be saved", () => {
+    const { todo, state } = run([
+      opened,
+      ...started,
+      stop,
+      gateOff,
+      taken(snapshot1),
+      reportingOff,
+      { kind: "workBroke", detail },
+    ]);
+
+    expect(state).toEqual({ phase: "paused" });
+    expect(todo.at(-1)).toEqual([noticed(page1)]);
+  });
+
+  it("has nothing say so before Record, or while a cleared recording is thrown away", () => {
+    expect(run([opened, { kind: "reportLost", detail }]).todo.at(-1)).toEqual(
+      []
+    );
+    expect(
+      run([
+        opened,
+        ...started,
+        { kind: "command", command: { type: "clear" } },
+        gateOff,
+        taken(snapshot1),
+        reportingOff,
+        { kind: "workBroke", detail },
+      ]).todo.at(-1)
+    ).toEqual([]);
+  });
+
+  describe("a revision of typing the browser could not read", () => {
+    const fill = (text: string): InteractionReport => ({
+      type: "fill",
+      selector: "internal:role=textbox",
+      target: null,
+      values: { text },
+    });
+    const reportedAs = (report: InteractionReport): Happening => ({
+      kind: "interactionReported",
+      page: page1,
+      report,
+    });
+    const lost: Happening = {
+      kind: "revisionLost",
+      page: page1,
+      type: "fill",
+      detail,
+    };
+    /** What the timeline was last told of the fill. */
+    const lastToldOfFill = (todo: readonly (readonly ToDo[])[]) =>
+      todo
+        .flat()
+        .findLast(
+          (item) =>
+            item.kind === "timeline" &&
+            item.add.kind === "interaction" &&
+            item.add.interaction.report.type === "fill"
+        );
+    const typedThenFinished = (...revisions: Happening[]) => [
+      opened,
+      ...started,
+      reportedAs(fill("m")),
+      taken(snapshot1),
+      ...revisions,
+      settled(reported1),
+      taken(snapshot2),
+      finish,
+      gateOff,
+      taken(snapshot3),
+    ];
+
+    it("marks the typing still open on its page with the Recorder's error, which the timeline writes as its text that may lack its latest keys", () => {
+      expect(lastToldOfFill(run(typedThenFinished(lost)).todo)).toMatchObject({
+        add: { interaction: { report: fill("m"), textLost: detail } },
+      });
+    });
+
+    it("clears the mark when a later revision is read, since that holds the whole text", () => {
+      const told = lastToldOfFill(
+        run(
+          typedThenFinished(lost, {
+            kind: "interactionRevised",
+            page: page1,
+            report: fill("mi"),
+          })
+        ).todo
+      );
+
+      expect(told).toMatchObject({
+        add: { interaction: { report: fill("mi") } },
+      });
+      expect(told).not.toMatchObject({
+        add: { interaction: { textLost: expect.anything() } },
+      });
+    });
+
+    it("marks the page's last fill when it is written already", () => {
+      const { todo } = run([
+        ...typedThenFinished().slice(0, -3),
+        // The next input on the fill's page makes the fill final.
+        clickHeld(input2),
+        lost,
+      ]);
+
+      expect(todo.at(-1)).toEqual([
+        {
+          kind: "timeline",
+          add: { kind: "textLost", key: expect.any(String), detail },
+        },
+      ]);
+    });
+
+    it("is a Recording Gap when no typing of its kind is there to tie it to", () => {
+      expect(run([opened, ...started, lost]).todo.at(-1)).toEqual([
+        noticed(page1),
+      ]);
+    });
+  });
+});
+
 describe("the lifecycle, for a page that breaks Playwright's reports", () => {
   const broke: Happening = { kind: "inputsNotRecorded", page: page1 };
 

@@ -142,6 +142,18 @@ export type BrowserSignal =
   | { readonly kind: "inputGone"; readonly input: InputId }
   /** Something a person should know about how the recording is made. */
   | { readonly kind: "browserWarned"; readonly warning: RecorderWarning }
+  /** A report of Playwright's could not be read, and has no place among
+   * the others: `detail` is the browser's error. */
+  | { readonly kind: "reportLost"; readonly detail: string }
+  /** Playwright revised the report it gave last on the page, of `type`
+   * when that could be read, and the revision could not be read: `detail`
+   * is the browser's error. */
+  | {
+      readonly kind: "revisionLost";
+      readonly page: PageId;
+      readonly type?: string;
+      readonly detail: string;
+    }
   /** A document of the page broke Playwright's reports: its gate holds
    * nothing back, and what the person does there may not be reported. */
   | { readonly kind: "inputsNotRecorded"; readonly page: PageId }
@@ -301,6 +313,14 @@ export type Happening =
   | { readonly kind: "saveFailed"; readonly reason: string }
   /** The recorder cannot go on: something it was carrying out broke. */
   | { readonly kind: "brokeDown"; readonly reason: string }
+  /** Something the worker carried out broke, and nothing waits for what it
+   * leads to, as an addition the timeline could not take: `detail` is the
+   * error, and `missed` the Interaction it was, if it was one. */
+  | {
+      readonly kind: "workBroke";
+      readonly detail: string;
+      readonly missed?: MissedInput;
+    }
   /** The timeline made something of the recording a person should know of. */
   | { readonly kind: "timelineWarned"; readonly warning: RecorderWarning }
   /** The timeline found how to look for the element of the entry a
@@ -529,6 +549,9 @@ type Input = {
   /** Known from its report, on a page that went to another document since:
    * what Playwright reports as a revision of it is typing of its own there. */
   readonly elsewhere?: boolean;
+  /** Typing whose latest revision could not be read: the error, which
+   * the timeline is told with it. Absent once a later revision is read. */
+  readonly textLost?: string;
   /** Left out of the recording (`leaveOut`): it is a Recording Gap at
    * `at`, written in its place once every input of its page before it is. */
   readonly leftOut?: { readonly at: number };
@@ -814,6 +837,8 @@ function stepOf(state: LifecycleState, happening: Happening): Step {
     // Warnings: a person is told, whatever the recorder is doing.
     case "timelineWarned":
       return { state, todo: [{ kind: "warn", warning: happening.warning }] };
+    case "workBroke":
+      return noticeGap(state, happening.detail, happening.missed);
     case "timeLimitPassed":
       return state.phase === "wrappingUp" ? giveUp(state) : stay(state);
     case "located":
@@ -842,6 +867,8 @@ function browserTold(state: LifecycleState, happening: BrowserSignal): Step {
     // Warnings: a person is told, whatever the recorder is doing.
     case "browserWarned":
       return { state, todo: [{ kind: "warn", warning: happening.warning }] };
+    case "reportLost":
+      return noticeGap(state, happening.detail);
     // Said on the page's Visit, which only a recording has.
     case "inputsNotRecorded":
       return isActive(state) && !discarding(state)
@@ -1090,6 +1117,36 @@ function endWith(
 }
 
 /** What the browser tells while no recording is under way. */
+/**
+ * A problem with no known place: a Recording Gap after the last entry
+ * listed, in the Visit of the page that is open, with the error as its
+ * `detail`. Only a recording that is still to be saved has one: before
+ * Record, and while a cleared one is thrown away, there is none.
+ */
+function noticeGap(
+  state: LifecycleState,
+  detail: string,
+  missed?: MissedInput
+): Step {
+  if (!(isActive(state) && !discarding(state)) && state.phase !== "paused")
+    return stay(state);
+  return {
+    state,
+    todo: [{ kind: "timeline", add: gapNoticed(state, detail, missed) }],
+  };
+}
+
+const gapNoticed = (
+  state: LifecycleState,
+  detail: string,
+  missed?: MissedInput
+): TimelineAddition => ({
+  kind: "gapNoticed",
+  page: state.pages.at(-1)?.id ?? null,
+  detail,
+  ...(missed ? { missed } : {}),
+});
+
 function aside(state: LifecycleState, happening: BrowserSignal): Step {
   // A page that had not heard in time that recording is over held a click
   // back: it is the page's, and reaches it now. Nothing of it is recorded.
@@ -1748,6 +1805,9 @@ function heard(state: Active, draft: Draft, happening: BrowserSignal): Active {
     case "interactionRevised":
       interactionRevised(state, draft, happening.page, happening.report);
       return state;
+    case "revisionLost":
+      revisionLost(state, draft, happening);
+      return state;
     case "inputGone":
       // Never passed on to the document that came after it.
       draft.inputs = draft.inputs.filter(
@@ -2230,6 +2290,8 @@ function interactionRevised(
   // Stryker disable next-line OptionalChaining: an input known from its report has one; the check is for the type
   change(draft, open.id, {
     report: { ...report, target: open.report!.target },
+    // It holds the whole text: no key is missing any more.
+    textLost: undefined,
   });
   if (open.stage === "takingAfter") change(draft, open.id, { revised: true });
   if (open.stage === "settled") {
@@ -2894,6 +2956,7 @@ function showOrWrite(draft: Draft, input: Input, final: boolean) {
         after: input.after,
         at: input.passedOnAt ?? 0,
         ...(input.unread ? {} : { beforeFromReport: true }),
+        ...(input.textLost ? { textLost: input.textLost } : {}),
       },
     },
   });
@@ -3343,6 +3406,34 @@ function withoutItsSnapshot(draft: Draft, owner: Input, lost: LostRead) {
         "A page could not be read when typing, a choice or an upload was reported on it: it is recorded with its 'after' only.",
     },
   });
+}
+
+/**
+ * A revision of typing that could not be read: the typing it is of, found
+ * as `interactionRevised` finds it, is marked as maybe missing its latest
+ * keys, till a later revision is read. With no such typing it is a
+ * Recording Gap after the last entry listed.
+ */
+function revisionLost(
+  state: Active,
+  draft: Draft,
+  { page, type, detail }: Extract<BrowserSignal, { kind: "revisionLost" }>
+) {
+  const ofType = (reported: string | undefined) =>
+    type === undefined || type === reported;
+  const open = draft.inputs.findLast(
+    (input) =>
+      input.page === page && input.held.kind === "reported" && !input.elsewhere
+  );
+  const lastFill = gateOf(draft, page)?.lastFill;
+  if (open && ofType(open.report?.type))
+    change(draft, open.id, { textLost: detail });
+  else if (!open && lastFill && ofType(lastFill.type))
+    draft.todo.push({
+      kind: "timeline",
+      add: { kind: "textLost", key: lastFill.key, detail },
+    });
+  else draft.todo.push({ kind: "timeline", add: gapNoticed(state, detail) });
 }
 
 /** Leaves an input out of the recording that cannot be placed in it: it

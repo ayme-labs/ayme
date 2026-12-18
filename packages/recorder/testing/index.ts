@@ -119,6 +119,11 @@ export interface ScriptedBrowser {
   holdInput(held: ScriptedHeldInput): void;
   /** The browser warns of something a person should know. */
   warn(warning: RecorderWarning): void;
+  /** A report of Playwright's could not be read, for this error. */
+  loseReport(detail: string): void;
+  /** Playwright's revision of the report it gave last, of `type` when that
+   * could be read, could not be read, for this error. */
+  loseRevision(detail: string, type?: string): void;
   /** The person picks an element while Playwright is in its picking mode:
    * Playwright reports the assertion, then leaves picking by itself. */
   pick(report: Written<InteractionReport>): void;
@@ -498,6 +503,14 @@ export async function startScriptedRecorder(
         tell({ kind: "inputHeld", input, page, held: stamped(scripted) });
       },
       warn: (warning) => tell({ kind: "browserWarned", warning }),
+      loseReport: (detail) => tell({ kind: "reportLost", detail }),
+      loseRevision: (detail, type) =>
+        tell({
+          kind: "revisionLost",
+          page,
+          ...(type === undefined ? {} : { type }),
+          detail,
+        }),
       pick: (report) => {
         tell({
           kind: "interactionReported",

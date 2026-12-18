@@ -1,5 +1,6 @@
 import type { RecorderWarning } from "../../contract";
-import type { InteractionReport } from "../../timeline/domain";
+import type { BrowserSignal } from "../../session/domain";
+import type { InteractionReport, PageId } from "../../timeline/domain";
 import { valuesOf, type PlaywrightAction } from "./playwrightRecorder";
 
 const isPlain = (value: unknown) =>
@@ -26,8 +27,8 @@ export function bareReportOf(action: PlaywrightAction): InteractionReport {
   };
 }
 
-/** An error as a warning can show it. Anything can be thrown, also a value
- * no text can be made of. */
+/** An error as text, for a warning or a bug report. Anything can be thrown,
+ * also a value no text can be made of. */
 function shown(cause: unknown): string {
   try {
     // Made text here, where a throw is caught: a message can be any value.
@@ -57,34 +58,39 @@ export const readInPart = (name: string, cause: unknown) =>
     cause
   );
 
-export const revisionLost = (cause: unknown) =>
-  notRecorded(
-    "Typing may be missing its latest keys in the recording: the recorder could not read Playwright's revision of it. The trace still holds them.",
-    cause
-  );
+/** A report Playwright gave that could not be read in full, with no place
+ * among the others: the error, for the package's Recording Gap. */
+export const reportLost = (cause: unknown): BrowserSignal => ({
+  kind: "reportLost",
+  detail: shown(cause),
+});
 
-export const reportLost = (cause: unknown) =>
-  notRecorded(
-    "A step may be missing from the recording: the recorder could not read a report of Playwright's. The trace still holds it.",
-    cause
-  );
-
-/** What is told of a report that could not be read: a warning, and the
- * report told bare when one keeps its place (`bareReportOf`). A revision
- * has no place of its own, and a report of no open page none to keep. */
+/** What is told of a report of `page`, the open page it is of if any,
+ * that could not be read: the report told bare, and a warning, when one
+ * keeps its place (`bareReportOf`); a revision lost, for the lifecycle to
+ * tie to the typing it is of; or else a report lost. A report of no open
+ * page has no place to keep. */
 export function toldOfUnread(
-  ofOpenPage: boolean,
+  page: PageId | undefined,
   unread: {
     readonly action: PlaywrightAction | undefined;
     readonly revision: boolean;
     readonly cause: unknown;
   }
-): { warning: RecorderWarning; report?: InteractionReport } {
+): { warning?: RecorderWarning; signal: BrowserSignal } {
   const { action, revision, cause } = unread;
-  if (revision) return { warning: revisionLost(cause) };
-  if (!ofOpenPage || !action) return { warning: reportLost(cause) };
+  if (page && revision)
+    return {
+      signal: {
+        kind: "revisionLost",
+        page,
+        ...(action ? { type: action.name } : {}),
+        detail: shown(cause),
+      },
+    };
+  if (!page || !action) return { signal: reportLost(cause) };
   return {
     warning: withoutElement(action.name, cause),
-    report: bareReportOf(action),
+    signal: { kind: "interactionReported", page, report: bareReportOf(action) },
   };
 }

@@ -88,6 +88,7 @@ visits:                         # one per page: where recording started, a tab t
         discarded: true         # a stub only; absent on a kept entry
         interaction:            # stub: id, type. Kept adds targetRef, values, dialog
         incomplete: [changeTree]   # a kept entry, only when a part is missing or may be wrong
+        detail:                 # a kept entry, only with the Recorder's own error: for a bug report
         changeTree:             # a kept entry, only when something changed
 traceActionPoints:              # where the trace holds each `interaction` entry
   - interactionId, pageId, beforeSnapshotId, afterSnapshotId, startedAt, endedAt   # either snapshot id can be absent
@@ -335,6 +336,22 @@ in order among the entries of the visit it happened in:
 Its `timestamp` is when the input reached the page, or else when the
 Recorder last read the page before it.
 
+A Recording Gap also stands where the Recorder lost something it cannot
+place: a report of Playwright's it could not read, a step it could not keep,
+or a part of its own work that failed. It comes after the last entry listed
+when that happened, in the visit of the page that was open, or first in the
+next visit when none was, and its `timestamp` is the Recorder's last read of
+a page. It has `missed` only for a step it could not keep, and the
+Recorder's own error as `detail`:
+
+```text
+- kind: gap
+  timestamp: 4100.5
+  detail: Cannot read properties of undefined (reading 'name')
+```
+
+`detail` says nothing about the user's flow: it is for a bug report to ayme.
+
 A Recording Gap has no target, value or `changeTree`, and no entry in
 `traceActionPoints`. The trace still has the input: open the snapshots of
 the interactions around it, as [Discarded entries](#discarded-entries) says
@@ -359,6 +376,10 @@ full.
   of the page, or hold what the page changed just before the step.
 - `targetRef`: the step's element is known by its `targetSelector` only, and
   its `targetRef` is `null`.
+- `text`: typing's `text` may be missing its latest keys, as the Recorder
+  could not read Playwright's last report of them. Read what was typed from
+  the trace, or ask the user. The entry's `detail` is the Recorder's own
+  error, for a bug report.
 
 On a `kind: change` entry, `incomplete: [changeTree]` with a `changeTree`
 means the same as on a step: it may be wrong. With no `changeTree`, the page

@@ -261,7 +261,7 @@ it("shows each Visit with its entries: their targets by role and name, and what 
   expect(await recorderWindow.timeline.empty.count()).toBe(0);
 });
 
-it("shows a Recording Gap as a row of its own at its place, with one sentence whatever it missed, and joins it to the rows around it", async () => {
+it("shows a Recording Gap as a row of its own at its place, with one sentence whatever it missed and whatever made it, and joins it to the rows around it", async () => {
   const { channel, tell } = scriptedChannel();
   mount(channel);
   const [click, change, assertion] = inventory.entries;
@@ -282,6 +282,14 @@ it("shows a Recording Gap as a row of its own at its place, with one sentence wh
           change!,
           assertion!,
           { kind: "gap", id: entryId("gap_2"), timestamp: 45 },
+          // A step the engine could not take into its timeline, noticed
+          // after the last entry listed: its error is the package's alone.
+          {
+            kind: "gap",
+            id: entryId("gap_3"),
+            timestamp: 45,
+            missed: { type: "click", targetSelector: '[data-test="buy"]' },
+          },
         ],
       },
     ],
@@ -296,6 +304,7 @@ it("shows a Recording Gap as a row of its own at its place, with one sentence wh
     "change",
     "interaction",
     "gap",
+    "gap",
   ]);
   const sentence =
     "Something you did here may not be recorded. If it matters, do it again.";
@@ -303,11 +312,12 @@ it("shows a Recording Gap as a row of its own at its place, with one sentence wh
   expect(await Promise.all(gaps.map((gap) => gap.read()))).toEqual([
     sentence,
     sentence,
+    sentence,
   ]);
   // It is not one of the entries: it is no step.
   expect(await visit!.entries()).toHaveLength(3);
   // A line below every icon but the last: the start's, then each row's.
-  expect(await recorderWindow.timeline.lines.count()).toBe(5);
+  expect(await recorderWindow.timeline.lines.count()).toBe(6);
 });
 
 it("says above the first page, from before the first step and after Clear, that the project's Playwright is newer than supported, and nothing when it is not", async () => {
@@ -382,6 +392,8 @@ it("says on a step whose changes are missing that they are, in place of its chan
           step("interaction_3", null, ["targetRef"]),
           // It changed nothing.
           step("interaction_4", null),
+          // Typing that may lack its latest keys: for the agent alone.
+          step("interaction_5", rows, ["text"]),
           {
             kind: "change",
             id: entryId("change_1"),
@@ -395,14 +407,14 @@ it("says on a step whose changes are missing that they are, in place of its chan
   });
 
   await expect.poll(async () => (await visits()).length).toBe(1);
-  const [missing, mayBeWrong, noTarget, unchanged, change] = await (
+  const [missing, mayBeWrong, noTarget, unchanged, textLost, change] = await (
     await visits()
   )[0]!.entries();
   expect(await missing!.notes()).toEqual([
     "What changed after this step is missing. If it matters, discard the step and do it again.",
   ]);
   expect(await missing!.whatChangedList.count()).toBe(0);
-  for (const entry of [mayBeWrong!, noTarget!, unchanged!, change!])
+  for (const entry of [mayBeWrong!, noTarget!, unchanged!, textLost!, change!])
     expect(await entry.noteList.count()).toBe(0);
   expect(await mayBeWrong!.whatChanged()).toEqual([
     { element: "button “Remove”", effect: "appeared" },

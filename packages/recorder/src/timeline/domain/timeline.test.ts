@@ -1347,6 +1347,61 @@ describe("the timeline, for an input known from its report", () => {
       });
     });
 
+    describe("when a revision of its text could not be read", () => {
+      const detail = "Cannot read properties of undefined (reading 'text')";
+      const marked = [
+        `          text: milk`,
+        `        incomplete: [text]`,
+        `        detail: Cannot read properties of undefined (reading 'text')`,
+        `        changeTree:`,
+      ].join("\n");
+
+      it("lists `text` as incomplete on the fill, also added again with nothing else new, with the Recorder's error as `detail`, which whoever shows the entry is not told", async () => {
+        const fill = typed("milk", snapshotId("snapshot_2"));
+        if (fill.kind !== "interaction") throw new Error("No fill.");
+        const timeline = await timelineOf([
+          ...earlier,
+          snapshot(snapshotId("snapshot_2"), 20, draftSaved),
+          fill,
+          {
+            ...fill,
+            interaction: { ...fill.interaction, textLost: detail },
+          },
+        ]);
+
+        const [, entry] = entriesOf(timeline);
+        expect(entry).toMatchObject({ incomplete: ["text"] });
+        expect(JSON.stringify(entry)).not.toContain(detail);
+        expect(await timeline.package(header)).toContain(marked);
+      });
+
+      it("marks a fill written already, and clears the mark when a later revision is read, since that holds the whole text", async () => {
+        const timeline = await timelineOf([
+          ...earlier,
+          snapshot(snapshotId("snapshot_2"), 20, draftSaved),
+          typed("milk", snapshotId("snapshot_2")),
+          { kind: "textLost", key: "fill_1", detail },
+        ]);
+
+        expect(entriesOf(timeline)[1]).toMatchObject({ incomplete: ["text"] });
+        expect(await timeline.package(header)).toContain(marked);
+
+        await timeline.add({
+          kind: "text",
+          key: "fill_1",
+          report: {
+            type: "fill",
+            selector: 'internal:role=textbox[name="Item"i]',
+            target: null,
+            values: { text: "milky" },
+          },
+        });
+
+        expect(entriesOf(timeline)[1]).not.toHaveProperty("incomplete");
+        expect(await timeline.package(header)).not.toContain("detail:");
+      });
+    });
+
     it("keeps the rows a fill showed from the last read of its own page when its typing makes the page go elsewhere", async () => {
       const timeline = await timelineOf([
         ...earlier,
@@ -3397,6 +3452,77 @@ describe("the timeline, for a Recording Gap", () => {
         `traceActionPoints: []`,
       ].join("\n")
     );
+  });
+
+  describe("with no known place, noticed with the Recorder's error", () => {
+    const noticed = (
+      page: string | null,
+      more: { missed?: typeof fill } = {}
+    ): TimelineAddition => ({
+      kind: "gapNoticed",
+      page: page === null ? null : pageId("page_1"),
+      detail: "Cannot read properties of null (reading 'name')",
+      ...more,
+    });
+
+    it("is after the last entry listed in the Visit of the open page, at the latest moment the timeline knows, and writes the error as `detail`", async () => {
+      const text = await packageOf([
+        ...clicked,
+        noticed("page_1", { missed: fill }),
+      ]);
+
+      expect(text).toContain(
+        [
+          `            - <changed> [ref=e3] paragraph: Saved`,
+          `      - kind: gap`,
+          `        timestamp: 20`,
+          `        missed:`,
+          `          type: fill`,
+          `          targetSelector: internal:role=textbox[name="Name"i]`,
+          `        detail: Cannot read properties of null (reading 'name')`,
+          `traceActionPoints: []`,
+        ].join("\n")
+      );
+    });
+
+    it("tells whoever shows the entry no `detail`", async () => {
+      const timeline = await timelineOf([...clicked, noticed("page_1")]);
+
+      expect(timeline.visits()[0]!.entries.at(-1)).toEqual({
+        kind: "gap",
+        id: entryId("gap_1"),
+        timestamp: 20,
+      });
+    });
+
+    it("joins the first Visit that comes when no page with a Visit is open", async () => {
+      const timeline = await timelineOf([
+        noticed(null),
+        visit,
+        snapshot(snapshotId("snapshot_1"), 10, idle),
+      ]);
+
+      expect(timeline.visits()[0]!.entries).toEqual([
+        { kind: "gap", id: entryId("gap_1"), timestamp: 0 },
+      ]);
+    });
+
+    it("writes a discarded one as a stub, without its `detail`", async () => {
+      const timeline = await timelineOf([
+        ...clicked,
+        noticed("page_1"),
+        { kind: "discard", entry: entryId("gap_1") },
+      ]);
+
+      expect(await timeline.package(header)).toContain(
+        [
+          `      - kind: gap`,
+          `        timestamp: 20`,
+          `        discarded: true`,
+          `traceActionPoints: []`,
+        ].join("\n")
+      );
+    });
   });
 
   it("makes a recording by itself, as what the person did, also in a Visit with no read of its page", async () => {

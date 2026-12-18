@@ -929,7 +929,7 @@ async function openPage(
   const inReportOrder = (make: () => Promise<BrowserSignal>) => {
     reports = reports
       .then(make)
-      .then(tell, (cause: unknown) => warn(reportLost(cause)));
+      .then(tell, (cause: unknown) => tell(reportLost(cause)));
   };
   const warn = (warning: RecorderWarning) =>
     tell({ kind: "browserWarned", warning });
@@ -1486,15 +1486,10 @@ async function openPage(
         }));
       },
       unread: (reported, unread) => {
-        const pageId = idOf.get(reported);
-        const { warning, report } = toldOfUnread(pageId !== undefined, unread);
-        warn(warning);
-        if (pageId && report)
-          inReportOrder(async () => ({
-            kind: "interactionReported",
-            page: pageId,
-            report,
-          }));
+        const { warning, signal } = toldOfUnread(idOf.get(reported), unread);
+        if (warning) warn(warning);
+        // In its place among the reports, as a revision read in full is.
+        inReportOrder(async () => signal);
       },
     });
     // A document that was open before the recorder started.
