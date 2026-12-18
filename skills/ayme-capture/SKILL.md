@@ -85,7 +85,7 @@ visits:                         # one per page: where recording started, a tab t
         changeTree:             # a kept entry, only when something changed
 traceActionPoints:              # where the trace holds each `interaction` entry
   - interactionId, pageId, beforeSnapshotId, afterSnapshotId, startedAt, endedAt   # either snapshot id can be absent
-warnings:                       # only when the Recorder warned of something
+warnings:                       # `[]` when the Recorder warned of nothing
   - kind, interactionId, message   # `interactionId` only when it names a step
 ```
 
@@ -264,10 +264,10 @@ entry there: open the `afterSnapshotId` of the interaction before it, or the
 
 ## Steps a warning names
 
-A package ends with a `warnings` list when the Recorder warned of
-something. Each warning has a `kind`, a `message`, and an `interactionId`
+A package ends with its `warnings`: `[]` when the Recorder warned of
+nothing. Each warning has a `kind`, a `message`, and an `interactionId`
 when it names a step: the Recorder could not work that step out in full. A
-package with no list had no warning, or is from a Recorder that only printed
+package with no `warnings` key is from an older Recorder, which only printed
 its warnings, as lines that start with `Warning:` on the command's error
 output; read those, or ask the user for them. What to distrust depends on
 the message:
@@ -288,6 +288,10 @@ the message:
   `<removed>` and `<added>` though the page kept it.
 - `could not be worked out, so it has no change list`: the step has no
   `changeTree`, and its `targetRef` can be `null`.
+- `does not have the shape of a snapshot` (`reportShape`): typing, a choice
+  or an upload whose `changeTree` starts at the read before it, not where the
+  user began: it can also hold what the page changed by itself just before,
+  which would otherwise be a `kind: change` entry ahead of it.
 
 For all but the first, read the page before and after the step from the
 trace, by its entry in `traceActionPoints`, as
@@ -315,6 +319,15 @@ A warning with no `interactionId` can name what is no step:
   changed by itself around it without an entry for it. When recording
   resumed at that read after a pause, the page may have loaded again: the
   same element can have another ref after it than before.
+- `recorded with its 'after' only` (`reportShape`): typing, a choice or an
+  upload on a page that could not be read before it. Its one read is after
+  it, so it has no `changeTree`: it is the entry of that type with none.
+- `notRecorded`: a step, an assertion or typing is missing from the package,
+  or is in it with less than usual, such as without its element or its
+  latest keys, as the message says. Find it by what the message gives, such
+  as its type and selector, among the entries, or in the trace, which still
+  holds what the page was sent; ask the user what they did there when
+  neither settles it.
 - A page, by its URL, whose inputs `are not recorded`: what the user did
   there may be missing from the package. Ask the user what they did on that
   page. The

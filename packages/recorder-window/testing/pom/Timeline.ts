@@ -215,8 +215,8 @@ export class Timeline extends RecorderPart {
   get empty(): Locator {
     return this.root.getByTestId("timeline-empty");
   }
-  /** The warnings that name no step the window lists, in one place above
-   * the Visits. */
+  /** The warnings that name no step the window lists, in one place below
+   * the last Visit. */
   @ayme.child
   get warningList(): Locator {
     return this.root

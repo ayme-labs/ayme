@@ -75,3 +75,4 @@ traceActionPoints:
     afterSnapshotId: "<position>"
     startedAt: <time>
     endedAt: <time>
+warnings: []

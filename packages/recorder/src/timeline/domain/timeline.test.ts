@@ -1435,7 +1435,10 @@ describe("the timeline, for an input known from its report", () => {
         header,
         tracePositions({ snapshot_1: "1", snapshot_2: "2", snapshot_3: "3" })
       ))!;
-      return text.slice(text.indexOf("traceActionPoints:"));
+      return text.slice(
+        text.indexOf("traceActionPoints:"),
+        text.indexOf("warnings:")
+      );
     };
 
     it("tells the trace a fill added again under its key ends at its latest read", async () => {

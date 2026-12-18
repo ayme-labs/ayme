@@ -258,7 +258,7 @@ it("shows each Visit with its entries: their targets by role and name, and what 
   expect(await recorderWindow.timeline.empty.count()).toBe(0);
 });
 
-it("shows a warning on the step it names, and those that name no step it lists above the Visits", async () => {
+it("shows a warning on the step it names, and those that name no step it lists below the last Visit", async () => {
   const { channel, tell } = scriptedChannel();
   mount(channel);
 
@@ -296,7 +296,12 @@ it("shows a warning on the step it names, and those that name no step it lists a
     "The page could not be read after interaction_2.",
   ]);
   for (const entry of [fill!, change!, assertion!])
-    expect(await entry.warnings()).toEqual([]);
+    expect(await entry.warnings()).toEqual([]); // Last in the timeline, where following its end brings them into view.
+  expect(
+    await recorderWindow.timeline.warningList.evaluate((list) =>
+      list.closest("main")!.lastElementChild!.contains(list)
+    )
+  ).toBe(true);
 });
 
 it("lists no warnings while the recorder has told none", async () => {

@@ -218,13 +218,13 @@ const keptLines = (entry: TimelineEntry, change: StructuralTree | null) => {
 };
 
 /** The package's text, for a recording with a Visit at least. Its `url` is
- * the first Visit's. Its `warnings` are written only when there is one, so
- * a recording without any keeps the released format. */
+ * the first Visit's. Its `warnings` are written also when there is none, so
+ * a reader tells a package without any from one of a Recorder before them. */
 export function renderPackage(
   header: PackageHeader,
   visits: readonly PackageVisit[],
   tracePoints: readonly TracePoint[],
-  warnings: readonly RecorderWarning[] = []
+  warnings: readonly RecorderWarning[]
 ): string {
   const lines = [
     ...fields({
@@ -250,20 +250,14 @@ export function renderPackage(
       "traceActionPoints",
       tracePoints.map((point) => fields(point))
     ),
-    ...(warnings.length === 0
-      ? []
-      : list(
-          "warnings",
-          warnings.map(({ kind, entry, message }) =>
-            // The package names an Interaction by `interactionId`, as its
-            // trace points do.
-            fields({
-              kind,
-              ...(entry ? { interactionId: entry } : {}),
-              message,
-            })
-          )
-        )),
+    ...list(
+      "warnings",
+      warnings.map(({ kind, entry, message }) =>
+        // The package names an Interaction by `interactionId`, as its trace
+        // points do.
+        fields({ kind, ...(entry ? { interactionId: entry } : {}), message })
+      )
+    ),
   ];
   return lines.join("\n") + "\n";
 }

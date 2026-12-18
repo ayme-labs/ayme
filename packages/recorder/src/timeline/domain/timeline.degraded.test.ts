@@ -153,6 +153,9 @@ const listed = (
     "",
   ].join("\n");
 
+/** The package's list of warnings when there is none. */
+const noWarnings = "warnings: []\n";
+
 /** The package's text from a Visit's first tree to its entries. */
 const baselineOf = (text: string, visitId: string) =>
   text
@@ -953,7 +956,10 @@ describe("a read of the page that cannot be kept", () => {
                   `            - <changed> [ref=e6] button "Redraw"\n`,
                   ""
                 )
-      ) + listed(["interaction_2", notReadAfter("interaction_2")])
+      ).replace(
+        noWarnings,
+        listed(["interaction_2", notReadAfter("interaction_2")])
+      )
     );
     expect(messages(timeline)).toEqual([notReadAfter("interaction_2")]);
   });
@@ -997,7 +1003,8 @@ describe("a step whose changes cannot be worked out", () => {
     const timeline = await timelineOf(additions);
 
     expect(await timeline.package(header)).toBe(
-      fixture("cart-flow.package.txt") +
+      fixture("cart-flow.package.txt").replace(
+        noWarnings,
         listed(
           ...[1, 2, 3].map(
             (nth) =>
@@ -1007,6 +1014,7 @@ describe("a step whose changes cannot be worked out", () => {
               ] as const
           )
         )
+      )
     );
     expect(timeline.visits()[0]!.entries.map((entry) => entry.changes)).toEqual(
       [[], [], []]
@@ -1027,13 +1035,14 @@ describe("a step whose changes cannot be worked out", () => {
     const warned = [1, 2, 3].map((nth) =>
       notFullyWorkedOut(`The changes of interaction_${nth}`)
     );
-    const underOwnRefsWarned =
-      underOwnRefs +
+    const underOwnRefsWarned = underOwnRefs.replace(
+      noWarnings,
       listed(
         ...warned.map(
           (warning, index) => [`interaction_${index + 1}`, warning] as const
         )
-      );
+      )
+    );
 
     it("keeps core's Change Tree under the refs the page gave: a re-created element shows under its new ref, and the target under its first", async () => {
       const beforeNode = StructuralTree.prototype.getBeforeNode;
@@ -1114,11 +1123,13 @@ describe("a step whose changes cannot be worked out", () => {
               ].join("\n")
             )
           : released
-      ) +
+      ).replace(
+        noWarnings,
         listed(
           ["interaction_2", notFullyWorkedOut("The changes of interaction_2")],
           ["interaction_3", notFullyWorkedOut("The changes of interaction_3")]
         )
+      )
     );
     expect(messages(timeline)).toEqual([
       notFullyWorkedOut("The changes of interaction_2"),
@@ -1134,7 +1145,8 @@ describe("a step whose changes cannot be worked out", () => {
     expect(await timeline.package(header)).toBe(
       cartPackage((released, nth) =>
         nth === 1 ? released : withoutChangeTree(released)
-      ) +
+      ).replace(
+        noWarnings,
         listed(
           [null, maybeChanged("at 2942.489 after interaction_1")],
           ["interaction_2", notWorkedOut("interaction_2")],
@@ -1142,6 +1154,7 @@ describe("a step whose changes cannot be worked out", () => {
           ["interaction_3", notWorkedOut("interaction_3")],
           [null, maybeChanged("at 6939.468 after interaction_3")]
         )
+      )
     );
     // A step between two reads that no Interaction spans cannot be
     // compared either: whether the page changed there is not known.
@@ -1152,6 +1165,32 @@ describe("a step whose changes cannot be worked out", () => {
       notWorkedOut("interaction_3"),
       maybeChanged("at 6939.468 after interaction_3"),
     ]);
+  });
+
+  it("lists in its package the warnings told before it, then the timeline's own not told yet, each once", async () => {
+    const { header, timeline, rest } = await cartBeforeItsSecondClick();
+    comparisonFails(true);
+    for (const addition of rest) await timeline.add(addition);
+    const browser = {
+      kind: "playwrightUnverified",
+      message: "Playwright 1.99.0 is newer than the recorder is verified on.",
+    } as const;
+    // The timeline's first warning was told already: it is listed where it
+    // was told, not again.
+    const told = [browser, timeline.warnings()[0]!];
+
+    const text = (await timeline.package(header, {}, told))!;
+
+    expect(text.slice(text.indexOf("warnings:"))).toBe(
+      listed(
+        [null, `${browser.kind}: ${browser.message}`],
+        [null, maybeChanged("at 2942.489 after interaction_1")],
+        ["interaction_2", notWorkedOut("interaction_2")],
+        [null, maybeChanged("at 4556.149 after interaction_2")],
+        ["interaction_3", notWorkedOut("interaction_3")],
+        [null, maybeChanged("at 6939.468 after interaction_3")]
+      )
+    );
   });
 
   it("stays in the recording with what Playwright reported of it when nothing of it can be measured: its type, its selector, its values and its place in the trace", async () => {

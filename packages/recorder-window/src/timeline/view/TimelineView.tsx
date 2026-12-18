@@ -46,9 +46,9 @@ const ICONS: Record<EntryIcon, LucideIcon> = {
   change: RefreshCw,
 };
 
-/** The recording as the window lists it: the warnings that name no step
- * it lists first, then one section per Visit, each with its entries as they
- * are recorded, and a step's warnings on it. */
+/** The recording as the window lists it: one section per Visit, each with
+ * its entries as they are recorded and a step's warnings on it, then the
+ * warnings that name no step it lists. */
 export function TimelineView({
   visits,
   commands,
@@ -65,14 +65,6 @@ export function TimelineView({
   const { byEntry, others } = placeWarnings(visits, warnings);
   return (
     <main className="flex w-full flex-1 flex-col gap-4 px-3 py-4">
-      {others.length > 0 && (
-        <div
-          data-testid="timeline-warnings"
-          className="rounded-lg border border-warning/50 bg-warning/10 px-3 py-2"
-        >
-          <Warnings messages={others} />
-        </div>
-      )}
       {visits.length === 0 ? (
         <p
           data-testid="timeline-empty"
@@ -91,6 +83,16 @@ export function TimelineView({
             onCommand={onCommand}
           />
         ))
+      )}
+      {/* Last, so that following the end of the recording brings a new
+          one into view. */}
+      {others.length > 0 && (
+        <div
+          data-testid="timeline-warnings"
+          className="rounded-lg border border-warning/50 bg-warning/10 px-3 py-2"
+        >
+          <Warnings messages={others} />
+        </div>
       )}
     </main>
   );
