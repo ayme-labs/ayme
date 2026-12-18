@@ -92,13 +92,6 @@ says about its change.
           "title": "The checkout asks for a delivery date",
           "surfaces": ["Storefront"],
           "notice": "The shopper now picks a delivery date before placing the order.",
-          "diff": [
-            " Checkout",
-            "   Shipping address",
-            "+  Delivery date",
-            "   Payment",
-            "   [Place order]"
-          ],
           "captures": [
             {
               "before": {
