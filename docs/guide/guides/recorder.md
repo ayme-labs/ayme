@@ -96,7 +96,7 @@ Each of these ends the Recorder and saves what was recorded:
 
 End with **Finish** when you can: closing the page right after your last click can lose that click.
 
-After Ctrl+C the terminal prints `Saving…`. Wait for `Recording package:`, or for `Recording was empty` when nothing was recorded: another Ctrl+C can save the recording without the position numbers that open its steps in the trace.
+After Ctrl+C the terminal prints `Saving…`. Wait for `Recording package:`, or for `Recording was empty` when nothing was recorded.
 
 Do not end by quitting the whole browser. The Recorder ends then too, but the recording can be saved without its trace, and `--save-storage` cannot save.
 
