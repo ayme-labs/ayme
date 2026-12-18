@@ -80,6 +80,7 @@ playwright:                     # only when the project's Playwright is newer th
 visits:                         # one per page: where recording started, a tab that opened, or a navigation to another site or path
   - visitId, url, cause
     inputsNotRecorded: true     # only when the page broke Playwright's reports: see below
+    incomplete: [baselineTree]  # only when the baselineTree is missing or may be wrong: see Incomplete entries
     baselineTree:               # the page just before the first `interaction` entry; with none, the last read
     timelineEntries:            # in order
       - kind: interaction       # or `change`, or `gap` (see Recording Gaps)
@@ -172,8 +173,7 @@ tree or one `<added>` earlier in the same visit, or a node a discarded change
 added; [Discarded entries](#discarded-entries) says how to read that one.
 After a read the Recorder could not keep, which a warning says, a `targetRef`
 can name a node none of these lists: find the element by `targetSelector`
-then, as [Steps a warning names](#steps-a-warning-names) describes. Its
-other fields, such as a fill's `text`, are the values the user entered. A
+then. Its other fields, such as a fill's `text`, are the values the user entered. A
 click's `button` says which mouse button it was: `left`; `right` for a
 right-click, which the user made to open a menu; or `middle` for a middle
 click, as on a link to open it in a new tab. A middle click on a checkbox or
@@ -364,45 +364,29 @@ An entry with `detail` carries the text of the Recorder's own error that
 left it short. It says nothing about the app: keep it out of the test, and
 quote it when you tell the user of a bug in the Recorder.
 
-On a `kind: change` entry, `incomplete: [changeTree]` means the same as on a
-step: its `changeTree` is there, and may be wrong.
+On a `kind: change` entry, `incomplete: [changeTree]` with a `changeTree`
+means the same as on a step: it may be wrong. With no `changeTree`, the page
+may have changed by itself there, and the Recorder could not read it or work
+it out: what it changed, if anything, is missing. When recording resumed
+there after a pause, the page may have loaded again: the same element can
+have another ref after it than before. Such an entry has no entry in
+`traceActionPoints`: open the snapshots of the interactions around it, as
+[Discarded entries](#discarded-entries) says for a discarded one.
 
 Read the page before and after such a step from the trace, by its entry in
 `traceActionPoints`, as [Use the trace](#use-the-trace) describes. That
 takes a `tracePath` and the entry's call ids; when the package lacks either,
 ask the user what the step did. An assertion whose element was picked in a
 read that failed has the call ids of the read it was placed at, not of that
-one: open the call id a `could not be kept` warning gives for the failed
-read, when one does. In every case the step's `type`, its `targetSelector`
+one. In every case the step's `type`, its `targetSelector`
 and the values the user entered are as Playwright reported them.
 
-## Steps a warning names
-
-While it runs, the command may print lines that start with `Warning:` on
-its error output. One that names a step, such as `interaction_4`, says:
-
-- `cannot be listed in the recorder window`: nothing about the package. The
-  step's `changeTree` is as good as any other.
-- `led to … could not be read at first`: the step is whole. What the page
-  it led to showed right then is not in the package: the next visit's
-  `baselineTree` is a later read of that page, or empty.
-
-A warning can also name what is no step:
-
-- A change the page made by itself, by its `timestamp` and the interaction
-  before it, or its visit. Treat its `changeTree` as a named step's. It has
-  no entry in `traceActionPoints`: open the snapshots of the interactions
-  around it, as [Discarded entries](#discarded-entries) says for a discarded
-  one.
-- A visit's `baselineTree`: an element can be under another ref there, or
-  the tree is empty because the page could not be read where the visit
-  starts. With an empty one, a ref of that visit first shows in a
-  `changeTree`, or as a `targetRef` alone.
-- A read of the page that could not be kept, by its time and, when the
-  package has call ids, its call id in the trace. The page may have
-  changed by itself around it without an entry for it. When recording
-  resumed at that read after a pause, the page may have loaded again: the
-  same element can have another ref after it than before.
+A visit's `incomplete: [baselineTree]` says its `baselineTree` falls short:
+it is empty, as the page could not be read where the visit starts; or an
+element can be under another ref there than in the rest of the package; or
+the page a step led to could not be read at first, so what it showed right
+then is missing, and the tree is a later read. With an empty one, a ref of
+that visit first shows in a `changeTree`, or as a `targetRef` alone.
 
 ## Write page objects from the recording
 

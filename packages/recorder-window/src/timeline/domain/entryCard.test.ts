@@ -285,6 +285,59 @@ describe("an entry's card", () => {
     expect(entryShows({ ...click, changes: null })).toBe(true);
   });
 
+  it("shows nothing of a change of the page's own that could not be read or worked out: that is for the agent that reads the package", () => {
+    expect(
+      entryShows({ ...change, changes: [], incomplete: ["changeTree"] })
+    ).toBe(false);
+  });
+
+  it("says in place of its rows that a step's changes cannot be shown, when the package has them and the window cannot list them, asking nothing of the person", () => {
+    const unlisted = { ...click, changes: [], changesNotListed: true } as const;
+
+    expect(entryCardOf(unlisted, recording)).toMatchObject({
+      notes: [
+        {
+          text: "The changes of this step cannot be shown here. The Recording Package has them.",
+          asks: false,
+        },
+      ],
+      changes: [],
+    });
+    expect(entryCardOf({ ...unlisted, discarded: true }, paused).notes).toEqual(
+      []
+    );
+  });
+
+  it("asks the person to act on a step whose changes are missing", () => {
+    expect(
+      entryCardOf(
+        { ...click, changes: null, incomplete: ["changeTree"] },
+        recording
+      ).notes
+    ).toEqual([
+      {
+        text: "What changed after this step is missing. If it matters, discard the step and do it again.",
+        asks: true,
+      },
+    ]);
+  });
+
+  it("shows a change of the page's own whose changes cannot be listed, saying so", () => {
+    const unlisted = {
+      ...change,
+      changes: [],
+      changesNotListed: true,
+    } as const;
+
+    expect(entryShows(unlisted)).toBe(true);
+    expect(entryCardOf(unlisted, recording).notes).toEqual([
+      {
+        text: "The changes of this step cannot be shown here. The Recording Package has them.",
+        asks: false,
+      },
+    ]);
+  });
+
   // Ticket #1765.
   it("tells the dialog an Interaction opened and the person's answer, and nothing of one it did not open", () => {
     const opened: TimelineEntry = {

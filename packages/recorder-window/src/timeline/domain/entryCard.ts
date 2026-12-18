@@ -41,6 +41,10 @@ export type ChangeItem =
       readonly folded: readonly ChangeLine[];
     });
 
+/** A sentence the window says of an entry. `asks`: it asks the person to
+ * act, and is marked as a warning; one that does not reads as an aside. */
+export type Note = { readonly text: string; readonly asks: boolean };
+
 export type EntryCard = {
   readonly icon: EntryIcon;
   readonly title: string;
@@ -61,7 +65,7 @@ export type EntryCard = {
   readonly changes: readonly ChangeItem[];
   /** What the window says in place of its change rows, as when what it
    * changed is missing; none while it is discarded. */
-  readonly notes: readonly string[];
+  readonly notes: readonly Note[];
   /** The dialog the Interaction opened and the person's answer, in words
    * (`dialogText`). Absent when it opened none. */
   readonly dialog?: string;
@@ -135,10 +139,25 @@ const changesMissing = (entry: TimelineEntry) =>
   entry.changes === null &&
   entry.incomplete?.includes("changeTree") === true;
 
+/** The note on a step whose changes the package has and the window cannot
+ * list: nothing is lost, so it asks nothing of the person. */
+export const CHANGES_NOT_LISTED =
+  "The changes of this step cannot be shown here. The Recording Package has them.";
+
+const notesOf = (entry: TimelineEntry): Note[] => {
+  if (changesMissing(entry)) return [{ text: CHANGES_MISSING, asks: true }];
+  if (entry.changesNotListed)
+    return [{ text: CHANGES_NOT_LISTED, asks: false }];
+  return [];
+};
+
 /** Whether the window lists an entry: every Interaction, and a change no
- * Interaction made while it has a row to show. */
+ * Interaction made while it has a row to show, or its changes cannot be
+ * listed. */
 export const entryShows = (entry: TimelineEntry): boolean =>
-  entry.kind !== "change" || shownRows(entry.changes).length > 0;
+  entry.kind !== "change" ||
+  entry.changesNotListed === true ||
+  shownRows(entry.changes).length > 0;
 
 /**
  * Reads how an entry shows from the entry and the commands that apply. The
@@ -173,7 +192,7 @@ export function entryCardOf(
     target: entry.kind === "interaction" ? targetOf(entry, highlight()) : null,
     leave: applies("clearHighlight") ? { type: "clearHighlight" } : null,
     ...review,
-    notes: !review.discarded && changesMissing(entry) ? [CHANGES_MISSING] : [],
+    notes: review.discarded ? [] : notesOf(entry),
     changes: review.discarded
       ? []
       : shownRows(entry.changes ?? []).map((shown) =>

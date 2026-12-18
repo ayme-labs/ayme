@@ -151,7 +151,9 @@ export type TimelineEntry = (
        * gone before that could be seen. */
       readonly changes: readonly ChangeRow[] | null;
     }
-  /** What changed on the page with no Interaction to explain it. */
+  /** What changed on the page with no Interaction to explain it. Where
+   * the page may have changed so and that could not be read or worked out,
+   * it has no rows, and its `incomplete` lists its changeTree. */
   | {
       readonly kind: "change";
       readonly timestamp: number;
@@ -185,6 +187,10 @@ export type TimelineEntry = (
   /** The text of the recorder's own error that left a part `incomplete`,
    * for a bug report of the recorder. Absent when no error of its own did. */
   readonly detail?: string;
+  /** The Recording Package has what it changed, but its rows could not be
+   * made: `changes` is empty. Absent when they could, or when it has no
+   * Change Tree. */
+  readonly changesNotListed?: true;
 };
 
 /** What a Recording Gap missed: Playwright's name for the input, and its
@@ -261,20 +267,8 @@ export type RecorderWarning = {
    *   instead.
    * - storageNotSaved: the storage state could not be saved to the file the
    *   recorder was asked to save it to; the recording is saved all the same.
-   * - pageNotRead: a read of the page could not be kept, so the Visit the
-   *   message names is missing what that read would have shown. A step
-   *   says so itself, as its `incomplete`.
-   * - changesNotWorkedOut: a Visit's first tree, or whether the page
-   *   changed by itself, could not be worked out in full, or a step's
-   *   changes cannot be listed; the message names which. A step whose
-   *   changes could not be worked out says so itself, as its `incomplete`.
    */
-  readonly kind:
-    | "traceWithoutCallIds"
-    | "notRecorded"
-    | "storageNotSaved"
-    | "pageNotRead"
-    | "changesNotWorkedOut";
+  readonly kind: "traceWithoutCallIds" | "notRecorded" | "storageNotSaved";
   /** A sentence for a person. */
   readonly message: string;
 };

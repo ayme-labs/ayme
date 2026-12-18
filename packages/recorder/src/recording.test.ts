@@ -818,8 +818,8 @@ describe("a recording's warnings", () => {
     const updates: RecorderUpdate[] = [];
     recorder.subscribe((update) => updates.push(update));
     const warnings = [
-      { kind: "pageNotRead", message: "One read." },
-      { kind: "pageNotRead", message: "Another read." },
+      { kind: "notRecorded", message: "One read." },
+      { kind: "notRecorded", message: "Another read." },
       { kind: "traceWithoutCallIds", message: "One read." },
     ] as const;
 

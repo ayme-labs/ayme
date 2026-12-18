@@ -337,6 +337,11 @@ async function record(flow: Flow) {
     reads,
     text: (await timeline.package(header))!,
     warnings: timeline.warnings().map((one) => one.message),
+    unlisted: timeline
+      .visits()
+      .flatMap(({ entries }) => entries)
+      .filter((entry) => entry.changesNotListed)
+      .map(({ id }) => id),
   };
 }
 
@@ -412,10 +417,8 @@ describe("the timeline on random pages", slow, () => {
 
   it("lists every row of a Change Tree, and a removed row only inside an element the page held before", () =>
     holds(async (flow) => {
-      const { text, warnings } = await recorded(flow);
-      expect(
-        warnings.filter((one) => one.includes("cannot be listed"))
-      ).toEqual([]);
+      const { text, unlisted } = await recorded(flow);
+      expect(unlisted).toEqual([]);
       expect(
         changeTreesOf(text).flatMap(({ changeTree }) =>
           changeTree ? removedUnderAdded(changeTree) : []

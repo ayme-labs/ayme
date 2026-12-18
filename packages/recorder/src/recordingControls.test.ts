@@ -435,14 +435,14 @@ describe("Clear", () => {
     browser.showPage(idle);
     const updates: RecorderUpdate[] = [];
     recorder.subscribe((update) => updates.push(update));
-    const unread = {
-      kind: "pageNotRead",
-      message: "A read of the page could not be kept.",
+    const lost = {
+      kind: "notRecorded",
+      message: "A step may be missing from the recording.",
     } as const;
     await recorder.send({ type: "record" });
     await clickOnce(browser, "input_1");
-    browser.warn(unread);
-    await expect.poll(() => updates.at(-1)!.state.warnings).toEqual([unread]);
+    browser.warn(lost);
+    await expect.poll(() => updates.at(-1)!.state.warnings).toEqual([lost]);
 
     await recorder.send({ type: "clear" });
     await expect.poll(() => updates.at(-1)!.state.phase).toBe("notRecording");
@@ -451,8 +451,8 @@ describe("Clear", () => {
     expect(updates.at(-1)!.state.playwright).toEqual(newer);
     // The same warning in the next recording is told again.
     await recorder.send({ type: "record" });
-    browser.warn(unread);
-    await expect.poll(() => updates.at(-1)!.state.warnings).toEqual([unread]);
+    browser.warn(lost);
+    await expect.poll(() => updates.at(-1)!.state.warnings).toEqual([lost]);
     recorder.end();
     await recorder.done;
   });

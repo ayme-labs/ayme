@@ -103,6 +103,16 @@ const withoutChangeTree = (entry: string) =>
 const incomplete = (...parts: string[]) =>
   `        incomplete: [${parts.join(", ")}]\n`;
 
+/** A change of the page's own that may have happened at `at` and could not
+ * be read or worked out, as the package writes it. */
+const unknownChange = (at: number) =>
+  [
+    `      - kind: change`,
+    `        timestamp: ${at}`,
+    `        incomplete: [changeTree]`,
+    ``,
+  ].join("\n");
+
 /** An entry of the cart fixture with that line before its Change Tree. */
 const marked = (entry: string, ...parts: string[]) =>
   entry.replace(
@@ -121,12 +131,12 @@ async function cartBeforeItsSecondClick() {
   };
 }
 
-/** `subject` names an Interaction's changes by its id, and a change of the
- * page's own by its time and the Interaction before it, or its Visit. */
-const notListed = (subject: string) =>
-  `changesNotWorkedOut: ${subject} cannot be listed in the recorder window. The recording package is not affected.`;
-const maybeChanged = (where: string) =>
-  `changesNotWorkedOut: Whether the page changed by itself ${where} could not be worked out: no such change is listed.`;
+/** Each entry of a Visit by its id, and whether its changes are in the
+ * package but cannot be listed. */
+const unlistedOf = (timeline: Timeline) =>
+  timeline
+    .visits()[0]!
+    .entries.map(({ id, changesNotListed }) => [id, changesNotListed === true]);
 
 /** Whether core marked what changed on the tree's nodes: a read has no
  * marks. */
@@ -146,15 +156,16 @@ const baselineOf = (text: string, visitId: string) =>
     .split("    baselineTree:")[1]!
     .split("\n    timelineEntries:")[0]!;
 
+/** The parts a Visit lists as incomplete, as the package writes them;
+ * null when it lists none. */
+const visitIncompleteOf = (text: string, visitId: string) =>
+  /\n {4}incomplete: (.*)/.exec(
+    "\n" +
+      text.split(`visitId: ${visitId}\n`)[1]!.split("    baselineTree:")[0]!
+  )?.[1] ?? null;
+
 const changed = (...rows: string[]) =>
   [`- [ref=e1]:`, ...rows.map((row) => `  - <changed> ${row}`)].join("\n");
-
-const lostRead = (visitId: string, where: string) =>
-  `pageNotRead: A read of the page in ${visitId}, ${where}, could not be kept: whether the page changed by itself around it is not known.`;
-const lostStart = (visitId: string, where: string) =>
-  `pageNotRead: The page could not be read where ${visitId} starts in the recording, ${where}: its baselineTree is empty.`;
-const notReadWhereItLed = (id: string, visitId: string) =>
-  `pageNotRead: The page ${id} led to, in ${visitId}, could not be read at first: what it showed then is not known.`;
 
 // Issue #1525: a page whose read never answers. The lifecycle tells the
 // timeline of the read a click waited on and could not have, so the click
@@ -195,10 +206,8 @@ describe("a read of the page that could not be taken", () => {
       ].join("\n")
     );
     expect(incompleteOf(text)).toEqual(["[targetRef, changeTree]", null]);
-    expect(messages(timeline)).toEqual([
-      // A read that was never taken has no moment to name.
-      "pageNotRead: The page could not be read where visit_1 starts in the recording: its baselineTree is empty.",
-    ]);
+    expect(visitIncompleteOf(text, "visit_1")).toBe("[baselineTree]");
+    expect(messages(timeline)).toEqual([]);
   });
 
   it("ends a step whose 'after' could not be had: it has no Change Tree and lists it as incomplete, and what it changed is no change of the page's own at the next read", async () => {
@@ -339,7 +348,7 @@ describe("a read of the page that cannot be kept", () => {
     expect(messages(timeline)).toEqual([]);
   });
 
-  it("leaves a Visit that starts at it with an empty first tree, and warned of", async () => {
+  it("leaves a Visit that starts at it with an empty first tree, listed as incomplete", async () => {
     const timeline = await timelineOf([
       visit,
       snapshot(s(1), 10, unreadable),
@@ -349,12 +358,20 @@ describe("a read of the page that cannot be kept", () => {
 
     const text = (await timeline.package(header))!;
 
-    expect(baselineOf(text, "visit_1")).toBe(" []");
+    expect(text).toContain(
+      [
+        `  - visitId: visit_1`,
+        `    url: http://shop.test/`,
+        `    cause: initial`,
+        `    incomplete: [baselineTree]`,
+        `    baselineTree: []`,
+      ].join("\n")
+    );
     expect(changeTreesOf(text)).toEqual([
       { kind: "interaction", changeTree: null },
     ]);
     expect(incompleteOf(text)).toEqual(["[targetRef, changeTree]"]);
-    expect(messages(timeline)).toEqual([lostStart("visit_1", "at 10")]);
+    expect(messages(timeline)).toEqual([]);
   });
 
   it("holds its place when one ref names two of its elements, which core's record of the elements refuses", async () => {
@@ -385,7 +402,7 @@ describe("a read of the page that cannot be kept", () => {
     expect(messages(timeline)).toEqual([]);
   });
 
-  it("leaves a Visit that starts at it with an empty first tree also when the page was read before it: no earlier read stands in for it, and the warning says where the trace holds it", async () => {
+  it("leaves a Visit that starts at it with an empty first tree, listed as incomplete, also when the page was read before it: no earlier read stands in for it", async () => {
     const other = pageId("page_2");
     const otherUrl = "http://shop.test/other";
     const read = (id: SnapshotId, at: number, tree: string) => ({
@@ -432,12 +449,12 @@ describe("a read of the page that cannot be kept", () => {
       { kind: "interaction", changeTree: null },
     ]);
     expect(incompleteOf(text)).toEqual([null, "[targetRef, changeTree]"]);
-    expect(messages(timeline)).toEqual([
-      lostStart("visit_2", "at 30 (trace call id call@33)"),
-    ]);
+    expect(visitIncompleteOf(text, "visit_1")).toBeNull();
+    expect(visitIncompleteOf(text, "visit_2")).toBe("[baselineTree]");
+    expect(messages(timeline)).toEqual([]);
   });
 
-  it("is warned of at the end when no Interaction starts or ends at it: the step before it and the step after it are as ever, and what the page changed by itself around it is not listed", async () => {
+  it("leaves a change with no Change Tree at its time when no Interaction starts or ends at it: the step before it and the step after it are as ever", async () => {
     const timeline = await timelineOf([
       visit,
       snapshot(s(1), 10, counter(0)),
@@ -460,17 +477,32 @@ describe("a read of the page that cannot be kept", () => {
         kind: "interaction",
         changeTree: changed(`[ref=e3] paragraph: Count 1`),
       },
+      { kind: "change", changeTree: null },
       {
         kind: "interaction",
         changeTree: changed(`[ref=e3] paragraph: Count 6`),
       },
     ]);
-    expect(messages(timeline)).toEqual([
-      lostRead("visit_1", "at 30 (trace call id call@33)"),
-    ]);
+    expect(text).toContain(
+      [
+        `      - kind: change`,
+        `        timestamp: 30`,
+        `        incomplete: [changeTree]`,
+        `      - kind: interaction`,
+        `        timestamp: 45`,
+      ].join("\n")
+    );
+    expect(timeline.visits()[0]!.entries[1]).toEqual({
+      kind: "change",
+      id: "change_1",
+      timestamp: 30,
+      changes: [],
+      incomplete: ["changeTree"],
+    });
+    expect(messages(timeline)).toEqual([]);
   });
 
-  it("is warned of when a Visit nothing was done in starts at it, as the page a click went on to", async () => {
+  it("leaves a Visit nothing was done in that starts at it, as the page a click went on to, with an empty first tree listed as incomplete", async () => {
     const next = "http://shop.test/next";
     const timeline = await timelineOf([
       visit,
@@ -483,7 +515,8 @@ describe("a read of the page that cannot be kept", () => {
     const text = (await timeline.package(header))!;
 
     expect(baselineOf(text, "visit_2")).toBe(" []");
-    expect(messages(timeline)).toEqual([lostStart("visit_2", "at 20")]);
+    expect(visitIncompleteOf(text, "visit_2")).toBe("[baselineTree]");
+    expect(messages(timeline)).toEqual([]);
   });
 
   it("carries nothing over a pause it could not read the end of, neither the page before it as a Visit's first tree nor that page's refs: the page may have loaded again while paused", async () => {
@@ -525,11 +558,11 @@ describe("a read of the page that cannot be kept", () => {
         `          targetRef: e7`,
       ].join("\n")
     );
+    // The read at 20 comes before the Visit's first tree: what the page
+    // did then is no change of the recording's.
     expect(incompleteOf(text)).toEqual(["[targetRef, changeTree]", null]);
-    expect(messages(timeline)).toEqual([
-      lostRead("visit_1", "at 20"),
-      lostStart("visit_1", "at 30"),
-    ]);
+    expect(visitIncompleteOf(text, "visit_1")).toBe("[baselineTree]");
+    expect(messages(timeline)).toEqual([]);
   });
 
   it("lists each part once for a step that starts and ends at reads that could not be kept", async () => {
@@ -545,7 +578,7 @@ describe("a read of the page that cannot be kept", () => {
     ]);
   });
 
-  it("is warned of when a click led to it on another page that was read again before anything else was done", async () => {
+  it("leaves the first tree of the Visit a click led to it in listed as incomplete, when the page was read again before anything else was done", async () => {
     const next = "http://shop.test/next";
     const timeline = await timelineOf([
       visit,
@@ -559,9 +592,9 @@ describe("a read of the page that cannot be kept", () => {
     const text = (await timeline.package(header))!;
 
     expect(baselineOf(text, "visit_2")).toContain("Count 7");
-    expect(messages(timeline)).toEqual([
-      notReadWhereItLed("interaction_1", "visit_2"),
-    ]);
+    expect(visitIncompleteOf(text, "visit_1")).toBeNull();
+    expect(visitIncompleteOf(text, "visit_2")).toBe("[baselineTree]");
+    expect(messages(timeline)).toEqual([]);
   });
 
   describe("where recording resumes after a pause", () => {
@@ -650,12 +683,14 @@ describe("a read of the page that cannot be kept", () => {
           kind: "interaction",
           changeTree: changed(`[ref=e3] paragraph: Count 1`),
         },
+        { kind: "change", changeTree: null },
         {
           kind: "interaction",
           changeTree: changed(`[ref=e3] paragraph: Count 6`),
         },
       ]);
-      expect(messages(timeline)).toEqual([lostRead("visit_1", "at 30")]);
+      expect(text).toContain(unknownChange(30));
+      expect(messages(timeline)).toEqual([]);
     });
   });
 
@@ -716,7 +751,8 @@ describe("a read of the page that cannot be kept", () => {
         { kind: "interaction", changeTree: null },
       ]);
       expect(incompleteOf(text)).toEqual(["[targetRef, changeTree]"]);
-      expect(messages(timeline)).toEqual([lostStart("visit_1", "at 10")]);
+      expect(visitIncompleteOf(text, "visit_1")).toBe("[baselineTree]");
+      expect(messages(timeline)).toEqual([]);
     });
 
     it("invents no change: what its picture shows is compared with no earlier page", async () => {
@@ -871,8 +907,10 @@ describe("a read of the page that cannot be kept", () => {
       },
       targetElement: "getByRole('paragraph').filter({ hasText: 'Saved' })",
     });
+    // Whether the page changed by itself up to that read is not known.
     expect(incompleteOf((await timeline.package(header))!)).toEqual([
       "[targetRef]",
+      "[changeTree]",
     ]);
   });
 
@@ -976,7 +1014,7 @@ const comparisonFails = (always: boolean) => {
 describe("a step whose changes cannot be worked out", () => {
   afterEach(() => vi.restoreAllMocks());
 
-  it("keeps its Change Tree when only its rows cannot be named: the package is the same, and whoever shows the recorder lists no change for it", async () => {
+  it("keeps its Change Tree when only its rows cannot be named: the package is the same, and the entry says its changes cannot be listed, with no warning", async () => {
     const ancestorsOf = StructuralTree.prototype.getAncestorsOf;
     vi.spyOn(StructuralTree.prototype, "getAncestorsOf").mockImplementation(
       function (this: StructuralTree, ref) {
@@ -995,9 +1033,10 @@ describe("a step whose changes cannot be worked out", () => {
     expect(timeline.visits()[0]!.entries.map(changesOf)).toEqual([[], [], []]);
     // It has no row to find an element by either.
     expect(timeline.liveTarget(entryId("interaction_3"), 0)).toBeNull();
-    expect(messages(timeline)).toEqual(
-      [1, 2, 3].map((nth) => notListed(`The changes of interaction_${nth}`))
+    expect(unlistedOf(timeline)).toEqual(
+      [1, 2, 3].map((nth) => [`interaction_${nth}`, true])
     );
+    expect(messages(timeline)).toEqual([]);
   });
 
   describe("when its elements cannot be written under their first refs", () => {
@@ -1153,20 +1192,19 @@ describe("a step whose changes cannot be worked out", () => {
     comparisonFails(true);
     for (const addition of rest) await timeline.add(addition);
 
-    expect(await timeline.package(header)).toBe(
-      cartPackage((released, nth) =>
-        nth === 1
-          ? released
-          : withoutChangeTree(released) + incomplete("changeTree")
-      )
-    );
     // A step between two reads that no Interaction spans cannot be
     // compared either: whether the page changed there is not known.
-    expect(messages(timeline)).toEqual([
-      maybeChanged("at 2942.489 after interaction_1"),
-      maybeChanged("at 4556.149 after interaction_2"),
-      maybeChanged("at 6939.468 after interaction_3"),
-    ]);
+    const unknownAfter = [2942.489, 4556.149, 6939.468];
+    expect(await timeline.package(header)).toBe(
+      cartPackage(
+        (released, nth) =>
+          (nth === 1
+            ? released
+            : withoutChangeTree(released) + incomplete("changeTree")) +
+          (nth <= 3 ? unknownChange(unknownAfter[nth - 1]!) : "")
+      )
+    );
+    expect(messages(timeline)).toEqual([]);
   });
 
   it("stays in the recording with what Playwright reported of it when nothing of it can be measured: its type, its selector, its values and its place in the trace", async () => {
@@ -1205,7 +1243,7 @@ describe("a step whose changes cannot be worked out", () => {
   });
 });
 
-describe("a change of the page's own that a warning is about", () => {
+describe("a change of the page's own whose changes cannot be listed", () => {
   afterEach(() => vi.restoreAllMocks());
 
   /** Makes the rows of every Change Tree impossible to name. */
@@ -1251,7 +1289,7 @@ describe("a change of the page's own that a warning is about", () => {
     `- paragraph [ref=e3]: Up to 40 letters`
   );
 
-  it("is named by its time and the Interaction before it: the package writes no id for one", async () => {
+  it("says so on itself, as each Interaction does, with no warning: the package is as it is", async () => {
     rowsCannotBeNamed();
 
     const timeline = await timelineOf([
@@ -1269,15 +1307,16 @@ describe("a change of the page's own that a warning is about", () => {
     expect(await timeline.package(header)).toContain(
       [`      - kind: change`, `        timestamp: 30`].join("\n")
     );
-    expect(messages(timeline)).toEqual([
-      notListed("The changes of interaction_1"),
-      notListed("The page's own change at 30 after interaction_1"),
-      notListed("The page's own change at 32 after interaction_1"),
-      notListed("The changes of interaction_2"),
+    expect(unlistedOf(timeline)).toEqual([
+      ["interaction_1", true],
+      ["change_1", true],
+      ["change_2", true],
+      ["interaction_2", true],
     ]);
+    expect(messages(timeline)).toEqual([]);
   });
 
-  it("is named by its time and its Visit when no Interaction is before it, as what had changed by the first key of typing", async () => {
+  it("says so on itself when no Interaction is before it, as what had changed by the first key of typing", async () => {
     rowsCannotBeNamed();
 
     const timeline = await timelineOf([
@@ -1286,12 +1325,15 @@ describe("a change of the page's own that a warning is about", () => {
       typing(null),
     ]);
 
-    expect(messages(timeline)).toEqual([
-      notListed("The page's own change at 15 in visit_1"),
+    expect(unlistedOf(timeline)).toEqual([
+      ["change_1", true],
+      // Its own changes are none.
+      ["interaction_1", false],
     ]);
+    expect(messages(timeline)).toEqual([]);
   });
 
-  it("is warned of when a later read names its elements and its rows cannot be named again", async () => {
+  it("says so on itself when a later read names its elements and its rows cannot be named again", async () => {
     const timeline = await timelineOf([
       visit,
       snapshot(s(1), 10, empty),
@@ -1309,13 +1351,14 @@ describe("a change of the page's own that a warning is about", () => {
       ["change", []],
       ["interaction", []],
     ]);
-    expect(messages(timeline)).toEqual([
-      notListed("The page's own change at 15 in visit_1"),
-      notListed("The changes of interaction_1"),
+    expect(unlistedOf(timeline)).toEqual([
+      ["change_1", true],
+      ["interaction_1", true],
     ]);
+    expect(messages(timeline)).toEqual([]);
   });
 
-  it("is told apart from another after the same Interaction, by its time, when neither can be worked out", async () => {
+  it("leaves a change with no Change Tree at the time of each step that cannot be worked out", async () => {
     const timeline = await timelineOf([
       visit,
       snapshot(s(1), 10, counter(0)),
@@ -1326,12 +1369,15 @@ describe("a change of the page's own that a warning is about", () => {
     await timeline.add(snapshot(s(3), 30, counter(2)));
     await timeline.add(snapshot(s(4), 40, counter(3)));
 
-    await timeline.package(header);
+    const text = (await timeline.package(header))!;
 
-    expect(messages(timeline)).toEqual([
-      maybeChanged("at 30 after interaction_1"),
-      maybeChanged("at 40 after interaction_1"),
+    expect(text).toContain(unknownChange(30) + unknownChange(40));
+    expect(changeTreesOf(text).map(({ kind }) => kind)).toEqual([
+      "interaction",
+      "change",
+      "change",
     ]);
+    expect(messages(timeline)).toEqual([]);
   });
 });
 
@@ -1388,7 +1434,7 @@ describe("typing whose picture of the page cannot be read at all", () => {
 describe("a Visit's first tree that cannot be written under its elements' first refs", () => {
   afterEach(() => vi.restoreAllMocks());
 
-  it("is written under the refs the page gave, and warned of", async () => {
+  it("is written under the refs the page gave, and listed as incomplete", async () => {
     const timeline = await timelineOf([
       visit,
       snapshot(s(1), 10, counter(0)),
@@ -1420,8 +1466,7 @@ describe("a Visit's first tree that cannot be written under its elements' first 
       ].join("\n")
     );
     expect(text).toContain("targetRef: e2");
-    expect(messages(timeline)).toEqual([
-      "changesNotWorkedOut: The baselineTree of visit_1 could not be fully worked out. An element the page re-created before its first step may be listed under another ref.",
-    ]);
+    expect(visitIncompleteOf(text, "visit_1")).toBe("[baselineTree]");
+    expect(messages(timeline)).toEqual([]);
   });
 });

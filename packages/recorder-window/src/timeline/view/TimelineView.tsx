@@ -9,6 +9,7 @@ import {
   ChevronRight,
   Eye,
   Globe,
+  Info,
   Keyboard,
   MousePointer2,
   RefreshCw,
@@ -29,6 +30,7 @@ import {
   type Chip,
   type EntryCard as Card,
   type EntryIcon,
+  type Note,
 } from "../domain/entryCard";
 
 /** Asks the recorder something; the answer, when it is given, is the
@@ -325,21 +327,28 @@ function Restore({
   );
 }
 
-/** What the window says of the entry where its change rows would be. */
-function Notes({ notes }: { notes: readonly string[] }) {
+/** What the window says of the entry where its change rows would be: a
+ * note that asks the person to act is marked as a warning, any other is a
+ * quiet aside. */
+function Notes({ notes }: { notes: readonly Note[] }) {
   if (notes.length === 0) return null;
   return (
     <ul
       aria-label="Notes"
       className="mt-2 flex flex-col gap-1 border-t pt-2 text-muted-foreground"
     >
-      {notes.map((note) => (
-        <li key={note} className="flex gap-2 text-xs">
-          <TriangleAlert
-            aria-hidden
-            className="mt-px size-3.5 shrink-0 text-warning"
-          />
-          {note}
+      {notes.map(({ text, asks }) => (
+        <li key={text} className="flex gap-2 text-xs">
+          {asks ? (
+            <TriangleAlert
+              aria-hidden
+              data-testid="note-warning"
+              className="mt-px size-3.5 shrink-0 text-warning"
+            />
+          ) : (
+            <Info aria-hidden className="mt-px size-3.5 shrink-0" />
+          )}
+          {text}
         </li>
       ))}
     </ul>

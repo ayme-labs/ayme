@@ -124,7 +124,7 @@ describe("what the terminal is told of warnings", () => {
   it("prints each new warning once, as it comes", () => {
     const printed: string[] = [];
     const print = warningPrinter((text) => printed.push(text));
-    const read = { kind: "pageNotRead", message: "One." } as const;
+    const read = { kind: "storageNotSaved", message: "One." } as const;
     const trace = { kind: "traceWithoutCallIds", message: "Two." } as const;
 
     print([]);
@@ -139,7 +139,7 @@ describe("what the terminal is told of warnings", () => {
     const printed: string[] = [];
     const print = warningPrinter((text) => printed.push(text));
     const lost = { kind: "notRecorded", message: "New." } as const;
-    const read = { kind: "pageNotRead", message: "One." } as const;
+    const read = { kind: "storageNotSaved", message: "One." } as const;
     const trace = { kind: "traceWithoutCallIds", message: "Two." } as const;
 
     print([lost, read, trace]);
