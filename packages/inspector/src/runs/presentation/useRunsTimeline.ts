@@ -46,13 +46,12 @@ export function useRunsTimeline(
     onFocusShown?.();
   }, [focus, onFocusShown]);
 
-  // A lone read that newer reads fold takes its row away; focus on it moves
-  // to the same control in the fold, or else to the fold itself.
-  const focused = focusedControl(timeline.current);
+  // A lone read that newer reads fold takes its row away; focus on one of
+  // its controls moves to the same control in the fold, or else to the fold.
+  const focused = timeline.current?.querySelector<HTMLElement>(":focus");
   useLayoutEffect(() => {
-    const list = timeline.current;
-    if (!focused || !list || list.contains(activeElement(list))) return;
-    controlElement(list, focused)?.focus();
+    if (focused?.isConnected === false)
+      replacement(timeline.current, focused)?.focus();
   });
 
   useEffect(() => {
@@ -88,29 +87,19 @@ function toggled(set: ReadonlySet<string>, id: string) {
   return next;
 }
 
-type FocusedControl = { runId: string; control: string | undefined };
-
-/** The run and control that have focus, before this render changes them. */
-function focusedControl(list: HTMLElement | null): FocusedControl | undefined {
-  const active = list && activeElement(list);
-  if (!list || !active || !list.contains(active)) return undefined;
-  const runId = active.closest("[data-run-id]")?.getAttribute("data-run-id");
-  if (!runId) return undefined;
-  return { runId, control: active.getAttribute("data-control") ?? undefined };
-}
-
-function activeElement(list: HTMLElement) {
-  return (list.getRootNode() as Document | ShadowRoot).activeElement;
-}
-
-function controlElement(list: HTMLElement, { runId, control }: FocusedControl) {
-  const run = CSS.escape(runId);
+/**
+ * The control that takes focus over from `lost`, which left the timeline:
+ * the same control of the same run, or else the fold that took the run in.
+ */
+function replacement(list: HTMLElement | null, lost: HTMLElement) {
+  const run = CSS.escape(
+    String(lost.closest("[data-run-id]")?.getAttribute("data-run-id"))
+  );
   return (
-    (control &&
-      list.querySelector<HTMLElement>(
-        `[data-run-id="${run}"] [data-control="${control}"]`
-      )) ||
-    list.querySelector<HTMLElement>(
+    list?.querySelector<HTMLElement>(
+      `[data-run-id="${run}"] [data-control="${lost.getAttribute("data-control")}"]`
+    ) ??
+    list?.querySelector<HTMLElement>(
       `[data-fold-id="${run}"] [data-control="card"]`
     )
   );

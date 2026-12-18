@@ -229,21 +229,32 @@ describe("Runs", () => {
     const { showRuns } = renderRuns({ runs: [read("2"), call] });
     await runsView.run(0).toggle.focus();
 
-    showRuns([read("3"), read("2"), call]);
+    showRuns([read("4"), read("3"), read("2"), call]);
 
     const fold = runsView.run(0);
     await expect.poll(() => fold.toggle.evaluate(hasFocus)).toBe(true);
 
-    showRuns([read("4"), call, read("3"), read("2")]);
+    showRuns([read("5"), call, read("4"), read("3"), read("2")]);
     await runsView.run(0).resultToggle.click();
 
-    showRuns([read("5"), read("4"), call, read("3"), read("2")]);
+    showRuns([read("6"), read("5"), call, read("4"), read("3"), read("2")]);
 
     const resultToggle = runsView
       .run(0)
       .reads.nth(1)
       .getByRole("button", { name: "Result", exact: true });
     await expect.poll(() => resultToggle.evaluate(hasFocus)).toBe(true);
+  });
+
+  it("lets focus go when the fold that has it leaves Runs", async () => {
+    const read = (id: string) =>
+      aRun({ id, toolName: "page_objects", by: "ayme-command" });
+    const { showRuns } = renderRuns({ runs: [read("2"), read("1")] });
+    await runsView.run(0).toggle.focus();
+
+    showRuns([]);
+
+    await expect.poll(() => runsView.header.textContent()).toBe("Runs · 0");
   });
 
   it("slides in a fold of reads that forms while Runs shows, but not one that was there as it opened", async () => {
@@ -705,6 +716,48 @@ describe("a run's result", () => {
     await expect
       .poll(() => navigator.clipboard.writeText)
       .toHaveBeenCalledExactlyOnceWith(result);
+  });
+
+  it("of each read in an open fold opens and copies on the read's own line, once the read ends", async () => {
+    const read = (id: string, fields: Partial<Run>) =>
+      aRun({ id, toolName: "page_objects", by: "ayme-command", ...fields });
+    renderRuns({
+      runs: [
+        read("3", { status: "running", result: '"Partial"' }),
+        read("2", { result: '"Second"' }),
+        read("1", { result: '"First"' }),
+      ],
+    });
+    const fold = runsView.run(0);
+    await fold.toggle.click();
+    await expect.poll(() => fold.reads.count()).toBe(3);
+    const line = (index: number) => {
+      const root = fold.reads.nth(index);
+      const button = (name: string) =>
+        root.getByRole("button", { name, exact: true });
+      return {
+        root,
+        resultToggle: button("Result"),
+        copy: button("Copy"),
+        copied: button("Copied"),
+        result: root.getByRole("figure", { name: "Result" }),
+      };
+    };
+    expect(await line(0).resultToggle.count()).toBe(0);
+    expect(await line(0).root.textContent()).toBe("Running…");
+
+    await line(2).resultToggle.click();
+
+    await expect.poll(() => line(2).result.textContent()).toBe('"First"');
+    expect(await line(1).result.count()).toBe(0);
+
+    await line(1).copy.click();
+
+    await expect
+      .poll(() => navigator.clipboard.writeText)
+      .toHaveBeenCalledExactlyOnceWith('"Second"');
+    await expect.poll(() => line(1).copied.count()).toBe(1);
+    expect(await line(2).copy.count()).toBe(1);
   });
 
   it("is copied while collapsed", async () => {
