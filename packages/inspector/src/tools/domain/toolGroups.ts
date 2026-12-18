@@ -1,3 +1,5 @@
+import { pageObjectsToolName } from "../../runs/domain";
+
 /** Where a tool comes from, as the runtime groups it. */
 export type ToolGroup = "pageObject" | "agent";
 
@@ -21,9 +23,6 @@ export type LiveTool = {
  * Tools; any other Agent tool keeps a group of its own.
  */
 export type ListedGroup = ToolGroup;
-
-/** The runtime's name for the tool that lists the page's Page Objects. */
-const pageObjectsToolName = "page_objects";
 
 /** The group the Tools lens lists a tool in. */
 export function listedGroup(tool: Pick<LiveTool, "name" | "group">) {

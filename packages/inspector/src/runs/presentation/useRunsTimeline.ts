@@ -60,8 +60,12 @@ export function useRunsTimeline(
     flashing: flashing?.runId,
     toggleRun: (id: string) => setClosedRuns((closed) => toggled(closed, id)),
     toggleFold: (id: string) => setOpenFolds((open) => toggled(open, id)),
-    toggleResult: (id: string) =>
-      setOpenResults((opened) => toggled(opened, id)),
+    toggleResult: (id: string) => {
+      setOpenResults((opened) => toggled(opened, id));
+      // A read whose result is open stays in view when later reads fold it:
+      // a lone read's id becomes its fold's.
+      if (!openResults.has(id)) setOpenFolds((open) => new Set(open).add(id));
+    },
     copiedResult: copied,
     copyResult: (id: string, text: string) => copy(text, id),
     shownAt,

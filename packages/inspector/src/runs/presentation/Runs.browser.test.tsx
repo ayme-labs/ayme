@@ -190,6 +190,31 @@ describe("Runs", () => {
     await expect.poll(() => fold.reads.count()).toBe(4);
   });
 
+  it("opens the fold that takes in a read whose Result is open, which stays open", async () => {
+    const read = (id: string) =>
+      aRun({
+        id,
+        toolName: "page_objects",
+        by: "ayme-command",
+        result: '"ListPage po1"',
+      });
+    const call = aRun({ id: "1", by: "ayme-command" });
+    const { showRuns } = renderRuns({ runs: [read("2"), call] });
+    await runsView.run(0).resultToggle.click();
+    await expect.poll(() => runsView.run(0).result.count()).toBe(1);
+
+    showRuns([read("3"), read("2"), call]);
+
+    const fold = runsView.run(0);
+    await expect.poll(() => fold.reads.count()).toBe(2);
+    expect(
+      await fold.reads
+        .nth(1)
+        .getByRole("figure", { name: "Result" })
+        .textContent()
+    ).toBe('"ListPage po1"');
+  });
+
   it("slides in a fold of reads that forms while Runs shows, but not one that was there as it opened", async () => {
     const read = (id: string, startedAt = 0) =>
       aRun({ id, toolName: "page_objects", by: "ayme-command", startedAt });

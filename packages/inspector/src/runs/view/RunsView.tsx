@@ -191,25 +191,19 @@ function Timeline({
     <div className="min-h-0 flex-1 overflow-auto px-3.5 pt-2.5 pb-3">
       {runs.length ? (
         <ol ref={timeline} aria-label="Runs timeline" className="m-0 p-0">
-          {timelineRows(runs).map(([run, ...older]) => {
-            if (!older.length)
-              return (
-                <RunRow
-                  key={run!.id}
-                  run={run!}
-                  entering={run!.startedAt > shownAt}
-                  {...row}
-                />
-              );
-            const reads = [run!, ...older];
-            const id = reads.at(-1)!.id;
-            return (
+          {timelineRows(runs).map((entry) => {
+            // A fold's oldest read, which stays as later reads join it.
+            const id = entry.at(-1)!.id;
+            const entering = entry[0]!.startedAt > shownAt;
+            return entry.length === 1 ? (
+              <RunRow key={id} run={entry[0]!} entering={entering} {...row} />
+            ) : (
               <ReadFold
                 key={`reads:${id}`}
-                reads={reads}
+                reads={entry}
                 open={openFolds.has(id)}
                 onToggle={() => toggleFold(id)}
-                entering={run!.startedAt > shownAt}
+                entering={entering}
                 {...row}
               />
             );
