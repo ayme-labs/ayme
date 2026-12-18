@@ -172,8 +172,7 @@ tree or one `<added>` earlier in the same visit, or a node a discarded change
 added; [Discarded entries](#discarded-entries) says how to read that one.
 After a read the Recorder could not keep, which a warning says, a `targetRef`
 can name a node none of these lists: find the element by `targetSelector`
-then, as [Steps a warning names](#steps-a-warning-names) describes. Its
-other fields, such as a fill's `text`, are the values the user entered. A
+then. Its other fields, such as a fill's `text`, are the values the user entered. A
 click's `button` says which mouse button it was: `left`; `right` for a
 right-click, which the user made to open a menu; or `middle` for a middle
 click, as on a link to open it in a new tab. A middle click on a checkbox or
@@ -378,18 +377,6 @@ element can be under another ref there than in the rest of the package; or
 the page a step led to could not be read at first, so what it showed right
 then is missing, and the tree is a later read. With an empty one, a ref of
 that visit first shows in a `changeTree`, or as a `targetRef` alone.
-
-## Steps a warning names
-
-While it runs, the command may print lines that start with `Warning:` on
-its error output. One that names a step, such as `interaction_4`, says:
-
-- `cannot be listed in the recorder window`: nothing about the package. The
-  step's `changeTree` is as good as any other.
-
-Such a warning can also name a change the page made by itself, by its
-`timestamp` and the interaction before it, or its visit: its `changeTree`
-is as good as any other too.
 
 ## Write page objects from the recording
 

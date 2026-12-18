@@ -278,6 +278,10 @@ type Rows = {
   readonly unlisted: boolean;
 };
 
+/** An entry's `changesNotListed`, from the rows of its Change Tree. */
+const notListed = ({ unlisted }: Rows) =>
+  unlisted ? { changesNotListed: true as const } : {};
+
 /** The ref the Visit's latest snapshot gives an element known by its first
  * ref: none once the page has left the Visit, whose refs name nothing in
  * the document it has now, none core made up, which name no element of
@@ -355,22 +359,6 @@ const unmeasuredPress = (interaction: RecordedInteraction) =>
 
 const sameReport = (one: InteractionReport, other: InteractionReport) =>
   one === other || JSON.stringify(one) === JSON.stringify(other);
-
-/**
- * Where a change of the page's own is, in what the package has of one: its
- * time, and the Interaction before it, or else its Visit. The package
- * writes no id for one, so a warning cannot name it by its id.
- */
-function ownChangeAt(
-  visit: Visit,
-  at: number,
-  before: readonly Entry[] = visit.entries
-) {
-  const interaction = before.findLast(
-    ({ entry }) => entry.kind === "interaction"
-  );
-  return `at ${at} ${interaction ? `after ${interaction.entry.id}` : `in ${visit.id}`}`;
-}
 
 /** The place of a snapshot among a Visit's; negative when it is not there. */
 const placeIn = (visit: Visit, snapshot: SnapshotId | null) =>
@@ -1066,16 +1054,6 @@ export class Timeline {
     return null;
   }
 
-  /** Warns of an entry's Change Tree that cannot be listed, naming the
-   * entry by what the package has of it (`subject`). */
-  private warnOfShortfall(subject: string, { unlisted }: Rows) {
-    if (unlisted)
-      this.warn(
-        "changesNotWorkedOut",
-        `${subject} cannot be listed in the recorder window. The recording package is not affected.`
-      );
-  }
-
   /** What an Interaction changed, or no Change Tree, marked missing, when
    * the two pages cannot be compared at all: it keeps its target. */
   private changeOf(
@@ -1276,10 +1254,6 @@ export class Timeline {
     );
     const told = this.rowsOf(before);
     const { changes, rows } = told;
-    this.warnOfShortfall(
-      `The page's own change ${ownChangeAt(visit, written.first.at, visit.entries.slice(0, index))}`,
-      told
-    );
     const { id, timestamp, discarded } = ahead.entry;
     visit.entries[index] = {
       ...ahead,
@@ -1290,6 +1264,7 @@ export class Timeline {
         changes,
         ...(discarded ? { discarded } : {}),
         ...incompleteOf(told.otherRefs ? ["changeTree"] : []),
+        ...notListed(told),
       },
       change: before,
       rows,
@@ -1386,7 +1361,6 @@ export class Timeline {
     written.named = named;
     const changed = change && changedSomething(change) ? change : null;
     const told = changed && this.rowsOf(changed);
-    if (told) this.warnOfShortfall(`The changes of ${written.id}`, told);
     const incomplete = incompleteOf([
       ...this.unreadParts(written.visit, interaction),
       ...lacks,
@@ -1412,6 +1386,7 @@ export class Timeline {
         changes: told && told.changes,
         ...(discarded ? { discarded } : {}),
         ...incomplete,
+        ...(told ? notListed(told) : {}),
       },
       change: changed,
       rows: told ? told.rows : [],
@@ -1639,10 +1614,6 @@ export class Timeline {
     const id = `change_${++this.changes}` as EntryId;
     const told = this.rowsOf(change);
     const { changes, rows } = told;
-    this.warnOfShortfall(
-      `The page's own change ${ownChangeAt(visit, at)}`,
-      told
-    );
     visit.entries.push({
       entry: {
         kind: "change",
@@ -1650,6 +1621,7 @@ export class Timeline {
         timestamp: at,
         changes,
         ...incompleteOf(told.otherRefs ? ["changeTree"] : []),
+        ...notListed(told),
       },
       change,
       rows,

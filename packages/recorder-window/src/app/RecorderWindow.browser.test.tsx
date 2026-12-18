@@ -409,6 +409,62 @@ it("says on a step whose changes are missing that they are, in place of its chan
   ]);
 });
 
+it("says on a step whose changes it cannot list that the Recording Package has them, in place of its rows, apart from a step whose changes are missing", async () => {
+  const { channel, tell } = scriptedChannel();
+  mount(channel);
+  /** A click whose changes are not listed: there and unlisted, or
+   * missing. */
+  const click = (id: string, missing = false): TimelineEntry => ({
+    kind: "interaction",
+    id: entryId(id),
+    timestamp: 10,
+    interaction: {
+      id: entryId(id),
+      type: "click",
+      targetRef: "e2",
+      targetSelector: '[data-test="add-to-cart"]',
+    },
+    targetElement: 'button "Add to cart"',
+    ...(missing
+      ? { changes: null, incomplete: ["changeTree"] }
+      : { changes: [], changesNotListed: true }),
+  });
+
+  tell({
+    phase: "recording",
+    commands: ["stop"],
+    visits: [
+      {
+        visitId: "visit_1",
+        url: "http://shop.test/",
+        cause: "initial",
+        entries: [
+          click("interaction_1"),
+          {
+            kind: "change",
+            id: entryId("change_1"),
+            timestamp: 20,
+            changes: [],
+            changesNotListed: true,
+          },
+          click("interaction_2", true),
+        ],
+      },
+    ],
+  });
+
+  await expect.poll(async () => (await visits()).length).toBe(1);
+  const [unlisted, ownChange, missing] = await (await visits())[0]!.entries();
+  for (const entry of [unlisted!, ownChange!]) {
+    expect(await entry.notes()).toEqual([
+      "The changes of this step cannot be shown here. The Recording Package has them.",
+    ]);
+    expect(await entry.whatChangedList.count()).toBe(0);
+    expect(await entry.noteWarns()).toEqual([false]);
+  }
+  expect(await missing!.noteWarns()).toEqual([true]);
+});
+
 it("says under the heading of a page that breaks Playwright's reports that what the person does there may not be recorded, and nowhere else", async () => {
   const { channel, tell } = scriptedChannel();
   mount(channel);

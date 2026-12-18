@@ -184,6 +184,10 @@ export type TimelineEntry = (
    * that is there may be wrong, and one that is not is missing. Absent when
    * none is. */
   readonly incomplete?: readonly EntryPart[];
+  /** The Recording Package has what it changed, but its rows could not be
+   * made: `changes` is empty. Absent when they could, or when it has no
+   * Change Tree. */
+  readonly changesNotListed?: true;
 };
 
 /** What a Recording Gap missed: Playwright's name for the input, and its
@@ -264,17 +268,13 @@ export type RecorderWarning = {
    *   instead.
    * - storageNotSaved: the storage state could not be saved to the file the
    *   recorder was asked to save it to; the recording is saved all the same.
-   * - changesNotWorkedOut: a step's changes cannot be listed; the message
-   *   names the step. A step whose changes could not be worked out says so
-   *   itself, as its `incomplete`.
    */
   readonly kind:
     | "reportShape"
     | "traceWithoutCallIds"
     | "uploadNamesUnknown"
     | "notRecorded"
-    | "storageNotSaved"
-    | "changesNotWorkedOut";
+    | "storageNotSaved";
   /** A sentence for a person. */
   readonly message: string;
 };

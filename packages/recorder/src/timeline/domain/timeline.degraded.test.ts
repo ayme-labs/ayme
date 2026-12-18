@@ -131,10 +131,12 @@ async function cartBeforeItsSecondClick() {
   };
 }
 
-/** `subject` names an Interaction's changes by its id, and a change of the
- * page's own by its time and the Interaction before it, or its Visit. */
-const notListed = (subject: string) =>
-  `changesNotWorkedOut: ${subject} cannot be listed in the recorder window. The recording package is not affected.`;
+/** Each entry of a Visit by its id, and whether its changes are in the
+ * package but cannot be listed. */
+const unlistedOf = (timeline: Timeline) =>
+  timeline
+    .visits()[0]!
+    .entries.map(({ id, changesNotListed }) => [id, changesNotListed === true]);
 
 /** Whether core marked what changed on the tree's nodes: a read has no
  * marks. */
@@ -1012,7 +1014,7 @@ const comparisonFails = (always: boolean) => {
 describe("a step whose changes cannot be worked out", () => {
   afterEach(() => vi.restoreAllMocks());
 
-  it("keeps its Change Tree when only its rows cannot be named: the package is the same, and whoever shows the recorder lists no change for it", async () => {
+  it("keeps its Change Tree when only its rows cannot be named: the package is the same, and the entry says its changes cannot be listed, with no warning", async () => {
     const ancestorsOf = StructuralTree.prototype.getAncestorsOf;
     vi.spyOn(StructuralTree.prototype, "getAncestorsOf").mockImplementation(
       function (this: StructuralTree, ref) {
@@ -1031,9 +1033,10 @@ describe("a step whose changes cannot be worked out", () => {
     expect(timeline.visits()[0]!.entries.map(changesOf)).toEqual([[], [], []]);
     // It has no row to find an element by either.
     expect(timeline.liveTarget(entryId("interaction_3"), 0)).toBeNull();
-    expect(messages(timeline)).toEqual(
-      [1, 2, 3].map((nth) => notListed(`The changes of interaction_${nth}`))
+    expect(unlistedOf(timeline)).toEqual(
+      [1, 2, 3].map((nth) => [`interaction_${nth}`, true])
     );
+    expect(messages(timeline)).toEqual([]);
   });
 
   describe("when its elements cannot be written under their first refs", () => {
@@ -1240,7 +1243,7 @@ describe("a step whose changes cannot be worked out", () => {
   });
 });
 
-describe("a change of the page's own that a warning is about", () => {
+describe("a change of the page's own whose changes cannot be listed", () => {
   afterEach(() => vi.restoreAllMocks());
 
   /** Makes the rows of every Change Tree impossible to name. */
@@ -1286,7 +1289,7 @@ describe("a change of the page's own that a warning is about", () => {
     `- paragraph [ref=e3]: Up to 40 letters`
   );
 
-  it("is named by its time and the Interaction before it: the package writes no id for one", async () => {
+  it("says so on itself, as each Interaction does, with no warning: the package is as it is", async () => {
     rowsCannotBeNamed();
 
     const timeline = await timelineOf([
@@ -1304,15 +1307,16 @@ describe("a change of the page's own that a warning is about", () => {
     expect(await timeline.package(header)).toContain(
       [`      - kind: change`, `        timestamp: 30`].join("\n")
     );
-    expect(messages(timeline)).toEqual([
-      notListed("The changes of interaction_1"),
-      notListed("The page's own change at 30 after interaction_1"),
-      notListed("The page's own change at 32 after interaction_1"),
-      notListed("The changes of interaction_2"),
+    expect(unlistedOf(timeline)).toEqual([
+      ["interaction_1", true],
+      ["change_1", true],
+      ["change_2", true],
+      ["interaction_2", true],
     ]);
+    expect(messages(timeline)).toEqual([]);
   });
 
-  it("is named by its time and its Visit when no Interaction is before it, as what had changed by the first key of typing", async () => {
+  it("says so on itself when no Interaction is before it, as what had changed by the first key of typing", async () => {
     rowsCannotBeNamed();
 
     const timeline = await timelineOf([
@@ -1321,12 +1325,15 @@ describe("a change of the page's own that a warning is about", () => {
       typing(null),
     ]);
 
-    expect(messages(timeline)).toEqual([
-      notListed("The page's own change at 15 in visit_1"),
+    expect(unlistedOf(timeline)).toEqual([
+      ["change_1", true],
+      // Its own changes are none.
+      ["interaction_1", false],
     ]);
+    expect(messages(timeline)).toEqual([]);
   });
 
-  it("is warned of when a later read names its elements and its rows cannot be named again", async () => {
+  it("says so on itself when a later read names its elements and its rows cannot be named again", async () => {
     const timeline = await timelineOf([
       visit,
       snapshot(s(1), 10, empty),
@@ -1344,10 +1351,11 @@ describe("a change of the page's own that a warning is about", () => {
       ["change", []],
       ["interaction", []],
     ]);
-    expect(messages(timeline)).toEqual([
-      notListed("The page's own change at 15 in visit_1"),
-      notListed("The changes of interaction_1"),
+    expect(unlistedOf(timeline)).toEqual([
+      ["change_1", true],
+      ["interaction_1", true],
     ]);
+    expect(messages(timeline)).toEqual([]);
   });
 
   it("leaves a change with no Change Tree at the time of each step that cannot be worked out", async () => {

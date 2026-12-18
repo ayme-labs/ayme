@@ -142,6 +142,8 @@ When your project's Playwright is newer than ayme supports, the Recorder window 
 
 A step whose changes the Recorder could not read says so in the Recorder window, in place of its changes: **What changed after this step is missing.** If the step matters, discard it and do it again while you are on the page. Your agent reads the same from the recording.
 
+A step whose changes the Recorder window cannot list says so in place of them: **The changes of this step cannot be shown here. The Recording Package has them.** Nothing is missing, so there is nothing to do.
+
 Where the Recorder could not read the page between your steps, or where a page starts, the Recorder window shows nothing: what the page did there by itself is for your agent, which reads it from the recording.
 
 A line in the terminal that starts with `Warning:` says the Recorder may have missed or misread part of the recording. The recording goes on. If you ran `ayme capture` yourself, pass its warnings on to your agent with the recording: the `ayme-capture` skill tells it what each one means for the steps it names.
