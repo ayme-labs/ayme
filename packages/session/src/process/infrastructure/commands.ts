@@ -37,8 +37,10 @@ import {
   privateFolder,
   processStart,
   readClaim,
+  unreachable,
   unusableName,
   type SessionPlace,
+  type SessionRecord,
 } from "./record";
 import { send } from "./wire";
 
@@ -58,7 +60,9 @@ function unsure(place: SessionPlace, error: unknown): SessionAnswer {
 
 /** Sends `request` to `place`'s Session. A Session still starting is
  * waited for, as long as its claim is live (rule 10): the command stays
- * with the claim it found, and a later start of the name is not its. */
+ * with the claim it found, and a later start of the name is not its. A
+ * started Session that cannot be reached is answered so at once, and a stop
+ * ends its process instead. */
 export async function askSession(
   place: SessionPlace,
   request: SessionRequest
@@ -84,7 +88,9 @@ async function reach(
         liveRecords(place.projectDir).map(({ name }) => name)
       )
     );
-  for (;;) {
+  // A Session listens before its claim is marked started, so one retry
+  // covers a start that listened while the command looked.
+  for (let retried = false; ;) {
     try {
       return await send(record.socket, request);
     } catch (error) {
@@ -97,11 +103,33 @@ async function reach(
     const now = readClaim(place);
     if (now.generation !== record.generation || !now.live)
       return failed(endedBeforeAnswer(record));
+    if (now.started && retried)
+      return "stop" in request
+        ? endProcess(record)
+        : failed(unreachable(place, record));
+    retried ||= now.started;
   }
 }
 
 const messageOf = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
+
+/** Ends the process of `record`, a Session that cannot be reached, as a
+ * signal ends it: as a stop. The claim was just read live, which checks the
+ * process's pid and start. */
+function endProcess(record: SessionRecord): SessionAnswer {
+  try {
+    process.kill(record.pid, "SIGTERM");
+  } catch (error) {
+    return failed(
+      `The Session in process ${record.pid} cannot be reached at its socket, and ayme could not end its process: ${messageOf(error)}`
+    );
+  }
+  return {
+    ok: true,
+    text: `The Session in process ${record.pid} could not be reached at its socket, so ayme sent its process SIGTERM.`,
+  };
+}
 
 /** The most of a `--params @<file>` ayme reads: a tool's input is a small
  * JSON object, and a larger file would only fill the command's memory. */
