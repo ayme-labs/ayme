@@ -52,6 +52,9 @@ export type KeptEntry = {
  * entries with their Change Trees. */
 export type PackageVisit = Omit<RecordedVisit, "entries"> & {
   readonly baselineTree: string;
+  /** Its parts the recorder could not read or work out, by their name in
+   * the package. Absent when none is. */
+  readonly incomplete?: readonly "baselineTree"[];
   readonly entries: readonly KeptEntry[];
 };
 
@@ -259,6 +262,10 @@ export function renderPackage(
           cause: visit.cause,
           ...(visit.inputsNotRecorded ? { inputsNotRecorded: true } : {}),
         }),
+        // On one line, as an entry's.
+        ...(visit.incomplete
+          ? [`incomplete: [${visit.incomplete.join(", ")}]`]
+          : []),
         ...tree("baselineTree", visit.baselineTree),
         ...list("timelineEntries", visit.entries.map(entryLines)),
       ])

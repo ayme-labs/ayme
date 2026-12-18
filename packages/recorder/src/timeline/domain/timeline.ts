@@ -32,6 +32,7 @@ import {
   wholeTreeText,
   type KeptEntry,
   type PackageHeader,
+  type PackageVisit,
   type TracePoint,
 } from "./packageText";
 import type {
@@ -210,6 +211,9 @@ type Visit = {
   readonly firstRefs: Map<SnapshotRef, FirstRef>;
   /** A document of it broke Playwright's reports. */
   inputsNotRecorded?: true;
+  /** An Interaction led to it, and the page could not be read there at
+   * first: what it showed then is not known. */
+  ledToUnread?: true;
 };
 
 /** Whether a Change Tree has a node that was added, removed or changed
@@ -613,7 +617,7 @@ export class Timeline {
       afterInVisit:
         placeIn(visit, interaction.after) >= 0 ? interaction.after : null,
     });
-    this.warnOfWhereItLed(visit, recorded.id, interaction);
+    this.markWhereItLed(visit, interaction);
     // Everything up to it is settled now: what changed before it, and what
     // it changed.
     await this.produce(visit, start);
@@ -663,7 +667,7 @@ export class Timeline {
         ? last.after
         : interaction.after;
     const end = placeIn(visit, after);
-    this.warnOfWhereItLed(visit, written.id, interaction);
+    this.markWhereItLed(visit, interaction);
     // The trace holds the page of its latest read in its Visit, also of
     // one that could not be kept, whatever else of it is new.
     const inVisit = (snapshot: SnapshotId | null) =>
@@ -861,54 +865,11 @@ export class Timeline {
     ];
   }
 
-  /** Warns, once, of the page an Interaction led to that could not be read
-   * at first: the package does not mark that Visit. */
-  private warnOfWhereItLed(
-    visit: Visit,
-    id: EntryId,
-    { after }: RecordedInteraction
-  ) {
+  /** Marks the Visit an Interaction led to when the page could not be
+   * read there at first. */
+  private markWhereItLed(visit: Visit, { after }: RecordedInteraction) {
     const led = this.lostIn(after);
-    if (led && led !== visit)
-      this.warn(
-        "pageNotRead",
-        `The page ${id} led to, in ${led.id}, could not be read at first: what it showed then is not known.`
-      );
-  }
-
-  /**
-   * Warns of the reads of a Visit that could not be kept and that no
-   * Interaction starts or ends at, when the package is made: only then is
-   * it known where the trace holds each.
-   */
-  private warnOfLostReads(
-    visit: Visit,
-    start: number,
-    callIds: Readonly<Record<SnapshotId, TraceCallId>>
-  ) {
-    const ends = new Set(
-      this.recorded.flatMap(({ before, after }) => [before, after])
-    );
-    visit.snapshots.forEach((read, place) => {
-      if (!read.lost) return;
-      const callId = callIds[read.snapshot.id];
-      const at = read.snapshot.at;
-      const where =
-        at === undefined
-          ? ""
-          : `, at ${at}` +
-            (callId === undefined ? "" : ` (trace call id ${callId})`);
-      if (place === start)
-        this.warn(
-          "pageNotRead",
-          `The page could not be read where ${visit.id} starts in the recording${where}: its baselineTree is empty.`
-        );
-      else if (!ends.has(read.snapshot.id))
-        this.warn(
-          "pageNotRead",
-          `A read of the page in ${visit.id}${where}, could not be kept: whether the page changed by itself around it is not known.`
-        );
-    });
+    if (led && led !== visit) led.ledToUnread = true;
   }
 
   /** Keeps a warning, unless it is kept already: an entry measured again
@@ -1577,17 +1538,41 @@ export class Timeline {
     const reached = visit.through >= upTo;
     if (reached || !next) return false;
     // A step to or from a read that could not be kept is told nothing of,
-    // and one that cannot be told is passed over with a warning, so that
-    // the entries get to the Interactions after it.
+    // and one that cannot be told is passed over, so that the entries get
+    // to the Interactions after it. Where the page may have changed by
+    // itself unseen, a change with no Change Tree says so.
     if (isKept(through) && isKept(next))
       await this.tellStep(visit, through, next).catch(() =>
-        this.warn(
-          "changesNotWorkedOut",
-          `Whether the page changed by itself ${ownChangeAt(visit, next.snapshot.at)} could not be worked out: no such change is listed.`
-        )
+        this.writeUnknownChange(visit, next.snapshot.at)
       );
+    else if (next.snapshot.at !== undefined && !this.isEnd(next))
+      this.writeUnknownChange(visit, next.snapshot.at);
     visit.through += 1;
     return true;
+  }
+
+  /** Whether an Interaction starts or ends at a read, as last written: what
+   * it changed is then that step's to tell. */
+  private isEnd({ snapshot }: Read) {
+    return this.recorded.some(
+      ({ before, after }) => before === snapshot.id || after === snapshot.id
+    );
+  }
+
+  /** Writes a change of the page's own that may have happened and could
+   * not be read or worked out: it has no Change Tree, and says so. */
+  private writeUnknownChange(visit: Visit, at: number) {
+    visit.entries.push({
+      entry: {
+        kind: "change",
+        id: `change_${++this.changes}` as EntryId,
+        timestamp: at,
+        changes: [],
+        incomplete: ["changeTree"],
+      },
+      change: null,
+      rows: [],
+    });
   }
 
   /** Writes what changed from one read to the next as a change of its
@@ -1663,7 +1648,8 @@ export class Timeline {
     for (const visit of this.all) {
       if (visit.snapshots.length === 0) {
         // A page that broke Playwright's reports is read only for what is
-        // heard there, which may be nothing: it is listed for what it says.
+        // heard there, which may be nothing: it is listed for what it says,
+        // and was not read where it starts.
         if (visit.inputsNotRecorded)
           visits.push({
             visitId: visit.id,
@@ -1672,13 +1658,13 @@ export class Timeline {
             inputsNotRecorded: true as const,
             entries: [],
             baselineTree: "",
+            incomplete: ["baselineTree"] as const,
           });
         continue;
       }
       if (visit.start === null)
         visit.through = visit.start = visit.snapshots.length - 1;
       await this.produce(visit);
-      this.warnOfLostReads(visit, visit.start, callIds);
       visits.push({
         visitId: visit.id,
         url: visit.url,
@@ -1687,7 +1673,7 @@ export class Timeline {
           ? { inputsNotRecorded: true as const }
           : {}),
         entries: visit.entries,
-        baselineTree: this.firstTree(visit, visit.start),
+        ...this.firstTree(visit, visit.start),
       });
     }
     return renderPackage(header, visits, this.tracePoints(callIds));
@@ -1695,22 +1681,25 @@ export class Timeline {
 
   /**
    * A Visit's first tree as the package writes it: the page at the read
-   * the Visit starts at, and empty when that read could not be kept, which
-   * its warning says. No earlier read stands in for it: the page may be at
-   * another document since, as after it loaded again while paused. It is
-   * under its elements' first refs, or under the refs the page gave, with
-   * a warning, when it cannot be renamed.
+   * the Visit starts at, and empty when that read could not be kept. No
+   * earlier read stands in for it: the page may be at another document
+   * since, as after it loaded again while paused. It is under its
+   * elements' first refs, or under the refs the page gave when it cannot
+   * be renamed. It is incomplete when it is empty or not renamed, and when
+   * what the page showed as an Interaction led to it is not known.
    */
-  private firstTree(visit: Visit, start: number): string {
+  private firstTree(
+    visit: Visit,
+    start: number
+  ): Pick<PackageVisit, "baselineTree" | "incomplete"> {
     const first = comparable(visit.snapshots[start]);
-    if (!first) return "";
-    const renamed = this.renamed(first.tree, first.firstRefs);
-    if (!renamed)
-      this.warn(
-        "changesNotWorkedOut",
-        `The baselineTree of ${visit.id} could not be fully worked out. An element the page re-created before its first step may be listed under another ref.`
-      );
-    return wholeTreeText(renamed ?? first.tree);
+    const renamed = first && this.renamed(first.tree, first.firstRefs);
+    return {
+      baselineTree: first ? wholeTreeText(renamed ?? first.tree) : "",
+      ...(!renamed || visit.ledToUnread
+        ? { incomplete: ["baselineTree"] }
+        : {}),
+    };
   }
 
   /** Where the trace holds each Interaction: the call id of its "before"

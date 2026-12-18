@@ -325,7 +325,7 @@ describe("the timeline", () => {
     expect(text.match(/inputsNotRecorded/g)).toHaveLength(1);
   });
 
-  it("lists the Visit of such a document in the package though none of its reads was kept, as when nothing done there was heard", async () => {
+  it("lists the Visit of such a document in the package though none of its reads was kept, as when nothing done there was heard, with its empty first tree listed as incomplete", async () => {
     const legacy = `${url}legacy`;
     const text = await packageOf([
       { kind: "visit", page: pageId("page_1"), url: legacy, cause: "initial" },
@@ -337,7 +337,7 @@ describe("the timeline", () => {
     ]);
 
     expect(text).toContain(
-      `visits:\n  - visitId: visit_1\n    url: ${legacy}\n    cause: initial\n    inputsNotRecorded: true\n    baselineTree: []\n    timelineEntries: []\n  - visitId: visit_2\n`
+      `visits:\n  - visitId: visit_1\n    url: ${legacy}\n    cause: initial\n    inputsNotRecorded: true\n    incomplete: [baselineTree]\n    baselineTree: []\n    timelineEntries: []\n  - visitId: visit_2\n`
     );
   });
 

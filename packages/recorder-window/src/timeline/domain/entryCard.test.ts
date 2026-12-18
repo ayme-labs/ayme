@@ -285,6 +285,12 @@ describe("an entry's card", () => {
     expect(entryShows({ ...click, changes: null })).toBe(true);
   });
 
+  it("shows nothing of a change of the page's own that could not be read or worked out: that is for the agent that reads the package", () => {
+    expect(
+      entryShows({ ...change, changes: [], incomplete: ["changeTree"] })
+    ).toBe(false);
+  });
+
   // Ticket #1765.
   it("tells the dialog an Interaction opened and the person's answer, and nothing of one it did not open", () => {
     const opened: TimelineEntry = {
