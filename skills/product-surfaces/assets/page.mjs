@@ -496,9 +496,10 @@ for (const c of groups.flatMap((g) => g.changes))
 
 // ---- text
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
-// A link to another page opens a new tab: some hosts' frames break on a plain link away.
+// A link to another page opens a new tab, and says on hover how: GitHub's artifact frame, sandboxed
+// without `allow-popups`, drops a plain click on it, and opens it on ⌘-click or Ctrl-click.
 const outside = (url, label) =>
-  `<a href="${esc(url)}" target="_blank" rel="noopener">${label}</a>`;
+  `<a class="out" href="${esc(url)}" target="_blank" rel="noopener" title="⌘-click or Ctrl-click to open">${label}</a>`;
 const md = (t) =>
   esc(t)
     .replace(/`([^`]+)`/g, "<code>$1</code>")

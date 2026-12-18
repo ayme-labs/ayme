@@ -37,6 +37,24 @@ h1 {
 a {
   color: inherit;
 }
+.out {
+  position: relative;
+}
+/* Shown at once, unlike the title, since a plain click on the link may do nothing. */
+.out:is(:hover, :focus-visible)::after {
+  content: "⌘-click or Ctrl-click";
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 4px);
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: CanvasText;
+  color: Canvas;
+  font-size: 11px;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 1;
+}
 code {
   font:
     12px ui-monospace,
