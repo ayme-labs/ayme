@@ -29,7 +29,7 @@ export type PageObjectToolAnswer = {
   result?: JsonValue;
   /** The URL, when the action changed it. */
   url?: string;
-  /** The Page Objects that appeared or went away, and the values that changed, as a tree. */
+  /** The Page Objects that appeared or went away, the values that changed, and the collections that only changed order, as a tree. */
   changes?: string;
 };
 

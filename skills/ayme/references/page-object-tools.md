@@ -82,7 +82,9 @@ ayme call ProjectRow.rename --params '{"id": "po1", "args": {"name": "Launch pla
 - `url`: the new URL, when the action changed it.
 - `changes`: how the Page Object Tree changed. A Page Object that appeared
   is shown in full, with its children and its id; one that went away is
-  marked removed; a value that changed reads old → new.
+  marked removed; a value that changed reads old → new; a collection whose
+  items only changed order is marked reordered, with its items in their new
+  order.
 
 Read the answer before you wait: put no sleep or wait in the command that
 runs `ayme call`, since the answer usually shows the next screen already.

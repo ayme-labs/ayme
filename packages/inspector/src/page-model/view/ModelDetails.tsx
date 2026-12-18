@@ -617,9 +617,10 @@ function MemberRow({
 
 /**
  * A child's kind: its child Page Object's model, or for a locator nothing,
- * since its icon says so, but `locator[]` for a collection of them.
+ * since its icon says so, but `locator[]` for a collection of them. Search
+ * shows the same, so a child reads alike in both.
  */
-function memberKind(member: {
+export function memberKind(member: {
   kind: "locator" | "component";
   className?: string;
   collection?: boolean;
