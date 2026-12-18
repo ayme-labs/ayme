@@ -53,10 +53,7 @@ export async function callIdsOfSnapshots(
       if (snapshots.has(id)) markers.set(event.callId, id);
       continue;
     }
-    const snapshot =
-      typeof event.parentId === "string"
-        ? markers.get(event.parentId)
-        : undefined;
+    const snapshot = markers.get(event.parentId as string);
     if (snapshot && event.params?.expression === mark)
       callIds[snapshot] ??= event.callId as TraceCallId;
   }
