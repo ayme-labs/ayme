@@ -68,7 +68,11 @@ async function startRegistry(t, answers) {
  * fake `npm`. Returns its exit code, its output and the packages `npm publish`
  * received, in order.
  */
-async function run(t, packages, { answers = {}, npmFails, version, tag } = {}) {
+async function run(
+  t,
+  packages,
+  { answers = {}, npmFails, version, tag, commit = "" } = {}
+) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "publish-packages-"));
   roots.push(root);
   const directory = packTarballs(root, packages);
@@ -87,6 +91,7 @@ async function run(t, packages, { answers = {}, npmFails, version, tag } = {}) {
         PATH: `${bin}${path.delimiter}${process.env.PATH}`,
         NPM_CALLS: calls,
         NPM_FAILS: npmFails ? path.join(directory, npmFails) : "",
+        GITHUB_SHA: commit,
         npm_config_registry: await startRegistry(t, answers),
       },
     }
@@ -189,6 +194,67 @@ test("publishes a build later than the one the dist-tag names", async (t) => {
   const result = await run(t, NEXT, {
     tag: "next",
     answers: nextTagAt("0.2.0-next.5"),
+  });
+  assert.equal(result.code, 0, result.stderr);
+  assert.deepEqual(tarballNames(result), ["ayme-dev-ayme", "ayme-dev-cli"]);
+});
+
+/** npm's attestations of a version built from `commit`, as GitHub Actions makes them. */
+const provenanceOf = (commit) => ({
+  attestations: [
+    {
+      predicateType:
+        "https://github.com/npm/attestation/tree/main/specs/publish/v0.1",
+      bundle: { dsseEnvelope: { payload: "" } },
+    },
+    {
+      predicateType: "https://slsa.dev/provenance/v1",
+      bundle: {
+        dsseEnvelope: {
+          payload: Buffer.from(
+            JSON.stringify({
+              predicate: {
+                buildDefinition: {
+                  resolvedDependencies: [
+                    {
+                      uri: "git+https://github.com/ayme-labs/ayme@refs/heads/dev",
+                      digest: { gitCommit: commit },
+                    },
+                  ],
+                },
+              },
+            })
+          ).toString("base64"),
+        },
+      },
+    },
+  ],
+});
+
+test("publishes nothing when the dist-tag names an earlier build of the same commit", async (t) => {
+  const result = await run(t, NEXT, {
+    tag: "next",
+    commit: "c0ffee",
+    answers: {
+      ...nextTagAt("0.2.1-next.5"),
+      "-/npm/v1/attestations/@ayme-dev/ayme@0.2.1-next.5":
+        provenanceOf("c0ffee"),
+    },
+  });
+  assert.equal(result.code, 0, result.stderr);
+  assert.deepEqual(result.published, []);
+  assert.match(result.stdout, /built from c0ffee/);
+});
+
+test("publishes when the dist-tag names an earlier build of another commit", async (t) => {
+  const result = await run(t, NEXT, {
+    tag: "next",
+    commit: "c0ffee",
+    answers: {
+      ...nextTagAt("0.2.1-next.5"),
+      "-/npm/v1/attestations/@ayme-dev/ayme@0.2.1-next.5":
+        provenanceOf("decade"),
+    },
   });
   assert.equal(result.code, 0, result.stderr);
   assert.deepEqual(tarballNames(result), ["ayme-dev-ayme", "ayme-dev-cli"]);
