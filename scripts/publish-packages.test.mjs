@@ -237,6 +237,7 @@ test("publishes nothing when the dist-tag names an earlier build of the same com
     commit: "c0ffee",
     answers: {
       ...nextTagAt("0.2.1-next.5"),
+      "-/package/@ayme-dev/cli/dist-tags": { next: "0.2.1-next.5" },
       "-/npm/v1/attestations/@ayme-dev/ayme@0.2.1-next.5":
         provenanceOf("c0ffee"),
     },
@@ -244,6 +245,21 @@ test("publishes nothing when the dist-tag names an earlier build of the same com
   assert.equal(result.code, 0, result.stderr);
   assert.deepEqual(result.published, []);
   assert.match(result.stdout, /built from c0ffee/);
+});
+
+test("publishes a new build of the same commit when another package's dist-tag names another build", async (t) => {
+  const result = await run(t, NEXT, {
+    tag: "next",
+    commit: "c0ffee",
+    answers: {
+      ...nextTagAt("0.2.1-next.5"),
+      "-/package/@ayme-dev/cli/dist-tags": { next: "0.2.1-next.3" },
+      "-/npm/v1/attestations/@ayme-dev/ayme@0.2.1-next.5":
+        provenanceOf("c0ffee"),
+    },
+  });
+  assert.equal(result.code, 0, result.stderr);
+  assert.deepEqual(tarballNames(result), ["ayme-dev-ayme", "ayme-dev-cli"]);
 });
 
 test("publishes when the dist-tag names an earlier build of another commit", async (t) => {

@@ -9,9 +9,9 @@
  * A version the registry already has is skipped, so the rerun of a release
  * that failed partway finishes it; any other registry answer fails the run.
  * With a dist-tag, it publishes nothing when the tag already names a later
- * build of `@ayme-dev/ayme`, so a late rerun cannot move the tag back, or an
- * earlier build of the commit `GITHUB_SHA` names, so a nightly run of an
- * unchanged `dev` adds no version.
+ * build of `@ayme-dev/ayme`, so a late rerun cannot move the tag back, or, for
+ * every package, one earlier build of the commit `GITHUB_SHA` names, so a
+ * nightly run of an unchanged `dev` adds no version.
  * Uses only `node:` modules so it runs without `pnpm install`.
  */
 import { execFileSync } from "node:child_process";
@@ -117,13 +117,17 @@ if (current && buildOf(current) > buildOf(version)) {
   );
   process.exit(0);
 }
-// An equal build is one that failed partway, which the loop below finishes.
+// An equal build is one that failed partway, which the loop below finishes. A
+// tag that names other builds of other packages is mended by a new build.
 const commit = process.env.GITHUB_SHA;
 if (
   current &&
   commit &&
   buildOf(current) < buildOf(version) &&
-  (await commitOf(MAIN_PACKAGE, current)) === commit
+  (await commitOf(MAIN_PACKAGE, current)) === commit &&
+  (await Promise.all(packages.map(({ name }) => taggedVersion(name)))).every(
+    (tagged) => tagged === current
+  )
 ) {
   console.log(
     `Publishing nothing: ${tag} already names ${MAIN_PACKAGE}@${current}, built from ${commit}`
