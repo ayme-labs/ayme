@@ -298,6 +298,81 @@ describe("the timeline", () => {
     );
   });
 
+  it("says on the Visit of a document whose inputs Playwright could not hear that they may not be recorded, and on no other Visit", async () => {
+    const checkout = `${url}checkout`;
+    const timeline = await timelineOf([
+      visit,
+      snapshot(initial, 10, idle),
+      snapshot(between, 20, savedPage),
+      click(initial, between, target("e2")),
+      {
+        kind: "visit",
+        page: pageId("page_1"),
+        url: checkout,
+        cause: "navigate",
+      },
+      snapshot(afterGesture, 30, idle, checkout),
+      { kind: "inputsNotRecorded", page: pageId("page_1") },
+      { kind: "inputsNotRecorded", page: pageId("page_1") },
+    ]);
+
+    expect(
+      timeline.visits().map((recorded) => recorded.inputsNotRecorded)
+    ).toEqual([undefined, true]);
+    const text = (await timeline.package(header))!;
+    expect(text).toContain(
+      `  - visitId: visit_2\n    url: ${checkout}\n    cause: navigate\n    inputsNotRecorded: true\n    baselineTree:`
+    );
+    expect(text.match(/inputsNotRecorded/g)).toHaveLength(1);
+  });
+
+  it("lists the Visit of such a document in the package though none of its reads was kept, as when nothing done there was heard", async () => {
+    const legacy = `${url}legacy`;
+    const text = await packageOf([
+      { kind: "visit", page: pageId("page_1"), url: legacy, cause: "initial" },
+      { kind: "inputsNotRecorded", page: pageId("page_1") },
+      { kind: "visit", page: pageId("page_1"), url, cause: "navigate" },
+      snapshot(initial, 10, idle),
+      snapshot(between, 20, savedPage),
+      click(initial, between, target("e2")),
+    ]);
+
+    expect(text).toContain(
+      `visits:\n  - visitId: visit_1\n    url: ${legacy}\n    cause: initial\n    inputsNotRecorded: true\n    baselineTree: []\n    timelineEntries: []\n  - visitId: visit_2\n`
+    );
+  });
+
+  it("marks no Visit of a page that has none at the time", async () => {
+    const timeline = await timelineOf([
+      { kind: "inputsNotRecorded", page: pageId("page_1") },
+      visit,
+      snapshot(initial, 10, idle),
+    ]);
+
+    expect(timeline.visits()[0]!.inputsNotRecorded).toBeUndefined();
+  });
+
+  it("says in the header that the project's Playwright was newer than supported, when it was", async () => {
+    const recording = JSON.parse(fixture("cart-flow.recording.json")) as {
+      header: PackageHeader;
+      additions: TimelineAddition[];
+    };
+    const timeline = new Timeline();
+    for (const addition of recording.additions) await timeline.add(addition);
+
+    expect(
+      await timeline.package({
+        ...recording.header,
+        playwright: { version: "1.99.0", supportedUpTo: "1.66" },
+      })
+    ).toBe(
+      fixture("cart-flow.package.txt").replace(
+        "tracePath: null\nvisits:\n",
+        "tracePath: null\nplaywright:\n  version: 1.99.0\n  verified: false\nvisits:\n"
+      )
+    );
+  });
+
   describe("the trace", () => {
     it("tells where an Interaction's snapshots are in the trace, by the call ids the trace gives them", async () => {
       const text = await packageOf(
@@ -1087,7 +1162,7 @@ describe("the timeline, for an input known from its report", () => {
     expect(timeline.warnings()).toEqual([]);
   });
 
-  it("writes the input with its 'after' only, and warns, when the report's picture is not of the shape of a snapshot", async () => {
+  it("writes the input with its 'after' only, and lists its Change Tree as incomplete, when the report's picture is not of the shape of a snapshot", async () => {
     // Nodes the snapshots before and after agree on are missing from it.
     const otherShape = `- document [ref=e1]: Shopping Item No draft`;
     const timeline = new Timeline();
@@ -1103,6 +1178,7 @@ describe("the timeline, for an input known from its report", () => {
     expect(text).not.toContain("kind: change");
     expect(text).toContain(
       [
+        `        incomplete: [changeTree]`,
         `        changeTree:`,
         `          - [ref=e1]:`,
         `            - <added> [ref=e5] alert: Welcome back`,
@@ -1111,13 +1187,7 @@ describe("the timeline, for an input known from its report", () => {
         `traceActionPoints: []`,
       ].join("\n")
     );
-    expect(timeline.warnings()).toEqual([
-      {
-        kind: "reportShape",
-        message:
-          "Playwright's report of interaction_1 does not have the shape of a snapshot: it is recorded with what it changed up to its 'after' only.",
-      },
-    ]);
+    expect(timeline.warnings()).toEqual([]);
   });
 
   describe("while it is typed, added under a key", () => {

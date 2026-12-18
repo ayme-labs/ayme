@@ -3755,8 +3755,8 @@ describe("the lifecycle, for a click made while the recorder wraps up", () => {
 
 describe("the lifecycle, for a warning", () => {
   const warning = {
-    kind: "playwrightUnverified",
-    message: "Playwright 1.99.0 is newer than the recorder is verified on.",
+    kind: "uploadNamesUnknown",
+    message: "An upload is recorded with its first file's name only.",
   } as const;
 
   it("passes on what the browser or the timeline warns of, whatever the phase", () => {
@@ -3766,6 +3766,20 @@ describe("the lifecycle, for a warning", () => {
     expect(
       run([opened, ...started, { kind: "timelineWarned", warning }]).todo.at(-1)
     ).toEqual([{ kind: "warn", warning }]);
+  });
+});
+
+describe("the lifecycle, for a page that breaks Playwright's reports", () => {
+  const broke: Happening = { kind: "inputsNotRecorded", page: page1 };
+
+  it("has the page's Visit say so while recording", () => {
+    expect(run([opened, ...started, broke]).todo.at(-1)).toEqual([
+      { kind: "timeline", add: { kind: "inputsNotRecorded", page: page1 } },
+    ]);
+  });
+
+  it("has nothing say so before Record, when there is no recording to say it in", () => {
+    expect(run([opened, broke]).todo.at(-1)).toEqual([]);
   });
 });
 

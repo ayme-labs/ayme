@@ -5,7 +5,11 @@ import { join } from "node:path";
 import { Effect, Layer, Queue } from "effect";
 import { TestClock } from "effect/testing";
 
-import type { RecorderWarning, RecordingOutcome } from "../src/contract";
+import type {
+  RecorderWarning,
+  RecordingOutcome,
+  UnverifiedPlaywright,
+} from "../src/contract";
 import {
   serveWindow,
   startRecorderOn,
@@ -154,6 +158,9 @@ export async function startScriptedRecorder(
      * `--save-storage` gives one: the recorder asks for that save as it
      * ends. Off unless set. */
     readonly saveStorage?: boolean;
+    /** The project's Playwright is this one, newer than the versions the
+     * recorder is verified on. Within them unless set. */
+    readonly playwright?: UnverifiedPlaywright;
   } = {}
 ): Promise<{
   recorder: Recorder;
@@ -359,6 +366,7 @@ export async function startScriptedRecorder(
         return RecordedBrowser.of({
           signals: queue,
           savesStorage: options.saveStorage === true,
+          ...(options.playwright ? { playwright: options.playwright } : {}),
           ask: (request) =>
             Effect.sync(() => {
               asked.push(request);

@@ -269,7 +269,7 @@ describe("what changed before an input known from its report", () => {
     ]);
   });
 
-  it("is not known for a report that has no picture: the input is written with its 'after' only, and warned of", async () => {
+  it("is not known for a report that has no picture: the input is written with its 'after' only, and its Change Tree listed as incomplete", async () => {
     const timeline = await timelineOf([
       visit,
       snapshot(snapshotId("snapshot_1"), 10, empty),
@@ -285,11 +285,10 @@ describe("what changed before an input known from its report", () => {
           { kind: "changed", element: 'textbox "Item"' },
           { kind: "added", element: 'alert "Welcome back"' },
         ],
+        incomplete: ["changeTree"],
       },
     ]);
-    expect(timeline.warnings().map((warning) => warning.kind)).toEqual([
-      "reportShape",
-    ]);
+    expect(timeline.warnings()).toEqual([]);
   });
 });
 

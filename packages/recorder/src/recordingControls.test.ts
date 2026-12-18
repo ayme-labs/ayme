@@ -30,7 +30,7 @@ afterEach(() => rm(projectDir, { recursive: true }));
 const isArrival = (request: ScriptedBrowser["asked"][number]) =>
   request.kind === "waitForSettled" && request.input.startsWith("arrival_");
 
-const start = (options: { saveStorage?: boolean } = {}) =>
+const start = (options: Parameters<typeof startScriptedRecorder>[0] = {}) =>
   startScriptedRecorder({ projectDir, url: "http://shop.test/", ...options });
 
 const idle = [`- generic [ref=e1]:`, `  - button "Save" [ref=e2]`].join("\n");
@@ -429,37 +429,30 @@ describe("Clear", () => {
     expect(text).toContain("id: interaction_1");
   });
 
-  it("drops the warnings about the recording it throws away, and keeps the one about the project's Playwright", async () => {
-    const { recorder, browser } = await start();
+  it("drops the warnings about the recording it throws away, and still says the project's Playwright is newer than supported", async () => {
+    const newer = { version: "1.99.0", supportedUpTo: "1.66" };
+    const { recorder, browser } = await start({ playwright: newer });
     browser.showPage(idle);
     const updates: RecorderUpdate[] = [];
     recorder.subscribe((update) => updates.push(update));
-    const unverified = {
-      kind: "playwrightUnverified",
-      message: "Playwright 1.99.0 is newer than the recorder is verified on.",
-    } as const;
     const shape = {
       kind: "reportShape",
       message: "Typing is recorded with its 'after' only.",
     } as const;
-    browser.warn(unverified);
     await recorder.send({ type: "record" });
     await clickOnce(browser, "input_1");
     browser.warn(shape);
-    await expect
-      .poll(() => updates.at(-1)!.state.warnings)
-      .toEqual([unverified, shape]);
+    await expect.poll(() => updates.at(-1)!.state.warnings).toEqual([shape]);
 
     await recorder.send({ type: "clear" });
     await expect.poll(() => updates.at(-1)!.state.phase).toBe("notRecording");
 
-    expect(updates.at(-1)!.state.warnings).toEqual([unverified]);
+    expect(updates.at(-1)!.state.warnings).toEqual([]);
+    expect(updates.at(-1)!.state.playwright).toEqual(newer);
     // The same warning in the next recording is told again.
     await recorder.send({ type: "record" });
     browser.warn(shape);
-    await expect
-      .poll(() => updates.at(-1)!.state.warnings)
-      .toEqual([unverified, shape]);
+    await expect.poll(() => updates.at(-1)!.state.warnings).toEqual([shape]);
     recorder.end();
     await recorder.done;
   });
@@ -686,6 +679,33 @@ describe("the storage state (--save-storage)", () => {
 });
 
 describe("saving", () => {
+  it("writes in the package's header that the project's Playwright is newer than supported, and nothing of it when it is not", async () => {
+    for (const playwright of [
+      { version: "1.99.0", supportedUpTo: "1.66" },
+      undefined,
+    ]) {
+      const { recorder, browser } = await start(
+        playwright ? { playwright } : {}
+      );
+      await recorder.send({ type: "record" });
+      await clickOnce(browser, "input_1");
+
+      await recorder.send({ type: "finish" });
+
+      const outcome = await recorder.done;
+      const text = await readFile(
+        join((outcome as { folder: string }).folder, "package.yaml"),
+        "utf8"
+      );
+      const header = text.split("\nvisits:\n")[0]!;
+      if (playwright)
+        expect(header).toMatch(
+          /\ntracePath: \S+\nplaywright:\n {2}version: 1\.99\.0\n {2}verified: false$/
+        );
+      else expect(header).not.toContain("playwright");
+    }
+  });
+
   it("leaves no package behind when the save cannot be completed: it is written under a temporary name and renamed", async () => {
     // "latest" cannot be replaced: a folder with something in it is there.
     await mkdir(join(recordings(), "latest.yaml"), { recursive: true });

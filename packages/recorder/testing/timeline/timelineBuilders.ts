@@ -54,6 +54,19 @@ export const page = (...elements: string[]) =>
   [`- generic [ref=e1]:`, ...elements.map((line) => `  ${line}`)].join("\n");
 
 /**
+ * Each entry of a package's text, in order across its Visits: the parts its
+ * `incomplete` lists, as the package writes them, such as "[changeTree]";
+ * null when it has none.
+ */
+export function incompleteOf(text: string): (string | null)[] {
+  return text
+    .split("traceActionPoints:")[0]!
+    .split("\n      - kind: ")
+    .slice(1)
+    .map((entry) => /\n {8}incomplete: (.*)/.exec(entry)?.[1] ?? null);
+}
+
+/**
  * Each entry of a package's text, in order across its Visits: its kind, and
  * its Change Tree as the compact text the package writes, without the
  * package's indent; null when it has none, and "[]" when it is empty.

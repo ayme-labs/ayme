@@ -3115,16 +3115,10 @@ it("holds every key while a held input waits, and lets keys reach the page again
   expect(held()).toHaveLength(3);
 });
 
-/** The warning of a document whose gate left an input to the page because
- * Playwright would not hear of it. */
-const unheardAt = (address: string) => ({
-  kind: "notRecorded",
-  message: `Inputs on ${address} are not recorded: the page changed JSON.stringify, or how it writes an object, as Prototype.js 1.6 does, and Playwright reports every input through it. The inputs still reach the page. Stop and finish in the recorder window, at the address the recorder printed.`,
-});
+/** The page a document left an input to because Playwright would not hear
+ * of it, as the adapter tells of it. */
 const notRecorded = (browser: Harness) =>
-  browser
-    .toldOf("browserWarned", ({ warning }) => warning.kind === "notRecorded")
-    .then(({ warning }) => warning);
+  browser.toldOf("inputsNotRecorded").then(({ page }) => page);
 const MARK = `<button id="mark" onclick="this.textContent = 'Marked'">Mark</button>
   <label>Item <input id="item" /></label>`;
 const PROTOTYPE_JS = `Object.defineProperty(Array.prototype, "toJSON", { configurable: true, value() { return "[" + this.map((item) => JSON.stringify(item)).join(", ") + "]"; } });`;
@@ -3156,7 +3150,7 @@ it.each([
   ],
   ["replaced JSON.stringify", REPLACED],
 ])(
-  "leaves a click and typing to a page that %s, and warns that its inputs are not recorded: Playwright's bindings write every call with the page's JSON.stringify",
+  "leaves a click and typing to a page that %s, and tells that its inputs are not recorded: Playwright's bindings write every call with the page's JSON.stringify",
   async (_, script) => {
     const browser = await onStockPlaywright(
       `<script>${script}</script>${MARK}`
@@ -3165,11 +3159,11 @@ it.each([
 
     await clickAndType(browser);
 
-    expect(await notRecorded(browser)).toEqual(unheardAt(browser.url));
+    expect(await notRecorded(browser)).toBe("page_1");
   }
 );
 
-it("holds a click on a page whose JSON.parse throws, which Playwright's calls do not use, and gives no warning", async () => {
+it("holds a click on a page whose JSON.parse throws, which Playwright's calls do not use, and tells nothing of it", async () => {
   const browser = await onStockPlaywright(
     `<script>JSON.parse = () => { throw new Error("tampered JSON.parse"); };</script>${MARK}`
   );
@@ -3179,20 +3173,20 @@ it("holds a click on a page whose JSON.parse throws, which Playwright's calls do
 
   await browser.toldOf("inputHeld");
   expect(
-    browser.told.filter((signal) => signal.kind === "browserWarned")
+    browser.told.filter(
+      (signal) =>
+        signal.kind === "browserWarned" || signal.kind === "inputsNotRecorded"
+    )
   ).toEqual([]);
 });
 
-it("warns once of a document, however many inputs it leaves to the page, and once again of the next", async () => {
+it("tells once of a document, however many inputs it leaves to the page, and once again of the next", async () => {
   const browser = await onStockPlaywright(
     `<script>${REPLACED}</script>${MARK}`
   );
   await holding(browser);
   const warnings = () =>
-    browser.told.filter(
-      (signal) =>
-        signal.kind === "browserWarned" && signal.warning.kind === "notRecorded"
-    );
+    browser.told.filter((signal) => signal.kind === "inputsNotRecorded");
 
   await clickAndType(browser);
   await browser.click(browser.page.locator("#mark"));
@@ -3231,17 +3225,17 @@ it("installs the gate on a page that made console.debug no function, and holds i
   await browser.toldOf("inputHeld");
 });
 
-it("warns of a document that changes JSON.stringify after Record, and leaves its click to it", async () => {
+it("tells of a document that changes JSON.stringify after Record, and leaves its click to it", async () => {
   const browser = await onStockPlaywright(MARK);
   await holding(browser);
   await browser.page.evaluate(REPLACED);
 
   await clickAndType(browser);
 
-  expect(await notRecorded(browser)).toEqual(unheardAt(browser.url));
+  expect(await notRecorded(browser)).toBe("page_1");
 });
 
-it("warns of a frame from another site, added after the page loaded, by the frame's own address, and leaves its click to it", async () => {
+it("tells of a frame from another site, added after the page loaded, as of its page, and leaves its click to it", async () => {
   const browser = await onStockPlaywright(
     `<script>if (location.pathname === "/child") ${REPLACED}</script>${MARK}`
   );
@@ -3258,7 +3252,7 @@ it("warns of a frame from another site, added after the page loaded, by the fram
   await browser.click(mark);
 
   await expect.poll(() => mark.textContent()).toBe("Marked");
-  expect(await notRecorded(browser)).toEqual(unheardAt(child));
+  expect(await notRecorded(browser)).toBe("page_1");
 });
 
 /** Resolves once a signal told from `since` on matches. */

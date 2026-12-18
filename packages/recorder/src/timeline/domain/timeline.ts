@@ -11,7 +11,12 @@ import {
   type StructuralObservationEntry,
 } from "@ayme-dev/core/structural-observation";
 
-import type { EntryId, RecordedVisit, RecorderWarning } from "../../contract";
+import type {
+  EntryId,
+  EntryPart,
+  RecordedVisit,
+  RecorderWarning,
+} from "../../contract";
 import { focusOnly, foundRows, type FoundRow } from "./changeRows";
 import {
   labelNear,
@@ -78,7 +83,7 @@ type Kept = Read & {
  * ref on two elements. It holds its place: its id, its call id in the
  * trace, and the numbering of the steps around it. It has no tree, and no
  * other read stands in for it, so nothing is compared with it: a step that
- * starts or ends at it has no Change Tree, and a warning says so, since a
+ * starts or ends at it has no Change Tree, and says so as incomplete, since a
  * package may leave out what is not known and must not tell what did not
  * happen.
  */
@@ -134,6 +139,14 @@ type Written = {
   };
 };
 
+/** Whether an input the gate never held is measured from its "before",
+ * with no picture of the page at its moment: Playwright's report of it
+ * did not have the shape of a snapshot, or reading it broke. What it
+ * changed is then what changed up to its "after", which may hold what the
+ * page did before it. */
+const withoutItsPicture = (written: Written) =>
+  written.first.beforeFromReport === true && written.pictured === null;
+
 /** An entry that can be measured: the page was read before it. */
 type Measurable = Written & { readonly from: Kept };
 
@@ -145,12 +158,33 @@ type Measured = {
   readonly target: FirstRef | undefined;
   readonly named: NamedElement | null;
   readonly change: StructuralTree | null;
+  /** What measuring it could not work out. Absent when it worked out all it
+   * set out to. */
+  readonly lacks?: readonly EntryPart[];
+};
+
+/** The parts of an entry in the order the package lists them. */
+const PARTS: readonly EntryPart[] = ["targetRef", "changeTree"];
+
+/** An entry's `incomplete`, from the parts it falls short on in any order:
+ * none when it falls short on none. */
+const incompleteOf = (parts: Iterable<EntryPart>) => {
+  const lacking = new Set(parts);
+  const incomplete = PARTS.filter((part) => lacking.has(part));
+  return incomplete.length > 0 ? { incomplete } : {};
 };
 
 /** An Interaction nothing of which can be measured: it stays in the
  * recording with what Playwright reported of it, since the person did it
  * and a test of the flow needs the step. */
 const NOT_MEASURED: Measured = { target: undefined, named: null, change: null };
+
+/** Not measured, as something broke while it was: its target and what it
+ * changed are missing. */
+const UNMEASURED: Measured = {
+  ...NOT_MEASURED,
+  lacks: ["targetRef", "changeTree"],
+};
 
 type Visit = {
   readonly id: string;
@@ -174,6 +208,8 @@ type Visit = {
   start: number | null;
   /** From every ref the browser used in this Visit to the element's first. */
   readonly firstRefs: Map<SnapshotRef, FirstRef>;
+  /** A document of it broke Playwright's reports. */
+  inputsNotRecorded?: true;
 };
 
 /** Whether a Change Tree has a node that was added, removed or changed
@@ -414,6 +450,7 @@ export class Timeline {
       visitId: visit.id,
       url: visit.url,
       cause: visit.cause,
+      ...(visit.inputsNotRecorded ? { inputsNotRecorded: true as const } : {}),
       entries: visit.entries.map(({ entry }) => entry),
     }));
   }
@@ -441,6 +478,12 @@ export class Timeline {
         if (left && startsNewVisit(left.url, addition.url))
           this.current.delete(addition.page);
         return;
+      }
+      case "inputsNotRecorded": {
+        const visit = this.current.get(addition.page);
+        if (!visit || visit.inputsNotRecorded) return;
+        visit.inputsNotRecorded = true;
+        return this.tell();
       }
       case "text": {
         const added = this.byKey.get(addition.key);
@@ -573,7 +616,7 @@ export class Timeline {
       afterInVisit:
         placeIn(visit, interaction.after) >= 0 ? interaction.after : null,
     });
-    this.warnOfReads(visit, recorded.id, interaction);
+    this.warnOfWhereItLed(visit, recorded.id, interaction);
     // Everything up to it is settled now: what changed before it, and what
     // it changed.
     await this.produce(visit, start);
@@ -650,7 +693,7 @@ export class Timeline {
         ? last.after
         : interaction.after;
     const end = placeIn(visit, after);
-    this.warnOfReads(visit, written.id, interaction);
+    this.warnOfWhereItLed(visit, written.id, interaction);
     // The trace holds the page of its latest read in its Visit, also of
     // one that could not be kept, whatever else of it is new.
     const inVisit = (snapshot: SnapshotId | null) =>
@@ -820,41 +863,46 @@ export class Timeline {
     };
   }
 
+  /** The Visit a read is of, when it could not be kept: an Interaction
+   * that left its page ends at a read of the next Visit. */
+  private lostIn(snapshot: SnapshotId | null) {
+    return this.all.find((one) => one.snapshots[placeIn(one, snapshot)]?.lost);
+  }
+
   /**
-   * Warns, once, of a read an Interaction starts at, ends at or picked its
-   * element in that could not be kept: the package does not mark the step.
-   * One that could be read neither before nor after has one warning, since
-   * the second read adds nothing to what the first cost it.
+   * The parts of an Interaction's entry that a read it starts at, ends at
+   * or picked its element in, and that could not be kept, leaves it short
+   * of: with no "before", its target is known by its selector only and it
+   * has no Change Tree; with no "after", its Change Tree is missing, or
+   * stops at the last read before that.
    */
-  private warnOfReads(
+  private unreadParts(
+    visit: Visit,
+    { before, after, targetRead }: RecordedInteraction
+  ): EntryPart[] {
+    const notBefore = this.lostIn(before) !== undefined;
+    return [
+      ...(notBefore || this.lostIn(targetRead ?? null)
+        ? (["targetRef"] as const)
+        : []),
+      ...(notBefore || this.lostIn(after) === visit
+        ? (["changeTree"] as const)
+        : []),
+    ];
+  }
+
+  /** Warns, once, of the page an Interaction led to that could not be read
+   * at first: the package does not mark that Visit. */
+  private warnOfWhereItLed(
     visit: Visit,
     id: EntryId,
-    { before, after, targetRead }: RecordedInteraction
+    { after }: RecordedInteraction
   ) {
-    /** The Visit a read is of, when it could not be kept: an Interaction
-     * that left its page ends at a read of the next Visit. */
-    const lostIn = (snapshot: SnapshotId | null) =>
-      this.all.find((one) => one.snapshots[placeIn(one, snapshot)]?.lost);
-    const led = lostIn(after);
-    if (lostIn(before))
-      this.warn(
-        "pageNotRead",
-        `The page could not be read before ${id}${led === visit ? " or after it" : ""}, so its target is known by its selector only and it has no change list.`
-      );
-    else if (led === visit)
-      this.warn(
-        "pageNotRead",
-        `The page could not be read after ${id}, so its change list is missing, or stops at the last read before that.`
-      );
+    const led = this.lostIn(after);
     if (led && led !== visit)
       this.warn(
         "pageNotRead",
         `The page ${id} led to, in ${led.id}, could not be read at first: what it showed then is not known.`
-      );
-    if (lostIn(targetRead ?? null))
-      this.warn(
-        "pageNotRead",
-        `The page could not be read where ${id} picked its element, so its target is known by its selector only.`
       );
   }
 
@@ -1057,14 +1105,9 @@ export class Timeline {
     return null;
   }
 
-  /** Warns of how an entry's Change Tree falls short, naming the entry by
-   * what the package has of it (`subject`): the package does not mark it. */
-  private warnOfShortfall(subject: string, { otherRefs, unlisted }: Rows) {
-    if (otherRefs)
-      this.warn(
-        "changesNotWorkedOut",
-        `${subject} could not be fully worked out. An element the page re-created may be listed under another ref, or as removed and added.`
-      );
+  /** Warns of an entry's Change Tree that cannot be listed, naming the
+   * entry by what the package has of it (`subject`). */
+  private warnOfShortfall(subject: string, { unlisted }: Rows) {
     if (unlisted)
       this.warn(
         "changesNotWorkedOut",
@@ -1072,29 +1115,15 @@ export class Timeline {
       );
   }
 
-  /** What an Interaction changed, or nothing, with a warning, when the two
-   * pages cannot be compared at all: it keeps its target. */
+  /** What an Interaction changed, or no Change Tree, marked missing, when
+   * the two pages cannot be compared at all: it keeps its target. */
   private changeOf(
-    id: EntryId,
     change: Promise<StructuralTree>
-  ): Promise<StructuralTree | null> {
-    return change.catch(() => {
-      this.warnOfNoChangeList(id);
-      return null;
-    });
-  }
-
-  private warnOfNoChangeList(id: EntryId) {
-    this.warn(
-      "changesNotWorkedOut",
-      `The changes of ${id} could not be worked out, so it has no change list.`
+  ): Promise<Pick<Measured, "change" | "lacks">> {
+    return change.then(
+      (tree) => ({ change: tree }),
+      () => ({ change: null, lacks: ["changeTree"] })
     );
-  }
-
-  /** Not measured, and warned of: something broke while it was. */
-  private unmeasured(id: EntryId): Measured {
-    this.warnOfNoChangeList(id);
-    return NOT_MEASURED;
   }
 
   /** The rows of a Change Tree as an entry tells them, and their elements,
@@ -1166,9 +1195,9 @@ export class Timeline {
   /**
    * Matches an input's picture with its "before" and its "after", or with
    * its "before" alone while it has no "after", and writes what had changed
-   * by the moment of the input as a change of its own, ahead of it. A
-   * picture that cannot be read so is warned of, and the input is taken as
-   * one the gate held.
+   * by the moment of the input as a change of its own, ahead of it. An
+   * input whose picture cannot be read so is taken as one the gate held,
+   * and its Change Tree as incomplete (`withoutItsPicture`).
    */
   private async pictured(
     visit: Visit,
@@ -1194,13 +1223,9 @@ export class Timeline {
         targetAsBefore: type === "fill" || type === "select",
         refs: this.refs,
       });
-    if (!picture) {
-      this.warned.push({
-        kind: "reportShape",
-        message: `Playwright's report of ${interaction.id} does not have the shape of a snapshot: it is recorded with what it changed up to its 'after' only.`,
-      });
-      return { pictured: null, changedBefore: null };
-    }
+    // It is recorded with what it changed up to its "after" only
+    // (`withoutItsPicture`).
+    if (!picture) return { pictured: null, changedBefore: null };
     const pictured = { picture, tied: new Map<AriaRef, AriaRef>() };
     const before = await this.changedBefore(
       from,
@@ -1294,9 +1319,17 @@ export class Timeline {
       `The page's own change ${ownChangeAt(visit, written.first.at, visit.entries.slice(0, index))}`,
       told
     );
+    const { id, timestamp, discarded } = ahead.entry;
     visit.entries[index] = {
       ...ahead,
-      entry: { ...ahead.entry, kind: "change", changes },
+      entry: {
+        kind: "change",
+        id,
+        timestamp,
+        changes,
+        ...(discarded ? { discarded } : {}),
+        ...incompleteOf(told.otherRefs ? ["changeTree"] : []),
+      },
       change: before,
       rows,
     };
@@ -1309,12 +1342,10 @@ export class Timeline {
     written: Written,
     to: Kept | Lost | undefined
   ): Promise<Measured> {
-    // The page was not read before it: the warning of that read says so.
+    // The page was not read before it: its entry says so (`unreadParts`).
     if (!measurable(written)) return NOT_MEASURED;
     // A read after it that could not be kept is no "after" to measure to.
-    return this.measureExactly(written, comparable(to)).catch(() =>
-      this.unmeasured(written.id)
-    );
+    return this.measureExactly(written, comparable(to)).catch(() => UNMEASURED);
   }
 
   /**
@@ -1345,10 +1376,9 @@ export class Timeline {
     if (!to) return { ...measured, change: null };
     return {
       ...measured,
-      change: await this.changeOf(
-        written.id,
+      ...(await this.changeOf(
         this.reconciled(from, tree, toTree ?? to.tree, firstRefs)
-      ),
+      )),
     };
   }
 
@@ -1377,19 +1407,18 @@ export class Timeline {
       // Every ref of a kept snapshot has its first ref.
       target: located && comparable(read)!.firstRefs.get(located),
       named: isKept(read) ? namedTarget(read.tree, located) : null,
-      change: to
+      ...(to
         ? await this.changeOf(
-            written.id,
             this.change(from, to, pressed ?? from.tree, toTree)
           )
-        : null,
+        : { change: null }),
     };
   }
 
   private entryOf(
     written: Written,
     interaction: RecordedInteraction,
-    { target, named, change }: Measured,
+    { target, named, change, lacks = [] }: Measured,
     discarded?: true
   ): Entry {
     written.target = target;
@@ -1397,6 +1426,13 @@ export class Timeline {
     const changed = change && changedSomething(change) ? change : null;
     const told = changed && this.rowsOf(changed);
     if (told) this.warnOfShortfall(`The changes of ${written.id}`, told);
+    const incomplete = incompleteOf([
+      ...this.unreadParts(written.visit, interaction),
+      ...lacks,
+      ...(withoutItsPicture(written) || told?.otherRefs
+        ? (["changeTree"] as const)
+        : []),
+    ]);
     return {
       entry: {
         kind: "interaction",
@@ -1414,6 +1450,7 @@ export class Timeline {
           : {}),
         changes: told && told.changes,
         ...(discarded ? { discarded } : {}),
+        ...incomplete,
       },
       change: changed,
       rows: told ? told.rows : [],
@@ -1477,7 +1514,7 @@ export class Timeline {
       interaction,
       held,
       end
-    ).catch((): [Written, Measured] => [held, this.unmeasured(held.id)]);
+    ).catch((): [Written, Measured] => [held, UNMEASURED]);
     written.measured = {
       after: interaction.after,
       as: measured,
@@ -1504,7 +1541,7 @@ export class Timeline {
     held: Written,
     end: number
   ): Promise<[Written, Measured]> {
-    // The page was not read before it: the warning of that read says so.
+    // The page was not read before it: its entry says so (`unreadParts`).
     if (!measurable(held)) return [held, NOT_MEASURED];
     const { visit, from } = held;
     // A read after it that could not be kept is no "after" either, nor is
@@ -1622,7 +1659,13 @@ export class Timeline {
       told
     );
     visit.entries.push({
-      entry: { kind: "change", id, timestamp: at, changes },
+      entry: {
+        kind: "change",
+        id,
+        timestamp: at,
+        changes,
+        ...incompleteOf(told.otherRefs ? ["changeTree"] : []),
+      },
       change,
       rows,
     });
@@ -1651,7 +1694,20 @@ export class Timeline {
     for (const visit of this.all) {
       // A Visit no read was kept of has only a gap, if anything, and an
       // empty baselineTree.
-      if (visit.snapshots.length === 0 && visit.entries.length === 0) continue;
+      if (visit.snapshots.length === 0 && visit.entries.length === 0) {
+        // A page that broke Playwright's reports is read only for what is
+        // heard there, which may be nothing: it is listed for what it says.
+        if (visit.inputsNotRecorded)
+          visits.push({
+            visitId: visit.id,
+            url: visit.url,
+            cause: visit.cause,
+            inputsNotRecorded: true as const,
+            entries: [],
+            baselineTree: "",
+          });
+        continue;
+      }
       if (visit.start === null)
         visit.through = visit.start = visit.snapshots.length - 1;
       await this.produce(visit);
@@ -1660,6 +1716,9 @@ export class Timeline {
         visitId: visit.id,
         url: visit.url,
         cause: visit.cause,
+        ...(visit.inputsNotRecorded
+          ? { inputsNotRecorded: true as const }
+          : {}),
         entries: visit.entries,
         baselineTree: this.firstTree(visit, visit.start),
       });

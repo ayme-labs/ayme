@@ -114,6 +114,11 @@ concern and reuse `fixtures.ts`.
   what it did. Its second presses Finish while the confirm is open: the
   package is saved at once, with the click and its dialog unanswered.
 
+- `pageBreaksReports.spec.ts` records on `app/legacy.html`, which writes
+  arrays as Prototype.js 1.6 does and so breaks every report Playwright
+  sends from it, through the recorder window: the page's banner, under its
+  heading, and its Visit in the package read from disk.
+
 - `review.spec.ts` discards and restores entries while recording and while paused, through the
   engine's handle on real Chromium, and reads the package from disk.
   `windowReview.spec.ts` does it in the recorder window, through its page

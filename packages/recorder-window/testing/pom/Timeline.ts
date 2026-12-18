@@ -90,6 +90,12 @@ export class Entry extends RecorderPart {
   get whatChangedList(): Locator {
     return this.root.getByRole("list", { name: "What changed" });
   }
+  /** What the window says of the step where its change rows would be, as
+   * when what it changed is missing. */
+  @ayme.child
+  get noteList(): Locator {
+    return this.root.getByRole("list", { name: "Notes" });
+  }
   /** Leaves the entry out of the recording. It shows while the entry is
    * hovered or has focus, while the recording is paused. */
   @ayme.child
@@ -107,6 +113,14 @@ export class Entry extends RecorderPart {
   async changes(): Promise<ChangeRow[]> {
     const rows = await this.whatChangedList.locator(":scope > li").all();
     return rows.map((row) => new ChangeRow(row));
+  }
+
+  /** What the window says of the step, as a person reads each note. */
+  async notes(): Promise<string[]> {
+    const read: string[] = [];
+    for (const note of await this.noteList.getByRole("listitem").all())
+      read.push((await note.innerText()).trim());
+    return read;
   }
 
   /** What it changed, as a person reads each row. */
@@ -187,6 +201,12 @@ export class Visit extends RecorderPart {
   get start(): Locator {
     return this.root.getByTestId("visit-start");
   }
+  /** What the window says under the Visit's heading of a problem that
+   * holds for the whole page, such as inputs that may not be recorded. */
+  @ayme.child
+  get bannerNote(): Locator {
+    return this.root.getByRole("note");
+  }
   @ayme.collection
   get entryCards(): Locator {
     return this.root.getByRole("article");
@@ -225,6 +245,31 @@ export class Visit extends RecorderPart {
     );
   }
 
+  /** What the banner says, as a person reads it; null without one. */
+  async banner(): Promise<string | null> {
+    return (await this.bannerNote.count()) === 0
+      ? null
+      : (await this.bannerNote.innerText()).trim();
+  }
+
+  /** Whether the banner shows between the Visit's heading and how it
+   * started. */
+  async bannerUnderHeading(): Promise<boolean> {
+    return this.root.evaluate((section) => {
+      const [heading, note, start] = [
+        "h2",
+        "[role=note]",
+        "[data-testid=visit-start]",
+      ].map((selector) => section.querySelector(selector));
+      if (!heading || !note || !start) return false;
+      return (
+        heading.getBoundingClientRect().bottom <=
+          note.getBoundingClientRect().top &&
+        note.getBoundingClientRect().bottom <= start.getBoundingClientRect().top
+      );
+    });
+  }
+
   /** The steps, in the order shown. */
   async steps(): Promise<Entry[]> {
     return (await this.stepCards.all()).map((card) => new Entry(card));
@@ -246,6 +291,35 @@ export class Timeline extends RecorderPart {
   @ayme.collection
   get lines(): Locator {
     return this.root.getByTestId("timeline-line");
+  }
+  /** What the window says above the first page of the problems with the
+   * setup, such as a Playwright newer than ayme supports. */
+  @ayme.collection
+  get setupNoteItems(): Locator {
+    // A page's own banner is under its heading, in its section.
+    return this.root.locator(":scope > [role=note]");
+  }
+
+  /** What the window says of the setup, as a person reads each. */
+  async setupNotes(): Promise<string[]> {
+    const read: string[] = [];
+    for (const note of await this.setupNoteItems.all())
+      read.push((await note.innerText()).trim());
+    return read;
+  }
+
+  /** Whether what the window says of the setup shows above the first
+   * page. */
+  async setupFirst(): Promise<boolean> {
+    return this.root.evaluate((main) => {
+      const note = main.querySelector(":scope > [role=note]");
+      const page = main.querySelector("section");
+      return (
+        note !== null &&
+        page !== null &&
+        note.getBoundingClientRect().bottom <= page.getBoundingClientRect().top
+      );
+    });
   }
 
   async visits(): Promise<Visit[]> {

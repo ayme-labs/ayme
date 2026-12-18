@@ -11,6 +11,7 @@ export type {
   RecorderWarning,
   RecordingOutcome,
   TimelineEntry,
+  UnverifiedPlaywright,
 } from "./contract";
 export { startRecorder, type Recorder, type RecorderOptions } from "./engine";
 export { RecorderStartError, type RecorderStartReason } from "./session/domain";

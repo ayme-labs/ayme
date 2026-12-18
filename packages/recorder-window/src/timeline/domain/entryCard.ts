@@ -59,6 +59,9 @@ export type EntryCard = {
   /** The roots of what it changed, folded as the window lists them
    * (`shownRows`); none shown while it is discarded. */
   readonly changes: readonly ChangeItem[];
+  /** What the window says in place of its change rows, as when what it
+   * changed is missing; none while it is discarded. */
+  readonly notes: readonly string[];
   /** The dialog the Interaction opened and the person's answer, in words
    * (`dialogText`). Absent when it opened none. */
   readonly dialog?: string;
@@ -121,6 +124,17 @@ function reviewOf(
   };
 }
 
+/** The note on a step whose Change Tree is missing: the parts an entry
+ * falls short on in any other way, and a Change Tree that is there but may
+ * be wrong, are for the agent that reads the package. */
+export const CHANGES_MISSING =
+  "What changed after this step is missing. If it matters, discard the step and do it again.";
+
+const changesMissing = (entry: TimelineEntry) =>
+  entry.kind === "interaction" &&
+  entry.changes === null &&
+  entry.incomplete?.includes("changeTree") === true;
+
 /** Whether the window lists an entry: every Interaction, and a change no
  * Interaction made while it has a row to show. */
 export const entryShows = (entry: TimelineEntry): boolean =>
@@ -159,6 +173,7 @@ export function entryCardOf(
     target: entry.kind === "interaction" ? targetOf(entry, highlight()) : null,
     leave: applies("clearHighlight") ? { type: "clearHighlight" } : null,
     ...review,
+    notes: !review.discarded && changesMissing(entry) ? [CHANGES_MISSING] : [],
     changes: review.discarded
       ? []
       : shownRows(entry.changes ?? []).map((shown) =>

@@ -1,6 +1,7 @@
-import { mkdir } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
-import { dirname } from "node:path";
+import { dirname, join } from "node:path";
+import type { RecordingOutcome } from "@ayme-dev/recorder";
 import {
   startScriptedRecorder,
   type ScriptedBrowser,
@@ -25,7 +26,7 @@ const test = base.extend<{
   recording: {
     browser: ScriptedBrowser;
     window: RecorderWindow;
-    finished: () => Promise<unknown>;
+    finished: () => Promise<RecordingOutcome>;
   };
 }>({
   recording: async ({ page }, use, testInfo) => {
@@ -172,6 +173,44 @@ test.describe("the recorder window", () => {
     ]);
     await expect(window.controls.status).toHaveText(/^Saved /);
     expect(await window.controls.offered()).toEqual([]);
+  });
+
+  test("says on a step whose page could not be read after it that what it changed is missing, and the package lists its Change Tree as incomplete", async ({
+    recording: { browser, window, finished },
+  }) => {
+    browser.showPage(idle);
+    await record(window);
+
+    // The page after the click is one the recorder cannot read: its
+    // placeholder holds a line separator (U+2028).
+    await clickAddItem(
+      browser,
+      [
+        `- generic [ref=e1]:`,
+        `  - button "Add item" [ref=e2]`,
+        `  - textbox "Note" [ref=e3]:`,
+        `    - /placeholder: First line\u2028second line`,
+      ].join("\n")
+    );
+
+    const [step] = await entriesOf(await firstVisit(window), 1);
+    await expect
+      .poll(() => step!.notes())
+      .toEqual([
+        "What changed after this step is missing. If it matters, discard the step and do it again.",
+      ]);
+    await expect(step!.whatChangedList).toHaveCount(0);
+
+    await window.controls.finishButton.click();
+    const outcome = await finished();
+    if (outcome.kind !== "saved") throw new Error(`Not saved: ${outcome.kind}`);
+    const text = await readFile(join(outcome.folder, "package.yaml"), "utf8");
+    const entry = text
+      .split("traceActionPoints:")[0]!
+      .split("      - kind: interaction\n")[1]!
+      .split("\n      - kind: ")[0]!;
+    expect(entry).toContain("        incomplete: [changeTree]\n");
+    expect(entry).not.toContain("changeTree:");
   });
 
   test("offers the controls the engine says apply, and waits while the recorder wraps up", async ({

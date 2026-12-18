@@ -11,6 +11,7 @@ import {
   browserUnavailable,
   placeInRange,
   projectPlaywright,
+  SUPPORTED_PLAYWRIGHT,
   type BrowserRequest as BrowserToGet,
 } from "@ayme-dev/browser";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
@@ -266,14 +267,6 @@ export const stockBrowser = (
               )
             : unavailable(cause),
       });
-      if (placeInRange(version) === "above")
-        Queue.offerUnsafe(signals, {
-          kind: "browserWarned",
-          warning: {
-            kind: "playwrightUnverified",
-            message: `Playwright ${version} is newer than the recorder is verified on: it needs ${rangeText}. It records all the same, and may miss or misread an input.`,
-          },
-        });
       // The scope closes once the recorder is done, after any save.
       yield* Effect.addFinalizer(() => Effect.promise(recorded.release));
       // Before its connection closes, an attached browser is put back as
@@ -285,6 +278,14 @@ export const stockBrowser = (
       return RecordedBrowser.of({
         signals,
         savesStorage: launch?.saveStorage !== undefined,
+        ...(placeInRange(version) === "above"
+          ? {
+              playwright: {
+                version,
+                supportedUpTo: SUPPORTED_PLAYWRIGHT.lastVerified,
+              },
+            }
+          : {}),
         // Handed over, never waited on: the answer is told as a signal, and
         // so is a request that broke while it was carried out. One for a
         // page that is gone is answered by nothing: the page's closing was
@@ -596,20 +597,15 @@ async function openPage(
   let gateChanges = 0;
   let pickingChanges = 0;
 
-  /** Tells a person of a document whose gate held nothing back, as it said
-   * on the console (`gateIn`). The text is the page's: a page can forge the
-   * warning, and nothing else. */
-  const heardOnConsole = (message: ConsoleMessage) => {
-    const said = message.text();
-    if (message.type() !== "debug" || !said.startsWith(`${heldBinding} `))
-      return;
-    tell({
-      kind: "browserWarned",
-      warning: {
-        kind: "notRecorded",
-        message: `Inputs on ${said.slice(heldBinding.length + 1)} are not recorded: the page changed JSON.stringify, or how it writes an object, as Prototype.js 1.6 does, and Playwright reports every input through it. The inputs still reach the page. Stop and finish in the recorder window, at the address the recorder printed.`,
-      },
-    });
+  /** Tells of a document of `page` whose gate held nothing back, as it said
+   * on the console (`gateIn`). The text is the page's: a page can forge it
+   * for itself, and for no other page. */
+  const heardOnConsole = (page: PageId, message: ConsoleMessage) => {
+    if (
+      message.type() === "debug" &&
+      message.text().startsWith(`${heldBinding} `)
+    )
+      tell({ kind: "inputsNotRecorded", page });
   };
   const track = (page: Page) => {
     const id = `page_${idOf.size + 1}` as PageId;
@@ -617,7 +613,7 @@ async function openPage(
     idOf.set(page, id);
     listenForDialogs(page);
     tell({ kind: "pageOpened", page: id, url: page.url() });
-    page.on("console", heardOnConsole);
+    page.on("console", (message) => heardOnConsole(id, message));
     page.on("request", (request) => {
       if (request.isNavigationRequest()) leaving.add(request.frame());
     });

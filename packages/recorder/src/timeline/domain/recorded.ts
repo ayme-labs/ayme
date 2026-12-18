@@ -211,6 +211,10 @@ export type TimelineAddition =
    * left, unless only the query or the hash changed, and an element of it
    * is no longer looked for by a ref of that Visit. */
   | { readonly kind: "elsewhere"; readonly page: PageId; readonly url: string }
+  /** A document of the page broke Playwright's reports, as Prototype.js 1.6
+   * does: what the person does there may be missing. The page's Visit says
+   * so; a page with no Visit has nothing to say it on. */
+  | { readonly kind: "inputsNotRecorded"; readonly page: PageId }
   /** The person leaves an entry out of the recording, by its `id`. An entry
    * the timeline does not have is left alone. */
   | { readonly kind: "discard"; readonly entry: EntryId }

@@ -44,14 +44,18 @@ const ICONS: Record<EntryIcon, LucideIcon> = {
   change: RefreshCw,
 };
 
-/** The recording as the window lists it: one section per Visit, each with
- * its entries as they are recorded. */
+/** The recording as the window lists it: what it says of the setup first,
+ * then one section per Visit, each with its entries as they are recorded. */
 export function TimelineView({
   visits,
   commands,
+  setup,
   onCommand,
 }: {
   visits: readonly RecordedVisit[];
+  /** What the window says of the setup, above the first page: it holds for
+   * the whole recording. */
+  setup: readonly string[];
   /** What the engine says applies now: an entry can be discarded or
    * restored, and its chips highlight their elements, when it lists those. */
   commands: readonly RecorderCommandType[];
@@ -59,6 +63,9 @@ export function TimelineView({
 }) {
   return (
     <main className="flex w-full flex-1 flex-col gap-4 px-3 py-4">
+      {setup.map((note) => (
+        <Banner key={note} note={note} />
+      ))}
       {visits.length === 0 ? (
         <p
           data-testid="timeline-empty"
@@ -78,6 +85,26 @@ export function TimelineView({
         ))
       )}
     </main>
+  );
+}
+
+/** What a page that broke Playwright's reports says under its heading. */
+const INPUTS_NOT_RECORDED =
+  "What you do on this page may not be recorded. Tell your agent what you did here.";
+
+/** A problem that holds for all it stands above: the recording, or a page. */
+function Banner({ note }: { note: string }) {
+  return (
+    <div
+      role="note"
+      className="flex gap-2 rounded-lg border border-warning/50 bg-warning/10 px-3 py-2 text-xs"
+    >
+      <TriangleAlert
+        aria-hidden
+        className="mt-px size-3.5 shrink-0 text-warning"
+      />
+      <p>{note}</p>
+    </div>
   );
 }
 
@@ -104,6 +131,7 @@ function VisitSection({
       >
         Page {number}
       </h2>
+      {visit.inputsNotRecorded && <Banner note={INPUTS_NOT_RECORDED} />}
       <EntryFrame Icon={Globe} line={last >= 0}>
         <p
           data-testid="visit-start"
@@ -180,6 +208,7 @@ function EntryCard({
             {card.dialog}
           </p>
         )}
+        <Notes notes={card.notes} />
         <Changes card={card} onCommand={onCommand} />
       </article>
     </EntryFrame>
@@ -293,6 +322,27 @@ function Restore({
     >
       <Undo2 />
     </Button>
+  );
+}
+
+/** What the window says of the entry where its change rows would be. */
+function Notes({ notes }: { notes: readonly string[] }) {
+  if (notes.length === 0) return null;
+  return (
+    <ul
+      aria-label="Notes"
+      className="mt-2 flex flex-col gap-1 border-t pt-2 text-muted-foreground"
+    >
+      {notes.map((note) => (
+        <li key={note} className="flex gap-2 text-xs">
+          <TriangleAlert
+            aria-hidden
+            className="mt-px size-3.5 shrink-0 text-warning"
+          />
+          {note}
+        </li>
+      ))}
+    </ul>
   );
 }
 

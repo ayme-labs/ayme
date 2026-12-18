@@ -74,18 +74,34 @@ mode: structural
 createdAt: 2026-…               # when the recording was stored
 url: https://…                  # where the recording started
 tracePath: ayme/recordings/rec_…/trace.zip   # relative to where ayme capture ran
+playwright:                     # only when the project's Playwright is newer than ayme supports
+  version: 1.99.0
+  verified: false
 visits:                         # one per page: where recording started, a tab that opened, or a navigation to another site or path
   - visitId, url, cause
+    inputsNotRecorded: true     # only when the page broke Playwright's reports: see below
     baselineTree:               # the page just before the first `interaction` entry; with none, the last read
     timelineEntries:            # in order
       - kind: interaction       # or `change`, or `gap` (see Recording Gaps)
         timestamp               # see Timestamps below
         discarded: true         # a stub only; absent on a kept entry
         interaction:            # stub: id, type. Kept adds targetRef, values, dialog
+        incomplete: [changeTree]   # a kept entry, only when a part is missing or may be wrong
         changeTree:             # a kept entry, only when something changed
 traceActionPoints:              # where the trace holds each `interaction` entry
   - interactionId, pageId, beforeSnapshotId, afterSnapshotId, startedAt, endedAt   # either snapshot id can be absent
 ```
+
+When the header has `playwright`, the project's Playwright was newer than
+the versions the Recorder is verified on. It recorded all the same, but any
+step may be missing or misread: check each step against the trace, as
+[Use the trace](#use-the-trace) describes, before you rely on it.
+
+A visit with `inputsNotRecorded: true` is of a page that broke Playwright's
+reports, as a page that replaces `JSON.stringify` does: what the user did
+there may be missing from its `timelineEntries`, and its `baselineTree` can
+be empty. Ask the user what they did on that page, by its URL, before you
+write its steps.
 
 Timestamps are milliseconds on the monotonic clock of the Recorder's Node
 process, counted from when that process started; compare them only with each
@@ -188,8 +204,8 @@ two elements there fit it alike, or it has neither field, read its
 left the page on the press, and the next visit's baseline shows where it
 led; or it was pressed while the page was being read for the step before,
 and what it changed is listed under that step or in a `kind: change` entry
-after it; or its page could not be read, and its warning says so
-([Steps a warning names](#steps-a-warning-names)). When its `changeTree`
+after it; or its page could not be read, and its `incomplete` lists its
+`changeTree` ([Incomplete entries](#incomplete-entries)). When its `changeTree`
 shows something moved, such as an item at another place in a list, the user
 dragged it: ask the user rather than replay it as a click.
 
@@ -321,39 +337,45 @@ for a discarded change, and its actions near its `timestamp`, as
 not tell you what the step was, ask the user. The user may have done the
 action again after it: that is recorded as any step, where it was done.
 
+## Incomplete entries
+
+An entry's `incomplete` lists the parts of it the Recorder could not read
+or work out, by their field names. A part that is listed and absent is
+missing; one that is listed and present may be wrong. The rest of the entry
+is as sound as any other, and an entry with no `incomplete` was recorded in
+full.
+
+- `changeTree` absent: what the step changed is missing. No later entry
+  lists it, and it does not mean the step changed nothing.
+- `changeTree` present: an element can be under another ref than in the
+  rest of the package, or show as `<removed>` and `<added>` though the page
+  kept it. For typing, a choice or an upload, it can stop at an earlier read
+  of the page, or hold what the page changed just before the step.
+- `targetRef`: the step's element is known by its `targetSelector` only, and
+  its `targetRef` is `null`.
+
+On a `kind: change` entry, `incomplete: [changeTree]` means the same as on a
+step: its `changeTree` is there, and may be wrong.
+
+Read the page before and after such a step from the trace, by its entry in
+`traceActionPoints`, as [Use the trace](#use-the-trace) describes. That
+takes a `tracePath` and the entry's call ids; when the package lacks either,
+ask the user what the step did. An assertion whose element was picked in a
+read that failed has the call ids of the read it was placed at, not of that
+one: open the call id a `could not be kept` warning gives for the failed
+read, when one does. In every case the step's `type`, its `targetSelector`
+and the values the user entered are as Playwright reported them.
+
 ## Steps a warning names
 
 While it runs, the command may print lines that start with `Warning:` on
-its error output. One that names a step, such as `interaction_4`, says the
-Recorder could not work that step out in full; the package does not mark the
-step. What to distrust depends on the warning:
+its error output. One that names a step, such as `interaction_4`, says:
 
-- `cannot be listed in the recorder window`: nothing. The step's
-  `changeTree` is as good as any other.
-- `could not be read before`, `after` or `where … picked its element`: the
-  Recorder had no read of the page there. The step has no `changeTree`, or,
-  for typing, one that stops at an earlier read. Without the read before it,
-  or the one its element was picked in, its `targetRef` is `null`. No later
-  entry lists what the step changed, and a missing `changeTree` does not
-  mean it changed nothing.
+- `cannot be listed in the recorder window`: nothing about the package. The
+  step's `changeTree` is as good as any other.
 - `led to … could not be read at first`: the step is whole. What the page
   it led to showed right then is not in the package: the next visit's
   `baselineTree` is a later read of that page, or empty.
-- `could not be fully worked out`: the `changeTree` is there, but an element
-  can be under another ref than in the rest of the package, or show as
-  `<removed>` and `<added>` though the page kept it.
-- `could not be worked out, so it has no change list`: the step has no
-  `changeTree`, and its `targetRef` can be `null`.
-
-For all but the first, read the page before and after the step from the
-trace, by its entry in `traceActionPoints`, as
-[Use the trace](#use-the-trace) describes. That takes a `tracePath` and the
-entry's call ids; when the package lacks either, ask the user what
-the step did. A step that `picked its element` in a read that failed has the
-call ids of the read it was placed at, not of that one: open the call id a
-`could not be kept` warning gives for the failed read, when one does. In
-every case the step's `type`, its `targetSelector` and the values the user
-entered are as Playwright reported them.
 
 A warning can also name what is no step:
 
@@ -371,11 +393,6 @@ A warning can also name what is no step:
   changed by itself around it without an entry for it. When recording
   resumed at that read after a pause, the page may have loaded again: the
   same element can have another ref after it than before.
-- A page, by its URL, whose inputs `are not recorded`: what the user did
-  there may be missing from the package. Ask the user what they did on that
-  page. The
-  [Recorder guide](https://github.com/ayme-labs/ayme/blob/main/docs/guide/guides/recorder.md#warnings)
-  says what the warning means.
 
 ## Write page objects from the recording
 

@@ -11,7 +11,7 @@ The commands are written `npx ayme`, for a project that has `@ayme-dev/cli` in i
 ## Before you start
 
 - Run every command in your project's folder. The Recorder uses that project's Playwright and saves recordings there.
-- The project needs `@playwright/test` installed: the Recorder runs on it, and the test your agent writes runs with it. The Recorder needs Playwright 1.62 or newer, and is verified on 1.62 to 1.66. On a newer version it warns that it may miss or misread an input.
+- The project needs `@playwright/test` installed: the Recorder runs on it, and the test your agent writes runs with it. The Recorder needs Playwright 1.62 or newer, and is verified on 1.62 to 1.66. On a newer version it records all the same, and says so once, as [Warnings](#warnings) describes.
 - Install Chromium once with Playwright's own `npx playwright install chromium`. The Recorder records in Chromium only.
 
 ## Hand a flow to your coding agent
@@ -138,11 +138,16 @@ npx playwright trace open ayme/recordings/rec_20261113T195055354Z/trace.zip
 
 ## Warnings
 
+When your project's Playwright is newer than ayme supports, the Recorder window says so above the first page, from before you record and after **Clear**: **Playwright 1.99.0 is newer than ayme supports (up to 1.66).** Recording works, but a step may be missed or misread. The terminal prints the same as the first line when `ayme capture` starts, and your agent reads it from the recording. To record without it, install a supported Playwright.
+
+A step whose changes the Recorder could not read says so in the Recorder window, in place of its changes: **What changed after this step is missing.** If the step matters, discard it and do it again while you are on the page. Your agent reads the same from the recording.
+
 A line in the terminal that starts with `Warning:` says the Recorder may have missed or misread part of the recording. The recording goes on. If you ran `ayme capture` yourself, pass its warnings on to your agent with the recording: the `ayme-capture` skill tells it what each one means for the steps it names.
 
-Two warnings ask something of you:
+A page whose inputs may not be recorded says so in the Recorder window, under its heading: **What you do on this page may not be recorded. Tell your agent what you did here.** The page replaced `JSON.stringify`, or changed how it writes an object, as Prototype.js 1.6 does for arrays, and Playwright reports every input through it. Part of what you do on that page can be missing from the recording, and the toolbar may not answer there: stop and finish in the Recorder window. Your agent reads the same from the recording, and asks you what you did there.
 
-- **Inputs on a page are not recorded.** The page replaced `JSON.stringify`, or changed how it writes an object, as Prototype.js 1.6 does for arrays, and Playwright reports every input through it. Part of what you do on that page can be missing from the recording, and the toolbar may not answer there: stop and finish in the Recorder window. Tell your agent what you did there.
+One warning asks something of you:
+
 - **The storage state could not be saved.** `--save-storage` did not write its file, so the login is not saved.
 
 ## Limits

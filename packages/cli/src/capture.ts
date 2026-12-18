@@ -9,6 +9,7 @@ import {
   type RecorderOptions,
   type RecorderWarning,
   type RecordingOutcome,
+  type UnverifiedPlaywright,
 } from "@ayme-dev/recorder";
 
 import type { CaptureTarget } from "./readCommand";
@@ -71,11 +72,25 @@ export function windowLine(url: string): string {
   return `Recorder UI: ${url}\n`;
 }
 
+/** That the project's Playwright is newer than ayme supports, in the words
+ * the recorder window's banner uses. */
+export function playwrightLine({
+  version,
+  supportedUpTo,
+}: UnverifiedPlaywright): string {
+  return `Playwright ${version} is newer than ayme supports (up to ${supportedUpTo}). Recording works, but a step may be missed or misread.\n`;
+}
+
 export function startLines(
   browser: RecorderOptions["browser"],
-  windowUrl: string | null | undefined
+  windowUrl: string | null | undefined,
+  playwright?: UnverifiedPlaywright
 ): string {
-  return startLine(browser) + (windowUrl ? windowLine(windowUrl) : "");
+  return (
+    (playwright ? playwrightLine(playwright) : "") +
+    startLine(browser) +
+    (windowUrl ? windowLine(windowUrl) : "")
+  );
 }
 
 /**
@@ -200,7 +215,10 @@ function shown(cause: unknown): string {
  * caught, which ends the recorder as Ctrl+C does, with a save.
  */
 export async function runUntilEnd(
-  recorder: Pick<Recorder, "end" | "done" | "subscribe" | "windowUrl">,
+  recorder: Pick<
+    Recorder,
+    "end" | "done" | "subscribe" | "windowUrl" | "playwright"
+  >,
   browser: RecorderOptions["browser"],
   terminal: EventEmitter & {
     readonly stdout: Writable;
@@ -237,7 +255,10 @@ export async function runUntilEnd(
   for (const signal of ENDING_SIGNALS) terminal.on(signal, endOnSignal);
   for (const event of UNCAUGHT) terminal.on(event, unexpected);
   try {
-    write("stdout", startLines(browser, recorder.windowUrl));
+    write(
+      "stdout",
+      startLines(browser, recorder.windowUrl, recorder.playwright)
+    );
     const printWarnings = warningPrinter((text) => write("stderr", text));
     recorder.subscribe((update) => printWarnings(update.state.warnings));
 

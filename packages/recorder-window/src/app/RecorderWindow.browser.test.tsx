@@ -1,10 +1,13 @@
 import type {
+  ChangeRow,
   CommandResult,
   EntryId,
+  EntryPart,
   RecordedVisit,
   RecorderCommand,
   RecorderState,
   RecorderUpdate,
+  TimelineEntry,
 } from "@ayme-dev/recorder/contract";
 import { createPage } from "@ayme-dev/playwright-lite";
 import { afterEach, expect, it, vi } from "vitest";
@@ -305,6 +308,136 @@ it("shows a Recording Gap as a row of its own at its place, with one sentence wh
   expect(await visit!.entries()).toHaveLength(3);
   // A line below every icon but the last: the start's, then each row's.
   expect(await recorderWindow.timeline.lines.count()).toBe(5);
+});
+
+it("says above the first page, from before the first step and after Clear, that the project's Playwright is newer than supported, and nothing when it is not", async () => {
+  const { channel, tell } = scriptedChannel();
+  mount(channel);
+  const newer = { version: "1.99.0", supportedUpTo: "1.66" };
+  const said =
+    "Playwright 1.99.0 is newer than ayme supports (up to 1.66). Recording works, but a step may be missed or misread.";
+
+  tell({ phase: "notRecording", commands: ["record"], playwright: newer });
+
+  await expect.poll(() => recorderWindow.timeline.setupNotes()).toEqual([said]);
+  expect(await recorderWindow.timeline.empty.count()).toBe(1);
+
+  tell({
+    phase: "recording",
+    commands: ["stop"],
+    visits: [login],
+    playwright: newer,
+  });
+  await expect.poll(async () => (await visits()).length).toBe(1);
+  expect(await recorderWindow.timeline.setupNotes()).toEqual([said]);
+  expect(await recorderWindow.timeline.setupFirst()).toBe(true);
+
+  // As after Clear: the recording is gone, the project's Playwright is not.
+  tell({ phase: "notRecording", commands: ["record"], playwright: newer });
+  await expect.poll(async () => (await visits()).length).toBe(0);
+  expect(await recorderWindow.timeline.setupNotes()).toEqual([said]);
+
+  tell({ phase: "notRecording", commands: ["record"] });
+  await expect.poll(() => recorderWindow.timeline.setupNotes()).toEqual([]);
+});
+
+it("says on a step whose changes are missing that they are, in place of its change rows, and nothing on any other step", async () => {
+  const { channel, tell } = scriptedChannel();
+  mount(channel);
+  /** A click, with what it changed and the parts it falls short on. */
+  const step = (
+    id: string,
+    changes: readonly ChangeRow[] | null,
+    incomplete?: readonly EntryPart[]
+  ): TimelineEntry => ({
+    kind: "interaction",
+    id: entryId(id),
+    timestamp: 10,
+    interaction: {
+      id: entryId(id),
+      type: "click",
+      targetRef: null,
+      targetSelector: '[data-test="add-to-cart"]',
+    },
+    targetElement: 'button "Add to cart"',
+    changes,
+    ...(incomplete ? { incomplete } : {}),
+  });
+  const rows: readonly ChangeRow[] = [
+    { kind: "added", element: 'button "Remove"' },
+  ];
+
+  tell({
+    phase: "recording",
+    commands: ["stop"],
+    visits: [
+      {
+        visitId: "visit_1",
+        url: "http://shop.test/",
+        cause: "initial",
+        entries: [
+          step("interaction_1", null, ["targetRef", "changeTree"]),
+          // There, and may be wrong: for the agent alone.
+          step("interaction_2", rows, ["changeTree"]),
+          step("interaction_3", null, ["targetRef"]),
+          // It changed nothing.
+          step("interaction_4", null),
+          {
+            kind: "change",
+            id: entryId("change_1"),
+            timestamp: 50,
+            changes: rows,
+            incomplete: ["changeTree"],
+          },
+        ],
+      },
+    ],
+  });
+
+  await expect.poll(async () => (await visits()).length).toBe(1);
+  const [missing, mayBeWrong, noTarget, unchanged, change] = await (
+    await visits()
+  )[0]!.entries();
+  expect(await missing!.notes()).toEqual([
+    "What changed after this step is missing. If it matters, discard the step and do it again.",
+  ]);
+  expect(await missing!.whatChangedList.count()).toBe(0);
+  for (const entry of [mayBeWrong!, noTarget!, unchanged!, change!])
+    expect(await entry.noteList.count()).toBe(0);
+  expect(await mayBeWrong!.whatChanged()).toEqual([
+    { element: "button “Remove”", effect: "appeared" },
+  ]);
+});
+
+it("says under the heading of a page that breaks Playwright's reports that what the person does there may not be recorded, and nowhere else", async () => {
+  const { channel, tell } = scriptedChannel();
+  mount(channel);
+  const broken: RecordedVisit = {
+    visitId: "visit_2",
+    url: "http://shop.test/legacy",
+    cause: "navigate",
+    inputsNotRecorded: true,
+    entries: [],
+  };
+
+  tell({
+    phase: "recording",
+    commands: ["stop"],
+    visits: [login, broken],
+    playwright: { version: "1.99.0", supportedUpTo: "1.66" },
+  });
+
+  await expect.poll(async () => (await visits()).length).toBe(2);
+  const [first, second] = await visits();
+  expect(await second!.banner()).toBe(
+    "What you do on this page may not be recorded. Tell your agent what you did here."
+  );
+  expect(await second!.bannerUnderHeading()).toBe(true);
+  expect(await first!.banner()).toBeNull();
+  // The setup's banner says only what holds for the whole recording.
+  expect(await recorderWindow.timeline.setupNotes()).toEqual([
+    "Playwright 1.99.0 is newer than ayme supports (up to 1.66). Recording works, but a step may be missed or misread.",
+  ]);
 });
 
 it("says a Visit that a new page started was opened", async () => {
