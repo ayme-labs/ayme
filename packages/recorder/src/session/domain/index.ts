@@ -2,6 +2,7 @@ export type {
   ArrivalId,
   BrowserRequest,
   BrowserSignal,
+  DialogAnswer,
   HeldInput,
   HighlightTarget,
   InputId,

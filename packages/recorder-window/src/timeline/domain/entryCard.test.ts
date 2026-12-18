@@ -284,6 +284,22 @@ describe("an entry's card", () => {
     expect(entryShows({ ...click, changes: null })).toBe(true);
   });
 
+  // Ticket #1765.
+  it("tells the dialog an Interaction opened and the person's answer, and nothing of one it did not open", () => {
+    const opened: TimelineEntry = {
+      ...click,
+      interaction: {
+        ...click.interaction,
+        dialog: { type: "confirm", message: "Delete Milk?", answer: "accept" },
+      },
+    };
+
+    expect(entryCardOf(opened, recording).dialog).toBe(
+      'Confirm "Delete Milk?": OK'
+    );
+    expect(entryCardOf(click, recording)).not.toHaveProperty("dialog");
+  });
+
   it("lists no changes for an Interaction that changed nothing", () => {
     expect(entryCardOf({ ...click, changes: null }, recording).changes).toEqual(
       []

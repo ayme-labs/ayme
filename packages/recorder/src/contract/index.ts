@@ -65,8 +65,24 @@ export type InteractionDetails = {
    * alike. With no selector either, it is how a reader finds the element.
    * Absent for any other. */
   readonly pressedElement?: string;
+  /** The dialog the page opened as it reached the page, with the person's
+   * answer. Absent when it opened none. */
+  readonly dialog?: RecordedDialog;
   /** Whatever else Playwright said of it: the button, the modifiers and so on. */
   readonly [value: string]: unknown;
+};
+
+/** A dialog a page opened, in the words of Playwright's `Dialog`, which a
+ * test answers it with: its `type()`, its `message()`, and `accept()` or
+ * `dismiss()`. */
+export type RecordedDialog = {
+  readonly type: "alert" | "confirm" | "prompt" | "beforeunload";
+  readonly message: string;
+  /** OK is "accept" and Cancel is "dismiss". "unanswered": it was still
+   * open when the recording ended or stopped, or when its page closed. */
+  readonly answer: "accept" | "dismiss" | "unanswered";
+  /** The text a prompt was accepted with. Absent for any other answer. */
+  readonly promptText?: string;
 };
 
 /**

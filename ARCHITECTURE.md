@@ -221,13 +221,15 @@ call on the running page.
       address; in the page, holding a click or key press back and sending it on, and
       reading the page's structure; running the toolbar's script and its page function in
       every document, switching Playwright's own recorder into picking for Assert
-      visibility, and drawing a highlight through a DevTools session of the page; tracing
+      visibility, and opening a DevTools session on each page, which draws a highlight and
+      listens for the page's dialogs without answering them; tracing
       the recording, and writing the Recording Package with its trace into the project's
       `ayme/recordings`
     - ← the opening, navigating and closing of a page, and the closing of the browser; a
       click or key press the page held back, the page's activity, the Interactions and
       assertions Playwright's own recorder reports, the toolbar's commands and requests
-      for the state, and the trace's file, with the call ids of its snapshots
+      for the state, the trace's file, with the call ids of its snapshots, and each
+      dialog the page opens with the person's answer to it
   - Evidence: verified: [packages/browser/src/projectPlaywright.ts](packages/browser/src/projectPlaywright.ts), [packages/recorder/src/playwright/infrastructure/live/stockBrowser.ts](packages/recorder/src/playwright/infrastructure/live/stockBrowser.ts), [packages/recorder/src/playwright/infrastructure/in-page/gate.ts](packages/recorder/src/playwright/infrastructure/in-page/gate.ts), [packages/recorder/src/playwright/infrastructure/in-page/watches.ts](packages/recorder/src/playwright/infrastructure/in-page/watches.ts), [packages/recorder/src/playwright/infrastructure/traceCallIds.ts](packages/recorder/src/playwright/infrastructure/traceCallIds.ts), [packages/recorder/src/timeline/infrastructure/recordingStore.ts](packages/recorder/src/timeline/infrastructure/recordingStore.ts)
 - **Session → Host application**
   - Flows:

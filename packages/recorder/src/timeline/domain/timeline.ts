@@ -1375,7 +1375,8 @@ export class Timeline {
         interaction: interactionDetails(
           written.id,
           interaction.report,
-          target ?? null
+          target ?? null,
+          interaction.dialog
         ),
         ...targetWords(named, interaction.report),
         ...(interaction.report.locator

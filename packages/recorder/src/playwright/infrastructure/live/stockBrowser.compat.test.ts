@@ -24,6 +24,7 @@ import { Effect, ManagedRuntime, Queue } from "effect";
 import {
   chromium,
   type BrowserContext,
+  type Dialog,
   type Locator,
   type Page,
 } from "playwright-core";
@@ -380,6 +381,157 @@ it("reports a click the page held back once, after it is passed on", async () =>
       .filter((signal) => signal.kind === "interactionReported")
       .map(({ report }) => report.selector)
   ).toEqual([expect.stringContaining("First")]);
+});
+
+// Ticket #1765: the page's dialogs are heard on a DevTools session of the
+// adapter's own, which answers none.
+const DIALOGS = `
+  <button id="name" onclick="this.textContent = prompt('Name the list:', 'Shopping') ?? 'No name'">Name</button>
+  <button id="delete" onclick="this.textContent = confirm('Delete Milk?') ? 'Deleted' : 'Kept'">Delete</button>
+  <button id="chain" onclick="if (confirm('Delete Milk?')) alert('Deleted')">Delete and tell</button>`;
+
+/** The person's answers: the test's own connection keeps each dialog open
+ * until the test answers it, as the person would. */
+function dialogsOf(page: Page) {
+  const open: Dialog[] = [];
+  page.on("dialog", (dialog) => open.push(dialog));
+  return {
+    next: async () => {
+      await expect.poll(() => open.length).toBeGreaterThan(0);
+      return open.shift()!;
+    },
+  };
+}
+
+async function heldClickOn(browser: Harness, target: string) {
+  await browser.ask({ kind: "holdInputs", on: true });
+  await browser.toldOf("inputsHeld");
+  await browser.click(browser.page.locator(target));
+  const { input } = await browser.toldOf("inputHeld");
+  await browser.ask({ kind: "passOn", input });
+  return input;
+}
+
+it("tells of the dialog a held click opened, leaves it to the person, and answers the passing on with their answer once they gave it", async () => {
+  const browser = await onStockPlaywright(DIALOGS);
+  const dialogs = dialogsOf(browser.page);
+  await reporting(browser);
+
+  const input = await heldClickOn(browser, "#name");
+
+  expect(await browser.toldOf("dialogOpened")).toMatchObject({
+    input,
+    dialog: { type: "prompt", message: "Name the list:" },
+  });
+  const dialog = await dialogs.next();
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  expect(browser.told.map(({ kind }) => kind)).not.toContain("inputPassedOn");
+  await dialog.accept("Groceries");
+  expect(await browser.toldOf("inputPassedOn")).toMatchObject({
+    input,
+    answer: { answer: "accept", promptText: "Groceries" },
+  });
+  // The closing first, since the release is answered once the page has
+  // handled it.
+  expect(
+    browser.told
+      .map(({ kind }) => kind)
+      .filter((kind) => kind === "dialogClosed" || kind === "inputPassedOn")
+  ).toEqual(["dialogClosed", "inputPassedOn"]);
+  await expect
+    .poll(() => browser.page.locator("#name").textContent())
+    .toBe("Groceries");
+});
+
+it("tells of Cancel as the answer to a confirm dialog", async () => {
+  const browser = await onStockPlaywright(DIALOGS);
+  const dialogs = dialogsOf(browser.page);
+
+  const input = await heldClickOn(browser, "#delete");
+  await (await dialogs.next()).dismiss();
+
+  expect(await browser.toldOf("inputPassedOn")).toMatchObject({
+    input,
+    answer: { answer: "dismiss" },
+  });
+});
+
+it("waits for no page whose dialog is open: a read of it fails at once, and the pages hold inputs back no more without it", async () => {
+  const browser = await onStockPlaywright(DIALOGS);
+  const dialogs = dialogsOf(browser.page);
+  await heldClickOn(browser, "#delete");
+  await browser.toldOf("dialogOpened");
+
+  await browser.ask({
+    kind: "takeSnapshot",
+    snapshot: "snapshot_1",
+    page: "page_1",
+  });
+  await browser.ask({ kind: "holdInputs", on: false });
+
+  expect(await browser.toldOf("requestFailed")).toMatchObject({
+    request: { kind: "takeSnapshot" },
+  });
+  await browser.toldOf("inputsHeld", ({ on }) => !on);
+  await (await dialogs.next()).accept();
+});
+
+it("fails the passing on of a held click whose page closed with its dialog open", async () => {
+  const browser = await onStockPlaywright(DIALOGS);
+  const dialogs = dialogsOf(browser.page);
+  await heldClickOn(browser, "#delete");
+  await dialogs.next();
+
+  await browser.page.close();
+
+  expect(await browser.toldOf("requestFailed")).toMatchObject({
+    request: { kind: "passOn" },
+  });
+});
+
+it("tells of a second dialog the click opened with the first one and the person's answer to it, which a page closed meanwhile keeps", async () => {
+  const browser = await onStockPlaywright(DIALOGS);
+  const dialogs = dialogsOf(browser.page);
+  const input = await heldClickOn(browser, "#chain");
+  await (await dialogs.next()).accept();
+
+  expect(
+    await browser.toldOf("dialogOpened", ({ answer }) => answer !== undefined)
+  ).toMatchObject({
+    input,
+    dialog: { type: "confirm", message: "Delete Milk?" },
+    answer: { answer: "accept" },
+  });
+  expect(browser.told.map(({ kind }) => kind)).not.toContain("inputPassedOn");
+  await dialogs.next();
+  await browser.page.close();
+
+  expect(await browser.toldOf("requestFailed")).toMatchObject({
+    request: { kind: "passOn" },
+  });
+  expect(
+    browser.told
+      .map(({ kind }) => kind)
+      .filter((kind) => kind === "dialogOpened" || kind === "dialogClosed")
+  ).toEqual(["dialogOpened", "dialogClosed", "dialogOpened", "dialogClosed"]);
+});
+
+it("tells of the 'Leave page?' dialog a held click on a link opened", async () => {
+  const browser = await onStockPlaywright(`
+    <a id="leave" href="about:blank">Leave</a>
+    <script>addEventListener("beforeunload", (event) => event.preventDefault())</script>`);
+  const dialogs = dialogsOf(browser.page);
+  const input = await heldClickOn(browser, "#leave");
+
+  expect(await browser.toldOf("dialogOpened")).toMatchObject({
+    input,
+    dialog: { type: "beforeunload" },
+  });
+  await (await dialogs.next()).dismiss();
+  expect(await browser.toldOf("inputPassedOn")).toMatchObject({
+    input,
+    answer: { answer: "dismiss" },
+  });
 });
 
 it("switches Playwright's recorder off and on again by its mode", async () => {
