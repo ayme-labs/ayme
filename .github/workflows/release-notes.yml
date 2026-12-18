@@ -15,6 +15,8 @@ jobs:
     name: Release notes
     if: github.head_ref == 'dev'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - name: Check the description lists the changes
         env:
@@ -30,3 +32,14 @@ jobs:
             echo "::error::List this release's changes between BEGIN_COMMIT_OVERRIDE and END_COMMIT_OVERRIDE in the pull request's description, one Conventional Commit title per line: Release Please reads the changelog and the version bump from it. .agents/skills/branching/SKILL.md#release-dev has the command that lists them."
             exit 1
           fi
+      # The head of the release, dev, holds the check and the parser's
+      # pinned version, whatever main has.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Check Release Please reads the block as written
+        env:
+          BODY: ${{ github.event.pull_request.body }}
+        run: printf '%s\n' "$BODY" | node scripts/check-release-notes.mjs
