@@ -962,9 +962,11 @@ async function openPage(
     try {
       await context.tracing.stop({ path: file });
       const cli = projectPlaywrightCli(projectDir);
-      const positions = cli
-        ? await snapshotPositions(cli, file, marked, numbering)
-        : {};
+      // Out of time already: a tool started now would only be ended at once.
+      const positions =
+        cli && !numbering.aborted
+          ? await snapshotPositions(cli, file, marked, numbering)
+          : {};
       // Nothing waits for it any more.
       if (released.signal.aborted) return;
       if (Object.keys(positions).length < marked.size)
