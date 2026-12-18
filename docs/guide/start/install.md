@@ -15,10 +15,10 @@ Your coding agent installs them when it sets ayme up, and asks you first: [What 
 
 ## Supported versions
 
-These are ayme's own floors. CI tests the `@playwright/test` and TypeScript floors together with the current release.
+These are ayme's own floors, and CI tests each one. It also tests `@playwright/test` and TypeScript at their current release.
 
-| Dependency         | Supported                                | Notes                                                                                                                                                                                                                                           |
-| ------------------ | ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Node.js            | 20.19 and later 20.x, or 22.12 and later |                                                                                                                                                                                                                                                 |
-| `@playwright/test` | 1.29 to 1.66                             | For the `Page` and `Locator` types of your Page Object Models, and for `@ayme-dev/ayme/playwright`. The `ayme` command and `ayme capture` need 1.62 or newer, as [Set up your project](../guides/connect-an-agent.md#set-up-your-project) says. |
-| TypeScript         | 5.4 to 7.x                               | Projects that build Page Object Models install TypeScript, and with TypeScript 7 also `@typescript/typescript6`. Playwright 1.29's declarations need TypeScript 5.x.                                                                            |
+| Dependency         | Supported       | Notes                                                                                                                                                                                                                                           |
+| ------------------ | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Node.js            | 22.12 and later |                                                                                                                                                                                                                                                 |
+| `@playwright/test` | 1.29 to 1.66    | For the `Page` and `Locator` types of your Page Object Models, and for `@ayme-dev/ayme/playwright`. The `ayme` command and `ayme capture` need 1.62 or newer, as [Set up your project](../guides/connect-an-agent.md#set-up-your-project) says. |
+| TypeScript         | 5.4 to 7.x      | Projects that build Page Object Models install TypeScript, and with TypeScript 7 also `@typescript/typescript6`. Playwright 1.29's declarations need TypeScript 5.x.                                                                            |

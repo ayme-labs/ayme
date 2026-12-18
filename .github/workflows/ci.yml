@@ -31,6 +31,7 @@ jobs:
       affected: ${{ steps.detect.outputs.affected }}
       e2e_suites: ${{ steps.detect.outputs.e2e_suites }}
       recorder_playwright: ${{ steps.detect.outputs.recorder_playwright }}
+      node_floor: ${{ steps.detect.outputs.node_floor }}
       docs_checks: ${{ steps.compatibility.outputs.docs_checks }}
       compatibility_matrix: ${{ steps.compatibility.outputs.matrix }}
     steps:
@@ -66,6 +67,10 @@ jobs:
           # Run the recorder on each supported Playwright when it, its browser
           # package, its CLI or its fixture app is affected.
           echo "recorder_playwright=$(jq -r '[.packages.items[].name] | index("@ayme-dev/recorder-fixture") != null' <<< "$packages")" >> "$GITHUB_OUTPUT"
+          # Run the tests on the Node.js floor when the ayme command is
+          # affected, which it is by a change to anything it bundles, the
+          # Session and ayme among them.
+          echo "node_floor=$(jq -r '[.packages.items[].name] | index("@ayme-dev/cli") != null' <<< "$packages")" >> "$GITHUB_OUTPUT"
 
           tasks=$(pnpm exec turbo run build lint typecheck test test:e2e $affected --dry=json \
             | jq '[.tasks[] | select(.command != "<NONEXISTENT>")]')
@@ -330,11 +335,60 @@ jobs:
           path: apps/recorder-fixture/results-per-version
           if-no-files-found: ignore
 
+  # The oldest Node.js the published packages' engines field allows. The
+  # Node a consumer runs ayme on runs the ayme command, the Session it starts
+  # and @ayme-dev/ayme, so their unit tests run here on exactly that version.
+  node-floor:
+    name: Unit tests on the Node.js floor
+    needs: [changes, build]
+    if: needs.changes.outputs.node_floor == 'true'
+    runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v1.66.0-noble
+    env:
+      PLAYWRIGHT_BROWSERS_PATH: /ms-playwright
+      TURBO_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      TURBO_TEAM: ${{ vars.TURBO_TEAM }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - run: pnpm exec turbo run build --filter=@ayme-dev/cli^... --filter=@ayme-dev/session^... --filter=@ayme-dev/ayme^...
+      - name: Read the floor from the published packages
+        id: floor
+        run: |
+          node -e '
+            const { readdirSync, readFileSync } = require("node:fs");
+            const floors = new Set();
+            for (const dir of readdirSync("packages")) {
+              const manifest = JSON.parse(readFileSync(`packages/${dir}/package.json`, "utf8"));
+              if (!manifest.private) floors.add(manifest.engines?.node);
+            }
+            const [floor] = floors;
+            if (floors.size !== 1 || !/^>=\d+\.\d+\.\d+$/.test(floor))
+              throw new Error(`The published packages need one engines.node of the form >=x.y.z, not ${[...floors].join(", ")}`);
+            console.log(`version=${floor.slice(2)}`);
+          ' >> "$GITHUB_OUTPUT"
+      # pnpm needs a newer Node than the floor, so it installed and built
+      # above, and the tests run through vitest's own bin.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ steps.floor.outputs.version }}
+      - name: Test on Node.js ${{ steps.floor.outputs.version }}
+        env:
+          FLOOR: ${{ steps.floor.outputs.version }}
+        run: |
+          test "$(node --version)" = "v$FLOOR"
+          (cd packages/cli && node_modules/.bin/vitest run)
+          (cd packages/session && node_modules/.bin/vitest run)
+          # The packed-consumer test packs with pnpm, which cannot run here.
+          (cd packages/ayme && node_modules/.bin/vitest run --exclude src/packedConsumer.test.ts)
+
   # Branch protection requires this job instead of the jobs above, because
   # skipped and matrix jobs report under names that change with the run.
   check:
     name: Check
-    needs: [changes, build, name, static, unit, e2e, recorder-playwright]
+    needs:
+      [changes, build, name, static, unit, e2e, recorder-playwright, node-floor]
     if: always()
     runs-on: ubuntu-latest
     steps:
