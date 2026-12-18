@@ -309,7 +309,7 @@ class TreeChanges {
       one
     );
     if (head === undefined && lines.length === 0) {
-      if (reordered) return reorderedLines(after);
+      if (reordered && after.collection) return reorderedLines(after);
       // A child that came to hold nothing, or something again.
       const [old, now] = [linesOf(before), linesOf(after)];
       if (old?.[0] === now?.[0] || !old || !now) return [];

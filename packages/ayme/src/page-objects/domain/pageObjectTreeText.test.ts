@@ -470,6 +470,42 @@ describe("renderPageObjectTreeChanges", () => {
     );
   });
 
+  it("says nothing of the order of an element child that is not a collection, though its Locator matched several", () => {
+    const list = (order: [string, string][]) =>
+      treeRead(
+        [
+          "- list [ref=e1]:",
+          ...order.map(([ref, name]) => `  - listitem [ref=${ref}]: ${name}`),
+        ].join("\n"),
+        (elements) => [
+          {
+            className: "ShoppingList",
+            children: [
+              {
+                ...elements(
+                  "item",
+                  order.map(([ref]) => ref)
+                ),
+                collection: false,
+              },
+            ],
+          },
+        ]
+      );
+    expect(
+      renderPageObjectTreeChanges(
+        list([
+          ["e2", "Milk"],
+          ["e3", "Bread"],
+        ]),
+        list([
+          ["e3", "Bread"],
+          ["e2", "Milk"],
+        ])
+      )
+    ).toBeUndefined();
+  });
+
   it("shows a collection whose Page Objects only changed order as (reordered), with them in their new order", () => {
     expect(
       renderPageObjectTreeChanges(
