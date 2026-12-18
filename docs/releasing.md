@@ -4,13 +4,13 @@ Maintainer instructions for releasing ayme. [`release-please-config.json`](../re
 
 ## Release
 
-Release Please opens or updates the release pull request when `main` has changes to release. The [branching skill](../.agents/skills/branching/SKILL.md) says how a change reaches `main`, and what follows the release on `dev`.
+Release Please opens or updates the release pull request when `main` has changes to release. The [branching skill](../.agents/skills/branching/SKILL.md) says how a change reaches `main`, and what follows the release on `dev`. Merge it soon after the change it releases reaches `main`: the docs site, the playground and the consumer skills follow `main` at once, so until npm has the new version they describe one users cannot install.
 
-1. Review the version and the changelogs in the release pull request.
+1. Review the version and the changelogs in the release pull request. Every package's changelog lists every entry of the release, whichever package it touched, because the release reaches `main` as one commit that touches them all; keep it so until a reader is misled by a package's changelog.
 2. Approve the CI run GitHub holds on the release pull request, with **Approve and run** on its checks or on the run in the Actions tab. If no run appears, close the pull request and reopen it to create one.
 3. Merge it.
 
-Merging runs [`.github/workflows/release.yml`](../.github/workflows/release.yml) again. Release Please creates a tag and a GitHub release for every component in the linked group. The workflow then builds that commit and runs the packed-consumer check (`pnpm --filter @ayme-dev/ayme test:package`), which keeps the public tarballs. It uploads exactly those tarballs as the `packages` artifact, and the publish job hands them to [`scripts/publish-packages.mjs`](../scripts/publish-packages.mjs), which publishes them through npm trusted publishing, with no npm token. A failing check stops the run before anything is published.
+Merging runs [`.github/workflows/release.yml`](../.github/workflows/release.yml) again. Release Please creates a tag and a GitHub release for every component in the linked group. The workflow then builds that commit and runs the packed-consumer check (`pnpm --filter @ayme-dev/ayme test:package`), which keeps the public tarballs. It uploads exactly those tarballs as the `packages` artifact, and the publish job hands them to [`scripts/publish-packages.mjs`](../scripts/publish-packages.mjs), which publishes them through npm trusted publishing, with no npm token. A failing check stops the run before anything is published. After the publish job passes, npm can take several minutes to show every package's new version, so a check made right then may report them missing.
 
 ## Dry run
 
