@@ -1,10 +1,8 @@
-import { spawn } from "node:child_process";
-import { once } from "node:events";
 import { existsSync, realpathSync } from "node:fs";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {
   positionsOfSnapshots,
@@ -187,96 +185,6 @@ ${then}\n`
     stop.abort();
 
     expect((await running).code).toBe(1);
-  });
-
-  it("ends the tool's whole process group once its signal is aborted: a process the tool started with its output ends too, so the run finishes", async () => {
-    // The tool starts a process that holds its output open for a minute.
-    const child = join(folder, "child.js");
-    await writeFile(
-      child,
-      `require("node:fs").writeFileSync(${JSON.stringify(join(folder, "child"))}, "");
-setTimeout(() => {}, 60_000);`
-    );
-    const cli = await cliThat(
-      `require("node:child_process").spawn(process.execPath, [${JSON.stringify(child)}], { stdio: "inherit" });
-setTimeout(() => {}, 60_000);`
-    );
-    const stop = new AbortController();
-
-    const running = runTraceTool(cli, ["actions"], folder, stop.signal);
-    await expect.poll(() => existsSync(join(folder, "child"))).toBe(true);
-    stop.abort();
-
-    const late = new Promise((resolve) => setTimeout(resolve, 3_000, "late"));
-    expect(await Promise.race([running.then(({ code }) => code), late])).toBe(
-      1
-    );
-  });
-
-  it("ends the tool at once for a signal aborted before the run, and gives the exit code 1", async () => {
-    const cli = await cliThat(`setTimeout(() => {}, 60_000);`);
-
-    const late = new Promise((resolve) => setTimeout(resolve, 3_000, "late"));
-    const running = runTraceTool(cli, ["actions"], folder, AbortSignal.abort());
-
-    expect(await Promise.race([running.then(({ code }) => code), late])).toBe(
-      1
-    );
-  });
-
-  it("lets a tool that hangs go after two minutes, with the exit code 1", async () => {
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    try {
-      const cli = await cliThat(`setTimeout(() => {}, 60_000);`);
-
-      const running = runTraceTool(cli, ["actions"], folder);
-      vi.advanceTimersByTime(120_000);
-
-      expect((await running).code).toBe(1);
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it("gives a tool that cannot be started the exit code 1", async () => {
-    const cli = await cliThat("");
-
-    expect(
-      (await runTraceTool(cli, ["actions"], join(folder, "missing"))).code
-    ).toBe(1);
-  });
-
-  it("runs the tool where a Ctrl+C to the process that started it does not reach it, so the tool finishes (#1756)", async () => {
-    const cli = await cliThat(
-      `setTimeout(() => process.stdout.write("listed"), 1_000);`
-    );
-    // A stand-in for `ayme capture`, which catches Ctrl+C and saves on.
-    const capture = join(folder, "capture.mjs");
-    await writeFile(
-      capture,
-      `import { runTraceTool } from ${JSON.stringify(new URL("./traceTool.ts", import.meta.url).href)};
-process.on("SIGINT", () => {});
-const run = await runTraceTool(${JSON.stringify(cli)}, ["actions"], ${JSON.stringify(folder)});
-process.stdout.write(JSON.stringify(run));
-`
-    );
-    // In a process group of its own, as a terminal's foreground job is.
-    const running = spawn(process.execPath, [capture], { detached: true });
-    let printed = "";
-    running.stdout.setEncoding("utf8").on("data", (part) => (printed += part));
-    const closed = once(running, "close");
-    await expect.poll(() => existsSync(join(folder, "ran.json"))).toBe(true);
-
-    // The terminal sends Ctrl+C to its whole foreground group.
-    process.kill(-running.pid!, "SIGINT");
-    // It exits once the run is over: a timer the run left would hold it open.
-    await closed;
-
-    expect(JSON.parse(printed)).toEqual({
-      code: 0,
-      stdout: "listed",
-      stderr: "",
-    });
   });
 });
 

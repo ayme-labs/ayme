@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { execFile } from "node:child_process";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -26,36 +26,23 @@ export function runTraceTool(
   signal?: AbortSignal
 ): Promise<ToolRun> {
   return new Promise((resolve) => {
-    // A process group of its own, which the terminal's Ctrl+C to `ayme
-    // capture` does not reach: the save waits for the numbering instead,
-    // within its own time limit (#1756).
-    const tool = spawn(process.execPath, [cli, "trace", ...args], {
-      cwd,
-      detached: true,
-    });
-    let stdout = "";
-    let stderr = "";
-    tool.stdout.setEncoding("utf8").on("data", (part) => (stdout += part));
-    tool.stderr.setEncoding("utf8").on("data", (part) => (stderr += part));
-    // The whole group, as a Ctrl+C to it would end it.
-    const end = () => {
-      try {
-        process.kill(-tool.pid!, "SIGTERM");
-      } catch {
-        // Already gone.
-      }
-    };
-    // Opening a large trace takes a while. A tool that hangs is let go.
-    const hung = setTimeout(end, 120_000);
-    signal?.addEventListener("abort", end);
-    if (signal?.aborted) end();
-    const ended = (code: number) => {
-      clearTimeout(hung);
-      signal?.removeEventListener("abort", end);
-      resolve({ code, stdout, stderr });
-    };
-    tool.on("error", () => ended(1));
-    tool.on("close", (code) => ended(code ?? 1));
+    execFile(
+      process.execPath,
+      [cli, "trace", ...args],
+      // Opening a large trace takes a while. A tool that hangs is let go.
+      { cwd, maxBuffer: 1 << 28, timeout: 120_000, signal },
+      (error, stdout, stderr) =>
+        resolve({
+          code:
+            error === null
+              ? 0
+              : typeof error.code === "number"
+                ? error.code
+                : 1,
+          stdout,
+          stderr,
+        })
+    );
   });
 }
 
