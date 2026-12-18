@@ -74,6 +74,9 @@ mode: structural
 createdAt: 2026-…               # when the recording was stored
 url: https://…                  # where the recording started
 tracePath: ayme/recordings/rec_…/trace.zip   # relative to where ayme capture ran
+playwright:                     # only when the project's Playwright is newer than ayme supports
+  version: 1.99.0
+  verified: false
 visits:                         # one per page: where recording started, a tab that opened, or a navigation to another site or path
   - visitId, url, cause
     baselineTree:               # the page just before the first `interaction` entry; with none, the last read
@@ -87,6 +90,11 @@ visits:                         # one per page: where recording started, a tab t
 traceActionPoints:              # where the trace holds each `interaction` entry
   - interactionId, pageId, beforeSnapshotId, afterSnapshotId, startedAt, endedAt   # either snapshot id can be absent
 ```
+
+When the header has `playwright`, the project's Playwright was newer than
+the versions the Recorder is verified on. It recorded all the same, but any
+step may be missing or misread: check each step against the trace, as
+[Use the trace](#use-the-trace) describes, before you rely on it.
 
 Timestamps are milliseconds on the monotonic clock of the Recorder's Node
 process, counted from when that process started; compare them only with each

@@ -3751,8 +3751,8 @@ describe("the lifecycle, for a click made while the recorder wraps up", () => {
 
 describe("the lifecycle, for a warning", () => {
   const warning = {
-    kind: "playwrightUnverified",
-    message: "Playwright 1.99.0 is newer than the recorder is verified on.",
+    kind: "uploadNamesUnknown",
+    message: "An upload is recorded with its first file's name only.",
   } as const;
 
   it("passes on what the browser or the timeline warns of, whatever the phase", () => {

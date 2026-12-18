@@ -224,6 +224,34 @@ export class Timeline extends RecorderPart {
   get lines(): Locator {
     return this.root.getByTestId("timeline-line");
   }
+  /** What the window says above the first page of the problems with the
+   * setup, such as a Playwright newer than ayme supports. */
+  @ayme.collection
+  get setupNoteItems(): Locator {
+    return this.root.getByRole("note");
+  }
+
+  /** What the window says of the setup, as a person reads each. */
+  async setupNotes(): Promise<string[]> {
+    const read: string[] = [];
+    for (const note of await this.setupNoteItems.all())
+      read.push((await note.innerText()).trim());
+    return read;
+  }
+
+  /** Whether what the window says of the setup shows above the first
+   * page. */
+  async setupFirst(): Promise<boolean> {
+    return this.root.evaluate((main) => {
+      const note = main.querySelector("[role=note]");
+      const page = main.querySelector("section");
+      return (
+        note !== null &&
+        page !== null &&
+        note.getBoundingClientRect().bottom <= page.getBoundingClientRect().top
+      );
+    });
+  }
 
   async visits(): Promise<Visit[]> {
     return (await this.visitSections.all()).map(

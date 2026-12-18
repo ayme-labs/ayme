@@ -11,6 +11,7 @@ import {
   browserUnavailable,
   placeInRange,
   projectPlaywright,
+  SUPPORTED_PLAYWRIGHT,
   type BrowserRequest as BrowserToGet,
 } from "@ayme-dev/browser";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
@@ -266,14 +267,6 @@ export const stockBrowser = (
               )
             : unavailable(cause),
       });
-      if (placeInRange(version) === "above")
-        Queue.offerUnsafe(signals, {
-          kind: "browserWarned",
-          warning: {
-            kind: "playwrightUnverified",
-            message: `Playwright ${version} is newer than the recorder is verified on: it needs ${rangeText}. It records all the same, and may miss or misread an input.`,
-          },
-        });
       // The scope closes once the recorder is done, after any save.
       yield* Effect.addFinalizer(() => Effect.promise(recorded.release));
       // Before its connection closes, an attached browser is put back as
@@ -285,6 +278,14 @@ export const stockBrowser = (
       return RecordedBrowser.of({
         signals,
         savesStorage: launch?.saveStorage !== undefined,
+        ...(placeInRange(version) === "above"
+          ? {
+              playwright: {
+                version,
+                supportedUpTo: SUPPORTED_PLAYWRIGHT.lastVerified,
+              },
+            }
+          : {}),
         // Handed over, never waited on: the answer is told as a signal, and
         // so is a request that broke while it was carried out. One for a
         // page that is gone is answered by nothing: the page's closing was

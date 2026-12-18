@@ -14,6 +14,7 @@ import type {
   RecordedDialog,
   RecordedVisit,
   TimelineEntry,
+  UnverifiedPlaywright,
 } from "../../contract";
 import type { InteractionReport, PageId, TraceCallId } from "./recorded";
 import { roleWords } from "./elementNames";
@@ -30,6 +31,10 @@ export type PackageHeader = {
   readonly createdAt: string;
   /** Relative to the project folder; null when the recording has no trace. */
   readonly tracePath: string | null;
+  /** The project's Playwright, when it is newer than the versions the
+   * recorder is verified on. Absent when it is within them, and so is the
+   * package's `playwright`. */
+  readonly playwright?: UnverifiedPlaywright;
 };
 
 /**
@@ -236,6 +241,14 @@ export function renderPackage(
       createdAt: header.createdAt,
       url: visits[0]!.url,
       tracePath: header.tracePath,
+      ...(header.playwright
+        ? {
+            playwright: {
+              version: header.playwright.version,
+              verified: false,
+            },
+          }
+        : {}),
     }),
     ...list(
       "visits",

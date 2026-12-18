@@ -139,7 +139,7 @@ describe("what the terminal is told of warnings", () => {
     const printed: string[] = [];
     const print = warningPrinter((text) => printed.push(text));
     const unverified = {
-      kind: "playwrightUnverified",
+      kind: "uploadNamesUnknown",
       message: "New.",
     } as const;
     const shape = { kind: "reportShape", message: "One." } as const;
@@ -222,6 +222,17 @@ describe("what the terminal is told once the recorder has started", () => {
   it("is the start line alone when there is no window", () => {
     expect(startLines(launched, undefined)).toBe(
       "Opened http://localhost:3000. Close the page, or press Ctrl+C here, to end.\n"
+    );
+  });
+
+  it("first says that the project's Playwright is newer than supported, with its version and the newest supported, when it is", () => {
+    expect(
+      startLines(launched, "http://127.0.0.1:53124/", {
+        version: "1.99.0",
+        supportedUpTo: "1.66",
+      })
+    ).toBe(
+      "Playwright 1.99.0 is newer than ayme supports (up to 1.66). Recording works, but a step may be missed or misread.\nOpened http://localhost:3000. Close the page, or press Ctrl+C here, to end.\nRecorder UI: http://127.0.0.1:53124/\n"
     );
   });
 });
@@ -383,6 +394,23 @@ describe("how a run of ayme capture ends", () => {
     expect(at.stdout.text.slice(started.length)).toBe(
       "Saving…\nRecording package: /p/rec_1/package.yaml\n"
     );
+  });
+
+  it("says at the start, once, that the project's Playwright is newer than supported, and warns of nothing", async () => {
+    const { handle, finish } = recorder();
+    const at = terminal();
+    const run = runUntilEnd(
+      { ...handle, playwright: { version: "2.0.0", supportedUpTo: "1.66" } },
+      launched,
+      at
+    );
+    finish(saved);
+
+    expect(await run).toBe(0);
+    expect(at.stdout.text).toBe(
+      "Playwright 2.0.0 is newer than ayme supports (up to 1.66). Recording works, but a step may be missed or misread.\nOpened http://shop.test/. Close the page, or press Ctrl+C here, to end.\nRecording package: /p/rec_1/package.yaml\n"
+    );
+    expect(at.stderr.text).toBe("");
   });
 
   it("prints the recorder's warnings on stderr", async () => {

@@ -205,10 +205,24 @@ export type RecorderState = RecorderPhase & {
   /** What a person should know about how this recording is made, oldest
    * first. Each is told once. */
   readonly warnings: readonly RecorderWarning[];
+  /** The project's Playwright, when it is newer than the versions the
+   * recorder is verified on: it is known from the start, and holds for
+   * every recording, after Clear too. Absent when it is within them. */
+  readonly playwright?: UnverifiedPlaywright;
   /** The address of the page that is open: the one that opened last of
    * those still open, as it is now, whether recording or not. Null while
    * no page is open. */
   readonly url: string | null;
+};
+
+/** A Playwright newer than the recorder is verified on: the recorder
+ * records on it all the same, and may miss or misread a step. */
+export type UnverifiedPlaywright = {
+  /** As the project's Playwright states it, such as "1.99.0". */
+  readonly version: string;
+  /** The newest Playwright minor the recorder is verified on, such as
+   * "1.66". */
+  readonly supportedUpTo: string;
 };
 
 /** Something a person should know about how a recording is made. */
@@ -218,8 +232,6 @@ export type RecorderWarning = {
    * - reportShape: typing, a choice or an upload is recorded with what it
    *   changed up to its "after" only, as its page could not be read when it
    *   was reported.
-   * - playwrightUnverified: the project's Playwright is newer than the
-   *   versions the recorder is verified on.
    * - traceWithoutCallIds: the package carries its trace, but not the call
    *   ids that open its snapshots.
    * - uploadNamesUnknown: an upload is recorded with its first file's name
@@ -240,7 +252,6 @@ export type RecorderWarning = {
    */
   readonly kind:
     | "reportShape"
-    | "playwrightUnverified"
     | "traceWithoutCallIds"
     | "uploadNamesUnknown"
     | "notRecorded"

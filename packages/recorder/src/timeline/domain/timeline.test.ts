@@ -297,6 +297,27 @@ describe("the timeline", () => {
     );
   });
 
+  it("says in the header that the project's Playwright was newer than supported, when it was", async () => {
+    const recording = JSON.parse(fixture("cart-flow.recording.json")) as {
+      header: PackageHeader;
+      additions: TimelineAddition[];
+    };
+    const timeline = new Timeline();
+    for (const addition of recording.additions) await timeline.add(addition);
+
+    expect(
+      await timeline.package({
+        ...recording.header,
+        playwright: { version: "1.99.0", supportedUpTo: "1.66" },
+      })
+    ).toBe(
+      fixture("cart-flow.package.txt").replace(
+        "tracePath: null\nvisits:\n",
+        "tracePath: null\nplaywright:\n  version: 1.99.0\n  verified: false\nvisits:\n"
+      )
+    );
+  });
+
   describe("the trace", () => {
     it("tells where an Interaction's snapshots are in the trace, by the call ids the trace gives them", async () => {
       const text = await packageOf(

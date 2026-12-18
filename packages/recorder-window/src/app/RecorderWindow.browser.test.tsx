@@ -261,6 +261,37 @@ it("shows each Visit with its entries: their targets by role and name, and what 
   expect(await recorderWindow.timeline.empty.count()).toBe(0);
 });
 
+it("says above the first page, from before the first step and after Clear, that the project's Playwright is newer than supported, and nothing when it is not", async () => {
+  const { channel, tell } = scriptedChannel();
+  mount(channel);
+  const newer = { version: "1.99.0", supportedUpTo: "1.66" };
+  const said =
+    "Playwright 1.99.0 is newer than ayme supports (up to 1.66). Recording works, but a step may be missed or misread.";
+
+  tell({ phase: "notRecording", commands: ["record"], playwright: newer });
+
+  await expect.poll(() => recorderWindow.timeline.setupNotes()).toEqual([said]);
+  expect(await recorderWindow.timeline.empty.count()).toBe(1);
+
+  tell({
+    phase: "recording",
+    commands: ["stop"],
+    visits: [login],
+    playwright: newer,
+  });
+  await expect.poll(async () => (await visits()).length).toBe(1);
+  expect(await recorderWindow.timeline.setupNotes()).toEqual([said]);
+  expect(await recorderWindow.timeline.setupFirst()).toBe(true);
+
+  // As after Clear: the recording is gone, the project's Playwright is not.
+  tell({ phase: "notRecording", commands: ["record"], playwright: newer });
+  await expect.poll(async () => (await visits()).length).toBe(0);
+  expect(await recorderWindow.timeline.setupNotes()).toEqual([said]);
+
+  tell({ phase: "notRecording", commands: ["record"] });
+  await expect.poll(() => recorderWindow.timeline.setupNotes()).toEqual([]);
+});
+
 it("says on a step whose changes are missing that they are, in place of its change rows, and nothing on any other step", async () => {
   const { channel, tell } = scriptedChannel();
   mount(channel);

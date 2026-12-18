@@ -44,14 +44,18 @@ const ICONS: Record<EntryIcon, LucideIcon> = {
   change: RefreshCw,
 };
 
-/** The recording as the window lists it: one section per Visit, each with
- * its entries as they are recorded. */
+/** The recording as the window lists it: what it says of the setup first,
+ * then one section per Visit, each with its entries as they are recorded. */
 export function TimelineView({
   visits,
   commands,
+  setup,
   onCommand,
 }: {
   visits: readonly RecordedVisit[];
+  /** What the window says of the setup, above the first page: it holds for
+   * the whole recording. */
+  setup: readonly string[];
   /** What the engine says applies now: an entry can be discarded or
    * restored, and its chips highlight their elements, when it lists those. */
   commands: readonly RecorderCommandType[];
@@ -59,6 +63,19 @@ export function TimelineView({
 }) {
   return (
     <main className="flex w-full flex-1 flex-col gap-4 px-3 py-4">
+      {setup.map((note) => (
+        <div
+          key={note}
+          role="note"
+          className="flex gap-2 rounded-lg border border-warning/50 bg-warning/10 px-3 py-2 text-xs"
+        >
+          <TriangleAlert
+            aria-hidden
+            className="mt-px size-3.5 shrink-0 text-warning"
+          />
+          <p>{note}</p>
+        </div>
+      ))}
       {visits.length === 0 ? (
         <p
           data-testid="timeline-empty"

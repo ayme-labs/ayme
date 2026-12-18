@@ -800,8 +800,8 @@ describe("a recording's warnings", () => {
     const updates: RecorderUpdate[] = [];
     recorder.subscribe((update) => updates.push(update));
     const warning = {
-      kind: "playwrightUnverified",
-      message: "Playwright 1.99.0 is newer than the recorder is verified on.",
+      kind: "uploadNamesUnknown",
+      message: "An upload is recorded with its first file's name only.",
     } as const;
 
     browser.warn(warning);
@@ -818,9 +818,9 @@ describe("a recording's warnings", () => {
     const updates: RecorderUpdate[] = [];
     recorder.subscribe((update) => updates.push(update));
     const warnings = [
-      { kind: "playwrightUnverified", message: "Playwright 1.99.0 is new." },
-      { kind: "playwrightUnverified", message: "Playwright 2.0.0 is new." },
-      { kind: "uploadNamesUnknown", message: "Playwright 1.99.0 is new." },
+      { kind: "uploadNamesUnknown", message: "One upload." },
+      { kind: "uploadNamesUnknown", message: "Another upload." },
+      { kind: "traceWithoutCallIds", message: "One upload." },
     ] as const;
 
     for (const warning of warnings) browser.warn(warning);

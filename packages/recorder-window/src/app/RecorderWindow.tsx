@@ -15,7 +15,7 @@ import {
  * While the person is at the end of the recording, it follows each new step. */
 export function RecorderWindow({ channel }: { channel: RecorderChannel }) {
   const { state, send, ask } = useRecorder(channel);
-  const { visits, commands } = timelineOf(state);
+  const { visits, commands, setup } = timelineOf(state);
   const { preference, choose, dark } = useTheme();
   useEffect(() => {
     document.documentElement.classList.toggle("dark", dark);
@@ -40,7 +40,12 @@ export function RecorderWindow({ channel }: { channel: RecorderChannel }) {
         onCommand={send}
         theme={{ preference, onChange: choose }}
       />
-      <TimelineView visits={visits} commands={commands} onCommand={ask} />
+      <TimelineView
+        visits={visits}
+        commands={commands}
+        setup={setup}
+        onCommand={ask}
+      />
     </div>
   );
 }

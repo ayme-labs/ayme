@@ -15,6 +15,7 @@ import type {
   RecorderUpdate,
   RecorderWarning,
   RecordingOutcome,
+  UnverifiedPlaywright,
 } from "../../contract";
 import {
   Timeline,
@@ -38,7 +39,8 @@ import { RecordedBrowser } from "./recordedBrowser";
 
 /**
  * Writes a timeline as a Recording Package made at `createdAt`, with the
- * recording's trace beside it when it has one. Resolves with the package's
+ * recording's trace beside it when it has one, and the project's Playwright
+ * in its header when it is newer than supported. Resolves with the package's
  * folder, or with null when there was nothing to write.
  * The session is handed it: where and how a package is kept is not its to
  * know.
@@ -46,7 +48,8 @@ import { RecordedBrowser } from "./recordedBrowser";
 export type SaveRecording = (
   timeline: Timeline,
   createdAt: Date,
-  trace: RecordingTrace | null
+  trace: RecordingTrace | null,
+  playwright: UnverifiedPlaywright | undefined
 ) => Promise<string | null>;
 
 /** Why something broke, for a person. */
@@ -105,6 +108,9 @@ export class RecorderSession extends Context.Service<
       listener: (update: RecorderUpdate) => void
     ) => () => void;
     readonly done: Effect.Effect<RecordingOutcome>;
+    /** The project's Playwright, when it is newer than the versions the
+     * recorder is verified on. Absent when it is within them. */
+    readonly playwright?: UnverifiedPlaywright;
   }
 >()("@ayme-dev/recorder/session/RecorderSession") {
   static readonly layer = (options: { readonly save: SaveRecording }) =>
@@ -135,7 +141,12 @@ export class RecorderSession extends Context.Service<
         let fromTimeline = 0;
         const now = (revision: number): RecorderUpdate => ({
           revision,
-          state: { ...told(), visits, warnings },
+          state: {
+            ...told(),
+            visits,
+            warnings,
+            ...(browser.playwright ? { playwright: browser.playwright } : {}),
+          },
         });
         let update = now(0);
         let toldNow = JSON.stringify(told());
@@ -294,7 +305,12 @@ export class RecorderSession extends Context.Service<
             case "save": {
               const createdAt = new Date(yield* Clock.currentTimeMillis);
               const folder = yield* Effect.promise(() =>
-                options.save(timeline, createdAt, item.trace ?? null)
+                options.save(
+                  timeline,
+                  createdAt,
+                  item.trace ?? null,
+                  browser.playwright
+                )
               );
               // What changed after the last Interaction is an entry now.
               yield* publishEntries;
@@ -307,11 +323,8 @@ export class RecorderSession extends Context.Service<
               // and no element's identity.
               timeline = new Timeline();
               fromTimeline = 0;
-              // Nor its warnings, but the one about the project's
-              // Playwright, which holds for every recording.
-              warnings = warnings.filter(
-                (one) => one.kind === "playwrightUnverified"
-              );
+              // Nor its warnings.
+              warnings = [];
               return publish();
             // Highlight.
             case "locate":
@@ -453,6 +466,7 @@ export class RecorderSession extends Context.Service<
             return () => listeners.delete(listener);
           },
           done: Deferred.await(done),
+          ...(browser.playwright ? { playwright: browser.playwright } : {}),
         });
       })
     );
