@@ -65,6 +65,15 @@ Most messages say what is wrong and what to do. This page lists the ones whose c
 | any other text                                              | The action's [availability predicate](ayme.md#action-availability) returned it, such as `Only admins can remove projects.`                                                                 |
 | none                                                        | The availability predicate returned `false`.                                                                                                                                               |
 
+## A call does not answer
+
+An error that Page Object Code throws and nothing catches, such as one in a `setTimeout` callback, fails the call that ran the code. Two such errors are tied to no call, so ayme only logs them:
+
+- one that a listener on a Playwright event throws, such as a `page.on("dialog", …)` handler;
+- on Node.js 22, one thrown in a `queueMicrotask` callback. Node.js 24 ties it to its call.
+
+If the call then waits for something that error kept from happening, it does not answer until `ayme close`. Catch errors inside such callbacks, and on Node.js 22 use `Promise.resolve().then(…)` in place of `queueMicrotask`.
+
 ## The Page Object compiler
 
 A Session compiles your Page Object Models when it starts and after each edit. An error names its file and, when the compiler knows them, its line and column in your source file.
