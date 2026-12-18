@@ -69,8 +69,9 @@ jobs:
           echo "recorder_playwright=$(jq -r '[.packages.items[].name] | index("@ayme-dev/recorder-fixture") != null' <<< "$packages")" >> "$GITHUB_OUTPUT"
           # Run the tests on the Node.js floor when the ayme command is
           # affected, which it is by a change to anything it bundles, the
-          # Session and ayme among them.
-          echo "node_floor=$(jq -r '[.packages.items[].name] | index("@ayme-dev/cli") != null' <<< "$packages")" >> "$GITHUB_OUTPUT"
+          # Session and ayme among them, or @ayme-dev/mcp, whose engines the
+          # job also checks.
+          echo "node_floor=$(jq -r '[.packages.items[].name] | (index("@ayme-dev/cli") != null) or (index("@ayme-dev/mcp") != null)' <<< "$packages")" >> "$GITHUB_OUTPUT"
 
           tasks=$(pnpm exec turbo run build lint typecheck test test:e2e $affected --dry=json \
             | jq '[.tasks[] | select(.command != "<NONEXISTENT>")]')
@@ -352,7 +353,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
-      - run: pnpm exec turbo run build --filter=@ayme-dev/cli^... --filter=@ayme-dev/session^... --filter=@ayme-dev/ayme^...
+      - run: pnpm exec turbo run build --filter=@ayme-dev/cli... --filter=@ayme-dev/session^... --filter=@ayme-dev/ayme^...
       - name: Read the floor from the published packages
         id: floor
         run: |
@@ -382,6 +383,9 @@ jobs:
           (cd packages/session && node_modules/.bin/vitest run)
           # The packed-consumer test packs with pnpm, which cannot run here.
           (cd packages/ayme && node_modules/.bin/vitest run --exclude src/packedConsumer.test.ts)
+          # The file a consumer runs: loading the built command loads the
+          # code it bundles.
+          node packages/cli/dist/cli.mjs --version
 
   # Branch protection requires this job instead of the jobs above, because
   # skipped and matrix jobs report under names that change with the run.

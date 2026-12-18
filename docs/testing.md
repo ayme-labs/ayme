@@ -14,6 +14,7 @@ Where each kind of test runs, what it is for, and where test-only code lives. Th
 | Package verification | A clean consumer installs the packed packages        | `packedConsumer.test.ts`                    | `pnpm test` in `ayme`                      |
 
 - **Unit** covers pure modules. Expected values come from fixtures and examples, never from the code under test.
+  - CI's "Unit tests on the Node.js floor" job ([`node-floor` in `ci.yml`](../.github/workflows/ci.yml)) also runs the unit tests of `cli`, `session` and `ayme` on the oldest Node.js the published packages' `engines` allows, without pnpm, which needs a newer Node: a test there must not run pnpm or use a Node API newer than that floor.
 - **Browser** covers code that needs a real DOM.
   - `packages/ayme` runs the runtime against real pages in `test:e2e` ([`vitest.browser.config.ts`](../packages/ayme/vitest.browser.config.ts)).
   - `packages/inspector` renders one part of the panel with fixture props and drives it through the Inspector's page objects on playwright-lite, in its `component` project ([`vitest.config.ts`](../packages/inspector/vitest.config.ts)). Its [agent notes](../packages/inspector/AGENTS.md#testing) say how those page objects work.
