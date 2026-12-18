@@ -193,6 +193,8 @@ VARIABLES
   sbPress,        \* SB pressed: the input whose press the adapter keeps as the
                   \* page's latest, until a click came of it or it is told as a
                   \* press no click followed (0 = none)
+  leftOpen,       \* ghost: the entries a wrap-up waited for no more while their
+                  \* dialog was open (L leaveDialogsOpen), which have no "after"
   lst,           \* L Flow.inputs: the engine's entries, oldest first
   ent,            \* per entry: none | click | key | rep | assert
                   \*   (L Input.held: click/press, typing, reported, asserted)
@@ -200,7 +202,8 @@ VARIABLES
                   \*   settling | takingAfter | settled | keyDone | written | out,
                   \*   or, for an input passing on that opened a dialog (L
                   \*   Input.dialog, passedOnAt set), dialog while it is open
-                  \*   (L Input.dialogOpen) and answered once it closed
+                  \*   (L Input.dialogOpen) and answered once it closed, until
+                  \*   the page opens another
   rep,            \* per entry: the engine has its report
   repOf,          \* per entry: whose report it has (an input)
   unrep, revised, \* L Input.unreported, L Input.revised
@@ -258,7 +261,7 @@ VARIABLES
 
 engVars == <<phase, boot, resumed, picking, goal, gateOffAsked, gateOff, finals, switchingOff,
              traceStarting, discarding, stopping, savedTold, storage, gen, pgHold, pgLatest, pgMoved,
-             pgReported, pgLastFill, els, pic, pgArriving, pgArrival, prs, arrQ, sbPress,
+             pgReported, pgLastFill, els, pic, pgArriving, pgArrival, prs, arrQ, sbPress, leftOpen,
              lst, ent, stage, rep, repOf, unrep, revised, unt, bsnap, asnap, pend,
              passReq, gateQ, modeQ, traceQ, tl, tlAtPause, dis, kept, revLost,
              pkg, saves, pkgHas, pkgDis, holdPg,
@@ -284,7 +287,7 @@ Eng == [phase |-> phase, boot |-> boot, resumed |-> resumed, picking |-> picking
         gen |-> gen, pgHold |-> pgHold, pgLatest |-> pgLatest, pgMoved |-> pgMoved, lst |-> lst,
         pgReported |-> pgReported, pgLastFill |-> pgLastFill, els |-> els, pic |-> pic,
         pgArriving |-> pgArriving, pgArrival |-> pgArrival, prs |-> prs, arrQ |-> arrQ,
-        sbPress |-> sbPress,
+        sbPress |-> sbPress, leftOpen |-> leftOpen,
         ent |-> ent, stage |-> stage, rep |-> rep, repOf |-> repOf,
         unrep |-> unrep, revised |-> revised, unt |-> unt, bsnap |-> bsnap, asnap |-> asnap,
         pend |-> pend, passReq |-> passReq, gateQ |-> gateQ, modeQ |-> modeQ,
@@ -307,7 +310,7 @@ Commit(t) ==   \* t is computed once (TLC passes arguments unevaluated)
     /\ pgHold' = s.pgHold /\ pgLatest' = s.pgLatest /\ pgMoved' = s.pgMoved /\ lst' = s.lst
     /\ pgReported' = s.pgReported /\ pgLastFill' = s.pgLastFill /\ els' = s.els /\ pic' = s.pic
     /\ pgArriving' = s.pgArriving /\ pgArrival' = s.pgArrival /\ prs' = s.prs /\ arrQ' = s.arrQ
-    /\ sbPress' = s.sbPress
+    /\ sbPress' = s.sbPress /\ leftOpen' = s.leftOpen
     /\ ent' = s.ent /\ stage' = s.stage /\ rep' = s.rep /\ repOf' = s.repOf
     /\ unrep' = s.unrep /\ revised' = s.revised /\ unt' = s.unt /\ bsnap' = s.bsnap
     /\ asnap' = s.asnap /\ pend' = s.pend /\ passReq' = s.passReq
@@ -793,9 +796,11 @@ LetGo(s) ==
 \* settle, as in OnPassedOn
 LeaveDialogsOpen(s) ==
   IF s.phase # "wrap" THEN s
-  ELSE [s EXCEPT !.stage = [f \in Ids |-> IF InL(s, f) /\ s.stage[f] = "dialog"
+  ELSE LET open == {f \in Ids : InL(s, f) /\ s.stage[f] = "dialog"} IN
+       [s EXCEPT !.stage = [f \in Ids |-> IF f \in open
                                           THEN IF s.ent[f] = "key" THEN "settling" ELSE "settled"
-                                          ELSE s.stage[f]]]
+                                          ELSE s.stage[f]],
+                 !.leftOpen = @ \cup open]
 Proceed(s0, reportsOff) ==
   LET s == LeaveDialogsOpen(LetGo(s0))
       s1 == StartNext(s)
@@ -1018,7 +1023,8 @@ OnGone(s, e) ==
 \* L heard "dialogOpened"
 OnDialogOpened(s, e) ==
   IF ~During(s) THEN s
-  ELSE Proceed(IF InL(s, e) /\ s.stage[e] = "passingOn" THEN [s EXCEPT !.stage[e] = "dialog"]
+  ELSE Proceed(IF InL(s, e) /\ s.stage[e] \in {"passingOn", "answered"}
+               THEN [s EXCEPT !.stage[e] = "dialog"]
                ELSE s, FALSE)
 
 \* L heard "dialogClosed"
@@ -1384,7 +1390,7 @@ Init ==
   /\ pkg = "none" /\ saves = 0 /\ pkgHas = {} /\ pkgDis = {}
   /\ keptSn = {} /\ newT = NoTL /\ pkgNew = <<>>
   /\ pgReported = FALSE /\ pgLastFill = 0 /\ els = {} /\ pic = [e \in Ids |-> 0]
-  /\ pgArriving = "none" /\ pgArrival = 0 /\ prs = {} /\ arrQ = {} /\ sbPress = 0
+  /\ pgArriving = "none" /\ pgArrival = 0 /\ prs = {} /\ arrQ = {} /\ sbPress = 0 /\ leftOpen = {}
   /\ shown = [e \in Ids |-> FALSE] /\ txt = [e \in Ids |-> 0]
   /\ fin = [e \in Ids |-> FALSE] /\ pos = [e \in Ids |-> 0]
   /\ page = "open" /\ doc = 1 /\ navFlying = FALSE /\ gateOn = FALSE /\ holdPg = FALSE
@@ -1485,7 +1491,7 @@ YouDiscard(e) ==
                  lst, ent, stage, rep, repOf, unrep, revised, unt, bsnap, asnap, pend,
                  passReq, gateQ, modeQ, traceQ, tl, tlAtPause, kept, revLost,
                  pkg, saves, pkgHas, pkgDis, holdPg, keptSn, newT, pkgNew,
-                 pgReported, pgLastFill, els, pic, pgArriving, pgArrival, prs, arrQ, sbPress,
+                 pgReported, pgLastFill, els, pic, pgArriving, pgArrival, prs, arrQ, sbPress, leftOpen,
                  shown, txt, fin, pos,
                  pageVars, personVars, surfVars, miscVars>>
   /\ Publish
@@ -1498,7 +1504,7 @@ YouRestore(e) ==
                  lst, ent, stage, rep, repOf, unrep, revised, unt, bsnap, asnap, pend,
                  passReq, gateQ, modeQ, traceQ, tl, tlAtPause, kept, revLost,
                  pkg, saves, pkgHas, pkgDis, holdPg, keptSn, newT, pkgNew,
-                 pgReported, pgLastFill, els, pic, pgArriving, pgArrival, prs, arrQ, sbPress,
+                 pgReported, pgLastFill, els, pic, pgArriving, pgArrival, prs, arrQ, sbPress, leftOpen,
                  shown, txt, fin, pos,
                  pageVars, personVars, surfVars, miscVars>>
   /\ Publish
@@ -1910,10 +1916,11 @@ PassFails(i) ==
 
 \* SB dialogOpened, with PassOnAnsweredLate: the input that reached its page
 \* opened a dialog, which holds the browser's answer to its passing on until
-\* it closes (#1765). Nobody in the recorder answers it.
+\* it closes (#1765). Nobody in the recorder answers it. Once it closed, the
+\* page may open another, as a confirm followed by an alert does.
 DialogOpens(i) ==
   /\ PassOnAnsweredLate /\ Alive /\ page = "open" /\ passReq[i] /\ at[i] = "page"
-  /\ dlg[i] = "no"
+  /\ dlg[i] \in {"no", "closed"}
   /\ dlg' = [dlg EXCEPT ![i] = "open"]
   /\ Commit(OnDialogOpened(Eng, HeldId(i)))
   /\ UNCHANGED <<pageVars, personVars, surfVars, stops, rounds, finishAgain, asserts>>
@@ -2140,7 +2147,7 @@ SavedArrives ==
                  stage, rep, repOf, unrep, revised, unt, bsnap, asnap, pend, passReq, gateQ,
                  modeQ, traceQ, tl, tlAtPause, dis, kept, revLost, pkg, saves, pkgHas,
                  pkgDis, holdPg, keptSn, newT, pkgNew, shown, txt, fin, pos,
-                 pgReported, pgLastFill, els, pic, pgArriving, pgArrival, prs, arrQ, sbPress,
+                 pgReported, pgLastFill, els, pic, pgArriving, pgArrival, prs, arrQ, sbPress, leftOpen,
                  pageVars, personVars, surfVars, miscVars>>
   /\ Publish
 
@@ -2169,7 +2176,7 @@ PackageWriteFails ==
                  stage, rep, repOf, unrep, revised, unt, bsnap, asnap, pend, passReq, gateQ,
                  modeQ, traceQ, tl, tlAtPause, dis, kept, revLost, saves,
                  holdPg, keptSn, newT, shown, txt, fin, pos,
-                 pgReported, pgLastFill, els, pic, pgArriving, pgArrival, prs, arrQ, sbPress,
+                 pgReported, pgLastFill, els, pic, pgArriving, pgArrival, prs, arrQ, sbPress, leftOpen,
                  pageVars, personVars, surfVars, miscVars>>
   /\ Publish
 
@@ -2203,7 +2210,7 @@ StorageLands ==
                  stage, rep, repOf, unrep, revised, unt, bsnap, asnap, pend, passReq, gateQ,
                  modeQ, traceQ, tl, tlAtPause, dis, kept, revLost, pkg, saves, pkgHas,
                  pkgDis, holdPg, keptSn, newT, pkgNew, shown, txt, fin, pos,
-                 pgReported, pgLastFill, els, pic, pgArriving, pgArrival, prs, arrQ, sbPress,
+                 pgReported, pgLastFill, els, pic, pgArriving, pgArrival, prs, arrQ, sbPress, leftOpen,
                  pageVars, personVars, surfVars, miscVars>>
   /\ Publish
 
@@ -2425,11 +2432,11 @@ R01_HeldClickReachesThePageOnce ==
   /\ ~Alive => \A i \in Inputs : HeldHere(i) /\ page = "open" => passReq[i]
 
 \* 2. Every recorded Interaction gets one "before" and one "after"; one whose
-\*    page closed, or that opened a dialog, keeps its "before" only (the
-\*    dialog may have been left open at the end, #1765). A read that runs out is one too:
+\*    page closed, or whose dialog was left open at the end (#1765), keeps
+\*    its "before" only. A read that runs out is one too:
 \*    a read the timeline is told was lost (L withoutItsSnapshot).
 R02_OneBeforeOneAfter ==
-  \A e \in tl \cup pkgHas : bsnap[e] # 0 /\ (asnap[e] # 0 \/ page = "closed" \/ dlg[In(e)] # "no")
+  \A e \in tl \cup pkgHas : bsnap[e] # 0 /\ (asnap[e] # 0 \/ page = "closed" \/ e \in leftOpen)
 
 \* 2, at the wrap-up's time limit (L giveUp): no entry that has its report
 \* and a "before" is left out; it ends at a lost read and is written.
@@ -3074,7 +3081,7 @@ StartedRecording ==
   /\ pkg = "none" /\ saves = 0 /\ pkgHas = {} /\ pkgDis = {}
   /\ keptSn = {} /\ newT = NoTL /\ pkgNew = <<>>
   /\ pgReported = FALSE /\ pgLastFill = 0 /\ els = {} /\ pic = [e \in Ids |-> 0]
-  /\ pgArriving = "none" /\ pgArrival = 0 /\ prs = {} /\ arrQ = {} /\ sbPress = 0
+  /\ pgArriving = "none" /\ pgArrival = 0 /\ prs = {} /\ arrQ = {} /\ sbPress = 0 /\ leftOpen = {}
   /\ shown = [e \in Ids |-> FALSE] /\ txt = [e \in Ids |-> 0]
   /\ fin = [e \in Ids |-> FALSE] /\ pos = [e \in Ids |-> 0]
   /\ page = "open" /\ doc = 1 /\ navFlying = FALSE /\ gateOn = TRUE /\ holdPg = TRUE
