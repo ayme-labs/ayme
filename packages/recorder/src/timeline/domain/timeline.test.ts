@@ -403,6 +403,116 @@ describe("the timeline", () => {
       );
     });
 
+    describe("of an Interaction whose page went on to another Visit only after its after was read, as a page that loads the next one in the background does (#1638)", () => {
+      const cart = `${url}cart`;
+      const nextVisit: TimelineAddition = {
+        kind: "visit",
+        page: pageId("page_1"),
+        url: cart,
+        cause: "navigate",
+      };
+      const first = click(snapshotId("snapshot_1"), snapshotId("snapshot_2"), {
+        ref: pictureRef("e2"),
+        tree: idle,
+      });
+      const leaving = click(
+        snapshotId("snapshot_2"),
+        snapshotId("snapshot_3"),
+        { ref: pictureRef("e2"), tree: savedPage }
+      );
+      const read = [
+        visit,
+        snapshot(snapshotId("snapshot_1"), 10, idle),
+        snapshot(snapshotId("snapshot_2"), 20, savedPage),
+        first,
+        snapshot(snapshotId("snapshot_3"), 30, savedPage),
+      ];
+      const positions = {
+        snapshot_1: "11",
+        snapshot_2: "17",
+        snapshot_3: "23",
+        snapshot_4: "29",
+      };
+
+      it.each([
+        {
+          told: "before the next Visit starts",
+          additions: [leaving, nextVisit],
+        },
+        // Its report can come after its page has gone on.
+        {
+          told: "after the next Visit starts",
+          additions: [nextVisit, leaving],
+        },
+      ])(
+        "gives it, told $told, no after, as one that left at once: the next Visit's first picture shows where it led; the step before it keeps its after",
+        async ({ additions }) => {
+          const text = await packageOf(
+            [
+              ...read,
+              ...additions,
+              snapshot(snapshotId("snapshot_4"), 40, idle, cart),
+            ],
+            positions
+          );
+
+          expect(text).toContain(
+            [
+              `traceActionPoints:`,
+              `  - interactionId: interaction_1`,
+              `    pageId: page_1`,
+              `    beforeSnapshotId: "11"`,
+              `    afterSnapshotId: "17"`,
+              `    startedAt: 15`,
+              `    endedAt: 20`,
+              `  - interactionId: interaction_2`,
+              `    pageId: page_1`,
+              `    beforeSnapshotId: "17"`,
+              `    startedAt: 15`,
+              `    endedAt: 30`,
+              ``,
+            ].join("\n")
+          );
+        }
+      );
+
+      it("keeps the after of a Recorded Assertion that was the Visit's last step: an assertion leads nowhere", async () => {
+        const text = await packageOf(
+          [
+            ...read,
+            {
+              kind: "interaction",
+              interaction: {
+                page: pageId("page_1"),
+                report: {
+                  type: "assertVisible",
+                  selector:
+                    'internal:role=paragraph >> internal:has-text="Saved"i',
+                  target: null,
+                  values: {},
+                },
+                before: snapshotId("snapshot_3"),
+                after: snapshotId("snapshot_3"),
+                at: 30,
+              },
+            },
+            nextVisit,
+            snapshot(snapshotId("snapshot_4"), 40, idle, cart),
+          ],
+          positions
+        );
+
+        expect(text).toContain(
+          [
+            `  - interactionId: interaction_2`,
+            `    pageId: page_1`,
+            `    beforeSnapshotId: "23"`,
+            `    afterSnapshotId: "23"`,
+          ].join("\n")
+        );
+      });
+    });
+
     it("lists the Interactions in the order they were recorded, each with its own positions", async () => {
       const text = await packageOf(
         [
@@ -1461,7 +1571,7 @@ describe("the timeline, for an input known from its report", () => {
       );
     });
 
-    it("tells the trace a fill ends at the last read of its own page when its typing makes the page go elsewhere", async () => {
+    it("tells the trace a fill whose typing makes the page go elsewhere has no after, as a click that leads there: it ends at the last read of its own page", async () => {
       const timeline = await timelineOf([
         ...earlier,
         snapshot(snapshotId("snapshot_2"), 20, draftSaved),
@@ -1479,7 +1589,6 @@ describe("the timeline, for an input known from its report", () => {
       expect(await traceOf(timeline)).toContain(
         [
           `    beforeSnapshotId: "1"`,
-          `    afterSnapshotId: "2"`,
           `    startedAt: 10`,
           `    endedAt: 20`,
         ].join("\n")

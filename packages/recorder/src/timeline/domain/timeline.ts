@@ -372,6 +372,8 @@ export class Timeline {
   /** Every Interaction taken in, in order, for the trace's sake: whether it
    * left its Visit says whether its "after" is a picture of the same one. */
   private readonly recorded: (Waiting & {
+    /** The Visit it started in. */
+    readonly visit: Visit;
     /** Its "after" when that is a snapshot of the Visit it started in; null
      * when it has none, or left its Visit. */
     readonly afterInVisit: SnapshotId | null;
@@ -567,6 +569,7 @@ export class Timeline {
     visit.waiting.push(recorded);
     this.recorded.push({
       ...recorded,
+      visit,
       afterInVisit:
         placeIn(visit, interaction.after) >= 0 ? interaction.after : null,
     });
@@ -1663,14 +1666,26 @@ export class Timeline {
     const position: ReadonlyMap<string | null, TracePosition> = new Map(
       Object.entries(positions)
     );
+    const lastOf = new Map(this.recorded.map((step) => [step.visit, step]));
+    // The last step of a Visit its page went on from is taken to have led
+    // there, as a page that loads the next one in the background leaves only
+    // after the step's "after" is read (#1638): the timeline is not told
+    // what made a page go on. A Recorded Assertion leads nowhere.
+    const ledOn = (step: (typeof this.recorded)[number]) =>
+      lastOf.get(step.visit) === step &&
+      step.report.type !== "assertVisible" &&
+      this.all.findLast((later) => later.page === step.page) !== step.visit;
     return this.recorded.map((interaction) => ({
       interactionId: interaction.id,
       pageId: interaction.page,
       // A field with no value is left out of the package.
       beforeSnapshotId: position.get(interaction.before),
-      // An Interaction that left its Visit has no "after" in it: the next
-      // Visit's first picture shows where it led.
-      afterSnapshotId: position.get(interaction.afterInVisit),
+      // An Interaction that led to another Visit has no "after", whenever
+      // its page left: the next Visit's first picture shows where it led,
+      // and a read of the page it left would pass for its result.
+      afterSnapshotId: ledOn(interaction)
+        ? undefined
+        : position.get(interaction.afterInVisit),
       startedAt: interaction.at,
       endedAt: this.readAt.get(interaction.after) ?? interaction.at,
     }));

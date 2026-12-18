@@ -94,11 +94,11 @@ its trace point's `startedAt`, is when its input reached the page; for typing,
 a select or an upload, which the Recorder does not hold back, it is when the
 Recorder read the page just before it. A `kind: change` entry's `timestamp` is
 when the Recorder read the page that showed the change. A trace point's
-`endedAt` is when the interaction's "after" was read. A step that left the
-page before the Recorder read the page again has an `endedAt` but no
-`afterSnapshotId`: its "after" is the next visit's. Typing that made the page
-navigate after the Recorder had read the page during it keeps that last read
-of its own page as its "after", with its `afterSnapshotId` and `endedAt`.
+`endedAt` is when the interaction's "after" was read. The last step of a
+visit its page went on from has an `endedAt` but no `afterSnapshotId`: its
+"after" is the next visit's baseline, whether the page left at once or only
+after the Recorder read it again. Its `endedAt` is when the Recorder read the
+page after it, which can be a read of the page it left.
 With no "after" at all, `endedAt` equals `startedAt`.
 
 A visit's `cause` is `initial` for the page the recording started on,
@@ -475,11 +475,8 @@ element.
 `trace snapshot <number> --phase after snapshot` prints the page structure of
 a snapshot with refs of its own; they are not the package's refs.
 
-A click that leaves the page shows its result in the next visit's baseline.
-It has no `afterSnapshotId` when the page left before the Recorder read it
-again. When the page was slower to leave, as an app that loads the next page
-in the background is, the click has an `afterSnapshotId`: that snapshot is of
-the page it was on, not of where it led. A Recorded
+A click that leaves the page has no `afterSnapshotId`: its result is the next
+visit's baseline. A Recorded
 Assertion has the same number in both, when the trace holds its snapshot. A pause is still part of the trace:
 the trace has DOM snapshots of the page throughout, also of what was on the page
 while recording was stopped, and what the user did then, typing included, can
