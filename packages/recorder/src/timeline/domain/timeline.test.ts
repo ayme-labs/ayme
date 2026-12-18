@@ -3371,7 +3371,7 @@ describe("the timeline, for a Recording Gap", () => {
     expect(text!.match(/interactionId:/g)).toHaveLength(1);
   });
 
-  it("writes a discarded gap as a stub, as any discarded entry", async () => {
+  it("writes a discarded gap as a stub with no `missed`, as any discarded entry, and a restored one whole again", async () => {
     const timeline = await timelineOf([
       ...clicked,
       { kind: "gap", page: pageId("page_1"), at: 25, missed: fill },
@@ -3383,6 +3383,17 @@ describe("the timeline, for a Recording Gap", () => {
         `      - kind: gap`,
         `        timestamp: 25`,
         `        discarded: true`,
+        `traceActionPoints: []`,
+      ].join("\n")
+    );
+    await timeline.add({ kind: "restore", entry: entryId("gap_1") });
+    expect(await timeline.package(header)).toContain(
+      [
+        `      - kind: gap`,
+        `        timestamp: 25`,
+        `        missed:`,
+        `          type: fill`,
+        `          targetSelector: internal:role=textbox[name="Name"i]`,
         `traceActionPoints: []`,
       ].join("\n")
     );

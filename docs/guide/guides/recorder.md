@@ -73,7 +73,7 @@ The Recorder window has every control, and lists what you record as you go. The 
 9. **Changes without a step**: something that changed without you doing anything, such as a banner that loaded late. Its title says how many elements appeared or were removed, such as **Element appeared**, or reads **UI Changed** for any other change.
 10. **A discarded step**, struck through, with **Restore**, which brings it back.
 
-A marked row between the steps that reads **Something you did here may not be recorded** is a Recording Gap: the Recorder gave up on something you did there, such as a click it was still waiting to hear of when you pressed **Stop** or **Finish**. If it matters, do it again: it is recorded where you do it. Your agent finds the gap in the recording, with what it was when the Recorder knows.
+A marked row between the steps that reads **Something you did here may not be recorded** is a Recording Gap: the Recorder gave up on something you did there, such as a click it was still waiting to hear of when you pressed **Stop** or **Finish**. If it matters, do it again: it is recorded where you do it. Your agent finds the gap in the recording, with what it was when the Recorder knows. You can discard the row once you have done the action again or when it does not matter, as [Leave steps out](#leave-steps-out) describes.
 
 After **Stop**, **Clear** or **Finish**, the Recorder may need a moment to finish the step in progress. Until it has, the window shows a status that starts with **Wrapping up**, and the buttons wait.
 
@@ -81,7 +81,9 @@ Elements are named by their role and name, such as `button "Add project"`. Many 
 
 ### Leave steps out
 
-To leave a step out of the recording, hover it and press **Discard**, at any time between **Record** and **Finish**. A change without a step can be discarded the same way.
+To leave a step out of the recording, hover it and press **Discard**, at any time between **Record** and **Finish**. A change without a step can be discarded the same way, and so can a Recording Gap's row. A discarded row shows struck through, with **Restore**, which brings it back.
+
+To do again something a Recording Gap missed: press **Stop**, put the page back as it was, press **Continue recording**, do it again, and discard the row. Your agent sees the row was discarded.
 
 - Discarding does not undo anything on the page. What you do next is recorded from the page as it is.
 - Discarding does not remove the step from the trace, so it does not hide something you typed by mistake.

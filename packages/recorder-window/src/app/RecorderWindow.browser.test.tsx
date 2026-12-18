@@ -1397,6 +1397,80 @@ it("strikes a discarded entry through, hides what it changed, and restores it fr
   expect(sent).toEqual([{ type: "restore", entry: entryId("interaction_2") }]);
 });
 
+it("offers a quiet Discard on a Recording Gap while the engine offers it, and strikes a discarded one through with Restore", async () => {
+  const { channel, sent, tell } = scriptedChannel();
+  mount(channel);
+  const [click] = inventory.entries;
+  const gap = (discarded: boolean): TimelineEntry => ({
+    kind: "gap",
+    id: entryId("gap_1"),
+    timestamp: 25,
+    ...(discarded ? { discarded: true } : {}),
+  });
+  const paused = (discarded: boolean) =>
+    tell({
+      phase: "paused",
+      visits: [{ ...inventory, entries: [click!, gap(discarded)] }],
+      commands: ["continue", "discard", "restore"],
+    });
+
+  paused(false);
+  await expect.poll(async () => (await visits()).length).toBe(1);
+  const [row] = await (await visits())[0]!.gaps();
+  const shown = () =>
+    row!.discardButton.evaluate(async (button) => {
+      await Promise.all(button.getAnimations().map(({ finished }) => finished));
+      return getComputedStyle(button).opacity;
+    });
+  await expect.poll(shown).toBe("0");
+  await userEvent.hover(document.querySelector(`[data-entry="gap_1"] p`)!);
+  await expect.poll(shown).toBe("1");
+  expect(await row!.looksDiscarded()).toBe(false);
+  expect(await row!.restoreButton.count()).toBe(0);
+  await row!.discardButton.click();
+  expect(sent).toEqual([{ type: "discard", entry: entryId("gap_1") }]);
+
+  paused(true);
+  await expect.poll(() => row!.looksDiscarded()).toBe(true);
+  // It still says what it says: struck through, as a step's title is.
+  expect(await row!.read()).toBe(
+    "Something you did here may not be recorded. If it matters, do it again."
+  );
+  expect(await row!.discardButton.count()).toBe(0);
+  await row!.restoreButton.click();
+  expect(sent).toEqual([
+    { type: "discard", entry: entryId("gap_1") },
+    { type: "restore", entry: entryId("gap_1") },
+  ]);
+});
+
+it("offers neither Discard nor Restore on a Recording Gap when the state offers neither", async () => {
+  const { channel, tell } = scriptedChannel();
+  mount(channel);
+  const [click] = inventory.entries;
+
+  tell({
+    phase: "recording",
+    visits: [
+      {
+        ...inventory,
+        entries: [
+          click!,
+          { kind: "gap", id: entryId("gap_1"), timestamp: 25 },
+          { kind: "gap", id: entryId("gap_2"), timestamp: 30, discarded: true },
+        ],
+      },
+    ],
+    commands: ["stop"],
+  });
+
+  await expect.poll(async () => (await visits()).length).toBe(1);
+  const [kept, discarded] = await (await visits())[0]!.gaps();
+  expect(await kept!.discardButton.count()).toBe(0);
+  expect(await discarded!.restoreButton.count()).toBe(0);
+  expect(await discarded!.looksDiscarded()).toBe(true);
+});
+
 it("offers neither Discard nor Restore when the state offers neither", async () => {
   const { channel, tell } = scriptedChannel();
   mount(channel);

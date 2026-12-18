@@ -284,8 +284,9 @@ step's `beforeSnapshotId`.
 
 ## Discarded entries
 
-The user can discard a whole interaction or unassigned change. It stays in the
-timeline, in order, as a stub:
+The user can discard a whole interaction, unassigned change or
+[Recording Gap](#recording-gaps). It stays in the timeline, in order, as a
+stub:
 
 ```text
 - kind: interaction
@@ -297,10 +298,15 @@ timeline, in order, as a stub:
 - kind: change
   timestamp: 150
   discarded: true
+- kind: gap
+  timestamp: 3340.088
+  discarded: true
 ```
 
-A stub has no target, entered value or `changeTree`. When a kept step depends
-on one, ask the user how the flow should reach it.
+A stub has no target, entered value or `changeTree`, and a gap's stub has no
+`missed`. When a kept step depends on one, ask the user how the flow should
+reach it. A discarded gap means the user saw it and dismissed it: it did not
+matter, or they did the action again, which is then a kept step after it.
 
 A kept `targetRef` can name an element a discarded entry added. The trace
 still has the page around a discarded interaction: find its `interactionId`

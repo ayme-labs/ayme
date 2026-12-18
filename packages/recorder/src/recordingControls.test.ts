@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import type { RecorderUpdate } from "./index";
 import { startScriptedRecorder, type ScriptedBrowser } from "../testing";
+import { entryId } from "../testing/ids";
 import { changesOf } from "../testing/timeline/timelineBuilders";
 
 // Stop, Continue, Clear and the ways a recorder ends, on the scripted
@@ -453,6 +454,42 @@ describe("Clear", () => {
     await recorder.send({ type: "record" });
     browser.warn(shape);
     await expect.poll(() => updates.at(-1)!.state.warnings).toEqual([shape]);
+    recorder.end();
+    await recorder.done;
+  });
+
+  it("drops the discard of a Recording Gap with the rest: the next recording's first gap is kept", async () => {
+    const { recorder, browser } = await start();
+    browser.showPage(idle);
+    const updates: RecorderUpdate[] = [];
+    recorder.subscribe((update) => updates.push(update));
+    /** A click Playwright never reports, given up on at Stop: `gap_1`. */
+    const gapAtStop = async (input: string) => {
+      await recorder.send({ type: "record" });
+      browser.holdClick();
+      await browser.asks({ kind: "waitForSettled", page: "page_1", input });
+      browser.settle();
+      await recorder.send({ type: "stop" });
+      await browser.advanceTime(10_000);
+      await expect.poll(() => updates.at(-1)!.state.phase).toBe("paused");
+      return entriesOf(updates.at(-1)!);
+    };
+    expect(await gapAtStop("input_1")).toMatchObject([
+      { kind: "gap", id: "gap_1" },
+    ]);
+    await expect(
+      recorder.send({ type: "discard", entry: entryId("gap_1") })
+    ).resolves.toBe("applied");
+    expect(entriesOf(updates.at(-1)!)).toMatchObject([
+      { kind: "gap", id: "gap_1", discarded: true },
+    ]);
+
+    await recorder.send({ type: "clear" });
+    await expect.poll(() => updates.at(-1)!.state.phase).toBe("notRecording");
+
+    const [next] = await gapAtStop("input_2");
+    expect(next).toMatchObject({ kind: "gap", id: "gap_1" });
+    expect(next).not.toHaveProperty("discarded");
     recorder.end();
     await recorder.done;
   });

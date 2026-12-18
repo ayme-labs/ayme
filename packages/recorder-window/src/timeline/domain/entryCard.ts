@@ -112,15 +112,18 @@ function headingOf(entry: CardEntry): Pick<EntryCard, "icon" | "title"> {
   };
 }
 
-/** What reviewing the entry offers now: Discard while it is kept, Restore
- * while it is discarded, each when it applies. */
-function reviewOf(
+/** What reviewing an entry offers now: Discard while it is kept, Restore
+ * while it is discarded, each when it applies. A Recording Gap's row offers
+ * the same as a step. */
+export type Review = Pick<EntryCard, "discarded" | "discard" | "restore">;
+
+export function reviewOf(
   entry: TimelineEntry,
-  applies: (type: RecorderCommandType) => boolean
-): Pick<EntryCard, "discarded" | "discard" | "restore"> {
+  commands: readonly RecorderCommandType[]
+): Review {
   const discarded = entry.discarded === true;
   const offer = (type: "discard" | "restore", when: boolean) =>
-    when && applies(type) ? { type, entry: entry.id } : null;
+    when && commands.includes(type) ? { type, entry: entry.id } : null;
   return {
     discarded,
     discard: offer("discard", !discarded),
@@ -178,7 +181,7 @@ export function entryCardOf(
           ...(row === undefined ? {} : { row }),
         }
       : null;
-  const review = reviewOf(entry, applies);
+  const review = reviewOf(entry, commands);
   // A row highlights its element by its place among the entry's rows.
   const line = ({ row, index }: PlacedRow): ChangeLine => ({
     chip: { text: chipText(row.element), highlight: highlight(index) },
