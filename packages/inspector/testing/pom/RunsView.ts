@@ -239,7 +239,10 @@ export class RunsView extends PanelPart {
     return this.root.getByText(/^No runs/);
   }
 
-  /** The newest run of one tool. */
+  /**
+   * The newest row of one tool: a run, or for `page_objects` maybe a fold of
+   * reads, whose Results are on its `reads`, not its card.
+   */
   latest(toolName: string): RunEntry {
     return new RunEntry(
       this.runs

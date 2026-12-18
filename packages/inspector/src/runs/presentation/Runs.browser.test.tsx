@@ -766,6 +766,49 @@ describe("a run's result", () => {
     expect(await line(2).copy.count()).toBe(1);
   });
 
+  it("of each read in an open fold is described by the read's time, which tells the lines apart", async () => {
+    const read = (id: string, startedAt: number) =>
+      aRun({
+        id,
+        toolName: "page_objects",
+        by: "ayme-command",
+        startedAt,
+        result: '"Tree"',
+      });
+    renderRuns({ runs: [read("2", 2000), read("1", 1000)] });
+    const fold = runsView.run(0);
+    await fold.toggle.click();
+    await expect.poll(() => fold.reads.count()).toBe(2);
+    // What a screen reader says after a control's name: the text it points at.
+    const description = (index: number, name: string) =>
+      fold.reads
+        .nth(index)
+        .getByRole("button", { name, exact: true })
+        .evaluate((button) => {
+          const root = button.getRootNode() as Document | ShadowRoot;
+          return (button.getAttribute("aria-describedby") ?? "")
+            .split(" ")
+            .map((id) => root.getElementById(id)?.textContent)
+            .join(" ");
+        });
+
+    const times = [
+      await fold.reads
+        .nth(0)
+        .getByText(/\d\d:\d\d/)
+        .textContent(),
+      await fold.reads
+        .nth(1)
+        .getByText(/\d\d:\d\d/)
+        .textContent(),
+    ];
+
+    expect(times[0]).not.toBe(times[1]);
+    expect(await description(0, "Result")).toBe(times[0]);
+    expect(await description(0, "Copy")).toBe(times[0]);
+    expect(await description(1, "Result")).toBe(times[1]);
+  });
+
   it("is copied while collapsed", async () => {
     renderRuns({ runs: [aRun({ result: '"Milk"' })] });
 

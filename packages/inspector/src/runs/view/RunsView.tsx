@@ -1,4 +1,4 @@
-import type { ReactNode, RefObject } from "react";
+import { useId, type ReactNode, type RefObject } from "react";
 import type { BuiltInCaller, Caller } from "@ayme-dev/ayme/inspector";
 import {
   AppWindowIcon,
@@ -635,12 +635,15 @@ function RunResult({
   /** What shows before its Copy, such as a read's time in a fold. */
   aside?: ReactNode;
 }) {
+  // Describes its controls, so a screen reader tells a fold's lines apart.
+  const asideId = useId();
   return (
     <div className="mx-2.5 mb-2 flex flex-col gap-1">
       <div className="flex items-center gap-1.5">
         <button
           type="button"
           aria-expanded={open}
+          aria-describedby={asideId}
           data-control="result"
           className={cn(
             // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
@@ -658,7 +661,9 @@ function RunResult({
           Result
         </button>
         <span className="flex-1" />
-        {aside}
+        <span id={asideId} className="flex-none">
+          {aside}
+        </span>
         <span role="status" className="sr-only">
           {copied ? "Copied" : ""}
         </span>
@@ -666,6 +671,7 @@ function RunResult({
           variant="ghost"
           size="xs"
           data-control="copy"
+          aria-describedby={asideId}
           // eslint-disable-next-line shadcn/no-restyle -- the only ghost Button that is muted until hovered; a variant waits for a second one.
           className="text-muted-foreground"
           onClick={() => onCopy(text)}
