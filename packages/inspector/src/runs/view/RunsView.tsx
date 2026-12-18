@@ -293,7 +293,12 @@ function ReadFold({
 }) {
   const newest = reads[0]!;
   return (
-    <li aria-label={newest.toolName} className={timelineItem(entering)}>
+    <li
+      aria-label={newest.toolName}
+      // By its oldest read: a lone read that newer reads fold hands it focus.
+      data-fold-id={reads.at(-1)!.id}
+      className={timelineItem(entering)}
+    >
       <RunStatus status={newest.status} />
       <div className="mb-2 flex min-w-0 flex-1 flex-col gap-2">
         <div
@@ -303,6 +308,7 @@ function ReadFold({
           <button
             type="button"
             aria-expanded={open}
+            data-control="card"
             className={cardToggle}
             onClick={onToggle}
           >
@@ -470,6 +476,7 @@ function RunEntryCard({
       <button
         type="button"
         aria-expanded={open}
+        data-control="card"
         className={cardToggle}
         onClick={onToggle}
       >
@@ -634,6 +641,7 @@ function RunResult({
         <button
           type="button"
           aria-expanded={open}
+          data-control="result"
           className={cn(
             // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
             "inline-flex cursor-pointer items-center gap-1 rounded-md px-1 py-px text-xs font-semibold hover:bg-muted",
@@ -657,6 +665,7 @@ function RunResult({
         <Button
           variant="ghost"
           size="xs"
+          data-control="copy"
           // eslint-disable-next-line shadcn/no-restyle -- the only ghost Button that is muted until hovered; a variant waits for a second one.
           className="text-muted-foreground"
           onClick={() => onCopy(text)}
@@ -679,6 +688,7 @@ function RunResult({
           <pre
             // Focusable, so a keyboard can scroll a long result.
             tabIndex={0}
+            data-control="result-value"
             className="m-0 max-h-55 overflow-auto rounded-md bg-muted px-2.5 py-2 font-mono text-xs leading-normal focus-visible:outline-2 focus-visible:outline-ring"
           >
             {readableResult(text)}

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { useCopy } from "../../shared/presentation";
 import type { RunFocus } from "../domain/run";
@@ -46,6 +46,15 @@ export function useRunsTimeline(
     onFocusShown?.();
   }, [focus, onFocusShown]);
 
+  // A lone read that newer reads fold takes its row away; focus on it moves
+  // to the same control in the fold, or else to the fold itself.
+  const focused = focusedControl(timeline.current);
+  useLayoutEffect(() => {
+    const list = timeline.current;
+    if (!focused || !list || list.contains(activeElement(list))) return;
+    controlElement(list, focused)?.focus();
+  });
+
   useEffect(() => {
     if (!flashing) return;
     const timer = setTimeout(() => setFlashing(undefined), 1800);
@@ -77,4 +86,32 @@ function toggled(set: ReadonlySet<string>, id: string) {
   const next = new Set(set);
   if (!next.delete(id)) next.add(id);
   return next;
+}
+
+type FocusedControl = { runId: string; control: string | undefined };
+
+/** The run and control that have focus, before this render changes them. */
+function focusedControl(list: HTMLElement | null): FocusedControl | undefined {
+  const active = list && activeElement(list);
+  if (!list || !active || !list.contains(active)) return undefined;
+  const runId = active.closest("[data-run-id]")?.getAttribute("data-run-id");
+  if (!runId) return undefined;
+  return { runId, control: active.getAttribute("data-control") ?? undefined };
+}
+
+function activeElement(list: HTMLElement) {
+  return (list.getRootNode() as Document | ShadowRoot).activeElement;
+}
+
+function controlElement(list: HTMLElement, { runId, control }: FocusedControl) {
+  const run = CSS.escape(runId);
+  return (
+    (control &&
+      list.querySelector<HTMLElement>(
+        `[data-run-id="${run}"] [data-control="${control}"]`
+      )) ||
+    list.querySelector<HTMLElement>(
+      `[data-fold-id="${run}"] [data-control="card"]`
+    )
+  );
 }

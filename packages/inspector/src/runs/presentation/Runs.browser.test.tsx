@@ -215,6 +215,37 @@ describe("Runs", () => {
     ).toBe('"ListPage po1"');
   });
 
+  it("keeps focus on a lone read's control as newer reads fold it, or else on the fold", async () => {
+    const read = (id: string) =>
+      aRun({
+        id,
+        toolName: "page_objects",
+        by: "ayme-command",
+        result: '"ListPage po1"',
+      });
+    const call = aRun({ id: "1", by: "ayme-command" });
+    const hasFocus = (element: Element) =>
+      (element.getRootNode() as Document).activeElement === element;
+    const { showRuns } = renderRuns({ runs: [read("2"), call] });
+    await runsView.run(0).toggle.focus();
+
+    showRuns([read("3"), read("2"), call]);
+
+    const fold = runsView.run(0);
+    await expect.poll(() => fold.toggle.evaluate(hasFocus)).toBe(true);
+
+    showRuns([read("4"), call, read("3"), read("2")]);
+    await runsView.run(0).resultToggle.click();
+
+    showRuns([read("5"), read("4"), call, read("3"), read("2")]);
+
+    const resultToggle = runsView
+      .run(0)
+      .reads.nth(1)
+      .getByRole("button", { name: "Result", exact: true });
+    await expect.poll(() => resultToggle.evaluate(hasFocus)).toBe(true);
+  });
+
   it("slides in a fold of reads that forms while Runs shows, but not one that was there as it opened", async () => {
     const read = (id: string, startedAt = 0) =>
       aRun({ id, toolName: "page_objects", by: "ayme-command", startedAt });
