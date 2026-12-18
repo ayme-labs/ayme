@@ -8,6 +8,10 @@ this repository also uses on its own pull requests.
 Keep setup and API detail in the consumer docs, `docs/guide/`, and link to it. A change to a skill's
 behavior uses the `skills` commit scope.
 
+A skill is a recipe the consumer adapts, not an API: a change to one adds no
+migration step, upgrade note or compatibility path for projects an earlier
+version set up, because they own what it wrote.
+
 `ayme` and `ayme-capture` are about integrating and using ayme.
 `product-surfaces` works in a project with or without ayme, and uses ayme
 where the project has it.
