@@ -13,6 +13,13 @@ function firstLine(text: string | null | undefined) {
   return (text ?? "").split("\n")[0]!;
 }
 
+/** The line of `text` that starts Playwright's TimeoutError. */
+function timeoutLine(text: string) {
+  return (
+    text.split("\n").find((line) => line.startsWith("TimeoutError: ")) ?? ""
+  );
+}
+
 const test = testIn();
 
 test("a Page Object Tool run from the panel shows in Runs as the Inspector's, with its Interactions", async ({
@@ -265,11 +272,12 @@ test("a tool that fails on the page shows its error", async ({
   await expect.poll(() => run.caller()).toEqual(INSPECTOR);
   await expect.poll(async () => (await run.read())?.earlierPage).toBe(false);
   await expect.poll(() => run.status(), { timeout: RUN_LIMIT }).toBe("Failed");
-  // The panel shows the error ayme call prints for the same call. Its call log
-  // varies with timing, so the first line is compared. The error shows just
-  // after the status: wait for it, as Playwright's `textContent()` waits for
-  // the element.
+  // The panel shows the error ayme call prints for the same call, below the
+  // line ayme call starts with on why Playwright could not act. Its call log
+  // varies with timing, so the error's first line is compared. The error shows
+  // just after the status: wait for it, as Playwright's `textContent()` waits
+  // for the element.
   await expect
     .poll(async () => firstLine((await run.read())?.error))
-    .toBe(firstLine(commandError));
+    .toBe(timeoutLine(commandError));
 });

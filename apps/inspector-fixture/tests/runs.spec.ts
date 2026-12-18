@@ -88,10 +88,11 @@ test("a tool that fails on the page shows its error", async ({
   await expect.poll(() => run.caller()).toEqual(INSPECTOR);
   await expect.poll(() => run.earlierPage.count()).toBe(0);
   await expect.poll(() => run.status(), { timeout: RUN_LIMIT }).toBe("Failed");
-  // The panel shows the error ayme call prints for the same call. Its call
-  // log varies with timing, so the first line is compared.
+  // The panel shows the error ayme call prints for the same call, below the
+  // line ayme call starts with on why Playwright could not act. Its call log
+  // varies with timing, so the error's first line is compared.
   expect(firstLine(await run.error.textContent())).toBe(
-    firstLine(commandError)
+    timeoutLine(commandError)
   );
 });
 
@@ -152,6 +153,13 @@ test("Runs switches between the selection's runs and all runs with the mouse", a
   await inspector.runs.showSelection();
   await expect(inspector.runs.runs).toHaveCount(0);
 });
+
+/** The line of `text` that starts Playwright's TimeoutError. */
+function timeoutLine(text: string) {
+  return (
+    text.split("\n").find((line) => line.startsWith("TimeoutError: ")) ?? ""
+  );
+}
 
 function firstLine(text: string | null) {
   return (text ?? "").split("\n")[0]!;

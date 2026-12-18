@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 
 import {
   paramsNotJson,
+  unactionableLine,
   paramsUnreadable,
   unanswerable,
   withBuildLine,
@@ -45,6 +46,20 @@ it("an answer that cannot be written says why, its own dots kept and its full st
     ok: false,
     text: "ayme could not write the answer to this command: Basket.items.toJSON threw: no items.",
   });
+});
+
+it("says in plain words why Playwright could not act on the element its locator names", () => {
+  const locator = "getByRole('button', { name: 'Save' })";
+
+  expect([
+    unactionableLine({ locator, reason: "missing" }),
+    unactionableLine({ locator, reason: "hidden" }),
+    unactionableLine({ locator, reason: "covered", by: "<div></div>" }),
+  ]).toEqual([
+    `Playwright waited for ${locator}, but no element matches it.`,
+    `Playwright waited for ${locator}, but it is not visible.`,
+    `Playwright waited for ${locator}, but another element covers it: <div></div>.`,
+  ]);
 });
 
 it("puts the build line after the Tab line of a failed answer too, and keeps the data it carries", () => {
