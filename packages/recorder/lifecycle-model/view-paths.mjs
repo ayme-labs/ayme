@@ -96,6 +96,8 @@ const thing = (v, i, n) => {
         return `${what} entry written (before ${v.bsnap[e]}, after ${upTo(e) || "none"}${focus(e)})`;
       if (inList(v, e))
         return `${what} entry: ${STAGE[v.stage[e]] ?? v.stage[e]}`;
+      if (list(v.gaps).includes(e))
+        return `${what} entry kept as a Recording Gap`;
       if (v.stage[e] === "keyDone") return "held key passed on";
       return `${what} entry ${v.stage[e] === "out" ? "dropped" : "left behind"}`;
     });
