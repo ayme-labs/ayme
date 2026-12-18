@@ -93,7 +93,8 @@ jobs:
     needs: [release-please, pack]
     if: >-
       !cancelled() && needs.pack.result == 'success'
-      && (needs.release-please.outputs.releases_created == 'true' || needs.pack.outputs.next-version != '')
+      && ((needs.release-please.result == 'success' && needs.release-please.outputs.releases_created == 'true')
+        || needs.pack.outputs.next-version != '')
     runs-on: ubuntu-latest
     permissions:
       contents: read

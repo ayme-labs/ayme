@@ -16,9 +16,9 @@ Merging runs [`.github/workflows/release.yml`](../.github/workflows/release.yml)
 
 Every push to `dev`, a merged pull request or `main` brought back, runs [`.github/workflows/release.yml`](../.github/workflows/release.yml) too, so the trusted publishers need no second entry. It skips Release Please and stamps every package of the linked group with the version [`scripts/next-version.mjs`](../scripts/next-version.mjs) computes, such as `0.6.0-next.<n>` after 0.5.0, with `<n>` the run number. It then builds, packs and checks the packages as a release does, and the publish job publishes them under the dist-tag `next`, so `latest` stays on the last release.
 
-After a release, `next` keeps the last build of `dev`, older than `latest`, until `main` is brought back into `dev`: that push publishes a build of the following minor.
+After a minor release, `next` keeps the last build of `dev`, older than `latest`, until `main` is brought back into `dev`: that push publishes a build of the following minor.
 
-A failed `next` build marks its `dev` commit red and blocks nothing. Rerun it, all jobs or the failed ones, or let the next push to `dev` publish a newer build.
+A failed `next` build marks its `dev` commit red and blocks nothing, and the next push to `dev` publishes a newer build. Rerun it only while no later run has published: npm moves `next` to whatever a publish names, so a late rerun points `next` back at an older build, or at different builds for different packages, which the `ayme` command refuses to run together.
 
 ## Dry run
 
@@ -69,7 +69,7 @@ If the fix changes repository code, merge it and release the next version instea
 
 Add a release component under `packages` and in the linked group's `components` in [`release-please-config.json`](../release-please-config.json), and seed it at the group's current version in [`.release-please-manifest.json`](../.release-please-manifest.json). [`scripts/release-config.test.mjs`](../scripts/release-config.test.mjs) checks which packages join the group.
 
-A public package needs the [first publish](#first-publish) steps. A bundled private package joins so a fix or feature in its code can ship in the public packages that bundle it. It keeps `"private": true` and gets its own GitHub release notes.
+A public package needs the [first publish](#first-publish) steps; until they are done, every `next` build fails at it. A bundled private package joins so a fix or feature in its code can ship in the public packages that bundle it. It keeps `"private": true` and gets its own GitHub release notes.
 
 ## A package that is built but held back
 
@@ -86,4 +86,4 @@ To release a held-back package, change each of these in one pull request:
 
 `packages/ayme/src/packedConsumer.test.ts` needs no change: it lists `cli` in `PACKED_PACKAGES` and treats a private package in that list as held back, so the CLI's tarball then goes into `AYME_PACKED_DIR` with the rest.
 
-`@ayme-dev/cli` is already on npm, so the [first publish](#first-publish) bootstrap does not apply, but its package settings on npmjs.com still need a trusted publisher for `release.yml`, added before the release runs. The publish script skips a version the registry already has, so a first version that npm holds is skipped without an error.
+`@ayme-dev/cli` is already on npm, so the [first publish](#first-publish) bootstrap does not apply, but its package settings on npmjs.com still need a trusted publisher for `release.yml`, added before the change reaches `dev`, whose next push publishes it under `next`. The publish script skips a version the registry already has, so a first version that npm holds is skipped without an error.
