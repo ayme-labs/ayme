@@ -36,6 +36,12 @@ export const consumers = {
       "docs/guide/guides/coding-agent-skill.md",
     ],
   },
+  reviewer: {
+    name: "Reviewer",
+    who: "A person who reviews a pull request whose agent ran the product-surfaces skill",
+    goal: "See what each consumer will notice of a change without reading its code",
+    sources: ["skills/product-surfaces/references/review.md"],
+  },
 } satisfies Consumers;
 
 export const surfaces = {
@@ -140,6 +146,18 @@ export const surfaces = {
       "skills/ayme-capture",
       "skills/product-surfaces",
       "docs/guide/guides/coding-agent-skill.md",
+    ],
+  },
+  reviewPage: {
+    name: "Review page",
+    what: "The HTML page the product-surfaces skill draws from a review, for a host to show beside the change",
+    consumers: {
+      reviewer:
+        "Reads the change by story or by surface, filters it, watches its recordings, and opens its captures, ledger and links",
+    },
+    sources: [
+      "skills/product-surfaces/assets/page.mjs",
+      "skills/product-surfaces/references/page.md",
     ],
   },
   documentation: {
