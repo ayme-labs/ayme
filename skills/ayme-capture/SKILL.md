@@ -364,13 +364,6 @@ have another ref after it than before. Such an entry has no entry in
 `traceActionPoints`: open the snapshots of the interactions around it, as
 [Discarded entries](#discarded-entries) says for a discarded one.
 
-A visit's `incomplete: [baselineTree]` says its `baselineTree` falls short:
-it is empty, as the page could not be read where the visit starts; or an
-element can be under another ref there than in the rest of the package; or
-the page a step led to could not be read at first, so what it showed right
-then is missing, and the tree is a later read. With an empty one, a ref of
-that visit first shows in a `changeTree`, or as a `targetRef` alone.
-
 Read the page before and after such a step from the trace, by its entry in
 `traceActionPoints`, as [Use the trace](#use-the-trace) describes. That
 takes a `tracePath` and the entry's call ids; when the package lacks either,
@@ -378,6 +371,13 @@ ask the user what the step did. An assertion whose element was picked in a
 read that failed has the call ids of the read it was placed at, not of that
 one. In every case the step's `type`, its `targetSelector`
 and the values the user entered are as Playwright reported them.
+
+A visit's `incomplete: [baselineTree]` says its `baselineTree` falls short:
+it is empty, as the page could not be read where the visit starts; or an
+element can be under another ref there than in the rest of the package; or
+the page a step led to could not be read at first, so what it showed right
+then is missing, and the tree is a later read. With an empty one, a ref of
+that visit first shows in a `changeTree`, or as a `targetRef` alone.
 
 ## Steps a warning names
 

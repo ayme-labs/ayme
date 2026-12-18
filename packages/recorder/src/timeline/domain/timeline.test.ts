@@ -3405,6 +3405,8 @@ describe("the timeline, for a Recording Gap", () => {
         `  - visitId: visit_1`,
         `    url: http://shop.test/`,
         `    cause: initial`,
+        // The page was not read where the Visit starts.
+        `    incomplete: [baselineTree]`,
         `    baselineTree: []`,
         `    timelineEntries:`,
         `      - kind: gap`,
