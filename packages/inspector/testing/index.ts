@@ -28,7 +28,12 @@ export { ModelLens } from "./pom/ModelLens";
 export { PageLens } from "./pom/PageLens";
 export { PanelShell, type PanelCorner, type PanelEdge } from "./pom/PanelShell";
 export { RunCard, type ArgumentValue } from "./pom/RunCard";
-export { RunEntry, RunsView, type RunInteraction } from "./pom/RunsView";
+export {
+  FoldedRead,
+  RunEntry,
+  RunsView,
+  type RunInteraction,
+} from "./pom/RunsView";
 export { ToolPage } from "./pom/ToolPage";
 export { ValueRows } from "./pom/ValueRows";
 export { ToolsLens, type ToolGroupLabel } from "./pom/ToolsLens";

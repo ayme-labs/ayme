@@ -10,7 +10,7 @@ import {
 } from "../../../testing/runs/runs";
 import { RunsRegion } from "../../panel/view";
 import { renderPart } from "../../../testing/renderPart";
-import { RunsView } from "../../../testing";
+import { RunsView, type FoldedRead } from "../../../testing";
 import type { Run, RunFocus } from "../domain/run";
 import { Runs, type RunsProps } from "./Runs";
 
@@ -135,6 +135,157 @@ describe("Runs", () => {
         .map((span) => span.textContent);
     });
     expect(cut).toEqual([]);
+  });
+
+  it("folds an agent's consecutive reads into one row that says how many there were, between its calls, and opens to show each read", async () => {
+    const read = (id: string) =>
+      aRun({ id, toolName: "page_objects", by: "ayme-command" });
+    renderRuns({
+      runs: [
+        read("6"),
+        read("5"),
+        aRun({ id: "4", by: "ayme-command" }),
+        read("3"),
+        read("2"),
+        read("1"),
+      ],
+    });
+
+    await expect.poll(() => runsView.runs.count()).toBe(3);
+    expect(await runsView.header.textContent()).toBe("Runs · 6");
+    const fold = runsView.run(2);
+    expect(await fold.toggle.textContent()).toContain("3 reads");
+    expect(await fold.caller()).toEqual({ text: "ayme-command" });
+    expect(await fold.reads.count()).toBe(0);
+
+    await fold.toggle.click();
+
+    await expect.poll(() => fold.reads.count()).toBe(3);
+    expect(
+      await fold.reads.evaluateAll((reads) =>
+        reads.map((read) => read.getAttribute("data-run-id"))
+      )
+    ).toEqual(["3", "2", "1"]);
+    expect(await fold.read(0).resultToggle.count()).toBe(0);
+    expect(await runsView.run(0).reads.count()).toBe(0);
+  });
+
+  it("keeps an opened fold of reads open as a newer read joins it, and marks one from before the page loaded", async () => {
+    const read = (id: string) =>
+      aRun({
+        id,
+        toolName: "page_objects",
+        by: "ayme-command",
+        earlierDocument: true,
+      });
+    const { showRuns } = renderRuns({
+      runs: [read("3"), read("2"), read("1")],
+    });
+    const fold = runsView.run(0);
+    await fold.toggle.click();
+    await expect.poll(() => fold.reads.count()).toBe(3);
+    expect(await fold.earlierPage.count()).toBe(1);
+
+    showRuns([read("4"), read("3"), read("2"), read("1")]);
+
+    await expect.poll(() => fold.reads.count()).toBe(4);
+  });
+
+  it("opens the fold that takes in a read whose Result is open, which stays open", async () => {
+    const read = (id: string) =>
+      aRun({
+        id,
+        toolName: "page_objects",
+        by: "ayme-command",
+        result: '"ListPage po1"',
+      });
+    const call = aRun({ id: "1", by: "ayme-command" });
+    const { showRuns } = renderRuns({ runs: [read("2"), call] });
+    await runsView.run(0).resultToggle.click();
+    await expect.poll(() => runsView.run(0).result.count()).toBe(1);
+
+    showRuns([read("3"), read("2"), call]);
+
+    const fold = runsView.run(0);
+    await expect.poll(() => fold.reads.count()).toBe(2);
+    expect(
+      await fold.reads
+        .nth(1)
+        .getByRole("figure", { name: "Result" })
+        .textContent()
+    ).toBe('"ListPage po1"');
+  });
+
+  it("keeps focus on a lone read's control as newer reads fold it, or else on the fold", async () => {
+    const read = (id: string) =>
+      aRun({
+        id,
+        toolName: "page_objects",
+        by: "ayme-command",
+        result: '"ListPage po1"',
+      });
+    const call = aRun({ id: "1", by: "ayme-command" });
+    const hasFocus = (element: Element) =>
+      (element.getRootNode() as Document).activeElement === element;
+    const { showRuns } = renderRuns({ runs: [read("2"), call] });
+    await runsView.run(0).toggle.focus();
+
+    showRuns([read("4"), read("3"), read("2"), call]);
+
+    const fold = runsView.run(0);
+    await expect.poll(() => fold.toggle.textContent()).toContain("3 reads");
+    expect(await fold.toggle.evaluate(hasFocus)).toBe(true);
+
+    showRuns([read("5"), call, read("4"), read("3"), read("2")]);
+    await runsView.run(0).resultToggle.click();
+
+    showRuns([read("6"), read("5"), call, read("4"), read("3"), read("2")]);
+
+    const resultToggle = runsView.run(0).read(1).resultToggle;
+    await expect.poll(() => resultToggle.evaluate(hasFocus)).toBe(true);
+  });
+
+  it("hands a fold's focus to its oldest read when a failed read breaks the fold up", async () => {
+    const read = (id: string, status: Run["status"]) =>
+      aRun({ id, toolName: "page_objects", by: "ayme-command", status });
+    const hasFocus = (element: Element) =>
+      (element.getRootNode() as Document).activeElement === element;
+    const { showRuns } = renderRuns({
+      runs: [read("2", "running"), read("1", "succeeded")],
+    });
+    await runsView.run(0).toggle.focus();
+
+    showRuns([read("2", "failed"), read("1", "succeeded")]);
+
+    await expect.poll(() => runsView.runs.count()).toBe(2);
+    await expect
+      .poll(() => runsView.run(1).toggle.evaluate(hasFocus))
+      .toBe(true);
+  });
+
+  it("lets focus go when the fold that has it leaves Runs", async () => {
+    const read = (id: string) =>
+      aRun({ id, toolName: "page_objects", by: "ayme-command" });
+    const { showRuns } = renderRuns({ runs: [read("2"), read("1")] });
+    await runsView.run(0).toggle.focus();
+
+    showRuns([]);
+
+    await expect.poll(() => runsView.header.textContent()).toBe("Runs · 0");
+  });
+
+  it("slides in a fold of reads that forms while Runs shows, but not one that was there as it opened", async () => {
+    const read = (id: string, startedAt = 0) =>
+      aRun({ id, toolName: "page_objects", by: "ayme-command", startedAt });
+    const older = [aRun({ id: "3", by: "ayme-command" }), read("2"), read("1")];
+    const { showRuns } = renderRuns({ runs: older });
+
+    showRuns([read("5", Date.now() + 1), read("4", Date.now() + 1), ...older]);
+
+    await expect.poll(() => runsView.runs.count()).toBe(3);
+    expect(await fadesIn(runsView.run(0).root)).toBe(true);
+    expect(await fadesIn(runsView.run(2).root)).toBe(false);
+    expect(await runsView.run(0).earlierPage.count()).toBe(0);
   });
 
   it("lists the runs, newest first", async () => {
@@ -582,6 +733,75 @@ describe("a run's result", () => {
     await expect
       .poll(() => navigator.clipboard.writeText)
       .toHaveBeenCalledExactlyOnceWith(result);
+  });
+
+  it("of each read in an open fold opens and copies on the read's own line, once the read ends", async () => {
+    const read = (id: string, fields: Partial<Run>) =>
+      aRun({ id, toolName: "page_objects", by: "ayme-command", ...fields });
+    renderRuns({
+      runs: [
+        read("3", { status: "running", result: '"Partial"' }),
+        read("2", { result: '"Second"' }),
+        read("1", { result: '"First"' }),
+      ],
+    });
+    const fold = runsView.run(0);
+    await fold.toggle.click();
+    await expect.poll(() => fold.reads.count()).toBe(3);
+    expect(await fold.read(0).resultToggle.count()).toBe(0);
+    expect(await fold.read(0).root.textContent()).toBe("Running…");
+
+    await fold.read(2).resultToggle.click();
+
+    await expect.poll(() => fold.read(2).result.textContent()).toBe('"First"');
+    expect(await fold.read(1).result.count()).toBe(0);
+
+    await fold.read(1).copyResultButton.click();
+
+    await expect
+      .poll(() => navigator.clipboard.writeText)
+      .toHaveBeenCalledExactlyOnceWith('"Second"');
+    const copied = fold
+      .read(1)
+      .root.getByRole("button", { name: "Copied", exact: true });
+    await expect.poll(() => copied.count()).toBe(1);
+    expect(await fold.read(2).copyResultButton.count()).toBe(1);
+  });
+
+  it("of each read in an open fold is described by the read's time, which tells the lines apart", async () => {
+    const read = (id: string, startedAt: number) =>
+      aRun({
+        id,
+        toolName: "page_objects",
+        by: "ayme-command",
+        startedAt,
+        result: '"Tree"',
+      });
+    renderRuns({ runs: [read("2", 2000), read("1", 1000)] });
+    const fold = runsView.run(0);
+    await fold.toggle.click();
+    await expect.poll(() => fold.reads.count()).toBe(2);
+    // What a screen reader says after a control's name: the text it points at.
+    const description = (control: FoldedRead["resultToggle"]) =>
+      control.evaluate((button) => {
+        const root = button.getRootNode() as Document | ShadowRoot;
+        return (button.getAttribute("aria-describedby") ?? "")
+          .split(" ")
+          .map((id) => root.getElementById(id)?.textContent)
+          .join(" ");
+      });
+
+    const time = (index: number) =>
+      fold
+        .read(index)
+        .root.getByText(/\d\d:\d\d/)
+        .textContent();
+    const times = [await time(0), await time(1)];
+
+    expect(times[0]).not.toBe(times[1]);
+    expect(await description(fold.read(0).resultToggle)).toBe(times[0]);
+    expect(await description(fold.read(0).copyResultButton)).toBe(times[0]);
+    expect(await description(fold.read(1).resultToggle)).toBe(times[1]);
   });
 
   it("is copied while collapsed", async () => {
