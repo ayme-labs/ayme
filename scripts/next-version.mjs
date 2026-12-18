@@ -15,9 +15,10 @@ const [run] = process.argv.slice(2);
 const released = JSON.parse(
   fs.readFileSync(".release-please-manifest.json", "utf8")
 );
-const [major, minor] = released["packages/ayme"].split(".").map(Number);
-// The minor after the last release, so `next` sorts above `latest`.
-const version = `${major}.${minor + 1}.0-next.${run}`;
+const [major, minor, patch] = released["packages/ayme"].split(".").map(Number);
+// The patch after the last release: it sorts above that release and below the
+// next one, which Release Please may make a patch or a minor.
+const version = `${major}.${minor}.${patch + 1}-next.${run}`;
 
 for (const dir of Object.keys(released)) {
   const file = `${dir}/package.json`;

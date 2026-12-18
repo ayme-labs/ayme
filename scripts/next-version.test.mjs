@@ -33,13 +33,13 @@ function repository(t, released) {
 const readManifest = (root, dir) =>
   JSON.parse(fs.readFileSync(path.join(root, dir, "package.json"), "utf8"));
 
-test("versions a next build as the minor after the last release, numbered by the run", (t) => {
+test("versions a next build as the patch after the last release, numbered by the run", (t) => {
   const root = repository(t, "0.9.3");
   const printed = execFileSync(process.execPath, [script, "42"], {
     cwd: root,
     encoding: "utf8",
   });
-  assert.equal(printed, "0.10.0-next.42\n");
+  assert.equal(printed, "0.9.4-next.42\n");
 });
 
 test("stamps every package of the release group and keeps the rest of each manifest", (t) => {
@@ -47,10 +47,10 @@ test("stamps every package of the release group and keeps the rest of each manif
   execFileSync(process.execPath, [script, "7"], { cwd: root });
   assert.deepEqual(readManifest(root, "packages/ayme"), {
     name: "@ayme-dev/ayme",
-    version: "0.6.0-next.7",
+    version: "0.5.1-next.7",
   });
   assert.deepEqual(readManifest(root, "packages/cli"), {
     name: "@ayme-dev/cli",
-    version: "0.6.0-next.7",
+    version: "0.5.1-next.7",
   });
 });

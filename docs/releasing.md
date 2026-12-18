@@ -14,9 +14,9 @@ Merging runs [`.github/workflows/release.yml`](../.github/workflows/release.yml)
 
 ## `next` builds of `dev`
 
-Every push to `dev`, a merged pull request or `main` brought back, runs [`.github/workflows/release.yml`](../.github/workflows/release.yml) too, so the trusted publishers need no second entry. It skips Release Please and stamps every package of the linked group with the version [`scripts/next-version.mjs`](../scripts/next-version.mjs) computes, such as `0.6.0-next.<n>` after 0.5.0, with `<n>` the run number. It then builds, packs and checks the packages as a release does, and the publish job publishes them under the dist-tag `next`, so `latest` stays on the last release.
+Every push to `dev`, a merged pull request or `main` brought back, runs [`.github/workflows/release.yml`](../.github/workflows/release.yml) too, so the trusted publishers need no second entry. It skips Release Please and stamps every package of the linked group with the version [`scripts/next-version.mjs`](../scripts/next-version.mjs) computes, such as `0.5.1-next.<n>` after 0.5.0, with `<n>` the run number. It then builds, packs and checks the packages as a release does, and the publish job publishes them under the dist-tag `next`, so `latest` stays on the last release.
 
-After a minor release, `next` keeps the last build of `dev`, older than `latest`, until `main` is brought back into `dev`: that push publishes a build of the following minor.
+After a release, `next` keeps the last build of `dev`, older than `latest`, until `main` is brought back into `dev`: that push publishes a build of the patch after the new release.
 
 A failed `next` build marks its `dev` commit red and blocks nothing, and the next push to `dev` publishes a newer build. Rerun it only while no later run has published: npm moves `next` to whatever a publish names, so a late rerun points `next` back at an older build, or at different builds for different packages, which the `ayme` command refuses to run together.
 
