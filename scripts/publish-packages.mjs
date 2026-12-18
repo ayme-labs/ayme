@@ -2,8 +2,9 @@
  * Publishes a release's packed tarballs, `@ayme-dev/ayme` first and the rest
  * by name.
  *
- *   node scripts/publish-packages.mjs <directory> <version>
+ *   node scripts/publish-packages.mjs <directory> <version> [dist-tag]
  *
+ * Without a dist-tag, npm moves `latest`.
  * It fails before publishing anything when a tarball is not at `<version>`.
  * A version the registry already has is skipped, so the rerun of a release
  * that failed partway finishes it; any other registry answer fails the run.
@@ -15,7 +16,7 @@ import path from "node:path";
 
 const MAIN_PACKAGE = "@ayme-dev/ayme";
 
-const [directory, version] = process.argv.slice(2);
+const [directory, version, tag] = process.argv.slice(2);
 const registry =
   process.env.npm_config_registry ?? "https://registry.npmjs.org";
 
@@ -71,7 +72,14 @@ for (const packed of inPublishOrder(packages)) {
   console.log(`Publishing ${id}`);
   execFileSync(
     "npm",
-    ["publish", packed.tarball, "--access", "public", "--ignore-scripts"],
+    [
+      "publish",
+      packed.tarball,
+      "--access",
+      "public",
+      "--ignore-scripts",
+      ...(tag ? ["--tag", tag] : []),
+    ],
     { stdio: "inherit" }
   );
 }

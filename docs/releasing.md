@@ -12,6 +12,14 @@ Release Please opens or updates the release pull request when `main` has changes
 
 Merging runs [`.github/workflows/release.yml`](../.github/workflows/release.yml) again. Release Please creates a tag and a GitHub release for every component in the linked group. The workflow then builds that commit and runs the packed-consumer check (`pnpm --filter @ayme-dev/ayme test:package`), which keeps the public tarballs. It uploads exactly those tarballs as the `packages` artifact, and the publish job hands them to [`scripts/publish-packages.mjs`](../scripts/publish-packages.mjs), which publishes them through npm trusted publishing, with no npm token. A failing check stops the run before anything is published.
 
+## `next` builds of `dev`
+
+Every push to `dev`, a merged pull request or `main` brought back, runs [`.github/workflows/release.yml`](../.github/workflows/release.yml) too, so the trusted publishers need no second entry. It skips Release Please and stamps every package of the linked group with the version [`scripts/next-version.mjs`](../scripts/next-version.mjs) computes, such as `0.6.0-next.<n>` after 0.5.0, with `<n>` the run number. It then builds, packs and checks the packages as a release does, and the publish job publishes them under the dist-tag `next`, so `latest` stays on the last release.
+
+After a release, `next` keeps the last build of `dev`, older than `latest`, until `main` is brought back into `dev`: that push publishes a build of the following minor.
+
+A failed `next` build marks its `dev` commit red and blocks nothing. Rerun it, all jobs or the failed ones, or let the next push to `dev` publish a newer build.
+
 ## Dry run
 
 Run the workflow on any branch to get the `packages` artifact, which holds the tarballs a release would publish:

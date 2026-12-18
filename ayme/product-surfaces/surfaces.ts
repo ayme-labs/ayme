@@ -176,6 +176,7 @@ export const surfaces = {
       "release-please-config.json",
       ".release-please-manifest.json",
       ".github/workflows/release.yml",
+      "scripts/next-version.mjs",
       "scripts/publish-packages.mjs",
       "packages/ayme/README.md",
       "packages/cli/README.md",

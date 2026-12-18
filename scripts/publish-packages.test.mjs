@@ -65,7 +65,7 @@ async function startRegistry(t, answers) {
  * fake `npm`. Returns its exit code, its output and the packages `npm publish`
  * received, in order.
  */
-async function run(t, packages, { answers = {}, npmFails, version } = {}) {
+async function run(t, packages, { answers = {}, npmFails, version, tag } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "publish-packages-"));
   roots.push(root);
   const directory = packTarballs(root, packages);
@@ -77,7 +77,7 @@ async function run(t, packages, { answers = {}, npmFails, version } = {}) {
 
   const result = await promisify(execFile)(
     process.execPath,
-    [script, directory, version ?? packages[0].version],
+    [script, directory, version ?? packages[0].version, ...(tag ? [tag] : [])],
     {
       env: {
         ...process.env,
@@ -127,6 +127,24 @@ test("publishes public packages without running their scripts and without a dist
       "--access",
       "public",
       "--ignore-scripts",
+    ],
+  ]);
+});
+
+test("publishes under the dist-tag it is given", async (t) => {
+  const result = await run(t, [{ name: "lib", version: "1.1.0-next.3" }], {
+    tag: "next",
+  });
+  assert.equal(result.code, 0, result.stderr);
+  assert.deepEqual(result.published, [
+    [
+      "publish",
+      path.join(result.directory, "lib.tgz"),
+      "--access",
+      "public",
+      "--ignore-scripts",
+      "--tag",
+      "next",
     ],
   ]);
 });

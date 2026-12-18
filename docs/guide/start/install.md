@@ -13,6 +13,8 @@ Your coding agent installs them when it sets ayme up, and asks you first: [What 
 
 `@ayme-dev/ayme` bundles what it needs from ayme's internal packages, so you never install those. `@playwright/test` is not an ayme package; install it as a dev dependency for the `Page` and `Locator` types. Keep all ayme packages on the same version: the `ayme` command runs Page Objects only with the `@ayme-dev/ayme` of its own version.
 
+To try what the development branch `dev` holds, which the repository's home page describes, install each package at `@next`, such as `npm install @ayme-dev/ayme@next` and `npm install -D @ayme-dev/cli@next`. Every merge into `dev` publishes the packages under npm's `next` tag; an install without a tag keeps the last release.
+
 ## Supported versions
 
 These are ayme's own floors. CI tests the `@playwright/test` and TypeScript floors together with the current release.
