@@ -1115,6 +1115,7 @@ describe("the timeline, for an input known from its report", () => {
         kind: "reportShape",
         message:
           "Playwright's report of interaction_1 does not have the shape of a snapshot: it is recorded with what it changed up to its 'after' only.",
+        entry: "interaction_1",
       },
     ]);
   });

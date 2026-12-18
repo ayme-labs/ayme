@@ -90,6 +90,11 @@ export class Entry extends RecorderPart {
   get whatChangedList(): Locator {
     return this.root.getByRole("list", { name: "What changed" });
   }
+  /** What the recorder warned of this step. */
+  @ayme.child
+  get warningList(): Locator {
+    return this.root.getByRole("list", { name: "Warnings" });
+  }
   /** Leaves the entry out of the recording. It shows while the entry is
    * hovered or has focus, while the recording is paused. */
   @ayme.child
@@ -107,6 +112,11 @@ export class Entry extends RecorderPart {
   async changes(): Promise<ChangeRow[]> {
     const rows = await this.whatChangedList.locator(":scope > li").all();
     return rows.map((row) => new ChangeRow(row));
+  }
+
+  /** What the recorder warned of this step, as a person reads each. */
+  async warnings(): Promise<string[]> {
+    return readItems(this.warningList);
   }
 
   /** What it changed, as a person reads each row. */
@@ -205,6 +215,14 @@ export class Timeline extends RecorderPart {
   get empty(): Locator {
     return this.root.getByTestId("timeline-empty");
   }
+  /** The warnings that name no step the window lists, in one place above
+   * the Visits. */
+  @ayme.child
+  get warningList(): Locator {
+    return this.root
+      .getByTestId("timeline-warnings")
+      .getByRole("list", { name: "Warnings" });
+  }
   /** The lines that join an entry's icon to the next one's. */
   @ayme.collection
   get lines(): Locator {
@@ -216,4 +234,17 @@ export class Timeline extends RecorderPart {
       (section) => new Visit(section)
     );
   }
+
+  /** The warnings that name no step it lists, as a person reads each. */
+  async warnings(): Promise<string[]> {
+    return readItems(this.warningList);
+  }
+}
+
+/** The items of a list, as a person reads each; none when there is no list. */
+async function readItems(list: Locator): Promise<string[]> {
+  const items = await list.getByRole("listitem").all();
+  const read: string[] = [];
+  for (const item of items) read.push((await item.innerText()).trim());
+  return read;
 }

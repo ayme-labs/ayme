@@ -9,6 +9,7 @@ import {
 } from "node:fs/promises";
 import { join } from "node:path";
 
+import type { RecorderWarning } from "../../contract";
 import type { RecordingTrace } from "../domain/recorded";
 import type { Timeline } from "../domain/timeline";
 
@@ -37,6 +38,8 @@ export async function saveRecording(
     readonly projectDir: string;
     readonly createdAt: Date;
     readonly trace: RecordingTrace | null;
+    /** The warnings told of the recording so far, for the package to list. */
+    readonly warnings?: readonly RecorderWarning[];
   }
 ): Promise<string | null> {
   const { trace } = options;
@@ -53,6 +56,8 @@ async function write(
     readonly projectDir: string;
     readonly createdAt: Date;
     readonly trace: RecordingTrace | null;
+    /** The warnings told of the recording so far, for the package to list. */
+    readonly warnings?: readonly RecorderWarning[];
   }
 ): Promise<string | null> {
   const { trace } = options;
@@ -66,7 +71,8 @@ async function write(
       // recorder writes it.
       tracePath: trace ? `ayme/recordings/${recordingId}/trace.zip` : null,
     },
-    trace?.positions
+    trace?.positions,
+    options.warnings
   );
   if (text === null) return null;
   // A `.gitignore` that cannot be read or added to, a read-only one for

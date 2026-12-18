@@ -5,10 +5,14 @@ import { timelineOf } from "./timelineOf";
 
 describe("what the timeline shows of the state", () => {
   it("is nothing before the state is known", () => {
-    expect(timelineOf(null)).toEqual({ visits: [], commands: [] });
+    expect(timelineOf(null)).toEqual({
+      visits: [],
+      commands: [],
+      warnings: [],
+    });
   });
 
-  it("is the state's Visits and the commands that apply", () => {
+  it("is the state's Visits, the commands that apply and the warnings", () => {
     const visits = [
       {
         visitId: "visit_1",
@@ -22,9 +26,13 @@ describe("what the timeline shows of the state", () => {
         phase: "recording",
         visits,
         commands: ["stop"],
-        warnings: [],
+        warnings: [{ kind: "notRecorded", message: "Lost." }],
         url: null,
       } as unknown as RecorderState)
-    ).toEqual({ visits, commands: ["stop"] });
+    ).toEqual({
+      visits,
+      commands: ["stop"],
+      warnings: [{ kind: "notRecorded", message: "Lost." }],
+    });
   });
 });

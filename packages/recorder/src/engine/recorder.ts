@@ -51,11 +51,12 @@ export async function startRecorderOn(
     RecorderSession.layer({
       // The composition root says where a package is kept: on the disk, in
       // the project.
-      save: (timeline, createdAt, trace) =>
+      save: (timeline, createdAt, trace, warnings) =>
         saveRecording(timeline, {
           projectDir: options.projectDir,
           createdAt,
           trace,
+          warnings,
         }),
     }).pipe(Layer.provide(browser))
   );

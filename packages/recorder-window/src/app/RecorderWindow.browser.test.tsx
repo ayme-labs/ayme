@@ -258,6 +258,59 @@ it("shows each Visit with its entries: their targets by role and name, and what 
   expect(await recorderWindow.timeline.empty.count()).toBe(0);
 });
 
+it("shows a warning on the step it names, and those that name no step it lists above the Visits", async () => {
+  const { channel, tell } = scriptedChannel();
+  mount(channel);
+
+  tell({
+    phase: "recording",
+    visits: [login, inventory],
+    commands: ["stop"],
+    warnings: [
+      {
+        kind: "playwrightUnverified",
+        message: "Playwright 1.99.0 is newer than the recorder is verified on.",
+      },
+      {
+        kind: "pageNotRead",
+        message: "The page could not be read after interaction_2.",
+        entry: entryId("interaction_2"),
+      },
+      {
+        kind: "notRecorded",
+        message: "A click or a key press is not recorded.",
+      },
+    ],
+  });
+
+  await expect
+    .poll(() => recorderWindow.timeline.warnings())
+    .toEqual([
+      "Playwright 1.99.0 is newer than the recorder is verified on.",
+      "A click or a key press is not recorded.",
+    ]);
+  const [first, second] = await visits();
+  const [fill] = await first!.entries();
+  const [click, change, assertion] = await second!.entries();
+  expect(await click!.warnings()).toEqual([
+    "The page could not be read after interaction_2.",
+  ]);
+  for (const entry of [fill!, change!, assertion!])
+    expect(await entry.warnings()).toEqual([]);
+});
+
+it("lists no warnings while the recorder has told none", async () => {
+  const { channel, tell } = scriptedChannel();
+  mount(channel);
+
+  tell({ phase: "recording", visits: [login], commands: ["stop"] });
+
+  await expect.poll(async () => (await visits()).length).toBe(1);
+  expect(await recorderWindow.timeline.warningList.count()).toBe(0);
+  const [fill] = await (await visits())[0]!.entries();
+  expect(await fill!.warningList.count()).toBe(0);
+});
+
 it("says a Visit that a new page started was opened", async () => {
   const { channel, tell } = scriptedChannel();
   mount(channel);

@@ -12,6 +12,7 @@ import type {
   EntryId,
   InteractionDetails,
   RecordedVisit,
+  RecorderWarning,
   TimelineEntry,
 } from "../../contract";
 import type { InteractionReport, PageId, TracePosition } from "./recorded";
@@ -217,11 +218,13 @@ const keptLines = (entry: TimelineEntry, change: StructuralTree | null) => {
 };
 
 /** The package's text, for a recording with a Visit at least. Its `url` is
- * the first Visit's. */
+ * the first Visit's. Its `warnings` are written only when there is one, so
+ * a recording without any keeps the released format. */
 export function renderPackage(
   header: PackageHeader,
   visits: readonly PackageVisit[],
-  tracePoints: readonly TracePoint[]
+  tracePoints: readonly TracePoint[],
+  warnings: readonly RecorderWarning[] = []
 ): string {
   const lines = [
     ...fields({
@@ -247,6 +250,20 @@ export function renderPackage(
       "traceActionPoints",
       tracePoints.map((point) => fields(point))
     ),
+    ...(warnings.length === 0
+      ? []
+      : list(
+          "warnings",
+          warnings.map(({ kind, entry, message }) =>
+            // The package names an Interaction by `interactionId`, as its
+            // trace points do.
+            fields({
+              kind,
+              ...(entry ? { interactionId: entry } : {}),
+              message,
+            })
+          )
+        )),
   ];
   return lines.join("\n") + "\n";
 }

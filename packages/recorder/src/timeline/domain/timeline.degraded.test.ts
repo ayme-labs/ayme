@@ -129,6 +129,30 @@ const s = (number: number) => snapshotId(`snapshot_${number}`);
 const messages = (timeline: Timeline) =>
   timeline.warnings().map(({ kind, message }) => `${kind}: ${message}`);
 
+/**
+ * The package's list of warnings, written out: each as `messages` gives it,
+ * with the Interaction it names, or null. A message with ": " in it is in
+ * double quotes, as YAML needs.
+ */
+const listed = (
+  ...warnings: (readonly [interaction: string | null, warning: string])[]
+) =>
+  [
+    "warnings:",
+    ...warnings.flatMap(([interaction, warning]) => {
+      const [kind, message] = [
+        warning.slice(0, warning.indexOf(": ")),
+        warning.slice(warning.indexOf(": ") + 2),
+      ];
+      return [
+        `  - kind: ${kind}`,
+        ...(interaction ? [`    interactionId: ${interaction}`] : []),
+        `    message: ${message.includes(": ") ? `"${message}"` : message}`,
+      ];
+    }),
+    "",
+  ].join("\n");
+
 /** The package's text from a Visit's first tree to its entries. */
 const baselineOf = (text: string, visitId: string) =>
   text
@@ -549,6 +573,8 @@ describe("a read of the page that cannot be kept", () => {
     expect(messages(timeline)).toEqual([
       notReadWhereItLed("interaction_1", "visit_2"),
     ]);
+    // It names the step, whole as it is: the window marks it.
+    expect(timeline.warnings()[0]!.entry).toBe("interaction_1");
   });
 
   describe("where recording resumes after a pause", () => {
@@ -854,6 +880,7 @@ describe("a read of the page that cannot be kept", () => {
     expect(messages(timeline)).toEqual([
       "pageNotRead: The page could not be read where interaction_1 picked its element, so its target is known by its selector only.",
     ]);
+    expect(timeline.warnings()[0]!.entry).toBe("interaction_1");
   });
 
   it("finds an entry's target by its selector while it is the page's latest read: no ref of an earlier read is asked for", async () => {
@@ -926,7 +953,7 @@ describe("a read of the page that cannot be kept", () => {
                   `            - <changed> [ref=e6] button "Redraw"\n`,
                   ""
                 )
-      )
+      ) + listed(["interaction_2", notReadAfter("interaction_2")])
     );
     expect(messages(timeline)).toEqual([notReadAfter("interaction_2")]);
   });
@@ -970,7 +997,16 @@ describe("a step whose changes cannot be worked out", () => {
     const timeline = await timelineOf(additions);
 
     expect(await timeline.package(header)).toBe(
-      fixture("cart-flow.package.txt")
+      fixture("cart-flow.package.txt") +
+        listed(
+          ...[1, 2, 3].map(
+            (nth) =>
+              [
+                `interaction_${nth}`,
+                notListed(`The changes of interaction_${nth}`),
+              ] as const
+          )
+        )
     );
     expect(timeline.visits()[0]!.entries.map((entry) => entry.changes)).toEqual(
       [[], [], []]
@@ -991,6 +1027,13 @@ describe("a step whose changes cannot be worked out", () => {
     const warned = [1, 2, 3].map((nth) =>
       notFullyWorkedOut(`The changes of interaction_${nth}`)
     );
+    const underOwnRefsWarned =
+      underOwnRefs +
+      listed(
+        ...warned.map(
+          (warning, index) => [`interaction_${index + 1}`, warning] as const
+        )
+      );
 
     it("keeps core's Change Tree under the refs the page gave: a re-created element shows under its new ref, and the target under its first", async () => {
       const beforeNode = StructuralTree.prototype.getBeforeNode;
@@ -1010,7 +1053,7 @@ describe("a step whose changes cannot be worked out", () => {
 
       const timeline = await timelineOf(additions);
 
-      expect(await timeline.package(header)).toBe(underOwnRefs);
+      expect(await timeline.package(header)).toBe(underOwnRefsWarned);
       expect(messages(timeline)).toEqual(warned);
     });
 
@@ -1027,7 +1070,7 @@ describe("a step whose changes cannot be worked out", () => {
 
       const timeline = await timelineOf(additions);
 
-      expect(await timeline.package(header)).toBe(underOwnRefs);
+      expect(await timeline.package(header)).toBe(underOwnRefsWarned);
       expect(messages(timeline)).toEqual(warned);
     });
 
@@ -1071,7 +1114,11 @@ describe("a step whose changes cannot be worked out", () => {
               ].join("\n")
             )
           : released
-      )
+      ) +
+        listed(
+          ["interaction_2", notFullyWorkedOut("The changes of interaction_2")],
+          ["interaction_3", notFullyWorkedOut("The changes of interaction_3")]
+        )
     );
     expect(messages(timeline)).toEqual([
       notFullyWorkedOut("The changes of interaction_2"),
@@ -1087,7 +1134,14 @@ describe("a step whose changes cannot be worked out", () => {
     expect(await timeline.package(header)).toBe(
       cartPackage((released, nth) =>
         nth === 1 ? released : withoutChangeTree(released)
-      )
+      ) +
+        listed(
+          [null, maybeChanged("at 2942.489 after interaction_1")],
+          ["interaction_2", notWorkedOut("interaction_2")],
+          [null, maybeChanged("at 4556.149 after interaction_2")],
+          ["interaction_3", notWorkedOut("interaction_3")],
+          [null, maybeChanged("at 6939.468 after interaction_3")]
+        )
     );
     // A step between two reads that no Interaction spans cannot be
     // compared either: whether the page changed there is not known.

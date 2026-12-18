@@ -792,7 +792,7 @@ export class Timeline {
 
   /**
    * Warns, once, of a read an Interaction starts at, ends at or picked its
-   * element in that could not be kept: the package does not mark the step.
+   * element in that could not be kept.
    * One that could be read neither before nor after has one warning, since
    * the second read adds nothing to what the first cost it.
    */
@@ -809,22 +809,26 @@ export class Timeline {
     if (lostIn(before))
       this.warn(
         "pageNotRead",
-        `The page could not be read before ${id}${led === visit ? " or after it" : ""}, so its target is known by its selector only and it has no change list.`
+        `The page could not be read before ${id}${led === visit ? " or after it" : ""}, so its target is known by its selector only and it has no change list.`,
+        id
       );
     else if (led === visit)
       this.warn(
         "pageNotRead",
-        `The page could not be read after ${id}, so its change list is missing, or stops at the last read before that.`
+        `The page could not be read after ${id}, so its change list is missing, or stops at the last read before that.`,
+        id
       );
     if (led && led !== visit)
       this.warn(
         "pageNotRead",
-        `The page ${id} led to, in ${led.id}, could not be read at first: what it showed then is not known.`
+        `The page ${id} led to, in ${led.id}, could not be read at first: what it showed then is not known.`,
+        id
       );
     if (lostIn(targetRead ?? null))
       this.warn(
         "pageNotRead",
-        `The page could not be read where ${id} picked its element, so its target is known by its selector only.`
+        `The page could not be read where ${id} picked its element, so its target is known by its selector only.`,
+        id
       );
   }
 
@@ -865,9 +869,13 @@ export class Timeline {
 
   /** Keeps a warning, unless it is kept already: an entry measured again
    * falls short the same way again. */
-  private warn(kind: RecorderWarning["kind"], message: string) {
+  private warn(
+    kind: RecorderWarning["kind"],
+    message: string,
+    entry?: EntryId
+  ) {
     if (!this.warned.some((one) => one.message === message))
-      this.warned.push({ kind, message });
+      this.warned.push({ kind, message, ...(entry ? { entry } : {}) });
   }
 
   /**
@@ -1028,17 +1036,24 @@ export class Timeline {
   }
 
   /** Warns of how an entry's Change Tree falls short, naming the entry by
-   * what the package has of it (`subject`): the package does not mark it. */
-  private warnOfShortfall(subject: string, { otherRefs, unlisted }: Rows) {
+   * what the package has of it (`subject`), and by its id (`entry`) when it
+   * is an Interaction: the package gives a change of its own no id. */
+  private warnOfShortfall(
+    subject: string,
+    { otherRefs, unlisted }: Rows,
+    entry?: EntryId
+  ) {
     if (otherRefs)
       this.warn(
         "changesNotWorkedOut",
-        `${subject} could not be fully worked out. An element the page re-created may be listed under another ref, or as removed and added.`
+        `${subject} could not be fully worked out. An element the page re-created may be listed under another ref, or as removed and added.`,
+        entry
       );
     if (unlisted)
       this.warn(
         "changesNotWorkedOut",
-        `${subject} cannot be listed in the recorder window. The recording package is not affected.`
+        `${subject} cannot be listed in the recorder window. The recording package is not affected.`,
+        entry
       );
   }
 
@@ -1057,7 +1072,8 @@ export class Timeline {
   private warnOfNoChangeList(id: EntryId) {
     this.warn(
       "changesNotWorkedOut",
-      `The changes of ${id} could not be worked out, so it has no change list.`
+      `The changes of ${id} could not be worked out, so it has no change list.`,
+      id
     );
   }
 
@@ -1168,6 +1184,7 @@ export class Timeline {
       this.warned.push({
         kind: "reportShape",
         message: `Playwright's report of ${interaction.id} does not have the shape of a snapshot: it is recorded with what it changed up to its 'after' only.`,
+        entry: interaction.id,
       });
       return { pictured: null, changedBefore: null };
     }
@@ -1366,7 +1383,8 @@ export class Timeline {
     written.named = named;
     const changed = change && changedSomething(change) ? change : null;
     const told = changed && this.rowsOf(changed);
-    if (told) this.warnOfShortfall(`The changes of ${written.id}`, told);
+    if (told)
+      this.warnOfShortfall(`The changes of ${written.id}`, told, written.id);
     return {
       entry: {
         kind: "interaction",
@@ -1609,10 +1627,15 @@ export class Timeline {
    * `positions` says where each snapshot is in the recording's trace, by the
    * snapshot's id; without a trace it is empty, and so is the list of where
    * the trace holds each Interaction.
+   *
+   * `told` are the warnings a person was told of this recording so far: the
+   * package lists them, then those of the timeline's own they do not have
+   * yet, such as those of making the package.
    */
   async package(
     header: PackageHeader,
-    positions: Readonly<Record<SnapshotId, TracePosition>> = {}
+    positions: Readonly<Record<SnapshotId, TracePosition>> = {},
+    told: readonly RecorderWarning[] = []
   ): Promise<string | null> {
     if (this.interactions === 0) return null;
     const visits = [];
@@ -1630,7 +1653,13 @@ export class Timeline {
         baselineTree: this.firstTree(visit, visit.start),
       });
     }
-    return renderPackage(header, visits, this.tracePoints(positions));
+    const warnings = [
+      ...told,
+      ...this.warned.filter(
+        (own) => !told.some((one) => one.message === own.message)
+      ),
+    ];
+    return renderPackage(header, visits, this.tracePoints(positions), warnings);
   }
 
   /**

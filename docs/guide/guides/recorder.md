@@ -134,7 +134,7 @@ npx playwright trace open ayme/recordings/rec_20261113T195055354Z/trace.zip
 
 ## Warnings
 
-A line in the terminal that starts with `Warning:` says the Recorder may have missed or misread part of the recording. The recording goes on. If you ran `ayme capture` yourself, pass its warnings on to your agent with the recording: the `ayme-capture` skill tells it what each one means for the steps it names.
+A warning says the Recorder may have missed or misread part of the recording. The recording goes on. The Recorder window shows a warning on the step it names, and the others above the pages, so you can record a step again; the terminal prints each as a line that starts with `Warning:`. The package lists them all but the storage state's, which comes after it is saved, so your agent reads them with the recording: the `ayme-capture` skill tells it what each one means for the steps it names.
 
 Two warnings ask something of you:
 

@@ -38,15 +38,17 @@ import { RecordedBrowser } from "./recordedBrowser";
 
 /**
  * Writes a timeline as a Recording Package made at `createdAt`, with the
- * recording's trace beside it when it has one. Resolves with the package's
- * folder, or with null when there was nothing to write.
+ * recording's trace beside it when it has one, and the warnings told of it.
+ * Resolves with the package's folder, or with null when there was nothing
+ * to write.
  * The session is handed it: where and how a package is kept is not its to
  * know.
  */
 export type SaveRecording = (
   timeline: Timeline,
   createdAt: Date,
-  trace: RecordingTrace | null
+  trace: RecordingTrace | null,
+  warnings: readonly RecorderWarning[]
 ) => Promise<string | null>;
 
 /** Why something broke, for a person. */
@@ -294,7 +296,7 @@ export class RecorderSession extends Context.Service<
             case "save": {
               const createdAt = new Date(yield* Clock.currentTimeMillis);
               const folder = yield* Effect.promise(() =>
-                options.save(timeline, createdAt, item.trace ?? null)
+                options.save(timeline, createdAt, item.trace ?? null, warnings)
               );
               // What changed after the last Interaction is an entry now.
               yield* publishEntries;

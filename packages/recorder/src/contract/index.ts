@@ -219,6 +219,8 @@ export type RecorderWarning = {
     | "changesNotWorkedOut";
   /** A sentence for a person. */
   readonly message: string;
+  /** The Interaction or Recorded Assertion it is about, when it names one. */
+  readonly entry?: EntryId;
 };
 
 /** A full picture of the recorder. `revision` grows with every change: a

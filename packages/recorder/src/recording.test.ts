@@ -724,6 +724,7 @@ describe("a recording on a page that is slow to read", () => {
       kind: "pageNotRead",
       message:
         "The page could not be read before interaction_1 or after it, so its target is known by its selector only and it has no change list.",
+      entry: "interaction_1",
     });
   });
 
@@ -755,6 +756,7 @@ describe("a recording on a page that is slow to read", () => {
       kind: "pageNotRead",
       message:
         "The page could not be read before interaction_1 or after it, so its target is known by its selector only and it has no change list.",
+      entry: "interaction_1",
     });
   });
 
@@ -875,7 +877,48 @@ describe("a recording's warnings", () => {
         kind: "reportShape",
         message:
           "Playwright's report of interaction_1 does not have the shape of a snapshot: it is recorded with what it changed up to its 'after' only.",
+        entry: "interaction_1",
       },
     ]);
+  });
+
+  it("lists the warnings told of a recording at the end of its package, each with the Interaction it names", async () => {
+    const { recorder, browser } = await start();
+    browser.showPage(idle);
+    browser.warn({
+      kind: "playwrightUnverified",
+      message: "Playwright 1.99.0 is newer than the recorder is verified on.",
+    });
+    await recorder.send({ type: "record" });
+    browser.report({
+      type: "fill",
+      selector: "#name",
+      target: { ref: "e9", tree: `- document [ref=e9]: Save` },
+      values: { text: "milk" },
+    });
+    await browser.asks({
+      kind: "waitForSettled",
+      page: "page_1",
+      input: "reported_1",
+    });
+    browser.settle();
+    await recorder.send({ type: "finish" });
+
+    const outcome = await recorder.done;
+    const text = await readFile(
+      join((outcome as { folder: string }).folder, "package.yaml"),
+      "utf8"
+    );
+    expect(text.slice(text.indexOf("\nwarnings:") + 1)).toBe(
+      [
+        `warnings:`,
+        `  - kind: playwrightUnverified`,
+        `    message: Playwright 1.99.0 is newer than the recorder is verified on.`,
+        `  - kind: reportShape`,
+        `    interactionId: interaction_1`,
+        `    message: "Playwright's report of interaction_1 does not have the shape of a snapshot: it is recorded with what it changed up to its 'after' only."`,
+        ``,
+      ].join("\n")
+    );
   });
 });

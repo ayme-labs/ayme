@@ -85,6 +85,8 @@ visits:                         # one per page: where recording started, a tab t
         changeTree:             # a kept entry, only when something changed
 traceActionPoints:              # where the trace holds each `interaction` entry
   - interactionId, pageId, beforeSnapshotId, afterSnapshotId, startedAt, endedAt   # either snapshot id can be absent
+warnings:                       # only when the Recorder warned of something
+  - kind, interactionId, message   # `interactionId` only when it names a step
 ```
 
 Timestamps are milliseconds on the monotonic clock of the Recorder's Node
@@ -262,10 +264,13 @@ entry there: open the `afterSnapshotId` of the interaction before it, or the
 
 ## Steps a warning names
 
-While it runs, the command may print lines that start with `Warning:` on
-its error output. One that names a step, such as `interaction_4`, says the
-Recorder could not work that step out in full; the package does not mark the
-step. What to distrust depends on the warning:
+A package ends with a `warnings` list when the Recorder warned of
+something. Each warning has a `kind`, a `message`, and an `interactionId`
+when it names a step: the Recorder could not work that step out in full. A
+package with no list had no warning, or is from a Recorder that only printed
+its warnings, as lines that start with `Warning:` on the command's error
+output; read those, or ask the user for them. What to distrust depends on
+the message:
 
 - `cannot be listed in the recorder window`: nothing. The step's
   `changeTree` is as good as any other.
@@ -294,7 +299,7 @@ positions of the read it was placed at, not of that one: open the position a
 every case the step's `type`, its `targetSelector` and the values the user
 entered are as Playwright reported them.
 
-A warning can also name what is no step:
+A warning with no `interactionId` can name what is no step:
 
 - A change the page made by itself, by its `timestamp` and the interaction
   before it, or its visit. Treat its `changeTree` as a named step's. It has

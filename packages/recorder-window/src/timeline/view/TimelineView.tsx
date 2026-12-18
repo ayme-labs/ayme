@@ -3,6 +3,7 @@ import type {
   RecorderCommand,
   RecorderCommandType,
   RecordedVisit,
+  RecorderWarning,
   TimelineEntry,
 } from "@ayme-dev/recorder/contract";
 import { Button } from "@ayme-dev/design-system/components/button";
@@ -14,6 +15,7 @@ import {
   MousePointer2,
   RefreshCw,
   SquareMousePointer,
+  TriangleAlert,
   Type,
   Undo2,
   type LucideIcon,
@@ -29,6 +31,7 @@ import {
   type EntryCard as Card,
   type EntryIcon,
 } from "../domain/entryCard";
+import { placeWarnings, type PlacedWarnings } from "../domain/warnings";
 
 /** Asks the recorder something; the answer, when it is given, is the
  * recorder's. */
@@ -43,21 +46,33 @@ const ICONS: Record<EntryIcon, LucideIcon> = {
   change: RefreshCw,
 };
 
-/** The recording as the window lists it: one section per Visit, each with
- * its entries as they are recorded. */
+/** The recording as the window lists it: the warnings that name no step
+ * it lists first, then one section per Visit, each with its entries as they
+ * are recorded, and a step's warnings on it. */
 export function TimelineView({
   visits,
   commands,
+  warnings,
   onCommand,
 }: {
   visits: readonly RecordedVisit[];
   /** What the engine says applies now: an entry can be discarded or
    * restored, and its chips highlight their elements, when it lists those. */
   commands: readonly RecorderCommandType[];
+  warnings: readonly RecorderWarning[];
   onCommand: OnCommand;
 }) {
+  const { byEntry, others } = placeWarnings(visits, warnings);
   return (
     <main className="flex w-full flex-1 flex-col gap-4 px-3 py-4">
+      {others.length > 0 && (
+        <div
+          data-testid="timeline-warnings"
+          className="rounded-lg border border-warning/50 bg-warning/10 px-3 py-2"
+        >
+          <Warnings messages={others} />
+        </div>
+      )}
       {visits.length === 0 ? (
         <p
           data-testid="timeline-empty"
@@ -72,6 +87,7 @@ export function TimelineView({
             visit={visit}
             number={index + 1}
             commands={commands}
+            byEntry={byEntry}
             onCommand={onCommand}
           />
         ))
@@ -80,15 +96,34 @@ export function TimelineView({
   );
 }
 
+/** Warnings, each with its mark, in the order they were told. */
+function Warnings({ messages }: { messages: readonly string[] }) {
+  return (
+    <ul aria-label="Warnings" className="flex flex-col gap-1">
+      {messages.map((message) => (
+        <li key={message} className="flex gap-2 text-xs">
+          <TriangleAlert
+            aria-hidden
+            className="mt-px size-3.5 shrink-0 text-warning"
+          />
+          {message}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function VisitSection({
   visit,
   number,
   commands,
+  byEntry,
   onCommand,
 }: {
   visit: RecordedVisit;
   number: number;
   commands: readonly RecorderCommandType[];
+  byEntry: PlacedWarnings["byEntry"];
   onCommand: OnCommand;
 }) {
   const heading = useId();
@@ -117,6 +152,7 @@ function VisitSection({
           entry={entry}
           line={index < last}
           card={entryCardOf(entry, commands)}
+          warnings={byEntry.get(entry.id) ?? []}
           onCommand={onCommand}
         />
       ))}
@@ -132,11 +168,14 @@ function EntryCard({
   entry,
   line,
   card,
+  warnings,
   onCommand,
 }: {
   entry: TimelineEntry;
   line: boolean;
   card: Card;
+  /** What the recorder warned of this step. */
+  warnings: readonly string[];
   onCommand: OnCommand;
 }) {
   const heading = useId();
@@ -167,6 +206,11 @@ function EntryCard({
           <Discard command={card.discard} onCommand={onCommand} />
           <Restore command={card.restore} onCommand={onCommand} />
         </div>
+        {warnings.length > 0 && (
+          <div className="mt-1.5">
+            <Warnings messages={warnings} />
+          </div>
+        )}
         <Changes card={card} onCommand={onCommand} />
       </article>
     </EntryFrame>
