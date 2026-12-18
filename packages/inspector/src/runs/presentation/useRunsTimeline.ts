@@ -91,10 +91,14 @@ function toggled(set: ReadonlySet<string>, id: string) {
 /**
  * The control that takes focus over from `lost`, which left the timeline:
  * the same control of the same run, or else the fold that took the run in.
+ * A fold that broke up hands its card's focus to its oldest read's card.
  */
 function replacement(list: HTMLElement | null, lost: HTMLElement) {
+  const row = lost.closest("[data-run-id], [data-fold-id]");
   const run = CSS.escape(
-    String(lost.closest("[data-run-id]")?.getAttribute("data-run-id"))
+    String(
+      row?.getAttribute("data-run-id") ?? row?.getAttribute("data-fold-id")
+    )
   );
   return (
     list?.querySelector<HTMLElement>(

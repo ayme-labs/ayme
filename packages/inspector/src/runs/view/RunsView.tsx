@@ -331,7 +331,6 @@ function ReadFold({
               {reads.map((read) => (
                 <li
                   key={read.id}
-                  aria-label={read.toolName}
                   data-run-id={read.id}
                   className="list-none border-t pt-2"
                 >
