@@ -103,7 +103,7 @@ Do not end by quitting the whole browser. The Recorder ends then too, but the re
 The Recorder does not keep you logged in between recordings. Unless you use the storage flags, each `ayme capture <url>` opens a browser with no cookies and no local storage. To record an app that needs a login, do one of these:
 
 - **Log in before you press Record.** Recording is off at first, so the login is not recorded.
-- **Load a saved login** with `--load-storage <file>`. To save one, run `ayme capture` with `--save-storage <file>`, log in, then close the page or press Ctrl+C. A file from `npx playwright codegen --save-storage <file>` or from your project's own login setup (`context.storageState()`) works too.
+- **Load a saved login** with `--load-storage <file>`. To save one, run `ayme capture` with `--save-storage <file>`, log in, then close the page or press Ctrl+C. The file holds your login, so keep it out of git. A file from `npx playwright codegen --save-storage <file>` or from your project's own login setup (`context.storageState()`) works too.
 - **Record a browser that is already logged in**, with `ayme capture --cdp=<url>`.
 
 ## Where recordings are stored
@@ -122,7 +122,7 @@ ayme/
 
 `package.yaml` is the file your agent reads.
 
-The first save creates `ayme/.gitignore`, which lists `recordings/` and itself, or adds a `recordings/` line to the one already there. To commit recordings, put `!recordings/` in that file instead: a save leaves the file alone when a line there already names the folder. A save that cannot write to the file, such as a read-only one, saves the recording without the line and says nothing, so check the file before you commit.
+The first save creates `ayme/.gitignore`, which lists `recordings/` and itself, or adds a `recordings/` line to the one already there. A recording holds what you typed and the cookies the site set, so commit one only when it was made without a login. To commit recordings, put `!recordings/` in that file instead: a save leaves the file alone when a line there already names the folder. A save that cannot write to the file, such as a read-only one, saves the recording without the line and says nothing, so check the file before you commit.
 
 ### Trace
 
