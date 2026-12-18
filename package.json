@@ -25,7 +25,7 @@
     "test:e2e": "turbo run test:e2e",
     "typecheck": "turbo run typecheck",
     "analyze:changed": "node scripts/analyze-changed.mjs",
-    "test:scripts": "node --test scripts/check-cycles.test.mjs scripts/analyze-changed.test.mjs scripts/crap-report.test.mjs scripts/mutation-survivors.test.mjs scripts/publish-packages.test.mjs scripts/next-version.test.mjs scripts/release-config.test.mjs scripts/pre-commit-checks.test.mjs scripts/commitlint.test.mjs scripts/ref-selector.test.mjs scripts/lifecycle-stamp.test.mjs"
+    "test:scripts": "node --test scripts/check-cycles.test.mjs scripts/analyze-changed.test.mjs scripts/crap-report.test.mjs scripts/mutation-survivors.test.mjs scripts/publish-packages.test.mjs scripts/next-version.test.mjs scripts/release-config.test.mjs scripts/pre-commit-checks.test.mjs scripts/commitlint.test.mjs scripts/ref-selector.test.mjs scripts/lifecycle-stamp.test.mjs scripts/check-release-notes.test.mjs"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.0.2",
@@ -37,6 +37,7 @@
     "lint-staged": "^17.3.0",
     "madge": "^8.0.0",
     "prettier": "^3.9.6",
+    "release-please": "17.12.0",
     "turbo": "^2.11.3",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.68.0"

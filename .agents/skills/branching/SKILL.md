@@ -30,7 +30,7 @@ Open the pull request against `dev` and squash-merge it: its title becomes the o
    git log --first-parent --no-merges --reverse --format=%s "${last:-origin/main}..origin/dev"
    ```
 
-3. Open a pull request from `dev` into `main` whose description holds every line of that list, unchanged, in this block:
+3. Open a pull request from `dev` into `main` whose description holds every line of that list in this block, each title unchanged:
 
    ```text
    BEGIN_COMMIT_OVERRIDE
@@ -41,7 +41,11 @@ Open the pull request against `dev` and squash-merge it: its title becomes the o
 
    The pull request is squashed into one commit, so Release Please reads its changelog entries and the version bump from the block. [release-notes.yml](../../../.github/workflows/release-notes.yml) fails the pull request without it.
 
-4. Squash-merge it, then release as [docs/releasing.md](../../../docs/releasing.md#release) describes.
+   A `!` in a title is enough for a breaking change: the changelog shows the title as its note. For a note that says more, give that entry a full message ending in a `BREAKING CHANGE:` footer. [check-release-notes.mjs](../../../scripts/check-release-notes.mjs), run by release-notes.yml, fails the pull request when Release Please would read an entry otherwise than it is written.
+
+   `dev` stays open while the release pull request is: freezing it would hold up every other thread for the length of the review. Each pull request merged into `dev` meanwhile joins the release and restarts its checks, so add its title to the end of the block.
+
+4. Squash-merge it with an empty body, `gh pr merge <number> --squash --subject '<title> (#<number>)' --body ''`: GitHub proposes every commit message of the release as the body, and Release Please reads the block instead. Then release as [docs/releasing.md](../../../docs/releasing.md#release) describes.
 5. Bring `main` back into `dev`.
 
 ## A fix for the released version
@@ -52,6 +56,6 @@ A fix that needs a change still waiting on `dev` goes to `dev` and ships with th
 
 ## Bring `main` back into `dev`
 
-After every merge into `main`, the release pull request included, open a pull request from `main` into `dev` and merge it with **Create a merge commit** (`gh pr merge --merge`): a squash or a rebase gives `main`'s commits new ids on `dev`, so the next release pull request would show them again.
+After a merge into `main`, open a pull request from `main` into `dev` and merge it with **Create a merge commit** (`gh pr merge --merge`): a squash or a rebase gives `main`'s commits new ids on `dev`, so the next release pull request would show them again. When Release Please's pull request follows, bring `main` back once, after it.
 
-On a conflict, merge `origin/main` into a branch cut from `origin/dev`, resolve it there, and merge that branch into `dev` the same way.
+On a conflict, merge `origin/main` into a branch cut from `origin/dev`, resolve it there, and merge that branch into `dev` the same way. After a release of `dev`, the version files conflict when `dev` added or changed a package: `.release-please-manifest.json` and that package's `package.json` take `main`'s versions. A conflict in a file `dev` changed after the release keeps `dev`'s side, unless a fix made on `main` changed the same lines: keep both changes then, since `dev`'s side alone drops the fix, and the next release would revert it on `main`. Then `git diff origin/main HEAD` shows only what `dev` gained after the release.
