@@ -141,6 +141,9 @@ export type BrowserSignal =
   | { readonly kind: "inputGone"; readonly input: InputId }
   /** Something a person should know about how the recording is made. */
   | { readonly kind: "browserWarned"; readonly warning: RecorderWarning }
+  /** A document of the page broke Playwright's reports: its gate holds
+   * nothing back, and what the person does there may not be reported. */
+  | { readonly kind: "inputsNotRecorded"; readonly page: PageId }
   /** Playwright's recorder is in its picking mode now, or no longer is,
    * whoever switched it: it leaves it by itself once the element is picked. */
   | { readonly kind: "picking"; readonly on: boolean }
@@ -835,6 +838,14 @@ function browserTold(state: LifecycleState, happening: BrowserSignal): Step {
     // Warnings: a person is told, whatever the recorder is doing.
     case "browserWarned":
       return { state, todo: [{ kind: "warn", warning: happening.warning }] };
+    // Said on the page's Visit, which only a recording has.
+    case "inputsNotRecorded":
+      return isActive(state) && !discarding(state)
+        ? {
+            state,
+            todo: [{ kind: "timeline", add: happening }],
+          }
+        : stay(state);
     case "requestFailed":
       // The storage state is saved once the recording is over: its failure
       // is no failure of a recording's request.

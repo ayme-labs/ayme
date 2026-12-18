@@ -3765,6 +3765,20 @@ describe("the lifecycle, for a warning", () => {
   });
 });
 
+describe("the lifecycle, for a page that breaks Playwright's reports", () => {
+  const broke: Happening = { kind: "inputsNotRecorded", page: page1 };
+
+  it("has the page's Visit say so while recording", () => {
+    expect(run([opened, ...started, broke]).todo.at(-1)).toEqual([
+      { kind: "timeline", add: { kind: "inputsNotRecorded", page: page1 } },
+    ]);
+  });
+
+  it("has nothing say so before Record, when there is no recording to say it in", () => {
+    expect(run([opened, broke]).todo.at(-1)).toEqual([]);
+  });
+});
+
 // Ticket #1278: Assert visibility. Playwright's own picking mode picks the
 // element and reports the assertion; the lifecycle decides when picking
 // starts and what ends it.

@@ -257,6 +257,7 @@ export function renderPackage(
           visitId: visit.visitId,
           url: visit.url,
           cause: visit.cause,
+          ...(visit.inputsNotRecorded ? { inputsNotRecorded: true } : {}),
         }),
         ...tree("baselineTree", visit.baselineTree),
         ...list("timelineEntries", visit.entries.map(entryLines)),

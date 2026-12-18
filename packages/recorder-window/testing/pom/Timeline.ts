@@ -187,6 +187,12 @@ export class Visit extends RecorderPart {
   get start(): Locator {
     return this.root.getByTestId("visit-start");
   }
+  /** What the window says under the Visit's heading of a problem that
+   * holds for the whole page, such as inputs that may not be recorded. */
+  @ayme.child
+  get bannerNote(): Locator {
+    return this.root.getByRole("note");
+  }
   @ayme.collection
   get entryCards(): Locator {
     return this.root.getByRole("article");
@@ -200,6 +206,31 @@ export class Visit extends RecorderPart {
 
   async entries(): Promise<Entry[]> {
     return (await this.entryCards.all()).map((card) => new Entry(card));
+  }
+
+  /** What the banner says, as a person reads it; null without one. */
+  async banner(): Promise<string | null> {
+    return (await this.bannerNote.count()) === 0
+      ? null
+      : (await this.bannerNote.innerText()).trim();
+  }
+
+  /** Whether the banner shows between the Visit's heading and how it
+   * started. */
+  async bannerUnderHeading(): Promise<boolean> {
+    return this.root.evaluate((section) => {
+      const [heading, note, start] = [
+        "h2",
+        "[role=note]",
+        "[data-testid=visit-start]",
+      ].map((selector) => section.querySelector(selector));
+      if (!heading || !note || !start) return false;
+      return (
+        heading.getBoundingClientRect().bottom <=
+          note.getBoundingClientRect().top &&
+        note.getBoundingClientRect().bottom <= start.getBoundingClientRect().top
+      );
+    });
   }
 
   /** The steps, in the order shown. */
@@ -228,7 +259,8 @@ export class Timeline extends RecorderPart {
    * setup, such as a Playwright newer than ayme supports. */
   @ayme.collection
   get setupNoteItems(): Locator {
-    return this.root.getByRole("note");
+    // A page's own banner is under its heading, in its section.
+    return this.root.locator(":scope > [role=note]");
   }
 
   /** What the window says of the setup, as a person reads each. */
@@ -243,7 +275,7 @@ export class Timeline extends RecorderPart {
    * page. */
   async setupFirst(): Promise<boolean> {
     return this.root.evaluate((main) => {
-      const note = main.querySelector("[role=note]");
+      const note = main.querySelector(":scope > [role=note]");
       const page = main.querySelector("section");
       return (
         note !== null &&

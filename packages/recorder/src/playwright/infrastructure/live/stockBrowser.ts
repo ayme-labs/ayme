@@ -597,20 +597,15 @@ async function openPage(
   let gateChanges = 0;
   let pickingChanges = 0;
 
-  /** Tells a person of a document whose gate held nothing back, as it said
-   * on the console (`gateIn`). The text is the page's: a page can forge the
-   * warning, and nothing else. */
-  const heardOnConsole = (message: ConsoleMessage) => {
-    const said = message.text();
-    if (message.type() !== "debug" || !said.startsWith(`${heldBinding} `))
-      return;
-    tell({
-      kind: "browserWarned",
-      warning: {
-        kind: "notRecorded",
-        message: `Inputs on ${said.slice(heldBinding.length + 1)} are not recorded: the page changed JSON.stringify, or how it writes an object, as Prototype.js 1.6 does, and Playwright reports every input through it. The inputs still reach the page. Stop and finish in the recorder window, at the address the recorder printed.`,
-      },
-    });
+  /** Tells of a document of `page` whose gate held nothing back, as it said
+   * on the console (`gateIn`). The text is the page's: a page can forge it
+   * for itself, and for no other page. */
+  const heardOnConsole = (page: PageId, message: ConsoleMessage) => {
+    if (
+      message.type() === "debug" &&
+      message.text().startsWith(`${heldBinding} `)
+    )
+      tell({ kind: "inputsNotRecorded", page });
   };
   const track = (page: Page) => {
     const id = `page_${idOf.size + 1}` as PageId;
@@ -618,7 +613,7 @@ async function openPage(
     idOf.set(page, id);
     listenForDialogs(page);
     tell({ kind: "pageOpened", page: id, url: page.url() });
-    page.on("console", heardOnConsole);
+    page.on("console", (message) => heardOnConsole(id, message));
     page.on("request", (request) => {
       if (request.isNavigationRequest()) leaving.add(request.frame());
     });

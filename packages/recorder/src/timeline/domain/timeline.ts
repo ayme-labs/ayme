@@ -208,6 +208,8 @@ type Visit = {
   start: number | null;
   /** From every ref the browser used in this Visit to the element's first. */
   readonly firstRefs: Map<SnapshotRef, FirstRef>;
+  /** A document of it broke Playwright's reports. */
+  inputsNotRecorded?: true;
 };
 
 /** Whether a Change Tree has a node that was added, removed or changed
@@ -447,6 +449,7 @@ export class Timeline {
       visitId: visit.id,
       url: visit.url,
       cause: visit.cause,
+      ...(visit.inputsNotRecorded ? { inputsNotRecorded: true as const } : {}),
       entries: visit.entries.map(({ entry }) => entry),
     }));
   }
@@ -472,6 +475,12 @@ export class Timeline {
         if (left && startsNewVisit(left.url, addition.url))
           this.current.delete(addition.page);
         return;
+      }
+      case "inputsNotRecorded": {
+        const visit = this.current.get(addition.page);
+        if (!visit || visit.inputsNotRecorded) return;
+        visit.inputsNotRecorded = true;
+        return this.tell();
       }
       case "text": {
         const added = this.byKey.get(addition.key);
@@ -1652,7 +1661,20 @@ export class Timeline {
     if (this.interactions === 0) return null;
     const visits = [];
     for (const visit of this.all) {
-      if (visit.snapshots.length === 0) continue;
+      if (visit.snapshots.length === 0) {
+        // A page that broke Playwright's reports is read only for what is
+        // heard there, which may be nothing: it is listed for what it says.
+        if (visit.inputsNotRecorded)
+          visits.push({
+            visitId: visit.id,
+            url: visit.url,
+            cause: visit.cause,
+            inputsNotRecorded: true as const,
+            entries: [],
+            baselineTree: "",
+          });
+        continue;
+      }
       if (visit.start === null)
         visit.through = visit.start = visit.snapshots.length - 1;
       await this.produce(visit);
@@ -1661,6 +1683,9 @@ export class Timeline {
         visitId: visit.id,
         url: visit.url,
         cause: visit.cause,
+        ...(visit.inputsNotRecorded
+          ? { inputsNotRecorded: true as const }
+          : {}),
         entries: visit.entries,
         baselineTree: this.firstTree(visit, visit.start),
       });

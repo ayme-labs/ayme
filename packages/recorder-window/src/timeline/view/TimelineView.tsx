@@ -64,17 +64,7 @@ export function TimelineView({
   return (
     <main className="flex w-full flex-1 flex-col gap-4 px-3 py-4">
       {setup.map((note) => (
-        <div
-          key={note}
-          role="note"
-          className="flex gap-2 rounded-lg border border-warning/50 bg-warning/10 px-3 py-2 text-xs"
-        >
-          <TriangleAlert
-            aria-hidden
-            className="mt-px size-3.5 shrink-0 text-warning"
-          />
-          <p>{note}</p>
-        </div>
+        <Banner key={note} note={note} />
       ))}
       {visits.length === 0 ? (
         <p
@@ -95,6 +85,26 @@ export function TimelineView({
         ))
       )}
     </main>
+  );
+}
+
+/** What a page that broke Playwright's reports says under its heading. */
+const INPUTS_NOT_RECORDED =
+  "What you do on this page may not be recorded. Tell your agent what you did here.";
+
+/** A problem that holds for all it stands above: the recording, or a page. */
+function Banner({ note }: { note: string }) {
+  return (
+    <div
+      role="note"
+      className="flex gap-2 rounded-lg border border-warning/50 bg-warning/10 px-3 py-2 text-xs"
+    >
+      <TriangleAlert
+        aria-hidden
+        className="mt-px size-3.5 shrink-0 text-warning"
+      />
+      <p>{note}</p>
+    </div>
   );
 }
 
@@ -121,6 +131,7 @@ function VisitSection({
       >
         Page {number}
       </h2>
+      {visit.inputsNotRecorded && <Banner note={INPUTS_NOT_RECORDED} />}
       <EntryFrame Icon={Globe} line={last >= 0}>
         <p
           data-testid="visit-start"

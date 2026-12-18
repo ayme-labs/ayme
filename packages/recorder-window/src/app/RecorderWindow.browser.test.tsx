@@ -360,6 +360,37 @@ it("says on a step whose changes are missing that they are, in place of its chan
   ]);
 });
 
+it("says under the heading of a page that breaks Playwright's reports that what the person does there may not be recorded, and nowhere else", async () => {
+  const { channel, tell } = scriptedChannel();
+  mount(channel);
+  const broken: RecordedVisit = {
+    visitId: "visit_2",
+    url: "http://shop.test/legacy",
+    cause: "navigate",
+    inputsNotRecorded: true,
+    entries: [],
+  };
+
+  tell({
+    phase: "recording",
+    commands: ["stop"],
+    visits: [login, broken],
+    playwright: { version: "1.99.0", supportedUpTo: "1.66" },
+  });
+
+  await expect.poll(async () => (await visits()).length).toBe(2);
+  const [first, second] = await visits();
+  expect(await second!.banner()).toBe(
+    "What you do on this page may not be recorded. Tell your agent what you did here."
+  );
+  expect(await second!.bannerUnderHeading()).toBe(true);
+  expect(await first!.banner()).toBeNull();
+  // The setup's banner says only what holds for the whole recording.
+  expect(await recorderWindow.timeline.setupNotes()).toEqual([
+    "Playwright 1.99.0 is newer than ayme supports (up to 1.66). Recording works, but a step may be missed or misread.",
+  ]);
+});
+
 it("says a Visit that a new page started was opened", async () => {
   const { channel, tell } = scriptedChannel();
   mount(channel);

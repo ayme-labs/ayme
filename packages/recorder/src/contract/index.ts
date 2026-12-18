@@ -189,6 +189,10 @@ export type RecordedVisit = {
   readonly url: string;
   /** Why it started. The first Visit of a recording is "initial". */
   readonly cause: "initial" | "navigate" | "openPage";
+  /** A document of this Visit broke Playwright's reports, as a page that
+   * replaces JSON.stringify does: what the person did here may be missing
+   * from the recording. Absent when none did. */
+  readonly inputsNotRecorded?: true;
   /**
    * In the order they happened. An Interaction's entry joins when the
    * Interaction is complete; a change that belongs to no Interaction joins
