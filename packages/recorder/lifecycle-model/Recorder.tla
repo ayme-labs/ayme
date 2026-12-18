@@ -165,8 +165,9 @@ VARIABLES
   stopping, savedTold,                                       \* L saving
   storage,        \* L ending: the recorder's end waits for the storage state
                   \*   to be saved (--save-storage): none (no end yet) |
-                  \*   asked (L ending) | saved | failed (a warning); the end
-                  \*   is told once it is saved or failed (L ended)
+                  \*   asked (L ending) | saved | failed (the outcome says
+                  \*   so, L endWith); the end is told once it is saved or
+                  \*   failed (L ended)
   gen,            \* how many times the recording was thrown away
   pgHold, pgLatest,  \* L PageGate: the engine's note that the page holds what
                      \* follows; the page's latest snapshot (0 = none)
@@ -2213,8 +2214,9 @@ StartRequestFails ==
 \* context.storageState; with no file, nothing is written). Playwright opens a
 \* page of its own for an origin no page is open at, which it tells no
 \* listener of and runs none of the context's scripts in. A save that fails,
-\* or takes longer than its time (L STORAGE_SAVE_LIMIT_MS), is a warning. The
-\* recorder's end is then told (L ended): the outcome is the one decided.
+\* or takes longer than its time (L STORAGE_SAVE_LIMIT_MS), is said in the
+\* outcome, with why (L endWith). The recorder's end is then told (L ended):
+\* the outcome is the one decided, of the same kind.
 StorageLands ==
   /\ storage = "asked"
   /\ storage' \in {"saved", "failed"}
@@ -2556,7 +2558,8 @@ R10_SavesOnce == saves <= 1
 S1_StorageSavedOnceTheTraceIsOver ==
   storage # "none" => (~Alive /\ tracing # "on" /\ traceQ = <<>> /\ ~savedTold)
 \* The save leaves the recording as it is, whether it works or fails: no
-\* Visit, entry, decision or package changes, and the outcome stays.
+\* Visit, entry, decision or package changes, and the outcome keeps its kind
+\* (a failed save adds why to it, which the model holds in `storage`).
 S2_StorageSaveAddsNothing ==
   [][storage = "asked" /\ storage' # "asked"
      => UNCHANGED <<phase, tl, gaps, dis, kept, keptSn, newT, pkg, saves, pkgHas, pkgDis, pkgNew,

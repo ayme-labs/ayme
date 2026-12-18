@@ -14,6 +14,8 @@ import type {
   RecorderCommand,
   RecorderUpdate,
   MissedInput,
+  PackageCount,
+  RecordedVisit,
   RecorderWarning,
   RecordingOutcome,
   UnverifiedPlaywright,
@@ -62,6 +64,19 @@ const missedOf = (add: TimelineAddition): MissedInput | undefined => {
   if (add.kind !== "interaction") return undefined;
   const { type, selector } = add.interaction.report;
   return selector === null ? { type } : { type, targetSelector: selector };
+};
+
+/** What a saved package lists, counted: the entries a person kept. */
+const countOf = (visits: readonly RecordedVisit[]): PackageCount => {
+  const kept = visits
+    .flatMap((visit) => visit.entries)
+    .filter((entry) => !entry.discarded);
+  const steps = kept.filter((entry) => entry.kind === "interaction");
+  return {
+    steps: steps.length,
+    recordedWithLess: steps.filter((entry) => entry.incomplete).length,
+    gaps: kept.filter((entry) => entry.kind === "gap").length,
+  };
 };
 
 /** One thing that happened, waiting for its turn, and where a command's
@@ -297,7 +312,11 @@ export class RecorderSession extends Context.Service<
               );
               // What changed after the last Interaction is an entry now.
               yield* publishEntries;
-              return yield* tell({ kind: "saved", folder });
+              return yield* tell(
+                folder === null
+                  ? { kind: "saved", folder }
+                  : { kind: "saved", folder, ...countOf(timeline.visits()) }
+              );
             }
             case "end":
               return yield* Deferred.succeed(done, item.outcome);

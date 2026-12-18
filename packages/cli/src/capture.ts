@@ -106,7 +106,8 @@ export const windowFolder = (commandFile: string): string =>
 export const toolbarScript = (commandFile: string): string =>
   join(dirname(fileURLToPath(commandFile)), "toolbar", "toolbar.js");
 
-export function outcomeLine(outcome: RecordingOutcome): string {
+/** The package's line, or why there is none. */
+function outcomeLine(outcome: RecordingOutcome): string {
   switch (outcome.kind) {
     case "saved":
       return `Recording package: ${join(outcome.folder, "package.yaml")}\n`;
@@ -115,6 +116,44 @@ export function outcomeLine(outcome: RecordingOutcome): string {
     case "failed":
       return `The recorder failed: ${outcome.reason}\n`;
   }
+}
+
+/** How many of the package's steps were recorded with less, and how many
+ * places may be missing something: nothing when neither is above zero. */
+function countLine(outcome: RecordingOutcome): string {
+  if (outcome.kind !== "saved") return "";
+  const { steps, recordedWithLess, gaps } = outcome;
+  const counts = [
+    ...(recordedWithLess > 0 ? [`${recordedWithLess} recorded with less`] : []),
+    ...(gaps > 0 ? [`${gaps} may be missing something`] : []),
+  ];
+  if (counts.length === 0) return "";
+  return `${steps} ${steps === 1 ? "step" : "steps"}: ${counts.join(", ")}.\n`;
+}
+
+/** A reason as the end of a sentence: with one full stop. */
+const sentence = (reason: string) =>
+  /[.!?]$/.test(reason) ? reason : `${reason}.`;
+
+/**
+ * What the terminal is told as the recorder ends: the package's file, or
+ * why there is none; then what the package lacks, counted; then each thing
+ * the save left out. `storageFile` is the file the storage state was to be
+ * saved to, as it was given.
+ */
+export function closingLines(
+  outcome: RecordingOutcome,
+  storageFile?: string
+): string {
+  const storage =
+    outcome.storageNotSaved === undefined
+      ? ""
+      : `Not saved: the storage state${storageFile === undefined ? "" : `, ${storageFile}`}. ${sentence(outcome.storageNotSaved)}\n`;
+  const trace =
+    outcome.kind === "saved" && outcome.traceWithoutCallIds
+      ? "The trace is saved, without the call ids that open each step in it.\n"
+      : "";
+  return outcomeLine(outcome) + countLine(outcome) + storage + trace;
 }
 
 /**
@@ -139,17 +178,23 @@ export function warningPrinter(
   };
 }
 
+/** 1 when the recorder failed, as no package was written; 2 when the
+ * storage state asked for was not saved; 0 when all that was asked for was
+ * saved. A trace without its call ids is saved. */
 export const exitCode = (outcome: RecordingOutcome): number =>
-  outcome.kind === "failed" ? 1 : 0;
+  outcome.kind === "failed" ? 1 : outcome.storageNotSaved === undefined ? 0 : 2;
 
-export function outcomeReport(outcome: RecordingOutcome): {
+export function outcomeReport(
+  outcome: RecordingOutcome,
+  storageFile?: string
+): {
   stream: "stdout" | "stderr";
   text: string;
   code: number;
 } {
   return {
     stream: outcome.kind === "failed" ? "stderr" : "stdout",
-    text: outcomeLine(outcome),
+    text: closingLines(outcome, storageFile),
     code: exitCode(outcome),
   };
 }
@@ -262,7 +307,10 @@ export async function runUntilEnd(
     const printWarnings = warningPrinter((text) => write("stderr", text));
     recorder.subscribe((update) => printWarnings(update.state.warnings));
 
-    const { stream, text, code } = outcomeReport(await recorder.done);
+    const { stream, text, code } = outcomeReport(
+      await recorder.done,
+      "launch" in browser ? browser.launch.saveStorage : undefined
+    );
     write(stream, text);
     return broke ? 1 : code;
   } finally {

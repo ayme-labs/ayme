@@ -255,4 +255,7 @@ export type RecordingTrace = {
   readonly file: string;
   /** From a snapshot's id to the call that marks it in the trace. */
   readonly callIds: Readonly<Record<SnapshotId, TraceCallId>>;
+  /** Some snapshots marked in it have no call id here: they could not be
+   * read from the trace. Absent when every one could. */
+  readonly withoutCallIds?: true;
 };

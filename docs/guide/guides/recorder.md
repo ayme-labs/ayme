@@ -102,6 +102,21 @@ End with **Finish** when you can: closing the page right after your last click c
 
 After Ctrl+C the terminal prints `Saving…`. Wait for `Recording package:`, or for `Recording was empty` when nothing was recorded.
 
+The lines after it say what the recording lacks, and each is there only when it applies:
+
+```text
+Recording package: ayme/recordings/rec_…/package.yaml
+7 steps: 1 recorded with less, 1 may be missing something.
+Not saved: the storage state, auth.json. EACCES: permission denied.
+The trace is saved, without the call ids that open each step in it.
+```
+
+- **Recorded with less** counts the steps whose changes, element or text the Recorder could not read in full. **May be missing something** counts the places, marked in the Recorder window's timeline, where something you did may not be recorded and that you did not discard. Your agent reads both from the recording.
+- **Not saved: the storage state** says that `--save-storage` did not write its file, and why, so the login is not saved. Save it again.
+- **The trace is saved, without the call ids** says your agent cannot open each step's snapshots in the trace by its own call ids.
+
+`ayme capture` exits with 0 when everything asked for was saved, 1 when it saved no package because the Recorder failed, and 2 when the package is saved and the storage state is not. A trace without its call ids still exits with 0.
+
 Do not end by quitting the whole browser. The Recorder ends then too, but the recording can be saved without its trace, and `--save-storage` cannot save.
 
 ## Record a logged-in app
@@ -152,9 +167,7 @@ A line in the terminal that starts with `Warning:` says the Recorder may have mi
 
 A page whose inputs may not be recorded says so in the Recorder window, under its heading: **What you do on this page may not be recorded. Tell your agent what you did here.** The page replaced `JSON.stringify`, or changed how it writes an object, as Prototype.js 1.6 does for arrays, and Playwright reports every input through it. Part of what you do on that page can be missing from the recording, and the toolbar may not answer there: stop and finish in the Recorder window. Your agent reads the same from the recording, and asks you what you did there.
 
-One warning asks something of you:
-
-- **The storage state could not be saved.** `--save-storage` did not write its file, so the login is not saved.
+What the save left out, the storage state or the trace's call ids, the terminal says when the recording ends ([End a recording](#end-a-recording)).
 
 ## Limits
 

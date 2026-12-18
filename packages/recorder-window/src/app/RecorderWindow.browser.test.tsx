@@ -1526,7 +1526,13 @@ it("says where an ended recorder saved its package, and offers nothing more", as
 
   tell({
     phase: "ended",
-    outcome: { kind: "saved", folder: "/project/ayme/recordings/rec_1" },
+    outcome: {
+      kind: "saved",
+      folder: "/project/ayme/recordings/rec_1",
+      steps: 1,
+      recordedWithLess: 0,
+      gaps: 0,
+    },
   } as Partial<RecorderState>);
 
   await expect

@@ -1075,16 +1075,16 @@ async function openPage(
       const callIds = await snapshotCallIds(file, marked, String(markCall));
       // Nothing waits for it any more.
       if (released) return;
-      if (Object.keys(callIds).length < marked.size)
-        tell({
-          kind: "browserWarned",
-          warning: {
-            kind: "traceWithoutCallIds",
-            message:
-              "The Recorder could not read the call ids from the trace: the package carries its trace, but not the ids that open its snapshots.",
-          },
-        });
-      tell({ kind: "traceStopped", trace: { file, callIds } });
+      tell({
+        kind: "traceStopped",
+        trace: {
+          file,
+          callIds,
+          ...(Object.keys(callIds).length < marked.size
+            ? { withoutCallIds: true }
+            : {}),
+        },
+      });
     } finally {
       // Playwright can finish writing it after `release` removed the rest.
       if (released) await removeFolder(folder);
@@ -1134,13 +1134,10 @@ async function openPage(
   /** The recorded context's storage state, written to the file asked for
    * as Playwright's own codegen writes it: cookies and local storage. To
    * read an origin no page is at, Playwright opens a page of its own, which
-   * it tells of to no listener. Asked only when a file was given. */
+   * it tells of to no listener. Asked only when a file was given. A failure
+   * is told with Playwright's own error: whoever asked names the file. */
   async function saveStorage() {
-    await context.storageState({ path: savedTo }).catch((cause: unknown) => {
-      throw new Error(
-        `Playwright could not write it to ${savedTo}: ${cause instanceof Error ? cause.message : String(cause)}`
-      );
-    });
+    await context.storageState({ path: savedTo });
     tell({ kind: "storageSaved" });
   }
 

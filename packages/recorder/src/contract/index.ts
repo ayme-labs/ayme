@@ -2,16 +2,39 @@
 // the CLI, the window and the toolbar. Types only, no code: nothing here may
 // need Node, Effect or Playwright.
 
+/** How a recorder ended, and what its save left out. */
+export type RecordingOutcome = RecordingEnd & {
+  /** The storage state was asked for (`--save-storage`) and could not be
+   * saved, or not in time: why, for a person. Absent when it was saved, or
+   * not asked for. */
+  readonly storageNotSaved?: string;
+};
+
 /** How a recorder ended. */
-export type RecordingOutcome =
+type RecordingEnd =
   /** Nothing was recorded: no package was written. */
   | { readonly kind: "empty" }
   /** A Recording Package was written. `folder` is its folder, as an absolute
    * path: `package.yaml` is in it. */
-  | { readonly kind: "saved"; readonly folder: string }
+  | ({ readonly kind: "saved"; readonly folder: string } & PackageCount & {
+        /** The package carries its trace, but not the call ids that open
+         * each step in it: they could not be read. Absent when it has them,
+         * or has no trace. */
+        readonly traceWithoutCallIds?: true;
+      })
   /** The recorder broke down after it had started, as when the package
    * could not be written. `reason` says what went wrong, for a person. */
   | { readonly kind: "failed"; readonly reason: string };
+
+/** What a saved package lists, counted for whoever tells of the save. */
+export type PackageCount = {
+  /** Its Interactions and Recorded Assertions that are not discarded. */
+  readonly steps: number;
+  /** Of those, the ones recorded with less: with parts `incomplete`. */
+  readonly recordedWithLess: number;
+  /** Its Recording Gaps that are not discarded. */
+  readonly gaps: number;
+};
 
 /** What the recorder is doing now. */
 export type RecorderPhase =
@@ -259,23 +282,14 @@ export type RecorderWarning = {
    * - reportShape: typing, a choice or an upload is recorded with what it
    *   changed up to its "after" only, as its page could not be read when it
    *   was reported.
-   * - traceWithoutCallIds: the package carries its trace, but not the call
-   *   ids that open its snapshots.
    * - uploadNamesUnknown: an upload is recorded with its first file's name
    *   only, as the names of the others could not be read.
    * - notRecorded: a step is in the recording with less than the recorder
    *   reads of it, for an error of the recorder's own, which the message
    *   names. An input the recorder gives up on, and what it loses with no
    *   place in the recording, is a Recording Gap instead.
-   * - storageNotSaved: the storage state could not be saved to the file the
-   *   recorder was asked to save it to; the recording is saved all the same.
    */
-  readonly kind:
-    | "reportShape"
-    | "traceWithoutCallIds"
-    | "uploadNamesUnknown"
-    | "notRecorded"
-    | "storageNotSaved";
+  readonly kind: "reportShape" | "uploadNamesUnknown" | "notRecorded";
   /** A sentence for a person. */
   readonly message: string;
 };

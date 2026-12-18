@@ -13,7 +13,7 @@ import {
   browserOf,
   exitCode,
   launchOptions,
-  outcomeLine,
+  closingLines,
   outcomeReport,
   runUntilEnd,
   startFailure,
@@ -90,33 +90,156 @@ describe("what the terminal is told at the start", () => {
 });
 
 describe("what the terminal is told at the end", () => {
+  const counted = { steps: 7, recordedWithLess: 0, gaps: 0 };
+
   it("says why the recorder failed", () => {
     expect(
-      outcomeLine({ kind: "failed", reason: "ENOSPC: no space left on device" })
+      closingLines({
+        kind: "failed",
+        reason: "ENOSPC: no space left on device",
+      })
     ).toBe("The recorder failed: ENOSPC: no space left on device\n");
   });
 
-  it("exits with an error only when the recorder failed", () => {
-    expect(exitCode({ kind: "failed", reason: "ENOSPC" })).toBe(1);
-    expect(exitCode({ kind: "empty" })).toBe(0);
-    expect(exitCode({ kind: "saved", folder: "/project/rec" })).toBe(0);
-  });
-
   it("says that nothing was recorded", () => {
-    expect(outcomeLine({ kind: "empty" })).toBe(
+    expect(closingLines({ kind: "empty" })).toBe(
       "Recording was empty; no recording package was created.\n"
     );
   });
 
-  it("names the saved package's file, as the released recorder does", () => {
+  it("names the saved package's file, as the released recorder does, and nothing more for a recording that lacks nothing", () => {
     expect(
-      outcomeLine({
+      closingLines({
         kind: "saved",
         folder: "/project/ayme/recordings/rec_20261112T145047604Z",
+        ...counted,
       })
     ).toBe(
       "Recording package: /project/ayme/recordings/rec_20261112T145047604Z/package.yaml\n"
     );
+  });
+
+  it("counts the steps recorded with less and the places that may be missing something, after the package's file", () => {
+    expect(
+      closingLines({
+        kind: "saved",
+        folder: "/p/rec_1",
+        steps: 7,
+        recordedWithLess: 1,
+        gaps: 1,
+      })
+    ).toBe(
+      "Recording package: /p/rec_1/package.yaml\n7 steps: 1 recorded with less, 1 may be missing something.\n"
+    );
+  });
+
+  it("counts only what is above zero", () => {
+    expect(
+      closingLines({
+        kind: "saved",
+        folder: "/p/rec_1",
+        steps: 1,
+        recordedWithLess: 1,
+        gaps: 0,
+      })
+    ).toBe(
+      "Recording package: /p/rec_1/package.yaml\n1 step: 1 recorded with less.\n"
+    );
+    expect(
+      closingLines({
+        kind: "saved",
+        folder: "/p/rec_1",
+        steps: 3,
+        recordedWithLess: 0,
+        gaps: 2,
+      })
+    ).toBe(
+      "Recording package: /p/rec_1/package.yaml\n3 steps: 2 may be missing something.\n"
+    );
+  });
+
+  it("says that the storage state was not saved, with the file asked for and why", () => {
+    expect(
+      closingLines(
+        {
+          kind: "saved",
+          folder: "/p/rec_1",
+          steps: 7,
+          recordedWithLess: 1,
+          gaps: 1,
+          storageNotSaved: "EACCES: permission denied, open 'auth.json'",
+        },
+        "auth.json"
+      )
+    ).toBe(
+      "Recording package: /p/rec_1/package.yaml\n7 steps: 1 recorded with less, 1 may be missing something.\nNot saved: the storage state, auth.json. EACCES: permission denied, open 'auth.json'.\n"
+    );
+  });
+
+  it("ends the storage state's reason with one full stop", () => {
+    expect(
+      closingLines(
+        {
+          kind: "empty",
+          storageNotSaved: "The browser did not answer in time.",
+        },
+        "auth.json"
+      )
+    ).toBe(
+      "Recording was empty; no recording package was created.\nNot saved: the storage state, auth.json. The browser did not answer in time.\n"
+    );
+  });
+
+  it("says that the trace is saved without its call ids, last", () => {
+    expect(
+      closingLines(
+        {
+          kind: "saved",
+          folder: "/p/rec_1",
+          ...counted,
+          storageNotSaved: "It broke",
+          traceWithoutCallIds: true,
+        },
+        "auth.json"
+      )
+    ).toBe(
+      "Recording package: /p/rec_1/package.yaml\nNot saved: the storage state, auth.json. It broke.\nThe trace is saved, without the call ids that open each step in it.\n"
+    );
+  });
+
+  it("exits with 1 when no package was written for a failure, 2 when the storage state was not saved, and 0 otherwise", () => {
+    expect(exitCode({ kind: "failed", reason: "ENOSPC" })).toBe(1);
+    expect(
+      exitCode({ kind: "failed", reason: "ENOSPC", storageNotSaved: "No." })
+    ).toBe(1);
+    expect(exitCode({ kind: "empty" })).toBe(0);
+    expect(exitCode({ kind: "empty", storageNotSaved: "No." })).toBe(2);
+    expect(exitCode({ kind: "saved", folder: "/p", ...counted })).toBe(0);
+    expect(
+      exitCode({
+        kind: "saved",
+        folder: "/p",
+        steps: 7,
+        recordedWithLess: 3,
+        gaps: 2,
+      })
+    ).toBe(0);
+    expect(
+      exitCode({
+        kind: "saved",
+        folder: "/p",
+        ...counted,
+        storageNotSaved: "No.",
+      })
+    ).toBe(2);
+    expect(
+      exitCode({
+        kind: "saved",
+        folder: "/p",
+        ...counted,
+        traceWithoutCallIds: true,
+      })
+    ).toBe(0);
   });
 });
 
@@ -125,7 +248,7 @@ describe("what the terminal is told of warnings", () => {
     const printed: string[] = [];
     const print = warningPrinter((text) => printed.push(text));
     const shape = { kind: "reportShape", message: "One." } as const;
-    const trace = { kind: "traceWithoutCallIds", message: "Two." } as const;
+    const trace = { kind: "notRecorded", message: "Two." } as const;
 
     print([]);
     print([shape]);
@@ -143,7 +266,7 @@ describe("what the terminal is told of warnings", () => {
       message: "New.",
     } as const;
     const shape = { kind: "reportShape", message: "One." } as const;
-    const trace = { kind: "traceWithoutCallIds", message: "Two." } as const;
+    const trace = { kind: "notRecorded", message: "Two." } as const;
 
     print([unverified, shape, trace]);
     print([unverified]);
@@ -286,7 +409,15 @@ describe("how a start error is told to a person", () => {
 
 describe("what to print, where, and the exit code, for an outcome", () => {
   it("tells a saved recording on stdout, and exits with 0", () => {
-    expect(outcomeReport({ kind: "saved", folder: "/p/rec_1" })).toEqual({
+    expect(
+      outcomeReport({
+        kind: "saved",
+        folder: "/p/rec_1",
+        steps: 1,
+        recordedWithLess: 0,
+        gaps: 0,
+      })
+    ).toEqual({
       stream: "stdout",
       text: "Recording package: /p/rec_1/package.yaml\n",
       code: 0,
@@ -359,7 +490,13 @@ const warning: RecorderWarning = {
 };
 
 const launched = { launch: { url: "http://shop.test/", headless: true } };
-const saved: RecordingOutcome = { kind: "saved", folder: "/p/rec_1" };
+const saved: RecordingOutcome = {
+  kind: "saved",
+  folder: "/p/rec_1",
+  steps: 1,
+  recordedWithLess: 0,
+  gaps: 0,
+};
 
 describe("how a run of ayme capture ends", () => {
   it.each(["SIGINT", "SIGTERM", "SIGHUP"])(
@@ -409,6 +546,31 @@ describe("how a run of ayme capture ends", () => {
     expect(await run).toBe(0);
     expect(at.stdout.text).toBe(
       "Playwright 2.0.0 is newer than ayme supports (up to 1.66). Recording works, but a step may be missed or misread.\nOpened http://shop.test/. Close the page, or press Ctrl+C here, to end.\nRecording package: /p/rec_1/package.yaml\n"
+    );
+    expect(at.stderr.text).toBe("");
+  });
+
+  it("tells the storage state it was asked to save and could not, by the file it was given, and exits with 2", async () => {
+    const { handle, finish } = recorder();
+    const at = terminal();
+    const run = runUntilEnd(
+      handle,
+      { launch: { ...launched.launch, saveStorage: "auth.json" } },
+      at
+    );
+    const started = at.stdout.text;
+    finish({
+      kind: "saved",
+      folder: "/p/rec_1",
+      steps: 2,
+      recordedWithLess: 0,
+      gaps: 1,
+      storageNotSaved: "EACCES: permission denied",
+    });
+
+    expect(await run).toBe(2);
+    expect(at.stdout.text.slice(started.length)).toBe(
+      "Recording package: /p/rec_1/package.yaml\n2 steps: 1 may be missing something.\nNot saved: the storage state, auth.json. EACCES: permission denied.\n"
     );
     expect(at.stderr.text).toBe("");
   });

@@ -1050,7 +1050,7 @@ it.skipIf(attaching)(
 );
 
 it.skipIf(attaching)(
-  "tells that the storage state could not be saved, naming its file, when the file cannot be written",
+  "tells that the storage state could not be saved, with the system's error, when the file cannot be written",
   { meta: { compatProjects: ["launch"] } },
   async () => {
     const folder = await mkdtemp(join(tmpdir(), "ayme-recorder-storage-"));
@@ -1066,7 +1066,7 @@ it.skipIf(attaching)(
 
     const failed = await browser.toldOf("requestFailed");
     expect(failed.request).toEqual({ kind: "saveStorage" });
-    expect(failed.reason).toContain(saved);
+    expect(failed.reason).toMatch(/ENOTDIR|EEXIST/);
   }
 );
 

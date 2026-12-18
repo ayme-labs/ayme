@@ -2,6 +2,7 @@ import type {
   CommandResult,
   EntryId,
   MissedInput,
+  PackageCount,
   RecorderCommand,
   RecorderCommandType,
   RecordedDialog,
@@ -306,9 +307,11 @@ export type Happening =
   | { readonly kind: "outsideEnd" }
   /** The time limit a "startTimeLimit" started has passed. */
   | { readonly kind: "timeLimitPassed" }
-  /** A "save" is done. `folder` is the package's folder, or null when there
-   * was nothing to save. */
-  | { readonly kind: "saved"; readonly folder: string | null }
+  /** A "save" is done. `folder` is the package's folder, with what the
+   * package lists counted, or null when there was nothing to save. */
+  | ({ readonly kind: "saved" } & (
+      ({ readonly folder: string } & PackageCount) | { readonly folder: null }
+    ))
   /** A "save" could not write the package; `reason` says why. */
   | { readonly kind: "saveFailed"; readonly reason: string }
   /** The recorder cannot go on: something it was carrying out broke. */
@@ -679,6 +682,9 @@ export type LifecycleState = {
       readonly phase: "saving";
       /** The trace is asked to stop: the package is written once it has. */
       readonly stoppingTrace: boolean;
+      /** The trace came without some of its call ids: the outcome says so.
+       * Absent when it came with them all, or not at all. */
+      readonly traceWithoutCallIds?: true;
     }
   /** The outcome is decided, and the storage state is being saved: the
    * recorder ends once it is, or once that could not be done. */
@@ -844,7 +850,7 @@ function stepOf(state: LifecycleState, happening: Happening): Step {
     case "located":
       return located(state, happening.highlight, happening.target);
     case "saved":
-      return saved(state, happening.folder);
+      return saved(state, happening);
     case "saveFailed":
       return saveFailed(state, happening.reason);
     default:
@@ -888,7 +894,7 @@ function browserTold(state: LifecycleState, happening: BrowserSignal): Step {
     case "traceDiscarded":
       return traceGone(state);
     case "storageSaved":
-      return ended(state, []);
+      return ended(state);
     case "picking":
       return pickingChanged(state, happening.on);
     case "highlighted":
@@ -1019,9 +1025,9 @@ function pageClosed(
 function brokeDown(state: LifecycleState, reason: string): Step {
   if (state.phase === "ended") return stay(state);
   // The outcome is decided and saved: it ends with it now, as nothing would
-  // hear the storage state's answer, and a person is told that the storage
+  // hear the storage state's answer, and the outcome says that the storage
   // state is not saved.
-  if (state.phase === "ending") return endWith(state, [storageWarning(reason)]);
+  if (state.phase === "ending") return endWith(state, reason);
   const outcome: RecordingOutcome = { kind: "failed", reason };
   return {
     state: { phase: "ended", pages: state.pages, outcome },
@@ -1031,10 +1037,18 @@ function brokeDown(state: LifecycleState, reason: string): Step {
 
 /** The package is written, or there was nothing to write: the recorder has
  * ended. */
-function saved(state: LifecycleState, folder: string | null): Step {
+function saved(
+  state: LifecycleState,
+  written: Extract<Happening, { kind: "saved" }>
+): Step {
   if (state.phase !== "saving") return stay(state);
   const outcome: RecordingOutcome =
-    folder === null ? { kind: "empty" } : { kind: "saved", folder };
+    written.folder === null
+      ? { kind: "empty" }
+      : {
+          ...written,
+          ...(state.traceWithoutCallIds ? { traceWithoutCallIds: true } : {}),
+        };
   return ending(state, outcome, []);
 }
 
@@ -1081,38 +1095,33 @@ function ending(
 }
 
 /** The storage state could not be saved, or not in time: the recording is
- * saved all the same, and a person is told that the storage state is not.
- * An answer when no end waits for it changes nothing (`ended`). */
+ * saved all the same, and its outcome says that the storage state is not,
+ * and why. An answer when no end waits for it changes nothing (`ended`). */
 const storageNotSaved = (state: LifecycleState, reason: string): Step =>
-  ended(state, [storageWarning(reason)]);
+  ended(state, reason);
 
-/** That the storage state is not saved, and why, for a person. */
-const storageWarning = (reason: string): ToDo => ({
-  kind: "warn",
-  warning: {
-    kind: "storageNotSaved",
-    message: `The storage state could not be saved. ${reason}`,
-  },
-});
-
-/** The storage state is saved, or could not be: the recorder has ended,
- * with the outcome decided before. */
-function ended(state: LifecycleState, todo: readonly ToDo[]): Step {
+/** The storage state is saved, or could not be (`notSaved`, why): the
+ * recorder has ended, with the outcome decided before. */
+function ended(state: LifecycleState, notSaved?: string): Step {
   const asked = endingOf(state);
   // An answer when no save was asked changes nothing.
   if (!asked || asked.discardingTrace) return stay(state);
-  return endWith(asked, todo);
+  return endWith(asked, notSaved);
 }
 
-/** The recorder has ended, with the outcome decided before. */
+/** The recorder has ended, with the outcome decided before, and why the
+ * storage state is not saved when it is not. */
 function endWith(
   state: Extract<LifecycleState, { phase: "ending" }>,
-  todo: readonly ToDo[]
+  notSaved?: string
 ): Step {
-  const { outcome } = state;
+  const outcome: RecordingOutcome =
+    notSaved === undefined
+      ? state.outcome
+      : { ...state.outcome, storageNotSaved: notSaved };
   return {
     state: { phase: "ended", pages: state.pages, outcome },
-    todo: [...todo, { kind: "end", outcome }],
+    todo: [{ kind: "end", outcome }],
   };
 }
 
@@ -1478,7 +1487,11 @@ function writePackage(
   const saving = savingOf(state);
   if (!saving?.stoppingTrace) return stay(state);
   return {
-    state: { ...saving, stoppingTrace: false },
+    state: {
+      ...saving,
+      stoppingTrace: false,
+      ...(trace?.withoutCallIds ? { traceWithoutCallIds: true } : {}),
+    },
     todo: [trace ? { kind: "save", trace } : { kind: "save" }],
   };
 }

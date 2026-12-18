@@ -36,6 +36,16 @@ skill's defaults. Read its opening part, which holds for every skill, and its
    perform the flow and press Finish. The command then prints
    `Recording package: <path>`, and `ayme/recordings/latest.yaml` is a copy
    of the newest package.
+   - Its exit code says what was saved. 0: everything asked for. 1: no
+     package, as the Recorder failed; the line it printed says why. 2: the
+     package is saved, but the storage state `--save-storage` asked for is
+     not; its `Not saved:` line says why. Tell the user the login is not
+     saved, and do not go on as if it were.
+   - The lines after the package's path count its steps recorded with less
+     and its Recording Gaps, and say when the trace lacks its call ids. Read
+     what they count from the package itself, as
+     [Incomplete entries](#incomplete-entries) and
+     [Recording Gaps](#recording-gaps) describe, not from the lines.
    - The Recorder uses the project's own Playwright and records in its
      Chromium. When the command says Playwright could not open Chromium, run
      `npx playwright install chromium`, then the command again.
