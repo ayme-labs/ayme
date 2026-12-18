@@ -56,3 +56,10 @@ it("keeps each of the panel's own reads on its own row, which its run card links
     ["1"],
   ]);
 });
+
+it("folds every run, then keeps the rows the scope shows, so a call it leaves out still ends a fold", () => {
+  const runs = [read("5"), call("4"), read("3"), read("2"), call("1")];
+  const shown = runs.filter((run) => run.toolName === "page_objects");
+
+  expect(ids(timelineRows(runs, shown))).toEqual([["5"], ["3", "2"]]);
+});
