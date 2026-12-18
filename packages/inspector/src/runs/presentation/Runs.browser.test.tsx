@@ -166,6 +166,11 @@ describe("Runs", () => {
         reads.map((read) => read.getAttribute("data-run-id"))
       )
     ).toEqual(["3", "2", "1"]);
+    expect(
+      await fold.reads
+        .getByRole("button", { name: "Result", exact: true })
+        .count()
+    ).toBe(0);
     expect(await runsView.run(0).reads.count()).toBe(0);
   });
 
@@ -232,7 +237,8 @@ describe("Runs", () => {
     showRuns([read("4"), read("3"), read("2"), call]);
 
     const fold = runsView.run(0);
-    await expect.poll(() => fold.toggle.evaluate(hasFocus)).toBe(true);
+    await expect.poll(() => fold.toggle.textContent()).toContain("3 reads");
+    expect(await fold.toggle.evaluate(hasFocus)).toBe(true);
 
     showRuns([read("5"), call, read("4"), read("3"), read("2")]);
     await runsView.run(0).resultToggle.click();
