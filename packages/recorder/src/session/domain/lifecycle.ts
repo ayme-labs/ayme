@@ -226,11 +226,18 @@ export type BrowserRequest =
     }
   /** Start the recording's one trace. Answered by "traceStarted". */
   | { readonly kind: "startTrace" }
-  /** Stop the trace. Kept, it is answered by "traceStopped"; thrown away, by
+  /** Stop the trace. Kept, it is answered by "traceStopped", with the
+   * snapshots' positions in it when the trace tool numbers them within
+   * `numberWithin` of the ask, and without them after; thrown away, by
    * "traceDiscarded". The browser holds neither request back behind another
    * of its own: the lifecycle asks for the next one when the last is
    * answered. */
-  | { readonly kind: "stopTrace"; readonly keep: boolean }
+  | { readonly kind: "stopTrace"; readonly keep: false }
+  | {
+      readonly kind: "stopTrace";
+      readonly keep: true;
+      readonly numberWithin: number;
+    }
   /** Save the recorded context's storage state, its cookies and local
    * storage, to the file the recorder was asked to save it to
    * (`--save-storage`), as Playwright's own codegen does. Answered by
@@ -353,6 +360,14 @@ export const WRAP_UP_LIMIT_MS = 5_000;
  * without its trace, and a cleared recording is over all the same.
  */
 export const TRACE_STOP_LIMIT_MS = 60_000;
+
+/**
+ * How long, from the ask, a kept trace may wait for the trace tool to number
+ * its snapshots: a written trace is then handed to the save without the
+ * numbers, rather than lost with the stop's limit. The rest of the stop's
+ * limit is for handing it over.
+ */
+export const TRACE_NUMBERING_LIMIT_MS = TRACE_STOP_LIMIT_MS - 5_000;
 
 /**
  * How long saving the storage state may take: Playwright writes the file,
@@ -1357,7 +1372,11 @@ function save(state: LifecycleState, todo: readonly ToDo[]): Step {
       ...todo,
       {
         kind: "browser",
-        ask: { kind: "stopTrace", keep: true },
+        ask: {
+          kind: "stopTrace",
+          keep: true,
+          numberWithin: TRACE_NUMBERING_LIMIT_MS,
+        },
         within: TRACE_STOP_LIMIT_MS,
       },
     ],

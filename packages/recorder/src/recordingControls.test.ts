@@ -227,7 +227,7 @@ describe("a paused recorder", () => {
     expect(phases.slice(-3)).toEqual(["paused", "saving", "ended"]);
     // Only the trace was asked for: the page was not read again.
     expect(browser.asked.slice(askedWhenPaused)).toEqual([
-      { kind: "stopTrace", keep: true },
+      { kind: "stopTrace", keep: true, numberWithin: 55_000 },
     ]);
     const text = await readFile(
       join((outcome as { folder: string }).folder, "package.yaml"),
@@ -595,7 +595,7 @@ describe("the storage state (--save-storage)", () => {
       .then(() => readdir(recordings()));
 
     await recorder.send({ type: "finish" });
-    await browser.asks({ kind: "stopTrace", keep: true });
+    await browser.asks({ kind: "stopTrace", keep: true, numberWithin: 55_000 });
     // The trace is not answered yet: nothing is written, nothing saved.
     await expect(readdir(recordings())).rejects.toThrow(/ENOENT/);
     expect(firstAsked(browser, "saveStorage")).toBe(-1);
@@ -868,7 +868,7 @@ describe("the trace of a recording", () => {
 
     expect(asked(browser, "startTrace")).toHaveLength(1);
     expect(asked(browser, "stopTrace")).toEqual([
-      { kind: "stopTrace", keep: true },
+      { kind: "stopTrace", keep: true, numberWithin: 55_000 },
     ]);
     // Both Interactions, either side of the pause, are in the one trace.
     const text = await readFile(
@@ -893,7 +893,7 @@ describe("the trace of a recording", () => {
     const outcome = await recorder.done;
 
     expect(asked(browser, "stopTrace")).toEqual([
-      { kind: "stopTrace", keep: true },
+      { kind: "stopTrace", keep: true, numberWithin: 55_000 },
     ]);
     expect(await readdir((outcome as { folder: string }).folder)).toContain(
       "trace.zip"

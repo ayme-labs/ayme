@@ -504,7 +504,7 @@ it("traces the recording, marks each snapshot, and numbers each mark as the stoc
     "snapshotTaken",
     ({ snapshot }) => snapshot.id === "snapshot_2"
   );
-  await browser.ask({ kind: "stopTrace", keep: true });
+  await browser.ask({ kind: "stopTrace", keep: true, numberWithin: 55_000 });
   const { trace } = await browser.toldOf("traceStopped");
 
   expect(Object.keys(trace.positions).sort()).toEqual([
@@ -546,7 +546,7 @@ it("keeps no screenshot in the trace, while its DOM snapshots and network log ar
     document.querySelector("h1")!.textContent = "Changed";
   });
   await browser.page.waitForTimeout(500);
-  await browser.ask({ kind: "stopTrace", keep: true });
+  await browser.ask({ kind: "stopTrace", keep: true, numberWithin: 55_000 });
   const { trace } = await browser.toldOf("traceStopped");
 
   const events = await zipText(trace.file, "trace.trace");
@@ -591,7 +591,7 @@ it.runIf(!attaching)(
       .toBe(2);
     expect(await browser.page.evaluate("window.stayed")).toBe(true);
 
-    await browser.ask({ kind: "stopTrace", keep: true });
+    await browser.ask({ kind: "stopTrace", keep: true, numberWithin: 55_000 });
     const { trace } = await browser.toldOf("traceStopped");
     // The page's own load, as the tool lists it: by its host and path.
     const { host } = new URL(browser.url);
@@ -636,7 +636,7 @@ it("tells of a trace that is kept, and of none that is thrown away, and starts a
     ({ snapshot }) => snapshot.id === "snapshot_1"
   );
 
-  await browser.ask({ kind: "stopTrace", keep: true });
+  await browser.ask({ kind: "stopTrace", keep: true, numberWithin: 55_000 });
 
   const { trace } = await browser.toldOf("traceStopped");
   expect(Object.keys(trace.positions)).toEqual(["snapshot_1"]);
@@ -699,7 +699,7 @@ it("counts no mark against the next trace for a read that began before its trace
     "snapshotTaken",
     ({ snapshot }) => snapshot.id === "snapshot_1"
   );
-  await browser.ask({ kind: "stopTrace", keep: true });
+  await browser.ask({ kind: "stopTrace", keep: true, numberWithin: 55_000 });
 
   const { trace } = await browser.toldOf("traceStopped");
   expect(Object.keys(trace.positions)).toEqual(["snapshot_1"]);
@@ -736,7 +736,7 @@ const leftIn = async (folder: string) =>
 
 /** A kept trace, as the engine is told of it. */
 async function keptTrace(browser: Harness) {
-  await browser.ask({ kind: "stopTrace", keep: true });
+  await browser.ask({ kind: "stopTrace", keep: true, numberWithin: 55_000 });
   return (await browser.toldOf("traceStopped")).trace;
 }
 
@@ -792,7 +792,7 @@ it("leaves no trace in the temp folder that it was still numbering when its scop
   await browser.toldOf("traceStarted");
 
   await inTempFolder(async (folder) => {
-    await browser.ask({ kind: "stopTrace", keep: true });
+    await browser.ask({ kind: "stopTrace", keep: true, numberWithin: 55_000 });
     // The trace is written, and the tool numbers it in a folder of its own.
     await expect
       .poll(
@@ -811,6 +811,27 @@ it("leaves no trace in the temp folder that it was still numbering when its scop
     // as soon as the tool is ended.
     await expect.poll(() => leftIn(folder), { timeout: 5_000 }).toEqual([]);
   });
+});
+
+it("hands on a written trace without its numbers, with a warning, once the time for numbering it has passed (#1755)", async () => {
+  const browser = await onStockPlaywright(BUTTONS);
+  await browser.ask({ kind: "startTrace" });
+  await browser.toldOf("traceStarted");
+  await browser.ask({
+    kind: "takeSnapshot",
+    snapshot: "snapshot_1",
+    page: "page_1",
+  });
+  await browser.toldOf("snapshotTaken");
+
+  // Out of time before the tool could number it.
+  await browser.ask({ kind: "stopTrace", keep: true, numberWithin: 0 });
+
+  const { trace } = await browser.toldOf("traceStopped");
+  expect(existsSync(trace.file)).toBe(true);
+  expect(trace.positions).toEqual({});
+  const { warning } = await browser.toldOf("browserWarned");
+  expect(warning.kind).toBe("traceWithoutPositions");
 });
 
 // The storage state (ticket #1356): --load-storage and --save-storage make
@@ -2004,7 +2025,7 @@ it("reads the boxes of every element a selector names in one call per frame, not
     },
   });
   await browser.toldOf("highlighted");
-  await browser.ask({ kind: "stopTrace", keep: true });
+  await browser.ask({ kind: "stopTrace", keep: true, numberWithin: 55_000 });
   const { trace } = await browser.toldOf("traceStopped");
 
   // Each call is an action of the trace, under the locator it ran on: the
@@ -2218,7 +2239,7 @@ it("keeps the highlight out of the page's structure and out of the trace's numbe
     document.querySelector("h1")!.textContent = "Two";
   });
   await refOf(browser, "snapshot_3", "Main");
-  await browser.ask({ kind: "stopTrace", keep: true });
+  await browser.ask({ kind: "stopTrace", keep: true, numberWithin: 55_000 });
   const { trace } = await browser.toldOf("traceStopped");
 
   expect(highlightedTree).toBe(tree);

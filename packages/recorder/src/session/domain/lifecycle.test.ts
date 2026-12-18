@@ -18,6 +18,7 @@ import {
   shown,
   step,
   STORAGE_SAVE_LIMIT_MS,
+  TRACE_NUMBERING_LIMIT_MS,
   TRACE_STOP_LIMIT_MS,
   WRAP_UP_LIMIT_MS,
   type Happening,
@@ -230,7 +231,11 @@ const trace = { file: "/tmp/trace.zip", positions: { snapshot_1: "11" } };
 // neither a save nor a Clear waiting for ever.
 const stopTrace: ToDo = {
   kind: "browser",
-  ask: { kind: "stopTrace", keep: true },
+  ask: {
+    kind: "stopTrace",
+    keep: true,
+    numberWithin: TRACE_NUMBERING_LIMIT_MS,
+  },
   within: TRACE_STOP_LIMIT_MS,
 };
 const discardTrace: ToDo = {

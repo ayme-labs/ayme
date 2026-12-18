@@ -204,7 +204,11 @@ describe.each([
               await recorded(scripted);
               scripted.browser.holdTraceAnswers();
               await scripted.recorder.send({ type: "finish" });
-              await scripted.browser.asks({ kind: "stopTrace", keep: true });
+              await scripted.browser.asks({
+                kind: "stopTrace",
+                keep: true,
+                numberWithin: 55_000,
+              });
               scripted.browser.goSilent();
               scripted.browser.releaseTraceAnswers();
               // The package is written on the disk first.
@@ -219,7 +223,11 @@ describe.each([
               await recorded(scripted);
               scripted.browser.holdTraceAnswers();
               await scripted.recorder.send({ type: "finish" });
-              await scripted.browser.asks({ kind: "stopTrace", keep: true });
+              await scripted.browser.asks({
+                kind: "stopTrace",
+                keep: true,
+                numberWithin: 55_000,
+              });
               scripted.browser.goSilent();
             },
             ends: "saved",
@@ -257,7 +265,7 @@ describe("the time a trace's stop is given", () => {
     await recorded(scripted);
     browser.holdTraceAnswers();
     await recorder.send({ type: "finish" });
-    await browser.asks({ kind: "stopTrace", keep: true });
+    await browser.asks({ kind: "stopTrace", keep: true, numberWithin: 55_000 });
 
     await browser.advanceTime(59_999);
     // A command is answered after the time that passed before it.
@@ -322,7 +330,7 @@ describe("the time a storage state's save is given", () => {
     await recorded(scripted);
     browser.holdTraceAnswers();
     await recorder.send({ type: "finish" });
-    await browser.asks({ kind: "stopTrace", keep: true });
+    await browser.asks({ kind: "stopTrace", keep: true, numberWithin: 55_000 });
     // The browser answers nothing more once the package can be written.
     browser.goSilent();
     browser.releaseTraceAnswers();

@@ -941,12 +941,18 @@ async function openPage(
   const released = new AbortController();
 
   /** The trace is stopped. Kept, it is a file with the place of each mark
-   * in it, as the stock trace tool numbers them. */
-  async function stopTrace(keep: boolean) {
-    if (!keep) {
+   * in it, as the stock trace tool numbers them in the time it is given. */
+  async function stopTrace(request: Asked<"stopTrace">) {
+    if (!request.keep) {
       await context.tracing.stop();
       return tell({ kind: "traceDiscarded" });
     }
+    // From the ask, as the lifecycle's own limit is: writing the trace
+    // counts against it too.
+    const numbering = AbortSignal.any([
+      released.signal,
+      AbortSignal.timeout(request.numberWithin),
+    ]);
     // A folder only the recorder's user can open, since a trace holds the
     // pages' snapshots and network, and Playwright writes it readable by
     // all in what may be a shared temp folder.
@@ -957,7 +963,7 @@ async function openPage(
       await context.tracing.stop({ path: file });
       const cli = projectPlaywrightCli(projectDir);
       const positions = cli
-        ? await snapshotPositions(cli, file, marked, released.signal)
+        ? await snapshotPositions(cli, file, marked, numbering)
         : {};
       // Nothing waits for it any more.
       if (released.signal.aborted) return;
@@ -1004,7 +1010,7 @@ async function openPage(
       case "startTrace":
         return startTrace();
       case "stopTrace":
-        return stopTrace(request.keep);
+        return stopTrace(request);
       case "saveStorage":
         return saveStorage();
       // Assert visibility.
