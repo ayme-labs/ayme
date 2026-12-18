@@ -3318,13 +3318,30 @@ describe("the timeline, for a Recording Gap", () => {
     );
   });
 
-  it("makes no recording by itself: one with nothing else is empty", async () => {
+  it("makes a recording by itself, as what the person did, also in a Visit with no read of its page", async () => {
     const timeline = await timelineOf([
       visit,
-      snapshot(snapshotId("snapshot_1"), 10, idle),
       { kind: "gap", page: pageId("page_1"), at: 25 },
     ]);
 
-    expect(await timeline.package(header)).toBeNull();
+    expect(await timeline.package(header)).toBe(
+      [
+        `recordingId: rec_20261112T145047604Z`,
+        `mode: structural`,
+        `createdAt: 2026-11-12T14:50:47.604Z`,
+        `url: http://shop.test/`,
+        `tracePath: null`,
+        `visits:`,
+        `  - visitId: visit_1`,
+        `    url: http://shop.test/`,
+        `    cause: initial`,
+        `    baselineTree: []`,
+        `    timelineEntries:`,
+        `      - kind: gap`,
+        `        timestamp: 25`,
+        `traceActionPoints: []`,
+        ``,
+      ].join("\n")
+    );
   });
 });
