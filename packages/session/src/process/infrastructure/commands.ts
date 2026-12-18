@@ -127,7 +127,7 @@ function endProcess(record: SessionRecord): SessionAnswer {
   }
   return {
     ok: true,
-    text: `The Session in process ${record.pid} could not be reached at its socket, so ayme ended its process with SIGTERM.`,
+    text: `The Session in process ${record.pid} could not be reached at its socket, so ayme sent its process SIGTERM.`,
   };
 }
 

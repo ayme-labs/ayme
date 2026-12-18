@@ -1195,7 +1195,7 @@ it("ayme close ends a started Session that cannot be reached with SIGTERM, and i
 
   expect(await askSession(place, { stop: {} })).toEqual({
     ok: true,
-    text: `The Session in process ${child.pid} could not be reached at its socket, so ayme ended its process with SIGTERM.`,
+    text: `The Session in process ${child.pid} could not be reached at its socket, so ayme sent its process SIGTERM.`,
   });
   expect(await endOf(child)).toBe("SIGTERM");
   expect(liveRecord(place)).toBeUndefined();
