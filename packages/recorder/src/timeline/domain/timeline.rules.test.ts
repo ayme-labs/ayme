@@ -293,7 +293,7 @@ describe("what changed before an input known from its report", () => {
 });
 
 describe("where the trace holds an Interaction", () => {
-  it("tells of as many snapshots as the trace has: one it does not hold has no position", async () => {
+  it("tells of as many snapshots as the trace has: one it does not hold has no call id", async () => {
     const timeline = await timelineOf([
       visit,
       snapshot(snapshotId("snapshot_1"), 10, idle),

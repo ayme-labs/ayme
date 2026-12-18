@@ -220,7 +220,8 @@ test("a folder under a layer's infrastructure decides how its files are measured
     "packages/recorder/src/playwright/infrastructure/live/stockBrowser.ts";
   const inPage =
     "packages/recorder/src/playwright/infrastructure/in-page/gate.ts";
-  const plain = "packages/recorder/src/playwright/infrastructure/traceTool.ts";
+  const plain =
+    "packages/recorder/src/playwright/infrastructure/traceCallIds.ts";
   // The ayme package's In-page Module is a slice, not such a folder: it is
   // measured as before.
   const aymeInPage = "packages/ayme/src/in-page/host/inPage.ts";

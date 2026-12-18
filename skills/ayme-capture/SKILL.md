@@ -393,6 +393,8 @@ shows its full URL.
 `traceActionPoints` says where each interaction is in the trace. Its
 `beforeSnapshotId` and `afterSnapshotId` are call ids, the trace's own names
 for its calls, such as `mukz@44`. Pass them to `trace snapshot` as they are.
+The `trace actions` list prints numbers, not these ids: `trace action <id>`
+shows the call an id names.
 A package from a Recorder before call ids has a number from the tool's
 `trace actions` list there: pass it the same way. Open each
 one the entry has with the `after` phase: each id names a small step the Recorder made

@@ -298,7 +298,7 @@ describe("the timeline", () => {
   });
 
   describe("the trace", () => {
-    it("tells where an Interaction's snapshots are in the trace, as the stock trace tool numbers them", async () => {
+    it("tells where an Interaction's snapshots are in the trace, by the call ids the trace gives them", async () => {
       const text = await packageOf(
         [
           visit,

@@ -139,7 +139,7 @@ Two environment variables exist for these tests, and `runRecorder` sets both:
   page through it.
 
 The Playwright project `attach` runs the first test of `recording.spec.ts`,
-the position-number test of `trace.spec.ts` and `dialogs.spec.ts` again on a running browser
+the call-id test of `trace.spec.ts` and `dialogs.spec.ts` again on a running browser
 the recorder attaches to; the project `launch` runs every test.
 
 `recording.spec.ts` runs on another Playwright version when

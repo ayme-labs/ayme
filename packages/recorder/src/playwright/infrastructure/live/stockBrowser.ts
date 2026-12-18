@@ -954,7 +954,7 @@ async function openPage(
     const file = join(folder, "trace.zip");
     try {
       await context.tracing.stop({ path: file });
-      const callIds = await snapshotCallIds(file, marked);
+      const callIds = await snapshotCallIds(file, marked, String(markCall));
       // Nothing waits for it any more.
       if (released) return;
       if (Object.keys(callIds).length < marked.size)

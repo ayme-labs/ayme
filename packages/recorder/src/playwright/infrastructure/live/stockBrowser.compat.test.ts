@@ -1,6 +1,14 @@
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
-import { chmod, mkdtemp, readdir, readFile, rm, stat } from "node:fs/promises";
+import {
+  chmod,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  stat,
+  writeFile,
+} from "node:fs/promises";
 import { createServer } from "node:http";
 import { createServer as createNetServer, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -404,9 +412,10 @@ it("switches Playwright's recorder off and on again by its mode", async () => {
 });
 
 // The trace (ticket #1274): one trace for a recording, a mark for each
-// snapshot, and the stock trace tool's own number for each mark. The tool is
-// run as a reader runs it, on the project's own Playwright; it names the flag
-// that picks the phase of a snapshot differently on 1.62 than from 1.63.
+// snapshot, and for each mark the call id the stock trace tool opens it by.
+// The tool is run as a reader runs it, on the project's own Playwright; it
+// names the flag that picks the phase of a snapshot differently on 1.62 than
+// from 1.63.
 
 /** What `expression` gives on the page the stock trace tool opens at
  * the call `callId` of the trace in `file`, in the "after" phase. */
@@ -782,26 +791,132 @@ it("lets go all the same when a trace's folder cannot be removed", async () => {
   });
 });
 
-it("leaves no trace in the temp folder that its scope closed on before it was told of", async () => {
+it("leaves no trace in the temp folder when its scope closes while the trace is being written", async () => {
   const browser = await onStockPlaywright(BUTTONS);
   await browser.ask({ kind: "startTrace" });
   await browser.toldOf("traceStarted");
 
   await inTempFolder(async (folder) => {
     await browser.ask({ kind: "stopTrace", keep: true });
-    // The trace is being written into a folder of its own.
+    // The trace's folder is made before Playwright writes the trace into it.
     await expect
       .poll(async () => (await leftIn(folder)).length, {
         timeout: 10_000,
-        interval: 10,
+        interval: 1,
       })
       .toBe(1);
     await browser.letGo();
 
-    // Told of or not, the trace was handed to nothing: it goes with the scope.
+    // Whichever ended first, the writing or the scope, the trace was handed
+    // to nothing: it goes with the scope.
     await expect.poll(() => leftIn(folder), { timeout: 5_000 }).toEqual([]);
   });
 });
+
+// The storage state (ticket #1356): --load-storage and --save-storage make
+// the library calls Playwright's own codegen makes, on the recorded context.
+// Playwright reads the local storage of an origin no page is at from a page
+// of its own, which it tells of to no listener: no page is told opened.
+it.skipIf(attaching)(
+  "loads the storage state file into the recorded context, and saves the context's to the file asked for, with the local storage of an origin no page is at, telling of no page",
+  { meta: { compatProjects: ["launch"] } },
+  async () => {
+    const folder = await mkdtemp(join(tmpdir(), "ayme-recorder-storage-"));
+    ends.push(() => rm(folder, { recursive: true, force: true }));
+    const saved = join(folder, "saved.json");
+    const browser = await onStockPlaywright(BUTTONS, {
+      storage: async (url) => {
+        const loaded = join(folder, "loaded.json");
+        await writeFile(
+          loaded,
+          JSON.stringify({
+            cookies: [
+              {
+                name: "session",
+                value: "s3cret",
+                domain: "127.0.0.1",
+                path: "/",
+                expires: -1,
+                httpOnly: false,
+                secure: false,
+                sameSite: "Lax",
+              },
+            ],
+            origins: [
+              {
+                origin: new URL(url).origin,
+                localStorage: [{ name: "user", value: "ada" }],
+              },
+            ],
+          })
+        );
+        return { loadStorage: loaded, saveStorage: saved };
+      },
+    });
+    expect(
+      await browser.page.evaluate(() => [
+        document.cookie,
+        localStorage.getItem("user"),
+      ])
+    ).toEqual(["session=s3cret", "ada"]);
+    await browser.page.evaluate(() => localStorage.setItem("theme", "dark"));
+    // Another origin of the same server: no page is left at the first one.
+    const elsewhere = new URL(browser.url);
+    elsewhere.hostname = "localhost";
+    await browser.page.goto(elsewhere.href);
+    const pagesTold = () =>
+      browser.told.filter(
+        (signal) => signal.kind === "pageOpened" || signal.kind === "pageClosed"
+      ).length;
+    const before = pagesTold();
+
+    await browser.ask({ kind: "saveStorage" });
+    await browser.toldOf("storageSaved");
+
+    const state = JSON.parse(await readFile(saved, "utf8")) as {
+      cookies: unknown[];
+      origins: unknown[];
+    };
+    expect(state.cookies).toContainEqual(
+      expect.objectContaining({
+        name: "session",
+        value: "s3cret",
+        domain: "127.0.0.1",
+      })
+    );
+    expect(state.origins).toContainEqual(
+      expect.objectContaining({
+        origin: new URL(browser.url).origin,
+        localStorage: expect.arrayContaining([
+          { name: "user", value: "ada" },
+          { name: "theme", value: "dark" },
+        ]),
+      })
+    );
+    expect(pagesTold()).toBe(before);
+  }
+);
+
+it.skipIf(attaching)(
+  "tells that the storage state could not be saved, naming its file, when the file cannot be written",
+  { meta: { compatProjects: ["launch"] } },
+  async () => {
+    const folder = await mkdtemp(join(tmpdir(), "ayme-recorder-storage-"));
+    ends.push(() => rm(folder, { recursive: true, force: true }));
+    // A file where the storage file's folder would be.
+    await writeFile(join(folder, "not-a-folder"), "");
+    const saved = join(folder, "not-a-folder", "saved.json");
+    const browser = await onStockPlaywright(BUTTONS, {
+      storage: async () => ({ saveStorage: saved }),
+    });
+
+    await browser.ask({ kind: "saveStorage" });
+
+    const failed = await browser.toldOf("requestFailed");
+    expect(failed.request).toEqual({ kind: "saveStorage" });
+    expect(failed.reason).toContain(saved);
+  }
+);
 
 it("starts a document the page goes to with the gate as it was last set", async () => {
   const browser = await onStockPlaywright(BUTTONS);
