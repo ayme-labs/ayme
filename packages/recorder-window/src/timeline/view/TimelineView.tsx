@@ -100,8 +100,9 @@ export function TimelineView({
 function Warnings({ messages }: { messages: readonly string[] }) {
   return (
     <ul aria-label="Warnings" className="flex flex-col gap-1">
-      {messages.map((message) => (
-        <li key={message} className="flex gap-2 text-xs">
+      {messages.map((message, index) => (
+        // Two warnings can share a message; an item holds no state, so its place is key enough.
+        <li key={index} className="flex gap-2 text-xs">
           <TriangleAlert
             aria-hidden
             className="mt-px size-3.5 shrink-0 text-warning"
