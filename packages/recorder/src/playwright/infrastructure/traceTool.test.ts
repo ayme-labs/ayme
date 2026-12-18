@@ -1,3 +1,5 @@
+import { spawn } from "node:child_process";
+import { once } from "node:events";
 import { existsSync, realpathSync } from "node:fs";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -185,6 +187,38 @@ ${then}\n`
     stop.abort();
 
     expect((await running).code).toBe(1);
+  });
+
+  it("runs the tool where a Ctrl+C to the process that started it does not reach it, so the tool finishes (#1756)", async () => {
+    const cli = await cliThat(
+      `setTimeout(() => process.stdout.write("listed"), 1_000);`
+    );
+    // A stand-in for `ayme capture`, which catches Ctrl+C and saves on.
+    const capture = join(folder, "capture.mjs");
+    await writeFile(
+      capture,
+      `import { runTraceTool } from ${JSON.stringify(new URL("./traceTool.ts", import.meta.url).href)};
+process.on("SIGINT", () => {});
+const run = await runTraceTool(${JSON.stringify(cli)}, ["actions"], ${JSON.stringify(folder)});
+process.stdout.write(JSON.stringify(run));
+`
+    );
+    // In a process group of its own, as a terminal's foreground job is.
+    const running = spawn(process.execPath, [capture], { detached: true });
+    let printed = "";
+    running.stdout.setEncoding("utf8").on("data", (part) => (printed += part));
+    const closed = once(running, "close");
+    await expect.poll(() => existsSync(join(folder, "ran.json"))).toBe(true);
+
+    // The terminal sends Ctrl+C to its whole foreground group.
+    process.kill(-running.pid!, "SIGINT");
+    await closed;
+
+    expect(JSON.parse(printed)).toEqual({
+      code: 0,
+      stdout: "listed",
+      stderr: "",
+    });
   });
 });
 

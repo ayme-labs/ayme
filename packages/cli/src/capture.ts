@@ -215,6 +215,13 @@ export async function runUntilEnd(
 
   // Another stop lands here again and does no harm.
   const end = () => recorder.end();
+  let saying = true;
+  const endOnSignal = () => {
+    // The save can take a while, and a Ctrl+C that seems to do nothing invites another.
+    if (saying) write("stdout", "Saving…\n");
+    saying = false;
+    end();
+  };
   let broke = false;
   const unexpected = (cause?: unknown) => {
     // The save first, once: an error the save itself throws only adds its line.
@@ -227,7 +234,7 @@ export async function runUntilEnd(
       `The recorder hit an error it did not expect, and ends with what it has recorded: ${shown(cause)}\n`
     );
   };
-  for (const signal of ENDING_SIGNALS) terminal.on(signal, end);
+  for (const signal of ENDING_SIGNALS) terminal.on(signal, endOnSignal);
   for (const event of UNCAUGHT) terminal.on(event, unexpected);
   try {
     write("stdout", startLines(browser, recorder.windowUrl));
@@ -239,7 +246,7 @@ export async function runUntilEnd(
     return broke ? 1 : code;
   } finally {
     // An error after the end is the process's own again.
-    for (const signal of ENDING_SIGNALS) terminal.off(signal, end);
+    for (const signal of ENDING_SIGNALS) terminal.off(signal, endOnSignal);
     for (const event of UNCAUGHT) terminal.off(event, unexpected);
   }
 }

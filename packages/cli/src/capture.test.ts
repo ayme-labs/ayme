@@ -369,6 +369,22 @@ describe("how a run of ayme capture ends", () => {
     }
   );
 
+  it("says it is saving on the first Ctrl+C, and only then: a second one joins the save", async () => {
+    const { handle, finish } = recorder();
+    const at = terminal();
+    const run = runUntilEnd(handle, launched, at);
+    const started = at.stdout.text;
+
+    at.emit("SIGINT");
+    at.emit("SIGINT");
+    finish(saved);
+
+    expect(await run).toBe(0);
+    expect(at.stdout.text.slice(started.length)).toBe(
+      "Saving…\nRecording package: /p/rec_1/package.yaml\n"
+    );
+  });
+
   it("prints the recorder's warnings on stderr", async () => {
     const { handle, finish } = recorder([warning]);
     const at = terminal();

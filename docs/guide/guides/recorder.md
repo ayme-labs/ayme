@@ -96,6 +96,8 @@ Each of these ends the Recorder and saves what was recorded:
 
 End with **Finish** when you can: closing the page right after your last click can lose that click.
 
+After Ctrl+C the terminal prints `Saving…`. Wait for `Recording package:`: another Ctrl+C does not cut the save short.
+
 Do not end by quitting the whole browser. The Recorder ends then too, but the recording can be saved without its trace, and `--save-storage` cannot save.
 
 ## Record a logged-in app
