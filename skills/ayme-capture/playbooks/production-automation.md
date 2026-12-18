@@ -39,8 +39,9 @@ final "Confirm" can create a real contract. Only the user approves one.
    - the replay test logs the values of request fields that differ from the
      recording: ask whether any fields should be masked in that log, and if so
      mask them in the project's copy of `replay.ts`;
-   - where the parameter files, run traces and login state go: they hold
-     real data.
+   - where the login state and each live run's data and trace go, if not
+     where [Write the code](#write-the-code) puts them: they hold real data,
+     so they stay out of commits.
 
    Done when the user has confirmed each, and you have written what they
    settled for every flow in the repository to the `Recorder` section of
@@ -73,8 +74,9 @@ final "Confirm" can create a real contract. Only the user approves one.
    Done when the test passes three runs in a row with every wait proven and
    the trace shows no such call.
 6. **Rehearse live** with fresh real data the user gives you for one run,
-   written where step 2 settled. Run the entry script headed, with the user
-   watching. The user answers each confirm, or with the
+   written to a new run folder, `ayme/runs/<time>/params.json`, or where
+   step 2 settled. Run the entry script headed, with the user watching. The
+   user answers each confirm, or with the
    highlight clicks the outlined control: that lets the same run make the
    real submission, and anything else stops it. With the terminal prompt, the
    user starts the command in their own terminal, since its prompt reads from
@@ -109,10 +111,16 @@ ayme/
   CONVENTIONS.md                   what holds for every flow in the repository
   recordings/rec_…/                the recording, written by the Recorder
   params/contract.recorded.json    what the recording entered and showed
-  params/contract.<date>.json      the data of one live run
+  .gitignore                       lists auth.json and runs/
   auth.json                        the saved login
-  runs/<time>/trace.zip            the trace of each live run
+  runs/<time>/params.json          the data of one live run
+  runs/<time>/trace.zip            the trace of that run
 ```
+
+Add the lines `auth.json` and `runs/` to `ayme/.gitignore`, creating the
+file when it is missing, before the first login is saved or live run
+starts: they hold a login and real data. Commit
+`params/<flow>.recorded.json`, which the replay test reads.
 
 Write the page objects by
 [Page object design](../references/page-object-design.md) and
@@ -164,19 +172,22 @@ export async function runContract(
 The entry script is what the user runs. It opens a headed browser, reads a
 parameters file, records a trace for diagnosis, calls the flow with the
 agreed `confirm` and prints the result. Start it the way the project runs
-TypeScript, such as `npx tsx run-contract.ts ayme/params/<file>.json`. With
-`--no-submit` it prints the summary and stops before the first irreversible
-step: use it for any live run the user does not watch.
+TypeScript, such as `npx tsx run-contract.ts ayme/runs/<time>/params.json`.
+It writes the trace beside the parameters file. With `--no-submit` it prints
+the summary and stops before the first irreversible step: use it for any live
+run the user does not watch.
 
 ```ts
 import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { chromium } from "@playwright/test";
 
 import { askInTerminal } from "./confirm.js";
 import { type Confirm, runContract } from "./contract.js";
 
 async function main() {
-  const params = JSON.parse(readFileSync(process.argv[2]!, "utf8"));
+  const paramsFile = process.argv[2]!;
+  const params = JSON.parse(readFileSync(paramsFile, "utf8"));
   const confirm: Confirm = process.argv.includes("--no-submit")
     ? async ({ name, summary }) => (console.log(name, summary), "stop")
     : askInTerminal;
@@ -187,7 +198,9 @@ async function main() {
     const page = await context.newPage();
     console.log(await runContract(page, params, { confirm }));
   } finally {
-    await context.tracing.stop({ path: `ayme/runs/${Date.now()}/trace.zip` });
+    await context.tracing.stop({
+      path: join(dirname(paramsFile), "trace.zip"),
+    });
     await browser.close();
   }
 }
