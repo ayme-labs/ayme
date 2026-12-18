@@ -476,10 +476,17 @@ describe("the timeline", () => {
         }
       );
 
-      it("keeps the after of a Recorded Assertion that was the Visit's last step: an assertion leads nowhere", async () => {
+      /** The trace point of one Interaction, up to its startedAt. */
+      const pointOf = (text: string | null, id: string) =>
+        /- interactionId: \w+\n(?: {4}.*\n)*?(?= {4}startedAt)/g.exec(
+          text!.slice(text!.indexOf(`- interactionId: ${id}\n`))
+        )?.[0];
+
+      it("keeps the after of a Recorded Assertion that was the Visit's last step, and leaves out the after of the click before it: an assertion leads nowhere", async () => {
         const text = await packageOf(
           [
             ...read,
+            leaving,
             {
               kind: "interaction",
               interaction: {
@@ -502,12 +509,73 @@ describe("the timeline", () => {
           positions
         );
 
-        expect(text).toContain(
+        expect(pointOf(text, "interaction_2")).toBe(
           [
-            `  - interactionId: interaction_2`,
+            `- interactionId: interaction_2`,
+            `    pageId: page_1`,
+            `    beforeSnapshotId: "17"`,
+            ``,
+          ].join("\n")
+        );
+        expect(pointOf(text, "interaction_3")).toBe(
+          [
+            `- interactionId: interaction_3`,
             `    pageId: page_1`,
             `    beforeSnapshotId: "23"`,
             `    afterSnapshotId: "23"`,
+            ``,
+          ].join("\n")
+        );
+      });
+
+      it("keeps the after of the last step when its page went on while recording was paused: the person, not the step, led there", async () => {
+        const text = await packageOf(
+          [
+            ...read,
+            leaving,
+            { kind: "elsewhere", page: pageId("page_1"), url: cart },
+            nextVisit,
+            {
+              ...snapshot(snapshotId("snapshot_4"), 40, idle, cart),
+              resumes: true,
+            },
+          ],
+          positions
+        );
+
+        expect(pointOf(text, "interaction_2")).toBe(
+          [
+            `- interactionId: interaction_2`,
+            `    pageId: page_1`,
+            `    beforeSnapshotId: "17"`,
+            `    afterSnapshotId: "23"`,
+            ``,
+          ].join("\n")
+        );
+      });
+
+      it("keeps the after of the last step when the Visit after it is of another page, as a tab it opened", async () => {
+        const opened = snapshot(snapshotId("snapshot_4"), 40, idle, cart);
+        const text = await packageOf(
+          [
+            ...read,
+            leaving,
+            { ...nextVisit, page: pageId("page_2"), cause: "openPage" },
+            {
+              ...opened,
+              snapshot: { ...opened.snapshot, page: pageId("page_2") },
+            },
+          ],
+          positions
+        );
+
+        expect(pointOf(text, "interaction_2")).toBe(
+          [
+            `- interactionId: interaction_2`,
+            `    pageId: page_1`,
+            `    beforeSnapshotId: "17"`,
+            `    afterSnapshotId: "23"`,
+            ``,
           ].join("\n")
         );
       });

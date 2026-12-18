@@ -378,6 +378,8 @@ export class Timeline {
      * when it has none, or left its Visit. */
     readonly afterInVisit: SnapshotId | null;
   })[] = [];
+  /** The Visits a page left while recording was paused. */
+  private readonly leftWhilePaused = new Set<Visit>();
   /** When each snapshot was read. No snapshot was read at no time. */
   private readonly readAt = new Map<SnapshotId | null, number>();
   private told: readonly RecordedVisit[] = [];
@@ -437,8 +439,10 @@ export class Timeline {
       case "elsewhere": {
         const left = this.current.get(addition.page);
         // Continue starts its Visit there, as the address says.
-        if (left && startsNewVisit(left.url, addition.url))
+        if (left && startsNewVisit(left.url, addition.url)) {
           this.current.delete(addition.page);
+          this.leftWhilePaused.add(left);
+        }
         return;
       }
       case "text": {
@@ -1666,14 +1670,19 @@ export class Timeline {
     const position: ReadonlyMap<string | null, TracePosition> = new Map(
       Object.entries(positions)
     );
-    const lastOf = new Map(this.recorded.map((step) => [step.visit, step]));
-    // The last step of a Visit its page went on from is taken to have led
-    // there, as a page that loads the next one in the background leaves only
-    // after the step's "after" is read (#1638): the timeline is not told
-    // what made a page go on. A Recorded Assertion leads nowhere.
+    // The last step of a Visit its page went on from while recording is
+    // taken to have led there, as a page that loads the next one in the
+    // background leaves only after the step's "after" is read (#1638): the
+    // timeline is not told what made a page go on. A Recorded Assertion
+    // leads nowhere, so the step before it can still have led there.
+    const lastOf = new Map(
+      this.recorded
+        .filter((step) => step.report.type !== "assertVisible")
+        .map((step) => [step.visit, step])
+    );
     const ledOn = (step: (typeof this.recorded)[number]) =>
       lastOf.get(step.visit) === step &&
-      step.report.type !== "assertVisible" &&
+      !this.leftWhilePaused.has(step.visit) &&
       this.all.findLast((later) => later.page === step.page) !== step.visit;
     return this.recorded.map((interaction) => ({
       interactionId: interaction.id,

@@ -97,7 +97,8 @@ when the Recorder read the page that showed the change. A trace point's
 `endedAt` is when the interaction's "after" was read. The last step of a
 visit its page went on from has an `endedAt` but no `afterSnapshotId`: its
 "after" is the next visit's baseline, whether the page left at once or only
-after the Recorder read it again. Its `endedAt` is when the Recorder read the
+after the Recorder read it again, unless the page went on while recording was
+paused. Its `endedAt` is when the Recorder read the
 page after it, which can be a read of the page it left.
 With no "after" at all, `endedAt` equals `startedAt`.
 
