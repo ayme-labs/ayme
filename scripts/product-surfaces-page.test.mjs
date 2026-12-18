@@ -109,3 +109,19 @@ ${ids
   assert.ok(at(last) < at(/h-g-1" style="--o:(\d+)"/));
   assert.ok(at(/id="C1"[^>]*--g:(\d+)/) > at(/h-g-0" style="--o:(\d+)"/));
 });
+
+test("takes a recording as a capture, and writes nothing when it cannot draw it", () => {
+  // An MP4 header with no video in it: no ffmpeg can take a frame from it, installed or not.
+  writeFileSync(
+    path.join(dir, "broken.mp4"),
+    Buffer.from("\0\0\0\x20ftypisom", "latin1")
+  );
+  const data = structuredClone(example);
+  data.groups[0].changes[0].captures[0].after.file = "broken.mp4";
+  const { status, stderr } = draw(data);
+  assert.equal(status, 1);
+  assert.match(
+    stderr,
+    /broken\.mp4 is a recording, and ffmpeg could not take a frame/
+  );
+});

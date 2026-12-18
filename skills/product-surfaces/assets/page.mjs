@@ -9,7 +9,9 @@
 import { execFileSync } from "node:child_process";
 import {
   existsSync,
+  mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -58,8 +60,9 @@ import path from "node:path";
  * @property {Shot} [after]
  *
  * @typedef {object} Shot
- * @property {string} file An image file: PNG, JPEG, GIF or WebP.
+ * @property {string} file An image, PNG, JPEG, GIF or WebP, or a recording, MP4 or WebM.
  * @property {string} alt What it shows, as the report's alt text says it.
+ * @property {string} [link] Where the reader finds it at full size, such as a recording attached to the review.
  */
 
 const MAX_BYTES = 3 * 1024 * 1024; // Hosts that show HTML files fail on larger ones; GitHub from about 4 MB.
@@ -212,6 +215,8 @@ const IMAGE = [
   ["image/jpeg", "ffd8ff"],
   ["image/gif", "47494638"],
   ["image/webp", "52494646", 8, "57454250"],
+  ["video/mp4", "", 4, "66747970"],
+  ["video/webm", "1a45dfa3"],
 ];
 const image = (shot, where) => {
   if (!need(shot?.file, `${where}.file`)) return;
@@ -229,9 +234,17 @@ const image = (shot, where) => {
   )?.[0];
   if (!type)
     return problems.push(
-      `${where}.file: ${shot.file} is not a PNG, JPEG, GIF or WebP image.`
+      `${where}.file: ${shot.file} is not a PNG, JPEG, GIF or WebP image, or an MP4 or WebM recording.`
     );
-  return { file, bytes, type, alt: shot.alt };
+  return {
+    file,
+    bytes,
+    type,
+    alt: shot.alt,
+    link: shot.link,
+    where,
+    recording: type.startsWith("video/"),
+  };
 };
 
 // ---- captures, made small
@@ -240,9 +253,12 @@ const WIDTH = 1400; // Wide enough to read a screen's labels when zoomed, small 
 const scratch = mkdtempSync(path.join(tmpdir(), "review-page-"));
 process.on("exit", () => rmSync(scratch, { recursive: true, force: true }));
 let fullSize = 0;
+const temp = (ext) =>
+  path.join(scratch, `${Math.random().toString(36).slice(2)}${ext}`);
 function small(shot) {
+  if (shot.type.startsWith("video/")) return animate(shot);
   if (!["image/png", "image/jpeg"].includes(shot.type)) return shot;
-  const out = path.join(scratch, `${Math.random().toString(36).slice(2)}.webp`);
+  const out = temp(".webp");
   // A JPEG's width sits deeper in its file; its own size is kept.
   const width = shot.type === "image/png" ? shot.bytes.readUInt32BE(16) : 0;
   const tools = [
@@ -282,6 +298,95 @@ function small(shot) {
   }
   fullSize++;
   return shot;
+}
+
+// A recording becomes an animated WebP: the page cannot play video, since GitHub's artifact frame
+// sends `media-src 'none'`. Over ANIMATION_BYTES, or without ffmpeg and img2webp, it becomes its last frame.
+const ANIMATION_BYTES = 1024 * 1024; // A few recordings and a dozen captures still fit in MAX_BYTES.
+const FPS = 10; // Smooth enough to follow a pointer, a tenth of a second per frame.
+const stills = [];
+function animate(shot) {
+  const frames = temp("");
+  const out = temp(".webp");
+  try {
+    mkdirSync(frames);
+    execFileSync(
+      "ffmpeg",
+      [
+        "-loglevel",
+        "error",
+        "-i",
+        shot.file,
+        "-vf",
+        `fps=${FPS},scale='min(${WIDTH},iw)':-2`,
+        path.join(frames, "%05d.png"),
+      ],
+      { stdio: "ignore" }
+    );
+    const pngs = readdirSync(frames)
+      .sort()
+      .map((f) => path.join(frames, f));
+    execFileSync(
+      "img2webp",
+      [
+        "-loop",
+        "0",
+        "-lossy",
+        "-q",
+        "70",
+        "-m",
+        "4",
+        "-d",
+        `${1000 / FPS}`,
+        ...pngs,
+        "-o",
+        out,
+      ],
+      { stdio: "ignore" }
+    );
+    const bytes = readFileSync(out);
+    if (bytes.length <= ANIMATION_BYTES)
+      return { ...shot, bytes, type: "image/webp", moving: true };
+    return still(
+      shot,
+      `its animation would be ${(bytes.length / 1048576).toFixed(1)} MB, over ${ANIMATION_BYTES / 1048576} MB`
+    );
+  } catch {
+    return still(shot, "ffmpeg and img2webp did not turn it into an animation");
+  }
+}
+function still(shot, why) {
+  const png = temp(".png");
+  try {
+    execFileSync(
+      "ffmpeg",
+      [
+        "-loglevel",
+        "error",
+        "-sseof",
+        "-1",
+        "-i",
+        shot.file,
+        "-frames:v",
+        "1",
+        png,
+      ],
+      { stdio: "ignore" }
+    );
+  } catch {
+    problems.push(
+      `${shot.where}.file: ${shot.file} is a recording, and ffmpeg could not take a frame from it; install ffmpeg, or give an image.`
+    );
+    return shot;
+  }
+  stills.push(`${path.relative(base, shot.file)}: ${why}`);
+  return small({
+    ...shot,
+    file: png,
+    bytes: readFileSync(png),
+    type: "image/png",
+    stillFrame: true,
+  });
 }
 const groups = data.groups.map((g, n) => {
   const where = `groups[${n}]`;
@@ -359,8 +464,33 @@ if (problems.length) stop();
 const uri = (shot) =>
   `data:${shot.type};base64,${shot.bytes.toString("base64")}`;
 for (const c of groups.flatMap((g) => g.changes))
+  c.captures = c.captures.map(({ before, after }) => ({
+    before: before && small(before),
+    after: after && small(after),
+  }));
+// When the animations together would make the page too large, the largest become their last frame.
+const shots = groups
+  .flatMap((g) =>
+    g.changes.flatMap((c) => c.captures.flatMap((p) => [p.before, p.after]))
+  )
+  .filter(Boolean);
+const budget = MAX_BYTES * 0.7; // Base64 makes images a third larger, and the rest of the page needs room.
+let total = shots.reduce((n, s) => n + s.bytes.length, 0);
+for (const shot of shots
+  .filter((s) => s.moving)
+  .sort((a, b) => b.bytes.length - a.bytes.length)) {
+  if (total <= budget) break;
+  const frame = still(
+    shot,
+    "the page would be too large with all its animations"
+  );
+  total += frame.bytes.length - shot.bytes.length;
+  Object.assign(shot, frame, { moving: false });
+}
+if (problems.length) stop();
+for (const c of groups.flatMap((g) => g.changes))
   c.captures = c.captures.map(({ before, after }) => {
-    const draw = (shot) => shot && { src: uri(small(shot)), alt: shot.alt };
+    const draw = (shot) => shot && { ...shot, src: uri(shot) };
     return { before: draw(before), after: draw(after) };
   });
 
@@ -438,7 +568,7 @@ const captures = (list) =>
         s
           ? pane(
               side,
-              `<label for="${id}"><img src="${s.src}" alt="${esc(s.alt)}"></label><p class="caption">${md(s.alt)}</p>`
+              `<label for="${id}"><img src="${s.src}" alt="${esc(s.alt)}"></label><p class="caption">${s.stillFrame ? "<em>Last frame of the recording.</em> " : ""}${md(s.alt)}${s.link ? ` · ${outside(s.link, s.recording ? "Play the recording" : "Open it full size")}` : ""}</p>`
             )
           : "";
       return `<div class="shots"><input type="checkbox" id="${id}" class="hidden" aria-label="Show these captures larger"><div class="before-after">${shot("before", before)}${shot("now", after)}</div></div>`;
@@ -633,5 +763,5 @@ if (size > MAX_BYTES) {
 }
 writeFileSync(outFile, html);
 console.log(
-  `Wrote ${outFile}: ${plural(changes.length, "change")}, ${zooms ? plural(zooms, "capture pair") : "no captures"}${fullSize ? `; ${fullSize} PNG or JPEG captures stay full size: neither cwebp nor ffmpeg converted them` : ""}, ${(size / 1024).toFixed(0)} KB.`
+  `Wrote ${outFile}: ${plural(changes.length, "change")}, ${zooms ? plural(zooms, "capture pair") : "no captures"}${fullSize ? `; ${fullSize} PNG or JPEG captures stay full size: neither cwebp nor ffmpeg converted them` : ""}, ${(size / 1024).toFixed(0)} KB.${stills.length ? `\nThese recordings show as their last frame:\n${stills.map((s) => `- ${s}`).join("\n")}` : ""}`
 );
