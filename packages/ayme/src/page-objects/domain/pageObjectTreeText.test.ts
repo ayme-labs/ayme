@@ -255,6 +255,37 @@ describe("classesNewIn", () => {
     ).toEqual(["QuestionCard"]);
   });
 
+  it("names the class of a Page Object that appeared as a single child", () => {
+    const page = (dialog: boolean) =>
+      treeRead("", () => [
+        {
+          className: "ProjectsPage",
+          children: dialog
+            ? [
+                {
+                  kind: "object",
+                  name: "dialog",
+                  object: { className: "NewProjectDialog", children: [] },
+                },
+              ]
+            : [],
+        },
+      ]);
+
+    expect(classesNewIn(page(false), page(true))).toEqual(["NewProjectDialog"]);
+  });
+
+  it("names no class of a Page Object that threw, which stands in for one not on the page", () => {
+    expect(
+      classesNewIn(
+        treeRead("", () => []),
+        treeRead("", () => [
+          { className: "Broken", threw: "Error: boom", children: [] },
+        ])
+      )
+    ).toEqual([]);
+  });
+
   it("names no class that had a Page Object in the tree before", () => {
     expect(
       classesNewIn(

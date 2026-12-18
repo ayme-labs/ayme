@@ -93,7 +93,7 @@ test("ayme call names the Page Object Tools of a class the action brought onto t
     code: 0,
     stdout: [
       "settled: true",
-      "New Page Object Tools: NewProjectDialog.fill, NewProjectDialog.submit. ayme -s=default tools lists their parameters.",
+      "New Page Object Tools: NewProjectDialog.fill, NewProjectDialog.submit. ayme -s=default tools --tab=t1 lists their parameters.",
       "changes:",
       "+ NewProjectDialog po1",
       '    name: textbox "Name"',

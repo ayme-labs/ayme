@@ -20,6 +20,30 @@ import {
   sessionReach,
 } from "./session";
 
+// The classes a test says its Run brought onto the page, which this test's
+// page cannot be read for: the answer's own rule has its own tests.
+const appeared = vi.hoisted(() => ({
+  classes: undefined as readonly string[] | undefined,
+}));
+vi.mock("./pageObjectToolAnswer", async (importOriginal) => {
+  const original = (await importOriginal()) as object & {
+    answerPageObjectTool: (...args: unknown[]) => Promise<unknown>;
+  };
+  return {
+    ...original,
+    answerPageObjectTool: (
+      page: unknown,
+      act: unknown,
+      newClasses?: (classNames: readonly string[]) => void
+    ) => {
+      if (appeared.classes === undefined)
+        return original.answerPageObjectTool(page, act, newClasses);
+      newClasses?.(appeared.classes);
+      return Promise.resolve({ settled: true });
+    },
+  };
+});
+
 vi.mock("../page-objects/infrastructure/inPageDriver", async () =>
   (await import("../../testing/pageDriver.testSupport")).standInDriverModule()
 );
@@ -336,6 +360,43 @@ it("probes the Page Objects after an action's Run, and not after a page_objects 
     probe.mockRestore();
     read.mockRestore();
     runtime.pom.unregister(Saver);
+  }
+});
+
+it("answers the Session's Caller with the tools of each class its Run brought onto the page, and records the answer without them", async () => {
+  class Dialog {
+    fill() {}
+    submit() {}
+  }
+  registerCompiledPom(Dialog, {
+    className: "Dialog",
+    components: [],
+    members: [],
+    tools: [
+      { methodName: "fill", toolName: "Dialog.fill", parameters: [] },
+      { methodName: "submit", toolName: "Dialog.submit", parameters: [] },
+    ],
+  });
+  const runtime = session();
+  await start(runtime);
+  runtime.pom.register(Dialog);
+  const caller = pageObjectCallerOf(runtime, "ayme-command");
+  try {
+    appeared.classes = ["Dialog"];
+    expect(await caller.run("Dialog.fill", {})).toEqual({
+      settled: true,
+      newTools: ["Dialog.fill", "Dialog.submit"],
+    });
+    expect(runtime.runs.list().at(-1)?.result).toEqual({ settled: true });
+
+    appeared.classes = ["Elsewhere"];
+    expect(await caller.run("Dialog.fill", {})).toEqual({ settled: true });
+    await expect(caller.run("page_objects", {})).rejects.toThrow(
+      'There is no tool "page_objects".'
+    );
+  } finally {
+    appeared.classes = undefined;
+    runtime.pom.unregister(Dialog);
   }
 });
 

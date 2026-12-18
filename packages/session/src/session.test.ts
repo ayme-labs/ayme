@@ -437,7 +437,7 @@ it("call names the Page Object Tools the Run brought onto the screen, before how
     ok: true,
     text: [
       "settled: true",
-      "New Page Object Tools: NewProjectDialog.fill, NewProjectDialog.submit. ayme -s=default tools lists their parameters.",
+      "New Page Object Tools: NewProjectDialog.fill, NewProjectDialog.submit. ayme -s=default tools --tab=t1 lists their parameters.",
       "changes:",
       "+ NewProjectDialog po2",
     ].join("\n"),
@@ -817,6 +817,24 @@ it("the Page Object Id in a call chooses the Tab whose Host gave it, whichever T
 
   expect(browser.runs).toEqual([add("po1").call]);
   expect(other.runs).toEqual([add("po2").call]);
+});
+
+it("a call by Page Object Id on a Tab that is not in front names its new Page Object Tools with that Tab's --tab", async () => {
+  const { session, browser } = await startScriptedSession(opening);
+  browser.show(shop);
+  await session.ask({ pageObjects: {} });
+  browser.give("po1", "Basket");
+  browser.answerRuns(async () => ({
+    settled: true,
+    newTools: ["Receipt.print"],
+  }));
+  browser.openTab().show(signIn);
+  await session.ask({ pageObjects: {} });
+
+  expect(await session.ask(add("po1"))).toMatchObject({
+    ok: true,
+    text: "settled: true\nNew Page Object Tool: Receipt.print. ayme -s=default tools --tab=t1 lists its parameters.",
+  });
 });
 
 it("a closed Tab's ids are gone: a call with one runs on the most recently active Tab, whose Host does not know it", async () => {

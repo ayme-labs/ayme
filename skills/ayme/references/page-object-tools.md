@@ -82,7 +82,7 @@ ayme call ProjectRow.rename --params '{"id": "po1", "args": {"name": "Launch pla
 - `url`: the new URL, when the action changed it.
 - `New Page Object Tools`: the tools, by name, of each Page Object the call
   brought onto the screen when its class had none there before, such as
-  `New Page Object Tools: NewProjectDialog.fill, NewProjectDialog.submit. ayme -s=default tools lists their parameters.`
+  `New Page Object Tools: NewProjectDialog.fill, NewProjectDialog.submit. ayme -s=default tools --tab=t1 lists their parameters.`
   Run `ayme tools` for the parameters of any you have not read.
 - `changes`: how the Page Object Tree changed. A Page Object that appeared
   is shown in full, with its children and its id; one that went away is

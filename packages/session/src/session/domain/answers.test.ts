@@ -50,9 +50,10 @@ it("an answer that cannot be written says why, its own dots kept and its full st
 
 it("names one new Page Object Tool in the singular", () => {
   expect(
-    callAnswer({ settled: true, newTools: ["Dialog.close"] }, "default").text
+    callAnswer({ settled: true, newTools: ["Dialog.close"] }, "default", "t1")
+      .text
   ).toBe(
-    "settled: true\nNew Page Object Tool: Dialog.close. ayme -s=default tools lists its parameters."
+    "settled: true\nNew Page Object Tool: Dialog.close. ayme -s=default tools --tab=t1 lists its parameters."
   );
 });
 

@@ -314,6 +314,38 @@ describe("a Page Object Tool's answer", () => {
     expect((error as { changes?: string }).changes).toBeUndefined();
   });
 
+  it("tells the classes of the Page Objects that appeared, when it read the tree before and after", async () => {
+    const { stub } = session({
+      trees: [list(), list("Milk")],
+      answer: async () => FULL_RECORD,
+    });
+    const newClasses = vi.fn();
+
+    await answerPageObjectTool(stub.page, stub.run, newClasses);
+
+    expect(newClasses).toHaveBeenCalledExactlyOnceWith(["Item"]);
+  });
+
+  it("tells no classes when a read of the Page Object Tree failed before the action or after it", async () => {
+    for (const failingRead of [0, 1]) {
+      const { stub, readPageObjectTree } = session({
+        trees: [list(), list("Milk")],
+        answer: async () => FULL_RECORD,
+      });
+      const read = readPageObjectTree.getMockImplementation()!;
+      let reads = 0;
+      readPageObjectTree.mockImplementation(async () => {
+        if (reads++ === failingRead) throw new Error("Target closed");
+        return read();
+      });
+      const newClasses = vi.fn();
+
+      await answerPageObjectTool(stub.page, stub.run, newClasses);
+
+      expect(newClasses).not.toHaveBeenCalled();
+    }
+  });
+
   it("fails with what failed alone when a read of the Page Object Tree failed before the action or after it", async () => {
     for (const failingRead of [0, 1]) {
       const failure = new Error("Timeout 5000ms exceeded.");

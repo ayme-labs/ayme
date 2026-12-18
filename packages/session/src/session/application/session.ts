@@ -280,16 +280,19 @@ export const openSession = (
         return listed(started, request.tools, toolsAnswer);
       if ("call" in request) {
         const { tool, input, tab } = request.call;
-        const run = (hosted: Effect.Effect<SwappingTab, TabReadError>) =>
+        const run = (
+          hosted: Effect.Effect<SwappingTab, TabReadError>,
+          id: string
+        ) =>
           hosted.pipe(
             Effect.catch((error) => Effect.fail(new RunError(error.message))),
             Effect.flatMap((hosted) => tellingItsRun(hosted.call(tool, input))),
-            Effect.map((answer) => callAnswer(answer, name)),
+            Effect.map((answer) => callAnswer(answer, name, id)),
             Effect.catch((error) => Effect.succeed(runFailed(error)))
           );
         return started.tabs.chosen(tab, { tool, input }).pipe(
-          Effect.flatMap(({ hosted, alike }) =>
-            run(hosted).pipe(
+          Effect.flatMap(({ id, hosted, alike }) =>
+            run(hosted, id).pipe(
               Effect.map((answer) => withTabsAlike(answer, alike, name))
             )
           ),
