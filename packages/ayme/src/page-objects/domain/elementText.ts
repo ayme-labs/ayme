@@ -276,6 +276,8 @@ export type ChildElement = {
 export type ElementChanges = {
   readonly head: string | undefined;
   readonly lines: readonly string[];
+  /** Whether the elements that stayed are now in another order. */
+  readonly reordered?: boolean;
 };
 
 /**
@@ -286,7 +288,8 @@ export type ElementChanges = {
  * inside each element that stayed. Empty when nothing changed. A `single`
  * element's own line reads after the child's name only when the element
  * itself changed, as the tree shows its first line there; a change inside
- * it reads below.
+ * it reads below. An element keeps its ref when it moves, so `reordered`
+ * says whether the ones that stayed changed order.
  */
 export function elementChanges(
   reconciled: StructuralTree,
@@ -295,6 +298,7 @@ export function elementChanges(
   single: boolean
 ): ElementChanges {
   const was = new Set(before.map(({ ref }) => ref));
+  // In the after order, by the ref each had before.
   const stayed = new Set<string>();
   const changes: string[] = [];
   let head: string | undefined;
@@ -313,7 +317,9 @@ export function elementChanges(
   const left = before
     .filter(({ ref, text }) => !stayed.has(ref) && text)
     .flatMap(({ text }) => removed(text.split("\n")));
-  return { head, lines: [...left, ...changes] };
+  const order = before.flatMap(({ ref }) => (stayed.has(ref) ? [ref] : []));
+  const reordered = [...stayed].some((ref, index) => ref !== order[index]);
+  return { head, lines: [...left, ...changes], reordered };
 }
 
 /**

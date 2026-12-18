@@ -48,12 +48,15 @@ function packTarballs(root, packages) {
   return directory;
 }
 
-/** Answers `<name>/<version>` with the status `answers` holds, or else 404. */
+/**
+ * Answers a path, such as `<name>/<version>`, with the status `answers` holds
+ * for it, or with 200 and the body it holds; else 404.
+ */
 async function startRegistry(t, answers) {
   const server = http.createServer((request, response) => {
-    const id = decodeURIComponent(request.url.slice(1));
-    response.statusCode = answers[id] ?? 404;
-    response.end("{}");
+    const answer = answers[decodeURIComponent(request.url.slice(1))] ?? 404;
+    response.statusCode = typeof answer === "number" ? answer : 200;
+    response.end(typeof answer === "number" ? "{}" : JSON.stringify(answer));
   });
   await new Promise((listening) => server.listen(0, "127.0.0.1", listening));
   t.after(() => server.close());
@@ -65,7 +68,7 @@ async function startRegistry(t, answers) {
  * fake `npm`. Returns its exit code, its output and the packages `npm publish`
  * received, in order.
  */
-async function run(t, packages, { answers = {}, npmFails, version } = {}) {
+async function run(t, packages, { answers = {}, npmFails, version, tag } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "publish-packages-"));
   roots.push(root);
   const directory = packTarballs(root, packages);
@@ -77,7 +80,7 @@ async function run(t, packages, { answers = {}, npmFails, version } = {}) {
 
   const result = await promisify(execFile)(
     process.execPath,
-    [script, directory, version ?? packages[0].version],
+    [script, directory, version ?? packages[0].version, ...(tag ? [tag] : [])],
     {
       env: {
         ...process.env,
@@ -129,6 +132,66 @@ test("publishes public packages without running their scripts and without a dist
       "--ignore-scripts",
     ],
   ]);
+});
+
+test("publishes under the dist-tag it is given", async (t) => {
+  const result = await run(t, [{ name: "lib", version: "1.1.0-next.3" }], {
+    tag: "next",
+  });
+  assert.equal(result.code, 0, result.stderr);
+  assert.deepEqual(result.published, [
+    [
+      "publish",
+      path.join(result.directory, "lib.tgz"),
+      "--access",
+      "public",
+      "--ignore-scripts",
+      "--tag",
+      "next",
+    ],
+  ]);
+});
+
+const NEXT = ["@ayme-dev/ayme", "@ayme-dev/cli"].map((name) => ({
+  name,
+  version: "0.2.1-next.7",
+}));
+const nextTagAt = (version) => ({
+  "-/package/@ayme-dev/ayme/dist-tags": { latest: "0.2.0", next: version },
+});
+
+test("publishes nothing when the dist-tag already names a later build", async (t) => {
+  const result = await run(t, NEXT, {
+    tag: "next",
+    answers: nextTagAt("0.2.1-next.9"),
+  });
+  assert.equal(result.code, 0, result.stderr);
+  assert.deepEqual(result.published, []);
+  assert.match(
+    result.stdout,
+    /next already names @ayme-dev\/ayme@0\.2\.1-next\.9/
+  );
+});
+
+test("finishes the build the dist-tag already names", async (t) => {
+  const result = await run(t, NEXT, {
+    tag: "next",
+    answers: {
+      ...nextTagAt("0.2.1-next.7"),
+      "@ayme-dev/ayme/0.2.1-next.7": 200,
+    },
+  });
+  assert.equal(result.code, 0, result.stderr);
+  assert.deepEqual(tarballNames(result), ["ayme-dev-cli"]);
+});
+
+test("publishes a build later than the one the dist-tag names", async (t) => {
+  const result = await run(t, NEXT, {
+    tag: "next",
+    answers: nextTagAt("0.2.0-next.5"),
+  });
+  assert.equal(result.code, 0, result.stderr);
+  assert.deepEqual(tarballNames(result), ["ayme-dev-ayme", "ayme-dev-cli"]);
 });
 
 test("skips versions the registry already has and publishes the others", async (t) => {

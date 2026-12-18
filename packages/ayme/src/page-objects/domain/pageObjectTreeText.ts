@@ -186,7 +186,8 @@ function sameNode(left: PageObjectTreeNode, right: PageObjectTreeNode) {
  * How the Page Object Tree changed from `before` to `after`, in the tree's
  * own notation: a changed value as `old → new`, a Page Object or child that
  * went away marked `(removed)`, one that appeared shown in full after `+`,
- * with its children and id. An element child's changes are read from the
+ * with its children and id, and a collection that only changed order
+ * marked `(reordered)`. An element child's changes are read from the
  * two captures reconciled, so only what changed in it shows. Unchanged Page
  * Objects and children are left out. Undefined when nothing changed.
  */
@@ -234,6 +235,17 @@ function removedChild(child: PageObjectTreeChild): string {
   }
 }
 
+/**
+ * A collection that only changed order: marked `(reordered)` after its name,
+ * its items listed below in their new order, as the tree lists them.
+ */
+function reorderedLines(after: PageObjectTreeChild): string[] {
+  return [
+    `${after.name}: (reordered)`,
+    ...childLines(after, withError).slice(1),
+  ];
+}
+
 /** The changes between two reads of the tree, by their captures reconciled. */
 class TreeChanges {
   constructor(private readonly reconciled: StructuralTree) {}
@@ -278,21 +290,26 @@ class TreeChanges {
         : [];
     }
     if (before.kind === "objects" && after.kind === "objects") {
-      const inner = this.ofItems(before.objects, after.objects);
-      return inner.length ? [`${after.name}:`, ...indent(inner, 2)] : [];
+      const { lines: inner, reordered } = this.ofItems(
+        before.objects,
+        after.objects
+      );
+      if (inner.length) return [`${after.name}:`, ...indent(inner, 2)];
+      return reordered ? reorderedLines(after) : [];
     }
     return replaced();
   }
 
   private ofElements(before: ElementsChild, after: ElementsChild): string[] {
     const one = !after.collection && after.elements.length === 1;
-    const { head, lines } = elementChanges(
+    const { head, lines, reordered } = elementChanges(
       this.reconciled,
       before.elements,
       after.elements,
       one
     );
     if (head === undefined && lines.length === 0) {
+      if (reordered && after.collection) return reorderedLines(after);
       // A child that came to hold nothing, or something again.
       const [old, now] = [linesOf(before), linesOf(after)];
       if (old?.[0] === now?.[0] || !old || !now) return [];
@@ -307,12 +324,13 @@ class TreeChanges {
   /**
    * How a collection's Page Objects changed: matched by id, or by position
    * for those without one. One without an id that went away keeps its first
-   * child, so the agent can tell which went.
+   * child, so the agent can tell which went. `reordered` says whether the
+   * ones matched are now in another order.
    */
   private ofItems(
     before: readonly PageObjectTreeNode[],
     after: readonly PageObjectTreeNode[]
-  ): string[] {
+  ): { lines: string[]; reordered: boolean } {
     const matchOf = (node: PageObjectTreeNode, index: number) =>
       node.id
         ? before.find((old) => old.id === node.id)
@@ -348,6 +366,8 @@ class TreeChanges {
       const inner = this.ofNode(old, node);
       if (inner.length) lines.push(`- ${label(node)}`, ...indent(inner, 4));
     });
-    return lines;
+    const order = before.filter((old) => matched.has(old));
+    const reordered = [...matched].some((old, index) => old !== order[index]);
+    return { lines, reordered };
   }
 }
