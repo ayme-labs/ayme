@@ -81,7 +81,7 @@ visits:                         # one per page: where recording started, a tab t
       - kind: interaction       # or `change`
         timestamp               # see Timestamps below
         discarded: true         # a stub only; absent on a kept entry
-        interaction:            # stub: id, type. Kept adds targetRef, values
+        interaction:            # stub: id, type. Kept adds targetRef, values, dialog
         changeTree:             # a kept entry, only when something changed
 traceActionPoints:              # where the trace holds each `interaction` entry
   - interactionId, pageId, beforeSnapshotId, afterSnapshotId, startedAt, endedAt   # either snapshot id can be absent
@@ -201,6 +201,39 @@ interaction:
   targetSelector: '[data-test="username"]'
   text: standard_user
 ```
+
+A step that made the page open an `alert`, `confirm`, `prompt` or
+`beforeunload` dialog carries it as `dialog`: its `type`, its `message`, and
+the user's `answer`, `accept` for OK or `dismiss` for Cancel, with the
+`promptText` a prompt was accepted with. Its `changeTree` shows what the page
+did after that answer. Only the first dialog a step opened is recorded: one
+the page opened after it, as the alert a confirmed delete shows, is not in
+the package. Playwright dismisses a dialog nothing handles, so register the
+handler before the step, with the recorded answer:
+
+```text
+interaction:
+  id: interaction_4
+  type: click
+  targetRef: e7
+  targetSelector: internal:role=button[name="Delete"i]
+  button: left
+  dialog:
+    type: confirm
+    message: Delete Milk?
+    answer: accept
+```
+
+```ts
+page.once("dialog", (dialog) => dialog.accept()); // `dismiss` for Cancel
+await page.getByRole("button", { name: "Delete" }).click();
+```
+
+With `answer: unanswered`, the dialog was still open when the recording
+ended or stopped, or when its page closed, and the step has no `changeTree`:
+ask the user which answer the flow needs. A dialog that opened with no step
+held back by the Recorder, such as on a timer or after typing, is not in the
+package.
 
 `targetRef` and `targetSelector` name the element the user acted on: for a
 click on the text or an icon inside a link or a button, the link or the

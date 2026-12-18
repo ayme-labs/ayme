@@ -12,7 +12,7 @@ import {
   groupEffect,
   groupText,
 } from "./changeWording";
-import { interactionTitle } from "./entryText";
+import { dialogText, interactionTitle } from "./entryText";
 
 export type EntryIcon =
   "click" | "press" | "fill" | "assertVisible" | "interaction" | "change";
@@ -59,6 +59,9 @@ export type EntryCard = {
   /** The roots of what it changed, folded as the window lists them
    * (`shownRows`); none shown while it is discarded. */
   readonly changes: readonly ChangeItem[];
+  /** The dialog the Interaction opened and the person's answer, in words
+   * (`dialogText`). Absent when it opened none. */
+  readonly dialog?: string;
 };
 
 const ICONS: Partial<Record<string, EntryIcon>> = {
@@ -144,8 +147,11 @@ export function entryCardOf(
     chip: { text: chipText(row.element), highlight: highlight(index) },
     effect: effectOf(row),
   });
+  const dialog =
+    entry.kind === "interaction" ? entry.interaction.dialog : undefined;
   return {
     ...headingOf(entry),
+    ...(dialog ? { dialog: dialogText(dialog) } : {}),
     target: entry.kind === "interaction" ? targetOf(entry, highlight()) : null,
     leave: applies("clearHighlight") ? { type: "clearHighlight" } : null,
     ...review,

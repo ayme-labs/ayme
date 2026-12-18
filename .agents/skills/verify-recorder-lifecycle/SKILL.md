@@ -51,6 +51,7 @@ each function named in a comment beside the operator that models it (search
   save, with `storageNotSaved`), through `proceed`, `startNext` (with
   `reachedAt`, `pressedAt` and `startsBeforeItsPress`),
   `inputHeld` (with `startOf`, `pressedOf` and `pressReport`), `inputPassedOn`,
+  `dialogOpened`, `leaveDialogsOpen`,
   `pageSettled`, `snapshotTaken` (with `arrived` and `arrivingRead`), `arrive`,
   `askSnapshot`, `giveSnapshot`, `interactionReported`, `reportOfHeld` (with `buttonOf`,
   `reportsClickOf`, `asHeld`), `knownFromReport`,
@@ -71,7 +72,8 @@ each function named in a comment beside the operator that models it (search
   `framenavigated` handlers (`leaving`),
   `everyReportDelivered`, `saveStorage`, `pick` (Playwright's mode first,
   then the gates),
-  `inModeOrder`, `takeSnapshot`, `settle`, `letGo`, the page opened blank to
+  `inModeOrder`, `takeSnapshot`, `settle`, `letGo`, the dialog listener
+  (`dialogOpened`, `dialogClosed`, `unlessDialog`), the page opened blank to
   start recording (`opening`, which goes to its address in `holdInputs`), and
   the order of reports (`inReportOrder`, `reportFrom`, `withAncestors`,
   `withPickedRef`, `actionAdded`, `actionUpdated`, `clickReported` with
