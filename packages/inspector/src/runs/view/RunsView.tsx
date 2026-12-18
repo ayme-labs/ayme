@@ -1,4 +1,4 @@
-import type { RefObject } from "react";
+import type { ReactNode, RefObject } from "react";
 import type { BuiltInCaller, Caller } from "@ayme-dev/ayme/inspector";
 import {
   AppWindowIcon,
@@ -269,16 +269,23 @@ function RunStatus({ status }: { status: ChildRun["status"] }) {
 
 /**
  * Consecutive reads of the Page Object Tree, newest first, as one row that
- * says how many there were and when the newest ran; open, the reads
- * themselves, each a run of its own.
+ * says how many there were and when the newest ran; open, a line per read
+ * in the same card, with its time and Result. Its reads share their Caller
+ * and tool, so a line repeats neither.
  */
 function ReadFold({
   reads,
   open,
   onToggle,
   entering,
-  ...row
-}: RowProps & {
+  openResults,
+  toggleResult,
+  copyResult,
+  copiedResult,
+}: Pick<
+  RowProps,
+  "openResults" | "toggleResult" | "copyResult" | "copiedResult"
+> & {
   reads: readonly Run[];
   open: boolean;
   onToggle: () => void;
@@ -313,14 +320,34 @@ function ReadFold({
               {clockTime(newest.startedAt)}
             </span>
           </button>
+          {open && (
+            <ol aria-label="Reads" className="m-0 p-0">
+              {reads.map((read) => (
+                <li
+                  key={read.id}
+                  aria-label={read.toolName}
+                  data-run-id={read.id}
+                  className="list-none border-t pt-2"
+                >
+                  {read.status !== "running" && read.result !== undefined ? (
+                    <RunResult
+                      text={read.result}
+                      open={openResults.has(read.id)}
+                      onToggle={() => toggleResult(read.id)}
+                      onCopy={(text) => copyResult(read.id, text)}
+                      copied={read.id === copiedResult}
+                      aside={<RunTime run={read} />}
+                    />
+                  ) : (
+                    <div className="mx-2.5 mb-2 flex">
+                      <RunTime run={read} />
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ol>
+          )}
         </div>
-        {open && (
-          <ol aria-label="Reads" className="m-0 flex flex-col gap-2 p-0">
-            {reads.map((read) => (
-              <RunRow key={read.id} run={read} nested {...row} />
-            ))}
-          </ol>
-        )}
       </div>
     </li>
   );
@@ -590,6 +617,7 @@ function RunResult({
   onToggle,
   onCopy,
   copied,
+  aside,
 }: {
   text: string;
   open: boolean;
@@ -597,6 +625,8 @@ function RunResult({
   onCopy: (text: string) => void;
   /** Whether it was just copied, which its Copy says. */
   copied: boolean;
+  /** What shows before its Copy, such as a read's time in a fold. */
+  aside?: ReactNode;
 }) {
   return (
     <div className="mx-2.5 mb-2 flex flex-col gap-1">
@@ -620,6 +650,7 @@ function RunResult({
           Result
         </button>
         <span className="flex-1" />
+        {aside}
         <span role="status" className="sr-only">
           {copied ? "Copied" : ""}
         </span>
