@@ -10,6 +10,12 @@ npx skills add "ayme-labs/ayme#main" --skill ayme
 
 `#main` installs from the branch ayme is released from. Without it, the CLI installs from the development branch, whose skills can be ahead of the packages on npm. Name the skill with `--skill`, once for each skill you want. Without it, the CLI also offers the skills this repository uses for its own development.
 
+With the packages at `@next` ([Install](../start/install.md#packages)), install the skills from `dev` instead, so they match:
+
+```bash
+npx skills add "ayme-labs/ayme#dev" --skill ayme
+```
+
 ## `ayme`
 
 Sets up ayme in your project, as [Connect an agent](connect-an-agent.md#set-up-your-project) lists: the packages and your `ayme` folder. The agent then exposes one of your existing Page Object Actions and calls it with the `ayme` command, beside its browser automation: Playwright CLI, Playwright MCP or agent-browser. After setup, it helps the agent design your Page Object Models and run your Page Object Tools. [Read the `ayme` skill](https://github.com/ayme-labs/ayme/blob/main/skills/ayme/SKILL.md).
