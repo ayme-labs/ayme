@@ -479,13 +479,18 @@ const bySurface = surfaces.map((s) => ({
   cards: changes.filter((c) => c.surfaces.includes(s.name)),
   own: changes.filter((c) => c.surfaces[0] === s.name),
 }));
+// Each view numbers its headings and cards in one running sequence, so a card always sits between its heading and the next.
 const place = new Map(changes.map((c) => [c.id, {}]));
-groups.forEach((g, n) =>
-  g.changes.forEach((c, m) => (place.get(c.id).g = (n + 1) * 100 + m + 1))
-);
-bySurface.forEach((s, n) =>
-  s.own.forEach((c, m) => (place.get(c.id).s = (n + 1) * 100 + m + 1))
-);
+const headAt = new Map();
+const number = (view, sections, cardsOf) => {
+  let at = 0;
+  for (const x of sections) {
+    headAt.set(`${view}-${x.id}`, ++at);
+    for (const c of cardsOf(x)) place.get(c.id)[view] = ++at;
+  }
+};
+number("g", groups, (g) => g.changes);
+number("s", bySurface, (s) => s.own);
 // A card shows under its first surface only; another surface it is on points to where it is.
 const elsewhere = (s) => s.cards.filter((c) => c.surfaces[0] !== s.name);
 const shownUnder = (s) =>
@@ -500,12 +505,12 @@ const surfaceNote = (s) => {
 };
 const heads = [
   ...groups.map(
-    (g, n) =>
-      `<header class="group in-group h-g-${g.id}" style="--o:${(n + 1) * 100}"><div class="group-title"><h2>${md(g.name)}</h2><span class="count">${plural(g.changes.length, "change")}</span></div><p>${md(g.who)}</p>${g.when ? `<p><b>When</b>: ${md(g.when)}</p>` : ""}${g.differs ? `<p><b>Differs when</b>: ${md(g.differs)}</p>` : ""}<p class="chips">${[...new Set(g.changes.flatMap((c) => c.surfaces))].map(chip).join("")}</p></header>`
+    (g) =>
+      `<header class="group in-group h-g-${g.id}" style="--o:${headAt.get(`g-${g.id}`)}"><div class="group-title"><h2>${md(g.name)}</h2><span class="count">${plural(g.changes.length, "change")}</span></div><p>${md(g.who)}</p>${g.when ? `<p><b>When</b>: ${md(g.when)}</p>` : ""}${g.differs ? `<p><b>Differs when</b>: ${md(g.differs)}</p>` : ""}<p class="chips">${[...new Set(g.changes.flatMap((c) => c.surfaces))].map(chip).join("")}</p></header>`
   ),
   ...bySurface.map(
-    (s, n) =>
-      `<header class="group in-surface h-s-${s.id}" style="--o:${(n + 1) * 100}"><div class="group-title"><h2>${md(s.name)}</h2>${chip(s.consumers)}<span class="count own">${plural(s.own.length, "change")}</span><span class="count all">${plural(s.cards.length, "change")}</span></div><p>${md(s.what)}</p>${surfaceNote(s)}</header>`
+    (s) =>
+      `<header class="group in-surface h-s-${s.id}" style="--o:${headAt.get(`s-${s.id}`)}"><div class="group-title"><h2>${md(s.name)}</h2>${chip(s.consumers)}<span class="count own">${plural(s.own.length, "change")}</span><span class="count all">${plural(s.cards.length, "change")}</span></div><p>${md(s.what)}</p>${surfaceNote(s)}</header>`
   ),
 ];
 const kinds = ["new", "changed", "removed"].filter((k) =>

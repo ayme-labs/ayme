@@ -254,7 +254,7 @@ summary:focus-visible {
   font-size: 16px;
   margin: 0;
 }
-.cards > .group[style="--o:100"] {
+.cards > .group[style="--o:1"] {
   border-top: 0;
   margin-top: 12px;
   padding-top: 0;
