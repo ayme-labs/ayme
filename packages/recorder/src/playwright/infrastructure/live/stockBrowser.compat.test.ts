@@ -387,7 +387,8 @@ it("reports a click the page held back once, after it is passed on", async () =>
 // adapter's own, which answers none.
 const DIALOGS = `
   <button id="name" onclick="this.textContent = prompt('Name the list:', 'Shopping') ?? 'No name'">Name</button>
-  <button id="delete" onclick="this.textContent = confirm('Delete Milk?') ? 'Deleted' : 'Kept'">Delete</button>`;
+  <button id="delete" onclick="this.textContent = confirm('Delete Milk?') ? 'Deleted' : 'Kept'">Delete</button>
+  <button id="chain" onclick="if (confirm('Delete Milk?')) alert('Deleted')">Delete and tell</button>`;
 
 /** The person's answers: the test's own connection keeps each dialog open
  * until the test answers it, as the person would. */
@@ -485,6 +486,51 @@ it("fails the passing on of a held click whose page closed with its dialog open"
 
   expect(await browser.toldOf("requestFailed")).toMatchObject({
     request: { kind: "passOn" },
+  });
+});
+
+it("tells of a second dialog the click opened with the first one and the person's answer to it, which a page closed meanwhile keeps", async () => {
+  const browser = await onStockPlaywright(DIALOGS);
+  const dialogs = dialogsOf(browser.page);
+  const input = await heldClickOn(browser, "#chain");
+  await (await dialogs.next()).accept();
+
+  expect(
+    await browser.toldOf("dialogOpened", ({ answer }) => answer !== undefined)
+  ).toMatchObject({
+    input,
+    dialog: { type: "confirm", message: "Delete Milk?" },
+    answer: { answer: "accept" },
+  });
+  expect(browser.told.map(({ kind }) => kind)).not.toContain("inputPassedOn");
+  await dialogs.next();
+  await browser.page.close();
+
+  expect(await browser.toldOf("requestFailed")).toMatchObject({
+    request: { kind: "passOn" },
+  });
+  expect(
+    browser.told
+      .map(({ kind }) => kind)
+      .filter((kind) => kind === "dialogOpened" || kind === "dialogClosed")
+  ).toEqual(["dialogOpened", "dialogClosed", "dialogOpened", "dialogClosed"]);
+});
+
+it("tells of the 'Leave page?' dialog a held click on a link opened", async () => {
+  const browser = await onStockPlaywright(`
+    <a id="leave" href="about:blank">Leave</a>
+    <script>addEventListener("beforeunload", (event) => event.preventDefault())</script>`);
+  const dialogs = dialogsOf(browser.page);
+  const input = await heldClickOn(browser, "#leave");
+
+  expect(await browser.toldOf("dialogOpened")).toMatchObject({
+    input,
+    dialog: { type: "beforeunload" },
+  });
+  await (await dialogs.next()).dismiss();
+  expect(await browser.toldOf("inputPassedOn")).toMatchObject({
+    input,
+    answer: { answer: "dismiss" },
   });
 });
 

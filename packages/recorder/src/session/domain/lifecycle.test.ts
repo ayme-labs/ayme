@@ -10175,6 +10175,11 @@ describe("the lifecycle, for a dialog a held input opened", () => {
     at: 15,
     dialog: { type: "confirm", message: "Delete Milk?" },
   };
+  /** The second dialog the click opens, told with the first one. */
+  const alertOpened = {
+    ...confirmOpened,
+    at: 18,
+  } as const;
   /** The click is passed on, and the person answered its dialog so. */
   const passedWith = (answer: DialogAnswer): Happening => ({
     kind: "inputPassedOn",
@@ -10333,6 +10338,51 @@ describe("the lifecycle, for a dialog a held input opened", () => {
       todo: [
         [
           withDialog(interaction(snapshot1, null, 15), unanswered),
+          letThrough(input1),
+        ],
+      ],
+      state: { phase: "recording" },
+    },
+    {
+      name: "Finish while a second dialog of the click is open writes the click at once, with the person's answer to the first",
+      happened: [
+        ...clickOpensDialog,
+        { kind: "dialogClosed", input: input1 },
+        { ...alertOpened, answer: { answer: "accept" } },
+        finish,
+        gateOff,
+        failed(readAfter(snapshot2)),
+      ],
+      todo: [
+        [
+          startTimeLimit,
+          holdNoMore,
+          withDialog(interaction(snapshot1, null, 15), {
+            ...unanswered,
+            answer: "accept",
+          }),
+          reply("applied"),
+        ],
+        [readAfter(snapshot2)],
+        [stopTrace],
+      ],
+      state: { phase: "saving" },
+    },
+    {
+      name: "a click whose page closed with its second dialog open keeps the person's answer to the first",
+      happened: [
+        ...clickOpensDialog,
+        { kind: "dialogClosed", input: input1 },
+        { ...alertOpened, answer: { answer: "accept" } },
+        { kind: "dialogClosed", input: input1 },
+        failed(passOn(input1)),
+      ],
+      todo: [
+        [
+          withDialog(interaction(snapshot1, null, 15), {
+            ...unanswered,
+            answer: "accept",
+          }),
           letThrough(input1),
         ],
       ],

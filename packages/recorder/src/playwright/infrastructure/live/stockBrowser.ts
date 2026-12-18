@@ -168,6 +168,10 @@ type Passing = {
   dialog?: Pick<RecordedDialog, "type" | "message">;
   answer?: Promise<DialogAnswer>;
   answered?: (answer: DialogAnswer) => void;
+  /** The answer, once the first dialog closed: the person's only if the
+   * passing on is answered or the page opens another dialog, as a page
+   * closing with its dialog open closes it as Cancel does. */
+  given?: DialogAnswer;
 };
 
 /** A Chromium that is already running, reached at the address of its
@@ -532,27 +536,38 @@ async function openPage(
     dialogsOpen.add(page);
     for (const wait of dialogWaits) wait(page);
     const pass = passing.get(page);
-    if (!pass || pass.dialog) return;
+    if (!pass) return;
+    if (pass.dialog) {
+      // A page that opens another dialog was not closed: the first close
+      // was the person's answer.
+      const { given } = pass;
+      return tell({
+        kind: "dialogOpened",
+        input: pass.id,
+        at: now(),
+        dialog: pass.dialog,
+        ...(given ? { answer: given } : {}),
+      });
+    }
     pass.dialog = dialog;
     pass.answer = new Promise((resolve) => (pass.answered = resolve));
     tell({ kind: "dialogOpened", input: pass.id, at: now(), dialog });
   }
 
-  /** A page closing with its dialog open closes the dialog as Cancel does:
-   * the answer is the input's only once its passing on is answered. */
   function dialogClosed(page: Page, accepted: boolean, text: string) {
     dialogsOpen.delete(page);
     const pass = passing.get(page);
-    if (!pass?.answered) return;
-    pass.answered(
-      accepted
+    if (!pass?.dialog) return;
+    if (pass.answered) {
+      pass.given = accepted
         ? {
             answer: "accept",
-            ...(pass.dialog?.type === "prompt" ? { promptText: text } : {}),
+            ...(pass.dialog.type === "prompt" ? { promptText: text } : {}),
           }
-        : { answer: "dismiss" }
-    );
-    delete pass.answered;
+        : { answer: "dismiss" };
+      pass.answered(pass.given);
+      delete pass.answered;
+    }
     tell({ kind: "dialogClosed", input: pass.id });
   }
 

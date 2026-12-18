@@ -206,8 +206,10 @@ A step that made the page open an `alert`, `confirm`, `prompt` or
 `beforeunload` dialog carries it as `dialog`: its `type`, its `message`, and
 the user's `answer`, `accept` for OK or `dismiss` for Cancel, with the
 `promptText` a prompt was accepted with. Its `changeTree` shows what the page
-did after that answer. Playwright dismisses a dialog nothing handles, so
-register the handler before the step, with the recorded answer:
+did after that answer. Only the first dialog a step opened is recorded: one
+the page opened after it, as the alert a confirmed delete shows, is not in
+the package. Playwright dismisses a dialog nothing handles, so register the
+handler before the step, with the recorded answer:
 
 ```text
 interaction:

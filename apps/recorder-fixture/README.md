@@ -108,11 +108,11 @@ concern and reuse `fixtures.ts`.
   inside it is asserted.
 
 - `dialogs.spec.ts` clicks Delete on `app/list.html`, whose confirm the
-  person answers OK, on a browser the recorder launches and on one it
-  attaches to: the recorder leaves every dialog to the person, and the
-  recording holds what the answer did. The person sees and answers the
-  dialog over the test's own connection, as no Page Object can reach a
-  native dialog.
+  person answers over the test's own connection, as no Page Object can reach
+  a native dialog. Its first test has the person answer OK: the recorder
+  leaves every dialog to the person, and the recording holds the answer and
+  what it did. Its second presses Finish while the confirm is open: the
+  package is saved at once, with the click and its dialog unanswered.
 
 - `review.spec.ts` discards and restores entries while recording and while paused, through the
   engine's handle on real Chromium, and reads the package from disk.
@@ -139,7 +139,7 @@ Two environment variables exist for these tests, and `runRecorder` sets both:
   page through it.
 
 The Playwright project `attach` runs the first test of `recording.spec.ts`,
-the position-number test of `trace.spec.ts` and `dialogs.spec.ts` again on a running browser
+the position-number test of `trace.spec.ts` and the first test of `dialogs.spec.ts` again on a running browser
 the recorder attaches to; the project `launch` runs every test.
 
 `recording.spec.ts` runs on another Playwright version when

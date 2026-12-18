@@ -84,17 +84,21 @@ export type BrowserSignal =
     }
   /** The page opened a dialog as a held input reached it, at `at` on the
    * clock of snapshots: the input is passed on once the person answers it,
-   * and fails if the page closes first. Told only of the first dialog an
-   * input opens. */
+   * and fails if the page closes first. Told of every dialog the input
+   * opens, each time with the first one's `dialog`; from the second on with
+   * the person's `answer` to the first, as a page that opens another dialog
+   * was not closed. */
   | {
       readonly kind: "dialogOpened";
       readonly input: InputId;
       readonly at: number;
       readonly dialog: Pick<RecordedDialog, "type" | "message">;
+      readonly answer?: DialogAnswer;
     }
-  /** The dialog an input opened ("dialogOpened") is closed: answered, or
+  /** A dialog an input opened ("dialogOpened") is closed: answered, or
    * gone with its page. What the answer was comes with the input's
-   * "inputPassedOn", which a page that closed never tells. */
+   * "inputPassedOn", which a page that closed never tells, or with the next
+   * dialog it opens. */
   | { readonly kind: "dialogClosed"; readonly input: InputId }
   /** The wait asked for after `input` is over: the page is a Settled Page, or
    * the wait's deadline passed. */
@@ -1718,7 +1722,7 @@ function heard(state: Active, draft: Draft, happening: BrowserSignal): Active {
       );
       return state;
     case "dialogOpened":
-      dialogOpened(draft, happening.input, happening.at, happening.dialog);
+      dialogOpened(draft, happening);
       return state;
     case "dialogClosed":
       change(draft, happening.input, { dialogOpen: false });
@@ -2093,20 +2097,26 @@ function inputPassedOn(
 }
 
 /** The page opened a dialog as a held input reached it: the input has
- * reached its page, and keeps the dialog. */
+ * reached its page, and keeps the first dialog it opened. */
 function dialogOpened(
   draft: Draft,
-  id: InputId,
-  at: number,
-  dialog: Pick<RecordedDialog, "type" | "message">
+  {
+    input: id,
+    at,
+    dialog,
+    answer,
+  }: Extract<Happening, { kind: "dialogOpened" }>
 ) {
   const input = draft.inputs.find(
     (held) => held.id === id && held.stage === "passingOn"
   );
   if (!input) return;
   change(draft, input.id, {
-    passedOnAt: at,
-    dialog: { ...dialog, answer: "unanswered" },
+    passedOnAt: input.passedOnAt ?? at,
+    dialog: {
+      ...(input.dialog ?? { ...dialog, answer: "unanswered" }),
+      ...answer,
+    },
     dialogOpen: true,
   });
 }
