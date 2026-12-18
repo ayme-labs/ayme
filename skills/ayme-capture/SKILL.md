@@ -83,7 +83,7 @@ visits:                         # one per page: where recording started, a tab t
     incomplete: [baselineTree]  # only when the baselineTree is missing or may be wrong: see Incomplete entries
     baselineTree:               # the page just before the first `interaction` entry; with none, the last read
     timelineEntries:            # in order
-      - kind: interaction       # or `change`
+      - kind: interaction       # or `change`, or `gap` (see Recording Gaps)
         timestamp               # see Timestamps below
         discarded: true         # a stub only; absent on a kept entry
         interaction:            # stub: id, type. Kept adds targetRef, values, dialog
@@ -309,6 +309,34 @@ in `traceActionPoints` and open the call ids it has, as
 [Use the trace](#use-the-trace) describes. A discarded `kind: change` has no
 entry there: open the `afterSnapshotId` of the interaction before it, or the
 `beforeSnapshotId` of the one after it.
+
+## Recording Gaps
+
+A `kind: gap` entry is a Recording Gap: a place where the user did
+something, or may have, that the Recorder has no interaction for. It stands
+in order among the entries of the visit it happened in:
+
+```text
+- kind: gap
+  timestamp: 3340.088
+  missed:
+    type: fill
+    targetSelector: internal:role=textbox[name="Email"i]
+```
+
+`missed` says what the Recorder knows of the input: Playwright's `type` and
+`targetSelector` when Playwright reported it, and the `type` alone, such as
+`click`, when it did not. With nothing known, the entry has no `missed`.
+Its `timestamp` is when the input reached the page, or else when the
+Recorder last read the page before it.
+
+A Recording Gap has no target, value or `changeTree`, and no entry in
+`traceActionPoints`. The trace still has the input: open the snapshots of
+the interactions around it, as [Discarded entries](#discarded-entries) says
+for a discarded change, and its actions near its `timestamp`, as
+[Use the trace](#use-the-trace) describes. When the trace and `missed` do
+not tell you what the step was, ask the user. The user may have done the
+action again after it: that is recorded as any step, where it was done.
 
 ## Incomplete entries
 

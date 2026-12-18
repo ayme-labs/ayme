@@ -16,6 +16,7 @@ import {
   snapshot,
   timelineOf,
   visit,
+  changesOf,
 } from "../../../testing/timeline/timelineBuilders";
 import {
   entryId,
@@ -1027,9 +1028,7 @@ describe("a step whose changes cannot be worked out", () => {
     expect(await timeline.package(header)).toBe(
       fixture("cart-flow.package.txt")
     );
-    expect(timeline.visits()[0]!.entries.map((entry) => entry.changes)).toEqual(
-      [[], [], []]
-    );
+    expect(timeline.visits()[0]!.entries.map(changesOf)).toEqual([[], [], []]);
     // It has no row to find an element by either.
     expect(timeline.liveTarget(entryId("interaction_3"), 0)).toBeNull();
     expect(messages(timeline)).toEqual(
@@ -1338,7 +1337,9 @@ describe("a change of the page's own that a warning is about", () => {
     await timeline.add(typing(s(2)));
 
     expect(
-      timeline.visits()[0]!.entries.map((entry) => [entry.kind, entry.changes])
+      timeline
+        .visits()[0]!
+        .entries.map((entry) => [entry.kind, changesOf(entry)])
     ).toEqual([
       ["change", []],
       ["interaction", []],

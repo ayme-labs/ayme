@@ -152,15 +152,19 @@ const hurry = (id: SnapshotId): ToDo => ({
   ask: { kind: "takeSnapshot", snapshot: id, page: page1 },
   within: HELD_READ_LIMIT_MS,
 });
-/** The give-up leaves out a click or a key press it cannot write. */
-const gaveUpOnInput: ToDo = {
-  kind: "warn",
-  warning: {
-    kind: "notRecorded",
-    message:
-      "A click or a key press is not recorded: the recorder stopped waiting for it when the recording ended.",
+/** The give-up leaves out a click it cannot write: a Recording Gap at its
+ * place, when it reached its page or else at its page's latest read, in
+ * the Visit of its "before" when it has one. */
+const gaveUpOnInput = (at: number, before?: SnapshotId): ToDo => ({
+  kind: "timeline",
+  add: {
+    kind: "gap",
+    page: page1,
+    ...(before ? { before } : {}),
+    at,
+    missed: { type: "click" },
   },
-};
+});
 /** An Interaction whose "before" is its page's last read, as its own read
  * could not be had: taken before its press, it shows no focus the press
  * moved. */
@@ -928,7 +932,7 @@ describe("the lifecycle", () => {
         taken(snapshot3),
         { kind: "timeLimitPassed" },
       ],
-      todo: [[keep(snapshot3)], [gaveUpOnInput, stopTrace]],
+      todo: [[keep(snapshot3)], [gaveUpOnInput(20, snapshot1), stopTrace]],
       state: { phase: "saving" },
     },
     {
@@ -1539,7 +1543,7 @@ describe("the lifecycle", () => {
         taken(snapshot3),
         { kind: "timeLimitPassed" },
       ],
-      todo: [[keep(snapshot3)], [gaveUpOnInput, stopReporting]],
+      todo: [[keep(snapshot3)], [gaveUpOnInput(20, snapshot1), stopReporting]],
       state: { phase: "paused" },
     },
     {
@@ -1554,8 +1558,8 @@ describe("the lifecycle", () => {
       ],
       todo: [
         [
-          gaveUpOnInput,
-          gaveUpOnInput,
+          gaveUpOnInput(0),
+          gaveUpOnInput(0),
           holdNoMore,
           passOn(input1),
           passOn(input2),
@@ -1573,7 +1577,7 @@ describe("the lifecycle", () => {
         finish,
         { kind: "timeLimitPassed" },
       ],
-      todo: [[gaveUpOnInput, holdNoMore, passOn(input1), stopTrace]],
+      todo: [[gaveUpOnInput(0), holdNoMore, passOn(input1), stopTrace]],
       state: { phase: "saving" },
     },
     {
@@ -1728,7 +1732,7 @@ describe("the lifecycle", () => {
         reported,
       ],
       todo: [
-        [gaveUpOnInput, stopReporting, discardTrace],
+        [gaveUpOnInput(20, snapshot1), stopReporting, discardTrace],
         [],
         [{ kind: "clear" }],
         [startVisit, startTrace, { kind: "deferReply" }],
@@ -6089,8 +6093,9 @@ describe("the lifecycle, for what is told twice or out of turn", () => {
         [takeSnapshot(snapshot2)],
         [startTimeLimit, reply("applied")],
         [
-          gaveUpOnInput,
-          gaveUpOnInput,
+          gaveUpOnInput(20, snapshot1),
+          // Never read for itself: at its page's latest read.
+          gaveUpOnInput(10),
           holdNoMore,
           passOn(input2),
           stopReporting,
@@ -7035,7 +7040,7 @@ describe("the lifecycle, for rules no row reached", () => {
       ],
       todo: [
         [
-          gaveUpOnInput,
+          gaveUpOnInput(20, snapshot1),
           written(visible, snapshot3, snapshot3, 10),
           stopReporting,
         ],
@@ -7219,7 +7224,7 @@ describe("the lifecycle, for rules no row reached", () => {
 // A snapshot that cannot be taken, as while a page goes elsewhere, for an
 // input no page held: an assertion, or an input known from its report.
 // Nothing is asked to be passed on that no page held, nothing behind it is
-// kept waiting, and what cannot be written is told as a warning.
+// kept waiting, and what cannot be written is a Recording Gap at its place.
 describe("the lifecycle, for a snapshot that cannot be taken for an input no page held", () => {
   const reportedAs = (report: InteractionReport): Happening => ({
     kind: "interactionReported",
@@ -7266,9 +7271,15 @@ describe("the lifecycle, for a snapshot that cannot be taken for an input no pag
         "A page could not be read when typing, a choice or an upload was reported on it: it is recorded with its 'after' only.",
     },
   };
-  const notRecorded = (what: string): ToDo => ({
-    kind: "warn",
-    warning: { kind: "notRecorded", message: what },
+  /** Left out: a Recording Gap of what Playwright reported, at `at`. */
+  const leftOut = (report: InteractionReport, at = 0): ToDo => ({
+    kind: "timeline",
+    add: {
+      kind: "gap",
+      page: page1,
+      at,
+      missed: { type: report.type, targetSelector: report.selector! },
+    },
   });
   const timeLimit: Happening = { kind: "timeLimitPassed" };
   /** The first snapshot of a second page. */
@@ -7342,11 +7353,7 @@ describe("the lifecycle, for a snapshot that cannot be taken for an input no pag
       ],
       todo: [
         [readAfter(snapshot1)],
-        [
-          notRecorded(
-            `An assertion of internal:role=heading[name="Cart"i] is not recorded: its page could not be read.`
-          ),
-        ],
+        [leftOut(visible)],
         [takeSnapshot(snapshot2)],
         [keep(snapshot2), passOn(input1)],
       ],
@@ -7425,15 +7432,7 @@ describe("the lifecycle, for a snapshot that cannot be taken for an input no pag
         failed(readAfter(snapshot2)),
         reportedAs(typed("m")),
       ],
-      todo: [
-        [readAfter(snapshot2)],
-        [
-          notRecorded(
-            "Typing, a choice or an upload is not recorded: its page could not be read."
-          ),
-        ],
-        [readAfter(snapshot3)],
-      ],
+      todo: [[readAfter(snapshot2)], [leftOut(choice)], [readAfter(snapshot3)]],
       state: { phase: "recording" },
     },
     {
@@ -7473,13 +7472,7 @@ describe("the lifecycle, for a snapshot that cannot be taken for an input no pag
       ],
       todo: [
         [readAfter(snapshot2)],
-        [
-          notRecorded(
-            "Typing, a choice or an upload is not recorded: its page could not be read."
-          ),
-          waitForSettled(reported2),
-          afterOnly,
-        ],
+        [waitForSettled(reported2), afterOnly, leftOut(choice)],
         [readAfter(snapshot3)],
         [keep(snapshot3), letThrough(null)],
       ],
@@ -7519,29 +7512,13 @@ describe("the lifecycle, for a snapshot that cannot be taken for an input no pag
     {
       name: "when the time limit passes while a choice waits for its first snapshot, nothing is asked to be passed on: no page held it",
       happened: [opened, ...started, reportedAs(choice), stop, timeLimit],
-      todo: [
-        [
-          notRecorded(
-            "Typing, a choice or an upload is not recorded: its page could not be read."
-          ),
-          holdNoMore,
-          stopReporting,
-        ],
-      ],
+      todo: [[leftOut(choice), holdNoMore, stopReporting]],
       state: { phase: "paused" },
     },
     {
       name: "when the time limit passes while an assertion waits for its snapshot, nothing is asked to be passed on",
       happened: [opened, ...started, reportedAs(visible), stop, timeLimit],
-      todo: [
-        [
-          notRecorded(
-            `An assertion of ${visible.selector} is not recorded: its page could not be read.`
-          ),
-          holdNoMore,
-          stopReporting,
-        ],
-      ],
+      todo: [[leftOut(visible), holdNoMore, stopReporting]],
       state: { phase: "paused" },
     },
   ])("$name", ({ happened, todo, state }) => {
@@ -9116,7 +9093,8 @@ describe("the lifecycle, for a click that reached its page untouched", () => {
       { kind: "timeLimitPassed" },
     ]);
 
-    expect(todo.at(-1)).toEqual([gaveUpOnInput, holdNoMore, stopReporting]);
+    // At the moment it reached its page.
+    expect(todo.at(-1)).toEqual([gaveUpOnInput(15), holdNoMore, stopReporting]);
   });
 
   // In another document of its page, as a frame, it can reach the page
@@ -9366,8 +9344,8 @@ describe("the lifecycle, for reads asked across a Clear", () => {
 // Review of #1540, second round.
 // Review of #1540, the give-up as one rule: at the deadline, every input
 // still under way with a "before" ends at a lost read and is written, in
-// order; one with no "before" is left out with its warning, and blocks
-// nothing.
+// order; one with no "before" is left out as a Recording Gap at its place,
+// and blocks nothing.
 describe("the lifecycle, for every input under way when the wrap-up gives up", () => {
   const url2 = "http://shop.test/help";
   const choiceOn2: Happening = {
@@ -9380,12 +9358,7 @@ describe("the lifecycle, for every input under way when the wrap-up gives up", (
       values: { options: ["eggs"] },
     },
   };
-  const notRecorded = (message: string): ToDo => ({
-    kind: "warn",
-    warning: { kind: "notRecorded", message },
-  });
-
-  it("writes each one with a 'before', in order, on either page, and leaves out each one without, with its warning", () => {
+  it("writes each one with a 'before', in order, on either page, and leaves out each one without as a Recording Gap at its place", () => {
     const ran = run([
       opened,
       { kind: "pageOpened", page: page2, url: url2 },
@@ -9423,16 +9396,29 @@ describe("the lifecycle, for every input under way when the wrap-up gives up", (
       )
     );
     for (const step of steps) expect(step.after).toBe(lostOn.get(step.page));
-    expect(last).toEqual(
-      expect.arrayContaining([
-        notRecorded(
-          "Typing, a choice or an upload is not recorded: its page could not be read."
-        ),
-        notRecorded(
-          "A click or a key press is not recorded: the recorder stopped waiting for it when the recording ended."
-        ),
-      ])
-    );
+    // Each page's in the order its inputs came: the typing and the held
+    // click after the click written before them, the choice ahead of the
+    // click after it.
+    const entries = (page: PageId) =>
+      last.flatMap((item) =>
+        item.kind === "timeline" &&
+        (item.add.kind === "interaction" || item.add.kind === "gap") &&
+        (item.add.kind === "gap"
+          ? item.add.page
+          : item.add.interaction.page) === page
+          ? [item.add.kind === "gap" ? item.add.missed : item.add.kind]
+          : []
+      );
+    expect(entries(page1)).toEqual([
+      "interaction",
+      { type: "fill", targetSelector: "internal:role=textbox" },
+      { type: "click" },
+    ]);
+    expect(entries(page2)).toEqual([
+      { type: "select", targetSelector: "internal:role=combobox" },
+      "interaction",
+    ]);
+    expect(last).not.toContainEqual(expect.objectContaining({ kind: "warn" }));
     expect(ran.state.phase).toBe("saving");
   });
 

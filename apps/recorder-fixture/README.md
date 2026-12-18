@@ -124,6 +124,10 @@ concern and reuse `fixtures.ts`.
   `windowReview.spec.ts` does it in the recorder window, through its page
   objects, on the scripted browser.
 
+- `recordingGap.spec.ts` leaves out a click whose report never comes, on the
+  engine's scripted browser as `window.spec.ts` does, and reads its
+  Recording Gap in the window and in the package saved to disk.
+
 - `storage.spec.ts` runs the command with `--load-storage` and
   `--save-storage` on `app/login.html`, a stand-in for a login whose "Log
   in" sets a cookie and a local storage entry, never a real login. It reads

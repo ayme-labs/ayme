@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import type { RecorderUpdate } from "./index";
 import { startScriptedRecorder, type ScriptedBrowser } from "../testing";
+import { changesOf } from "../testing/timeline/timelineBuilders";
 
 // Stop, Continue, Clear and the ways a recorder ends, on the scripted
 // browser with a test clock: what the handle answers and shows, what it asks
@@ -178,7 +179,8 @@ describe("Stop", () => {
     await expect.poll(() => phases.at(-1)).toBe("paused");
     expect(browser.asked).toContainEqual({ kind: "passOn", input: "input_1" });
     recorder.end();
-    await expect(recorder.done).resolves.toEqual({ kind: "empty" });
+    // The click is a Recording Gap: what the person did is saved.
+    await expect(recorder.done).resolves.toMatchObject({ kind: "saved" });
   });
 });
 
@@ -340,7 +342,7 @@ describe("Continue", () => {
       .toEqual(["interaction_1", "interaction_2"]);
 
     expect(
-      entriesOf(updates.at(-1)!).map((entry) => [entry.kind, entry.changes])
+      entriesOf(updates.at(-1)!).map((entry) => [entry.kind, changesOf(entry)])
     ).toEqual([
       ["interaction", null],
       [
@@ -549,7 +551,7 @@ describe("a started recording with no Interactions", () => {
     await expect(readdir(recordings())).rejects.toThrow(/ENOENT/);
   });
 
-  it("ends with 'empty' when its only click was never reported by Playwright", async () => {
+  it("saves its only click that Playwright never reported as a Recording Gap: the person did something", async () => {
     const { recorder, browser } = await start();
     await recorder.send({ type: "record" });
     browser.holdClick();
@@ -568,7 +570,16 @@ describe("a started recording with no Interactions", () => {
     });
     await browser.advanceTime(5_000);
 
-    await expect(recorder.done).resolves.toEqual({ kind: "empty" });
+    const outcome = await recorder.done;
+    expect(outcome.kind).toBe("saved");
+    const text = await readFile(
+      join((outcome as { folder: string }).folder, "package.yaml"),
+      "utf8"
+    );
+    // When it reached the page.
+    expect(text).toMatch(
+      /\n {4}timelineEntries:\n {6}- kind: gap\n {8}timestamp: \d+\n {8}missed:\n {10}type: click\ntraceActionPoints: \[\]\n$/
+    );
   });
 });
 

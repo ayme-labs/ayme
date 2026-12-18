@@ -12,6 +12,7 @@ import {
   timelineOf,
   url,
   visit,
+  changesOf,
 } from "../../../testing/timeline/timelineBuilders";
 import {
   clickDocumentId,
@@ -3030,7 +3031,7 @@ describe("the timeline, for the highlight", () => {
       }),
       snapshot(snapshotId("snapshot_3"), 30, without),
     ]);
-    expect(timeline.visits()[0]!.entries[0]!.changes).toEqual([
+    expect(changesOf(timeline.visits()[0]!.entries[0])).toEqual([
       expect.objectContaining({ element: 'paragraph "Saved"' }),
       expect.objectContaining({ element: 'button "Remove"' }),
       expect.objectContaining({ element: "list" }),
@@ -3079,7 +3080,7 @@ describe("the timeline, for the highlight", () => {
       ),
     ]);
     await timeline.package(header);
-    expect(timeline.visits()[0]!.entries[1]!.changes).toEqual([
+    expect(changesOf(timeline.visits()[0]!.entries[1])).toEqual([
       { kind: "added", element: "element" },
     ]);
 
@@ -3106,7 +3107,7 @@ describe("the timeline, for the highlight", () => {
       // The page's new document gives the same refs to other elements.
       snapshot(snapshotId("snapshot_3"), 30, offer),
     ]);
-    expect(timeline.visits()[0]!.entries[0]!.changes).toEqual([
+    expect(changesOf(timeline.visits()[0]!.entries[0])).toEqual([
       expect.objectContaining({ element: 'paragraph "Saved"' }),
       expect.objectContaining({ element: 'button "Remove"' }),
     ]);
@@ -3237,7 +3238,7 @@ describe("the timeline, for what the review against the spec found", () => {
         .visits()[0]!
         .entries.map((entry) => [
           entry.kind,
-          entry.changes?.map((row) => `${row.kind} ${row.element}`),
+          changesOf(entry)?.map((row) => `${row.kind} ${row.element}`),
         ])
     ).toEqual([
       ["interaction", ['changed paragraph "Saved"']],
@@ -3279,6 +3280,135 @@ describe("the timeline, for what the review against the spec found", () => {
         `          - [ref=e1]:`,
         `            - <changed> [ref=e3] paragraph: Saved`,
         `            - <added> [ref=e4] status: Done`,
+        `traceActionPoints: []`,
+        ``,
+      ].join("\n")
+    );
+  });
+});
+
+describe("the timeline, for a Recording Gap", () => {
+  /** A click that saved, `interaction_1`. */
+  const clicked: TimelineAddition[] = [
+    visit,
+    snapshot(snapshotId("snapshot_1"), 10, idle),
+    snapshot(snapshotId("snapshot_2"), 20, savedPage),
+    click(snapshotId("snapshot_1"), snapshotId("snapshot_2"), {
+      ref: pictureRef("e2"),
+      tree: idle,
+    }),
+  ];
+  const fill = {
+    type: "fill",
+    targetSelector: 'internal:role=textbox[name="Name"i]',
+  };
+
+  it("is an entry of its own, after the entries before it, with an identity of its own and what it missed", async () => {
+    const timeline = await timelineOf([
+      ...clicked,
+      { kind: "gap", page: pageId("page_1"), at: 25, missed: fill },
+    ]);
+
+    expect(timeline.visits()[0]!.entries.slice(1)).toEqual([
+      { kind: "gap", id: entryId("gap_1"), timestamp: 25, missed: fill },
+    ]);
+  });
+
+  it("is in the Visit of the read before it, though its page has gone to another since", async () => {
+    const timeline = await timelineOf([
+      ...clicked,
+      {
+        kind: "visit",
+        page: pageId("page_1"),
+        url: `${url}cart`,
+        cause: "navigate",
+      },
+      snapshot(snapshotId("snapshot_3"), 30, savedPage, `${url}cart`),
+      {
+        kind: "gap",
+        page: pageId("page_1"),
+        before: snapshotId("snapshot_2"),
+        at: 25,
+        missed: { type: "click" },
+      },
+    ]);
+
+    const [first, second] = timeline.visits();
+    expect(first!.entries.map((entry) => entry.kind)).toEqual([
+      "interaction",
+      "gap",
+    ]);
+    expect(second!.entries).toEqual([]);
+  });
+
+  it("writes a gap with what it missed in order, and one that knows nothing of it with no `missed`; neither has an action point in the trace", async () => {
+    const text = await packageOf(
+      [
+        ...clicked,
+        { kind: "gap", page: pageId("page_1"), at: 25, missed: fill },
+        { kind: "gap", page: pageId("page_1"), at: 26 },
+      ],
+      { snapshot_1: "11", snapshot_2: "17" }
+    );
+
+    expect(text).toContain(
+      [
+        `          clickCount: 1`,
+        `        changeTree:`,
+        `          - [ref=e1]:`,
+        `            - <changed> [ref=e3] paragraph: Saved`,
+        `      - kind: gap`,
+        `        timestamp: 25`,
+        `        missed:`,
+        `          type: fill`,
+        `          targetSelector: internal:role=textbox[name="Name"i]`,
+        `      - kind: gap`,
+        `        timestamp: 26`,
+        `traceActionPoints:`,
+        `  - interactionId: interaction_1`,
+      ].join("\n")
+    );
+    expect(text!.match(/interactionId:/g)).toHaveLength(1);
+  });
+
+  it("writes a discarded gap as a stub, as any discarded entry", async () => {
+    const timeline = await timelineOf([
+      ...clicked,
+      { kind: "gap", page: pageId("page_1"), at: 25, missed: fill },
+      { kind: "discard", entry: entryId("gap_1") },
+    ]);
+
+    expect(await timeline.package(header)).toContain(
+      [
+        `      - kind: gap`,
+        `        timestamp: 25`,
+        `        discarded: true`,
+        `traceActionPoints: []`,
+      ].join("\n")
+    );
+  });
+
+  it("makes a recording by itself, as what the person did, also in a Visit with no read of its page", async () => {
+    const timeline = await timelineOf([
+      visit,
+      { kind: "gap", page: pageId("page_1"), at: 25 },
+    ]);
+
+    expect(await timeline.package(header)).toBe(
+      [
+        `recordingId: rec_20261112T145047604Z`,
+        `mode: structural`,
+        `createdAt: 2026-11-12T14:50:47.604Z`,
+        `url: http://shop.test/`,
+        `tracePath: null`,
+        `visits:`,
+        `  - visitId: visit_1`,
+        `    url: http://shop.test/`,
+        `    cause: initial`,
+        `    baselineTree: []`,
+        `    timelineEntries:`,
+        `      - kind: gap`,
+        `        timestamp: 25`,
         `traceActionPoints: []`,
         ``,
       ].join("\n")

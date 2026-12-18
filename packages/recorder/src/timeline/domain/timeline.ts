@@ -409,6 +409,7 @@ export class Timeline {
   private readonly current = new Map<string, Visit>();
   private interactions = 0;
   private changes = 0;
+  private gaps = 0;
   /** Every Interaction taken in, in order, for the trace's sake: whether it
    * left its Visit says whether its "after" is a picture of the same one. */
   private readonly recorded: (Waiting & {
@@ -473,6 +474,8 @@ export class Timeline {
         return;
       case "interaction":
         return this.addInteraction(addition);
+      case "gap":
+        return this.addGap(addition);
       case "elsewhere": {
         const left = this.current.get(addition.page);
         // Continue starts its Visit there, as the address says.
@@ -621,6 +624,33 @@ export class Timeline {
     // Everything up to it is settled now: what changed before it, and what
     // it changed.
     await this.produce(visit, start);
+  }
+
+  /** A Recording Gap, after the entries of its Visit: the lifecycle adds
+   * it in the order of the inputs, so every Interaction before it has its
+   * entry already. A change of the page's own before it that is not produced
+   * yet comes after it. */
+  private addGap({
+    page,
+    before,
+    at,
+    missed,
+  }: Extract<TimelineAddition, { kind: "gap" }>) {
+    const visit = before
+      ? this.all.find((started) => placeIn(started, before) >= 0)
+      : this.current.get(page);
+    if (!visit) return;
+    visit.entries.push({
+      entry: {
+        kind: "gap",
+        id: `gap_${++this.gaps}` as EntryId,
+        timestamp: at,
+        ...(missed ? { missed } : {}),
+      },
+      change: null,
+      rows: [],
+    });
+    this.tell();
   }
 
   /**
@@ -1630,8 +1660,9 @@ export class Timeline {
   /**
    * The Recording Package's text, or null when the recording is empty:
    * there is nothing to write then. A recording is empty until an
-   * Interaction or a Recorded Assertion is recorded, as in the released
-   * recorder: a Visit alone, and what the page changed by itself, make no
+   * Interaction, a Recorded Assertion or a Recording Gap is recorded, as in
+   * the released recorder but for the gap, which is something the person
+   * did: a Visit alone, and what the page changed by itself, make no
    * recording. Making the package ends the recording: what changed after
    * the last Interaction of each Visit becomes a change of its own.
    *
@@ -1643,10 +1674,12 @@ export class Timeline {
     header: PackageHeader,
     callIds: Readonly<Record<SnapshotId, TraceCallId>> = {}
   ): Promise<string | null> {
-    if (this.interactions === 0) return null;
+    if (this.interactions === 0 && this.gaps === 0) return null;
     const visits = [];
     for (const visit of this.all) {
-      if (visit.snapshots.length === 0) {
+      // A Visit no read was kept of has only a gap, if anything, and an
+      // empty baselineTree.
+      if (visit.snapshots.length === 0 && visit.entries.length === 0) {
         // A page that broke Playwright's reports is read only for what is
         // heard there, which may be nothing: it is listed for what it says,
         // and was not read where it starts.

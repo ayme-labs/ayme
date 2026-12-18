@@ -261,6 +261,55 @@ it("shows each Visit with its entries: their targets by role and name, and what 
   expect(await recorderWindow.timeline.empty.count()).toBe(0);
 });
 
+it("shows a Recording Gap as a row of its own at its place, with one sentence whatever it missed, and joins it to the rows around it", async () => {
+  const { channel, tell } = scriptedChannel();
+  mount(channel);
+  const [click, change, assertion] = inventory.entries;
+
+  tell({
+    phase: "recording",
+    visits: [
+      {
+        ...inventory,
+        entries: [
+          click!,
+          {
+            kind: "gap",
+            id: entryId("gap_1"),
+            timestamp: 25,
+            missed: { type: "fill", targetSelector: '[data-test="qty"]' },
+          },
+          change!,
+          assertion!,
+          { kind: "gap", id: entryId("gap_2"), timestamp: 45 },
+        ],
+      },
+    ],
+    commands: ["stop"],
+  });
+
+  await expect.poll(async () => (await visits()).length).toBe(1);
+  const [visit] = await visits();
+  expect(await visit!.order()).toEqual([
+    "interaction",
+    "gap",
+    "change",
+    "interaction",
+    "gap",
+  ]);
+  const sentence =
+    "Something you did here may not be recorded. If it matters, do it again.";
+  const gaps = await visit!.gaps();
+  expect(await Promise.all(gaps.map((gap) => gap.read()))).toEqual([
+    sentence,
+    sentence,
+  ]);
+  // It is not one of the entries: it is no step.
+  expect(await visit!.entries()).toHaveLength(3);
+  // A line below every icon but the last: the start's, then each row's.
+  expect(await recorderWindow.timeline.lines.count()).toBe(5);
+});
+
 it("says above the first page, from before the first step and after Clear, that the project's Playwright is newer than supported, and nothing when it is not", async () => {
   const { channel, tell } = scriptedChannel();
   mount(channel);
@@ -840,6 +889,7 @@ it("keeps the same row expanded when a later update puts another folded row befo
   // The step is still live: its rows come again, with a toolbar's buttons
   // first.
   const [click, change] = listed.entries;
+  if (click?.kind !== "interaction") throw new Error("Not a step.");
   const toolbar = { ref: "e20", name: "Toolbar" };
   const buttons = ["Bold", "Italic", "Link"].map((name) => ({
     kind: "added" as const,
@@ -853,7 +903,7 @@ it("keeps the same row expanded when a later update puts another folded row befo
       {
         ...listed,
         entries: [
-          { ...click!, changes: [...buttons, ...click!.changes!] },
+          { ...click, changes: [...buttons, ...click.changes!] },
           change!,
         ],
       },

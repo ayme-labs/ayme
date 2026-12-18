@@ -9,6 +9,7 @@ import {
   snapshot,
   timelineOf,
   visit,
+  changesOf,
 } from "../../../testing/timeline/timelineBuilders";
 import type { PackageHeader } from "./timeline";
 import type { SnapshotId } from "./recorded";
@@ -373,7 +374,7 @@ describe("an element the page re-created, and re-created again once the original
     await timeline.package(header);
     const changes = timeline
       .visits()[0]!
-      .entries.flatMap((entry) => entry.changes ?? []);
+      .entries.flatMap((entry) => changesOf(entry) ?? []);
     expect(changes).toContainEqual(
       expect.objectContaining({
         kind: "removed",

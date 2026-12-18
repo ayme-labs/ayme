@@ -3,7 +3,12 @@
 
 import type { PageId } from "@ayme-dev/core/structural-observation";
 
-import type { EntryId, RecordedDialog, RecordedVisit } from "../../contract";
+import type {
+  EntryId,
+  MissedInput,
+  RecordedDialog,
+  RecordedVisit,
+} from "../../contract";
 import type { PictureRef, SnapshotRef } from "./refs";
 
 export type { PageId } from "@ayme-dev/core/structural-observation";
@@ -180,6 +185,20 @@ export type TimelineAddition =
        * what it changed up to its "after".
        */
       readonly key?: string;
+    }
+  /** An input the recording leaves out, as a Recording Gap at its place:
+   * after every entry of its Visit added before it. */
+  | {
+      readonly kind: "gap";
+      readonly page: PageId;
+      /** The read just before the input, when it had one: the gap is in
+       * that read's Visit. Without one, it is in the Visit its page is in. */
+      readonly before?: SnapshotId;
+      /** When the input reached its page, or when the page was last read
+       * before it: milliseconds on the Recorder process's monotonic clock. */
+      readonly at: number;
+      /** Absent when nothing is known of the input. */
+      readonly missed?: MissedInput;
     }
   /** Playwright revised the report of the Interaction added under `key`
    * after it could change no more: only its text is replaced. */

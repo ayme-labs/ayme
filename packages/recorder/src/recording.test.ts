@@ -511,8 +511,8 @@ describe("a recording", () => {
     expect(phases).toEqual(["recording", "wrappingUp"]);
 
     await browser.advanceTime(5_000);
-    // No page was ever read, so there is nothing to write.
-    await expect(recorder.done).resolves.toEqual({ kind: "empty" });
+    // No page was ever read, but the click is a Recording Gap.
+    await expect(recorder.done).resolves.toMatchObject({ kind: "saved" });
     expect(phases).toEqual(["recording", "wrappingUp", "saving", "ended"]);
   });
 

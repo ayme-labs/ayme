@@ -34,7 +34,7 @@ export type RecorderPhase =
   | { readonly phase: "paused" };
 
 /**
- * An entry's identity, such as "interaction_3" or "change_1": the engine
+ * An entry's identity, such as "interaction_3", "change_1" or "gap_2": the engine
  * makes it, a window or the toolbar sends it back in a command, and the
  * engine checks it there as it arrives.
  */
@@ -159,6 +159,15 @@ export type TimelineEntry = (
       readonly timestamp: number;
       readonly changes: readonly ChangeRow[];
     }
+  /** A Recording Gap: the person did something here, or may have, that the
+   * Recorder has no Interaction for. */
+  | {
+      readonly kind: "gap";
+      readonly timestamp: number;
+      /** What was missed, as far as the Recorder knows it. Absent when it
+       * knows nothing of it. */
+      readonly missed?: MissedInput;
+    }
 ) & {
   /**
    * The entry's identity: the same in every update, after a reload of the
@@ -175,6 +184,13 @@ export type TimelineEntry = (
    * that is there may be wrong, and one that is not is missing. Absent when
    * none is. */
   readonly incomplete?: readonly EntryPart[];
+};
+
+/** What a Recording Gap missed: Playwright's name for the input, and its
+ * selector when Playwright reported one. */
+export type MissedInput = {
+  readonly type: string;
+  readonly targetSelector?: string;
 };
 
 /**
@@ -242,10 +258,10 @@ export type RecorderWarning = {
    *   ids that open its snapshots.
    * - uploadNamesUnknown: an upload is recorded with its first file's name
    *   only, as the names of the others could not be read.
-   * - notRecorded: something is left out of the recording: an assertion,
-   *   typing, a choice or an upload whose page could not be read, or a step
-   *   or another part that the recorder itself failed to keep, which the
-   *   message names.
+   * - notRecorded: something is left out of the recording: a step or
+   *   another part that the recorder itself failed to keep, which the
+   *   message names. An input the recorder gives up on is a Recording Gap
+   *   instead.
    * - storageNotSaved: the storage state could not be saved to the file the
    *   recorder was asked to save it to; the recording is saved all the same.
    * - changesNotWorkedOut: a step's changes cannot be listed; the message

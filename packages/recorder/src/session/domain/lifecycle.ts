@@ -1,6 +1,7 @@
 import type {
   CommandResult,
   EntryId,
+  MissedInput,
   RecorderCommand,
   RecorderCommandType,
   RecordedDialog,
@@ -528,6 +529,9 @@ type Input = {
   /** Known from its report, on a page that went to another document since:
    * what Playwright reports as a revision of it is typing of its own there. */
   readonly elsewhere?: boolean;
+  /** Left out of the recording (`leaveOut`): it is a Recording Gap at
+   * `at`, written in its place once every input of its page before it is. */
+  readonly leftOut?: { readonly at: number };
   /** For an input known from its report only: what the timeline was last
    * told of it while it shows, before it is final. Null until it shows. */
   readonly told: {
@@ -2608,7 +2612,11 @@ function proceed(
     // read, is not recorded. It was kept until its report came, so that no
     // later input took the report for its own: now it is let go.
     inputs: state.inputs.filter(
-      (input) => input.stage !== "settled" || !input.report || input.before
+      (input) =>
+        input.stage !== "settled" ||
+        !input.report ||
+        input.before ||
+        input.leftOut
     ),
     snapshotsAsked: state.snapshotsAsked,
     gates: state.gates,
@@ -2776,6 +2784,10 @@ const awaitsTheLast = (input: Input) =>
  */
 function writeDown(draft: Draft, last: boolean) {
   for (const input of draft.inputs) {
+    if (input.leftOut) {
+      if (!behindUnwritten(draft, input)) writeGap(draft, input, input.leftOut);
+      continue;
+    }
     if (input.stage === "settled" && input.unreported) {
       draft.inputs = draft.inputs.filter((held) => held.id !== input.id);
       continue;
@@ -2828,6 +2840,31 @@ function written(
     ...(input.startsBeforeItsPress ? { startsBeforeItsPress: true } : {}),
     ...(input.dialog ? { dialog: input.dialog } : {}),
   };
+}
+
+/** An input left out, as the timeline is told its Recording Gap: what it
+ * was, as far as its report or the page that held it says. */
+function writeGap(draft: Draft, input: Input, { at }: { at: number }) {
+  const { report, held } = input;
+  const missed: MissedInput | undefined = report
+    ? {
+        type: report.type,
+        ...(report.selector ? { targetSelector: report.selector } : {}),
+      }
+    : held.kind === "click" || held.kind === "press"
+      ? { type: held.kind }
+      : undefined;
+  draft.todo.push({
+    kind: "timeline",
+    add: {
+      kind: "gap",
+      page: input.page,
+      ...(input.before ? { before: input.before } : {}),
+      at,
+      ...(missed ? { missed } : {}),
+    },
+  });
+  draft.inputs = draft.inputs.filter((held) => held.id !== input.id);
 }
 
 /** The name the timeline knows a fill by while it shows. */
@@ -2941,8 +2978,8 @@ function wrappedUp(
  * The give-up's one rule, for every input still under way, in order: one
  * with a "before" ends at a read the timeline is told was lost, and is
  * written, warned of as when that read runs out; one with no "before" is
- * left out, with a warning that it is not recorded, and holds nothing
- * behind it back. The inputs of a page end at one lost read.
+ * left out, a Recording Gap at its place, and holds nothing behind it
+ * back. The inputs of a page end at one lost read.
  */
 function endAtLostReads(
   state: Extract<LifecycleState, { phase: "wrappingUp" }>,
@@ -2984,27 +3021,25 @@ function giveUp(state: Extract<LifecycleState, { phase: "wrappingUp" }>): Step {
   if (state.discardingTrace) return stay(state);
   // What has all it needs is written all the same; what is owed something
   // is in nobody's way any more.
+  // An input that still waits for its report cannot be written: it is in
+  // nobody's way any more. A click or a key press left out so is a
+  // Recording Gap. Typing has no step of its own, a click another one's
+  // report covers goes with that one, and one whose report is not coming
+  // was left out already.
+  const gap = (input: Input) =>
+    input.report === null &&
+    heldByItsPage(input) &&
+    input.held.kind !== "typing" &&
+    !input.joins &&
+    !input.unreported;
   const draft: Draft = {
-    // An input that still waits for its report cannot be written: it is in
-    // nobody's way any more.
-    inputs: state.inputs.filter((input) => input.report !== null),
+    inputs: state.inputs.filter((input) => input.report !== null || gap(input)),
     snapshotsAsked: state.snapshotsAsked,
     gates: state.gates,
     reportedOnly: state.reportedOnly,
     todo: [],
   };
-  // A click or a key press left out so is warned of. Typing has no step of
-  // its own, a click another one's report covers goes with that one, and
-  // one whose report is not coming was left out already.
-  for (const input of state.inputs)
-    if (
-      input.report === null &&
-      heldByItsPage(input) &&
-      input.held.kind !== "typing" &&
-      !input.joins &&
-      !input.unreported
-    )
-      leaveOut(draft, input);
+  for (const input of draft.inputs) if (!input.report) leaveOut(draft, input);
   endAtLostReads(state, draft);
   writeDown(draft, true);
   const todo = [
@@ -3310,21 +3345,20 @@ function withoutItsSnapshot(draft: Draft, owner: Input, lost: LostRead) {
   });
 }
 
-/** Leaves an input out of the recording that cannot be placed in it, and
- * has a person told. */
+/** Leaves an input out of the recording that cannot be placed in it: it
+ * stays among the inputs as a Recording Gap, done with and holding nothing
+ * behind it back, and is written in its place (`writeDown`). It stands when
+ * it reached its page, or else at its page's latest read. */
 function leaveOut(draft: Draft, input: Input) {
-  draft.inputs = draft.inputs.filter((kept) => kept.id !== input.id);
-  draft.todo.push({
-    kind: "warn",
-    warning: {
-      kind: "notRecorded",
-      message:
-        input.held.kind === "asserted"
-          ? // Stryker disable next-line OptionalChaining: an assertion has its report; the check is for the type
-            `An assertion of ${input.report?.selector} is not recorded: its page could not be read.`
-          : input.held.kind === "reported"
-            ? "Typing, a choice or an upload is not recorded: its page could not be read."
-            : "A click or a key press is not recorded: the recorder stopped waiting for it when the recording ended.",
+  change(draft, input.id, {
+    stage: "settled",
+    asked: null,
+    leftOut: {
+      at:
+        input.passedOnAt ??
+        reachedAt(input) ??
+        gateOf(draft, input.page)?.latest?.at ??
+        0,
     },
   });
 }
