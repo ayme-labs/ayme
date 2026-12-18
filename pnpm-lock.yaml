@@ -231,8 +231,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/inspector
       "@ayme-dev/playwright-lite":
-        specifier: npm:@enekesabel/playwright-lite@0.10.0
-        version: "@enekesabel/playwright-lite@0.10.0(@playwright/test@1.66.0)"
+        specifier: npm:@enekesabel/playwright-lite@0.10.1
+        version: "@enekesabel/playwright-lite@0.10.1(@playwright/test@1.66.0)"
       "@lucide/vue":
         specifier: ^1.47.0
         version: 1.89.0(vue@3.5.47(typescript@6.0.3))
@@ -356,8 +356,8 @@ importers:
         specifier: workspace:*
         version: link:../eslint-config
       "@ayme-dev/playwright-lite":
-        specifier: npm:@enekesabel/playwright-lite@0.10.0
-        version: "@enekesabel/playwright-lite@0.10.0(@playwright/test@1.66.0)"
+        specifier: npm:@enekesabel/playwright-lite@0.10.1
+        version: "@enekesabel/playwright-lite@0.10.1(@playwright/test@1.66.0)"
       "@ayme-dev/test-config":
         specifier: workspace:*
         version: link:../test-config
@@ -677,8 +677,8 @@ importers:
         specifier: workspace:*
         version: link:../eslint-config
       "@ayme-dev/playwright-lite":
-        specifier: npm:@enekesabel/playwright-lite@0.10.0
-        version: "@enekesabel/playwright-lite@0.10.0(@playwright/test@1.66.0)"
+        specifier: npm:@enekesabel/playwright-lite@0.10.1
+        version: "@enekesabel/playwright-lite@0.10.1(@playwright/test@1.66.0)"
       "@ayme-dev/test-config":
         specifier: workspace:*
         version: link:../test-config
@@ -856,8 +856,8 @@ importers:
         specifier: workspace:*
         version: link:../eslint-config
       "@ayme-dev/playwright-lite":
-        specifier: npm:@enekesabel/playwright-lite@0.10.0
-        version: "@enekesabel/playwright-lite@0.10.0(@playwright/test@1.66.0)"
+        specifier: npm:@enekesabel/playwright-lite@0.10.1
+        version: "@enekesabel/playwright-lite@0.10.1(@playwright/test@1.66.0)"
       "@ayme-dev/recorder":
         specifier: workspace:*
         version: link:../recorder
@@ -1777,10 +1777,10 @@ packages:
         integrity: sha512-uTII7OYF+/Mes/MrcIOYp5yOtSMLBWSIoLPpcgwipoiKbli6k322tcoFsxoIIxPDqW01SQGAgko4EzZi2BNv2w==,
       }
 
-  "@enekesabel/playwright-lite@0.10.0":
+  "@enekesabel/playwright-lite@0.10.1":
     resolution:
       {
-        integrity: sha512-cZHEud4wjP0zr51T8zV1UReHWEditJSPQDpDnauioWPhMhkambrJvPW2yxX+556zINXevXrS4/6eCKgEOWV+DA==,
+        integrity: sha512-o3WoPrJmvCP6RGMWfaS2PNCJgyTwctiLU6vkHG5iLVgJ+GP7/HjmJ+Y8Lq1d0ZbRQczeTsxEFxhsXXpAHJlpYA==,
       }
     peerDependencies:
       "@playwright/test": ">=1.29 <1.67"
@@ -10699,7 +10699,7 @@ snapshots:
       tslib: 2.8.1
     optional: true
 
-  "@enekesabel/playwright-lite@0.10.0(@playwright/test@1.66.0)":
+  "@enekesabel/playwright-lite@0.10.1(@playwright/test@1.66.0)":
     dependencies:
       "@playwright/test": 1.66.0
 
