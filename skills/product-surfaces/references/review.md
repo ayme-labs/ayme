@@ -46,8 +46,10 @@ review from the reviews they already carry, instead of finding and capturing eve
 2. Start the change ledger from their ledgers. Take each change with its rows, its certainty and its
    captures, give it an ID in this ledger, and name the pull request it came from. Join changes of
    several pull requests that have one subject into one change, with a row for each condition.
-3. In the changed lines, a row whose lines a gathered review already gives an outcome takes that
-   outcome, with the pull request it came from. Every other row is `unread`, and you read it as
+3. In the changed lines, match each row to the gathered reviews by commit, not by line number,
+   since a later commit moves the numbers: a row whose lines `git blame` puts in commits of a
+   gathered pull request, up to the commit its review describes, takes that review's outcome, with
+   the pull request it came from. Every other row is `unread`, and you read it as
    [Changes](changes.md) describes: these are the lines that changed after a review, or that no
    review covers. A change those lines touch is checked again; the rest keep what their review
    found.

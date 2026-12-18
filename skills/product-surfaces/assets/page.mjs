@@ -5,7 +5,7 @@
 // holds what the ledger does not: see PageData below. The file it writes runs no script and loads
 // nothing, since some hosts show a page only that way: its controls are CSS, its images are inside.
 // Paths in page.json are relative to page.json. It writes nothing and lists every problem when the
-// two disagree. Needs Node 18 or newer, and nothing to install.
+// two disagree. Needs Node 18 or newer, and ffmpeg when a capture is a recording.
 import { execFileSync } from "node:child_process";
 import {
   existsSync,
@@ -215,7 +215,7 @@ const IMAGE = [
   ["image/jpeg", "ffd8ff"],
   ["image/gif", "47494638"],
   ["image/webp", "52494646", 8, "57454250"],
-  ["video/mp4", "", 4, "66747970"],
+  ["video/mp4", "", 4, "66747970"], // An `ftyp` box; AVIF and HEIC images have one too, told apart below.
   ["video/webm", "1a45dfa3"],
 ];
 const image = (shot, where) => {
@@ -232,7 +232,11 @@ const image = (shot, where) => {
   const type = IMAGE.find(
     ([, magic, offset, more]) => at(0, magic) && (!more || at(offset, more))
   )?.[0];
-  if (!type)
+  const brand = bytes.subarray(8, 12).toString("latin1");
+  if (
+    !type ||
+    (type === "video/mp4" && /^(avi[fs]|hei[cx]|[mn]if1|msf1)$/.test(brand))
+  )
     return problems.push(
       `${where}.file: ${shot.file} is not a PNG, JPEG, GIF or WebP image, or an MP4 or WebM recording.`
     );
@@ -300,9 +304,9 @@ function small(shot) {
   return shot;
 }
 
-// A recording becomes an animated WebP: the page cannot play video, since GitHub's artifact frame
-// sends `media-src 'none'`. Over ANIMATION_BYTES, or without ffmpeg and img2webp, it becomes its last frame.
-const ANIMATION_BYTES = 1024 * 1024; // A few recordings and a dozen captures still fit in MAX_BYTES.
+// A recording becomes an animated WebP, since a host may show the page in a frame that plays no
+// video, as GitHub's artifact preview does with `media-src 'none'`.
+const ANIMATION_BYTES = 1024 * 1024; // Two such animations fill most of the page's budget, so one never takes it all.
 const FPS = 10; // Smooth enough to follow a pointer, a tenth of a second per frame.
 const stills = [];
 function animate(shot) {
@@ -367,7 +371,9 @@ function still(shot, why) {
         "-1",
         "-i",
         shot.file,
-        "-frames:v",
+        "-vf",
+        `scale='min(${WIDTH},iw)':-2`,
+        "-update", // Overwrites the file with each frame of the last second, leaving the last one.
         "1",
         png,
       ],
@@ -499,7 +505,7 @@ const esc = (t) => String(t).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 // A link to another page opens a new tab, and says on hover how: GitHub's artifact frame, sandboxed
 // without `allow-popups`, drops a plain click on it, and opens it on ⌘-click or Ctrl-click.
 const outside = (url, label) =>
-  `<a class="out" href="${esc(url)}" target="_blank" rel="noopener" title="⌘-click or Ctrl-click to open">${label}</a>`;
+  `<a class="out" href="${esc(url)}" target="_blank" rel="noopener">${label}</a>`;
 const md = (t) =>
   esc(t)
     .replace(/`([^`]+)`/g, "<code>$1</code>")

@@ -18,9 +18,10 @@ folder, since a [review](review.md) changes nothing in the repository.
 1. Save the review's markdown to a file.
 2. Put each capture the report shows in the folder, as a file: the page carries its images inside.
    Give the files as you took them, images and recordings alike: the script makes each image small
-   with `cwebp` or `ffmpeg`, and turns each recording into an animated image with `ffmpeg` and
-   `img2webp`, since the page never plays video: GitHub's artifact frame blocks it with
-   `media-src 'none'`. When a capture is only at an address on the host, download it.
+   with `cwebp` or `ffmpeg` when either is installed, and turns each recording into an animated
+   image with `ffmpeg` and `img2webp`, or its last frame with `ffmpeg` alone, since a host may show
+   the page in a frame that plays no video. When a capture is only at an address on the host,
+   download it.
 3. Write `page.json` from the report and the ledger. Its shape is `PageData` at the top of
    [page.mjs](../assets/page.mjs). Take each part from here:
    - `title`: the change's title, such as the pull request's.
@@ -52,7 +53,8 @@ says about its change.
 ## Example
 
 `page.json` for the report in [Report](report.md#example), written from the ledger in
-[Changes](changes.md#the-change-ledger), with captures of the checkout:
+[Changes](changes.md#the-change-ledger), with captures of the checkout, which take the place of its
+view:
 
 ```json
 {
