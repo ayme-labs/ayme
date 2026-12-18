@@ -384,6 +384,73 @@ describe("renderPageObjectTreeChanges", () => {
     );
   });
 
+  it("shows a collection whose elements only changed order as (reordered), with its elements in their new order", () => {
+    const list = (order: [string, string][]) =>
+      treeRead(
+        [
+          "- list [ref=e1]:",
+          ...order.map(([ref, name]) => `  - listitem [ref=${ref}]: ${name}`),
+        ].join("\n"),
+        (elements) => [
+          {
+            className: "ShoppingList",
+            children: [
+              elements(
+                "items",
+                order.map(([ref]) => ref)
+              ),
+            ],
+          },
+        ]
+      );
+    expect(
+      renderPageObjectTreeChanges(
+        list([
+          ["e2", "Milk"],
+          ["e3", "Bread"],
+          ["e4", "Apples"],
+        ]),
+        list([
+          ["e4", "Apples"],
+          ["e3", "Bread"],
+          ["e2", "Milk"],
+        ])
+      )
+    ).toBe(
+      [
+        "ShoppingList",
+        "  items: (reordered)",
+        "    - listitem: Apples",
+        "    - listitem: Bread",
+        "    - listitem: Milk",
+      ].join("\n")
+    );
+  });
+
+  it("shows a collection whose Page Objects only changed order as (reordered), with them in their new order", () => {
+    expect(
+      renderPageObjectTreeChanges(
+        editor("Draft", [
+          [1, "Why"],
+          [2, "Age"],
+        ]),
+        editor("Draft", [
+          [2, "Age"],
+          [1, "Why"],
+        ])
+      )
+    ).toBe(
+      [
+        "SurveyEditorPage",
+        "  questions: (reordered)",
+        "    - QuestionCard po2",
+        '        headline: textbox "Question": Age',
+        "    - QuestionCard po1",
+        '        headline: textbox "Question": Why',
+      ].join("\n")
+    );
+  });
+
   it("marks a Page Object that went away by its id, and shows one that appeared in full, with its children and id", () => {
     expect(
       renderPageObjectTreeChanges(
