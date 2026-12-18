@@ -15,7 +15,7 @@ import {
   entryId,
   pageId,
   snapshotId,
-  tracePositions,
+  traceCallIds,
 } from "../../../testing/ids";
 
 // Rules of the timeline that the change analysis found unpinned: what it
@@ -305,7 +305,7 @@ describe("where the trace holds an Interaction", () => {
     ]);
 
     expect(
-      await timeline.package(header, tracePositions({ snapshot_2: "17" }))
+      await timeline.package(header, traceCallIds({ snapshot_2: "17" }))
     ).toContain(
       [
         `traceActionPoints:`,

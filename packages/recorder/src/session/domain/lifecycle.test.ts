@@ -225,7 +225,7 @@ const startTimeLimit: ToDo = { kind: "startTimeLimit", ms: WRAP_UP_LIMIT_MS };
 /** A wrap-up with nothing under way: the pages hold inputs back no more at
  * once. */
 const wrapUp: ToDo[] = [holdNoMore, startTimeLimit];
-const trace = { file: "/tmp/trace.zip", positions: { snapshot_1: "11" } };
+const trace = { file: "/tmp/trace.zip", callIds: { snapshot_1: "call@11" } };
 // Stopping a trace is given a time: a browser that never answers keeps
 // neither a save nor a Clear waiting for ever.
 const stopTrace: ToDo = {

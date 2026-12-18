@@ -59,7 +59,7 @@ concern and reuse `fixtures.ts`.
 
 - `trace.spec.ts` opens a recording's trace with the stock `playwright trace`
   of the project's own Playwright (`stockTrace.ts`), as a reader does: by the
-  position numbers the package gives. `stockTrace.ts` names the flag that picks
+  call ids the package gives. `stockTrace.ts` names the flag that picks
   a snapshot's phase by the installed version: `--name` on Playwright 1.62,
   `--phase` from 1.63.
 

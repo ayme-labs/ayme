@@ -14,7 +14,7 @@ import type {
   RecordedVisit,
   TimelineEntry,
 } from "../../contract";
-import type { InteractionReport, PageId, TracePosition } from "./recorded";
+import type { InteractionReport, PageId, TraceCallId } from "./recorded";
 import { roleWords } from "./elementNames";
 import type { FirstRef } from "./refs";
 
@@ -50,16 +50,15 @@ export type PackageVisit = Omit<RecordedVisit, "entries"> & {
 };
 
 /**
- * Where the trace holds one Interaction: the numbers the stock trace tool
- * takes to open the snapshots around it, in the released fields. A position
- * is text, as the released format keeps it.
+ * Where the trace holds one Interaction: the call ids the stock trace tool
+ * takes to open the snapshots around it, in the released fields.
  */
 export type TracePoint = {
   readonly interactionId: EntryId;
   readonly pageId: PageId;
-  readonly beforeSnapshotId?: TracePosition;
+  readonly beforeSnapshotId?: TraceCallId;
   /** Absent when the Interaction left its page. */
-  readonly afterSnapshotId?: TracePosition;
+  readonly afterSnapshotId?: TraceCallId;
   /** Milliseconds on the monotonic clock of the Recorder's process. */
   readonly startedAt: number;
   readonly endedAt: number;

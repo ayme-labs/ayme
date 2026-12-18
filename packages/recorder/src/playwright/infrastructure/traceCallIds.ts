@@ -2,7 +2,7 @@ import { createInterface } from "node:readline";
 import type { Readable } from "node:stream";
 import { open, type Entry, type ZipFile } from "yauzl";
 
-import type { SnapshotId, TracePosition } from "../../timeline/domain";
+import type { SnapshotId, TraceCallId } from "../../timeline/domain";
 
 // Where a trace holds each snapshot, read from the trace's own events. A
 // snapshot's marker is a group named for the snapshot's id, with one call
@@ -25,9 +25,9 @@ type ActionStart = {
 export async function callIdsOfSnapshots(
   events: Iterable<string> | AsyncIterable<string>,
   snapshots: ReadonlySet<SnapshotId>
-): Promise<Readonly<Record<SnapshotId, TracePosition>>> {
+): Promise<Readonly<Record<SnapshotId, TraceCallId>>> {
   const markers = new Map<string, SnapshotId>();
-  const callIds: Record<SnapshotId, TracePosition> = {};
+  const callIds: Record<SnapshotId, TraceCallId> = {};
   for await (const line of events) {
     // Only a group or a call inside one matters, and a trace is mostly page
     // snapshots: those lines are passed over unread.
@@ -43,7 +43,7 @@ export async function callIdsOfSnapshots(
       typeof event.parentId === "string"
         ? markers.get(event.parentId)
         : undefined;
-    if (snapshot) callIds[snapshot] ??= event.callId as TracePosition;
+    if (snapshot) callIds[snapshot] ??= event.callId as TraceCallId;
   }
   return callIds;
 }
@@ -58,7 +58,7 @@ export async function callIdsOfSnapshots(
 export async function snapshotCallIds(
   traceFile: string,
   snapshots: ReadonlySet<SnapshotId>
-): Promise<Readonly<Record<SnapshotId, TracePosition>>> {
+): Promise<Readonly<Record<SnapshotId, TraceCallId>>> {
   try {
     return await callIdsOfSnapshots(eventsOf(traceFile), snapshots);
   } catch {

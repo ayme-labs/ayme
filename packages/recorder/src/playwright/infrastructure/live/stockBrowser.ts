@@ -11,7 +11,6 @@ import {
   browserUnavailable,
   placeInRange,
   projectPlaywright,
-  projectPlaywrightCli,
   type BrowserRequest as BrowserToGet,
 } from "@ayme-dev/browser";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
@@ -101,7 +100,7 @@ import { rangeText, recorderStartError } from "../startErrors";
 import { readInPart, reportLost, toldOfUnread } from "../unreadReports";
 import { heldByPageIn, inputNoteIn, type InputNote } from "../pageValues";
 import { storageStateIn } from "../storageFile";
-import { snapshotPositions } from "../traceTool";
+import { snapshotCallIds } from "../traceCallIds";
 import {
   heldClickOf,
   namedIn,
@@ -936,12 +935,12 @@ async function openPage(
    * save: the store removes only the trace it is handed, and a trace told
    * of after the save went on without it is handed to nothing. */
   const traceFolders = new Set<string>();
-  /** Aborted once the recorder is done, which ends a trace tool's run that
-   * would hold the process open. */
-  const released = new AbortController();
+  /** Whether the recorder is done: a trace still being written is then
+   * handed to nothing. */
+  let released = false;
 
-  /** The trace is stopped. Kept, it is a file with the place of each mark
-   * in it, as the stock trace tool numbers them. */
+  /** The trace is stopped. Kept, it is a file with the call id of each mark
+   * in it, which the stock trace tool opens the mark's page by. */
   async function stopTrace(keep: boolean) {
     if (!keep) {
       await context.tracing.stop();
@@ -955,32 +954,29 @@ async function openPage(
     const file = join(folder, "trace.zip");
     try {
       await context.tracing.stop({ path: file });
-      const cli = projectPlaywrightCli(projectDir);
-      const positions = cli
-        ? await snapshotPositions(cli, file, marked, released.signal)
-        : {};
+      const callIds = await snapshotCallIds(file, marked);
       // Nothing waits for it any more.
-      if (released.signal.aborted) return;
-      if (Object.keys(positions).length < marked.size)
+      if (released) return;
+      if (Object.keys(callIds).length < marked.size)
         tell({
           kind: "browserWarned",
           warning: {
-            kind: "traceWithoutPositions",
+            kind: "traceWithoutCallIds",
             message:
-              "The project's `playwright trace` could not number the trace's snapshots: the package carries its trace, but not the position numbers that open them.",
+              "The Recorder could not read the call ids from the trace: the package carries its trace, but not the ids that open its snapshots.",
           },
         });
-      tell({ kind: "traceStopped", trace: { file, positions } });
+      tell({ kind: "traceStopped", trace: { file, callIds } });
     } finally {
       // Playwright can finish writing it after `release` removed the rest.
-      if (released.signal.aborted) await removeFolder(folder);
+      if (released) await removeFolder(folder);
     }
   }
 
-  /** Lets go of what the recorder no longer waits for, once it is done: a
-   * trace tool still running, and every trace's folder. */
+  /** Lets go of what the recorder no longer waits for, once it is done:
+   * every trace's folder. */
   async function release(): Promise<void> {
-    released.abort();
+    released = true;
     await Promise.all([...traceFolders].map(removeFolder));
   }
 
@@ -1503,9 +1499,8 @@ const PICKING_MODE = "assertingVisibility";
  * by that frame's place, and read nothing when it matches in two. A frame
  * that cannot be read, as one gone meanwhile, lights nothing up, and the
  * others still do. Each lookup adds actions to the trace; the package's
- * position numbers stay right, as they are the stock trace tool's own
- * numbers for the snapshot marks (the compatibility suite checks a
- * highlight between two snapshots).
+ * call ids stay right, as each is read from its own snapshot mark (the
+ * compatibility suite checks a highlight between two snapshots).
  */
 async function boxesOf(
   page: Page,

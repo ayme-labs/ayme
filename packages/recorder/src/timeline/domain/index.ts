@@ -9,7 +9,7 @@ export type {
   RecordingTrace,
   SnapshotId,
   TimelineAddition,
-  TracePosition,
+  TraceCallId,
   VisitCause,
 } from "./recorded";
 export { labelOf } from "./elementNames";

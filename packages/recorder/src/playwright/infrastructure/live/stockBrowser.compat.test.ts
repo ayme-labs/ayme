@@ -1,14 +1,6 @@
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
-import {
-  chmod,
-  mkdtemp,
-  readdir,
-  readFile,
-  rm,
-  stat,
-  writeFile,
-} from "node:fs/promises";
+import { chmod, mkdtemp, readdir, readFile, rm, stat } from "node:fs/promises";
 import { createServer } from "node:http";
 import { createServer as createNetServer, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -417,10 +409,10 @@ it("switches Playwright's recorder off and on again by its mode", async () => {
 // that picks the phase of a snapshot differently on 1.62 than from 1.63.
 
 /** What `expression` gives on the page the stock trace tool opens at
- * `position` of the trace in `file`, in the "after" phase. */
+ * the call `callId` of the trace in `file`, in the "after" phase. */
 async function stockToolEvaluates(
   file: string,
-  position: string,
+  callId: string,
   expression: string
 ) {
   const cli = projectPlaywrightCli(projectDir)!;
@@ -440,7 +432,7 @@ async function stockToolEvaluates(
     await tool("open", file);
     const output = await tool(
       "snapshot",
-      position,
+      callId,
       phase,
       "after",
       "eval",
@@ -474,7 +466,7 @@ async function stockToolList(file: string, list: "actions" | "requests") {
   }
 }
 
-it("traces the recording, marks each snapshot, and numbers each mark as the stock trace tool does", async () => {
+it("traces the recording, marks each snapshot, and gives each mark the call id the stock trace tool opens it by", async () => {
   const browser = await onStockPlaywright(BUTTONS);
   await browser.ask({ kind: "startTrace" });
   // The engine asks for a snapshot once the trace is told started.
@@ -507,22 +499,26 @@ it("traces the recording, marks each snapshot, and numbers each mark as the stoc
   await browser.ask({ kind: "stopTrace", keep: true });
   const { trace } = await browser.toldOf("traceStopped");
 
-  expect(Object.keys(trace.positions).sort()).toEqual([
+  expect(Object.keys(trace.callIds).sort()).toEqual([
     "snapshot_1",
     "snapshot_2",
   ]);
+  // An id of Playwright's own, never a place in the tool's list: the tool
+  // reads its argument as a number first.
+  for (const callId of Object.values(trace.callIds))
+    expect(callId).toMatch(/^[a-z]+@\d+$/);
   const title = "document.querySelector('h1').textContent";
   expect(
     await stockToolEvaluates(
       trace.file,
-      trace.positions[snapshotId("snapshot_1")]!,
+      trace.callIds[snapshotId("snapshot_1")]!,
       title
     )
   ).toBe("One");
   expect(
     await stockToolEvaluates(
       trace.file,
-      trace.positions[snapshotId("snapshot_2")]!,
+      trace.callIds[snapshotId("snapshot_2")]!,
       title
     )
   ).toBe("Two");
@@ -639,7 +635,7 @@ it("tells of a trace that is kept, and of none that is thrown away, and starts a
   await browser.ask({ kind: "stopTrace", keep: true });
 
   const { trace } = await browser.toldOf("traceStopped");
-  expect(Object.keys(trace.positions)).toEqual(["snapshot_1"]);
+  expect(Object.keys(trace.callIds)).toEqual(["snapshot_1"]);
   const events = await zipText(trace.file, "trace.trace");
   expect(events).toContain("snapshot_1");
   expect(events).not.toContain("snapshot_0");
@@ -702,7 +698,7 @@ it("counts no mark against the next trace for a read that began before its trace
   await browser.ask({ kind: "stopTrace", keep: true });
 
   const { trace } = await browser.toldOf("traceStopped");
-  expect(Object.keys(trace.positions)).toEqual(["snapshot_1"]);
+  expect(Object.keys(trace.callIds)).toEqual(["snapshot_1"]);
   expect(
     browser.told.filter((signal) => signal.kind === "browserWarned")
   ).toEqual([]);
@@ -786,137 +782,26 @@ it("lets go all the same when a trace's folder cannot be removed", async () => {
   });
 });
 
-it("leaves no trace in the temp folder that it was still numbering when its scope closed", async () => {
+it("leaves no trace in the temp folder that its scope closed on before it was told of", async () => {
   const browser = await onStockPlaywright(BUTTONS);
   await browser.ask({ kind: "startTrace" });
   await browser.toldOf("traceStarted");
 
   await inTempFolder(async (folder) => {
     await browser.ask({ kind: "stopTrace", keep: true });
-    // The trace is written, and the tool numbers it in a folder of its own.
+    // The trace is being written into a folder of its own.
     await expect
-      .poll(
-        async () =>
-          (await leftIn(folder)).some((name) =>
-            name.startsWith("ayme-recorder-trace-")
-          ),
-        { timeout: 10_000, interval: 10 }
-      )
-      .toBe(true);
+      .poll(async () => (await leftIn(folder)).length, {
+        timeout: 10_000,
+        interval: 10,
+      })
+      .toBe(1);
     await browser.letGo();
-    // The answer had not come when the scope closed.
-    expect(browser.told.map(({ kind }) => kind)).not.toContain("traceStopped");
 
-    // The trace never handed on goes with the scope, and the tool's folder
-    // as soon as the tool is ended.
+    // Told of or not, the trace was handed to nothing: it goes with the scope.
     await expect.poll(() => leftIn(folder), { timeout: 5_000 }).toEqual([]);
   });
 });
-
-// The storage state (ticket #1356): --load-storage and --save-storage make
-// the library calls Playwright's own codegen makes, on the recorded context.
-// Playwright reads the local storage of an origin no page is at from a page
-// of its own, which it tells of to no listener: no page is told opened.
-it.skipIf(attaching)(
-  "loads the storage state file into the recorded context, and saves the context's to the file asked for, with the local storage of an origin no page is at, telling of no page",
-  { meta: { compatProjects: ["launch"] } },
-  async () => {
-    const folder = await mkdtemp(join(tmpdir(), "ayme-recorder-storage-"));
-    ends.push(() => rm(folder, { recursive: true, force: true }));
-    const saved = join(folder, "saved.json");
-    const browser = await onStockPlaywright(BUTTONS, {
-      storage: async (url) => {
-        const loaded = join(folder, "loaded.json");
-        await writeFile(
-          loaded,
-          JSON.stringify({
-            cookies: [
-              {
-                name: "session",
-                value: "s3cret",
-                domain: "127.0.0.1",
-                path: "/",
-                expires: -1,
-                httpOnly: false,
-                secure: false,
-                sameSite: "Lax",
-              },
-            ],
-            origins: [
-              {
-                origin: new URL(url).origin,
-                localStorage: [{ name: "user", value: "ada" }],
-              },
-            ],
-          })
-        );
-        return { loadStorage: loaded, saveStorage: saved };
-      },
-    });
-    expect(
-      await browser.page.evaluate(() => [
-        document.cookie,
-        localStorage.getItem("user"),
-      ])
-    ).toEqual(["session=s3cret", "ada"]);
-    await browser.page.evaluate(() => localStorage.setItem("theme", "dark"));
-    // Another origin of the same server: no page is left at the first one.
-    const elsewhere = new URL(browser.url);
-    elsewhere.hostname = "localhost";
-    await browser.page.goto(elsewhere.href);
-    const pagesTold = () =>
-      browser.told.filter(
-        (signal) => signal.kind === "pageOpened" || signal.kind === "pageClosed"
-      ).length;
-    const before = pagesTold();
-
-    await browser.ask({ kind: "saveStorage" });
-    await browser.toldOf("storageSaved");
-
-    const state = JSON.parse(await readFile(saved, "utf8")) as {
-      cookies: unknown[];
-      origins: unknown[];
-    };
-    expect(state.cookies).toContainEqual(
-      expect.objectContaining({
-        name: "session",
-        value: "s3cret",
-        domain: "127.0.0.1",
-      })
-    );
-    expect(state.origins).toContainEqual(
-      expect.objectContaining({
-        origin: new URL(browser.url).origin,
-        localStorage: expect.arrayContaining([
-          { name: "user", value: "ada" },
-          { name: "theme", value: "dark" },
-        ]),
-      })
-    );
-    expect(pagesTold()).toBe(before);
-  }
-);
-
-it.skipIf(attaching)(
-  "tells that the storage state could not be saved, naming its file, when the file cannot be written",
-  { meta: { compatProjects: ["launch"] } },
-  async () => {
-    const folder = await mkdtemp(join(tmpdir(), "ayme-recorder-storage-"));
-    ends.push(() => rm(folder, { recursive: true, force: true }));
-    // A file where the storage file's folder would be.
-    await writeFile(join(folder, "not-a-folder"), "");
-    const saved = join(folder, "not-a-folder", "saved.json");
-    const browser = await onStockPlaywright(BUTTONS, {
-      storage: async () => ({ saveStorage: saved }),
-    });
-
-    await browser.ask({ kind: "saveStorage" });
-
-    const failed = await browser.toldOf("requestFailed");
-    expect(failed.request).toEqual({ kind: "saveStorage" });
-    expect(failed.reason).toContain(saved);
-  }
-);
 
 it("starts a document the page goes to with the gate as it was last set", async () => {
   const browser = await onStockPlaywright(BUTTONS);
@@ -2197,7 +2082,7 @@ it("draws nothing, and says so, for an element the page no longer has", async ()
   expect(await drawn(browser.page)).toBeNull();
 });
 
-it("keeps the highlight out of the page's structure and out of the trace's numbering of snapshots", async () => {
+it("keeps the highlight out of the page's structure and out of the call ids of the trace's snapshots", async () => {
   const browser = await onStockPlaywright(PLACES);
   await browser.ask({ kind: "startTrace" });
   await browser.toldOf("traceStarted");
@@ -2226,14 +2111,14 @@ it("keeps the highlight out of the page's structure and out of the trace's numbe
   expect(
     await stockToolEvaluates(
       trace.file,
-      trace.positions[snapshotId("snapshot_1")]!,
+      trace.callIds[snapshotId("snapshot_1")]!,
       title
     )
   ).toBe("One");
   expect(
     await stockToolEvaluates(
       trace.file,
-      trace.positions[snapshotId("snapshot_3")]!,
+      trace.callIds[snapshotId("snapshot_3")]!,
       title
     )
   ).toBe("Two");

@@ -27,7 +27,7 @@ import {
   type InteractionReport,
   type PageId,
   type SnapshotId,
-  type TracePosition,
+  type TraceCallId,
 } from "../src/timeline/domain";
 
 /** Whether the page the scripted browser shows has an element a lookup
@@ -188,7 +188,7 @@ export async function startScriptedRecorder(
   let confirmationsHeld: (() => void)[] | undefined;
   const asked: BrowserRequest[] = [];
   const traces: string[] = [];
-  /** The snapshots taken, which a stopped trace has positions for. */
+  /** The snapshots taken, which a stopped trace has call ids for. */
   const taken: SnapshotId[] = [];
   // Visits: the document each held input was held in.
   let documents = 0;
@@ -268,15 +268,13 @@ export async function startScriptedRecorder(
         if (!request.keep)
           return answerTrace(() => tell({ kind: "traceDiscarded" }));
         const file = join(tmpdir(), `ayme-scripted-trace-${randomUUID()}.zip`);
-        const positions: Record<SnapshotId, TracePosition> = {};
+        const callIds: Record<SnapshotId, TraceCallId> = {};
         for (const id of taken)
-          positions[id] = String(
-            Number(id.split("_")[1]) * 10
-          ) as TracePosition;
+          callIds[id] = `call@${Number(id.split("_")[1]) * 10}` as TraceCallId;
         void writeFile(file, SCRIPTED_TRACE).then(() => {
           traces.push(file);
           answerTrace(() =>
-            tell({ kind: "traceStopped", trace: { file, positions } })
+            tell({ kind: "traceStopped", trace: { file, callIds } })
           );
         });
         return;
