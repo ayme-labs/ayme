@@ -26,11 +26,11 @@ Your coding agent writes `tsconfig.json`, `pom/` and `page-objects.ts` when it [
 
 ## What you commit
 
-Commit `tsconfig.json`, `pom/`, `page-objects.ts`, `CONVENTIONS.md`, `product-surfaces/`, `params/` and `.gitignore`. The replay test reads `params/`, which holds a placeholder in place of any password the recording captured.
+Commit `tsconfig.json`, `pom/`, `page-objects.ts`, `CONVENTIONS.md`, `product-surfaces/`, `params/<flow>.recorded.json` and `.gitignore`. The replay test reads that file, which holds a placeholder in place of any password the recording captured.
 
 Keep the entries below `.gitignore` out of git:
 
 - `auth.json` holds a saved login, and `runs/` holds real data. Your coding agent adds both to `ayme/.gitignore` when it writes the automation; check that they are there before you commit.
-- `recordings/`: the Recorder adds it to `ayme/.gitignore`. To commit recordings, see [Where recordings are stored](recorder.md#where-recordings-are-stored).
+- `recordings/` holds what you typed and the cookies the site set, which can log someone in as you. The Recorder adds it to `ayme/.gitignore`.
 
 When the Recorder created `ayme/.gitignore`, it lists itself too: remove that line to commit it.
