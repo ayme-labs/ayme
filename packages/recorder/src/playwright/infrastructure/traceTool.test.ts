@@ -213,7 +213,7 @@ setTimeout(() => {}, 60_000);`
     );
   });
 
-  it("runs no tool for a signal aborted before the run, and gives the exit code 1", async () => {
+  it("ends the tool at once for a signal aborted before the run, and gives the exit code 1", async () => {
     const cli = await cliThat(`setTimeout(() => {}, 60_000);`);
 
     const late = new Promise((resolve) => setTimeout(resolve, 3_000, "late"));
