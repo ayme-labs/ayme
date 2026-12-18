@@ -35,6 +35,18 @@ it("keeps how the Page Object Tree changed while the failed Run ran", () => {
   ]);
 });
 
+it("starts a TimeoutError's answer with a plain line when its call log says why Playwright could not act on the element, and keeps the call log", () => {
+  const message = [
+    "locator.click: Timeout 5000ms exceeded.",
+    "Call log:",
+    "  - waiting for getByRole('button', { name: 'Missing' })",
+  ].join("\n");
+
+  expect(runErrorOf(thrown("TimeoutError", message)).message).toBe(
+    `Playwright waited for getByRole('button', { name: 'Missing' }), but no element matches it.\nTimeoutError: ${message}`
+  );
+});
+
 it.each([
   ["empty", ""],
   ["no text", 3],

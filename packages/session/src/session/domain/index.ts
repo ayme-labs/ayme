@@ -26,6 +26,7 @@ export {
   TAB_CLOSED,
   tabIdUnknown,
   toolsAnswer,
+  unactionableLine,
   unanswerable,
   unknownRequest,
   rebuildFailedLine,
@@ -33,6 +34,7 @@ export {
   unwatchedLine,
   withBuildLine,
   withTabsAlike,
+  type Unactionable,
 } from "./answers";
 export {
   TabReadError,

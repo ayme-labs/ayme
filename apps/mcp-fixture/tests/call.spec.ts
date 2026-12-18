@@ -167,7 +167,7 @@ test("an error thrown by Page Object code ends only its Run, and the Session cat
   });
 });
 
-test("a Playwright call in an action that names no timeout gives up after 5 seconds, as the call of a browser automation does", async ({
+test("a Playwright call in an action that names no timeout gives up after 5 seconds, as the call of a browser automation does, and the answer says why above Playwright's call log", async ({
   ayme,
   baseURL,
 }) => {
@@ -176,7 +176,9 @@ test("a Playwright call in an action that names no timeout gives up after 5 seco
   const started = Date.now();
   expect(await ayme("call", "AccountPage.clickMissing")).toMatchObject({
     code: 1,
-    stderr: expect.stringContaining("Timeout 5000ms exceeded"),
+    stderr: expect.stringMatching(
+      /^Playwright waited for getByRole\('button', \{ name: 'Unlock' \}\), but no element matches it\.\nTimeoutError: locator\.click: Timeout 5000ms exceeded\.\nCall log:\n/
+    ),
   });
   // Well under Playwright's own 30 seconds.
   expect(Date.now() - started).toBeLessThan(15_000);

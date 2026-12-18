@@ -1,14 +1,18 @@
 import {
   ActionNotStarted,
   RunError,
+  unactionableLine,
   type PageObjectCodeFailure,
 } from "../../session/domain";
+import { unactionableIn } from "./callLog";
 import { LeftUncaught } from "./runUncaught";
 
 /**
  * Why a Run of the project's Node Host failed, as an agent reads it: the
  * error's message, after its name unless that is plain
- * "Error", and how the Page Object Tree changed while the Run ran. The
+ * "Error", below a plain line that says why Playwright could not act on an
+ * element when its call log says so, and how the Page Object Tree changed
+ * while the Run ran. The
  * error comes from the project's own copy of ayme, so it is read by its
  * fields, never by its class. One its code left uncaught keeps the Run's
  * work, still going. A Run whose action had not `acted` is an
@@ -24,8 +28,10 @@ export function runErrorOf(cause: unknown, acted = true): RunError {
   if (!(cause instanceof Error)) return new Failed(String(cause));
   const { name, message } = cause;
   const { changes } = cause as { changes?: unknown };
+  const told = !name || name === "Error" ? message : `${name}: ${message}`;
+  const unactionable = unactionableIn(name, message);
   return new Failed(
-    !name || name === "Error" ? message : `${name}: ${message}`,
+    unactionable ? `${unactionableLine(unactionable)}\n${told}` : told,
     typeof changes === "string" && changes !== "" ? changes : undefined,
     undefined,
     acted ? undefined : failuresOf(cause)

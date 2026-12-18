@@ -280,6 +280,25 @@ export const callAnswer = (answer: RunAnswer): SessionAnswer => ({
   data: answer,
 });
 
+/** Why Playwright could not act on the element a locator names, as the
+ * call log of its error last gave it. */
+export type Unactionable = { readonly locator: string } & (
+  | { readonly reason: "missing" | "hidden" }
+  | { readonly reason: "covered"; readonly by: string }
+);
+
+/** The plain line a failed `ayme call` starts with, above Playwright's
+ * error and call log, when Playwright could not act on an element. */
+export function unactionableLine(unactionable: Unactionable): string {
+  const but =
+    unactionable.reason === "covered"
+      ? `another element covers it: ${unactionable.by}`
+      : unactionable.reason === "hidden"
+        ? "it is not visible"
+        : "no element matches it";
+  return `Playwright waited for ${unactionable.locator}, but ${but}.`;
+}
+
 /** The answer to `ayme call` when its Run was refused or failed, followed
  * by the tree of its changes. A refusal also carries, as data, the Page
  * Object Code that threw on its page. */
