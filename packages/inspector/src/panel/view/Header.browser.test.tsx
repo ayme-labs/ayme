@@ -109,6 +109,35 @@ it("says what its icon-only buttons do in a tooltip, inside the panel", async ()
   expect(await header.themeSwitch.button.getAttribute("title")).toBeNull();
 });
 
+it.each([
+  ["Collapse inspector", {}],
+  ["Fullscreen", { fullscreen: { active: false, onToggle: vi.fn() } }],
+  ["Exit fullscreen", { fullscreen: { active: true, onToggle: vi.fn() } }],
+] as const)("names %s in a tooltip", async (name, props) => {
+  unmounts.push(
+    renderPart(
+      <Header
+        layout="float"
+        theme="system"
+        onThemeChange={vi.fn()}
+        onCollapse={vi.fn()}
+        {...props}
+      />
+    )
+  );
+
+  await page.getByRole("button", { name, exact: true }).hover();
+
+  await expect
+    .poll(() =>
+      page
+        .locator("[data-ayme-inspector-root]")
+        .getByRole("tooltip")
+        .textContent()
+    )
+    .toBe(name);
+});
+
 it("shows the layout the panel is in", async () => {
   renderHeader({ layout: "bottom" });
 

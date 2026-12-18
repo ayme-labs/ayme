@@ -443,6 +443,15 @@ export const notClaimed = (why: string): string =>
 export const endedBeforeAnswer = (record: SessionRecord): string =>
   `The Session in process ${record.pid} ended before it answered.`;
 
+/** Why a command has no answer from the started Session of `record`,
+ * whose socket is gone or not listened on: the system may have cleaned the
+ * temporary folder it is in. */
+export const unreachable = (
+  place: SessionPlace,
+  record: SessionRecord
+): string =>
+  `The Session in process ${record.pid} cannot be reached at its socket ${record.socket}. End it with ${commandFor(place, "close")}.`;
+
 /** A folder of one Session's own, which only the user can enter: its socket
  * and the log of its process. It is in the system's temporary folder, whose
  * path is short enough for a local socket, which one in the cache folder is

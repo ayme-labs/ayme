@@ -88,30 +88,34 @@ export function Header({
         <LayoutMenu layout={layout} onChange={onLayoutChange} />
       )}
       {onCollapse && (
-        <button
-          ref={collapseRef}
-          type="button"
-          aria-label="Collapse inspector"
-          aria-expanded
-          className={iconButton}
-          onClick={onCollapse}
-        >
-          <MinusIcon className="size-3.5" />
-        </button>
+        <Tip label="Collapse inspector">
+          <button
+            ref={collapseRef}
+            type="button"
+            aria-label="Collapse inspector"
+            aria-expanded
+            className={iconButton}
+            onClick={onCollapse}
+          >
+            <MinusIcon className="size-3.5" />
+          </button>
+        </Tip>
       )}
       {fullscreen && (
-        <button
-          type="button"
-          aria-label={fullscreen.active ? "Exit fullscreen" : "Fullscreen"}
-          className={iconButton}
-          onClick={fullscreen.onToggle}
-        >
-          {fullscreen.active ? (
-            <Minimize2Icon className="size-3.5" />
-          ) : (
-            <Maximize2Icon className="size-3.5" />
-          )}
-        </button>
+        <Tip label={fullscreen.active ? "Exit fullscreen" : "Fullscreen"}>
+          <button
+            type="button"
+            aria-label={fullscreen.active ? "Exit fullscreen" : "Fullscreen"}
+            className={iconButton}
+            onClick={fullscreen.onToggle}
+          >
+            {fullscreen.active ? (
+              <Minimize2Icon className="size-3.5" />
+            ) : (
+              <Maximize2Icon className="size-3.5" />
+            )}
+          </button>
+        </Tip>
       )}
     </header>
   );

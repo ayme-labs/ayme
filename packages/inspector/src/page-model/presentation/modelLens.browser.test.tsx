@@ -1085,10 +1085,10 @@ it("searches the page's objects, models, actions and children", async () => {
       [
         "ObjectTodoPage.archiveDialogArchiveDialog · Not present",
         "ActionTodoItem.archive",
-        "ChildTodoItem.archiveButtonlocator",
+        "ChildTodoItem.archiveButton",
         "POMArchiveDialogPage object · not present",
         "ActionArchiveDialog.confirmConfirm the archive. Not present.",
-        "ChildArchiveDialog.confirmButtonlocator",
+        "ChildArchiveDialog.confirmButton",
       ].sort()
     );
 });
