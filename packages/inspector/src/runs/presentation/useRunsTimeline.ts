@@ -62,9 +62,9 @@ export function useRunsTimeline(
     toggleFold: (id: string) => setOpenFolds((open) => toggled(open, id)),
     toggleResult: (id: string) => {
       setOpenResults((opened) => toggled(opened, id));
-      // A read whose result is open stays in view when later reads fold it:
-      // a lone read's id becomes its fold's.
-      if (!openResults.has(id)) setOpenFolds((open) => new Set(open).add(id));
+      // A read whose result was opened stays in view when later reads fold
+      // it: a lone read's id becomes its fold's.
+      setOpenFolds((open) => new Set(open).add(id));
     },
     copiedResult: copied,
     copyResult: (id: string, text: string) => copy(text, id),
