@@ -2,12 +2,6 @@
 
 What to change in your project when you move to a new release of ayme.
 
-## From 0.5 to 0.6
-
-### Before you upgrade
-
-0.6 needs Node.js 22.12 or later, for the `ayme` command and for `@ayme-dev/ayme` alike. On Node.js 20, or 22.0 to 22.11, move to a supported Node.js first, or stay on 0.5: npm warns `EBADENGINE` when it installs 0.6 there, and pnpm or Yarn with strict engines refuse it. [Install](start/install.md#supported-versions) lists the supported versions.
-
 ## From 0.4 to 0.5
 
 In 0.5, ayme runs only beside your app: a Session of the `ayme` command runs your Page Objects for a coding agent, as in 0.4. Everything that ran ayme inside your app's page is gone. [Connect an agent](guides/connect-an-agent.md) shows the setup.
