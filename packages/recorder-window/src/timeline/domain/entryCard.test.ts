@@ -68,6 +68,7 @@ describe("an entry's card", () => {
       discarded: false,
       discard: null,
       restore: null,
+      notes: [],
       changes: [
         {
           chip: {

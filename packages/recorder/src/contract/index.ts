@@ -168,7 +168,20 @@ export type TimelineEntry = (
    * changed is still here, and the package writes it as a stub. Absent when
    * it is kept. */
   readonly discarded?: true;
+  /** Its parts the recorder could not read or work out, by the name the
+   * Recording Package gives them, in the order `EntryPart` lists them: one
+   * that is there may be wrong, and one that is not is missing. Absent when
+   * none is. */
+  readonly incomplete?: readonly EntryPart[];
 };
+
+/**
+ * A part of an entry the recorder can fall short on, by its name in the
+ * Recording Package:
+ * - targetRef: the Interaction's target in the page's structure.
+ * - changeTree: what the entry changed.
+ */
+export type EntryPart = "targetRef" | "changeTree";
 
 /** One Visit of the recording, with the entries recorded in it so far. */
 export type RecordedVisit = {
@@ -203,8 +216,7 @@ export type RecorderWarning = {
   /**
    * What it is about, stable for code to tell warnings apart:
    * - reportShape: typing, a choice or an upload is recorded with what it
-   *   changed up to its "after" only, as Playwright's report of it was not
-   *   of the shape of a snapshot, or as its page could not be read when it
+   *   changed up to its "after" only, as its page could not be read when it
    *   was reported.
    * - playwrightUnverified: the project's Playwright is newer than the
    *   versions the recorder is verified on.
@@ -218,11 +230,13 @@ export type RecorderWarning = {
    *   message names.
    * - storageNotSaved: the storage state could not be saved to the file the
    *   recorder was asked to save it to; the recording is saved all the same.
-   * - pageNotRead: a read of the page could not be kept, so what the
-   *   message names is missing what that read would have shown.
-   * - changesNotWorkedOut: what a step changed, or a Visit's first tree,
-   *   could not be worked out in full, or at all; the message names it and
-   *   says which.
+   * - pageNotRead: a read of the page could not be kept, so the Visit the
+   *   message names is missing what that read would have shown. A step
+   *   says so itself, as its `incomplete`.
+   * - changesNotWorkedOut: a Visit's first tree, or whether the page
+   *   changed by itself, could not be worked out in full, or a step's
+   *   changes cannot be listed; the message names which. A step whose
+   *   changes could not be worked out says so itself, as its `incomplete`.
    */
   readonly kind:
     | "reportShape"

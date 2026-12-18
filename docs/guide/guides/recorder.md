@@ -136,6 +136,8 @@ npx playwright trace open ayme/recordings/rec_20261113T195055354Z/trace.zip
 
 ## Warnings
 
+A step whose changes the Recorder could not read says so in the Recorder window, in place of its changes: **What changed after this step is missing.** If the step matters, discard it and do it again while you are on the page. Your agent reads the same from the recording.
+
 A line in the terminal that starts with `Warning:` says the Recorder may have missed or misread part of the recording. The recording goes on. If you ran `ayme capture` yourself, pass its warnings on to your agent with the recording: the `ayme-capture` skill tells it what each one means for the steps it names.
 
 Two warnings ask something of you:

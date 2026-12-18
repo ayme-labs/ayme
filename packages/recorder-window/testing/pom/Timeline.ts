@@ -90,6 +90,12 @@ export class Entry extends RecorderPart {
   get whatChangedList(): Locator {
     return this.root.getByRole("list", { name: "What changed" });
   }
+  /** What the window says of the step where its change rows would be, as
+   * when what it changed is missing. */
+  @ayme.child
+  get noteList(): Locator {
+    return this.root.getByRole("list", { name: "Notes" });
+  }
   /** Leaves the entry out of the recording. It shows while the entry is
    * hovered or has focus, while the recording is paused. */
   @ayme.child
@@ -107,6 +113,14 @@ export class Entry extends RecorderPart {
   async changes(): Promise<ChangeRow[]> {
     const rows = await this.whatChangedList.locator(":scope > li").all();
     return rows.map((row) => new ChangeRow(row));
+  }
+
+  /** What the window says of the step, as a person reads each note. */
+  async notes(): Promise<string[]> {
+    const read: string[] = [];
+    for (const note of await this.noteList.getByRole("listitem").all())
+      read.push((await note.innerText()).trim());
+    return read;
   }
 
   /** What it changed, as a person reads each row. */

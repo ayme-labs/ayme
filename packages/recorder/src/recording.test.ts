@@ -685,7 +685,7 @@ describe("a recording on a page that is slow to read", () => {
     );
   });
 
-  it("records a held click on a page never read without its changes, once its read has had three quarters of a second, and warns that the page could not be read before it", async () => {
+  it("records a held click on a page never read without its changes, once its read has had three quarters of a second, and says its target and its changes are missing", async () => {
     const { recorder, browser } = await start();
     const updates: RecorderUpdate[] = [];
     recorder.subscribe((update) => updates.push(update));
@@ -720,14 +720,15 @@ describe("a recording on a page that is slow to read", () => {
       ].join("\n")
     );
     expect(text).not.toContain("changeTree:");
-    expect(updates.at(-1)!.state.warnings).toContainEqual({
-      kind: "pageNotRead",
-      message:
-        "The page could not be read before interaction_1 or after it, so its target is known by its selector only and it has no change list.",
+    expect(text).toContain(`        incomplete: [targetRef, changeTree]\n`);
+    expect(updates.at(-1)!.state.visits[0]!.entries[0]).toMatchObject({
+      id: "interaction_1",
+      changes: null,
+      incomplete: ["targetRef", "changeTree"],
     });
   });
 
-  it("saves a click made just before Finish on a page never read, without changes and with the warning, when the wrap-up's time runs out first", async () => {
+  it("saves a click made just before Finish on a page never read, without changes and saying so, when the wrap-up's time runs out first", async () => {
     const { recorder, browser } = await start();
     const updates: RecorderUpdate[] = [];
     recorder.subscribe((update) => updates.push(update));
@@ -751,10 +752,11 @@ describe("a recording on a page that is slow to read", () => {
     );
     expect(text).toContain("id: interaction_1");
     expect(text).not.toContain("changeTree:");
-    expect(updates.at(-1)!.state.warnings).toContainEqual({
-      kind: "pageNotRead",
-      message:
-        "The page could not be read before interaction_1 or after it, so its target is known by its selector only and it has no change list.",
+    expect(text).toContain(`        incomplete: [targetRef, changeTree]\n`);
+    expect(updates.at(-1)!.state.visits[0]!.entries[0]).toMatchObject({
+      id: "interaction_1",
+      changes: null,
+      incomplete: ["targetRef", "changeTree"],
     });
   });
 
@@ -848,7 +850,7 @@ describe("a recording's warnings", () => {
     await endWithin(65_000);
   });
 
-  it("warns when typing is recorded with its 'after' only, as its report's picture is not of a snapshot's shape", async () => {
+  it("lists the Change Tree of typing as incomplete when it is recorded with its 'after' only, as its report's picture is not of a snapshot's shape", async () => {
     const { recorder, browser } = await start();
     browser.showPage(idle);
     await recorder.send({ type: "record" });
@@ -868,14 +870,15 @@ describe("a recording's warnings", () => {
     });
     browser.settle();
     await recorder.send({ type: "finish" });
-    await recorder.done;
+    const outcome = await recorder.done;
 
-    expect(updates.at(-1)!.state.warnings).toEqual([
-      {
-        kind: "reportShape",
-        message:
-          "Playwright's report of interaction_1 does not have the shape of a snapshot: it is recorded with what it changed up to its 'after' only.",
-      },
-    ]);
+    const text = await readFile(
+      join((outcome as { folder: string }).folder, "package.yaml"),
+      "utf8"
+    );
+    expect(text).toContain(
+      [`          text: milk`, `        incomplete: [changeTree]`].join("\n")
+    );
+    expect(updates.at(-1)!.state.warnings).toEqual([]);
   });
 });

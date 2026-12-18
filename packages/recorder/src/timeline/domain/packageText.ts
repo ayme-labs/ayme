@@ -214,6 +214,10 @@ const keptLines = (entry: TimelineEntry, change: StructuralTree | null) => {
   const { kind, timestamp, interaction } = { interaction: undefined, ...entry };
   return [
     ...fields({ kind, timestamp, interaction }),
+    // On one line, as a reader takes in the list at a glance.
+    ...(entry.incomplete
+      ? [`incomplete: [${entry.incomplete.join(", ")}]`]
+      : []),
     ...(change === null ? [] : tree("changeTree", changeText(change))),
   ];
 };

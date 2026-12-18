@@ -1,10 +1,13 @@
 import type {
+  ChangeRow,
   CommandResult,
   EntryId,
+  EntryPart,
   RecordedVisit,
   RecorderCommand,
   RecorderState,
   RecorderUpdate,
+  TimelineEntry,
 } from "@ayme-dev/recorder/contract";
 import { createPage } from "@ayme-dev/playwright-lite";
 import { afterEach, expect, it, vi } from "vitest";
@@ -256,6 +259,74 @@ it("shows each Visit with its entries: their targets by role and name, and what 
     '[data-test="title"]'
   );
   expect(await recorderWindow.timeline.empty.count()).toBe(0);
+});
+
+it("says on a step whose changes are missing that they are, in place of its change rows, and nothing on any other step", async () => {
+  const { channel, tell } = scriptedChannel();
+  mount(channel);
+  /** A click, with what it changed and the parts it falls short on. */
+  const step = (
+    id: string,
+    changes: readonly ChangeRow[] | null,
+    incomplete?: readonly EntryPart[]
+  ): TimelineEntry => ({
+    kind: "interaction",
+    id: entryId(id),
+    timestamp: 10,
+    interaction: {
+      id: entryId(id),
+      type: "click",
+      targetRef: null,
+      targetSelector: '[data-test="add-to-cart"]',
+    },
+    targetElement: 'button "Add to cart"',
+    changes,
+    ...(incomplete ? { incomplete } : {}),
+  });
+  const rows: readonly ChangeRow[] = [
+    { kind: "added", element: 'button "Remove"' },
+  ];
+
+  tell({
+    phase: "recording",
+    commands: ["stop"],
+    visits: [
+      {
+        visitId: "visit_1",
+        url: "http://shop.test/",
+        cause: "initial",
+        entries: [
+          step("interaction_1", null, ["targetRef", "changeTree"]),
+          // There, and may be wrong: for the agent alone.
+          step("interaction_2", rows, ["changeTree"]),
+          step("interaction_3", null, ["targetRef"]),
+          // It changed nothing.
+          step("interaction_4", null),
+          {
+            kind: "change",
+            id: entryId("change_1"),
+            timestamp: 50,
+            changes: rows,
+            incomplete: ["changeTree"],
+          },
+        ],
+      },
+    ],
+  });
+
+  await expect.poll(async () => (await visits()).length).toBe(1);
+  const [missing, mayBeWrong, noTarget, unchanged, change] = await (
+    await visits()
+  )[0]!.entries();
+  expect(await missing!.notes()).toEqual([
+    "What changed after this step is missing. If it matters, discard the step and do it again.",
+  ]);
+  expect(await missing!.whatChangedList.count()).toBe(0);
+  for (const entry of [mayBeWrong!, noTarget!, unchanged!, change!])
+    expect(await entry.noteList.count()).toBe(0);
+  expect(await mayBeWrong!.whatChanged()).toEqual([
+    { element: "button “Remove”", effect: "appeared" },
+  ]);
 });
 
 it("says a Visit that a new page started was opened", async () => {

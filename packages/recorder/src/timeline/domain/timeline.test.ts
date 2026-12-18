@@ -1086,7 +1086,7 @@ describe("the timeline, for an input known from its report", () => {
     expect(timeline.warnings()).toEqual([]);
   });
 
-  it("writes the input with its 'after' only, and warns, when the report's picture is not of the shape of a snapshot", async () => {
+  it("writes the input with its 'after' only, and lists its Change Tree as incomplete, when the report's picture is not of the shape of a snapshot", async () => {
     // Nodes the snapshots before and after agree on are missing from it.
     const otherShape = `- document [ref=e1]: Shopping Item No draft`;
     const timeline = new Timeline();
@@ -1102,6 +1102,7 @@ describe("the timeline, for an input known from its report", () => {
     expect(text).not.toContain("kind: change");
     expect(text).toContain(
       [
+        `        incomplete: [changeTree]`,
         `        changeTree:`,
         `          - [ref=e1]:`,
         `            - <added> [ref=e5] alert: Welcome back`,
@@ -1110,13 +1111,7 @@ describe("the timeline, for an input known from its report", () => {
         `traceActionPoints: []`,
       ].join("\n")
     );
-    expect(timeline.warnings()).toEqual([
-      {
-        kind: "reportShape",
-        message:
-          "Playwright's report of interaction_1 does not have the shape of a snapshot: it is recorded with what it changed up to its 'after' only.",
-      },
-    ]);
+    expect(timeline.warnings()).toEqual([]);
   });
 
   describe("while it is typed, added under a key", () => {

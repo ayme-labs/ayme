@@ -14,6 +14,7 @@ import {
   MousePointer2,
   RefreshCw,
   SquareMousePointer,
+  TriangleAlert,
   Type,
   Undo2,
   type LucideIcon,
@@ -175,6 +176,7 @@ function EntryCard({
             {card.dialog}
           </p>
         )}
+        <Notes notes={card.notes} />
         <Changes card={card} onCommand={onCommand} />
       </article>
     </EntryFrame>
@@ -264,6 +266,27 @@ function Restore({
     >
       <Undo2 />
     </Button>
+  );
+}
+
+/** What the window says of the entry where its change rows would be. */
+function Notes({ notes }: { notes: readonly string[] }) {
+  if (notes.length === 0) return null;
+  return (
+    <ul
+      aria-label="Notes"
+      className="mt-2 flex flex-col gap-1 border-t pt-2 text-muted-foreground"
+    >
+      {notes.map((note) => (
+        <li key={note} className="flex gap-2 text-xs">
+          <TriangleAlert
+            aria-hidden
+            className="mt-px size-3.5 shrink-0 text-warning"
+          />
+          {note}
+        </li>
+      ))}
+    </ul>
   );
 }
 

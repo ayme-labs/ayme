@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 import type { TimelineAddition } from "./recorded";
 import {
   changeTreesOf,
+  incompleteOf,
   header,
 } from "../../../testing/timeline/timelineBuilders";
 import { Timeline } from "./timeline";
@@ -97,13 +98,15 @@ async function read(input: {
   const interaction = timeline.visits()[0]!.entries.at(-1)!;
   if (interaction.kind !== "interaction") throw new Error("No Interaction.");
   // The Change Trees as the package writes them, which shows their refs.
-  const entries = changeTreesOf((await timeline.package(header))!);
+  const text = (await timeline.package(header))!;
+  const entries = changeTreesOf(text);
   return {
     /** The change written ahead of the input; null when there is none. */
     changedBefore: entries.length === 1 ? null : entries[0]!.changeTree,
     changedByIt: entries.at(-1)!.changeTree,
     targetRef: interaction.interaction.targetRef,
-    warnings: timeline.warnings().map((warning) => warning.kind),
+    /** The parts the input's entry lists as incomplete. */
+    incomplete: incompleteOf(text).at(-1),
   };
 }
 
@@ -126,7 +129,7 @@ describe("the report's picture, matched to the snapshots around an input", () =>
         `- <added> [ref=e3] status: Draft saved`
       ),
       targetRef: "e2",
-      warnings: [],
+      incomplete: null,
     });
   });
 
@@ -145,7 +148,7 @@ describe("the report's picture, matched to the snapshots around an input", () =>
       changedBefore: changed(`- <removed> [ref=e3] alert: Welcome back`),
       changedByIt: changed(`- <changed> [ref=e2] textbox "Item": milk`),
       targetRef: "e2",
-      warnings: [],
+      incomplete: null,
     });
   });
 
@@ -170,7 +173,7 @@ describe("the report's picture, matched to the snapshots around an input", () =>
         `- <removed> [ref=e3] alert: Welcome back`
       ),
       targetRef: "e2",
-      warnings: [],
+      incomplete: null,
     });
   });
 
@@ -201,7 +204,7 @@ describe("the report's picture, matched to the snapshots around an input", () =>
           `- <changed> [ref=e3] textbox "Item": milk`
         ),
         targetRef: "e3",
-        warnings: [],
+        incomplete: null,
       });
     });
 
@@ -228,7 +231,7 @@ describe("the report's picture, matched to the snapshots around an input", () =>
         changedBefore: changed(`- <removed> [ref=e2] listitem: Milk`),
         changedByIt: changed(`- <changed> [ref=e4] textbox "Item": milk`),
         targetRef: "e4",
-        warnings: [],
+        incomplete: null,
       });
     });
   });
@@ -263,7 +266,7 @@ describe("the report's picture, matched to the snapshots around an input", () =>
           `- <changed> [ref=e3] textbox "Item": milk`
         ),
         targetRef: "e3",
-        warnings: [],
+        incomplete: null,
       });
     });
   });
@@ -298,7 +301,7 @@ describe("the report's picture, matched to the snapshots around an input", () =>
         `- <changed> [ref=e4] textbox "Item": milk`
       ),
       targetRef: "e4",
-      warnings: [],
+      incomplete: null,
     });
   });
 
@@ -333,7 +336,7 @@ describe("the report's picture, matched to the snapshots around an input", () =>
         `- <changed> [ref=e4] textbox "Item": milk`
       ),
       targetRef: "e4",
-      warnings: [],
+      incomplete: null,
     });
   });
 
@@ -366,7 +369,7 @@ describe("the report's picture, matched to the snapshots around an input", () =>
         `  - <changed> [ref=e3] paragraph: report.pdf`
       ),
       targetRef: "e2",
-      warnings: [],
+      incomplete: null,
     });
   });
 
@@ -403,7 +406,7 @@ describe("the report's picture, matched to the snapshots around an input", () =>
           `- <added> [ref=e4] alert: Saved`
         ),
         targetRef: "e2",
-        warnings: [],
+        incomplete: null,
       });
     });
 
@@ -432,7 +435,7 @@ describe("the report's picture, matched to the snapshots around an input", () =>
           `- <removed> [ref=${own}] button "Undo"`
         ),
         targetRef: "e2",
-        warnings: [],
+        incomplete: null,
       });
     });
   });
@@ -461,7 +464,7 @@ describe("the report's picture, matched to the snapshots around an input", () =>
         `- <changed> [ref=e3] paragraph: 4 characters`
       ),
       targetRef: "e2",
-      warnings: [],
+      incomplete: null,
     });
   });
 
@@ -478,7 +481,7 @@ describe("the report's picture, matched to the snapshots around an input", () =>
         changedBefore: null,
         changedByIt: null,
         targetRef: "e2",
-        warnings: [],
+        incomplete: null,
       });
     });
 
@@ -506,7 +509,7 @@ describe("the report's picture, matched to the snapshots around an input", () =>
       expect(result).toMatchObject({
         changedBefore: null,
         targetRef: "e2",
-        warnings: [],
+        incomplete: null,
       });
       expect(result.changedByIt).toMatch(
         /^- \[ref=e1\]:\n {2}- \[ref=e2\] combobox "Size":\n {4}- <changed> \[ref=s_\d+\] option "Small"\n {4}- <changed> \[ref=s_\d+\] option "Large" \[selected\]$/
@@ -526,7 +529,7 @@ describe("the report's picture, matched to the snapshots around an input", () =>
         changedBefore: null,
         changedByIt: changed(`- <changed> [ref=e2] textbox "Item": milk`),
         targetRef: "e2",
-        warnings: [],
+        incomplete: null,
       });
     });
 
@@ -548,7 +551,7 @@ describe("the report's picture, matched to the snapshots around an input", () =>
         changedBefore: changed(`- <added> [ref=e3] textbox "Item": m`),
         changedByIt: changed(`- <changed> [ref=e3] textbox "Item": milk`),
         targetRef: "e3",
-        warnings: [],
+        incomplete: null,
       });
     });
   });
@@ -593,11 +596,11 @@ describe("the report's picture, matched to the snapshots around an input", () =>
           `        - <changed> [ref=f2e2] textbox "Item": milk`
         ),
         targetRef: "f2e2",
-        warnings: [],
+        incomplete: null,
       });
     });
 
-    it("is not read from a picture that two frames both fit: the input's target is not known, it is written with its 'after' only, and warned of", async () => {
+    it("is not read from a picture that two frames both fit: the input's target is not known, it is written with its 'after' only, and its Change Tree listed as incomplete", async () => {
       const card = (number: number, field: string) => [
         `- iframe [ref=e${number + 1}]:`,
         `  - generic [ref=f${number}e1]:`,
@@ -624,7 +627,7 @@ describe("the report's picture, matched to the snapshots around an input", () =>
           `    - <changed> [ref=f2e2] textbox "Card number": 4242`
         ),
         targetRef: null,
-        warnings: ["reportShape"],
+        incomplete: "[changeTree]",
       });
     });
 
@@ -645,7 +648,7 @@ describe("the report's picture, matched to the snapshots around an input", () =>
           ),
           target: "e21",
         })
-      ).toMatchObject({ targetRef: null, warnings: ["reportShape"] });
+      ).toMatchObject({ targetRef: null, incomplete: "[changeTree]" });
     });
 
     it("stands as the earlier snapshot has it for an input in the page: the picture never holds what is in a frame", async () => {
@@ -669,7 +672,7 @@ describe("the report's picture, matched to the snapshots around an input", () =>
         changedBefore: null,
         changedByIt: changed(`- <changed> [ref=e2] textbox "Item": milk`),
         targetRef: "e2",
-        warnings: [],
+        incomplete: null,
       });
     });
 
@@ -687,7 +690,7 @@ describe("the report's picture, matched to the snapshots around an input", () =>
       expect(result).toMatchObject({
         changedBefore: changed(`- <added> [ref=e3] iframe`),
         targetRef: "e2",
-        warnings: [],
+        incomplete: null,
       });
     });
 
@@ -728,12 +731,12 @@ describe("the report's picture, matched to the snapshots around an input", () =>
           `- <changed> [ref=e4] paragraph: Draft saved`
         ),
         targetRef: "f1e2",
-        warnings: [],
+        incomplete: null,
       });
     });
   });
 
-  it("is not of the shape of a snapshot with a top-level node more than the page has: the input is written with its 'after' only, and warned of", async () => {
+  it("is not of the shape of a snapshot with a top-level node more than the page has: the input is written with its 'after' only, and its Change Tree listed as incomplete", async () => {
     expect(
       await read({
         before: page(`- textbox "Item" [ref=e2]`),
@@ -748,7 +751,7 @@ describe("the report's picture, matched to the snapshots around an input", () =>
       changedBefore: null,
       changedByIt: changed(`- <changed> [ref=e2] textbox "Item": milk`),
       targetRef: null,
-      warnings: ["reportShape"],
+      incomplete: "[changeTree]",
     });
   });
 });
