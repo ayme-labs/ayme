@@ -4,6 +4,9 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+overrides:
+  release-please>typescript: "-"
+
 patchedDependencies:
   "@stryker-mutator/vitest-runner@10.1.1": 0714969f239a85f89ab5ffe558558ad7a5ddacd44e82a86c4a8f1e01040b1e45
   detective-typescript@14.1.2: 6cfae3a6e478450b3a569c6ce595998eb4a45cd4649828db4516dda87eb75ea7
@@ -10264,14 +10267,6 @@ packages:
       eslint: ^8.57.0 || ^9.0.0 || ^10.0.0
       typescript: ">=4.8.4 <6.1.0"
 
-  typescript@4.9.5:
-    resolution:
-      {
-        integrity: sha512-1FXk9E2Hm+QzZQ7z+McJiHL4NW1F2EzMu9Nq9i3zAaGqibafqYwCVU6WyWAuyQRRzOlxou8xZSyXLEN8oKj24g==,
-      }
-    engines: { node: ">=4.2.0" }
-    hasBin: true
-
   typescript@5.4.5:
     resolution:
       {
@@ -13905,8 +13900,8 @@ snapshots:
   "@vue/language-core@3.3.11":
     dependencies:
       "@volar/language-core": 2.4.28
-      "@vue/compiler-dom": 3.5.47
-      "@vue/shared": 3.5.47
+      "@vue/compiler-dom": 3.5.42
+      "@vue/shared": 3.5.42
       alien-signals: 3.2.1
       muggle-string: 0.4.1
       path-browserify: 1.0.1
@@ -16038,7 +16033,6 @@ snapshots:
       parse-github-repo-url: 1.4.1
       semver: 7.8.5
       type-fest: 3.13.1
-      typescript: 4.9.5
       unist-util-visit: 2.0.3
       unist-util-visit-parents: 3.1.1
       xpath: 0.0.34
@@ -16582,8 +16576,6 @@ snapshots:
       typescript: 6.0.3
     transitivePeerDependencies:
       - supports-color
-
-  typescript@4.9.5: {}
 
   typescript@5.4.5: {}
 

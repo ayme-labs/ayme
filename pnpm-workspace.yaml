@@ -16,3 +16,6 @@ patchedDependencies:
   # but they keep an empty runtime import; the patch keeps them as edges so
   # scripts/check-cycles.mjs sees them.
   detective-typescript@14.1.2: patches/detective-typescript@14.1.2.patch
+overrides:
+  # scripts/check-release-notes.mjs loads only release-please's commit parser, which never loads TypeScript, so its 64 MB TypeScript 4.9 stays out of every install.
+  release-please>typescript: "-"
