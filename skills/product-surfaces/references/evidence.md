@@ -14,6 +14,8 @@ after view, the lines the consumer reads, is the evidence.
    the change, add throwaway files that set the scene, untracked and removed afterwards, and say in
    the evidence what they were.
 3. For each change, capture what its consumer sees in both states, following the same steps in each.
+   Capture it in the form that shows its difference best, such as a screenshot when one moment
+   shows it, or a recording when it lies in what happens over time.
    Before each capture, outline what differs, so a reader sees it without comparing the two: in the
    before state what is gone, in the after state what is new or changed. Outline it on the screen
    itself, such as with a CSS outline on the element, in one color that stands out there. Say in the

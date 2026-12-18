@@ -24,6 +24,3 @@
   Publishing it again under the same name makes a new version. Readers find it under the pull
   request's Artifacts tab once they turn on GitHub's preview of pull request
   artifacts.
-- End the page's `about` with "Links open with ⌘-click or Ctrl-click: GitHub's
-  preview blocks a plain click.", because a plain click on a link to another
-  page does nothing in GitHub's artifact preview.
