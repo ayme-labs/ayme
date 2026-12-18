@@ -284,7 +284,7 @@ export const openSession = (
           hosted.pipe(
             Effect.catch((error) => Effect.fail(new RunError(error.message))),
             Effect.flatMap((hosted) => tellingItsRun(hosted.call(tool, input))),
-            Effect.map(callAnswer),
+            Effect.map((answer) => callAnswer(answer, name)),
             Effect.catch((error) => Effect.succeed(runFailed(error)))
           );
         return started.tabs.chosen(tab, { tool, input }).pipe(

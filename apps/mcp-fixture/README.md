@@ -31,7 +31,9 @@ page's window, throw, or leave an error and a rejection nothing catches.
 hides its own, and then clicks there. `dialogs.html` has
 `DialogPage`, whose action clicks a button that asks a confirm and then clicks
 Mark, leaving the confirm to the browser automation; its link opens
-`alert-at-once.html`, which shows an alert as it loads. `plain.html` is a
+`alert-at-once.html`, which shows an alert as it loads. `projects.html` has
+`ProjectsPage`, whose action opens a dialog `NewProjectDialog` describes, a
+class on no page before. `plain.html` is a
 document of the same origin that no Page Object describes. The test's own Playwright
 connection, at the address `ayme open` printed, plays the developer's browser
 automation. `inspectSession.spec.ts` opens the address `ayme inspect` prints in the

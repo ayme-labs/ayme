@@ -218,6 +218,32 @@ export function renderPageObjectTreeChanges(
   return lines.length ? lines.join("\n") : undefined;
 }
 
+/**
+ * The classes of the Page Objects in `after` of which `before` has none, so
+ * whose tools came onto the page between the two reads.
+ */
+export function classesNewIn(
+  before: PageObjectTreeRead,
+  after: PageObjectTreeRead
+): string[] {
+  const had = classesIn(before.objects);
+  return [...classesIn(after.objects)].filter((name) => !had.has(name));
+}
+
+function classesIn(
+  nodes: readonly PageObjectTreeNode[],
+  into = new Set<string>()
+): Set<string> {
+  for (const node of nodes) {
+    // One that threw stands in for a Page Object that is not on the page.
+    if (node.threw === undefined) into.add(node.className);
+    for (const child of node.children)
+      if (child.kind === "object") classesIn([child.object], into);
+      else if (child.kind === "objects") classesIn(child.objects, into);
+  }
+  return into;
+}
+
 function removedChild(child: PageObjectTreeChild): string {
   switch (child.kind) {
     case "elements": {

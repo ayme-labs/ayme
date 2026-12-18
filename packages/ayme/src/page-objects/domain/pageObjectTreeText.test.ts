@@ -8,6 +8,7 @@ import { treeRead } from "../../../testing/pageObjectTree.testSupport";
 import { elementText } from "./elementText";
 import { pageObjectIdOf } from "./pageObjectId";
 import {
+  classesNewIn,
   elementLines,
   MAX_CHILD_LINES,
   renderPageObjectTree,
@@ -244,6 +245,26 @@ describe("renderPageObjectTree", () => {
         "  dialog: (threw, see above)",
       ].join("\n")
     );
+  });
+});
+
+describe("classesNewIn", () => {
+  it("names the class of a Page Object that appeared in a collection, when none of its class was in the tree before", () => {
+    expect(
+      classesNewIn(editor("Draft", []), editor("Draft", [[1, "Name?"]]))
+    ).toEqual(["QuestionCard"]);
+  });
+
+  it("names no class that had a Page Object in the tree before", () => {
+    expect(
+      classesNewIn(
+        editor("Draft", [[1, "Name?"]]),
+        editor("Draft", [
+          [1, "Name?"],
+          [2, "Age?"],
+        ])
+      )
+    ).toEqual([]);
   });
 });
 

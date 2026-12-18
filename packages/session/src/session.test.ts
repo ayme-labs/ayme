@@ -420,6 +420,31 @@ it("call starts a Run of the tool on the Tab and answers the short answer: what 
   ]);
 });
 
+it("call names the Page Object Tools the Run brought onto the screen, before how the Page Object Tree changed, and where their parameters are listed", async () => {
+  const { session, browser } = await startScriptedSession(opening);
+  const answer = {
+    settled: true,
+    changes: "+ NewProjectDialog po2",
+    newTools: ["NewProjectDialog.fill", "NewProjectDialog.submit"],
+  };
+  browser.answerRuns(async () => answer);
+
+  expect(
+    await session.ask({
+      call: { tool: "ProjectsPage.openNewProjectDialog", input: {} },
+    })
+  ).toEqual({
+    ok: true,
+    text: [
+      "settled: true",
+      "New Page Object Tools: NewProjectDialog.fill, NewProjectDialog.submit. ayme -s=default tools lists their parameters.",
+      "changes:",
+      "+ NewProjectDialog po2",
+    ].join("\n"),
+    data: answer,
+  });
+});
+
 it("a Run that returned nothing and changed nothing answers only whether the page settled", async () => {
   const { session } = await startScriptedSession(opening);
 

@@ -2,6 +2,7 @@
 // code, the Inspector and a Session's `ayme` commands all get this answer, and the
 // Run log records it as the Run's result.
 import {
+  classesNewIn,
   failuresIn,
   renderPageObjectTreeChanges,
   type PageObjectCodeFailure,
@@ -42,11 +43,14 @@ export type PageObjectToolAnswer = {
  * answer.
  * The caller runs this inside the Run's turn, so the changes are that
  * action's alone; the read before it probes the page, so `act` looks its
- * tool up against current availability.
+ * tool up against current availability. `newClasses` hears, from a call
+ * that answers, the classes of the Page Objects in the tree after it of
+ * which the tree before it had none.
  */
 export async function answerPageObjectTool(
   page: PageObjectToolPage,
-  act: () => Promise<ActionResult>
+  act: () => Promise<ActionResult>,
+  newClasses?: (classNames: readonly string[]) => void
 ): Promise<PageObjectToolAnswer> {
   // A page of another in-page version runs no tool, so its error is the
   // answer; any other failed read only leaves out the changes.
@@ -73,7 +77,7 @@ export async function answerPageObjectTool(
         wasRefused(error) && failures.length ? failures : undefined,
     });
   });
-  return answerOf(page, result, before, url);
+  return answerOf(page, result, before, url, newClasses);
 }
 
 type ErrorFields = {
@@ -120,7 +124,8 @@ async function answerOf(
   page: PageObjectToolPage,
   { settled, result, loading }: ActionResult,
   before: PageObjectTreeRead | undefined,
-  url: string
+  url: string,
+  newClasses: ((classNames: readonly string[]) => void) | undefined
 ): Promise<PageObjectToolAnswer> {
   const answer: PageObjectToolAnswer = {
     settled,
@@ -139,5 +144,6 @@ async function answerOf(
   const after = await page.readPageObjectTree().catch(() => undefined);
   const changes = before && after && renderPageObjectTreeChanges(before, after);
   if (changes) answer.changes = changes;
+  if (before && after) newClasses?.(classesNewIn(before, after));
   return answer;
 }

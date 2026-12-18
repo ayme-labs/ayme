@@ -584,6 +584,25 @@ describe("a Session's Node Host, through the internal entry", () => {
     });
   });
 
+  it("names the tools of a class the Run brought onto the page, which had none of it before, in its answer alone", async () => {
+    const page = await pageShowing(
+      '<section id="counter"><button>Open</button></section>' +
+        "<script>document.querySelector('button').onclick = () => document.body.insertAdjacentHTML('beforeend', '<section id=\"dialog\"><button>OK</button></section>')</script>"
+    );
+    const Counter = pageObjectRootedAt("Opener", "#counter");
+    const Dialog = pageObjectRootedAt("Dialog", "#dialog");
+    const ayme = await hostOn(page, [Counter, Dialog]);
+    const caller = internal.pageObjectCallerOf(ayme, "ayme-command");
+
+    expect(await caller.run("Opener.press", { id: "po1" })).toMatchObject({
+      newTools: ["Dialog.press"],
+    });
+    expect(ayme.runs.list().at(-1)!.result).not.toHaveProperty("newTools");
+    expect(await caller.run("Opener.press", { id: "po1" })).not.toHaveProperty(
+      "newTools"
+    );
+  });
+
   it("lists the Page Object Tree, the tools, the URL and the title in one turn, once the Run under way has ended", async () => {
     const page = await pageShowing("<h1>Before</h1>");
     class Gate {

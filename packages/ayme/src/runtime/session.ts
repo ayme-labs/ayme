@@ -165,6 +165,9 @@ type TopLevelRunOptions = {
   /** Look the tool up after the Run's first read of the page, as an agent
    * channel's call does, rather than by the last observation. */
   readsFirst?: boolean;
+  /** Hears the classes of the Page Objects the Run brought onto the page,
+   * as `answerPageObjectTool` gives them. */
+  newClasses?: (classNames: readonly string[]) => void;
 };
 
 const noSuchTool = (name: string) =>
@@ -201,8 +204,10 @@ export function sessionReach(ayme?: Pick<Ayme, "tools">): Reach {
  */
 export type PageObjectCaller = {
   /**
-   * Runs the Page Object Tool `name`, answered as every Caller is answered.
-   * Any other tool is refused as one there is not.
+   * Runs the Page Object Tool `name`, answered as every Caller is answered,
+   * and with `newTools` when the Run brought Page Objects of a class the
+   * page had none of onto it: their tools' names. The Run log records the
+   * answer without them. Any other tool is refused as one there is not.
    */
   run(name: string, input: unknown): Promise<unknown>;
   /**
@@ -456,7 +461,7 @@ export function createAymeOn(
     name: string,
     input: unknown,
     by: Caller,
-    { readsFirst = false }: TopLevelRunOptions = {}
+    { readsFirst = false, newClasses }: TopLevelRunOptions = {}
   ): Promise<unknown> {
     const stopped = target.actionCalls?.stopped();
     return runLog().record(
@@ -488,7 +493,8 @@ export function createAymeOn(
             readPageObjectTree: readPageObjectTreeNow,
             url: () => target.page.url(),
           },
-          () => execute(lookedUp) as Promise<ActionResult>
+          () => execute(lookedUp) as Promise<ActionResult>,
+          newClasses
         );
       },
       stopped ? { stopped } : undefined
@@ -783,10 +789,26 @@ export function createAymeOn(
         .some((listed) => listed.tool.name === tool && listed.tool.rooted),
     observe: () => target.registry().probeRegisteredPomMembers(),
   });
+  /** `answer` with the names of the Page Object Tools of `classNames`, as
+   * `newTools`, when they have any. */
+  const withNewTools = (answer: unknown, classNames: readonly string[]) => {
+    const newTools = target
+      .registry()
+      .listRegisteredPomTools()
+      .flatMap(({ tool }) =>
+        classNames.includes(tool.className) ? [tool.name] : []
+      );
+    return newTools.length === 0 ? answer : { ...(answer as object), newTools };
+  };
   pageObjectCallers.set(ayme.tools, (by) => ({
     run(name, input) {
-      if (isPageObjectTool(name))
-        return queueTopLevelRun(name, input, by, { readsFirst: true });
+      if (isPageObjectTool(name)) {
+        let appeared: readonly string[] = [];
+        return queueTopLevelRun(name, input, by, {
+          readsFirst: true,
+          newClasses: (classNames) => (appeared = classNames),
+        }).then((answer) => withNewTools(answer, appeared));
+      }
       // A Session offers Page Object Tools alone: any other is refused in
       // a Run of its own, as a tool there is not is, after the read a Page
       // Object Tool's Run starts with, so a page of another in-page version

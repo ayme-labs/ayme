@@ -83,6 +83,32 @@ test("ayme call runs a Page Object Tool and prints the short answer: what the ac
   });
 });
 
+test("ayme call names the Page Object Tools of a class the action brought onto the screen, by name, only while its class is new to the screen", async ({
+  ayme,
+  baseURL,
+}) => {
+  await ayme("open", `${baseURL}/projects.html`);
+
+  expect(await ayme("call", "ProjectsPage.openNewProjectDialog")).toEqual({
+    code: 0,
+    stdout: [
+      "settled: true",
+      "New Page Object Tools: NewProjectDialog.fill, NewProjectDialog.submit. ayme -s=default tools lists their parameters.",
+      "changes:",
+      "+ NewProjectDialog po1",
+      '    name: textbox "Name"',
+      "",
+    ].join("\n"),
+    stderr: "",
+  });
+  // The class is on the screen now: a second dialog brings no new tools.
+  expect(
+    JSON.parse(
+      (await ayme("call", "ProjectsPage.openNewProjectDialog", "--json")).stdout
+    ).data
+  ).not.toHaveProperty("newTools");
+});
+
 test("an unknown tool, an unknown id and invalid parameters are each answered on stderr with exit code 1, and no Run starts", async ({
   ayme,
   baseURL,

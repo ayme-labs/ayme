@@ -11,6 +11,10 @@ export type RunAnswer = {
   readonly url?: string;
   /** How the Page Object Tree changed, as a tree. */
   readonly changes?: string;
+  /** The names of the Page Object Tools of each class the action brought
+   * onto the page, which had no Page Object of it before. From an ayme too
+   * old to give them, absent. */
+  readonly newTools?: readonly string[];
 };
 
 /** Why a Run was refused or failed, in the sentence an agent reads today,

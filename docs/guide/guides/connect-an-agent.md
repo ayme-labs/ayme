@@ -48,7 +48,7 @@ A call names the tool, and the Page Object by its id:
 ayme call ProjectRow.rename --params '{"id": "po1", "args": {"name": "Launch plan v2"}}'
 ```
 
-It answers with whether the page settled, what the action returned, the URL when the action changed it, and how the Page Objects on the page changed. The [Inspector](inspector.md) shows the same, and every call your agent makes.
+It answers with whether the page settled, what the action returned, the URL when the action changed it, and how the Page Objects on the page changed. The [Inspector](inspector.md) shows the same, and every call your agent makes. When the call brought a Page Object of a class the screen had none of, the answer also names that class's Page Object Tools, so the agent runs `ayme tools` only for parameters it has not read.
 
 ## Sessions
 

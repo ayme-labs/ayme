@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Projects</title>
+  </head>
+  <body>
+    <h1>Projects</h1>
+    <button type="button" id="new">New project</button>
+    <script>
+      document.getElementById("new").onclick = () =>
+        document.body.insertAdjacentHTML(
+          "beforeend",
+          '<dialog open aria-label="New project"><label>Name <input /></label><button type="button">Create</button></dialog>'
+        );
+    </script>
+  </body>
+</html>

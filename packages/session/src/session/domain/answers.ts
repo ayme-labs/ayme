@@ -265,9 +265,25 @@ export function endAnswer(end: SessionEnd, opened: boolean): SessionAnswer {
 
 const changesLines = (changes: string) => ["changes:", changes];
 
-/** The answer to `ayme call`: the Run's short answer, a line for each of
- * its parts, and the tree of its changes last. */
-export const callAnswer = (answer: RunAnswer): SessionAnswer => ({
+/** The line of `ayme call` of the Session named `name` that names the Page
+ * Object Tools the call brought onto the screen, by name alone, and where
+ * their parameters are listed. */
+function newToolsLines(
+  tools: readonly string[] | undefined,
+  name: string
+): string[] {
+  if (!tools?.length) return [];
+  const listing = commandLine(name, "tools");
+  return tools.length === 1
+    ? [`New Page Object Tool: ${tools[0]}. ${listing} lists its parameters.`]
+    : [
+        `New Page Object Tools: ${tools.join(", ")}. ${listing} lists their parameters.`,
+      ];
+}
+
+/** The answer to `ayme call` of the Session named `name`: the Run's short
+ * answer, a line for each of its parts, and the tree of its changes last. */
+export const callAnswer = (answer: RunAnswer, name: string): SessionAnswer => ({
   ok: true,
   text: [
     `settled: ${answer.settled}`,
@@ -275,6 +291,7 @@ export const callAnswer = (answer: RunAnswer): SessionAnswer => ({
       ? []
       : [`result: ${JSON.stringify(answer.result)}`]),
     ...(answer.url === undefined ? [] : [`url: ${answer.url}`]),
+    ...newToolsLines(answer.newTools, name),
     ...(answer.changes === undefined ? [] : changesLines(answer.changes)),
   ].join("\n"),
   data: answer,

@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 
 import {
+  callAnswer,
   paramsNotJson,
   paramsUnreadable,
   unanswerable,
@@ -45,6 +46,14 @@ it("an answer that cannot be written says why, its own dots kept and its full st
     ok: false,
     text: "ayme could not write the answer to this command: Basket.items.toJSON threw: no items.",
   });
+});
+
+it("names one new Page Object Tool in the singular", () => {
+  expect(
+    callAnswer({ settled: true, newTools: ["Dialog.close"] }, "default").text
+  ).toBe(
+    "settled: true\nNew Page Object Tool: Dialog.close. ayme -s=default tools lists its parameters."
+  );
 });
 
 it("puts the build line after the Tab line of a failed answer too, and keeps the data it carries", () => {
