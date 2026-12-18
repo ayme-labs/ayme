@@ -18,7 +18,7 @@ Every push to `dev`, a merged pull request or `main` brought back, runs [`.githu
 
 After a release, `next` keeps the last build of `dev`, older than `latest`, until `main` is brought back into `dev`: that push publishes a build of the patch after the new release.
 
-A failed `next` build marks its `dev` commit red and blocks nothing, and the next push to `dev` publishes a newer build. Rerun it only while no later run has published: npm moves `next` to whatever a publish names, so a late rerun points `next` back at an older build, or at different builds for different packages, which the `ayme` command refuses to run together.
+A failed `next` build marks its `dev` commit red and blocks nothing, and the next push to `dev` publishes a newer build. A rerun publishes only while `next` names no later build: npm moves `next` to whatever a publish names, so a late rerun would point `next` back at an older build, or at different builds for different packages, which the `ayme` command refuses to run together.
 
 ## Dry run
 
@@ -28,7 +28,7 @@ Run the workflow on any branch to get the `packages` artifact, which holds the t
 gh workflow run release.yml --ref <branch>
 ```
 
-Such a run skips Release Please and publishes nothing. GitHub only dispatches a workflow that exists on the default branch, but the run may target any branch.
+Such a run skips Release Please and publishes nothing. Add `-f next=true` to stamp the packages with a `next` version first, as a push to `dev` does. GitHub only dispatches a workflow that exists on the default branch, but the run may target any branch.
 
 To produce and check the same tarballs locally:
 

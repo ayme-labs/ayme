@@ -6,6 +6,11 @@ on:
     branches: [main, dev]
   # A dry run: builds and checks the tarballs of any branch, publishes nothing.
   workflow_dispatch:
+    inputs:
+      next:
+        description: Stamp a next version, as a push to dev does
+        type: boolean
+        default: false
 
 # Never cancel a release between creating its tags and publishing to npm.
 # One group per branch, so a `next` build of `dev` never replaces a waiting
@@ -68,7 +73,9 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Stamp the next version
         id: next
-        if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+        if: >-
+          (github.event_name == 'push' && github.ref == 'refs/heads/dev')
+          || inputs.next
         # An assignment, so a failing script fails the step.
         run: |
           version=$(node scripts/next-version.mjs "$GITHUB_RUN_NUMBER")
@@ -91,10 +98,11 @@ jobs:
   publish:
     name: Publish to npm
     needs: [release-please, pack]
+    # A dry run stamped with a next version publishes nothing either.
     if: >-
       !cancelled() && needs.pack.result == 'success'
       && ((needs.release-please.result == 'success' && needs.release-please.outputs.releases_created == 'true')
-        || needs.pack.outputs.next-version != '')
+        || (github.event_name == 'push' && needs.pack.outputs.next-version != ''))
     runs-on: ubuntu-latest
     permissions:
       contents: read

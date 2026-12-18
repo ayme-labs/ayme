@@ -8,6 +8,8 @@
  * It fails before publishing anything when a tarball is not at `<version>`.
  * A version the registry already has is skipped, so the rerun of a release
  * that failed partway finishes it; any other registry answer fails the run.
+ * With a dist-tag, it publishes nothing when the tag already names a later
+ * build of `@ayme-dev/ayme`, so a late rerun cannot move the tag back.
  * Uses only `node:` modules so it runs without `pnpm install`.
  */
 import { execFileSync } from "node:child_process";
@@ -49,6 +51,23 @@ async function isPublished({ name, version }) {
   );
 }
 
+// The build number a tagged version ends in, `<n>` in `0.5.1-next.<n>`. The
+// workflow's run number, so it grows across releases.
+const buildOf = (tagged) => Number(tagged.split(".").at(-1));
+
+async function taggedVersion(name) {
+  const response = await fetch(
+    `${registry}/-/package/${name.replace("/", "%2f")}/dist-tags`
+  );
+  if (response.status === 404) return undefined;
+  if (!response.ok) {
+    throw new Error(
+      `${registry} answered ${response.status} for the dist-tags of ${name}`
+    );
+  }
+  return (await response.json())[tag];
+}
+
 const packages = fs
   .readdirSync(directory)
   .filter((file) => file.endsWith(".tgz"))
@@ -61,6 +80,16 @@ if (strays.length > 0) {
     .join("\n");
   console.error(`Expected every tarball at ${version}:\n${listing}`);
   process.exit(1);
+}
+
+// The main package is published first, so its tag names the latest build that
+// published anything.
+const current = tag && (await taggedVersion(MAIN_PACKAGE));
+if (current && buildOf(current) > buildOf(version)) {
+  console.log(
+    `Publishing nothing: ${tag} already names ${MAIN_PACKAGE}@${current}, a later build than ${version}`
+  );
+  process.exit(0);
 }
 
 for (const packed of inPublishOrder(packages)) {
