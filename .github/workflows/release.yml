@@ -5,6 +5,7 @@ on:
   push:
     branches: [main]
   # A nightly `next` build of `dev`, the default branch (docs/releasing.md).
+  # Off the hour, when GitHub delays fewer scheduled runs.
   schedule:
     - cron: "17 2 * * *"
   # A dry run: builds and checks the tarballs of any branch, publishes nothing,

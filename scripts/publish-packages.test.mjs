@@ -262,6 +262,20 @@ test("publishes a new build of the same commit when another package's dist-tag n
   assert.deepEqual(tarballNames(result), ["ayme-dev-ayme", "ayme-dev-cli"]);
 });
 
+test("fails and publishes nothing when the provenance cannot be read", async (t) => {
+  const result = await run(t, NEXT, {
+    tag: "next",
+    commit: "c0ffee",
+    answers: {
+      ...nextTagAt("0.2.1-next.5"),
+      "-/npm/v1/attestations/@ayme-dev/ayme@0.2.1-next.5": 500,
+    },
+  });
+  assert.notEqual(result.code, 0);
+  assert.match(result.stderr, /answered 500 for the provenance/);
+  assert.deepEqual(result.published, []);
+});
+
 test("publishes when the dist-tag names an earlier build of another commit", async (t) => {
   const result = await run(t, NEXT, {
     tag: "next",

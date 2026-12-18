@@ -9,9 +9,10 @@
  * A version the registry already has is skipped, so the rerun of a release
  * that failed partway finishes it; any other registry answer fails the run.
  * With a dist-tag, it publishes nothing when the tag already names a later
- * build of `@ayme-dev/ayme`, so a late rerun cannot move the tag back, or, for
- * every package, one earlier build of the commit `GITHUB_SHA` names, so a
- * nightly run of an unchanged `dev` adds no version.
+ * build of `@ayme-dev/ayme`, so a late rerun cannot move the tag back. It also
+ * publishes nothing when the tag names, for every package, the same earlier
+ * build of the commit `GITHUB_SHA`, so a nightly run of an unchanged `dev`
+ * adds no version.
  * Uses only `node:` modules so it runs without `pnpm install`.
  */
 import { execFileSync } from "node:child_process";
