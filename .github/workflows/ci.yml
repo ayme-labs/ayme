@@ -69,8 +69,8 @@ jobs:
           echo "recorder_playwright=$(jq -r '[.packages.items[].name] | index("@ayme-dev/recorder-fixture") != null' <<< "$packages")" >> "$GITHUB_OUTPUT"
           # Run the tests on the Node.js floor when the ayme command is
           # affected, which it is by a change to anything it bundles, the
-          # Session and ayme among them, or @ayme-dev/mcp, whose engines the
-          # job also checks.
+          # Session, the Recorder and ayme among them, or @ayme-dev/mcp, whose
+          # engines the job also checks.
           echo "node_floor=$(jq -r '[.packages.items[].name] | (index("@ayme-dev/cli") != null) or (index("@ayme-dev/mcp") != null)' <<< "$packages")" >> "$GITHUB_OUTPUT"
 
           tasks=$(pnpm exec turbo run build lint typecheck test test:e2e $affected --dry=json \
@@ -337,8 +337,9 @@ jobs:
           if-no-files-found: ignore
 
   # The oldest Node.js the published packages' engines field allows. The
-  # Node a consumer runs ayme on runs the ayme command, the Session it starts
-  # and @ayme-dev/ayme, so their unit tests run here on exactly that version.
+  # Node a consumer runs ayme on runs the ayme command, the Session and the
+  # Recorder it starts, and @ayme-dev/ayme, so their unit tests run here on
+  # exactly that version.
   node-floor:
     name: Unit tests on the Node.js floor
     needs: [changes, build]
@@ -383,6 +384,8 @@ jobs:
           (cd packages/session && node_modules/.bin/vitest run)
           # The packed-consumer test packs with pnpm, which cannot run here.
           (cd packages/ayme && node_modules/.bin/vitest run --exclude src/packedConsumer.test.ts)
+          (cd packages/recorder && node_modules/.bin/vitest run)
+          (cd packages/browser && node_modules/.bin/vitest run)
           # The file a consumer runs: loading the built command loads the
           # code it bundles.
           node packages/cli/dist/cli.mjs --version
