@@ -4,10 +4,11 @@ import { useCopy } from "../../shared/presentation";
 import type { RunFocus } from "../domain/run";
 
 /**
- * The timeline's own state: which runs are closed, which folds of reads
- * are open, which results are open, the run a focus brings into view, opened and flashing briefly, the
- * result just copied, and when the timeline last opened. Once a focus is in
- * view, `onFocusShown` lets it go, so a remount doesn't show it again.
+ * The timeline's own state: which runs are closed, which folds of reads are
+ * open, which results are open, the run a focus brings into view, opened and
+ * flashing briefly, the result just copied, and when the timeline last
+ * opened. Once a focus is in view, `onFocusShown` lets it go, so a remount
+ * doesn't show it again.
  */
 export function useRunsTimeline(
   focus: RunFocus | undefined,
