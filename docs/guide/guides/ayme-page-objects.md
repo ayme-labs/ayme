@@ -136,6 +136,8 @@ export class NewProjectDialog extends AppComponent {
 await dialog.fillProjectForm({ name: "Q3 launch", owner: "Ada" });
 ```
 
+An object parameter that is optional or has a default, such as `{ name, owner }: ProjectForm = blankForm`, is all or nothing: an agent may leave it out, but a call that gives `name` alone is refused with `Input property owner is required when name is given.`
+
 **`description`** tells an agent what its name and parameters cannot: what the action causes and who may do it. It states facts about the action and leaves the next step to the agent. An action whose description would only restate its name needs none.
 
 ```ts
@@ -209,6 +211,8 @@ Declare what an agent reads or acts on, such as the inputs, buttons and lists th
 
 A child Page Object needs the declaration too. ayme reaches a component only through the members its models declare. Without `@ayme.collection` on `projects` below, no `ProjectRow` is reached, and `ProjectRow.remove` never becomes a tool. Nothing warns you. The [Inspector](inspector.md)'s Model lens shows what a model holds.
 
+`@ayme.child` and `@ayme.collection` count only in a Page Object Model, a class with `@ayme` on it or on a base class: the build ignores them in a helper class without it, and a model that declares such a class as its child fails the build with `Page Object Child SearchPage.searchBox holds neither a Locator nor a Page Object (SearchBox).`
+
 Declare a locator as a getter, and a child page object built from `this.page` or `this.root` the same way. A getter reads `this.page` when the locator is used, after the constructor has set it.
 
 ```ts
@@ -241,6 +245,8 @@ export class ProjectsPage extends AppPage {
 A Locator declared `@ayme.child` that matches several elements logs a [warning](../reference/errors.md#a-page-object-has-no-tools), such as `ProjectsPage: its newProjectButton matches 2 elements.` An action on it then fails in Playwright's strict mode. Narrow the locator, or declare it `@ayme.collection`.
 
 **`description`** says what the part is for, only when its name and the page do not.
+
+TypeScript checks the decorators' options, and the build does not: it reads them from source, so a misspelt key such as `descripton` is dropped without a word unless a type check, such as `tsc --noEmit`, runs.
 
 ## `@ayme.collection`
 
