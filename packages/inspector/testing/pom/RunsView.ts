@@ -92,6 +92,18 @@ export class RunEntry extends PanelPart {
       .locator(":scope > li");
   }
 
+  /**
+   * The reads a fold of consecutive reads holds, newest first, while it is
+   * open. A fold's card says how many there are.
+   */
+  @ayme.collection
+  get reads(): Locator {
+    return this.root
+      .getByRole("list", { name: "Reads" })
+      .first()
+      .locator(":scope > li");
+  }
+
   /** The newest child run of one tool. */
   child(toolName: string): RunEntry {
     return new RunEntry(

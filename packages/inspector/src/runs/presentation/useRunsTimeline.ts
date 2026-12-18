@@ -4,8 +4,8 @@ import { useCopy } from "../../shared/presentation";
 import type { RunFocus } from "../domain/run";
 
 /**
- * The timeline's own state: which runs are closed, which results are open,
- * the run a focus brings into view, opened and flashing briefly, the
+ * The timeline's own state: which runs are closed, which folds of reads
+ * are open, which results are open, the run a focus brings into view, opened and flashing briefly, the
  * result just copied, and when the timeline last opened. Once a focus is in
  * view, `onFocusShown` lets it go, so a remount doesn't show it again.
  */
@@ -15,6 +15,7 @@ export function useRunsTimeline(
   onFocusShown?: () => void
 ) {
   const [closedRuns, setClosedRuns] = useState<ReadonlySet<string>>(new Set());
+  const [openFolds, setOpenFolds] = useState<ReadonlySet<string>>(new Set());
   const [openResults, setOpenResults] = useState<ReadonlySet<string>>(
     new Set()
   );
@@ -54,9 +55,11 @@ export function useRunsTimeline(
   return {
     timeline,
     closedRuns,
+    openFolds,
     openResults,
     flashing: flashing?.runId,
     toggleRun: (id: string) => setClosedRuns((closed) => toggled(closed, id)),
+    toggleFold: (id: string) => setOpenFolds((open) => toggled(open, id)),
     toggleResult: (id: string) =>
       setOpenResults((opened) => toggled(opened, id)),
     copiedResult: copied,

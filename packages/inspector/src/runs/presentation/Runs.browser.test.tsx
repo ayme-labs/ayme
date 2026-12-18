@@ -137,6 +137,38 @@ describe("Runs", () => {
     expect(cut).toEqual([]);
   });
 
+  it("folds an agent's consecutive reads into one row that says how many there were, between its calls, and opens to show each read", async () => {
+    const read = (id: string) =>
+      aRun({ id, toolName: "page_objects", by: "ayme-command" });
+    renderRuns({
+      runs: [
+        read("6"),
+        read("5"),
+        aRun({ id: "4", by: "ayme-command" }),
+        read("3"),
+        read("2"),
+        read("1"),
+      ],
+    });
+
+    await expect.poll(() => runsView.runs.count()).toBe(3);
+    expect(await runsView.header.textContent()).toBe("Runs · 6");
+    const fold = runsView.run(2);
+    expect(await fold.toggle.textContent()).toContain("3 reads");
+    expect(await fold.caller()).toEqual({ text: "ayme-command" });
+    expect(await fold.reads.count()).toBe(0);
+
+    await fold.toggle.click();
+
+    await expect.poll(() => fold.reads.count()).toBe(3);
+    expect(
+      await fold.reads.evaluateAll((reads) =>
+        reads.map((read) => read.getAttribute("data-run-id"))
+      )
+    ).toEqual(["3", "2", "1"]);
+    expect(await runsView.run(0).reads.count()).toBe(0);
+  });
+
   it("lists the runs, newest first", async () => {
     renderRuns();
 
