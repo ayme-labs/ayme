@@ -1511,6 +1511,18 @@ describe("renderPageObjectTreeChanges", () => {
       expect(line).toMatch(/^ {4}- \/url: \/a+… → \/b+…$/);
     });
 
+    it("keeps a side of 90 characters whole and cuts a longer one to 90", () => {
+      // "/url: /" and 83 a's make 90; "/" and 90 b's make 91.
+      const link = (url: string) =>
+        treeRead(`- link "Docs" [ref=e1]:\n  - /url: /${url}`, (elements) => [
+          { className: "Card", children: [elements("docs", "e1")] },
+        ]);
+      const [, , line] = lines(
+        renderPageObjectTreeChanges(link("a".repeat(83)), link("b".repeat(90)))
+      );
+      expect(line).toBe(`    - /url: /${"a".repeat(83)} → /${"b".repeat(88)}…`);
+    });
+
     it("keeps (removed) on an element with a long line that left", () => {
       const rows = (refs: string[]) =>
         treeRead(
