@@ -1112,7 +1112,6 @@ function endWith(
   };
 }
 
-/** What the browser tells while no recording is under way. */
 /**
  * A problem with no known place: a Recording Gap after the last entry
  * listed, in the Visit of the page that is open, with the error as its
@@ -1151,6 +1150,7 @@ const gapNoticed = (
   ...(missed ? { missed } : {}),
 });
 
+/** What the browser tells while no recording is under way. */
 function aside(state: LifecycleState, happening: BrowserSignal): Step {
   // A page that had not heard in time that recording is over held a click
   // back: it is the page's, and reaches it now. Nothing of it is recorded.
