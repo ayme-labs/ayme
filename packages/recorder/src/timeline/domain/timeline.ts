@@ -1678,10 +1678,25 @@ export class Timeline {
       await this.tellStep(visit, through, next).catch((error) =>
         this.writeUnknownChange(visit, next.snapshot.at, reasonOf(error))
       );
-    else if (next.snapshot.at !== undefined && !this.isEnd(next))
-      this.writeUnknownChange(visit, next.snapshot.at);
+    else if (this.unseenAt(through, next))
+      this.writeUnknownChange(visit, next.snapshot.at!);
     visit.through += 1;
     return true;
+  }
+
+  /**
+   * Whether the step from `through` to `next` is where a read that could
+   * not be kept says the page may have changed unseen: once for each such
+   * read no Interaction starts or ends at, on the step into it when it has
+   * a moment, and on the step out of it when it has none, but where
+   * recording resumes, as what changed while paused is not the recording's.
+   */
+  private unseenAt(through: Kept | Lost, next: Kept | Lost) {
+    if (next.snapshot.at === undefined) return false;
+    if (!isKept(next)) return !this.isEnd(next);
+    return (
+      through.snapshot.at === undefined && !this.isEnd(through) && !next.resumes
+    );
   }
 
   /** Whether an Interaction starts or ends at a read, as last written: what

@@ -493,6 +493,37 @@ describe("a read of the page that cannot be kept", () => {
     });
   });
 
+  it.each([
+    ["a read of the page's own", false],
+    ["the read where recording resumes after a pause", true],
+  ])(
+    "leaves one change with no Change Tree for it when the next read is %s, which no Interaction starts or ends at either",
+    async (_, resumes) => {
+      const timeline = await timelineOf([
+        visit,
+        snapshot(s(1), 10, counter(0)),
+        snapshot(s(2), 20, counter(1)),
+        click(s(1), s(2), 15),
+        snapshot(s(3), 30, unreadable),
+        { ...snapshot(s(4), 40, counter(5)), resumes },
+        snapshot(s(5), 50, counter(5)),
+        snapshot(s(6), 60, counter(6)),
+        click(s(5), s(6), 55),
+      ]);
+
+      const text = (await timeline.package(header))!;
+
+      expect(
+        changeTreesOf(text).map(({ kind, changeTree }) => [kind, changeTree])
+      ).toEqual([
+        ["interaction", changed(`[ref=e3] paragraph: Count 1`)],
+        ["change", null],
+        ["interaction", changed(`[ref=e3] paragraph: Count 6`)],
+      ]);
+      expect(text).toContain(unknownChange(30));
+    }
+  );
+
   it("leaves a Visit nothing was done in that starts at it, as the page a click went on to, with an empty first tree listed as incomplete", async () => {
     const next = "http://shop.test/next";
     const timeline = await timelineOf([
