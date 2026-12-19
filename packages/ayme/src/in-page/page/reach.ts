@@ -6,7 +6,6 @@
 import {
   containsThroughShadow as contains,
   EXCLUDED_SUBTREE_SELECTOR,
-  HIT_TEST_THROUGH_ATTRIBUTE,
   parentElement,
   type ReachMeasurement,
 } from "../../shared";
@@ -268,8 +267,8 @@ function clickTarget(
  */
 function inTheWay(element: Element, target: HitTarget | undefined): Measured {
   let hit = target?.hit;
-  const host = hit && excludedSubtreeOf(hit);
-  if (host) hit = withoutHitTesting(host, () => hitTargetOf(element))?.hit;
+  if (hit && excludedSubtreeOf(hit))
+    hit = hitTargetOf(element, (node) => !!excludedSubtreeOf(node))?.hit;
   return hit ? { present: true, available: false, hit } : reached;
 }
 
@@ -311,22 +310,6 @@ function excludedSubtreeOf(element: Element): Element | undefined {
   for (let node: Element | null = element; node; node = parentElement(node))
     if (node.matches(EXCLUDED_SUBTREE_SELECTOR)) return node;
   return undefined;
-}
-
-/**
- * `measure()` while `host`, the root of an excluded subtree, carries the mark
- * on which its client's own stylesheet takes everything in it out of hit
- * testing, then as it was. The mark is an attribute because the host's styles
- * outrank the page's.
- */
-function withoutHitTesting<R>(host: Element, measure: () => R): R {
-  const marked = host.hasAttribute(HIT_TEST_THROUGH_ATTRIBUTE);
-  host.setAttribute(HIT_TEST_THROUGH_ATTRIBUTE, "");
-  try {
-    return measure();
-  } finally {
-    if (!marked) host.removeAttribute(HIT_TEST_THROUGH_ATTRIBUTE);
-  }
 }
 
 /**

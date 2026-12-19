@@ -49,7 +49,6 @@ export type { AymeErrorKind, RuntimeStateErrorCode } from "./errors";
 export {
   EXCLUDE_ATTRIBUTE,
   EXCLUDED_SUBTREE_SELECTOR,
-  HIT_TEST_THROUGH_ATTRIBUTE,
   onlyOwnMarks,
 } from "./excludedSubtree";
 export type { ReachMeasurement } from "./reach";

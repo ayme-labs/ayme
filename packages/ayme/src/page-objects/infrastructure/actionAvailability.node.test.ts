@@ -969,9 +969,9 @@ describe("Action Availability on a Node Host", () => {
   });
 
   // Measuring a root under an overlay the app marked `data-ayme-exclude`
-  // marks the overlay for the hit test; the probe's own observer must not
-  // take that mark for page activity, or it would probe the page forever.
-  it("probes a root under an excluded overlay without the hit-test mark starting another probe", async () => {
+  // must not count as page activity, or the probe's own observer would
+  // probe the page forever.
+  it("probes a root under an excluded overlay without the measurement starting another probe", async () => {
     let probes = 0;
     class Panel {
       readonly root: Locator;
@@ -998,7 +998,6 @@ describe("Action Availability on a Node Host", () => {
       <chat-widget data-ayme-exclude style="position: fixed; inset: 0; pointer-events: none; z-index: 2147483647"></chat-widget>
       <script>
         document.querySelector("chat-widget").attachShadow({ mode: "closed" }).innerHTML =
-          '<style>:host([data-ayme-hit-test-through]) * { pointer-events: none !important }</style>' +
           '<div style="position: fixed; inset: 0; pointer-events: auto; background: white"></div>';
       </script>`);
     const host = await hostOn(page, [Panel]);
@@ -1006,7 +1005,7 @@ describe("Action Availability on a Node Host", () => {
     expect(listed(host, "Panel.act")).toMatchObject({ available: true });
 
     // `probed` counts the changes the page has not told yet and runs the
-    // probe due and at most one follow-up. Were the mark page activity, each
+    // probe due and at most one follow-up. Were measuring page activity, each
     // probe would make another due, which the second `probed` would run.
     await inPage(page).probed();
     const settled = probes;

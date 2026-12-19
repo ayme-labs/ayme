@@ -13,21 +13,33 @@ type Point = { x: number; y: number };
 /** Where a click on `element` would land, and what it would hit there instead of it. */
 export type HitTarget = { point: Point; hit?: Element };
 
+/** Which elements the hit test passes through, as if they took no pointer events. */
+type PassThrough = (element: Element) => boolean;
+
+const passesNothing: PassThrough = () => false;
+
 /**
  * The point a click on `element` would use and what it would hit there right
  * now, without scrolling or waiting; undefined where Playwright's click
  * would throw before testing (not connected, not rendered, outside the
  * viewport).
  */
-export function hitTargetOf(element: Element): HitTarget | undefined {
+export function hitTargetOf(
+  element: Element,
+  passThrough = passesNothing
+): HitTarget | undefined {
   const point = clickPoint(element);
   if (!point) return undefined;
   const target = retarget(element);
-  const hit = hitElementAt(point, target);
+  const hit = hitElementAt(point, target, passThrough);
   if (hit && hitReaches(hit, target)) return { point };
   return {
     point,
-    hit: deepestHitAt(hit ?? element.ownerDocument.documentElement, point),
+    hit: deepestHitAt(
+      hit ?? element.ownerDocument.documentElement,
+      point,
+      passThrough
+    ),
   };
 }
 
@@ -74,7 +86,11 @@ function clickPoint(element: Element): Point | undefined {
   return undefined;
 }
 
-function hitElementAt(point: Point, target: Element): Element | undefined {
+function hitElementAt(
+  point: Point,
+  target: Element,
+  passThrough: PassThrough
+): Element | undefined {
   const roots: (Document | ShadowRoot)[] = [];
   for (let parent: Element | undefined = target; parent;) {
     const root = enclosingRoot(parent);
@@ -85,7 +101,7 @@ function hitElementAt(point: Point, target: Element): Element | undefined {
   }
   let hit: Element | undefined;
   for (let index = roots.length - 1; index >= 0; index--) {
-    const inner = innermostElementAt(roots[index]!, point);
+    const inner = innermostElementAt(roots[index]!, point, passThrough);
     if (!inner) break;
     hit = inner;
     if (index && inner !== (roots[index - 1] as ShadowRoot).host) break;
@@ -94,16 +110,20 @@ function hitElementAt(point: Point, target: Element): Element | undefined {
 }
 
 /**
- * The first of `root.elementsFromPoint`, with a `display: contents` element
- * the single-element query reports put in front and a shadow host Chromium
- * lists in front of its own tree taken out.
+ * The first of `root.elementsFromPoint` but those it passes through, with a
+ * `display: contents` element the single-element query reports put in front
+ * and a shadow host Chromium lists in front of its own tree taken out.
  */
 function innermostElementAt(
   root: Document | ShadowRoot,
-  point: Point
+  point: Point,
+  passThrough: PassThrough
 ): Element | undefined {
-  const elements = root.elementsFromPoint(point.x, point.y);
-  const single = root.elementFromPoint(point.x, point.y);
+  const elements = root
+    .elementsFromPoint(point.x, point.y)
+    .filter((element) => !passThrough(element));
+  const found = root.elementFromPoint(point.x, point.y);
+  const single = found && !passThrough(found) ? found : elements[0];
   if (single && elements[0] && parentOrHost(single) === elements[0]) {
     const view = single.ownerDocument.defaultView;
     if (view?.getComputedStyle(single).display === "contents")
@@ -129,11 +149,15 @@ function hitReaches(hit: Element, target: Element): boolean {
  * element in the way is named, not its host. It never changes the reach
  * decision, which is made before it runs.
  */
-function deepestHitAt(hit: Element, point: Point): Element {
+function deepestHitAt(
+  hit: Element,
+  point: Point,
+  passThrough: PassThrough
+): Element {
   for (;;) {
     const root = hit.shadowRoot;
     if (!root) return hit;
-    const inner = innermostElementAt(root, point);
+    const inner = innermostElementAt(root, point, passThrough);
     if (!inner || inner === hit || inner.getRootNode() !== root) return hit;
     hit = inner;
   }
