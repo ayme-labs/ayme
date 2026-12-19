@@ -39,31 +39,36 @@ export function inPageDriver(inPageOf: () => InPage): PageDriver {
 
 /**
  * `driver` for one read. Playwright resolves `items >> nth=3` by resolving
- * all of `items` again, so reading each of n items costs n² (#1021). Once a
- * second Locator reads an item of the same `items`, the read pins the
- * elements `items` holds, once, and reaches its `nth=k` item, and anything
- * under it, through its element's pinned ref instead.
+ * all of `items` again, so reading each of n items costs n² (#1021). Once
+ * the read reaches a second item of the same `items`, it pins the elements
+ * `items` holds, once, and reaches its `nth=k` item, and anything under it,
+ * through its element's pinned ref instead.
  */
 function readingDriver(driver: PageDriver, inPageOf: () => InPage): PageDriver {
-  const seen = new Set<string>();
+  // The item each collection was first read at, until another one pins it.
+  const firstRead = new Map<string, number>();
   const pinned = new Map<string, Promise<string[]>>();
-  async function through(target: Locator): Promise<Locator> {
+  /** The Locator to read `target` through, and the collection it pinned. */
+  async function through(
+    target: Locator
+  ): Promise<{ locator: Locator; prefix?: string }> {
     const items = itemsOf(target);
-    if (!items) return target;
+    if (!items) return { locator: target };
     const { frame, splits } = items;
     for (const { prefix, index, rest } of [...splits].reverse()) {
-      const refs = pinned.get(prefix);
-      if (!refs) continue;
-      const ref = (await refs)[index];
+      const pin = pinned.get(prefix);
+      if (!pin) continue;
+      const ref = (await pin)[index];
       return ref === undefined
-        ? target
-        : frame.locator(`${selectorForRef(ref)}${rest}`);
+        ? { locator: target }
+        : { locator: frame.locator(`${selectorForRef(ref)}${rest}`), prefix };
     }
-    // Only a collection read twice is worth pinning, not a lone `first()`.
-    const { prefix } = splits.at(-1)!;
-    if (!seen.has(prefix)) {
-      seen.add(prefix);
-      return target;
+    // A lone `first()`, or one item read again, is not worth pinning.
+    const { prefix, index } = splits.at(-1)!;
+    const first = firstRead.get(prefix);
+    if (first === undefined || first === index) {
+      firstRead.set(prefix, index);
+      return { locator: target };
     }
     pinned.set(
       prefix,
@@ -75,21 +80,29 @@ function readingDriver(driver: PageDriver, inPageOf: () => InPage): PageDriver {
   }
   return {
     ...driver,
-    probe: async (root, label) => driver.probe(await through(root), label),
-    refs: async (locator) => driver.refs(await through(locator)),
+    async probe(root, label) {
+      const { locator, prefix } = await through(root);
+      const state = await driver.probe(locator, label);
+      if (prefix === undefined || state.count !== 0) return state;
+      // A re-render may have replaced the pinned element: pin afresh. Not
+      // for `refs`, where an item without the member is common.
+      pinned.delete(prefix);
+      return driver.probe((await through(root)).locator, label);
+    },
+    refs: async (locator) => driver.refs((await through(locator)).locator),
   };
 }
 
 type Frame = { locator(selector: string): Locator };
 
 /**
- * Where `target`'s selector reads an item of a collection: each top-level
+ * Package-internal: where `target`'s selector reads an item of a collection: each top-level
  * `nth=k` part, the selector before it, and the parts after it. Playwright's
  * Locator keeps its selector and frame in fields of its own; a Locator
  * without them, or one into a frame, whose elements no `ayme-ref` of this
  * document names, has none.
  */
-function itemsOf(target: Locator) {
+export function itemsOf(target: Locator) {
   const { _selector: selector, _frame: frame } = target as unknown as {
     _selector?: unknown;
     _frame?: Partial<Frame>;

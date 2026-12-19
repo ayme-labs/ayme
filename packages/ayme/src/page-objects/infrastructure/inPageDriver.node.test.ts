@@ -1,7 +1,12 @@
 import { expect, it } from "vitest";
 
-import { useChromium } from "../../../testing/nodeHost.testSupport";
+import {
+  pageShowing,
+  useChromium,
+} from "../../../testing/nodeHost.testSupport";
 import { savePageProbes } from "../../../testing/savePageProbes.testSupport";
+import { inPage } from "../../in-page";
+import { inPageDriver, itemsOf } from "./inPageDriver";
 
 // Playwright's highlight adds an overlay host under <html>. That is no change
 // of the page: the registry must not probe again for it.
@@ -20,4 +25,58 @@ it("leaves the registry's page driver idle while a highlight's overlay comes and
   await highlight(false);
 
   expect(await probesWhenQuiet()).toBe(started);
+});
+
+it("finds where a Locator reads an item of a collection, and only outside quotes", async () => {
+  const page = await pageShowing("");
+  const splitsOf = (locator: Parameters<typeof itemsOf>[0]) =>
+    itemsOf(locator)?.splits;
+  const rows = page.getByRole("list", { name: "Projects" }).locator("li");
+
+  expect(splitsOf(rows.nth(3).getByRole("button"))).toEqual([
+    {
+      prefix: 'internal:role=list[name="Projects"i] >> li',
+      index: 3,
+      rest: " >> internal:role=button",
+    },
+  ]);
+  // The nth inside the quoted `has` is not the collection's.
+  expect(
+    splitsOf(
+      page
+        .locator("li")
+        .filter({ has: page.locator("b").nth(1) })
+        .nth(2)
+    )
+  ).toEqual([
+    { prefix: 'li >> internal:has="b >> nth=1"', index: 2, rest: "" },
+  ]);
+  // `last()` counts from the end: no ref list says which element that is.
+  expect(splitsOf(rows.last())).toBeUndefined();
+  // An `ayme-ref` names only elements of the page's own document.
+  expect(
+    splitsOf(page.frameLocator("iframe").locator("li").nth(1))
+  ).toBeUndefined();
+  // A quote this cannot place hides the split; the Locator stays as it is.
+  expect(
+    splitsOf(page.getByRole("listitem", { name: /it's/ }).nth(1))
+  ).toBeUndefined();
+});
+
+it("reads an item afresh once a re-render replaced the elements its read pinned", async () => {
+  const page = await pageShowing("<ul><li>A</li><li>B</li><li>C</li></ul>");
+  const reading = inPageDriver(() => inPage(page)).reading();
+  const rows = page.locator("li");
+  await reading.probe(rows.nth(0), "row");
+  await reading.probe(rows.nth(1), "row");
+
+  await page
+    .locator("ul")
+    .evaluate((list) =>
+      list.replaceChildren(
+        ...[...list.children].map((row) => row.cloneNode(true))
+      )
+    );
+
+  expect((await reading.probe(rows.nth(2), "row")).count).toBe(1);
 });
