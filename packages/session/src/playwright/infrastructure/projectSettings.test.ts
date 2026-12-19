@@ -56,6 +56,18 @@ it("takes the config's settings, and ayme's limits where it sets none", async ()
   });
 });
 
+it("takes no option the config leaves out", async () => {
+  await installLoader(`return { projects: [{ project: {} }] };`);
+
+  await expect(
+    Effect.runPromise(projectSettings(project))
+  ).resolves.toStrictEqual({
+    testIdAttribute: "data-testid",
+    actionTimeout: 5_000,
+    navigationTimeout: 60_000,
+  });
+});
+
 it("fails the start with why, when the config cannot be used", async () => {
   await installLoader(`throw new Error("BASE_URL is not set");`);
 

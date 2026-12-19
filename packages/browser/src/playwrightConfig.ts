@@ -35,12 +35,26 @@ const CONFIG_FILES = [".ts", ".js", ".mts", ".mjs", ".cts", ".cjs"].map(
   (extension) => `playwright.config${extension}`
 );
 
-const SUPPORTED_SETTING_KEYS = [
-  "testIdAttribute",
-  "actionTimeout",
-  "navigationTimeout",
-  "baseURL",
-] as const;
+const isTimeout = (value: unknown) =>
+  typeof value === "number" && Number.isFinite(value) && value >= 0;
+
+/** Each supported setting: whether a value is valid, and what an error
+ * says it must be. */
+const SETTING_CHECKS: Record<
+  keyof PlaywrightSettings,
+  readonly [valid: (value: unknown) => boolean, expected: string]
+> = {
+  testIdAttribute: [
+    (value) => typeof value === "string" && value.length > 0,
+    "a non-empty string",
+  ],
+  actionTimeout: [isTimeout, "a non-negative finite number"],
+  navigationTimeout: [isTimeout, "a non-negative finite number"],
+  baseURL: [(value) => typeof value === "string", "a string"],
+};
+const SUPPORTED_SETTING_KEYS = Object.keys(
+  SETTING_CHECKS
+) as (keyof PlaywrightSettings)[];
 
 type PlaywrightLoaderModule = {
   configLoader?: { loadConfigFromFile(configFile: string): Promise<unknown> };
@@ -284,41 +298,23 @@ export function supportedSettingsFromUse(
   if (!isRecord(value)) throw new TypeError(`${label} must be an object`);
 
   const unsupported = Object.keys(value).filter(
-    (key) =>
-      !SUPPORTED_SETTING_KEYS.includes(
-        key as (typeof SUPPORTED_SETTING_KEYS)[number]
-      )
+    (key) => !SUPPORTED_SETTING_KEYS.includes(key as keyof PlaywrightSettings)
   );
   if (rejectUnsupported && unsupported.length > 0)
     throw new TypeError(
       `${label} contains unsupported option(s): ${unsupported.join(", ")}`
     );
 
-  const settings: PlaywrightSettings = {};
-  const testIdAttribute = value.testIdAttribute;
-  if (testIdAttribute !== undefined) {
-    if (typeof testIdAttribute !== "string" || testIdAttribute.length === 0)
-      throw new TypeError(
-        `${label}.testIdAttribute must be a non-empty string`
-      );
-    settings.testIdAttribute = testIdAttribute;
+  const settings: Record<string, unknown> = {};
+  for (const key of SUPPORTED_SETTING_KEYS) {
+    const setting = value[key];
+    if (setting === undefined) continue;
+    const [valid, expected] = SETTING_CHECKS[key];
+    if (!valid(setting))
+      throw new TypeError(`${label}.${key} must be ${expected}`);
+    settings[key] = setting;
   }
-  for (const key of ["actionTimeout", "navigationTimeout"] as const) {
-    const timeout = value[key];
-    if (timeout === undefined) continue;
-    if (typeof timeout !== "number" || !Number.isFinite(timeout) || timeout < 0)
-      throw new TypeError(
-        `${label}.${key} must be a non-negative finite number`
-      );
-    settings[key] = timeout;
-  }
-  const baseURL = value.baseURL;
-  if (baseURL !== undefined) {
-    if (typeof baseURL !== "string")
-      throw new TypeError(`${label}.baseURL must be a string`);
-    settings.baseURL = baseURL;
-  }
-  return settings;
+  return settings as PlaywrightSettings;
 }
 
 function invalidLoadedConfig(configPath: string, detail: string): Error {

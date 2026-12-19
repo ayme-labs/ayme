@@ -77,16 +77,30 @@ const opened = (
         try: () => page.goto(url, { waitUntil: "commit" }),
         catch: startFailed(`Chromium opened, but ${url} did not load.`),
       });
-    return { playwrightBrowser, address: yield* addressOf(profile) };
+    return {
+      playwrightBrowser,
+      address: yield* addressOf(profile),
+      unapplied: [],
+    };
   });
 
-/** A running browser ayme joins at `cdp`, without Playwright's defaults. */
-const joined = (found: ProjectPlaywright, cdp: string) =>
+/** A running browser ayme joins at `cdp`, without Playwright's defaults,
+ * which does not get the options of `settings` that `unappliedOnJoin`
+ * names. */
+const joined = (
+  found: ProjectPlaywright,
+  cdp: string,
+  settings: SessionPlaywrightSettings
+) =>
   Effect.gen(function* () {
     const { playwrightBrowser } = yield* browser(found, {
       join: { cdp, leaveDialogsOpen: true },
     }).pipe(Effect.mapError(sessionStartError));
-    return { playwrightBrowser, address: cdp };
+    return {
+      playwrightBrowser,
+      address: cdp,
+      unapplied: unappliedOnJoin(settings),
+    };
   });
 
 /** Limits each wait of Playwright on the pages of `browser` that names no
@@ -120,15 +134,15 @@ export const stockBrowser = (projectDir: string): Layer.Layer<SessionBrowser> =>
           found.playwright.selectors.setTestIdAttribute(
             settings.testIdAttribute
           );
-        const { playwrightBrowser, address } =
+        const { playwrightBrowser, address, unapplied } =
           "open" in request
             ? yield* opened(found, request.open, settings.baseURL)
-            : yield* joined(found, request.join.cdp);
+            : yield* joined(found, request.join.cdp, settings);
         watchDialogs(playwrightBrowser);
         limitWaits(playwrightBrowser, settings);
         return {
           address,
-          unapplied: "join" in request ? unappliedOnJoin(settings) : [],
+          unapplied,
           gone: goneFrom(playwrightBrowser),
           // The Session hands its Tabs the Page Objects the project's build
           // gave.
