@@ -115,7 +115,7 @@ The trace is saved, without the call ids that open each step in it.
 - **Not saved: the storage state** says that `--save-storage` did not write its file, and why, so the login is not saved. Save it again.
 - **The trace is saved, without the call ids** says your agent cannot open each step's snapshots in the trace by its own call ids.
 
-`ayme capture` exits with 0 when everything asked for was saved, 1 when it saved no package because the Recorder failed, and 2 when the package is saved and the storage state is not. A trace without its call ids still exits with 0.
+`ayme capture` exits with 0 when everything asked for was saved, 1 when it saved no package because the Recorder failed, and otherwise 2 when the storage state `--save-storage` asked for is not saved, whether a package was saved or the recording was empty. A trace without its call ids still exits with 0.
 
 Do not end by quitting the whole browser. The Recorder ends then too, but the recording can be saved without its trace, and `--save-storage` cannot save.
 
