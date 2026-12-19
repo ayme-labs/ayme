@@ -209,7 +209,8 @@ test.describe("the recorder window", () => {
       .split("traceActionPoints:")[0]!
       .split("      - kind: interaction\n")[1]!
       .split("\n      - kind: ")[0]!;
-    expect(entry).toContain("        incomplete: [changeTree]\n");
+    // Its last line: the entry text cut out ends with no line break.
+    expect(entry).toMatch(/^ {8}incomplete: \[changeTree\]$/m);
     expect(entry).not.toContain("changeTree:");
   });
 
