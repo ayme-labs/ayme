@@ -69,6 +69,7 @@ it("takes a project's use over the config's top-level use, and Playwright's test
 it.each([
   ["testIdAttribute", '""', "a non-empty string"],
   ["testIdAttribute", "3", "a non-empty string"],
+  ["testIdAttribute", '["data-qa"]', "a non-empty string"],
   ["actionTimeout", "-1", "a non-negative finite number"],
   ["actionTimeout", '"5"', "a non-negative finite number"],
   ["navigationTimeout", "Infinity", "a non-negative finite number"],

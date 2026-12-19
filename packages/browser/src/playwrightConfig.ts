@@ -35,8 +35,9 @@ const CONFIG_FILES = [".ts", ".js", ".mts", ".mjs", ".cts", ".cjs"].map(
   (extension) => `playwright.config${extension}`
 );
 
+// Number.isFinite holds only for a number.
 const isTimeout = (value: unknown) =>
-  typeof value === "number" && Number.isFinite(value) && value >= 0;
+  Number.isFinite(value) && (value as number) >= 0;
 
 /** Each supported setting: whether a value is valid, and what an error
  * says it must be. */
