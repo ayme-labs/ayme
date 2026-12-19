@@ -348,14 +348,17 @@ in order among the entries of the visit it happened in:
 `click`, when it did not. With nothing known, the entry has no `missed`.
 Its `timestamp` is when the input reached the page, or else when the
 Recorder last read the page before it. With neither known, it comes after
-the entries of its page's last visit, at the Recorder's last read of a page.
+the entries of its page's last visit, and its `timestamp` is the later of
+the Recorder's last read of a page and the entry before it: where it stands,
+not a moment the page was read.
 
 A Recording Gap also stands where the Recorder lost something it cannot
 place: a report of Playwright's it could not read, a step it could not keep,
 or a part of its own work that failed. It comes after the last entry listed
 when that happened, in the visit of the page that was open, or else of the
 last visit, or first in the first visit when there was none yet, and its
-`timestamp` is the Recorder's last read of a page. It has `missed` only for a step it could not keep, and the
+`timestamp` is again the later of the Recorder's last read of a page and the
+entry before it. It has `missed` only for a step it could not keep, and the
 Recorder's own error as `detail`:
 
 ```text
