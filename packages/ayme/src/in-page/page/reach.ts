@@ -15,7 +15,7 @@ import {
   isElementHiddenForAria,
   normalizeWhiteSpace,
 } from "virtual:ayme-aria-snapshot";
-import { hitTargetOf, type HitTarget } from "./hitTarget";
+import { hitTargetOf, passesNothing, type HitTarget } from "./hitTarget";
 
 /** `ReachMeasurement` before its elements are named. */
 type Measured = {
@@ -221,7 +221,10 @@ export function createReach() {
      * clipping takes out as well.
      */
     measureAfterScroll(element: Element): ReachMeasurement {
-      return named(inTheWay(element, hitTargetOf(element)), element);
+      return named(
+        inTheWay(element, hitTargetOf(element, passesNothing)),
+        element
+      );
     },
   };
 }
@@ -246,7 +249,7 @@ function clickTarget(
   element: Element,
   shown: readonly Rect[]
 ): HitTarget | undefined {
-  const target = hitTargetOf(element);
+  const target = hitTargetOf(element, passesNothing);
   return target &&
     shown.some(
       ({ left, right, top, bottom }) =>

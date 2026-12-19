@@ -16,7 +16,8 @@ export type HitTarget = { point: Point; hit?: Element };
 /** Which elements the hit test passes through, as if they took no pointer events. */
 type PassThrough = (element: Element) => boolean;
 
-const passesNothing: PassThrough = () => false;
+/** The plain hit test: it passes through nothing. */
+export const passesNothing: PassThrough = () => false;
 
 /**
  * The point a click on `element` would use and what it would hit there right
@@ -26,7 +27,7 @@ const passesNothing: PassThrough = () => false;
  */
 export function hitTargetOf(
   element: Element,
-  passThrough = passesNothing
+  passThrough: PassThrough
 ): HitTarget | undefined {
   const point = clickPoint(element);
   if (!point) return undefined;
@@ -119,11 +120,7 @@ function innermostElementAt(
   point: Point,
   passThrough: PassThrough
 ): Element | undefined {
-  const elements = root
-    .elementsFromPoint(point.x, point.y)
-    .filter((element) => !passThrough(element));
-  const found = root.elementFromPoint(point.x, point.y);
-  const single = found && !passThrough(found) ? found : elements[0];
+  const { elements, single } = elementsAt(root, point, passThrough);
   if (single && elements[0] && parentOrHost(single) === elements[0]) {
     const view = single.ownerDocument.defaultView;
     if (view?.getComputedStyle(single).display === "contents")
@@ -132,6 +129,25 @@ function innermostElementAt(
   if (elements[0] && elements[0].shadowRoot === root && elements[1] === single)
     elements.shift();
   return elements[0];
+}
+
+/**
+ * `root.elementsFromPoint` and `root.elementFromPoint` without the elements
+ * `passThrough` passes: the single one is then the first of the others.
+ */
+function elementsAt(
+  root: Document | ShadowRoot,
+  point: Point,
+  passThrough: PassThrough
+) {
+  const elements = root
+    .elementsFromPoint(point.x, point.y)
+    .filter((element) => !passThrough(element));
+  const found = root.elementFromPoint(point.x, point.y);
+  return {
+    elements,
+    single: found && !passThrough(found) ? found : elements[0],
+  };
 }
 
 /** The hit reaches `target` when walking up from it through slots and hosts arrives there. */
