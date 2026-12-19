@@ -75,13 +75,35 @@ export async function resolveTargets(
  * Package-internal: observes the registered Page Object `instance` of
  * `manifest` once, reading the page through `driver`: its instances, its
  * members, and the elements they hold. It reads the page and the Page
- * Objects only; what to log is the caller's.
+ * Objects only; what to log is the caller's. A read that fails leaves the
+ * Page Object absent, with a diagnostic that names it and the error, so it
+ * fails no other Page Object's read.
  */
 export async function observePageObject(
   driver: PageDriver,
   instance: object,
   manifest: PomManifest,
   projectDir?: string
+): Promise<PageObjectObservation> {
+  try {
+    return await walkPageObject(driver, instance, manifest, projectDir);
+  } catch (error) {
+    return {
+      instances: [],
+      memberObservations: [
+        rootObservation("", `${manifest.className}: ${errorMessage(error)}`),
+      ],
+      targetSources: [],
+      rootMemberPaths: new Set(),
+    };
+  }
+}
+
+async function walkPageObject(
+  driver: PageDriver,
+  instance: object,
+  manifest: PomManifest,
+  projectDir: string | undefined
 ): Promise<PageObjectObservation> {
   // An Interaction names its member from the Page Object it was read from.
   noteRegisteredPageObject(instance, manifest.className);
@@ -185,7 +207,7 @@ async function observeInstance(
     if (!root.locator) {
       observed.threw = root.failure;
       walk.memberObservations.push(
-        unreadRootObservation(place.path, label, root.failure)
+        unreadRootObservation(place.path, label, root)
       );
       walk.instances.push(observed);
       return { observed, walk: page };
@@ -234,16 +256,21 @@ function rootObservation(
   };
 }
 
-/** Why a declared root gave no locator: `failure`, when its predicate threw,
+/** Why a declared root gave no locator it reads: its predicate's failure,
  * which is logged as its instance's failure and not again here. */
 function unreadRootObservation(
   path: string,
   label: string,
-  failure: PageObjectCodeFailure | undefined
+  { failure, framed }: RootObservation
 ) {
-  return failure
-    ? rootObservation(path, pageObjectCodeSentence(failure), false)
-    : rootObservation(path, `${label}: its root is not a browser locator.`);
+  if (failure)
+    return rootObservation(path, pageObjectCodeSentence(failure), false);
+  return rootObservation(
+    path,
+    framed
+      ? `${label}: its root is inside a frame, which ayme does not read.`
+      : `${label}: its root is not a browser locator.`
+  );
 }
 
 async function walkMembers(
@@ -426,6 +453,8 @@ type RootObservation = {
   locator?: Locator;
   /** The root predicate, when it threw or rejected. */
   failure?: PageObjectCodeFailure;
+  /** Whether the locator resolves inside a frame, which ayme does not read. */
+  framed?: true;
 };
 
 /**
@@ -446,10 +475,9 @@ async function observeRoot(
     return { root: absentPomRoot, count: 0, failure: answered.failure };
   const locator = answered.value;
   if (!locator) return { root: absentPomRoot, count: 0 };
-  const { count, present, available, ref, inTheWay } = await driver.probe(
-    locator,
-    label
-  );
+  const { count, present, available, ref, inTheWay, framed } =
+    await driver.probe(locator, label);
+  if (framed) return { root: absentPomRoot, count: 0, framed };
   const root: ObservedPomRoot = {
     ref,
     present,

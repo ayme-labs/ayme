@@ -432,7 +432,12 @@ export function createInPageHost(version = packageVersion): InPageHost {
       async probe(root, label) {
         const round = watcher.round;
         const request = { label, ...(round !== undefined && { round }) };
-        return callOn<RootState>(root, "probe", request);
+        return callOn<RootState>(root, "probe", request, () => ({
+          count: 0,
+          present: false,
+          available: false,
+          framed: true,
+        }));
       },
       mint: (target) => callOn<string[]>(target, "mint"),
       async currentRefs(refs) {

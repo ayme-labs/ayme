@@ -8,13 +8,14 @@ import {
   nameElement,
   standInPageDriver,
 } from "../../../testing/pageDriver.testSupport";
-import { rooted } from "../../../testing/pomRoot.testSupport";
+import { rooted, rootOf } from "../../../testing/pomRoot.testSupport";
 import type { PomManifest } from "../../shared";
 import {
   buildRegistration,
   type PageObjectConstructor,
   type RegisterCompiledPom,
 } from "./compiledPoms";
+import { ayme } from "../domain";
 import { createPomRegistry } from "./pomRegistry";
 
 // The registry's own rules, read through its two ports: a stand-in page
@@ -314,6 +315,47 @@ describe("Page Object registry", () => {
     unregister(FirstDialog);
 
     expect(await read()).toEqual([]);
+    logged.mockRestore();
+  });
+
+  it("leaves only the Page Object whose read fails absent, and names it with the error", async () => {
+    const { registry, register } = onePage();
+    class Broken {
+      readonly root = locator({
+        count: () => Promise.reject(new Error("the read was cut off")),
+      });
+    }
+    ayme({ root: rootOf })(Broken);
+    registerCompiled(Broken, {
+      ...emptyManifest("Broken"),
+      members: [{ memberName: "root", kind: "locator", access: "field" }],
+    });
+    class Working {}
+    registerCompiled(Working, emptyManifest("Working"));
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    register(Broken);
+    register(Working);
+
+    const { threw } = await registry.readPageObjectTree(async () => ({
+      tree: StructuralTree.fromAriaSnapshotYaml(
+        "",
+        new SyntheticAriaRefFactory()
+      ),
+    }));
+
+    expect(
+      registry
+        .listRegisteredPoms()
+        .map(({ manifest, presentPaths }) => [
+          manifest.className,
+          [...presentPaths],
+        ])
+    ).toEqual([
+      ["Broken", []],
+      ["Working", [""]],
+    ]);
+    expect(threw).toEqual([{ diagnostic: "Broken: the read was cut off" }]);
+    expect(logged).toHaveBeenCalledWith("Broken: the read was cut off");
     logged.mockRestore();
   });
 
