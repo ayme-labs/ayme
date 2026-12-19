@@ -7,7 +7,7 @@
  * inputs' borders.
  */
 export const focusRing =
-  "outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring";
 
 /**
  * The focus ring of a full-width row, drawn inside it so the scroller the
