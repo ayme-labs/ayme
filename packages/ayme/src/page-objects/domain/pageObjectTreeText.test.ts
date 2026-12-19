@@ -140,6 +140,19 @@ describe("elementLines", () => {
     expect(lines.at(-1)).toBe("- (11 more lines not shown)");
   });
 
+  it("keeps a subtree of exactly the limit whole", () => {
+    const snapshot = [
+      "- list:",
+      ...Array.from(
+        { length: MAX_CHILD_LINES - 1 },
+        (_, index) => `  - listitem: ${index}`
+      ),
+    ].join("\n");
+    const lines = elementLines([snapshot], false)!;
+    expect(lines).toHaveLength(MAX_CHILD_LINES);
+    expect(lines.at(-1)).toBe(`- listitem: ${MAX_CHILD_LINES - 2}`);
+  });
+
   it("shortens a very long line", () => {
     const [line] = elementLines([`- text: ${"x".repeat(300)}`], false)!;
     expect(line).toHaveLength(200);
