@@ -3162,7 +3162,7 @@ it("holds a click on a page whose JSON.parse throws, which Playwright's calls do
   ).toEqual([]);
 });
 
-it("tells once of a document, however many inputs it leaves to the page, and once again of the next", async () => {
+it("tells of every input a document leaves to the page, so that a Visit the recording starts later in the same document hears of it too", async () => {
   const browser = await onStockPlaywright(
     `<script>${REPLACED}</script>${MARK}`
   );
@@ -3170,16 +3170,13 @@ it("tells once of a document, however many inputs it leaves to the page, and onc
   const told = () =>
     browser.told.filter((signal) => signal.kind === "inputsNotRecorded");
 
-  await clickAndType(browser);
   await browser.click(browser.page.locator("#mark"));
-  await expect.poll(() => told().length).toBe(1);
-  await new Promise((resolve) => setTimeout(resolve, 500));
-  expect(told()).toHaveLength(1);
+  await expect.poll(() => told().length).toBeGreaterThan(0);
+  const first = told().length;
 
-  await browser.page.reload();
   await browser.click(browser.page.locator("#mark"));
 
-  await expect.poll(() => told().length).toBe(2);
+  await expect.poll(() => told().length).toBeGreaterThan(first);
 });
 
 it("answers Stop for a page that replaced JSON.parse and JSON.stringify after its gate was in", async () => {
