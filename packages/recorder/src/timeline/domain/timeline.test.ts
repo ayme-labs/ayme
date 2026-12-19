@@ -1289,6 +1289,21 @@ describe("the timeline, for an input known from its report", () => {
       });
     });
 
+    it("keeps the row above it left out when it was discarded before the later read names its elements", async () => {
+      const timeline = await timelineOf([
+        ...earlier,
+        typed("m", null),
+        { kind: "discard", entry: entryId("change_1") },
+        snapshot(snapshotId("snapshot_2"), 20, draftSaved),
+        typed("milk", snapshotId("snapshot_2")),
+      ]);
+
+      expect(entriesOf(timeline)[0]).toMatchObject({
+        id: entryId("change_1"),
+        discarded: true,
+      });
+    });
+
     it("names an element the page added before the first key by the later read's ref once that read comes, in the package as in the rows (rule 4)", async () => {
       const timeline = await timelineOf([...earlier, typed("m", null)]);
       for (const addition of [
@@ -1427,6 +1442,61 @@ describe("the timeline, for an input known from its report", () => {
         expect(entry).toMatchObject({ incomplete: ["text"] });
         expect(JSON.stringify(entry)).not.toContain(detail);
         expect(await timeline.package(header)).toContain(marked);
+      });
+
+      it("leaves the list as it was when the marked fill is added again with nothing new", async () => {
+        const fill = typed("milk", snapshotId("snapshot_2"));
+        if (fill.kind !== "interaction") throw new Error("No fill.");
+        const marked = {
+          ...fill,
+          interaction: { ...fill.interaction, textLost: detail },
+        };
+        const timeline = await timelineOf([
+          ...earlier,
+          snapshot(snapshotId("snapshot_2"), 20, draftSaved),
+          marked,
+        ]);
+        const before = timeline.visits();
+        await timeline.add(marked);
+
+        expect(timeline.visits()).toBe(before);
+      });
+
+      it("leaves the list as it was when the fill is added again with nothing new after a later revision cleared its mark", async () => {
+        const milky: InteractionReport = {
+          type: "fill",
+          selector: 'internal:role=textbox[name="Item"i]',
+          target: null,
+          values: { text: "milky" },
+        };
+        const fill = typed("milk", snapshotId("snapshot_2"));
+        if (fill.kind !== "interaction") throw new Error("No fill.");
+        const timeline = await timelineOf([
+          ...earlier,
+          snapshot(snapshotId("snapshot_2"), 20, draftSaved),
+          fill,
+          { kind: "textLost", key: "fill_1", detail },
+          { kind: "text", key: "fill_1", report: milky },
+        ]);
+        const before = timeline.visits();
+        await timeline.add({
+          ...fill,
+          interaction: { ...fill.interaction, report: milky },
+        });
+
+        expect(timeline.visits()).toBe(before);
+      });
+
+      it("leaves a key no entry was added under alone", async () => {
+        const timeline = await timelineOf([
+          ...earlier,
+          snapshot(snapshotId("snapshot_2"), 20, draftSaved),
+          typed("milk", snapshotId("snapshot_2")),
+        ]);
+        const before = timeline.visits();
+        await timeline.add({ kind: "textLost", key: "fill_9", detail });
+
+        expect(timeline.visits()).toBe(before);
       });
 
       it("marks a fill written already, and clears the mark when a later revision is read, since that holds the whole text", async () => {
@@ -1939,7 +2009,7 @@ describe("the timeline, for the focus a click's press moved", () => {
     const detail = "Cannot read properties of undefined (reading 'text')";
     /** Typing that ends where a click starts, its text changed by `later`
      * once it was written, and then the click. */
-    const typedThenClicked = (later: TimelineAddition) => [
+    const typedThenClicked = (...later: TimelineAddition[]) => [
       visit,
       snapshot(snapshotId("snapshot_1"), 10, searching),
       snapshot(snapshotId("snapshot_2"), 20, typed),
@@ -1955,7 +2025,7 @@ describe("the timeline, for the focus a click's press moved", () => {
           beforeFromReport: true,
         },
       } satisfies TimelineAddition,
-      later,
+      ...later,
       snapshot(snapshotId("snapshot_3"), 30, opened),
       {
         kind: "interaction",
@@ -1986,6 +2056,54 @@ describe("the timeline, for the focus a click's press moved", () => {
       expect(await timeline.package(header)).toContain(
         `        incomplete: [text]\n        detail: ${detail}\n`
       );
+    });
+
+    it("is the entry it would be with its text read, but for the mark, and leaves the click its own", async () => {
+      const lost = await timelineOf(
+        typedThenClicked({ kind: "textLost", key: "fill_1", detail })
+      );
+      const read = await timelineOf(
+        typedThenClicked({ kind: "text", key: "fill_1", report: fill("ayme") })
+      );
+
+      const [fillRead, clickRead] = read.visits()[0]!.entries;
+      expect(lost.visits()[0]!.entries).toEqual([
+        { ...fillRead, incomplete: ["text"] },
+        clickRead,
+      ]);
+    });
+
+    it("keeps the text it was last added with when it is marked, not its first", async () => {
+      const typing = typedThenClicked()[3] as Extract<
+        TimelineAddition,
+        { kind: "interaction" }
+      >;
+      const timeline = await timelineOf(
+        typedThenClicked(
+          {
+            ...typing,
+            interaction: { ...typing.interaction, report: fill("aymes") },
+          },
+          { kind: "textLost", key: "fill_1", detail }
+        )
+      );
+
+      expect(timeline.visits()[0]!.entries[0]).toMatchObject({
+        interaction: { type: "fill", text: "aymes" },
+        incomplete: ["text"],
+      });
+    });
+
+    it("clears the mark for good when a later revision is read", async () => {
+      const timeline = await timelineOf(
+        typedThenClicked(
+          { kind: "textLost", key: "fill_1", detail },
+          { kind: "text", key: "fill_1", report: fill("aymes") }
+        )
+      );
+
+      expect(timeline.visits()[0]!.entries[0]).not.toHaveProperty("incomplete");
+      expect(await timeline.package(header)).not.toContain("detail:");
     });
 
     it("keeps the text Playwright revised it to", async () => {
@@ -3574,6 +3692,129 @@ describe("the timeline, for a Recording Gap", () => {
     expect(second!.entries).toEqual([]);
   });
 
+  it("is in the later Visit when the read before it is of that one", async () => {
+    const timeline = await timelineOf([
+      ...clicked,
+      {
+        kind: "visit",
+        page: pageId("page_1"),
+        url: `${url}cart`,
+        cause: "navigate",
+      },
+      snapshot(snapshotId("snapshot_3"), 30, savedPage, `${url}cart`),
+      {
+        kind: "gap",
+        page: pageId("page_1"),
+        before: snapshotId("snapshot_3"),
+        at: 35,
+      },
+    ]);
+
+    const [first, second] = timeline.visits();
+    expect(first!.entries.map((entry) => entry.kind)).toEqual(["interaction"]);
+    expect(second!.entries.map((entry) => entry.kind)).toEqual(["gap"]);
+  });
+
+  it("is left out when neither the read before it nor its page has a Visit", async () => {
+    const timeline = await timelineOf([
+      ...clicked,
+      {
+        kind: "gap",
+        page: pageId("page_1"),
+        before: snapshotId("snapshot_9"),
+        at: 25,
+      },
+      { kind: "gap", page: pageId("page_2"), at: 25 },
+    ]);
+
+    expect(timeline.visits()[0]!.entries.map((entry) => entry.kind)).toEqual([
+      "interaction",
+    ]);
+  });
+
+  it("writes no change of the page's own ahead of it in a Visit where nothing was done yet: the Visit starts at its last read", async () => {
+    const timeline = await timelineOf([
+      visit,
+      snapshot(snapshotId("snapshot_1"), 10, idle),
+      snapshot(snapshotId("snapshot_2"), 20, savedPage),
+      {
+        kind: "gap",
+        page: pageId("page_1"),
+        before: snapshotId("snapshot_2"),
+        at: 25,
+      },
+    ]);
+
+    expect(timeline.visits()[0]!.entries.map((entry) => entry.kind)).toEqual([
+      "gap",
+    ]);
+  });
+
+  it("is in the Visit its page was at when it has no read before it: not a later one whose first read came after it, nor one of another page", async () => {
+    const page2Read = (id: string, at: number) => ({
+      kind: "snapshot" as const,
+      snapshot: {
+        id: snapshotId(id),
+        page: pageId("page_2"),
+        url,
+        at,
+        tree: idle,
+      },
+    });
+    const timeline = await timelineOf([
+      ...clicked,
+      {
+        kind: "visit",
+        page: pageId("page_1"),
+        url: `${url}cart`,
+        cause: "navigate",
+      },
+      {
+        kind: "unread",
+        snapshot: {
+          id: snapshotId("snapshot_3"),
+          page: pageId("page_1"),
+          url: `${url}cart`,
+        },
+      },
+      snapshot(snapshotId("snapshot_4"), 50, savedPage, `${url}cart`),
+      { kind: "visit", page: pageId("page_2"), url, cause: "openPage" },
+      page2Read("snapshot_5", 22),
+      { kind: "gap", page: pageId("page_1"), at: 30 },
+    ]);
+
+    expect(
+      timeline.visits().map(({ entries }) => entries.map(({ kind }) => kind))
+    ).toEqual([["interaction", "gap"], [], []]);
+  });
+
+  it("is in the later Visit when it happened at the moment of that Visit's first read", async () => {
+    const timeline = await timelineOf([
+      ...clicked,
+      {
+        kind: "visit",
+        page: pageId("page_1"),
+        url: `${url}cart`,
+        cause: "navigate",
+      },
+      snapshot(snapshotId("snapshot_3"), 30, savedPage, `${url}cart`),
+      { kind: "gap", page: pageId("page_1"), at: 30 },
+    ]);
+
+    const [first, second] = timeline.visits();
+    expect(first!.entries.map((entry) => entry.kind)).toEqual(["interaction"]);
+    expect(second!.entries.map((entry) => entry.kind)).toEqual(["gap"]);
+  });
+
+  it("lights up nothing for a row of a gap, which has none", async () => {
+    const timeline = await timelineOf([
+      ...clicked,
+      { kind: "gap", page: pageId("page_1"), at: 25 },
+    ]);
+
+    expect(timeline.liveTarget(entryId("gap_1"), 0)).toBeNull();
+  });
+
   it("writes a gap with what it missed in order, and one that knows nothing of it with no `missed`; neither has an action point in the trace", async () => {
     const text = await packageOf(
       [
@@ -3661,6 +3902,22 @@ describe("the timeline, for a Recording Gap", () => {
           `traceActionPoints: []`,
         ].join("\n")
       );
+    });
+
+    it("is at the moment of the last entry listed when that is later than the latest read", async () => {
+      const timeline = await timelineOf([
+        ...clicked,
+        { kind: "gap", page: pageId("page_1"), at: 60 },
+        { kind: "gap", page: pageId("page_1"), at: 80 },
+        { kind: "gap", page: pageId("page_1"), at: 100 },
+        noticed("page_1"),
+      ]);
+
+      expect(timeline.visits()[0]!.entries.at(-1)).toEqual({
+        kind: "gap",
+        id: entryId("gap_4"),
+        timestamp: 100,
+      });
     });
 
     it("tells whoever shows the entry no `detail`", async () => {

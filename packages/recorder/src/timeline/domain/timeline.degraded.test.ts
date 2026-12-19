@@ -231,6 +231,98 @@ describe("a read of the page that could not be taken", () => {
     expect(incompleteListsOf(text)).toEqual(["[changeTree]", null]);
   });
 
+  describe("where no step starts or ends", () => {
+    const around = (resumes: boolean) => [
+      visit,
+      snapshot(s(1), 10, counter(0)),
+      snapshot(s(2), 20, counter(1)),
+      click(s(1), s(2), 15),
+      unread(s(3)),
+      { ...snapshot(s(4), 40, counter(2)), resumes },
+      snapshot(s(5), 50, counter(3)),
+      click(s(4), s(5), 45),
+    ];
+
+    it("writes a change that may have happened unseen once, on the step out of it, as it has no moment, with no element to light up", async () => {
+      const timeline = await timelineOf(around(false));
+
+      const text = (await timeline.package(header))!;
+      expect(text.match(/- kind: change/g)).toHaveLength(1);
+      expect(text).toContain(unknownChange(40));
+      expect(timeline.liveTarget(entryId("change_1"), 0)).toBeNull();
+    });
+
+    it("writes none where recording resumes, as what changed while paused is not the recording's", async () => {
+      const timeline = await timelineOf(around(true));
+
+      expect(await timeline.package(header)).not.toContain("- kind: change");
+    });
+  });
+
+  it("measures a step that starts at it to nothing, with no error, when the read before it shows where the focus was", async () => {
+    const timeline = await timelineOf([
+      visit,
+      snapshot(s(1), 10, counter(0)),
+      unread(s(2)),
+      snapshot(s(3), 30, counter(1)),
+      click(s(2), s(3), 25),
+    ]);
+
+    const text = (await timeline.package(header))!;
+    expect(incompleteListsOf(text)).toEqual(["[targetRef, changeTree]"]);
+    expect(text).not.toContain("detail:");
+  });
+
+  it("measures a step that starts at it to nothing again, with no error, when the step is added again under its key", async () => {
+    const keyed = (after: SnapshotId): TimelineAddition => ({
+      ...(click(s(1), after, 15) as Extract<
+        TimelineAddition,
+        { kind: "interaction" }
+      >),
+      key: "click_1",
+    });
+    const timeline = await timelineOf([
+      visit,
+      unread(s(1)),
+      snapshot(s(2), 20, counter(1)),
+      keyed(s(2)),
+      snapshot(s(3), 30, counter(2)),
+      keyed(s(3)),
+    ]);
+
+    const text = (await timeline.package(header))!;
+    expect(incompleteListsOf(text)).toEqual(["[targetRef, changeTree]"]);
+    expect(text).not.toContain("detail:");
+  });
+
+  it("leaves the first tree of the Visit a step added again under its key led to listed as incomplete, when the page could not be read there", async () => {
+    const next = "http://shop.test/next";
+    const keyed = (after: SnapshotId): TimelineAddition => ({
+      ...(click(s(1), after, 15) as Extract<
+        TimelineAddition,
+        { kind: "interaction" }
+      >),
+      key: "click_1",
+    });
+    const timeline = await timelineOf([
+      visit,
+      snapshot(s(1), 10, counter(0)),
+      snapshot(s(2), 20, counter(1)),
+      keyed(s(2)),
+      { kind: "visit", page: pageId("page_1"), url: next, cause: "navigate" },
+      {
+        kind: "unread",
+        snapshot: { id: s(3), page: pageId("page_1"), url: next },
+      },
+      keyed(s(3)),
+      snapshot(s(4), 40, counter(7), next),
+    ]);
+
+    const text = (await timeline.package(header))!;
+    expect(baselineOf(text, "visit_2")).toContain("Count 7");
+    expect(visitIncompleteOf(text, "visit_2")).toBe("[baselineTree]");
+  });
+
   it("keeps the first ref of an element the page re-created across it: recording does not resume there", async () => {
     const recording = cart();
     // The read after the second click, the first to show "Add item"
@@ -1486,6 +1578,24 @@ describe("a Visit's first tree that cannot be written under its elements' first 
       ].join("\n")
     );
     expect(text).toContain("targetRef: e2");
+    expect(visitIncompleteOf(text, "visit_1")).toBe("[baselineTree]");
+  });
+  it("is written under the refs the page gave, and listed as incomplete, when writing it under first refs breaks", async () => {
+    const timeline = await timelineOf([
+      visit,
+      snapshot(s(1), 10, counter(0)),
+      snapshot(s(2), 20, counter(1)),
+      click(s(1), s(2), 15),
+    ]);
+    vi.spyOn(StructuralTree.prototype, "getBeforeNode").mockImplementation(
+      () => {
+        throw new Error("Cannot read properties of undefined");
+      }
+    );
+
+    const text = (await timeline.package(header))!;
+
+    expect(baselineOf(text, "visit_1")).toContain(`[ref=e2] button "Add"`);
     expect(visitIncompleteOf(text, "visit_1")).toBe("[baselineTree]");
   });
 });

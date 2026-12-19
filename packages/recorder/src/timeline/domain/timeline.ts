@@ -903,9 +903,9 @@ export class Timeline {
     const kept = visit.entries[index];
     // Stryker disable next-line ConditionalExpression: an entry added under a key is an Interaction's; the check is for the type
     if (kept?.entry.kind !== "interaction") return;
-    // Stryker disable next-line OptionalChaining: an entry added under a key is measured as it is written; the check is for the type
     this.restate(
       written,
+      // Stryker disable next-line OptionalChaining: an entry added under a key is measured as it is written; the check is for the type
       written.measured?.report ?? written.first.report,
       detail
     );
