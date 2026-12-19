@@ -1,3 +1,4 @@
+import type { EventEmitter } from "node:events";
 import type { Page } from "@playwright/test";
 import { beforeEach, describe, expect, it } from "vitest";
 
@@ -19,6 +20,7 @@ const SETTLED_PAGE_DEADLINE_MS = 2_000;
 const NEXT = `${testOrigin}/next`;
 const SLOW = `${testOrigin}/slow`;
 const OFFLINE = `${testOrigin}/offline`;
+const HELD = `${testOrigin}/held`;
 
 useChromium();
 
@@ -64,6 +66,9 @@ class Links {
   async saveOffline() {
     await this.page.getByRole("button", { name: "Save offline" }).click();
   }
+  async saveHeld() {
+    await this.page.getByRole("button", { name: "Save held" }).click();
+  }
   async awayRefused() {
     await this.page.locator("#away").click();
     // A Page Object may throw a value that is not an Error.
@@ -80,6 +85,7 @@ compiled(Links, {
     "awayRefused",
     "save",
     "saveOffline",
+    "saveHeld",
   ].map((methodName) => ({
     methodName,
     toolName: `Links.${methodName}`,
@@ -93,6 +99,7 @@ describe("a tool call that starts a full page load", () => {
   let page: Page;
   let ayme: NodeHost;
   let call: (name: string) => Promise<unknown>;
+  let releaseHeld: () => void;
 
   beforeEach(async () => {
     page = await pageShowing(
@@ -106,6 +113,7 @@ describe("a tool call that starts a full page load", () => {
         </form>
         <button id="save" data-href="/slow">Save</button>
         <button id="save-offline" data-href="/offline">Save offline</button>
+        <button id="save-held" data-href="/held">Save held</button>
         <iframe></iframe>
       </main>`,
       { url: "/start" }
@@ -149,6 +157,12 @@ describe("a tool call that starts a full page load", () => {
       await late(600);
       await route.abort("internetdisconnected");
     });
+    // A load still under way when the test ends.
+    const held = new Promise<void>((resolve) => (releaseHeld = resolve));
+    await page.route(HELD, async (route) => {
+      await held;
+      await route.fulfill({ contentType: "text/html", body: "<h1>Held</h1>" });
+    });
     await page.route(`${testOrigin}/beacon`, (route) => route.abort("aborted"));
     ayme = await hostOn(page, [Leaver, Links]);
     await observePageObjects(ayme);
@@ -185,6 +199,30 @@ describe("a tool call that starts a full page load", () => {
       settled: false,
       url: OFFLINE,
     });
+  });
+
+  it("answers a load still under way at the deadline with the URL it loads, without waiting for it to end", async () => {
+    try {
+      await expect(call("Links.saveHeld")).resolves.toEqual({
+        settled: false,
+        url: HELD,
+      });
+    } finally {
+      releaseHeld();
+    }
+  });
+
+  it("stops listening for how the navigation ends once it answers", async () => {
+    const listening = () =>
+      ["requestfailed", "domcontentloaded"].map((event) =>
+        // A Page is an EventEmitter, though its type leaves this out.
+        (page as unknown as EventEmitter).listenerCount(event)
+      );
+    const before = listening();
+
+    await call("Links.save");
+
+    expect(listening()).toEqual(before);
   });
 
   it("answers an action that starts the load from script the same way", async () => {

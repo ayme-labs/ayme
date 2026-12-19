@@ -365,10 +365,7 @@ export function createInPageHost(version = packageVersion): InPageHost {
             // The old page goes on while its navigation is under way, so it
             // can settle first: a load counts once a new document commits,
             // and one still under way past the deadline may yet, as before.
-            if (
-              told &&
-              (await ends.within(SETTLED_PAGE_DEADLINE_MS)) !== "dropped"
-            )
+            if (told && !(await ends.dropped(SETTLED_PAGE_DEADLINE_MS)))
               return loading(told);
             return { ...done, stable: settled.stable };
           } finally {
@@ -621,38 +618,37 @@ function createWatcher() {
 }
 
 /**
- * How a navigation of `page`'s main frame ends, heard from now until `stop`:
- * `dropped` when its request is aborted, as Chromium aborts it for a
- * download, a 204 or a `mailto:` link, none of which loads a document, and
- * `committed` when a new document loads. A request that fails otherwise
- * loads the browser's error page.
+ * Whether a navigation of `page`'s main frame, heard from now until `stop`,
+ * ends with its request aborted, as Chromium aborts it for a download, a
+ * 204 or a `mailto:` link, none of which loads a document. A request that
+ * fails otherwise loads the browser's error page, a new document.
  */
 function navigationEnds(page: Page) {
-  let ended!: (end: "dropped" | "committed") => void;
-  const end = new Promise<"dropped" | "committed">(
-    (resolve) => (ended = resolve)
-  );
+  let ended!: (dropped: boolean) => void;
+  const end = new Promise<boolean>((resolve) => (ended = resolve));
   const failed = (request: Request) => {
     if (
       request.isNavigationRequest() &&
       request.frame() === page.mainFrame() &&
-      request.failure()?.errorText === "net::ERR_ABORTED"
+      // `requestfailed` comes only with a failure.
+      request.failure()!.errorText === "net::ERR_ABORTED"
     )
-      ended("dropped");
+      ended(true);
   };
-  const loaded = () => ended("committed");
+  const loaded = () => ended(false);
   page.on("requestfailed", failed);
   page.on("domcontentloaded", loaded);
   return {
-    /** How it ended, or `pending` if it has not within `ms`. */
-    async within(ms: number) {
+    /** Whether it was dropped within `ms`: no when it committed or is still under way. */
+    async dropped(ms: number) {
       let timer: ReturnType<typeof setTimeout> | undefined;
-      const late = new Promise<"pending">(
-        (resolve) => (timer = setTimeout(() => resolve("pending"), ms))
+      const late = new Promise<false>(
+        (resolve) => (timer = setTimeout(() => resolve(false), ms))
       );
       try {
         return await Promise.race([end, late]);
       } finally {
+        // Or the timer keeps Node alive for the rest of `ms`.
         clearTimeout(timer);
       }
     },
