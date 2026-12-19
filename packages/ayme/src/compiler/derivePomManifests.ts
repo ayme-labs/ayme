@@ -406,16 +406,27 @@ function declaredChildValue(
  * public instance member fails the build: no one outside the class can read
  * it, so it cannot be a Page Object Child. So does one on a member whose name
  * is not an identifier, such as `"row"` or `["row"]`, which no Page Object
- * member is named by, and one on a setter, which holds no child to read.
+ * member is named by, and one on a setter, which holds no child to read. An
+ * action declaration on a public member whose name is not an identifier fails
+ * too, since a tool is named after its method.
  */
-function rejectUnsupportedChildDeclarations(
+function rejectUnsupportedMemberDeclarations(
   checker: TypeScript.TypeChecker,
   declaration: TypeScript.ClassDeclaration
 ) {
   for (const member of declaration.members) {
-    if (!hasChildMarker(member)) continue;
+    if (
+      hasMemberMarker(member, ["action"]) &&
+      !nonPublicVisibility(member) &&
+      !ts.isIdentifier(member.name!)
+    )
+      throw pomCompileErrorAt(
+        member,
+        `Page Object Action ${declaration.name?.text}.${markedMemberName(member)} is not named by an identifier; only a method with an identifier name can be a Page Object Action.`
+      );
+    if (!hasMemberMarker(member, ["child", "collection"])) continue;
     const visibility = nonPublicVisibility(member);
-    const owner = `Page Object Child ${declaration.name?.text}.${childMemberName(member)}`;
+    const owner = `Page Object Child ${declaration.name?.text}.${markedMemberName(member)}`;
     if (visibility)
       throw pomCompileErrorAt(
         member,
@@ -433,17 +444,18 @@ function rejectUnsupportedChildDeclarations(
       );
   }
   for (const base of baseClassDeclarations(checker, declaration))
-    rejectUnsupportedChildDeclarations(checker, base);
+    rejectUnsupportedMemberDeclarations(checker, base);
 }
 
-/** Whether a member is marked `@ayme.child` or `@ayme.collection`. */
-function hasChildMarker(member: TypeScript.ClassElement) {
+/** Whether a member is marked with one of `@ayme.<marker>`. */
+function hasMemberMarker(
+  member: TypeScript.ClassElement,
+  markers: readonly string[]
+) {
   return (
     ts.canHaveDecorators(member) ? (ts.getDecorators(member) ?? []) : []
-  ).some(
-    (decorator) =>
-      isMemberMarker(decorator, "ayme", "child") ||
-      isMemberMarker(decorator, "ayme", "collection")
+  ).some((decorator) =>
+    markers.some((marker) => isMemberMarker(decorator, "ayme", marker))
   );
 }
 
@@ -468,7 +480,7 @@ function nonPublicVisibility(member: TypeScript.ClassElement) {
  * A member's name as errors show it: `#row`, `"row"` or `["row"]` too. A
  * member with decorators always has one.
  */
-function childMemberName(member: TypeScript.ClassElement) {
+function markedMemberName(member: TypeScript.ClassElement) {
   return member.name!.getText();
 }
 
@@ -609,7 +621,7 @@ function classManifest(
   const childReferences: TypeScript.ClassDeclaration[] = [];
   const returnReferences: TypeScript.ClassDeclaration[] = [];
 
-  rejectUnsupportedChildDeclarations(checker, declaration);
+  rejectUnsupportedMemberDeclarations(checker, declaration);
   for (const member of classMembers(checker, declaration)) {
     const role = memberRole(checker, member);
     if (role?.role === "child") {
@@ -847,7 +859,7 @@ function componentDeclaration(
   if (declarations.length > 1) {
     throw pomCompileErrorAt(
       member,
-      `Page Object Child "${childMemberName(member)}" is ambiguous: ${declarations
+      `Page Object Child "${markedMemberName(member)}" is ambiguous: ${declarations
         .map((declaration) => declaration.name?.text ?? "<anonymous>")
         .join(", ")}.`
     );
