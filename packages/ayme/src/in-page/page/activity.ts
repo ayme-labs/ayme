@@ -5,7 +5,7 @@
 // delivers, and never across documents: a new document arms its own.
 import type { PageActivitySource } from "@ayme-dev/core/structural-observation";
 
-import { onlyOwnMarks } from "../../shared";
+import { isOverlayHost, onlyOwnMarks } from "../../shared";
 
 /** The events that are activity besides mutations. */
 const activityEvents = [
@@ -22,23 +22,53 @@ const activityEvents = [
 ] as const;
 
 /**
- * Watches `target` from now on: its DOM mutations, and the transition,
- * animation, scroll and resize events of it and its window.
+ * Watches `target` from now on: its DOM mutations, those inside its open
+ * shadow roots included, and the transition, animation, scroll and resize
+ * events of it and its window.
  */
 export function watchActivity(target: Document): PageActivitySource {
   const listeners = new Set<() => void>();
   const notify = () => {
     for (const listener of [...listeners]) listener();
   };
-  new MutationObserver((records) => {
+  const observed = new WeakSet<Node>();
+  const observer = new MutationObserver((records) => {
+    for (const record of records)
+      for (const node of record.addedNodes)
+        if (node instanceof Element)
+          for (const element of [node, ...node.querySelectorAll("*")])
+            observeShadowRootOf(element);
     // ayme's and Playwright's own marks are no activity of the page.
     if (!onlyOwnMarks(records)) notify();
-  }).observe(target, {
-    subtree: true,
-    childList: true,
-    attributes: true,
-    characterData: true,
   });
+  const observe = (root: Document | ShadowRoot) => {
+    observed.add(root);
+    observer.observe(root, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      characterData: true,
+    });
+    for (const element of root.querySelectorAll("*"))
+      observeShadowRootOf(element);
+  };
+  const observeShadowRootOf = (element: Element) => {
+    // Playwright's overlay is open in its own tests, and no activity.
+    if (element.shadowRoot && !isOverlayHost(element))
+      observe(element.shadowRoot);
+  };
+  observe(target);
+  // A shadow root attached to an element already observed comes with no
+  // mutation to see, so the call itself tells of it.
+  const prototype = target.defaultView?.Element.prototype;
+  if (prototype) {
+    const attachShadow = prototype.attachShadow;
+    prototype.attachShadow = function (this: Element, init) {
+      const root = attachShadow.call(this, init);
+      if (observed.has(this.getRootNode())) observeShadowRootOf(this);
+      return root;
+    };
+  }
   for (const type of activityEvents)
     for (const eventTarget of [target, target.defaultView])
       eventTarget?.addEventListener(type, notify, {
