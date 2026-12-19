@@ -162,6 +162,15 @@ type Measured = {
   readonly detail?: string;
 };
 
+/** A copy of an object without one of its keys. */
+const without = <T extends object, K extends keyof T>(
+  object: T,
+  key: K
+): Omit<T, K> =>
+  Object.fromEntries(
+    Object.entries(object).filter(([name]) => name !== key)
+  ) as Omit<T, K>;
+
 /** An error the Recorder caught, as a package's `detail` writes it. */
 const reasonOf = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
@@ -822,12 +831,15 @@ export class Timeline {
     // Stryker disable next-line ConditionalExpression: an entry added under a key is an Interaction's; the check is for the type
     if (kept?.entry.kind !== "interaction") return;
     // The revision holds the whole text: none of its keys is missing now.
-    const { detail, ...rest } = kept;
-    void detail;
+    this.restate(written, report);
     const { incomplete = [], ...entry } = kept.entry;
     visit.entries[index] = {
-      ...rest,
-      ...detailOf(written.first.report.detail),
+      ...without(kept, "detail"),
+      ...detailOf(
+        written.first.report.detail,
+        written.measured?.as.detail,
+        kept.change ? this.rowsOf(kept.change).detail : undefined
+      ),
       entry: {
         ...entry,
         interaction: interactionDetails(
@@ -851,6 +863,12 @@ export class Timeline {
     const kept = visit.entries[index];
     // Stryker disable next-line ConditionalExpression: an entry added under a key is an Interaction's; the check is for the type
     if (kept?.entry.kind !== "interaction") return;
+    // Stryker disable next-line OptionalChaining: an entry added under a key is measured as it is written; the check is for the type
+    this.restate(
+      written,
+      written.measured?.report ?? written.first.report,
+      detail
+    );
     visit.entries[index] = {
       ...kept,
       entry: {
@@ -860,6 +878,32 @@ export class Timeline {
       detail,
     };
     this.tell();
+  }
+
+  /** Restates an entry's report and whether its text may lack its latest
+   * keys where it is measured again from: what it was last measured with,
+   * and the record of the read it ends at, so that a later measure
+   * (`pressedAfter`) writes it as it stands now. */
+  private restate(
+    written: Written,
+    report: InteractionReport,
+    textLost?: string
+  ) {
+    const lost = textLost === undefined ? {} : { textLost };
+    const last = written.measured;
+    if (!last) return;
+    written.measured = { ...without(last, "textLost"), report, ...lost };
+    const ended =
+      last.after === null ? undefined : this.endingAt.get(last.after);
+    if (ended?.written === written)
+      this.endingAt.set(last.after!, {
+        written,
+        interaction: {
+          ...without(ended.interaction, "textLost"),
+          report,
+          ...lost,
+        },
+      });
   }
 
   /** Leaves an entry out of the recording, or puts it back. One this
@@ -1649,7 +1693,12 @@ export class Timeline {
     );
     if (index < 0) return;
     const measured = await this.measure(written, from);
-    written.measured = { after: id, as: measured, report: interaction.report };
+    written.measured = {
+      after: id,
+      as: measured,
+      report: interaction.report,
+      ...textLostOf(interaction),
+    };
     visit.entries[index] = this.entryOf(
       written,
       interaction,

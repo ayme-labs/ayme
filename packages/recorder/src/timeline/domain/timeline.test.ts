@@ -1923,6 +1923,82 @@ describe("the timeline, for the focus a click's press moved", () => {
     });
   });
 
+  describe("for typing it ends, whose text changed after it was written", () => {
+    const typed = [
+      `- generic [ref=e1]:`,
+      `  - textbox "Search" [ref=e2]: ayme`,
+      `  - link "ayme" [active] [ref=e3]`,
+      `  - paragraph [ref=e4]: Nothing loaded`,
+    ].join("\n");
+    const fill = (text: string): InteractionReport => ({
+      type: "fill",
+      selector: 'internal:role=textbox[name="Search"s]',
+      target: { ref: pictureRef("e2"), tree: searching },
+      values: { text },
+    });
+    const detail = "Cannot read properties of undefined (reading 'text')";
+    /** Typing that ends where a click starts, its text changed by `later`
+     * once it was written, and then the click. */
+    const typedThenClicked = (later: TimelineAddition) => [
+      visit,
+      snapshot(snapshotId("snapshot_1"), 10, searching),
+      snapshot(snapshotId("snapshot_2"), 20, typed),
+      {
+        kind: "interaction",
+        key: "fill_1",
+        interaction: {
+          page: pageId("page_1"),
+          report: fill("ayme"),
+          before: snapshotId("snapshot_1"),
+          after: snapshotId("snapshot_2"),
+          at: 15,
+          beforeFromReport: true,
+        },
+      } satisfies TimelineAddition,
+      later,
+      snapshot(snapshotId("snapshot_3"), 30, opened),
+      {
+        kind: "interaction",
+        interaction: {
+          page: pageId("page_1"),
+          report: {
+            type: "click",
+            selector: 'internal:role=link[name="ayme"s]',
+            target: { ref: pictureRef("e3"), tree: typed },
+            values: { button: "left", clickCount: 1 },
+          },
+          before: snapshotId("snapshot_2"),
+          after: snapshotId("snapshot_3"),
+          at: 20,
+        },
+      } satisfies TimelineAddition,
+    ];
+
+    it("keeps the mark that its text may lack its latest keys, with the Recorder's error", async () => {
+      const timeline = await timelineOf(
+        typedThenClicked({ kind: "textLost", key: "fill_1", detail })
+      );
+
+      expect(timeline.visits()[0]!.entries[0]).toMatchObject({
+        interaction: { type: "fill" },
+        incomplete: ["text"],
+      });
+      expect(await timeline.package(header)).toContain(
+        `        incomplete: [text]\n        detail: ${detail}\n`
+      );
+    });
+
+    it("keeps the text Playwright revised it to", async () => {
+      const timeline = await timelineOf(
+        typedThenClicked({ kind: "text", key: "fill_1", report: fill("aymes") })
+      );
+
+      expect(timeline.visits()[0]!.entries[0]).toMatchObject({
+        interaction: { type: "fill", text: "aymes" },
+      });
+    });
+  });
+
   // Issue #1525: a click whose own read could not be had starts at its
   // page's last read, taken before its press.
   it("leaves the focus the click before moved with that click when the next click starts at the page's last read, which shows no press of its own", async () => {
