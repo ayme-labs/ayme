@@ -2295,9 +2295,9 @@ function interactionRevised(
   // Stryker disable next-line OptionalChaining: an input known from its report has one; the check is for the type
   const reportedAs = open.report?.type;
   if (reportedAs !== report.type) return;
-  // Stryker disable next-line OptionalChaining: an input known from its report has one; the check is for the type
   change(draft, open.id, {
-    report: { ...report, target: open.report!.target },
+    // Stryker disable next-line OptionalChaining: an input known from its report has one; the check is for the type
+    report: revisedReport(open.report!, report),
     // It holds the whole text: no key is missing any more.
     textLost: undefined,
   });
@@ -2306,6 +2306,32 @@ function interactionRevised(
     change(draft, open.id, { stage: "settling" });
     draft.todo.push(settleAfter(open));
   }
+}
+
+/** A revision of a report, with the first report's target, and so with
+ * what the first could not read of it: the revision says only what it read
+ * of the rest. */
+function revisedReport(
+  first: InteractionReport,
+  revision: InteractionReport
+): InteractionReport {
+  const { incomplete = [], detail, ...rest } = revision;
+  const targetUnread = first.incomplete?.includes("targetRef") ?? false;
+  const parts = [
+    ...(targetUnread ? (["targetRef"] as const) : []),
+    ...incomplete.filter((part) => part !== "targetRef"),
+  ];
+  const why = targetUnread
+    ? first.detail
+    : parts.length > 0
+      ? detail
+      : undefined;
+  return {
+    ...rest,
+    target: first.target,
+    ...(parts.length > 0 ? { incomplete: parts } : {}),
+    ...(why === undefined ? {} : { detail: why }),
+  };
 }
 
 /** Playwright reported a Recorded Assertion, or an Interaction: an input the

@@ -3997,6 +3997,67 @@ describe("the lifecycle, for a problem with no known place", () => {
       });
     });
 
+    it("keeps what the first report could not read of the target in each revision, which keeps that target", () => {
+      const inPart: InteractionReport = {
+        ...fill("m"),
+        incomplete: ["targetRef"],
+        detail,
+      };
+      const told = lastToldOfFill(
+        run([
+          opened,
+          ...started,
+          reportedAs(inPart),
+          taken(snapshot1),
+          { kind: "interactionRevised", page: page1, report: fill("mi") },
+          settled(reported1),
+          taken(snapshot2),
+          finish,
+          gateOff,
+          taken(snapshot3),
+        ]).todo
+      );
+
+      expect(told).toMatchObject({
+        add: {
+          interaction: {
+            report: { ...fill("mi"), ...inPart, values: { text: "mi" } },
+          },
+        },
+      });
+    });
+
+    it("lists no target as read in part for a revision read in part, as the target is the first report's", () => {
+      const told = lastToldOfFill(
+        run([
+          opened,
+          ...started,
+          reportedAs(fill("m")),
+          taken(snapshot1),
+          {
+            kind: "interactionRevised",
+            page: page1,
+            report: { ...fill("mi"), incomplete: ["targetRef"], detail },
+          },
+          settled(reported1),
+          taken(snapshot2),
+          finish,
+          gateOff,
+          taken(snapshot3),
+        ]).todo
+      );
+
+      expect(told).toMatchObject({
+        add: { interaction: { report: fill("mi") } },
+      });
+      expect(told).not.toMatchObject({
+        add: { interaction: { report: { incomplete: expect.anything() } } },
+      });
+      expect(told).not.toMatchObject({
+        add: { interaction: { report: { detail: expect.anything() } } },
+      });
+    });
+
     it("marks the page's last fill when it is written already", () => {
       const { todo } = run([
         ...typedThenFinished().slice(0, -3),
