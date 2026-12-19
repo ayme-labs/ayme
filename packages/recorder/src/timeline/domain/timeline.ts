@@ -11,12 +11,7 @@ import {
   type StructuralObservationEntry,
 } from "@ayme-dev/core/structural-observation";
 
-import type {
-  EntryId,
-  EntryPart,
-  RecordedVisit,
-  RecorderWarning,
-} from "../../contract";
+import type { EntryId, EntryPart, RecordedVisit } from "../../contract";
 import { focusOnly, foundRows, type FoundRow } from "./changeRows";
 import {
   labelNear,
@@ -445,16 +440,10 @@ export class Timeline {
     SnapshotId,
     { readonly written: Written; readonly interaction: RecordedInteraction }
   >();
-  private readonly warned: RecorderWarning[] = [];
   /** The rows of each Change Tree, named once as it is made: the page
    * before it, and the indexes its labels are worked out with, are needed
    * only then. */
   private readonly named = new WeakMap<StructuralTree, Rows>();
-
-  /** What a person should know about how this recording was made. */
-  warnings(): readonly RecorderWarning[] {
-    return [...this.warned];
-  }
 
   /**
    * The Visits with the entries produced so far, as plain data. It is the
@@ -984,13 +973,6 @@ export class Timeline {
   private markWhereItLed(visit: Visit, { after }: RecordedInteraction) {
     const led = this.lostIn(after);
     if (led && led !== visit) led.ledToUnread = true;
-  }
-
-  /** Keeps a warning, unless it is kept already: an entry measured again
-   * falls short the same way again. */
-  private warn(kind: RecorderWarning["kind"], message: string) {
-    if (!this.warned.some((one) => one.message === message))
-      this.warned.push({ kind, message });
   }
 
   /**

@@ -7,7 +7,6 @@ import type {
   RecorderCommandType,
   RecordedDialog,
   RecorderPhase,
-  RecorderWarning,
   RecordingOutcome,
 } from "../../contract";
 import type {
@@ -141,8 +140,6 @@ export type BrowserSignal =
   /** A held input can no longer reach its page: the document it was held
    * in is gone. Told instead of "inputPassedOn". */
   | { readonly kind: "inputGone"; readonly input: InputId }
-  /** Something a person should know about how the recording is made. */
-  | { readonly kind: "browserWarned"; readonly warning: RecorderWarning }
   /** A report of Playwright's could not be read, and has no place among
    * the others: `detail` is the browser's error. */
   | { readonly kind: "reportLost"; readonly detail: string }
@@ -324,8 +321,6 @@ export type Happening =
       readonly detail: string;
       readonly missed?: MissedInput;
     }
-  /** The timeline made something of the recording a person should know of. */
-  | { readonly kind: "timelineWarned"; readonly warning: RecorderWarning }
   /** The timeline found how to look for the element of the entry a
    * highlight names on the page as it is now; null when the entry names no
    * element to look for. */
@@ -372,8 +367,6 @@ export type ToDo =
   | { readonly kind: "end"; readonly outcome: RecordingOutcome }
   /** Throw away everything recorded: the timeline starts empty again. */
   | { readonly kind: "clear" }
-  /** Tell every subscriber of a warning, once. */
-  | { readonly kind: "warn"; readonly warning: RecorderWarning }
   /** Ask the timeline where an element of an entry is now, its target or
    * with `row` the element of that row of its changes, then tell the
    * lifecycle "located". */
@@ -411,8 +404,8 @@ export const TRACE_STOP_LIMIT_MS = 60_000;
 /**
  * How long saving the storage state may take: Playwright writes the file,
  * and reads the local storage of an origin no page is at from a page of its
- * own. It is there for a browser that never answers: the recorder then ends
- * with a warning.
+ * own. It is there for a browser that never answers: the recorder then ends,
+ * and its outcome says the storage state was not saved.
  */
 export const STORAGE_SAVE_LIMIT_MS = 30_000;
 
@@ -840,9 +833,6 @@ function stepOf(state: LifecycleState, happening: Happening): Step {
       return endFromOutside(state);
     case "brokeDown":
       return brokeDown(state, happening.reason);
-    // Warnings: a person is told, whatever the recorder is doing.
-    case "timelineWarned":
-      return { state, todo: [{ kind: "warn", warning: happening.warning }] };
     case "workBroke":
       return noticeGap(state, happening.detail, happening.missed);
     case "timeLimitPassed":
@@ -870,9 +860,6 @@ function browserTold(state: LifecycleState, happening: BrowserSignal): Step {
       return pageNavigated(state, happening.page, happening.url);
     case "pageClosed":
       return pageClosed(state, happening.page, happening.pagesLeft);
-    // Warnings: a person is told, whatever the recorder is doing.
-    case "browserWarned":
-      return { state, todo: [{ kind: "warn", warning: happening.warning }] };
     case "reportLost":
       return noticeGap(state, happening.detail);
     // Said on the page's Visit, which only a recording has.
@@ -3053,7 +3040,7 @@ function wrappedUp(
 /**
  * The give-up's one rule, for every input still under way, in order: one
  * with a "before" ends at a read the timeline is told was lost, and is
- * written, warned of as when that read runs out; one with no "before" is
+ * written without its Change Tree, as when that read runs out; one with no "before" is
  * left out, a Recording Gap at its place, and holds nothing behind it
  * back. The inputs of a page end at one lost read.
  */
@@ -3379,8 +3366,8 @@ function withoutItsSnapshot(draft: Draft, owner: Input, lost: LostRead) {
   if (owner.stage === "takingAfter") {
     // One that was to start where it ends has neither now.
     if (owner.unread) return leaveOut(draft, owner);
-    // It ends at a read the timeline is told was lost, so that it is warned
-    // of and nothing is compared across it.
+    // It ends at a read the timeline is told was lost, so that it lists its
+    // Change Tree as incomplete and nothing is compared across it.
     change(draft, owner.id, {
       stage: "settled",
       asked: null,

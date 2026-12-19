@@ -7,7 +7,6 @@ import {
   startRecorder,
   type Recorder,
   type RecorderOptions,
-  type RecorderWarning,
   type RecordingOutcome,
   type UnverifiedPlaywright,
 } from "@ayme-dev/recorder";
@@ -156,28 +155,6 @@ export function closingLines(
   return outcomeLine(outcome) + countLine(outcome) + storage + trace;
 }
 
-/**
- * Writes each warning the recorder tells of once, as it comes: the state
- * carries every warning so far, and only the new ones are written. Clear
- * drops the warnings of the recording it throws away, so one told again
- * after it is new again.
- */
-export function warningPrinter(
-  write: (text: string) => void
-): (warnings: readonly RecorderWarning[]) => void {
-  let last: readonly RecorderWarning[] = [];
-  return (warnings) => {
-    for (const warning of warnings)
-      if (
-        !last.some(
-          (one) => one.kind === warning.kind && one.message === warning.message
-        )
-      )
-        write(`Warning: ${warning.message}\n`);
-    last = warnings;
-  };
-}
-
 /** 1 when the recorder failed, as no package was written; 2 when the
  * storage state asked for was not saved; 0 when all that was asked for was
  * saved. A trace without its call ids is saved. */
@@ -260,10 +237,7 @@ function shown(cause: unknown): string {
  * caught, which ends the recorder as Ctrl+C does, with a save.
  */
 export async function runUntilEnd(
-  recorder: Pick<
-    Recorder,
-    "end" | "done" | "subscribe" | "windowUrl" | "playwright"
-  >,
+  recorder: Pick<Recorder, "end" | "done" | "windowUrl" | "playwright">,
   browser: RecorderOptions["browser"],
   terminal: EventEmitter & {
     readonly stdout: Writable;
@@ -304,8 +278,6 @@ export async function runUntilEnd(
       "stdout",
       startLines(browser, recorder.windowUrl, recorder.playwright)
     );
-    const printWarnings = warningPrinter((text) => write("stderr", text));
-    recorder.subscribe((update) => printWarnings(update.state.warnings));
 
     const { stream, text, code } = outcomeReport(
       await recorder.done,

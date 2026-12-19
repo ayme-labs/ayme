@@ -22,7 +22,6 @@ describe("what the timeline shows of the state", () => {
         phase: "recording",
         visits,
         commands: ["stop"],
-        warnings: [],
         url: null,
       } as unknown as RecorderState)
     ).toEqual({ visits, commands: ["stop"], setup: [] });
@@ -34,7 +33,6 @@ describe("what the timeline shows of the state", () => {
         phase: "notRecording",
         visits: [],
         commands: ["record"],
-        warnings: [],
         url: null,
         playwright: { version: "2.0.0", supportedUpTo: "1.66" },
       }).setup

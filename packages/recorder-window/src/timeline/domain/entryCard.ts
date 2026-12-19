@@ -42,7 +42,8 @@ export type ChangeItem =
     });
 
 /** A sentence the window says of an entry. `asks`: it asks the person to
- * act, and is marked as a warning; one that does not reads as an aside. */
+ * act, and is marked with an alert sign; one that does not reads as an
+ * aside. */
 export type Note = { readonly text: string; readonly asks: boolean };
 
 export type EntryCard = {

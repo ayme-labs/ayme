@@ -802,9 +802,6 @@ it("tells of a trace that is kept, and of none that is thrown away, and starts a
   expect(events).not.toContain("snapshot_0");
   expect(events).not.toContain("typed-before-clear");
   expect(
-    browser.told.filter((signal) => signal.kind === "browserWarned")
-  ).toEqual([]);
-  expect(
     browser.told.filter((signal) => signal.kind === "traceStopped")
   ).toHaveLength(1);
   expect(
@@ -860,9 +857,6 @@ it("counts no mark against the next trace for a read that began before its trace
 
   const { trace } = await browser.toldOf("traceStopped");
   expect(Object.keys(trace.callIds)).toEqual(["snapshot_1"]);
-  expect(
-    browser.told.filter((signal) => signal.kind === "browserWarned")
-  ).toEqual([]);
 });
 
 // The temp folder (#1714, #1720): a kept trace is in a folder of its own
@@ -1456,9 +1450,6 @@ it("keeps the first name, and lists the names as incomplete, when the file input
   // The page took the input away from under the read, which is no error
   // of the recorder's own.
   expect(report).not.toHaveProperty("detail");
-  expect(browser.told.map((signal) => signal.kind)).not.toContain(
-    "browserWarned"
-  );
 });
 
 // Assert visibility (ticket #1278): Playwright's own picking mode, switched
@@ -3167,10 +3158,7 @@ it("holds a click on a page whose JSON.parse throws, which Playwright's calls do
 
   await browser.toldOf("inputHeld");
   expect(
-    browser.told.filter(
-      (signal) =>
-        signal.kind === "browserWarned" || signal.kind === "inputsNotRecorded"
-    )
+    browser.told.filter((signal) => signal.kind === "inputsNotRecorded")
   ).toEqual([]);
 });
 
@@ -3179,19 +3167,19 @@ it("tells once of a document, however many inputs it leaves to the page, and onc
     `<script>${REPLACED}</script>${MARK}`
   );
   await holding(browser);
-  const warnings = () =>
+  const told = () =>
     browser.told.filter((signal) => signal.kind === "inputsNotRecorded");
 
   await clickAndType(browser);
   await browser.click(browser.page.locator("#mark"));
-  await expect.poll(() => warnings().length).toBe(1);
+  await expect.poll(() => told().length).toBe(1);
   await new Promise((resolve) => setTimeout(resolve, 500));
-  expect(warnings()).toHaveLength(1);
+  expect(told()).toHaveLength(1);
 
   await browser.page.reload();
   await browser.click(browser.page.locator("#mark"));
 
-  await expect.poll(() => warnings().length).toBe(2);
+  await expect.poll(() => told().length).toBe(2);
 });
 
 it("answers Stop for a page that replaced JSON.parse and JSON.stringify after its gate was in", async () => {

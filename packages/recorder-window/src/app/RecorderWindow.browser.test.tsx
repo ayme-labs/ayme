@@ -64,7 +64,6 @@ function scriptedChannel(
         state: {
           visits: [],
           commands: [],
-          warnings: [],
           url: null,
           ...state,
         },
@@ -481,9 +480,9 @@ it("says on a step whose changes it cannot list that the Recording Package has t
       "The changes of this step cannot be shown here. The Recording Package has them.",
     ]);
     expect(await entry.whatChangedList.count()).toBe(0);
-    expect(await entry.noteWarns()).toEqual([false]);
+    expect(await entry.noteAsks()).toEqual([false]);
   }
-  expect(await missing!.noteWarns()).toEqual([true]);
+  expect(await missing!.noteAsks()).toEqual([true]);
 });
 
 it("says under the heading of a page that breaks Playwright's reports that what the person does there may not be recorded, and nowhere else", async () => {

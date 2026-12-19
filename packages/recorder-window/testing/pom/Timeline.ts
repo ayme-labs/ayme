@@ -123,12 +123,12 @@ export class Entry extends RecorderPart {
     return read;
   }
 
-  /** Whether each note is marked as a warning, as one that asks the
-   * person to act is; in the order `notes` reads them. */
-  async noteWarns(): Promise<boolean[]> {
+  /** Whether each note is marked as one that asks the person to act; in
+   * the order `notes` reads them. */
+  async noteAsks(): Promise<boolean[]> {
     const read: boolean[] = [];
     for (const note of await this.noteList.getByRole("listitem").all())
-      read.push((await note.getByTestId("note-warning").count()) > 0);
+      read.push((await note.getByTestId("note-asks").count()) > 0);
     return read;
   }
 

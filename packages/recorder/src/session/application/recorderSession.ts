@@ -16,7 +16,6 @@ import type {
   MissedInput,
   PackageCount,
   RecordedVisit,
-  RecorderWarning,
   RecordingOutcome,
   UnverifiedPlaywright,
 } from "../../contract";
@@ -134,15 +133,11 @@ export class RecorderSession extends Context.Service<
           commands: offered(state),
           url: openAddress(state),
         });
-        /** The warnings told so far, and how many of the timeline's. */
-        let warnings: readonly RecorderWarning[] = [];
-        let fromTimeline = 0;
         const now = (revision: number): RecorderUpdate => ({
           revision,
           state: {
             ...told(),
             visits,
-            warnings,
             ...(browser.playwright ? { playwright: browser.playwright } : {}),
           },
         });
@@ -162,16 +157,9 @@ export class RecorderSession extends Context.Service<
         };
         const tell = (happening: Happening) =>
           Queue.offer(queue, { happening });
-        /** Tells them, if the timeline has a Visit or an entry more, and the
-         * lifecycle, of what the timeline warned of since. */
-        const publishEntries = Effect.gen(function* () {
+        /** Tells them, if the timeline has a Visit or an entry more. */
+        const publishEntries = Effect.sync(() => {
           if (timeline.visits() !== visits) publish();
-          const warned = timeline.warnings();
-          // Stryker disable next-line MethodExpression: a warning told again is told once all the same; leaving out those told before only saves the telling
-          const news = warned.slice(fromTimeline);
-          for (const warning of news)
-            yield* tell({ kind: "timelineWarned", warning });
-          fromTimeline = warned.length;
         });
         /** The time limit that is running: it is the wrap-up's that
          * started it. */
@@ -262,17 +250,6 @@ export class RecorderSession extends Context.Service<
           return yield* browser.ask(item.ask);
         });
 
-        /** Tells every subscriber of a warning, once. */
-        const warn = (warning: RecorderWarning) => {
-          const told = warnings.some(
-            (one) =>
-              one.kind === warning.kind && one.message === warning.message
-          );
-          if (told) return;
-          warnings = [...warnings, warning];
-          publish();
-        };
-
         const carryOut = Effect.fnUntraced(function* (
           item: ToDo,
           reply: Queued["reply"]
@@ -324,9 +301,6 @@ export class RecorderSession extends Context.Service<
               // Nothing of the old recording is kept: no Visit, no entry
               // and no element's identity.
               timeline = new Timeline();
-              fromTimeline = 0;
-              // Nor its warnings.
-              warnings = [];
               return publish();
             // Highlight.
             case "locate":
@@ -335,8 +309,6 @@ export class RecorderSession extends Context.Service<
                 highlight: item.highlight,
                 target: timeline.liveTarget(item.entry, item.row),
               });
-            case "warn":
-              return warn(item.warning);
           }
         });
 
@@ -379,7 +351,7 @@ export class RecorderSession extends Context.Service<
                 ...(missed ? { missed } : {}),
               });
             }
-            // An answer, a time limit, the end, Clear or a warning: none
+            // An answer, a time limit, the end or Clear: none
             // of them asks anything of the timeline or the browser, so none
             // is expected to break, and what was lost is not known.
             default:

@@ -4,8 +4,8 @@ import { describe, expect, it } from "vitest";
 
 import {
   RecorderStartError,
+  type RecorderState,
   type RecorderUpdate,
-  type RecorderWarning,
   type RecordingOutcome,
 } from "@ayme-dev/recorder";
 
@@ -20,7 +20,6 @@ import {
   startLine,
   startLines,
   toolbarScript,
-  warningPrinter,
   windowFolder,
   windowLine,
 } from "./capture";
@@ -243,41 +242,6 @@ describe("what the terminal is told at the end", () => {
   });
 });
 
-describe("what the terminal is told of warnings", () => {
-  it("prints each new warning once, as it comes", () => {
-    const printed: string[] = [];
-    const print = warningPrinter((text) => printed.push(text));
-    const read = { kind: "notRecorded", message: "One." } as const;
-    const trace = { kind: "notRecorded", message: "Two." } as const;
-
-    print([]);
-    print([read]);
-    print([read]);
-    print([read, trace]);
-
-    expect(printed).toEqual(["Warning: One.\n", "Warning: Two.\n"]);
-  });
-
-  it("prints the warnings told after Clear, which dropped those before it", () => {
-    const printed: string[] = [];
-    const print = warningPrinter((text) => printed.push(text));
-    const lost = { kind: "notRecorded", message: "New." } as const;
-    const read = { kind: "notRecorded", message: "One." } as const;
-    const trace = { kind: "notRecorded", message: "Two." } as const;
-
-    print([lost, read, trace]);
-    print([lost]);
-    print([lost, read]);
-
-    expect(printed).toEqual([
-      "Warning: New.\n",
-      "Warning: One.\n",
-      "Warning: Two.\n",
-      "Warning: One.\n",
-    ]);
-  });
-});
-
 describe("what the terminal is told of the window", () => {
   it("gives the recorder window's address, to open it in any browser", () => {
     expect(windowLine("http://127.0.0.1:53124/")).toBe(
@@ -462,8 +426,8 @@ function terminal() {
 }
 
 /** A recorder the test ends: `ends` counts how often it was asked to. It
- * tells a subscriber of `warnings` as it subscribes. */
-function recorder(warnings: RecorderWarning[] = []) {
+ * tells a subscriber each of `states` as it subscribes. */
+function recorder(states: RecorderState[] = []) {
   let finish!: (outcome: RecordingOutcome) => void;
   const done = new Promise<RecordingOutcome>((resolve) => (finish = resolve));
   const handle = {
@@ -473,18 +437,13 @@ function recorder(warnings: RecorderWarning[] = []) {
       handle.ends += 1;
     },
     subscribe: (listener: (update: RecorderUpdate) => void) => {
-      listener({ state: { warnings } } as unknown as RecorderUpdate);
+      states.forEach((state, revision) => listener({ revision, state }));
       return () => {};
     },
     done,
   };
   return { handle, finish };
 }
-
-const warning: RecorderWarning = {
-  kind: "notRecorded",
-  message: "A step is in the recording without its element.",
-};
 
 const launched = { launch: { url: "http://shop.test/", headless: true } };
 const saved: RecordingOutcome = {
@@ -530,7 +489,7 @@ describe("how a run of ayme capture ends", () => {
     );
   });
 
-  it("says at the start, once, that the project's Playwright is newer than supported, and warns of nothing", async () => {
+  it("says at the start, once, that the project's Playwright is newer than supported", async () => {
     const { handle, finish } = recorder();
     const at = terminal();
     const run = runUntilEnd(
@@ -572,20 +531,82 @@ describe("how a run of ayme capture ends", () => {
     expect(at.stderr.text).toBe("");
   });
 
-  it("prints the recorder's warnings on stderr", async () => {
-    const { handle, finish } = recorder([warning]);
+  it("prints no line between its startup lines and its closing lines, whatever kind of problem the recording had", async () => {
+    const playwright = { version: "1.99.0", supportedUpTo: "1.66" };
+    const { handle, finish } = recorder([
+      {
+        phase: "recording",
+        commands: ["pause", "clear", "finish"],
+        url: "http://shop.test/",
+        playwright,
+        visits: [
+          {
+            visitId: "visit_1",
+            url: "http://shop.test/",
+            cause: "initial",
+            inputsNotRecorded: true,
+            entries: [
+              {
+                kind: "interaction",
+                id: "interaction_1",
+                timestamp: 10,
+                interaction: {
+                  id: "interaction_1",
+                  type: "click",
+                  targetRef: null,
+                },
+                changes: null,
+                incomplete: ["targetRef", "changeTree"],
+              },
+              {
+                kind: "change",
+                id: "change_1",
+                timestamp: 20,
+                changes: [],
+                incomplete: ["changeTree"],
+              },
+              {
+                kind: "gap",
+                id: "gap_1",
+                timestamp: 30,
+                missed: { type: "fill", targetSelector: "#name" },
+              },
+              { kind: "gap", id: "gap_2", timestamp: 40, discarded: true },
+            ],
+          },
+        ],
+      } as unknown as RecorderState,
+    ]);
     const at = terminal();
-    const run = runUntilEnd(handle, launched, at);
-    finish(saved);
-
-    expect(await run).toBe(0);
-    expect(at.stderr.text).toBe(
-      "Warning: A step is in the recording without its element.\n"
+    const run = runUntilEnd(
+      { ...handle, playwright },
+      { launch: { ...launched.launch, saveStorage: "auth.json" } },
+      at
     );
+    finish({
+      kind: "saved",
+      folder: "/p/rec_1",
+      steps: 1,
+      recordedWithLess: 1,
+      gaps: 1,
+      traceWithoutCallIds: true,
+      storageNotSaved: "EACCES: permission denied",
+    });
+
+    expect(await run).toBe(2);
+    expect(at.stdout.text).toBe(
+      "Playwright 1.99.0 is newer than ayme supports (up to 1.66). Recording works, but a step may be missed or misread.\n" +
+        "Opened http://shop.test/. Close the page, or press Ctrl+C here, to end.\n" +
+        "Recording package: /p/rec_1/package.yaml\n" +
+        "1 step: 1 recorded with less, 1 may be missing something.\n" +
+        "Not saved: the storage state, auth.json. EACCES: permission denied.\n" +
+        "The trace is saved, without the call ids that open each step in it.\n"
+    );
+    expect(at.stderr.text).toBe("");
   });
 
-  it("goes on to the end when the terminal is gone and every write fails, a warning's too", async () => {
-    const { handle, finish } = recorder([warning]);
+  it("goes on to the end when the terminal is gone and every write fails", async () => {
+    const { handle, finish } = recorder();
     const at = terminal();
     at.stdout.gone = true;
     at.stderr.gone = true;

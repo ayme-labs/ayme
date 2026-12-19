@@ -14,7 +14,6 @@ describe("what the window says the recorder is doing", () => {
         phase,
         visits: [],
         commands: [],
-        warnings: [],
         url: null,
       } as unknown as RecorderState)
     ).toBeNull();
@@ -33,7 +32,6 @@ describe("what the window says the recorder is doing", () => {
         ...more,
         visits: [],
         commands: [],
-        warnings: [],
         url: null,
       } as unknown as RecorderState)
     ).toBe(text);
@@ -56,7 +54,6 @@ describe("what the window says the recorder is doing", () => {
         },
         visits: [],
         commands: [],
-        warnings: [],
         url: null,
       })
     ).toBe("Saved /project/ayme/recordings/rec_1/package.yaml");
@@ -66,7 +63,6 @@ describe("what the window says the recorder is doing", () => {
         outcome: { kind: "failed", reason: "ENOSPC" },
         visits: [],
         commands: [],
-        warnings: [],
         url: null,
       })
     ).toBe("Failed: ENOSPC");

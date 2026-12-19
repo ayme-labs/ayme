@@ -5,11 +5,7 @@ import { join } from "node:path";
 import { Effect, Layer, Queue } from "effect";
 import { TestClock } from "effect/testing";
 
-import type {
-  RecorderWarning,
-  RecordingOutcome,
-  UnverifiedPlaywright,
-} from "../src/contract";
+import type { RecordingOutcome, UnverifiedPlaywright } from "../src/contract";
 import {
   serveWindow,
   startRecorderOn,
@@ -117,8 +113,6 @@ export interface ScriptedBrowser {
    * a key typed while an earlier input was held. Numbered as `holdClick`
    * numbers. */
   holdInput(held: ScriptedHeldInput): void;
-  /** The browser warns of something a person should know. */
-  warn(warning: RecorderWarning): void;
   /** A report of Playwright's could not be read, for this error. */
   loseReport(detail: string): void;
   /** Playwright's revision of the report it gave last, of `type` when that
@@ -502,7 +496,6 @@ export async function startScriptedRecorder(
         heldIn.set(input, documents);
         tell({ kind: "inputHeld", input, page, held: stamped(scripted) });
       },
-      warn: (warning) => tell({ kind: "browserWarned", warning }),
       loseReport: (detail) => tell({ kind: "reportLost", detail }),
       loseRevision: (detail, type) =>
         tell({

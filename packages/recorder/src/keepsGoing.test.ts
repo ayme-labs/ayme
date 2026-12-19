@@ -107,7 +107,6 @@ describe("a recorder whose timeline breaks", () => {
           },
         },
       ]);
-    expect(latest().warnings).toEqual([]);
     expect(latest().phase).toBe("recording");
 
     await recordClick(browser, "input_2", idle);
@@ -195,7 +194,6 @@ describe("a recorder whose timeline breaks", () => {
     expect(latest().visits[0]?.entries).toEqual([
       { kind: "gap", id: "gap_1", timestamp: expect.any(Number) },
     ]);
-    expect(latest().warnings).toEqual([]);
     expect(latest().phase).toBe("recording");
     // The click still waits for its Settled Page: the end waits that out on
     // the recorder's clock.
@@ -242,34 +240,6 @@ describe("a recorder whose timeline breaks", () => {
     expect(browser.highlighted).not.toBeNull();
     recorder.end();
     await recorder.done;
-  });
-});
-
-describe("a recorder that breaks at anything else it carries out", () => {
-  it("keeps a Recording Gap after the last entry listed, with the error in the package alone, and goes on", async () => {
-    const { recorder, browser, latest } = await start();
-    await recorder.send({ type: "record" });
-    await recordClick(browser, "input_1", saved);
-    await expect.poll(() => latest().visits[0]?.entries).toHaveLength(1);
-    const warning = {
-      kind: "notRecorded",
-      message: "A step may be missing from the recording.",
-    } as const;
-    // Telling a warning reads the timeline's Visits: that read breaks once.
-    vi.spyOn(Timeline.prototype, "visits").mockImplementationOnce(() => {
-      throw new Error("It broke.");
-    });
-
-    browser.warn(warning);
-
-    await expect
-      .poll(() => latest().visits[0]?.entries.at(-1))
-      .toEqual({ kind: "gap", id: "gap_1", timestamp: expect.any(Number) });
-    expect(latest().warnings).toEqual([warning]);
-    await recorder.send({ type: "finish" });
-    expect(await savedPackage(recorder.done)).toMatch(
-      /- kind: gap\n {8}timestamp: [\d.]+\n {8}detail: It broke\.\n/
-    );
   });
 });
 
@@ -377,7 +347,6 @@ describe("a recorder whose adapter cannot read a report or a revision of Playwri
     await expect
       .poll(() => latest().visits[0]?.entries.at(-1))
       .toEqual({ kind: "gap", id: "gap_1", timestamp: expect.any(Number) });
-    expect(latest().warnings).toEqual([]);
     await recorder.send({ type: "finish" });
     expect(await savedPackage(recorder.done)).toMatch(
       /- kind: gap\n {8}timestamp: [\d.]+\n {8}detail: Playwright's report names no action\.\ntraceActionPoints:/
@@ -385,7 +354,7 @@ describe("a recorder whose adapter cannot read a report or a revision of Playwri
   });
 
   it("marks the typing whose latest revision it could not read as maybe missing its latest keys, with the error in the package alone", async () => {
-    const { recorder, browser, latest } = await start();
+    const { recorder, browser } = await start();
     await recorder.send({ type: "record" });
 
     browser.report(typed("m"));
@@ -407,6 +376,5 @@ describe("a recorder whose adapter cannot read a report or a revision of Playwri
       ].join("\n")
     );
     expect(text).not.toContain("kind: gap");
-    expect(latest().warnings).toEqual([]);
   });
 });

@@ -107,7 +107,6 @@ describe("a recording", () => {
           "highlight",
           "clearHighlight",
         ],
-        warnings: [],
         url: "http://shop.test/",
       },
     });
@@ -808,42 +807,7 @@ describe("a recording on a page that is slow to read", () => {
   });
 });
 
-describe("a recording's warnings", () => {
-  it("tells every subscriber a warning of the browser in the state, once", async () => {
-    const { recorder, browser } = await start();
-    const updates: RecorderUpdate[] = [];
-    recorder.subscribe((update) => updates.push(update));
-    const warning = {
-      kind: "notRecorded",
-      message: "A step may be missing from the recording.",
-    } as const;
-
-    browser.warn(warning);
-    browser.warn(warning);
-
-    await expect.poll(() => updates.at(-1)!.state.warnings).toEqual([warning]);
-    expect(updates[0]!.state.warnings).toEqual([]);
-    recorder.end();
-    await recorder.done;
-  });
-
-  it("tells two warnings apart by their kind and by their message: each of them is told", async () => {
-    const { recorder, browser } = await start();
-    const updates: RecorderUpdate[] = [];
-    recorder.subscribe((update) => updates.push(update));
-    const warnings = [
-      { kind: "notRecorded", message: "One read." },
-      { kind: "notRecorded", message: "Another read." },
-    ] as const;
-
-    for (const warning of warnings) browser.warn(warning);
-    browser.warn(warnings[1]);
-
-    await expect.poll(() => updates.at(-1)!.state.warnings).toEqual(warnings);
-    recorder.end();
-    await recorder.done;
-  });
-
+describe("what a recording tells its subscribers", () => {
   it("tells a subscriber nothing new when a snapshot is kept that adds no entry", async () => {
     const { recorder, browser, endWithin } = await start();
     browser.showPage(idle);
@@ -862,13 +826,13 @@ describe("a recording's warnings", () => {
     // the recorder's clock.
     await endWithin(65_000);
   });
+});
 
+describe("an Interaction the Recorder read only in part", () => {
   it("lists the Change Tree of typing as incomplete when it is recorded with its 'after' only, as its report's picture is not of a snapshot's shape", async () => {
     const { recorder, browser } = await start();
     browser.showPage(idle);
     await recorder.send({ type: "record" });
-    const updates: RecorderUpdate[] = [];
-    recorder.subscribe((update) => updates.push(update));
 
     browser.report({
       type: "fill",
@@ -892,15 +856,10 @@ describe("a recording's warnings", () => {
     expect(text).toContain(
       [`          text: milk`, `        incomplete: [changeTree]`].join("\n")
     );
-    expect(updates.at(-1)!.state.warnings).toEqual([]);
   });
-});
 
-describe("an Interaction the Recorder read only in part", () => {
   it("lists the Change Tree of a choice as incomplete when its page could not be read as it was reported: it is recorded with its 'after' only", async () => {
     const { recorder, browser } = await start();
-    const updates: RecorderUpdate[] = [];
-    recorder.subscribe((update) => updates.push(update));
     browser.showPage(idle);
     browser.holdSnapshots();
     await recorder.send({ type: "record" });
@@ -931,7 +890,6 @@ describe("an Interaction the Recorder read only in part", () => {
         `traceActionPoints:`,
       ].join("\n")
     );
-    expect(updates.at(-1)!.state.warnings).toEqual([]);
   });
 
   /** The package of a recording of one click, reported as `report`. */

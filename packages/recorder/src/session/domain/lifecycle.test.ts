@@ -3831,22 +3831,6 @@ describe("the lifecycle, for a click made while the recorder wraps up", () => {
   });
 });
 
-describe("the lifecycle, for a warning", () => {
-  const warning = {
-    kind: "notRecorded",
-    message: "A step may be missing from the recording.",
-  } as const;
-
-  it("passes on what the browser or the timeline warns of, whatever the phase", () => {
-    expect(run([{ kind: "browserWarned", warning }]).todo).toEqual([
-      [{ kind: "warn", warning }],
-    ]);
-    expect(
-      run([opened, ...started, { kind: "timelineWarned", warning }]).todo.at(-1)
-    ).toEqual([{ kind: "warn", warning }]);
-  });
-});
-
 describe("the lifecycle, for a problem with no known place", () => {
   const detail = "Cannot read properties of null (reading 'name')";
   const opened2: Happening = {
@@ -8121,7 +8105,7 @@ describe("the lifecycle, for a fill while it is typed", () => {
       state: { phase: "paused" },
     },
     {
-      name: "a fill that showed ends at a lost read when the wrap-up's time limit passes before its read: it is kept, and warned of (rule 7)",
+      name: "a fill that showed ends at a lost read when the wrap-up's time limit passes before its read: it is kept, without its Change Tree (rule 7)",
       happened: [...clicked, reportedAs(fill("m")), stop, timeLimit],
       todo: [
         [
@@ -9675,11 +9659,10 @@ describe("the lifecycle, for every input under way when the wrap-up gives up", (
       { type: "select", targetSelector: "internal:role=combobox" },
       "interaction",
     ]);
-    expect(last).not.toContainEqual(expect.objectContaining({ kind: "warn" }));
     expect(ran.state.phase).toBe("saving");
   });
 
-  it("writes a click of one page and typing with a start on another, in the order they came, and leaves a held key with no step of its own unwarned", () => {
+  it("writes a click of one page and typing with a start on another, in the order they came, and leaves out a held key with no step of its own, with no Recording Gap", () => {
     const ran = run([
       opened,
       { kind: "pageOpened", page: page2, url: url2 },
@@ -9719,7 +9702,9 @@ describe("the lifecycle, for every input under way when the wrap-up gives up", (
       )
     );
     for (const step of steps) expect(step.after).toBe(lostOn.get(step.page));
-    expect(last.some((item) => item.kind === "warn")).toBe(false);
+    expect(
+      last.some((item) => item.kind === "timeline" && item.add.kind === "gap")
+    ).toBe(false);
   });
 
   const revisedTo = (text: string): Happening => ({
@@ -9789,7 +9774,7 @@ describe("the lifecycle, for every input under way when the wrap-up gives up", (
 });
 
 describe("the lifecycle, for a wrap-up that gives up on a read", () => {
-  it("ends a click that reached its page at a lost read when the time limit passes before its 'after': it is recorded with a warning, not dropped (point 4)", () => {
+  it("ends a click that reached its page at a lost read when the time limit passes before its 'after': it is recorded without its Change Tree, not dropped (point 4)", () => {
     const ran = run([
       opened,
       ...started,

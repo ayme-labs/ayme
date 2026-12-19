@@ -393,7 +393,6 @@ describe("Clear", () => {
       phase: "notRecording",
       visits: [],
       commands: ["record"],
-      warnings: [],
       url: "http://shop.test/",
     });
     // "Not recording" was never shown with the old entries still in it.
@@ -430,30 +429,19 @@ describe("Clear", () => {
     expect(text).toContain("id: interaction_1");
   });
 
-  it("drops the warnings about the recording it throws away, and still says the project's Playwright is newer than supported", async () => {
+  it("still says the project's Playwright is newer than supported", async () => {
     const newer = { version: "1.99.0", supportedUpTo: "1.66" };
     const { recorder, browser } = await start({ playwright: newer });
     browser.showPage(idle);
     const updates: RecorderUpdate[] = [];
     recorder.subscribe((update) => updates.push(update));
-    const lost = {
-      kind: "notRecorded",
-      message: "A step may be missing from the recording.",
-    } as const;
     await recorder.send({ type: "record" });
     await clickOnce(browser, "input_1");
-    browser.warn(lost);
-    await expect.poll(() => updates.at(-1)!.state.warnings).toEqual([lost]);
 
     await recorder.send({ type: "clear" });
     await expect.poll(() => updates.at(-1)!.state.phase).toBe("notRecording");
 
-    expect(updates.at(-1)!.state.warnings).toEqual([]);
     expect(updates.at(-1)!.state.playwright).toEqual(newer);
-    // The same warning in the next recording is told again.
-    await recorder.send({ type: "record" });
-    browser.warn(lost);
-    await expect.poll(() => updates.at(-1)!.state.warnings).toEqual([lost]);
     recorder.end();
     await recorder.done;
   });
@@ -550,7 +538,6 @@ describe("Clear", () => {
         phase: "notRecording",
         visits: [],
         commands: ["record"],
-        warnings: [],
         url: "http://shop.test/",
       });
     recorder.end();
@@ -578,7 +565,6 @@ describe("Clear", () => {
       outcome: { kind: "empty" },
       visits: [],
       commands: [],
-      warnings: [],
       url: "http://shop.test/",
     });
     await expect(readdir(recordings())).rejects.toThrow(/ENOENT/);
@@ -725,8 +711,6 @@ describe("the storage state (--save-storage)", () => {
 
   it("that cannot be saved is said in the outcome, with why, and the recording is saved all the same", async () => {
     const { recorder, browser } = await start({ saveStorage: true });
-    const updates: RecorderUpdate[] = [];
-    recorder.subscribe((update) => updates.push(update));
     browser.failStorageSave("ENOTDIR: not a directory");
     await recorder.send({ type: "record" });
     await clickOnce(browser, "input_1");
@@ -744,7 +728,6 @@ describe("the storage state (--save-storage)", () => {
         "utf8"
       )
     ).toContain("id: interaction_1");
-    expect(updates.at(-1)!.state.warnings).toEqual([]);
   });
 });
 

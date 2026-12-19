@@ -392,7 +392,6 @@ it(
     expect(recorder.playwright).toEqual(newer);
     expect(state?.playwright).toEqual(newer);
     await expect(recorder.send({ type: "record" })).resolves.toBe("applied");
-    expect(state?.warnings).toEqual([]);
     recorder.end();
     await expect(recorder.done).resolves.toEqual({ kind: "empty" });
   }

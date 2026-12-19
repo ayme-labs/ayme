@@ -8,7 +8,6 @@ export type {
   RecorderPhase,
   RecorderState,
   RecorderUpdate,
-  RecorderWarning,
   RecordingOutcome,
   TimelineEntry,
   UnverifiedPlaywright,

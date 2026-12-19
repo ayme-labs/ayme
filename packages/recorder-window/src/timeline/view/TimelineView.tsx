@@ -354,8 +354,8 @@ function Restore({
 }
 
 /** What the window says of the entry where its change rows would be: a
- * note that asks the person to act is marked as a warning, any other is a
- * quiet aside. */
+ * note that asks the person to act is marked with an alert sign, any other
+ * is a quiet aside. */
 function Notes({ notes }: { notes: readonly Note[] }) {
   if (notes.length === 0) return null;
   return (
@@ -368,7 +368,7 @@ function Notes({ notes }: { notes: readonly Note[] }) {
           {asks ? (
             <TriangleAlert
               aria-hidden
-              data-testid="note-warning"
+              data-testid="note-asks"
               className="mt-px size-3.5 shrink-0 text-warning"
             />
           ) : (

@@ -1159,7 +1159,6 @@ describe("the timeline, for an input known from its report", () => {
         `traceActionPoints: []`,
       ].join("\n")
     );
-    expect(timeline.warnings()).toEqual([]);
   });
 
   it("writes the input with its 'after' only, and lists its Change Tree as incomplete, when the report's picture is not of the shape of a snapshot", async () => {
@@ -1187,7 +1186,6 @@ describe("the timeline, for an input known from its report", () => {
         `traceActionPoints: []`,
       ].join("\n")
     );
-    expect(timeline.warnings()).toEqual([]);
   });
 
   describe("while it is typed, added under a key", () => {
@@ -2510,7 +2508,6 @@ describe("the timeline, for an input inside a frame", () => {
         `traceActionPoints: []`,
       ].join("\n")
     );
-    expect(timeline.warnings()).toEqual([]);
   });
 });
 

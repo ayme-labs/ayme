@@ -288,7 +288,6 @@ describe("what changed before an input known from its report", () => {
         incomplete: ["changeTree"],
       },
     ]);
-    expect(timeline.warnings()).toEqual([]);
   });
 });
 

@@ -253,9 +253,6 @@ export type RecorderState = RecorderPhase & {
   readonly visits: readonly RecordedVisit[];
   /** The commands that apply now: any other would be answered "ignored". */
   readonly commands: readonly RecorderCommandType[];
-  /** What a person should know about how this recording is made, oldest
-   * first. Each is told once. */
-  readonly warnings: readonly RecorderWarning[];
   /** The project's Playwright, when it is newer than the versions the
    * recorder is verified on: it is known from the start, and holds for
    * every recording, after Clear too. Absent when it is within them. */
@@ -274,21 +271,6 @@ export type UnverifiedPlaywright = {
   /** The newest Playwright minor the recorder is verified on, such as
    * "1.66". */
   readonly supportedUpTo: string;
-};
-
-/** Something a person should know about how a recording is made. */
-export type RecorderWarning = {
-  /**
-   * What it is about, stable for code to tell warnings apart:
-   * - notRecorded: a step is in the recording with less than the recorder
-   *   reads of it, for an error of the recorder's own, which the message
-   *   names. Nothing raises it any more: such a step lists what it lacks as
-   *   its `incomplete`, and what the recorder loses with no place in the
-   *   recording is a Recording Gap.
-   */
-  readonly kind: "notRecorded";
-  /** A sentence for a person. */
-  readonly message: string;
 };
 
 /** A full picture of the recorder. `revision` grows with every change: a
