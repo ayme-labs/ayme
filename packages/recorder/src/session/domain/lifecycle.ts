@@ -21,7 +21,7 @@ import type {
   TimelineAddition,
   VisitCause,
 } from "../../timeline/domain";
-import { sameDocument } from "../../timeline/domain";
+import { missedOf, sameDocument } from "../../timeline/domain";
 
 /** An input a page held back, or one Playwright reported: the browser names
  * it, such as "input_3", when it tells of it. */
@@ -2952,10 +2952,7 @@ function written(
 function writeGap(draft: Draft, input: Input, { at }: { at: number }) {
   const { report, held } = input;
   const missed: MissedInput | undefined = report
-    ? {
-        type: report.type,
-        ...(report.selector ? { targetSelector: report.selector } : {}),
-      }
+    ? missedOf(report)
     : held.kind === "click" || held.kind === "press"
       ? { type: held.kind }
       : undefined;

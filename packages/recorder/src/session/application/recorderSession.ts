@@ -19,6 +19,7 @@ import type {
   UnverifiedPlaywright,
 } from "../../contract";
 import {
+  missedOf,
   Timeline,
   type MissedInput,
   type RecordingTrace,
@@ -58,12 +59,9 @@ const reasonOf = (broken: unknown) =>
   broken instanceof Error ? broken.message : String(broken);
 
 /** What the timeline missed when it could not take an addition: the
- * Interaction it was, by Playwright's name for it and its selector. */
-const missedOf = (add: TimelineAddition): MissedInput | undefined => {
-  if (add.kind !== "interaction") return undefined;
-  const { type, selector } = add.interaction.report;
-  return selector === null ? { type } : { type, targetSelector: selector };
-};
+ * Interaction it was. */
+const missedIn = (add: TimelineAddition): MissedInput | undefined =>
+  add.kind === "interaction" ? missedOf(add.interaction.report) : undefined;
 
 /** What a saved package lists, counted: the entries a person kept. */
 const countOf = (visits: readonly RecordedVisit[]): PackageCount => {
@@ -344,7 +342,7 @@ export class RecorderSession extends Context.Service<
               // A Recording Gap the timeline could not take has nowhere
               // else to go: telling it again would only break again.
               if (item.add.kind === "gapNoticed") return Effect.void;
-              const missed = missedOf(item.add);
+              const missed = missedIn(item.add);
               return tell({
                 kind: "workBroke",
                 detail: reason,

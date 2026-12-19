@@ -157,25 +157,28 @@ describe("a recorder whose timeline breaks", () => {
     expect(text).toContain("interactionId: interaction_1");
   });
 
-  it("says of a step that has no selector what it missed by Playwright's name for it alone", async () => {
-    const { recorder, browser, latest } = await start();
-    await recorder.send({ type: "record" });
-    breakTheTimelineOn("interaction", "It broke.");
+  it.each([null, ""])(
+    "says of a step whose selector is %j what it missed by Playwright's name for it alone",
+    async (selector) => {
+      const { recorder, browser, latest } = await start();
+      await recorder.send({ type: "record" });
+      breakTheTimelineOn("interaction", "It broke.");
 
-    browser.holdClick();
-    await browser.asks(settledAfter("input_1"));
-    browser.settle();
-    browser.report({ ...click, selector: null });
+      browser.holdClick();
+      await browser.asks(settledAfter("input_1"));
+      browser.settle();
+      browser.report({ ...click, selector });
 
-    await expect
-      .poll(() => latest().visits[0]?.entries)
-      .toEqual([expect.objectContaining({ kind: "gap" })]);
-    await recorder.send({ type: "finish" });
+      await expect
+        .poll(() => latest().visits[0]?.entries)
+        .toEqual([expect.objectContaining({ kind: "gap" })]);
+      await recorder.send({ type: "finish" });
 
-    expect(await savedPackage(recorder.done)).toMatch(
-      /\n {8}missed:\n {10}type: click\n {8}detail: It broke\.\n/
-    );
-  });
+      expect(await savedPackage(recorder.done)).toMatch(
+        /\n {8}missed:\n {10}type: click\n {8}detail: It broke\.\n/
+      );
+    }
+  );
 
   it("passes a held click on to the page when the read before it could not be kept, and keeps a Recording Gap that knows nothing of what it missed", async () => {
     const { recorder, browser, latest, endWithin } = await start();

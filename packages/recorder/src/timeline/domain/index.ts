@@ -21,4 +21,9 @@ export {
   type PictureRef,
   type SnapshotRef,
 } from "./refs";
-export { sameDocument, Timeline, type PackageHeader } from "./timeline";
+export {
+  missedOf,
+  sameDocument,
+  Timeline,
+  type PackageHeader,
+} from "./timeline";

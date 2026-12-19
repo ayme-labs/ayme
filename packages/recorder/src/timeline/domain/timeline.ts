@@ -40,7 +40,7 @@ import type {
   TraceCallId,
   VisitCause,
 } from "./recorded";
-import type { InteractionReport } from "./recorded";
+import type { InteractionReport, MissedInput } from "./recorded";
 import {
   firstRef,
   isFirst,
@@ -161,6 +161,14 @@ type Measured = {
   /** The Recorder's own error that left it short, if one did. */
   readonly detail?: string;
 };
+
+/** What a Recording Gap missed of an input Playwright reported: its name
+ * for it, and its selector, which an empty one is not. */
+export const missedOf = ({
+  type,
+  selector,
+}: Pick<InteractionReport, "type" | "selector">): MissedInput =>
+  selector ? { type, targetSelector: selector } : { type };
 
 /** A copy of an object without one of its keys. */
 const without = <T extends object, K extends keyof T>(
