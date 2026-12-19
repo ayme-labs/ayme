@@ -1,14 +1,11 @@
-import type { Locator, Page, Request, Selectors } from "@playwright/test";
+import type { Locator, Page, Selectors } from "@playwright/test";
 import {
   aymeRefEngine,
   callInPage,
   callOnInPage,
   installInPage,
 } from "virtual:ayme-in-page";
-import {
-  SETTLED_PAGE_DEADLINE_MS,
-  selectorForRef,
-} from "@ayme-dev/core/structural-observation";
+import { selectorForRef } from "@ayme-dev/core/structural-observation";
 
 import { version as packageVersion } from "../../../package.json";
 import {
@@ -348,8 +345,6 @@ export function createInPageHost(version = packageVersion): InPageHost {
           performed = true;
           let told = loads.get(key);
           if (!told) loadListeners.set(key, (load) => (told = load));
-          // Before the action, so no end of its navigation goes unheard.
-          const ends = navigationEnds(page);
           try {
             let done:
               | { kind: "settled"; result: T }
@@ -360,18 +355,14 @@ export function createInPageHost(version = packageVersion): InPageHost {
               done = { kind: "threw", error };
             }
             const settled = await settle(document, action);
+            // Chromium answers no call in a document whose navigation is
+            // under way: a settle the old document answered saw that
+            // navigation end without a new document, as a download, a 204 or
+            // a `mailto:` link does.
             if ("loading" in settled)
               return loading(told ?? { url: settled.loading });
-            // A load the action started counts once a new document commits;
-            // one still under way past the deadline may yet, as before.
-            if (
-              told &&
-              (await ends.within(SETTLED_PAGE_DEADLINE_MS)) !== "dropped"
-            )
-              return loading(told);
             return { ...done, stable: settled.stable };
           } finally {
-            ends.stop();
             loadListeners.delete(key);
             loads.delete(key);
           }
@@ -615,52 +606,6 @@ function createWatcher() {
       if (!run.began || isDue(run)) await start(run);
       // At most one follow-up.
       if (watch === run && isDue(run)) await start(run);
-    },
-  };
-}
-
-/**
- * How a navigation of `page`'s main frame ends, heard from now until `stop`:
- * `dropped` when a download starts or its request is aborted, as Chromium
- * aborts it for a download, a 204 or a `mailto:` link, none of which loads a
- * document, and `committed` when a new document loads. A request that fails
- * otherwise loads the browser's error page.
- */
-function navigationEnds(page: Page) {
-  let ended!: (end: "dropped" | "committed") => void;
-  const end = new Promise<"dropped" | "committed">(
-    (resolve) => (ended = resolve)
-  );
-  const failed = (request: Request) => {
-    if (
-      request.isNavigationRequest() &&
-      request.frame() === page.mainFrame() &&
-      request.failure()?.errorText === "net::ERR_ABORTED"
-    )
-      ended("dropped");
-  };
-  const downloaded = () => ended("dropped");
-  const loaded = () => ended("committed");
-  page.on("requestfailed", failed);
-  page.on("download", downloaded);
-  page.on("domcontentloaded", loaded);
-  return {
-    /** How it ended, or `pending` if it has not within `ms`. */
-    async within(ms: number) {
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      const late = new Promise<"pending">(
-        (resolve) => (timer = setTimeout(() => resolve("pending"), ms))
-      );
-      try {
-        return await Promise.race([end, late]);
-      } finally {
-        clearTimeout(timer);
-      }
-    },
-    stop() {
-      page.off("requestfailed", failed);
-      page.off("download", downloaded);
-      page.off("domcontentloaded", loaded);
     },
   };
 }
