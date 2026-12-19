@@ -297,7 +297,7 @@ describe("an entry's card", () => {
     expect(entryCardOf(unlisted, recording)).toMatchObject({
       notes: [
         {
-          text: "The changes of this step cannot be shown here. The Recording Package has them.",
+          text: "These changes cannot be shown here. The Recording Package has them.",
           asks: false,
         },
       ],
@@ -322,7 +322,7 @@ describe("an entry's card", () => {
     ]);
   });
 
-  it("shows a change of the page's own whose changes cannot be listed, saying so", () => {
+  it("shows a change of the page's own whose changes cannot be listed, saying so in the words a step's note uses, which name no step", () => {
     const unlisted = {
       ...change,
       changes: [],
@@ -332,7 +332,7 @@ describe("an entry's card", () => {
     expect(entryShows(unlisted)).toBe(true);
     expect(entryCardOf(unlisted, recording).notes).toEqual([
       {
-        text: "The changes of this step cannot be shown here. The Recording Package has them.",
+        text: "These changes cannot be shown here. The Recording Package has them.",
         asks: false,
       },
     ]);

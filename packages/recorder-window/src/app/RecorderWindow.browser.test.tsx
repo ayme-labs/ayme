@@ -477,7 +477,7 @@ it("says on a step whose changes it cannot list that the Recording Package has t
   const [unlisted, ownChange, missing] = await (await visits())[0]!.entries();
   for (const entry of [unlisted!, ownChange!]) {
     expect(await entry.notes()).toEqual([
-      "The changes of this step cannot be shown here. The Recording Package has them.",
+      "These changes cannot be shown here. The Recording Package has them.",
     ]);
     expect(await entry.whatChangedList.count()).toBe(0);
     expect(await entry.noteAsks()).toEqual([false]);

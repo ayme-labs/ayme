@@ -143,10 +143,11 @@ const changesMissing = (entry: TimelineEntry) =>
   entry.changes === null &&
   entry.incomplete?.includes("changeTree") === true;
 
-/** The note on a step whose changes the package has and the window cannot
- * list: nothing is lost, so it asks nothing of the person. */
+/** The note on a step, or on a change the page made by itself, whose
+ * changes the package has and the window cannot list: nothing is lost, so
+ * it asks nothing of the person, and names no step, as it is on both. */
 export const CHANGES_NOT_LISTED =
-  "The changes of this step cannot be shown here. The Recording Package has them.";
+  "These changes cannot be shown here. The Recording Package has them.";
 
 const notesOf = (entry: TimelineEntry): Note[] => {
   if (changesMissing(entry)) return [{ text: CHANGES_MISSING, asks: true }];
