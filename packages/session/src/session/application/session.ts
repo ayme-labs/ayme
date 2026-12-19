@@ -107,7 +107,8 @@ export interface Session {
  * when the scope closes. Its answers name it in the commands they tell the
  * user to run. `inspector` is where its process serves its Inspector
  * window, when it serves one, and `agentApp` is the socket of that window
- * an Agent App's view connects to.
+ * an Agent App's view connects to. `onEnd` runs once the browser is
+ * released, before a command is told the Session ended.
  */
 export const openSession = (
   request: SessionBrowserRequest,
@@ -115,9 +116,11 @@ export const openSession = (
   {
     inspector,
     agentApp,
+    onEnd = Effect.void,
   }: {
     readonly inspector?: string;
     readonly agentApp?: string;
+    readonly onEnd?: Effect.Effect<void>;
   } = {}
 ): Effect.Effect<
   Session,
@@ -171,6 +174,7 @@ export const openSession = (
           yield* Fiber.interrupt(starting);
           yield* Deferred.fail(start, new SessionStartError(endedAtStart(how)));
           yield* Scope.close(browserScope, Exit.void);
+          yield* onEnd;
           yield* Deferred.succeed(ended, how);
         }
         return yield* Deferred.await(ended);
