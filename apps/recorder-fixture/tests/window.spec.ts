@@ -195,10 +195,10 @@ test.describe("the recorder window", () => {
 
     const [step] = await entriesOf(await firstVisit(window), 1);
     await expect
-      .poll(() => step!.notes())
-      .toEqual([
-        "What changed after this step is missing. If it matters, discard the step and do it again.",
-      ]);
+      .poll(() => step!.noteText())
+      .toBe(
+        "What changed after this step is missing. If it matters, discard the step and do it again."
+      );
     await expect(step!.whatChangedList).toHaveCount(0);
 
     await window.controls.finishButton.click();

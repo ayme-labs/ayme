@@ -347,7 +347,7 @@ test.describe("ayme capture <url>", () => {
       const window = new RecorderWindow(
         await pageAt(windowUrlOf(run.stdout())!)
       );
-      await expect.poll(() => window.timeline.setupNotes()).toEqual([said]);
+      await expect.poll(() => window.timeline.setupNoteText()).toBe(said);
 
       const page = await pageAt(url);
       const cart = new CartPage(page);

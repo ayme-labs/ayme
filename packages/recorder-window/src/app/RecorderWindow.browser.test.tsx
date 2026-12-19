@@ -328,7 +328,7 @@ it("says above the first page, from before the first step and after Clear, that 
 
   tell({ phase: "notRecording", commands: ["record"], playwright: newer });
 
-  await expect.poll(() => recorderWindow.timeline.setupNotes()).toEqual([said]);
+  await expect.poll(() => recorderWindow.timeline.setupNoteText()).toBe(said);
   expect(await recorderWindow.timeline.empty.count()).toBe(1);
 
   tell({
@@ -338,16 +338,16 @@ it("says above the first page, from before the first step and after Clear, that 
     playwright: newer,
   });
   await expect.poll(async () => (await visits()).length).toBe(1);
-  expect(await recorderWindow.timeline.setupNotes()).toEqual([said]);
+  expect(await recorderWindow.timeline.setupNoteText()).toBe(said);
   expect(await recorderWindow.timeline.setupFirst()).toBe(true);
 
   // As after Clear: the recording is gone, the project's Playwright is not.
   tell({ phase: "notRecording", commands: ["record"], playwright: newer });
   await expect.poll(async () => (await visits()).length).toBe(0);
-  expect(await recorderWindow.timeline.setupNotes()).toEqual([said]);
+  expect(await recorderWindow.timeline.setupNoteText()).toBe(said);
 
   tell({ phase: "notRecording", commands: ["record"] });
-  await expect.poll(() => recorderWindow.timeline.setupNotes()).toEqual([]);
+  await expect.poll(() => recorderWindow.timeline.setupNoteText()).toBeNull();
 });
 
 it("says on a step whose changes are missing that they are, in place of its change rows, and nothing on any other step", async () => {
@@ -411,9 +411,9 @@ it("says on a step whose changes are missing that they are, in place of its chan
   await expect.poll(async () => (await visits()).length).toBe(1);
   const [missing, mayBeWrong, noTarget, files, unchanged, textLost, change] =
     await (await visits())[0]!.entries();
-  expect(await missing!.notes()).toEqual([
-    "What changed after this step is missing. If it matters, discard the step and do it again.",
-  ]);
+  expect(await missing!.noteText()).toBe(
+    "What changed after this step is missing. If it matters, discard the step and do it again."
+  );
   expect(await missing!.whatChangedList.count()).toBe(0);
   for (const entry of [
     mayBeWrong!,
@@ -423,7 +423,7 @@ it("says on a step whose changes are missing that they are, in place of its chan
     textLost!,
     change!,
   ])
-    expect(await entry.noteList.count()).toBe(0);
+    expect(await entry.noteText()).toBeNull();
   expect(await mayBeWrong!.whatChanged()).toEqual([
     { element: "button “Remove”", effect: "appeared" },
   ]);
@@ -476,13 +476,13 @@ it("says on a step whose changes it cannot list that the Recording Package has t
   await expect.poll(async () => (await visits()).length).toBe(1);
   const [unlisted, ownChange, missing] = await (await visits())[0]!.entries();
   for (const entry of [unlisted!, ownChange!]) {
-    expect(await entry.notes()).toEqual([
-      "These changes cannot be shown here. The Recording Package has them.",
-    ]);
+    expect(await entry.noteText()).toBe(
+      "These changes cannot be shown here. The Recording Package has them."
+    );
     expect(await entry.whatChangedList.count()).toBe(0);
-    expect(await entry.noteAsks()).toEqual([false]);
+    expect(await entry.noteAsks()).toBe(false);
   }
-  expect(await missing!.noteAsks()).toEqual([true]);
+  expect(await missing!.noteAsks()).toBe(true);
 });
 
 it("says under the heading of a page that breaks Playwright's reports that what the person does there may not be recorded, and nowhere else", async () => {
@@ -511,9 +511,9 @@ it("says under the heading of a page that breaks Playwright's reports that what 
   expect(await second!.bannerUnderHeading()).toBe(true);
   expect(await first!.banner()).toBeNull();
   // The setup's banner says only what holds for the whole recording.
-  expect(await recorderWindow.timeline.setupNotes()).toEqual([
-    "Playwright 1.99.0 is newer than ayme supports (up to 1.66). Recording works, but a step may be missed or misread.",
-  ]);
+  expect(await recorderWindow.timeline.setupNoteText()).toBe(
+    "Playwright 1.99.0 is newer than ayme supports (up to 1.66). Recording works, but a step may be missed or misread."
+  );
 });
 
 it("says a Visit that a new page started was opened", async () => {

@@ -68,7 +68,6 @@ describe("an entry's card", () => {
       discarded: false,
       discard: null,
       restore: null,
-      notes: [],
       changes: [
         {
           chip: {
@@ -295,17 +294,15 @@ describe("an entry's card", () => {
     const unlisted = { ...click, changes: [], changesNotListed: true } as const;
 
     expect(entryCardOf(unlisted, recording)).toMatchObject({
-      notes: [
-        {
-          text: "These changes cannot be shown here. The Recording Package has them.",
-          asks: false,
-        },
-      ],
+      note: {
+        text: "These changes cannot be shown here. The Recording Package has them.",
+        asks: false,
+      },
       changes: [],
     });
-    expect(entryCardOf({ ...unlisted, discarded: true }, paused).notes).toEqual(
-      []
-    );
+    expect(
+      entryCardOf({ ...unlisted, discarded: true }, paused)
+    ).not.toHaveProperty("note");
   });
 
   it("asks the person to act on a step whose changes are missing", () => {
@@ -313,13 +310,11 @@ describe("an entry's card", () => {
       entryCardOf(
         { ...click, changes: null, incomplete: ["changeTree"] },
         recording
-      ).notes
-    ).toEqual([
-      {
-        text: "What changed after this step is missing. If it matters, discard the step and do it again.",
-        asks: true,
-      },
-    ]);
+      ).note
+    ).toEqual({
+      text: "What changed after this step is missing. If it matters, discard the step and do it again.",
+      asks: true,
+    });
   });
 
   it("shows a change of the page's own whose changes cannot be listed, saying so in the words a step's note uses, which name no step", () => {
@@ -330,12 +325,10 @@ describe("an entry's card", () => {
     } as const;
 
     expect(entryShows(unlisted)).toBe(true);
-    expect(entryCardOf(unlisted, recording).notes).toEqual([
-      {
-        text: "These changes cannot be shown here. The Recording Package has them.",
-        asks: false,
-      },
-    ]);
+    expect(entryCardOf(unlisted, recording).note).toEqual({
+      text: "These changes cannot be shown here. The Recording Package has them.",
+      asks: false,
+    });
   });
 
   // Ticket #1765.

@@ -93,8 +93,8 @@ export class Entry extends RecorderPart {
   /** What the window says of the step where its change rows would be, as
    * when what it changed is missing. */
   @ayme.child
-  get noteList(): Locator {
-    return this.root.getByRole("list", { name: "Notes" });
+  get note(): Locator {
+    return this.root.getByRole("note", { name: "Note" });
   }
   /** Leaves the entry out of the recording. It shows while the entry is
    * hovered or has focus, while the recording is paused. */
@@ -115,21 +115,17 @@ export class Entry extends RecorderPart {
     return rows.map((row) => new ChangeRow(row));
   }
 
-  /** What the window says of the step, as a person reads each note. */
-  async notes(): Promise<string[]> {
-    const read: string[] = [];
-    for (const note of await this.noteList.getByRole("listitem").all())
-      read.push((await note.innerText()).trim());
-    return read;
+  /** What the window says of the step, as a person reads it; null when it
+   * says nothing. */
+  async noteText(): Promise<string | null> {
+    return (await this.note.count()) === 0
+      ? null
+      : (await this.note.innerText()).trim();
   }
 
-  /** Whether each note is marked as one that asks the person to act; in
-   * the order `notes` reads them. */
-  async noteAsks(): Promise<boolean[]> {
-    const read: boolean[] = [];
-    for (const note of await this.noteList.getByRole("listitem").all())
-      read.push((await note.getByTestId("note-asks").count()) > 0);
-    return read;
+  /** Whether the note is marked as one that asks the person to act. */
+  async noteAsks(): Promise<boolean> {
+    return (await this.note.getByTestId("note-asks").count()) > 0;
   }
 
   /** What it changed, as a person reads each row. */
@@ -344,20 +340,20 @@ export class Timeline extends RecorderPart {
   get lines(): Locator {
     return this.root.getByTestId("timeline-line");
   }
-  /** What the window says above the first page of the problems with the
+  /** What the window says above the first page of a problem with the
    * setup, such as a Playwright newer than ayme supports. */
-  @ayme.collection
-  get setupNoteItems(): Locator {
+  @ayme.child
+  get setupNote(): Locator {
     // A page's own banner is under its heading, in its section.
     return this.root.locator(":scope > [role=note]");
   }
 
-  /** What the window says of the setup, as a person reads each. */
-  async setupNotes(): Promise<string[]> {
-    const read: string[] = [];
-    for (const note of await this.setupNoteItems.all())
-      read.push((await note.innerText()).trim());
-    return read;
+  /** What the window says of the setup, as a person reads it; null when it
+   * says nothing. */
+  async setupNoteText(): Promise<string | null> {
+    return (await this.setupNote.count()) === 0
+      ? null
+      : (await this.setupNote.innerText()).trim();
   }
 
   /** Whether what the window says of the setup shows above the first

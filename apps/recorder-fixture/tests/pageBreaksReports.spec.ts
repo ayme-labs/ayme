@@ -37,7 +37,7 @@ test("a page that breaks Playwright's reports says so under its heading, and its
   expect(await legacy!.bannerUnderHeading()).toBe(true);
   await expect(shop!.stepCards).toHaveCount(1);
   expect(await shop!.banner()).toBeNull();
-  expect(await window.timeline.setupNotes()).toEqual([]);
+  expect(await window.timeline.setupNoteText()).toBeNull();
 
   await window.controls.finishButton.click();
   const outcome = await recorder.done;

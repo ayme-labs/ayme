@@ -65,8 +65,9 @@ export type EntryCard = {
    * (`shownRows`); none shown while it is discarded. */
   readonly changes: readonly ChangeItem[];
   /** What the window says in place of its change rows, as when what it
-   * changed is missing; none while it is discarded. */
-  readonly notes: readonly Note[];
+   * changed is missing. Absent when it says nothing, and while the entry is
+   * discarded. */
+  readonly note?: Note;
   /** The dialog the Interaction opened and the person's answer, in words
    * (`dialogText`). Absent when it opened none. */
   readonly dialog?: string;
@@ -149,11 +150,12 @@ const changesMissing = (entry: TimelineEntry) =>
 export const CHANGES_NOT_LISTED =
   "These changes cannot be shown here. The Recording Package has them.";
 
-const notesOf = (entry: TimelineEntry): Note[] => {
-  if (changesMissing(entry)) return [{ text: CHANGES_MISSING, asks: true }];
-  if (entry.changesNotListed)
-    return [{ text: CHANGES_NOT_LISTED, asks: false }];
-  return [];
+/** An entry's note: a Change Tree that is missing has nothing to list, so
+ * the two never meet. */
+const noteOf = (entry: TimelineEntry): Note | undefined => {
+  if (changesMissing(entry)) return { text: CHANGES_MISSING, asks: true };
+  if (entry.changesNotListed) return { text: CHANGES_NOT_LISTED, asks: false };
+  return undefined;
 };
 
 /** Whether the window lists an entry: every Interaction, and a change no
@@ -184,6 +186,7 @@ export function entryCardOf(
         }
       : null;
   const review = reviewOf(entry, commands);
+  const note = noteOf(entry);
   // A row highlights its element by its place among the entry's rows.
   const line = ({ row, index }: PlacedRow): ChangeLine => ({
     chip: { text: chipText(row.element), highlight: highlight(index) },
@@ -197,7 +200,7 @@ export function entryCardOf(
     target: entry.kind === "interaction" ? targetOf(entry, highlight()) : null,
     leave: applies("clearHighlight") ? { type: "clearHighlight" } : null,
     ...review,
-    notes: review.discarded ? [] : notesOf(entry),
+    ...(note && !review.discarded ? { note } : {}),
     changes: review.discarded
       ? []
       : shownRows(entry.changes ?? []).map((shown) =>

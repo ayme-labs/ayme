@@ -59,7 +59,7 @@ export function TimelineView({
   visits: readonly RecordedVisit[];
   /** What the window says of the setup, above the first page: it holds for
    * the whole recording. */
-  setup: readonly string[];
+  setup?: string | undefined;
   /** What the engine says applies now: an entry can be discarded or
    * restored, and its chips highlight their elements, when it lists those. */
   commands: readonly RecorderCommandType[];
@@ -67,9 +67,7 @@ export function TimelineView({
 }) {
   return (
     <main className="flex w-full flex-1 flex-col gap-4 px-3 py-4">
-      {setup.map((note) => (
-        <Banner key={note} note={note} />
-      ))}
+      {setup && <Banner note={setup} />}
       {visits.length === 0 ? (
         <p
           data-testid="timeline-empty"
@@ -218,7 +216,7 @@ function EntryCard({
             {card.dialog}
           </p>
         )}
-        <Notes notes={card.notes} />
+        {card.note && <EntryNote note={card.note} />}
         <Changes card={card} onCommand={onCommand} />
       </article>
     </EntryFrame>
@@ -356,28 +354,24 @@ function Restore({
 /** What the window says of the entry where its change rows would be: a
  * note that asks the person to act is marked with an alert sign, any other
  * is a quiet aside. */
-function Notes({ notes }: { notes: readonly Note[] }) {
-  if (notes.length === 0) return null;
+function EntryNote({ note: { text, asks } }: { note: Note }) {
   return (
-    <ul
-      aria-label="Notes"
-      className="mt-2 flex flex-col gap-1 border-t pt-2 text-muted-foreground"
+    <p
+      role="note"
+      aria-label="Note"
+      className="mt-2 flex gap-2 border-t pt-2 text-xs text-muted-foreground"
     >
-      {notes.map(({ text, asks }) => (
-        <li key={text} className="flex gap-2 text-xs">
-          {asks ? (
-            <TriangleAlert
-              aria-hidden
-              data-testid="note-asks"
-              className="mt-px size-3.5 shrink-0 text-warning"
-            />
-          ) : (
-            <Info aria-hidden className="mt-px size-3.5 shrink-0" />
-          )}
-          {text}
-        </li>
-      ))}
-    </ul>
+      {asks ? (
+        <TriangleAlert
+          aria-hidden
+          data-testid="note-asks"
+          className="mt-px size-3.5 shrink-0 text-warning"
+        />
+      ) : (
+        <Info aria-hidden className="mt-px size-3.5 shrink-0" />
+      )}
+      {text}
+    </p>
   );
 }
 
