@@ -5,7 +5,7 @@ import type {
 
 /** That the project's Playwright is newer than ayme supports, as the window
  * says it above the first page. */
-export const playwrightNewer = ({
+const playwrightNewer = ({
   version,
   supportedUpTo,
 }: UnverifiedPlaywright): string =>

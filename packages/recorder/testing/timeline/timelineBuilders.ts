@@ -58,7 +58,7 @@ export const page = (...elements: string[]) =>
  * `incomplete` lists, as the package writes them, such as "[changeTree]";
  * null when it has none.
  */
-export function incompleteOf(text: string): (string | null)[] {
+export function incompleteListsOf(text: string): (string | null)[] {
   return text
     .split("traceActionPoints:")[0]!
     .split("\n      - kind: ")

@@ -11,7 +11,7 @@ import type { PackageHeader, Timeline } from "./timeline";
 import {
   changeTreesOf,
   header,
-  incompleteOf,
+  incompleteListsOf,
   page,
   snapshot,
   timelineOf,
@@ -204,7 +204,7 @@ describe("a read of the page that could not be taken", () => {
         `          targetRef: null`,
       ].join("\n")
     );
-    expect(incompleteOf(text)).toEqual(["[targetRef, changeTree]", null]);
+    expect(incompleteListsOf(text)).toEqual(["[targetRef, changeTree]", null]);
     expect(visitIncompleteOf(text, "visit_1")).toBe("[baselineTree]");
   });
 
@@ -228,7 +228,7 @@ describe("a read of the page that could not be taken", () => {
         changeTree: changed(`[ref=e3] paragraph: Count 2`),
       },
     ]);
-    expect(incompleteOf(text)).toEqual(["[changeTree]", null]);
+    expect(incompleteListsOf(text)).toEqual(["[changeTree]", null]);
   });
 
   it("keeps the first ref of an element the page re-created across it: recording does not resume there", async () => {
@@ -313,7 +313,7 @@ describe("a read of the page that cannot be kept", () => {
         `          targetRef: null`,
       ].join("\n")
     );
-    expect(incompleteOf(text)).toEqual([
+    expect(incompleteListsOf(text)).toEqual([
       "[changeTree]",
       "[targetRef, changeTree]",
       null,
@@ -340,7 +340,7 @@ describe("a read of the page that cannot be kept", () => {
         changeTree: changed(`[ref=e3] paragraph: Count 2`),
       },
     ]);
-    expect(incompleteOf(text)).toEqual(["[changeTree]", null]);
+    expect(incompleteListsOf(text)).toEqual(["[changeTree]", null]);
   });
 
   it("leaves a Visit that starts at it with an empty first tree, listed as incomplete", async () => {
@@ -365,7 +365,7 @@ describe("a read of the page that cannot be kept", () => {
     expect(changeTreesOf(text)).toEqual([
       { kind: "interaction", changeTree: null },
     ]);
-    expect(incompleteOf(text)).toEqual(["[targetRef, changeTree]"]);
+    expect(incompleteListsOf(text)).toEqual(["[targetRef, changeTree]"]);
   });
 
   it("holds its place when one ref names two of its elements, which core's record of the elements refuses", async () => {
@@ -392,7 +392,7 @@ describe("a read of the page that cannot be kept", () => {
         changeTree: changed(`[ref=e3] paragraph: Count 3`),
       },
     ]);
-    expect(incompleteOf(text)).toEqual(["[changeTree]", null]);
+    expect(incompleteListsOf(text)).toEqual(["[changeTree]", null]);
   });
 
   it("leaves a Visit that starts at it with an empty first tree, listed as incomplete, also when the page was read before it: no earlier read stands in for it", async () => {
@@ -441,7 +441,7 @@ describe("a read of the page that cannot be kept", () => {
       },
       { kind: "interaction", changeTree: null },
     ]);
-    expect(incompleteOf(text)).toEqual([null, "[targetRef, changeTree]"]);
+    expect(incompleteListsOf(text)).toEqual([null, "[targetRef, changeTree]"]);
     expect(visitIncompleteOf(text, "visit_1")).toBeNull();
     expect(visitIncompleteOf(text, "visit_2")).toBe("[baselineTree]");
   });
@@ -581,7 +581,7 @@ describe("a read of the page that cannot be kept", () => {
     );
     // The read at 20 comes before the Visit's first tree: what the page
     // did then is no change of the recording's.
-    expect(incompleteOf(text)).toEqual(["[targetRef, changeTree]", null]);
+    expect(incompleteListsOf(text)).toEqual(["[targetRef, changeTree]", null]);
     expect(visitIncompleteOf(text, "visit_1")).toBe("[baselineTree]");
   });
 
@@ -593,7 +593,7 @@ describe("a read of the page that cannot be kept", () => {
       click(s(1), s(2), 15),
     ]);
 
-    expect(incompleteOf((await timeline.package(header))!)).toEqual([
+    expect(incompleteListsOf((await timeline.package(header))!)).toEqual([
       "[targetRef, changeTree]",
     ]);
   });
@@ -655,7 +655,7 @@ describe("a read of the page that cannot be kept", () => {
         },
       ]);
       expect(text).not.toContain("<added>");
-      expect(incompleteOf(text)).toEqual([
+      expect(incompleteListsOf(text)).toEqual([
         null,
         "[targetRef, changeTree]",
         null,
@@ -766,7 +766,7 @@ describe("a read of the page that cannot be kept", () => {
       expect(changeTreesOf(text)).toEqual([
         { kind: "interaction", changeTree: null },
       ]);
-      expect(incompleteOf(text)).toEqual(["[targetRef, changeTree]"]);
+      expect(incompleteListsOf(text)).toEqual(["[targetRef, changeTree]"]);
       expect(visitIncompleteOf(text, "visit_1")).toBe("[baselineTree]");
     });
 
@@ -786,7 +786,7 @@ describe("a read of the page that cannot be kept", () => {
         changeTree: null,
       });
       // The help text the picture showed is a change of the page's own.
-      expect(incompleteOf(text)).toEqual([null, "[changeTree]"]);
+      expect(incompleteListsOf(text)).toEqual([null, "[changeTree]"]);
     });
 
     it("keeps what it changed up to its last kept read, with its latest text and the failed read's place in the trace, and is measured again at the next kept read", async () => {
@@ -815,7 +815,7 @@ describe("a read of the page that cannot be kept", () => {
       });
       expect(lost).toContain(`    afterSnapshotId: "33"`);
       // There and possibly short of what it changed since.
-      expect(incompleteOf(lost)).toEqual([null, "[changeTree]"]);
+      expect(incompleteListsOf(lost)).toEqual([null, "[changeTree]"]);
 
       await timeline.add(snapshot(s(4), 40, withHelp("milk")));
       await timeline.add(typing(s(4), "milk"));
@@ -825,7 +825,7 @@ describe("a read of the page that cannot be kept", () => {
         kind: "interaction",
         changeTree: changed(`[ref=e2] textbox "Item": milk`),
       });
-      expect(incompleteOf(measured)).toEqual([null, null]);
+      expect(incompleteListsOf(measured)).toEqual([null, null]);
     });
   });
 
@@ -921,7 +921,7 @@ describe("a read of the page that cannot be kept", () => {
       targetElement: "getByRole('paragraph').filter({ hasText: 'Saved' })",
     });
     // Whether the page changed by itself up to that read is not known.
-    expect(incompleteOf((await timeline.package(header))!)).toEqual([
+    expect(incompleteListsOf((await timeline.package(header))!)).toEqual([
       "[targetRef]",
       "[changeTree]",
     ]);
@@ -1136,7 +1136,7 @@ describe("a step whose changes cannot be worked out", () => {
           changeTree: changed(`[ref=e3] paragraph: Count 6`),
         },
       ]);
-      expect(incompleteOf(text)).toEqual([
+      expect(incompleteListsOf(text)).toEqual([
         "[changeTree]",
         "[changeTree]",
         "[changeTree]",

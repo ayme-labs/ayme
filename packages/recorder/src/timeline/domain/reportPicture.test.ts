@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import type { TimelineAddition } from "./recorded";
 import {
   changeTreesOf,
-  incompleteOf,
+  incompleteListsOf,
   header,
 } from "../../../testing/timeline/timelineBuilders";
 import { Timeline } from "./timeline";
@@ -106,7 +106,7 @@ async function read(input: {
     changedByIt: entries.at(-1)!.changeTree,
     targetRef: interaction.interaction.targetRef,
     /** The parts the input's entry lists as incomplete. */
-    incomplete: incompleteOf(text).at(-1),
+    incomplete: incompleteListsOf(text).at(-1),
   };
 }
 

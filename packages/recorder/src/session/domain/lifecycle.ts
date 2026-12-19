@@ -1120,9 +1120,9 @@ function endWith(
 /**
  * A problem with no known place: a Recording Gap after the last entry
  * listed, in the Visit of its page when that is known and open, or else of
- * the page that is open, with the error as its `detail`. Only a recording that is still to be saved has one: before
- * Record, while a cleared one is thrown away, and once the package is
- * written, there is none.
+ * the page that is open, with the error as its `detail`. Only a recording
+ * that is still to be saved has one: before Record, while a cleared one is
+ * thrown away, and once the package is written, there is none.
  */
 function noticeGap(
   state: LifecycleState,
@@ -3072,17 +3072,11 @@ function wrappedUp(
 }
 
 /**
- * The wrap-up's time limit has passed: whatever is still owed is left out
- * of the recording, and what is complete is written. A click that is still
- * held back is the page's all the same, and is passed on. Nothing is waited
- * for any more.
- */
-/**
  * The give-up's one rule, for every input still under way, in order: one
  * with a "before" ends at a read the timeline is told was lost, and is
- * written without its Change Tree, as when that read runs out; one with no "before" is
- * left out, a Recording Gap at its place, and holds nothing behind it
- * back. The inputs of a page end at one lost read.
+ * written without its Change Tree, as when that read runs out; one with no
+ * "before" is left out, a Recording Gap at its place, and holds nothing
+ * behind it back. The inputs of a page end at one lost read.
  */
 function endAtLostReads(
   state: Extract<LifecycleState, { phase: "wrappingUp" }>,
@@ -3119,13 +3113,18 @@ function endAtLostReads(
   }
 }
 
+/**
+ * The wrap-up's time limit has passed: whatever is still owed is left out
+ * of the recording, and what is complete is written. A click that is still
+ * held back is the page's all the same, and is passed on. Nothing is waited
+ * for any more.
+ */
 function giveUp(state: Extract<LifecycleState, { phase: "wrappingUp" }>): Step {
   // What is owed is only the trace, and it has its own answer.
   if (state.discardingTrace) return stay(state);
   // What has all it needs is written all the same; what is owed something
-  // is in nobody's way any more.
-  // An input that still waits for its report cannot be written: it is in
-  // nobody's way any more. A click or a key press left out so is a
+  // is in nobody's way any more. An input that still waits for its report
+  // cannot be written: a click or a key press left out so is a
   // Recording Gap. Typing has no step of its own, a click another one's
   // report covers goes with that one, and one whose report is not coming
   // was left out already.

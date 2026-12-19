@@ -136,7 +136,7 @@ export function reviewOf(
 /** The note on a step whose Change Tree is missing: the parts an entry
  * falls short on in any other way, and a Change Tree that is there but may
  * be wrong, are for the agent that reads the package. */
-export const CHANGES_MISSING =
+const CHANGES_MISSING =
   "What changed after this step is missing. If it matters, discard the step and do it again.";
 
 const changesMissing = (entry: TimelineEntry) =>
@@ -147,7 +147,7 @@ const changesMissing = (entry: TimelineEntry) =>
 /** The note on a step, or on a change the page made by itself, whose
  * changes the package has and the window cannot list: nothing is lost, so
  * it asks nothing of the person, and names no step, as it is on both. */
-export const CHANGES_NOT_LISTED =
+const CHANGES_NOT_LISTED =
   "These changes cannot be shown here. The Recording Package has them.";
 
 /** An entry's note: a Change Tree that is missing has nothing to list, so
