@@ -912,12 +912,13 @@ async function openPage(
     };
   };
   /** Reports are told in the order Playwright gave them, also when one
-   * waits for what is read of its target. */
+   * waits for what is read of its target. One that cannot be made is lost,
+   * of its page when that is known. */
   let reports: Promise<unknown> = Promise.resolve();
-  const inReportOrder = (make: () => Promise<BrowserSignal>) => {
+  const inReportOrder = (make: () => Promise<BrowserSignal>, page?: PageId) => {
     reports = reports
       .then(make)
-      .then(tell, (cause: unknown) => tell(reportLost(cause)));
+      .then(tell, (cause: unknown) => tell(reportLost(cause, page)));
   };
   await context.addInitScript(installTargetWatch, chainBinding);
   // Every document gets the gate and the activity watch, both switched off,
@@ -1453,7 +1454,7 @@ async function openPage(
           } catch (cause) {
             return told(toldInPart(report, cause));
           }
-        });
+        }, pageId);
       },
       // Playwright revises the report of typing with each key typed into
       // the same field.
@@ -1461,11 +1462,14 @@ async function openPage(
         const pageId = idOf.get(reported);
         if (!pageId) return;
         const { report } = reportFrom(reported, action, null);
-        inReportOrder(async () => ({
-          kind: "interactionRevised",
-          page: pageId,
-          report,
-        }));
+        inReportOrder(
+          async () => ({
+            kind: "interactionRevised",
+            page: pageId,
+            report,
+          }),
+          pageId
+        );
       },
       unread: (reported, unread) => {
         const signal = toldOfUnread(idOf.get(reported), unread);

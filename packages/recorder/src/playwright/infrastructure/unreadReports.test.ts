@@ -103,7 +103,7 @@ describe("what is told of a report that could not be read", () => {
     ).toEqual({ kind: "revisionLost", page, detail: "It broke." });
   });
 
-  it("is a lost report with the error for a report of no open page, or one that could not be decoded", () => {
+  it("is a lost report with the error for a report of no open page, or one that could not be decoded, of its page when that is open", () => {
     const lost = { kind: "reportLost", detail: "It broke." };
     expect(
       toldOfUnread(undefined, { action: click, revision: false, cause })
@@ -113,7 +113,7 @@ describe("what is told of a report that could not be read", () => {
     ).toEqual(lost);
     expect(
       toldOfUnread(page, { action: undefined, revision: false, cause })
-    ).toEqual(lost);
+    ).toEqual({ ...lost, page });
   });
 
   it("gives an error that cannot be shown, or whose message is no text, as such", () => {

@@ -3877,6 +3877,17 @@ describe("the lifecycle, for a problem with no known place", () => {
     }
   );
 
+  it("has a report the browser could not read be a Recording Gap in its own page's Visit, when it knows the page and that page is open", () => {
+    expect(
+      run([
+        opened,
+        opened2,
+        ...started,
+        { kind: "reportLost", detail, page: page1 },
+      ]).todo.at(-1)
+    ).toEqual([noticed(page1)]);
+  });
+
   it("keeps it while paused, when the recording is still to be saved", () => {
     const { todo, state } = run([
       opened,

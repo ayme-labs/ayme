@@ -141,8 +141,13 @@ export type BrowserSignal =
    * in is gone. Told instead of "inputPassedOn". */
   | { readonly kind: "inputGone"; readonly input: InputId }
   /** A report of Playwright's could not be read, and has no place among
-   * the others: `detail` is the browser's error. */
-  | { readonly kind: "reportLost"; readonly detail: string }
+   * the others: `detail` is the browser's error, and `page` the page it is
+   * of, when that is known. */
+  | {
+      readonly kind: "reportLost";
+      readonly detail: string;
+      readonly page?: PageId;
+    }
   /** Playwright revised the report it gave last on the page, of `type`
    * when that could be read, and the revision could not be read: `detail`
    * is the browser's error. */
@@ -861,7 +866,7 @@ function browserTold(state: LifecycleState, happening: BrowserSignal): Step {
     case "pageClosed":
       return pageClosed(state, happening.page, happening.pagesLeft);
     case "reportLost":
-      return noticeGap(state, happening.detail);
+      return noticeGap(state, happening.detail, undefined, happening.page);
     // Said on the page's Visit, which only a recording has.
     case "inputsNotRecorded":
       return isActive(state) && !discarding(state)
@@ -1114,20 +1119,21 @@ function endWith(
 
 /**
  * A problem with no known place: a Recording Gap after the last entry
- * listed, in the Visit of the page that is open, with the error as its
- * `detail`. Only a recording that is still to be saved has one: before
+ * listed, in the Visit of its page when that is known and open, or else of
+ * the page that is open, with the error as its `detail`. Only a recording that is still to be saved has one: before
  * Record, while a cleared one is thrown away, and once the package is
  * written, there is none.
  */
 function noticeGap(
   state: LifecycleState,
   detail: string,
-  missed?: MissedInput
+  missed?: MissedInput,
+  page?: PageId
 ): Step {
   if (!toBeSaved(state)) return stay(state);
   return {
     state,
-    todo: [{ kind: "timeline", add: gapNoticed(state, detail, missed) }],
+    todo: [{ kind: "timeline", add: gapNoticed(state, detail, missed, page) }],
   };
 }
 
@@ -1142,10 +1148,13 @@ const toBeSaved = (state: LifecycleState) =>
 const gapNoticed = (
   state: LifecycleState,
   detail: string,
-  missed?: MissedInput
+  missed?: MissedInput,
+  page?: PageId
 ): TimelineAddition => ({
   kind: "gapNoticed",
-  page: state.pages.at(-1)?.id ?? null,
+  page: state.pages.some((open) => open.id === page)
+    ? page!
+    : (state.pages.at(-1)?.id ?? null),
   detail,
   ...(missed ? { missed } : {}),
 });

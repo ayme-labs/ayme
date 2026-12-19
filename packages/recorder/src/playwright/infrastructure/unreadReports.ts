@@ -51,10 +51,12 @@ export const toldInPart = (
 });
 
 /** A report Playwright gave that could not be read in full, with no place
- * among the others: the error, for the package's Recording Gap. */
-export const reportLost = (cause: unknown): BrowserSignal => ({
+ * among the others: the error, for the package's Recording Gap, and the
+ * page it is of when that is known. */
+export const reportLost = (cause: unknown, page?: PageId): BrowserSignal => ({
   kind: "reportLost",
   detail: shown(cause),
+  ...(page ? { page } : {}),
 });
 
 /** What is told of a report of `page`, the open page it is of if any,
@@ -78,7 +80,7 @@ export function toldOfUnread(
       ...(action ? { type: action.name } : {}),
       detail: shown(cause),
     };
-  if (!page || !action) return reportLost(cause);
+  if (!page || !action) return reportLost(cause, page);
   return {
     kind: "interactionReported",
     page,
