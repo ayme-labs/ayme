@@ -6,6 +6,7 @@ import {
   readdirSync,
   writeFileSync,
   realpathSync,
+  renameSync,
   rmSync,
   statSync,
 } from "node:fs";
@@ -1129,6 +1130,39 @@ it("ayme open right after ayme close is answered starts, while the closed Sessio
   expect(newer!.pid).not.toBe(process.pid);
   expect(claimFiles()).not.toContain(`${generation}.ended`);
   expect(existsSync(dirname(socket))).toBe(false);
+});
+
+it("a Session whose name cannot be freed at its end, as when its project folder moved away, still answers the stop and its process ends", async () => {
+  const { opener, claim, told } = scriptedOpener();
+  const socket = sessionFolder().socket;
+  const { generation, exitCode } = runProcess(opener, { socket });
+  claim(generation);
+  expect(await told).toMatchObject({ ok: true });
+  const moved = `${projectDir}-moved`;
+  renameSync(projectDir, moved);
+  onTestFinished(() => renameSync(moved, projectDir));
+
+  // Over the socket: a command finds no claim without the project folder.
+  expect(await send(socket, { stop: {} })).toEqual({
+    ok: true,
+    text: "The Session ended and its browser was closed.",
+  });
+  // It fails as before, when the end frees the name a second time.
+  await expect(exitCode).rejects.toThrow(/ENOENT/);
+});
+
+it("a Session whose own folder the system cleaned ends cleanly at SIGTERM, as ayme close sends it when it cannot reach the Session", async () => {
+  const { opener, claim, told } = scriptedOpener();
+  const socket = sessionFolder().socket;
+  const { generation, exitCode } = runProcess(opener, { socket });
+  claim(generation);
+  expect(await told).toMatchObject({ ok: true });
+  rmSync(dirname(socket), { recursive: true, force: true });
+
+  process.emit("SIGTERM");
+
+  expect(await exitCode).toBe(0);
+  expect(liveRecord(place)).toBeUndefined();
 });
 
 it("ayme detach frees the Session's name before it is answered, while its process still ends", async () => {

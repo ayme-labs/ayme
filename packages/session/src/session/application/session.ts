@@ -108,7 +108,8 @@ export interface Session {
  * user to run. `inspector` is where its process serves its Inspector
  * window, when it serves one, and `agentApp` is the socket of that window
  * an Agent App's view connects to. `onEnd` runs once the browser is
- * released, before a command is told the Session ended.
+ * released, before a stop or detach is answered; the Session ends whether
+ * or not it fails.
  */
 export const openSession = (
   request: SessionBrowserRequest,
@@ -174,7 +175,8 @@ export const openSession = (
           yield* Fiber.interrupt(starting);
           yield* Deferred.fail(start, new SessionStartError(endedAtStart(how)));
           yield* Scope.close(browserScope, Exit.void);
-          yield* onEnd;
+          // A failed onEnd must not keep the end from being told (rule 1).
+          yield* Effect.exit(onEnd);
           yield* Deferred.succeed(ended, how);
         }
         return yield* Deferred.await(ended);

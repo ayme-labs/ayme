@@ -58,7 +58,7 @@ const messageOf = (cause: unknown) =>
  * returns, commands reach it there, and a request waits for the start. With
  * `inspectorScript`, the Inspector's built script, it also serves the
  * Session's Inspector window. `onEnd` runs once its browser is released,
- * before a command is told it ended. The scope ends it.
+ * before a stop or detach is answered. The scope ends it.
  */
 export const serveSession = ({
   socket,
