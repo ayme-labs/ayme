@@ -124,7 +124,7 @@ export const state = (v) => {
   if (v.phase === "recording" && v.picking !== "off")
     p += v.picking === "on" ? ", picking" : ", Assert visibility pressed";
   if (v.storage === "asked") p += ", the storage state being saved";
-  if (v.storage === "failed") p += ", the storage state not saved (a warning)";
+  if (v.storage === "failed") p += ", the storage state not saved";
   parts.push(p);
   if (v.page === "closed") parts.push("page closed");
   else {
@@ -267,7 +267,7 @@ export const step = (action, from, to) => {
     case "StorageLands":
       return to.storage === "saved"
         ? "the storage state is saved: the recorder ends"
-        : "saving the storage state fails: a warning, and the recorder ends";
+        : "saving the storage state fails: the outcome says so, and the recorder ends";
     case "TimeLimitPasses":
       return "five seconds pass: the wrap-up gives up waiting";
     case "NavCommits":

@@ -334,7 +334,7 @@ mk Probes-Continue  "$IN" 1 1   1   2   1    0     $F     $F   $F   $F    $T    
 mk Probes-LateRevision "$IN" 2 1 1   1   1    0     $F     $F   $F   $F    $T    $T      $F $F "INVARIANT P23_NeverSetsAFinalFillsText"
 # --save-storage: the save is reached with nothing recorded, with a package,
 # and fails.
-mk Probes-Storage   "$IN" 1 1   1   1   0    1     $T     $F   $F   $F    $T    $F      $F $F "INVARIANTS P26_NeverSavesStorageWithNothingRecorded P27_NeverSavesStorageWithAPackage P28_NeverWarnsOfTheStorage P29_NeverSavesStorageAfterTheTraceFailedToStart P30_NeverSavesStorageAfterAFailedStartsTraceIsGone P31_NeverSavesStorageAfterAFailedWrite" $F $F "$LR" $F $F $F $F $F $T $T $F $F $F $T
+mk Probes-Storage   "$IN" 1 1   1   1   0    1     $T     $F   $F   $F    $T    $F      $F $F "INVARIANTS P26_NeverSavesStorageWithNothingRecorded P27_NeverSavesStorageWithAPackage P28_NeverFailsToSaveTheStorage P29_NeverSavesStorageAfterTheTraceFailedToStart P30_NeverSavesStorageAfterAFailedStartsTraceIsGone P31_NeverSavesStorageAfterAFailedWrite" $F $F "$LR" $F $F $F $F $F $T $T $F $F $F $T
 # A click that reached its page untouched is recorded both ways.
 mk Probes-Untouched "$IN" 2 1   1   1   0    0     $F     $F   $F   $F    $T    $F      $F $F "INVARIANTS P32_NeverRecordsAnUntouchedClickFromAnEarlierRead P33_NeverRecordsAnUntouchedClickFromALaterRead" $F $F "$UNT"
 # A press released on an element above it: its click swallowed behind a

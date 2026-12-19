@@ -2978,10 +2978,10 @@ P37_NeverRecordsAPressAcrossANavigation ==
 P38_NeverEndsWhileAPageArrives ==
   ~(phase = "wrap" /\ goal \in {"save", "quit"} /\ (pgArriving # "none" \/ arrQ # {}))
 \* --save-storage: the save is reached with nothing recorded, with a package,
-\* and fails (a warning).
+\* and fails (the outcome says so, L storageNotSaved).
 P26_NeverSavesStorageWithNothingRecorded == ~(storage = "saved" /\ phase = "empty")
 P27_NeverSavesStorageWithAPackage == ~(storage = "saved" /\ phase = "saved")
-P28_NeverWarnsOfTheStorage == storage # "failed"
+P28_NeverFailsToSaveTheStorage == storage # "failed"
 \* --save-storage after a Record that could not start (StartFails): the save
 \* is reached when the trace never started, and once a started one is gone.
 \* No package was saved on either path (saves = 0): a package that could not
