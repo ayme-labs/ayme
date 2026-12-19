@@ -65,7 +65,10 @@ skill's defaults. Read its opening part, which holds for every skill, and its
 3. **Read** the package, as [Read the package](#read-the-package) describes.
    Leave every discarded entry out of the page objects and the test. A package
    with no kept entry has no flow to implement: tell the user whether it
-   captured nothing or every entry is a stub, and stop.
+   captured nothing or every entry is a stub, and stop. First, for each visit
+   with `inputsNotRecorded: true`, ask the user what they did on that page,
+   as [Read the package](#read-the-package) says: such a page can leave no
+   entry.
 4. **Follow** the playbook the user's request calls for, and ask when it is
    unclear:
    - [Mirroring test](playbooks/mirroring-test.md): a test that replays the
