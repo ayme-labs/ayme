@@ -113,6 +113,9 @@ const unknownChange = (at: number) =>
     ``,
   ].join("\n");
 
+/** The `detail` line the package writes for the Recorder's own error. */
+const detailLine = (error: string) => `        detail: ${error}\n`;
+
 /** An entry of the cart fixture with that line before its Change Tree. */
 const marked = (entry: string, ...parts: string[]) =>
   entry.replace(
@@ -1044,7 +1047,13 @@ describe("a step whose changes cannot be worked out", () => {
 
       const timeline = await timelineOf(additions);
 
-      expect(await timeline.package(header)).toBe(underOwnRefs);
+      expect(await timeline.package(header)).toBe(
+        underOwnRefs.replaceAll(
+          incomplete("changeTree"),
+          incomplete("changeTree") +
+            detailLine("Cannot read properties of undefined")
+        )
+      );
     });
 
     it("does the same when the renaming leaves one ref on two elements", async () => {
@@ -1155,6 +1164,9 @@ describe("a step whose changes cannot be worked out", () => {
                   )
                 : released,
               "changeTree"
+            ).replace(
+              incomplete("changeTree"),
+              incomplete("changeTree") + detailLine("no comparison")
             )
       )
     );
@@ -1173,8 +1185,13 @@ describe("a step whose changes cannot be worked out", () => {
         (released, nth) =>
           (nth === 1
             ? released
-            : withoutChangeTree(released) + incomplete("changeTree")) +
-          (nth <= 3 ? unknownChange(unknownAfter[nth - 1]!) : "")
+            : withoutChangeTree(released) +
+              incomplete("changeTree") +
+              detailLine("no comparison")) +
+          (nth <= 3
+            ? unknownChange(unknownAfter[nth - 1]!) +
+              detailLine("no comparison")
+            : "")
       )
     );
   });
@@ -1200,7 +1217,9 @@ describe("a step whose changes cannot be worked out", () => {
           : withoutChangeTree(released).replace(
               /targetRef: e\d/,
               "targetRef: null"
-            ) + incomplete("targetRef", "changeTree")
+            ) +
+            incomplete("targetRef", "changeTree") +
+            detailLine("Structural tree contains a parent cycle at e5")
       ).split("traceActionPoints:")[0]
     );
     expect(text).toContain(
@@ -1339,7 +1358,10 @@ describe("a change of the page's own whose changes cannot be listed", () => {
 
     const text = (await timeline.package(header))!;
 
-    expect(text).toContain(unknownChange(30) + unknownChange(40));
+    const failed = detailLine("no comparison");
+    expect(text).toContain(
+      unknownChange(30) + failed + unknownChange(40) + failed
+    );
     expect(changeTreesOf(text).map(({ kind }) => kind)).toEqual([
       "interaction",
       "change",
@@ -1391,6 +1413,7 @@ describe("typing whose picture of the page cannot be read at all", () => {
         `          targetSelector: internal:role=textbox[name="Item"i]`,
         `          text: m`,
         `        incomplete: [targetRef, changeTree]`,
+        `        detail: no comparison`,
         `traceActionPoints: []`,
       ].join("\n")
     );
@@ -1433,5 +1456,90 @@ describe("a Visit's first tree that cannot be written under its elements' first 
     );
     expect(text).toContain("targetRef: e2");
     expect(visitIncompleteOf(text, "visit_1")).toBe("[baselineTree]");
+  });
+});
+
+// Story 31 of #1841: the Recorder's own error text is on the entry it left
+// short, so that a bug report with the package carries it.
+describe("the Recorder's own error, on the entry it left short", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  /** The entries' `detail` lines, by the entry's kind, in order. */
+  const detailsOf = (text: string) =>
+    text
+      .split("      - kind: ")
+      .slice(1)
+      .map((entry) => [
+        entry.split("\n")[0],
+        /^ {8}detail: (.*)$/m.exec(entry)?.[1],
+      ]);
+  const twoClicks = [
+    visit,
+    snapshot(s(1), 10, counter(0)),
+    snapshot(s(2), 20, counter(1)),
+    click(s(1), s(2), 15),
+    snapshot(s(3), 30, counter(5)),
+    snapshot(s(4), 40, counter(6)),
+    click(s(3), s(4), 35),
+  ];
+
+  it("is on an Interaction and on a change of the page's own that could not be compared", async () => {
+    comparisonFails(true);
+
+    const text = (await (await timelineOf(twoClicks)).package(header))!;
+
+    expect(detailsOf(text)).toEqual([
+      ["interaction", "no comparison"],
+      ["change", "no comparison"],
+      ["interaction", "no comparison"],
+    ]);
+  });
+
+  it("is on an Interaction compared again after core's record of its elements failed", async () => {
+    comparisonFails(false);
+    const { header, timeline, rest } = await cartBeforeItsSecondClick();
+    for (const addition of rest) await timeline.add(addition);
+
+    expect(detailsOf((await timeline.package(header))!)).toEqual([
+      ["interaction", undefined],
+      ["interaction", "no comparison"],
+      ["interaction", "no comparison"],
+    ]);
+  });
+
+  it("is on an Interaction whose Change Tree could not be written under its elements' first refs", async () => {
+    const beforeNode = StructuralTree.prototype.getBeforeNode;
+    vi.spyOn(StructuralTree.prototype, "getBeforeNode").mockImplementation(
+      function (this: StructuralTree, ref) {
+        if (isChangeTree(this))
+          throw new Error("Cannot read properties of undefined");
+        return beforeNode.call(this, ref);
+      }
+    );
+    const { header, additions } = cart();
+
+    const text = (await (await timelineOf(additions)).package(header))!;
+
+    expect(detailsOf(text).map(([, detail]) => detail)).toEqual([
+      "Cannot read properties of undefined",
+      "Cannot read properties of undefined",
+      "Cannot read properties of undefined",
+    ]);
+  });
+
+  it("is on an Interaction nothing of which could be measured", async () => {
+    const { header, timeline, rest } = await cartBeforeItsSecondClick();
+    vi.spyOn(StructuralTree.prototype, "getAncestorsOf").mockImplementation(
+      () => {
+        throw new Error("Structural tree contains a parent cycle at e5");
+      }
+    );
+    for (const addition of rest) await timeline.add(addition);
+
+    expect(detailsOf((await timeline.package(header))!)).toEqual([
+      ["interaction", undefined],
+      ["interaction", "Structural tree contains a parent cycle at e5"],
+      ["interaction", "Structural tree contains a parent cycle at e5"],
+    ]);
   });
 });
