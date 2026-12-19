@@ -54,7 +54,14 @@ it("takes a project's use over the config's top-level use, and Playwright's test
   await writeFile(config, "");
   await installLoader(
     { use: { actionTimeout: 1_000, baseURL: "http://localhost:3000" } },
-    [{ project: { name: "chromium", use: { navigationTimeout: 2_000 } } }]
+    [
+      {
+        project: {
+          name: "chromium",
+          use: { navigationTimeout: 2_000, locateOnlyVisible: true },
+        },
+      },
+    ]
   );
 
   await expect(playwrightConfigSettings(config, folder)).resolves.toEqual({
@@ -62,6 +69,7 @@ it("takes a project's use over the config's top-level use, and Playwright's test
     actionTimeout: 1_000,
     navigationTimeout: 2_000,
     baseURL: "http://localhost:3000",
+    locateOnlyVisible: true,
   });
 });
 
@@ -74,6 +82,7 @@ it.each([
   ["actionTimeout", '"5"', "a non-negative finite number"],
   ["navigationTimeout", "Infinity", "a non-negative finite number"],
   ["baseURL", "3000", "a string"],
+  ["locateOnlyVisible", '"yes"', "a boolean"],
 ])("fails on a %s of %s", async (option, value, expected) => {
   const config = join(folder, "playwright.config.ts");
   await writeFile(config, "");
@@ -98,7 +107,12 @@ it("names the settings the projects disagree on", async () => {
   const config = join(folder, "playwright.config.ts");
   await writeFile(config, "");
   await installLoader({}, [
-    { project: { name: "chromium", use: { actionTimeout: 1_000 } } },
+    {
+      project: {
+        name: "chromium",
+        use: { actionTimeout: 1_000, locateOnlyVisible: false },
+      },
+    },
     {
       project: {
         name: "firefox",
@@ -106,13 +120,14 @@ it("names the settings the projects disagree on", async () => {
           actionTimeout: 2_000,
           testIdAttribute: "data-qa",
           baseURL: "http://localhost:3000",
+          locateOnlyVisible: true,
         },
       },
     },
   ]);
 
   await expect(playwrightConfigSettings(config, folder)).rejects.toThrow(
-    "Playwright projects have different supported settings (testIdAttribute, actionTimeout, baseURL)."
+    "Playwright projects have different supported settings (testIdAttribute, actionTimeout, baseURL, locateOnlyVisible)."
   );
   await expect(
     playwrightConfigSettings(config, folder, "firefox")
@@ -120,6 +135,7 @@ it("names the settings the projects disagree on", async () => {
     testIdAttribute: "data-qa",
     actionTimeout: 2_000,
     baseURL: "http://localhost:3000",
+    locateOnlyVisible: true,
   });
 });
 

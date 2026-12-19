@@ -45,12 +45,13 @@ it("keeps ayme's limits and Playwright's test id attribute without a config", as
 
 it("takes the config's settings, and ayme's limits where it sets none", async () => {
   await installLoader(
-    `return { projects: [{ project: { use: { testIdAttribute: "data-qa", actionTimeout: 1000, baseURL: "http://localhost:3000" } } }] };`
+    `return { projects: [{ project: { use: { testIdAttribute: "data-qa", actionTimeout: 1000, baseURL: "http://localhost:3000", locateOnlyVisible: true } } }] };`
   );
 
   await expect(Effect.runPromise(projectSettings(project))).resolves.toEqual({
     testIdAttribute: "data-qa",
     baseURL: "http://localhost:3000",
+    locateOnlyVisible: true,
     actionTimeout: 1_000,
     navigationTimeout: 60_000,
   });
@@ -73,11 +74,11 @@ it("fails the start with why, when the config cannot be used", async () => {
   const failed = await Effect.runPromise(Effect.flip(projectSettings(project)));
   expect(failed).toBeInstanceOf(SessionStartError);
   expect(failed.message).toBe(
-    `Could not load Playwright config "${join(project, "playwright.config.ts")}": BASE_URL is not set\nA Session reads testIdAttribute, actionTimeout, navigationTimeout and baseURL from the project's playwright.config.ts: it must load, and its Playwright projects must agree on each of them.`
+    `Could not load Playwright config "${join(project, "playwright.config.ts")}": BASE_URL is not set\nA Session reads testIdAttribute, actionTimeout, navigationTimeout, baseURL and locateOnlyVisible from the project's playwright.config.ts: it must load, and its Playwright projects must agree on each of them.`
   );
 });
 
-it("names the options a browser ayme joins does not get: the base URL, when the config sets one", () => {
+it("names the options a browser ayme joins does not get: the base URL and locateOnlyVisible, when the config sets them", () => {
   const limits = { actionTimeout: 5_000, navigationTimeout: 60_000 };
   expect(unappliedOnJoin(limits)).toEqual([]);
   expect(unappliedOnJoin({ ...limits, testIdAttribute: "data-qa" })).toEqual(
@@ -86,4 +87,14 @@ it("names the options a browser ayme joins does not get: the base URL, when the 
   expect(
     unappliedOnJoin({ ...limits, baseURL: "http://localhost:3000" })
   ).toEqual(["baseURL"]);
+  expect(unappliedOnJoin({ ...limits, locateOnlyVisible: false })).toEqual([
+    "locateOnlyVisible",
+  ]);
+  expect(
+    unappliedOnJoin({
+      ...limits,
+      baseURL: "http://localhost:3000",
+      locateOnlyVisible: true,
+    })
+  ).toEqual(["baseURL", "locateOnlyVisible"]);
 });

@@ -14,6 +14,7 @@ export type PlaywrightSettings = {
   actionTimeout?: number;
   navigationTimeout?: number;
   baseURL?: string;
+  locateOnlyVisible?: boolean;
 };
 
 /** What Playwright's loader made of a config: the projects it resolved, and
@@ -52,6 +53,7 @@ const SETTING_CHECKS: Record<
   actionTimeout: [isTimeout, "a non-negative finite number"],
   navigationTimeout: [isTimeout, "a non-negative finite number"],
   baseURL: [(value) => typeof value === "string", "a string"],
+  locateOnlyVisible: [(value) => typeof value === "boolean", "a boolean"],
 };
 const SUPPORTED_SETTING_KEYS = Object.keys(
   SETTING_CHECKS
