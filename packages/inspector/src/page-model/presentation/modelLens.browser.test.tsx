@@ -619,6 +619,37 @@ it("shows why a child's read failed under its name, in place of its state", asyn
   expect(await detail.memberThrew("items").count()).toBe(0);
 });
 
+/** The page model with the items' getter throwing: no items, and why. */
+function withItemsThrew(node: PageObjectNode): PageObjectNode {
+  return node.path === "TodoPage.items"
+    ? {
+        ...node,
+        live: false,
+        threw: "TodoPage.items: its getter threw boom.",
+        itemCount: 0,
+        members: [],
+        children: [],
+      }
+    : { ...node, children: node.children.map(withItemsThrew) };
+}
+
+it("gives a collection whose getter threw no item count in its detail's head", async () => {
+  const headCount = (count: string) =>
+    page
+      .locator("[data-ayme-inspector-root]")
+      .getByTitle(count, { exact: true })
+      .count();
+  const { changePage } = renderLens({
+    selection: { kind: "object", path: "TodoPage.items" },
+  });
+  await expect.poll(() => headCount("2 items")).toBe(1);
+
+  changePage({ ...pageModel, objects: pageModel.objects.map(withItemsThrew) });
+
+  await expect.poll(() => headCount("2 items")).toBe(0);
+  expect(await headCount("0 items")).toBe(0);
+});
+
 // A strict-mode violation with Playwright's call log: one unbroken line past
 // any box's width, then a dozen more.
 const longFirstLine = `ArchiveDialog at TodoPage.archiveDialog: its present predicate threw Error: strict mode violation: ${"getByRole('dialog').filter({ has: getByText('Archive') })".repeat(4)} resolved to 2 elements:`;

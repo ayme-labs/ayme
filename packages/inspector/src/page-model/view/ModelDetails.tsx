@@ -587,8 +587,9 @@ function MemberRow({
         aria-pressed={pinned}
         className={cn(
           rowClass,
-          // Stryker disable next-line StringLiteral,ConditionalExpression,LogicalOperator: Tailwind classes are styling, which no test reads.
+          // Stryker disable next-line ConditionalExpression,LogicalOperator: Tailwind classes are styling, which no test reads.
           (note || threw) &&
+            // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
             "h-auto min-h-7.5 flex-col items-stretch gap-0.5 py-1.5",
           // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
           pinned && "bg-accent hover:bg-accent"

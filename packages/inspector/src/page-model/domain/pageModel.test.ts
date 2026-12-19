@@ -496,6 +496,85 @@ describe("the page model", () => {
     expect(member).not.toHaveProperty("state");
   });
 
+  it("says why the page is not there when its root's read threw", () => {
+    const sentence = "TodoPage: its root predicate threw boom.";
+    const { objects } = buildPageModel(
+      [
+        registration([
+          ...probed,
+          {
+            memberName: "root",
+            kind: "component-root",
+            count: 0,
+            error: sentence,
+          },
+        ]),
+      ],
+      live,
+      definitions,
+      actionSignature
+    );
+
+    expect(objectAt(objects, "TodoPage").threw).toBe(sentence);
+  });
+
+  it("says why an item is not on the page, on its node and its collection's member", () => {
+    const sentence =
+      "TodoItem at TodoPage.items[1]: its present predicate threw boom.";
+    const { objects } = buildPageModel(
+      [{ ...registration(), threw: { "items[1]": sentence } }],
+      live,
+      definitions,
+      actionSignature
+    );
+
+    expect(objectAt(objects, "TodoPage.items[1]").threw).toBe(sentence);
+    expect(objectAt(objects, "TodoPage.items").members[1]).toMatchObject({
+      name: "[1]",
+      threw: sentence,
+    });
+  });
+
+  it("gives nothing a throw where none threw", () => {
+    const { objects } = buildPageModel(
+      [registration()],
+      live,
+      definitions,
+      actionSignature
+    );
+
+    for (const node of walk(objects)) {
+      expect(node).not.toHaveProperty("threw");
+      for (const member of node.members)
+        expect(member).not.toHaveProperty("threw");
+    }
+  });
+
+  it("counts a collection of one item as one item", () => {
+    const { objects } = buildPageModel(
+      [
+        registration(
+          probed
+            .filter(({ memberName }) => !memberName.startsWith("items[1]"))
+            .map((observation) =>
+              observation.memberName === "items"
+                ? { ...observation, count: 1 }
+                : observation
+            ),
+          ["", "items[0]"],
+          ["items[0].root"]
+        ),
+      ],
+      live,
+      definitions,
+      actionSignature
+    );
+
+    expect(
+      objectAt(objects, "TodoPage").members.find(({ name }) => name === "items")
+    ).toMatchObject({ state: "1 item" });
+  });
+
   it("shows why a locator's read failed in place of its state", () => {
     const sentence = "TodoPage.newItemInput: its getter threw boom.";
     const { objects } = buildPageModel(
