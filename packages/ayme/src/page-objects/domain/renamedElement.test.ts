@@ -111,4 +111,41 @@ describe("an element that went away and another that came", () => {
       ].join("\n")
     );
   });
+
+  it("still read as removed and added when the old one stays on the page and the new one is new to it", () => {
+    const bold: [string, string] = ["e1", 'button "Bold"'];
+    const italic: [string, string] = ["e2", 'button "Italic"'];
+    const strike: [string, string] = ["e4", 'button "Strike"'];
+    expect(
+      renderPageObjectTreeChanges(
+        toolbar([bold, italic]),
+        toolbar([bold, italic, strike], [bold, strike])
+      )
+    ).toBe(
+      [
+        "Toolbar",
+        "  buttons:",
+        '    - button "Italic" (removed)',
+        '    + - button "Strike"',
+      ].join("\n")
+    );
+  });
+
+  it("still read as removed and added when the old one stays on the page as an element made anew", () => {
+    const bold: [string, string] = ["e1", 'button "Bold"'];
+    const strike: [string, string] = ["e6", 'button "Strike"'];
+    expect(
+      renderPageObjectTreeChanges(
+        toolbar([bold, ["e2", 'button "Italic"']]),
+        toolbar([bold, ["e5", 'button "Italic"'], strike], [bold, strike])
+      )
+    ).toBe(
+      [
+        "Toolbar",
+        "  buttons:",
+        '    - button "Italic" (removed)',
+        '    + - button "Strike"',
+      ].join("\n")
+    );
+  });
 });

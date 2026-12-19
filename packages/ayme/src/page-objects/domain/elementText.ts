@@ -315,10 +315,11 @@ export function elementChanges(
     if (!element.text) continue;
     const found = reconciledNode(reconciled, element.ref as AriaRef);
     const pair =
-      found?.before !== undefined && was.has(found.before)
-        ? { tree: reconciled, node: found.node, before: found.before }
-        : found && found.before === undefined
-          ? renamed(captures, before[index], element)
+      // Stryker disable next-line OptionalChaining: the reconciled tree holds every element the after capture does
+      found?.before === undefined
+        ? renamed(captures, before[index], element)
+        : was.has(found.before)
+          ? { tree: reconciled, node: found.node, before: found.before }
           : undefined;
     if (pair) {
       stayed.add(pair.before);
@@ -351,7 +352,14 @@ function renamed(
 ): { tree: StructuralTree; node: StructuralNode; before: string } | undefined {
   const from = old && before.getNode(old.ref as AriaRef);
   const to = after.getNode(now.ref as AriaRef);
-  if (!from || !to || reconciled.getNode(from.ref)?.status?.kind !== "removed")
+  if (!from || !to) return undefined;
+  // None when `old` stayed under a new ref: a matched node takes the after one.
+  const gone = reconciled.getNode(from.ref);
+  if (
+    !gone ||
+    // Stryker disable next-line OptionalChaining: every node of a Change Tree has a status
+    gone.status?.kind !== "removed"
+  )
     return undefined;
   const refs = new SyntheticAriaRefFactory();
   const tree = StructuralTree.reconcile(
@@ -360,6 +368,7 @@ function renamed(
   );
   // Roots of another role do not pair: the old one reads removed, the new added.
   const [node] = tree.getRootNodes();
+  // Stryker disable next-line OptionalChaining: a reconciled tree has a root, and every node of it a status
   return node?.status?.kind === "updated"
     ? { tree, node, before: from.ref }
     : undefined;
