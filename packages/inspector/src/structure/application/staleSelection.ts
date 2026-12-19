@@ -9,7 +9,9 @@ import type { Selection } from "../../navigation/domain";
  *   the page model knows it and no lens shows it, or when the page model
  *   doesn't know it and its path no longer resolves on the page. A known
  *   one's view says whether it is on the page. A model's child an earlier
- *   Inspector stored without its model is known, but no lens shows it.
+ *   Inspector stored without its model is known, but no lens shows it, and
+ *   so is a page's child while its page is gone: a page's id is its class
+ *   name, so its child's path is the model's child's.
  * - Anything else is stale when no lens can show it any more, e.g. a tool
  *   that is no longer live.
  */

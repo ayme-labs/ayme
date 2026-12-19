@@ -528,6 +528,50 @@ describe("the Inspector", () => {
       .toBe("This page");
   });
 
+  it("goes back to the page from a page's child once its page is gone", async () => {
+    // A page with nothing on the page leaves the page model; its model stays.
+    const saveButton = {
+      memberName: "saveButton",
+      kind: "locator",
+      access: "field",
+    } as const;
+    startedAyme.setRegistry({
+      pageObjects: [
+        {
+          id: "Editor",
+          manifest: {
+            className: "Editor",
+            members: [saveButton],
+            components: [],
+            tools: [],
+          },
+          memberObservations: [
+            { memberName: "saveButton", kind: "locator", count: 0 },
+          ],
+          presentPaths: [],
+          rootMemberPaths: [],
+          tools: [],
+        },
+      ],
+      pomDefinitions: [{ name: "Editor", children: [saveButton], actions: [] }],
+    });
+    // Pinned on the Page lens while the page was there.
+    sessionStorage.setItem(
+      "ayme-inspector:view",
+      JSON.stringify({
+        selection: { kind: "member", path: "Editor.saveButton" },
+      })
+    );
+    renderApp();
+
+    await expect
+      .poll(() => inspector.detail.model.title.textContent())
+      .toBe("Page /");
+    await expect
+      .poll(() => inspector.runs.selectionScope.textContent())
+      .toBe("This page");
+  });
+
   it("comes back to a Page Object's child on its Page Object's detail after a reload", async () => {
     const tool = saveTool("editor");
     mockRegistry([editor("editor", tool)], [tool]);
