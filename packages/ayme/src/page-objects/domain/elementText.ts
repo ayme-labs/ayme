@@ -61,6 +61,17 @@ function indent(lines: readonly string[], depth: number): string[] {
   return lines.map((line) => "  ".repeat(depth) + line);
 }
 
+// Each side of a change: two of them, `→` and the indent fit the tree's
+// 200-character line, which would otherwise cut off the new value or `(removed)`.
+const MAX_SIDE_LENGTH = 90;
+
+/** `text` cut to {@link MAX_SIDE_LENGTH}, ending in `…` when it was longer. */
+function side(text: string): string {
+  return text.length <= MAX_SIDE_LENGTH
+    ? text
+    : `${text.slice(0, MAX_SIDE_LENGTH - 1)}…`;
+}
+
 /** Lines that were added: `+ ` on the first, the rest kept aligned under it. */
 function added(lines: readonly string[]): string[] {
   return lines.map((line, index) => (index === 0 ? "+ " : "  ") + line);
@@ -71,7 +82,7 @@ function added(lines: readonly string[]): string[] {
 function removed(lines: readonly string[]): string[] {
   return lines
     .filter((line) => !line.startsWith(" "))
-    .map((line) => `${line.replace(/:$/, "")} (removed)`);
+    .map((line) => `${side(line.replace(/:$/, ""))} (removed)`);
 }
 
 /** A value as the tree writes it: quoted when it must be, `""` for none. */
@@ -112,8 +123,8 @@ function valueLine(
   { from, to }: StructuralPropertyChange
 ): string {
   if (from === undefined) return `+ - ${key}: ${scalar(to)}`;
-  if (to === undefined) return `- ${key}: ${scalar(from)} (removed)`;
-  return `- ${key}: ${scalar(from)} → ${scalar(to)}`;
+  if (to === undefined) return `- ${side(`${key}: ${scalar(from)}`)} (removed)`;
+  return `- ${side(`${key}: ${scalar(from)}`)} → ${side(scalar(to))}`;
 }
 
 /**
@@ -176,13 +187,13 @@ function changedLine(
         ? [valueLine("text", text)]
         : [];
     return {
-      head: `- ${ownLine(before)} → ${ownLine(node)}`,
+      head: `- ${side(ownLine(before))} → ${side(ownLine(node))}`,
       below: [...below, ...properties],
     };
   }
   if (text)
     return {
-      head: `- ${header(node)}: ${scalar(text.from)} → ${scalar(text.to)}`,
+      head: `- ${side(`${header(node)}: ${scalar(text.from)}`)} → ${side(scalar(text.to))}`,
       below: properties,
     };
   if (properties.length === 0 && !holds) return undefined;

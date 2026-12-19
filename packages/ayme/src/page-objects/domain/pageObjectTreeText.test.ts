@@ -1491,8 +1491,38 @@ describe("renderPageObjectTreeChanges", () => {
           { className: "Card", children: [elements("body", "e1")] },
         ]);
       const [, line] = lines(renderPageObjectTreeChanges(body("a"), body("b")));
-      expect(line).toHaveLength("  body: ".length + MAX_LINE_LENGTH);
-      expect(line).toMatch(/^ {2}body: paragraph: a+…$/);
+      expect(line!.length).toBeLessThanOrEqual(
+        "  body: ".length + MAX_LINE_LENGTH
+      );
+      expect(line).toMatch(/^ {2}body: paragraph: a+… → b+…$/);
+    });
+
+    it("keeps both sides of a long changed property", () => {
+      const link = (url: string) =>
+        treeRead(
+          `- link "Docs" [ref=e1]:\n  - /url: /${url.repeat(150)}`,
+          (elements) => [
+            { className: "Card", children: [elements("docs", "e1")] },
+          ]
+        );
+      const [, , line] = lines(
+        renderPageObjectTreeChanges(link("a"), link("b"))
+      );
+      expect(line).toMatch(/^ {4}- \/url: \/a+… → \/b+…$/);
+    });
+
+    it("keeps (removed) on an element with a long line that left", () => {
+      const rows = (refs: string[]) =>
+        treeRead(
+          `- row "${"x".repeat(250)}" [ref=e1]\n- row "b" [ref=e2]`,
+          (elements) => [
+            { className: "Table", children: [elements("rows", refs)] },
+          ]
+        );
+      const [, , line] = lines(
+        renderPageObjectTreeChanges(rows(["e1", "e2"]), rows(["e2"]))
+      );
+      expect(line).toMatch(/^ {4}- row "x+… \(removed\)$/);
     });
 
     it("cuts each declared child of a Page Object shown after +", () => {
