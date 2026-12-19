@@ -57,12 +57,11 @@ it("takes the config's settings, and ayme's limits where it sets none", async ()
 });
 
 it("takes no option the config leaves out", async () => {
-  await installLoader(`return { projects: [{ project: {} }] };`);
+  await installLoader(`return { projects: [] };`);
 
   await expect(
     Effect.runPromise(projectSettings(project))
   ).resolves.toStrictEqual({
-    testIdAttribute: "data-testid",
     actionTimeout: 5_000,
     navigationTimeout: 60_000,
   });

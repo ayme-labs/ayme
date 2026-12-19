@@ -287,23 +287,14 @@ function selectPlaywrightSettings(
 
 /**
  * The supported settings in a `use` block, checked; `label` names the block
- * in an error. With `rejectUnsupported`, any other key is an error too.
+ * in an error.
  */
-export function supportedSettingsFromUse(
+function supportedSettingsFromUse(
   value: unknown,
-  label: string,
-  rejectUnsupported = false
+  label: string
 ): PlaywrightSettings {
   if (value === undefined) return {};
   if (!isRecord(value)) throw new TypeError(`${label} must be an object`);
-
-  const unsupported = Object.keys(value).filter(
-    (key) => !SUPPORTED_SETTING_KEYS.includes(key as keyof PlaywrightSettings)
-  );
-  if (rejectUnsupported && unsupported.length > 0)
-    throw new TypeError(
-      `${label} contains unsupported option(s): ${unsupported.join(", ")}`
-    );
 
   const settings: Record<string, unknown> = {};
   for (const key of SUPPORTED_SETTING_KEYS) {

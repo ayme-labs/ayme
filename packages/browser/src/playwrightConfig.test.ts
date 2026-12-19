@@ -16,7 +16,8 @@ beforeEach(async () => {
 afterEach(() => rm(folder, { recursive: true }));
 
 /** Installs a stand-in for @playwright/test whose config loader resolves
- * `projects` from any config whose own export is `raw`. */
+ * `projects` from any config whose own export is `raw`, or the expression
+ * `raw` spells when it is a string. */
 async function installLoader(raw: unknown, projects: unknown[]) {
   const playwright = join(
     folder,
@@ -31,7 +32,7 @@ async function installLoader(raw: unknown, projects: unknown[]) {
   await writeFile(join(playwright, "package.json"), version);
   await writeFile(
     join(playwright, "lib/common/index.js"),
-    `exports.transform = { requireOrImport: async () => ({ default: ${JSON.stringify(raw)} }) };
+    `exports.transform = { requireOrImport: async () => ({ default: ${typeof raw === "string" ? raw : JSON.stringify(raw)} }) };
 exports.configLoader = { loadConfigFromFile: async () => ({ projects: ${JSON.stringify(projects)} }) };`
   );
 }
@@ -64,14 +65,32 @@ it("takes a project's use over the config's top-level use, and Playwright's test
   });
 });
 
-it("fails on a baseURL that is not a string", async () => {
+// Each value as source text, as JSON has no Infinity.
+it.each([
+  ["testIdAttribute", '""', "a non-empty string"],
+  ["testIdAttribute", "3", "a non-empty string"],
+  ["actionTimeout", "-1", "a non-negative finite number"],
+  ["actionTimeout", '"5"', "a non-negative finite number"],
+  ["navigationTimeout", "Infinity", "a non-negative finite number"],
+  ["baseURL", "3000", "a string"],
+])("fails on a %s of %s", async (option, value, expected) => {
   const config = join(folder, "playwright.config.ts");
   await writeFile(config, "");
-  await installLoader({ use: { baseURL: 3000 } }, []);
+  await installLoader(`{ use: { ${option}: ${value} } }`, []);
 
   await expect(playwrightConfigSettings(config, folder)).rejects.toThrow(
-    "top-level playwright.use.baseURL must be a string"
+    `top-level playwright.use.${option} must be ${expected}`
   );
+});
+
+it("takes a timeout of 0", async () => {
+  const config = join(folder, "playwright.config.ts");
+  await writeFile(config, "");
+  await installLoader({ use: { actionTimeout: 0 } }, []);
+
+  await expect(playwrightConfigSettings(config, folder)).resolves.toEqual({
+    actionTimeout: 0,
+  });
 });
 
 it("names the settings the projects disagree on", async () => {
