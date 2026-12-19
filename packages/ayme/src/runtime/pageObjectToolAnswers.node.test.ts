@@ -218,9 +218,7 @@ describe("a Page Object Tool's answer to an agent", () => {
     );
     const changes = [
       "ShoppingListPage",
-      "  title:",
-      '    - heading "Groceries" [level=1] (removed)',
-      '    + - heading "Errands" [level=1]',
+      '  title: heading "Groceries" [level=1] → heading "Errands" [level=1]',
     ].join("\n");
     expect(errorText(failure)).toBe("The list cannot be renamed.");
     expect({ ...(failure as object) }).toEqual({ changes });
