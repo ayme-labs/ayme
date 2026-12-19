@@ -51,15 +51,27 @@ it("finds the config npx playwright test finds in the folder, in its order", asy
 it("takes a project's use over the config's top-level use, and Playwright's test id attribute where neither names one", async () => {
   const config = join(folder, "playwright.config.ts");
   await writeFile(config, "");
-  await installLoader({ use: { actionTimeout: 1_000 } }, [
-    { project: { name: "chromium", use: { navigationTimeout: 2_000 } } },
-  ]);
+  await installLoader(
+    { use: { actionTimeout: 1_000, baseURL: "http://localhost:3000" } },
+    [{ project: { name: "chromium", use: { navigationTimeout: 2_000 } } }]
+  );
 
   await expect(playwrightConfigSettings(config, folder)).resolves.toEqual({
     testIdAttribute: "data-testid",
     actionTimeout: 1_000,
     navigationTimeout: 2_000,
+    baseURL: "http://localhost:3000",
   });
+});
+
+it("fails on a baseURL that is not a string", async () => {
+  const config = join(folder, "playwright.config.ts");
+  await writeFile(config, "");
+  await installLoader({ use: { baseURL: 3000 } }, []);
+
+  await expect(playwrightConfigSettings(config, folder)).rejects.toThrow(
+    "top-level playwright.use.baseURL must be a string"
+  );
 });
 
 it("names the settings the projects disagree on", async () => {
@@ -70,17 +82,25 @@ it("names the settings the projects disagree on", async () => {
     {
       project: {
         name: "firefox",
-        use: { actionTimeout: 2_000, testIdAttribute: "data-qa" },
+        use: {
+          actionTimeout: 2_000,
+          testIdAttribute: "data-qa",
+          baseURL: "http://localhost:3000",
+        },
       },
     },
   ]);
 
   await expect(playwrightConfigSettings(config, folder)).rejects.toThrow(
-    "Playwright projects have different supported settings (testIdAttribute, actionTimeout)."
+    "Playwright projects have different supported settings (testIdAttribute, actionTimeout, baseURL)."
   );
   await expect(
     playwrightConfigSettings(config, folder, "firefox")
-  ).resolves.toEqual({ testIdAttribute: "data-qa", actionTimeout: 2_000 });
+  ).resolves.toEqual({
+    testIdAttribute: "data-qa",
+    actionTimeout: 2_000,
+    baseURL: "http://localhost:3000",
+  });
 });
 
 // The Playwright canary runs this one on the newest Playwright Test, so a

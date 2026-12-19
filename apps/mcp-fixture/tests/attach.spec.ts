@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer, type AddressInfo, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -97,6 +97,28 @@ test("ayme attach starts a Session on the automation's browser, and ayme detach 
   await expect.poll(() => isAlive(background)).toBe(false);
   expect(context.pages()).toEqual([page]);
   expect(await page.title()).toBe("Shop");
+});
+
+test("ayme attach says it does not apply the baseURL of the project's Playwright config, and the Session works", async ({
+  ayme,
+  baseURL,
+  project,
+}) => {
+  await writeFile(
+    join(project, "playwright.config.ts"),
+    `export default { use: { baseURL: "${baseURL}" } };\n`
+  );
+  const { address } = await automationAt(`${baseURL}/shop.html`);
+
+  expect(await ayme("attach", `--cdp=${address}`)).toEqual({
+    code: 0,
+    stdout: `A Session started on the browser at ${address}.\nayme does not apply your Playwright config's baseURL to a browser it attaches to.\nayme -s=default detach ends the Session and leaves the browser running.\n`,
+    stderr: "",
+  });
+  expect(await ayme("call", "ShopPage.readHeading")).toMatchObject({
+    code: 0,
+    stdout: expect.stringContaining('result: "Shop"'),
+  });
 });
 
 test("ayme close on a joined browser ends the Session and leaves the browser running", async ({

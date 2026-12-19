@@ -4,7 +4,9 @@ import type { Locator, Page } from "@playwright/test";
 /**
  * The fixture's `account.html`, present there alone. One action reads the
  * balance by the test id the page gives it under `data-qa`, which only a
- * project whose Playwright config names that attribute finds. The others
+ * project whose Playwright config names that attribute finds, and one goes
+ * to the shop by its path alone, which only a project whose Playwright
+ * config sets a `baseURL` resolves. The others
  * stand for Page Object code that misbehaves: one waits until the test lets
  * it go, one clicks a button that is not there, one throws, one waits on a
  * timer that throws, and one leaves errors nothing catches, which fire once
@@ -25,6 +27,11 @@ export class AccountPage {
   @ayme.action({ description: "Read the balance, found by its test id." })
   async readBalance() {
     return this.page.getByTestId("balance").textContent();
+  }
+
+  @ayme.action({ description: "Go to the shop, by its path alone." })
+  async openShop() {
+    await this.page.goto("/shop.html");
   }
 
   @ayme.action({

@@ -1,5 +1,5 @@
-// The three settings of a project's Playwright Test config that a Session
-// sets on the project's Playwright.
+// The settings of a project's Playwright Test config that a Session sets on
+// the project's Playwright.
 import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
@@ -13,6 +13,7 @@ export type PlaywrightSettings = {
   testIdAttribute?: string;
   actionTimeout?: number;
   navigationTimeout?: number;
+  baseURL?: string;
 };
 
 /** What Playwright's loader made of a config: the projects it resolved, and
@@ -38,6 +39,7 @@ const SUPPORTED_SETTING_KEYS = [
   "testIdAttribute",
   "actionTimeout",
   "navigationTimeout",
+  "baseURL",
 ] as const;
 
 type PlaywrightLoaderModule = {
@@ -309,6 +311,12 @@ export function supportedSettingsFromUse(
         `${label}.${key} must be a non-negative finite number`
       );
     settings[key] = timeout;
+  }
+  const baseURL = value.baseURL;
+  if (baseURL !== undefined) {
+    if (typeof baseURL !== "string")
+      throw new TypeError(`${label}.baseURL must be a string`);
+    settings.baseURL = baseURL;
   }
   return settings;
 }

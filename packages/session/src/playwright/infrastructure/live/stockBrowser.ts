@@ -15,6 +15,7 @@ import type { NodePageObjects } from "../../../page-objects/infrastructure";
 import {
   projectSettings,
   type SessionPlaywrightSettings,
+  unappliedOnJoin,
 } from "../projectSettings";
 import { sessionStartError } from "../startErrors";
 import { hostTabs, watchDialogs } from "./tabHost";
@@ -50,10 +51,12 @@ const goneFrom = (playwrightBrowser: Browser) =>
     if (!playwrightBrowser.isConnected()) resume(Effect.void);
   });
 
-/** A browser ayme opens, at `url` when given. */
+/** A browser ayme opens, at `url` when given, whose pages resolve a
+ * relative URL against `baseURL` on ayme's own connection. */
 const opened = (
   found: ProjectPlaywright,
-  { url, headed }: { readonly url?: string; readonly headed: boolean }
+  { url, headed }: { readonly url?: string; readonly headed: boolean },
+  baseURL: string | undefined
 ) =>
   Effect.gen(function* () {
     const profile = yield* profileFolder;
@@ -61,7 +64,7 @@ const opened = (
     // in between.
     // Every dialog is the developer's browser automation's to answer.
     const { playwrightBrowser } = yield* browser(found, {
-      open: { headed, debugPort: 0, profile, leaveDialogsOpen: true },
+      open: { headed, debugPort: 0, profile, leaveDialogsOpen: true, baseURL },
     }).pipe(Effect.mapError(sessionStartError));
     // The Tab the browser opened on.
     const page = playwrightBrowser.contexts()[0]!.pages()[0]!;
@@ -119,12 +122,13 @@ export const stockBrowser = (projectDir: string): Layer.Layer<SessionBrowser> =>
           );
         const { playwrightBrowser, address } =
           "open" in request
-            ? yield* opened(found, request.open)
+            ? yield* opened(found, request.open, settings.baseURL)
             : yield* joined(found, request.join.cdp);
         watchDialogs(playwrightBrowser);
         limitWaits(playwrightBrowser, settings);
         return {
           address,
+          unapplied: "join" in request ? unappliedOnJoin(settings) : [],
           gone: goneFrom(playwrightBrowser),
           // The Session hands its Tabs the Page Objects the project's build
           // gave.
