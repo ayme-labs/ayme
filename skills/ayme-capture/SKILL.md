@@ -36,11 +36,11 @@ skill's defaults. Read its opening part, which holds for every skill, and its
    perform the flow and press Finish. The command then prints
    `Recording package: <path>`, and `ayme/recordings/latest.yaml` is a copy
    of the newest package.
-   - Its exit code says what was saved. 0: everything asked for. 1: no
-     package, as the Recorder failed; the line it printed says why. 2: the
-     package is saved, but the storage state `--save-storage` asked for is
-     not; its `Not saved:` line says why. Tell the user the login is not
-     saved, and do not go on as if it were.
+   - Its exit code says what was saved, as
+     [End a recording](https://github.com/ayme-labs/ayme/blob/main/docs/guide/guides/recorder.md#end-a-recording)
+     lists. On 1, tell the user why from the line it printed. On 2, tell the
+     user the login is not saved, as its `Not saved:` line says, and do not
+     go on as if it were.
    - The lines after the package's path count its steps recorded with less
      and its Recording Gaps, and say when the trace lacks its call ids. Read
      what they count from the package itself, as
