@@ -57,6 +57,19 @@ it("finds where a Locator reads an item of a collection, and only outside quotes
   expect(
     splitsOf(page.frameLocator("iframe").locator("li").nth(1))
   ).toBeUndefined();
+  // An escaped quote does not end the quote, nor does another kind of quote.
+  expect(
+    splitsOf(page.locator("li").filter({ hasText: 'a" >> nth=1 >> b' }).nth(2))
+  ).toEqual([
+    {
+      prefix: 'li >> internal:has-text="a\\" >> nth=1 >> b"i',
+      index: 2,
+      rest: "",
+    },
+  ]);
+  expect(splitsOf(page.locator("text=`it's >> nth=1` >> nth=2"))).toEqual([
+    { prefix: "text=`it's >> nth=1`", index: 2, rest: "" },
+  ]);
   // A quote this cannot place hides the split; the Locator stays as it is.
   expect(
     splitsOf(page.getByRole("listitem", { name: /it's/ }).nth(1))
