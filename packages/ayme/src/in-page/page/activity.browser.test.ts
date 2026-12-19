@@ -49,3 +49,63 @@ it("a change of the app still is", async () => {
 
   expect(activity).toBeGreaterThan(0);
 });
+
+// A page that renders inside an open shadow root changes there, out of the
+// document's own subtree.
+
+const shadowHost = (mode: ShadowRootMode) => {
+  const host = document.createElement("section");
+  host.attachShadow({ mode }).append(document.createElement("p"));
+  return host;
+};
+
+it("a change inside an open shadow root there at install is activity", async () => {
+  const host = shadowHost("open");
+  document.querySelector("#host")!.append(host);
+  let activity = 0;
+  stop = watchActivity(document).subscribe(() => (activity += 1));
+
+  host.shadowRoot!.append(document.createElement("p"));
+  await quiet();
+
+  expect(activity).toBeGreaterThan(0);
+});
+
+it("a change inside the open shadow root of a host added later is activity", async () => {
+  let activity = 0;
+  stop = watchActivity(document).subscribe(() => (activity += 1));
+  const host = shadowHost("open");
+  document.querySelector("#host")!.append(host);
+  await quiet();
+  activity = 0;
+
+  host.shadowRoot!.append(document.createElement("p"));
+  await quiet();
+
+  expect(activity).toBeGreaterThan(0);
+});
+
+it("a change inside an open shadow root attached later is activity", async () => {
+  const host = document.createElement("section");
+  document.querySelector("#host")!.append(host);
+  let activity = 0;
+  stop = watchActivity(document).subscribe(() => (activity += 1));
+
+  host.attachShadow({ mode: "open" }).append(document.createElement("p"));
+  await quiet();
+
+  expect(activity).toBeGreaterThan(0);
+});
+
+it("a change inside a closed shadow root is not", async () => {
+  const host = document.createElement("section");
+  const root = host.attachShadow({ mode: "closed" });
+  document.querySelector("#host")!.append(host);
+  let activity = 0;
+  stop = watchActivity(document).subscribe(() => (activity += 1));
+
+  root.append(document.createElement("p"));
+  await quiet();
+
+  expect(activity).toBe(0);
+});

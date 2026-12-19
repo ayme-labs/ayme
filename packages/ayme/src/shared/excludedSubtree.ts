@@ -19,7 +19,8 @@ export const HIT_TEST_THROUGH_ATTRIBUTE = "data-ayme-hit-test-through";
 /** The host element Playwright adds under `<html>` to draw highlights in. */
 const OVERLAY_HOST = "x-pw-glass";
 
-const isOverlayHost = (node: Node) =>
+/** Package-internal: whether `node` is Playwright's highlight overlay host. */
+export const isOverlayHost = (node: Node) =>
   node instanceof Element && node.localName === OVERLAY_HOST;
 
 /**
