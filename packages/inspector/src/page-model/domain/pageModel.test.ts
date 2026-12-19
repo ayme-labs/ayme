@@ -531,6 +531,7 @@ describe("the page model", () => {
     expect(objectAt(objects, "TodoPage.items[1]").threw).toBe(sentence);
     expect(objectAt(objects, "TodoPage.items").members[1]).toMatchObject({
       name: "[1]",
+      kind: "component",
       threw: sentence,
     });
   });
@@ -697,6 +698,43 @@ describe("the page model", () => {
         live,
       }))
     ).toEqual([{ toolName: "TodoItem.archive", live: false }]);
+  });
+
+  it("makes a collection's action live while one of its items is on the page, though another is not", () => {
+    const { objects } = buildPageModel(
+      [registration(probed, ["", "items[1]"])],
+      live,
+      definitions,
+      actionSignature
+    );
+
+    expect(
+      objectAt(objects, "TodoPage.items").actions.map(({ toolName, live }) => ({
+        toolName,
+        live,
+      }))
+    ).toEqual([{ toolName: "TodoItem.archive", live: true }]);
+  });
+
+  it("gives a collection whose items' model the manifest lacks no actions", () => {
+    const { objects } = buildPageModel(
+      [
+        {
+          ...registration(),
+          manifest: {
+            ...manifest,
+            components: manifest.components.filter(
+              ({ className }) => className !== "TodoItem"
+            ),
+          },
+        },
+      ],
+      live,
+      definitions,
+      actionSignature
+    );
+
+    expect(objectAt(objects, "TodoPage.items").actions).toEqual([]);
   });
 
   it("gives a collection inside a collection's items the actions that run on its items", () => {
