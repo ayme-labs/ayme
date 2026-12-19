@@ -181,9 +181,9 @@ would show `<changed> [ref=e4] button "Cart, 2 items"` instead.
 An interaction names its target by `targetRef`, a node in the visit's baseline
 tree or one `<added>` earlier in the same visit, or a node a discarded change
 added; [Discarded entries](#discarded-entries) says how to read that one.
-After a read the Recorder could not keep, which a warning says, a `targetRef`
-can name a node none of these lists: find the element by `targetSelector`
-then. Its other fields, such as a fill's `text`, are the values the user entered. A
+After a read the Recorder could not keep, which an `incomplete` on that entry
+or on an earlier one of the visit says, a `targetRef` can name a node none of
+these lists: find the element by `targetSelector` then. Its other fields, such as a fill's `text`, are the values the user entered. A
 click's `button` says which mouse button it was: `left`; `right` for a
 right-click, which the user made to open a menu; or `middle` for a middle
 click, as on a link to open it in a new tab. A middle click on a checkbox or

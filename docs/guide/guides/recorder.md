@@ -11,7 +11,7 @@ The commands are written `npx ayme`, for a project that has `@ayme-dev/cli` in i
 ## Before you start
 
 - Run every command in your project's folder. The Recorder uses that project's Playwright and saves recordings there.
-- The project needs `@playwright/test` installed: the Recorder runs on it, and the test your agent writes runs with it. The Recorder needs Playwright 1.62 or newer, and is verified on 1.62 to 1.66. On a newer version it records all the same, and says so once, as [Warnings](#warnings) describes.
+- The project needs `@playwright/test` installed: the Recorder runs on it, and the test your agent writes runs with it. The Recorder needs Playwright 1.62 or newer, and is verified on 1.62 to 1.66. On a newer version it records all the same, and says so once, as [Problems in a recording](#problems-in-a-recording) describes.
 - Install Chromium once with Playwright's own `npx playwright install chromium`. The Recorder records in Chromium only.
 
 ## Hand a flow to your coding agent
@@ -153,7 +153,9 @@ The trace is a standard Playwright trace, with DOM snapshots and network request
 npx playwright trace open ayme/recordings/rec_20261113T195055354Z/trace.zip
 ```
 
-## Warnings
+## Problems in a recording
+
+The Recorder says what it may have missed where you look: in the Recorder window while you record, and in the terminal when the recording ends. Between its first lines and its closing lines the terminal prints nothing.
 
 When your project's Playwright is newer than ayme supports, the Recorder window says so above the first page, from before you record and after **Clear**: **Playwright 1.99.0 is newer than ayme supports (up to 1.66).** Recording works, but a step may be missed or misread. The terminal prints the same as the first line when `ayme capture` starts, and your agent reads it from the recording. To record without it, install a supported Playwright.
 
@@ -165,11 +167,11 @@ Where the Recorder could not read the page between your steps, or where a page s
 
 A step the Recorder read only in part, such as an upload whose file names it could not all read, shows in the Recorder window as any other step. Your agent reads from the recording what is missing, and asks you when it needs it.
 
-A line in the terminal that starts with `Warning:` says the Recorder may have missed or misread part of the recording. The recording goes on. If you ran `ayme capture` yourself, pass its warnings on to your agent with the recording: the `ayme-capture` skill tells it what each one means for the steps it names.
+Where something you did may not be recorded, the timeline has a marked row of its own, a Recording Gap, as [Record a flow](#record-a-flow) describes.
 
 A page whose inputs may not be recorded says so in the Recorder window, under its heading: **What you do on this page may not be recorded. Tell your agent what you did here.** The page replaced `JSON.stringify`, or changed how it writes an object, as Prototype.js 1.6 does for arrays, and Playwright reports every input through it. Part of what you do on that page can be missing from the recording, and the toolbar may not answer there: stop and finish in the Recorder window. Your agent reads the same from the recording, and asks you what you did there.
 
-What the save left out, the storage state or the trace's call ids, the terminal says when the recording ends ([End a recording](#end-a-recording)).
+When the recording ends, the terminal's closing lines count the steps recorded with less and the Recording Gaps you did not discard, and say what the save left out, the storage state or the trace's call ids ([End a recording](#end-a-recording)). Your agent reads the steps recorded with less and the Recording Gaps from the recording itself.
 
 ## Limits
 
@@ -179,4 +181,4 @@ What the save left out, the storage state or the trace's call ids, the terminal 
 - **Answer a dialog the page opens before you press Stop or Finish, or close the page.** The step that opened the `alert`, `confirm`, `prompt` or "Leave page?" dialog records the first one it opened with your answer and what that answer did. A step whose dialog is still open then is saved at once, with its dialog marked as not answered and without what it changed. With `--cdp`, a dialog still open when the recording ends is closed as with Cancel. A script that drives the page answers its dialogs itself, with Playwright's `page.on("dialog")`, or Playwright dismisses them.
 - **Cross-origin iframes and transformed iframes were not tested.** Same-origin iframes and open shadow roots are.
 - **Very large pages make the Recorder lag.** It reads the page at each click, at the first key you type after **Record** or on a new page, and once on each page as it finishes loading. A page with tens of thousands of elements takes longer to read.
-- **A page the Recorder cannot read is recorded without changes,** such as one with 60 or more nested elements that each have a role and a name. Each step on it says in the Recorder window that what changed after it is missing. An assertion, typing, a dropdown choice or an upload there can also be left out, with a warning that it is not recorded.
+- **A page the Recorder cannot read is recorded without changes,** such as one with 60 or more nested elements that each have a role and a name. Each step on it says in the Recorder window that what changed after it is missing. An assertion, typing, a dropdown choice or an upload there can also be left out, with a Recording Gap's row in its place.
