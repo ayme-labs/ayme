@@ -1778,9 +1778,10 @@ export class Timeline {
   /**
    * The Recording Package's text, or null when the recording is empty:
    * there is nothing to write then. A recording is empty until an
-   * Interaction, a Recorded Assertion or a Recording Gap is recorded, as in
-   * the released recorder but for the gap, which is something the person
-   * did: a Visit alone, and what the page changed by itself, make no
+   * Interaction, a Recorded Assertion or a Recording Gap is recorded, or a
+   * Visit's inputs may not be recorded, as in the released recorder but for
+   * the gap and that Visit, where the person did or may have done
+   * something: a Visit alone, and what the page changed by itself, make no
    * recording. Making the package ends the recording: what changed after
    * the last Interaction of each Visit becomes a change of its own.
    *
@@ -1792,7 +1793,12 @@ export class Timeline {
     header: PackageHeader,
     callIds: Readonly<Record<SnapshotId, TraceCallId>> = {}
   ): Promise<string | null> {
-    if (this.interactions === 0 && this.gaps === 0) return null;
+    if (
+      this.interactions === 0 &&
+      this.gaps === 0 &&
+      !this.all.some((visit) => visit.inputsNotRecorded)
+    )
+      return null;
     const visits = [];
     for (const visit of this.all) {
       // A Visit no read was kept of has only a gap, if anything, and an

@@ -342,6 +342,20 @@ describe("the timeline", () => {
     );
   });
 
+  it("makes a recording of a Visit whose inputs may not be recorded, though it has no entry: what was done there is not known to be nothing", async () => {
+    const legacy = `${url}legacy`;
+    const text = await packageOf([
+      { kind: "visit", page: pageId("page_1"), url: legacy, cause: "initial" },
+      snapshot(initial, 10, idle, legacy),
+      { kind: "inputsNotRecorded", page: pageId("page_1") },
+    ]);
+
+    expect(text).toContain(
+      `visits:\n  - visitId: visit_1\n    url: ${legacy}\n    cause: initial\n    inputsNotRecorded: true\n    baselineTree:`
+    );
+    expect(text).toContain(`    timelineEntries: []\ntraceActionPoints: []`);
+  });
+
   it("marks no Visit of a page that has none at the time", async () => {
     const timeline = await timelineOf([
       { kind: "inputsNotRecorded", page: pageId("page_1") },
