@@ -479,18 +479,26 @@ it("says on a step whose changes it cannot list that the Recording Package has t
 it("says under the heading of a page that breaks Playwright's reports that what the person does there may not be recorded, and nowhere else", async () => {
   const { channel, tell } = scriptedChannel();
   mount(channel);
+  // A step's own note is not the page's banner.
+  const unlisted = (id: string): TimelineEntry => ({
+    kind: "change",
+    id: entryId(id),
+    timestamp: 20,
+    changes: [],
+    changesNotListed: true,
+  });
   const broken: RecordedVisit = {
     visitId: "visit_2",
     url: "http://shop.test/legacy",
     cause: "navigate",
     inputsNotRecorded: true,
-    entries: [],
+    entries: [unlisted("change_2")],
   };
 
   tell({
     phase: "recording",
     commands: ["stop"],
-    visits: [login, broken],
+    visits: [{ ...login, entries: [unlisted("change_1")] }, broken],
     playwright: { version: "1.99.0", supportedUpTo: "1.66" },
   });
 

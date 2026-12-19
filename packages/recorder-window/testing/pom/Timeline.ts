@@ -253,7 +253,8 @@ export class Visit extends RecorderPart {
    * holds for the whole page, such as inputs that may not be recorded. */
   @ayme.child
   get bannerNote(): Locator {
-    return this.root.getByRole("note");
+    // A step's own note is in its entry, below.
+    return this.root.locator(":scope > [role=note]");
   }
   @ayme.collection
   get entryCards(): Locator {
@@ -306,7 +307,7 @@ export class Visit extends RecorderPart {
     return this.root.evaluate((section) => {
       const [heading, note, start] = [
         "h2",
-        "[role=note]",
+        ":scope > [role=note]",
         "[data-testid=visit-start]",
       ].map((selector) => section.querySelector(selector));
       if (!heading || !note || !start) return false;
