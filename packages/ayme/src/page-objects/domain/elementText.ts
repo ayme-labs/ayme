@@ -10,7 +10,8 @@ import {
   selfChangesOf,
   type StructuralNode,
   type StructuralPropertyChange,
-  type StructuralTree,
+  StructuralTree,
+  SyntheticAriaRefFactory,
 } from "@ayme-dev/core/structural-observation";
 
 type Child = StructuralNode["children"][number];
@@ -280,36 +281,50 @@ export type ElementChanges = {
   readonly reordered?: boolean;
 };
 
+/** The captures a declared child's elements were read from: `before`, `after`, and the two reconciled. */
+export type ElementCaptures = {
+  readonly before: StructuralTree;
+  readonly after: StructuralTree;
+  readonly reconciled: StructuralTree;
+};
+
 /**
  * How the elements of a declared child changed between the capture
- * `before` was read from and the one `after` was read from, by `reconciled`,
- * the two reconciled: an element that left the child marked `(removed)` on
- * its first line, one that joined it in full after `+`, and the changes
- * inside each element that stayed. Empty when nothing changed. A `single`
+ * `before` was read from and the one `after` was read from, by the two
+ * reconciled: an element that left the child marked `(removed)` on its
+ * first line, one that joined it in full after `+`, and the changes inside
+ * each element that stayed. Empty when nothing changed. A `single`
  * element's own line reads after the child's name only when the element
  * itself changed, as the tree shows its first line there; a change inside
  * it reads below. An element keeps its ref when it moves, so `reordered`
  * says whether the ones that stayed changed order.
  */
 export function elementChanges(
-  reconciled: StructuralTree,
+  captures: ElementCaptures,
   before: readonly ChildElement[],
   after: readonly ChildElement[],
   single: boolean
 ): ElementChanges {
+  const { reconciled } = captures;
   const was = new Set(before.map(({ ref }) => ref));
   // In the after order, by the ref each had before.
   const stayed = new Set<string>();
   const changes: string[] = [];
   let head: string | undefined;
-  for (const element of after) {
+  for (const [index, element] of after.entries()) {
     if (!element.text) continue;
     const found = reconciledNode(reconciled, element.ref as AriaRef);
-    if (found?.before !== undefined && was.has(found.before)) {
-      stayed.add(found.before);
+    const pair =
+      found?.before !== undefined && was.has(found.before)
+        ? { tree: reconciled, node: found.node, before: found.before }
+        : found && found.before === undefined
+          ? renamed(captures, before[index], element)
+          : undefined;
+    if (pair) {
+      stayed.add(pair.before);
       const inside = single
-        ? singleChanges(reconciled, found.node)
-        : { head: undefined, lines: subtreeChanges(reconciled, found.node, 0) };
+        ? singleChanges(pair.tree, pair.node)
+        : { head: undefined, lines: subtreeChanges(pair.tree, pair.node, 0) };
       head = inside.head;
       changes.push(...inside.lines);
     } else changes.push(...added(element.text.split("\n")));
@@ -320,6 +335,34 @@ export function elementChanges(
   const order = before.flatMap(({ ref }) => (stayed.has(ref) ? [ref] : []));
   const reordered = [...stayed].some((ref, index) => ref !== order[index]);
   return { head, lines: [...left, ...changes], reordered };
+}
+
+/**
+ * `now`, an element that came to the page, as `old`, the one its child's
+ * Locator matched at the same index before, when `old` went from the page
+ * and has `now`'s role: a renamed element, which Playwright's ref rule
+ * gives a new ref. Their subtrees are reconciled alone, so their roots
+ * pair. Undefined for any other pair.
+ */
+function renamed(
+  { before, after, reconciled }: ElementCaptures,
+  old: ChildElement | undefined,
+  now: ChildElement
+): { tree: StructuralTree; node: StructuralNode; before: string } | undefined {
+  const from = old && before.getNode(old.ref as AriaRef);
+  const to = after.getNode(now.ref as AriaRef);
+  if (!from || !to || reconciled.getNode(from.ref)?.status?.kind !== "removed")
+    return undefined;
+  const refs = new SyntheticAriaRefFactory();
+  const tree = StructuralTree.reconcile(
+    new StructuralTree(from, refs),
+    new StructuralTree(to, refs)
+  );
+  // Roots of another role do not pair: the old one reads removed, the new added.
+  const [node] = tree.getRootNodes();
+  return node?.status?.kind === "updated"
+    ? { tree, node, before: from.ref }
+    : undefined;
 }
 
 /**
