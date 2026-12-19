@@ -4163,6 +4163,53 @@ describe("the lifecycle, for a problem with no known place", () => {
         noticed(page1),
       ]);
     });
+
+    it("is a Recording Gap in its own page's Visit once the wrap-up after Finish gave up, while the trace is stopping", () => {
+      // The wrap-up that gives up leaves Playwright's recorder on: its
+      // revisions can still come.
+      const gaveUp = [
+        opened,
+        opened2,
+        ...started,
+        finish,
+        { kind: "timeLimitPassed" } as const,
+      ];
+      const { todo, state } = run([...gaveUp, lost]);
+
+      expect(state).toEqual({ phase: "saving" });
+      expect(todo.at(-1)).toEqual([noticed(page1)]);
+      expect(run([...gaveUp, traceStopped, lost]).todo.at(-1)).toEqual([]);
+    });
+
+    it("is a Recording Gap while paused, when the recording is still to be saved", () => {
+      const { todo, state } = run([
+        opened,
+        ...started,
+        stop,
+        gateOff,
+        taken(snapshot1),
+        reportingOff,
+        lost,
+      ]);
+
+      expect(state).toEqual({ phase: "paused" });
+      expect(todo.at(-1)).toEqual([noticed(page1)]);
+    });
+
+    it("is nothing before Record, or while a cleared recording is thrown away", () => {
+      expect(run([opened, lost]).todo.at(-1)).toEqual([]);
+      expect(
+        run([
+          opened,
+          ...started,
+          { kind: "command", command: { type: "clear" } },
+          gateOff,
+          taken(snapshot1),
+          reportingOff,
+          lost,
+        ]).todo.at(-1)
+      ).toEqual([]);
+    });
   });
 });
 

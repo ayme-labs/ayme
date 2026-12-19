@@ -1179,6 +1179,10 @@ function aside(state: LifecycleState, happening: BrowserSignal): Step {
         { kind: "browser", ask: { kind: "passOn", input: happening.input } },
       ],
     };
+  // A wrap-up that gave up left Playwright's recorder on, and its typing is
+  // written: a revision that could not be read is a lost report's like.
+  if (happening.kind === "revisionLost")
+    return noticeGap(state, happening.detail, undefined, happening.page);
   return stay(state);
 }
 
