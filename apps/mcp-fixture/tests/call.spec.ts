@@ -211,7 +211,7 @@ test("a Session uses the test id attribute and the action time limit of the proj
   });
 });
 
-test("a Session started with ayme open resolves a relative URL an action goes to against the baseURL of the project's Playwright config", async ({
+test("a Session started with ayme open resolves a relative URL, its own and one an action goes to, against the baseURL of the project's Playwright config", async ({
   ayme,
   baseURL,
   project,
@@ -225,7 +225,7 @@ test("a Session started with ayme open resolves a relative URL an action goes to
       "",
     ].join("\n")
   );
-  await ayme("open", `${baseURL}/account.html`);
+  await ayme("open", "/account.html");
 
   expect(await ayme("call", "AccountPage.openShop")).toEqual({
     code: 0,

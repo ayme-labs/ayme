@@ -44,14 +44,12 @@ export const projectSettings = (
           `${cause instanceof Error ? cause.message : String(cause)}\nA Session reads testIdAttribute, actionTimeout, navigationTimeout and baseURL from the project's ${basename(config)}: it must load, and its Playwright projects must agree on each of them.`
         ),
     }).pipe(
-      Effect.map(
-        ({ testIdAttribute, actionTimeout, navigationTimeout, baseURL }) => ({
-          ...(testIdAttribute === undefined ? {} : { testIdAttribute }),
-          ...(baseURL === undefined ? {} : { baseURL }),
-          actionTimeout: actionTimeout ?? ACTION_LIMIT,
-          navigationTimeout: navigationTimeout ?? NAVIGATION_LIMIT,
-        })
-      )
+      // The reader leaves out each option the config does not set.
+      Effect.map(({ actionTimeout, navigationTimeout, ...set }) => ({
+        ...set,
+        actionTimeout: actionTimeout ?? ACTION_LIMIT,
+        navigationTimeout: navigationTimeout ?? NAVIGATION_LIMIT,
+      }))
     );
   });
 
