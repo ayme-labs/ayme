@@ -29,4 +29,10 @@ describe("Button", () => {
     );
     expect(html).toMatch(/^<a [^>]*href="\/docs"/);
   });
+
+  it("keeps an outline on focus only, which forced colors mode draws in place of the ring", () => {
+    const html = renderToStaticMarkup(<Button>Save</Button>);
+    expect(html).toContain("focus-visible:outline-hidden");
+    expect(html).not.toMatch(/(^|[\s"])outline-(none|hidden)[\s"]/);
+  });
 });
