@@ -20,6 +20,13 @@ export type PageDriver = {
   /** The Structural Ref of each element `locator` resolves to now. */
   refs(locator: Locator): Promise<string[]>;
   /**
+   * A driver for one read of the Page Objects, which resolves a Locator
+   * collection once for all of its `nth` items it reads (#1021). An item
+   * reads as the collection stood when the read first resolved it: a change
+   * meanwhile makes another probe run due, whose read resolves afresh.
+   */
+  reading(): PageDriver;
+  /**
    * The Structural Ref each of `refs` names its element by now, in the order
    * given: a ref a probe gave before a capture marked the element gives way
    * to the capture's. Undefined for one whose element left the page.

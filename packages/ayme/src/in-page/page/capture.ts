@@ -258,6 +258,8 @@ export function createRefWorld(
     elementEverNamed,
     everNamed,
     nameOf,
+    /** The element's synthetic ref, which no capture takes from it. */
+    syntheticRefOf,
     /**
      * The ref a ref ever given now names, if its element is still in the
      * document: the one its element has now, a capture's mark or its
