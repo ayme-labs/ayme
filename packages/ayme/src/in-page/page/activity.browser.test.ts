@@ -109,3 +109,18 @@ it("a change inside a closed shadow root is not", async () => {
 
   expect(activity).toBe(0);
 });
+
+it("a change inside the open shadow root of a host that left the page is not", async () => {
+  const host = shadowHost("open");
+  document.querySelector("#host")!.append(host);
+  let activity = 0;
+  stop = watchActivity(document).subscribe(() => (activity += 1));
+  host.remove();
+  await quiet();
+  activity = 0;
+
+  host.shadowRoot!.append(document.createElement("p"));
+  await quiet();
+
+  expect(activity).toBe(0);
+});

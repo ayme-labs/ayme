@@ -38,8 +38,10 @@ export function watchActivity(target: Document): PageActivitySource {
         if (node instanceof Element)
           for (const element of [node, ...node.querySelectorAll("*")])
             observeShadowRootOf(element);
-    // ayme's and Playwright's own marks are no activity of the page.
-    if (!onlyOwnMarks(records)) notify();
+    // A shadow root stays observed after its host leaves the document, and
+    // ayme's and Playwright's own marks are no activity of the page either.
+    const live = records.filter((record) => record.target.isConnected);
+    if (live.length && !onlyOwnMarks(live)) notify();
   });
   const observe = (root: Document | ShadowRoot) => {
     observed.add(root);
