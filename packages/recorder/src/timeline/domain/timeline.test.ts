@@ -3991,6 +3991,26 @@ describe("the timeline, for a Recording Gap", () => {
       });
     });
 
+    it("is in its own page's Visit when pages opened later have Visits, and in the last of them when no page is known", async () => {
+      const opened = (page: string): TimelineAddition => ({
+        kind: "visit",
+        page: pageId(page),
+        url,
+        cause: "openPage",
+      });
+      const timeline = await timelineOf([
+        ...clicked,
+        opened("page_2"),
+        opened("page_3"),
+        noticed("page_1"),
+        noticed(null),
+      ]);
+
+      expect(
+        timeline.visits().map(({ entries }) => entries.map(({ kind }) => kind))
+      ).toEqual([["interaction", "gap"], [], ["gap"]]);
+    });
+
     it("writes a discarded one as a stub, without its `detail`", async () => {
       const timeline = await timelineOf([
         ...clicked,
