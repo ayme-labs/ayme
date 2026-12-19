@@ -641,9 +641,9 @@ export class Timeline {
 
   /** A Recording Gap, after the entries of its Visit: the lifecycle adds
    * it in the order of the inputs, so every Interaction before it has its
-   * entry already. A change of the page's own before it that is not produced
-   * yet comes after it. */
-  private addGap({
+   * entry already, and what the page changed by itself up to the read
+   * before it is produced first. */
+  private async addGap({
     page,
     before,
     at,
@@ -651,10 +651,23 @@ export class Timeline {
   }: Extract<TimelineAddition, { kind: "gap" }>) {
     const visit = before
       ? this.all.find((started) => placeIn(started, before) >= 0)
-      : this.current.get(page);
+      : this.visitAt(page, at);
     if (!visit) return;
+    if (before && visit.start !== null)
+      await this.produce(visit, placeIn(visit, before));
     this.writeGap(visit, at, { ...(missed ? { missed } : {}) });
     this.tell();
+  }
+
+  /** The Visit of a page an input at `at` happened in: its latest, but for
+   * those whose first read came after it. One with no read yet is taken. */
+  private visitAt(page: PageId, at: number) {
+    return this.all.findLast((started) => {
+      const firstAt = started.snapshots.find(
+        ({ snapshot }) => snapshot.at !== undefined
+      )?.snapshot.at;
+      return started.page === page && !(firstAt !== undefined && firstAt > at);
+    });
   }
 
   /** A Recording Gap with no known place: after the last entry listed in

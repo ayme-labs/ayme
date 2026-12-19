@@ -3435,6 +3435,52 @@ describe("the timeline, for a Recording Gap", () => {
     expect(second!.entries).toEqual([]);
   });
 
+  it("comes after a change of the page's own that happened before the read before it", async () => {
+    const banner = `${savedPage}\n  - status [ref=e4]: Free shipping`;
+    const timeline = await timelineOf([
+      ...clicked,
+      snapshot(snapshotId("snapshot_3"), 30, banner),
+      {
+        kind: "gap",
+        page: pageId("page_1"),
+        before: snapshotId("snapshot_3"),
+        at: 35,
+        missed: { type: "click" },
+      },
+    ]);
+
+    expect(
+      timeline
+        .visits()[0]!
+        .entries.map(({ kind, timestamp }) => ({ kind, timestamp }))
+    ).toEqual([
+      { kind: "interaction", timestamp: 15 },
+      { kind: "change", timestamp: 30 },
+      { kind: "gap", timestamp: 35 },
+    ]);
+  });
+
+  it("is in the Visit it happened in when it has no read before it, though its page has gone to another since", async () => {
+    const timeline = await timelineOf([
+      ...clicked,
+      {
+        kind: "visit",
+        page: pageId("page_1"),
+        url: `${url}cart`,
+        cause: "navigate",
+      },
+      snapshot(snapshotId("snapshot_3"), 30, savedPage, `${url}cart`),
+      { kind: "gap", page: pageId("page_1"), at: 25, missed: fill },
+    ]);
+
+    const [first, second] = timeline.visits();
+    expect(first!.entries.map((entry) => entry.kind)).toEqual([
+      "interaction",
+      "gap",
+    ]);
+    expect(second!.entries).toEqual([]);
+  });
+
   it("writes a gap with what it missed in order, and one that knows nothing of it with no `missed`; neither has an action point in the trace", async () => {
     const text = await packageOf(
       [
