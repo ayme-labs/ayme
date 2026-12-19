@@ -344,7 +344,8 @@ in order among the entries of the visit it happened in:
 `targetSelector` when Playwright reported it, and the `type` alone, such as
 `click`, when it did not. With nothing known, the entry has no `missed`.
 Its `timestamp` is when the input reached the page, or else when the
-Recorder last read the page before it.
+Recorder last read the page before it. With neither known, it comes after
+the entries of its page's last visit, at the Recorder's last read of a page.
 
 A Recording Gap also stands where the Recorder lost something it cannot
 place: a report of Playwright's it could not read, a step it could not keep,
