@@ -51,6 +51,10 @@ it("finds where a Locator reads an item of a collection, and only outside quotes
   ).toEqual([
     { prefix: 'li >> internal:has="b >> nth=1"', index: 2, rest: "" },
   ]);
+  // Only a part that is `nth=k` reads an item, not one that ends or starts
+  // like it: Playwright finds no element for `nth=1abc`.
+  expect(splitsOf(rows.locator("text=nth=2"))).toBeUndefined();
+  expect(splitsOf(page.locator("li >> nth=1abc"))).toBeUndefined();
   // `last()` counts from the end: no ref list says which element that is.
   expect(splitsOf(rows.last())).toBeUndefined();
   // An `ayme-ref` names only elements of the page's own document.
