@@ -344,7 +344,7 @@ export function createInPageHost(version = packageVersion): InPageHost {
             throw new RuntimeStateError("An action performs only once.");
           performed = true;
           let told = loads.get(key);
-          if (!told) loadListeners.set(key, (load) => (told = load));
+          loadListeners.set(key, (load) => (told = load));
           try {
             let done:
               | { kind: "settled"; result: T }
