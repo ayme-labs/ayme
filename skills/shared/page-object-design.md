@@ -260,30 +260,32 @@ this.root.page().locator("tr", { hasText: "Website redesign" });
 this.root.getByTestId("project-name");
 ```
 
-Role locators skip content hidden with `aria-hidden`. Radix and reka-ui menus
-and dialogs set `aria-hidden` on the rest of the page while they are open, so a
-Page Object Root found by role behind one stops matching: its Page Objects
-leave the Page Object Tree instead of turning unavailable. Root those Page
-Objects at a test id or CSS.
+Role locators skip content hidden with `aria-hidden`. Radix and reka-ui modal
+menus and dialogs set `aria-hidden` on the rest of the page while they are
+open, so a Page Object Root found by role behind one stops matching: its Page
+Objects leave the Page Object Tree instead of turning unavailable. Root those
+Page Objects at a test id or CSS.
 
 ```ts
 // On InboxPage, the message list behind a reka-ui menu:
 // ❌ Matches nothing while the menu is open.
-this.root.getByRole("list", { name: "Messages" });
+this.page.getByRole("list", { name: "Messages" });
 // ✅ Still matches, so the list's actions turn unavailable.
-this.root.getByTestId("messages");
+this.page.getByTestId("messages");
 ```
 
 Radix and reka-ui name a menu after the button that opens it, such as
-"Sort: Newest first". Root a menu at `getByRole("menu")` where it renders, or
-at a test id, not at a name taken from elsewhere.
+"Sort: Newest first", not after a label of its own. Root a menu at a test id.
+An open submenu is a second menu, so `getByRole("menu")` matches both while
+one is open, and a root that matches several elements leaves the Page Object
+out; use `getByRole("menu")` only for a menu that opens no submenu.
 
 ```ts
 // On SortControl, the menu its button opens:
 // ❌ The menu is named after its button, so this matches nothing.
 this.root.page().getByRole("menu", { name: "Sort messages" });
 // ✅
-this.root.page().getByRole("menu");
+this.root.page().getByTestId("sort-menu");
 ```
 
 ## Compute derived state in a query method
