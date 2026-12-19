@@ -87,7 +87,8 @@ it("names the options a browser ayme joins does not get: the base URL and locate
   expect(
     unappliedOnJoin({ ...limits, baseURL: "http://localhost:3000" })
   ).toEqual(["baseURL"]);
-  expect(unappliedOnJoin({ ...limits, locateOnlyVisible: false })).toEqual([
+  expect(unappliedOnJoin({ ...limits, locateOnlyVisible: false })).toEqual([]);
+  expect(unappliedOnJoin({ ...limits, locateOnlyVisible: true })).toEqual([
     "locateOnlyVisible",
   ]);
   expect(

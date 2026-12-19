@@ -254,14 +254,14 @@ function selectPlaywrightSettings(
       );
     return {
       name: typeof name === "string" ? name : "",
-      settings: {
+      settings: withoutDefaults({
         testIdAttribute: DEFAULT_TEST_ID_ATTRIBUTE,
         ...topLevel,
         ...supportedSettingsFromUse(
           project.use,
           `projects[${index}].project.use`
         ),
-      },
+      }),
     };
   });
 
@@ -274,7 +274,7 @@ function selectPlaywrightSettings(
     return matches[0]!.settings;
   }
 
-  if (projects.length === 0) return topLevel;
+  if (projects.length === 0) return withoutDefaults(topLevel);
   if (projects.length === 1) return projects[0]!.settings;
 
   const common = projects[0]!.settings;
@@ -286,6 +286,15 @@ function selectPlaywrightSettings(
       `Playwright projects have different supported settings (${differingFields.join(", ")}).`
     );
   return common;
+}
+
+/** `settings` without a `locateOnlyVisible` of false, Playwright's default,
+ * so a project that states it agrees with one that leaves it out. */
+function withoutDefaults({
+  locateOnlyVisible,
+  ...settings
+}: PlaywrightSettings): PlaywrightSettings {
+  return locateOnlyVisible ? { ...settings, locateOnlyVisible } : settings;
 }
 
 /**

@@ -93,6 +93,37 @@ it.each([
   );
 });
 
+// A project's use overrides the top-level one before a false is left out.
+it.each([
+  ["without projects", { use: { locateOnlyVisible: false } }, [], {}],
+  [
+    "in a project beside one that leaves it out",
+    {},
+    [
+      { project: { name: "chromium", use: { locateOnlyVisible: false } } },
+      { project: { name: "firefox" } },
+    ],
+    { testIdAttribute: "data-testid" },
+  ],
+  [
+    "in a project, over a top-level true",
+    { use: { locateOnlyVisible: true } },
+    [{ project: { name: "chromium", use: { locateOnlyVisible: false } } }],
+    { testIdAttribute: "data-testid" },
+  ],
+])(
+  "takes a locateOnlyVisible of false, Playwright's default, as left out: %s",
+  async (_, raw, projects, settings) => {
+    const config = join(folder, "playwright.config.ts");
+    await writeFile(config, "");
+    await installLoader(raw, projects);
+
+    await expect(
+      playwrightConfigSettings(config, folder)
+    ).resolves.toStrictEqual(settings);
+  }
+);
+
 it("takes a timeout of 0", async () => {
   const config = join(folder, "playwright.config.ts");
   await writeFile(config, "");

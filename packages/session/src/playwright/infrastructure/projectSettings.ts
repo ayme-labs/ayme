@@ -60,5 +60,5 @@ export const unappliedOnJoin = (
   settings: SessionPlaywrightSettings
 ): string[] =>
   (["baseURL", "locateOnlyVisible"] as const).filter(
-    (option) => settings[option] !== undefined
+    (option) => settings[option]
   );
