@@ -227,7 +227,8 @@ VARIABLES
   tl, tlAtPause, dis, kept, revLost,
   gaps,           \* the timeline's Recording Gaps: entries the engine left out
                   \* in their place (L leaveOut, writeGap; TL addGap); the package
-                  \* has them too
+                  \* has them too. A set: where a gap sits among the entries (TL
+                  \* addGap writes the entries before it first) is not checked
   \* the timeline at the level of its rows (see "The timeline's rows"): the
   \* snapshots it keeps, the rows the window shows, the package's rows
   keptSn, newT, pkgNew,
@@ -867,8 +868,9 @@ TraceGone(s) ==
 \* L writePackage and the worker's "save": the package is
 \* written under a temporary name and renamed, then "saved" is told.
 \* What the timeline holds of what was written: all of it, but for what
-\* starts on a page with no Visit. With nothing, and no Recording Gap, there
-\* is no package (TL package), and a press measured to nothing (TL acted,
+\* starts on a page with no Visit. With nothing, no Recording Gap and no Visit
+\* whose inputs may not be recorded (none in the model), there is no package
+\* (TL package), and a press measured to nothing (TL acted,
 \* unmeasuredPress): the one WriteFinal gave no row, as the timeline decides
 \* it once, as it adds the press, from reads that do not change after.
 NoRow(s, e) == e \in s.prs /\ EntryIx(s.newT, e) = 0
@@ -2542,7 +2544,9 @@ R08_SurfacesAgree ==
   (Surfaces /\ Quiet) => (win = View /\ (page = "open" => tb = View))
 
 \* 9. An outside end leaves a complete package or a clear "empty". A
-\*    Recording Gap alone makes a recording: the person did something.
+\*    Recording Gap alone makes a recording: the person did something. So
+\*    does a Visit whose inputs may not be recorded (TL package), which the
+\*    model has none of.
 R09_NeverHalfWritten ==
   /\ phase = "saved" => (pkg = "complete" /\ pkgHas \cup gaps # {})
   /\ phase = "empty" => pkg # "complete"
