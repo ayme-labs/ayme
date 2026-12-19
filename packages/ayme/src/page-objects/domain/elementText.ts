@@ -286,6 +286,8 @@ export type ElementCaptures = {
   readonly before: StructuralTree;
   readonly after: StructuralTree;
   readonly reconciled: StructuralTree;
+  /** The ref each element of `before` has in `after`, while it is on the page. */
+  readonly followed?: ReadonlyMap<string, string>;
 };
 
 /**
@@ -305,19 +307,26 @@ export function elementChanges(
   after: readonly ChildElement[],
   single: boolean
 ): ElementChanges {
-  const { reconciled } = captures;
+  const { reconciled, followed } = captures;
   const was = new Set(before.map(({ ref }) => ref));
+  // Each element of `before` still on the page, by the ref it has now.
+  const now = new Map(
+    before.flatMap((element) => {
+      const ref = followed?.get(element.ref);
+      return ref === undefined ? [] : [[ref, element] as const];
+    })
+  );
   // In the after order, by the ref each had before.
   const stayed = new Set<string>();
   const changes: string[] = [];
   let head: string | undefined;
-  for (const [index, element] of after.entries()) {
+  for (const element of after) {
     if (!element.text) continue;
     const found = reconciledNode(reconciled, element.ref as AriaRef);
     const pair =
       // Stryker disable next-line OptionalChaining: the reconciled tree holds every element the after capture does
       found?.before === undefined
-        ? renamed(captures, before[index], element)
+        ? renamed(captures, now.get(element.ref), element)
         : was.has(found.before)
           ? { tree: reconciled, node: found.node, before: found.before }
           : undefined;
@@ -339,11 +348,11 @@ export function elementChanges(
 }
 
 /**
- * `now`, an element that came to the page, as `old`, the one its child's
- * Locator matched at the same index before, when `old` went from the page
- * and has `now`'s role: a renamed element, which Playwright's ref rule
- * gives a new ref. Their subtrees are reconciled alone, so their roots
- * pair. Undefined for any other pair.
+ * `now`, an element that came to the page by core's reading, as `old`, the
+ * element of the child before that is the same element of the page: a
+ * renamed element, which Playwright's ref rule gives a new ref. Only when
+ * core matched `old` to nothing, and it keeps its role. Their subtrees are
+ * reconciled alone, so their roots pair. Undefined for any other pair.
  */
 function renamed(
   { before, after, reconciled }: ElementCaptures,
@@ -353,14 +362,9 @@ function renamed(
   const from = old && before.getNode(old.ref as AriaRef);
   const to = after.getNode(now.ref as AriaRef);
   if (!from || !to) return undefined;
-  // None when `old` stayed under a new ref: a matched node takes the after one.
-  const gone = reconciled.getNode(from.ref);
-  if (
-    !gone ||
-    // Stryker disable next-line OptionalChaining: every node of a Change Tree has a status
-    gone.status?.kind !== "removed"
-  )
-    return undefined;
+  // Core's pairing comes first: a node core matched takes the after ref,
+  // so `old` keeps a node of its own only when core found it gone.
+  if (!reconciled.getNode(from.ref)) return undefined;
   const refs = new SyntheticAriaRefFactory();
   const tree = StructuralTree.reconcile(
     new StructuralTree(from, refs),

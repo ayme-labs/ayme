@@ -36,7 +36,31 @@ export type PageObjectTreeRead = {
    * from, so the tree and what it leaves out never disagree: the Page Object
    * Code that threw, and ayme's own diagnostics. */
   threw: readonly PageObjectCodeEntry[];
+  /**
+   * For each element ref of an earlier read it was asked to follow, the
+   * ref its element has in this one, while the element is on the page:
+   * Playwright's ref rule gives an element a new ref when its name changes.
+   */
+  followed?: ReadonlyMap<string, string>;
 };
+
+/** The ref of every element the declared element children of `read` hold. */
+export function elementRefsOf(read: PageObjectTreeRead): string[] {
+  const ofNode = (node: PageObjectTreeNode): string[] =>
+    node.children.flatMap((child) => {
+      switch (child.kind) {
+        case "elements":
+          return child.elements.map(({ ref }) => ref);
+        case "object":
+          return ofNode(child.object);
+        case "objects":
+          return child.objects.flatMap(ofNode);
+        case "threw":
+          return [];
+      }
+    });
+  return read.objects.flatMap(ofNode);
+}
 
 export type PageObjectTreeChild =
   | {
@@ -203,6 +227,7 @@ export function renderPageObjectTreeChanges(
     before: before.tree,
     after: after.tree,
     reconciled: StructuralTree.reconcile(before.tree, after.tree),
+    followed: after.followed,
   });
   const lines: string[] = [];
   for (const old of before.objects)

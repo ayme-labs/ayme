@@ -2,9 +2,12 @@ import { describe, expect, it } from "vitest";
 import { treeRead } from "../../../testing/pageObjectTree.testSupport";
 import { renderPageObjectTreeChanges } from "./pageObjectTreeText";
 
+type Line = [ref: string, line: string];
+
 // Refs follow Playwright's rule: a new name mints a new ref, so the
-// heading e1 "Total: 3" is e2 "Total: 4" after the action.
-const cart = (line: string, ref: string) =>
+// heading e1 "Total: 3" is e2 "Total: 4" after the action; `followed`
+// says which refs of the read before name the same element of the page.
+const cart = (line: string, ref: string, followed?: Record<string, string>) =>
   treeRead(
     [
       "- main [ref=e100]:",
@@ -14,27 +17,33 @@ const cart = (line: string, ref: string) =>
     ].join("\n"),
     (elements) => [
       { className: "CartPage", children: [elements("total", ref)] },
-    ]
+    ],
+    followed
   );
 
-/** A `Toolbar` whose collection `buttons` holds the buttons `lines` write, by their refs. */
-const toolbar = (lines: [string, string][], selected = lines) =>
+/** A `Table` whose collection `rows` holds the elements `lines` write, by their refs. */
+const table = (
+  lines: Line[],
+  followed?: Record<string, string>,
+  held: Line[] = lines
+) =>
   treeRead(
     [
-      "- toolbar [ref=e100]:",
+      "- table [ref=e100]:",
       ...lines.map(([ref, line]) => `  - ${line} [ref=${ref}]`),
     ].join("\n"),
     (elements) => [
       {
-        className: "Toolbar",
+        className: "Table",
         children: [
           elements(
-            "buttons",
-            selected.map(([ref]) => ref)
+            "rows",
+            held.map(([ref]) => ref)
           ),
         ],
       },
-    ]
+    ],
+    followed
   );
 
 describe("a declared element whose name changed", () => {
@@ -42,7 +51,7 @@ describe("a declared element whose name changed", () => {
     expect(
       renderPageObjectTreeChanges(
         cart('heading "Total: 3" [level=2]', "e1"),
-        cart('heading "Total: 4" [level=2]', "e2")
+        cart('heading "Total: 4" [level=2]', "e2", { e1: "e2" })
       )
     ).toBe(
       'CartPage\n  total: heading "Total: 3" [level=2] → heading "Total: 4" [level=2]'
@@ -53,33 +62,92 @@ describe("a declared element whose name changed", () => {
     expect(
       renderPageObjectTreeChanges(
         cart('button "Cart (1)"', "e5"),
-        cart('button "Cart (2)"', "e9")
+        cart('button "Cart (2)"', "e9", { e5: "e9" })
       )
     ).not.toMatch(/\(removed\)/);
   });
 
-  it("reads old → new for an element of a collection, at its index", () => {
+  it("reads old → new for an element of a collection whose index shifted", () => {
+    const bold: Line = ["e1", 'button "Bold"'];
     expect(
       renderPageObjectTreeChanges(
-        toolbar([
-          ["e1", 'button "Bold"'],
-          ["e2", 'button "Cart (1)"'],
-        ]),
-        toolbar([
-          ["e1", 'button "Bold"'],
-          ["e3", 'button "Cart (2)"'],
-        ])
+        table([bold, ["e2", 'button "Cart (1)"']]),
+        table([["e7", 'button "New"'], bold, ["e3", 'button "Cart (2)"']], {
+          e1: "e1",
+          e2: "e3",
+        })
       )
-    ).toBe('Toolbar\n  buttons:\n    - button "Cart (1)" → button "Cart (2)"');
+    ).toBe(
+      [
+        "Table",
+        "  rows:",
+        '    + - button "New"',
+        '    - button "Cart (1)" → button "Cart (2)"',
+      ].join("\n")
+    );
   });
 });
 
 describe("an element that went away and another that came", () => {
-  it("still read as removed and added when the new one has another role", () => {
+  it("still read as removed and added when a table refreshes and re-sorts its rows", () => {
+    expect(
+      renderPageObjectTreeChanges(
+        table([
+          ["e1", 'row "AAPL 190 +1%"'],
+          ["e2", 'row "MSFT 410 +1.2%"'],
+        ]),
+        table(
+          [
+            ["e3", 'row "MSFT 415 +1.7%"'],
+            ["e4", 'row "AAPL 191 +1.5%"'],
+          ],
+          {}
+        )
+      )
+    ).toBe(
+      [
+        "Table",
+        "  rows:",
+        '    - row "AAPL 190 +1%" (removed)',
+        '    - row "MSFT 410 +1.2%" (removed)',
+        '    + - row "MSFT 415 +1.7%"',
+        '    + - row "AAPL 191 +1.5%"',
+      ].join("\n")
+    );
+  });
+
+  it("still read as removed and added when a search replaces its suggestions", () => {
+    expect(
+      renderPageObjectTreeChanges(
+        table([
+          ["e1", 'option "Apple"'],
+          ["e2", 'option "Avocado"'],
+        ]),
+        table(
+          [
+            ["e3", 'option "Cherry"'],
+            ["e4", 'option "Coconut"'],
+          ],
+          {}
+        )
+      )
+    ).toBe(
+      [
+        "Table",
+        "  rows:",
+        '    - option "Apple" (removed)',
+        '    - option "Avocado" (removed)',
+        '    + - option "Cherry"',
+        '    + - option "Coconut"',
+      ].join("\n")
+    );
+  });
+
+  it("still read as removed and added when the same element took another role", () => {
     expect(
       renderPageObjectTreeChanges(
         cart('heading "Total: 3" [level=2]', "e1"),
-        cart('button "Total: 4"', "e2")
+        cart('button "Total: 4"', "e2", { e1: "e2" })
       )
     ).toBe(
       [
@@ -91,58 +159,20 @@ describe("an element that went away and another that came", () => {
     );
   });
 
-  it("still read as removed and added when both stay on the page and only the collection changed", () => {
-    const lines: [string, string][] = [
-      ["e1", 'button "Bold"'],
-      ["e2", 'button "Italic"'],
-      ["e3", 'button "Underline"'],
-    ];
+  it("read as core pairs them when a new element took the old one's name", () => {
+    const italic: Line = ["e2", 'button "Italic"'];
+    const strike: Line = ["e3", 'button "Strike"'];
+    // The page renamed e2 to "Strike" (now e3) and added a new "Italic" (e8),
+    // which core pairs with e2 by role and name.
     expect(
       renderPageObjectTreeChanges(
-        toolbar(lines, [lines[0]!, lines[1]!]),
-        toolbar(lines, [lines[0]!, lines[2]!])
+        table([italic]),
+        table([strike, ["e8", 'button "Italic"']], { e2: "e3" }, [strike])
       )
     ).toBe(
       [
-        "Toolbar",
-        "  buttons:",
-        '    - button "Italic" (removed)',
-        '    + - button "Underline"',
-      ].join("\n")
-    );
-  });
-
-  it("still read as removed and added when the old one stays on the page and the new one is new to it", () => {
-    const bold: [string, string] = ["e1", 'button "Bold"'];
-    const italic: [string, string] = ["e2", 'button "Italic"'];
-    const strike: [string, string] = ["e4", 'button "Strike"'];
-    expect(
-      renderPageObjectTreeChanges(
-        toolbar([bold, italic]),
-        toolbar([bold, italic, strike], [bold, strike])
-      )
-    ).toBe(
-      [
-        "Toolbar",
-        "  buttons:",
-        '    - button "Italic" (removed)',
-        '    + - button "Strike"',
-      ].join("\n")
-    );
-  });
-
-  it("still read as removed and added when the old one stays on the page as an element made anew", () => {
-    const bold: [string, string] = ["e1", 'button "Bold"'];
-    const strike: [string, string] = ["e6", 'button "Strike"'];
-    expect(
-      renderPageObjectTreeChanges(
-        toolbar([bold, ["e2", 'button "Italic"']]),
-        toolbar([bold, ["e5", 'button "Italic"'], strike], [bold, strike])
-      )
-    ).toBe(
-      [
-        "Toolbar",
-        "  buttons:",
+        "Table",
+        "  rows:",
         '    - button "Italic" (removed)',
         '    + - button "Strike"',
       ].join("\n")
