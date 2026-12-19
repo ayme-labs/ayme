@@ -15,18 +15,15 @@ import {
 /** How long the page waits at most for a Settled Page after an action. */
 const SETTLED_PAGE_DEADLINE_MS = 2_000;
 
-// The test origin answers `/__no-content` with 204, and the route below
-// answers `/__redirect` with a 303 to it, so a load starts and is then
-// dropped: the test document stays, and what the tool answered can be read.
-const NO_CONTENT = `${testOrigin}/__no-content`;
-const REDIRECT = `${testOrigin}/__redirect`;
+// The route below answers `/next` with a document, so a load of it commits.
+const NEXT = `${testOrigin}/next`;
 
 useChromium();
 
 class Leaver {
   constructor(readonly page: Page) {}
   async leave() {
-    await this.page.evaluate(() => location.assign("/__no-content"));
+    await this.page.evaluate(() => location.assign("/next"));
   }
 }
 compiled(Leaver, {
@@ -87,9 +84,9 @@ describe("a tool call that starts a full page load", () => {
       `
       <main>
         <p id="toast" role="status">Saved</p>
-        <a id="away" href="/__no-content">Away</a>
+        <a id="away" href="/next">Away</a>
         <a id="section-link" href="#section">Section</a>
-            <form method="post" action="/__redirect">
+            <form method="post" action="/next">
           <button>Sign in</button>
         </form>
       </main>`,
@@ -104,8 +101,8 @@ describe("a tool call that starts a full page load", () => {
           document.querySelector("#toast")!.remove()
         )
     );
-    await page.route(REDIRECT, (route) =>
-      route.fulfill({ status: 303, headers: { Location: NO_CONTENT } })
+    await page.route(NEXT, (route) =>
+      route.fulfill({ contentType: "text/html", body: "<h1>Next</h1>" })
     );
     ayme = await hostOn(page, [Leaver, Links]);
     await observePageObjects(ayme);
@@ -115,21 +112,21 @@ describe("a tool call that starts a full page load", () => {
   it("answers a click on a link to another document with the URL it loads", async () => {
     await expect(call("Links.away")).resolves.toEqual({
       settled: false,
-      url: NO_CONTENT,
+      url: NEXT,
     });
   });
 
-  it("answers a redirecting form submit with the URL it loads", async () => {
+  it("answers a form submit with the URL it loads", async () => {
     await expect(call("Links.signIn")).resolves.toEqual({
       settled: false,
-      url: REDIRECT,
+      url: NEXT,
     });
   });
 
   it("answers an action that starts the load from script the same way", async () => {
     await expect(ayme.tools.run("Leaver.leave", {})).resolves.toEqual({
       settled: false,
-      url: NO_CONTENT,
+      url: NEXT,
     });
   });
 
@@ -249,9 +246,9 @@ describe("a Session's answer to a real click that starts a navigation", () => {
    * The router fixture on `/start`, with the router mounted. The router
    * intercepts `/route`, `/broken`, `/guarded` and `/onward`; the app's own
    * `navigatesuccess` listener, there since the page loaded, then loads
-   * `/__no-content` after `/onward`. The router leaves `/__no-content` and
-   * `/elsewhere` to the browser: the test origin drops the first load with
-   * 204 and answers the second with a document, so that load commits.
+   * `/elsewhere` after `/onward`. The router leaves `/elsewhere` to the
+   * browser, and the test origin answers it with a document, so that load
+   * commits.
    */
   async function startOn(renderMs: number) {
     const page = await pageShowing(
@@ -261,12 +258,12 @@ describe("a Session's answer to a real click that starts a navigation", () => {
         <a id="broken" href="/broken">Broken</a>
         <a id="guarded" href="/guarded">Guarded</a>
         <a id="onward" href="/onward">Onward</a>
-        <a id="away" href="/__no-content">Away</a>
+        <a id="away" href="/elsewhere">Away</a>
         <a id="elsewhere" href="/elsewhere">Elsewhere</a>
       </main>
       <script>
         navigation.addEventListener("navigatesuccess", () => {
-          if (location.pathname === "/onward") location.href = "/__no-content";
+          if (location.pathname === "/onward") location.href = "/elsewhere";
         });
       </script>`,
       { url: "/start" }
@@ -330,7 +327,7 @@ describe("a Session's answer to a real click that starts a navigation", () => {
 
     await expect(call("RouterLinks.onward")).resolves.toEqual({
       settled: false,
-      url: NO_CONTENT,
+      url: `${testOrigin}/elsewhere`,
     });
   });
 
@@ -339,7 +336,7 @@ describe("a Session's answer to a real click that starts a navigation", () => {
 
     await expect(call("RouterLinks.away")).resolves.toEqual({
       settled: false,
-      url: NO_CONTENT,
+      url: `${testOrigin}/elsewhere`,
     });
   });
 
@@ -356,4 +353,80 @@ describe("a Session's answer to a real click that starts a navigation", () => {
     });
     expect(Date.now() - started).toBeLessThan(SETTLED_PAGE_DEADLINE_MS);
   });
+});
+
+/** A Page Object whose actions follow links that load no new document. */
+class Report {
+  constructor(readonly page: Page) {}
+  /** A member, so an answer from the page that stays names its change. */
+  get toast() {
+    return this.page.locator("#toast");
+  }
+  exportCsv() {
+    return this.page.locator("#export").click();
+  }
+  ping() {
+    return this.page.locator("#ping").click();
+  }
+  mail() {
+    return this.page.locator("#mail").click();
+  }
+}
+compiled(Report, {
+  className: "Report",
+  members: [{ memberName: "toast", kind: "locator", access: "getter" }],
+  tools: ["exportCsv", "ping", "mail"].map((methodName) => ({
+    methodName,
+    toolName: `Report.${methodName}`,
+    description: `Follow ${methodName}.`,
+    parameters: [],
+  })),
+  components: [],
+});
+
+describe("a tool call whose navigation loads no new document", () => {
+  let call: (name: string) => Promise<unknown>;
+
+  beforeEach(async () => {
+    // The test origin answers `/ping` with 204; `/export.csv` is a download.
+    const page = await pageShowing(
+      `<main>
+        <p id="toast" role="status" hidden>Export started</p>
+        <a id="export" href="/export.csv">Export</a>
+        <a id="ping" href="/ping">Ping</a>
+        <a id="mail" href="mailto:a@b.test">Mail</a>
+      </main>
+      <script>
+        for (const link of document.querySelectorAll("a"))
+          link.addEventListener("click", () => {
+            document.querySelector("#toast").hidden = false;
+          });
+      </script>`,
+      { url: "/start" }
+    );
+    await page.route(`${testOrigin}/export.csv`, (route) =>
+      route.fulfill({
+        headers: { "content-disposition": "attachment; filename=r.csv" },
+        contentType: "text/csv",
+        body: "a,b",
+      })
+    );
+    const ayme = await hostOn(page, [Report]);
+    await observePageObjects(ayme);
+    call = (name) => agentCall(ayme, name, {});
+  });
+
+  it.each([
+    ["a download", "Report.exportCsv"],
+    ["a 204", "Report.ping"],
+    ["a mailto: link", "Report.mail"],
+  ])(
+    "answers %s as the page it stays on, with its changes",
+    async (_, tool) => {
+      await expect(call(tool)).resolves.toEqual({
+        settled: true,
+        changes: "Report\n  + toast: status: Export started",
+      });
+    }
+  );
 });
