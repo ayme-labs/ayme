@@ -475,8 +475,8 @@ export class Timeline {
   private interactions = 0;
   private changes = 0;
   private gaps = 0;
-  /** The Recording Gaps noticed while no page with a Visit was open: they
-   * join the first Visit that comes. */
+  /** The Recording Gaps noticed before any Visit: they join the first Visit
+   * that comes. */
   private unplaced: (NoticedGap & { readonly at: number })[] = [];
   /** Every Interaction taken in, in order, for the trace's sake: whether it
    * left its Visit says whether its "after" is a picture of the same one. */
@@ -743,14 +743,15 @@ export class Timeline {
   }
 
   /** A Recording Gap with no known place: after the last entry listed in
-   * the Visit of the open page, when the problem is noticed. Its moment is
-   * the latest the timeline knows, so that it is not before the entry it
-   * follows. */
+   * the Visit of the open page, when the problem is noticed, or of the last
+   * Visit when no page with a Visit is open. Its moment is the latest the
+   * timeline knows, so that it is not before the entry it follows. */
   private noticeGap({
     page,
     ...gap
   }: Extract<TimelineAddition, { kind: "gapNoticed" }>) {
-    const visit = page === null ? undefined : this.current.get(page);
+    const visit =
+      (page === null ? undefined : this.current.get(page)) ?? this.all.at(-1);
     if (!visit) {
       this.unplaced.push({ ...gap, at: this.latestAt });
       return;

@@ -3961,7 +3961,7 @@ describe("the timeline, for a Recording Gap", () => {
       });
     });
 
-    it("joins the first Visit that comes when no page with a Visit is open", async () => {
+    it("joins the first Visit that comes when it is noticed before any Visit", async () => {
       const timeline = await timelineOf([
         noticed(null),
         visit,
@@ -3971,6 +3971,24 @@ describe("the timeline, for a Recording Gap", () => {
       expect(timeline.visits()[0]!.entries).toEqual([
         { kind: "gap", id: entryId("gap_1"), timestamp: 0 },
       ]);
+    });
+
+    it("is after the last entry of the last Visit when no page with a Visit is open, so that a later Visit does not take it and none coming does not lose it", async () => {
+      const timeline = await timelineOf([
+        ...clicked,
+        { kind: "visit", page: pageId("page_2"), url, cause: "openPage" },
+        noticed(null),
+        { kind: "visit", page: pageId("page_3"), url, cause: "openPage" },
+      ]);
+
+      expect(
+        timeline.visits().map(({ entries }) => entries.map(({ kind }) => kind))
+      ).toEqual([["interaction"], ["gap"], []]);
+      expect(timeline.visits()[1]!.entries[0]).toEqual({
+        kind: "gap",
+        id: entryId("gap_1"),
+        timestamp: 20,
+      });
     });
 
     it("writes a discarded one as a stub, without its `detail`", async () => {

@@ -227,7 +227,8 @@ export type TimelineAddition =
    * not read or an addition the timeline could not take: after the last
    * entry listed in the Visit of `page`, the page that is open, at the
    * latest moment the timeline knows. With no such Visit, or no page open,
-   * it joins the first Visit that comes. */
+   * it is after the last entry of the last Visit, or, before any Visit,
+   * joins the first Visit that comes. */
   | {
       readonly kind: "gapNoticed";
       readonly page: PageId | null;

@@ -349,9 +349,9 @@ Recorder last read the page before it.
 A Recording Gap also stands where the Recorder lost something it cannot
 place: a report of Playwright's it could not read, a step it could not keep,
 or a part of its own work that failed. It comes after the last entry listed
-when that happened, in the visit of the page that was open, or first in the
-next visit when none was, and its `timestamp` is the Recorder's last read of
-a page. It has `missed` only for a step it could not keep, and the
+when that happened, in the visit of the page that was open, or else of the
+last visit, or first in the first visit when there was none yet, and its
+`timestamp` is the Recorder's last read of a page. It has `missed` only for a step it could not keep, and the
 Recorder's own error as `detail`:
 
 ```text
