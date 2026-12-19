@@ -968,8 +968,8 @@ describe("Action Availability on a Node Host", () => {
     expect(await scrollY()).toBeGreaterThan(0);
   });
 
-  // Measuring a root under an overlay the app marked `data-ayme-exclude`
-  // must not count as page activity, or the probe's own observer would
+  // Measuring a root under an overlay the app marked `data-ayme-exclude`,
+  // and opted in to be looked through, must not count as page activity, or the probe's own observer would
   // probe the page forever.
   it("probes a root under an excluded overlay without the measurement starting another probe", async () => {
     let probes = 0;
@@ -995,7 +995,7 @@ describe("Action Availability on a Node Host", () => {
     });
     const page = await pageShowing(`
       <section id="panel" style="position:fixed;left:0;top:0;width:200px;height:40px"><button>Act</button></section>
-      <chat-widget data-ayme-exclude style="position: fixed; inset: 0; pointer-events: none; z-index: 2147483647"></chat-widget>
+      <chat-widget data-ayme-exclude data-ayme-hit-test-through style="position: fixed; inset: 0; pointer-events: none; z-index: 2147483647"></chat-widget>
       <script>
         document.querySelector("chat-widget").attachShadow({ mode: "closed" }).innerHTML =
           '<div style="position: fixed; inset: 0; pointer-events: auto; background: white"></div>';

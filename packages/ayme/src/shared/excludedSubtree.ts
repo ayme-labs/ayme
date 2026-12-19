@@ -1,10 +1,21 @@
 /**
  * The mark of an excluded subtree: an element that carries it, and everything
  * under it, is no part of the page ayme reads and acts on. Capture leaves it
- * out, Reach looks through it, and picking lets it be. Any client sets it on
- * its own DOM, as the Inspector's panel does on its host.
+ * out and picking lets it be. Reach looks through it only when it also
+ * carries `HIT_TEST_THROUGH_ATTRIBUTE`; otherwise it is in the way of what it
+ * covers, as it is of a Run's click. Any client sets it on its own DOM, as the
+ * Inspector's panel does on its host.
  */
 export const EXCLUDE_ATTRIBUTE = "data-ayme-exclude";
+
+/**
+ * The opt-in of an excluded subtree that gets out of a Run's way, as the
+ * Inspector's panel does by going inert while a Run runs: Reach looks through
+ * only such a subtree, since a click lands through no other. Set it once,
+ * with `EXCLUDE_ATTRIBUTE`, before the element joins the page, so setting it
+ * is no page activity.
+ */
+export const HIT_TEST_THROUGH_ATTRIBUTE = "data-ayme-hit-test-through";
 
 /** Package-internal: the elements that carry the mark. */
 export const EXCLUDED_SUBTREE_SELECTOR = `[${EXCLUDE_ATTRIBUTE}]`;

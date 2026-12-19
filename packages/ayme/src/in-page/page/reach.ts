@@ -6,6 +6,7 @@
 import {
   containsThroughShadow as contains,
   EXCLUDED_SUBTREE_SELECTOR,
+  HIT_TEST_THROUGH_ATTRIBUTE,
   parentElement,
   type ReachMeasurement,
 } from "../../shared";
@@ -264,15 +265,19 @@ function clickTarget(
 
 /**
  * The measurement `target`, the hit test on `element`, makes of a present
- * element: in the way is what the click would hit instead. A runtime action
- * goes through an excluded subtree, so a hit on one is what the same test
- * finds with that subtree out of hit testing.
+ * element: in the way is what the click would hit instead. A Run's click goes
+ * through an excluded subtree that opted in to it, so a hit on one is what
+ * the same test finds with such subtrees out of hit testing.
  */
 function inTheWay(element: Element, target: HitTarget | undefined): Measured {
   let hit = target?.hit;
-  if (hit && excludedSubtreeOf(hit))
-    hit = hitTargetOf(element, (node) => !!excludedSubtreeOf(node))?.hit;
+  if (hit && passesThrough(hit)) hit = hitTargetOf(element, passesThrough)?.hit;
   return hit ? { present: true, available: false, hit } : reached;
+}
+
+/** Whether `element` is in an excluded subtree a Run's click goes through. */
+function passesThrough(element: Element): boolean {
+  return !!excludedSubtreeOf(element)?.hasAttribute(HIT_TEST_THROUGH_ATTRIBUTE);
 }
 
 /** The description of the first of `elements` that has one. */
