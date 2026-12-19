@@ -9,6 +9,7 @@ import {
 } from "node:fs/promises";
 import { join } from "node:path";
 
+import type { UnverifiedPlaywright } from "../../contract";
 import type { RecordingTrace } from "../domain/recorded";
 import type { Timeline } from "../domain/timeline";
 
@@ -37,6 +38,9 @@ export async function saveRecording(
     readonly projectDir: string;
     readonly createdAt: Date;
     readonly trace: RecordingTrace | null;
+    /** The project's Playwright, when it is newer than supported: the
+     * package's header says so. */
+    readonly playwright?: UnverifiedPlaywright;
   }
 ): Promise<string | null> {
   const { trace } = options;
@@ -53,6 +57,7 @@ async function write(
     readonly projectDir: string;
     readonly createdAt: Date;
     readonly trace: RecordingTrace | null;
+    readonly playwright?: UnverifiedPlaywright;
   }
 ): Promise<string | null> {
   const { trace } = options;
@@ -65,6 +70,7 @@ async function write(
       // Relative to the project, with forward slashes, as the released
       // recorder writes it.
       tracePath: trace ? `ayme/recordings/${recordingId}/trace.zip` : null,
+      ...(options.playwright ? { playwright: options.playwright } : {}),
     },
     trace?.callIds
   );

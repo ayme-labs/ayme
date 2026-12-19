@@ -10,7 +10,8 @@ import { startScriptedRecorder, type ScriptedBrowser } from "../testing";
 import { entryId } from "../testing/ids";
 
 // A recorder whose own work breaks, on the scripted browser: it goes on
-// recording, says what was lost, and leaves nobody waiting. The timeline is
+// recording, keeps a Recording Gap where something was lost, with its error
+// for the package alone, and leaves nobody waiting. The timeline is
 // made to break here, on its one way in, since every real cause of a break
 // is a bug that is fixed where it is found.
 
@@ -46,6 +47,16 @@ async function start() {
   return { ...scripted, latest: () => updates.at(-1)!.state };
 }
 
+/** The package a recorder saved as it finished. */
+async function savedPackage(done: Promise<unknown>) {
+  const outcome = await done;
+  expect(outcome).toMatchObject({ kind: "saved" });
+  return readFile(
+    join((outcome as { folder: string }).folder, "package.yaml"),
+    "utf8"
+  );
+}
+
 /** One reported click, from held to its "after", with the page as `after`
  * shows it once the click has reached it. */
 async function recordClick(
@@ -76,7 +87,7 @@ function breakTheTimelineOn(kind: TimelineAddition["kind"], reason: string) {
 }
 
 describe("a recorder whose timeline breaks", () => {
-  it("goes on recording, warns that the step is missing, and saves the steps after it", async () => {
+  it("goes on recording, keeps the step it could not take as a Recording Gap with what it missed and the error, and saves the steps after it", async () => {
     const { recorder, browser, latest } = await start();
     await recorder.send({ type: "record" });
     breakTheTimelineOn("interaction", "Maximum call stack size exceeded");
@@ -84,26 +95,32 @@ describe("a recorder whose timeline breaks", () => {
     await recordClick(browser, "input_1", saved);
 
     await expect
-      .poll(() => latest().warnings)
+      .poll(() => latest().visits[0]?.entries)
       .toEqual([
-        {
-          kind: "notRecorded",
-          message:
-            'A step is missing from the recording: click on internal:role=button[name="Save"i]. The trace still holds it. The recorder\'s error: Maximum call stack size exceeded',
-        },
+        // What it missed is the package's alone.
+        { kind: "gap", id: "gap_1", timestamp: expect.any(Number) },
       ]);
     expect(latest().phase).toBe("recording");
 
     await recordClick(browser, "input_2", idle);
-    await expect.poll(() => latest().visits[0]?.entries).toHaveLength(1);
+    await expect.poll(() => latest().visits[0]?.entries).toHaveLength(2);
     await recorder.send({ type: "finish" });
 
-    const outcome = await recorder.done;
-    expect(outcome).toMatchObject({ kind: "saved" });
-    const folder = (outcome as { folder: string }).folder;
-    await expect(
-      readFile(join(folder, "package.yaml"), "utf8")
-    ).resolves.toContain("id: interaction_1");
+    const text = await savedPackage(recorder.done);
+    expect(text).toMatch(
+      new RegExp(
+        [
+          `      - kind: gap`,
+          `        timestamp: [\\d.]+`,
+          `        missed:`,
+          `          type: click`,
+          `          targetSelector: internal:role=button\\[name="Save"i\\]`,
+          `        detail: Maximum call stack size exceeded`,
+          `      - kind: interaction`,
+        ].join("\n")
+      )
+    );
+    expect(text).toContain("id: interaction_1");
   });
 
   it("still records the steps after one it broke half-way through writing, and saves the package with that step's place in the trace", async () => {
@@ -140,30 +157,30 @@ describe("a recorder whose timeline breaks", () => {
     expect(text).toContain("interactionId: interaction_1");
   });
 
-  it("names a step that has no selector by Playwright's name for it alone", async () => {
-    const { recorder, browser, latest } = await start();
-    await recorder.send({ type: "record" });
-    breakTheTimelineOn("interaction", "It broke.");
+  it.each([null, ""])(
+    "says of a step whose selector is %j what it missed by Playwright's name for it alone",
+    async (selector) => {
+      const { recorder, browser, latest } = await start();
+      await recorder.send({ type: "record" });
+      breakTheTimelineOn("interaction", "It broke.");
 
-    browser.holdClick();
-    await browser.asks(settledAfter("input_1"));
-    browser.settle();
-    browser.report({ ...click, selector: null });
+      browser.holdClick();
+      await browser.asks(settledAfter("input_1"));
+      browser.settle();
+      browser.report({ ...click, selector });
 
-    await expect
-      .poll(() => latest().warnings)
-      .toEqual([
-        {
-          kind: "notRecorded",
-          message:
-            "A step is missing from the recording: click. The trace still holds it. The recorder's error: It broke.",
-        },
-      ]);
-    recorder.end();
-    await recorder.done;
-  });
+      await expect
+        .poll(() => latest().visits[0]?.entries)
+        .toEqual([expect.objectContaining({ kind: "gap" })]);
+      await recorder.send({ type: "finish" });
 
-  it("passes a held click on to the page when the read before it could not be kept, and says what could not", async () => {
+      expect(await savedPackage(recorder.done)).toMatch(
+        /\n {8}missed:\n {10}type: click\n {8}detail: It broke\.\n/
+      );
+    }
+  );
+
+  it("passes a held click on to the page when the read before it could not be kept, and keeps a Recording Gap that knows nothing of what it missed", async () => {
     const { recorder, browser, latest, endWithin } = await start();
     await recorder.send({ type: "record" });
     breakTheTimelineOn("snapshot", "It broke.");
@@ -171,12 +188,8 @@ describe("a recorder whose timeline breaks", () => {
     browser.holdClick();
 
     await expect.poll(() => browser.passedOn).toEqual(["input_1"]);
-    expect(latest().warnings).toEqual([
-      {
-        kind: "notRecorded",
-        message:
-          "Something may be missing from the recording: the recorder could not add to its timeline (snapshot). The trace still holds what happened. The recorder's error: It broke.",
-      },
+    expect(latest().visits[0]?.entries).toEqual([
+      { kind: "gap", id: "gap_1", timestamp: expect.any(Number) },
     ]);
     expect(latest().phase).toBe("recording");
     // The click still waits for its Settled Page: the end waits that out on
@@ -195,7 +208,9 @@ describe("a recorder whose timeline breaks", () => {
       recorder.send({ type: "discard", entry: entryId("interaction_1") })
     ).resolves.toBe("applied");
 
-    expect(latest().warnings).toHaveLength(1);
+    await expect
+      .poll(() => latest().visits[0]?.entries.map(({ kind }) => kind))
+      .toEqual(["interaction", "gap"]);
     expect(latest().phase).toBe("recording");
     recorder.end();
     await recorder.done;
@@ -220,36 +235,6 @@ describe("a recorder whose timeline breaks", () => {
 
     await expect(recorder.send(highlight)).resolves.toBe("applied");
     expect(browser.highlighted).not.toBeNull();
-    recorder.end();
-    await recorder.done;
-  });
-});
-
-describe("a recorder that breaks at anything else it carries out", () => {
-  it("says that a part of its work was not done, and goes on", async () => {
-    const { recorder, browser, latest } = await start();
-    const warning = {
-      kind: "playwrightUnverified",
-      message: "Playwright 1.99.0 is newer than the recorder is verified on.",
-    } as const;
-    // Telling a warning reads the timeline's Visits: that read breaks once.
-    vi.spyOn(Timeline.prototype, "visits").mockImplementationOnce(() => {
-      throw new Error("It broke.");
-    });
-
-    browser.warn(warning);
-
-    await expect
-      .poll(() => latest().warnings)
-      .toEqual([
-        warning,
-        {
-          kind: "notRecorded",
-          message:
-            "Something may be missing from the recording: the recorder could not do a part of its own work. The recorder's error: It broke.",
-        },
-      ]);
-    await expect(recorder.send({ type: "record" })).resolves.toBe("applied");
     recorder.end();
     await recorder.done;
   });
@@ -334,5 +319,59 @@ describe("a recorder whose adapter cannot read a click's report", () => {
     expect(a).not.toContain("Sent");
     expect(b).toContain("targetRef: e2");
     expect(b).toContain("Sent");
+  });
+});
+
+describe("a recorder whose adapter cannot read a report or a revision of Playwright's", () => {
+  const typed = (text: string) => ({
+    type: "fill",
+    selector: 'internal:role=textbox[name="Item"i]',
+    target: {
+      ref: "e4",
+      tree: `${idle}\n  - textbox "Item" [ref=e4]: ${text}`,
+    },
+    values: { text },
+  });
+
+  it("keeps a report it could not read as a Recording Gap after the last entry listed, with the error in the package alone", async () => {
+    const { recorder, browser, latest } = await start();
+    await recorder.send({ type: "record" });
+    await recordClick(browser, "input_1", saved);
+    await expect.poll(() => latest().visits[0]?.entries).toHaveLength(1);
+
+    browser.loseReport("Playwright's report names no action.");
+
+    await expect
+      .poll(() => latest().visits[0]?.entries.at(-1))
+      .toEqual({ kind: "gap", id: "gap_1", timestamp: expect.any(Number) });
+    await recorder.send({ type: "finish" });
+    expect(await savedPackage(recorder.done)).toMatch(
+      /- kind: gap\n {8}timestamp: [\d.]+\n {8}detail: Playwright's report names no action\.\ntraceActionPoints:/
+    );
+  });
+
+  it("marks the typing whose latest revision it could not read as maybe missing its latest keys, with the error in the package alone", async () => {
+    const { recorder, browser } = await start();
+    await recorder.send({ type: "record" });
+
+    browser.report(typed("m"));
+    browser.loseRevision("Cannot read properties of undefined.", "fill");
+    await browser.asks({
+      kind: "waitForSettled",
+      page: "page_1",
+      input: "reported_1",
+    });
+    browser.settle();
+    await recorder.send({ type: "finish" });
+
+    const text = await savedPackage(recorder.done);
+    expect(text).toContain(
+      [
+        `          text: m`,
+        `        incomplete: [text]`,
+        `        detail: Cannot read properties of undefined.`,
+      ].join("\n")
+    );
+    expect(text).not.toContain("kind: gap");
   });
 });

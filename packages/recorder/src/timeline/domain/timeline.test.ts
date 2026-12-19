@@ -12,6 +12,7 @@ import {
   timelineOf,
   url,
   visit,
+  changesOf,
 } from "../../../testing/timeline/timelineBuilders";
 import {
   clickDocumentId,
@@ -294,6 +295,95 @@ describe("the timeline", () => {
 
     expect(await timeline.package(recording.header)).toBe(
       fixture("cart-flow.package.txt")
+    );
+  });
+
+  it("says on the Visit of a document whose inputs Playwright could not hear that they may not be recorded, and on no other Visit", async () => {
+    const checkout = `${url}checkout`;
+    const timeline = await timelineOf([
+      visit,
+      snapshot(initial, 10, idle),
+      snapshot(between, 20, savedPage),
+      click(initial, between, target("e2")),
+      {
+        kind: "visit",
+        page: pageId("page_1"),
+        url: checkout,
+        cause: "navigate",
+      },
+      snapshot(afterGesture, 30, idle, checkout),
+      { kind: "inputsNotRecorded", page: pageId("page_1") },
+      { kind: "inputsNotRecorded", page: pageId("page_1") },
+    ]);
+
+    expect(
+      timeline.visits().map((recorded) => recorded.inputsNotRecorded)
+    ).toEqual([undefined, true]);
+    const text = (await timeline.package(header))!;
+    expect(text).toContain(
+      `  - visitId: visit_2\n    url: ${checkout}\n    cause: navigate\n    inputsNotRecorded: true\n    baselineTree:`
+    );
+    expect(text.match(/inputsNotRecorded/g)).toHaveLength(1);
+  });
+
+  it("lists the Visit of such a document in the package though none of its reads was kept, as when nothing done there was heard, with its empty first tree listed as incomplete", async () => {
+    const legacy = `${url}legacy`;
+    const text = await packageOf([
+      { kind: "visit", page: pageId("page_1"), url: legacy, cause: "initial" },
+      { kind: "inputsNotRecorded", page: pageId("page_1") },
+      { kind: "visit", page: pageId("page_1"), url, cause: "navigate" },
+      snapshot(initial, 10, idle),
+      snapshot(between, 20, savedPage),
+      click(initial, between, target("e2")),
+    ]);
+
+    expect(text).toContain(
+      `visits:\n  - visitId: visit_1\n    url: ${legacy}\n    cause: initial\n    inputsNotRecorded: true\n    incomplete: [baselineTree]\n    baselineTree: []\n    timelineEntries: []\n  - visitId: visit_2\n`
+    );
+  });
+
+  it("makes a recording of a Visit whose inputs may not be recorded, though it has no entry: what was done there is not known to be nothing", async () => {
+    const legacy = `${url}legacy`;
+    const text = await packageOf([
+      { kind: "visit", page: pageId("page_1"), url: legacy, cause: "initial" },
+      snapshot(initial, 10, idle, legacy),
+      { kind: "inputsNotRecorded", page: pageId("page_1") },
+    ]);
+
+    expect(text).toContain(
+      `visits:\n  - visitId: visit_1\n    url: ${legacy}\n    cause: initial\n    inputsNotRecorded: true\n    baselineTree:`
+    );
+    expect(text).toContain(`    timelineEntries: []\ntraceActionPoints: []`);
+  });
+
+  it("marks no Visit of a page that has none at the time", async () => {
+    const timeline = await timelineOf([
+      { kind: "inputsNotRecorded", page: pageId("page_1") },
+      visit,
+      snapshot(initial, 10, idle),
+    ]);
+
+    expect(timeline.visits()[0]!.inputsNotRecorded).toBeUndefined();
+  });
+
+  it("says in the header that the project's Playwright was newer than supported, when it was", async () => {
+    const recording = JSON.parse(fixture("cart-flow.recording.json")) as {
+      header: PackageHeader;
+      additions: TimelineAddition[];
+    };
+    const timeline = new Timeline();
+    for (const addition of recording.additions) await timeline.add(addition);
+
+    expect(
+      await timeline.package({
+        ...recording.header,
+        playwright: { version: "1.99.0", supportedUpTo: "1.66" },
+      })
+    ).toBe(
+      fixture("cart-flow.package.txt").replace(
+        "tracePath: null\nvisits:\n",
+        "tracePath: null\nplaywright:\n  version: 1.99.0\n  verified: false\nvisits:\n"
+      )
     );
   });
 
@@ -1083,10 +1173,9 @@ describe("the timeline, for an input known from its report", () => {
         `traceActionPoints: []`,
       ].join("\n")
     );
-    expect(timeline.warnings()).toEqual([]);
   });
 
-  it("writes the input with its 'after' only, and warns, when the report's picture is not of the shape of a snapshot", async () => {
+  it("writes the input with its 'after' only, and lists its Change Tree as incomplete, when the report's picture is not of the shape of a snapshot", async () => {
     // Nodes the snapshots before and after agree on are missing from it.
     const otherShape = `- document [ref=e1]: Shopping Item No draft`;
     const timeline = new Timeline();
@@ -1102,6 +1191,7 @@ describe("the timeline, for an input known from its report", () => {
     expect(text).not.toContain("kind: change");
     expect(text).toContain(
       [
+        `        incomplete: [changeTree]`,
         `        changeTree:`,
         `          - [ref=e1]:`,
         `            - <added> [ref=e5] alert: Welcome back`,
@@ -1110,13 +1200,6 @@ describe("the timeline, for an input known from its report", () => {
         `traceActionPoints: []`,
       ].join("\n")
     );
-    expect(timeline.warnings()).toEqual([
-      {
-        kind: "reportShape",
-        message:
-          "Playwright's report of interaction_1 does not have the shape of a snapshot: it is recorded with what it changed up to its 'after' only.",
-      },
-    ]);
   });
 
   describe("while it is typed, added under a key", () => {
@@ -1273,6 +1356,103 @@ describe("the timeline, for an input known from its report", () => {
       expect(now).toEqual({
         ...fill,
         interaction: { ...fill.interaction, text: "milky" },
+      });
+    });
+
+    it("keeps its first report's target listed as incomplete, with the Recorder's error, when later revisions are read in full: its target is measured from that report", async () => {
+      const detail = "Target page closed.";
+      const first = typed("m", snapshotId("snapshot_2"));
+      if (first.kind !== "interaction") throw new Error("No fill.");
+      const timeline = await timelineOf([
+        ...earlier,
+        snapshot(snapshotId("snapshot_2"), 20, draftSaved),
+        {
+          ...first,
+          interaction: {
+            ...first.interaction,
+            report: {
+              ...first.interaction.report,
+              incomplete: ["targetRef"],
+              detail,
+            },
+          },
+        },
+        typed("mi", snapshotId("snapshot_2")),
+      ]);
+      await timeline.add({
+        kind: "text",
+        key: "fill_1",
+        report: {
+          type: "fill",
+          selector: 'internal:role=textbox[name="Item"i]',
+          target: null,
+          values: { text: "milk" },
+        },
+      });
+
+      expect(entriesOf(timeline)[1]).toMatchObject({
+        interaction: { text: "milk" },
+        incomplete: ["targetRef"],
+      });
+      expect(await timeline.package(header)).toContain(
+        [`        incomplete: [targetRef]`, `        detail: ${detail}`].join(
+          "\n"
+        )
+      );
+    });
+
+    describe("when a revision of its text could not be read", () => {
+      const detail = "Cannot read properties of undefined (reading 'text')";
+      const marked = [
+        `          text: milk`,
+        `        incomplete: [text]`,
+        `        detail: Cannot read properties of undefined (reading 'text')`,
+        `        changeTree:`,
+      ].join("\n");
+
+      it("lists `text` as incomplete on the fill, also added again with nothing else new, with the Recorder's error as `detail`, which whoever shows the entry is not told", async () => {
+        const fill = typed("milk", snapshotId("snapshot_2"));
+        if (fill.kind !== "interaction") throw new Error("No fill.");
+        const timeline = await timelineOf([
+          ...earlier,
+          snapshot(snapshotId("snapshot_2"), 20, draftSaved),
+          fill,
+          {
+            ...fill,
+            interaction: { ...fill.interaction, textLost: detail },
+          },
+        ]);
+
+        const [, entry] = entriesOf(timeline);
+        expect(entry).toMatchObject({ incomplete: ["text"] });
+        expect(JSON.stringify(entry)).not.toContain(detail);
+        expect(await timeline.package(header)).toContain(marked);
+      });
+
+      it("marks a fill written already, and clears the mark when a later revision is read, since that holds the whole text", async () => {
+        const timeline = await timelineOf([
+          ...earlier,
+          snapshot(snapshotId("snapshot_2"), 20, draftSaved),
+          typed("milk", snapshotId("snapshot_2")),
+          { kind: "textLost", key: "fill_1", detail },
+        ]);
+
+        expect(entriesOf(timeline)[1]).toMatchObject({ incomplete: ["text"] });
+        expect(await timeline.package(header)).toContain(marked);
+
+        await timeline.add({
+          kind: "text",
+          key: "fill_1",
+          report: {
+            type: "fill",
+            selector: 'internal:role=textbox[name="Item"i]',
+            target: null,
+            values: { text: "milky" },
+          },
+        });
+
+        expect(entriesOf(timeline)[1]).not.toHaveProperty("incomplete");
+        expect(await timeline.package(header)).not.toContain("detail:");
       });
     });
 
@@ -1740,6 +1920,82 @@ describe("the timeline, for the focus a click's press moved", () => {
         expect.objectContaining({ element: 'textbox "Search"' }),
         expect.objectContaining({ element: 'link "ayme"' }),
       ]),
+    });
+  });
+
+  describe("for typing it ends, whose text changed after it was written", () => {
+    const typed = [
+      `- generic [ref=e1]:`,
+      `  - textbox "Search" [ref=e2]: ayme`,
+      `  - link "ayme" [active] [ref=e3]`,
+      `  - paragraph [ref=e4]: Nothing loaded`,
+    ].join("\n");
+    const fill = (text: string): InteractionReport => ({
+      type: "fill",
+      selector: 'internal:role=textbox[name="Search"s]',
+      target: { ref: pictureRef("e2"), tree: searching },
+      values: { text },
+    });
+    const detail = "Cannot read properties of undefined (reading 'text')";
+    /** Typing that ends where a click starts, its text changed by `later`
+     * once it was written, and then the click. */
+    const typedThenClicked = (later: TimelineAddition) => [
+      visit,
+      snapshot(snapshotId("snapshot_1"), 10, searching),
+      snapshot(snapshotId("snapshot_2"), 20, typed),
+      {
+        kind: "interaction",
+        key: "fill_1",
+        interaction: {
+          page: pageId("page_1"),
+          report: fill("ayme"),
+          before: snapshotId("snapshot_1"),
+          after: snapshotId("snapshot_2"),
+          at: 15,
+          beforeFromReport: true,
+        },
+      } satisfies TimelineAddition,
+      later,
+      snapshot(snapshotId("snapshot_3"), 30, opened),
+      {
+        kind: "interaction",
+        interaction: {
+          page: pageId("page_1"),
+          report: {
+            type: "click",
+            selector: 'internal:role=link[name="ayme"s]',
+            target: { ref: pictureRef("e3"), tree: typed },
+            values: { button: "left", clickCount: 1 },
+          },
+          before: snapshotId("snapshot_2"),
+          after: snapshotId("snapshot_3"),
+          at: 20,
+        },
+      } satisfies TimelineAddition,
+    ];
+
+    it("keeps the mark that its text may lack its latest keys, with the Recorder's error", async () => {
+      const timeline = await timelineOf(
+        typedThenClicked({ kind: "textLost", key: "fill_1", detail })
+      );
+
+      expect(timeline.visits()[0]!.entries[0]).toMatchObject({
+        interaction: { type: "fill" },
+        incomplete: ["text"],
+      });
+      expect(await timeline.package(header)).toContain(
+        `        incomplete: [text]\n        detail: ${detail}\n`
+      );
+    });
+
+    it("keeps the text Playwright revised it to", async () => {
+      const timeline = await timelineOf(
+        typedThenClicked({ kind: "text", key: "fill_1", report: fill("aymes") })
+      );
+
+      expect(timeline.visits()[0]!.entries[0]).toMatchObject({
+        interaction: { type: "fill", text: "aymes" },
+      });
     });
   });
 
@@ -2342,7 +2598,6 @@ describe("the timeline, for an input inside a frame", () => {
         `traceActionPoints: []`,
       ].join("\n")
     );
-    expect(timeline.warnings()).toEqual([]);
   });
 });
 
@@ -2960,7 +3215,7 @@ describe("the timeline, for the highlight", () => {
       }),
       snapshot(snapshotId("snapshot_3"), 30, without),
     ]);
-    expect(timeline.visits()[0]!.entries[0]!.changes).toEqual([
+    expect(changesOf(timeline.visits()[0]!.entries[0])).toEqual([
       expect.objectContaining({ element: 'paragraph "Saved"' }),
       expect.objectContaining({ element: 'button "Remove"' }),
       expect.objectContaining({ element: "list" }),
@@ -3009,7 +3264,7 @@ describe("the timeline, for the highlight", () => {
       ),
     ]);
     await timeline.package(header);
-    expect(timeline.visits()[0]!.entries[1]!.changes).toEqual([
+    expect(changesOf(timeline.visits()[0]!.entries[1])).toEqual([
       { kind: "added", element: "element" },
     ]);
 
@@ -3036,7 +3291,7 @@ describe("the timeline, for the highlight", () => {
       // The page's new document gives the same refs to other elements.
       snapshot(snapshotId("snapshot_3"), 30, offer),
     ]);
-    expect(timeline.visits()[0]!.entries[0]!.changes).toEqual([
+    expect(changesOf(timeline.visits()[0]!.entries[0])).toEqual([
       expect.objectContaining({ element: 'paragraph "Saved"' }),
       expect.objectContaining({ element: 'button "Remove"' }),
     ]);
@@ -3167,7 +3422,7 @@ describe("the timeline, for what the review against the spec found", () => {
         .visits()[0]!
         .entries.map((entry) => [
           entry.kind,
-          entry.changes?.map((row) => `${row.kind} ${row.element}`),
+          changesOf(entry)?.map((row) => `${row.kind} ${row.element}`),
         ])
     ).toEqual([
       ["interaction", ['changed paragraph "Saved"']],
@@ -3209,6 +3464,268 @@ describe("the timeline, for what the review against the spec found", () => {
         `          - [ref=e1]:`,
         `            - <changed> [ref=e3] paragraph: Saved`,
         `            - <added> [ref=e4] status: Done`,
+        `traceActionPoints: []`,
+        ``,
+      ].join("\n")
+    );
+  });
+});
+
+describe("the timeline, for a Recording Gap", () => {
+  /** A click that saved, `interaction_1`. */
+  const clicked: TimelineAddition[] = [
+    visit,
+    snapshot(snapshotId("snapshot_1"), 10, idle),
+    snapshot(snapshotId("snapshot_2"), 20, savedPage),
+    click(snapshotId("snapshot_1"), snapshotId("snapshot_2"), {
+      ref: pictureRef("e2"),
+      tree: idle,
+    }),
+  ];
+  const fill = {
+    type: "fill",
+    targetSelector: 'internal:role=textbox[name="Name"i]',
+  };
+
+  it("is an entry of its own, after the entries before it, with an identity of its own; what it missed is the package's alone, as the window shows the same sentence for each", async () => {
+    const timeline = await timelineOf([
+      ...clicked,
+      { kind: "gap", page: pageId("page_1"), at: 25, missed: fill },
+    ]);
+
+    expect(timeline.visits()[0]!.entries.slice(1)).toEqual([
+      { kind: "gap", id: entryId("gap_1"), timestamp: 25 },
+    ]);
+    expect(await timeline.package(header)).toContain(
+      `        missed:\n          type: fill\n`
+    );
+  });
+
+  it("is in the Visit of the read before it, though its page has gone to another since", async () => {
+    const timeline = await timelineOf([
+      ...clicked,
+      {
+        kind: "visit",
+        page: pageId("page_1"),
+        url: `${url}cart`,
+        cause: "navigate",
+      },
+      snapshot(snapshotId("snapshot_3"), 30, savedPage, `${url}cart`),
+      {
+        kind: "gap",
+        page: pageId("page_1"),
+        before: snapshotId("snapshot_2"),
+        at: 25,
+        missed: { type: "click" },
+      },
+    ]);
+
+    const [first, second] = timeline.visits();
+    expect(first!.entries.map((entry) => entry.kind)).toEqual([
+      "interaction",
+      "gap",
+    ]);
+    expect(second!.entries).toEqual([]);
+  });
+
+  it("comes after a change of the page's own that happened before the read before it", async () => {
+    const banner = `${savedPage}\n  - status [ref=e4]: Free shipping`;
+    const timeline = await timelineOf([
+      ...clicked,
+      snapshot(snapshotId("snapshot_3"), 30, banner),
+      {
+        kind: "gap",
+        page: pageId("page_1"),
+        before: snapshotId("snapshot_3"),
+        at: 35,
+        missed: { type: "click" },
+      },
+    ]);
+
+    expect(
+      timeline
+        .visits()[0]!
+        .entries.map(({ kind, timestamp }) => ({ kind, timestamp }))
+    ).toEqual([
+      { kind: "interaction", timestamp: 15 },
+      { kind: "change", timestamp: 30 },
+      { kind: "gap", timestamp: 35 },
+    ]);
+  });
+
+  it("is in the Visit it happened in when it has no read before it, though its page has gone to another since", async () => {
+    const timeline = await timelineOf([
+      ...clicked,
+      {
+        kind: "visit",
+        page: pageId("page_1"),
+        url: `${url}cart`,
+        cause: "navigate",
+      },
+      snapshot(snapshotId("snapshot_3"), 30, savedPage, `${url}cart`),
+      { kind: "gap", page: pageId("page_1"), at: 25, missed: fill },
+    ]);
+
+    const [first, second] = timeline.visits();
+    expect(first!.entries.map((entry) => entry.kind)).toEqual([
+      "interaction",
+      "gap",
+    ]);
+    expect(second!.entries).toEqual([]);
+  });
+
+  it("writes a gap with what it missed in order, and one that knows nothing of it with no `missed`; neither has an action point in the trace", async () => {
+    const text = await packageOf(
+      [
+        ...clicked,
+        { kind: "gap", page: pageId("page_1"), at: 25, missed: fill },
+        { kind: "gap", page: pageId("page_1"), at: 26 },
+      ],
+      { snapshot_1: "11", snapshot_2: "17" }
+    );
+
+    expect(text).toContain(
+      [
+        `          clickCount: 1`,
+        `        changeTree:`,
+        `          - [ref=e1]:`,
+        `            - <changed> [ref=e3] paragraph: Saved`,
+        `      - kind: gap`,
+        `        timestamp: 25`,
+        `        missed:`,
+        `          type: fill`,
+        `          targetSelector: internal:role=textbox[name="Name"i]`,
+        `      - kind: gap`,
+        `        timestamp: 26`,
+        `traceActionPoints:`,
+        `  - interactionId: interaction_1`,
+      ].join("\n")
+    );
+    expect(text!.match(/interactionId:/g)).toHaveLength(1);
+  });
+
+  it("writes a discarded gap as a stub with no `missed`, as any discarded entry, and a restored one whole again", async () => {
+    const timeline = await timelineOf([
+      ...clicked,
+      { kind: "gap", page: pageId("page_1"), at: 25, missed: fill },
+      { kind: "discard", entry: entryId("gap_1") },
+    ]);
+
+    expect(await timeline.package(header)).toContain(
+      [
+        `      - kind: gap`,
+        `        timestamp: 25`,
+        `        discarded: true`,
+        `traceActionPoints: []`,
+      ].join("\n")
+    );
+    await timeline.add({ kind: "restore", entry: entryId("gap_1") });
+    expect(await timeline.package(header)).toContain(
+      [
+        `      - kind: gap`,
+        `        timestamp: 25`,
+        `        missed:`,
+        `          type: fill`,
+        `          targetSelector: internal:role=textbox[name="Name"i]`,
+        `traceActionPoints: []`,
+      ].join("\n")
+    );
+  });
+
+  describe("with no known place, noticed with the Recorder's error", () => {
+    const noticed = (
+      page: string | null,
+      more: { missed?: typeof fill } = {}
+    ): TimelineAddition => ({
+      kind: "gapNoticed",
+      page: page === null ? null : pageId("page_1"),
+      detail: "Cannot read properties of null (reading 'name')",
+      ...more,
+    });
+
+    it("is after the last entry listed in the Visit of the open page, at the latest moment the timeline knows, and writes the error as `detail`", async () => {
+      const text = await packageOf([
+        ...clicked,
+        noticed("page_1", { missed: fill }),
+      ]);
+
+      expect(text).toContain(
+        [
+          `            - <changed> [ref=e3] paragraph: Saved`,
+          `      - kind: gap`,
+          `        timestamp: 20`,
+          `        missed:`,
+          `          type: fill`,
+          `          targetSelector: internal:role=textbox[name="Name"i]`,
+          `        detail: Cannot read properties of null (reading 'name')`,
+          `traceActionPoints: []`,
+        ].join("\n")
+      );
+    });
+
+    it("tells whoever shows the entry no `detail`", async () => {
+      const timeline = await timelineOf([...clicked, noticed("page_1")]);
+
+      expect(timeline.visits()[0]!.entries.at(-1)).toEqual({
+        kind: "gap",
+        id: entryId("gap_1"),
+        timestamp: 20,
+      });
+    });
+
+    it("joins the first Visit that comes when no page with a Visit is open", async () => {
+      const timeline = await timelineOf([
+        noticed(null),
+        visit,
+        snapshot(snapshotId("snapshot_1"), 10, idle),
+      ]);
+
+      expect(timeline.visits()[0]!.entries).toEqual([
+        { kind: "gap", id: entryId("gap_1"), timestamp: 0 },
+      ]);
+    });
+
+    it("writes a discarded one as a stub, without its `detail`", async () => {
+      const timeline = await timelineOf([
+        ...clicked,
+        noticed("page_1"),
+        { kind: "discard", entry: entryId("gap_1") },
+      ]);
+
+      expect(await timeline.package(header)).toContain(
+        [
+          `      - kind: gap`,
+          `        timestamp: 20`,
+          `        discarded: true`,
+          `traceActionPoints: []`,
+        ].join("\n")
+      );
+    });
+  });
+
+  it("makes a recording by itself, as what the person did, also in a Visit with no read of its page", async () => {
+    const timeline = await timelineOf([
+      visit,
+      { kind: "gap", page: pageId("page_1"), at: 25 },
+    ]);
+
+    expect(await timeline.package(header)).toBe(
+      [
+        `recordingId: rec_20261112T145047604Z`,
+        `mode: structural`,
+        `createdAt: 2026-11-12T14:50:47.604Z`,
+        `url: http://shop.test/`,
+        `tracePath: null`,
+        `visits:`,
+        `  - visitId: visit_1`,
+        `    url: http://shop.test/`,
+        `    cause: initial`,
+        // The page was not read where the Visit starts.
+        `    incomplete: [baselineTree]`,
+        `    baselineTree: []`,
+        `    timelineEntries:`,
+        `      - kind: gap`,
+        `        timestamp: 25`,
         `traceActionPoints: []`,
         ``,
       ].join("\n")

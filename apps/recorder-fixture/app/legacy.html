@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Legacy</title>
+    <script>
+      // As Prototype.js 1.6 does: an array writes itself as a string, which
+      // breaks every report Playwright sends from this page.
+      Object.defineProperty(Array.prototype, "toJSON", {
+        configurable: true,
+        value() {
+          return (
+            "[" + this.map((item) => JSON.stringify(item)).join(", ") + "]"
+          );
+        },
+      });
+    </script>
+  </head>
+  <body>
+    <h1>Legacy</h1>
+    <a href="/cart.html">Go to the cart</a>
+  </body>
+</html>

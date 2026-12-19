@@ -107,7 +107,6 @@ describe("a recording", () => {
           "highlight",
           "clearHighlight",
         ],
-        warnings: [],
         url: "http://shop.test/",
       },
     });
@@ -248,7 +247,13 @@ describe("a recording", () => {
     await expect(recorder.send({ type: "finish" })).resolves.toBe("applied");
 
     const folder = join(projectDir, "ayme", "recordings", recordingId);
-    await expect(recorder.done).resolves.toEqual({ kind: "saved", folder });
+    await expect(recorder.done).resolves.toEqual({
+      kind: "saved",
+      folder,
+      steps: 1,
+      recordedWithLess: 0,
+      gaps: 0,
+    });
     const text = await readFile(join(folder, "package.yaml"), "utf8");
     expect(text).toContain(
       [
@@ -511,8 +516,8 @@ describe("a recording", () => {
     expect(phases).toEqual(["recording", "wrappingUp"]);
 
     await browser.advanceTime(5_000);
-    // No page was ever read, so there is nothing to write.
-    await expect(recorder.done).resolves.toEqual({ kind: "empty" });
+    // No page was ever read, but the click is a Recording Gap.
+    await expect(recorder.done).resolves.toMatchObject({ kind: "saved" });
     expect(phases).toEqual(["recording", "wrappingUp", "saving", "ended"]);
   });
 
@@ -608,6 +613,9 @@ describe("a recording", () => {
     await expect(recorder.done).resolves.toEqual({
       kind: "saved",
       folder: join(projectDir, "ayme", "recordings", recordingId),
+      steps: 1,
+      recordedWithLess: 0,
+      gaps: 0,
     });
   });
 
@@ -685,7 +693,7 @@ describe("a recording on a page that is slow to read", () => {
     );
   });
 
-  it("records a held click on a page never read without its changes, once its read has had three quarters of a second, and warns that the page could not be read before it", async () => {
+  it("records a held click on a page never read without its changes, once its read has had three quarters of a second, and says its target and its changes are missing", async () => {
     const { recorder, browser } = await start();
     const updates: RecorderUpdate[] = [];
     recorder.subscribe((update) => updates.push(update));
@@ -720,14 +728,15 @@ describe("a recording on a page that is slow to read", () => {
       ].join("\n")
     );
     expect(text).not.toContain("changeTree:");
-    expect(updates.at(-1)!.state.warnings).toContainEqual({
-      kind: "pageNotRead",
-      message:
-        "The page could not be read before interaction_1 or after it, so its target is known by its selector only and it has no change list.",
+    expect(text).toContain(`        incomplete: [targetRef, changeTree]\n`);
+    expect(updates.at(-1)!.state.visits[0]!.entries[0]).toMatchObject({
+      id: "interaction_1",
+      changes: null,
+      incomplete: ["targetRef", "changeTree"],
     });
   });
 
-  it("saves a click made just before Finish on a page never read, without changes and with the warning, when the wrap-up's time runs out first", async () => {
+  it("saves a click made just before Finish on a page never read, without changes and saying so, when the wrap-up's time runs out first", async () => {
     const { recorder, browser } = await start();
     const updates: RecorderUpdate[] = [];
     recorder.subscribe((update) => updates.push(update));
@@ -744,17 +753,23 @@ describe("a recording on a page that is slow to read", () => {
     await browser.advanceTime(5_000);
 
     const outcome = await recorder.done;
-    expect(outcome.kind).toBe("saved");
+    expect(outcome).toMatchObject({
+      kind: "saved",
+      steps: 1,
+      recordedWithLess: 1,
+      gaps: 0,
+    });
     const text = await readFile(
       join((outcome as { folder: string }).folder, "package.yaml"),
       "utf8"
     );
     expect(text).toContain("id: interaction_1");
     expect(text).not.toContain("changeTree:");
-    expect(updates.at(-1)!.state.warnings).toContainEqual({
-      kind: "pageNotRead",
-      message:
-        "The page could not be read before interaction_1 or after it, so its target is known by its selector only and it has no change list.",
+    expect(text).toContain(`        incomplete: [targetRef, changeTree]\n`);
+    expect(updates.at(-1)!.state.visits[0]!.entries[0]).toMatchObject({
+      id: "interaction_1",
+      changes: null,
+      incomplete: ["targetRef", "changeTree"],
     });
   });
 
@@ -792,43 +807,7 @@ describe("a recording on a page that is slow to read", () => {
   });
 });
 
-describe("a recording's warnings", () => {
-  it("tells every subscriber a warning of the browser in the state, once", async () => {
-    const { recorder, browser } = await start();
-    const updates: RecorderUpdate[] = [];
-    recorder.subscribe((update) => updates.push(update));
-    const warning = {
-      kind: "playwrightUnverified",
-      message: "Playwright 1.99.0 is newer than the recorder is verified on.",
-    } as const;
-
-    browser.warn(warning);
-    browser.warn(warning);
-
-    await expect.poll(() => updates.at(-1)!.state.warnings).toEqual([warning]);
-    expect(updates[0]!.state.warnings).toEqual([]);
-    recorder.end();
-    await recorder.done;
-  });
-
-  it("tells two warnings apart by their kind and by their message: each of them is told", async () => {
-    const { recorder, browser } = await start();
-    const updates: RecorderUpdate[] = [];
-    recorder.subscribe((update) => updates.push(update));
-    const warnings = [
-      { kind: "playwrightUnverified", message: "Playwright 1.99.0 is new." },
-      { kind: "playwrightUnverified", message: "Playwright 2.0.0 is new." },
-      { kind: "uploadNamesUnknown", message: "Playwright 1.99.0 is new." },
-    ] as const;
-
-    for (const warning of warnings) browser.warn(warning);
-    browser.warn(warnings[1]);
-
-    await expect.poll(() => updates.at(-1)!.state.warnings).toEqual(warnings);
-    recorder.end();
-    await recorder.done;
-  });
-
+describe("what a recording tells its subscribers", () => {
   it("tells a subscriber nothing new when a snapshot is kept that adds no entry", async () => {
     const { recorder, browser, endWithin } = await start();
     browser.showPage(idle);
@@ -847,13 +826,13 @@ describe("a recording's warnings", () => {
     // the recorder's clock.
     await endWithin(65_000);
   });
+});
 
-  it("warns when typing is recorded with its 'after' only, as its report's picture is not of a snapshot's shape", async () => {
+describe("an Interaction the Recorder read only in part", () => {
+  it("lists the Change Tree of typing as incomplete when it is recorded with its 'after' only, as its report's picture is not of a snapshot's shape", async () => {
     const { recorder, browser } = await start();
     browser.showPage(idle);
     await recorder.send({ type: "record" });
-    const updates: RecorderUpdate[] = [];
-    recorder.subscribe((update) => updates.push(update));
 
     browser.report({
       type: "fill",
@@ -868,14 +847,124 @@ describe("a recording's warnings", () => {
     });
     browser.settle();
     await recorder.send({ type: "finish" });
-    await recorder.done;
+    const outcome = await recorder.done;
 
-    expect(updates.at(-1)!.state.warnings).toEqual([
-      {
-        kind: "reportShape",
-        message:
-          "Playwright's report of interaction_1 does not have the shape of a snapshot: it is recorded with what it changed up to its 'after' only.",
-      },
-    ]);
+    const text = await readFile(
+      join((outcome as { folder: string }).folder, "package.yaml"),
+      "utf8"
+    );
+    expect(text).toContain(
+      [`          text: milk`, `        incomplete: [changeTree]`].join("\n")
+    );
+  });
+
+  it("lists the Change Tree of a choice as incomplete when its page could not be read as it was reported: it is recorded with its 'after' only", async () => {
+    const { recorder, browser } = await start();
+    browser.showPage(idle);
+    browser.holdSnapshots();
+    await recorder.send({ type: "record" });
+    browser.report({
+      type: "select",
+      selector: "internal:role=combobox",
+      target: null,
+      values: { options: ["eggs"] },
+    });
+    // Its page's first read runs out of its time.
+    const settling = (asked: (typeof browser.asked)[number]) =>
+      asked.kind === "waitForSettled" && asked.input === "reported_1";
+    while (!browser.asked.some(settling)) await browser.advanceTime(250);
+    browser.releaseSnapshots();
+    browser.settle();
+    await recorder.send({ type: "finish" });
+    const outcome = await recorder.done;
+
+    const text = await readFile(
+      join((outcome as { folder: string }).folder, "package.yaml"),
+      "utf8"
+    );
+    expect(text).toContain(
+      [
+        `          options:`,
+        `            - eggs`,
+        `        incomplete: [changeTree]`,
+        `traceActionPoints:`,
+      ].join("\n")
+    );
+  });
+
+  /** The package of a recording of one click, reported as `report`. */
+  async function packageOfClick(
+    report: Parameters<ScriptedBrowser["report"]>[0]
+  ) {
+    const { recorder, browser } = await start();
+    browser.showPage(idle);
+    await recorder.send({ type: "record" });
+    browser.holdClick();
+    await browser.asks(waitForSettled);
+    browser.showPage(saved);
+    browser.settle();
+    browser.report(report);
+    await recorder.send({ type: "finish" });
+    const outcome = await recorder.done;
+    return readFile(
+      join((outcome as { folder: string }).folder, "package.yaml"),
+      "utf8"
+    );
+  }
+
+  it("lists the target of a click Playwright's report of which could not be read as incomplete, with the recorder's error: it is told without its element", async () => {
+    const text = await packageOfClick({
+      type: "click",
+      selector: null,
+      target: null,
+      values: { button: "left", modifiers: 0, clickCount: 1 },
+      incomplete: ["targetRef"],
+      detail: "Cannot read properties of null (reading 'selector')",
+    });
+
+    expect(text).toContain(
+      [
+        `          clickCount: 1`,
+        `        incomplete: [targetRef]`,
+        `        detail: Cannot read properties of null (reading 'selector')`,
+        `        changeTree:`,
+      ].join("\n")
+    );
+  });
+
+  it("lists the names of an upload's files as incomplete, with no error, when only the first could be read", async () => {
+    const { recorder, browser } = await start();
+    const photos = [`- generic [ref=e1]:`, `  - button "Photos" [ref=e2]`];
+    browser.showPage(photos.join("\n"));
+    await recorder.send({ type: "record" });
+    browser.report({
+      type: "setInputFiles",
+      selector: 'internal:label="Photos"i',
+      target: { ref: "e2", tree: photos.join("\n") },
+      values: { files: ["one.png"] },
+      incomplete: ["files"],
+    });
+    await browser.asks({
+      kind: "waitForSettled",
+      page: "page_1",
+      input: "reported_1",
+    });
+    browser.settle();
+    await recorder.send({ type: "finish" });
+    const outcome = await recorder.done;
+
+    const text = await readFile(
+      join((outcome as { folder: string }).folder, "package.yaml"),
+      "utf8"
+    );
+    expect(text).toContain(
+      [
+        `          files:`,
+        `            - one.png`,
+        `        incomplete: [files]`,
+        `traceActionPoints:`,
+      ].join("\n")
+    );
+    expect(text).not.toContain("detail:");
   });
 });

@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, expect, it } from "vitest";
 
 import range from "@ayme-dev/browser/playwright-range.json";
-import { RecorderStartError, startRecorder } from "./index";
+import { RecorderStartError, startRecorder, type RecorderState } from "./index";
 
 // Outside the repository, so no Playwright resolves from it: the engine
 // never falls back to one of its own.
@@ -377,7 +377,7 @@ it("fails to start, naming the supported range, when Playwright's recorder is no
 });
 
 it(
-  "records on a Playwright newer than the verified range when it finds Playwright's recorder",
+  "records on a Playwright newer than the verified range when it finds Playwright's recorder, and says it is newer from the start",
   { timeout: 20_000 },
   async () => {
     await installPlaywrightWithUnreadablePage(folder, { version: "1.67.0" });
@@ -385,42 +385,38 @@ it(
       projectDir: folder,
       browser: { launch: { url: "http://stand-in.test/" } },
     });
+    let state: RecorderState | undefined;
+    recorder.subscribe((update) => (state = update.state));
 
+    const newer = { version: "1.67.0", supportedUpTo: range.lastVerified };
+    expect(recorder.playwright).toEqual(newer);
+    expect(state?.playwright).toEqual(newer);
     await expect(recorder.send({ type: "record" })).resolves.toBe("applied");
-    let warnings: unknown;
-    recorder.subscribe((update) => (warnings = update.state.warnings));
-
-    expect(warnings).toEqual([
-      {
-        kind: "playwrightUnverified",
-        message: `Playwright 1.67.0 is newer than the recorder is verified on: it needs Playwright ${range.floor} or newer, and is verified on ${range.floor} to ${range.lastVerified}. It records all the same, and may miss or misread an input.`,
-      },
-    ]);
     recorder.end();
     await expect(recorder.done).resolves.toEqual({ kind: "empty" });
   }
 );
 
 it.each([
-  { version: `${range.floor}.0`, warns: false },
-  { version: `${range.lastVerified}.9`, warns: false },
-  { version: "2.0.0", warns: true },
+  { version: `${range.floor}.0`, newer: false },
+  { version: `${range.lastVerified}.9`, newer: false },
+  { version: "2.0.0", newer: true },
 ])(
-  "on Playwright $version, starts, and warns that it is unverified: $warns",
-  async ({ version, warns }) => {
+  "on Playwright $version, starts, and says it is newer than supported: $newer",
+  async ({ version, newer }) => {
     await installPlaywrightWithUnreadablePage(folder, { version });
     const recorder = await startRecorder({
       projectDir: folder,
       browser: { launch: { url: "http://stand-in.test/" } },
     });
-    let warnings: readonly { kind: string }[] = [];
-    recorder.subscribe((update) => (warnings = update.state.warnings));
-    // What the browser tells at its start is handled before Record is.
-    await recorder.send({ type: "record" });
+    let state: RecorderState | undefined;
+    recorder.subscribe((update) => (state = update.state));
 
-    expect(warnings.map(({ kind }) => kind)).toEqual(
-      warns ? ["playwrightUnverified"] : []
-    );
+    const fact = newer
+      ? { version, supportedUpTo: range.lastVerified }
+      : undefined;
+    expect(recorder.playwright).toEqual(fact);
+    expect(state?.playwright).toEqual(fact);
     recorder.end();
     await recorder.done;
   },
