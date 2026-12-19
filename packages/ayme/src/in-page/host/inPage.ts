@@ -618,41 +618,57 @@ function createWatcher() {
 }
 
 /**
- * Whether a navigation of `page`'s main frame, heard from now until `stop`,
- * ends with its request aborted, as Chromium aborts it for a download, a
- * 204 or a `mailto:` link, none of which loads a document. A request that
- * fails otherwise loads the browser's error page, a new document.
+ * Whether the latest navigation of `page`'s main frame, heard from now until
+ * `stop`, ends with its request aborted, as Chromium aborts it for a
+ * download, a 204 or a `mailto:` link, none of which loads a document. A
+ * request that fails otherwise loads the browser's error page, a new
+ * document. Chromium also aborts a navigation that a newer one replaces,
+ * which is why only the latest counts.
  */
 function navigationEnds(page: Page) {
-  let ended!: (dropped: boolean) => void;
-  const end = new Promise<boolean>((resolve) => (ended = resolve));
-  const failed = (request: Request) => {
-    if (
-      request.isNavigationRequest() &&
-      request.frame() === page.mainFrame() &&
-      // `requestfailed` comes only with a failure.
-      request.failure()!.errorText === "net::ERR_ABORTED"
-    )
-      ended(true);
+  let latest: Request | undefined;
+  /** Unset while the latest navigation is under way. */
+  let wasDropped: boolean | undefined;
+  let heard = () => {};
+  const started = (request: Request) => {
+    if (!request.isNavigationRequest() || request.frame() !== page.mainFrame())
+      return;
+    latest = request;
+    wasDropped = undefined;
   };
-  const loaded = () => ended(false);
+  const failed = (request: Request) => {
+    // `requestfailed` comes only with a failure.
+    if (
+      request !== latest ||
+      request.failure()!.errorText !== "net::ERR_ABORTED"
+    )
+      return;
+    wasDropped = true;
+    heard();
+  };
+  const loaded = () => {
+    wasDropped = false;
+    heard();
+  };
+  page.on("request", started);
   page.on("requestfailed", failed);
   page.on("domcontentloaded", loaded);
   return {
     /** Whether it was dropped within `ms`: no when it committed or is still under way. */
     async dropped(ms: number) {
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      const late = new Promise<false>(
-        (resolve) => (timer = setTimeout(() => resolve(false), ms))
-      );
-      try {
-        return await Promise.race([end, late]);
-      } finally {
+      if (wasDropped === undefined) {
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        await new Promise<void>((resolve) => {
+          heard = resolve;
+          timer = setTimeout(resolve, ms);
+        });
         // Or the timer keeps Node alive for the rest of `ms`.
         clearTimeout(timer);
       }
+      return wasDropped === true;
     },
     stop() {
+      page.off("request", started);
       page.off("requestfailed", failed);
       page.off("domcontentloaded", loaded);
     },

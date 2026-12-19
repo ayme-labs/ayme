@@ -21,6 +21,8 @@ const NEXT = `${testOrigin}/next`;
 const SLOW = `${testOrigin}/slow`;
 const OFFLINE = `${testOrigin}/offline`;
 const HELD = `${testOrigin}/held`;
+const FIRST = `${testOrigin}/first`;
+const SECOND = `${testOrigin}/second`;
 
 useChromium();
 
@@ -69,6 +71,9 @@ class Links {
   async saveHeld() {
     await this.page.getByRole("button", { name: "Save held" }).click();
   }
+  async saveTwice() {
+    await this.page.getByRole("button", { name: "Save twice" }).click();
+  }
   async awayRefused() {
     await this.page.locator("#away").click();
     // A Page Object may throw a value that is not an Error.
@@ -86,6 +91,7 @@ compiled(Links, {
     "save",
     "saveOffline",
     "saveHeld",
+    "saveTwice",
   ].map((methodName) => ({
     methodName,
     toolName: `Links.${methodName}`,
@@ -114,6 +120,7 @@ describe("a tool call that starts a full page load", () => {
         <button id="save" data-href="/slow">Save</button>
         <button id="save-offline" data-href="/offline">Save offline</button>
         <button id="save-held" data-href="/held">Save held</button>
+        <button id="save-twice">Save twice</button>
         <iframe></iframe>
       </main>`,
       { url: "/start" }
@@ -146,6 +153,13 @@ describe("a tool call that starts a full page load", () => {
           }, 50)
         );
     });
+    // A second load that replaces the first, whose request Chromium aborts.
+    await page.evaluate(() =>
+      document.querySelector("#save-twice")!.addEventListener("click", () => {
+        setTimeout(() => location.assign("/first"), 50);
+        setTimeout(() => location.assign("/second"), 100);
+      })
+    );
     const late = (ms: number) =>
       new Promise((resolve) => setTimeout(resolve, ms));
     await page.route(SLOW, async (route) => {
@@ -156,6 +170,19 @@ describe("a tool call that starts a full page load", () => {
     await page.route(OFFLINE, async (route) => {
       await late(600);
       await route.abort("internetdisconnected");
+    });
+    await page.route(FIRST, async (route) => {
+      await late(3_000);
+      await route
+        .fulfill({ contentType: "text/html", body: "<h1>First</h1>" })
+        .catch(() => {});
+    });
+    await page.route(SECOND, async (route) => {
+      await late(1_500);
+      await route.fulfill({
+        contentType: "text/html",
+        body: "<h1>Second</h1>",
+      });
     });
     // A load still under way when the test ends.
     const held = new Promise<void>((resolve) => (releaseHeld = resolve));
@@ -212,9 +239,16 @@ describe("a tool call that starts a full page load", () => {
     }
   });
 
+  it("answers a load that replaces an earlier one from the same click as a load", async () => {
+    await expect(call("Links.saveTwice")).resolves.toEqual({
+      settled: false,
+      url: FIRST,
+    });
+  });
+
   it("stops listening for how the navigation ends once it answers", async () => {
     const listening = () =>
-      ["requestfailed", "domcontentloaded"].map((event) =>
+      ["request", "requestfailed", "domcontentloaded"].map((event) =>
         // A Page is an EventEmitter, though its type leaves this out.
         (page as unknown as EventEmitter).listenerCount(event)
       );
@@ -547,10 +581,14 @@ describe("a tool call whose navigation loads no new document", () => {
   ])(
     "answers %s as the page it stays on, with its changes",
     async (_, tool) => {
+      const started = Date.now();
+
       await expect(call(tool)).resolves.toEqual({
         settled: true,
         changes: "Report\n  + toast: status: Export started",
       });
+      // Once the navigation is dropped, not at the deadline.
+      expect(Date.now() - started).toBeLessThan(SETTLED_PAGE_DEADLINE_MS);
     }
   );
 });
