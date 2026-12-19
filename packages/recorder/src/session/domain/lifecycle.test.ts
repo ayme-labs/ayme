@@ -4164,6 +4164,12 @@ describe("the lifecycle, for a problem with no known place", () => {
       ]);
     });
 
+    it("is a Recording Gap in its own page's Visit while that page is open, not in the page that opened last", () => {
+      expect(run([opened, opened2, ...started, lost]).todo.at(-1)).toEqual([
+        noticed(page1),
+      ]);
+    });
+
     it("is a Recording Gap in its own page's Visit once the wrap-up after Finish gave up, while the trace is stopping", () => {
       // The wrap-up that gives up leaves Playwright's recorder on: its
       // revisions can still come.

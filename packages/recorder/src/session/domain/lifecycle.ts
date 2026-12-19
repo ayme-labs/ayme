@@ -3458,7 +3458,8 @@ function withoutItsSnapshot(draft: Draft, owner: Input, lost: LostRead) {
  * A revision of typing that could not be read: the typing it is of, found
  * as `interactionRevised` finds it, is marked as maybe missing its latest
  * keys, till a later revision is read. With no such typing it is a
- * Recording Gap after the last entry listed.
+ * Recording Gap after the last entry listed, in its page's Visit while that
+ * page is open.
  */
 function revisionLost(
   state: Active,
@@ -3480,7 +3481,11 @@ function revisionLost(
       kind: "timeline",
       add: { kind: "textLost", key: lastFill.key, detail },
     });
-  else draft.todo.push({ kind: "timeline", add: gapNoticed(state, detail) });
+  else
+    draft.todo.push({
+      kind: "timeline",
+      add: gapNoticed(state, detail, undefined, page),
+    });
 }
 
 /** Leaves an input out of the recording that cannot be placed in it: it
