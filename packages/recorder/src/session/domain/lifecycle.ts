@@ -867,14 +867,8 @@ function browserTold(state: LifecycleState, happening: BrowserSignal): Step {
       return pageClosed(state, happening.page, happening.pagesLeft);
     case "reportLost":
       return noticeGap(state, happening.detail, undefined, happening.page);
-    // Said on the page's Visit, which only a recording has.
     case "inputsNotRecorded":
-      return isActive(state) && !discarding(state)
-        ? {
-            state,
-            todo: [{ kind: "timeline", add: happening }],
-          }
-        : stay(state);
+      return inputsNotRecorded(state, happening);
     case "requestFailed":
       // The storage state is saved once the recording is over: its failure
       // is no failure of a recording's request.
@@ -892,12 +886,27 @@ function browserTold(state: LifecycleState, happening: BrowserSignal): Step {
     case "highlighted":
       return highlighted(state, happening.highlight, happening.found);
     default:
-      // A recording whose trace is being thrown away is over: what the pages
-      // still tell is not of it.
-      return isActive(state) && !discarding(state)
+      return listening(state)
         ? during(state, happening)
         : aside(state, happening);
   }
+}
+
+/** A recording is under way and listens to what the pages tell: one whose
+ * trace is being thrown away is over, and what the pages still tell is not
+ * of it. */
+const listening = (state: LifecycleState): state is Active =>
+  isActive(state) && !discarding(state);
+
+/** A page broke Playwright's reports: said on the page's Visit, which only a
+ * recording has. */
+function inputsNotRecorded(
+  state: LifecycleState,
+  happening: Extract<BrowserSignal, { kind: "inputsNotRecorded" }>
+): Step {
+  return listening(state)
+    ? { state, todo: [{ kind: "timeline", add: happening }] }
+    : stay(state);
 }
 
 /** A page opened. While recording, its Visit starts at once when it is at
@@ -1141,7 +1150,7 @@ function noticeGap(
  * stopping, after which the package is written in the same step
  * (`writePackage`). */
 const toBeSaved = (state: LifecycleState) =>
-  (isActive(state) && !discarding(state)) ||
+  listening(state) ||
   state.phase === "paused" ||
   savingOf(state)?.stoppingTrace === true;
 

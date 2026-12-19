@@ -327,6 +327,23 @@ type Rows = {
 const notListed = ({ unlisted }: Rows) =>
   unlisted ? { changesNotListed: true as const } : {};
 
+/** A change of its own as its entry tells it, from the rows of its Change
+ * Tree: incomplete when they are not under its elements' first refs. */
+const ownChange = (
+  id: EntryId,
+  timestamp: number,
+  told: Rows,
+  discarded?: true
+) => ({
+  kind: "change" as const,
+  id,
+  timestamp,
+  changes: told.changes,
+  ...(discarded ? { discarded } : {}),
+  ...incompleteOf(told.otherRefs ? ["changeTree"] : []),
+  ...notListed(told),
+});
+
 /** The ref the Visit's latest snapshot gives an element known by its first
  * ref: none once the page has left the Visit, whose refs name nothing in
  * the document it has now, none core made up, which name no element of
@@ -409,6 +426,16 @@ const textLostOf = ({ textLost }: RecordedInteraction) =>
 
 const sameReport = (one: InteractionReport, other: InteractionReport) =>
   one === other || JSON.stringify(one) === JSON.stringify(other);
+
+/** Whether an Interaction tells what its entry was last measured with: the
+ * same report, and the same error that kept its latest text from being
+ * read, if one did. */
+const reportsAsMeasured = (
+  last: Pick<NonNullable<Written["measured"]>, "report" | "textLost">,
+  interaction: RecordedInteraction
+) =>
+  sameReport(last.report, interaction.report) &&
+  last.textLost === interaction.textLost;
 
 /** The place of a snapshot among a Visit's; negative when it is not there. */
 const placeIn = (visit: Visit, snapshot: SnapshotId | null) =>
@@ -501,12 +528,7 @@ export class Timeline {
       case "snapshot":
         return this.keepRead(addition);
       case "unread":
-        this.visitOf(addition.snapshot)?.snapshots.push({
-          snapshot: { id: addition.snapshot.id },
-          resumes: false,
-          lost: true,
-        });
-        return;
+        return this.keepUnread(addition.snapshot);
       case "interaction":
         return this.addInteraction(addition);
       case "gap":
@@ -520,26 +542,35 @@ export class Timeline {
           this.current.delete(addition.page);
         return;
       }
-      case "inputsNotRecorded": {
-        const visit = this.current.get(addition.page);
-        if (!visit || visit.inputsNotRecorded) return;
-        visit.inputsNotRecorded = true;
-        return this.tell();
-      }
-      case "text": {
-        const added = this.byKey.get(addition.key);
-        if (added) this.retext(added, addition.report);
-        return;
-      }
-      case "textLost": {
-        const added = this.byKey.get(addition.key);
-        if (added) this.markTextLost(added, addition.detail);
-        return;
-      }
+      case "inputsNotRecorded":
+        return this.markInputsNotRecorded(addition.page);
+      case "text":
+        return this.retext(addition.key, addition.report);
+      case "textLost":
+        return this.markTextLost(addition.key, addition.detail);
       case "discard":
       case "restore":
         return this.decide(addition.entry, addition.kind === "discard");
     }
+  }
+
+  /** A read that could not be kept, in the Visit of the document it is of:
+   * it holds its place, as `Lost` says. */
+  private keepUnread(snapshot: Omit<PageSnapshot, "tree" | "at">) {
+    this.visitOf(snapshot)?.snapshots.push({
+      snapshot: { id: snapshot.id },
+      resumes: false,
+      lost: true,
+    });
+  }
+
+  /** A document of the Visit a page is in broke Playwright's reports: the
+   * Visit says so, once. */
+  private markInputsNotRecorded(page: PageId) {
+    const visit = this.current.get(page);
+    if (!visit || visit.inputsNotRecorded) return;
+    visit.inputsNotRecorded = true;
+    this.tell();
   }
 
   /** A Visit starts, when core takes it for one. */
@@ -796,12 +827,7 @@ export class Timeline {
     const sameAfter = last?.after === after;
     // Nothing new, as a fill's final write after its last update: the list
     // stays the one told.
-    if (
-      sameAfter &&
-      sameReport(last!.report, interaction.report) &&
-      last!.textLost === interaction.textLost
-    )
-      return;
+    if (sameAfter && reportsAsMeasured(last!, interaction)) return;
     // A new text alone, as with each key, is not measured again.
     const measured = sameAfter
       ? last!.as
@@ -829,8 +855,11 @@ export class Timeline {
     this.tell();
   }
 
-  /** Replaces only the text of an entry added under a key. */
-  private retext(written: Written, report: InteractionReport) {
+  /** Replaces only the text of an entry added under a key. A key no entry
+   * was added under is left alone. */
+  private retext(key: string, report: InteractionReport) {
+    const written = this.byKey.get(key);
+    if (!written) return;
     const { visit } = written;
     const index = visit.entries.findIndex(
       ({ entry }) => entry.id === written.id
@@ -862,8 +891,11 @@ export class Timeline {
   }
 
   /** Marks the text of an entry added under a key as maybe missing its
-   * latest keys, for the Recorder's error `detail`. */
-  private markTextLost(written: Written, detail: string) {
+   * latest keys, for the Recorder's error `detail`. A key no entry was
+   * added under is left alone. */
+  private markTextLost(key: string, detail: string) {
+    const written = this.byKey.get(key);
+    if (!written) return;
     const { visit } = written;
     const index = visit.entries.findIndex(
       ({ entry }) => entry.id === written.id
@@ -1421,21 +1453,12 @@ export class Timeline {
       new Map([...from.firstRefs, ...to.firstRefs])
     );
     const told = this.rowsOf(before);
-    const { changes, rows } = told;
     const { id, timestamp, discarded } = ahead.entry;
     visit.entries[index] = {
       ...ahead,
-      entry: {
-        kind: "change",
-        id,
-        timestamp,
-        changes,
-        ...(discarded ? { discarded } : {}),
-        ...incompleteOf(told.otherRefs ? ["changeTree"] : []),
-        ...notListed(told),
-      },
+      entry: ownChange(id, timestamp, told, discarded),
       change: before,
-      rows,
+      rows: told.rows,
     };
   }
 
@@ -1529,17 +1552,11 @@ export class Timeline {
     written.named = named;
     const changed = change && changedSomething(change) ? change : null;
     const told = changed && this.rowsOf(changed);
-    // Typing is measured from its first report, and told with its latest:
-    // what the adapter could not read of either is the entry's.
+    // Typing is measured from its first report, and told with its latest.
     const reports = [written.first.report, interaction.report];
     const incomplete = incompleteOf([
-      ...reports.flatMap((report) => report.incomplete ?? []),
-      ...this.unreadParts(written.visit, interaction),
+      ...this.partsNotKnown(written, interaction, told),
       ...lacks,
-      ...(withoutItsPicture(written) || told?.otherRefs || interaction.afterOnly
-        ? (["changeTree"] as const)
-        : []),
-      ...(interaction.textLost ? (["text"] as const) : []),
     ]);
     return {
       entry: {
@@ -1574,6 +1591,28 @@ export class Timeline {
         ? { byAncestor: true as const }
         : {}),
     };
+  }
+
+  /** What an Interaction's entry falls short on, beside what measuring it
+   * could not work out: what the adapter could not read of its first report
+   * or its latest, what was not read of the page around it, and its Change
+   * Tree when what it changed is not told exactly, or its text when the
+   * latest of it could not be read. */
+  private partsNotKnown(
+    written: Written,
+    interaction: RecordedInteraction,
+    told: Rows | null
+  ): EntryPart[] {
+    return [
+      ...[written.first.report, interaction.report].flatMap(
+        (report) => report.incomplete ?? []
+      ),
+      ...this.unreadParts(written.visit, interaction),
+      ...(withoutItsPicture(written) || told?.otherRefs || interaction.afterOnly
+        ? (["changeTree"] as const)
+        : []),
+      ...(interaction.textLost ? (["text"] as const) : []),
+    ];
   }
 
   /**
@@ -1815,18 +1854,10 @@ export class Timeline {
   ): EntryId {
     const id = `change_${++this.changes}` as EntryId;
     const told = this.rowsOf(change);
-    const { changes, rows } = told;
     visit.entries.push({
-      entry: {
-        kind: "change",
-        id,
-        timestamp: at,
-        changes,
-        ...incompleteOf(told.otherRefs ? ["changeTree"] : []),
-        ...notListed(told),
-      },
+      entry: ownChange(id, at, told),
       change,
-      rows,
+      rows: told.rows,
       ...detailOf(told.detail),
     });
     return id;

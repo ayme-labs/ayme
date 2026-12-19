@@ -435,7 +435,8 @@ EndFrom(T, ks, d) ==
 PerDoc(rows, d) == SelectSeq(rows, LAMBDA r : r.d = d)
 
 Active(s) == s.phase \in {"recording", "wrap"}
-\* L browserTold: a recording whose trace is thrown away hears nothing more.
+\* L browserTold, listening: a recording whose trace is thrown away hears
+\* nothing more.
 During(s) == Active(s) /\ ~s.discarding
 
 \* L stage "passingOn": with or without a dialog it opened.
