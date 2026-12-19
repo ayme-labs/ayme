@@ -3888,6 +3888,17 @@ describe("the lifecycle, for a problem with no known place", () => {
     ).toEqual([noticed(page1)]);
   });
 
+  it("has it be in no page's Visit when no page is open", () => {
+    expect(
+      run([
+        opened,
+        ...started,
+        { kind: "pageClosed", page: page1, pagesLeft: 0 },
+        { kind: "workBroke", detail },
+      ]).todo.at(-1)
+    ).toEqual([noticed(null)]);
+  });
+
   it("keeps it while paused, when the recording is still to be saved", () => {
     const { todo, state } = run([
       opened,
@@ -4067,6 +4078,68 @@ describe("the lifecycle, for a problem with no known place", () => {
       expect(told).not.toMatchObject({
         add: { interaction: { report: { detail: expect.anything() } } },
       });
+    });
+
+    it("keeps what a revision could not read besides the target, with its error", () => {
+      const told = lastToldOfFill(
+        run(
+          typedThenFinished({
+            kind: "interactionRevised",
+            page: page1,
+            report: { ...fill("mi"), incomplete: ["files"], detail },
+          })
+        ).todo
+      );
+
+      expect(told).toMatchObject({
+        add: {
+          interaction: {
+            report: { ...fill("mi"), incomplete: ["files"], detail },
+          },
+        },
+      });
+    });
+
+    it("marks the typing still open on its page whatever its kind when the revision's kind is not known", () => {
+      const { type, ...unknownKind } = lost as Extract<
+        Happening,
+        { kind: "revisionLost" }
+      >;
+      void type;
+      expect(
+        lastToldOfFill(run(typedThenFinished(unknownKind)).todo)
+      ).toMatchObject({
+        add: { interaction: { report: fill("m"), textLost: detail } },
+      });
+    });
+
+    it("is a Recording Gap when the typing still open on its page is of another kind, which it is not tied to", () => {
+      const { todo } = run([
+        opened,
+        ...started,
+        reportedAs(fill("m")),
+        { ...lost, type: "select" },
+      ]);
+
+      expect(todo.at(-1)).toEqual([noticed(page1)]);
+    });
+
+    it("is a Recording Gap when the typing still open is on another page, which it is not tied to", () => {
+      const { todo } = run([
+        opened,
+        opened2,
+        ...started,
+        reportedAs(fill("m")),
+        { ...lost, page: page2 },
+      ]);
+
+      expect(todo.at(-1)).toEqual([noticed(page2)]);
+    });
+
+    it("is a Recording Gap in the Visit of the page that is open when its own page is not", () => {
+      expect(
+        run([opened, ...started, { ...lost, page: page9 }]).todo.at(-1)
+      ).toEqual([noticed(page1)]);
     });
 
     it("marks the page's last fill when it is written already", () => {
@@ -9287,6 +9360,29 @@ describe("the lifecycle, for a click that reached its page untouched", () => {
     });
   });
 
+  it("lets go of one whose page closed before its own snapshot was taken, once its report comes: it is not recorded, and Finish waits for nothing of it", () => {
+    const help = "http://shop.test/help";
+    const { todo, state } = run([
+      opened,
+      { kind: "pageOpened", page: page2, url: help },
+      ...started,
+      untouched(input1),
+      reportOf("body"),
+      { kind: "pageClosed", page: page1, pagesLeft: 1 },
+      finish,
+      gateOff,
+      {
+        kind: "snapshotTaken",
+        snapshot: { ...snapshot(snapshot2), page: page2, url: help },
+        endedAt: 30,
+      },
+      reportingOff,
+    ]);
+
+    expect(written(todo)).toEqual([]);
+    expect(state).toEqual({ phase: "saving" });
+  });
+
   it("takes a snapshot to start from when its page has none, and is not passed on then either", () => {
     const { todo } = run([
       opened,
@@ -9754,6 +9850,34 @@ describe("the lifecycle, for every input under way when the wrap-up gives up", (
       "interaction",
     ]);
     expect(ran.state.phase).toBe("saving");
+  });
+
+  it("leaves out a key press Playwright never reported as a Recording Gap that says it was a press", () => {
+    const { todo } = run([
+      opened,
+      ...started,
+      {
+        kind: "inputHeld",
+        input: input1,
+        page: page1,
+        held: { kind: "press" },
+      },
+      takenOf(snapshot1, page1),
+      passedOn(input1, 20),
+      finish,
+      { kind: "timeLimitPassed" },
+    ]);
+
+    expect(todo.at(-1)).toContainEqual({
+      kind: "timeline",
+      add: {
+        kind: "gap",
+        page: page1,
+        before: snapshot1,
+        at: 20,
+        missed: { type: "press" },
+      },
+    });
   });
 
   it("writes a click of one page and typing with a start on another, in the order they came, and leaves out a held key with no step of its own, with no Recording Gap", () => {

@@ -180,6 +180,24 @@ describe("a recorder whose timeline breaks", () => {
     }
   );
 
+  it("drops a Recording Gap it could not take, as telling it again would only break again, and goes on recording", async () => {
+    const { recorder, browser, latest } = await start();
+    await recorder.send({ type: "record" });
+    await recordClick(browser, "input_1", saved);
+    await expect.poll(() => latest().visits[0]?.entries).toHaveLength(1);
+    breakTheTimelineOn("gapNoticed", "Out of memory.");
+
+    browser.loseReport("Playwright's report names no action.");
+    await recordClick(browser, "input_2", idle);
+
+    await expect
+      .poll(() => latest().visits[0]?.entries.map(({ kind }) => kind))
+      .toEqual(["interaction", "interaction"]);
+    expect(latest().phase).toBe("recording");
+    await recorder.send({ type: "finish" });
+    expect(await savedPackage(recorder.done)).not.toContain("kind: gap");
+  });
+
   it("passes a held click on to the page when the read before it could not be kept, and keeps a Recording Gap that knows nothing of what it missed", async () => {
     const { recorder, browser, latest, endWithin } = await start();
     await recorder.send({ type: "record" });

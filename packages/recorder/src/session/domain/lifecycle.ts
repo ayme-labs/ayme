@@ -3468,6 +3468,7 @@ function revisionLost(
       input.page === page && input.held.kind === "reported" && !input.elsewhere
   );
   const lastFill = gateOf(draft, page)?.lastFill;
+  // Stryker disable next-line OptionalChaining: an input known from its report has one; the check is for the type
   if (open && ofType(open.report?.type))
     change(draft, open.id, { textLost: detail });
   else if (!open && lastFill && ofType(lastFill.type))
