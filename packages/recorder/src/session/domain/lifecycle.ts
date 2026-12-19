@@ -1117,20 +1117,28 @@ function endWith(
  * A problem with no known place: a Recording Gap after the last entry
  * listed, in the Visit of the page that is open, with the error as its
  * `detail`. Only a recording that is still to be saved has one: before
- * Record, and while a cleared one is thrown away, there is none.
+ * Record, while a cleared one is thrown away, and once the package is
+ * written, there is none.
  */
 function noticeGap(
   state: LifecycleState,
   detail: string,
   missed?: MissedInput
 ): Step {
-  if (!(isActive(state) && !discarding(state)) && state.phase !== "paused")
-    return stay(state);
+  if (!toBeSaved(state)) return stay(state);
   return {
     state,
     todo: [{ kind: "timeline", add: gapNoticed(state, detail, missed) }],
   };
 }
+
+/** A recording is still to be saved: it goes on, is paused, or its trace is
+ * stopping, after which the package is written in the same step
+ * (`writePackage`). */
+const toBeSaved = (state: LifecycleState) =>
+  (isActive(state) && !discarding(state)) ||
+  state.phase === "paused" ||
+  savingOf(state)?.stoppingTrace === true;
 
 const gapNoticed = (
   state: LifecycleState,

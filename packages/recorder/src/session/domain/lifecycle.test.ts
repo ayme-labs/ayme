@@ -3892,6 +3892,28 @@ describe("the lifecycle, for a problem with no known place", () => {
     expect(todo.at(-1)).toEqual([noticed(page1)]);
   });
 
+  it("keeps it while saving, as long as the trace is stopping and the package is not written yet", () => {
+    const finished = [
+      opened,
+      ...started,
+      finish,
+      gateOff,
+      taken(snapshot1),
+      reportingOff,
+    ];
+    const { todo, state } = run([...finished, { kind: "workBroke", detail }]);
+
+    expect(state).toEqual({ phase: "saving" });
+    expect(todo.at(-1)).toEqual([noticed(page1)]);
+    // Once the trace is stopped the package is written in that step: a
+    // problem noticed after it has no package to go in.
+    expect(
+      run([...finished, traceStopped, { kind: "workBroke", detail }]).todo.at(
+        -1
+      )
+    ).toEqual([]);
+  });
+
   it("has nothing say so before Record, or while a cleared recording is thrown away", () => {
     expect(run([opened, { kind: "reportLost", detail }]).todo.at(-1)).toEqual(
       []
