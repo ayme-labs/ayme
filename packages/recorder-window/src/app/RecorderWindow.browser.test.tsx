@@ -260,7 +260,7 @@ it("shows each Visit with its entries: their targets by role and name, and what 
   expect(await recorderWindow.timeline.empty.count()).toBe(0);
 });
 
-it("shows a Recording Gap as a row of its own at its place, with one sentence whatever it missed and whatever made it, and joins it to the rows around it", async () => {
+it("shows a Recording Gap as a row of its own at its place, with one sentence whatever made it, and joins it to the rows around it", async () => {
   const { channel, tell } = scriptedChannel();
   mount(channel);
   const [click, change, assertion] = inventory.entries;
@@ -272,23 +272,14 @@ it("shows a Recording Gap as a row of its own at its place, with one sentence wh
         ...inventory,
         entries: [
           click!,
-          {
-            kind: "gap",
-            id: entryId("gap_1"),
-            timestamp: 25,
-            missed: { type: "fill", targetSelector: '[data-test="qty"]' },
-          },
+          { kind: "gap", id: entryId("gap_1"), timestamp: 25 },
           change!,
           assertion!,
           { kind: "gap", id: entryId("gap_2"), timestamp: 45 },
           // A step the engine could not take into its timeline, noticed
-          // after the last entry listed: its error is the package's alone.
-          {
-            kind: "gap",
-            id: entryId("gap_3"),
-            timestamp: 45,
-            missed: { type: "click", targetSelector: '[data-test="buy"]' },
-          },
+          // after the last entry listed: what it missed and its error are
+          // the package's alone.
+          { kind: "gap", id: entryId("gap_3"), timestamp: 45 },
         ],
       },
     ],

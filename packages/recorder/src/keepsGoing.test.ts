@@ -97,15 +97,8 @@ describe("a recorder whose timeline breaks", () => {
     await expect
       .poll(() => latest().visits[0]?.entries)
       .toEqual([
-        {
-          kind: "gap",
-          id: "gap_1",
-          timestamp: expect.any(Number),
-          missed: {
-            type: "click",
-            targetSelector: 'internal:role=button[name="Save"i]',
-          },
-        },
+        // What it missed is the package's alone.
+        { kind: "gap", id: "gap_1", timestamp: expect.any(Number) },
       ]);
     expect(latest().phase).toBe("recording");
 
@@ -176,11 +169,12 @@ describe("a recorder whose timeline breaks", () => {
 
     await expect
       .poll(() => latest().visits[0]?.entries)
-      .toEqual([
-        expect.objectContaining({ kind: "gap", missed: { type: "click" } }),
-      ]);
-    recorder.end();
-    await recorder.done;
+      .toEqual([expect.objectContaining({ kind: "gap" })]);
+    await recorder.send({ type: "finish" });
+
+    expect(await savedPackage(recorder.done)).toMatch(
+      /\n {8}missed:\n {10}type: click\n {8}detail: It broke\.\n/
+    );
   });
 
   it("passes a held click on to the page when the read before it could not be kept, and keeps a Recording Gap that knows nothing of what it missed", async () => {

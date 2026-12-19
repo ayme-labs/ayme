@@ -721,10 +721,10 @@ export class Timeline {
         kind: "gap",
         id: `gap_${++this.gaps}` as EntryId,
         timestamp: at,
-        ...(missed ? { missed } : {}),
       },
       change: null,
       rows: [],
+      ...(missed ? { missed } : {}),
       ...(detail === undefined ? {} : { detail }),
     });
   }

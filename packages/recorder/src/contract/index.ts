@@ -183,13 +183,11 @@ export type TimelineEntry = (
       readonly changes: readonly ChangeRow[];
     }
   /** A Recording Gap: the person did something here, or may have, that the
-   * Recorder has no Interaction for. */
+   * Recorder has no Interaction for. What it missed is the package's alone:
+   * the window says the same of each. */
   | {
       readonly kind: "gap";
       readonly timestamp: number;
-      /** What was missed, as far as the Recorder knows it. Absent when it
-       * knows nothing of it. */
-      readonly missed?: MissedInput;
     }
 ) & {
   /**
@@ -211,13 +209,6 @@ export type TimelineEntry = (
    * made: `changes` is empty. Absent when they could, or when it has no
    * Change Tree. */
   readonly changesNotListed?: true;
-};
-
-/** What a Recording Gap missed: Playwright's name for the input, and its
- * selector when Playwright reported one. */
-export type MissedInput = {
-  readonly type: string;
-  readonly targetSelector?: string;
 };
 
 /**

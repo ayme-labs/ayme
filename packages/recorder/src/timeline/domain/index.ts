@@ -2,6 +2,7 @@ export type {
   ClickDocumentId,
   ElementLookup,
   InteractionReport,
+  MissedInput,
   PressedElement,
   PageId,
   PageSnapshot,

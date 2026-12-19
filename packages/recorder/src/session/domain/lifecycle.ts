@@ -1,7 +1,6 @@
 import type {
   CommandResult,
   EntryId,
-  MissedInput,
   PackageCount,
   RecorderCommand,
   RecorderCommandType,
@@ -12,6 +11,7 @@ import type {
 import type {
   ElementLookup,
   InteractionReport,
+  MissedInput,
   PressedElement,
   RecordedInteraction,
   PageId,

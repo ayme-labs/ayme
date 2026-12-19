@@ -13,7 +13,6 @@ import type {
   CommandResult,
   RecorderCommand,
   RecorderUpdate,
-  MissedInput,
   PackageCount,
   RecordedVisit,
   RecordingOutcome,
@@ -21,6 +20,7 @@ import type {
 } from "../../contract";
 import {
   Timeline,
+  type MissedInput,
   type RecordingTrace,
   type TimelineAddition,
 } from "../../timeline/domain";

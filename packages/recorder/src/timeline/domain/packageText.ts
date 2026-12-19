@@ -16,7 +16,12 @@ import type {
   TimelineEntry,
   UnverifiedPlaywright,
 } from "../../contract";
-import type { InteractionReport, PageId, TraceCallId } from "./recorded";
+import type {
+  InteractionReport,
+  MissedInput,
+  PageId,
+  TraceCallId,
+} from "./recorded";
 import { roleWords } from "./elementNames";
 import type { FirstRef } from "./refs";
 
@@ -49,6 +54,9 @@ export type KeptEntry = {
   /** The Recorder's own error that left the entry short, for a bug report:
    * written in the package only. Absent when there is none. */
   readonly detail?: string;
+  /** What a Recording Gap missed, as far as the Recorder knows it: written
+   * in the package only. Absent when it knows nothing of it. */
+  readonly missed?: MissedInput;
 };
 
 /** A Visit as the package shows it: with its starting picture, and its
@@ -198,8 +206,8 @@ export function changeText(change: StructuralTree): string {
   );
 }
 
-const entryLines = ({ entry, change, detail }: KeptEntry) =>
-  entry.discarded ? stubLines(entry) : keptLines(entry, change, detail);
+const entryLines = ({ entry, change, detail, missed }: KeptEntry) =>
+  entry.discarded ? stubLines(entry) : keptLines(entry, change, detail, missed);
 
 /** What the released recorder keeps of an entry the person left out: where
  * it was, and for an Interaction or a Recorded Assertion its id and type.
@@ -222,14 +230,15 @@ const stubLines = (entry: TimelineEntry) =>
 const keptLines = (
   entry: TimelineEntry,
   change: StructuralTree | null,
-  detail: string | undefined
+  detail: string | undefined,
+  missed: MissedInput | undefined
 ) => {
   // A field with no value is left out.
   if (entry.kind === "gap")
     return fields({
       kind: entry.kind,
       timestamp: entry.timestamp,
-      missed: entry.missed,
+      missed,
       detail,
     });
   // A change of its own has no Interaction.

@@ -3487,15 +3487,18 @@ describe("the timeline, for a Recording Gap", () => {
     targetSelector: 'internal:role=textbox[name="Name"i]',
   };
 
-  it("is an entry of its own, after the entries before it, with an identity of its own and what it missed", async () => {
+  it("is an entry of its own, after the entries before it, with an identity of its own; what it missed is the package's alone, as the window shows the same sentence for each", async () => {
     const timeline = await timelineOf([
       ...clicked,
       { kind: "gap", page: pageId("page_1"), at: 25, missed: fill },
     ]);
 
     expect(timeline.visits()[0]!.entries.slice(1)).toEqual([
-      { kind: "gap", id: entryId("gap_1"), timestamp: 25, missed: fill },
+      { kind: "gap", id: entryId("gap_1"), timestamp: 25 },
     ]);
+    expect(await timeline.package(header)).toContain(
+      `        missed:\n          type: fill\n`
+    );
   });
 
   it("is in the Visit of the read before it, though its page has gone to another since", async () => {

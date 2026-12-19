@@ -6,13 +6,19 @@ import type { PageId } from "@ayme-dev/core/structural-observation";
 import type {
   EntryId,
   EntryPart,
-  MissedInput,
   RecordedDialog,
   RecordedVisit,
 } from "../../contract";
 import type { PictureRef, SnapshotRef } from "./refs";
 
 export type { PageId } from "@ayme-dev/core/structural-observation";
+
+/** What a Recording Gap missed: Playwright's name for the input, and its
+ * selector when Playwright reported one. */
+export type MissedInput = {
+  readonly type: string;
+  readonly targetSelector?: string;
+};
 
 /** A snapshot's identity, such as "snapshot_3": the lifecycle makes it when
  * it asks for the snapshot. */
