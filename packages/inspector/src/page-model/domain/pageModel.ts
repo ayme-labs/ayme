@@ -356,7 +356,13 @@ function objectParts(
           };
 
     if (member.collection) {
-      const count = context.observations.get(memberPath)?.count ?? 0;
+      const observation = context.observations.get(memberPath);
+      const count = observation?.count ?? 0;
+      // A getter that threw is its own observation's error: no count to show.
+      const read =
+        observation?.error === undefined
+          ? { state: plural(count, "item", "items") }
+          : { threw: observation.error };
       const items = Array.from({ length: count }, (_, index) => {
         const itemPath = `${memberPath}[${index}]`;
         return {
@@ -375,6 +381,7 @@ function objectParts(
         kind: "collection",
         className: member.componentClassName,
         live: count > 0,
+        ...(read.threw !== undefined && { threw: read.threw }),
         itemCount: count,
         members: items.map((item) => ({
           name: item.name,
@@ -404,7 +411,7 @@ function objectParts(
         collection: true,
         ...descriptionOf(member.description),
         live: count > 0,
-        state: plural(count, "item", "items"),
+        ...read,
         path: collection.path,
         objectPath: collection.path,
       });

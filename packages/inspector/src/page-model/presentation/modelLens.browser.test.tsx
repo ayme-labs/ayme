@@ -619,6 +619,73 @@ it("shows why a child's read failed under its name, in place of its state", asyn
   expect(await detail.memberThrew("items").count()).toBe(0);
 });
 
+// A strict-mode violation with Playwright's call log: one unbroken line past
+// any box's width, then a dozen more.
+const longFirstLine = `ArchiveDialog at TodoPage.archiveDialog: its present predicate threw Error: strict mode violation: ${"getByRole('dialog').filter({ has: getByText('Archive') })".repeat(4)} resolved to 2 elements:`;
+const longThrew = [
+  longFirstLine,
+  ...Array.from(
+    { length: 12 },
+    (_, line) =>
+      `    - waiting for locator('[data-dialog]') to be visible, attempt ${line}: 2 × locator resolved to hidden <div role="dialog" aria-label="Archive">…</div>`
+  ),
+].join("\n");
+
+/** `withFailures` with the dialog's sentence as long as a real one gets. */
+function withLongFailure(node: PageObjectNode): PageObjectNode {
+  return {
+    ...node,
+    ...(node.path === "TodoPage.archiveDialog" && { threw: longThrew }),
+    members: node.members.map((member) =>
+      member.name === "archiveDialog" ? { ...member, threw: longThrew } : member
+    ),
+    children: node.children.map(withLongFailure),
+  };
+}
+
+it("keeps a long error to a few wrapped lines, and its first line in a row's description", async () => {
+  renderLens({
+    selection: { kind: "object", path: "TodoPage" },
+    pageModel: {
+      ...pageModel,
+      objects: pageModel.objects.map(withLongFailure),
+    },
+  });
+  const dialog = lens.object("TodoPage.archiveDialog");
+
+  await expect
+    .poll(() => lens.notOnPageText(dialog))
+    .toBe(`Not present. ${longFirstLine}`);
+  expect(await detail.memberDescription("archiveDialog")).toBe(
+    `ArchiveDialog · Not present. ${longFirstLine}`
+  );
+  const threw = detail.memberThrew("archiveDialog");
+  await expect.poll(() => threw.textContent()).toBe(longThrew);
+  // Four lines of 2xs text, not the hundreds of pixels the call log takes.
+  expect(
+    await threw.evaluate((line) => line.getBoundingClientRect().height)
+  ).toBeLessThan(80);
+  expect(
+    await threw.evaluate((line) => line.scrollWidth > line.clientWidth)
+  ).toBe(false);
+
+  await dialog.hover();
+  const tip = page
+    .locator("[data-ayme-inspector-root]")
+    // Its label, the first of what it holds before its hidden copy and arrow.
+    .locator('[data-slot="tooltip-content"] > span:first-child');
+  await expect.poll(() => tip.count()).toBe(1);
+  const box = await tip.evaluate((label) => {
+    const content = label.closest('[data-slot="tooltip-content"]')!;
+    return {
+      overflows: label.scrollWidth > content.clientWidth,
+      height: label.getBoundingClientRect().height,
+    };
+  });
+  expect(box).toMatchObject({ overflows: false });
+  expect(box.height).toBeLessThan(80);
+});
+
 it("links an object to its Page Object Model", async () => {
   const { onSelect } = renderLens({
     selection: { kind: "object", path: "TodoPage.items[0]" },

@@ -25,7 +25,7 @@ import {
 import { rowFocusRing, rowPress } from "../../shared/view";
 import type { OnHover, Selection } from "../../navigation/domain";
 import { hoverHandlers } from "../view/hover";
-import { Missing, notPresent } from "../view/Missing";
+import { Missing, notPresentBriefly } from "../view/Missing";
 
 const kindIcon: Record<PageObjectNode["kind"], LucideIcon> = {
   page: FileIcon,
@@ -213,7 +213,7 @@ function TreeRow({
         aria-expanded={open}
         aria-selected={selected}
         aria-label={label}
-        aria-description={live === false ? notPresent(threw) : undefined}
+        aria-description={live === false ? notPresentBriefly(threw) : undefined}
         className={rowClass(selected)}
         // Stryker disable next-line ObjectLiteral,ArithmeticOperator,StringLiteral: the indent is styling, which no test reads.
         style={{ "--indent": `${8 + depth * 16}px` } as CSSProperties}

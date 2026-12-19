@@ -464,6 +464,38 @@ describe("the page model", () => {
     expect(objectAt(objects, "TodoPage.archiveDialog").threw).toBe(sentence);
   });
 
+  it("shows why a collection's getter threw in place of its item count", () => {
+    const sentence = "TodoPage.items: its getter threw boom.";
+    const { objects } = buildPageModel(
+      [
+        registration(
+          probed
+            .filter(({ memberName }) => !memberName.startsWith("items["))
+            .map((observation) =>
+              observation.memberName === "items"
+                ? { ...observation, count: 0, error: sentence }
+                : observation
+            ),
+          [""],
+          []
+        ),
+      ],
+      live,
+      definitions,
+      actionSignature
+    );
+
+    expect(objectAt(objects, "TodoPage.items")).toMatchObject({
+      live: false,
+      threw: sentence,
+    });
+    const member = objectAt(objects, "TodoPage").members.find(
+      ({ name }) => name === "items"
+    );
+    expect(member).toMatchObject({ live: false, threw: sentence });
+    expect(member).not.toHaveProperty("state");
+  });
+
   it("shows why a locator's read failed in place of its state", () => {
     const sentence = "TodoPage.newItemInput: its getter threw boom.";
     const { objects } = buildPageModel(

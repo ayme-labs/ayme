@@ -8,6 +8,22 @@ export function notPresent(threw?: string) {
 }
 
 /**
+ * `notPresent` with the error's first line only, for a row's description:
+ * assistive technology reads a description whole, and an error's call log
+ * can run to thousands of characters.
+ */
+export function notPresentBriefly(threw?: string) {
+  return notPresent(threw?.split("\n", 1)[0]);
+}
+
+/**
+ * The classes that keep a long error to a few wrapped lines, where an
+ * unbroken one ran past its box and a call log made a row hundreds of
+ * pixels tall. `ayme page-objects` prints it whole.
+ */
+export const clampedError = "line-clamp-4 wrap-anywhere";
+
+/**
  * A row's presence: one that is not on the page says so when hovered, and
  * why when Page Object Code threw. One that is says nothing, since being
  * there is what a row means. The tooltip stays mounted either way, so a row
@@ -29,8 +45,8 @@ export function Missing({
 }) {
   return (
     <Tip
-      label={notPresent(threw)}
-      description={description}
+      label={<span className={clampedError}>{notPresent(threw)}</span>}
+      description={description ?? notPresentBriefly(threw)}
       off={live !== false}
     >
       {children}

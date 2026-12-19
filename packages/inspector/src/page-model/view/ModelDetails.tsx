@@ -20,7 +20,7 @@ import type {
 } from "../domain/pageModel";
 import type { OnHover, RenderRun } from "../../navigation/domain";
 import { hoverHandlers } from "./hover";
-import { Missing, notPresent } from "./Missing";
+import { clampedError, Missing, notPresentBriefly } from "./Missing";
 import {
   chip,
   DestructiveMark,
@@ -127,7 +127,8 @@ export function ObjectDetail({
         collection={node.kind === "collection"}
         onOpenModel={onOpenModel}
         kind={
-          node.kind === "collection"
+          // A collection whose getter threw has no count to show.
+          node.kind === "collection" && node.threw === undefined
             ? plural(count, "item", "items")
             : undefined
         }
@@ -615,7 +616,10 @@ function MemberRow({
           // Under the name, past the icon, where its state would be.
           <span
             data-threw
-            className="pl-5.5 text-2xs leading-snug text-muted-foreground wrap-anywhere"
+            className={cn(
+              "pl-5.5 text-2xs leading-snug text-muted-foreground",
+              clampedError
+            )}
           >
             {threw}
           </span>
@@ -717,7 +721,7 @@ function describe(
   threw?: string
 ) {
   return (
-    [kind, state, live === false && notPresent(threw)]
+    [kind, state, live === false && notPresentBriefly(threw)]
       .filter(Boolean)
       .join(" · ") || undefined
   );
