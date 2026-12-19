@@ -554,8 +554,9 @@ type Input = {
    * the timeline is told with it. Absent once a later revision is read. */
   readonly textLost?: string;
   /** Left out of the recording (`leaveOut`): it is a Recording Gap at
-   * `at`, written in its place once every input of its page before it is. */
-  readonly leftOut?: { readonly at: number };
+   * `at`, null when no moment of it is known, written in its place once
+   * every input of its page before it is. */
+  readonly leftOut?: { readonly at: number | null };
   /** For an input known from its report only: what the timeline was last
    * told of it while it shows, before it is final. Null until it shows. */
   readonly told: {
@@ -2962,7 +2963,7 @@ function written(
 
 /** An input left out, as the timeline is told its Recording Gap: what it
  * was, as far as its report or the page that held it says. */
-function writeGap(draft: Draft, input: Input, { at }: { at: number }) {
+function writeGap(draft: Draft, input: Input, { at }: { at: number | null }) {
   const { report, held } = input;
   const missed: MissedInput | undefined = report
     ? missedOf(report)
@@ -2975,7 +2976,7 @@ function writeGap(draft: Draft, input: Input, { at }: { at: number }) {
       kind: "gap",
       page: input.page,
       ...(input.before ? { before: input.before } : {}),
-      at,
+      ...(at === null ? {} : { at }),
       ...(missed ? { missed } : {}),
     },
   });
@@ -3491,7 +3492,8 @@ function revisionLost(
 /** Leaves an input out of the recording that cannot be placed in it: it
  * stays among the inputs as a Recording Gap, done with and holding nothing
  * behind it back, and is written in its place (`writeDown`). It stands when
- * it reached its page, or else at its page's latest read. */
+ * it reached its page, or else at its page's latest read; with neither, the
+ * timeline places it. */
 function leaveOut(draft: Draft, input: Input) {
   change(draft, input.id, {
     stage: "settled",
@@ -3501,7 +3503,7 @@ function leaveOut(draft: Draft, input: Input) {
         input.passedOnAt ??
         reachedAt(input) ??
         gateOf(draft, input.page)?.latest?.at ??
-        0,
+        null,
     },
   });
 }

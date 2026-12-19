@@ -216,8 +216,10 @@ export type TimelineAddition =
        * that read's Visit. Without one, it is in the Visit its page is in. */
       readonly before?: SnapshotId;
       /** When the input reached its page, or when the page was last read
-       * before it: milliseconds on the Recorder process's monotonic clock. */
-      readonly at: number;
+       * before it: milliseconds on the Recorder process's monotonic clock.
+       * Absent when neither is known: the gap is then in the Visit its page
+       * is in, after its entries, at the latest moment the timeline knows. */
+      readonly at?: number;
       /** Absent when nothing is known of the input. */
       readonly missed?: MissedInput;
     }

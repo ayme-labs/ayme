@@ -159,15 +159,16 @@ const hurry = (id: SnapshotId): ToDo => ({
   within: HELD_READ_LIMIT_MS,
 });
 /** The give-up leaves out a click it cannot write: a Recording Gap at its
- * place, when it reached its page or else at its page's latest read, in
- * the Visit of its "before" when it has one. */
-const gaveUpOnInput = (at: number, before?: SnapshotId): ToDo => ({
+ * place, when it reached its page or else at its page's latest read, with
+ * no moment when neither is known, in the Visit of its "before" when it has
+ * one. */
+const gaveUpOnInput = (at?: number, before?: SnapshotId): ToDo => ({
   kind: "timeline",
   add: {
     kind: "gap",
     page: page1,
     ...(before ? { before } : {}),
-    at,
+    ...(at === undefined ? {} : { at }),
     missed: { type: "click" },
   },
 });
@@ -1629,8 +1630,8 @@ describe("the lifecycle", () => {
       ],
       todo: [
         [
-          gaveUpOnInput(0),
-          gaveUpOnInput(0),
+          gaveUpOnInput(),
+          gaveUpOnInput(),
           holdNoMore,
           passOn(input1),
           passOn(input2),
@@ -1648,7 +1649,7 @@ describe("the lifecycle", () => {
         finish,
         { kind: "timeLimitPassed" },
       ],
-      todo: [[gaveUpOnInput(0), holdNoMore, passOn(input1), stopTrace]],
+      todo: [[gaveUpOnInput(), holdNoMore, passOn(input1), stopTrace]],
       state: { phase: "saving" },
     },
     {
@@ -7733,13 +7734,14 @@ describe("the lifecycle, for a snapshot that cannot be taken for an input no pag
       },
     },
   });
-  /** Left out: a Recording Gap of what Playwright reported, at `at`. */
-  const leftOut = (report: InteractionReport, at = 0): ToDo => ({
+  /** Left out: a Recording Gap of what Playwright reported, at `at`, or
+   * with no moment when none is known. */
+  const leftOut = (report: InteractionReport, at?: number): ToDo => ({
     kind: "timeline",
     add: {
       kind: "gap",
       page: page1,
-      at,
+      ...(at === undefined ? {} : { at }),
       missed: { type: report.type, targetSelector: report.selector! },
     },
   });

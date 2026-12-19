@@ -713,12 +713,22 @@ export class Timeline {
   }: Extract<TimelineAddition, { kind: "gap" }>) {
     const visit = before
       ? this.all.find((started) => placeIn(started, before) >= 0)
-      : this.visitAt(page, at);
+      : // With no moment known, it is in the page's latest Visit.
+        this.visitAt(page, at ?? Infinity);
     if (!visit) return;
     if (before && visit.start !== null)
       await this.produce(visit, placeIn(visit, before));
-    this.writeGap(visit, at, { ...(missed ? { missed } : {}) });
+    this.writeGap(visit, at ?? this.lastMoment(visit), {
+      ...(missed ? { missed } : {}),
+    });
     this.tell();
+  }
+
+  /** The latest moment the timeline knows, and not before the last entry
+   * listed in `visit`: the moment of a gap that is put after it. */
+  private lastMoment(visit: Visit) {
+    const last = visit.entries.at(-1)?.entry.timestamp ?? 0;
+    return Math.max(this.latestAt, last);
   }
 
   /** The Visit of a page an input at `at` happened in: its latest, but for
@@ -745,8 +755,7 @@ export class Timeline {
       this.unplaced.push({ ...gap, at: this.latestAt });
       return;
     }
-    const last = visit.entries.at(-1)?.entry.timestamp ?? 0;
-    this.writeGap(visit, Math.max(this.latestAt, last), gap);
+    this.writeGap(visit, this.lastMoment(visit), gap);
     this.tell();
   }
 

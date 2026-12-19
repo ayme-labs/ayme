@@ -3715,6 +3715,37 @@ describe("the timeline, for a Recording Gap", () => {
     expect(second!.entries.map((entry) => entry.kind)).toEqual(["gap"]);
   });
 
+  it("is in its page's latest Visit, after its entries and at the latest moment known, when nothing tells when it happened", async () => {
+    const timeline = await timelineOf([
+      ...clicked,
+      { kind: "gap", page: pageId("page_1"), missed: fill },
+    ]);
+
+    expect(timeline.visits()[0]!.entries.slice(1)).toEqual([
+      { kind: "gap", id: entryId("gap_1"), timestamp: 20 },
+    ]);
+  });
+
+  it("is in the Visit its page is at when nothing tells when it happened, though the Visit was read before it", async () => {
+    const timeline = await timelineOf([
+      ...clicked,
+      {
+        kind: "visit",
+        page: pageId("page_1"),
+        url: `${url}cart`,
+        cause: "navigate",
+      },
+      snapshot(snapshotId("snapshot_3"), 30, savedPage, `${url}cart`),
+      { kind: "gap", page: pageId("page_1") },
+    ]);
+
+    const [first, second] = timeline.visits();
+    expect(first!.entries.map((entry) => entry.kind)).toEqual(["interaction"]);
+    expect(second!.entries).toEqual([
+      { kind: "gap", id: entryId("gap_1"), timestamp: 30 },
+    ]);
+  });
+
   it("is left out when neither the read before it nor its page has a Visit", async () => {
     const timeline = await timelineOf([
       ...clicked,
