@@ -2,16 +2,39 @@
 // the CLI, the window and the toolbar. Types only, no code: nothing here may
 // need Node, Effect or Playwright.
 
+/** How a recorder ended, and what its save left out. */
+export type RecordingOutcome = RecordingEnd & {
+  /** The storage state was asked for (`--save-storage`) and could not be
+   * saved, or not in time: why, for a person. Absent when it was saved, or
+   * not asked for. */
+  readonly storageNotSaved?: string;
+};
+
 /** How a recorder ended. */
-export type RecordingOutcome =
+type RecordingEnd =
   /** Nothing was recorded: no package was written. */
   | { readonly kind: "empty" }
   /** A Recording Package was written. `folder` is its folder, as an absolute
    * path: `package.yaml` is in it. */
-  | { readonly kind: "saved"; readonly folder: string }
+  | ({ readonly kind: "saved"; readonly folder: string } & PackageCount & {
+        /** The package carries its trace, but not the call ids that open
+         * each step in it: they could not be read. Absent when it has them,
+         * or has no trace. */
+        readonly traceWithoutCallIds?: true;
+      })
   /** The recorder broke down after it had started, as when the package
    * could not be written. `reason` says what went wrong, for a person. */
   | { readonly kind: "failed"; readonly reason: string };
+
+/** What a saved package lists, counted for whoever tells of the save. */
+export type PackageCount = {
+  /** Its Interactions and Recorded Assertions that are not discarded. */
+  readonly steps: number;
+  /** Of those, the ones recorded with less: with parts `incomplete`. */
+  readonly recordedWithLess: number;
+  /** Its Recording Gaps that are not discarded. */
+  readonly gaps: number;
+};
 
 /** What the recorder is doing now. */
 export type RecorderPhase =
@@ -184,9 +207,6 @@ export type TimelineEntry = (
    * that is there may be wrong, and one that is not is missing. Absent when
    * none is. */
   readonly incomplete?: readonly EntryPart[];
-  /** The text of the recorder's own error that left a part `incomplete`,
-   * for a bug report of the recorder. Absent when no error of its own did. */
-  readonly detail?: string;
   /** The Recording Package has what it changed, but its rows could not be
    * made: `changes` is empty. Absent when they could, or when it has no
    * Change Tree. */
@@ -206,8 +226,9 @@ export type MissedInput = {
  * - targetRef: the Interaction's target in the page's structure.
  * - files: the names of the files an upload chose.
  * - changeTree: what the entry changed.
+ * - text: typing's text, which may be missing its latest keys.
  */
-export type EntryPart = "targetRef" | "files" | "changeTree";
+export type EntryPart = "targetRef" | "files" | "changeTree" | "text";
 
 /** One Visit of the recording, with the entries recorded in it so far. */
 export type RecordedVisit = {
@@ -259,16 +280,13 @@ export type UnverifiedPlaywright = {
 export type RecorderWarning = {
   /**
    * What it is about, stable for code to tell warnings apart:
-   * - traceWithoutCallIds: the package carries its trace, but not the call
-   *   ids that open its snapshots.
-   * - notRecorded: something is left out of the recording: a step or
-   *   another part that the recorder itself failed to keep, which the
-   *   message names. An input the recorder gives up on is a Recording Gap
-   *   instead.
-   * - storageNotSaved: the storage state could not be saved to the file the
-   *   recorder was asked to save it to; the recording is saved all the same.
+   * - notRecorded: a step is in the recording with less than the recorder
+   *   reads of it, for an error of the recorder's own, which the message
+   *   names. Nothing raises it any more: such a step lists what it lacks as
+   *   its `incomplete`, and what the recorder loses with no place in the
+   *   recording is a Recording Gap.
    */
-  readonly kind: "traceWithoutCallIds" | "notRecorded" | "storageNotSaved";
+  readonly kind: "notRecorded";
   /** A sentence for a person. */
   readonly message: string;
 };

@@ -193,9 +193,52 @@ export class RecordingGap extends RecorderPart {
     return this.root.getByRole("paragraph");
   }
 
+  /** Dismisses the row, as seen or done again. It shows while the row is
+   * hovered or has focus, while the engine offers Discard. */
+  @ayme.child
+  get discardButton(): Locator {
+    return this.root.getByRole("button", { name: "Discard", exact: true });
+  }
+  /** Brings a discarded row back, while the engine offers Restore. */
+  @ayme.child
+  get restoreButton(): Locator {
+    return this.root.getByRole("button", { name: "Restore", exact: true });
+  }
+
   /** What it says, as a person reads it. */
   async read(): Promise<string> {
     return (await this.message.innerText()).trim();
+  }
+
+  /** Whether the row shows as discarded: its sentence struck through. */
+  async looksDiscarded(): Promise<boolean> {
+    const line = await this.message.evaluate(
+      (message) => getComputedStyle(message).textDecorationLine
+    );
+    return line.includes("line-through");
+  }
+
+  /** Dismisses the row: the Discard that shows on it while it is hovered.
+   * The row stays in the timeline, struck through. */
+  @ayme.action({
+    description:
+      "Dismisses a Recording Gap, while the recording records or is paused: it stays in place, struck through.",
+  })
+  async discard(): Promise<this> {
+    await this.message.hover();
+    await this.discardButton.click();
+    await this.restoreButton.waitFor();
+    return this;
+  }
+
+  /** Brings the discarded row back. */
+  @ayme.action({
+    description: "Brings a discarded Recording Gap back.",
+  })
+  async restore(): Promise<this> {
+    await this.restoreButton.click();
+    await this.discardButton.waitFor({ state: "attached" });
+    return this;
   }
 }
 

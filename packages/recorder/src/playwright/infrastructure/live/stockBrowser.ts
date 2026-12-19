@@ -29,11 +29,7 @@ import type {
   Page,
 } from "playwright-core";
 
-import type {
-  RecordedDialog,
-  RecorderWarning,
-  ToolbarBinding,
-} from "../../../contract";
+import type { RecordedDialog, ToolbarBinding } from "../../../contract";
 import { RecordedBrowser } from "../../../session/application";
 import {
   RecorderStartError,
@@ -921,10 +917,8 @@ async function openPage(
   const inReportOrder = (make: () => Promise<BrowserSignal>) => {
     reports = reports
       .then(make)
-      .then(tell, (cause: unknown) => warn(reportLost(cause)));
+      .then(tell, (cause: unknown) => tell(reportLost(cause)));
   };
-  const warn = (warning: RecorderWarning) =>
-    tell({ kind: "browserWarned", warning });
   await context.addInitScript(installTargetWatch, chainBinding);
   // Every document gets the gate and the activity watch, both switched off,
   // before its own scripts run.
@@ -1067,16 +1061,16 @@ async function openPage(
       const callIds = await snapshotCallIds(file, marked, String(markCall));
       // Nothing waits for it any more.
       if (released) return;
-      if (Object.keys(callIds).length < marked.size)
-        tell({
-          kind: "browserWarned",
-          warning: {
-            kind: "traceWithoutCallIds",
-            message:
-              "The Recorder could not read the call ids from the trace: the package carries its trace, but not the ids that open its snapshots.",
-          },
-        });
-      tell({ kind: "traceStopped", trace: { file, callIds } });
+      tell({
+        kind: "traceStopped",
+        trace: {
+          file,
+          callIds,
+          ...(Object.keys(callIds).length < marked.size
+            ? { withoutCallIds: true }
+            : {}),
+        },
+      });
     } finally {
       // Playwright can finish writing it after `release` removed the rest.
       if (released) await removeFolder(folder);
@@ -1126,13 +1120,10 @@ async function openPage(
   /** The recorded context's storage state, written to the file asked for
    * as Playwright's own codegen writes it: cookies and local storage. To
    * read an origin no page is at, Playwright opens a page of its own, which
-   * it tells of to no listener. Asked only when a file was given. */
+   * it tells of to no listener. Asked only when a file was given. A failure
+   * is told with Playwright's own error: whoever asked names the file. */
   async function saveStorage() {
-    await context.storageState({ path: savedTo }).catch((cause: unknown) => {
-      throw new Error(
-        `Playwright could not write it to ${savedTo}: ${cause instanceof Error ? cause.message : String(cause)}`
-      );
-    });
+    await context.storageState({ path: savedTo });
     tell({ kind: "storageSaved" });
   }
 
@@ -1477,15 +1468,9 @@ async function openPage(
         }));
       },
       unread: (reported, unread) => {
-        const pageId = idOf.get(reported);
-        const told = toldOfUnread(pageId !== undefined, unread);
-        if ("warning" in told) warn(told.warning);
-        else if (pageId)
-          inReportOrder(async () => ({
-            kind: "interactionReported",
-            page: pageId,
-            report: told.report,
-          }));
+        const signal = toldOfUnread(idOf.get(reported), unread);
+        // In its place among the reports, as a revision read in full is.
+        inReportOrder(async () => signal);
       },
     });
     // A document that was open before the recorder started.

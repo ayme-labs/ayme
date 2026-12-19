@@ -248,7 +248,13 @@ describe("a recording", () => {
     await expect(recorder.send({ type: "finish" })).resolves.toBe("applied");
 
     const folder = join(projectDir, "ayme", "recordings", recordingId);
-    await expect(recorder.done).resolves.toEqual({ kind: "saved", folder });
+    await expect(recorder.done).resolves.toEqual({
+      kind: "saved",
+      folder,
+      steps: 1,
+      recordedWithLess: 0,
+      gaps: 0,
+    });
     const text = await readFile(join(folder, "package.yaml"), "utf8");
     expect(text).toContain(
       [
@@ -608,6 +614,9 @@ describe("a recording", () => {
     await expect(recorder.done).resolves.toEqual({
       kind: "saved",
       folder: join(projectDir, "ayme", "recordings", recordingId),
+      steps: 1,
+      recordedWithLess: 0,
+      gaps: 0,
     });
   });
 
@@ -745,7 +754,12 @@ describe("a recording on a page that is slow to read", () => {
     await browser.advanceTime(5_000);
 
     const outcome = await recorder.done;
-    expect(outcome.kind).toBe("saved");
+    expect(outcome).toMatchObject({
+      kind: "saved",
+      steps: 1,
+      recordedWithLess: 1,
+      gaps: 0,
+    });
     const text = await readFile(
       join((outcome as { folder: string }).folder, "package.yaml"),
       "utf8"
@@ -800,8 +814,8 @@ describe("a recording's warnings", () => {
     const updates: RecorderUpdate[] = [];
     recorder.subscribe((update) => updates.push(update));
     const warning = {
-      kind: "traceWithoutCallIds",
-      message: "The Recorder could not read the call ids from the trace.",
+      kind: "notRecorded",
+      message: "A step may be missing from the recording.",
     } as const;
 
     browser.warn(warning);
@@ -820,7 +834,6 @@ describe("a recording's warnings", () => {
     const warnings = [
       { kind: "notRecorded", message: "One read." },
       { kind: "notRecorded", message: "Another read." },
-      { kind: "traceWithoutCallIds", message: "One read." },
     ] as const;
 
     for (const warning of warnings) browser.warn(warning);

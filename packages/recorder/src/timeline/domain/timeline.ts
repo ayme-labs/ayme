@@ -137,6 +137,7 @@ type Written = {
     readonly after: SnapshotId | null;
     readonly as: Measured;
     readonly report: InteractionReport;
+    readonly textLost?: string;
   };
 };
 
@@ -164,8 +165,20 @@ type Measured = {
   readonly lacks?: readonly EntryPart[];
 };
 
+/** An entry's `detail`: the first of the Recorder's errors that left it
+ * short. */
+const detailOf = (...errors: (string | undefined)[]) => {
+  const detail = errors.find((error) => error !== undefined);
+  return detail === undefined ? {} : { detail };
+};
+
 /** The parts of an entry in the order the package lists them. */
-const PARTS: readonly EntryPart[] = ["targetRef", "files", "changeTree"];
+const PARTS: readonly EntryPart[] = [
+  "targetRef",
+  "files",
+  "changeTree",
+  "text",
+];
 
 /** An entry's `incomplete`, from the parts it falls short on in any order:
  * none when it falls short on none. */
@@ -186,6 +199,12 @@ const UNMEASURED: Measured = {
   ...NOT_MEASURED,
   lacks: ["targetRef", "changeTree"],
 };
+
+/** What a Recording Gap with no known place holds beside its moment. */
+type NoticedGap = Omit<
+  Extract<TimelineAddition, { kind: "gapNoticed" }>,
+  "kind" | "page"
+>;
 
 type Visit = {
   readonly id: string;
@@ -357,6 +376,11 @@ const readAfterItsPress = (interaction: RecordedInteraction) =>
 const unmeasuredPress = (interaction: RecordedInteraction) =>
   interaction.report.pressed !== undefined && readAfterItsPress(interaction);
 
+/** The error that kept typing's latest revision from being read, as an
+ * entry is measured with it. */
+const textLostOf = ({ textLost }: RecordedInteraction) =>
+  textLost === undefined ? {} : { textLost };
+
 const sameReport = (one: InteractionReport, other: InteractionReport) =>
   one === other || JSON.stringify(one) === JSON.stringify(other);
 
@@ -398,6 +422,9 @@ export class Timeline {
   private interactions = 0;
   private changes = 0;
   private gaps = 0;
+  /** The Recording Gaps noticed while no page with a Visit was open: they
+   * join the first Visit that comes. */
+  private unplaced: (NoticedGap & { readonly at: number })[] = [];
   /** Every Interaction taken in, in order, for the trace's sake: whether it
    * left its Visit says whether its "after" is a picture of the same one. */
   private readonly recorded: (Waiting & {
@@ -464,6 +491,8 @@ export class Timeline {
         return this.addInteraction(addition);
       case "gap":
         return this.addGap(addition);
+      case "gapNoticed":
+        return this.noticeGap(addition);
       case "elsewhere": {
         const left = this.current.get(addition.page);
         // Continue starts its Visit there, as the address says.
@@ -480,6 +509,11 @@ export class Timeline {
       case "text": {
         const added = this.byKey.get(addition.key);
         if (added) this.retext(added, addition.report);
+        return;
+      }
+      case "textLost": {
+        const added = this.byKey.get(addition.key);
+        if (added) this.markTextLost(added, addition.detail);
         return;
       }
       case "discard":
@@ -510,6 +544,8 @@ export class Timeline {
     };
     this.all.push(visit);
     this.current.set(addition.page, visit);
+    for (const gap of this.unplaced) this.writeGap(visit, gap.at, gap);
+    this.unplaced = [];
     this.tell();
   }
 
@@ -628,6 +664,33 @@ export class Timeline {
       ? this.all.find((started) => placeIn(started, before) >= 0)
       : this.current.get(page);
     if (!visit) return;
+    this.writeGap(visit, at, { ...(missed ? { missed } : {}) });
+    this.tell();
+  }
+
+  /** A Recording Gap with no known place: after the last entry listed in
+   * the Visit of the open page, when the problem is noticed. Its moment is
+   * the latest the timeline knows, so that it is not before the entry it
+   * follows. */
+  private noticeGap({
+    page,
+    ...gap
+  }: Extract<TimelineAddition, { kind: "gapNoticed" }>) {
+    const visit = page === null ? undefined : this.current.get(page);
+    if (!visit) {
+      this.unplaced.push({ ...gap, at: this.latestAt });
+      return;
+    }
+    const last = visit.entries.at(-1)?.entry.timestamp ?? 0;
+    this.writeGap(visit, Math.max(this.latestAt, last), gap);
+    this.tell();
+  }
+
+  private writeGap(
+    visit: Visit,
+    at: number,
+    { missed, detail }: Partial<NoticedGap>
+  ) {
     visit.entries.push({
       entry: {
         kind: "gap",
@@ -637,8 +700,8 @@ export class Timeline {
       },
       change: null,
       rows: [],
+      ...(detail === undefined ? {} : { detail }),
     });
-    this.tell();
   }
 
   /**
@@ -700,7 +763,12 @@ export class Timeline {
     const sameAfter = last?.after === after;
     // Nothing new, as a fill's final write after its last update: the list
     // stays the one told.
-    if (sameAfter && sameReport(last!.report, interaction.report)) return;
+    if (
+      sameAfter &&
+      sameReport(last!.report, interaction.report) &&
+      last!.textLost === interaction.textLost
+    )
+      return;
     // A new text alone, as with each key, is not measured again.
     const measured = sameAfter
       ? last!.as
@@ -709,6 +777,7 @@ export class Timeline {
       after,
       as: measured,
       report: interaction.report,
+      ...textLostOf(interaction),
     };
     if (after) this.endingAt.set(after, { written, interaction });
     visit.entries[index] = this.entryOf(
@@ -736,16 +805,43 @@ export class Timeline {
     const kept = visit.entries[index];
     // Stryker disable next-line ConditionalExpression: an entry added under a key is an Interaction's; the check is for the type
     if (kept?.entry.kind !== "interaction") return;
+    // The revision holds the whole text: none of its keys is missing now.
+    const { detail, ...rest } = kept;
+    void detail;
+    const { incomplete = [], ...entry } = kept.entry;
     visit.entries[index] = {
-      ...kept,
+      ...rest,
+      ...detailOf(written.first.report.detail),
       entry: {
-        ...kept.entry,
+        ...entry,
         interaction: interactionDetails(
           written.id,
           report,
           written.target ?? null
         ),
+        ...incompleteOf(incomplete.filter((part) => part !== "text")),
       },
+    };
+    this.tell();
+  }
+
+  /** Marks the text of an entry added under a key as maybe missing its
+   * latest keys, for the Recorder's error `detail`. */
+  private markTextLost(written: Written, detail: string) {
+    const { visit } = written;
+    const index = visit.entries.findIndex(
+      ({ entry }) => entry.id === written.id
+    );
+    const kept = visit.entries[index];
+    // Stryker disable next-line ConditionalExpression: an entry added under a key is an Interaction's; the check is for the type
+    if (kept?.entry.kind !== "interaction") return;
+    visit.entries[index] = {
+      ...kept,
+      entry: {
+        ...kept.entry,
+        ...incompleteOf([...(kept.entry.incomplete ?? []), "text"]),
+      },
+      detail,
     };
     this.tell();
   }
@@ -1361,14 +1457,17 @@ export class Timeline {
     written.named = named;
     const changed = change && changedSomething(change) ? change : null;
     const told = changed && this.rowsOf(changed);
-    const { report } = interaction;
+    // Typing is measured from its first report, and told with its latest:
+    // what the adapter could not read of either is the entry's.
+    const reports = [written.first.report, interaction.report];
     const incomplete = incompleteOf([
-      ...(report.incomplete ?? []),
+      ...reports.flatMap((report) => report.incomplete ?? []),
       ...this.unreadParts(written.visit, interaction),
       ...lacks,
       ...(withoutItsPicture(written) || told?.otherRefs || interaction.afterOnly
         ? (["changeTree"] as const)
         : []),
+      ...(interaction.textLost ? (["text"] as const) : []),
     ]);
     return {
       entry: {
@@ -1389,10 +1488,10 @@ export class Timeline {
         ...(discarded ? { discarded } : {}),
         ...incomplete,
         ...(told ? notListed(told) : {}),
-        ...(report.detail === undefined ? {} : { detail: report.detail }),
       },
       change: changed,
       rows: told ? told.rows : [],
+      ...detailOf(interaction.textLost, ...reports.map(({ detail }) => detail)),
       // A target the picture does not list is marked on an ancestor.
       ...(target && written.first.report.target?.ref === null
         ? { byAncestor: true as const }
@@ -1458,6 +1557,7 @@ export class Timeline {
       after: interaction.after,
       as: measured,
       report: interaction.report,
+      ...textLostOf(interaction),
     };
     visit.entries.push(this.entryOf(written, interaction, measured));
     if (interaction.key !== undefined) this.byKey.set(interaction.key, written);

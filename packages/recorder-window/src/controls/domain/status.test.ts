@@ -47,7 +47,13 @@ describe("what the window says the recorder is doing", () => {
     expect(
       statusText({
         phase: "ended",
-        outcome: { kind: "saved", folder: "/project/ayme/recordings/rec_1" },
+        outcome: {
+          kind: "saved",
+          folder: "/project/ayme/recordings/rec_1",
+          steps: 1,
+          recordedWithLess: 0,
+          gaps: 0,
+        },
         visits: [],
         commands: [],
         warnings: [],

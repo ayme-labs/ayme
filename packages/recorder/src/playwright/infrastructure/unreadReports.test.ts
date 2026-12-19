@@ -1,12 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  bareReportOf,
-  reportLost,
-  revisionLost,
-  toldInPart,
-  toldOfUnread,
-} from "./unreadReports";
+import { bareReportOf, toldInPart, toldOfUnread } from "./unreadReports";
+import { pageId } from "../../../testing/ids";
 
 describe("a report of Playwright's the adapter could not read", () => {
   it("is told bare: its type and what Playwright said of the input, with no element", () => {
@@ -50,31 +45,6 @@ describe("a report of Playwright's the adapter could not read", () => {
   });
 });
 
-describe("what a person is told of a report the adapter could not read", () => {
-  const failed = new Error("Cannot read properties of null.");
-
-  it("says typing may lack its latest keys when a revision is lost", () => {
-    expect(revisionLost(failed).message).toBe(
-      "Typing may be missing its latest keys in the recording: the recorder could not read Playwright's revision of it. The trace still holds them. The recorder's error: Cannot read properties of null."
-    );
-  });
-
-  it("says a step may be missing when the report could not be read at all, also for an error that cannot be shown", () => {
-    expect(reportLost(Object.create(null)).message).toBe(
-      "A step may be missing from the recording: the recorder could not read a report of Playwright's. The trace still holds it. The recorder's error: an error that cannot be shown"
-    );
-  });
-
-  it("says so of an error whose message is no text", () => {
-    const symbolic = Object.assign(new Error(), {
-      message: Symbol("message"),
-    });
-    expect(reportLost(symbolic).message).toMatch(
-      /The recorder's error: an error that cannot be shown$/
-    );
-  });
-});
-
 describe("a report the adapter read only in part", () => {
   const report = {
     type: "assertVisible",
@@ -90,22 +60,20 @@ describe("a report the adapter read only in part", () => {
       detail: "Target page closed.",
     });
   });
-
-  it("carries an error that cannot be shown as such", () => {
-    expect(toldInPart(report, Object.create(null)).detail).toBe(
-      "an error that cannot be shown"
-    );
-  });
 });
 
 describe("what is told of a report that could not be read", () => {
   const cause = new Error("It broke.");
   const click = { name: "click", button: "left", clickCount: 1 };
 
-  it("is the report told bare, its target listed as incomplete, with the recorder's error, for a report of an open page: no warning", () => {
+  const page = pageId("page_1");
+
+  it("is the report told bare, its target listed as incomplete, with the recorder's error, for a report of an open page", () => {
     expect(
-      toldOfUnread(true, { action: click, revision: false, cause })
+      toldOfUnread(page, { action: click, revision: false, cause })
     ).toEqual({
+      kind: "interactionReported",
+      page,
       report: {
         type: "click",
         selector: null,
@@ -117,15 +85,51 @@ describe("what is told of a report that could not be read", () => {
     });
   });
 
-  it("is a warning alone for a revision, a report of no open page, or one that could not be decoded", () => {
+  it("is a lost revision of its page, of the type Playwright gave when it could be decoded, with the error", () => {
     expect(
-      toldOfUnread(true, { action: click, revision: true, cause })
-    ).toEqual({ warning: revisionLost(cause) });
+      toldOfUnread(page, {
+        action: { name: "fill", text: "mi" },
+        revision: true,
+        cause,
+      })
+    ).toEqual({
+      kind: "revisionLost",
+      page,
+      type: "fill",
+      detail: "It broke.",
+    });
     expect(
-      toldOfUnread(false, { action: click, revision: false, cause })
-    ).toEqual({ warning: reportLost(cause) });
+      toldOfUnread(page, { action: undefined, revision: true, cause })
+    ).toEqual({ kind: "revisionLost", page, detail: "It broke." });
+  });
+
+  it("is a lost report with the error for a report of no open page, or one that could not be decoded", () => {
+    const lost = { kind: "reportLost", detail: "It broke." };
     expect(
-      toldOfUnread(true, { action: undefined, revision: false, cause })
-    ).toEqual({ warning: reportLost(cause) });
+      toldOfUnread(undefined, { action: click, revision: false, cause })
+    ).toEqual(lost);
+    expect(
+      toldOfUnread(undefined, { action: click, revision: true, cause })
+    ).toEqual(lost);
+    expect(
+      toldOfUnread(page, { action: undefined, revision: false, cause })
+    ).toEqual(lost);
+  });
+
+  it("gives an error that cannot be shown, or whose message is no text, as such", () => {
+    const symbolic = Object.assign(new Error(), {
+      message: Symbol("message"),
+    });
+    for (const unshowable of [Object.create(null), symbolic])
+      expect(
+        toldOfUnread(undefined, {
+          action: undefined,
+          revision: false,
+          cause: unshowable,
+        })
+      ).toEqual({
+        kind: "reportLost",
+        detail: "an error that cannot be shown",
+      });
   });
 });

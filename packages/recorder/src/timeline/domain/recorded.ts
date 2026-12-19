@@ -156,6 +156,10 @@ export type RecordedInteraction = {
   readonly targetRead?: SnapshotId;
   /** The dialog the page opened as the input reached it. */
   readonly dialog?: RecordedDialog;
+  /** For typing: the Recorder's error that kept it from reading a revision
+   * of the text, which may so be missing its latest keys. Absent when every
+   * revision since the last one read was read. */
+  readonly textLost?: string;
 };
 
 /** One thing added to the timeline, in the order it happened. */
@@ -211,6 +215,29 @@ export type TimelineAddition =
       /** Absent when nothing is known of the input. */
       readonly missed?: MissedInput;
     }
+  /** A Recording Gap with no known place, as a report the adapter could
+   * not read or an addition the timeline could not take: after the last
+   * entry listed in the Visit of `page`, the page that is open, at the
+   * latest moment the timeline knows. With no such Visit, or no page open,
+   * it joins the first Visit that comes. */
+  | {
+      readonly kind: "gapNoticed";
+      readonly page: PageId | null;
+      /** The Recorder's own error, for a bug report: the package has it,
+       * and whoever shows the entry is not told it. */
+      readonly detail: string;
+      /** Absent when nothing is known of the input. */
+      readonly missed?: MissedInput;
+    }
+  /** A revision of the text of the Interaction added under `key`, after it
+   * could change no more, could not be read: its text may be missing its
+   * latest keys, for this error of the Recorder's. A revision read later
+   * holds the whole text again. */
+  | {
+      readonly kind: "textLost";
+      readonly key: string;
+      readonly detail: string;
+    }
   /** Playwright revised the report of the Interaction added under `key`
    * after it could change no more: only its text is replaced. */
   | {
@@ -239,4 +266,7 @@ export type RecordingTrace = {
   readonly file: string;
   /** From a snapshot's id to the call that marks it in the trace. */
   readonly callIds: Readonly<Record<SnapshotId, TraceCallId>>;
+  /** Some snapshots marked in it have no call id here: they could not be
+   * read from the trace. Absent when every one could. */
+  readonly withoutCallIds?: true;
 };

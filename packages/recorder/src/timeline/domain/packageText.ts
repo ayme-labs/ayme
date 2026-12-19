@@ -46,6 +46,9 @@ export type PackageHeader = {
 export type KeptEntry = {
   readonly entry: TimelineEntry;
   readonly change: StructuralTree | null;
+  /** The Recorder's own error that left the entry short, for a bug report:
+   * written in the package only. Absent when there is none. */
+  readonly detail?: string;
 };
 
 /** A Visit as the package shows it: with its starting picture, and its
@@ -195,8 +198,8 @@ export function changeText(change: StructuralTree): string {
   );
 }
 
-const entryLines = ({ entry, change }: KeptEntry) =>
-  entry.discarded ? stubLines(entry) : keptLines(entry, change);
+const entryLines = ({ entry, change, detail }: KeptEntry) =>
+  entry.discarded ? stubLines(entry) : keptLines(entry, change, detail);
 
 /** What the released recorder keeps of an entry the person left out: where
  * it was, and for an Interaction or a Recorded Assertion its id and type.
@@ -216,13 +219,18 @@ const stubLines = (entry: TimelineEntry) =>
       : { kind: entry.kind, timestamp: entry.timestamp, discarded: true }
   );
 
-const keptLines = (entry: TimelineEntry, change: StructuralTree | null) => {
+const keptLines = (
+  entry: TimelineEntry,
+  change: StructuralTree | null,
+  detail: string | undefined
+) => {
   // A field with no value is left out.
   if (entry.kind === "gap")
     return fields({
       kind: entry.kind,
       timestamp: entry.timestamp,
       missed: entry.missed,
+      detail,
     });
   // A change of its own has no Interaction.
   const { kind, timestamp, interaction } = { interaction: undefined, ...entry };
@@ -232,7 +240,7 @@ const keptLines = (entry: TimelineEntry, change: StructuralTree | null) => {
     ...(entry.incomplete
       ? [`incomplete: [${entry.incomplete.join(", ")}]`]
       : []),
-    ...(entry.detail === undefined ? [] : fields({ detail: entry.detail })),
+    ...(detail === undefined ? [] : fields({ detail })),
     ...(change === null ? [] : tree("changeTree", changeText(change))),
   ];
 };

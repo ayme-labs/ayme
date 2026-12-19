@@ -261,7 +261,7 @@ it("shows each Visit with its entries: their targets by role and name, and what 
   expect(await recorderWindow.timeline.empty.count()).toBe(0);
 });
 
-it("shows a Recording Gap as a row of its own at its place, with one sentence whatever it missed, and joins it to the rows around it", async () => {
+it("shows a Recording Gap as a row of its own at its place, with one sentence whatever it missed and whatever made it, and joins it to the rows around it", async () => {
   const { channel, tell } = scriptedChannel();
   mount(channel);
   const [click, change, assertion] = inventory.entries;
@@ -282,6 +282,14 @@ it("shows a Recording Gap as a row of its own at its place, with one sentence wh
           change!,
           assertion!,
           { kind: "gap", id: entryId("gap_2"), timestamp: 45 },
+          // A step the engine could not take into its timeline, noticed
+          // after the last entry listed: its error is the package's alone.
+          {
+            kind: "gap",
+            id: entryId("gap_3"),
+            timestamp: 45,
+            missed: { type: "click", targetSelector: '[data-test="buy"]' },
+          },
         ],
       },
     ],
@@ -296,6 +304,7 @@ it("shows a Recording Gap as a row of its own at its place, with one sentence wh
     "change",
     "interaction",
     "gap",
+    "gap",
   ]);
   const sentence =
     "Something you did here may not be recorded. If it matters, do it again.";
@@ -303,11 +312,12 @@ it("shows a Recording Gap as a row of its own at its place, with one sentence wh
   expect(await Promise.all(gaps.map((gap) => gap.read()))).toEqual([
     sentence,
     sentence,
+    sentence,
   ]);
   // It is not one of the entries: it is no step.
   expect(await visit!.entries()).toHaveLength(3);
   // A line below every icon but the last: the start's, then each row's.
-  expect(await recorderWindow.timeline.lines.count()).toBe(5);
+  expect(await recorderWindow.timeline.lines.count()).toBe(6);
 });
 
 it("says above the first page, from before the first step and after Clear, that the project's Playwright is newer than supported, and nothing when it is not", async () => {
@@ -380,13 +390,13 @@ it("says on a step whose changes are missing that they are, in place of its chan
           // There, and may be wrong: for the agent alone.
           step("interaction_2", rows, ["changeTree"]),
           step("interaction_3", null, ["targetRef"]),
-          // Its parts read in part, after the recorder's own error.
-          {
-            ...step("interaction_5", rows, ["targetRef", "files"]),
-            detail: "Target page closed.",
-          },
+          // An upload whose file names were read only in part: for the
+          // agent alone.
+          step("interaction_6", rows, ["files"]),
           // It changed nothing.
           step("interaction_4", null),
+          // Typing that may lack its latest keys: for the agent alone.
+          step("interaction_5", rows, ["text"]),
           {
             kind: "change",
             id: entryId("change_1"),
@@ -400,9 +410,8 @@ it("says on a step whose changes are missing that they are, in place of its chan
   });
 
   await expect.poll(async () => (await visits()).length).toBe(1);
-  const [missing, mayBeWrong, noTarget, readInPart, unchanged, change] = await (
-    await visits()
-  )[0]!.entries();
+  const [missing, mayBeWrong, noTarget, files, unchanged, textLost, change] =
+    await (await visits())[0]!.entries();
   expect(await missing!.notes()).toEqual([
     "What changed after this step is missing. If it matters, discard the step and do it again.",
   ]);
@@ -410,13 +419,12 @@ it("says on a step whose changes are missing that they are, in place of its chan
   for (const entry of [
     mayBeWrong!,
     noTarget!,
-    readInPart!,
+    files!,
     unchanged!,
+    textLost!,
     change!,
   ])
     expect(await entry.noteList.count()).toBe(0);
-  // The recorder's error is for a bug report, not for the person.
-  expect(document.body.textContent).not.toContain("Target page closed.");
   expect(await mayBeWrong!.whatChanged()).toEqual([
     { element: "button “Remove”", effect: "appeared" },
   ]);
@@ -1410,6 +1418,80 @@ it("strikes a discarded entry through, hides what it changed, and restores it fr
   expect(sent).toEqual([{ type: "restore", entry: entryId("interaction_2") }]);
 });
 
+it("offers a quiet Discard on a Recording Gap while the engine offers it, and strikes a discarded one through with Restore", async () => {
+  const { channel, sent, tell } = scriptedChannel();
+  mount(channel);
+  const [click] = inventory.entries;
+  const gap = (discarded: boolean): TimelineEntry => ({
+    kind: "gap",
+    id: entryId("gap_1"),
+    timestamp: 25,
+    ...(discarded ? { discarded: true } : {}),
+  });
+  const paused = (discarded: boolean) =>
+    tell({
+      phase: "paused",
+      visits: [{ ...inventory, entries: [click!, gap(discarded)] }],
+      commands: ["continue", "discard", "restore"],
+    });
+
+  paused(false);
+  await expect.poll(async () => (await visits()).length).toBe(1);
+  const [row] = await (await visits())[0]!.gaps();
+  const shown = () =>
+    row!.discardButton.evaluate(async (button) => {
+      await Promise.all(button.getAnimations().map(({ finished }) => finished));
+      return getComputedStyle(button).opacity;
+    });
+  await expect.poll(shown).toBe("0");
+  await userEvent.hover(document.querySelector(`[data-entry="gap_1"] p`)!);
+  await expect.poll(shown).toBe("1");
+  expect(await row!.looksDiscarded()).toBe(false);
+  expect(await row!.restoreButton.count()).toBe(0);
+  await row!.discardButton.click();
+  expect(sent).toEqual([{ type: "discard", entry: entryId("gap_1") }]);
+
+  paused(true);
+  await expect.poll(() => row!.looksDiscarded()).toBe(true);
+  // It still says what it says: struck through, as a step's title is.
+  expect(await row!.read()).toBe(
+    "Something you did here may not be recorded. If it matters, do it again."
+  );
+  expect(await row!.discardButton.count()).toBe(0);
+  await row!.restoreButton.click();
+  expect(sent).toEqual([
+    { type: "discard", entry: entryId("gap_1") },
+    { type: "restore", entry: entryId("gap_1") },
+  ]);
+});
+
+it("offers neither Discard nor Restore on a Recording Gap when the state offers neither", async () => {
+  const { channel, tell } = scriptedChannel();
+  mount(channel);
+  const [click] = inventory.entries;
+
+  tell({
+    phase: "recording",
+    visits: [
+      {
+        ...inventory,
+        entries: [
+          click!,
+          { kind: "gap", id: entryId("gap_1"), timestamp: 25 },
+          { kind: "gap", id: entryId("gap_2"), timestamp: 30, discarded: true },
+        ],
+      },
+    ],
+    commands: ["stop"],
+  });
+
+  await expect.poll(async () => (await visits()).length).toBe(1);
+  const [kept, discarded] = await (await visits())[0]!.gaps();
+  expect(await kept!.discardButton.count()).toBe(0);
+  expect(await discarded!.restoreButton.count()).toBe(0);
+  expect(await discarded!.looksDiscarded()).toBe(true);
+});
+
 it("offers neither Discard nor Restore when the state offers neither", async () => {
   const { channel, tell } = scriptedChannel();
   mount(channel);
@@ -1453,7 +1535,13 @@ it("says where an ended recorder saved its package, and offers nothing more", as
 
   tell({
     phase: "ended",
-    outcome: { kind: "saved", folder: "/project/ayme/recordings/rec_1" },
+    outcome: {
+      kind: "saved",
+      folder: "/project/ayme/recordings/rec_1",
+      steps: 1,
+      recordedWithLess: 0,
+      gaps: 0,
+    },
   } as Partial<RecorderState>);
 
   await expect

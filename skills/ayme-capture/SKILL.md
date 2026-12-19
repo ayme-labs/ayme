@@ -36,6 +36,16 @@ skill's defaults. Read its opening part, which holds for every skill, and its
    perform the flow and press Finish. The command then prints
    `Recording package: <path>`, and `ayme/recordings/latest.yaml` is a copy
    of the newest package.
+   - Its exit code says what was saved. 0: everything asked for. 1: no
+     package, as the Recorder failed; the line it printed says why. 2: the
+     package is saved, but the storage state `--save-storage` asked for is
+     not; its `Not saved:` line says why. Tell the user the login is not
+     saved, and do not go on as if it were.
+   - The lines after the package's path count its steps recorded with less
+     and its Recording Gaps, and say when the trace lacks its call ids. Read
+     what they count from the package itself, as
+     [Incomplete entries](#incomplete-entries) and
+     [Recording Gaps](#recording-gaps) describe, not from the lines.
    - The Recorder uses the project's own Playwright and records in its
      Chromium. When the command says Playwright could not open Chromium, run
      `npx playwright install chromium`, then the command again.
@@ -88,7 +98,7 @@ visits:                         # one per page: where recording started, a tab t
         discarded: true         # a stub only; absent on a kept entry
         interaction:            # stub: id, type. Kept adds targetRef, values, dialog
         incomplete: [changeTree]   # a kept entry, only when a part is missing or may be wrong
-        detail: …               # with `incomplete`, only when the Recorder's own error caused it
+        detail:                 # a kept entry, only with the Recorder's own error: for a bug report
         changeTree:             # a kept entry, only when something changed
 traceActionPoints:              # where the trace holds each `interaction` entry
   - interactionId, pageId, beforeSnapshotId, afterSnapshotId, startedAt, endedAt   # either snapshot id can be absent
@@ -285,8 +295,9 @@ step's `beforeSnapshotId`.
 
 ## Discarded entries
 
-The user can discard a whole interaction or unassigned change. It stays in the
-timeline, in order, as a stub:
+The user can discard a whole interaction, unassigned change or
+[Recording Gap](#recording-gaps). It stays in the timeline, in order, as a
+stub:
 
 ```text
 - kind: interaction
@@ -298,10 +309,15 @@ timeline, in order, as a stub:
 - kind: change
   timestamp: 150
   discarded: true
+- kind: gap
+  timestamp: 3340.088
+  discarded: true
 ```
 
-A stub has no target, entered value or `changeTree`. When a kept step depends
-on one, ask the user how the flow should reach it.
+A stub has no target, entered value or `changeTree`, and a gap's stub has no
+`missed`. When a kept step depends on one, ask the user how the flow should
+reach it. A discarded gap means the user saw it and dismissed it: it did not
+matter, or they did the action again, which is then a kept step after it.
 
 A kept `targetRef` can name an element a discarded entry added. The trace
 still has the page around a discarded interaction: find its `interactionId`
@@ -329,6 +345,22 @@ in order among the entries of the visit it happened in:
 `click`, when it did not. With nothing known, the entry has no `missed`.
 Its `timestamp` is when the input reached the page, or else when the
 Recorder last read the page before it.
+
+A Recording Gap also stands where the Recorder lost something it cannot
+place: a report of Playwright's it could not read, a step it could not keep,
+or a part of its own work that failed. It comes after the last entry listed
+when that happened, in the visit of the page that was open, or first in the
+next visit when none was, and its `timestamp` is the Recorder's last read of
+a page. It has `missed` only for a step it could not keep, and the
+Recorder's own error as `detail`:
+
+```text
+- kind: gap
+  timestamp: 4100.5
+  detail: Cannot read properties of undefined (reading 'name')
+```
+
+`detail` says nothing about the user's flow: it is for a bug report to ayme.
 
 A Recording Gap has no target, value or `changeTree`, and no entry in
 `traceActionPoints`. The trace still has the input: open the snapshots of
@@ -359,10 +391,13 @@ full.
   acted on.
 - `files`: the user chose more files than the upload's `files` names. It
   names the first; ask the user which files the others were.
+- `text`: typing's `text` may be missing its latest keys, as the Recorder
+  could not read Playwright's last report of them. Read what was typed from
+  the trace, or ask the user.
 
-An entry with `detail` carries the text of the Recorder's own error that
-left it short. It says nothing about the app: keep it out of the test, and
-quote it when you tell the user of a bug in the Recorder.
+An entry with `detail` was left short by the Recorder's own error, which
+`detail` holds: it says nothing about the user's flow, and is for a bug
+report to ayme.
 
 On a `kind: change` entry, `incomplete: [changeTree]` with a `changeTree`
 means the same as on a step: it may be wrong. With no `changeTree`, the page

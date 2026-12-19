@@ -13,13 +13,15 @@ import type {
   CommandResult,
   RecorderCommand,
   RecorderUpdate,
+  MissedInput,
+  PackageCount,
+  RecordedVisit,
   RecorderWarning,
   RecordingOutcome,
   UnverifiedPlaywright,
 } from "../../contract";
 import {
   Timeline,
-  type InteractionReport,
   type RecordingTrace,
   type TimelineAddition,
 } from "../../timeline/domain";
@@ -56,30 +58,26 @@ export type SaveRecording = (
 const reasonOf = (broken: unknown) =>
   broken instanceof Error ? broken.message : String(broken);
 
-/** That the timeline could not take an addition, for a person: the step by
- * its name when the addition is one, or else the kind of addition, and that
- * the trace has it all the same, since the trace is the browser's and not
- * the timeline's. */
-const notAdded = (add: TimelineAddition, reason: string): RecorderWarning => {
-  const lost =
-    add.kind === "interaction"
-      ? `A step is missing from the recording: ${stepOf(add.interaction.report)}. The trace still holds it.`
-      : `Something may be missing from the recording: the recorder could not add to its timeline (${add.kind}). The trace still holds what happened.`;
-  return {
-    kind: "notRecorded",
-    message: `${lost} The recorder's error: ${reason}`,
-  };
+/** What the timeline missed when it could not take an addition: the
+ * Interaction it was, by Playwright's name for it and its selector. */
+const missedOf = (add: TimelineAddition): MissedInput | undefined => {
+  if (add.kind !== "interaction") return undefined;
+  const { type, selector } = add.interaction.report;
+  return selector === null ? { type } : { type, targetSelector: selector };
 };
 
-/** A step by Playwright's name for it and by its selector, when it has one. */
-const stepOf = ({ type, selector }: InteractionReport) =>
-  selector === null ? type : `${type} on ${selector}`;
-
-/** That a part of the worker's own work was not done, for a person. */
-const notDone = (reason: string): RecorderWarning => ({
-  kind: "notRecorded",
-  message: `Something may be missing from the recording: the recorder could not do a part of its own work. The recorder's error: ${reason}`,
-});
+/** What a saved package lists, counted: the entries a person kept. */
+const countOf = (visits: readonly RecordedVisit[]): PackageCount => {
+  const kept = visits
+    .flatMap((visit) => visit.entries)
+    .filter((entry) => !entry.discarded);
+  const steps = kept.filter((entry) => entry.kind === "interaction");
+  return {
+    steps: steps.length,
+    recordedWithLess: steps.filter((entry) => entry.incomplete).length,
+    gaps: kept.filter((entry) => entry.kind === "gap").length,
+  };
+};
 
 /** One thing that happened, waiting for its turn, and where a command's
  * answer goes. */
@@ -314,7 +312,11 @@ export class RecorderSession extends Context.Service<
               );
               // What changed after the last Interaction is an entry now.
               yield* publishEntries;
-              return yield* tell({ kind: "saved", folder });
+              return yield* tell(
+                folder === null
+                  ? { kind: "saved", folder }
+                  : { kind: "saved", folder, ...countOf(timeline.visits()) }
+              );
             }
             case "end":
               return yield* Deferred.succeed(done, item.outcome);
@@ -366,14 +368,22 @@ export class RecorderSession extends Context.Service<
               // A package that cannot be written ends the recorder "failed",
               // once the storage state is saved, as at any other end.
               return tell({ kind: "saveFailed", reason });
-            case "timeline":
-              return Effect.sync(() => warn(notAdded(item.add, reason)));
+            case "timeline": {
+              // A Recording Gap the timeline could not take has nowhere
+              // else to go: telling it again would only break again.
+              if (item.add.kind === "gapNoticed") return Effect.void;
+              const missed = missedOf(item.add);
+              return tell({
+                kind: "workBroke",
+                detail: reason,
+                ...(missed ? { missed } : {}),
+              });
+            }
             // An answer, a time limit, the end, Clear or a warning: none
             // of them asks anything of the timeline or the browser, so none
-            // is expected to break, and the lifecycle has no happening for
-            // one that did.
+            // is expected to break, and what was lost is not known.
             default:
-              return Effect.sync(() => warn(notDone(reason)));
+              return tell({ kind: "workBroke", detail: reason });
           }
         };
 

@@ -24,6 +24,7 @@ import { useId, useState } from "react";
 import {
   entryCardOf,
   entryShows,
+  reviewOf,
   type CardEntry,
   type ChangeItem,
   type ChangeLine,
@@ -31,6 +32,7 @@ import {
   type EntryCard as Card,
   type EntryIcon,
   type Note,
+  type Review,
 } from "../domain/entryCard";
 
 /** Asks the recorder something; the answer, when it is given, is the
@@ -144,7 +146,13 @@ function VisitSection({
       </EntryFrame>
       {entries.map((entry, index) =>
         entry.kind === "gap" ? (
-          <GapRow key={entry.id} id={entry.id} line={index < last} />
+          <GapRow
+            key={entry.id}
+            id={entry.id}
+            line={index < last}
+            review={reviewOf(entry, commands)}
+            onCommand={onCommand}
+          />
         ) : (
           <EntryCard
             key={entry.id}
@@ -219,14 +227,27 @@ function EntryCard({
 
 /** A Recording Gap: a row of its own between the entries, marked, with
  * one sentence whatever was missed, since the person can act on nothing
- * more (the package names what was missed for the agent). */
-function GapRow({ id, line }: { id: string; line: boolean }) {
+ * more (the package names what was missed for the agent). It offers
+ * Discard and Restore as a step does, so the person can dismiss it as seen
+ * or done again. */
+function GapRow({
+  id,
+  line,
+  review,
+  onCommand,
+}: {
+  id: string;
+  line: boolean;
+  review: Review;
+  onCommand: OnCommand;
+}) {
   return (
     <div
       data-testid="recording-gap"
       data-entry={id}
       data-kind="gap"
-      className="flex gap-3"
+      data-discarded={review.discarded}
+      className="group flex gap-3"
     >
       <div aria-hidden className="flex w-7 shrink-0 flex-col items-center">
         <div className="flex size-7 shrink-0 items-center justify-center rounded-full border border-warning/60 bg-card text-warning">
@@ -234,9 +255,14 @@ function GapRow({ id, line }: { id: string; line: boolean }) {
         </div>
         <Line shown={line} />
       </div>
-      <p className="min-w-0 flex-1 rounded-lg border border-dashed border-warning/60 bg-warning/10 px-3 py-2 text-xs">
-        Something you did here may not be recorded. If it matters, do it again.
-      </p>
+      <div className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border border-dashed border-warning/60 bg-warning/10 px-3 py-2">
+        <p className="min-w-0 flex-1 text-xs group-data-[discarded=true]:text-muted-foreground group-data-[discarded=true]:line-through">
+          Something you did here may not be recorded. If it matters, do it
+          again.
+        </p>
+        <Discard command={review.discard} onCommand={onCommand} />
+        <Restore command={review.restore} onCommand={onCommand} />
+      </div>
     </div>
   );
 }

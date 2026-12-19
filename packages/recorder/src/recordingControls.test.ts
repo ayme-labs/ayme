@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import type { RecorderUpdate } from "./index";
 import { startScriptedRecorder, type ScriptedBrowser } from "../testing";
+import { entryId } from "../testing/ids";
 import { changesOf } from "../testing/timeline/timelineBuilders";
 
 // Stop, Continue, Clear and the ways a recorder ends, on the scripted
@@ -457,6 +458,80 @@ describe("Clear", () => {
     await recorder.done;
   });
 
+  it("drops the discard of a Recording Gap with the rest: the next recording's first gap is kept", async () => {
+    const { recorder, browser } = await start();
+    browser.showPage(idle);
+    const updates: RecorderUpdate[] = [];
+    recorder.subscribe((update) => updates.push(update));
+    /** A click Playwright never reports, given up on at Stop: `gap_1`. */
+    const gapAtStop = async (input: string) => {
+      await recorder.send({ type: "record" });
+      browser.holdClick();
+      await browser.asks({ kind: "waitForSettled", page: "page_1", input });
+      browser.settle();
+      await recorder.send({ type: "stop" });
+      await browser.advanceTime(10_000);
+      await expect.poll(() => updates.at(-1)!.state.phase).toBe("paused");
+      return entriesOf(updates.at(-1)!);
+    };
+    expect(await gapAtStop("input_1")).toMatchObject([
+      { kind: "gap", id: "gap_1" },
+    ]);
+    await expect(
+      recorder.send({ type: "discard", entry: entryId("gap_1") })
+    ).resolves.toBe("applied");
+    expect(entriesOf(updates.at(-1)!)).toMatchObject([
+      { kind: "gap", id: "gap_1", discarded: true },
+    ]);
+
+    await recorder.send({ type: "clear" });
+    await expect.poll(() => updates.at(-1)!.state.phase).toBe("notRecording");
+
+    const [next] = await gapAtStop("input_2");
+    expect(next).toMatchObject({ kind: "gap", id: "gap_1" });
+    expect(next).not.toHaveProperty("discarded");
+    recorder.end();
+    await recorder.done;
+  });
+
+  it("ends with the saved package counted: its steps, and its Recording Gaps that are not discarded", async () => {
+    const { recorder, browser } = await start();
+    browser.showPage(idle);
+    const updates: RecorderUpdate[] = [];
+    recorder.subscribe((update) => updates.push(update));
+    /** A click Playwright never reports, given up on at Stop. */
+    const gapAtStop = async (input: string) => {
+      browser.holdClick();
+      await browser.asks({ kind: "waitForSettled", page: "page_1", input });
+      browser.settle();
+      await recorder.send({ type: "stop" });
+      await browser.advanceTime(10_000);
+      await expect.poll(() => updates.at(-1)!.state.phase).toBe("paused");
+    };
+    await recorder.send({ type: "record" });
+    await clickOnce(browser, "input_1");
+    await gapAtStop("input_2");
+    await recorder.send({ type: "continue" });
+    await gapAtStop("input_3");
+    expect(
+      entriesOf(updates.at(-1)!).map((entry) => [entry.kind, entry.id])
+    ).toEqual([
+      ["interaction", "interaction_1"],
+      ["gap", "gap_1"],
+      ["gap", "gap_2"],
+    ]);
+    await recorder.send({ type: "discard", entry: entryId("gap_1") });
+
+    await recorder.send({ type: "finish" });
+
+    await expect(recorder.done).resolves.toMatchObject({
+      kind: "saved",
+      steps: 1,
+      recordedWithLess: 0,
+      gaps: 1,
+    });
+  });
+
   it("clears a paused recorder once its trace is gone", async () => {
     const { recorder, browser } = await start();
     browser.showPage(idle);
@@ -648,12 +723,10 @@ describe("the storage state (--save-storage)", () => {
     expect(browser.asked).toEqual([{ kind: "saveStorage" }]);
   });
 
-  it("that cannot be saved is one warning, and the recording is saved all the same", async () => {
+  it("that cannot be saved is said in the outcome, with why, and the recording is saved all the same", async () => {
     const { recorder, browser } = await start({ saveStorage: true });
-    const warnings: { kind: string; message: string }[] = [];
-    recorder.subscribe((update) => {
-      warnings.splice(0, warnings.length, ...update.state.warnings);
-    });
+    const updates: RecorderUpdate[] = [];
+    recorder.subscribe((update) => updates.push(update));
     browser.failStorageSave("ENOTDIR: not a directory");
     await recorder.send({ type: "record" });
     await clickOnce(browser, "input_1");
@@ -661,20 +734,17 @@ describe("the storage state (--save-storage)", () => {
     await recorder.send({ type: "finish" });
 
     const outcome = await recorder.done;
-    expect(outcome.kind).toBe("saved");
+    expect(outcome).toMatchObject({
+      kind: "saved",
+      storageNotSaved: "ENOTDIR: not a directory",
+    });
     expect(
       await readFile(
         join((outcome as { folder: string }).folder, "package.yaml"),
         "utf8"
       )
     ).toContain("id: interaction_1");
-    expect(warnings).toEqual([
-      {
-        kind: "storageNotSaved",
-        message:
-          "The storage state could not be saved. ENOTDIR: not a directory",
-      },
-    ]);
+    expect(updates.at(-1)!.state.warnings).toEqual([]);
   });
 });
 
@@ -734,7 +804,13 @@ describe("saving", () => {
 
     const outcome = await recorder.done;
     const folder = join(recordings(), "rec_19700101T000000000Z");
-    expect(outcome).toEqual({ kind: "saved", folder });
+    expect(outcome).toEqual({
+      kind: "saved",
+      folder,
+      steps: 1,
+      recordedWithLess: 0,
+      gaps: 0,
+    });
     expect((await readdir(recordings())).sort()).toEqual([
       "latest.yaml",
       "rec_19700101T000000000Z",
