@@ -309,13 +309,6 @@ export function elementChanges(
 ): ElementChanges {
   const { reconciled, followed } = captures;
   const was = new Set(before.map(({ ref }) => ref));
-  // Each element of `before` still on the page, by the ref it has now.
-  const now = new Map(
-    before.flatMap((element) => {
-      const ref = followed?.get(element.ref);
-      return ref === undefined ? [] : [[ref, element] as const];
-    })
-  );
   // In the after order, by the ref each had before.
   const stayed = new Set<string>();
   const changes: string[] = [];
@@ -326,7 +319,11 @@ export function elementChanges(
     const pair =
       // Stryker disable next-line OptionalChaining: the reconciled tree holds every element the after capture does
       found?.before === undefined
-        ? renamed(captures, now.get(element.ref), element)
+        ? renamed(
+            captures,
+            before.find(({ ref }) => followed?.get(ref) === element.ref),
+            element
+          )
         : was.has(found.before)
           ? { tree: reconciled, node: found.node, before: found.before }
           : undefined;

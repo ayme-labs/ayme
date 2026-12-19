@@ -51,6 +51,7 @@ export async function readPageObjectTree(
   registrations: readonly TreeRegistration[],
   ids: PageObjectIds,
   capture: (keep: readonly string[]) => Promise<PageStateCapture>,
+  // Stryker disable next-line ArrayDeclaration: equivalent, a ref no element was given follows to nothing
   follow: readonly string[] = []
 ): Promise<PageObjectTreeRead> {
   const pending: PendingChild[] = [];
@@ -99,7 +100,9 @@ export async function readPageObjectTree(
   const followed = new Map(
     follow.flatMap((ref, index) => {
       const now = current[refs.flat().length + index];
+      // Stryker disable next-line ConditionalExpression: equivalent, `capturedRef` finds no node for a ref that is not one
       const named = now === undefined ? undefined : capturedRef(captured, now);
+      // Stryker disable next-line ConditionalExpression: equivalent, no element of the read has an undefined ref to pair with
       return named === undefined ? [] : [[ref, named as string] as const];
     })
   );
@@ -123,7 +126,7 @@ export async function readPageObjectTree(
     objects: tree,
     tree: captured.tree,
     threw,
-    ...(follow.length > 0 ? { followed } : {}),
+    followed,
   };
 }
 
