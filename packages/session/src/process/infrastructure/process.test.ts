@@ -1094,7 +1094,7 @@ async function slowToEndProcess(request: SessionBrowserRequest) {
   onTestFinished(() => window.terminate());
   await once(window, "open");
   (window as unknown as { _socket: Socket })._socket.pause();
-  return { generation: claimed.generation, exitCode };
+  return { generation: claimed.generation, exitCode, socket };
 }
 
 /** The files of the claims of `place`'s Session. */
@@ -1103,8 +1103,8 @@ const claimFiles = () =>
     readdirSync(join(cacheDir, "sessions", name))
   );
 
-it("ayme open right after ayme close is answered starts, while the closed Session's process still ends, and that end leaves the new claim alone", async () => {
-  const { generation, exitCode } = await slowToEndProcess({
+it("ayme open right after ayme close is answered starts, while the closed Session's process still ends, and that end leaves the new claim alone and removes the Session's own folder", async () => {
+  const { generation, exitCode, socket } = await slowToEndProcess({
     open: { headed: false },
   });
 
@@ -1128,6 +1128,7 @@ it("ayme open right after ayme close is answered starts, while the closed Sessio
   expect(newer).toMatchObject({ generation: generation + 1 });
   expect(newer!.pid).not.toBe(process.pid);
   expect(claimFiles()).not.toContain(`${generation}.ended`);
+  expect(existsSync(dirname(socket))).toBe(false);
 });
 
 it("ayme detach frees the Session's name before it is answered, while its process still ends", async () => {
