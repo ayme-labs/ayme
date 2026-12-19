@@ -140,7 +140,7 @@ export function gateIn(held: string, rules: GateWith): void {
   // Taken before the document's own scripts run, where the gate starts with
   // the document; one loaded before the recorder attached may have replaced
   // them, which `reachesPlaywright` allows for. Without a usable
-  // console.debug the gate installs all the same, and gives no warning.
+  // console.debug the gate installs all the same, and says nothing of it.
   let parse: (text: string) => unknown = () => null;
   let note: (...said: string[]) => void = () => {};
   try {
