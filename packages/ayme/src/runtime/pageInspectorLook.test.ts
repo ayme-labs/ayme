@@ -116,6 +116,7 @@ it("hands over each registered Page Object's sets as lists", () => {
           memberObservations: [],
           presentPaths: new Set(["Cart"]),
           rootMemberPaths: new Set(["Cart.root"]),
+          threw: new Map(),
           tools: [],
         },
       ] as never,
@@ -129,6 +130,26 @@ it("hands over each registered Page Object's sets as lists", () => {
     rootMemberPaths: ["Cart.root"],
     tools: [],
   });
+});
+
+it("hands over why each instance whose predicate threw is absent, by its path", () => {
+  const sentence = "Cart.dialog: its present predicate threw boom.";
+  const [pageObject] = registeredPageObjects({
+    listRegisteredPoms: () =>
+      [
+        {
+          id: "cart-1",
+          manifest: { className: "Cart" },
+          memberObservations: [],
+          presentPaths: new Set([""]),
+          rootMemberPaths: new Set(),
+          threw: new Map([["dialog", sentence]]),
+          tools: [],
+        },
+      ] as never,
+  });
+
+  expect(pageObject?.threw).toStrictEqual({ dialog: sentence });
 });
 
 it("has no Page Object Model definitions when they cannot be read, and warns why", () => {

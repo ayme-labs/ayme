@@ -20,7 +20,7 @@ import type {
 } from "../domain/pageModel";
 import type { OnHover, RenderRun } from "../../navigation/domain";
 import { hoverHandlers } from "./hover";
-import { Missing } from "./Missing";
+import { Missing, notPresent } from "./Missing";
 import {
   chip,
   DestructiveMark,
@@ -176,6 +176,7 @@ export function ObjectDetail({
                 kind={member.className}
                 state={member.state}
                 live={member.live}
+                threw={member.threw}
                 icon={BoxIcon}
                 onClick={() => onOpenObject(member.path)}
                 {...hoverHandlers(
@@ -191,6 +192,7 @@ export function ObjectDetail({
                 locator={member.kind === "locator"}
                 state={member.state}
                 live={member.live}
+                threw={member.threw}
                 note={member.description}
                 path={member.path}
                 onHover={onHover}
@@ -483,6 +485,7 @@ function LinkRow({
   kind,
   state,
   live,
+  threw,
   icon: Icon,
   onClick,
   onMouseEnter,
@@ -493,14 +496,16 @@ function LinkRow({
   state?: string;
   /** Undefined where presence doesn't apply. */
   live?: boolean;
+  /** Why it is not on the page, when Page Object Code threw. */
+  threw?: string;
   icon?: LucideIcon;
   onClick: () => void;
   onMouseEnter?: () => void;
   onMouseLeave?: () => void;
 }) {
-  const description = describe(kind, state, live);
+  const description = describe(kind, state, live, threw);
   return (
-    <Missing live={live} description={description}>
+    <Missing live={live} threw={threw} description={description}>
       <button
         type="button"
         aria-label={name}
@@ -539,6 +544,7 @@ function MemberRow({
   locator,
   state,
   live,
+  threw,
   note,
   path,
   pinned,
@@ -551,6 +557,8 @@ function MemberRow({
   locator: boolean;
   state?: string;
   live?: boolean;
+  /** Why it is not on the page, when its read failed, shown under its name. */
+  threw?: string;
   /** The description its child declaration gives. */
   note?: string;
   /** Its path, which the page highlights. */
@@ -564,7 +572,8 @@ function MemberRow({
   const description = describe(
     kind ?? (locator ? "locator" : undefined),
     state,
-    live
+    live,
+    threw
   );
   return (
     <Missing live={live} description={description}>
@@ -577,8 +586,9 @@ function MemberRow({
         aria-pressed={pinned}
         className={cn(
           rowClass,
-          // Stryker disable next-line StringLiteral,ConditionalExpression: Tailwind classes are styling, which no test reads.
-          note && "h-auto min-h-7.5 flex-col items-stretch gap-0.5 py-1.5",
+          // Stryker disable next-line StringLiteral,ConditionalExpression,LogicalOperator: Tailwind classes are styling, which no test reads.
+          (note || threw) &&
+            "h-auto min-h-7.5 flex-col items-stretch gap-0.5 py-1.5",
           // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
           pinned && "bg-accent hover:bg-accent"
         )}
@@ -601,6 +611,15 @@ function MemberRow({
             />
           )}
         </span>
+        {threw && (
+          // Under the name, past the icon, where its state would be.
+          <span
+            data-threw
+            className="pl-5.5 text-2xs leading-snug text-muted-foreground wrap-anywhere"
+          >
+            {threw}
+          </span>
+        )}
         {note && (
           // Under the name, past the icon.
           <span
@@ -694,10 +713,11 @@ function MemberName({
 function describe(
   kind: string | undefined,
   state: string | undefined,
-  live: boolean | undefined
+  live: boolean | undefined,
+  threw?: string
 ) {
   return (
-    [kind, state, live === false && "Not present"]
+    [kind, state, live === false && notPresent(threw)]
       .filter(Boolean)
       .join(" · ") || undefined
   );

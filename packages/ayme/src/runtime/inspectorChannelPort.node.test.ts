@@ -1,7 +1,8 @@
 import type { Page } from "@playwright/test";
-import { expect, it } from "vitest";
+import { expect, it, onTestFinished, vi } from "vitest";
 
 import { inspectorPortOf, observePageObjects } from "../internal";
+import { ayme as aymeModel } from "../page-objects/domain";
 import type { InspectorLook } from "../inspector";
 import type { InspectorCommandResult, InspectorEvent } from "../shared";
 import {
@@ -22,6 +23,7 @@ type State = {
   pageObjects: {
     manifest: { className: string };
     presentPaths: string[];
+    threw?: Record<string, string>;
     tools: { name: string }[];
   }[];
 };
@@ -61,6 +63,56 @@ it("answers a registered Page Object, its members by path and its definition tex
   expect(text).toContain("Form");
   for (const value of [state, look, text])
     expect(roundTrip(value)).toStrictEqual(value);
+});
+
+it("answers why a Page Object whose present predicate threw is absent, by its path, until it stops throwing", async () => {
+  let fail = true;
+  class Panel {
+    constructor(readonly page: Page) {}
+  }
+  aymeModel({
+    present: () => {
+      if (fail) throw new Error("broken on purpose");
+      return true;
+    },
+  })(Panel);
+  class Shell {
+    readonly panel: Panel;
+    constructor(readonly page: Page) {
+      this.panel = new Panel(page);
+    }
+  }
+  compiled(Shell, {
+    className: "Shell",
+    members: [
+      {
+        memberName: "panel",
+        kind: "component",
+        access: "field",
+        componentClassName: "Panel",
+        collection: false,
+      },
+    ],
+    tools: [],
+    components: [{ className: "Panel", members: [], tools: [] }],
+  });
+  const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+  onTestFinished(() => logged.mockRestore());
+  const ayme = await hostOn(await pageShowing("<h1>Shell</h1>"), [Shell]);
+  await observePageObjects(ayme);
+  const contract = inspectorPortOf(ayme);
+  const shell = async () =>
+    ((await contract.request("getState", undefined)) as State).pageObjects[0];
+
+  expect((await shell())?.threw).toStrictEqual({
+    panel:
+      "Panel at Shell.panel: its present predicate threw broken on purpose.",
+  });
+
+  fail = false;
+  await observePageObjects(ayme);
+
+  expect((await shell())?.threw).toBeUndefined();
 });
 
 it("answers its commands and pushes its events as plain JSON, each state newer than the last", async () => {

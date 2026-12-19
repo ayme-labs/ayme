@@ -9,6 +9,7 @@
 export const FIXTURE_PAGES = {
   "/": "ListPage",
   "/models.html": "TodoPage",
+  "/models.html?broken": "TodoPage",
 } as const;
 export type FixturePage = keyof typeof FIXTURE_PAGES;
 

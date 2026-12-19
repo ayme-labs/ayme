@@ -46,6 +46,11 @@ export type PageObjectNode = {
   className: string;
   /** Whether it is on the page now. A collection is when it has items. */
   live: boolean;
+  /**
+   * Why it is not on the page, when Page Object Code threw: the sentence
+   * every output names the failure with.
+   */
+  threw?: string;
   /** A collection's item count. */
   itemCount?: number;
   members: readonly ObjectMember[];
@@ -69,10 +74,16 @@ export type ObjectMember = {
   live: boolean;
   /**
    * What the page probe found beyond whether it is on the page, e.g.
-   * "1 match", "3 items" or "pending". None for a child Page Object, and for
-   * a locator with no match: `live` says all there is.
+   * "1 match", "3 items" or "pending". None for a child Page Object, for a
+   * locator with no match, where `live` says all there is, and for one whose
+   * read failed, where `threw` says why.
    */
   state?: string;
+  /**
+   * Why it is not on the page, when its read failed, such as Page Object
+   * Code that threw: the sentence every output names it with.
+   */
+  threw?: string;
   /**
    * Its path from the page, e.g. "ListPage.newItemInput" or "ListPage.items":
    * what selects and highlights it. A collection lists its items by their
@@ -266,6 +277,7 @@ function pageObject(
     kind: "page",
     className: manifest.className,
     live: context.presentPaths.has(""),
+    ...threwAt(context, ""),
     ...objectParts(context, manifest, ""),
   };
 }
@@ -321,6 +333,7 @@ function objectParts(
         ...descriptionOf(member.description),
         live: observation !== undefined && isPresent(observation),
         ...locatorState(observation),
+        ...(observation?.error !== undefined && { threw: observation.error }),
         path: `${pageName}.${memberPath}`,
       });
       continue;
@@ -352,6 +365,7 @@ function objectParts(
           kind: "item" as const,
           className: member.componentClassName,
           live: context.presentPaths.has(itemPath),
+          ...threwAt(context, itemPath),
           ...childParts(itemPath),
         };
       });
@@ -367,6 +381,7 @@ function objectParts(
           kind: "component",
           className: member.componentClassName,
           live: item.live,
+          ...(item.threw !== undefined && { threw: item.threw }),
           path: item.path,
           objectPath: item.path,
         })),
@@ -403,6 +418,7 @@ function objectParts(
       kind: "component",
       className: member.componentClassName,
       live,
+      ...threwAt(context, memberPath),
       ...childParts(memberPath),
     };
     children.push(child);
@@ -412,6 +428,7 @@ function objectParts(
       className: member.componentClassName,
       ...descriptionOf(member.description),
       live,
+      ...(child.threw !== undefined && { threw: child.threw }),
       path: child.path,
       objectPath: child.path,
     });
@@ -497,6 +514,18 @@ function rootMemberPaths(
   );
 }
 
+/**
+ * Why the Page Object at `path` is not on the page, when Page Object Code
+ * threw: its present or root predicate's failure, or, for a child, its
+ * getter's, which its root's observation carries.
+ */
+function threwAt(context: Context, path: string): { threw?: string } {
+  const threw =
+    context.registration.threw?.[path] ??
+    context.observations.get(path ? `${path}.root` : "root")?.error;
+  return threw === undefined ? {} : { threw };
+}
+
 function isPresent(
   observation: PomMemberObservation | undefined
 ): observation is PomMemberObservation {
@@ -511,7 +540,7 @@ function locatorState(observation: PomMemberObservation | undefined): {
   state?: string;
 } {
   if (!observation) return { state: "pending" };
-  if (observation.error) return { state: "probe failed" };
+  if (observation.error) return {};
   if (observation.count === 0) return {};
   return { state: plural(observation.count, "match", "matches") };
 }

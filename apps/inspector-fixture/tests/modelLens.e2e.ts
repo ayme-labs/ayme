@@ -93,3 +93,40 @@ test("clicking a simple child pins it: the page highlights it solid and the pane
   await expect(await detail.title.front()).toHaveText("TodoPage: TodoPage");
   await expect.poll(() => detail.memberPinned("newItemInput")).toBe(true);
 });
+
+const broken = testIn("/models.html?broken");
+
+broken(
+  "the window says where each failure threw, with the sentence the Session's commands give",
+  async ({ inspector }) => {
+    const { page: tree } = inspector.navigator;
+    const { model: detail } = inspector.detail;
+
+    // A present predicate that threw: the row's "Not present" says why.
+    await expect
+      .poll(() =>
+        tree.object("TodoPage.archiveDialog").getAttribute("aria-description")
+      )
+      .toBe(
+        "Not present. ArchiveDialog at TodoPage.archiveDialog: its present predicate threw the dialog is broken on purpose."
+      );
+
+    // A getter that threw: the child says why, in place of its state.
+    await tree.object("TodoPage").click();
+    await expect
+      .poll(() =>
+        detail.member("addItemButton").getAttribute("aria-description")
+      )
+      .toBe(
+        "locator · Not present. TodoPage.addItemButton: its getter threw the add button is broken on purpose."
+      );
+
+    // An available predicate that threw: its action says why it won't run.
+    await tree.object("TodoPage.items[0]").click();
+    await expect(
+      await inspector.detail.runCard("archive").reason.front()
+    ).toHaveText(
+      "TodoPage.items[0].archive: its available predicate threw archiving is broken on purpose."
+    );
+  }
+);

@@ -110,6 +110,11 @@ export class ModelDetailView extends PanelPart {
     return this.member(name).locator("[data-note]");
   }
 
+  /** Why a child is not on the page when its read failed, under its name. */
+  memberThrew(name: string): Locator {
+    return this.member(name).locator("[data-threw]");
+  }
+
   /** Whether a simple child is pinned: kept outlined, with Runs on it. */
   async memberPinned(name: string): Promise<boolean> {
     return (await this.member(name).getAttribute("aria-pressed")) === "true";

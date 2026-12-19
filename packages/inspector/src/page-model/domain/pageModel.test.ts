@@ -419,6 +419,77 @@ describe("the page model", () => {
     ).toEqual(["root", "confirmButton"]);
   });
 
+  it("says why a Page Object whose present predicate threw is not on the page, on its node and its member", () => {
+    const sentence =
+      "ArchiveDialog at TodoPage.archiveDialog: its present predicate threw boom.";
+    const { objects } = buildPageModel(
+      [{ ...registration(), threw: { archiveDialog: sentence } }],
+      live,
+      definitions,
+      actionSignature
+    );
+
+    expect(objectAt(objects, "TodoPage.archiveDialog")).toMatchObject({
+      live: false,
+      threw: sentence,
+    });
+    expect(
+      objectAt(objects, "TodoPage").members.find(
+        ({ name }) => name === "archiveDialog"
+      )
+    ).toMatchObject({ live: false, threw: sentence });
+    // One that is simply absent says nothing more.
+    expect(
+      [...walk(objects)].filter(({ threw }) => threw !== undefined)
+    ).toHaveLength(1);
+  });
+
+  it("says why a child Page Object whose getter threw is not on the page, from its root's observation", () => {
+    const sentence = "TodoPage.archiveDialog: its getter threw boom.";
+    const { objects } = buildPageModel(
+      [
+        registration(
+          probed.map((observation) =>
+            observation.memberName === "archiveDialog.root"
+              ? { ...observation, error: sentence }
+              : observation
+          )
+        ),
+      ],
+      live,
+      definitions,
+      actionSignature
+    );
+
+    expect(objectAt(objects, "TodoPage.archiveDialog").threw).toBe(sentence);
+  });
+
+  it("shows why a locator's read failed in place of its state", () => {
+    const sentence = "TodoPage.newItemInput: its getter threw boom.";
+    const { objects } = buildPageModel(
+      [
+        registration(
+          probed.map((observation) =>
+            observation.memberName === "newItemInput"
+              ? { ...observation, count: 0, error: sentence }
+              : observation
+          )
+        ),
+      ],
+      live,
+      definitions,
+      actionSignature
+    );
+
+    expect(objectAt(objects, "TodoPage").members[0]).toStrictEqual({
+      name: "newItemInput",
+      kind: "locator",
+      live: false,
+      threw: sentence,
+      path: "TodoPage.newItemInput",
+    });
+  });
+
   it("says a member is pending while the probe has not reported it", () => {
     const { objects } = buildPageModel(
       [registration([], [""])],

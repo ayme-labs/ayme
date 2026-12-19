@@ -101,6 +101,12 @@ export type InspectorPageObject = Readonly<{
   presentPaths: readonly string[];
   /** The paths of the locator members that are the root element of their Page Object. */
   rootMemberPaths: readonly string[];
+  /**
+   * Why an instance the last observation found absent is, when its present
+   * or root predicate threw: the failure's sentence, by the instance's path.
+   * Absent while none threw.
+   */
+  threw?: Readonly<Record<string, string>>;
   tools: readonly RegisteredPomTool[];
 }>;
 

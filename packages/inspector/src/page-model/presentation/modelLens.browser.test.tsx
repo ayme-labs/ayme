@@ -552,6 +552,73 @@ it("shows an object's children as the page probe found them, marking only the on
   );
 });
 
+// Page Object Code that threw, as every output names it.
+const dialogThrew =
+  "ArchiveDialog at TodoPage.archiveDialog: its present predicate threw boom.";
+const inputThrew = "TodoPage.newItemInput: its getter threw boom.";
+
+/** The page model with the dialog's present predicate and the input's getter throwing. */
+function withFailures(node: PageObjectNode): PageObjectNode {
+  return {
+    ...node,
+    ...(node.path === "TodoPage.archiveDialog" && { threw: dialogThrew }),
+    members: node.members.map((member) =>
+      member.name === "newItemInput"
+        ? {
+            name: member.name,
+            kind: member.kind,
+            live: false,
+            threw: inputThrew,
+            path: member.path,
+          }
+        : member.name === "archiveDialog"
+          ? { ...member, threw: dialogThrew }
+          : member
+    ),
+    children: node.children.map(withFailures),
+  };
+}
+
+it("says why a Page Object whose code threw is not on the page, in its row's tip", async () => {
+  renderLens({
+    pageModel: { ...pageModel, objects: pageModel.objects.map(withFailures) },
+  });
+  const dialog = lens.object("TodoPage.archiveDialog");
+
+  await expect
+    .poll(() => lens.notOnPageText(dialog))
+    .toBe(`Not present. ${dialogThrew}`);
+  expect(await lens.isNotOnPage(dialog)).toBe(true);
+  await dialog.hover();
+  await expect
+    .poll(() =>
+      page
+        .locator("[data-ayme-inspector-root]")
+        .getByRole("tooltip")
+        .textContent()
+    )
+    .toBe(`Not present. ${dialogThrew}`);
+});
+
+it("shows why a child's read failed under its name, in place of its state", async () => {
+  renderLens({
+    selection: { kind: "object", path: "TodoPage" },
+    pageModel: { ...pageModel, objects: pageModel.objects.map(withFailures) },
+  });
+
+  await expect
+    .poll(() => detail.memberThrew("newItemInput").textContent())
+    .toBe(inputThrew);
+  expect(await detail.memberDescription("newItemInput")).toBe(
+    `locator · Not present. ${inputThrew}`
+  );
+  expect(await detail.memberThrew("archiveDialog").textContent()).toBe(
+    dialogThrew
+  );
+  // A child that is simply there or absent says nothing more.
+  expect(await detail.memberThrew("items").count()).toBe(0);
+});
+
 it("links an object to its Page Object Model", async () => {
   const { onSelect } = renderLens({
     selection: { kind: "object", path: "TodoPage.items[0]" },
