@@ -75,6 +75,13 @@ export const SETTINGS_UNAPPLIED_ON_JOIN = SUPPORTED_SETTING_KEYS.filter(
   (key) => !SETTING_CHECKS[key][2]
 );
 
+/** Whether `message` is the error of a navigation the browser refused for
+ * a URL that is not a whole one, as a relative URL is without a baseURL.
+ * Playwright passes the refusal on as text alone, under a name that tells
+ * the call it was made through, so only Chromium's words are matched. */
+export const navigatedToInvalidUrl = (message: string): boolean =>
+  message.includes("Cannot navigate to invalid URL");
+
 type PlaywrightLoaderModule = {
   configLoader?: { loadConfigFromFile(configFile: string): Promise<unknown> };
   transform?: { requireOrImport(file: string): Promise<unknown> };

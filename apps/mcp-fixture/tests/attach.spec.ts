@@ -121,6 +121,27 @@ test("ayme attach says it does not apply the baseURL and locateOnlyVisible of th
   });
 });
 
+test("a call that goes to a relative URL in a Session started with ayme attach keeps Playwright's error and says why, when the project's Playwright config sets a baseURL", async ({
+  ayme,
+  baseURL,
+  project,
+}) => {
+  await writeFile(
+    join(project, "playwright.config.ts"),
+    `export default { use: { baseURL: "${baseURL}" } };\n`
+  );
+  const { address } = await automationAt(`${baseURL}/account.html`);
+  await ayme("attach", `--cdp=${address}`);
+
+  expect(await ayme("call", "AccountPage.openShop")).toEqual({
+    code: 1,
+    stdout: "",
+    stderr: expect.stringMatching(
+      /^page\.\w+: Protocol error \(Page\.navigate\): Cannot navigate to invalid URL\n[^]*\nayme attached this Session to a running browser, so it does not apply your Playwright config's baseURL: use a full URL, or start the Session with ayme open\.\n$/
+    ),
+  });
+});
+
 test("ayme close on a joined browser ends the Session and leaves the browser running", async ({
   ayme,
   baseURL,

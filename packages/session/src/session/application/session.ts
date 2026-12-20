@@ -285,7 +285,9 @@ export const openSession = (
             Effect.catch((error) => Effect.fail(new RunError(error.message))),
             Effect.flatMap((hosted) => tellingItsRun(hosted.call(tool, input))),
             Effect.map(callAnswer),
-            Effect.catch((error) => Effect.succeed(runFailed(error)))
+            Effect.catch((error) =>
+              Effect.succeed(runFailed(error, started.held.unapplied))
+            )
           );
         return started.tabs.chosen(tab, { tool, input }).pipe(
           Effect.flatMap(({ hosted, alike }) =>

@@ -293,6 +293,9 @@ export type ScriptedOptions = {
   readonly held?: true;
   /** The build waits for the test: `finishBuild` or `failBuild`. */
   readonly heldBuild?: true;
+  /** The settings of the project's Playwright config the browser does not
+   * get: none when not given. */
+  readonly unapplied?: readonly string[];
 };
 
 export type ScriptedSessionOptions = SessionBrowserRequest &
@@ -537,7 +540,11 @@ function scriptedTab(
 
 /** A scripted browser and build, as the layer a Session gets them from,
  * and their remote control. */
-export function scriptedBrowser({ held, heldBuild }: ScriptedOptions = {}): {
+export function scriptedBrowser({
+  held,
+  heldBuild,
+  unapplied = [],
+}: ScriptedOptions = {}): {
   layer: Layer.Layer<SessionBrowser | PageObjectsBuild>;
   browser: ScriptedBrowser;
   /** Tells what waits in `browser.until` that something changed. */
@@ -641,7 +648,7 @@ export function scriptedBrowser({ held, heldBuild }: ScriptedOptions = {}): {
         Effect.andThen(Deferred.await(opened)),
         Effect.as({
           address: "join" in asking ? asking.join.cdp : SCRIPTED_ADDRESS,
-          unapplied: [],
+          unapplied,
           gone: Deferred.await(gone),
           host: (pageObjects: BuiltPageObjects) =>
             Effect.sync(() => {
@@ -727,6 +734,7 @@ export async function startScriptedSession(
   const {
     held,
     heldBuild,
+    unapplied,
     name = "default",
     inspector,
     agentApp,
@@ -735,6 +743,7 @@ export async function startScriptedSession(
   const { layer, browser, changed } = scriptedBrowser({
     ...(held ? { held } : {}),
     ...(heldBuild ? { heldBuild } : {}),
+    ...(unapplied ? { unapplied } : {}),
   });
   const scope = Effect.runSync(Scope.make());
   onTestFinished(() => Effect.runPromise(Scope.close(scope, Exit.void)));

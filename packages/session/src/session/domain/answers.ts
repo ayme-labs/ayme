@@ -295,16 +295,20 @@ export const callAnswer = (answer: RunAnswer): SessionAnswer => ({
 
 /** The answer to `ayme call` when its Run was refused or failed, followed
  * by the tree of its changes. A refusal also carries, as data, the Page
- * Object Code that threw on its page. */
-export function runFailed({
-  message,
-  changes,
-  failures,
-}: RunError): SessionAnswer {
+ * Object Code that threw on its page. When the browser refused a URL and
+ * the Session's browser does not get the `unapplied` baseURL, it says why. */
+export function runFailed(
+  { message, changes, failures, invalidUrl }: RunError,
+  unapplied: readonly string[]
+): SessionAnswer {
+  const why =
+    invalidUrl && unapplied.includes("baseURL")
+      ? `${message.trimEnd()}\nayme attached this Session to a running browser, so it does not apply your Playwright config's baseURL: use a full URL, or start the Session with ayme open.`
+      : message;
   const text =
     changes === undefined
-      ? message
-      : [message, "", ...changesLines(changes)].join("\n");
+      ? why
+      : [why, "", ...changesLines(changes)].join("\n");
   return failures?.length
     ? { ok: false, text, data: { pageObjectCodeFailures: failures } }
     : failed(text);
