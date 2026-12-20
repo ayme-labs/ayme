@@ -1,26 +1,15 @@
-export type Lane =
-  | "unit"
-  | "integration"
-  | "component"
-  | "runtime"
-  | "compat"
-  | "package"
-  | "check"
-  | "e2e"
-  | "scripted-recorder"
-  | "e2e-port";
-
+/** A Lane's name is a key of `lanes`; an unknown one throws where it is used. */
 export declare const lanes: Readonly<
-  Record<Lane, { readonly root: string; readonly endings: readonly string[] }>
+  Record<string, { readonly root: string; readonly endings: readonly string[] }>
 >;
 
 export declare const outsideTheLanes: readonly string[];
 
 export declare function isTestFile(file: string): boolean;
 
-export declare function laneOf(file: string): Lane | undefined;
+export declare function laneOf(file: string): string | undefined;
 
-export declare function laneFiles(...names: Lane[]): {
+export declare function laneFiles(...names: string[]): {
   include: string[];
   exclude: string[];
 };

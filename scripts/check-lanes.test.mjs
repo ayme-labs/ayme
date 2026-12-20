@@ -41,6 +41,8 @@ test("fails a test file where its Lane's runner does not look", () => {
     "apps/a/tests/plan.test.ts",
     "packages/a/testing/builders.test.ts",
     "packages/a/plan.test.ts",
+    "packages/a/tests/runs.spec.ts",
+    "packages/a/tests/runs.e2e.ts",
   ];
   assert.deepEqual(noLane(...files), files);
 });

@@ -38,7 +38,7 @@ const NOT_SORTED = {
   "apps/playground/": 1880,
 };
 
-const WORKSPACE = /^((?:packages|apps)\/[^/]+\/)(.+)$/;
+const WORKSPACE = /^(?:packages|apps)\/[^/]+\//;
 
 /**
  * The test files among `files`, paths from the repository root, that no
@@ -47,10 +47,10 @@ const WORKSPACE = /^((?:packages|apps)\/[^/]+\/)(.+)$/;
 export function filesInNoLane(files, notSorted = NOT_SORTED) {
   const skipped = [...outsideTheLanes, ...Object.keys(notSorted)];
   return files.flatMap((file) => {
-    const [, workspace, inWorkspace] = WORKSPACE.exec(file) ?? [];
+    const [workspace] = WORKSPACE.exec(file) ?? [];
     if (!workspace || !isTestFile(file) || skipped.includes(workspace))
       return [];
-    if (laneOf(inWorkspace)) return [];
+    if (laneOf(file)) return [];
     const name = path.basename(file);
     return [{ file, ending: name.slice(name.indexOf(".")) }];
   });
@@ -68,7 +68,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     for (const { file, ending } of found)
       console.error(`${file}: no test Lane has files ending in "${ending}"`);
     console.error(
-      "\nA test file is named <one word><its Lane's ending>, under the folder its Lane's runner reads:"
+      "\nA test file is named <one word><its Lane's ending>, under the folder its Lane's runner reads; only an app has tests/:"
     );
     for (const [name, { root: folder, endings }] of Object.entries(lanes))
       console.error(`  ${name}: ${folder}/**/*${endings.join(", *")}`);

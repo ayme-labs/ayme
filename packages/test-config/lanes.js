@@ -45,13 +45,17 @@ const TEST_FILE = /\.(?:test|spec|e2e)\.[cm]?[jt]sx?$/;
 /** Whether a path, by its name alone, is a test file some runner would load. */
 export const isTestFile = (file) => TEST_FILE.test(file);
 
+const WORKSPACE_FILE = /^(packages|apps)\/[^/]+\/([^/]+)\/(?:.+\/)?([^/]+)$/;
+
 /**
- * The Lane of a test file, from its path inside its workspace, such as
- * `src/plan.test.ts`, or `undefined` when no Lane names it.
+ * The Lane of a test file, from its path in the repository, such as
+ * `packages/cli/src/plan.test.ts`, or `undefined` when no Lane names it.
+ * A `tests` folder counts in an app only: the Playwright configs are the
+ * apps', so nothing would run a spec in a package.
  */
 export function laneOf(file) {
-  const [root, ...rest] = file.split("/");
-  const name = rest.at(-1) ?? "";
+  const [, kind, root, name] = WORKSPACE_FILE.exec(file) ?? [];
+  if (!name || (root === "tests" && kind !== "apps")) return undefined;
   const ending = name.slice(name.indexOf("."));
   return Object.keys(lanes).find(
     (key) => lanes[key].root === root && lanes[key].endings.includes(ending)
@@ -59,9 +63,10 @@ export function laneOf(file) {
 }
 
 /**
- * What a runner config that runs the given Lanes includes and excludes. The
- * excludes are every other Lane's files, since `*.test.ts` also matches
- * `*.integration.test.ts`.
+ * The globs of the given Lanes' files, from a workspace's folder, and of
+ * every other Lane's, since `*.test.ts` also matches `*.integration.test.ts`.
+ * A Vitest config's `exclude` replaces Vitest's own, so spread these after
+ * `configDefaults.exclude`.
  */
 export function laneFiles(...names) {
   const globs = (keys) =>
