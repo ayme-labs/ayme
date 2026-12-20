@@ -31,7 +31,7 @@ vi.setConfig({ testTimeout: 15_000 });
 
 beforeAll(async () => {
   const entry = pathToFileURL(join(dist, "playwright.mjs")).href;
-  // The Node lane loads what ships, by path, as builtEntries.check.test.ts reads it.
+  // The runtime Lane loads what ships, by path, as builtEntries.check.test.ts reads it.
   // eslint-disable-next-line no-restricted-syntax
   built = (await import(entry)) as typeof Playwright;
   // eslint-disable-next-line no-restricted-syntax
