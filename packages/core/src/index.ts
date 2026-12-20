@@ -1,8 +1,5 @@
-export {
-  AriaRefSchema,
-  PlaywrightLocatorStringSchema,
-} from "./tree/StructuralTypes";
-export type { AriaRef, PlaywrightLocatorString } from "./tree/StructuralTypes";
+export { AriaRefSchema } from "./tree/StructuralTypes";
+export type { AriaRef } from "./tree/StructuralTypes";
 export {
   isSyntheticRef,
   parseStructuralRef,
@@ -52,22 +49,9 @@ export { PageIdSchema } from "./capture/PageId";
 export type { PageId } from "./capture/PageId";
 export { MonotonicTimeMsSchema } from "./capture/MonotonicTimeMs";
 export type { MonotonicTimeMs } from "./capture/MonotonicTimeMs";
-export type {
-  LiveAriaSnapshot,
-  LiveAriaSnapshotSource,
-} from "./capture/LiveAriaSnapshot";
-export {
-  defineStructuralEnrichmentEvidence,
-  type StructuralEnrichmentEvidence,
-  type StructuralTreeEvidence,
-} from "./capture/StructuralTreeEvidence";
-export {
-  StructuralTreeCaptureService,
-  type StructuralCapture,
-} from "./capture/StructuralTreeCaptureService";
+export type { StructuralTreeEvidence } from "./capture/StructuralTreeEvidence";
 export { StructuralActionIdSchema } from "./observation/StructuralAction";
 export type { StructuralActionId } from "./observation/StructuralAction";
-export { StructuralActionIdFactory } from "./observation/StructuralActionIdFactory";
 export { VisitIdSchema, VisitStartedCauseSchema } from "./observation/Visit";
 export type { VisitId, VisitStartedCause } from "./observation/Visit";
 export { StructuralObservationSession } from "./observation/StructuralObservationSession";

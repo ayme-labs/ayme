@@ -605,6 +605,19 @@ describe("StructuralTree.reconcile Structural Ref identity", () => {
       ).toEqual(["Renewing"]);
     });
   });
+
+  it("keeps a renamed child of an SVG img as updated, with its previous name", () => {
+    const [before, after] = parsePair(
+      '- img [ref=e1]:\n  - generic "Old path" [ref=e2]',
+      '- img [ref=e1]:\n  - generic "New path" [ref=e2]'
+    );
+
+    const changeTree = StructuralTree.reconcile(before, after);
+
+    expect(changeTree.getAllRefs()).toEqual(["e1", "e2"]);
+    expect(changeTree.getNode(id("e2"))?.status?.kind).toBe("updated");
+    expect(changeTree.getBeforeNode(id("e2"))?.name).toBe("Old path");
+  });
 });
 
 describe("StructuralTree status queries", () => {
