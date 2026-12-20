@@ -16,11 +16,12 @@ const ACTION_LIMIT = 5_000;
 const NAVIGATION_LIMIT = 60_000;
 
 /** What a Session sets on the project's Playwright: the project's test id
- * attribute and base URL, when its config names them, and how long a call
- * that names no timeout waits. */
+ * attribute, base URL and locateOnlyVisible, when its config names them,
+ * and how long a call that names no timeout waits. */
 export type SessionPlaywrightSettings = {
   readonly testIdAttribute?: string;
   readonly baseURL?: string;
+  readonly locateOnlyVisible?: boolean;
   readonly actionTimeout: number;
   readonly navigationTimeout: number;
 };
@@ -44,7 +45,7 @@ export const projectSettings = (
       try: () => playwrightConfigSettings(config, projectDir, { joining }),
       catch: (cause) =>
         new SessionStartError(
-          `${cause instanceof Error ? cause.message : String(cause)}\nA Session reads testIdAttribute, actionTimeout, navigationTimeout and baseURL from the project's ${basename(config)}: it must load, and its Playwright projects must agree on each one the Session applies.`
+          `${cause instanceof Error ? cause.message : String(cause)}\nA Session reads testIdAttribute, actionTimeout, navigationTimeout, baseURL and locateOnlyVisible from the project's ${basename(config)}: it must load, and its Playwright projects must agree on each one the Session applies.`
         ),
     }).pipe(
       // The reader leaves out each option the config does not set.
@@ -60,5 +61,4 @@ export const projectSettings = (
  * contexts exist already, and Playwright's public API cannot set them. */
 export const unappliedOnJoin = (
   settings: SessionPlaywrightSettings
-): string[] =>
-  SETTINGS_UNAPPLIED_ON_JOIN.filter((option) => settings[option] !== undefined);
+): string[] => SETTINGS_UNAPPLIED_ON_JOIN.filter((option) => settings[option]);

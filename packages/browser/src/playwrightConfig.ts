@@ -14,6 +14,7 @@ export type PlaywrightSettings = {
   actionTimeout?: number;
   navigationTimeout?: number;
   baseURL?: string;
+  locateOnlyVisible?: boolean;
 };
 
 /** What Playwright's loader made of a config: the projects it resolved, and
@@ -59,6 +60,11 @@ const SETTING_CHECKS: Record<
   actionTimeout: [isTimeout, "a non-negative finite number", true],
   navigationTimeout: [isTimeout, "a non-negative finite number", true],
   baseURL: [(value) => typeof value === "string", "a string", false],
+  locateOnlyVisible: [
+    (value) => typeof value === "boolean",
+    "a boolean",
+    false,
+  ],
 };
 const SUPPORTED_SETTING_KEYS = Object.keys(
   SETTING_CHECKS
@@ -273,14 +279,14 @@ function selectPlaywrightSettings(
       );
     return {
       name: typeof name === "string" ? name : "",
-      settings: {
+      settings: withoutDefaults({
         testIdAttribute: DEFAULT_TEST_ID_ATTRIBUTE,
         ...topLevel,
         ...supportedSettingsFromUse(
           project.use,
           `projects[${index}].project.use`
         ),
-      },
+      }),
     };
   });
 
@@ -293,7 +299,7 @@ function selectPlaywrightSettings(
     return matches[0]!.settings;
   }
 
-  if (projects.length === 0) return topLevel;
+  if (projects.length === 0) return withoutDefaults(topLevel);
   if (projects.length === 1) return projects[0]!.settings;
 
   const common = projects[0]!.settings;
@@ -308,6 +314,15 @@ function selectPlaywrightSettings(
     );
   // A setting the projects may disagree on is there when any sets it.
   return Object.assign({}, ...projects.map(({ settings }) => settings));
+}
+
+/** `settings` without a `locateOnlyVisible` of false, Playwright's default,
+ * so a project that states it agrees with one that leaves it out. */
+function withoutDefaults({
+  locateOnlyVisible,
+  ...settings
+}: PlaywrightSettings): PlaywrightSettings {
+  return locateOnlyVisible ? { ...settings, locateOnlyVisible } : settings;
 }
 
 /**

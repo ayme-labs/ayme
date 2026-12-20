@@ -234,6 +234,37 @@ test("a Session started with ayme open resolves a relative URL, its own and one 
   });
 });
 
+test("a Session started with ayme open has locators find only visible elements when the project's Playwright config sets locateOnlyVisible", async ({
+  ayme,
+  baseURL,
+  project,
+}) => {
+  await ayme("open", `${baseURL}/account.html`);
+  expect(await ayme("call", "AccountPage.readFirstSave")).toEqual({
+    code: 0,
+    stdout: 'settled: true\nresult: "Save in the closed menu"\n',
+    stderr: "",
+  });
+  await ayme("close");
+
+  await writeFile(
+    join(project, "playwright.config.ts"),
+    [
+      'import { defineConfig } from "@playwright/test";',
+      "",
+      "export default defineConfig({ use: { locateOnlyVisible: true } });",
+      "",
+    ].join("\n")
+  );
+  await ayme("open", `${baseURL}/account.html`);
+
+  expect(await ayme("call", "AccountPage.readFirstSave")).toEqual({
+    code: 0,
+    stdout: 'settled: true\nresult: "Save"\n',
+    stderr: "",
+  });
+});
+
 test("a Run whose action waits on a callback that threw is answered with that error, and keeps the Tab's turn while its action waits", async ({
   ayme,
   baseURL,
