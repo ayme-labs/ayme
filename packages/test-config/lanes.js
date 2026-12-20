@@ -64,17 +64,22 @@ export function laneOf(file) {
 
 /**
  * The globs of the given Lanes' files, from a workspace's folder, and of
- * every other Lane's, since `*.test.ts` also matches `*.integration.test.ts`.
- * A Vitest config's `exclude` replaces Vitest's own, so spread these after
- * `configDefaults.exclude`.
+ * the other Lanes' files those globs also match, as `*.test.ts` matches
+ * `*.integration.test.ts`. A Vitest config's `exclude` replaces Vitest's
+ * own, so spread these after `configDefaults.exclude`.
  */
 export function laneFiles(...names) {
-  const globs = (keys) =>
-    keys.flatMap((key) =>
-      lanes[key].endings.map((ending) => `${lanes[key].root}/**/*${ending}`)
+  const files = (key) =>
+    lanes[key].endings.map((ending) => ({ root: lanes[key].root, ending }));
+  const glob = ({ root, ending }) => `${root}/**/*${ending}`;
+  const included = names.flatMap(files);
+  const alsoMatched = Object.keys(lanes)
+    .filter((key) => !names.includes(key))
+    .flatMap(files)
+    .filter((other) =>
+      included.some(
+        (own) => own.root === other.root && other.ending.endsWith(own.ending)
+      )
     );
-  return {
-    include: globs(names),
-    exclude: globs(Object.keys(lanes).filter((key) => !names.includes(key))),
-  };
+  return { include: included.map(glob), exclude: alsoMatched.map(glob) };
 }
