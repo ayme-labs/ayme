@@ -551,7 +551,7 @@ it("a Run on a joined browser that does not get the config's baseURL, failed as 
     await session.ask({ call: { tool: "Account.openShop", input: {} } })
   ).toEqual({
     ok: false,
-    text: `${refused}\nayme attached this Session to a running browser, so it does not apply your Playwright config's baseURL: use a full URL, or start the Session with ayme open.`,
+    text: `${refused}\nayme does not apply your Playwright config's baseURL to a browser it attaches to. Use a full URL, or start the Session with ayme open.`,
   });
 });
 

@@ -137,7 +137,7 @@ test("a call that goes to a relative URL in a Session started with ayme attach k
     code: 1,
     stdout: "",
     stderr: expect.stringMatching(
-      /^page\.\w+: Protocol error \(Page\.navigate\): Cannot navigate to invalid URL\n[^]*\nayme attached this Session to a running browser, so it does not apply your Playwright config's baseURL: use a full URL, or start the Session with ayme open\.\n$/
+      /^page\.\w+: Protocol error \(Page\.navigate\): Cannot navigate to invalid URL\n[^]*\nayme does not apply your Playwright config's baseURL to a browser it attaches to\. Use a full URL, or start the Session with ayme open\.\n$/
     ),
   });
 });

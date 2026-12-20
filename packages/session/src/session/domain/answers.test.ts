@@ -86,7 +86,7 @@ it("the start on a joined browser names the options of the Playwright config it 
 const REFUSED =
   'page.apply: Protocol error (Page.navigate): Cannot navigate to invalid URL\nCall log:\n  - navigating to "/shop.html", waiting until "load"\n';
 const BASE_URL_UNAPPLIED =
-  "ayme attached this Session to a running browser, so it does not apply your Playwright config's baseURL: use a full URL, or start the Session with ayme open.";
+  "ayme does not apply your Playwright config's baseURL to a browser it attaches to. Use a full URL, or start the Session with ayme open.";
 
 it("a Run the browser refused a URL in, on a browser without the config's baseURL, is answered with Playwright's error and then why, before the tree of its changes", () => {
   expect(
