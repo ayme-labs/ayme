@@ -14,7 +14,7 @@ How to turn your app's Page Object Models into tools that coding agents call.
 - [Connect an agent](guides/connect-an-agent.md): let Claude Code, Codex, Cursor or another coding agent call your Page Object Tools with the `ayme` command, beside Playwright CLI, Playwright MCP or agent-browser.
 - [ayme inspect](guides/inspector.md): see a Session's Page Objects and tools in a window or in your Agent App's chat, and run them by hand.
 - [Coding agent skills](guides/coding-agent-skill.md): the skills ayme ships for your coding agent, what each is for and how to install it.
-- [ayme capture](guides/recorder.md): record a flow in your app for your coding agent to turn into page objects and a test, with the commands, warnings and limits.
+- [ayme capture](guides/recorder.md): record a flow in your app for your coding agent to turn into page objects and a test, with the commands, the problems it reports and its limits.
 
 ## Reference
 

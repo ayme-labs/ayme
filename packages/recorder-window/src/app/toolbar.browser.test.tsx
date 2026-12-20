@@ -70,7 +70,6 @@ function scriptedPage() {
         state: {
           visits: [],
           commands: [],
-          warnings: [],
           url: null,
           ...state,
         },

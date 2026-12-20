@@ -235,7 +235,7 @@ test("ayme open stops when the Playwright projects of the config disagree on a s
       "",
       "export default defineConfig({",
       "  projects: [",
-      '    { name: "fast", use: { actionTimeout: 1_000 } },',
+      '    { name: "fast", use: { actionTimeout: 1_000, baseURL: "http://localhost:3000" } },',
       '    { name: "slow", use: { actionTimeout: 10_000 } },',
       "  ],",
       "});",
@@ -247,7 +247,7 @@ test("ayme open stops when the Playwright projects of the config disagree on a s
     code: 1,
     stdout: "",
     stderr: expect.stringContaining(
-      "Playwright projects have different supported settings (actionTimeout)."
+      "Playwright projects have different supported settings (actionTimeout, baseURL)."
     ),
   });
 });

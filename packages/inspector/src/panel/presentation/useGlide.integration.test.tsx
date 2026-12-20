@@ -4,7 +4,7 @@ import { expect, it } from "vitest";
 
 import { useGlide } from "./useGlide";
 
-// Unit tests: the glide where the browser has no matchMedia, as in jsdom.
+// Integration tests: the glide where the browser has no matchMedia, as in jsdom.
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }

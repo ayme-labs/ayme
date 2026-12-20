@@ -7,7 +7,7 @@ import type { InspectorContract } from "@ayme-dev/ayme/inspector";
 import { createInspectorClient, emptyInspectorState } from "./inspectorClient";
 import { isInspectorOwnMutation, usePageLook } from "./usePageLook";
 
-// Unit tests: which page changes are the Inspector's own, and so start no
+// Integration tests: which page changes are the Inspector's own, and so start no
 // new look at the page.
 
 const attributeChange = (attributeName: string) =>

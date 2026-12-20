@@ -56,7 +56,7 @@ each function named in a comment beside the operator that models it (search
   `askSnapshot`, `giveSnapshot`, `interactionReported`, `reportOfHeld` (with `buttonOf`,
   `reportsClickOf`, `asHeld`), `knownFromReport`,
   `carryOnReported`, `startReported`, `endReported`, `openReported`, `shareWithOpen`,
-  `interactionRevised`, `writeDown`, `showOrWrite`, `behindUnshown`,
+  `interactionRevised`, `writeDown`, `leaveOut`, `writeGap`, `showOrWrite`, `behindUnshown`,
   `behindUnwritten`, `mayBeRevised`, `letThrough`, `withoutPage`, `asserted`,
   `assertVisibility`, `leaveAssertVisibility`, `pickNow`, `pickingChanged`,
   `decidable`, `decide`,
@@ -90,7 +90,7 @@ each function named in a comment beside the operator that models it (search
   `arrivingEvent`): which buttons the gate holds, which clicks it lets reach
   the page untouched, which it tells of as their press, and which clicks
   picking leaves to Playwright.
-- `packages/recorder/src/timeline/domain/timeline.ts` (`add`, `keepRead`,
+- `packages/recorder/src/timeline/domain/timeline.ts` (`add`, `addGap`, `keepRead`,
   `replace`, `retext`, `produce`, `writeInteraction`, `pressedAfter`, `beforeItsPress`, `readAfterItsPress`, `unmeasuredPress`, `measure`,
   `acted`,
   `changedBefore`, `tell`, `package`) and

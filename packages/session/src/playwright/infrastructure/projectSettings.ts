@@ -2,6 +2,7 @@ import { basename } from "node:path";
 import {
   findPlaywrightConfig,
   playwrightConfigSettings,
+  SETTINGS_UNAPPLIED_ON_JOIN,
 } from "@ayme-dev/browser";
 import { Effect } from "effect";
 
@@ -15,19 +16,22 @@ const ACTION_LIMIT = 5_000;
 const NAVIGATION_LIMIT = 60_000;
 
 /** What a Session sets on the project's Playwright: the project's test id
- * attribute, when its config names one, and how long a call that names no
- * timeout waits. */
+ * attribute and base URL, when its config names them, and how long a call
+ * that names no timeout waits. */
 export type SessionPlaywrightSettings = {
   readonly testIdAttribute?: string;
+  readonly baseURL?: string;
   readonly actionTimeout: number;
   readonly navigationTimeout: number;
 };
 
 /** The settings of the Playwright Test config in `projectDir`, read once,
- * at the Session's start; ayme's limits where it sets none, or where there
- * is no config. A config that cannot be used fails the start. */
+ * at the Session's start, for a browser ayme opens or, `joining`, one it
+ * joins; ayme's limits where it sets none, or where there is no config. A
+ * config that cannot be used fails the start. */
 export const projectSettings = (
-  projectDir: string
+  projectDir: string,
+  joining = false
 ): Effect.Effect<SessionPlaywrightSettings, SessionStartError> =>
   Effect.suspend(() => {
     const config = findPlaywrightConfig(projectDir);
@@ -37,16 +41,24 @@ export const projectSettings = (
         navigationTimeout: NAVIGATION_LIMIT,
       });
     return Effect.tryPromise({
-      try: () => playwrightConfigSettings(config, projectDir),
+      try: () => playwrightConfigSettings(config, projectDir, { joining }),
       catch: (cause) =>
         new SessionStartError(
-          `${cause instanceof Error ? cause.message : String(cause)}\nA Session reads testIdAttribute, actionTimeout and navigationTimeout from the project's ${basename(config)}: it must load, and its Playwright projects must agree on each of them.`
+          `${cause instanceof Error ? cause.message : String(cause)}\nA Session reads testIdAttribute, actionTimeout, navigationTimeout and baseURL from the project's ${basename(config)}: it must load, and its Playwright projects must agree on each one the Session applies.`
         ),
     }).pipe(
-      Effect.map(({ testIdAttribute, actionTimeout, navigationTimeout }) => ({
-        ...(testIdAttribute === undefined ? {} : { testIdAttribute }),
+      // The reader leaves out each option the config does not set.
+      Effect.map(({ actionTimeout, navigationTimeout, ...set }) => ({
+        ...set,
         actionTimeout: actionTimeout ?? ACTION_LIMIT,
         navigationTimeout: navigationTimeout ?? NAVIGATION_LIMIT,
       }))
     );
   });
+
+/** The options in `settings` that a browser ayme joins does not get: its
+ * contexts exist already, and Playwright's public API cannot set them. */
+export const unappliedOnJoin = (
+  settings: SessionPlaywrightSettings
+): string[] =>
+  SETTINGS_UNAPPLIED_ON_JOIN.filter((option) => settings[option] !== undefined);
