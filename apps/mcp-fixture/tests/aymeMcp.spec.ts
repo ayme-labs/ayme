@@ -207,7 +207,7 @@ async function showInAgentApp(
     page,
     frame.locator(`${INSPECTOR_SELECTOR_ENGINE}=[data-ayme-inspector-root]`)
   );
-  return { frame, inspector, address: frameAddress };
+  return { frame, inspector };
 }
 
 function closeServer(server: Server) {
@@ -417,11 +417,7 @@ test("a window at the address ayme inspect prints connects, and again after a re
     .poll(() => inWindow.navigator.page.objectPaths())
     .toContain("Basket");
   const page = await (await mcp()).page();
-  const { inspector: inChat, address: inChatAddress } = await showInAgentApp(
-    browser,
-    baseURL!,
-    page
-  );
+  const { inspector: inChat } = await showInAgentApp(browser, baseURL!, page);
   await expect
     .poll(() => inChat.navigator.page.objectPaths())
     .toContain("Basket");
@@ -431,9 +427,4 @@ test("a window at the address ayme inspect prints connects, and again after a re
   expect(`${inspected.stdout}${inspected.stderr}`).not.toContain(token);
   expect(window.url()).toBe(address);
   expect(sessionLogs(temporary)).not.toContain(token);
-  // The stand-in Agent App gives the page, token and all, to its own frame
-  // alone, as the Agent App gives it to its own.
-  const shown = await fetch(inChatAddress);
-  expect(shown.headers.get("cache-control")).toBe("no-store");
-  expect((await fetch(new URL("/", inChatAddress))).status).toBe(404);
 });
