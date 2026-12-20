@@ -343,7 +343,7 @@ hosting its playground.
   - **Node host runtime**: loaded in a Session's process, and driven by the unit tests
     - Deployment node: a Node process on the contributor's machine
     - Evidence: verified: [packages/session/src/playwright/infrastructure/live/tabHost.ts](packages/session/src/playwright/infrastructure/live/tabHost.ts),
-      [packages/ayme/src/playwright.node.test.ts](packages/ayme/src/playwright.node.test.ts)
+      [packages/ayme/src/playwright.runtime.test.ts](packages/ayme/src/playwright.runtime.test.ts)
   - **Playground**: `pnpm dev` in `apps/playground`, a Vite dev server on port 4190 that
     serves it over the workspace packages' builds; its page runs the Node host runtime's
     session, over Playwright Lite
@@ -376,7 +376,7 @@ hosting its playground.
     package: the in-page module's contract suite and the Playwright entry's tests; the
     end-to-end lane loads it in the MCP and Inspector fixtures' Sessions
     - Deployment node: a Playwright container on a GitHub Actions runner
-    - Evidence: verified: [packages/ayme/src/playwright.node.test.ts](packages/ayme/src/playwright.node.test.ts), [packages/ayme/src/in-page/host/inPage.node.test.ts](packages/ayme/src/in-page/host/inPage.node.test.ts),
+    - Evidence: verified: [packages/ayme/src/playwright.runtime.test.ts](packages/ayme/src/playwright.runtime.test.ts), [packages/ayme/src/in-page/host/inPage.runtime.test.ts](packages/ayme/src/in-page/host/inPage.runtime.test.ts),
       [apps/inspector-fixture/tests/session.ts](apps/inspector-fixture/tests/session.ts)
   - **Playground**: built for each address it is deployed to and served by its own
     end-to-end test; the deploy workflow builds the site, without deploying it, on a pull
