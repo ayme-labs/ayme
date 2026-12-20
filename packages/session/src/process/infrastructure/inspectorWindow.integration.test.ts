@@ -361,7 +361,8 @@ it("tells a window the Tab it shows, the contract's events once it subscribed, a
     .toEqual([{ tab: 1 }, { event: { type: "state" } }, { tab: 2 }]);
   expect(await window.request("look", undefined, 1)).toEqual({
     id: 2,
-    error: expect.any(String),
+    error:
+      "The Inspector shows another Tab now, so ayme did not carry out this call on the Tab the window showed.",
   });
   expect(await window.request("look", undefined, 2)).toEqual({
     id: 3,
@@ -445,8 +446,10 @@ it("tells each window how the Session ended, and then closes it", async () => {
 
   await closed;
   expect(window.told.at(-1)).toEqual({
-    ended: expect.stringContaining("inspect to inspect it"),
-    inChat: expect.stringContaining("ask your agent"),
+    ended:
+      "The Session shop was closed. Start a Session with ayme -s=shop open or ayme -s=shop attach, then run ayme -s=shop inspect to inspect it.",
+    inChat:
+      "The Session shop was closed. Start a Session with ayme -s=shop open or ayme -s=shop attach, then ask your agent to show the Inspector again.",
   });
 });
 

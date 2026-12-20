@@ -65,6 +65,39 @@ describe("a command that reaches a Session", () => {
     });
   });
 
+  it("asks the Session -s names, and says on stderr, exiting with 1, that none is open", async () => {
+    expect(
+      await session({
+        kind: "ask",
+        request: { stop: {} },
+        json: false,
+        session: "shop",
+      })
+    ).toBe(1);
+    expect(printed.stdout).toBe("");
+    expect(printed.stderr).toMatch(
+      new RegExp(`^No Session named shop is open in ${folder}\\.`)
+    );
+  });
+
+  it("starts a Run with the --params given, which the Session's call reads", async () => {
+    expect(
+      await session({
+        kind: "call",
+        tool: "Basket.add",
+        params: "{",
+        json: false,
+      })
+    ).toBe(1);
+    expect(printed.stderr).toMatch(/^--params is not JSON: /);
+
+    printed.stderr = "";
+    await session({ kind: "call", tool: "Basket.add", json: false });
+    expect(printed.stderr).toMatch(
+      new RegExp(`^No Session is open in ${folder}\\.`)
+    );
+  });
+
   it("starts a Session for `open` by running this same command as its background process, with the open request", async () => {
     expect(
       await session({
