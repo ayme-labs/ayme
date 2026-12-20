@@ -193,6 +193,7 @@ jobs:
       - run: pnpm run boundaries
       - run: pnpm run cycles
       - run: pnpm run docs:check
+      - run: pnpm run lanes:check
       - run: pnpm run test:scripts
       # Docs and workflows state the supported Playwright range outside any
       # package, so --affected and Turbo's cache would miss a change to them.
