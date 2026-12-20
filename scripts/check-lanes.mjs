@@ -27,9 +27,6 @@ import {
 const NOT_SORTED = {
   "packages/session/": 1877,
   "packages/cli/": 1877,
-  "packages/recorder/": 1878,
-  "packages/recorder-window/": 1878,
-  "apps/recorder-fixture/": 1878,
   "packages/ayme/": 1879,
   "packages/core/": 1879,
   "packages/browser/": 1879,

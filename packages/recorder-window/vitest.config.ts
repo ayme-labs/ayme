@@ -1,7 +1,11 @@
+import { laneFiles } from "@ayme-dev/test-config/lanes";
 import { playwright } from "@vitest/browser-playwright";
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
 
 import { toolbarCss, windowCss } from "./windowCss.config.ts";
+
+const nodeTests = laneFiles("unit", "integration", "check");
+const componentTests = laneFiles("component");
 
 export default defineConfig({
   plugins: [windowCss(), toolbarCss()],
@@ -25,8 +29,8 @@ export default defineConfig({
         test: {
           name: "unit",
           environment: "node",
-          include: ["src/**/*.test.{ts,tsx}"],
-          exclude: ["src/**/*.browser.test.{ts,tsx}"],
+          include: nodeTests.include,
+          exclude: [...configDefaults.exclude, ...nodeTests.exclude],
         },
       },
       {
@@ -35,7 +39,8 @@ export default defineConfig({
         extends: true,
         test: {
           name: "component",
-          include: ["src/**/*.browser.test.{ts,tsx}"],
+          include: componentTests.include,
+          exclude: [...configDefaults.exclude, ...componentTests.exclude],
           browser: {
             enabled: true,
             headless: true,
