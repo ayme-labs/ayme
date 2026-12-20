@@ -4,7 +4,7 @@ import { afterEach, expect, it, vi } from "vitest";
 
 import { useTabState } from "./tabStorage";
 
-// Unit tests: state kept in the tab's storage, over jsdom's sessionStorage.
+// Integration tests: state kept in the tab's storage, over jsdom's sessionStorage.
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
