@@ -1465,7 +1465,7 @@ describe("a Session's Node Host, through the internal entry", () => {
           .pageObjectCallerOf(ayme, "ayme-command")
           .listing();
 
-        const sentence = String.raw`Located: its present predicate threw ReferenceError: URLPattern is not defined\. \(src/playwright\.node\.test\.ts:\d+\)`;
+        const sentence = String.raw`Located: its present predicate threw ReferenceError: URLPattern is not defined\. \(src/playwright\.runtime\.test\.ts:\d+\)`;
         expect(listing.pageObjectCodeThrew).toMatch(
           new RegExp(`^${BLOCK}\\n- ${sentence}$`)
         );
@@ -1545,7 +1545,7 @@ describe("a Session's Node Host, through the internal entry", () => {
           .pageObjectCallerOf(ayme, "ayme-command")
           .listing();
 
-        const at = String.raw`\(src/playwright\.node\.test\.ts:\d+\)`;
+        const at = String.raw`\(src/playwright\.runtime\.test\.ts:\d+\)`;
         const threw = "threw ReferenceError: URLPattern is not defined\\.";
         for (const line of [
           `WithChildren\\.panel: its getter ${threw} ${at}`,
