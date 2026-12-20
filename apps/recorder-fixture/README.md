@@ -86,9 +86,11 @@ records a real browser is not.
 - `toolbar.spec.ts` drives the in-page toolbar through its page object
   (`@ayme-dev/recorder-window/testing`), with a person's input, in pages a
   real recorder records, beside the window when `startRecording` is asked to
-  serve it; and once on the engine's scripted browser, to hold a wrap-up for
-  as long as the test likes. Every recording `startRecording` starts has the
-  toolbar, as the CLI gives it.
+  serve it. Every recording `startRecording` starts has the toolbar, as the
+  CLI gives it.
+
+- `toolbar.scripted.spec.ts` drives the toolbar on the engine's scripted
+  browser, to hold a wrap-up for as long as the test likes.
 
 - `window.scripted.spec.ts` drives the recorder window through its page objects
   (`@ayme-dev/recorder-window/testing`), served by the real server of a
