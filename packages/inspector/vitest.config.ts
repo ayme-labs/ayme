@@ -4,8 +4,9 @@ import { configDefaults, defineConfig } from "vitest/config";
 
 import { inspectorCss } from "./inspectorCss.config.ts";
 
-// The "unit" project runs every Lane but component in jsdom: it kept its name
-// when the integration and check tests were sorted out of it.
+// The "unit" project runs every Lane but component, in jsdom unless a file
+// names another environment: it kept its name when the integration and check
+// tests were sorted out of it.
 const jsdomLanes = laneFiles("unit", "integration", "check");
 
 export default defineConfig({
@@ -40,8 +41,6 @@ export default defineConfig({
         extends: true,
         test: {
           name: "component",
-          // Not laneFiles' exclude: it names the unit Lane's `*.test.ts`,
-          // which matches every component file too.
           include: laneFiles("component").include,
           browser: {
             enabled: true,
