@@ -24,7 +24,10 @@ none of its own.
 
 Each test serves the fixture pages on a free port (`fixturePages`), so it can
 see which requests the recorder's browser made. Add a spec file for a new
-concern and reuse `fixtures.ts`.
+concern and reuse `fixtures.ts`. A spec that plays the recorded browser by
+hand through `startScriptedRecorder` is named `*.scripted.spec.ts`, after its
+[Lane](../../docs/testing.md#test-lanes); every other spec records a real
+browser.
 
 - `capture.spec.ts` runs the command with `runRecorder`. Assertions go through
   what the command prints, its exit code and those requests, and through the
@@ -87,11 +90,20 @@ concern and reuse `fixtures.ts`.
   as long as the test likes. Every recording `startRecording` starts has the
   toolbar, as the CLI gives it.
 
-- `window.spec.ts` drives the recorder window through its page objects
+- `window.scripted.spec.ts` drives the recorder window through its page objects
   (`@ayme-dev/recorder-window/testing`), served by the real server of a
   recorder on the engine's scripted browser (`@ayme-dev/recorder/testing`):
   the test plays the browser by hand, and opens the window's address in its
   own page.
+
+- `pressActs.spec.ts` records presses `app/press-acts.html` acts on with no
+  click after them, on a launched and an attached browser, and the presses
+  that are no step: a drag that changes nothing, text selected across two
+  paragraphs.
+
+- `pageFunctions.spec.ts` records `app/cart.html` while the page hands the
+  recorder's target watch a note of nothing on each click: each click is
+  still a step of the package.
 
 - `assert.spec.ts` uses Assert visibility from the toolbar and the window,
   also on a page that loads while it is on (`departing.html`, which goes on
@@ -121,11 +133,11 @@ concern and reuse `fixtures.ts`.
 
 - `review.spec.ts` discards and restores entries while recording and while paused, through the
   engine's handle on real Chromium, and reads the package from disk.
-  `windowReview.spec.ts` does it in the recorder window, through its page
+  `windowReview.scripted.spec.ts` does it in the recorder window, through its page
   objects, on the scripted browser.
 
-- `recordingGap.spec.ts` leaves out a click whose report never comes, on the
-  engine's scripted browser as `window.spec.ts` does, and reads its
+- `recordingGap.scripted.spec.ts` leaves out a click whose report never comes, on the
+  engine's scripted browser as `window.scripted.spec.ts` does, and reads its
   Recording Gap in the window and in the package saved to disk.
 
 - `storage.spec.ts` runs the command with `--load-storage` and

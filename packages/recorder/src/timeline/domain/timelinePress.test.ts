@@ -581,7 +581,7 @@ describe("a press no click followed, when what the page changed cannot be told",
   /**
    * A read core's parser refuses, as Playwright 1.64 returned it: the
    * placeholder holds a line separator (U+2028), which the parser's pattern
-   * for a property line does not match (timeline.degraded.test.ts).
+   * for a property line does not match (timelineDegraded.test.ts).
    */
   const unreadable = lines(
     `- main [ref=e2]:`,

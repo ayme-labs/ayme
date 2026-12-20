@@ -16,7 +16,7 @@ The layers inside a slice: `domain` (pure rules and types), `application` (the f
 
 The checks:
 
-- [`eslint.config.js`](eslint.config.js), which [`src/layout.test.ts`](src/layout.test.ts) checks, in static and dynamic imports and a type written as `import("…")`:
+- [`eslint.config.js`](eslint.config.js), which [`src/layout.check.test.ts`](src/layout.check.test.ts) checks, in static and dynamic imports and a type written as `import("…")`:
   - which slices each slice may use, in every file of `src/`, tests included;
   - the layer order across slices ([horizontal-boundaries.js](../eslint-config/horizontal-boundaries.js)), in production files only;
   - no import of a slice's own front doors from inside it, tests and its folder of `testing/` included;
@@ -25,8 +25,8 @@ The checks:
   - code in `in-page/` imports types only, so no dynamic `import()`;
   - no file of `src/` or `testing/` imports the window by its package name;
   - no relative import leaves the package.
-- [`src/layout.test.ts`](src/layout.test.ts) also checks that every folder of `src/` is a listed slice, and every file of a layered slice sits in one of its listed layer folders, so the slice has no `index.ts` of its own.
-- [`src/publicTypes.test.ts`](src/publicTypes.test.ts): no type of another package is reachable from the built entry's declarations, and the built engine imports only the packages it lists.
+- [`src/layout.check.test.ts`](src/layout.check.test.ts) also checks that every folder of `src/` is a listed slice, and every file of a layered slice sits in one of its listed layer folders, so the slice has no `index.ts` of its own.
+- [`src/publicTypes.check.test.ts`](src/publicTypes.check.test.ts): no type of another package is reachable from the built entry's declarations, and the built engine imports only the packages it lists.
 - [`src/outsideEnd.test.ts`](src/outsideEnd.test.ts): an end from outside finishes from every state it lists, on a browser gone silent.
 
 Nothing checks the rules below, nor those under "Changing the lifecycle":
@@ -79,7 +79,7 @@ A private part of Playwright that the adapter uses gets a test in the compatibil
 
 ## Testing
 
-How to run tests here, and what each lane measures: [docs/testing.md](../../docs/testing.md#local-runs-and-ci). `pnpm test` needs the build, since [`src/publicTypes.test.ts`](src/publicTypes.test.ts) reads it; Turbo's `test` task builds first.
+How to run tests here, and what each lane measures: [docs/testing.md](../../docs/testing.md#local-runs-and-ci). `pnpm test` needs the build, since [`src/publicTypes.check.test.ts`](src/publicTypes.check.test.ts) reads it; Turbo's `test` task builds first.
 
 - Add each bug path the lifecycle model finds as a row of [`lifecycle.test.ts`](src/session/domain/lifecycle.test.ts), and, when a row keeps one of the spec's rules, say which, so the table and the model stay matched.
 - Take the expected package text of [`timeline.test.ts`](src/timeline/domain/timeline.test.ts) from [its fixtures](src/timeline/domain/fixtures/README.md), whose README says where each file is from, or write it out in the test, never from the code under test, since text the code made proves nothing about it.
