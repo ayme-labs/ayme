@@ -5,7 +5,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import type { ThemePreference } from "../domain/preferences";
 import { useDarkTheme } from "./useTheme";
 
-// Unit tests: whether the Inspector is dark, over a stand-in for the OS
+// Integration tests: whether the Inspector is dark, over a stand-in for the OS
 // colour scheme preference.
 
 (

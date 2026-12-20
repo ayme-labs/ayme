@@ -1,7 +1,12 @@
+import { laneFiles } from "@ayme-dev/test-config/lanes";
 import { playwright } from "@vitest/browser-playwright";
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
 
 import { inspectorCss } from "./inspectorCss.config.ts";
+
+// The "unit" project runs every Lane but component in jsdom: it kept its name
+// when the integration and check tests were sorted out of it.
+const jsdomLanes = laneFiles("unit", "integration", "check");
 
 export default defineConfig({
   plugins: [inspectorCss()],
@@ -25,8 +30,8 @@ export default defineConfig({
         test: {
           name: "unit",
           environment: "jsdom",
-          include: ["src/**/*.test.{ts,tsx}"],
-          exclude: ["src/**/*.browser.test.{ts,tsx}"],
+          include: jsdomLanes.include,
+          exclude: [...configDefaults.exclude, ...jsdomLanes.exclude],
         },
       },
       {
@@ -35,7 +40,9 @@ export default defineConfig({
         extends: true,
         test: {
           name: "component",
-          include: ["src/**/*.browser.test.{ts,tsx}"],
+          // Not laneFiles' exclude: it names the unit Lane's `*.test.ts`,
+          // which matches every component file too.
+          include: laneFiles("component").include,
           browser: {
             enabled: true,
             headless: true,

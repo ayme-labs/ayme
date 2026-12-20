@@ -11,7 +11,7 @@ import {
   type LayoutChoice,
 } from "../../testing";
 
-// Browser-lane tests at the integration seam: the whole panel mounted in a
+// Component tests at the integration seam: the whole panel mounted in a
 // host page over a port, as the hosted playground mounts it, beside the
 // page's own styles, controls and positioned UI. Its closed shadow root keeps
 // the two apart both ways.
