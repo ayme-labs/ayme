@@ -572,6 +572,7 @@ describe("a read of the page that cannot be kept", () => {
         `      - kind: change`,
         `        timestamp: 30`,
         `        incomplete: [changeTree]`,
+        `        detail: "Invalid property line: - /placeholder: First line\u2028second line"`,
         `      - kind: interaction`,
         `        timestamp: 45`,
       ].join("\n")
@@ -1077,7 +1078,11 @@ describe("a read of the page that cannot be kept", () => {
         nth === 1
           ? released
           : nth === 2
-            ? withoutChangeTree(released) + incomplete("changeTree")
+            ? withoutChangeTree(released) +
+              incomplete("changeTree") +
+              detailLine(
+                `"Invalid property line: - /placeholder: First line\u2028second line"`
+              )
             : // The focus its press moved shows against the read before
               // it, which is the one that could not be kept.
               released
@@ -1666,6 +1671,124 @@ describe("the Recorder's own error, on the entry it left short", () => {
       "Cannot read properties of undefined",
       "Cannot read properties of undefined",
     ]);
+  });
+
+  describe("that cost it a read of the page", () => {
+    /** Core's parser's error for `unreadable`. */
+    const refused = expect.stringContaining("Invalid property line");
+    const twoOnOneRef = page(
+      `- button "Add" [ref=e2]`,
+      `- paragraph [ref=e2]: Count 1`
+    );
+
+    it("is on the step that ends at the read and on the step that starts at it, and on no step after", async () => {
+      const timeline = await timelineOf([
+        visit,
+        snapshot(s(1), 10, counter(0)),
+        snapshot(s(2), 20, unreadable),
+        click(s(1), s(2), 15),
+        snapshot(s(3), 30, counter(2)),
+        click(s(2), s(3), 25),
+        snapshot(s(4), 40, counter(3)),
+        click(s(3), s(4), 35),
+      ]);
+
+      expect(detailsOf((await timeline.package(header))!)).toEqual([
+        ["interaction", refused],
+        ["interaction", refused],
+        ["interaction", undefined],
+      ]);
+    });
+
+    it("is the error of the read a step starts at, when the read it ends at could not be kept either", async () => {
+      const timeline = await timelineOf([
+        visit,
+        snapshot(s(1), 10, twoOnOneRef),
+        snapshot(s(2), 20, unreadable),
+        click(s(1), s(2), 15),
+      ]);
+
+      const [[, detail]] = detailsOf((await timeline.package(header))!);
+
+      expect(detail).toEqual(expect.any(String));
+      expect(detail).not.toEqual(refused);
+    });
+
+    it("is on an assertion whose element was picked in the read, and on the change of the page's own up to it", async () => {
+      const timeline = await timelineOf([
+        visit,
+        snapshot(s(1), 10, counter(0)),
+        snapshot(s(2), 20, unreadable),
+        {
+          kind: "interaction",
+          interaction: {
+            page: pageId("page_1"),
+            report: {
+              type: "assertVisible",
+              selector: "internal:role=paragraph",
+              target: null,
+              snapshotTarget: snapshotRefOf("e3"),
+              values: {},
+            },
+            before: s(1),
+            after: s(1),
+            at: 10,
+            targetRead: s(2),
+          },
+        },
+      ]);
+
+      expect(detailsOf((await timeline.package(header))!)).toEqual([
+        ["interaction", refused],
+        ["change", refused],
+      ]);
+    });
+
+    it("is not on a step that left its page for one whose first read could not be kept: the step is short of nothing", async () => {
+      const next = "http://shop.test/next";
+      const timeline = await timelineOf([
+        visit,
+        snapshot(s(1), 10, counter(0)),
+        { kind: "visit", page: pageId("page_1"), url: next, cause: "navigate" },
+        snapshot(s(2), 20, unreadable, next),
+        click(s(1), s(2), 15),
+      ]);
+
+      expect(detailsOf((await timeline.package(header))!)).toEqual([
+        ["interaction", undefined],
+      ]);
+    });
+
+    it("stays on typing that ends at the read when Playwright revises its text", async () => {
+      const fill = (text: string) => ({
+        type: "fill" as const,
+        selector: 'internal:role=textbox[name="Item"i]',
+        target: null,
+        values: { text },
+      });
+      const timeline = await timelineOf([
+        visit,
+        snapshot(s(1), 10, page(`- textbox "Item" [ref=e2]`)),
+        snapshot(s(2), 20, unreadable),
+        {
+          kind: "interaction",
+          key: "fill_1",
+          interaction: {
+            page: pageId("page_1"),
+            report: fill("milk"),
+            before: s(1),
+            after: s(2),
+            at: 15,
+          },
+        },
+        { kind: "text", key: "fill_1", report: fill("milky") },
+      ]);
+
+      const text = (await timeline.package(header))!;
+
+      expect(text).toContain("text: milky");
+      expect(detailsOf(text)).toEqual([["interaction", refused]]);
+    });
   });
 
   it("is on an Interaction nothing of which could be measured", async () => {

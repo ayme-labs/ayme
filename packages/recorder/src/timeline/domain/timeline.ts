@@ -72,6 +72,7 @@ type Kept = Read & {
   /** From each ref the browser used here to the first ref its element had. */
   readonly firstRefs: ReadonlyMap<SnapshotRef, FirstRef>;
   readonly lost?: undefined;
+  readonly detail?: undefined;
 };
 
 /**
@@ -83,7 +84,12 @@ type Kept = Read & {
  * package may leave out what is not known and must not tell what did not
  * happen.
  */
-type Lost = Read & { readonly lost: true };
+type Lost = Read & {
+  readonly lost: true;
+  /** The Recorder's own error that it could not be kept for, if one did: a
+   * read that ran out has none. */
+  readonly detail?: string;
+};
 
 const isKept = (read: Kept | Lost): read is Kept => !read.lost;
 
@@ -126,6 +132,8 @@ type Written = {
   /** Its target and how it is named, as last measured. */
   target: FirstRef | undefined;
   named: NamedElement | null;
+  /** The Recorder's own error that cost it a read, as last written. */
+  unread?: string;
   /** What it was last measured as, up to which "after", and the report it
    * was last written with. */
   measured?: {
@@ -638,10 +646,11 @@ export class Timeline {
         // elements refuses, core's session still has the observation, which
         // it takes before that record sees it: the record skips it, and
         // matches the next read with the last one it took.
-        (): Lost => ({
+        (error): Lost => ({
           snapshot: { id: addition.snapshot.id, at: addition.snapshot.at },
           resumes,
           lost: true,
+          detail: reasonOf(error),
         })
       )
     );
@@ -885,7 +894,8 @@ export class Timeline {
       ...detailOf(
         written.first.report.detail,
         written.measured?.as.detail,
-        kept.change ? this.rowsOf(kept.change).detail : undefined
+        kept.change ? this.rowsOf(kept.change).detail : undefined,
+        written.unread
       ),
       entry: {
         ...entry,
@@ -1061,10 +1071,29 @@ export class Timeline {
     };
   }
 
-  /** The Visit a read is of, when it could not be kept: an Interaction
+  /** A read that could not be kept, and the Visit it is of: an Interaction
    * that left its page ends at a read of the next Visit. */
-  private lostIn(snapshot: SnapshotId | null) {
-    return this.all.find((one) => one.snapshots[placeIn(one, snapshot)]?.lost);
+  private lostAt(snapshot: SnapshotId | null) {
+    for (const visit of this.all) {
+      const read = visit.snapshots[placeIn(visit, snapshot)];
+      if (read?.lost) return { visit, read };
+    }
+    return undefined;
+  }
+
+  /** The reads that could not be kept and that leave an Interaction's entry
+   * short: the one it starts at, the one it picked its element in, and the
+   * one it ends at in its own Visit. */
+  private unreadOf(
+    visit: Visit,
+    { before, after, targetRead }: RecordedInteraction
+  ) {
+    const end = this.lostAt(after);
+    return {
+      start: this.lostAt(before)?.read,
+      picked: this.lostAt(targetRead ?? null)?.read,
+      end: end?.visit === visit ? end.read : undefined,
+    };
   }
 
   /**
@@ -1076,23 +1105,26 @@ export class Timeline {
    */
   private unreadParts(
     visit: Visit,
-    { before, after, targetRead }: RecordedInteraction
+    interaction: RecordedInteraction
   ): EntryPart[] {
-    const notBefore = this.lostIn(before) !== undefined;
+    const { start, picked, end } = this.unreadOf(visit, interaction);
     return [
-      ...(notBefore || this.lostIn(targetRead ?? null)
-        ? (["targetRef"] as const)
-        : []),
-      ...(notBefore || this.lostIn(after) === visit
-        ? (["changeTree"] as const)
-        : []),
+      ...(start || picked ? (["targetRef"] as const) : []),
+      ...(start || end ? (["changeTree"] as const) : []),
     ];
+  }
+
+  /** The Recorder's own error that cost an Interaction's entry a read it
+   * is short of (`unreadParts`), if one did. */
+  private unreadDetail(visit: Visit, interaction: RecordedInteraction) {
+    const { start, picked, end } = this.unreadOf(visit, interaction);
+    return start?.detail ?? picked?.detail ?? end?.detail;
   }
 
   /** Marks the Visit an Interaction led to when the page could not be
    * read there at first. */
   private markWhereItLed(visit: Visit, { after }: RecordedInteraction) {
-    const led = this.lostIn(after);
+    const led = this.lostAt(after)?.visit;
     if (led && led !== visit) led.ledToUnread = true;
   }
 
@@ -1560,6 +1592,7 @@ export class Timeline {
   ): Entry {
     written.target = target;
     written.named = named;
+    written.unread = this.unreadDetail(written.visit, interaction);
     const changed = change && changedSomething(change) ? change : null;
     const told = changed && this.rowsOf(changed);
     // Typing is measured from its first report, and told with its latest.
@@ -1594,7 +1627,8 @@ export class Timeline {
         interaction.textLost,
         ...reports.map((report) => report.detail),
         detail,
-        told?.detail
+        told?.detail,
+        written.unread
       ),
       // A target the picture does not list is marked on an ancestor.
       ...(target && written.first.report.target?.ref === null
@@ -1785,7 +1819,7 @@ export class Timeline {
         this.writeUnknownChange(visit, next.snapshot.at, reasonOf(error))
       );
     else if (this.unseenAt(through, next))
-      this.writeUnknownChange(visit, next.snapshot.at!);
+      this.writeUnknownChange(visit, next.snapshot.at!, next.detail);
     visit.through += 1;
     return true;
   }
