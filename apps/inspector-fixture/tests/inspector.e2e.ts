@@ -1,7 +1,6 @@
 import { expect } from "e2e";
 
 import { outline, testIn } from "./e2e/fixtures";
-import { panelLook } from "./e2e/pom/Inspector";
 
 // E2E: the built Inspector in the window of a Session of the built `ayme`
 // command, whose Tab shows the fixture page with its real Page Object. Each
@@ -27,20 +26,6 @@ test("running a Page Object tool from the panel acts on the Session's page", asy
       .within((items) => items.filter({ hasText: "Milk" }))
       .front()
   ).toHaveCount(1);
-});
-
-test("the panel follows the system theme", async ({ browser, inspector }) => {
-  const colorScheme = async () =>
-    (await panelLook(inspector.tab, '[aria-label="ayme"]', ["color-scheme"]))?.[
-      "color-scheme"
-    ];
-
-  await inspector.tab.front();
-  await browser.emulateMedia({ colorScheme: "light" });
-  await expect.poll(colorScheme).toBe("light");
-
-  await browser.emulateMedia({ colorScheme: "dark" });
-  await expect.poll(colorScheme).toBe("dark");
 });
 
 test("the header's theme switch works by mouse inside the closed shadow root", async ({

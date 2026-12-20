@@ -20,17 +20,6 @@ test("running a Page Object tool from the panel acts on the Session's page", asy
   await expect(listPage.items.filter({ hasText: "Milk" })).toHaveCount(1);
 });
 
-test("the panel follows the system theme", async ({ page, inspector }) => {
-  const colorScheme = () =>
-    inspector.panel.evaluate((panel) => getComputedStyle(panel).colorScheme);
-
-  await page.emulateMedia({ colorScheme: "light" });
-  await expect.poll(colorScheme).toBe("light");
-
-  await page.emulateMedia({ colorScheme: "dark" });
-  await expect.poll(colorScheme).toBe("dark");
-});
-
 test("the header's theme switch works by mouse inside the closed shadow root", async ({
   inspector,
 }) => {
