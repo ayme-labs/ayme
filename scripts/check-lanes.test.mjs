@@ -85,7 +85,7 @@ test("says which ending it read", () => {
   );
 });
 
-test("a config that runs some Lanes leaves the others' files out", () => {
+test("a config that runs some Lanes leaves out the other Lanes' files its globs match", () => {
   const { include, exclude } = laneFiles("unit", "check");
   assert.deepEqual(include, [
     "src/**/*.test.ts",
@@ -93,5 +93,13 @@ test("a config that runs some Lanes leaves the others' files out", () => {
     "src/**/*.check.test.ts",
   ]);
   assert.ok(exclude.includes("src/**/*.integration.test.tsx"));
-  assert.ok(!exclude.some((glob) => include.includes(glob)));
+  assert.ok(!exclude.includes("src/**/*.check.test.ts"));
+  assert.deepEqual(laneFiles("e2e").exclude, ["tests/**/*.scripted.spec.ts"]);
+});
+
+test("leaves nothing out for Lanes whose globs match no other Lane's files", () => {
+  // Unit's `*.test.ts` matches every component file: excluding it would
+  // leave a component project with no tests.
+  assert.deepEqual(laneFiles("component").exclude, []);
+  assert.deepEqual(laneFiles("integration", "check").exclude, []);
 });
