@@ -308,17 +308,9 @@ describe("the time a trace's stop is given", () => {
 });
 
 describe("the time a storage state's save is given", () => {
-  it("is half a minute: then the recorder ends with a warning, and the recording is saved all the same", async () => {
+  it("is half a minute: then the recorder ends saying so, and the recording is saved all the same", async () => {
     const scripted = await start(true);
     const { recorder, browser } = scripted;
-    const warnings: string[] = [];
-    recorder.subscribe((update) => {
-      warnings.splice(
-        0,
-        warnings.length,
-        ...update.state.warnings.map((warning) => warning.kind)
-      );
-    });
     await recorded(scripted);
     browser.holdTraceAnswers();
     await recorder.send({ type: "finish" });
@@ -335,8 +327,10 @@ describe("the time a storage state's save is given", () => {
     await browser.advanceTime(1);
 
     const outcome = await recorder.done;
-    expect(outcome.kind).toBe("saved");
+    expect(outcome).toMatchObject({
+      kind: "saved",
+      storageNotSaved: "The browser did not answer in time.",
+    });
     expect(await saved(outcome)).toContain("id: interaction_1");
-    expect(warnings).toEqual(["storageNotSaved"]);
   });
 });

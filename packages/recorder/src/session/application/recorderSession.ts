@@ -13,12 +13,15 @@ import type {
   CommandResult,
   RecorderCommand,
   RecorderUpdate,
-  RecorderWarning,
+  PackageCount,
+  RecordedVisit,
   RecordingOutcome,
+  UnverifiedPlaywright,
 } from "../../contract";
 import {
+  missedOf,
   Timeline,
-  type InteractionReport,
+  type MissedInput,
   type RecordingTrace,
   type TimelineAddition,
 } from "../../timeline/domain";
@@ -38,7 +41,8 @@ import { RecordedBrowser } from "./recordedBrowser";
 
 /**
  * Writes a timeline as a Recording Package made at `createdAt`, with the
- * recording's trace beside it when it has one. Resolves with the package's
+ * recording's trace beside it when it has one, and the project's Playwright
+ * in its header when it is newer than supported. Resolves with the package's
  * folder, or with null when there was nothing to write.
  * The session is handed it: where and how a package is kept is not its to
  * know.
@@ -46,37 +50,31 @@ import { RecordedBrowser } from "./recordedBrowser";
 export type SaveRecording = (
   timeline: Timeline,
   createdAt: Date,
-  trace: RecordingTrace | null
+  trace: RecordingTrace | null,
+  playwright: UnverifiedPlaywright | undefined
 ) => Promise<string | null>;
 
 /** Why something broke, for a person. */
 const reasonOf = (broken: unknown) =>
   broken instanceof Error ? broken.message : String(broken);
 
-/** That the timeline could not take an addition, for a person: the step by
- * its name when the addition is one, or else the kind of addition, and that
- * the trace has it all the same, since the trace is the browser's and not
- * the timeline's. */
-const notAdded = (add: TimelineAddition, reason: string): RecorderWarning => {
-  const lost =
-    add.kind === "interaction"
-      ? `A step is missing from the recording: ${stepOf(add.interaction.report)}. The trace still holds it.`
-      : `Something may be missing from the recording: the recorder could not add to its timeline (${add.kind}). The trace still holds what happened.`;
+/** What the timeline missed when it could not take an addition: the
+ * Interaction it was. */
+const missedIn = (add: TimelineAddition): MissedInput | undefined =>
+  add.kind === "interaction" ? missedOf(add.interaction.report) : undefined;
+
+/** What a saved package lists, counted: the entries a person kept. */
+const countOf = (visits: readonly RecordedVisit[]): PackageCount => {
+  const kept = visits
+    .flatMap((visit) => visit.entries)
+    .filter((entry) => !entry.discarded);
+  const steps = kept.filter((entry) => entry.kind === "interaction");
   return {
-    kind: "notRecorded",
-    message: `${lost} The recorder's error: ${reason}`,
+    steps: steps.length,
+    recordedWithLess: steps.filter((entry) => entry.incomplete).length,
+    gaps: kept.filter((entry) => entry.kind === "gap").length,
   };
 };
-
-/** A step by Playwright's name for it and by its selector, when it has one. */
-const stepOf = ({ type, selector }: InteractionReport) =>
-  selector === null ? type : `${type} on ${selector}`;
-
-/** That a part of the worker's own work was not done, for a person. */
-const notDone = (reason: string): RecorderWarning => ({
-  kind: "notRecorded",
-  message: `Something may be missing from the recording: the recorder could not do a part of its own work. The recorder's error: ${reason}`,
-});
 
 /** One thing that happened, waiting for its turn, and where a command's
  * answer goes. */
@@ -105,6 +103,9 @@ export class RecorderSession extends Context.Service<
       listener: (update: RecorderUpdate) => void
     ) => () => void;
     readonly done: Effect.Effect<RecordingOutcome>;
+    /** The project's Playwright, when it is newer than the versions the
+     * recorder is verified on. Absent when it is within them. */
+    readonly playwright?: UnverifiedPlaywright;
   }
 >()("@ayme-dev/recorder/session/RecorderSession") {
   static readonly layer = (options: { readonly save: SaveRecording }) =>
@@ -130,12 +131,13 @@ export class RecorderSession extends Context.Service<
           commands: offered(state),
           url: openAddress(state),
         });
-        /** The warnings told so far, and how many of the timeline's. */
-        let warnings: readonly RecorderWarning[] = [];
-        let fromTimeline = 0;
         const now = (revision: number): RecorderUpdate => ({
           revision,
-          state: { ...told(), visits, warnings },
+          state: {
+            ...told(),
+            visits,
+            ...(browser.playwright ? { playwright: browser.playwright } : {}),
+          },
         });
         let update = now(0);
         let toldNow = JSON.stringify(told());
@@ -153,16 +155,9 @@ export class RecorderSession extends Context.Service<
         };
         const tell = (happening: Happening) =>
           Queue.offer(queue, { happening });
-        /** Tells them, if the timeline has a Visit or an entry more, and the
-         * lifecycle, of what the timeline warned of since. */
-        const publishEntries = Effect.gen(function* () {
+        /** Tells them, if the timeline has a Visit or an entry more. */
+        const publishEntries = Effect.sync(() => {
           if (timeline.visits() !== visits) publish();
-          const warned = timeline.warnings();
-          // Stryker disable next-line MethodExpression: a warning told again is told once all the same; leaving out those told before only saves the telling
-          const news = warned.slice(fromTimeline);
-          for (const warning of news)
-            yield* tell({ kind: "timelineWarned", warning });
-          fromTimeline = warned.length;
         });
         /** The time limit that is running: it is the wrap-up's that
          * started it. */
@@ -253,17 +248,6 @@ export class RecorderSession extends Context.Service<
           return yield* browser.ask(item.ask);
         });
 
-        /** Tells every subscriber of a warning, once. */
-        const warn = (warning: RecorderWarning) => {
-          const told = warnings.some(
-            (one) =>
-              one.kind === warning.kind && one.message === warning.message
-          );
-          if (told) return;
-          warnings = [...warnings, warning];
-          publish();
-        };
-
         const carryOut = Effect.fnUntraced(function* (
           item: ToDo,
           reply: Queued["reply"]
@@ -294,11 +278,20 @@ export class RecorderSession extends Context.Service<
             case "save": {
               const createdAt = new Date(yield* Clock.currentTimeMillis);
               const folder = yield* Effect.promise(() =>
-                options.save(timeline, createdAt, item.trace ?? null)
+                options.save(
+                  timeline,
+                  createdAt,
+                  item.trace ?? null,
+                  browser.playwright
+                )
               );
               // What changed after the last Interaction is an entry now.
               yield* publishEntries;
-              return yield* tell({ kind: "saved", folder });
+              return yield* tell(
+                folder === null
+                  ? { kind: "saved", folder }
+                  : { kind: "saved", folder, ...countOf(timeline.visits()) }
+              );
             }
             case "end":
               return yield* Deferred.succeed(done, item.outcome);
@@ -306,12 +299,6 @@ export class RecorderSession extends Context.Service<
               // Nothing of the old recording is kept: no Visit, no entry
               // and no element's identity.
               timeline = new Timeline();
-              fromTimeline = 0;
-              // Nor its warnings, but the one about the project's
-              // Playwright, which holds for every recording.
-              warnings = warnings.filter(
-                (one) => one.kind === "playwrightUnverified"
-              );
               return publish();
             // Highlight.
             case "locate":
@@ -320,8 +307,6 @@ export class RecorderSession extends Context.Service<
                 highlight: item.highlight,
                 target: timeline.liveTarget(item.entry, item.row),
               });
-            case "warn":
-              return warn(item.warning);
           }
         });
 
@@ -353,14 +338,22 @@ export class RecorderSession extends Context.Service<
               // A package that cannot be written ends the recorder "failed",
               // once the storage state is saved, as at any other end.
               return tell({ kind: "saveFailed", reason });
-            case "timeline":
-              return Effect.sync(() => warn(notAdded(item.add, reason)));
-            // An answer, a time limit, the end, Clear or a warning: none
+            case "timeline": {
+              // A Recording Gap the timeline could not take has nowhere
+              // else to go: telling it again would only break again.
+              if (item.add.kind === "gapNoticed") return Effect.void;
+              const missed = missedIn(item.add);
+              return tell({
+                kind: "workBroke",
+                detail: reason,
+                ...(missed ? { missed } : {}),
+              });
+            }
+            // An answer, a time limit, the end or Clear: none
             // of them asks anything of the timeline or the browser, so none
-            // is expected to break, and the lifecycle has no happening for
-            // one that did.
+            // is expected to break, and what was lost is not known.
             default:
-              return Effect.sync(() => warn(notDone(reason)));
+              return tell({ kind: "workBroke", detail: reason });
           }
         };
 
@@ -453,6 +446,7 @@ export class RecorderSession extends Context.Service<
             return () => listeners.delete(listener);
           },
           done: Deferred.await(done),
+          ...(browser.playwright ? { playwright: browser.playwright } : {}),
         });
       })
     );

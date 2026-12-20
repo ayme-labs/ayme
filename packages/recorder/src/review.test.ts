@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { RecorderUpdate, RecordingOutcome } from "./index";
 import { startScriptedRecorder, type ScriptedBrowser } from "../testing";
 import { entryId, inputId, pageId } from "../testing/ids";
+import { changesOf } from "../testing/timeline/timelineBuilders";
 
 // Tickets #1279 and #1372: leaving an entry out of the recording, while it
 // records or while paused, and putting it back, on the scripted browser: what the handle answers and
@@ -134,7 +135,7 @@ describe("discard and restore", () => {
       entryId("interaction_2"),
     ]);
     expect(entriesOf(latest())[0]).toMatchObject({
-      changes: entriesOf(before)[0]!.changes,
+      changes: changesOf(entriesOf(before)[0]),
     });
     recorder.end();
     await recorder.done;

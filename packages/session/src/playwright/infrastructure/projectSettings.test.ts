@@ -5,7 +5,7 @@ import { Effect } from "effect";
 import { afterEach, beforeEach, expect, it } from "vitest";
 
 import { SessionStartError } from "../../session/domain";
-import { projectSettings } from "./projectSettings";
+import { projectSettings, unappliedOnJoin } from "./projectSettings";
 
 // Outside the repository, so only the stand-in Playwright resolves.
 let project: string;
@@ -45,14 +45,44 @@ it("keeps ayme's limits and Playwright's test id attribute without a config", as
 
 it("takes the config's settings, and ayme's limits where it sets none", async () => {
   await installLoader(
-    `return { projects: [{ project: { use: { testIdAttribute: "data-qa", actionTimeout: 1000 } } }] };`
+    `return { projects: [{ project: { use: { testIdAttribute: "data-qa", actionTimeout: 1000, baseURL: "http://localhost:3000" } } }] };`
   );
 
   await expect(Effect.runPromise(projectSettings(project))).resolves.toEqual({
     testIdAttribute: "data-qa",
+    baseURL: "http://localhost:3000",
     actionTimeout: 1_000,
     navigationTimeout: 60_000,
   });
+});
+
+it("takes no option the config leaves out", async () => {
+  await installLoader(`return { projects: [] };`);
+
+  await expect(
+    Effect.runPromise(projectSettings(project))
+  ).resolves.toStrictEqual({
+    actionTimeout: 5_000,
+    navigationTimeout: 60_000,
+  });
+});
+
+it("for a browser ayme joins, takes a base URL the Playwright projects disagree on, as it does not apply it", async () => {
+  await installLoader(
+    `return { projects: [{ project: { use: { baseURL: "http://localhost:3000" } } }, { project: {} }] };`
+  );
+
+  await expect(
+    Effect.runPromise(projectSettings(project, true))
+  ).resolves.toStrictEqual({
+    testIdAttribute: "data-testid",
+    baseURL: "http://localhost:3000",
+    actionTimeout: 5_000,
+    navigationTimeout: 60_000,
+  });
+  await expect(
+    Effect.runPromise(Effect.flip(projectSettings(project)))
+  ).resolves.toBeInstanceOf(SessionStartError);
 });
 
 it("fails the start with why, when the config cannot be used", async () => {
@@ -61,6 +91,17 @@ it("fails the start with why, when the config cannot be used", async () => {
   const failed = await Effect.runPromise(Effect.flip(projectSettings(project)));
   expect(failed).toBeInstanceOf(SessionStartError);
   expect(failed.message).toBe(
-    `Could not load Playwright config "${join(project, "playwright.config.ts")}": BASE_URL is not set\nA Session reads testIdAttribute, actionTimeout and navigationTimeout from the project's playwright.config.ts: it must load, and its Playwright projects must agree on each of them.`
+    `Could not load Playwright config "${join(project, "playwright.config.ts")}": BASE_URL is not set\nA Session reads testIdAttribute, actionTimeout, navigationTimeout and baseURL from the project's playwright.config.ts: it must load, and its Playwright projects must agree on each one the Session applies.`
   );
+});
+
+it("names the options a browser ayme joins does not get: the base URL, when the config sets one", () => {
+  const limits = { actionTimeout: 5_000, navigationTimeout: 60_000 };
+  expect(unappliedOnJoin(limits)).toEqual([]);
+  expect(unappliedOnJoin({ ...limits, testIdAttribute: "data-qa" })).toEqual(
+    []
+  );
+  expect(
+    unappliedOnJoin({ ...limits, baseURL: "http://localhost:3000" })
+  ).toEqual(["baseURL"]);
 });

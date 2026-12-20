@@ -336,7 +336,11 @@ async function record(flow: Flow) {
   return {
     reads,
     text: (await timeline.package(header))!,
-    warnings: timeline.warnings().map((one) => one.message),
+    unlisted: timeline
+      .visits()
+      .flatMap(({ entries }) => entries)
+      .filter((entry) => entry.changesNotListed)
+      .map(({ id }) => id),
   };
 }
 
@@ -391,10 +395,7 @@ describe("the timeline on random pages", slow, () => {
 
   it("works out a Change Tree for every step between two reads, and gives one to every click an element appeared or went with", () =>
     holds(async (flow) => {
-      const { reads, text, warnings } = await recorded(flow);
-      expect(
-        warnings.filter((one) => one.includes("could not be worked out"))
-      ).toEqual([]);
+      const { reads, text } = await recorded(flow);
       const changedClicks = clicksOf(flow).map(
         ({ before, after }) =>
           elementsOf(reads[before]!) !== elementsOf(reads[after]!)
@@ -412,10 +413,8 @@ describe("the timeline on random pages", slow, () => {
 
   it("lists every row of a Change Tree, and a removed row only inside an element the page held before", () =>
     holds(async (flow) => {
-      const { text, warnings } = await recorded(flow);
-      expect(
-        warnings.filter((one) => one.includes("cannot be listed"))
-      ).toEqual([]);
+      const { text, unlisted } = await recorded(flow);
+      expect(unlisted).toEqual([]);
       expect(
         changeTreesOf(text).flatMap(({ changeTree }) =>
           changeTree ? removedUnderAdded(changeTree) : []
@@ -425,6 +424,6 @@ describe("the timeline on random pages", slow, () => {
 
   it("works out every step without a fallback", () =>
     holds(async (flow) => {
-      expect((await recorded(flow)).warnings).toEqual([]);
+      expect((await recorded(flow)).text).not.toContain("incomplete:");
     }));
 });

@@ -44,7 +44,7 @@ import {
   sameNamedClassRefusal,
 } from "../domain/pomClasses";
 import {
-  newObservationErrors,
+  newObservationMessages,
   sameObservation,
 } from "../domain/observationReport";
 import {
@@ -345,12 +345,12 @@ export function createPomRegistry(
       instances: registration.instances,
       memberObservations: registration.memberObservations,
     };
-    for (const error of newObservationErrors(
+    for (const { level, text } of newObservationMessages(
       registration.id,
       last,
       observation
     ))
-      console.error(error);
+      console[level](text);
     const same = sameObservation(last, observation);
     const { memberObservations, instances, rootMemberPaths, targetSources } =
       observation;

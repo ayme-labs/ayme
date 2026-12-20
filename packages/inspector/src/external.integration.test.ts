@@ -8,7 +8,7 @@ import {
   inspectorShadowRoot,
 } from "./shared/infrastructure";
 
-// Unit tests: the Inspector's external build in the page a Session serves,
+// Integration tests: the Inspector's external build in the page a Session serves,
 // against a WebSocket the test drives as the Session's process. The window
 // and the Agent App's chat it runs in end to end are tested in
 // `apps/mcp-fixture`.
