@@ -99,14 +99,14 @@ test("ayme attach starts a Session on the automation's browser, and ayme detach 
   expect(await page.title()).toBe("Shop");
 });
 
-test("ayme attach says it does not apply the baseURL of the project's Playwright config, and the Session works", async ({
+test("ayme attach says it does not apply the baseURL of the project's Playwright config, which its Playwright projects need not agree on, and the Session works", async ({
   ayme,
   baseURL,
   project,
 }) => {
   await writeFile(
     join(project, "playwright.config.ts"),
-    `export default { use: { baseURL: "${baseURL}" } };\n`
+    `export default { projects: [{ name: "a", use: { baseURL: "${baseURL}" } }, { name: "b" }] };\n`
   );
   const { address } = await automationAt(`${baseURL}/shop.html`);
 

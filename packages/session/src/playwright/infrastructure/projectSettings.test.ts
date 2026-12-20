@@ -67,13 +67,31 @@ it("takes no option the config leaves out", async () => {
   });
 });
 
+it("for a browser ayme joins, takes a base URL the Playwright projects disagree on, as it does not apply it", async () => {
+  await installLoader(
+    `return { projects: [{ project: { use: { baseURL: "http://localhost:3000" } } }, { project: {} }] };`
+  );
+
+  await expect(
+    Effect.runPromise(projectSettings(project, true))
+  ).resolves.toStrictEqual({
+    testIdAttribute: "data-testid",
+    baseURL: "http://localhost:3000",
+    actionTimeout: 5_000,
+    navigationTimeout: 60_000,
+  });
+  await expect(
+    Effect.runPromise(Effect.flip(projectSettings(project)))
+  ).resolves.toBeInstanceOf(SessionStartError);
+});
+
 it("fails the start with why, when the config cannot be used", async () => {
   await installLoader(`throw new Error("BASE_URL is not set");`);
 
   const failed = await Effect.runPromise(Effect.flip(projectSettings(project)));
   expect(failed).toBeInstanceOf(SessionStartError);
   expect(failed.message).toBe(
-    `Could not load Playwright config "${join(project, "playwright.config.ts")}": BASE_URL is not set\nA Session reads testIdAttribute, actionTimeout, navigationTimeout and baseURL from the project's playwright.config.ts: it must load, and its Playwright projects must agree on each of them.`
+    `Could not load Playwright config "${join(project, "playwright.config.ts")}": BASE_URL is not set\nA Session reads testIdAttribute, actionTimeout, navigationTimeout and baseURL from the project's playwright.config.ts: it must load, and its Playwright projects must agree on each one the Session applies.`
   );
 });
 

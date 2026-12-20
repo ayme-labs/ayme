@@ -129,7 +129,7 @@ export const stockBrowser = (projectDir: string): Layer.Layer<SessionBrowser> =>
         );
         // Before the browser starts: a config that cannot be used fails the
         // start with no browser to close.
-        const settings = yield* projectSettings(projectDir);
+        const settings = yield* projectSettings(projectDir, "join" in request);
         if (settings.testIdAttribute !== undefined)
           found.playwright.selectors.setTestIdAttribute(
             settings.testIdAttribute
