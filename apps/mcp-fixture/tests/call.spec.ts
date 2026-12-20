@@ -211,6 +211,29 @@ test("a Session uses the test id attribute and the action time limit of the proj
   });
 });
 
+test("a Session started with ayme open resolves a relative URL, its own and one an action goes to, against the baseURL of the project's Playwright config", async ({
+  ayme,
+  baseURL,
+  project,
+}) => {
+  await writeFile(
+    join(project, "playwright.config.ts"),
+    [
+      'import { defineConfig } from "@playwright/test";',
+      "",
+      `export default defineConfig({ use: { baseURL: "${baseURL}" } });`,
+      "",
+    ].join("\n")
+  );
+  await ayme("open", "/account.html");
+
+  expect(await ayme("call", "AccountPage.openShop")).toEqual({
+    code: 0,
+    stdout: `settled: false\nurl: ${baseURL}/shop.html\n`,
+    stderr: "",
+  });
+});
+
 test("a Run whose action waits on a callback that threw is answered with that error, and keeps the Tab's turn while its action waits", async ({
   ayme,
   baseURL,

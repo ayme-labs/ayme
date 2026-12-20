@@ -16,7 +16,8 @@ beforeEach(async () => {
 afterEach(() => rm(folder, { recursive: true }));
 
 /** Installs a stand-in for @playwright/test whose config loader resolves
- * `projects` from any config whose own export is `raw`. */
+ * `projects` from any config whose own export is `raw`, or the expression
+ * `raw` spells when it is a string. */
 async function installLoader(raw: unknown, projects: unknown[]) {
   const playwright = join(
     folder,
@@ -31,7 +32,7 @@ async function installLoader(raw: unknown, projects: unknown[]) {
   await writeFile(join(playwright, "package.json"), version);
   await writeFile(
     join(playwright, "lib/common/index.js"),
-    `exports.transform = { requireOrImport: async () => ({ default: ${JSON.stringify(raw)} }) };
+    `exports.transform = { requireOrImport: async () => ({ default: ${typeof raw === "string" ? raw : JSON.stringify(raw)} }) };
 exports.configLoader = { loadConfigFromFile: async () => ({ projects: ${JSON.stringify(projects)} }) };`
   );
 }
@@ -51,14 +52,45 @@ it("finds the config npx playwright test finds in the folder, in its order", asy
 it("takes a project's use over the config's top-level use, and Playwright's test id attribute where neither names one", async () => {
   const config = join(folder, "playwright.config.ts");
   await writeFile(config, "");
-  await installLoader({ use: { actionTimeout: 1_000 } }, [
-    { project: { name: "chromium", use: { navigationTimeout: 2_000 } } },
-  ]);
+  await installLoader(
+    { use: { actionTimeout: 1_000, baseURL: "http://localhost:3000" } },
+    [{ project: { name: "chromium", use: { navigationTimeout: 2_000 } } }]
+  );
 
   await expect(playwrightConfigSettings(config, folder)).resolves.toEqual({
     testIdAttribute: "data-testid",
     actionTimeout: 1_000,
     navigationTimeout: 2_000,
+    baseURL: "http://localhost:3000",
+  });
+});
+
+// Each value as source text, as JSON has no Infinity.
+it.each([
+  ["testIdAttribute", '""', "a non-empty string"],
+  ["testIdAttribute", "3", "a non-empty string"],
+  ["testIdAttribute", '["data-qa"]', "a non-empty string"],
+  ["actionTimeout", "-1", "a non-negative finite number"],
+  ["actionTimeout", '"5"', "a non-negative finite number"],
+  ["navigationTimeout", "Infinity", "a non-negative finite number"],
+  ["baseURL", "3000", "a string"],
+])("fails on a %s of %s", async (option, value, expected) => {
+  const config = join(folder, "playwright.config.ts");
+  await writeFile(config, "");
+  await installLoader(`{ use: { ${option}: ${value} } }`, []);
+
+  await expect(playwrightConfigSettings(config, folder)).rejects.toThrow(
+    `top-level playwright.use.${option} must be ${expected}`
+  );
+});
+
+it("takes a timeout of 0", async () => {
+  const config = join(folder, "playwright.config.ts");
+  await writeFile(config, "");
+  await installLoader({ use: { actionTimeout: 0 } }, []);
+
+  await expect(playwrightConfigSettings(config, folder)).resolves.toEqual({
+    actionTimeout: 0,
   });
 });
 
@@ -70,17 +102,70 @@ it("names the settings the projects disagree on", async () => {
     {
       project: {
         name: "firefox",
-        use: { actionTimeout: 2_000, testIdAttribute: "data-qa" },
+        use: {
+          actionTimeout: 2_000,
+          testIdAttribute: "data-qa",
+          baseURL: "http://localhost:3000",
+        },
       },
     },
   ]);
 
   await expect(playwrightConfigSettings(config, folder)).rejects.toThrow(
-    "Playwright projects have different supported settings (testIdAttribute, actionTimeout)."
+    "Playwright projects have different supported settings (testIdAttribute, actionTimeout, baseURL)."
   );
   await expect(
-    playwrightConfigSettings(config, folder, "firefox")
-  ).resolves.toEqual({ testIdAttribute: "data-qa", actionTimeout: 2_000 });
+    playwrightConfigSettings(config, folder, { projectName: "firefox" })
+  ).resolves.toEqual({
+    testIdAttribute: "data-qa",
+    actionTimeout: 2_000,
+    baseURL: "http://localhost:3000",
+  });
+});
+
+it("for a browser ayme joins, needs the projects to agree only on the settings it gets, and reads one it does not get when any project sets it", async () => {
+  const config = join(folder, "playwright.config.ts");
+  await writeFile(config, "");
+  await installLoader({}, [
+    {
+      project: {
+        name: "chromium",
+        use: { actionTimeout: 1_000, baseURL: "http://localhost:3000" },
+      },
+    },
+    { project: { name: "firefox", use: { actionTimeout: 1_000 } } },
+  ]);
+
+  await expect(
+    playwrightConfigSettings(config, folder, { joining: true })
+  ).resolves.toStrictEqual({
+    testIdAttribute: "data-testid",
+    actionTimeout: 1_000,
+    baseURL: "http://localhost:3000",
+  });
+  await expect(playwrightConfigSettings(config, folder)).rejects.toThrow(
+    "Playwright projects have different supported settings (baseURL)."
+  );
+});
+
+it("for a browser ayme joins, still names a setting it gets that the projects disagree on", async () => {
+  const config = join(folder, "playwright.config.ts");
+  await writeFile(config, "");
+  await installLoader({}, [
+    {
+      project: {
+        name: "chromium",
+        use: { actionTimeout: 1_000, baseURL: "http://localhost:3000" },
+      },
+    },
+    { project: { name: "firefox", use: { actionTimeout: 2_000 } } },
+  ]);
+
+  await expect(
+    playwrightConfigSettings(config, folder, { joining: true })
+  ).rejects.toThrow(
+    "Playwright projects have different supported settings (actionTimeout)."
+  );
 });
 
 // The Playwright canary runs this one on the newest Playwright Test, so a
