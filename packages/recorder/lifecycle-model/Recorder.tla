@@ -2465,9 +2465,15 @@ G1_GiveUpKeepsWhatStarted ==
 \* 13a at the wrap-up's time limit (L giveUp, writeGap): a click the
 \* give-up leaves out is kept as a Recording Gap in its place, so none is
 \* dropped. Typing has no step of its own, and the blank page no Visit.
+\* A click the gate held and passed on is kept whether or not its report has
+\* come, as one the give-up sent on with Playwright's recorder switched off
+\* never has one; one whose report is not coming is no step (L unreported).
 G2_GiveUpKeepsAClickAsAGap ==
-  \A i \in Inputs : (ev[i] = "in" /\ Shown(i) /\ made[i].gen = gen /\ page = "open"
-                     /\ kind[i] \in ClickKinds /\ ~NoVisit(made[i].doc)) => Recorded(i)
+  \A i \in Inputs : (/\ Shown(i) /\ made[i].gen = gen /\ page = "open"
+                     /\ kind[i] \in ClickKinds /\ ~NoVisit(made[i].doc)
+                     /\ \/ ev[i] = "in"
+                        \/ heldEver[i] /\ at[i] = "page" /\ \A e \in EntOf(i) : ~unrep[e])
+                      => Recorded(i)
 
 \* 3. While stopped, nothing is added to the timeline and input reaches the
 \*    page untouched. Tracing keeps running.
