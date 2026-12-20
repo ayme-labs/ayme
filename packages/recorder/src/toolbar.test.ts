@@ -34,7 +34,6 @@ describe("the toolbar's way to the recorder", () => {
       phase: "notRecording",
       visits: [],
       commands: ["record"],
-      warnings: [],
       url: "http://scripted.test/",
     });
   });

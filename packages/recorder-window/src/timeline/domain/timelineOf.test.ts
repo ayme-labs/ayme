@@ -22,9 +22,22 @@ describe("what the timeline shows of the state", () => {
         phase: "recording",
         visits,
         commands: ["stop"],
-        warnings: [],
         url: null,
       } as unknown as RecorderState)
     ).toEqual({ visits, commands: ["stop"] });
+  });
+
+  it("says above the first page that the project's Playwright is newer than supported, when the state says it is", () => {
+    expect(
+      timelineOf({
+        phase: "notRecording",
+        visits: [],
+        commands: ["record"],
+        url: null,
+        playwright: { version: "2.0.0", supportedUpTo: "1.66" },
+      }).setup
+    ).toBe(
+      "Playwright 2.0.0 is newer than ayme supports (up to 1.66). Recording works, but a step may be missed or misread."
+    );
   });
 });

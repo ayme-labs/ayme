@@ -90,6 +90,12 @@ export class Entry extends RecorderPart {
   get whatChangedList(): Locator {
     return this.root.getByRole("list", { name: "What changed" });
   }
+  /** What the window says of the step where its change rows would be, as
+   * when what it changed is missing. */
+  @ayme.child
+  get note(): Locator {
+    return this.root.getByRole("note", { name: "Note" });
+  }
   /** Leaves the entry out of the recording. It shows while the entry is
    * hovered or has focus, while the recording is paused. */
   @ayme.child
@@ -107,6 +113,19 @@ export class Entry extends RecorderPart {
   async changes(): Promise<ChangeRow[]> {
     const rows = await this.whatChangedList.locator(":scope > li").all();
     return rows.map((row) => new ChangeRow(row));
+  }
+
+  /** What the window says of the step, as a person reads it; null when it
+   * says nothing. */
+  async noteText(): Promise<string | null> {
+    return (await this.note.count()) === 0
+      ? null
+      : (await this.note.innerText()).trim();
+  }
+
+  /** Whether the note is marked as one that asks the person to act. */
+  async noteAsks(): Promise<boolean> {
+    return (await this.note.getByTestId("note-asks").count()) > 0;
   }
 
   /** What it changed, as a person reads each row. */
@@ -162,6 +181,63 @@ export class Entry extends RecorderPart {
   }
 }
 
+/** A Recording Gap: a row of its own, where something the person did may
+ * not be recorded. */
+export class RecordingGap extends RecorderPart {
+  @ayme.child
+  get message(): Locator {
+    return this.root.getByRole("paragraph");
+  }
+
+  /** Dismisses the row, as seen or done again. It shows while the row is
+   * hovered or has focus, while the engine offers Discard. */
+  @ayme.child
+  get discardButton(): Locator {
+    return this.root.getByRole("button", { name: "Discard", exact: true });
+  }
+  /** Brings a discarded row back, while the engine offers Restore. */
+  @ayme.child
+  get restoreButton(): Locator {
+    return this.root.getByRole("button", { name: "Restore", exact: true });
+  }
+
+  /** What it says, as a person reads it. */
+  async read(): Promise<string> {
+    return (await this.message.innerText()).trim();
+  }
+
+  /** Whether the row shows as discarded: its sentence struck through. */
+  async looksDiscarded(): Promise<boolean> {
+    const line = await this.message.evaluate(
+      (message) => getComputedStyle(message).textDecorationLine
+    );
+    return line.includes("line-through");
+  }
+
+  /** Dismisses the row: the Discard that shows on it while it is hovered.
+   * The row stays in the timeline, struck through. */
+  @ayme.action({
+    description:
+      "Dismisses a Recording Gap, while the recording records or is paused: it stays in place, struck through.",
+  })
+  async discard(): Promise<this> {
+    await this.message.hover();
+    await this.discardButton.click();
+    await this.restoreButton.waitFor();
+    return this;
+  }
+
+  /** Brings the discarded row back. */
+  @ayme.action({
+    description: "Brings a discarded Recording Gap back.",
+  })
+  async restore(): Promise<this> {
+    await this.restoreButton.click();
+    await this.discardButton.waitFor({ state: "attached" });
+    return this;
+  }
+}
+
 /** One Visit: a page of the flow, with its entries. */
 export class Visit extends RecorderPart {
   @ayme.child
@@ -172,6 +248,13 @@ export class Visit extends RecorderPart {
   @ayme.child
   get start(): Locator {
     return this.root.getByTestId("visit-start");
+  }
+  /** What the window says under the Visit's heading of a problem that
+   * holds for the whole page, such as inputs that may not be recorded. */
+  @ayme.child
+  get bannerNote(): Locator {
+    // A step's own note is in its entry, below.
+    return this.root.locator(":scope > [role=note]");
   }
   @ayme.collection
   get entryCards(): Locator {
@@ -184,8 +267,56 @@ export class Visit extends RecorderPart {
     return this.entryCards.and(this.root.locator('[data-kind="interaction"]'));
   }
 
+  /** Its Recording Gaps, each a row between its entries. */
+  @ayme.collection
+  get gapRows(): Locator {
+    return this.root.getByTestId("recording-gap");
+  }
+  /** Every row after its start, entries and Recording Gaps alike. */
+  @ayme.collection
+  get rows(): Locator {
+    return this.root.locator("[data-kind]");
+  }
+
   async entries(): Promise<Entry[]> {
     return (await this.entryCards.all()).map((card) => new Entry(card));
+  }
+
+  async gaps(): Promise<RecordingGap[]> {
+    return (await this.gapRows.all()).map((row) => new RecordingGap(row));
+  }
+
+  /** What each row is, in the order shown: "interaction", "change" or
+   * "gap". */
+  async order(): Promise<string[]> {
+    return this.rows.evaluateAll((rows) =>
+      rows.map((row) => row.getAttribute("data-kind") ?? "")
+    );
+  }
+
+  /** What the banner says, as a person reads it; null without one. */
+  async banner(): Promise<string | null> {
+    return (await this.bannerNote.count()) === 0
+      ? null
+      : (await this.bannerNote.innerText()).trim();
+  }
+
+  /** Whether the banner shows between the Visit's heading and how it
+   * started. */
+  async bannerUnderHeading(): Promise<boolean> {
+    return this.root.evaluate((section) => {
+      const [heading, note, start] = [
+        "h2",
+        ":scope > [role=note]",
+        "[data-testid=visit-start]",
+      ].map((selector) => section.querySelector(selector));
+      if (!heading || !note || !start) return false;
+      return (
+        heading.getBoundingClientRect().bottom <=
+          note.getBoundingClientRect().top &&
+        note.getBoundingClientRect().bottom <= start.getBoundingClientRect().top
+      );
+    });
   }
 
   /** The steps, in the order shown. */
@@ -209,6 +340,35 @@ export class Timeline extends RecorderPart {
   @ayme.collection
   get lines(): Locator {
     return this.root.getByTestId("timeline-line");
+  }
+  /** What the window says above the first page of a problem with the
+   * setup, such as a Playwright newer than ayme supports. */
+  @ayme.child
+  get setupNote(): Locator {
+    // A page's own banner is under its heading, in its section.
+    return this.root.locator(":scope > [role=note]");
+  }
+
+  /** What the window says of the setup, as a person reads it; null when it
+   * says nothing. */
+  async setupNoteText(): Promise<string | null> {
+    return (await this.setupNote.count()) === 0
+      ? null
+      : (await this.setupNote.innerText()).trim();
+  }
+
+  /** Whether what the window says of the setup shows above the first
+   * page. */
+  async setupFirst(): Promise<boolean> {
+    return this.root.evaluate((main) => {
+      const note = main.querySelector(":scope > [role=note]");
+      const page = main.querySelector("section");
+      return (
+        note !== null &&
+        page !== null &&
+        note.getBoundingClientRect().bottom <= page.getBoundingClientRect().top
+      );
+    });
   }
 
   async visits(): Promise<Visit[]> {

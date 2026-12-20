@@ -4,10 +4,13 @@
 
 /**
  * The focus ring: solid, so it reaches 3:1 against the panel, like the
- * inputs' borders.
+ * inputs' borders. Forced colors mode drops the ring but draws the
+ * transparent outline focus-visible:outline-hidden leaves, so the focused
+ * control still shows; outline-none would leave nothing, and a plain
+ * outline-hidden would outline every control.
  */
 export const focusRing =
-  "outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring";
 
 /**
  * The focus ring of a full-width row, drawn inside it so the scroller the

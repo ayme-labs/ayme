@@ -37,7 +37,7 @@ export type RecorderOptions = {
            * recorder ends, however it ends, as Playwright's codegen
            * `--save-storage` does: once the recording is over and its
            * trace is stopped, thrown away or given up on. One that cannot
-           * be saved is a warning. */
+           * be saved is said by the outcome's `storageNotSaved`. */
           readonly saveStorage?: string;
         };
       }
