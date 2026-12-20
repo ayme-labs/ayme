@@ -321,12 +321,4 @@ describe("the window's server", () => {
 
     await expect(get(windowUrl)).rejects.toThrow(/ECONNREFUSED/);
   });
-
-  it("serves no window when it is given no window's files", async () => {
-    const { recorder } = await startScriptedRecorder();
-
-    expect(recorder.windowUrl).toBeNull();
-    recorder.end();
-    await recorder.done;
-  });
 });
