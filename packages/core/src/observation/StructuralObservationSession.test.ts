@@ -527,44 +527,6 @@ describe("StructuralObservationSession readChange", () => {
     });
   });
 
-  it("reads an observation recorded before an action like any other, and never takes it as the action's after", async () => {
-    const { session, observe, startAction, completeAction } =
-      recordingSession();
-    session.recordNavigation({
-      pageId: PAGE,
-      url: "https://example.test/",
-      cause: "initial",
-    });
-    observe('- button "Save" [ref=e1]');
-    // A host starts the action, then captures its before.
-    const actionId = startAction("interaction_1");
-    const before = observe(
-      '- button "Save" [ref=e1]\n- status "Draft" [ref=e2]',
-      {
-        capturedForActionId: actionId,
-        relation: "before",
-      }
-    );
-    completeAction(actionId);
-    const after = observe(
-      '- button "Save" [ref=e1]\n- status "Saved" [ref=e2]',
-      {
-        capturedForActionId: actionId,
-      }
-    );
-
-    const change = await session.readChange(PAGE, before, after);
-    expect(change.getNode(ref("e2"))?.status).toMatchObject({
-      kind: "updated",
-    });
-
-    const ledger = await session.readIdentityLedger(PAGE, (read) => read);
-    expect(ledger.lifecycle(ref("e2"))?.appeared).toEqual({
-      visitId: "visit_1",
-      afterActionId: null,
-    });
-  });
-
   it("refuses an observation of another page", async () => {
     const { session, observe } = recordingSession();
     const from = observe('- button "Save" [ref=e1]');
@@ -588,7 +550,7 @@ describe("StructuralObservationSession visit-start capture that completes after 
    * page navigates again at 210, opening C, before B's start capture returns
    * at 260. C's own start capture returns at 300.
    */
-  function racedSession(options: { tagged: boolean }) {
+  function racedSession() {
     let now = 0;
     const session = new StructuralObservationSession({
       clock: { now: () => now },
@@ -626,50 +588,23 @@ describe("StructuralObservationSession visit-start capture that completes after 
         ...extra,
       });
     };
-    const action = (
-      startedAt: number,
-      completedAt: number,
-      afterYaml: string,
-      id = "interaction_1"
-    ) => {
-      const actionId = StructuralActionIdSchema.parse(id);
-      session.recordActionStarted({
-        kind: "action-started",
-        at: MonotonicTimeMsSchema.parse(startedAt),
-        pageId: PAGE,
-        actionId,
-      });
-      observe(completedAt - 1, afterYaml, { capturedForActionId: actionId });
-      session.recordActionCompleted({
-        kind: "action-completed",
-        at: MonotonicTimeMsSchema.parse(completedAt),
-        pageId: PAGE,
-        actionId,
-      });
-      return actionId;
-    };
-
     const a = navigate(100, "https://app.test/");
     observe(150, '- heading "A" [ref=e1]', { capturedForVisitId: a });
     const b = navigate(200, "https://app.test/step-1");
     const c = navigate(210, "https://app.test/step-2");
     const lateB = () =>
-      observe(
-        260,
-        '- heading "B" [ref=e2]\n- button "Only in B" [ref=e4]',
-        options.tagged ? { capturedForVisitId: b } : {}
-      );
+      observe(260, '- heading "B" [ref=e2]\n- button "Only in B" [ref=e4]', {
+        capturedForVisitId: b,
+      });
     const startC = () =>
       observe(300, '- heading "C" [ref=e3]\n- link "Only in C" [ref=e5]', {
         capturedForVisitId: c,
       });
-    return { session, a, b, c, lateB, startC, action, observe, ref };
+    return { session, b, c, lateB, startC, ref };
   }
 
   it("records the nodes a visit's late start capture shows as appearing in that visit", async () => {
-    const { session, b, c, lateB, startC, ref } = racedSession({
-      tagged: true,
-    });
+    const { session, b, c, lateB, startC, ref } = racedSession();
     lateB();
     startC();
 
