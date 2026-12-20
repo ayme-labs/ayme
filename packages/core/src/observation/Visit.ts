@@ -6,9 +6,4 @@ export const VisitIdSchema = z
   .brand<"VisitId">();
 export type VisitId = z.infer<typeof VisitIdSchema>;
 
-export const VisitStartedCauseSchema = z.enum([
-  "initial",
-  "navigate",
-  "openPage",
-]);
-export type VisitStartedCause = z.infer<typeof VisitStartedCauseSchema>;
+export type VisitStartedCause = "initial" | "navigate" | "openPage";

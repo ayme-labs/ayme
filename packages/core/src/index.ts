@@ -50,7 +50,7 @@ export type { MonotonicTimeMs } from "./capture/MonotonicTimeMs";
 export type { StructuralTreeEvidence } from "./capture/StructuralTreeEvidence";
 export { StructuralActionIdSchema } from "./observation/StructuralAction";
 export type { StructuralActionId } from "./observation/StructuralAction";
-export { VisitIdSchema, VisitStartedCauseSchema } from "./observation/Visit";
+export { VisitIdSchema } from "./observation/Visit";
 export type { VisitId, VisitStartedCause } from "./observation/Visit";
 export { StructuralObservationSession } from "./observation/StructuralObservationSession";
 export type {
