@@ -24,10 +24,10 @@ none of its own.
 
 Each test serves the fixture pages on a free port (`fixturePages`), so it can
 see which requests the recorder's browser made. Add a spec file for a new
-concern and reuse `fixtures.ts`. A spec that plays the recorded browser by
-hand through `startScriptedRecorder` is named `*.scripted.spec.ts`, after its
-[Lane](../../docs/testing.md#test-lanes); every other spec records a real
-browser.
+concern and reuse `fixtures.ts`. A spec whose every test plays the recorded
+browser by hand through `startScriptedRecorder` is named `*.scripted.spec.ts`,
+after its [Lane](../../docs/testing.md#test-lanes); a spec with a test that
+records a real browser is not.
 
 - `capture.spec.ts` runs the command with `runRecorder`. Assertions go through
   what the command prints, its exit code and those requests, and through the

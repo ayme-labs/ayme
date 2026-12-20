@@ -27,7 +27,7 @@ The checks:
   - no relative import leaves the package.
 - [`src/layout.check.test.ts`](src/layout.check.test.ts) also checks that every folder of `src/` is a listed slice, and every file of a layered slice sits in one of its listed layer folders, so the slice has no `index.ts` of its own.
 - [`src/publicTypes.check.test.ts`](src/publicTypes.check.test.ts): no type of another package is reachable from the built entry's declarations, and the built engine imports only the packages it lists.
-- [`src/outsideEnd.test.ts`](src/outsideEnd.test.ts): an end from outside finishes from every state it lists, on a browser gone silent.
+- [`src/outsideEnd.integration.test.ts`](src/outsideEnd.integration.test.ts): an end from outside finishes from every state it lists, on a browser gone silent.
 
 Nothing checks the rules below, nor those under "Changing the lifecycle":
 
@@ -50,7 +50,7 @@ Nothing checks the rules below, nor those under "Changing the lifecycle":
 - Answer a command in the step that handles it. When its answer depends on the browser, keep it with `deferReply` and give it with `replyDeferred` on every path out of that state; when one such command can follow another, as highlights do, keep each under a key of its own (`keepReply`, `replyKept`). So no caller waits for an answer that never comes.
 - End a stretch of recording through the one wrap-up, which carries what it leads to (`then`): a new way to end is a new value there, not a second wrap-up, so every end treats inputs still under way alike.
 - Keep a wrap-up's time limit that wrap-up's: [the worker](src/session/application/recorderSession.ts) ends it once the lifecycle has left the wrap-up, so it cannot pass for a later one.
-- Give every wait on the browser a time over it, as the wrap-up's limit, `within` and `limitAnswer` do, except a held input's pass-on while recording, since giving it up would drop an input its page may still act on, and the wrap-up's limit covers it once one starts; and give a new wait that an end from outside must pass through a state in [`outsideEnd.test.ts`](src/outsideEnd.test.ts), so that an end from outside finishes (X4 and L2 in [`Recorder.tla`](lifecycle-model/Recorder.tla)).
+- Give every wait on the browser a time over it, as the wrap-up's limit, `within` and `limitAnswer` do, except a held input's pass-on while recording, since giving it up would drop an input its page may still act on, and the wrap-up's limit covers it once one starts; and give a new wait that an end from outside must pass through a state in [`outsideEnd.integration.test.ts`](src/outsideEnd.integration.test.ts), so that an end from outside finishes (X4 and L2 in [`Recorder.tla`](lifecycle-model/Recorder.tla)).
 - Add a new thing the timeline keeps as a member of `TimelineAddition`, which the lifecycle lists like any other thing to do, so the worker tells subscribers after it, when the timeline's list changed, as after any other.
 - Keep entries out of the lifecycle: it asks the timeline to keep a decision (`discard`, `restore`) and knows no entry, and the timeline leaves an id it does not have alone.
 - Leave whether a recording is empty to the timeline's `package`, since the released recorder writes no package then; rule 9 in [`Recorder.tla`](lifecycle-model/Recorder.tla) says what an end leaves.
@@ -83,7 +83,7 @@ How to run tests here, and what each lane measures: [docs/testing.md](../../docs
 
 - Add each bug path the lifecycle model finds as a row of [`lifecycle.test.ts`](src/session/domain/lifecycle.test.ts), and, when a row keeps one of the spec's rules, say which, so the table and the model stay matched.
 - Take the expected package text of [`timeline.test.ts`](src/timeline/domain/timeline.test.ts) from [its fixtures](src/timeline/domain/fixtures/README.md), whose README says where each file is from, or write it out in the test, never from the code under test, since text the code made proves nothing about it.
-- In [`outsideEnd.test.ts`](src/outsideEnd.test.ts), end a fixture's recorder with `endWithin`, which moves its clock, since the scripted recorder's clock stands still.
+- In [`outsideEnd.integration.test.ts`](src/outsideEnd.integration.test.ts), end a fixture's recorder with `endWithin`, which moves its clock, since the scripted recorder's clock stands still.
 - Write [the compatibility suite](src/playwright/infrastructure/live/stockBrowser.compat.test.ts) in the words of the recorded browser's seam only: one test per private part of Playwright the adapter uses, and per behaviour of Playwright's recorder the engine relies on. It launches Chromium, so it runs with `pnpm test:compat` ([`vitest.compat.config.ts`](vitest.compat.config.ts)), not in `pnpm test`; [`compatRunCheck.js`](../test-config/compatRunCheck.js) checks each run.
 - The end-to-end tests, which run the built command on real Chromium, live in [`apps/recorder-fixture`](../../apps/recorder-fixture/README.md).
 
