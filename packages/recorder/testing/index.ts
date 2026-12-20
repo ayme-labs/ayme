@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { Effect, Layer, Queue } from "effect";
 import { TestClock } from "effect/testing";
 
-import type { RecorderWarning, RecordingOutcome } from "../src/contract";
+import type { RecordingOutcome, UnverifiedPlaywright } from "../src/contract";
 import {
   serveWindow,
   startRecorderOn,
@@ -113,8 +113,11 @@ export interface ScriptedBrowser {
    * a key typed while an earlier input was held. Numbered as `holdClick`
    * numbers. */
   holdInput(held: ScriptedHeldInput): void;
-  /** The browser warns of something a person should know. */
-  warn(warning: RecorderWarning): void;
+  /** A report of Playwright's could not be read, for this error. */
+  loseReport(detail: string): void;
+  /** Playwright's revision of the report it gave last, of `type` when that
+   * could be read, could not be read, for this error. */
+  loseRevision(detail: string, type?: string): void;
   /** The person picks an element while Playwright is in its picking mode:
    * Playwright reports the assertion, then leaves picking by itself. */
   pick(report: Written<InteractionReport>): void;
@@ -154,6 +157,9 @@ export async function startScriptedRecorder(
      * `--save-storage` gives one: the recorder asks for that save as it
      * ends. Off unless set. */
     readonly saveStorage?: boolean;
+    /** The project's Playwright is this one, newer than the versions the
+     * recorder is verified on. Within them unless set. */
+    readonly playwright?: UnverifiedPlaywright;
   } = {}
 ): Promise<{
   recorder: Recorder;
@@ -359,6 +365,7 @@ export async function startScriptedRecorder(
         return RecordedBrowser.of({
           signals: queue,
           savesStorage: options.saveStorage === true,
+          ...(options.playwright ? { playwright: options.playwright } : {}),
           ask: (request) =>
             Effect.sync(() => {
               asked.push(request);
@@ -489,7 +496,14 @@ export async function startScriptedRecorder(
         heldIn.set(input, documents);
         tell({ kind: "inputHeld", input, page, held: stamped(scripted) });
       },
-      warn: (warning) => tell({ kind: "browserWarned", warning }),
+      loseReport: (detail) => tell({ kind: "reportLost", detail }),
+      loseRevision: (detail, type) =>
+        tell({
+          kind: "revisionLost",
+          page,
+          ...(type === undefined ? {} : { type }),
+          detail,
+        }),
       pick: (report) => {
         tell({
           kind: "interactionReported",

@@ -2003,7 +2003,7 @@ describe("a Session's Node Host, through the internal entry", () => {
         tools: [],
         components: [],
       });
-      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+      const logged = vi.spyOn(console, "warn").mockImplementation(() => {});
       try {
         const ayme = await hostOn(page, [Drawer]);
 

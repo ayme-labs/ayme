@@ -125,6 +125,9 @@ _Avoid_: assertion interaction
 **Change Tree**:
 The page structure after a change, with every node that was added, removed or changed marked. The Recorder writes one for what an Interaction changed, and one for a change it could not tie to an Interaction.
 
+**Recording Gap**:
+A place in a recording where the person did something, or may have, that the Recorder has no Interaction for.
+
 **Inspector**:
 The panel that shows a page's Page Objects and its tools, and lets a developer run those tools by hand. It shows a Session in a window of its own or in an Agent App's chat.
 _Avoid_: ayme Inspector, inspector (lowercase), debug panel, debugger, POM inspector

@@ -1,5 +1,5 @@
-// The three settings of a project's Playwright Test config that a Session
-// sets on the project's Playwright.
+// The settings of a project's Playwright Test config that a Session sets on
+// the project's Playwright.
 import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
@@ -13,6 +13,7 @@ export type PlaywrightSettings = {
   testIdAttribute?: string;
   actionTimeout?: number;
   navigationTimeout?: number;
+  baseURL?: string;
 };
 
 /** What Playwright's loader made of a config: the projects it resolved, and
@@ -34,11 +35,39 @@ const CONFIG_FILES = [".ts", ".js", ".mts", ".mjs", ".cts", ".cjs"].map(
   (extension) => `playwright.config${extension}`
 );
 
-const SUPPORTED_SETTING_KEYS = [
-  "testIdAttribute",
-  "actionTimeout",
-  "navigationTimeout",
-] as const;
+// Number.isFinite holds only for a number.
+const isTimeout = (value: unknown) =>
+  Number.isFinite(value) && (value as number) >= 0;
+
+/** Each supported setting: whether a value is valid, what an error says it
+ * must be, and whether a browser ayme joins gets it. Playwright applies a
+ * context option such as `baseURL` when it makes the context, and a joined
+ * browser's contexts exist already. */
+const SETTING_CHECKS: Record<
+  keyof PlaywrightSettings,
+  readonly [
+    valid: (value: unknown) => boolean,
+    expected: string,
+    appliedOnJoin: boolean,
+  ]
+> = {
+  testIdAttribute: [
+    (value) => typeof value === "string" && value.length > 0,
+    "a non-empty string",
+    true,
+  ],
+  actionTimeout: [isTimeout, "a non-negative finite number", true],
+  navigationTimeout: [isTimeout, "a non-negative finite number", true],
+  baseURL: [(value) => typeof value === "string", "a string", false],
+};
+const SUPPORTED_SETTING_KEYS = Object.keys(
+  SETTING_CHECKS
+) as (keyof PlaywrightSettings)[];
+
+/** The supported settings a browser ayme joins does not get. */
+export const SETTINGS_UNAPPLIED_ON_JOIN = SUPPORTED_SETTING_KEYS.filter(
+  (key) => !SETTING_CHECKS[key][2]
+);
 
 type PlaywrightLoaderModule = {
   configLoader?: { loadConfigFromFile(configFile: string): Promise<unknown> };
@@ -70,6 +99,15 @@ export function findPlaywrightConfig(folder: string): string | undefined {
   );
 }
 
+/** Which settings of a config to read. */
+export type PlaywrightSettingsRead = {
+  /** That project's settings, rather than those every project agrees on. */
+  readonly projectName?: string;
+  /** For a browser ayme joins: the projects need not agree on a setting it
+   * does not get, which is read when any project sets it. */
+  readonly joining?: boolean;
+};
+
 /**
  * The supported settings of the config at `configPath`, loaded with the
  * Playwright Test installed for `root`. A project's `use` wins over the
@@ -80,11 +118,11 @@ export function findPlaywrightConfig(folder: string): string | undefined {
 export async function playwrightConfigSettings(
   configPath: string,
   root: string,
-  projectName?: string
+  read: PlaywrightSettingsRead = {}
 ): Promise<PlaywrightSettings> {
   return selectPlaywrightSettings(
     await loadPlaywrightConfig(configPath, root),
-    projectName,
+    read,
     configPath
   );
 }
@@ -202,7 +240,7 @@ function readPackageVersion(packagePath: string): string {
 
 function selectPlaywrightSettings(
   loadedConfig: LoadedPlaywrightConfig,
-  projectName: string | undefined,
+  { projectName, joining = false }: PlaywrightSettingsRead,
   configPath: string
 ): PlaywrightSettings {
   const rawConfig = loadedConfig.rawConfig;
@@ -259,58 +297,40 @@ function selectPlaywrightSettings(
   if (projects.length === 1) return projects[0]!.settings;
 
   const common = projects[0]!.settings;
-  const differingFields = SUPPORTED_SETTING_KEYS.filter((key) =>
-    projects.some((project) => project.settings[key] !== common[key])
+  const differingFields = SUPPORTED_SETTING_KEYS.filter(
+    (key) =>
+      !(joining && SETTINGS_UNAPPLIED_ON_JOIN.includes(key)) &&
+      projects.some((project) => project.settings[key] !== common[key])
   );
   if (differingFields.length > 0)
     throw new Error(
       `Playwright projects have different supported settings (${differingFields.join(", ")}).`
     );
-  return common;
+  // A setting the projects may disagree on is there when any sets it.
+  return Object.assign({}, ...projects.map(({ settings }) => settings));
 }
 
 /**
  * The supported settings in a `use` block, checked; `label` names the block
- * in an error. With `rejectUnsupported`, any other key is an error too.
+ * in an error.
  */
-export function supportedSettingsFromUse(
+function supportedSettingsFromUse(
   value: unknown,
-  label: string,
-  rejectUnsupported = false
+  label: string
 ): PlaywrightSettings {
   if (value === undefined) return {};
   if (!isRecord(value)) throw new TypeError(`${label} must be an object`);
 
-  const unsupported = Object.keys(value).filter(
-    (key) =>
-      !SUPPORTED_SETTING_KEYS.includes(
-        key as (typeof SUPPORTED_SETTING_KEYS)[number]
-      )
-  );
-  if (rejectUnsupported && unsupported.length > 0)
-    throw new TypeError(
-      `${label} contains unsupported option(s): ${unsupported.join(", ")}`
-    );
-
-  const settings: PlaywrightSettings = {};
-  const testIdAttribute = value.testIdAttribute;
-  if (testIdAttribute !== undefined) {
-    if (typeof testIdAttribute !== "string" || testIdAttribute.length === 0)
-      throw new TypeError(
-        `${label}.testIdAttribute must be a non-empty string`
-      );
-    settings.testIdAttribute = testIdAttribute;
+  const settings: Record<string, unknown> = {};
+  for (const key of SUPPORTED_SETTING_KEYS) {
+    const setting = value[key];
+    if (setting === undefined) continue;
+    const [valid, expected] = SETTING_CHECKS[key];
+    if (!valid(setting))
+      throw new TypeError(`${label}.${key} must be ${expected}`);
+    settings[key] = setting;
   }
-  for (const key of ["actionTimeout", "navigationTimeout"] as const) {
-    const timeout = value[key];
-    if (timeout === undefined) continue;
-    if (typeof timeout !== "number" || !Number.isFinite(timeout) || timeout < 0)
-      throw new TypeError(
-        `${label}.${key} must be a non-negative finite number`
-      );
-    settings[key] = timeout;
-  }
-  return settings;
+  return settings as PlaywrightSettings;
 }
 
 function invalidLoadedConfig(configPath: string, detail: string): Error {

@@ -16,6 +16,9 @@ export type BrowserRequest =
          * page, those a client that joins opens among them, is in one
          * context and one window, also headless. */
         readonly profile?: string | undefined;
+        /** Resolves the relative URLs Playwright's calls name on the pages
+         * of the context on `profile`, on this connection alone. */
+        readonly baseURL?: string | undefined;
       };
     }
   | { readonly join: DialogsLeftOpen & { readonly cdp: string } };

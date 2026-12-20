@@ -5,6 +5,8 @@ import {
   readFile,
   realpath,
   rm,
+  symlink,
+  writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -14,7 +16,7 @@ import { chromium } from "@playwright/test";
 
 import { CartPage } from "#pom/CartPage";
 import { LoginPage } from "#pom/LoginPage";
-import { expect, personAt, test } from "./fixtures";
+import { expect, fixtureProject, personAt, test } from "./fixtures";
 import { stockTraceTool } from "./stockTrace";
 
 /** The window's address, once the command has printed it. */
@@ -283,6 +285,89 @@ test.describe("ayme capture <url>", () => {
     } finally {
       await stock.close();
     }
+  });
+
+  test("on a Playwright newer than ayme supports, says so once at the start, above the first page in the window and in the package's header, and records all the same", async ({
+    fixturePages,
+    runRecorder,
+  }, testInfo) => {
+    test.setTimeout(60_000);
+    // A project whose Playwright is this app's, under a package.json that
+    // states a version newer than any ayme supports: the recorder reads
+    // the version from there, and loads the app's own files.
+    const project = testInfo.outputPath("project");
+    const installed = join(project, "node_modules", "@playwright", "test");
+    await mkdir(installed, { recursive: true });
+    const real = await realpath(
+      join(fixtureProject, "node_modules", "@playwright", "test")
+    );
+    for (const name of await readdir(real))
+      if (name !== "package.json")
+        await symlink(join(real, name), join(installed, name));
+    const manifest = JSON.parse(
+      await readFile(join(real, "package.json"), "utf8")
+    ) as Record<string, unknown>;
+    await writeFile(
+      join(installed, "package.json"),
+      JSON.stringify({ ...manifest, version: "1.99.0" })
+    );
+    // The newest Playwright ayme supports, from the one file that states it.
+    const { lastVerified } = JSON.parse(
+      await readFile(
+        join(
+          fixtureProject,
+          "..",
+          "..",
+          "packages",
+          "browser",
+          "playwright-range.json"
+        ),
+        "utf8"
+      )
+    ) as { lastVerified: string };
+    const said = `Playwright 1.99.0 is newer than ayme supports (up to ${lastVerified}). Recording works, but a step may be missed or misread.`;
+    const url = fixturePages.url("/cart.html");
+
+    const run = await runRecorder(["capture", url, "--start-recording"], {
+      cwd: project,
+    });
+    await run.waitForStdout("Recorder UI: ");
+    expect(run.stdout().split("\n")[0]).toBe(said);
+    const browser = await chromium.connectOverCDP(run.debugEndpoint);
+    try {
+      const pageAt = async (at: string) => {
+        const find = () =>
+          browser
+            .contexts()
+            .flatMap((context) => context.pages())
+            .find((page) => page.url() === at);
+        await expect.poll(() => find() !== undefined).toBe(true);
+        return find()!;
+      };
+      const window = new RecorderWindow(
+        await pageAt(windowUrlOf(run.stdout())!)
+      );
+      await expect.poll(() => window.timeline.setupNoteText()).toBe(said);
+
+      const page = await pageAt(url);
+      const cart = new CartPage(page);
+      const person = personAt(await page.context().newCDPSession(page));
+      await person.click(cart.addItemButton);
+      await expect(cart.itemCount).toHaveText("Items: 1");
+      await window.controls.finishButton.click();
+      expect(await run.exit).toEqual({ code: 0, signal: null });
+    } finally {
+      await browser.close();
+    }
+
+    expect(run.stdout().split(said)).toHaveLength(2);
+    expect(run.stderr()).toBe("");
+    const saved = /^Recording package: (.*)$/m.exec(run.stdout())?.[1];
+    const text = await readFile(saved!, "utf8");
+    expect(text.split("\nvisits:\n")[0]).toMatch(
+      /\nplaywright:\n {2}version: 1\.99\.0\n {2}verified: false$/
+    );
+    expect(text).toContain("kind: interaction");
   });
 
   test("names Playwright's own command that installs Chromium when the project's Playwright has none", async ({

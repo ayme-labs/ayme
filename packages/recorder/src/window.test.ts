@@ -240,7 +240,6 @@ describe("the window's server", () => {
       phase: "notRecording",
       visits: [],
       commands: ["record"],
-      warnings: [],
       url: "http://scripted.test/",
     });
 
