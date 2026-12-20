@@ -11,6 +11,7 @@ import {
   browserUnavailable,
   placeInRange,
   projectPlaywright,
+  SUPPORTED_PLAYWRIGHT,
   type BrowserRequest as BrowserToGet,
 } from "@ayme-dev/browser";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
@@ -28,11 +29,7 @@ import type {
   Page,
 } from "playwright-core";
 
-import type {
-  RecordedDialog,
-  RecorderWarning,
-  ToolbarBinding,
-} from "../../../contract";
+import type { RecordedDialog, ToolbarBinding } from "../../../contract";
 import { RecordedBrowser } from "../../../session/application";
 import {
   RecorderStartError,
@@ -102,7 +99,7 @@ import {
   notOnePageMessage,
 } from "../attachAddress";
 import { rangeText, recorderStartError } from "../startErrors";
-import { readInPart, reportLost, toldOfUnread } from "../unreadReports";
+import { reportLost, toldInPart, toldOfUnread } from "../unreadReports";
 import { heldByPageIn, inputNoteIn, type InputNote } from "../pageValues";
 import { storageStateIn } from "../storageFile";
 import { snapshotCallIds } from "../traceCallIds";
@@ -266,14 +263,6 @@ export const stockBrowser = (
               )
             : unavailable(cause),
       });
-      if (placeInRange(version) === "above")
-        Queue.offerUnsafe(signals, {
-          kind: "browserWarned",
-          warning: {
-            kind: "playwrightUnverified",
-            message: `Playwright ${version} is newer than the recorder is verified on: it needs ${rangeText}. It records all the same, and may miss or misread an input.`,
-          },
-        });
       // The scope closes once the recorder is done, after any save.
       yield* Effect.addFinalizer(() => Effect.promise(recorded.release));
       // Before its connection closes, an attached browser is put back as
@@ -285,6 +274,14 @@ export const stockBrowser = (
       return RecordedBrowser.of({
         signals,
         savesStorage: launch?.saveStorage !== undefined,
+        ...(placeInRange(version) === "above"
+          ? {
+              playwright: {
+                version,
+                supportedUpTo: SUPPORTED_PLAYWRIGHT.lastVerified,
+              },
+            }
+          : {}),
         // Handed over, never waited on: the answer is told as a signal, and
         // so is a request that broke while it was carried out. One for a
         // page that is gone is answered by nothing: the page's closing was
@@ -596,20 +593,15 @@ async function openPage(
   let gateChanges = 0;
   let pickingChanges = 0;
 
-  /** Tells a person of a document whose gate held nothing back, as it said
-   * on the console (`gateIn`). The text is the page's: a page can forge the
-   * warning, and nothing else. */
-  const heardOnConsole = (message: ConsoleMessage) => {
-    const said = message.text();
-    if (message.type() !== "debug" || !said.startsWith(`${heldBinding} `))
-      return;
-    tell({
-      kind: "browserWarned",
-      warning: {
-        kind: "notRecorded",
-        message: `Inputs on ${said.slice(heldBinding.length + 1)} are not recorded: the page changed JSON.stringify, or how it writes an object, as Prototype.js 1.6 does, and Playwright reports every input through it. The inputs still reach the page. Stop and finish in the recorder window, at the address the recorder printed.`,
-      },
-    });
+  /** Tells of a document of `page` whose gate held nothing back, as it said
+   * on the console (`gateIn`). The text is the page's: a page can forge it
+   * for itself, and for no other page. */
+  const heardOnConsole = (page: PageId, message: ConsoleMessage) => {
+    if (
+      message.type() === "debug" &&
+      message.text().startsWith(`${heldBinding} `)
+    )
+      tell({ kind: "inputsNotRecorded", page });
   };
   const track = (page: Page) => {
     const id = `page_${idOf.size + 1}` as PageId;
@@ -617,7 +609,7 @@ async function openPage(
     idOf.set(page, id);
     listenForDialogs(page);
     tell({ kind: "pageOpened", page: id, url: page.url() });
-    page.on("console", heardOnConsole);
+    page.on("console", (message) => heardOnConsole(id, message));
     page.on("request", (request) => {
       if (request.isNavigationRequest()) leaving.add(request.frame());
     });
@@ -890,7 +882,8 @@ async function openPage(
    * names of all files are the input's own state, set before the event
    * that Playwright reports: they are read from the input itself, however
    * late the report comes. An input that can no longer be read, or that
-   * holds other files by then, leaves the first name only, and a warning.
+   * holds other files by then, leaves the first name only, and the names
+   * listed as incomplete.
    */
   const asUpload = async (
     report: InteractionReport,
@@ -910,33 +903,23 @@ async function openPage(
     );
     markers = read.catch(() => {});
     const names = await read;
-    if (names?.[0] !== first)
-      tell({
-        kind: "browserWarned",
-        warning: {
-          kind: "uploadNamesUnknown",
-          message: `The names of the files chosen in ${selector} could not all be read: the upload is recorded with the first, ${first}.`,
-        },
-      });
+    const allRead = names?.[0] === first;
     return {
       ...report,
       type: "setInputFiles",
-      values: {
-        ...values,
-        files: names?.[0] === first ? names : [first],
-      },
+      values: { ...values, files: allRead ? names : [first] },
+      ...(allRead ? {} : { incomplete: ["files"] }),
     };
   };
   /** Reports are told in the order Playwright gave them, also when one
-   * waits for what is read of its target. */
+   * waits for what is read of its target. One that cannot be made is lost,
+   * of its page when that is known. */
   let reports: Promise<unknown> = Promise.resolve();
-  const inReportOrder = (make: () => Promise<BrowserSignal>) => {
+  const inReportOrder = (make: () => Promise<BrowserSignal>, page?: PageId) => {
     reports = reports
       .then(make)
-      .then(tell, (cause: unknown) => warn(reportLost(cause)));
+      .then(tell, (cause: unknown) => tell(reportLost(cause, page)));
   };
-  const warn = (warning: RecorderWarning) =>
-    tell({ kind: "browserWarned", warning });
   await context.addInitScript(installTargetWatch, chainBinding);
   // Every document gets the gate and the activity watch, both switched off,
   // before its own scripts run.
@@ -1079,16 +1062,16 @@ async function openPage(
       const callIds = await snapshotCallIds(file, marked, String(markCall));
       // Nothing waits for it any more.
       if (released) return;
-      if (Object.keys(callIds).length < marked.size)
-        tell({
-          kind: "browserWarned",
-          warning: {
-            kind: "traceWithoutCallIds",
-            message:
-              "The Recorder could not read the call ids from the trace: the package carries its trace, but not the ids that open its snapshots.",
-          },
-        });
-      tell({ kind: "traceStopped", trace: { file, callIds } });
+      tell({
+        kind: "traceStopped",
+        trace: {
+          file,
+          callIds,
+          ...(Object.keys(callIds).length < marked.size
+            ? { withoutCallIds: true }
+            : {}),
+        },
+      });
     } finally {
       // Playwright can finish writing it after `release` removed the rest.
       if (released) await removeFolder(folder);
@@ -1138,13 +1121,10 @@ async function openPage(
   /** The recorded context's storage state, written to the file asked for
    * as Playwright's own codegen writes it: cookies and local storage. To
    * read an origin no page is at, Playwright opens a page of its own, which
-   * it tells of to no listener. Asked only when a file was given. */
+   * it tells of to no listener. Asked only when a file was given. A failure
+   * is told with Playwright's own error: whoever asked names the file. */
   async function saveStorage() {
-    await context.storageState({ path: savedTo }).catch((cause: unknown) => {
-      throw new Error(
-        `Playwright could not write it to ${savedTo}: ${cause instanceof Error ? cause.message : String(cause)}`
-      );
-    });
+    await context.storageState({ path: savedTo });
     tell({ kind: "storageSaved" });
   }
 
@@ -1472,10 +1452,9 @@ async function openPage(
               )
             );
           } catch (cause) {
-            warn(readInPart(action.name, cause));
-            return told(report);
+            return told(toldInPart(report, cause));
           }
-        });
+        }, pageId);
       },
       // Playwright revises the report of typing with each key typed into
       // the same field.
@@ -1483,22 +1462,19 @@ async function openPage(
         const pageId = idOf.get(reported);
         if (!pageId) return;
         const { report } = reportFrom(reported, action, null);
-        inReportOrder(async () => ({
-          kind: "interactionRevised",
-          page: pageId,
-          report,
-        }));
-      },
-      unread: (reported, unread) => {
-        const pageId = idOf.get(reported);
-        const { warning, report } = toldOfUnread(pageId !== undefined, unread);
-        warn(warning);
-        if (pageId && report)
-          inReportOrder(async () => ({
-            kind: "interactionReported",
+        inReportOrder(
+          async () => ({
+            kind: "interactionRevised",
             page: pageId,
             report,
-          }));
+          }),
+          pageId
+        );
+      },
+      unread: (reported, unread) => {
+        const signal = toldOfUnread(idOf.get(reported), unread);
+        // In its place among the reports, as a revision read in full is.
+        inReportOrder(async () => signal);
       },
     });
     // A document that was open before the recorder started.
