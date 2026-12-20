@@ -5,7 +5,7 @@ import type { InspectorState } from "@ayme-dev/ayme/inspector";
 import { createInspectorClient, emptyInspectorState } from "./inspectorClient";
 import { webSocketInspectorContract } from "./webSocketInspectorContract";
 
-// Unit tests: the channel transport of the Inspector contract against a
+// Integration tests: the channel transport of the Inspector contract against a
 // WebSocket the test drives, the way a Session's process serves it. Frames
 // are the server's: requests `{ id, method, params, tab }`; replies
 // `{ id, result }`, `{ id, error }`, `{ event }`, `{ tab }`, `{ token }` and
