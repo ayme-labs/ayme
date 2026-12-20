@@ -329,7 +329,9 @@ export const openSession = (
       started: afterStart(({ held }) =>
         Effect.gen(function* () {
           if (!(yield* Deferred.isDone(ending)))
-            return (opened ? openedAnswer : joinedAnswer)(held.address, name);
+            return opened
+              ? openedAnswer(held.address, name)
+              : joinedAnswer(held.address, name, held.unapplied);
           return failed(endedAtStart(yield* Deferred.await(ended)));
         })
       ),

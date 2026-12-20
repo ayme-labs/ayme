@@ -8,6 +8,10 @@
       "types": "./compatRunCheck.d.ts",
       "default": "./compatRunCheck.js"
     },
+    "./lanes": {
+      "types": "./lanes.d.ts",
+      "default": "./lanes.js"
+    },
     "./stryker": {
       "types": "./stryker.d.ts",
       "default": "./stryker.js"

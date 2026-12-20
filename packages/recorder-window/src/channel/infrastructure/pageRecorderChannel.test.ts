@@ -12,7 +12,6 @@ const update = (revision: number): RecorderUpdate => ({
     phase: "recording",
     visits: [],
     commands: ["stop"],
-    warnings: [],
     url: null,
   },
 });

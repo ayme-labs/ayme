@@ -13,7 +13,7 @@ const controlVariants = cva("inline-flex gap-0.5 bg-muted", {
 const optionVariants = cva(
   // Selected is the card colour, raised; in dark mode the card is darker
   // than the track, so it lightens with the foreground instead.
-  "py-0.5 text-xs font-medium text-muted-foreground transition-[scale,background-color,color,box-shadow] duration-fast ease-out outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring motion-safe:active:scale-[0.97] aria-checked:bg-card aria-checked:text-foreground aria-checked:shadow-xs dark:aria-checked:bg-foreground/15",
+  "py-0.5 text-xs font-medium text-muted-foreground transition-[scale,background-color,color,box-shadow] duration-fast ease-out focus-visible:outline-hidden hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring motion-safe:active:scale-[0.97] aria-checked:bg-card aria-checked:text-foreground aria-checked:shadow-xs dark:aria-checked:bg-foreground/15",
   {
     variants: {
       size: {

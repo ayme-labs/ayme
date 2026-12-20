@@ -172,10 +172,23 @@ export const openedAnswer = (address: string, name: string): SessionAnswer => ({
 });
 
 /** The answer to the command that started the Session named `name` on a
- * browser it joined. */
-export const joinedAnswer = (address: string, name: string): SessionAnswer => ({
+ * browser it joined, which does not get the `unapplied` options of the
+ * project's Playwright config. */
+export const joinedAnswer = (
+  address: string,
+  name: string,
+  unapplied: readonly string[]
+): SessionAnswer => ({
   ok: true,
-  text: `A Session started on the browser at ${address}.\n${commandLine(name, "detach")} ends the Session and leaves the browser running.`,
+  text: [
+    `A Session started on the browser at ${address}.`,
+    ...(unapplied.length === 0
+      ? []
+      : [
+          `ayme does not apply your Playwright config's ${unapplied.join(" and ")} to a browser it attaches to.`,
+        ]),
+    `${commandLine(name, "detach")} ends the Session and leaves the browser running.`,
+  ].join("\n"),
   data: { address },
 });
 

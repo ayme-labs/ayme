@@ -97,7 +97,7 @@ export function Divider({
       tabIndex={0}
       title="Drag to resize. Double-click to reset."
       className={cn(
-        "relative z-10 flex-none touch-none outline-none",
+        "relative z-10 flex-none touch-none focus-visible:outline-hidden",
         resizeGrip,
         "after:rounded-full",
         shape[orientation].line,

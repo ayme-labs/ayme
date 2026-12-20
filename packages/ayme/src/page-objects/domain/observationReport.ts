@@ -64,20 +64,23 @@ function sameMemberObservations(
   );
 }
 
+/** A console diagnostic, at the console level it is logged at. */
+export type ObservationMessage = { level: "error" | "warn"; text: string };
+
 /**
  * Package-internal: what `observation` of the registered Page Object `pomId`
  * found wrong that `last` did not, one message each: Page Object Code that
- * threw, an invalid member or root, or a root or a Locator
- * declared as one matching several elements. A problem is reported again only
- * when it changed, or was gone and is back. A root matching none is ordinary
- * absence, never reported.
+ * threw, an invalid member or root, or a root matching several elements, as
+ * errors, and a Locator declared as one matching several elements, as a
+ * warning. A problem is reported again only when it changed, or was gone and
+ * is back. A root matching none is ordinary absence, never reported.
  */
-export function newObservationErrors(
+export function newObservationMessages(
   pomId: string,
   last: LastObservation,
   { instances, memberObservations }: PageObjectObservation
-): string[] {
-  const errors: string[] = [];
+): ObservationMessage[] {
+  const messages: ObservationMessage[] = [];
   const previous = new Map(
     last.instances?.map((instance) => [instance.path, instance])
   );
@@ -85,10 +88,11 @@ export function newObservationErrors(
     const before = previous.get(instance.path);
     const threwBefore = new Set(before && threwSentences(before));
     for (const threw of threwSentences(instance))
-      if (!threwBefore.has(threw)) errors.push(threw);
+      if (!threwBefore.has(threw))
+        messages.push({ level: "error", text: threw });
     const several = rootMatchesSeveral(pomId, instance);
     if (several && instance.rootCount !== before?.rootCount)
-      errors.push(several);
+      messages.push({ level: "error", text: several });
   }
   const previousErrors = new Set(
     last.memberObservations
@@ -103,9 +107,9 @@ export function newObservationErrors(
       text !== undefined &&
       !previousErrors.has(text)
     )
-      errors.push(text);
+      messages.push({ level: observation.error ? "error" : "warn", text });
   }
-  return errors;
+  return messages;
 }
 
 function rootMatchesSeveral(
