@@ -59,21 +59,14 @@ export type {
   NavigationRegistration,
   NavigationSignal,
 } from "./observation/StructuralObservationSession";
-export {
-  startsNewVisit,
-  VisitWithoutObservationError,
-} from "./observation/StructuralTimeline";
+export { startsNewVisit } from "./observation/StructuralTimeline";
 export type {
   StructuralActionStartedEntry,
   StructuralActionCompletedEntry,
   StructuralNavigationEntry,
   StructuralVisitOpeningNavigationEntry,
-  StructuralActionTimelineEvidence,
   StructuralObservationEntry,
-  StructuralResolvedChange,
-  StructuralTreeEvidenceResolver,
   StructuralVisitSnapshot,
-  StructuralVisitTimelineEvidence,
 } from "./observation/StructuralTimeline";
 export { StructuralIdentityLedger } from "./observation/StructuralIdentityLedger";
 export type {
