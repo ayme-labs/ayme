@@ -2,6 +2,7 @@ import { basename } from "node:path";
 import {
   findPlaywrightConfig,
   playwrightConfigSettings,
+  SETTINGS_UNAPPLIED_ON_JOIN,
 } from "@ayme-dev/browser";
 import { Effect } from "effect";
 
@@ -26,10 +27,12 @@ export type SessionPlaywrightSettings = {
 };
 
 /** The settings of the Playwright Test config in `projectDir`, read once,
- * at the Session's start; ayme's limits where it sets none, or where there
- * is no config. A config that cannot be used fails the start. */
+ * at the Session's start, for a browser ayme opens or, `joining`, one it
+ * joins; ayme's limits where it sets none, or where there is no config. A
+ * config that cannot be used fails the start. */
 export const projectSettings = (
-  projectDir: string
+  projectDir: string,
+  joining = false
 ): Effect.Effect<SessionPlaywrightSettings, SessionStartError> =>
   Effect.suspend(() => {
     const config = findPlaywrightConfig(projectDir);
@@ -39,10 +42,10 @@ export const projectSettings = (
         navigationTimeout: NAVIGATION_LIMIT,
       });
     return Effect.tryPromise({
-      try: () => playwrightConfigSettings(config, projectDir),
+      try: () => playwrightConfigSettings(config, projectDir, { joining }),
       catch: (cause) =>
         new SessionStartError(
-          `${cause instanceof Error ? cause.message : String(cause)}\nA Session reads testIdAttribute, actionTimeout, navigationTimeout, baseURL and locateOnlyVisible from the project's ${basename(config)}: it must load, and its Playwright projects must agree on each of them.`
+          `${cause instanceof Error ? cause.message : String(cause)}\nA Session reads testIdAttribute, actionTimeout, navigationTimeout, baseURL and locateOnlyVisible from the project's ${basename(config)}: it must load, and its Playwright projects must agree on each one the Session applies.`
         ),
     }).pipe(
       // The reader leaves out each option the config does not set.
@@ -58,7 +61,4 @@ export const projectSettings = (
  * contexts exist already, and Playwright's public API cannot set them. */
 export const unappliedOnJoin = (
   settings: SessionPlaywrightSettings
-): string[] =>
-  (["baseURL", "locateOnlyVisible"] as const).filter(
-    (option) => settings[option]
-  );
+): string[] => SETTINGS_UNAPPLIED_ON_JOIN.filter((option) => settings[option]);

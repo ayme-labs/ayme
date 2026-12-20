@@ -9,6 +9,7 @@ import type {
 import { pictureRef } from "./refs";
 import { Timeline } from "./timeline";
 import { pageId, snapshotId } from "../../../testing/ids";
+import { changesOf } from "../../../testing/timeline/timelineBuilders";
 
 // Issue #1529: a press no click followed, which Playwright never reports. The
 // page names what was pressed; the timeline finds that element in the read
@@ -342,8 +343,8 @@ describe("a press no click followed", () => {
       "interaction",
       "change",
     ]);
-    expect(entries[0]?.changes).toBeNull();
-    expect(JSON.stringify(entries[1]?.changes)).toContain("Synced");
+    expect(changesOf(entries[0])).toBeNull();
+    expect(JSON.stringify(changesOf(entries[1]))).toContain("Synced");
   });
 
   it("leaves a focus moved just before it to a change of the page's own, when a press before it that only moved that focus is no step", async () => {
@@ -401,8 +402,8 @@ describe("a press no click followed", () => {
       "interaction",
       "change",
     ]);
-    expect(JSON.stringify(entries[1]?.changes)).toContain("City");
-    expect(entries[2]?.changes).toBeNull();
+    expect(JSON.stringify(changesOf(entries[1]))).toContain("City");
+    expect(changesOf(entries[2])).toBeNull();
   });
 
   it("lists no change of it either when a click after it shows the focus that click's press moved at the read the press ends at", async () => {

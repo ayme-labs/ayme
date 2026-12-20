@@ -100,11 +100,11 @@ export const surfaces = {
   },
   recorderCommand: {
     name: "`ayme capture` command",
-    what: "The `ayme` command of @ayme-dev/cli. `ayme capture` opens the app at an address in Chromium for recording, with options to open it without a window, to start already recording, and to load or save a login; with `--cdp=<url>` instead, it records a Chromium that is already running. When Chromium cannot be opened, it names Playwright's own command that installs it. It also prints its help and its version",
+    what: "The `ayme` command of @ayme-dev/cli. `ayme capture` opens the app at an address in Chromium for recording, with options to open it without a window, to start already recording, and to load or save a login; with `--cdp=<url>` instead, it records a Chromium that is already running. When Chromium cannot be opened, it names Playwright's own command that installs it. When the recording ends, it prints where the package is saved, how many steps were recorded with less and how many places may be missing something, and what the save left out, and exits with 0, 1 or 2. It also prints its help and its version",
     consumers: {
       appTester: "Starts a recording, and loads or saves a login",
       codingAgent:
-        "Runs the recording command for the user when the ayme-capture skill tells it to",
+        "Runs the recording command for the user when the ayme-capture skill tells it to, and acts on its exit code",
     },
     sources: [
       "packages/cli",
@@ -123,7 +123,7 @@ export const surfaces = {
   },
   recordingPackage: {
     name: "Recording Package",
-    what: "The saved recording files: each page visit, each step and what it changed, plus a browser trace",
+    what: "The saved recording files: each page visit, each step and what it changed, plus a browser trace. It says where it may be missing something: Recording Gaps and the parts of an entry it could not read",
     consumers: {
       codingAgent:
         "Reads a recording and turns it into page objects and a test that replays the flow",

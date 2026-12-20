@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { afterEach, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { cdp, userEvent } from "vitest/browser";
+// The Playwright provider gives `cdp()` its calls.
+import type {} from "@vitest/browser-playwright";
 import { createPage } from "@ayme-dev/playwright-lite";
 
 import { renderPart } from "../../../testing/renderPart";
@@ -123,6 +125,30 @@ it("is one Tab stop that enters at the active lens, and moves one lens per arrow
   await expect
     .poll(() => navigator.root.textContent())
     .toContain("The Tools tree");
+});
+
+it("outlines the focused lens, and only it, in forced colors", async () => {
+  // Forced colors drop the focus ring, a box shadow, but draw outlines.
+  const forcedColors = (value: "active" | "none") =>
+    cdp().send("Emulation.setEmulatedMedia", {
+      features: [{ name: "forced-colors", value }],
+    });
+  const outline = (name: "Model" | "Tools") =>
+    navigator
+      .lens(name)
+      .evaluate((lens) => getComputedStyle(lens).outlineStyle);
+  renderNavigator();
+  await navigator.searchBox.focus();
+
+  try {
+    await forcedColors("active");
+    await userEvent.keyboard("{Tab}");
+
+    expect(await outline("Model")).toBe("solid");
+    expect(await outline("Tools")).toBe("none");
+  } finally {
+    await forcedColors("none");
+  }
 });
 
 it("searches every lens at once", async () => {

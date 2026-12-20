@@ -161,13 +161,64 @@ it("names the settings the projects disagree on", async () => {
     "Playwright projects have different supported settings (testIdAttribute, actionTimeout, baseURL, locateOnlyVisible)."
   );
   await expect(
-    playwrightConfigSettings(config, folder, "firefox")
+    playwrightConfigSettings(config, folder, { projectName: "firefox" })
   ).resolves.toEqual({
     testIdAttribute: "data-qa",
     actionTimeout: 2_000,
     baseURL: "http://localhost:3000",
     locateOnlyVisible: true,
   });
+});
+
+it("for a browser ayme joins, needs the projects to agree only on the settings it gets, and reads one it does not get when any project sets it", async () => {
+  const config = join(folder, "playwright.config.ts");
+  await writeFile(config, "");
+  await installLoader({}, [
+    {
+      project: {
+        name: "chromium",
+        use: { actionTimeout: 1_000, baseURL: "http://localhost:3000" },
+      },
+    },
+    {
+      project: {
+        name: "firefox",
+        use: { actionTimeout: 1_000, locateOnlyVisible: true },
+      },
+    },
+  ]);
+
+  await expect(
+    playwrightConfigSettings(config, folder, { joining: true })
+  ).resolves.toStrictEqual({
+    testIdAttribute: "data-testid",
+    actionTimeout: 1_000,
+    baseURL: "http://localhost:3000",
+    locateOnlyVisible: true,
+  });
+  await expect(playwrightConfigSettings(config, folder)).rejects.toThrow(
+    "Playwright projects have different supported settings (baseURL, locateOnlyVisible)."
+  );
+});
+
+it("for a browser ayme joins, still names a setting it gets that the projects disagree on", async () => {
+  const config = join(folder, "playwright.config.ts");
+  await writeFile(config, "");
+  await installLoader({}, [
+    {
+      project: {
+        name: "chromium",
+        use: { actionTimeout: 1_000, baseURL: "http://localhost:3000" },
+      },
+    },
+    { project: { name: "firefox", use: { actionTimeout: 2_000 } } },
+  ]);
+
+  await expect(
+    playwrightConfigSettings(config, folder, { joining: true })
+  ).rejects.toThrow(
+    "Playwright projects have different supported settings (actionTimeout)."
+  );
 });
 
 // The Playwright canary runs this one on the newest Playwright Test, so a
