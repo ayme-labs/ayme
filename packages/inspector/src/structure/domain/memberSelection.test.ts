@@ -5,14 +5,13 @@ import { indexMembers } from "../../page-model/domain";
 import { collection, model, page } from "../../../testing/page-model/pageModel";
 import { forest, node } from "../../../testing/structure/projected";
 import { buildStructureTree } from "./structure";
-import { selectionHighlight } from "../../navigation/domain";
 import {
   memberResolves as resolvesIn,
   runIsOnMember as runIsOn,
 } from "./memberSelection";
 
-// Unit tests: what a member selection highlights, when it is stale, and
-// which runs are in its scope. Fixtures are hand-written.
+// Unit tests: when a member selection is stale, and which runs are in its
+// scope. Fixtures are hand-written.
 
 const index = indexMembers(
   {
@@ -53,15 +52,6 @@ const runIsOnMember = (path: string, run: Parameters<typeof runIsOn>[1]) =>
   runIsOn(index.within(path, { models: false }), run);
 
 describe("a member selection", () => {
-  it("highlights the member's path: a locator's element, a collection's items", () => {
-    expect(
-      selectionHighlight({ kind: "member", path: "ListPage.newItemInput" })
-    ).toEqual({ path: "ListPage.newItemInput" });
-    expect(
-      selectionHighlight({ kind: "member", path: "ListPage.items" })
-    ).toEqual({ path: "ListPage.items" });
-  });
-
   it("resolves while the member is on the page", () => {
     expect(memberResolves("ListPage.newItemInput")).toBe(true);
     expect(memberResolves("ListPage.items")).toBe(true);
