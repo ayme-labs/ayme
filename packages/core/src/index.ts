@@ -16,11 +16,6 @@ export {
 } from "./tree/StructuralSelfChange";
 export { SyntheticAriaRefFactory } from "./tree/SyntheticAriaRefFactory";
 export {
-  defineStructuralEnrichment,
-  type StructuralEnrichmentKind,
-  type StructuralEnrichmentSelection,
-} from "./tree/StructuralEnrichment";
-export {
   projectStructuralNodeForest,
   type ProjectedStructuralNode,
   type ProjectedStructuralNodeForest,
