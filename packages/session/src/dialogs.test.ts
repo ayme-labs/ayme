@@ -395,6 +395,48 @@ it("a Tab no command touched yet whose dialog is opening is hosted only once the
   expect(browser.hosted).toBe(true);
 });
 
+it("commands and a window that reach a Tab not hosted yet while its dialog opens host it once: once the dialog closes, each is answered, and so are later commands", async () => {
+  const { session, browser } = await startScriptedSession({
+    ...opening,
+    inspector: WINDOW,
+  });
+  browser.show(shop);
+
+  browser.openDialog(confirm);
+  const window = session.listen();
+  const listing = session.ask({ tools: {} });
+  const run = session.ask(readHeading);
+  expect(await pending(Promise.race([listing, run]))).toBe(true);
+  expect(window.heard).toEqual([]);
+  browser.closeDialog();
+
+  expect(await listing).toMatchObject({ ok: true });
+  expect(await run).toMatchObject({ ok: true });
+  expect(await session.ask(readHeading)).toMatchObject({ ok: true });
+  await browser.until(() => window.heard.length > 0);
+  expect(window.heard).toEqual([{ tab: 1 }]);
+});
+
+it("commands that reach a Tab not hosted yet while its dialog opens are each answered with the dialog once it counts, and the Tab is hosted once it closes", async () => {
+  const { session, browser } = await startScriptedSession(opening);
+  browser.show(shop);
+
+  browser.openDialog(confirm);
+  const listing = session.ask({ tools: {} });
+  const run = session.ask(readHeading);
+  expect(await pending(Promise.race([listing, run]))).toBe(true);
+  browser.dialogStaysOpen();
+
+  expect(await listing).toEqual({
+    ok: false,
+    text: `Tab t1: http://127.0.0.1:5173/shop.html\n${DIALOG_OPEN}`,
+  });
+  expect(await run).toEqual({ ok: false, text: DIALOG_OPEN });
+  expect(browser.hosted).toBe(false);
+  browser.closeDialog();
+  expect(await session.ask(readHeading)).toMatchObject({ ok: true });
+});
+
 it("a dialog that counts while its Tab is being hosted answers the command waiting for it, and the Tab is hosted only once the dialog is answered", async () => {
   const { session, browser } = await startScriptedSession(opening);
   browser.show(shop);

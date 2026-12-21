@@ -514,7 +514,9 @@ const hostOn =
           selectors
         );
         const stop = await ayme.start();
-        if (page.isClosed()) stop();
+        // Hosting may have been cancelled while the runtime started, and one
+        // left running would refuse the page to every later one.
+        if (signal.aborted || page.isClosed()) stop();
         else page.once("close", stop);
         return hostedTab(
           page,
