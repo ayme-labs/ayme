@@ -75,7 +75,7 @@ jobs:
         env:
           AYME_CANARY_PLAYWRIGHT: ${{ steps.version.outputs.version }}
         run: |
-          pnpm --filter @ayme-dev/ayme exec vitest run src/packedConsumer.test.ts \
+          pnpm --filter @ayme-dev/ayme run test:package \
             -t "compile a Page Object Model with Playwright $AYME_CANARY_PLAYWRIGHT" 2>&1 | tee packed-consumer.log
           grep -Eq 'Tests +1 passed' packed-consumer.log
       - name: Config loader test
@@ -87,7 +87,7 @@ jobs:
         run: |
           pnpm --filter @ayme-dev/browser add --save-dev \
             "@playwright/test@$VERSION" 2>&1 | tee config-loader.log
-          pnpm --filter @ayme-dev/browser exec vitest run src/playwrightConfig.test.ts \
+          pnpm --filter @ayme-dev/browser run test:config-loader \
             -t "loads the settings of a real config" 2>&1 | tee -a config-loader.log
           grep -Eq 'Tests +1 passed' config-loader.log
       # The whole suites, in a project with only that Playwright, outside the

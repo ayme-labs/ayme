@@ -1,5 +1,6 @@
 import { Context, type Effect, type Queue } from "effect";
 
+import type { UnverifiedPlaywright } from "../../contract";
 import type { BrowserRequest, BrowserSignal } from "../domain/lifecycle";
 
 /**
@@ -30,5 +31,8 @@ export class RecordedBrowser extends Context.Service<
     /** The browser was given a file to save its storage state to
      * (`--save-storage`): the recorder asks for that save as it ends. */
     readonly savesStorage: boolean;
+    /** The project's Playwright, when it is newer than the versions the
+     * recorder is verified on. Absent when it is within them. */
+    readonly playwright?: UnverifiedPlaywright;
   }
 >()("@ayme-dev/recorder/session/RecordedBrowser") {}
