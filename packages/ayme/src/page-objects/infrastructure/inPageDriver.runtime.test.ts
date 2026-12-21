@@ -1,3 +1,4 @@
+import { selectors } from "@playwright/test";
 import { expect, it } from "vitest";
 
 import {
@@ -5,7 +6,7 @@ import {
   useChromium,
 } from "../../../testing/nodeHost.testSupport";
 import { savePageProbes } from "../../../testing/savePageProbes.testSupport";
-import { inPage } from "../../in-page";
+import { inPage, registerAymeRef } from "../../in-page";
 import { inPageDriver, itemsOf } from "./inPageDriver";
 
 // Playwright's highlight adds an overlay host under <html>. That is no change
@@ -81,6 +82,7 @@ it("finds where a Locator reads an item of a collection, and only outside quotes
 });
 
 it("reads an item afresh once a re-render replaced the elements its read pinned", async () => {
+  await registerAymeRef(selectors);
   const page = await pageShowing("<ul><li>A</li><li>B</li><li>C</li></ul>");
   const reading = inPageDriver(() => inPage(page)).reading();
   const rows = page.locator("li");
@@ -96,4 +98,23 @@ it("reads an item afresh once a re-render replaced the elements its read pinned"
     );
 
   expect((await reading.probe(rows.nth(2), "row")).count).toBe(1);
+});
+
+it("reads the first item of a nested collection afresh once a re-render replaced both collections", async () => {
+  await registerAymeRef(selectors);
+  const page = await pageShowing(
+    "<main><ul><li>A</li><li>B</li></ul><ul><li>C</li><li>D</li></ul></main>"
+  );
+  const reading = inPageDriver(() => inPage(page)).reading();
+  const lists = page.locator("ul");
+  const rows = lists.nth(1).locator("li");
+  for (const root of [lists.nth(0), lists.nth(1), rows.nth(0), rows.nth(1)])
+    await reading.probe(root, "item");
+
+  await page.locator("main").evaluate((main) => {
+    const copy = main.cloneNode(true);
+    main.replaceChildren(...copy.childNodes);
+  });
+
+  expect((await reading.probe(rows.nth(0), "item")).count).toBe(1);
 });

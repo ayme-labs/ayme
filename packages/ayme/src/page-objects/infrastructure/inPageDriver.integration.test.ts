@@ -12,7 +12,11 @@ function reading(pin: () => Promise<string[]>) {
   const pins: string[] = [];
   const frame = { locator: (selector: string) => locator(selector) };
   const locator = (selector: string) =>
-    ({ _selector: selector, _frame: frame }) as unknown as Locator;
+    ({
+      _selector: selector,
+      _frame: frame,
+      count: async () => 1,
+    }) as unknown as Locator;
   const inPage = {
     probe: async (root: Locator) => {
       probed.push((root as unknown as { _selector: string })._selector);

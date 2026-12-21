@@ -48,6 +48,19 @@ function readingDriver(driver: PageDriver, inPageOf: () => InPage): PageDriver {
   // The item each collection was first read at, until another one pins it.
   const firstRead = new Map<string, number>();
   const pinned = new Map<string, Promise<string[]>>();
+  let engineChecked = false;
+  async function pin(frame: Frame, prefix: string): Promise<string[]> {
+    // Through an outer collection's pin, so its items aren't resolved again.
+    const items = (await through(frame.locator(prefix))).locator;
+    const refs = await inPageOf().pin(items);
+    if (refs[0] !== undefined && !engineChecked) {
+      // Throws on a Page from another copy of Playwright than the one that
+      // has the `ayme-ref` engine: no ref can be read through there.
+      await frame.locator(selectorForRef(refs[0])).count();
+      engineChecked = true;
+    }
+    return refs;
+  }
   /** The Locator to read `target` through, and the collection it pinned. */
   async function through(
     target: Locator
@@ -55,28 +68,25 @@ function readingDriver(driver: PageDriver, inPageOf: () => InPage): PageDriver {
     const items = itemsOf(target);
     if (!items) return { locator: target };
     const { frame, splits } = items;
+    // The innermost collection, so one inside another's item is pinned too.
+    // A lone `first()`, or one item read again, is not worth pinning.
+    const innermost = splits.at(-1)!;
+    const first = firstRead.get(innermost.prefix);
+    if (first === undefined) firstRead.set(innermost.prefix, innermost.index);
+    else if (first !== innermost.index && !pinned.has(innermost.prefix))
+      pinned.set(
+        innermost.prefix,
+        pin(frame, innermost.prefix).catch(() => [])
+      );
     for (const { prefix, index, rest } of [...splits].reverse()) {
-      const pin = pinned.get(prefix);
-      if (!pin) continue;
-      const ref = (await pin)[index];
+      const refs = pinned.get(prefix);
+      if (!refs) continue;
+      const ref = (await refs)[index];
       return ref === undefined
         ? { locator: target }
         : { locator: frame.locator(`${selectorForRef(ref)}${rest}`), prefix };
     }
-    // A lone `first()`, or one item read again, is not worth pinning.
-    const { prefix, index } = splits.at(-1)!;
-    const first = firstRead.get(prefix);
-    if (first === undefined || first === index) {
-      firstRead.set(prefix, index);
-      return { locator: target };
-    }
-    pinned.set(
-      prefix,
-      inPageOf()
-        .pin(frame.locator(prefix))
-        .catch(() => [])
-    );
-    return through(target);
+    return { locator: target };
   }
   return {
     ...driver,
@@ -84,9 +94,10 @@ function readingDriver(driver: PageDriver, inPageOf: () => InPage): PageDriver {
       const { locator, prefix } = await through(root);
       const state = await driver.probe(locator, label);
       if (prefix === undefined || state.count !== 0) return state;
-      // A re-render may have replaced the pinned element: pin afresh. Not
-      // for `refs`, where an item without the member is common.
-      pinned.delete(prefix);
+      // A re-render may have replaced the pinned elements, an outer
+      // collection's too: pin afresh. Not for `refs`, where an item without
+      // the member is common.
+      for (const split of itemsOf(root)!.splits) pinned.delete(split.prefix);
       return driver.probe((await through(root)).locator, label);
     },
     refs: async (locator) => driver.refs((await through(locator)).locator),
