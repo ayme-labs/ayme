@@ -43,6 +43,28 @@ describe("StructuralObservationSession", () => {
     ]);
   });
 
+  it("returns the Visit it stored when a navigation starts one", () => {
+    const session = sessionWithClock([1, 2]);
+
+    const first = session.recordNavigation({
+      pageId: PAGE,
+      url: "https://example.test/one",
+      cause: "initial",
+    });
+    const second = session.recordNavigation({
+      pageId: PAGE,
+      url: "https://example.test/two",
+      cause: "navigate",
+    });
+
+    if (first.kind !== "visit-started" || second.kind !== "visit-started")
+      throw new Error("Expected both navigations to start a Visit.");
+    expect(session.getVisits().map((visit) => visit.id)).toEqual([
+      first.visit.id,
+      second.visit.id,
+    ]);
+  });
+
   it("orders visits by the session timeline and ignores normalized duplicate URLs", () => {
     const session = sessionWithClock([20, 10, 30]);
 
@@ -219,6 +241,33 @@ describe("StructuralObservationSession identity ledger", () => {
       status: "unresolved",
       reason: "removed",
     });
+  });
+
+  it("keeps each page's identities apart when two pages reuse the same refs", async () => {
+    const { session } = recordingSession();
+    const other = PageIdSchema.parse("page@other");
+    const observeOn = (pageId: typeof PAGE, yaml: string) => {
+      const observed = StructuralTree.fromAriaSnapshotYaml(
+        yaml,
+        new SyntheticAriaRefFactory()
+      );
+      session.recordObservation({
+        kind: "observation",
+        pageId,
+        tree: { resolve: async () => observed },
+      });
+    };
+    observeOn(PAGE, '- button "Save" [ref=e1]');
+    observeOn(other, '- link "Home" [ref=e1]');
+    observeOn(PAGE, '- button "Save" [ref=e3]');
+    observeOn(other, '- link "Home" [ref=e5]');
+
+    const onPage = await session.readIdentityLedger(PAGE, (read) => read);
+    const onOther = await session.readIdentityLedger(other, (read) => read);
+
+    expect(onPage.resolve(ref("e1"))).toMatchObject({ currentRef: "e3" });
+    expect(onOther.resolve(ref("e1"))).toMatchObject({ currentRef: "e5" });
+    expect(onPage.resolve(ref("e5"))).toMatchObject({ reason: "unknown-ref" });
   });
 
   it("hands `read` the observation it last reconciled", async () => {
