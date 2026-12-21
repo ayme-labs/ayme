@@ -184,11 +184,7 @@ describe("StructuralObservationSession identity ledger", () => {
         kind: "observation",
         at: observedAt,
         pageId: PAGE,
-        tree: {
-          pageId: PAGE,
-          capturedAt: observedAt,
-          resolve: resolve ?? (async () => observed),
-        },
+        tree: { resolve: resolve ?? (async () => observed) },
       });
     };
     const navigate = (url: string, cause: "initial" | "navigate") =>
@@ -295,7 +291,7 @@ describe("StructuralObservationSession readChange", () => {
         kind: "observation",
         at: observedAt,
         pageId,
-        tree: { pageId, capturedAt: observedAt, resolve: async () => observed },
+        tree: { resolve: async () => observed },
       });
     };
     const navigate = (url: string, cause: "initial" | "navigate") =>
