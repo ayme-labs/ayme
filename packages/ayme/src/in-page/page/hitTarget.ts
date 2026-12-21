@@ -133,7 +133,9 @@ function innermostElementAt(
 
 /**
  * `root.elementsFromPoint` and `root.elementFromPoint` without the elements
- * `passThrough` passes: the single one is then the first of the others.
+ * `passThrough` passes: the single one is then the first of the others. A
+ * `display: contents` element hit on its own text under a passed one is in
+ * neither, since only the single-element query ever reports it.
  */
 function elementsAt(
   root: Document | ShadowRoot,
