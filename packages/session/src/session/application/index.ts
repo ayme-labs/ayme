@@ -9,5 +9,6 @@ export {
   type TabIds,
   type TabInspector,
 } from "./sessionBrowser";
+export type { Recording, SessionRecorder } from "./recording";
 export { RunTold } from "./runTold";
 export { PageObjectsBuild, type BuiltPageObjects } from "./pageObjectsBuild";

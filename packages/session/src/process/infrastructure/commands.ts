@@ -19,8 +19,14 @@ import {
   paramsNotJson,
   paramsTooLarge,
   paramsUnreadable,
+  commandLine,
+  recordingsTold,
+  recordingUnknown,
+  type Recordings,
+  type RunningRecording,
   type SessionAnswer,
   type SessionRequest,
+  unknownRequest,
 } from "../../session/domain";
 import type { FromOpener } from "./background";
 import {
@@ -29,6 +35,7 @@ import {
   cannotTell,
   claimRecord,
   endedBeforeAnswer,
+  keptRecordings,
   liveRecord,
   liveRecords,
   nameOf,
@@ -76,18 +83,30 @@ export async function askSession(
   }
 }
 
+/** Why a command reaches no Session of `place`. */
+const noSession = (place: SessionPlace): string =>
+  notOpen(
+    place,
+    liveRecords(place.projectDir).map(({ name }) => name)
+  );
+
 async function reach(
   place: SessionPlace,
   request: SessionRequest
 ): Promise<SessionAnswer> {
   const record = liveRecord(place);
-  if (!record)
-    return failed(
-      notOpen(
-        place,
-        liveRecords(place.projectDir).map(({ name }) => name)
-      )
-    );
+  if (!record) return failed(noSession(place));
+  return reachAt(place, record, request, send);
+}
+
+/** Sends `request` with `send` to the Session of `record`, the live claim
+ * of `place`. */
+async function reachAt(
+  place: SessionPlace,
+  record: NonNullable<ReturnType<typeof liveRecord>>,
+  request: SessionRequest,
+  send: (socket: string, request: SessionRequest) => Promise<SessionAnswer>
+): Promise<SessionAnswer> {
   // A Session listens before its claim is marked started, so one retry
   // covers a start that listened while the command looked.
   for (let retried = false; ;) {
@@ -110,6 +129,48 @@ async function reach(
     retried ||= now.started;
   }
 }
+
+/** What `ayme mcp` hears of a recording it asks `place`'s Session for:
+ * its answer, or that no Session is open. */
+export type RecordingAnswer = SessionAnswer & { readonly noSession?: true };
+
+/** Asks `place`'s Session to record its browser. The recording is the
+ * Session's: it goes on when this process ends. */
+export async function startRecording(
+  place: SessionPlace
+): Promise<RecordingAnswer> {
+  const answer = await askSession(place, { recording: { start: {} } });
+  if (answer.ok || unusableName(place)) return answer;
+  // By its sentence: an answer of an older ayme has nothing else to tell it by.
+  if (answer.text === unknownRequest.text)
+    return recordingUnknown(commandLine(nameOf(place), "close"));
+  try {
+    return liveRecord(place) ? answer : { ...answer, noSession: true };
+  } catch {
+    return answer;
+  }
+}
+
+/** The recording that runs on `place`'s Session's browser, if one does, and
+ * what to say of the last ones that do not, the last one last, also those
+ * of Sessions that ended: how each ended, or that it was lost. */
+export async function recordingsOf(place: SessionPlace): Promise<Recordings> {
+  const answer = await askSession(place, { recording: { status: {} } });
+  const { running } = ((answer.ok && answer.data) || {}) as {
+    readonly running?: RunningRecording;
+  };
+  // Read after the answer: one that ended meanwhile is kept before the
+  // Session says that none runs.
+  const ended = keptRecordings(place).filter(([id]) => id !== running?.id);
+  return { ...(running ? { running } : {}), ended };
+}
+
+/** What `ayme_capture_status` tells of `place`'s recordings, of the one
+ * with the id `asked` when one is asked for. */
+export const recordingStatus = async (
+  place: SessionPlace,
+  asked?: string
+): Promise<string> => recordingsTold(await recordingsOf(place), asked);
 
 const messageOf = (error: unknown) =>
   error instanceof Error ? error.message : String(error);

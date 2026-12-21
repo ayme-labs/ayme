@@ -171,6 +171,20 @@ export const openedAnswer = (address: string, name: string): SessionAnswer => ({
   data: { address },
 });
 
+/** Why the Session named `name` refuses a recording on its headless
+ * browser, which ayme `opened` or joined. */
+export const recordRefusedHeadless = (
+  name: string,
+  opened: boolean
+): SessionAnswer => ({
+  ok: false,
+  text: `The Session's browser is headless, so the developer sees no browser to record in. ${
+    opened
+      ? `${commandLine(name, "close")} ends the Session and closes the browser.`
+      : `${commandLine(name, "detach")} ends the Session and leaves the browser running.`
+  }`,
+});
+
 /** The answer to the command that started the Session named `name` on a
  * browser it joined, which does not get the `unapplied` options of the
  * project's Playwright config. */

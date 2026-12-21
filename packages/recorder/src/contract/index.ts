@@ -269,6 +269,10 @@ export type UnverifiedPlaywright = {
 export type RecorderUpdate = {
   readonly revision: number;
   readonly state: RecorderState;
+  /** On an update that tells the end, to one of the windows that asked to
+   * report it: that window tells whoever it reports to, as an Agent App's
+   * chat, and no other window does. */
+  readonly reportsEnd?: true;
 };
 
 /** Something a person asks of the recorder. */

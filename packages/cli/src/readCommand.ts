@@ -56,7 +56,8 @@ export const USAGE = `Usage: ayme capture <url> [--headless] [--start-recording]
                  ends. When it opens in the Session's browser, ayme leaves
                  its tab out of the Session's tabs.
   mcp            Serve MCP over stdio, for an Agent App to start: it shows
-                 the Inspector on the Session in the Agent App's chat, if
+                 the Inspector on the Session in the Agent App's chat, and
+                 records a flow there with the Recorder (experimental), if
                  the Agent App shows MCP Apps. It offers no tool that reads
                  or acts on the page: run ayme page-objects, ayme tools and
                  ayme call for that.
@@ -128,7 +129,8 @@ export type Command =
       json: boolean;
     } & Named)
   | { kind: "list"; json: boolean }
-  /** `ayme mcp`: the Inspector of the Session in an Agent App's chat. */
+  /** `ayme mcp`: the Inspector of the Session, and the Recorder, in an
+   * Agent App's chat. */
   | ({ kind: "mcp" } & Named)
   /** The Session's background process, which `open` starts with the
    * options it was given, as JSON. */

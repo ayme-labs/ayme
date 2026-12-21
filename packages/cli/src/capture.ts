@@ -1,7 +1,6 @@
 import type { EventEmitter } from "node:events";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import type { Writable } from "node:stream";
-import { fileURLToPath } from "node:url";
 import {
   RecorderStartError,
   startRecorder,
@@ -92,19 +91,6 @@ export function startLines(
   );
 }
 
-/**
- * The folder of the recorder window's built files: the build puts them in a
- * `window` folder beside the command's own file, so that the packed package
- * carries the window and needs nothing resolved where it is installed.
- */
-export const windowFolder = (commandFile: string): string =>
-  join(dirname(fileURLToPath(commandFile)), "window");
-
-/** The in-page toolbar's built script, which the build puts in a `toolbar`
- * folder beside the command's own file, as it does the window. */
-export const toolbarScript = (commandFile: string): string =>
-  join(dirname(fileURLToPath(commandFile)), "toolbar", "toolbar.js");
-
 /** The package's line, or why there is none. */
 function outcomeLine(outcome: RecordingOutcome): string {
   switch (outcome.kind) {
@@ -192,17 +178,26 @@ export function startFailure(
   return `${error.message}\n${install}`;
 }
 
+/** Where the recorder window's folder and the toolbar's script are. The
+ * command's own file finds them: this module may be bundled into a chunk in
+ * another folder, as `ayme mcp` shares it. */
+export type CaptureFiles = {
+  readonly window: string;
+  readonly toolbar: string;
+};
+
 /** Starts the recorder in the project the command was started in. A start
  * error is printed and gives no recorder. */
 async function start(
-  browser: RecorderOptions["browser"]
+  browser: RecorderOptions["browser"],
+  files: CaptureFiles
 ): Promise<Recorder | undefined> {
   try {
     return await startRecorder({
       projectDir: process.cwd(),
       browser,
-      window: { folder: windowFolder(import.meta.url) },
-      toolbar: { script: toolbarScript(import.meta.url) },
+      window: { folder: files.window },
+      toolbar: { script: files.toolbar },
     });
   } catch (error) {
     const told = startFailure(error, browser);
@@ -214,15 +209,15 @@ async function start(
 
 /** The signals that end a run with a save: Ctrl+C, a kill, and the terminal
  * closing, as a window, a tab or an SSH session does. */
-const ENDING_SIGNALS = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
+export const ENDING_SIGNALS = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
 
 /** The errors nothing caught, which would otherwise end the process at once,
  * with nothing saved. */
-const UNCAUGHT = ["uncaughtException", "unhandledRejection"] as const;
+export const UNCAUGHT = ["uncaughtException", "unhandledRejection"] as const;
 
 /** What an error nothing caught is, as a line can show it. Anything can be
  * thrown, also a value no text can be made of. */
-function shown(cause: unknown): string {
+export function shown(cause: unknown): string {
   try {
     // Made text here, where a throw is caught: a stack can be any value.
     return `${cause instanceof Error ? (cause.stack ?? cause.message) : cause}`;
@@ -297,9 +292,12 @@ export async function runUntilEnd(
  * running browser's address, to its end. Resolves with the process's
  * exit code.
  */
-export async function capture(target: CaptureTarget): Promise<number> {
+export async function capture(
+  target: CaptureTarget,
+  files: CaptureFiles
+): Promise<number> {
   const browser = browserOf(target, process.env);
-  const recorder = await start(browser);
+  const recorder = await start(browser, files);
   if (!recorder) return 1;
   return runUntilEnd(recorder, browser, process);
 }

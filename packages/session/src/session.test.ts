@@ -1,5 +1,6 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 
+import type { Recording } from "./session/application";
 import { RunError } from "./session/domain";
 import { SCRIPTED_PAGE_OBJECTS, startScriptedSession } from "../testing";
 
@@ -16,6 +17,120 @@ it("a Session opens the browser it is asked for and answers its start with the b
   expect(browser.asked).toEqual([
     { open: { url: "http://127.0.0.1:5173/", headed: false } },
   ]);
+});
+
+/** A Recorder the test ends, and what a Session records with it. */
+function scriptedRecording() {
+  let finish!: () => void;
+  let loaded!: () => void;
+  const loading = new Promise<void>((resolve) => (loaded = resolve));
+  const kept: (readonly [string, string])[] = [];
+  const asked: string[] = [];
+  const recording: Recording = {
+    start: async (address) => {
+      asked.push(address);
+      await loading;
+      const done = new Promise<{ kind: "saved"; folder: string }>(
+        (resolve) =>
+          (finish = () => resolve({ kind: "saved", folder: "/recorded" }))
+      );
+      return {
+        windowUrl: "http://127.0.0.1:4000/",
+        socket: "ws://127.0.0.1:4000/channel?token=secret",
+        end: () => asked.push("end"),
+        done,
+      };
+    },
+    keep: (...ended) => void kept.push(ended),
+  };
+  return { recording, asked, kept, loaded, finish: () => finish() };
+}
+const start = { recording: { start: {} } } as const;
+const status = { recording: { status: {} } } as const;
+
+it("a Session starts one recording for two asked at once, whose status any command reads, keeps what to say of it from its start, and starts the next once it ended", async () => {
+  const { recording, asked, kept, loaded, finish } = scriptedRecording();
+  const { session } = await startScriptedSession({
+    open: { headed: true },
+    recording,
+  });
+  await session.started;
+  expect(asked).toEqual([]);
+
+  const both = Promise.all([session.ask(start), session.ask(start)]);
+  loaded();
+  const [first, second] = await both;
+
+  const id = /^Recording (\w+) started\./.exec(first.text)?.[1];
+  expect(asked).toEqual(["http://127.0.0.1:9222"]);
+  expect(second.text).toContain(`Recording ${id} already runs`);
+  expect(await session.ask(status)).toMatchObject({
+    data: {
+      running: { id, socket: "ws://127.0.0.1:4000/channel?token=secret" },
+    },
+  });
+
+  // What a kill of the process would leave to say of it.
+  const lost = [
+    id,
+    `Recording ${id} was lost: its Session's process was stopped before it could save it.`,
+  ];
+  expect(kept).toEqual([lost]);
+
+  finish();
+  await vi.waitFor(() =>
+    expect(kept).toEqual([
+      lost,
+      [id, `Recording ${id} ended. Recording package: /recorded/package.yaml`],
+    ])
+  );
+  expect((await session.ask(status)).data).toBeUndefined();
+  expect((await session.ask(start)).text).toMatch(/^Recording \w+ started\./);
+});
+
+it("a stop waits until the recording is saved, says where, and starts no other", async () => {
+  const { recording, asked, loaded, finish } = scriptedRecording();
+  loaded();
+  const { session } = await startScriptedSession({
+    join: { cdp: "http://127.0.0.1:9333" },
+    recording,
+  });
+  await session.ask(start);
+
+  const stopping = session.ask({ stop: {} });
+  expect(await pending(stopping)).toBe(true);
+  expect(asked).toEqual(["http://127.0.0.1:9333", "end"]);
+  expect(await session.ask(start)).toMatchObject({ ok: false });
+  finish();
+
+  expect((await stopping).text).toMatch(
+    /^The Session ended\. Its browser keeps running\.\nRecording \w+ ended\. Recording package: \/recorded\/package\.yaml$/
+  );
+});
+
+it("a Session refuses a recording on a headless browser, one ayme opened and one it joined, and loads no Recorder for it", async () => {
+  const { recording, asked } = scriptedRecording();
+  const opened = await startScriptedSession({
+    open: { headed: false },
+    name: "shop",
+    recording,
+  });
+  const joined = await startScriptedSession({
+    join: { cdp: "http://127.0.0.1:9333" },
+    name: "shop",
+    headless: true,
+    recording,
+  });
+
+  expect(await opened.session.ask(start)).toEqual({
+    ok: false,
+    text: "The Session's browser is headless, so the developer sees no browser to record in. ayme -s=shop close ends the Session and closes the browser.",
+  });
+  expect(await joined.session.ask(start)).toEqual({
+    ok: false,
+    text: "The Session's browser is headless, so the developer sees no browser to record in. ayme -s=shop detach ends the Session and leaves the browser running.",
+  });
+  expect(asked).toEqual([]);
 });
 
 const opening = { open: { headed: false } } as const;

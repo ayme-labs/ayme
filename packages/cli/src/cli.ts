@@ -1,21 +1,30 @@
 #!/usr/bin/env node
-import { capture } from "./capture";
+import { agentAppScript, toolbarScript, windowFolder } from "./files";
 import { planOf } from "./plan";
 import { readCommand } from "./readCommand";
 import { inspectorScript, session } from "./session";
 
 const plan = planOf(readCommand(process.argv.slice(2), process.env));
+// Found from this file: the build puts them beside it, and a module bundled
+// into a chunk would look in the chunk's folder.
+const files = {
+  window: windowFolder(import.meta.url),
+  toolbar: toolbarScript(import.meta.url),
+};
 if (plan.kind === "print") {
   process[plan.stream].write(plan.text);
   process.exitCode = plan.exitCode;
 } else if (plan.kind === "capture") {
-  process.exitCode = await capture(plan.target);
+  // Loaded here alone: with it comes the Recorder.
+  const { capture } = await import("./capture");
+  process.exitCode = await capture(plan.target, files);
 } else if (plan.kind === "mcp") {
   // Loaded here alone, so no other command loads the MCP server.
   const { serveMcp } = await import("./mcp");
   await serveMcp(
     { projectDir: process.cwd(), name: plan.session },
-    inspectorScript(import.meta.url)
+    inspectorScript(import.meta.url),
+    agentAppScript(import.meta.url)
   );
   // Once the Agent App closed the connection, nothing may keep it alive.
   process.exit(0);

@@ -38,8 +38,9 @@ automation. `inspectSession.spec.ts` opens the address `ayme inspect` prints in 
 test's own browser, which stands in for the browser a person opens it in, and
 drives it through `@ayme-dev/inspector/testing`. `aymeMcp.spec.ts` starts
 the command's `ayme mcp` as an Agent App does and talks to it through an MCP SDK
-client over stdio; it shows the page `ayme_inspect` points to in the stand-in
-Agent App, `agent-app.html` with `agentApp.ts`.
+client over stdio; it shows the page `ayme_inspect` or `ayme_capture` points to in
+the stand-in Agent App, `agent-app.html` with `agentApp.ts`, which keeps the messages
+the page sends the chat.
 
 ## Running
 

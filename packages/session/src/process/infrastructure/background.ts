@@ -7,10 +7,12 @@ import { Deferred, Effect, Layer, type Scope } from "effect";
 import {
   openSession,
   type PageObjectsBuild,
+  type Recording,
   whyNotStarted,
   type Session,
   type SessionBrowser,
   type SessionBrowserRequest,
+  type SessionRecorder,
 } from "../../session/application";
 import { projectPageObjects } from "../../page-objects/infrastructure";
 import { failItsRun, stockBrowser } from "../../playwright/infrastructure";
@@ -20,6 +22,7 @@ import {
   type SessionAnswer,
 } from "../../session/domain";
 import {
+  keepRecording,
   markStarted,
   nameOf,
   releaseRecord,
@@ -57,16 +60,19 @@ const messageOf = (cause: unknown) =>
  * Starts the Session named `name` and serves it on `socket`: once this
  * returns, commands reach it there, and a request waits for the start. With
  * `inspectorScript`, the Inspector's built script, it also serves the
- * Session's Inspector window. The scope ends it.
+ * Session's Inspector window, and with `recording` it can record. The scope
+ * ends it.
  */
 export const serveSession = ({
   socket,
   request,
   name,
   inspectorScript,
+  recording,
 }: Omit<ProcessOptions, keyof SessionPlace> & {
   readonly name: string;
   readonly inspectorScript?: string;
+  readonly recording?: Recording;
 }): Effect.Effect<
   Session,
   SessionStartError,
@@ -115,16 +121,12 @@ export const serveSession = ({
             }),
             (served) => Effect.promise(() => served.close())
           );
-    const session = yield* openSession(
-      request,
-      name,
-      window
-        ? {
-            inspector: window.address,
-            agentApp: window.agentAppSocket,
-          }
-        : {}
-    );
+    const session = yield* openSession(request, name, {
+      ...(window
+        ? { inspector: window.address, agentApp: window.agentAppSocket }
+        : {}),
+      ...(recording ? { recording } : {}),
+    });
     yield* Deferred.succeed(served, session);
     return session;
   });
@@ -169,14 +171,24 @@ function catchWhatNothingCaught(): void {
  * every way out of the start. `aymeVersion` is the version of the ayme the
  * process runs, which the project's own `@ayme-dev/ayme` must have, and
  * `inspectorScript` the Inspector's built script, which its window loads.
+ * `startRecorder` loads the Recorder and starts it on the browser at an
+ * address.
  */
 export const runSessionProcess = (
   options: ProcessOptions,
   aymeVersion: string,
-  inspectorScript: string
+  inspectorScript: string,
+  startRecorder: (address: string) => Promise<SessionRecorder>
 ): Promise<number> =>
   serveProcess(
-    { ...options, inspectorScript },
+    {
+      ...options,
+      inspectorScript,
+      recording: {
+        start: startRecorder,
+        keep: (id, how) => keepRecording(options, id, how),
+      },
+    },
     process,
     Layer.merge(
       stockBrowser(options.projectDir),
@@ -187,7 +199,10 @@ export const runSessionProcess = (
 /** The background process on the browser and build `layer` gives, for the
  * command `opener` that started it. */
 export async function serveProcess(
-  options: ProcessOptions & { readonly inspectorScript?: string },
+  options: ProcessOptions & {
+    readonly inspectorScript?: string;
+    readonly recording?: Recording;
+  },
   opener: Opener,
   layer: Layer.Layer<SessionBrowser | PageObjectsBuild>
 ): Promise<number> {

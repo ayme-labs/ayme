@@ -1,3 +1,4 @@
+import { timingSafeEqual } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { createServer, type IncomingMessage } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -42,13 +43,38 @@ const CHANNEL_PATH = "/channel";
  * still owes: a window that does not read its socket is not waited for. */
 const FLUSH_LIMIT_MS = 1_000;
 
-/** Whether a request is made to the loopback address the server is on, so
- * that a page which points a name of its own at it reads nothing. */
+/** Whether a request names the loopback address the server is on, so that
+ * a page which points a name of its own at it reads nothing. */
+function namesLoopback(request: IncomingMessage): boolean {
+  // A request with no Host header reads as "undefined": no loopback name.
+  return /^(127\.0\.0\.1|localhost)(:\d+)?$/.test(String(request.headers.host));
+}
+
+/** Whether a request names the loopback address, from no origin or the
+ * window's own. */
 function isLoopback(request: IncomingMessage): boolean {
   const { host, origin } = request.headers;
-  // A request with no Host header reads as "undefined": no loopback name.
-  if (!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(String(host))) return false;
+  if (!namesLoopback(request)) return false;
   return origin === undefined || origin === `http://${host}`;
+}
+
+/** Whether a request brings `token` in its URL's `token` parameter. A URL
+ * that does not parse brings none: whatever a request says is untrusted,
+ * and this never throws. */
+function bringsToken(request: IncomingMessage, token: string): boolean {
+  let given: string | null;
+  try {
+    given = new URL(
+      // Stryker disable next-line StringLiteral: a server's request always has its URL; the fallback is never taken
+      request.url ?? "/",
+      "http://window"
+    ).searchParams.get("token");
+  } catch {
+    return false;
+  }
+  if (given === null) return false;
+  const [a, b] = [Buffer.from(given), Buffer.from(token)];
+  return a.length === b.length && timingSafeEqual(a, b);
 }
 
 /** The path a request names, decoded, or null when it does not parse.
@@ -78,10 +104,15 @@ function fileFor(folder: string, path: string): string | null {
 /**
  * Serves the recorder window on plain Node `http` and `ws`, at a free port
  * of the loopback address: the window's built files from `folder`, and its
- * tRPC channel over a WebSocket. Only starting can fail: a server that
- * cannot listen is a start error.
+ * tRPC channel over a WebSocket. With `token`, the channel also admits a
+ * window of any origin that brings it: the window an Agent App shows in its
+ * chat, whose origin is the Agent App's (ADR-0081). Only starting can fail:
+ * a server that cannot listen is a start error.
  */
-export async function serveWindow(folder: string): Promise<WindowServer> {
+export async function serveWindow(
+  folder: string,
+  token?: string
+): Promise<WindowServer> {
   const root = resolve(folder);
   let attach!: (target: WindowTarget) => void;
   const target = new Promise<WindowTarget>((resolve) => (attach = resolve));
@@ -89,6 +120,7 @@ export async function serveWindow(folder: string): Promise<WindowServer> {
   const subscriptions: Subscriptions = {
     closing: new Promise((resolve) => (close = resolve)),
     open: new Set(),
+    reporters: new Set(),
   };
 
   const server = createServer((request, response) => {
@@ -122,7 +154,8 @@ export async function serveWindow(folder: string): Promise<WindowServer> {
   const handleConnection = getWSConnectionHandler({
     wss: sockets,
     router: windowChannelRouter,
-    createContext: () => ({ target, subscriptions }),
+    // Called once for each connection: the object is that window.
+    createContext: () => ({ target, subscriptions, window: {} }),
   });
   server.on("upgrade", (request, socket, head) => {
     // The socket is ours from here: a program that is gone before it is
@@ -135,7 +168,12 @@ export async function serveWindow(folder: string): Promise<WindowServer> {
     const refuse = (status: string) =>
       socket.end(`HTTP/1.1 ${status}\r\nConnection: close\r\n\r\n`);
     // Who asks comes first: nothing else of a request from elsewhere is read.
-    if (!isLoopback(request)) return refuse("403 Forbidden");
+    const admitted =
+      isLoopback(request) ||
+      (token !== undefined &&
+        namesLoopback(request) &&
+        bringsToken(request, token));
+    if (!admitted) return refuse("403 Forbidden");
     const path = pathOf(request.url);
     if (path === null) return refuse("400 Bad Request");
     if (path !== CHANNEL_PATH) return refuse("403 Forbidden");

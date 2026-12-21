@@ -404,6 +404,51 @@ function end(folder: string, generation: number): void {
   }
 }
 
+// Beside the claims, whose files a later start clears: how a recording ended
+// is asked for after its Session, as when the developer closed the browser.
+const recordingsFile = (place: SessionPlace) =>
+  join(claimFolder(place), "recordings");
+/** How many are kept: a chat drawn again asks for its own, seldom old. */
+const KEPT_RECORDINGS = 20;
+
+/** Keeps what to say of the recording `id` of `place`'s Session, in place
+ * of what was kept of it before. */
+export function keepRecording(
+  place: SessionPlace,
+  id: string,
+  how: string
+): void {
+  try {
+    writeFileSync(
+      recordingsFile(place),
+      JSON.stringify(
+        [
+          ...keptRecordings(place).filter(([kept]) => kept !== id),
+          [id, how],
+        ].slice(-KEPT_RECORDINGS)
+      ),
+      { mode: PRIVATE_FILE }
+    );
+  } catch {
+    // The Recording Package is saved all the same.
+  }
+}
+
+/** What is kept of the last recordings of `place`'s Sessions, the last one
+ * last. */
+export function keptRecordings(
+  place: SessionPlace
+): readonly (readonly [id: string, how: string])[] {
+  try {
+    return JSON.parse(readFileSync(recordingsFile(place), "utf8")) as [
+      string,
+      string,
+    ][];
+  } catch {
+    return [];
+  }
+}
+
 /** The `ayme` command line of `word` for `place`'s Session. */
 const commandFor = (place: SessionPlace, word: string) =>
   commandLine(nameOf(place), word);

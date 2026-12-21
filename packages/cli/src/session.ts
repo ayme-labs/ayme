@@ -11,6 +11,7 @@ import {
 
 import { version } from "../package.json";
 import { answerReport } from "./answer";
+import { toolbarScript, windowFolder } from "./files";
 import type { Plan } from "./plan";
 import { SESSION_PROCESS } from "./readCommand";
 
@@ -41,15 +42,45 @@ async function answerOf(
   });
 }
 
+/**
+ * What `load` loads of the Recorder, in the process of the Session named
+ * `name`. A Session that records nothing loads none of it, so it loads the
+ * files as they are at its first recording: an ayme installed over the one
+ * it started from has other files, and the error names a file that is gone.
+ */
+export const recorderLoaded = <Loaded>(
+  load: () => Promise<Loaded>,
+  name: string | undefined
+): Promise<Loaded> =>
+  load().catch((cause: unknown) => {
+    throw new Error(
+      `This Session cannot load the Recorder: the ayme it was started with was replaced or removed since (${cause instanceof Error ? cause.message : String(cause)}). ayme -s=${name ?? "default"} close ends it; the next one records.`
+    );
+  });
+
 /** Carries out a plan that reaches a Session, and resolves with the exit
  * code. */
 export async function session(plan: SessionPlan): Promise<number> {
-  if (plan.kind === "session process")
+  if (plan.kind === "session process") {
+    const options = JSON.parse(plan.options) as Parameters<
+      typeof runSessionProcess
+    >[0];
     return runSessionProcess(
-      JSON.parse(plan.options),
+      options,
       version,
-      inspectorScript(import.meta.url)
+      inspectorScript(import.meta.url),
+      async (address) => {
+        const { startSessionRecorder } = await recorderLoaded(
+          () => import("./sessionRecorder"),
+          options.name
+        );
+        return startSessionRecorder(address, {
+          window: windowFolder(import.meta.url),
+          toolbar: toolbarScript(import.meta.url),
+        });
+      }
     );
+  }
   const { stream, text, exitCode } = answerReport(
     await answerOf(plan),
     plan.json

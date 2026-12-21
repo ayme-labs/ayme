@@ -29,6 +29,7 @@ export {
   unanswerable,
   unknownRequest,
   rebuildFailedLine,
+  recordRefusedHeadless,
   swapRefusedLine,
   unwatchedLine,
   withBuildLine,
@@ -60,4 +61,17 @@ export { TabDialogOpen, type Dialog, type TabDialog } from "./dialog";
 export { ActionNotStarted, RunError, type RunAnswer } from "./run";
 export { TabLoading, type TabDocument } from "./loading";
 export type { SessionAnswer, SessionEnd, SessionRequest } from "./requests";
+export {
+  recordingEnded,
+  recordingLost,
+  recordingRuns,
+  recordingStarted,
+  recordingStatus,
+  recordingUnknown,
+  recordingsTold,
+  type RecordingOutcome,
+  type RecordingRequest,
+  type Recordings,
+  type RunningRecording,
+} from "./recording";
 export { brokenRebuild, brokenStart, SessionStartError } from "./startError";

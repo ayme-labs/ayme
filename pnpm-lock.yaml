@@ -194,6 +194,9 @@ importers:
       "@ayme-dev/eslint-config":
         specifier: workspace:*
         version: link:../../packages/eslint-config
+      "@ayme-dev/recorder-window":
+        specifier: workspace:*
+        version: link:../../packages/recorder-window
       "@ayme-dev/typescript-config":
         specifier: workspace:*
         version: link:../../packages/typescript-config
@@ -873,6 +876,9 @@ importers:
       "@ayme-dev/typescript-config":
         specifier: workspace:*
         version: link:../typescript-config
+      "@modelcontextprotocol/ext-apps":
+        specifier: ^2.0.4
+        version: 2.0.4(@modelcontextprotocol/client@2.4.0)(@modelcontextprotocol/core@2.4.0)(@modelcontextprotocol/server@2.4.0)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)(zod@4.6.7)
       "@playwright/test":
         specifier: ^1.66.0
         version: 1.66.0
@@ -11049,6 +11055,17 @@ snapshots:
       "@modelcontextprotocol/core": 2.4.0
       "@standard-schema/spec": 1.1.0
       zod: 4.6.5
+    optionalDependencies:
+      "@modelcontextprotocol/server": 2.4.0
+      react: 19.2.8
+      react-dom: 19.2.8(react@19.2.8)
+
+  "@modelcontextprotocol/ext-apps@2.0.4(@modelcontextprotocol/client@2.4.0)(@modelcontextprotocol/core@2.4.0)(@modelcontextprotocol/server@2.4.0)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)(zod@4.6.7)":
+    dependencies:
+      "@modelcontextprotocol/client": 2.4.0
+      "@modelcontextprotocol/core": 2.4.0
+      "@standard-schema/spec": 1.1.0
+      zod: 4.6.7
     optionalDependencies:
       "@modelcontextprotocol/server": 2.4.0
       react: 19.2.8

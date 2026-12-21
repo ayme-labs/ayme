@@ -1015,6 +1015,7 @@ it("the packed CLI carries its engine, its window, its toolbar, its Inspector an
     "README.md",
     "dist/THIRD_PARTY_NOTICES.txt",
     "dist/TRADEMARKS.md",
+    "dist/agent-app/agentApp.js",
     "dist/cli.mjs",
     "dist/inspector/THIRD_PARTY_NOTICES.txt",
     "dist/inspector/external.mjs",
@@ -1309,13 +1310,13 @@ export class ShopPage {
         )
       );
 
-      // `ayme mcp`, which the command loads apart, lists its one tool.
+      // `ayme mcp`, which the command loads apart, lists its tools.
       expect(
         await mcpTools(process.execPath, [path.join(installed, ayme!), "mcp"], {
           cwd: project,
           env: { ...process.env, NODE_PATH: "" },
         })
-      ).toEqual(["ayme_inspect"]);
+      ).toEqual(["ayme_capture", "ayme_capture_status", "ayme_inspect"]);
     } catch (error) {
       // What the command printed is the first thing to look at.
       throw new Error(
@@ -1331,7 +1332,7 @@ export class ShopPage {
 );
 
 it(
-  "a clean project that installs only the packed @ayme-dev/mcp gets the CLI's ayme command: the same version, and an ayme mcp that lists ayme_inspect",
+  "a clean project that installs only the packed @ayme-dev/mcp gets the CLI's ayme command: the same version, and an ayme mcp that lists its tools",
   { timeout: 120_000 },
   async () => {
     const MCP = "@ayme-dev/mcp";
@@ -1362,6 +1363,8 @@ it(
       }).trim()
     ).toBe(readManifest(packed[CLI]!.dir).version);
     expect(await mcpTools(process.execPath, [ayme, "mcp"], options)).toEqual([
+      "ayme_capture",
+      "ayme_capture_status",
       "ayme_inspect",
     ]);
   }

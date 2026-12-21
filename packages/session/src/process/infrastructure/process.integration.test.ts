@@ -45,10 +45,13 @@ import {
   listSessions,
   openSession,
   PARAMS_FILE_LIMIT_BYTES,
+  recordingsOf,
+  startRecording,
 } from "./commands";
 import {
   claimAfter,
   claimRecord,
+  keepRecording,
   liveRecord,
   markStarted,
   privateFolder,
@@ -59,8 +62,8 @@ import {
   type SessionPlace,
   type SessionRecord,
 } from "./record";
-import type { SessionAnswer } from "../../session/domain";
-import { send } from "./wire";
+import { unknownRequest, type SessionAnswer } from "../../session/domain";
+import { listen, send } from "./wire";
 
 /** A folder of the test's own, removed when it ends. */
 function folder(name: string): string {
@@ -237,6 +240,51 @@ it("a command reaches the Session of its folder, and once the Session ends its f
   expect(await askSession(place, { stop: {} })).toMatchObject({
     ok: false,
     text: expect.stringContaining("No Session is open"),
+  });
+});
+
+it("a recording in a folder with no Session is told so, apart from one a Session refuses", async () => {
+  expect(await startRecording(place)).toEqual({
+    ok: false,
+    noSession: true,
+    text: expect.stringContaining("No Session is open"),
+  });
+
+  await claimAndServe();
+
+  expect(await startRecording(place)).toEqual({
+    ok: false,
+    text: expect.stringContaining("The Session's browser is headless"),
+  });
+});
+
+it("a recording asked of a Session that an older ayme started is told how to end that Session", async () => {
+  const shop = { projectDir, name: "shop" };
+  const { socket } = sessionFolder();
+  claimRecord(shop, { ...thisProcess(), socket });
+  const listening = await listen(socket, () => Promise.resolve(unknownRequest));
+  onTestFinished(() => listening.close());
+
+  expect(await startRecording(shop)).toEqual({
+    ok: false,
+    text: "This Session was started by an older ayme, which cannot record. ayme -s=shop close ends it; the next one records.",
+  });
+});
+
+it("what is kept of a recording is told after its Session, and after a later one of the same name, the last one last, each by what was kept of it last", async () => {
+  const { close } = await claimAndServe();
+  keepRecording(place, "a1", "Recording a1 was lost.");
+  keepRecording(place, "a1", "Recording a1 ended empty.");
+  await close();
+  const { close: closeNext } = await claimAndServe();
+  keepRecording(place, "b2", "Recording b2 ended empty.");
+  await closeNext();
+
+  expect(await recordingsOf(place)).toEqual({
+    ended: [
+      ["a1", "Recording a1 ended empty."],
+      ["b2", "Recording b2 ended empty."],
+    ],
   });
 });
 

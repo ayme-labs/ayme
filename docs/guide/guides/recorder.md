@@ -24,6 +24,27 @@ The agent starts the Recorder at that address. Press **Record**, click through t
 
 You can also record first and hand the recording over afterwards. Run `ayme capture` yourself, then ask the agent to turn the recording into a test, and give it the path the terminal printed as `Recording package:`. Do not point it at `ayme/recordings/latest.yaml` instead: that file is a copy of the latest recording that was saved, so after a run that recorded nothing it still holds the one before.
 
+### In your Agent App's chat: `ayme mcp`
+
+Experimental: what the agent is told and the message the Recorder sends may change in any release.
+
+An Agent App that shows MCP Apps, such as Cursor, Claude Desktop or T3 Code, shows the Recorder in its chat. Register `ayme mcp` as [ayme inspect's guide](inspector.md#in-your-agent-apps-chat-ayme-mcp) shows, then ask the agent to let you record, with the address to start from:
+
+> Let me record the checkout flow from http://localhost:3000.
+
+- The Recorder records the browser of the folder's [Session](connect-an-agent.md#sessions), as [`ayme capture --cdp`](#ayme-capture---cdpurl) records a browser: one `ayme open` opened, or one of your own that `ayme attach` joined. With no Session open, the agent opens one at that address, in a browser you see, which stays open after the recording until `ayme close`.
+- A Session on a headless browser is refused, since you see no browser to record in: one opened with `ayme open` and no `--headed`, or attached to a Chromium started headless. The agent is told how to end that Session.
+- A Session's browser is recorded by one recording at a time. A second chat, or a second Agent App, in the same project folder starts no second one: its agent is told which recording runs, and the address of that one's Recorder.
+- Press **Record**, click through the flow in that browser, and press **Finish**. The Recorder then sends the chat a message with the Recording Package's path, as if you had typed it, and the agent takes it from there. The Agent App may ask you first to allow that message, as T3 Code does.
+- If no message reaches the chat, because you declined it or the chat no longer shows the Recorder, tell the agent you finished: it asks `ayme mcp` how its recording ended.
+- Each time the agent starts a recording, the chat gets a Recorder of that recording alone. Scrolled back to or drawn again later, it says how its recording ended, and never shows a later one.
+- The recording is the Session's, not `ayme mcp`'s. It goes on when the Agent App stops `ayme mcp`, as T3 Code does after each turn of the agent, and the Recorder in the chat keeps working.
+- The recording ends with its Session: `ayme close` and `ayme detach` save it first and print the Recording Package's path, and so does closing the browser. If the Session's process is killed, the recording is lost, and the agent is told so when it asks.
+- A Session that was open while you upgraded ayme cannot start a recording. The agent is told to close it; the next Session records.
+- With a Session open, the address you give is not used: the Recorder records the page that Session shows.
+- The page the Agent App shows holds the key to that recording's Recorder, so whoever can read that page can use the Recorder until the recording ends.
+- In an Agent App that does not show MCP Apps the recording still starts, and the agent is given the Recorder's own address to pass on: open it in any browser to control the recording. `ayme capture` does the same without an agent.
+
 ## Commands
 
 `npx ayme --help` lists every command and flag.

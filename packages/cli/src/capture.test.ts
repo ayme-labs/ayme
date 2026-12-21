@@ -19,10 +19,9 @@ import {
   startFailure,
   startLine,
   startLines,
-  toolbarScript,
-  windowFolder,
   windowLine,
 } from "./capture";
+import { toolbarScript, windowFolder } from "./files";
 
 describe("how ayme capture opens the browser", () => {
   it("opens the URL in a browser with a window", () => {

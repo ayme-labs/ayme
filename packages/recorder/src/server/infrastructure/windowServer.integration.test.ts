@@ -17,10 +17,10 @@ import {
 // The window's server on its own, with a stand-in for the recorder: who may
 // talk to it, what it answers, and how it closes.
 
-const update = (revision: number) =>
+const update = (revision: number, phase = "notRecording") =>
   ({
     revision,
-    state: { phase: "notRecording", visits: [], commands: ["record"] },
+    state: { phase, visits: [], commands: ["record"] },
   }) as unknown as RecorderUpdate;
 
 /** A stand-in for the recorder's handle, which says who listens to it. */
@@ -38,8 +38,8 @@ function standIn() {
   return {
     target,
     listeners,
-    publish(revision: number) {
-      newest = update(revision);
+    publish(revision: number, phase?: string) {
+      newest = update(revision, phase);
       for (const listener of listeners) listener(newest);
     },
   };
@@ -50,13 +50,14 @@ afterEach(async () => {
   for (const end of ends.splice(0).reverse()) await end();
 });
 
-/** A server for a folder of stand-in window files. */
-async function serve(): Promise<WindowServer & { port: number }> {
+/** A server for a folder of stand-in window files, which admits a window
+ * that brings `token`, when given. */
+async function serve(token?: string): Promise<WindowServer & { port: number }> {
   const folder = await mkdtemp(join(tmpdir(), "ayme-recorder-window-"));
   await writeFile(join(folder, "index.html"), "<!doctype html><p>window");
   await writeFile(join(folder, "window.js"), "console.log('window');");
   await writeFile(join(folder, "data.bin"), "bytes");
-  const server = await serveWindow(folder);
+  const server = await serveWindow(folder, token);
   ends.push(() => server.close());
   return { ...server, port: Number(new URL(server.url).port) };
 }
@@ -109,7 +110,9 @@ function upgrade(port: number, path: string, headers: Record<string, string>) {
   });
 }
 
-function subscribe(port: number) {
+/** A window on the channel. With `reportsEnd`, one that asks to report the
+ * end. */
+function subscribe(port: number, input?: { reportsEnd: true }) {
   const socket = createWSClient({
     url: `ws://127.0.0.1:${port}/channel`,
     WebSocket: WebSocket as unknown as typeof globalThis.WebSocket,
@@ -117,12 +120,20 @@ function subscribe(port: number) {
   const client = createTRPCUntypedClient({
     links: [wsLink({ client: socket })],
   });
-  const seen = { updates: [] as number[] };
-  const subscription = client.subscription("updates", undefined, {
-    onData: (data) => seen.updates.push((data as RecorderUpdate).revision),
+  const seen = { updates: [] as number[], reportsEnd: [] as number[] };
+  const subscription = client.subscription("updates", input, {
+    onData: (data) => {
+      const { revision, reportsEnd } = data as RecorderUpdate;
+      seen.updates.push(revision);
+      if (reportsEnd) seen.reportsEnd.push(revision);
+    },
   });
   ends.push(() => socket.close());
-  return { seen, unsubscribe: () => subscription.unsubscribe() };
+  return {
+    seen,
+    unsubscribe: () => subscription.unsubscribe(),
+    finish: () => client.mutation("send", { type: "finish" }),
+  };
 }
 
 describe("who the window's server answers", () => {
@@ -208,6 +219,49 @@ describe("who the window's server answers", () => {
     expect(await upgrade(port, "/other", { Host: host })).toBe(
       "HTTP/1.1 403 Forbidden"
     );
+  });
+
+  it("takes a window's channel from any origin that brings its token, still only at its loopback address and path", async () => {
+    const token = "a-recordings-token";
+    const { port } = await serve(token);
+    const host = `127.0.0.1:${port}`;
+    const channel = `/channel?token=${token}`;
+
+    for (const origin of ["null", "https://agent-app.example"])
+      expect(
+        await upgrade(port, channel, { Host: host, Origin: origin }),
+        origin
+      ).toBe("HTTP/1.1 101 Switching Protocols");
+    for (const [path, headers] of [
+      ["/channel?token=another", { Host: host, Origin: "null" }],
+      ["/channel?token=", { Host: host, Origin: "null" }],
+      [channel, { Host: "localhost.rebound.example", Origin: "null" }],
+      [`/other?token=${token}`, { Host: host, Origin: "null" }],
+      // A URL that does not parse brings no token, and ends nothing.
+      ["//[", { Host: host, Origin: "null" }],
+    ] as const)
+      expect(await upgrade(port, path, headers), path).toBe(
+        "HTTP/1.1 403 Forbidden"
+      );
+    expect(
+      (
+        await get(port, {
+          path: `/?token=${token}`,
+          headers: { origin: "null" },
+        })
+      ).status
+    ).toBe(403);
+  });
+
+  it("admits no token when it was given none", async () => {
+    const { port } = await serve();
+
+    expect(
+      await upgrade(port, "/channel?token=undefined", {
+        Host: `127.0.0.1:${port}`,
+        Origin: "null",
+      })
+    ).toBe("HTTP/1.1 403 Forbidden");
   });
 
   const elsewhere = Object.values(networkInterfaces())
@@ -334,6 +388,67 @@ describe("how the window's server closes", () => {
         ),
       ])
     ).toBe("closed");
+  });
+});
+
+describe("which window reports the end", () => {
+  it("has one of the windows that asked to report it do so, and no other", async () => {
+    const server = await serve();
+    const recorder = standIn();
+    server.attach(recorder.target);
+    const silent = subscribe(server.port);
+    const windows = [
+      subscribe(server.port, { reportsEnd: true }),
+      subscribe(server.port, { reportsEnd: true }),
+    ];
+    await expect.poll(() => recorder.listeners.size).toBe(3);
+
+    recorder.publish(2, "ended");
+    await server.close();
+
+    expect(silent.seen).toEqual({ updates: [1, 2], reportsEnd: [] });
+    expect(windows.map(({ seen }) => seen.updates)).toEqual([
+      [1, 2],
+      [1, 2],
+    ]);
+    expect(windows.flatMap(({ seen }) => seen.reportsEnd)).toEqual([2]);
+  });
+
+  it("has the window that sent Finish report it, whichever came first", async () => {
+    const server = await serve();
+    const recorder = standIn();
+    server.attach(recorder.target);
+    const first = subscribe(server.port, { reportsEnd: true });
+    await expect.poll(() => recorder.listeners.size).toBe(1);
+    const pressed = subscribe(server.port, { reportsEnd: true });
+    await expect.poll(() => recorder.listeners.size).toBe(2);
+
+    await pressed.finish();
+    recorder.publish(2, "ended");
+    await server.close();
+
+    expect(first.seen.reportsEnd).toEqual([]);
+    expect(pressed.seen.reportsEnd).toEqual([2]);
+  });
+
+  it("has another window report it when the one that sent Finish left, or never asked to", async () => {
+    const server = await serve();
+    const recorder = standIn();
+    server.attach(recorder.target);
+    const left = subscribe(server.port, { reportsEnd: true });
+    const silent = subscribe(server.port);
+    const stays = subscribe(server.port, { reportsEnd: true });
+    await expect.poll(() => recorder.listeners.size).toBe(3);
+
+    await left.finish();
+    left.unsubscribe();
+    await silent.finish();
+    await expect.poll(() => recorder.listeners.size).toBe(2);
+    recorder.publish(2, "ended");
+    await server.close();
+
+    expect(silent.seen.reportsEnd).toEqual([]);
+    expect(stays.seen.reportsEnd).toEqual([2]);
   });
 });
 

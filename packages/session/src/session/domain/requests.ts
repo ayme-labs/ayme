@@ -1,5 +1,6 @@
 import type { InspectorRequest } from "./inspector";
 import type { PageObjectCodeFailure } from "./listing";
+import type { RecordingRequest } from "./recording";
 
 type Nothing = Readonly<Record<never, never>>;
 
@@ -24,7 +25,9 @@ export type SessionRequest =
       readonly call: { readonly tool: string; readonly input: unknown } & OnTab;
     }
   /** `ayme inspect` and the Inspector window. */
-  | { readonly inspector: InspectorRequest };
+  | { readonly inspector: InspectorRequest }
+  /** `ayme mcp`'s Recorder, which the Session's process runs. */
+  | { readonly recording: RecordingRequest };
 
 /** The Tab a request names by its id or the URL its page shows, as a
  * listing's first line prints them; without one, the most recently active

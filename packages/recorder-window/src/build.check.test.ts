@@ -90,3 +90,26 @@ describe("the toolbar's build", () => {
       expect(toolbar, engineOnly).not.toContain(engineOnly);
   });
 });
+
+describe("the window's build for an Agent App's chat", () => {
+  // One module that `ayme mcp` puts inside the page an Agent App shows,
+  // where nothing can be loaded from elsewhere.
+  const agentApp = readFileSync(
+    join(window, "..", "agent-app", "agentApp.js"),
+    "utf8"
+  );
+
+  it("leaves nothing to resolve, and carries no engine code", () => {
+    expect(agentApp).toContain("Recorder controls");
+    expect(
+      [...agentApp.matchAll(SPECIFIER)].map((match) => match[1] ?? match[2])
+    ).toEqual([]);
+    expect(/["'`]node:[a-z]/.test(agentApp)).toBe(false);
+    for (const engineOnly of [
+      "@ayme-dev/recorder/session/RecorderSession",
+      "__aymeRecorderHeld",
+      "getWSConnectionHandler",
+    ])
+      expect(agentApp, engineOnly).not.toContain(engineOnly);
+  });
+});

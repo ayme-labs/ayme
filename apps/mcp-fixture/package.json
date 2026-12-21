@@ -15,6 +15,7 @@
   "devDependencies": {
     "@ayme-dev/cli": "workspace:*",
     "@ayme-dev/eslint-config": "workspace:*",
+    "@ayme-dev/recorder-window": "workspace:*",
     "@ayme-dev/typescript-config": "workspace:*",
     "@modelcontextprotocol/client": "^2.4.0",
     "@modelcontextprotocol/ext-apps": "^2.0.4",
