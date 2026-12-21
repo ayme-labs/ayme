@@ -161,7 +161,7 @@ describe("StructuralTree YAML keys", () => {
 describe("StructuralTree YAML lines", () => {
   it("skips blank and whitespace-only lines", () => {
     const tree = parse('- list [ref=e1]:\n\n   \n  - button "Go" [ref=e2]\n');
-    expect(tree.getParentOf(id("e2"))?.ref).toBe(id("e1"));
+    expect(tree.getAncestorsOf(id("e2"))[0]?.ref).toBe(id("e1"));
   });
 
   it("trims whitespace after a role", () => {
@@ -327,25 +327,6 @@ describe("StructuralTree navigation", () => {
   });
 
   describe("ancestry", () => {
-    it("returns the direct parent", () => {
-      const tree = parse(NESTED);
-
-      expect(tree.getParentOf(ref("e3"))?.ref).toBe(ref("e2"));
-    });
-
-    it("returns null parent for a semantic root", () => {
-      const tree = parse(NESTED);
-
-      expect(tree.getParentOf(ref("e1"))).toBeNull();
-    });
-
-    it("returns null parent for semantic roots under a synthetic fragment", () => {
-      const tree = parse(MULTI_ROOT);
-
-      expect(tree.getParentOf(ref("e1"))).toBeNull();
-      expect(tree.getParentOf(ref("e2"))).toBeNull();
-    });
-
     it("returns ancestors nearest-first up to the root", () => {
       const tree = parse(NESTED);
 
@@ -358,18 +339,11 @@ describe("StructuralTree navigation", () => {
       expect(tree.getAncestorsOf(ref("e1"))).toEqual([]);
     });
 
-    it("reports depth starting at 0 for roots", () => {
-      const tree = parse(NESTED);
+    it("returns no ancestors for semantic roots under a synthetic fragment", () => {
+      const tree = parse(MULTI_ROOT);
 
-      expect(tree.getDepthOf(ref("e1"))).toBe(0);
-      expect(tree.getDepthOf(ref("e2"))).toBe(1);
-      expect(tree.getDepthOf(ref("e3"))).toBe(2);
-    });
-
-    it("returns null depth for an unknown id", () => {
-      const tree = parse(NESTED);
-
-      expect(tree.getDepthOf(id("s_999"))).toBeNull();
+      expect(tree.getAncestorsOf(ref("e1"))).toEqual([]);
+      expect(tree.getAncestorsOf(ref("e2"))).toEqual([]);
     });
   });
 
@@ -440,9 +414,8 @@ describe("StructuralTree navigation", () => {
         "e5",
         "e6",
       ]);
-      expect(reconciled.getParentOf(ref("e6"))?.ref).toBe(ref("e4"));
+      expect(ids(reconciled.getAncestorsOf(ref("e6")))).toEqual(["e4"]);
       expect(ids(reconciled.getAncestorsOf(ref("e2")))).toEqual(["e4"]);
-      expect(reconciled.getDepthOf(ref("e6"))).toBe(1);
     });
   });
 });
@@ -715,7 +688,7 @@ describe("StructuralTree status queries", () => {
     expect(tree.getNodesByStatus("updated")).toEqual([]);
   });
 
-  it("filters only top-level semantic roots by status", () => {
+  it("marks top-level semantic roots by status", () => {
     const beforeRoots = parse(
       `
 - button "A" [ref=e1]
@@ -732,41 +705,15 @@ describe("StructuralTree status queries", () => {
     const reconciled = StructuralTree.reconcile(beforeRoots, afterRoots);
 
     expect(
-      reconciled.getTopLevelRootsByStatus("added").map((node) => node.name)
+      reconciled.getNodesByStatus("added").map((node) => node.name)
     ).toEqual(["New"]);
     expect(
-      reconciled.getTopLevelRootsByStatus("unchanged").map((node) => node.name)
+      reconciled.getNodesByStatus("unchanged").map((node) => node.name)
     ).toEqual(["A", "B"]);
-    expect(reconciled.getTopLevelRootsByStatus("removed")).toEqual([]);
+    expect(reconciled.getNodesByStatus("removed")).toEqual([]);
   });
 
-  it("returns the outermost added/removed nodes, including ones nested under unchanged ancestors", () => {
-    const [beforeNested, afterNested] = parsePair(
-      `
-- region "Body" [ref=e1]:
-  - button "Stay" [ref=e2]
-  - button "Old" [ref=e3]
-`.trim(),
-      `
-- region "Body" [ref=e1]:
-  - button "Stay" [ref=e2]
-  - button "New" [ref=e4]
-`.trim()
-    );
-    const reconciled = StructuralTree.reconcile(beforeNested, afterNested);
-
-    // The region itself is only `updated`, so top-level-root filtering would miss
-    // these nested changes; change roots surface them.
-    expect(reconciled.getTopLevelRootsByStatus("added")).toEqual([]);
-    expect(
-      reconciled.getChangeRootsByStatus("added").map((node) => node.name)
-    ).toEqual(["New"]);
-    expect(
-      reconciled.getChangeRootsByStatus("removed").map((node) => node.name)
-    ).toEqual(["Old"]);
-  });
-
-  it("collapses an added/removed subtree to its topmost node", () => {
+  it("marks every node of an added subtree as added", () => {
     const beforeSubtree = parse(
       `
 - region "Body" [ref=e1]
@@ -784,31 +731,9 @@ describe("StructuralTree status queries", () => {
     );
     const reconciled = StructuralTree.reconcile(beforeSubtree, afterSubtree);
 
-    // Every node in the added dialog subtree is marked `added`, but only the
-    // dialog (the topmost) is a change root.
     expect(
       reconciled.getNodesByStatus("added").map((node) => node.name)
     ).toEqual(["Modal", "Title", "Close"]);
-    expect(
-      reconciled.getChangeRootsByStatus("added").map((node) => node.name)
-    ).toEqual(["Modal"]);
-  });
-
-  it("reports whether a reconciled tree carries any change", () => {
-    const changed = StructuralTree.reconcile(before, after);
-    const unchanged = StructuralTree.reconcile(
-      parse('- button "Create" [ref=e1]'),
-      parse('- button "Create" [ref=e1]')
-    );
-
-    expect(changed.hasAnyChanges()).toBe(true);
-    expect(unchanged.hasAnyChanges()).toBe(false);
-  });
-
-  it("reports no changes on a freshly parsed (unreconciled) tree", () => {
-    const tree = parse('- button "Create" [ref=e1]');
-
-    expect(tree.hasAnyChanges()).toBe(false);
   });
 });
 
@@ -933,7 +858,6 @@ describe("StructuralTree.toCurrentTree", () => {
   it("clears all reconciliation statuses", () => {
     const current = StructuralTree.reconcile(before, after).toCurrentTree();
 
-    expect(current.hasAnyChanges()).toBe(false);
     expect(current.getNodesByStatus("added")).toEqual([]);
     expect(current.getNodesByStatus("updated")).toEqual([]);
     expect(current.getNodesByStatus("removed")).toEqual([]);
@@ -1002,7 +926,6 @@ describe("StructuralTree.toCurrentTree", () => {
     const current = tree.toCurrentTree();
 
     expect(ids(current.getAllNodes())).toEqual(ids(tree.getAllNodes()));
-    expect(current.hasAnyChanges()).toBe(false);
   });
 });
 
@@ -1035,7 +958,7 @@ describe("StructuralTree factory-identity reconciliation", () => {
     const moved = reconciled.getNode(ref("e14"));
 
     expect(moved?.ref).toBe(beforeId);
-    const parent = reconciled.getParentOf(moved!.ref);
+    const parent = reconciled.getAncestorsOf(moved!.ref)[0];
     expect(parent?.role).toBe("generic");
     expect(parent?.status).toEqual({ kind: "added" });
   });

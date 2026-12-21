@@ -6,6 +6,7 @@ import { inPage } from "../in-page";
 
 import { renderPomDefinitions } from "../page-objects/domain";
 import { getPomDefinitionsOf } from "../page-objects/infrastructure";
+import { runLogOf } from "../runs/application";
 import { callers, type ToolInfo } from "../shared";
 import {
   createInspectorContract,
@@ -21,6 +22,7 @@ import {
   registeredPageObjects,
   registeredPomDefinitions,
 } from "./pageInspectorLook";
+import { pageWebMcpToolsOf, withPageWebMcpTools } from "./nodeHostWebMcp";
 import { nodeHostTargets } from "./playwrightRuntime";
 import { pageObjectCallerOf } from "./session";
 
@@ -56,14 +58,17 @@ function pageObjectToolsOf(ayme: InspectorSession): InspectorSession {
 /**
  * The Inspector contract of the Node Host `ayme`, as plain data for a
  * window outside its page: read from the Page the Host drives, with its
- * Page Object Tools alone. Stopping the last subscription ends the
- * highlights the windows asked for.
+ * Page Object Tools and the page's own WebMCP tools. Stopping the last
+ * subscription ends the highlights the windows asked for.
  */
 export function inspectorPortOf(ayme: InspectorSession): InspectorPort {
   const target = nodeHostTargets.get(ayme.tools);
   if (!target) throw new Error("This is not a Node Host's session.");
   const page = target.page;
-  const session = pageObjectToolsOf(ayme);
+  const session = withPageWebMcpTools(
+    pageObjectToolsOf(ayme),
+    pageWebMcpToolsOf(page, runLogOf(page))
+  );
   return inspectorChannelPort(
     createInspectorContract({
       session,

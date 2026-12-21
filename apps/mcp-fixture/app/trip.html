@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Trip planner</title>
+  </head>
+  <body>
+    <h1>Trip planner</h1>
+    <ul aria-label="Stops"></ul>
+    <!-- A page that ships no ayme and registers WebMCP tools of its own. -->
+    <script>
+      const stops = [];
+      const list = document.querySelector("ul");
+      const render = () =>
+        list.replaceChildren(
+          ...stops.map((city) =>
+            Object.assign(document.createElement("li"), { textContent: city })
+          )
+        );
+      document.modelContext.registerTool({
+        name: "add_stop",
+        description: "Add a stop to the trip.",
+        inputSchema: {
+          type: "object",
+          properties: { city: { type: "string" } },
+          required: ["city"],
+        },
+        async execute({ city }) {
+          stops.push(city);
+          render();
+          return `Added ${city}.`;
+        },
+      });
+      document.modelContext.registerTool({
+        name: "list_stops",
+        description: "List the trip's stops.",
+        inputSchema: { type: "object", properties: {} },
+        async execute() {
+          return JSON.stringify(stops);
+        },
+      });
+    </script>
+  </body>
+</html>
