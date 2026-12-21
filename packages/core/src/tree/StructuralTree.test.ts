@@ -218,6 +218,13 @@ describe("StructuralTree YAML lines", () => {
     expect(quoted.children).toEqual([`g${separator}h`]);
   });
 
+  it("reads a property or text line with nothing after its colon as empty", () => {
+    const tree = parse("- main [ref=e1]:\n  - /url:\n  - text:");
+    const main = tree.getNode(id("e1"))!;
+    expect(main.props).toEqual({ url: "" });
+    expect(main.children).toEqual([""]);
+  });
+
   it.each([
     [
       "property",
