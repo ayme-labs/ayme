@@ -10,7 +10,7 @@ import { nonProductionPatterns, notScoredPatterns } from "./analysis.js";
 /** Tests that never belong to the fast lane, whatever the package runs. */
 export const fastLaneExcludes = Object.freeze([
   // Packs and installs the packages: tests packaging, not source.
-  "**/packedConsumer.test.ts",
+  "**/*.package.test.ts",
 ]);
 
 /**

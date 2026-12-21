@@ -65,3 +65,63 @@ test("lists a change of the ledger that no group shows, and writes nothing", () 
   assert.equal(status, 1);
   assert.match(stderr, /C2 "Place order \(action\)" is in no group/);
 });
+
+test("keeps every card under its own heading when a story has over 100 changes", () => {
+  const n = 101;
+  const ids = Array.from({ length: n }, (_, i) => `C${i + 1}`);
+  const big = `## Changed lines
+
+| File | Lines | Outcome |
+| ---- | ----- | ------- |
+| a.ts | 1-2   | makes C1-C${n} |
+
+## Changes
+${ids
+  .map(
+    (id) => `
+### ${id} Item ${id} (content, Storefront)
+
+| Condition | Before | After | Certainty |
+| --------- | ------ | ----- | --------- |
+| always    | old    | new   | inferred  |
+`
+  )
+  .join("")}`;
+  writeFileSync(path.join(dir, "review.md"), big);
+  const change = (id) => ({
+    id,
+    title: `Item ${id}`,
+    surfaces: ["Storefront"],
+    notice: "It changes.",
+  });
+  const { status, stderr, html } = draw({
+    title: "Many changes",
+    surfaces: [example.surfaces[0]],
+    groups: [
+      { name: "First", who: "All.", changes: ids.slice(0, -1).map(change) },
+      { name: "Second", who: "All.", changes: ids.slice(-1).map(change) },
+    ],
+  });
+  writeFileSync(path.join(dir, "review.md"), ledger);
+  assert.equal(status, 0, stderr);
+  const at = (re) => +html.match(re)[1];
+  const last = new RegExp(`id="C${n - 1}"[^>]*--g:(\\d+)`);
+  assert.ok(at(last) < at(/h-g-1" style="--o:(\d+)"/));
+  assert.ok(at(/id="C1"[^>]*--g:(\d+)/) > at(/h-g-0" style="--o:(\d+)"/));
+});
+
+test("takes a recording as a capture, and writes nothing when it cannot draw it", () => {
+  // An MP4 header with no video in it: no ffmpeg can take a frame from it, installed or not.
+  writeFileSync(
+    path.join(dir, "broken.mp4"),
+    Buffer.from("\0\0\0\x20ftypisom", "latin1")
+  );
+  const data = structuredClone(example);
+  data.groups[0].changes[0].captures[0].after.file = "broken.mp4";
+  const { status, stderr } = draw(data);
+  assert.equal(status, 1);
+  assert.match(
+    stderr,
+    /broken\.mp4 is a recording, and ffmpeg could not take a frame/
+  );
+});

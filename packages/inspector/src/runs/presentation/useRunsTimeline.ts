@@ -1,13 +1,14 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { useCopy } from "../../shared/presentation";
 import type { RunFocus } from "../domain/run";
 
 /**
- * The timeline's own state: which runs are closed, which results are open,
- * the run a focus brings into view, opened and flashing briefly, the
- * result just copied, and when the timeline last opened. Once a focus is in
- * view, `onFocusShown` lets it go, so a remount doesn't show it again.
+ * The timeline's own state: which runs are closed, which folds of reads are
+ * open, which results are open, the run a focus brings into view, opened and
+ * flashing briefly, the result just copied, and when the timeline last
+ * opened. Once a focus is in view, `onFocusShown` lets it go, so a remount
+ * doesn't show it again.
  */
 export function useRunsTimeline(
   focus: RunFocus | undefined,
@@ -15,6 +16,7 @@ export function useRunsTimeline(
   onFocusShown?: () => void
 ) {
   const [closedRuns, setClosedRuns] = useState<ReadonlySet<string>>(new Set());
+  const [openFolds, setOpenFolds] = useState<ReadonlySet<string>>(new Set());
   const [openResults, setOpenResults] = useState<ReadonlySet<string>>(
     new Set()
   );
@@ -45,6 +47,14 @@ export function useRunsTimeline(
     onFocusShown?.();
   }, [focus, onFocusShown]);
 
+  // A lone read that newer reads fold takes its row away; focus on one of
+  // its controls moves to the same control in the fold, or else to the fold.
+  const focused = timeline.current?.querySelector<HTMLElement>(":focus");
+  useLayoutEffect(() => {
+    if (focused?.isConnected === false)
+      replacement(timeline.current, focused)?.focus();
+  });
+
   useEffect(() => {
     if (!flashing) return;
     const timer = setTimeout(() => setFlashing(undefined), 1800);
@@ -54,11 +64,17 @@ export function useRunsTimeline(
   return {
     timeline,
     closedRuns,
+    openFolds,
     openResults,
     flashing: flashing?.runId,
     toggleRun: (id: string) => setClosedRuns((closed) => toggled(closed, id)),
-    toggleResult: (id: string) =>
-      setOpenResults((opened) => toggled(opened, id)),
+    toggleFold: (id: string) => setOpenFolds((open) => toggled(open, id)),
+    toggleResult: (id: string) => {
+      setOpenResults((opened) => toggled(opened, id));
+      // A read whose result was opened stays in view when later reads fold
+      // it: a lone read's id becomes its fold's.
+      setOpenFolds((open) => new Set(open).add(id));
+    },
     copiedResult: copied,
     copyResult: (id: string, text: string) => copy(text, id),
     shownAt,
@@ -70,4 +86,26 @@ function toggled(set: ReadonlySet<string>, id: string) {
   const next = new Set(set);
   if (!next.delete(id)) next.add(id);
   return next;
+}
+
+/**
+ * The control that takes focus over from `lost`, which left the timeline:
+ * the same control of the same run, or else the fold that took the run in.
+ * A fold that broke up hands its card's focus to its oldest read's card.
+ */
+function replacement(list: HTMLElement | null, lost: HTMLElement) {
+  const row = lost.closest("[data-run-id], [data-fold-id]");
+  const run = CSS.escape(
+    String(
+      row?.getAttribute("data-run-id") ?? row?.getAttribute("data-fold-id")
+    )
+  );
+  return (
+    list?.querySelector<HTMLElement>(
+      `[data-run-id="${run}"] [data-control="${lost.getAttribute("data-control")}"]`
+    ) ??
+    list?.querySelector<HTMLElement>(
+      `[data-fold-id="${run}"] [data-control="card"]`
+    )
+  );
 }

@@ -48,12 +48,15 @@ function packTarballs(root, packages) {
   return directory;
 }
 
-/** Answers `<name>/<version>` with the status `answers` holds, or else 404. */
+/**
+ * Answers a path, such as `<name>/<version>`, with the status `answers` holds
+ * for it, or with 200 and the body it holds; else 404.
+ */
 async function startRegistry(t, answers) {
   const server = http.createServer((request, response) => {
-    const id = decodeURIComponent(request.url.slice(1));
-    response.statusCode = answers[id] ?? 404;
-    response.end("{}");
+    const answer = answers[decodeURIComponent(request.url.slice(1))] ?? 404;
+    response.statusCode = typeof answer === "number" ? answer : 200;
+    response.end(typeof answer === "number" ? "{}" : JSON.stringify(answer));
   });
   await new Promise((listening) => server.listen(0, "127.0.0.1", listening));
   t.after(() => server.close());
@@ -65,7 +68,11 @@ async function startRegistry(t, answers) {
  * fake `npm`. Returns its exit code, its output and the packages `npm publish`
  * received, in order.
  */
-async function run(t, packages, { answers = {}, npmFails, version } = {}) {
+async function run(
+  t,
+  packages,
+  { answers = {}, npmFails, version, tag, commit = "" } = {}
+) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "publish-packages-"));
   roots.push(root);
   const directory = packTarballs(root, packages);
@@ -77,13 +84,14 @@ async function run(t, packages, { answers = {}, npmFails, version } = {}) {
 
   const result = await promisify(execFile)(
     process.execPath,
-    [script, directory, version ?? packages[0].version],
+    [script, directory, version ?? packages[0].version, ...(tag ? [tag] : [])],
     {
       env: {
         ...process.env,
         PATH: `${bin}${path.delimiter}${process.env.PATH}`,
         NPM_CALLS: calls,
         NPM_FAILS: npmFails ? path.join(directory, npmFails) : "",
+        GITHUB_SHA: commit,
         npm_config_registry: await startRegistry(t, answers),
       },
     }
@@ -129,6 +137,157 @@ test("publishes public packages without running their scripts and without a dist
       "--ignore-scripts",
     ],
   ]);
+});
+
+test("publishes under the dist-tag it is given", async (t) => {
+  const result = await run(t, [{ name: "lib", version: "1.1.0-next.3" }], {
+    tag: "next",
+  });
+  assert.equal(result.code, 0, result.stderr);
+  assert.deepEqual(result.published, [
+    [
+      "publish",
+      path.join(result.directory, "lib.tgz"),
+      "--access",
+      "public",
+      "--ignore-scripts",
+      "--tag",
+      "next",
+    ],
+  ]);
+});
+
+const NEXT = ["@ayme-dev/ayme", "@ayme-dev/cli"].map((name) => ({
+  name,
+  version: "0.2.1-next.7",
+}));
+const nextTagAt = (version) => ({
+  "-/package/@ayme-dev/ayme/dist-tags": { latest: "0.2.0", next: version },
+});
+
+test("publishes nothing when the dist-tag already names a later build", async (t) => {
+  const result = await run(t, NEXT, {
+    tag: "next",
+    answers: nextTagAt("0.2.1-next.9"),
+  });
+  assert.equal(result.code, 0, result.stderr);
+  assert.deepEqual(result.published, []);
+  assert.match(
+    result.stdout,
+    /next already names @ayme-dev\/ayme@0\.2\.1-next\.9/
+  );
+});
+
+test("finishes the build the dist-tag already names", async (t) => {
+  const result = await run(t, NEXT, {
+    tag: "next",
+    answers: {
+      ...nextTagAt("0.2.1-next.7"),
+      "@ayme-dev/ayme/0.2.1-next.7": 200,
+    },
+  });
+  assert.equal(result.code, 0, result.stderr);
+  assert.deepEqual(tarballNames(result), ["ayme-dev-cli"]);
+});
+
+test("publishes a build later than the one the dist-tag names", async (t) => {
+  const result = await run(t, NEXT, {
+    tag: "next",
+    answers: nextTagAt("0.2.0-next.5"),
+  });
+  assert.equal(result.code, 0, result.stderr);
+  assert.deepEqual(tarballNames(result), ["ayme-dev-ayme", "ayme-dev-cli"]);
+});
+
+/** npm's attestations of a version built from `commit`, as GitHub Actions makes them. */
+const provenanceOf = (commit) => ({
+  attestations: [
+    {
+      predicateType:
+        "https://github.com/npm/attestation/tree/main/specs/publish/v0.1",
+      bundle: { dsseEnvelope: { payload: "" } },
+    },
+    {
+      predicateType: "https://slsa.dev/provenance/v1",
+      bundle: {
+        dsseEnvelope: {
+          payload: Buffer.from(
+            JSON.stringify({
+              predicate: {
+                buildDefinition: {
+                  resolvedDependencies: [
+                    {
+                      uri: "git+https://github.com/ayme-labs/ayme@refs/heads/dev",
+                      digest: { gitCommit: commit },
+                    },
+                  ],
+                },
+              },
+            })
+          ).toString("base64"),
+        },
+      },
+    },
+  ],
+});
+
+test("publishes nothing when the dist-tag names an earlier build of the same commit", async (t) => {
+  const result = await run(t, NEXT, {
+    tag: "next",
+    commit: "c0ffee",
+    answers: {
+      ...nextTagAt("0.2.1-next.5"),
+      "-/package/@ayme-dev/cli/dist-tags": { next: "0.2.1-next.5" },
+      "-/npm/v1/attestations/@ayme-dev/ayme@0.2.1-next.5":
+        provenanceOf("c0ffee"),
+    },
+  });
+  assert.equal(result.code, 0, result.stderr);
+  assert.deepEqual(result.published, []);
+  assert.match(result.stdout, /built from c0ffee/);
+});
+
+test("publishes a new build of the same commit when another package's dist-tag names another build", async (t) => {
+  const result = await run(t, NEXT, {
+    tag: "next",
+    commit: "c0ffee",
+    answers: {
+      ...nextTagAt("0.2.1-next.5"),
+      "-/package/@ayme-dev/cli/dist-tags": { next: "0.2.1-next.3" },
+      "-/npm/v1/attestations/@ayme-dev/ayme@0.2.1-next.5":
+        provenanceOf("c0ffee"),
+    },
+  });
+  assert.equal(result.code, 0, result.stderr);
+  assert.deepEqual(tarballNames(result), ["ayme-dev-ayme", "ayme-dev-cli"]);
+});
+
+test("fails and publishes nothing when the provenance cannot be read", async (t) => {
+  const result = await run(t, NEXT, {
+    tag: "next",
+    commit: "c0ffee",
+    answers: {
+      ...nextTagAt("0.2.1-next.5"),
+      "-/npm/v1/attestations/@ayme-dev/ayme@0.2.1-next.5": 500,
+    },
+  });
+  assert.notEqual(result.code, 0);
+  assert.match(result.stderr, /answered 500 for the provenance/);
+  assert.deepEqual(result.published, []);
+});
+
+test("publishes when the dist-tag names an earlier build of another commit", async (t) => {
+  const result = await run(t, NEXT, {
+    tag: "next",
+    commit: "c0ffee",
+    answers: {
+      ...nextTagAt("0.2.1-next.5"),
+      "-/npm/v1/attestations/@ayme-dev/ayme@0.2.1-next.5":
+        provenanceOf("decade"),
+    },
+  });
+  assert.equal(result.code, 0, result.stderr);
+  assert.deepEqual(tarballNames(result), ["ayme-dev-ayme", "ayme-dev-cli"]);
 });
 
 test("skips versions the registry already has and publishes the others", async (t) => {

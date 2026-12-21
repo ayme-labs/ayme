@@ -7,8 +7,8 @@ import {
   startRecorder,
   type Recorder,
   type RecorderOptions,
-  type RecorderWarning,
   type RecordingOutcome,
+  type UnverifiedPlaywright,
 } from "@ayme-dev/recorder";
 
 import type { CaptureTarget } from "./readCommand";
@@ -71,11 +71,25 @@ export function windowLine(url: string): string {
   return `Recorder UI: ${url}\n`;
 }
 
+/** That the project's Playwright is newer than ayme supports, in the words
+ * the recorder window's banner uses. */
+export function playwrightLine({
+  version,
+  supportedUpTo,
+}: UnverifiedPlaywright): string {
+  return `Playwright ${version} is newer than ayme supports (up to ${supportedUpTo}). Recording works, but a step may be missed or misread.\n`;
+}
+
 export function startLines(
   browser: RecorderOptions["browser"],
-  windowUrl: string | null | undefined
+  windowUrl: string | null | undefined,
+  playwright?: UnverifiedPlaywright
 ): string {
-  return startLine(browser) + (windowUrl ? windowLine(windowUrl) : "");
+  return (
+    (playwright ? playwrightLine(playwright) : "") +
+    startLine(browser) +
+    (windowUrl ? windowLine(windowUrl) : "")
+  );
 }
 
 /**
@@ -91,7 +105,8 @@ export const windowFolder = (commandFile: string): string =>
 export const toolbarScript = (commandFile: string): string =>
   join(dirname(fileURLToPath(commandFile)), "toolbar", "toolbar.js");
 
-export function outcomeLine(outcome: RecordingOutcome): string {
+/** The package's line, or why there is none. */
+function outcomeLine(outcome: RecordingOutcome): string {
   switch (outcome.kind) {
     case "saved":
       return `Recording package: ${join(outcome.folder, "package.yaml")}\n`;
@@ -102,39 +117,61 @@ export function outcomeLine(outcome: RecordingOutcome): string {
   }
 }
 
-/**
- * Writes each warning the recorder tells of once, as it comes: the state
- * carries every warning so far, and only the new ones are written. Clear
- * drops the warnings of the recording it throws away, so one told again
- * after it is new again.
- */
-export function warningPrinter(
-  write: (text: string) => void
-): (warnings: readonly RecorderWarning[]) => void {
-  let last: readonly RecorderWarning[] = [];
-  return (warnings) => {
-    for (const warning of warnings)
-      if (
-        !last.some(
-          (one) => one.kind === warning.kind && one.message === warning.message
-        )
-      )
-        write(`Warning: ${warning.message}\n`);
-    last = warnings;
-  };
+/** How many of the package's steps were recorded with less, and how many
+ * places may be missing something: nothing when neither is above zero. */
+function countLine(outcome: RecordingOutcome): string {
+  if (outcome.kind !== "saved") return "";
+  const { steps, recordedWithLess, gaps } = outcome;
+  const counts = [
+    ...(recordedWithLess > 0 ? [`${recordedWithLess} recorded with less`] : []),
+    ...(gaps > 0 ? [`${gaps} may be missing something`] : []),
+  ];
+  if (counts.length === 0) return "";
+  return `${steps} ${steps === 1 ? "step" : "steps"}: ${counts.join(", ")}.\n`;
 }
 
-export const exitCode = (outcome: RecordingOutcome): number =>
-  outcome.kind === "failed" ? 1 : 0;
+/** A reason as the end of a sentence: with one full stop. */
+const sentence = (reason: string) =>
+  /[.!?]$/.test(reason) ? reason : `${reason}.`;
 
-export function outcomeReport(outcome: RecordingOutcome): {
+/**
+ * What the terminal is told as the recorder ends: the package's file, or
+ * why there is none; then what the package lacks, counted; then each thing
+ * the save left out. `storageFile` is the file the storage state was to be
+ * saved to, as it was given.
+ */
+export function closingLines(
+  outcome: RecordingOutcome,
+  storageFile?: string
+): string {
+  const storage =
+    outcome.storageNotSaved === undefined
+      ? ""
+      : `Not saved: the storage state${storageFile === undefined ? "" : `, ${storageFile}`}. ${sentence(outcome.storageNotSaved)}\n`;
+  const trace =
+    outcome.kind === "saved" && outcome.traceWithoutCallIds
+      ? "The trace is saved, without the call ids that open each step in it.\n"
+      : "";
+  return outcomeLine(outcome) + countLine(outcome) + storage + trace;
+}
+
+/** 1 when the recorder failed, as no package was written; 2 when the
+ * storage state asked for was not saved; 0 when all that was asked for was
+ * saved. A trace without its call ids is saved. */
+export const exitCode = (outcome: RecordingOutcome): number =>
+  outcome.kind === "failed" ? 1 : outcome.storageNotSaved === undefined ? 0 : 2;
+
+export function outcomeReport(
+  outcome: RecordingOutcome,
+  storageFile?: string
+): {
   stream: "stdout" | "stderr";
   text: string;
   code: number;
 } {
   return {
     stream: outcome.kind === "failed" ? "stderr" : "stdout",
-    text: outcomeLine(outcome),
+    text: closingLines(outcome, storageFile),
     code: exitCode(outcome),
   };
 }
@@ -200,7 +237,7 @@ function shown(cause: unknown): string {
  * caught, which ends the recorder as Ctrl+C does, with a save.
  */
 export async function runUntilEnd(
-  recorder: Pick<Recorder, "end" | "done" | "subscribe" | "windowUrl">,
+  recorder: Pick<Recorder, "end" | "done" | "windowUrl" | "playwright">,
   browser: RecorderOptions["browser"],
   terminal: EventEmitter & {
     readonly stdout: Writable;
@@ -215,6 +252,13 @@ export async function runUntilEnd(
 
   // Another stop lands here again and does no harm.
   const end = () => recorder.end();
+  let saying = true;
+  const endOnSignal = () => {
+    // The save can take a while, and a Ctrl+C that seems to do nothing invites another.
+    if (saying) write("stdout", "Saving…\n");
+    saying = false;
+    end();
+  };
   let broke = false;
   const unexpected = (cause?: unknown) => {
     // The save first, once: an error the save itself throws only adds its line.
@@ -227,19 +271,23 @@ export async function runUntilEnd(
       `The recorder hit an error it did not expect, and ends with what it has recorded: ${shown(cause)}\n`
     );
   };
-  for (const signal of ENDING_SIGNALS) terminal.on(signal, end);
+  for (const signal of ENDING_SIGNALS) terminal.on(signal, endOnSignal);
   for (const event of UNCAUGHT) terminal.on(event, unexpected);
   try {
-    write("stdout", startLines(browser, recorder.windowUrl));
-    const printWarnings = warningPrinter((text) => write("stderr", text));
-    recorder.subscribe((update) => printWarnings(update.state.warnings));
+    write(
+      "stdout",
+      startLines(browser, recorder.windowUrl, recorder.playwright)
+    );
 
-    const { stream, text, code } = outcomeReport(await recorder.done);
+    const { stream, text, code } = outcomeReport(
+      await recorder.done,
+      "launch" in browser ? browser.launch.saveStorage : undefined
+    );
     write(stream, text);
     return broke ? 1 : code;
   } finally {
     // An error after the end is the process's own again.
-    for (const signal of ENDING_SIGNALS) terminal.off(signal, end);
+    for (const signal of ENDING_SIGNALS) terminal.off(signal, endOnSignal);
     for (const event of UNCAUGHT) terminal.off(event, unexpected);
   }
 }

@@ -1,14 +1,31 @@
 name: Release
 
 on:
+  # `main` releases.
   push:
     branches: [main]
-  # A dry run: builds and checks the tarballs of any branch, publishes nothing.
+  # A nightly `next` build of `dev`, the default branch (docs/releasing.md).
+  # Off the hour, when GitHub delays fewer scheduled runs.
+  schedule:
+    - cron: "17 2 * * *"
+  # A dry run: builds and checks the tarballs of any branch, publishes nothing,
+  # unless `publish` asks for a `next` build of `dev` now.
   workflow_dispatch:
+    inputs:
+      next:
+        description: Stamp a next version, as the nightly run does
+        type: boolean
+        default: false
+      publish:
+        description: On dev, publish a next build now, as the nightly run does
+        type: boolean
+        default: false
 
 # Never cancel a release between creating its tags and publishing to npm.
+# One group per branch, so a `next` build of `dev` never replaces a waiting
+# release of `main`.
 concurrency:
-  group: release
+  group: release-${{ github.ref }}
   cancel-in-progress: false
 
 permissions:
@@ -17,7 +34,9 @@ permissions:
 jobs:
   release-please:
     name: Release Please
-    if: github.repository == 'ayme-labs/ayme' && github.event_name == 'push'
+    if: >-
+      github.repository == 'ayme-labs/ayme'
+      && github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -39,11 +58,16 @@ jobs:
   pack:
     name: Validate, build and pack
     needs: release-please
-    # A dry run skips Release Please, which must not skip this job.
+    # A dry run and a `next` build skip Release Please, which must not skip
+    # this job.
     if: >-
       !cancelled()
-      && (github.event_name == 'workflow_dispatch' || needs.release-please.outputs.releases_created == 'true')
+      && (github.event_name == 'workflow_dispatch'
+        || needs.release-please.outputs.releases_created == 'true'
+        || (github.repository == 'ayme-labs/ayme' && github.event_name == 'schedule' && github.ref == 'refs/heads/dev'))
     runs-on: ubuntu-latest
+    outputs:
+      next-version: ${{ steps.next.outputs.version }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -56,6 +80,15 @@ jobs:
           package-manager-cache: false
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
+      - name: Stamp the next version
+        id: next
+        if: >-
+          (github.event_name == 'schedule' && github.ref == 'refs/heads/dev')
+          || inputs.next || inputs.publish
+        # An assignment, so a failing script fails the step.
+        run: |
+          version=$(node scripts/next-version.mjs "$GITHUB_RUN_NUMBER")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
       - name: Build the packages
         run: pnpm exec turbo run build --filter='./packages/*'
       # The packed-consumer check opens a fresh Vite app in Chromium.
@@ -74,7 +107,14 @@ jobs:
   publish:
     name: Publish to npm
     needs: [release-please, pack]
-    if: needs.release-please.outputs.releases_created == 'true'
+    # A dry run stamped with a next version publishes nothing either; one that
+    # asks to publish does so only from `dev`.
+    if: >-
+      !cancelled() && needs.pack.result == 'success'
+      && ((needs.release-please.result == 'success' && needs.release-please.outputs.releases_created == 'true')
+        || (github.repository == 'ayme-labs/ayme' && github.ref == 'refs/heads/dev'
+          && (github.event_name == 'schedule' || inputs.publish)
+          && needs.pack.outputs.next-version != ''))
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -82,7 +122,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ needs.release-please.outputs.sha }}
+          ref: ${{ needs.release-please.outputs.sha || github.sha }}
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
@@ -95,5 +135,6 @@ jobs:
           path: ${{ runner.temp }}/packages
       - name: Publish the checked tarballs
         env:
-          VERSION: ${{ needs.release-please.outputs.version }}
-        run: node scripts/publish-packages.mjs "$RUNNER_TEMP/packages" "$VERSION"
+          VERSION: ${{ needs.release-please.outputs.version || needs.pack.outputs.next-version }}
+          DIST_TAG: ${{ needs.pack.outputs.next-version && 'next' || '' }}
+        run: node scripts/publish-packages.mjs "$RUNNER_TEMP/packages" "$VERSION" "$DIST_TAG"

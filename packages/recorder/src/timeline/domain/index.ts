@@ -2,6 +2,7 @@ export type {
   ClickDocumentId,
   ElementLookup,
   InteractionReport,
+  MissedInput,
   PressedElement,
   PageId,
   PageSnapshot,
@@ -9,7 +10,7 @@ export type {
   RecordingTrace,
   SnapshotId,
   TimelineAddition,
-  TracePosition,
+  TraceCallId,
   VisitCause,
 } from "./recorded";
 export { labelOf } from "./elementNames";
@@ -20,4 +21,9 @@ export {
   type PictureRef,
   type SnapshotRef,
 } from "./refs";
-export { sameDocument, Timeline, type PackageHeader } from "./timeline";
+export {
+  missedOf,
+  sameDocument,
+  Timeline,
+  type PackageHeader,
+} from "./timeline";

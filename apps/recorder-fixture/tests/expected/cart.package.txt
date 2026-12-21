@@ -59,19 +59,19 @@ visits:
 traceActionPoints:
   - interactionId: interaction_1
     pageId: page_1
-    beforeSnapshotId: "<position>"
-    afterSnapshotId: "<position>"
+    beforeSnapshotId: <call id>
+    afterSnapshotId: <call id>
     startedAt: <time>
     endedAt: <time>
   - interactionId: interaction_2
     pageId: page_1
-    beforeSnapshotId: "<position>"
-    afterSnapshotId: "<position>"
+    beforeSnapshotId: <call id>
+    afterSnapshotId: <call id>
     startedAt: <time>
     endedAt: <time>
   - interactionId: interaction_3
     pageId: page_1
-    beforeSnapshotId: "<position>"
-    afterSnapshotId: "<position>"
+    beforeSnapshotId: <call id>
+    afterSnapshotId: <call id>
     startedAt: <time>
     endedAt: <time>

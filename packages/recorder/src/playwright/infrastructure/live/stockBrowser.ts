@@ -11,7 +11,7 @@ import {
   browserUnavailable,
   placeInRange,
   projectPlaywright,
-  projectPlaywrightCli,
+  SUPPORTED_PLAYWRIGHT,
   type BrowserRequest as BrowserToGet,
 } from "@ayme-dev/browser";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
@@ -29,12 +29,13 @@ import type {
   Page,
 } from "playwright-core";
 
-import type { RecorderWarning, ToolbarBinding } from "../../../contract";
+import type { RecordedDialog, ToolbarBinding } from "../../../contract";
 import { RecordedBrowser } from "../../../session/application";
 import {
   RecorderStartError,
   type BrowserRequest,
   type BrowserSignal,
+  type DialogAnswer,
   type HeldInput,
   type InputId,
 } from "../../../session/domain";
@@ -98,10 +99,10 @@ import {
   notOnePageMessage,
 } from "../attachAddress";
 import { rangeText, recorderStartError } from "../startErrors";
-import { readInPart, reportLost, toldOfUnread } from "../unreadReports";
+import { reportLost, toldInPart, toldOfUnread } from "../unreadReports";
 import { heldByPageIn, inputNoteIn, type InputNote } from "../pageValues";
 import { storageStateIn } from "../storageFile";
-import { snapshotPositions } from "../traceTool";
+import { snapshotCallIds } from "../traceCallIds";
 import {
   heldClickOf,
   namedIn,
@@ -155,6 +156,19 @@ const loadedStorage = (file: string | undefined) =>
             `The storage state in ${file} could not be read: ${cause instanceof Error ? cause.message : String(cause)}`
           ),
       });
+
+/** A held input on its way to its page, and the first dialog the page
+ * opened meanwhile, with the person's answer once they give it. */
+type Passing = {
+  readonly id: InputId;
+  dialog?: Pick<RecordedDialog, "type" | "message">;
+  answer?: Promise<DialogAnswer>;
+  answered?: (answer: DialogAnswer) => void;
+  /** The answer, once the first dialog closed: the person's only if the
+   * passing on is answered or the page opens another dialog, as a page
+   * closing with its dialog open closes it as Cancel does. */
+  given?: DialogAnswer;
+};
 
 /** A Chromium that is already running, reached at the address of its
  * DevTools protocol. Its page is recorded as it is: never navigated. */
@@ -249,14 +263,6 @@ export const stockBrowser = (
               )
             : unavailable(cause),
       });
-      if (placeInRange(version) === "above")
-        Queue.offerUnsafe(signals, {
-          kind: "browserWarned",
-          warning: {
-            kind: "playwrightUnverified",
-            message: `Playwright ${version} is newer than the recorder is verified on: it needs ${rangeText}. It records all the same, and may miss or misread an input.`,
-          },
-        });
       // The scope closes once the recorder is done, after any save.
       yield* Effect.addFinalizer(() => Effect.promise(recorded.release));
       // Before its connection closes, an attached browser is put back as
@@ -268,6 +274,14 @@ export const stockBrowser = (
       return RecordedBrowser.of({
         signals,
         savesStorage: launch?.saveStorage !== undefined,
+        ...(placeInRange(version) === "above"
+          ? {
+              playwright: {
+                version,
+                supportedUpTo: SUPPORTED_PLAYWRIGHT.lastVerified,
+              },
+            }
+          : {}),
         // Handed over, never waited on: the answer is told as a signal, and
         // so is a request that broke while it was carried out. One for a
         // page that is gone is answered by nothing: the page's closing was
@@ -462,30 +476,140 @@ async function openPage(
   >();
   /** The frames that asked for another document and have not reached it. */
   const leaving = new WeakSet<Frame>();
+  /**
+   * Playwright groups every call of a context, so what is traced is done
+   * one at a time: a snapshot's mark, and the read of an upload's files,
+   * which is a traced call that must not land inside a mark, and the opening
+   * of a page's DevTools session. This is no
+   * order of the engine's requests, which the lifecycle decides: the
+   * engine asks for a trace to start before it asks for a mark, and for the
+   * next trace only when the last is told gone. It is the one context-wide
+   * resource that two things the engine cannot see, a mark and a read the
+   * adapter makes by itself, or a page's DevTools session it opens, would
+   * otherwise share.
+   */
+  let markers: Promise<unknown> = Promise.resolve();
+  /** Each page's DevTools session, opened as the page is first seen: it
+   * tells of the page's dialogs, and the highlight is drawn through it, which
+   * is no call of Playwright and leaves nothing in the trace. Opening it
+   * adds an action to the trace. */
+  const sessions = new Map<Page, Promise<CDPSession>>();
+  /** The pages whose dialog is open: nothing of such a page can be read,
+   * and no input reaches it, until the person answers the dialog. */
+  const dialogsOpen = new Set<Page>();
+  /** Told of each dialog that opens, with its page. */
+  const dialogWaits = new Set<(page: Page) => void>();
+  /** The held input each page is being passed on, with the first dialog
+   * the page opened meanwhile. */
+  const passing = new Map<Page, Passing>();
+
+  /** Hears the page's dialogs on its own DevTools session, which answers
+   * none: Playwright's own connection leaves them to the person
+   * (`leaveDialogsOpen`). Listening starts before any dialog opens, as a
+   * session asked to listen while one is open hears it only once it is
+   * answered. */
+  function listenForDialogs(page: Page) {
+    const opened = markers.then(() => context.newCDPSession(page));
+    markers = opened.catch(() => {});
+    sessions.set(page, opened);
+    void opened
+      .then((session) => {
+        session.on("Page.javascriptDialogOpening", ({ type, message }) =>
+          dialogOpened(page, { type, message })
+        );
+        session.on("Page.javascriptDialogClosed", ({ result, userInput }) =>
+          dialogClosed(page, result, userInput)
+        );
+        return session.send("Page.enable");
+      })
+      .catch(() => {});
+  }
+
+  function dialogOpened(
+    page: Page,
+    dialog: Pick<RecordedDialog, "type" | "message">
+  ) {
+    dialogsOpen.add(page);
+    for (const wait of dialogWaits) wait(page);
+    const pass = passing.get(page);
+    if (!pass) return;
+    if (pass.dialog) {
+      // A page that opens another dialog was not closed: the first close
+      // was the person's answer.
+      const { given } = pass;
+      return tell({
+        kind: "dialogOpened",
+        input: pass.id,
+        at: now(),
+        dialog: pass.dialog,
+        ...(given ? { answer: given } : {}),
+      });
+    }
+    pass.dialog = dialog;
+    pass.answer = new Promise((resolve) => (pass.answered = resolve));
+    tell({ kind: "dialogOpened", input: pass.id, at: now(), dialog });
+  }
+
+  function dialogClosed(page: Page, accepted: boolean, text: string) {
+    dialogsOpen.delete(page);
+    const pass = passing.get(page);
+    if (!pass?.dialog) return;
+    if (pass.answered) {
+      pass.given = accepted
+        ? {
+            answer: "accept",
+            ...(pass.dialog.type === "prompt" ? { promptText: text } : {}),
+          }
+        : { answer: "dismiss" };
+      pass.answered(pass.given);
+      delete pass.answered;
+    }
+    tell({ kind: "dialogClosed", input: pass.id });
+  }
+
+  /**
+   * Resolves as `work` does, or with undefined at once while a dialog is
+   * open on `page`, or on any page when none is named, or as soon as one
+   * opens: the work is carried out once the dialog is answered, before any
+   * input reaches the page.
+   */
+  function unlessDialog<T>(
+    page: Page | undefined,
+    work: Promise<T>
+  ): Promise<T | undefined> {
+    const blocks = (on: Page) => page === undefined || on === page;
+    if ([...dialogsOpen].some(blocks)) {
+      work.catch(() => {});
+      return Promise.resolve(undefined);
+    }
+    return new Promise<T | undefined>((resolve, reject) => {
+      const opened = (on: Page) => {
+        if (blocks(on)) resolve(undefined);
+      };
+      dialogWaits.add(opened);
+      void work.then(resolve, reject).finally(() => dialogWaits.delete(opened));
+    });
+  }
   let gateChanges = 0;
   let pickingChanges = 0;
 
-  /** Tells a person of a document whose gate held nothing back, as it said
-   * on the console (`gateIn`). The text is the page's: a page can forge the
-   * warning, and nothing else. */
-  const heardOnConsole = (message: ConsoleMessage) => {
-    const said = message.text();
-    if (message.type() !== "debug" || !said.startsWith(`${heldBinding} `))
-      return;
-    tell({
-      kind: "browserWarned",
-      warning: {
-        kind: "notRecorded",
-        message: `Inputs on ${said.slice(heldBinding.length + 1)} are not recorded: the page changed JSON.stringify, or how it writes an object, as Prototype.js 1.6 does, and Playwright reports every input through it. The inputs still reach the page. Stop and finish in the recorder window, at the address the recorder printed.`,
-      },
-    });
+  /** Tells of a document of `page` whose gate held nothing back, as it said
+   * on the console (`gateIn`). The text is the page's: a page can forge it
+   * for itself, and for no other page. */
+  const heardOnConsole = (page: PageId, message: ConsoleMessage) => {
+    if (
+      message.type() === "debug" &&
+      message.text().startsWith(`${heldBinding} `)
+    )
+      tell({ kind: "inputsNotRecorded", page });
   };
   const track = (page: Page) => {
     const id = `page_${idOf.size + 1}` as PageId;
     pages.set(id, page);
     idOf.set(page, id);
+    listenForDialogs(page);
     tell({ kind: "pageOpened", page: id, url: page.url() });
-    page.on("console", heardOnConsole);
+    page.on("console", (message) => heardOnConsole(id, message));
     page.on("request", (request) => {
       if (request.isNavigationRequest()) leaving.add(request.frame());
     });
@@ -758,7 +882,8 @@ async function openPage(
    * names of all files are the input's own state, set before the event
    * that Playwright reports: they are read from the input itself, however
    * late the report comes. An input that can no longer be read, or that
-   * holds other files by then, leaves the first name only, and a warning.
+   * holds other files by then, leaves the first name only, and the names
+   * listed as incomplete.
    */
   const asUpload = async (
     report: InteractionReport,
@@ -778,33 +903,23 @@ async function openPage(
     );
     markers = read.catch(() => {});
     const names = await read;
-    if (names?.[0] !== first)
-      tell({
-        kind: "browserWarned",
-        warning: {
-          kind: "uploadNamesUnknown",
-          message: `The names of the files chosen in ${selector} could not all be read: the upload is recorded with the first, ${first}.`,
-        },
-      });
+    const allRead = names?.[0] === first;
     return {
       ...report,
       type: "setInputFiles",
-      values: {
-        ...values,
-        files: names?.[0] === first ? names : [first],
-      },
+      values: { ...values, files: allRead ? names : [first] },
+      ...(allRead ? {} : { incomplete: ["files"] }),
     };
   };
   /** Reports are told in the order Playwright gave them, also when one
-   * waits for what is read of its target. */
+   * waits for what is read of its target. One that cannot be made is lost,
+   * of its page when that is known. */
   let reports: Promise<unknown> = Promise.resolve();
-  const inReportOrder = (make: () => Promise<BrowserSignal>) => {
+  const inReportOrder = (make: () => Promise<BrowserSignal>, page?: PageId) => {
     reports = reports
       .then(make)
-      .then(tell, (cause: unknown) => warn(reportLost(cause)));
+      .then(tell, (cause: unknown) => tell(reportLost(cause, page)));
   };
-  const warn = (warning: RecorderWarning) =>
-    tell({ kind: "browserWarned", warning });
   await context.addInitScript(installTargetWatch, chainBinding);
   // Every document gets the gate and the activity watch, both switched off,
   // before its own scripts run.
@@ -892,17 +1007,6 @@ async function openPage(
     );
   }
 
-  /**
-   * Playwright groups every call of a context, so what is traced is done
-   * one at a time: a snapshot's mark, and the read of an upload's files,
-   * which is a traced call that must not land inside a mark. This is no
-   * order of the engine's requests, which the lifecycle decides: the
-   * engine asks for a trace to start before it asks for a mark, and for the
-   * next trace only when the last is told gone. It is the one context-wide
-   * resource that two things the engine cannot see, a mark and a read the
-   * adapter makes by itself, would otherwise share.
-   */
-  let markers: Promise<unknown> = Promise.resolve();
   /** The snapshots a mark was made for in the trace now running, which also
    * tells that trace from the next: a read that ran out of time before a
    * discard can still end after the next trace started, and must not mark
@@ -936,12 +1040,12 @@ async function openPage(
    * save: the store removes only the trace it is handed, and a trace told
    * of after the save went on without it is handed to nothing. */
   const traceFolders = new Set<string>();
-  /** Aborted once the recorder is done, which ends a trace tool's run that
-   * would hold the process open. */
-  const released = new AbortController();
+  /** Whether the recorder is done: a trace still being written is then
+   * handed to nothing. */
+  let released = false;
 
-  /** The trace is stopped. Kept, it is a file with the place of each mark
-   * in it, as the stock trace tool numbers them. */
+  /** The trace is stopped. Kept, it is a file with the call id of each mark
+   * in it, which the stock trace tool opens the mark's page by. */
   async function stopTrace(keep: boolean) {
     if (!keep) {
       await context.tracing.stop();
@@ -955,32 +1059,29 @@ async function openPage(
     const file = join(folder, "trace.zip");
     try {
       await context.tracing.stop({ path: file });
-      const cli = projectPlaywrightCli(projectDir);
-      const positions = cli
-        ? await snapshotPositions(cli, file, marked, released.signal)
-        : {};
+      const callIds = await snapshotCallIds(file, marked, String(markCall));
       // Nothing waits for it any more.
-      if (released.signal.aborted) return;
-      if (Object.keys(positions).length < marked.size)
-        tell({
-          kind: "browserWarned",
-          warning: {
-            kind: "traceWithoutPositions",
-            message:
-              "The project's `playwright trace` could not number the trace's snapshots: the package carries its trace, but not the position numbers that open them.",
-          },
-        });
-      tell({ kind: "traceStopped", trace: { file, positions } });
+      if (released) return;
+      tell({
+        kind: "traceStopped",
+        trace: {
+          file,
+          callIds,
+          ...(Object.keys(callIds).length < marked.size
+            ? { withoutCallIds: true }
+            : {}),
+        },
+      });
     } finally {
       // Playwright can finish writing it after `release` removed the rest.
-      if (released.signal.aborted) await removeFolder(folder);
+      if (released) await removeFolder(folder);
     }
   }
 
-  /** Lets go of what the recorder no longer waits for, once it is done: a
-   * trace tool still running, and every trace's folder. */
+  /** Lets go of what the recorder no longer waits for, once it is done:
+   * every trace's folder. */
   async function release(): Promise<void> {
-    released.abort();
+    released = true;
     await Promise.all([...traceFolders].map(removeFolder));
   }
 
@@ -1020,22 +1121,27 @@ async function openPage(
   /** The recorded context's storage state, written to the file asked for
    * as Playwright's own codegen writes it: cookies and local storage. To
    * read an origin no page is at, Playwright opens a page of its own, which
-   * it tells of to no listener. Asked only when a file was given. */
+   * it tells of to no listener. Asked only when a file was given. A failure
+   * is told with Playwright's own error: whoever asked names the file. */
   async function saveStorage() {
-    await context.storageState({ path: savedTo }).catch((cause: unknown) => {
-      throw new Error(
-        `Playwright could not write it to ${savedTo}: ${cause instanceof Error ? cause.message : String(cause)}`
-      );
-    });
+    await context.storageState({ path: savedTo });
     tell({ kind: "storageSaved" });
   }
 
   async function holdInputs(on: boolean) {
     // A document that starts from now on starts so.
-    await context.addInitScript(startGate, { on, change: ++gateChanges });
+    await unlessDialog(
+      undefined,
+      context.addInitScript(startGate, { on, change: ++gateChanges })
+    );
     // A frame that is gone holds nothing back.
     await Promise.all(
-      everyFrame().map((frame) => frame.evaluate(setGate, on).catch(() => {}))
+      everyFrame().map((frame) =>
+        unlessDialog(
+          frame.page(),
+          frame.evaluate(setGate, on).catch(() => {})
+        )
+      )
     );
     tell({ kind: "inputsHeld", on });
     // Record is applied: the page opened to start recording goes to its
@@ -1056,7 +1162,11 @@ async function openPage(
     // read that a navigation overtook is not taken for the new document's.
     const url = open.url();
     const trace = marked;
-    const tree = await open.ariaSnapshot({ mode: "ai" });
+    const tree = await unlessDialog(open, open.ariaSnapshot({ mode: "ai" }));
+    if (tree === undefined)
+      throw new Error(
+        "The page has a dialog open: it can be read once the dialog is answered."
+      );
     // Before marking it, which can take long: a press heard after this came
     // after the read (#1537).
     const endedAt = now();
@@ -1075,11 +1185,24 @@ async function openPage(
     if (!input) return;
     const page = input.frame.page();
     const click = awaitReport(page, input.input);
-    if (!(await passOn(input.frame, input.input))) {
+    const pass: Passing = { id };
+    passing.set(page, pass);
+    const reached = await passOn(input.frame, input.input).finally(() => {
+      if (passing.get(page) === pass) passing.delete(page);
+    });
+    if (!reached) {
       reportNotAwaited(page, click);
       return tell({ kind: "inputGone", input: id });
     }
-    tell({ kind: "inputPassedOn", input: id, at: now() });
+    // The browser answers the release only once the dialog it opened is
+    // answered, and tells of that first.
+    const answer = await pass.answer;
+    tell({
+      kind: "inputPassedOn",
+      input: id,
+      at: now(),
+      ...(answer ? { answer } : {}),
+    });
   }
 
   async function letInputsThrough(request: Asked<"letInputsThrough">) {
@@ -1207,17 +1330,11 @@ async function openPage(
 
   /** The latest highlight asked: only it is drawn. */
   let latestHighlight = 0;
-  /** A DevTools session of each page the highlight was drawn in: drawing
-   * through it is no call of Playwright, and leaves nothing in the trace.
-   * Opening it, at a page's first highlight, adds an action to the trace. */
-  const drawers = new Map<Page, Promise<CDPSession>>();
+  /** The pages the highlight was drawn in. */
+  const drawnIn = new Set<Page>();
   const draw = (page: Page, boxes: readonly HighlightBox[] | null) => {
-    let drawer = drawers.get(page);
-    if (!drawer) {
-      drawer = context.newCDPSession(page);
-      drawers.set(page, drawer);
-    }
-    return drawer.then((session) =>
+    drawnIn.add(page);
+    return sessions.get(page)!.then((session) =>
       session.send("Runtime.evaluate", {
         expression: `(${highlightIn.toString()})(${JSON.stringify(boxes)})`,
       })
@@ -1236,7 +1353,7 @@ async function openPage(
     latestHighlight = Math.max(latestHighlight, request.highlight);
     const latest = () => request.highlight === latestHighlight;
     await Promise.all(
-      [...drawers.keys()]
+      [...drawnIn]
         .filter((page) => !page.isClosed())
         .map((page) => draw(page, null).catch(() => {}))
     );
@@ -1335,10 +1452,9 @@ async function openPage(
               )
             );
           } catch (cause) {
-            warn(readInPart(action.name, cause));
-            return told(report);
+            return told(toldInPart(report, cause));
           }
-        });
+        }, pageId);
       },
       // Playwright revises the report of typing with each key typed into
       // the same field.
@@ -1346,22 +1462,19 @@ async function openPage(
         const pageId = idOf.get(reported);
         if (!pageId) return;
         const { report } = reportFrom(reported, action, null);
-        inReportOrder(async () => ({
-          kind: "interactionRevised",
-          page: pageId,
-          report,
-        }));
-      },
-      unread: (reported, unread) => {
-        const pageId = idOf.get(reported);
-        const { warning, report } = toldOfUnread(pageId !== undefined, unread);
-        warn(warning);
-        if (pageId && report)
-          inReportOrder(async () => ({
-            kind: "interactionReported",
+        inReportOrder(
+          async () => ({
+            kind: "interactionRevised",
             page: pageId,
             report,
-          }));
+          }),
+          pageId
+        );
+      },
+      unread: (reported, unread) => {
+        const signal = toldOfUnread(idOf.get(reported), unread);
+        // In its place among the reports, as a revision read in full is.
+        inReportOrder(async () => signal);
       },
     });
     // A document that was open before the recorder started.
@@ -1503,9 +1616,8 @@ const PICKING_MODE = "assertingVisibility";
  * by that frame's place, and read nothing when it matches in two. A frame
  * that cannot be read, as one gone meanwhile, lights nothing up, and the
  * others still do. Each lookup adds actions to the trace; the package's
- * position numbers stay right, as they are the stock trace tool's own
- * numbers for the snapshot marks (the compatibility suite checks a
- * highlight between two snapshots).
+ * call ids stay right, as each is read from its own snapshot mark (the
+ * compatibility suite checks a highlight between two snapshots).
  */
 async function boxesOf(
   page: Page,

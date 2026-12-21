@@ -19,7 +19,8 @@ export const USAGE = `Usage: ayme capture <url> [--headless] [--start-recording]
   open [url]     Start a Session in this folder: open Chromium with the
                  Playwright installed in the project this runs in, at <url>
                  when given, and print the address your browser automation
-                 connects to.
+                 connects to. A relative <url> resolves against the baseURL
+                 of the project's Playwright config.
   --headed       Open that Chromium with a visible window.
   attach --cdp=<url>
                  Start a Session in this folder on a Chromium that is
@@ -83,7 +84,7 @@ export const USAGE = `Usage: ayme capture <url> [--headless] [--start-recording]
                  page closed or with Ctrl+C, save the browser's cookies and
                  local storage to <file>, in the same format, also when
                  nothing was recorded. When the browser was quit or the save
-                 fails, it prints a warning instead.
+                 fails, its closing lines say so, and it exits with 2.
   --cdp=<url>    Record the page of a Chromium that is already running, at
                  the address of its DevTools protocol on this machine, such
                  as http://127.0.0.1:9222. The page is not navigated, and the

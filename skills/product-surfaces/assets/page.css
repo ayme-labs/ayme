@@ -37,6 +37,21 @@ h1 {
 a {
   color: inherit;
 }
+/* In the window's corner, where it never widens the page, since a plain click on the link may do nothing. */
+.out:is(:hover, :focus-visible)::after {
+  content: "⌘-click or Ctrl-click to open";
+  position: fixed;
+  right: 8px;
+  bottom: 8px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: CanvasText;
+  color: Canvas;
+  font-size: 11px;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 1;
+}
 code {
   font:
     12px ui-monospace,
@@ -254,7 +269,7 @@ summary:focus-visible {
   font-size: 16px;
   margin: 0;
 }
-.cards > .group[style="--o:100"] {
+.cards > .group[style="--o:1"] {
   border-top: 0;
   margin-top: 12px;
   padding-top: 0;

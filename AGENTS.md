@@ -9,13 +9,13 @@
 - [ARCHITECTURE.md](ARCHITECTURE.md): what ayme is made of above any one package: the containers, who talks to whom, and what each environment runs. Read it before adding a package, a process boundary or a connection between them, and update it when a change moves one.
 - [packages/](packages/): the ayme product. A published package's README is its npm entry point; the consumer docs in [docs/guide/](docs/guide/) own its API and setup.
 - Before adding or moving a package's source file, read its AGENTS.md: [ayme](packages/ayme/AGENTS.md), [browser](packages/browser/AGENTS.md), [design-system](packages/design-system/AGENTS.md), [inspector](packages/inspector/AGENTS.md), [recorder](packages/recorder/AGENTS.md), [recorder-window](packages/recorder-window/AGENTS.md), [session](packages/session/AGENTS.md).
-- [skills/](skills/): skills shipped to consumers for use in their own project. Read [skills/AGENTS.md](skills/AGENTS.md) before editing one.
+- [skills/](skills/): skills shipped to consumers for use in their own project. Read [skills/AGENTS.md](skills/AGENTS.md) before editing or reviewing one.
 - [apps/playground/](apps/playground/README.md): the hosted playground.
 - [docs/testing.md](docs/testing.md): the test lanes and where test-only code lives. Read it before adding tests or test helpers, and read its [Local runs and CI](docs/testing.md#local-runs-and-ci) section before running anything beyond one package's tests.
 - Before a pull request goes ready, follow the [change-analysis guidance](docs/testing.md#change-analysis), and review it with the [product-surfaces skill](skills/product-surfaces/SKILL.md), with evidence, and post the review on it: a reviewer sees what each consumer will notice without reading the code.
 - [docs/releasing.md](docs/releasing.md): how the published packages are versioned and released.
 - Before marking an API experimental or graduating one, read [check-docs.mjs](scripts/check-docs.mjs): it names the page that lists them.
-- To move the supported `@playwright/test` range, edit [playwright-range.json](playwright-range.json) and run [playwrightRange.test.ts](packages/browser/src/playwrightRange.test.ts): it names every place that still states the old range.
+- To move the supported `@playwright/test` range, edit [playwright-range.json](playwright-range.json) and run `pnpm --filter @ayme-dev/browser run test:range`: it names every place still stating the old range.
 
 ## Agent skills
 

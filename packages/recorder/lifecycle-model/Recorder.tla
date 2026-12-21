@@ -165,8 +165,9 @@ VARIABLES
   stopping, savedTold,                                       \* L saving
   storage,        \* L ending: the recorder's end waits for the storage state
                   \*   to be saved (--save-storage): none (no end yet) |
-                  \*   asked (L ending) | saved | failed (a warning); the end
-                  \*   is told once it is saved or failed (L ended)
+                  \*   asked (L ending) | saved | failed (the outcome says
+                  \*   so, L endWith); the end is told once it is saved or
+                  \*   failed (L ended)
   gen,            \* how many times the recording was thrown away
   pgHold, pgLatest,  \* L PageGate: the engine's note that the page holds what
                      \* follows; the page's latest snapshot (0 = none)
@@ -193,11 +194,17 @@ VARIABLES
   sbPress,        \* SB pressed: the input whose press the adapter keeps as the
                   \* page's latest, until a click came of it or it is told as a
                   \* press no click followed (0 = none)
+  leftOpen,       \* ghost: the entries a wrap-up waited for no more while their
+                  \* dialog was open (L leaveDialogsOpen), which have no "after"
   lst,           \* L Flow.inputs: the engine's entries, oldest first
   ent,            \* per entry: none | click | key | rep | assert
                   \*   (L Input.held: click/press, typing, reported, asserted)
   stage,          \* per entry: none | waiting | takingBefore | passingOn |
-                  \*   settling | takingAfter | settled | keyDone | written | out
+                  \*   settling | takingAfter | settled | keyDone | written | out,
+                  \*   or, for an input passing on that opened a dialog (L
+                  \*   Input.dialog, passedOnAt set), dialog while it is open
+                  \*   (L Input.dialogOpen) and answered once it closed, until
+                  \*   the page opens another
   rep,            \* per entry: the engine has its report
   repOf,          \* per entry: whose report it has (an input)
   unrep, revised, \* L Input.unreported, L Input.revised
@@ -218,6 +225,10 @@ VARIABLES
   traceQ,         \* trace requests: start | keep | discard
   \* --- the timeline and the package ---
   tl, tlAtPause, dis, kept, revLost,
+  gaps,           \* the timeline's Recording Gaps: entries the engine left out
+                  \* in their place (L leaveOut, writeGap; TL addGap); the package
+                  \* has them too. A set: where a gap sits among the entries (TL
+                  \* addGap writes the entries before it first) is not checked
   \* the timeline at the level of its rows (see "The timeline's rows"): the
   \* snapshots it keeps, the rows the window shows, the package's rows
   keptSn, newT, pkgNew,
@@ -249,13 +260,15 @@ VARIABLES
   \* --- the toolbar and the window ---
   tb, tbAns, tbFresh, ansFresh, win, winBehind,
   \* --- the rest ---
-  stops, rounds, finishAgain, asserts
+  stops, rounds, finishAgain, asserts,
+  dlg             \* per input: no | open | closed. The dialog it opened as it
+                  \* reached its page (PassOnAnsweredLate; SB dialogOpened)
 
 engVars == <<phase, boot, resumed, picking, goal, gateOffAsked, gateOff, finals, switchingOff,
              traceStarting, discarding, stopping, savedTold, storage, gen, pgHold, pgLatest, pgMoved,
-             pgReported, pgLastFill, els, pic, pgArriving, pgArrival, prs, arrQ, sbPress,
+             pgReported, pgLastFill, els, pic, pgArriving, pgArrival, prs, arrQ, sbPress, leftOpen,
              lst, ent, stage, rep, repOf, unrep, revised, unt, bsnap, asnap, pend,
-             passReq, gateQ, modeQ, traceQ, tl, tlAtPause, dis, kept, revLost,
+             passReq, gateQ, modeQ, traceQ, tl, tlAtPause, dis, kept, revLost, gaps,
              pkg, saves, pkgHas, pkgDis, holdPg,
              keptSn, newT, pkgNew, shown, txt, fin, pos>>
 pageVars == <<page, doc, navFlying, gateOn, gateStart, pickPg, unpick, mode,
@@ -264,7 +277,7 @@ personVars == <<kind, at, hits, ev, ord, evStamp, made, keys, revFly, revOrd,
                 revMade, revAt, touched, heldEver, navs, wrong, overtook>>
 pubVars == <<tbFresh, ansFresh, winBehind>>
 surfVars == <<tb, tbAns, win>>
-miscVars == <<stops, rounds, finishAgain, asserts>>
+miscVars == <<stops, rounds, finishAgain, asserts, dlg>>
 vars == <<engVars, pageVars, personVars, pubVars, surfVars, miscVars>>
 
 -----------------------------------------------------------------------------
@@ -279,12 +292,12 @@ Eng == [phase |-> phase, boot |-> boot, resumed |-> resumed, picking |-> picking
         gen |-> gen, pgHold |-> pgHold, pgLatest |-> pgLatest, pgMoved |-> pgMoved, lst |-> lst,
         pgReported |-> pgReported, pgLastFill |-> pgLastFill, els |-> els, pic |-> pic,
         pgArriving |-> pgArriving, pgArrival |-> pgArrival, prs |-> prs, arrQ |-> arrQ,
-        sbPress |-> sbPress,
+        sbPress |-> sbPress, leftOpen |-> leftOpen,
         ent |-> ent, stage |-> stage, rep |-> rep, repOf |-> repOf,
         unrep |-> unrep, revised |-> revised, unt |-> unt, bsnap |-> bsnap, asnap |-> asnap,
         pend |-> pend, passReq |-> passReq, gateQ |-> gateQ, modeQ |-> modeQ,
         traceQ |-> traceQ, tl |-> tl, tlAtPause |-> tlAtPause, dis |-> dis,
-        kept |-> kept, revLost |-> revLost, pkg |-> pkg, saves |-> saves,
+        kept |-> kept, revLost |-> revLost, gaps |-> gaps, pkg |-> pkg, saves |-> saves,
         pkgHas |-> pkgHas, pkgDis |-> pkgDis, holdPg |-> holdPg,
         keptSn |-> keptSn, newT |-> newT,
         pkgNew |-> pkgNew, shown |-> shown, txt |-> txt, fin |-> fin, pos |-> pos,
@@ -302,13 +315,13 @@ Commit(t) ==   \* t is computed once (TLC passes arguments unevaluated)
     /\ pgHold' = s.pgHold /\ pgLatest' = s.pgLatest /\ pgMoved' = s.pgMoved /\ lst' = s.lst
     /\ pgReported' = s.pgReported /\ pgLastFill' = s.pgLastFill /\ els' = s.els /\ pic' = s.pic
     /\ pgArriving' = s.pgArriving /\ pgArrival' = s.pgArrival /\ prs' = s.prs /\ arrQ' = s.arrQ
-    /\ sbPress' = s.sbPress
+    /\ sbPress' = s.sbPress /\ leftOpen' = s.leftOpen
     /\ ent' = s.ent /\ stage' = s.stage /\ rep' = s.rep /\ repOf' = s.repOf
     /\ unrep' = s.unrep /\ revised' = s.revised /\ unt' = s.unt /\ bsnap' = s.bsnap
     /\ asnap' = s.asnap /\ pend' = s.pend /\ passReq' = s.passReq
     /\ gateQ' = s.gateQ /\ modeQ' = s.modeQ /\ traceQ' = s.traceQ
     /\ tl' = s.tl /\ tlAtPause' = s.tlAtPause /\ dis' = s.dis /\ kept' = s.kept
-    /\ revLost' = s.revLost /\ pkg' = s.pkg /\ saves' = s.saves
+    /\ revLost' = s.revLost /\ gaps' = s.gaps /\ pkg' = s.pkg /\ saves' = s.saves
     /\ pkgHas' = s.pkgHas /\ pkgDis' = s.pkgDis /\ holdPg' = s.holdPg
     /\ keptSn' = s.keptSn /\ newT' = s.newT
     /\ pkgNew' = s.pkgNew /\ shown' = s.shown
@@ -422,8 +435,12 @@ EndFrom(T, ks, d) ==
 PerDoc(rows, d) == SelectSeq(rows, LAMBDA r : r.d = d)
 
 Active(s) == s.phase \in {"recording", "wrap"}
-\* L browserTold: a recording whose trace is thrown away hears nothing more.
+\* L browserTold, listening: a recording whose trace is thrown away hears
+\* nothing more.
 During(s) == Active(s) /\ ~s.discarding
+
+\* L stage "passingOn": with or without a dialog it opened.
+Passing(s, e) == s.stage[e] \in {"passingOn", "dialog", "answered"}
 
 \* L Input.passedOnAt is set (withoutPage keeps such an input).
 PassedOn(s, e) ==
@@ -587,7 +604,7 @@ StartRep(s0, e) ==
       ahead == IF fold THEN ahead0 \ reading ELSE ahead0 IN
   \* a held key whose read ran out starts the typing at a lost read: the
   \* typing waits for that key to reach the page (L startReported)
-  IF \E f \in Elems(s.lst) : s.ent[f] = "key" /\ s.stage[f] = "passingOn"
+  IF \E f \in Elems(s.lst) : s.ent[f] = "key" /\ Passing(s, f)
                              /\ s.pgLatest # 0 /\ s.bsnap[f] = s.pgLatest
                              /\ s.pgLatest \notin s.keptSn THEN <<FALSE, s>>
   ELSE IF \E f \in ahead : s.ent[f] # "rep" THEN <<FALSE, s>>
@@ -781,8 +798,17 @@ LetGo(s) ==
   LET gone == {f \in Elems(s.lst) : s.stage[f] = "settled" /\ s.rep[f] /\ s.bsnap[f] = 0} IN
   [s EXCEPT !.lst = SelectSeq(@, LAMBDA x : x \notin gone),
             !.stage = [f \in Ids |-> IF f \in gone THEN "cut" ELSE @[f]]]
+\* L leaveDialogsOpen, in a wrap-up: a key still waits for its page to
+\* settle, as in OnPassedOn
+LeaveDialogsOpen(s) ==
+  IF s.phase # "wrap" THEN s
+  ELSE LET open == {f \in Ids : InL(s, f) /\ s.stage[f] = "dialog"} IN
+       [s EXCEPT !.stage = [f \in Ids |-> IF f \in open
+                                          THEN IF s.ent[f] = "key" THEN "settling" ELSE "settled"
+                                          ELSE s.stage[f]],
+                 !.leftOpen = @ \cup open]
 Proceed(s0, reportsOff) ==
-  LET s == LetGo(s0)
+  LET s == LeaveDialogsOpen(LetGo(s0))
       s1 == StartNext(s)
       s2 == CarryFrom(s1, s1.lst, 1)
       ks == {f \in Elems(s2.lst) : s2.ent[f] = "key" /\ s2.stage[f] = "settled"}
@@ -835,7 +861,7 @@ TraceGone(s) ==
   ELSE [s EXCEPT !.phase = IF s.goal = "quit" THEN "empty" ELSE "off",
                  !.storage = IF s.goal = "quit" THEN Asked ELSE @,   \* L ending
                  !.goal = "none", !.discarding = FALSE, !.lst = <<>>, !.pend = <<>>,
-                 !.tl = {}, !.dis = {}, !.kept = {}, !.gen = @ + 1,
+                 !.tl = {}, !.gaps = {}, !.dis = {}, !.kept = {}, !.gen = @ + 1,
                  !.keptSn = {}, !.newT = NoTL,
                  !.shown = [f \in Ids |-> FALSE], !.fin = [f \in Ids |-> FALSE],
                  !.pos = [f \in Ids |-> 0]]
@@ -843,8 +869,9 @@ TraceGone(s) ==
 \* L writePackage and the worker's "save": the package is
 \* written under a temporary name and renamed, then "saved" is told.
 \* What the timeline holds of what was written: all of it, but for what
-\* starts on a page with no Visit. With nothing, there is no package (TL
-\* package: no Interaction), and a press measured to nothing (TL acted,
+\* starts on a page with no Visit. With nothing, no Recording Gap and no Visit
+\* whose inputs may not be recorded (none in the model), there is no package
+\* (TL package), and a press measured to nothing (TL acted,
 \* unmeasuredPress): the one WriteFinal gave no row, as the timeline decides
 \* it once, as it adds the press, from reads that do not change after.
 NoRow(s, e) == e \in s.prs /\ EntryIx(s.newT, e) = 0
@@ -855,8 +882,8 @@ TLHas(s) == {e \in s.tl : ~TLDrops(s, e)}
 WritePackage(s) ==
   IF ~(s.phase = "saving" /\ s.stopping) THEN s
   ELSE [s EXCEPT !.stopping = FALSE, !.savedTold = TRUE,
-                 !.pkg = IF TLHas(s) = {} THEN "empty" ELSE "complete",
-                 !.saves = IF TLHas(s) = {} THEN @ ELSE @ + 1,
+                 !.pkg = IF TLHas(s) = {} /\ s.gaps = {} THEN "empty" ELSE "complete",
+                 !.saves = IF TLHas(s) = {} /\ s.gaps = {} THEN @ ELSE @ + 1,
                  !.pkgHas = TLHas(s), !.pkgDis = s.dis,
                  !.pkgNew = EndFrom(s.newT, s.keptSn, 1).rows]
 
@@ -986,7 +1013,7 @@ PressTold(s, j) ==
 \* L inputPassedOn: the page has moved since its latest read.
 OnPassedOn(s0, e) ==
   IF ~During(s0) THEN s0
-  ELSE IF ~InL(s0, e) \/ s0.stage[e] # "passingOn" THEN Proceed(s0, FALSE)
+  ELSE IF ~InL(s0, e) \/ ~Passing(s0, e) THEN Proceed(s0, FALSE)
   ELSE
   LET s == [s0 EXCEPT !.pgMoved = TRUE] IN
   IF s.ent[e] = "key"
@@ -999,6 +1026,19 @@ OnPassedOn(s0, e) ==
 OnGone(s, e) ==
   IF ~During(s) THEN s
   ELSE Proceed(IF InL(s, e) /\ ~PassedOn(s, e) THEN Drop(s, e, "out") ELSE s, FALSE)
+
+\* L heard "dialogOpened"
+OnDialogOpened(s, e) ==
+  IF ~During(s) THEN s
+  ELSE Proceed(IF InL(s, e) /\ s.stage[e] \in {"passingOn", "answered"}
+               THEN [s EXCEPT !.stage[e] = "dialog"]
+               ELSE s, FALSE)
+
+\* L heard "dialogClosed"
+OnDialogClosed(s, e) ==
+  IF ~During(s) THEN s
+  ELSE Proceed(IF InL(s, e) /\ s.stage[e] = "dialog" THEN [s EXCEPT !.stage[e] = "answered"]
+               ELSE s, FALSE)
 
 \* L pageSettled
 OnSettled(s, e) ==
@@ -1167,9 +1207,18 @@ LiveKeep(s, S) == KeepAll(s, S)
 \* L giveUp, endAtLostReads: one rule for every entry still under way. One
 \* with its report and a "before" ends at a read the timeline is told was
 \* lost (stamp lost) and is written, in order; one with no report or no
-\* "before" is left out, and holds nothing behind it back.
+\* "before" is left out, and holds nothing behind it back. A click with no
+\* report, and one with its report still under way with no "before", is
+\* left out as a Recording Gap in its place (L leaveOut, writeDown, writeGap): the
+\* timeline puts it in the Visit of its "before", or else of the document
+\* its page is at, and a page with no Visit has none to put it in (TL add
+\* "gap"). Typing has no step of its own, and an input whose report is not
+\* coming was left out already.
 GiveUp(s, lost) ==
   LET kept0 == {f \in Elems(s.lst) : s.rep[f] /\ s.bsnap[f] # 0}
+      left == {f \in Elems(s.lst) :
+                 \/ ~s.rep[f] /\ s.ent[f] = "click" /\ ~s.unrep[f]
+                 \/ s.rep[f] /\ s.bsnap[f] = 0 /\ s.stage[f] # "settled"}
       open == {f \in kept0 : s.stage[f] # "settled"}
       \* an assertion placed at the page's latest read (StartRep) stands
       \* there; typing with an "after" from before a revision has no end yet
@@ -1194,7 +1243,8 @@ GiveUp(s, lost) ==
                        !.newT = LiveKeep(s1, {f \in Ids : s1.shown[f]}),
                        !.fin = [f \in Ids |-> s1.fin[f] \/ s1.shown[f]],
                        !.shown = [f \in Ids |-> FALSE],
-                       !.lst = <<>>, !.pend = <<>>]
+                       !.lst = <<>>, !.pend = <<>>,
+                       !.gaps = @ \cup {f \in left : ~NoVisit(DocAt(s.bsnap[f]))}]
   IN WrappedUp(s2)
 
 -----------------------------------------------------------------------------
@@ -1353,11 +1403,11 @@ Init ==
   /\ bsnap = [e \in Ids |-> 0] /\ asnap = [e \in Ids |-> 0] /\ pend = <<>>
   /\ passReq = [i \in Inputs |-> FALSE] /\ gateQ = <<>> /\ modeQ = <<>> /\ traceQ = <<>>
   /\ tl = {} /\ tlAtPause = {} /\ dis = {} /\ kept = {}
-  /\ revLost = [i \in Inputs |-> FALSE]
+  /\ revLost = [i \in Inputs |-> FALSE] /\ gaps = {}
   /\ pkg = "none" /\ saves = 0 /\ pkgHas = {} /\ pkgDis = {}
   /\ keptSn = {} /\ newT = NoTL /\ pkgNew = <<>>
   /\ pgReported = FALSE /\ pgLastFill = 0 /\ els = {} /\ pic = [e \in Ids |-> 0]
-  /\ pgArriving = "none" /\ pgArrival = 0 /\ prs = {} /\ arrQ = {} /\ sbPress = 0
+  /\ pgArriving = "none" /\ pgArrival = 0 /\ prs = {} /\ arrQ = {} /\ sbPress = 0 /\ leftOpen = {}
   /\ shown = [e \in Ids |-> FALSE] /\ txt = [e \in Ids |-> 0]
   /\ fin = [e \in Ids |-> FALSE] /\ pos = [e \in Ids |-> 0]
   /\ page = "open" /\ doc = 1 /\ navFlying = FALSE /\ gateOn = FALSE /\ holdPg = FALSE
@@ -1377,6 +1427,7 @@ Init ==
   /\ tb = "off" /\ tbAns = "none" /\ tbFresh = TRUE /\ ansFresh = TRUE
   /\ win = "off" /\ winBehind = FALSE
   /\ stops = 0 /\ rounds = 0 /\ finishAgain = FALSE /\ asserts = 0
+  /\ dlg = [i \in Inputs |-> "no"]
 
 -----------------------------------------------------------------------------
 \* Commands (L commandIn). A command that does not apply is answered
@@ -1385,14 +1436,14 @@ Init ==
 YouPressRecord ==
   /\ (PersonMayAct \/ RecordFirst) /\ Pressable("record") /\ phase = "off" /\ page = "open" /\ rounds < MaxRounds
   /\ Commit(Record(Eng)) /\ rounds' = rounds + 1
-  /\ UNCHANGED <<pageVars, personVars, surfVars, stops, finishAgain, asserts>>
+  /\ UNCHANGED <<pageVars, personVars, surfVars, stops, finishAgain, asserts, dlg>>
   /\ Publish
 
 YouPressContinue ==
   /\ PersonMayAct /\ Pressable("continue") /\ phase = "paused" /\ rounds < MaxRounds
   /\ (ContinueOnBlank \/ ~BlankHere)
   /\ Commit(Resume(Eng)) /\ rounds' = rounds + 1
-  /\ UNCHANGED <<pageVars, personVars, surfVars, stops, finishAgain, asserts>>
+  /\ UNCHANGED <<pageVars, personVars, surfVars, stops, finishAgain, asserts, dlg>>
   /\ Publish
 
 YouPressStop ==
@@ -1412,7 +1463,7 @@ YouPressFinish ==
 YouPressFinishAgain ==
   /\ FinishTwice /\ ~finishAgain /\ ((phase = "wrap" /\ goal = "save") \/ phase = "saving")
   /\ finishAgain' = TRUE
-  /\ UNCHANGED <<engVars, pageVars, personVars, surfVars, stops, rounds, asserts>>
+  /\ UNCHANGED <<engVars, pageVars, personVars, surfVars, stops, rounds, asserts, dlg>>
   /\ Publish
 
 YouPressClear ==
@@ -1428,7 +1479,7 @@ YouPressAssert ==
   /\ asserts' = asserts + 1
   /\ Commit(IF AnyHeldE(Eng) THEN [Eng EXCEPT !.picking = "waiting"]
             ELSE [Eng EXCEPT !.picking = "asked", !.modeQ = Append(@, "pickOn")])
-  /\ UNCHANGED <<pageVars, personVars, surfVars, stops, rounds, finishAgain>>
+  /\ UNCHANGED <<pageVars, personVars, surfVars, stops, rounds, finishAgain, dlg>>
   /\ Publish
 
 \* L leaveAssertVisibility
@@ -1455,9 +1506,9 @@ YouDiscard(e) ==
   /\ UNCHANGED <<phase, boot, resumed, picking, goal, gateOffAsked, gateOff, finals, switchingOff,
                  traceStarting, discarding, stopping, savedTold, storage, gen, pgHold, pgLatest, pgMoved,
                  lst, ent, stage, rep, repOf, unrep, revised, unt, bsnap, asnap, pend,
-                 passReq, gateQ, modeQ, traceQ, tl, tlAtPause, kept, revLost,
+                 passReq, gateQ, modeQ, traceQ, tl, gaps, tlAtPause, kept, revLost,
                  pkg, saves, pkgHas, pkgDis, holdPg, keptSn, newT, pkgNew,
-                 pgReported, pgLastFill, els, pic, pgArriving, pgArrival, prs, arrQ, sbPress,
+                 pgReported, pgLastFill, els, pic, pgArriving, pgArrival, prs, arrQ, sbPress, leftOpen,
                  shown, txt, fin, pos,
                  pageVars, personVars, surfVars, miscVars>>
   /\ Publish
@@ -1468,9 +1519,9 @@ YouRestore(e) ==
   /\ UNCHANGED <<phase, boot, resumed, picking, goal, gateOffAsked, gateOff, finals, switchingOff,
                  traceStarting, discarding, stopping, savedTold, storage, gen, pgHold, pgLatest, pgMoved,
                  lst, ent, stage, rep, repOf, unrep, revised, unt, bsnap, asnap, pend,
-                 passReq, gateQ, modeQ, traceQ, tl, tlAtPause, kept, revLost,
+                 passReq, gateQ, modeQ, traceQ, tl, gaps, tlAtPause, kept, revLost,
                  pkg, saves, pkgHas, pkgDis, holdPg, keptSn, newT, pkgNew,
-                 pgReported, pgLastFill, els, pic, pgArriving, pgArrival, prs, arrQ, sbPress,
+                 pgReported, pgLastFill, els, pic, pgArriving, pgArrival, prs, arrQ, sbPress, leftOpen,
                  shown, txt, fin, pos,
                  pageVars, personVars, surfVars, miscVars>>
   /\ Publish
@@ -1862,6 +1913,7 @@ PassOn(i) ==
 \* to another document by then: the answer is the input's, not a document's.
 PassAnswered(i) ==
   /\ PassOnAnsweredLate /\ Alive /\ page = "open" /\ passReq[i] /\ at[i] = "page"
+  /\ dlg[i] # "open"
   /\ Commit(OnPassedOn([Eng EXCEPT !.passReq[i] = FALSE], HeldId(i)))
   /\ UNCHANGED <<pageVars, personVars, surfVars, miscVars>>
   /\ Publish
@@ -1871,11 +1923,32 @@ PassAnswered(i) ==
 \* the engine drops the input as one whose page is gone (L failed,
 \* unanswered), though it reached the page. L unanswered also drops it while
 \* the recording is thrown away, where OnGone does nothing: nothing of that
-\* recording is kept either way.
+\* recording is kept either way. One that opened a dialog the engine heard
+\* of is kept (L unanswered), as WithoutPage, which came first, keeps it.
 PassFails(i) ==
   /\ PassOnAnsweredLate /\ Alive /\ page = "closed" /\ passReq[i] /\ at[i] = "page"
   /\ Commit(OnGone([Eng EXCEPT !.passReq[i] = FALSE], HeldId(i)))
   /\ UNCHANGED <<pageVars, personVars, surfVars, miscVars>>
+  /\ Publish
+
+\* SB dialogOpened, with PassOnAnsweredLate: the input that reached its page
+\* opened a dialog, which holds the browser's answer to its passing on until
+\* it closes (#1765). Nobody in the recorder answers it. Once it closed, the
+\* page may open another, as a confirm followed by an alert does.
+DialogOpens(i) ==
+  /\ PassOnAnsweredLate /\ Alive /\ page = "open" /\ passReq[i] /\ at[i] = "page"
+  /\ dlg[i] \in {"no", "closed"}
+  /\ dlg' = [dlg EXCEPT ![i] = "open"]
+  /\ Commit(OnDialogOpened(Eng, HeldId(i)))
+  /\ UNCHANGED <<pageVars, personVars, surfVars, stops, rounds, finishAgain, asserts>>
+  /\ Publish
+
+\* SB dialogClosed: the person answered the dialog, or its page closed.
+DialogCloses(i) ==
+  /\ Alive /\ dlg[i] = "open"
+  /\ dlg' = [dlg EXCEPT ![i] = "closed"]
+  /\ Commit(OnDialogClosed(Eng, HeldId(i)))
+  /\ UNCHANGED <<pageVars, personVars, surfVars, stops, rounds, finishAgain, asserts>>
   /\ Publish
 
 \* SB takeSnapshot: the page is read, marked in the trace, and told.
@@ -1936,7 +2009,10 @@ SnapshotFails ==
 \* out too: its answer then belongs to nothing (ReadHeard). The clock moves,
 \* as the lost read's stamp, in the document the page is at.
 ReadTimesOut ==
-  /\ ReadsTimeOut /\ Alive /\ page = "open" /\ ~FastFlying
+  \* SB takeSnapshot fails at once on a page whose dialog is open (#1765;
+  \* unlessDialog)
+  /\ ReadsTimeOut \/ \E j \in Inputs : dlg[j] = "open"
+  /\ Alive /\ page = "open" /\ ~FastFlying
   /\ \E k \in 1..Len(pend) :
        /\ \A o \in pend[k] : IF o[1] = 0 THEN TRUE ELSE ent[o[1]] \in {"click", "key"}
        /\ Commit(OnReadFailed(Eng, k, clock + 1,
@@ -2086,9 +2162,9 @@ SavedArrives ==
   /\ UNCHANGED <<boot, resumed, picking, goal, gateOffAsked, gateOff, finals, switchingOff,
                  traceStarting, discarding, stopping, gen, pgHold, pgLatest, pgMoved, lst, ent,
                  stage, rep, repOf, unrep, revised, unt, bsnap, asnap, pend, passReq, gateQ,
-                 modeQ, traceQ, tl, tlAtPause, dis, kept, revLost, pkg, saves, pkgHas,
+                 modeQ, traceQ, tl, gaps, tlAtPause, dis, kept, revLost, pkg, saves, pkgHas,
                  pkgDis, holdPg, keptSn, newT, pkgNew, shown, txt, fin, pos,
-                 pgReported, pgLastFill, els, pic, pgArriving, pgArrival, prs, arrQ, sbPress,
+                 pgReported, pgLastFill, els, pic, pgArriving, pgArrival, prs, arrQ, sbPress, leftOpen,
                  pageVars, personVars, surfVars, miscVars>>
   /\ Publish
 
@@ -2115,9 +2191,9 @@ PackageWriteFails ==
   /\ UNCHANGED <<boot, resumed, picking, goal, gateOffAsked, gateOff, finals, switchingOff,
                  traceStarting, discarding, stopping, gen, pgHold, pgLatest, pgMoved, lst, ent,
                  stage, rep, repOf, unrep, revised, unt, bsnap, asnap, pend, passReq, gateQ,
-                 modeQ, traceQ, tl, tlAtPause, dis, kept, revLost, saves,
+                 modeQ, traceQ, tl, gaps, tlAtPause, dis, kept, revLost, saves,
                  holdPg, keptSn, newT, shown, txt, fin, pos,
-                 pgReported, pgLastFill, els, pic, pgArriving, pgArrival, prs, arrQ, sbPress,
+                 pgReported, pgLastFill, els, pic, pgArriving, pgArrival, prs, arrQ, sbPress, leftOpen,
                  pageVars, personVars, surfVars, miscVars>>
   /\ Publish
 
@@ -2141,17 +2217,18 @@ StartRequestFails ==
 \* context.storageState; with no file, nothing is written). Playwright opens a
 \* page of its own for an origin no page is open at, which it tells no
 \* listener of and runs none of the context's scripts in. A save that fails,
-\* or takes longer than its time (L STORAGE_SAVE_LIMIT_MS), is a warning. The
-\* recorder's end is then told (L ended): the outcome is the one decided.
+\* or takes longer than its time (L STORAGE_SAVE_LIMIT_MS), is said in the
+\* outcome, with why (L endWith). The recorder's end is then told (L ended):
+\* the outcome is the one decided, of the same kind.
 StorageLands ==
   /\ storage = "asked"
   /\ storage' \in {"saved", "failed"}
   /\ UNCHANGED <<phase, boot, resumed, picking, goal, gateOffAsked, gateOff, finals, switchingOff,
                  traceStarting, discarding, stopping, savedTold, gen, pgHold, pgLatest, pgMoved, lst, ent,
                  stage, rep, repOf, unrep, revised, unt, bsnap, asnap, pend, passReq, gateQ,
-                 modeQ, traceQ, tl, tlAtPause, dis, kept, revLost, pkg, saves, pkgHas,
+                 modeQ, traceQ, tl, gaps, tlAtPause, dis, kept, revLost, pkg, saves, pkgHas,
                  pkgDis, holdPg, keptSn, newT, pkgNew, shown, txt, fin, pos,
-                 pgReported, pgLastFill, els, pic, pgArriving, pgArrival, prs, arrQ, sbPress,
+                 pgReported, pgLastFill, els, pic, pgArriving, pgArrival, prs, arrQ, sbPress, leftOpen,
                  pageVars, personVars, surfVars, miscVars>>
   /\ Publish
 
@@ -2259,7 +2336,7 @@ TerminalStop ==
   /\ PersonMayAct /\ Alive /\ stops < MaxStops
   /\ stops' = stops + 1
   /\ Commit(EndFromOutside(Eng))
-  /\ UNCHANGED <<pageVars, personVars, surfVars, rounds, finishAgain, asserts>>
+  /\ UNCHANGED <<pageVars, personVars, surfVars, rounds, finishAgain, asserts, dlg>>
   /\ Publish
 
 -----------------------------------------------------------------------------
@@ -2303,6 +2380,7 @@ EngineNext ==
   \/ \E i \in Inputs : TypeHeld(i) \/ TypeReaches(i) \/ TypeMore(i)
   \/ GatesUnpick \/ \E i \in Inputs : HeldMessageArrives(i)
   \/ \E i \in Inputs : PassGone(i) \/ PassOn(i) \/ PassAnswered(i) \/ PassFails(i)
+                       \/ DialogOpens(i) \/ DialogCloses(i)
   \/ SnapshotTaken \/ SnapshotFails \/ ReadTimesOut \/ NextReadFirst
   \/ \E e \in Ids : PageSettles(e)
   \/ \E d \in 1..MaxDoc : ArrivalSettles(d)
@@ -2331,7 +2409,9 @@ Next == EngineNext \/ NavCommits \/ PageCloses \/ PageGoesElsewhere \/ AddressCh
 
 \* Steps that need nobody to press anything, the time limit left out.
 OnItsOwn ==
-  \/ \E i \in Inputs : PassGone(i) \/ PassOn(i) \/ PassFails(i)
+  \/ \E i \in Inputs : PassGone(i) \/ PassOn(i) \/ PassFails(i) \/ DialogOpens(i)
+  \* a dialog's answer is the person's; with none open, the page answers
+  \/ \E i \in Inputs : PassAnswered(i)
   \/ SnapshotTaken \/ SnapshotFails
   \/ \E e \in Ids : PageSettles(e)
   \/ \E d \in 1..MaxDoc : ArrivalSettles(d)
@@ -2354,7 +2434,9 @@ OnItsOwn ==
 \* F4n, F7s and N1b; each is explained beside its check.
 
 EntOf(i) == {i, N + i}
-Recorded(i) == \E e \in EntOf(i) : e \in TLHas(Eng) \/ e \in pkgHas \/ InL(Eng, e)
+\* A Recording Gap is in the recording too: the person is told of it there,
+\* and the agent reads it in the package.
+Recorded(i) == \E e \in EntOf(i) : e \in TLHas(Eng) \/ e \in pkgHas \/ InL(Eng, e) \/ e \in gaps
 Bef(e) == IF ent[e] = "rep" THEN evStamp[In(e)] ELSE bsnap[e]
 BefDoc(e) == IF ent[e] = "rep" THEN made[In(e)].doc ELSE DocAt(bsnap[e])
 Shown(i) == made[i].view \in ShownRec
@@ -2370,15 +2452,28 @@ R01_HeldClickReachesThePageOnce ==
   /\ ~Alive => \A i \in Inputs : HeldHere(i) /\ page = "open" => passReq[i]
 
 \* 2. Every recorded Interaction gets one "before" and one "after"; one whose
-\*    page closed keeps its "before" only. A read that runs out is one too:
+\*    page closed, or whose dialog was left open at the end (#1765), keeps
+\*    its "before" only. A read that runs out is one too:
 \*    a read the timeline is told was lost (L withoutItsSnapshot).
 R02_OneBeforeOneAfter ==
-  \A e \in tl \cup pkgHas : bsnap[e] # 0 /\ (asnap[e] # 0 \/ page = "closed")
+  \A e \in tl \cup pkgHas : bsnap[e] # 0 /\ (asnap[e] # 0 \/ page = "closed" \/ e \in leftOpen)
 
 \* 2, at the wrap-up's time limit (L giveUp): no entry that has its report
 \* and a "before" is left out; it ends at a lost read and is written.
 G1_GiveUpKeepsWhatStarted ==
   \A e \in Ids : stage[e] = "out" => (bsnap[e] = 0 \/ ~rep[e])
+\* 13a at the wrap-up's time limit (L giveUp, writeGap): a click the
+\* give-up leaves out is kept as a Recording Gap in its place, so none is
+\* dropped. Typing has no step of its own, and the blank page no Visit.
+\* A click the gate held and passed on is kept whether or not its report has
+\* come, as one the give-up sent on with Playwright's recorder switched off
+\* never has one; one whose report is not coming is no step (L unreported).
+G2_GiveUpKeepsAClickAsAGap ==
+  \A i \in Inputs : (/\ Shown(i) /\ made[i].gen = gen /\ page = "open"
+                     /\ kind[i] \in ClickKinds /\ ~NoVisit(made[i].doc)
+                     /\ \/ ev[i] = "in"
+                        \/ heldEver[i] /\ at[i] = "page" /\ \A e \in EntOf(i) : ~unrep[e])
+                      => Recorded(i)
 
 \* 3. While stopped, nothing is added to the timeline and input reaches the
 \*    page untouched. Tracing keeps running.
@@ -2398,8 +2493,9 @@ R03c_TracingRunsThroughPause ==
 \* 4. Finish saves everything recorded up to that moment, including an
 \*    Interaction that has not settled yet. Closing the page right after an
 \*    input can lose it (Recorder guide, End a recording): its report never comes,
-\*    or its entry is cut short ("cut", L withoutPage). Gives way once the
-\*    five-second time limit passes, and for input on the blank page a
+\*    or its entry is cut short ("cut", L withoutPage). Gives way for typing
+\*    once the five-second time limit passes (a click is kept as a Recording
+\*    Gap, G2), and for input on the blank page a
 \*    --start-recording recording opens on (README, Known limits). A press no
 \*    click followed is recorded only when the page acted on it (#1529): X14
 \*    and X15 say when it is.
@@ -2409,13 +2505,13 @@ R04_FinishSavesEverything ==
       (/\ Shown(i) /\ made[i].gen = gen /\ at[i] \in {"page", "picked"} /\ ev[i] # "lost"
        /\ kind[i] \notin PressKinds
        /\ \A e \in EntOf(i) : stage[e] # "cut")
-        => \E e \in EntOf(i) : e \in pkgHas
+        => \E e \in EntOf(i) : e \in pkgHas \/ e \in gaps
 
 \* 5. Clear leaves no entry and no discard decision behind.
 R05_ClearLeavesNothing ==
-  /\ \A e \in tl : made[In(e)].gen = gen
+  /\ \A e \in tl \cup gaps : made[In(e)].gen = gen
   /\ dis \subseteq Listed
-  /\ phase = "off" => (tl = {} /\ dis = {} /\ tracing # "on")
+  /\ phase = "off" => (tl = {} /\ gaps = {} /\ dis = {} /\ tracing # "on")
 
 \* 6. Discard and restore apply until Finish or Clear is pressed; a decision
 \*    stays on its entry while the entry changes and survives Stop and
@@ -2454,9 +2550,12 @@ Quiet == ~winBehind /\ (page = "open" => (tbAns = "none" /\ tbFresh))
 R08_SurfacesAgree ==
   (Surfaces /\ Quiet) => (win = View /\ (page = "open" => tb = View))
 
-\* 9. An outside end leaves a complete package or a clear "empty".
+\* 9. An outside end leaves a complete package or a clear "empty". A
+\*    Recording Gap alone makes a recording: the person did something. So
+\*    does a Visit whose inputs may not be recorded (TL package), which the
+\*    model has none of.
 R09_NeverHalfWritten ==
-  /\ phase = "saved" => (pkg = "complete" /\ pkgHas # {})
+  /\ phase = "saved" => (pkg = "complete" /\ pkgHas \cup gaps # {})
   /\ phase = "empty" => pkg # "complete"
 
 \* 10. Pressing Finish twice saves once.
@@ -2470,10 +2569,11 @@ R10_SavesOnce == saves <= 1
 S1_StorageSavedOnceTheTraceIsOver ==
   storage # "none" => (~Alive /\ tracing # "on" /\ traceQ = <<>> /\ ~savedTold)
 \* The save leaves the recording as it is, whether it works or fails: no
-\* Visit, entry, decision or package changes, and the outcome stays.
+\* Visit, entry, decision or package changes, and the outcome keeps its kind
+\* (a failed save adds why to it, which the model holds in `storage`).
 S2_StorageSaveAddsNothing ==
   [][storage = "asked" /\ storage' # "asked"
-     => UNCHANGED <<phase, tl, dis, kept, keptSn, newT, pkg, saves, pkgHas, pkgDis, pkgNew,
+     => UNCHANGED <<phase, tl, gaps, dis, kept, keptSn, newT, pkg, saves, pkgHas, pkgDis, pkgNew,
                     shown, fin, pos>>]_vars
 \* Every end saves the storage state, however the recorder ends, with
 \* nothing recorded too and after a Record that could not start: no end is
@@ -2576,8 +2676,9 @@ X17_FocusOnlyPressIsNoStep ==
                    => (asnap[e] = 0 \/ bsnap[e] \notin keptSn \/ asnap[e] \notin keptSn
                        \/ unt[e] # "early")
 
-\* 13a. Nothing done while recording is thrown away. Gives way once the
-\*      five-second time limit passes, and for input on the blank page a
+\* 13a. Nothing done while recording is thrown away. Gives way for typing
+\*      once the five-second time limit passes (a click is kept as a
+\*      Recording Gap, G2), and for input on the blank page a
 \*      --start-recording recording opens on (README, Known limits). The
 \*      report of a click released on an element above the one pressed is of
 \*      no input: its press is recorded in its place, when the page acted on
@@ -2601,18 +2702,18 @@ R04v_FinishSavesAllOffTheBlankPage ==
        /\ kind[i] \notin PressKinds
        /\ \A e \in EntOf(i) : stage[e] # "cut"
        /\ ~NoVisit(made[i].doc))
-        => \E e \in EntOf(i) : e \in pkgHas
+        => \E e \in EntOf(i) : e \in pkgHas \/ e \in gaps
 
 \* Wrapping up and saving never wait for something that cannot come: some
 \* step that needs nobody can still happen. MayGoOn is ENABLED OnItsOwn
 \* written out from the guards of those steps (TLC evaluates ENABLED of them
 \* far too slowly); L2 checks the same with fairness. Breaks when the page
-\* closes right after a click, and while a dialog a held click opened is
-\* still open (README, Known limits). An input that reached its open page
-\* and waits for the browser's answer (PassAnswered) waits for the person.
+\* closes right after a click (README, Known limits). An input that reached
+\* its open page and waits for the browser's answer (PassAnswered) waits for
+\* the person only while the dialog it opened is open.
 MayGoOn ==
   Alive /\
-  \/ \E i \in Inputs : (passReq[i] /\ (at[i] # "page" \/ page = "closed"))
+  \/ \E i \in Inputs : (passReq[i] /\ (at[i] # "page" \/ page = "closed" \/ dlg[i] # "open"))
                       \/ ev[i] = "flying" \/ revFly[i]
   \/ pend # <<>> \/ gateQ # <<>> \/ modeQ # <<>> \/ traceQ # <<>> \/ unpick
   \/ \E i \in Inputs : at[i] \in {"holding", "pressed"}
@@ -2624,7 +2725,8 @@ X4_WrapUpNeverGetsStuck ==
 
 \* "Paused" on screen is the moment recording ends: what is done after Stop
 \* and before that is still recorded (spec, "What makes them hold"). Gives
-\* way once the five-second time limit passes (README, Known limits). The
+\* way for typing once the five-second time limit passes (README, Known
+\* limits); a click is kept as a Recording Gap (G2). The
 \* report of a click released on an element above the one pressed stands
 \* for its press, as in X3.
 X5_StopWindowIsRecorded ==
@@ -2887,10 +2989,10 @@ P37_NeverRecordsAPressAcrossANavigation ==
 P38_NeverEndsWhileAPageArrives ==
   ~(phase = "wrap" /\ goal \in {"save", "quit"} /\ (pgArriving # "none" \/ arrQ # {}))
 \* --save-storage: the save is reached with nothing recorded, with a package,
-\* and fails (a warning).
+\* and fails (the outcome says so, L storageNotSaved).
 P26_NeverSavesStorageWithNothingRecorded == ~(storage = "saved" /\ phase = "empty")
 P27_NeverSavesStorageWithAPackage == ~(storage = "saved" /\ phase = "saved")
-P28_NeverWarnsOfTheStorage == storage # "failed"
+P28_NeverFailsToSaveTheStorage == storage # "failed"
 \* --save-storage after a Record that could not start (StartFails): the save
 \* is reached when the trace never started, and once a started one is gone.
 \* No package was saved on either path (saves = 0): a package that could not
@@ -3014,11 +3116,11 @@ StartedRecording ==
   /\ bsnap = [e \in Ids |-> 0] /\ asnap = [e \in Ids |-> 0] /\ pend = <<>>
   /\ passReq = [i \in Inputs |-> FALSE] /\ gateQ = <<>> /\ modeQ = <<>> /\ traceQ = <<>>
   /\ tl = {} /\ tlAtPause = {} /\ dis = {} /\ kept = {}
-  /\ revLost = [i \in Inputs |-> FALSE]
+  /\ revLost = [i \in Inputs |-> FALSE] /\ gaps = {}
   /\ pkg = "none" /\ saves = 0 /\ pkgHas = {} /\ pkgDis = {}
   /\ keptSn = {} /\ newT = NoTL /\ pkgNew = <<>>
   /\ pgReported = FALSE /\ pgLastFill = 0 /\ els = {} /\ pic = [e \in Ids |-> 0]
-  /\ pgArriving = "none" /\ pgArrival = 0 /\ prs = {} /\ arrQ = {} /\ sbPress = 0
+  /\ pgArriving = "none" /\ pgArrival = 0 /\ prs = {} /\ arrQ = {} /\ sbPress = 0 /\ leftOpen = {}
   /\ shown = [e \in Ids |-> FALSE] /\ txt = [e \in Ids |-> 0]
   /\ fin = [e \in Ids |-> FALSE] /\ pos = [e \in Ids |-> 0]
   /\ page = "open" /\ doc = 1 /\ navFlying = FALSE /\ gateOn = TRUE /\ holdPg = TRUE
@@ -3038,6 +3140,7 @@ StartedRecording ==
   /\ tb = "off" /\ tbAns = "none" /\ tbFresh = TRUE /\ ansFresh = TRUE
   /\ win = "off" /\ winBehind = FALSE
   /\ stops = 0 /\ rounds = 1 /\ finishAgain = FALSE /\ asserts = 0
+  /\ dlg = [i \in Inputs |-> "no"]
 
 PageClosesWhileHeld == (\E i \in Inputs : at[i] = "held") /\ PageCloses
 

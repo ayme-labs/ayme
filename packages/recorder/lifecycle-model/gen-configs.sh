@@ -133,7 +133,7 @@ mk Surfaces         "$IN" 1 1   1   2   1    0     $F     $T   $F   $F    $T    
 mk TimeLimit        "$IN" 2 1   1   1   1    0     $F     $F   $T   $F    $T    $F      $F $F "INVARIANTS $RULES $FILLS
 $PROPS"
 # The rules TimeLimit cannot check past the tool's bound after its first break.
-mk TimeLimit-Holds  "$IN" 2 1   1   1   1    0     $F     $F   $T   $F    $T    $F      $F $F "INVARIANTS R01_HeldClickReachesThePageOnce R02_OneBeforeOneAfter G1_GiveUpKeepsWhatStarted R03b_StoppedAddsNothing R03c_TracingRunsThroughPause R05_ClearLeavesNothing R06_ReviewUntilFinishOrClear R07_AssertionCarriesNoChanges R09_NeverHalfWritten R10_SavesOnce X6_TypingWrittenWhole X7_EntryHasItsOwnReport X4_WrapUpNeverGetsStuck S1_StorageSavedOnceTheTraceIsOver S3_EveryEndSavesTheStorage $FILLS
+mk TimeLimit-Holds  "$IN" 2 1   1   1   1    0     $F     $F   $T   $F    $T    $F      $F $F "INVARIANTS R01_HeldClickReachesThePageOnce R02_OneBeforeOneAfter G1_GiveUpKeepsWhatStarted G2_GiveUpKeepsAClickAsAGap R03b_StoppedAddsNothing R03c_TracingRunsThroughPause R05_ClearLeavesNothing R06_ReviewUntilFinishOrClear R07_AssertionCarriesNoChanges R09_NeverHalfWritten R10_SavesOnce X6_TypingWrittenWhole X7_EntryHasItsOwnReport X4_WrapUpNeverGetsStuck S1_StorageSavedOnceTheTraceIsOver S3_EveryEndSavesTheStorage $FILLS
 $PROPS"
 # Rules 7 and 12: rule 7 with its exception for the known limit B2; without
 # it; and with B2 left out.
@@ -214,13 +214,15 @@ mk Rules-Ends-PassOnLate "$IN" 2 1 1   1   1    2     $T     $F   $F   $T    $T 
 $PROPS" $F $F "$LR" $F $F $F $F $F $T $T $F $F $F $T $F $F $T
 mk Rules-ReadsTimeOut-PassOnLate "$IN" 2 1 1 1 1  0     $F     $F   $F   $F    $T    $F      $F $F "INVARIANTS $HOLD $FILLS X5_StopWindowIsRecorded D1_TypingWaitsForSomethingNewer
 $PROPS" $F $F "$LR" $F $F $F $F $F $T $T $F $F $F $F $T $F $T
-mk TimeLimit-Holds-PassOnLate "$IN" 2 1 1 1 1    0     $F     $F   $T   $F    $T    $F      $F $F "INVARIANTS R01_HeldClickReachesThePageOnce R02_OneBeforeOneAfter G1_GiveUpKeepsWhatStarted R03b_StoppedAddsNothing R03c_TracingRunsThroughPause R05_ClearLeavesNothing R06_ReviewUntilFinishOrClear R07_AssertionCarriesNoChanges R09_NeverHalfWritten R10_SavesOnce X6_TypingWrittenWhole X7_EntryHasItsOwnReport S1_StorageSavedOnceTheTraceIsOver S3_EveryEndSavesTheStorage $FILLS
+mk TimeLimit-Holds-PassOnLate "$IN" 2 1 1 1 1    0     $F     $F   $T   $F    $T    $F      $F $F "INVARIANTS R01_HeldClickReachesThePageOnce R02_OneBeforeOneAfter G1_GiveUpKeepsWhatStarted G2_GiveUpKeepsAClickAsAGap R03b_StoppedAddsNothing R03c_TracingRunsThroughPause R05_ClearLeavesNothing R06_ReviewUntilFinishOrClear R07_AssertionCarriesNoChanges R09_NeverHalfWritten R10_SavesOnce X6_TypingWrittenWhole X7_EntryHasItsOwnReport S1_StorageSavedOnceTheTraceIsOver S3_EveryEndSavesTheStorage $FILLS
 $PROPS" $F $F "$LR" $F $F $F $F $F $T $T $F $F $F $F $F $F $T
 # Known limits: each its own path.
 mk Limit-TypingThenTyping "$IN" 2 1 1 1  0    0     $F     $F   $F   $F    $T    $F      $F $F "INVARIANTS N3_TypingThenTypingInTimeOrder N5_RecordingInTimeOrder N6_RecordingStartsInTime"
 mk Limit-ClosedPageWaits "$IN" 1 1 1 1   0    0     $T     $F   $F   $F    $T    $F      $F $F "INVARIANT X4_WrapUpNeverGetsStuck"
-mk Limit-DialogOpenAtEnd "$IN" 1 1 1 1   0    0     $F     $F   $F   $F    $T    $F      $F $F "INVARIANT X4_WrapUpNeverGetsStuck" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" $T
 # Paths the engine once broke: each must hold.
+# An end while a dialog a held input opened is open: the wrap-up waits for
+# that input no more (#1765), where it once waited for the person.
+mk Path-DialogOpenAtEnd "$IN" 1 1 1 1   0    0     $F     $F   $F   $F    $T    $F      $F $F "INVARIANT X4_WrapUpNeverGetsStuck" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" $T
 mk Path-AfterStop   "$IN" 2 1   1   1   0    0     $F     $F   $F   $F    $T    $F      $T $F "INVARIANTS N1_AfterStopInTimeOrder N1b_AfterStopBothInTimeOrder N2_AfterStopStartsInTime"
 mk Path-StopClickCtrlC "$IN" 2 1 1   1   0    1     $F     $F   $F   $F    $T    $F      $F $F "INVARIANT X5_StopWindowIsRecorded"
 mk Path-HeldKeyAfterStop "$IN" 2 1 1 1   0    1     $F     $F   $F   $F    $T    $F      $T $F "INVARIANTS N1_AfterStopInTimeOrder X5_StopWindowIsRecorded"
@@ -332,7 +334,7 @@ mk Probes-Continue  "$IN" 1 1   1   2   1    0     $F     $F   $F   $F    $T    
 mk Probes-LateRevision "$IN" 2 1 1   1   1    0     $F     $F   $F   $F    $T    $T      $F $F "INVARIANT P23_NeverSetsAFinalFillsText"
 # --save-storage: the save is reached with nothing recorded, with a package,
 # and fails.
-mk Probes-Storage   "$IN" 1 1   1   1   0    1     $T     $F   $F   $F    $T    $F      $F $F "INVARIANTS P26_NeverSavesStorageWithNothingRecorded P27_NeverSavesStorageWithAPackage P28_NeverWarnsOfTheStorage P29_NeverSavesStorageAfterTheTraceFailedToStart P30_NeverSavesStorageAfterAFailedStartsTraceIsGone P31_NeverSavesStorageAfterAFailedWrite" $F $F "$LR" $F $F $F $F $F $T $T $F $F $F $T
+mk Probes-Storage   "$IN" 1 1   1   1   0    1     $T     $F   $F   $F    $T    $F      $F $F "INVARIANTS P26_NeverSavesStorageWithNothingRecorded P27_NeverSavesStorageWithAPackage P28_NeverFailsToSaveTheStorage P29_NeverSavesStorageAfterTheTraceFailedToStart P30_NeverSavesStorageAfterAFailedStartsTraceIsGone P31_NeverSavesStorageAfterAFailedWrite" $F $F "$LR" $F $F $F $F $F $T $T $F $F $F $T
 # A click that reached its page untouched is recorded both ways.
 mk Probes-Untouched "$IN" 2 1   1   1   0    0     $F     $F   $F   $F    $T    $F      $F $F "INVARIANTS P32_NeverRecordsAnUntouchedClickFromAnEarlierRead P33_NeverRecordsAnUntouchedClickFromALaterRead" $F $F "$UNT"
 # A press released on an element above it: its click swallowed behind a

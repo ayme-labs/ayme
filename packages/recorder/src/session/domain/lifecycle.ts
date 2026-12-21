@@ -1,15 +1,17 @@
 import type {
   CommandResult,
   EntryId,
+  PackageCount,
   RecorderCommand,
   RecorderCommandType,
+  RecordedDialog,
   RecorderPhase,
-  RecorderWarning,
   RecordingOutcome,
 } from "../../contract";
 import type {
   ElementLookup,
   InteractionReport,
+  MissedInput,
   PressedElement,
   RecordedInteraction,
   PageId,
@@ -19,7 +21,7 @@ import type {
   TimelineAddition,
   VisitCause,
 } from "../../timeline/domain";
-import { sameDocument } from "../../timeline/domain";
+import { missedOf, sameDocument } from "../../timeline/domain";
 
 /** An input a page held back, or one Playwright reported: the browser names
  * it, such as "input_3", when it tells of it. */
@@ -72,12 +74,33 @@ export type BrowserSignal =
       readonly snapshot: PageSnapshot;
       readonly endedAt: number;
     }
-  /** A held input has reached its page. `at` is on the clock of snapshots. */
+  /** A held input has reached its page. `at` is on the clock of snapshots.
+   * `answer`: the person's answer to the dialog the page opened as the
+   * input reached it, which the browser told of ("dialogOpened"). */
   | {
       readonly kind: "inputPassedOn";
       readonly input: InputId;
       readonly at: number;
+      readonly answer?: DialogAnswer;
     }
+  /** The page opened a dialog as a held input reached it, at `at` on the
+   * clock of snapshots: the input is passed on once the person answers it,
+   * and fails if the page closes first. Told of every dialog the input
+   * opens, each time with the first one's `dialog`; from the second on with
+   * the person's `answer` to the first, as a page that opens another dialog
+   * was not closed. */
+  | {
+      readonly kind: "dialogOpened";
+      readonly input: InputId;
+      readonly at: number;
+      readonly dialog: Pick<RecordedDialog, "type" | "message">;
+      readonly answer?: DialogAnswer;
+    }
+  /** A dialog an input opened ("dialogOpened") is closed: answered, or
+   * gone with its page. What the answer was comes with the input's
+   * "inputPassedOn", which a page that closed never tells, or with the next
+   * dialog it opens. */
+  | { readonly kind: "dialogClosed"; readonly input: InputId }
   /** The wait asked for after `input` is over: the page is a Settled Page, or
    * the wait's deadline passed. */
   | {
@@ -117,8 +140,26 @@ export type BrowserSignal =
   /** A held input can no longer reach its page: the document it was held
    * in is gone. Told instead of "inputPassedOn". */
   | { readonly kind: "inputGone"; readonly input: InputId }
-  /** Something a person should know about how the recording is made. */
-  | { readonly kind: "browserWarned"; readonly warning: RecorderWarning }
+  /** A report of Playwright's could not be read, and has no place among
+   * the others: `detail` is the browser's error, and `page` the page it is
+   * of, when that is known. */
+  | {
+      readonly kind: "reportLost";
+      readonly detail: string;
+      readonly page?: PageId;
+    }
+  /** Playwright revised the report it gave last on the page, of `type`
+   * when that could be read, and the revision could not be read: `detail`
+   * is the browser's error. */
+  | {
+      readonly kind: "revisionLost";
+      readonly page: PageId;
+      readonly type?: string;
+      readonly detail: string;
+    }
+  /** A document of the page broke Playwright's reports: its gate holds
+   * nothing back, and what the person does there may not be reported. */
+  | { readonly kind: "inputsNotRecorded"; readonly page: PageId }
   /** Playwright's recorder is in its picking mode now, or no longer is,
    * whoever switched it: it leaves it by itself once the element is picked. */
   | { readonly kind: "picking"; readonly on: boolean }
@@ -136,6 +177,11 @@ export type BrowserSignal =
   /** The storage state is saved, as "saveStorage" asked, or there was no
    * file to save it to. */
   | { readonly kind: "storageSaved" };
+
+/** How the person answered a dialog: OK or Cancel, and a prompt's text. */
+export type DialogAnswer = Pick<RecordedDialog, "promptText"> & {
+  readonly answer: "accept" | "dismiss";
+};
 
 /** The element a highlight is drawn on: the page it is on, and how the
  * page as it is now is asked for it. */
@@ -263,15 +309,23 @@ export type Happening =
   | { readonly kind: "outsideEnd" }
   /** The time limit a "startTimeLimit" started has passed. */
   | { readonly kind: "timeLimitPassed" }
-  /** A "save" is done. `folder` is the package's folder, or null when there
-   * was nothing to save. */
-  | { readonly kind: "saved"; readonly folder: string | null }
+  /** A "save" is done. `folder` is the package's folder, with what the
+   * package lists counted, or null when there was nothing to save. */
+  | ({ readonly kind: "saved" } & (
+      ({ readonly folder: string } & PackageCount) | { readonly folder: null }
+    ))
   /** A "save" could not write the package; `reason` says why. */
   | { readonly kind: "saveFailed"; readonly reason: string }
   /** The recorder cannot go on: something it was carrying out broke. */
   | { readonly kind: "brokeDown"; readonly reason: string }
-  /** The timeline made something of the recording a person should know of. */
-  | { readonly kind: "timelineWarned"; readonly warning: RecorderWarning }
+  /** Something the worker carried out broke, and nothing waits for what it
+   * leads to, as an addition the timeline could not take: `detail` is the
+   * error, and `missed` the Interaction it was, if it was one. */
+  | {
+      readonly kind: "workBroke";
+      readonly detail: string;
+      readonly missed?: MissedInput;
+    }
   /** The timeline found how to look for the element of the entry a
    * highlight names on the page as it is now; null when the entry names no
    * element to look for. */
@@ -318,8 +372,6 @@ export type ToDo =
   | { readonly kind: "end"; readonly outcome: RecordingOutcome }
   /** Throw away everything recorded: the timeline starts empty again. */
   | { readonly kind: "clear" }
-  /** Tell every subscriber of a warning, once. */
-  | { readonly kind: "warn"; readonly warning: RecorderWarning }
   /** Ask the timeline where an element of an entry is now, its target or
    * with `row` the element of that row of its changes, then tell the
    * lifecycle "located". */
@@ -348,7 +400,7 @@ export const WRAP_UP_LIMIT_MS = 5_000;
 
 /**
  * How long stopping a trace may take, kept or thrown away: Playwright writes
- * the file, and the stock trace tool reads the snapshots' positions from it.
+ * the file, and the snapshots' call ids are read from it.
  * It is there for a browser that never answers: the package is then written
  * without its trace, and a cleared recording is over all the same.
  */
@@ -357,8 +409,8 @@ export const TRACE_STOP_LIMIT_MS = 60_000;
 /**
  * How long saving the storage state may take: Playwright writes the file,
  * and reads the local storage of an origin no page is at from a page of its
- * own. It is there for a browser that never answers: the recorder then ends
- * with a warning.
+ * own. It is there for a browser that never answers: the recorder then ends,
+ * and its outcome says the storage state was not saved.
  */
 export const STORAGE_SAVE_LIMIT_MS = 30_000;
 
@@ -489,9 +541,22 @@ type Input = {
    * was reported, and had no snapshot yet: its "after" is its "before" too,
    * and Playwright's picture of the page is not set against it. */
   readonly unread: boolean;
+  /** The dialog its page opened as it reached the page: "unanswered" until
+   * it is passed on. */
+  readonly dialog?: RecordedDialog;
+  /** That dialog is still open: the input is passed on only once the
+   * person answers it. */
+  readonly dialogOpen?: boolean;
   /** Known from its report, on a page that went to another document since:
    * what Playwright reports as a revision of it is typing of its own there. */
   readonly elsewhere?: boolean;
+  /** Typing whose latest revision could not be read: the error, which
+   * the timeline is told with it. Absent once a later revision is read. */
+  readonly textLost?: string;
+  /** Left out of the recording (`leaveOut`): it is a Recording Gap at
+   * `at`, null when no moment of it is known, written in its place once
+   * every input of its page before it is. */
+  readonly leftOut?: { readonly at: number | null };
   /** For an input known from its report only: what the timeline was last
    * told of it while it shows, before it is final. Null until it shows. */
   readonly told: {
@@ -616,6 +681,9 @@ export type LifecycleState = {
       readonly phase: "saving";
       /** The trace is asked to stop: the package is written once it has. */
       readonly stoppingTrace: boolean;
+      /** The trace came without some of its call ids: the outcome says so.
+       * Absent when it came with them all, or not at all. */
+      readonly traceWithoutCallIds?: true;
     }
   /** The outcome is decided, and the storage state is being saved: the
    * recorder ends once it is, or once that could not be done. */
@@ -771,15 +839,14 @@ function stepOf(state: LifecycleState, happening: Happening): Step {
       return endFromOutside(state);
     case "brokeDown":
       return brokeDown(state, happening.reason);
-    // Warnings: a person is told, whatever the recorder is doing.
-    case "timelineWarned":
-      return { state, todo: [{ kind: "warn", warning: happening.warning }] };
+    case "workBroke":
+      return noticeGap(state, happening.detail, happening.missed);
     case "timeLimitPassed":
       return state.phase === "wrappingUp" ? giveUp(state) : stay(state);
     case "located":
       return located(state, happening.highlight, happening.target);
     case "saved":
-      return saved(state, happening.folder);
+      return saved(state, happening);
     case "saveFailed":
       return saveFailed(state, happening.reason);
     default:
@@ -799,9 +866,10 @@ function browserTold(state: LifecycleState, happening: BrowserSignal): Step {
       return pageNavigated(state, happening.page, happening.url);
     case "pageClosed":
       return pageClosed(state, happening.page, happening.pagesLeft);
-    // Warnings: a person is told, whatever the recorder is doing.
-    case "browserWarned":
-      return { state, todo: [{ kind: "warn", warning: happening.warning }] };
+    case "reportLost":
+      return noticeGap(state, happening.detail, undefined, happening.page);
+    case "inputsNotRecorded":
+      return inputsNotRecorded(state, happening);
     case "requestFailed":
       // The storage state is saved once the recording is over: its failure
       // is no failure of a recording's request.
@@ -813,18 +881,33 @@ function browserTold(state: LifecycleState, happening: BrowserSignal): Step {
     case "traceDiscarded":
       return traceGone(state);
     case "storageSaved":
-      return ended(state, []);
+      return ended(state);
     case "picking":
       return pickingChanged(state, happening.on);
     case "highlighted":
       return highlighted(state, happening.highlight, happening.found);
     default:
-      // A recording whose trace is being thrown away is over: what the pages
-      // still tell is not of it.
-      return isActive(state) && !discarding(state)
+      return listening(state)
         ? during(state, happening)
         : aside(state, happening);
   }
+}
+
+/** A recording is under way and listens to what the pages tell: one whose
+ * trace is being thrown away is over, and what the pages still tell is not
+ * of it. */
+const listening = (state: LifecycleState): state is Active =>
+  isActive(state) && !discarding(state);
+
+/** A page broke Playwright's reports: said on the page's Visit, which only a
+ * recording has. */
+function inputsNotRecorded(
+  state: LifecycleState,
+  happening: Extract<BrowserSignal, { kind: "inputsNotRecorded" }>
+): Step {
+  return listening(state)
+    ? { state, todo: [{ kind: "timeline", add: happening }] }
+    : stay(state);
 }
 
 /** A page opened. While recording, its Visit starts at once when it is at
@@ -944,9 +1027,9 @@ function pageClosed(
 function brokeDown(state: LifecycleState, reason: string): Step {
   if (state.phase === "ended") return stay(state);
   // The outcome is decided and saved: it ends with it now, as nothing would
-  // hear the storage state's answer, and a person is told that the storage
+  // hear the storage state's answer, and the outcome says that the storage
   // state is not saved.
-  if (state.phase === "ending") return endWith(state, [storageWarning(reason)]);
+  if (state.phase === "ending") return endWith(state, reason);
   const outcome: RecordingOutcome = { kind: "failed", reason };
   return {
     state: { phase: "ended", pages: state.pages, outcome },
@@ -956,10 +1039,18 @@ function brokeDown(state: LifecycleState, reason: string): Step {
 
 /** The package is written, or there was nothing to write: the recorder has
  * ended. */
-function saved(state: LifecycleState, folder: string | null): Step {
+function saved(
+  state: LifecycleState,
+  written: Extract<Happening, { kind: "saved" }>
+): Step {
   if (state.phase !== "saving") return stay(state);
   const outcome: RecordingOutcome =
-    folder === null ? { kind: "empty" } : { kind: "saved", folder };
+    written.folder === null
+      ? { kind: "empty" }
+      : {
+          ...written,
+          ...(state.traceWithoutCallIds ? { traceWithoutCallIds: true } : {}),
+        };
   return ending(state, outcome, []);
 }
 
@@ -1006,40 +1097,77 @@ function ending(
 }
 
 /** The storage state could not be saved, or not in time: the recording is
- * saved all the same, and a person is told that the storage state is not.
- * An answer when no end waits for it changes nothing (`ended`). */
+ * saved all the same, and its outcome says that the storage state is not,
+ * and why. An answer when no end waits for it changes nothing (`ended`). */
 const storageNotSaved = (state: LifecycleState, reason: string): Step =>
-  ended(state, [storageWarning(reason)]);
+  ended(state, reason);
 
-/** That the storage state is not saved, and why, for a person. */
-const storageWarning = (reason: string): ToDo => ({
-  kind: "warn",
-  warning: {
-    kind: "storageNotSaved",
-    message: `The storage state could not be saved. ${reason}`,
-  },
-});
-
-/** The storage state is saved, or could not be: the recorder has ended,
- * with the outcome decided before. */
-function ended(state: LifecycleState, todo: readonly ToDo[]): Step {
+/** The storage state is saved, or could not be (`notSaved`, why): the
+ * recorder has ended, with the outcome decided before. */
+function ended(state: LifecycleState, notSaved?: string): Step {
   const asked = endingOf(state);
   // An answer when no save was asked changes nothing.
   if (!asked || asked.discardingTrace) return stay(state);
-  return endWith(asked, todo);
+  return endWith(asked, notSaved);
 }
 
-/** The recorder has ended, with the outcome decided before. */
+/** The recorder has ended, with the outcome decided before, and why the
+ * storage state is not saved when it is not. */
 function endWith(
   state: Extract<LifecycleState, { phase: "ending" }>,
-  todo: readonly ToDo[]
+  notSaved?: string
 ): Step {
-  const { outcome } = state;
+  const outcome: RecordingOutcome =
+    notSaved === undefined
+      ? state.outcome
+      : { ...state.outcome, storageNotSaved: notSaved };
   return {
     state: { phase: "ended", pages: state.pages, outcome },
-    todo: [...todo, { kind: "end", outcome }],
+    todo: [{ kind: "end", outcome }],
   };
 }
+
+/**
+ * A problem with no known place: a Recording Gap after the last entry
+ * listed, in the Visit of its page when that is known and open, or else of
+ * the page that is open, with the error as its `detail`. Only a recording
+ * that is still to be saved has one: before Record, while a cleared one is
+ * thrown away, and once the package is written, there is none.
+ */
+function noticeGap(
+  state: LifecycleState,
+  detail: string,
+  missed?: MissedInput,
+  page?: PageId
+): Step {
+  if (!toBeSaved(state)) return stay(state);
+  return {
+    state,
+    todo: [{ kind: "timeline", add: gapNoticed(state, detail, missed, page) }],
+  };
+}
+
+/** A recording is still to be saved: it goes on, is paused, or its trace is
+ * stopping, after which the package is written in the same step
+ * (`writePackage`). */
+const toBeSaved = (state: LifecycleState) =>
+  listening(state) ||
+  state.phase === "paused" ||
+  savingOf(state)?.stoppingTrace === true;
+
+const gapNoticed = (
+  state: LifecycleState,
+  detail: string,
+  missed?: MissedInput,
+  page?: PageId
+): TimelineAddition => ({
+  kind: "gapNoticed",
+  page: state.pages.some((open) => open.id === page)
+    ? page!
+    : (state.pages.at(-1)?.id ?? null),
+  detail,
+  ...(missed ? { missed } : {}),
+});
 
 /** What the browser tells while no recording is under way. */
 function aside(state: LifecycleState, happening: BrowserSignal): Step {
@@ -1052,6 +1180,10 @@ function aside(state: LifecycleState, happening: BrowserSignal): Step {
         { kind: "browser", ask: { kind: "passOn", input: happening.input } },
       ],
     };
+  // A wrap-up that gave up left Playwright's recorder on, and its typing is
+  // written: a revision that could not be read is a lost report's like.
+  if (happening.kind === "revisionLost")
+    return noticeGap(state, happening.detail, undefined, happening.page);
   return stay(state);
 }
 
@@ -1373,7 +1505,11 @@ function writePackage(
   const saving = savingOf(state);
   if (!saving?.stoppingTrace) return stay(state);
   return {
-    state: { ...saving, stoppingTrace: false },
+    state: {
+      ...saving,
+      stoppingTrace: false,
+      ...(trace?.withoutCallIds ? { traceWithoutCallIds: true } : {}),
+    },
     todo: [trace ? { kind: "save", trace } : { kind: "save" }],
   };
 }
@@ -1684,14 +1820,24 @@ function heard(state: Active, draft: Draft, happening: BrowserSignal): Active {
         draft,
         happening.input,
         happening.at,
-        state.phase === "wrappingUp"
+        state.phase === "wrappingUp",
+        happening.answer
       );
+      return state;
+    case "dialogOpened":
+      dialogOpened(draft, happening);
+      return state;
+    case "dialogClosed":
+      change(draft, happening.input, { dialogOpen: false });
       return state;
     case "pageSettled":
       pageSettled(state, draft, happening.page, happening.input);
       return state;
     case "interactionRevised":
       interactionRevised(state, draft, happening.page, happening.report);
+      return state;
+    case "revisionLost":
+      revisionLost(state, draft, happening);
       return state;
     case "inputGone":
       // Never passed on to the document that came after it.
@@ -2005,13 +2151,19 @@ function inputPassedOn(
   draft: Draft,
   id: InputId,
   at: number,
-  wrappingUp: boolean
+  wrappingUp: boolean,
+  answer?: DialogAnswer
 ) {
   const input = draft.inputs.find(
     (held) => held.id === id && held.stage === "passingOn"
   );
   if (!input) return;
-  change(draft, input.id, { passedOnAt: at });
+  change(draft, input.id, {
+    passedOnAt: at,
+    ...(input.dialog && answer
+      ? { dialog: { ...input.dialog, ...answer } }
+      : {}),
+  });
   // The lost read it starts at is no later than this.
   const latest = gateOf(draft, input.page)?.latest;
   if (latest?.lost && latest.id === input.before)
@@ -2047,6 +2199,47 @@ function inputPassedOn(
       kind: "browser",
       ask: { kind: "waitForSettled", page: input.page, input: input.id },
     });
+  }
+}
+
+/** The page opened a dialog as a held input reached it: the input has
+ * reached its page, and keeps the first dialog it opened. */
+function dialogOpened(
+  draft: Draft,
+  {
+    input: id,
+    at,
+    dialog,
+    answer,
+  }: Extract<Happening, { kind: "dialogOpened" }>
+) {
+  const input = draft.inputs.find(
+    (held) => held.id === id && held.stage === "passingOn"
+  );
+  if (!input) return;
+  change(draft, input.id, {
+    passedOnAt: input.passedOnAt ?? at,
+    dialog: {
+      ...(input.dialog ?? { ...dialog, answer: "unanswered" }),
+      ...answer,
+    },
+    dialogOpen: true,
+  });
+}
+
+/** An input whose dialog is open is waited for no more: its passing on is
+ * answered only once the person answers the dialog, and nothing of its
+ * page can be read until then. It ends here, with no "after", its dialog
+ * unanswered. */
+function leaveDialogsOpen(draft: Draft) {
+  for (const input of draft.inputs) {
+    if (input.stage !== "passingOn" || !input.dialogOpen) continue;
+    // Typing still waits for its page to settle, as in inputPassedOn: its
+    // report may be on its way, and the pages hold inputs until it comes.
+    if (input.held.kind === "typing") {
+      change(draft, input.id, { stage: "settling" });
+      draft.todo.push(settleAfter(input));
+    } else change(draft, input.id, { stage: "settled", asked: null });
   }
 }
 
@@ -2125,15 +2318,43 @@ function interactionRevised(
   // Stryker disable next-line OptionalChaining: an input known from its report has one; the check is for the type
   const reportedAs = open.report?.type;
   if (reportedAs !== report.type) return;
-  // Stryker disable next-line OptionalChaining: an input known from its report has one; the check is for the type
   change(draft, open.id, {
-    report: { ...report, target: open.report!.target },
+    // Stryker disable next-line OptionalChaining: an input known from its report has one; the check is for the type
+    report: revisedReport(open.report!, report),
+    // It holds the whole text: no key is missing any more.
+    textLost: undefined,
   });
   if (open.stage === "takingAfter") change(draft, open.id, { revised: true });
   if (open.stage === "settled") {
     change(draft, open.id, { stage: "settling" });
     draft.todo.push(settleAfter(open));
   }
+}
+
+/** A revision of a report, with the first report's target, and so with
+ * what the first could not read of it: the revision says only what it read
+ * of the rest. */
+function revisedReport(
+  first: InteractionReport,
+  revision: InteractionReport
+): InteractionReport {
+  const { incomplete = [], detail, ...rest } = revision;
+  const targetUnread = first.incomplete?.includes("targetRef") ?? false;
+  const parts = [
+    ...(targetUnread ? (["targetRef"] as const) : []),
+    ...incomplete.filter((part) => part !== "targetRef"),
+  ];
+  const why = targetUnread
+    ? first.detail
+    : parts.length > 0
+      ? detail
+      : undefined;
+  return {
+    ...rest,
+    target: first.target,
+    ...(parts.length > 0 ? { incomplete: parts } : {}),
+    ...(why === undefined ? {} : { detail: why }),
+  };
 }
 
 /** Playwright reported a Recorded Assertion, or an Interaction: an input the
@@ -2510,13 +2731,19 @@ function proceed(
     // read, is not recorded. It was kept until its report came, so that no
     // later input took the report for its own: now it is let go.
     inputs: state.inputs.filter(
-      (input) => input.stage !== "settled" || !input.report || input.before
+      (input) =>
+        input.stage !== "settled" ||
+        !input.report ||
+        input.before ||
+        input.leftOut
     ),
     snapshotsAsked: state.snapshotsAsked,
     gates: state.gates,
     reportedOnly: state.reportedOnly,
     todo: [...done],
   };
+  // Over before startNext, so that the input after it starts now.
+  if (state.phase === "wrappingUp") leaveDialogsOpen(draft);
   startNext(draft);
   for (const input of draft.inputs) carryOnReported(draft, input.id);
   // Typing that reached its page is done with.
@@ -2676,6 +2903,10 @@ const awaitsTheLast = (input: Input) =>
  */
 function writeDown(draft: Draft, last: boolean) {
   for (const input of draft.inputs) {
+    if (input.leftOut) {
+      if (!behindUnwritten(draft, input)) writeGap(draft, input, input.leftOut);
+      continue;
+    }
     if (input.stage === "settled" && input.unreported) {
       draft.inputs = draft.inputs.filter((held) => held.id !== input.id);
       continue;
@@ -2726,7 +2957,30 @@ function written(
     at: input.passedOnAt ?? 0,
     ...(input.targetRead ? { targetRead: input.targetRead } : {}),
     ...(input.startsBeforeItsPress ? { startsBeforeItsPress: true } : {}),
+    ...(input.dialog ? { dialog: input.dialog } : {}),
   };
+}
+
+/** An input left out, as the timeline is told its Recording Gap: what it
+ * was, as far as its report or the page that held it says. */
+function writeGap(draft: Draft, input: Input, { at }: { at: number | null }) {
+  const { report, held } = input;
+  const missed: MissedInput | undefined = report
+    ? missedOf(report)
+    : held.kind === "click" || held.kind === "press"
+      ? { type: held.kind }
+      : undefined;
+  draft.todo.push({
+    kind: "timeline",
+    add: {
+      kind: "gap",
+      page: input.page,
+      ...(input.before ? { before: input.before } : {}),
+      ...(at === null ? {} : { at }),
+      ...(missed ? { missed } : {}),
+    },
+  });
+  draft.inputs = draft.inputs.filter((held) => held.id !== input.id);
 }
 
 /** The name the timeline knows a fill by while it shows. */
@@ -2755,7 +3009,8 @@ function showOrWrite(draft: Draft, input: Input, final: boolean) {
         before: input.before!,
         after: input.after,
         at: input.passedOnAt ?? 0,
-        ...(input.unread ? {} : { beforeFromReport: true }),
+        ...(input.unread ? { afterOnly: true } : { beforeFromReport: true }),
+        ...(input.textLost ? { textLost: input.textLost } : {}),
       },
     },
   });
@@ -2831,16 +3086,10 @@ function wrappedUp(
 }
 
 /**
- * The wrap-up's time limit has passed: whatever is still owed is left out
- * of the recording, and what is complete is written. A click that is still
- * held back is the page's all the same, and is passed on. Nothing is waited
- * for any more.
- */
-/**
  * The give-up's one rule, for every input still under way, in order: one
  * with a "before" ends at a read the timeline is told was lost, and is
- * written, warned of as when that read runs out; one with no "before" is
- * left out, with a warning that it is not recorded, and holds nothing
+ * written without its Change Tree, as when that read runs out; one with no
+ * "before" is left out, a Recording Gap at its place, and holds nothing
  * behind it back. The inputs of a page end at one lost read.
  */
 function endAtLostReads(
@@ -2878,32 +3127,35 @@ function endAtLostReads(
   }
 }
 
+/**
+ * The wrap-up's time limit has passed: whatever is still owed is left out
+ * of the recording, and what is complete is written. A click that is still
+ * held back is the page's all the same, and is passed on. Nothing is waited
+ * for any more.
+ */
 function giveUp(state: Extract<LifecycleState, { phase: "wrappingUp" }>): Step {
   // What is owed is only the trace, and it has its own answer.
   if (state.discardingTrace) return stay(state);
   // What has all it needs is written all the same; what is owed something
-  // is in nobody's way any more.
+  // is in nobody's way any more. An input that still waits for its report
+  // cannot be written: a click or a key press left out so is a
+  // Recording Gap. Typing has no step of its own, a click another one's
+  // report covers goes with that one, and one whose report is not coming
+  // was left out already.
+  const gap = (input: Input) =>
+    input.report === null &&
+    heldByItsPage(input) &&
+    input.held.kind !== "typing" &&
+    !input.joins &&
+    !input.unreported;
   const draft: Draft = {
-    // An input that still waits for its report cannot be written: it is in
-    // nobody's way any more.
-    inputs: state.inputs.filter((input) => input.report !== null),
+    inputs: state.inputs.filter((input) => input.report !== null || gap(input)),
     snapshotsAsked: state.snapshotsAsked,
     gates: state.gates,
     reportedOnly: state.reportedOnly,
     todo: [],
   };
-  // A click or a key press left out so is warned of. Typing has no step of
-  // its own, a click another one's report covers goes with that one, and
-  // one whose report is not coming was left out already.
-  for (const input of state.inputs)
-    if (
-      input.report === null &&
-      heldByItsPage(input) &&
-      input.held.kind !== "typing" &&
-      !input.joins &&
-      !input.unreported
-    )
-      leaveOut(draft, input);
+  for (const input of draft.inputs) if (!input.report) leaveOut(draft, input);
   endAtLostReads(state, draft);
   writeDown(draft, true);
   const todo = [
@@ -3167,8 +3419,8 @@ function withoutItsSnapshot(draft: Draft, owner: Input, lost: LostRead) {
   if (owner.stage === "takingAfter") {
     // One that was to start where it ends has neither now.
     if (owner.unread) return leaveOut(draft, owner);
-    // It ends at a read the timeline is told was lost, so that it is warned
-    // of and nothing is compared across it.
+    // It ends at a read the timeline is told was lost, so that it lists its
+    // Change Tree as incomplete and nothing is compared across it.
     change(draft, owner.id, {
       stage: "settled",
       asked: null,
@@ -3196,34 +3448,62 @@ function withoutItsSnapshot(draft: Draft, owner: Input, lost: LostRead) {
   // It finds its start again: the page's latest snapshot when there is one.
   change(draft, owner.id, { stage: "waiting", asked: null });
   if (latest) return;
-  // With none, it is recorded with its "after" only: it waits for the
-  // Settled Page, and the one snapshot taken then is its start too.
+  // With none, it is recorded with its "after" only, and marked so
+  // (`showOrWrite`): it waits for the Settled Page, and the one snapshot
+  // taken then is its start too.
   change(draft, owner.id, { stage: "settling", unread: true });
-  draft.todo.push(settleAfter(owner), {
-    kind: "warn",
-    warning: {
-      kind: "reportShape",
-      message:
-        "A page could not be read when typing, a choice or an upload was reported on it: it is recorded with its 'after' only.",
-    },
-  });
+  draft.todo.push(settleAfter(owner));
 }
 
-/** Leaves an input out of the recording that cannot be placed in it, and
- * has a person told. */
+/**
+ * A revision of typing that could not be read: the typing it is of, found
+ * as `interactionRevised` finds it, is marked as maybe missing its latest
+ * keys, till a later revision is read. With no such typing it is a
+ * Recording Gap after the last entry listed, in its page's Visit while that
+ * page is open.
+ */
+function revisionLost(
+  state: Active,
+  draft: Draft,
+  { page, type, detail }: Extract<BrowserSignal, { kind: "revisionLost" }>
+) {
+  const ofType = (reported: string | undefined) =>
+    type === undefined || type === reported;
+  const open = draft.inputs.findLast(
+    (input) =>
+      input.page === page && input.held.kind === "reported" && !input.elsewhere
+  );
+  const lastFill = gateOf(draft, page)?.lastFill;
+  // Stryker disable next-line OptionalChaining: an input known from its report has one; the check is for the type
+  if (open && ofType(open.report?.type))
+    change(draft, open.id, { textLost: detail });
+  else if (!open && lastFill && ofType(lastFill.type))
+    draft.todo.push({
+      kind: "timeline",
+      add: { kind: "textLost", key: lastFill.key, detail },
+    });
+  else
+    draft.todo.push({
+      kind: "timeline",
+      add: gapNoticed(state, detail, undefined, page),
+    });
+}
+
+/** Leaves an input out of the recording that cannot be placed in it: it
+ * stays among the inputs as a Recording Gap, done with and holding nothing
+ * behind it back, and is written in its place (`writeDown`). It stands when
+ * it reached its page, or else at its page's latest read; with neither, the
+ * timeline places it. */
 function leaveOut(draft: Draft, input: Input) {
-  draft.inputs = draft.inputs.filter((kept) => kept.id !== input.id);
-  draft.todo.push({
-    kind: "warn",
-    warning: {
-      kind: "notRecorded",
-      message:
-        input.held.kind === "asserted"
-          ? // Stryker disable next-line OptionalChaining: an assertion has its report; the check is for the type
-            `An assertion of ${input.report?.selector} is not recorded: its page could not be read.`
-          : input.held.kind === "reported"
-            ? "Typing, a choice or an upload is not recorded: its page could not be read."
-            : "A click or a key press is not recorded: the recorder stopped waiting for it when the recording ended.",
+  change(draft, input.id, {
+    stage: "settled",
+    asked: null,
+    leftOut: {
+      at:
+        input.passedOnAt ??
+        reachedAt(input) ??
+        gateOf(draft, input.page)?.latest?.at ??
+        null,
     },
   });
 }
@@ -3245,10 +3525,16 @@ function unanswered(
   };
   let next = state;
   if (request.kind === "passOn") {
-    // It cannot reach its page: it is dropped, as one whose page is gone.
-    draft.inputs = draft.inputs.filter(
-      (input) => input.id !== request.input || input.stage !== "passingOn"
+    const input = draft.inputs.find(
+      (held) => held.id === request.input && held.stage === "passingOn"
     );
+    // One that opened a dialog reached its page, and is kept as one whose
+    // page closed after it: with no "after", its dialog unanswered.
+    if (input?.dialog)
+      change(draft, input.id, { stage: "settled", asked: null });
+    // Any other cannot reach its page: it is dropped, as one whose page is
+    // gone.
+    else draft.inputs = draft.inputs.filter((held) => held !== input);
   } else {
     const page = state.pages.find((open) => open.id === request.page);
     const owners = draft.inputs.filter(

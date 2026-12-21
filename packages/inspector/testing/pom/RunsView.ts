@@ -11,6 +11,31 @@ export type RunInteraction = {
   value?: string;
 };
 
+/** One read in an open fold of reads: its time, Result and Copy. */
+export class FoldedRead extends PanelPart {
+  constructor(root: Locator) {
+    super(root);
+  }
+
+  /** Shows or hides its result. */
+  @ayme.child
+  get resultToggle(): Locator {
+    return this.root.getByRole("button", { name: "Result", exact: true });
+  }
+
+  /** Its result, as JSON, while shown. */
+  @ayme.child
+  get result(): Locator {
+    return this.root.getByRole("figure", { name: "Result" });
+  }
+
+  /** Copies its result. */
+  @ayme.child
+  get copyResultButton(): Locator {
+    return this.root.getByRole("button", { name: "Copy", exact: true });
+  }
+}
+
 /**
  * One run in the Runs timeline, top-level or nested under the run that
  * started it. Its own parts are read from its card, so a child run's are
@@ -90,6 +115,23 @@ export class RunEntry extends PanelPart {
       .getByRole("list", { name: "Child runs" })
       .first()
       .locator(":scope > li");
+  }
+
+  /**
+   * The reads a fold of consecutive reads holds, newest first, while it is
+   * open. A fold's card says how many there are.
+   */
+  @ayme.collection
+  get reads(): Locator {
+    return this.root
+      .getByRole("list", { name: "Reads" })
+      .first()
+      .locator(":scope > li");
+  }
+
+  /** A read of an open fold, newest first. */
+  read(index: number): FoldedRead {
+    return new FoldedRead(this.reads.nth(index));
   }
 
   /** The newest child run of one tool. */
@@ -227,7 +269,10 @@ export class RunsView extends PanelPart {
     return this.root.getByText(/^No runs/);
   }
 
-  /** The newest run of one tool. */
+  /**
+   * The newest row of one tool: a run, or for `page_objects` maybe a fold of
+   * reads, whose Results are on each `read`, not its card.
+   */
   latest(toolName: string): RunEntry {
     return new RunEntry(
       this.runs
