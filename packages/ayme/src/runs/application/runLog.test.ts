@@ -131,9 +131,9 @@ it("gives a Run whose code runs in the page no Interaction, and leaves those of 
   );
   act();
   await pageObjectRun;
+  log.interact({ operation: "click", locator: "a" });
   answer("Added.");
   await inPageRun;
-  log.interact({ operation: "click", locator: "a" });
 
   expect(
     log.list().map(({ tool, interactions }) => [tool, interactions.length])

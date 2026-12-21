@@ -5,6 +5,7 @@
 // put into the page.
 import type { CDPSession, Page } from "@playwright/test";
 import type { RunLog } from "../runs/application";
+import type { InspectorSession } from "./inspectorContract";
 import { callers, type JsonSchema, type ToolInfo } from "../shared";
 
 /** A tool as the WebMCP domain tells of it. */
@@ -269,4 +270,59 @@ export function pageWebMcpToolsOf(page: Page, runLog: RunLog): PageWebMcpTools {
   };
   readers.set(page, reader);
   return reader;
+}
+
+/**
+ * `session` with the page's own WebMCP tools listed after its Page Object
+ * Tools and run on the page. A name both have is the Page Object Tool's,
+ * since a Session's commands reach only that one (ADR-0074).
+ */
+export function withPageWebMcpTools(
+  session: InspectorSession,
+  webMcp: PageWebMcpTools
+): InspectorSession {
+  let own: readonly ToolInfo[] | undefined;
+  let external: readonly ToolInfo[] | undefined;
+  // Stryker disable next-line ArrayDeclaration: equivalent, list() fills it on its first call, since no list is `undefined`.
+  let all: readonly ToolInfo[] = [];
+  let externalNames = new Set<string>();
+  const list = () => {
+    const ownNow = session.tools.list();
+    const externalNow = webMcp.list();
+    if (ownNow !== own || externalNow !== external) {
+      own = ownNow;
+      external = externalNow;
+      const ownNames = new Set(ownNow.map(({ name }) => name));
+      const added = externalNow.filter(({ name }) => !ownNames.has(name));
+      externalNames = new Set(added.map(({ name }) => name));
+      all = [...ownNow, ...added];
+    }
+    return all;
+  };
+  return {
+    ...session,
+    tools: {
+      ...session.tools,
+      list,
+      subscribe(listener) {
+        const stops = [
+          session.tools.subscribe(listener),
+          webMcp.subscribe(() => listener(list())),
+        ];
+        return () => stops.forEach((stop) => stop());
+      },
+      run: ((name: string, input: unknown, options?: { by?: string }) => {
+        list();
+        return externalNames.has(name)
+          ? webMcp.run(name, input, options?.by ?? callers.inspector)
+          : (
+              session.tools.run as (
+                name: string,
+                input: unknown,
+                options?: { by?: string }
+              ) => Promise<unknown>
+            )(name, input, options);
+      }) as InspectorSession["tools"]["run"],
+    },
+  };
 }

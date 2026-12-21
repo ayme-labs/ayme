@@ -22,7 +22,7 @@ import {
   registeredPageObjects,
   registeredPomDefinitions,
 } from "./pageInspectorLook";
-import { pageWebMcpToolsOf, type PageWebMcpTools } from "./nodeHostWebMcp";
+import { pageWebMcpToolsOf, withPageWebMcpTools } from "./nodeHostWebMcp";
 import { nodeHostTargets } from "./playwrightRuntime";
 import { pageObjectCallerOf } from "./session";
 
@@ -51,60 +51,6 @@ function pageObjectToolsOf(ayme: InspectorSession): InspectorSession {
           name,
           input
         )) as InspectorSession["tools"]["run"],
-    },
-  };
-}
-
-/**
- * `session` with the page's own WebMCP tools listed after its Page Object
- * Tools and run on the page. A name both have is the Page Object Tool's,
- * since a Session's commands reach only that one (ADR-0074).
- */
-function withPageWebMcpTools(
-  session: InspectorSession,
-  webMcp: PageWebMcpTools
-): InspectorSession {
-  let own: readonly ToolInfo[] | undefined;
-  let external: readonly ToolInfo[] | undefined;
-  let all: readonly ToolInfo[] = [];
-  let externalNames = new Set<string>();
-  const list = () => {
-    const ownNow = session.tools.list();
-    const externalNow = webMcp.list();
-    if (ownNow !== own || externalNow !== external) {
-      own = ownNow;
-      external = externalNow;
-      const ownNames = new Set(ownNow.map(({ name }) => name));
-      const added = externalNow.filter(({ name }) => !ownNames.has(name));
-      externalNames = new Set(added.map(({ name }) => name));
-      all = [...ownNow, ...added];
-    }
-    return all;
-  };
-  return {
-    ...session,
-    tools: {
-      ...session.tools,
-      list,
-      subscribe(listener) {
-        const stops = [
-          session.tools.subscribe(listener),
-          webMcp.subscribe(() => listener(list())),
-        ];
-        return () => stops.forEach((stop) => stop());
-      },
-      run: ((name: string, input: unknown, options?: { by?: string }) => {
-        list();
-        return externalNames.has(name)
-          ? webMcp.run(name, input, options?.by ?? callers.inspector)
-          : (
-              session.tools.run as (
-                name: string,
-                input: unknown,
-                options?: { by?: string }
-              ) => Promise<unknown>
-            )(name, input, options);
-      }) as InspectorSession["tools"]["run"],
     },
   };
 }
