@@ -161,7 +161,7 @@ describe("StructuralTree YAML keys", () => {
 describe("StructuralTree YAML lines", () => {
   it("skips blank and whitespace-only lines", () => {
     const tree = parse('- list [ref=e1]:\n\n   \n  - button "Go" [ref=e2]\n');
-    expect(tree.getParentOf(id("e2"))?.ref).toBe(id("e1"));
+    expect(tree.getAncestorsOf(id("e2"))[0]?.ref).toBe(id("e1"));
   });
 
   it("trims whitespace after a role", () => {
@@ -981,7 +981,7 @@ describe("StructuralTree factory-identity reconciliation", () => {
     const moved = reconciled.getNode(ref("e14"));
 
     expect(moved?.ref).toBe(beforeId);
-    const parent = reconciled.getParentOf(moved!.ref);
+    const parent = reconciled.getAncestorsOf(moved!.ref)[0];
     expect(parent?.role).toBe("generic");
     expect(parent?.status).toEqual({ kind: "added" });
   });
