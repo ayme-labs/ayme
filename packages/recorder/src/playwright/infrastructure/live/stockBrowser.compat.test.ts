@@ -4140,6 +4140,132 @@ it("sends a held click's press on only once the person holds no button down: a s
   if (holdsClickReports) expect(reported()).toHaveLength(1);
 });
 
+// The same, a moment later: the person's second press comes once the gate has
+// answered that the first click may be sent. That click's release then ends
+// their press, and the browser gives them no click of their own.
+const pressOvertaken = async (body: string) => {
+  const browser = await onStockPlaywright(body);
+  await reporting(browser);
+  await browser.ask({ kind: "holdInputs", on: true });
+  await browser.toldOf("inputsHeld");
+  const box = (await browser.page.locator("#open").boundingBox())!;
+  const { mouse } = browser.page;
+  await mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await mouse.down();
+  await mouse.up();
+  const first = await browser.toldOf("inputHeld");
+  // The page holds the gate's answer back until the test has pressed.
+  type Paused = {
+    __aymeRecorderGate: { press: (document: string) => Promise<boolean> };
+    resume?: () => void;
+  };
+  await browser.page.evaluate(() => {
+    const page = window as unknown as Paused;
+    const gate = page.__aymeRecorderGate;
+    const press = gate.press;
+    gate.press = async (document) => {
+      const answer = await press(document);
+      gate.press = press;
+      await new Promise<void>((resolve) => (page.resume = resolve));
+      return answer;
+    };
+  });
+  await browser.ask({ kind: "passOn", input: first.input });
+  await expect
+    .poll(() => browser.page.evaluate(() => "resume" in window))
+    .toBe(true);
+  await mouse.down({ clickCount: 2 });
+  await browser.page.evaluate(() => (window as unknown as Paused).resume!());
+  await browser.toldOf("inputPassedOn", ({ input }) => input === first.input);
+  return browser;
+};
+
+it("holds the click a person's press would have made when the release of a click sent on ended that press: the page still gets the double click", async () => {
+  const browser = await pressOvertaken(
+    `<button id="open">Open</button>
+    <script>
+      window.seen = [];
+      for (const type of ["click", "dblclick"])
+        document.getElementById("open").addEventListener(type, (event) => {
+          seen.push(type + " " + event.detail);
+        });
+    </script>`
+  );
+  await browser.page.mouse.up({ clickCount: 2 });
+
+  // A click like any other, not a press no click followed.
+  await expect.poll(() => heldOf(browser).length).toBe(2);
+  const second = heldOf(browser)[1]!;
+  expect(second.held).toEqual({ kind: "click", count: 2 });
+  await browser.ask({ kind: "passOn", input: second.input });
+  await browser.toldOf("inputPassedOn", ({ input }) => input === second.input);
+  await expect
+    .poll(() => browser.page.evaluate("seen"))
+    .toEqual(["click 1", "click 2", "dblclick 2"]);
+});
+
+it("tells of a press the release of a click sent on ended as one no click followed when the person let go off the element", async () => {
+  const browser = await pressOvertaken(
+    `<button id="open">Open</button><p style="height:200px"></p>`
+  );
+  const { mouse } = browser.page;
+  await mouse.move(100, 150);
+  await mouse.up({ clickCount: 2 });
+
+  await expect.poll(() => heldOf(browser).length).toBe(2);
+  expect(heldOf(browser)[1]!.held).toMatchObject({
+    kind: "click",
+    pressed: { elements: [{ role: "button", name: "Open" }] },
+  });
+});
+
+// The browser handles input before a timer that is due, and the gate waits
+// for the next task to know that no click came of a press.
+it("tells of a press no click followed before the click or the key a busy page handles right after its release", async () => {
+  const browser = await onStockPlaywright(`
+    <ul role="listbox" aria-label="Cities" style="margin:0;padding:0;list-style:none">
+      <li id="paris" role="option" style="height:40px;width:200px">Paris</li>
+      <li id="rome" role="option" style="height:40px;width:200px">Rome</li>
+    </ul>
+    <input id="city" aria-label="City" style="height:40px;width:200px" />
+    <script>
+      for (const option of document.querySelectorAll("li"))
+        option.addEventListener("mousedown", (event) => {
+          event.preventDefault();
+          option.remove();
+        });
+      // Busy while what the person does next comes in.
+      window.addEventListener("mouseup", () => {
+        const until = performance.now() + 500;
+        while (performance.now() < until);
+      });
+      document.getElementById("city").focus();
+    </script>`);
+  const held = () => heldOf(browser).map((signal) => signal.held);
+  await reporting(browser);
+  await browser.ask({ kind: "holdInputs", on: true });
+  await browser.toldOf("inputsHeld");
+  const { mouse, keyboard } = browser.page;
+  const box = (await browser.page.locator("#paris").boundingBox())!;
+  const pressed = (name: string) =>
+    expect.objectContaining({
+      pressed: expect.objectContaining({
+        elements: expect.arrayContaining([{ role: "option", name }]),
+      }),
+    });
+
+  await mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await mouse.down();
+  // Sent together: the page is still busy with the first when the next
+  // comes, on the option that took the place of the one pressed.
+  await Promise.all([mouse.up(), mouse.down()]);
+  await Promise.all([mouse.up(), keyboard.press("a")]);
+
+  await expect
+    .poll(held)
+    .toEqual([pressed("Paris"), pressed("Rome"), { kind: "typing" }]);
+});
+
 // A held click waits for the person's release before its press is sent. A
 // page that goes elsewhere meanwhile has another document under the click's
 // place: the click goes to no other document (`PassGone` in

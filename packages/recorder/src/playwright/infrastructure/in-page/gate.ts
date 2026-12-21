@@ -185,6 +185,14 @@ export function gateIn(held: string, rules: GateWith): void {
   let pressing: number | undefined;
   /** The element that press was made on. */
   let pressedOn: Element | null = null;
+  /** A click sent on arrived since that press: the browser takes its release
+   * for the press's too, and gives the person no click of their own. */
+  let overtaken = false;
+  /** That press's click count, which the release no longer has once a click
+   * sent on came in between. */
+  let pressedCount = 1;
+  /** Tells what came of a press that ended, unless its click came. */
+  let conclude: (() => void) | undefined;
   /** The codes of held keys whose release is the gate's too. */
   const swallowKeyUp = new Set<string>();
   /** The events of the clicks told of that reached the page, with the
@@ -250,10 +258,12 @@ export function gateIn(held: string, rules: GateWith): void {
     // waits for the release, a second at most. Until then the click takes
     // none of the person's events for its own (`replayed` in pageRules.ts).
     // Holding the person's press instead was rejected: it would hold
-    // presses and drags, which the gate leaves alone. A press in the few
-    // milliseconds between this answer and the click's press reaching the
-    // page can still be ended by it: the page's check and the browser's
-    // input are two processes, and no call makes them one.
+    // presses and drags, which the gate leaves alone. A press between this
+    // answer and the click's release reaching the page is still ended by it:
+    // the page's check and the browser's input are two processes, and no
+    // call makes them one. The gate then holds the click the person would
+    // have had (`onRelease`). A press on another element still costs the
+    // click sent on: the browser gives it to an element above both.
     press: async (heldIn) => {
       if (heldIn !== thisDocument || !passingOn) return false;
       await untilReleased();
@@ -311,6 +321,7 @@ export function gateIn(held: string, rules: GateWith): void {
     const effect = rules.replayedEffect(event.type, passingOn!.arrives);
     if (effect === "swallow") return swallow(event);
     if (effect === "stop") return event.stopImmediatePropagation();
+    overtaken = pressing !== undefined;
     // It reaches the page: the target watch notes which held click it is.
     arrivals.set(event, passingOn!.seq);
     if (passingOn!.arrives === "click") passingOn = undefined;
@@ -325,6 +336,14 @@ export function gateIn(held: string, rules: GateWith): void {
     if (event.type !== "pointerup") return;
     pressed = false;
     released?.();
+  };
+  /** An event that starts and ends no press of its own for the gate. The
+   * count is not reset in `onPress`: the click sent on and the person's press
+   * can swap their pointerdowns, which look the same (`replayed` in
+   * pageRules.ts), and `onPress` then runs after the person's mousedown. */
+  const onOther = (event: MouseEvent) => {
+    notePress(event);
+    if (event.type === "mousedown") pressedCount = event.detail;
   };
   /** The double click of a held second click comes back when that click
    * is sent on. */
@@ -345,14 +364,18 @@ export function gateIn(held: string, rules: GateWith): void {
   };
   /** Tells of a held click: a right-click, held by its context menu event,
    * counts one. `untouched`: of one that reached the page instead. */
-  const tellClick = (event: MouseEvent, untouched: boolean) => {
+  const tellClick = (
+    event: MouseEvent,
+    untouched: boolean,
+    count = event.detail
+  ) => {
     const button = rules.heldButton(event.type);
     tell({
       kind: "click",
       seq,
       x: event.clientX,
       y: event.clientY,
-      detail: button ? 1 : event.detail,
+      detail: button ? 1 : count,
       ...(button ? { button } : {}),
       modifiers: rules.modifiersOf(event),
       document: thisDocument,
@@ -402,7 +425,10 @@ export function gateIn(held: string, rules: GateWith): void {
    * whose click the gate would hold, before the page acts on it. */
   const onPress = (event: MouseEvent) => {
     notePress(event);
+    // A busy page can handle the next press before the last one's timer.
+    conclude?.();
     pressing = undefined;
+    overtaken = false;
     const target = clickTarget(event);
     if (!rules.clickHeld({ type: "click", button: 0, detail: 1, target }))
       return;
@@ -423,20 +449,29 @@ export function gateIn(held: string, rules: GateWith): void {
   };
   /** A press ends: the browser fires its click, if any, right after the
    * release, in the same task, so a press with none by the next task had
-   * none. */
+   * none. One a click sent on took from it is held, as the browser would
+   * have given it. */
   const onRelease = (event: MouseEvent) => {
     notePress(event);
     const press = pressing;
     if (press === undefined) return;
-    setTimeout(() => {
+    const taken =
+      overtaken && event.type !== "pointercancel" && onPressed(event);
+    conclude = () => {
+      conclude = undefined;
       if (pressing !== press) return;
       pressing = undefined;
+      if (taken) {
+        hold(event);
+        return tellClick(event, false, pressedCount);
+      }
       // What follows is held as after a click that reached the page
       // untouched: typing right after it is no change of the press's.
       holding = true;
       seq += 1;
       tell({ kind: "pressOnly", press, seq, document: thisDocument });
-    });
+    };
+    setTimeout(() => conclude?.());
   };
   /** Whether a click went to the element its press was made on
    * (`clickOnPressed`). */
@@ -536,7 +571,7 @@ export function gateIn(held: string, rules: GateWith): void {
       picking = false;
     },
     passOn: passOnEvent,
-    noteOnly: notePress,
+    noteOnly: onOther,
     press: onPress,
     release: onRelease,
     doubleClick: onDoubleClick,
@@ -620,7 +655,8 @@ export function gateIn(held: string, rules: GateWith): void {
     },
     consider: holdKey,
   };
-  const onKey = (event: KeyboardEvent) =>
+  const onKey = (event: KeyboardEvent) => {
+    conclude?.();
     keyRoutes[
       rules.keyRoute(
         {
@@ -633,6 +669,7 @@ export function gateIn(held: string, rules: GateWith): void {
         { picking, passingKey }
       )
     ](event);
+  };
   window.addEventListener("keydown", onKey, true);
   window.addEventListener("keyup", onKey, true);
 }
