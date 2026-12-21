@@ -16,6 +16,13 @@ export type BrowserRequest =
          * page, those a client that joins opens among them, is in one
          * context and one window, also headless. */
         readonly profile?: string | undefined;
+        /** Resolves the relative URLs Playwright's calls name on the pages
+         * of the context on `profile`, on this connection alone. */
+        readonly baseURL?: string | undefined;
+        /** Has locators of the pages of the context on `profile` find only
+         * visible elements, on this connection alone. Playwright before
+         * 1.66 ignores it. */
+        readonly locateOnlyVisible?: boolean | undefined;
       };
     }
   | { readonly join: DialogsLeftOpen & { readonly cdp: string } };

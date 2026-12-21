@@ -3,13 +3,6 @@ import { z } from "zod";
 export const AriaRefSchema = z.string().brand<"AriaRef">();
 export type AriaRef = z.infer<typeof AriaRefSchema>;
 
-export const PlaywrightLocatorStringSchema = z
-  .string()
-  .brand<"PlaywrightLocatorString">();
-export type PlaywrightLocatorString = z.infer<
-  typeof PlaywrightLocatorStringSchema
->;
-
 export type AriaRole =
   | "alert"
   | "alertdialog"

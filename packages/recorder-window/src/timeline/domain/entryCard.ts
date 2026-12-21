@@ -41,6 +41,11 @@ export type ChangeItem =
       readonly folded: readonly ChangeLine[];
     });
 
+/** A sentence the window says of an entry. `asks`: it asks the person to
+ * act, and is marked with an alert sign; one that does not reads as an
+ * aside. */
+export type Note = { readonly text: string; readonly asks: boolean };
+
 export type EntryCard = {
   readonly icon: EntryIcon;
   readonly title: string;
@@ -59,6 +64,10 @@ export type EntryCard = {
   /** The roots of what it changed, folded as the window lists them
    * (`shownRows`); none shown while it is discarded. */
   readonly changes: readonly ChangeItem[];
+  /** What the window says in place of its change rows, as when what it
+   * changed is missing. Absent when it says nothing, and while the entry is
+   * discarded. */
+  readonly note?: Note;
   /** The dialog the Interaction opened and the person's answer, in words
    * (`dialogText`). Absent when it opened none. */
   readonly dialog?: string;
@@ -91,7 +100,11 @@ function targetOf(
   return targetRef ? { text: `[ref=${targetRef}]`, highlight } : null;
 }
 
-function headingOf(entry: TimelineEntry): Pick<EntryCard, "icon" | "title"> {
+/** An entry the window shows as a card: an Interaction's, or a change's. A
+ * Recording Gap is a row of its own. */
+export type CardEntry = Exclude<TimelineEntry, { kind: "gap" }>;
+
+function headingOf(entry: CardEntry): Pick<EntryCard, "icon" | "title"> {
   if (entry.kind !== "interaction")
     return { icon: "change", title: changeTitle(entry.changes) };
   const { interaction } = entry;
@@ -101,15 +114,18 @@ function headingOf(entry: TimelineEntry): Pick<EntryCard, "icon" | "title"> {
   };
 }
 
-/** What reviewing the entry offers now: Discard while it is kept, Restore
- * while it is discarded, each when it applies. */
-function reviewOf(
+/** What reviewing an entry offers now: Discard while it is kept, Restore
+ * while it is discarded, each when it applies. A Recording Gap's row offers
+ * the same as a step. */
+export type Review = Pick<EntryCard, "discarded" | "discard" | "restore">;
+
+export function reviewOf(
   entry: TimelineEntry,
-  applies: (type: RecorderCommandType) => boolean
-): Pick<EntryCard, "discarded" | "discard" | "restore"> {
+  commands: readonly RecorderCommandType[]
+): Review {
   const discarded = entry.discarded === true;
   const offer = (type: "discard" | "restore", when: boolean) =>
-    when && applies(type) ? { type, entry: entry.id } : null;
+    when && commands.includes(type) ? { type, entry: entry.id } : null;
   return {
     discarded,
     discard: offer("discard", !discarded),
@@ -117,10 +133,38 @@ function reviewOf(
   };
 }
 
+/** The note on a step whose Change Tree is missing: the parts an entry
+ * falls short on in any other way, and a Change Tree that is there but may
+ * be wrong, are for the agent that reads the package. */
+const CHANGES_MISSING =
+  "What changed after this step is missing. If it matters, discard the step and do it again.";
+
+const changesMissing = (entry: TimelineEntry) =>
+  entry.kind === "interaction" &&
+  entry.changes === null &&
+  entry.incomplete?.includes("changeTree") === true;
+
+/** The note on a step, or on a change the page made by itself, whose
+ * changes the package has and the window cannot list: nothing is lost, so
+ * it asks nothing of the person, and names no step, as it is on both. */
+const CHANGES_NOT_LISTED =
+  "These changes cannot be shown here. The Recording Package has them.";
+
+/** An entry's note: a Change Tree that is missing has nothing to list, so
+ * the two never meet. */
+const noteOf = (entry: TimelineEntry): Note | undefined => {
+  if (changesMissing(entry)) return { text: CHANGES_MISSING, asks: true };
+  if (entry.changesNotListed) return { text: CHANGES_NOT_LISTED, asks: false };
+  return undefined;
+};
+
 /** Whether the window lists an entry: every Interaction, and a change no
- * Interaction made while it has a row to show. */
+ * Interaction made while it has a row to show, or its changes cannot be
+ * listed. */
 export const entryShows = (entry: TimelineEntry): boolean =>
-  entry.kind !== "change" || shownRows(entry.changes).length > 0;
+  entry.kind !== "change" ||
+  entry.changesNotListed === true ||
+  shownRows(entry.changes).length > 0;
 
 /**
  * Reads how an entry shows from the entry and the commands that apply. The
@@ -128,7 +172,7 @@ export const entryShows = (entry: TimelineEntry): boolean =>
  * element of a Visit its page has left on the page as it is now.
  */
 export function entryCardOf(
-  entry: TimelineEntry,
+  entry: CardEntry,
   commands: readonly RecorderCommandType[]
 ): EntryCard {
   const applies = (type: RecorderCommandType) => commands.includes(type);
@@ -141,7 +185,8 @@ export function entryCardOf(
           ...(row === undefined ? {} : { row }),
         }
       : null;
-  const review = reviewOf(entry, applies);
+  const review = reviewOf(entry, commands);
+  const note = noteOf(entry);
   // A row highlights its element by its place among the entry's rows.
   const line = ({ row, index }: PlacedRow): ChangeLine => ({
     chip: { text: chipText(row.element), highlight: highlight(index) },
@@ -155,6 +200,7 @@ export function entryCardOf(
     target: entry.kind === "interaction" ? targetOf(entry, highlight()) : null,
     leave: applies("clearHighlight") ? { type: "clearHighlight" } : null,
     ...review,
+    ...(note && !review.discarded ? { note } : {}),
     changes: review.discarded
       ? []
       : shownRows(entry.changes ?? []).map((shown) =>

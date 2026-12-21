@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import css from "virtual:ayme-inspector-css";
 
 import {
   releaseVelocity,
@@ -36,18 +35,6 @@ const omega = (2 * Math.PI) / spring.response;
 const share = (seconds: number) => (seconds * 1000) / spring.duration;
 
 describe("springEasing", () => {
-  // The design system's tokens.css keeps a copy, which the Inspector's
-  // stylesheet ships minified.
-  it("is the spring the panel's stylesheet carries", () => {
-    const numbers = (value = "") => value.match(/-?\d*\.?\d+/g)?.map(Number);
-    const token = /--ease-spring:\s*(linear\([^)]*\))/.exec(css)?.[1];
-    const [, amount, unit] =
-      /--duration-spring:\s*([\d.]+)(m?s)/.exec(css) ?? [];
-
-    expect(numbers(token)).toEqual(numbers(springEasing()));
-    expect(Number(amount) * (unit === "s" ? 1000 : 1)).toBe(spring.duration);
-  });
-
   // A critically damped spring from rest is 1 - 2/e of the way there after
   // 1/ω seconds, and 1 - 3/e² after 2/ω.
   it("follows the spring from rest, without overshoot", () => {

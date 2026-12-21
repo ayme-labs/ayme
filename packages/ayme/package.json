@@ -62,7 +62,7 @@
     "lint": "eslint src testing --max-warnings 0",
     "test": "vitest run --passWithNoTests && vitest run --config vitest.typescript-floor.config.ts",
     "test:e2e": "vitest run --config vitest.browser.config.ts",
-    "test:package": "vitest run src/packedConsumer.test.ts",
+    "test:package": "vitest run src/packedConsumer.package.test.ts",
     "typecheck": "tsc --noEmit",
     "test:crap": "vitest run --config vitest.fast.config.ts --coverage",
     "test:mutation": "stryker run"

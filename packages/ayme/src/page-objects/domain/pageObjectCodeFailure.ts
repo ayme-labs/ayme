@@ -4,7 +4,7 @@
 // of their own.
 
 // What a sentence calls each kind of Page Object Code. A kind added here
-// needs a case in the exhaustive test of playwright.node.test.ts, which its
+// needs a case in the exhaustive test of playwright.runtime.test.ts, which its
 // type check asks for.
 const codeNames = {
   constructor: "constructor",
