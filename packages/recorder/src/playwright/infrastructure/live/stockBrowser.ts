@@ -1514,9 +1514,7 @@ async function openPage(
         )
       ),
       ...[...dialogsOpen].map(putBackBehindDialog),
-      ...[...held.values()].map(({ frame, input }) =>
-        unlessDialog(frame.page(), passOn(frame, input)).catch(() => {})
-      ),
+      ...passOnInOrder(),
       switchPlaywrightRecorderOff(frames),
     ]).then(() => Promise.all(behindDialogs));
     held.clear();
@@ -1527,6 +1525,27 @@ async function openPage(
     ]);
     clearTimeout(timer);
     dialogWaits.delete(opened);
+  }
+
+  /**
+   * Passes on what is still held, each document's inputs one after another
+   * in the order they were held, as its gate takes one at a time: sent at
+   * once, one would be held again, and the gate would hold every input
+   * after it. On a page whose dialog opens, the rest is dropped.
+   */
+  function passOnInOrder(): Promise<unknown>[] {
+    const inDocument = new Map<string, Promise<unknown>>();
+    for (const { frame, input } of held.values()) {
+      const page = frame.page();
+      const before = inDocument.get(input.document) ?? Promise.resolve();
+      const next = before.then(() =>
+        dialogsOpen.has(page)
+          ? undefined
+          : unlessDialog(page, passOn(frame, input)).catch(() => {})
+      );
+      inDocument.set(input.document, next);
+    }
+    return [...inDocument.values()];
   }
 
   /**

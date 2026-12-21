@@ -1393,9 +1393,44 @@ it.runIf(attaching)(
   }
 );
 
+/** A page that notes each click and double click it gets, with its count. */
+const COUNTING = `${NOTING}
+  <script>
+    window.clicks = [];
+    for (const type of ["click", "dblclick"])
+      document.addEventListener(type, (event) =>
+        window.clicks.push(type + " " + event.detail));
+  </script>`;
+
+// A document's gate passes on one held input at a time.
+it.runIf(attaching)(
+  "passes on both held clicks of a double click in order when it lets go, so that the page gets the double click and takes clicks again",
+  { meta: { compatProjects: ["attach"] } },
+  async () => {
+    const browser = await onStockPlaywright(COUNTING);
+    await holding(browser);
+    const button = browser.page.locator("#third");
+    await browser.click(button);
+    await browser.click(button, "left", 2);
+    await expect
+      .poll(() => browser.told.filter(({ kind }) => kind === "inputHeld"))
+      .toHaveLength(2);
+
+    await browser.letGo();
+
+    expect(await browser.page.evaluate("window.clicks")).toEqual([
+      "click 1",
+      "click 2",
+      "dblclick 2",
+    ]);
+    await clicksReach(browser, browser.page.mainFrame());
+  }
+);
+
 // Both clicks of a double click are still held when it lets go, as after
 // the engine gave up on them: the first, passed on as it lets go, opens the
-// dialog, which then holds the calls already sent to the page.
+// dialog, which then holds the calls already sent to the page, and the
+// second is never sent.
 it.runIf(attaching)(
   "drops a click held behind a dialog that opens as it lets go, so that the page takes clicks again once the dialog is answered",
   { meta: { compatProjects: ["attach"] } },
