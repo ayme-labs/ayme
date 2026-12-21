@@ -67,7 +67,7 @@ export type StructuralProjection<TNode = StructuralNode> = Readonly<{
   ): readonly ProjectedStructuralProperty[];
 }>;
 
-export function defineStructuralProjection<TNode = StructuralNode>(
+function defineStructuralProjection<TNode = StructuralNode>(
   options: Partial<StructuralProjection<TNode>> = {}
 ): StructuralProjection<TNode> {
   const structuralProperties = options.structuralProperties;

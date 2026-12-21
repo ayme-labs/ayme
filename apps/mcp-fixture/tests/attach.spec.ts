@@ -99,20 +99,20 @@ test("ayme attach starts a Session on the automation's browser, and ayme detach 
   expect(await page.title()).toBe("Shop");
 });
 
-test("ayme attach says it does not apply the baseURL of the project's Playwright config, which its Playwright projects need not agree on, and the Session works", async ({
+test("ayme attach says it does not apply the baseURL and locateOnlyVisible of the project's Playwright config, which its Playwright projects need not agree on, and the Session works", async ({
   ayme,
   baseURL,
   project,
 }) => {
   await writeFile(
     join(project, "playwright.config.ts"),
-    `export default { projects: [{ name: "a", use: { baseURL: "${baseURL}" } }, { name: "b" }] };\n`
+    `export default { projects: [{ name: "a", use: { baseURL: "${baseURL}", locateOnlyVisible: true } }, { name: "b" }] };\n`
   );
   const { address } = await automationAt(`${baseURL}/shop.html`);
 
   expect(await ayme("attach", `--cdp=${address}`)).toEqual({
     code: 0,
-    stdout: `A Session started on the browser at ${address}.\nayme does not apply your Playwright config's baseURL to a browser it attaches to.\nayme -s=default detach ends the Session and leaves the browser running.\n`,
+    stdout: `A Session started on the browser at ${address}.\nayme does not apply your Playwright config's baseURL and locateOnlyVisible to a browser it attaches to.\nayme -s=default detach ends the Session and leaves the browser running.\n`,
     stderr: "",
   });
   expect(await ayme("call", "ShopPage.readHeading")).toMatchObject({

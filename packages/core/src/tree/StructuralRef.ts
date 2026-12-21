@@ -14,35 +14,13 @@ import { AriaRefSchema, type AriaRef } from "./StructuralTypes";
 const REAL_REF = /(?:f\d+)?e\d+/;
 const REF = new RegExp(`${REAL_REF.source}|s_\\w+`);
 const WHOLE_REF = new RegExp(`^(?:${REF.source})$`);
-// The whole selector, bare or as the one argument of a `locator(…)` string.
-const SELECTOR_REF = new RegExp(
-  `^(?:locator\\(['"])?ayme-ref=(${REF.source})(?:['"]\\))?$`
-);
 const SYNTHETIC_PREFIX = "s_";
 // A snapshot names a node's ref in the attribute `[ref=e5]`.
 const REF_ATTRIBUTE = "ref=";
-// A real ref as Playwright MCP writes it, `[ref=e5]` or `ref=e5`, or with
-// capital letters or surrounding spaces.
-const REF_WRITTEN_OTHERWISE = new RegExp(
-  `^\\s*(?:\\[\\s*ref\\s*=\\s*(${REAL_REF.source})\\s*\\]|(?:ref\\s*=\\s*)?(${REAL_REF.source}))\\s*$`,
-  "i"
-);
 
 /** The Structural Ref `text` is, or undefined when it is not one. */
 export function parseStructuralRef(text: string): AriaRef | undefined {
   return WHOLE_REF.test(text) ? AriaRefSchema.parse(text) : undefined;
-}
-
-/**
- * The real ref `text` writes another way, read leniently: `[ref=e5]`,
- * `ref=e5`, `E5` and ` e5 ` all read as `e5`, and `[ref=F1E5]` as `f1e5`.
- * Undefined when `text` writes
- * no ref, such as a selector.
- */
-export function refWrittenOtherwise(text: string): AriaRef | undefined {
-  const match = REF_WRITTEN_OTHERWISE.exec(text);
-  const ref = match?.[1] ?? match?.[2];
-  return ref === undefined ? undefined : AriaRefSchema.parse(ref.toLowerCase());
 }
 
 /** Whether `ref` is synthetic: minted by ayme, not by Playwright's snapshot. */
@@ -88,16 +66,6 @@ export const SYNTHETIC_ROOT_REF = syntheticRef("root");
  * crossed the Inspector's channel is one. */
 export function selectorForRef(ref: string): string {
   return `ayme-ref=${ref}`;
-}
-
-/**
- * The Structural Ref a selector, or a locator string made of one selector,
- * addresses through `ayme-ref=…`; undefined when it addresses its element
- * another way, including a selector that merely contains the text.
- */
-export function refFromSelector(selector: string): AriaRef | undefined {
-  const ref = SELECTOR_REF.exec(selector)?.[1];
-  return ref === undefined ? undefined : AriaRefSchema.parse(ref);
 }
 
 /** The snapshot attribute that names `ref`, without its brackets: `ref=e5`. */
