@@ -256,9 +256,14 @@ it(
 
 it.each([
   [
-    "a refused navigation, whatever call made it",
+    "a refused navigation to a relative URL, whatever call made it,",
     'page.apply: Protocol error (Page.navigate): Cannot navigate to invalid URL\nCall log:\n  - navigating to "/shop.html", waiting until "load"\n',
     true,
+  ],
+  [
+    "a refused navigation to a broken full URL, which a baseURL would not mend,",
+    'page.goto: Protocol error (Page.navigate): Cannot navigate to invalid URL\nCall log:\n  - navigating to "http://localhost:undefined/shop.html", waiting until "load"\n',
+    false,
   ],
   [
     "another navigation failure",
