@@ -58,7 +58,7 @@ test("a listener on something handed in, a local of a global's name, a test and 
       "export const last = (history: string[]) => history.at(-1);\n",
       "src/index.ts",
     ],
-    ["export const title = document.title;\n", "src/index.browser.test.ts"],
+    ["export const title = document.title;\n", "src/index.component.test.ts"],
     ["export const title = document.title;\n", "src/fixtures/app.ts"],
     ["setTimeout(() => {}, 50);\n", "src/driver.ts"],
   ])

@@ -23,6 +23,9 @@ export type BrowserRequest =
          * visible elements, on this connection alone. Playwright before
          * 1.66 ignores it. */
         readonly locateOnlyVisible?: boolean | undefined;
+        /** Turns on WebMCP, Chromium's `document.modelContext`, in every
+         * page: off by default in Chromium. */
+        readonly webMcp?: boolean | undefined;
       };
     }
   | { readonly join: DialogsLeftOpen & { readonly cdp: string } };

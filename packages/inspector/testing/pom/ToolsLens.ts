@@ -3,10 +3,12 @@ import type { Locator } from "@playwright/test";
 import { LensPart } from "./LensPart";
 
 /** How the Tools lens labels its groups. */
-export type ToolGroupLabel = "Page Object Tools" | "Agent Tools";
+export type ToolGroupLabel =
+  "Page Object Tools" | "WebMCP Tools" | "Agent Tools";
 
 const groupLabels: readonly ToolGroupLabel[] = [
   "Page Object Tools",
+  "WebMCP Tools",
   "Agent Tools",
 ];
 
