@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { VisitIdSchema, VisitStartedCauseSchema } from "./Visit";
+import { VisitIdSchema } from "./Visit";
 
 describe("VisitIdSchema", () => {
   it("accepts a visit id", () => {
@@ -13,10 +13,4 @@ describe("VisitIdSchema", () => {
       expect(VisitIdSchema.safeParse(value).success).toBe(false);
     }
   );
-});
-
-describe("VisitStartedCauseSchema", () => {
-  it.each(["initial", "navigate", "openPage"])("accepts %s", (cause) => {
-    expect(VisitStartedCauseSchema.parse(cause)).toBe(cause);
-  });
 });

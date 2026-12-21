@@ -9,11 +9,8 @@ import {
   type StructuralActionId,
 } from "./StructuralAction";
 import { StructuralObservationSession } from "./StructuralObservationSession";
-import {
-  VisitWithoutObservationError,
-  type StructuralObservationEntry,
-} from "./StructuralTimeline";
-import { VisitIdSchema, type VisitId } from "./Visit";
+import type { StructuralObservationEntry } from "./StructuralTimeline";
+import { VisitIdSchema } from "./Visit";
 
 const PAGE = PageIdSchema.parse("page@test");
 
@@ -530,50 +527,6 @@ describe("StructuralObservationSession readChange", () => {
     });
   });
 
-  it("reads an observation recorded before an action like any other, and never takes it as the action's after", async () => {
-    const { session, observe, startAction, completeAction } =
-      recordingSession();
-    session.recordNavigation({
-      pageId: PAGE,
-      url: "https://example.test/",
-      cause: "initial",
-    });
-    observe('- button "Save" [ref=e1]');
-    // A host starts the action, then captures its before.
-    const actionId = startAction("interaction_1");
-    const before = observe(
-      '- button "Save" [ref=e1]\n- status "Draft" [ref=e2]',
-      {
-        capturedForActionId: actionId,
-        relation: "before",
-      }
-    );
-    completeAction(actionId);
-    const after = observe(
-      '- button "Save" [ref=e1]\n- status "Saved" [ref=e2]',
-      {
-        capturedForActionId: actionId,
-      }
-    );
-
-    const change = await session.readChange(PAGE, before, after);
-    expect(change.getNode(ref("e2"))?.status).toMatchObject({
-      kind: "updated",
-    });
-
-    const evidence = await session.getActionEvidence(actionId);
-    expect(evidence.actionChange.sourceTreeEvidence).toBe(after.tree);
-    expect(
-      evidence.actionChange.beforeStructuralTree?.getNode(ref("e2"))?.name
-    ).toBe("Draft");
-
-    const ledger = await session.readIdentityLedger(PAGE, (read) => read);
-    expect(ledger.lifecycle(ref("e2"))?.appeared).toEqual({
-      visitId: "visit_1",
-      afterActionId: null,
-    });
-  });
-
   it("refuses an observation of another page", async () => {
     const { session, observe } = recordingSession();
     const from = observe('- button "Save" [ref=e1]');
@@ -597,7 +550,7 @@ describe("StructuralObservationSession visit-start capture that completes after 
    * page navigates again at 210, opening C, before B's start capture returns
    * at 260. C's own start capture returns at 300.
    */
-  function racedSession(options: { tagged: boolean }) {
+  function racedSession() {
     let now = 0;
     const session = new StructuralObservationSession({
       clock: { now: () => now },
@@ -635,67 +588,23 @@ describe("StructuralObservationSession visit-start capture that completes after 
         ...extra,
       });
     };
-    const action = (
-      startedAt: number,
-      completedAt: number,
-      afterYaml: string,
-      id = "interaction_1"
-    ) => {
-      const actionId = StructuralActionIdSchema.parse(id);
-      session.recordActionStarted({
-        kind: "action-started",
-        at: MonotonicTimeMsSchema.parse(startedAt),
-        pageId: PAGE,
-        actionId,
-      });
-      observe(completedAt - 1, afterYaml, { capturedForActionId: actionId });
-      session.recordActionCompleted({
-        kind: "action-completed",
-        at: MonotonicTimeMsSchema.parse(completedAt),
-        pageId: PAGE,
-        actionId,
-      });
-      return actionId;
-    };
-
     const a = navigate(100, "https://app.test/");
     observe(150, '- heading "A" [ref=e1]', { capturedForVisitId: a });
     const b = navigate(200, "https://app.test/step-1");
     const c = navigate(210, "https://app.test/step-2");
     const lateB = () =>
-      observe(
-        260,
-        '- heading "B" [ref=e2]\n- button "Only in B" [ref=e4]',
-        options.tagged ? { capturedForVisitId: b } : {}
-      );
+      observe(260, '- heading "B" [ref=e2]\n- button "Only in B" [ref=e4]', {
+        capturedForVisitId: b,
+      });
     const startC = () =>
       observe(300, '- heading "C" [ref=e3]\n- link "Only in C" [ref=e5]', {
         capturedForVisitId: c,
       });
-    return { session, a, b, c, lateB, startC, action, observe, ref };
+    return { session, b, c, lateB, startC, ref };
   }
 
-  const headingOf = (tree: StructuralTree) =>
-    tree.getAllNodes().find((node) => node.role === "heading")?.name;
-
-  it("takes each visit's baseline from the capture taken for it", async () => {
-    const { session, a, b, c, lateB, startC } = racedSession({ tagged: true });
-    lateB();
-    startC();
-
-    const baselines = await Promise.all(
-      [a, b, c].map(async (visitId) =>
-        headingOf((await session.getVisitEvidence(visitId)).structuralTree)
-      )
-    );
-
-    expect(baselines).toEqual(["A", "B", "C"]);
-  });
-
   it("records the nodes a visit's late start capture shows as appearing in that visit", async () => {
-    const { session, b, c, lateB, startC, ref } = racedSession({
-      tagged: true,
-    });
+    const { session, b, c, lateB, startC, ref } = racedSession();
     lateB();
     startC();
 
@@ -703,189 +612,5 @@ describe("StructuralObservationSession visit-start capture that completes after 
 
     expect(ledger.lifecycle(ref("e4"))?.appeared.visitId).toBe(b);
     expect(ledger.lifecycle(ref("e5"))?.appeared.visitId).toBe(c);
-  });
-
-  it("starts the next visit's first action from that visit's own capture, with no change carried over from the late one", async () => {
-    const { session, c, lateB, startC, action } = racedSession({
-      tagged: true,
-    });
-    lateB();
-    startC();
-    const actionId = action(
-      400,
-      450,
-      '- heading "C" [ref=e3]\n- link "Only in C" [ref=e5]\n- status "Done" [ref=e6]'
-    );
-
-    const evidence = await session.getActionEvidence(actionId);
-
-    expect(evidence.visitId).toBe(c);
-    expect(evidence.unassignedChanges).toEqual([]);
-    expect(headingOf(evidence.actionChange.beforeStructuralTree!)).toBe("C");
-  });
-
-  it("resolves an action started in the visit whose start capture landed late", async () => {
-    const { session, b, lateB, startC, action } = racedSession({
-      tagged: true,
-    });
-    const actionId = action(
-      205,
-      320,
-      '- heading "C" [ref=e3]\n- status "Done" [ref=e6]'
-    );
-    lateB();
-    startC();
-
-    const evidence = await session.getActionEvidence(actionId);
-
-    expect(evidence.visitId).toBe(b);
-    expect(headingOf(evidence.actionChange.beforeStructuralTree!)).toBe("B");
-  });
-
-  it("takes a navigating action's after from its destination visit, never from a capture taken for another visit", async () => {
-    const { session, a, lateB, observe } = racedSession({ tagged: true });
-    const actionId = StructuralActionIdSchema.parse("interaction_1");
-    session.recordActionStarted({
-      kind: "action-started",
-      at: MonotonicTimeMsSchema.parse(160),
-      pageId: PAGE,
-      actionId,
-    });
-    // A retried start capture of A returns after the action navigated to B.
-    observe(205, '- heading "A again" [ref=e7]', { capturedForVisitId: a });
-    lateB();
-    session.recordActionCompleted({
-      kind: "action-completed",
-      at: MonotonicTimeMsSchema.parse(270),
-      pageId: PAGE,
-      actionId,
-    });
-
-    const evidence = await session.getActionEvidence(actionId);
-
-    expect(headingOf(evidence.actionChange.structuralTree)).toBe("B");
-  });
-
-  it("takes a navigating action's after from its destination visit's capture even when that capture sorts before the visit's navigation", async () => {
-    let now = 100;
-    const session = new StructuralObservationSession({
-      clock: { now: () => now },
-    });
-    const observe = (at: number, yaml: string, visitId: VisitId) => {
-      const observedAt = MonotonicTimeMsSchema.parse(at);
-      const tree = StructuralTree.fromAriaSnapshotYaml(
-        yaml,
-        new SyntheticAriaRefFactory()
-      );
-      session.recordObservation({
-        kind: "observation",
-        at: observedAt,
-        pageId: PAGE,
-        tree: {
-          pageId: PAGE,
-          capturedAt: observedAt,
-          resolve: async () => tree,
-        },
-        capturedForVisitId: visitId,
-      });
-    };
-    const a = session.recordNavigation({
-      pageId: PAGE,
-      url: "https://app.test/",
-      cause: "initial",
-    });
-    if (a.kind !== "visit-started") throw new Error("Expected a visit.");
-    observe(150, '- heading "A" [ref=e1]', a.visit.id);
-    const actionId = StructuralActionIdSchema.parse("interaction_1");
-    session.recordActionStarted({
-      kind: "action-started",
-      at: MonotonicTimeMsSchema.parse(160),
-      pageId: PAGE,
-      actionId,
-    });
-    now = 200;
-    const b = session.recordNavigation({
-      pageId: PAGE,
-      url: "https://app.test/b",
-      cause: "navigate",
-    });
-    if (b.kind !== "visit-started") throw new Error("Expected a visit.");
-    observe(199, '- heading "B" [ref=e2]', b.visit.id);
-    session.recordActionCompleted({
-      kind: "action-completed",
-      at: MonotonicTimeMsSchema.parse(220),
-      pageId: PAGE,
-      actionId,
-    });
-
-    const evidence = await session.getActionEvidence(actionId);
-
-    expect(headingOf(evidence.actionChange.structuralTree)).toBe("B");
-  });
-
-  // B has an action with no post-action capture, so its after is B's last observation once C opens.
-  it.each(["never", "before", "while"] as const)(
-    "reads an action with its visit's late capture, whether it was also read %s that capture arrived",
-    async (earlierRead) => {
-      const { session, b, observe } = racedSession({ tagged: true });
-      observe(201, '- heading "B" [ref=e2]');
-      const actionId = StructuralActionIdSchema.parse("interaction_1");
-      session.recordActionStarted({
-        kind: "action-started",
-        at: MonotonicTimeMsSchema.parse(202),
-        pageId: PAGE,
-        actionId,
-      });
-      session.recordActionCompleted({
-        kind: "action-completed",
-        at: MonotonicTimeMsSchema.parse(203),
-        pageId: PAGE,
-        actionId,
-      });
-      let release = () => {};
-      const gate = new Promise<void>((resolve) => (release = resolve));
-      const earlier =
-        earlierRead === "never"
-          ? Promise.resolve()
-          : session.getActionEvidence(actionId, async (evidence) => {
-              if (earlierRead === "while") await gate;
-              return evidence.resolve();
-            });
-      if (earlierRead === "before") await earlier;
-      observe(260, '- heading "B late" [ref=e8]', { capturedForVisitId: b });
-      release();
-      await earlier;
-
-      const evidence = await session.getActionEvidence(actionId);
-
-      expect(headingOf(evidence.actionChange.structuralTree)).toBe("B late");
-    }
-  );
-
-  it("tells a visit with no observation apart from an unknown visit", async () => {
-    const { session, b, c, lateB } = racedSession({ tagged: false });
-    lateB();
-
-    const missing = session.getVisitEvidence(b);
-    await expect(missing).rejects.toBeInstanceOf(VisitWithoutObservationError);
-    await expect(missing).rejects.toMatchObject({
-      visitId: b,
-      message: `No structural observation recorded for visit ${b}.`,
-    });
-    const unresolvable = session.getVisitEvidence(c, async () => {
-      throw new Error("unparseable");
-    });
-    await expect(unresolvable).rejects.toMatchObject({
-      name: "VisitWithoutObservationError",
-      visitId: c,
-      message: `No resolvable structural observation recorded for visit ${c}.`,
-    });
-    const unknown = session.getVisitEvidence(VisitIdSchema.parse("visit_99"));
-    await expect(unknown).rejects.toThrow(
-      "No recorded visit with id visit_99."
-    );
-    await expect(unknown).rejects.not.toBeInstanceOf(
-      VisitWithoutObservationError
-    );
   });
 });

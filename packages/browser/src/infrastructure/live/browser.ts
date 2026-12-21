@@ -99,6 +99,7 @@ function launch(
         ...options,
         viewport: null,
         baseURL: open.baseURL,
+        locateOnlyVisible: open.locateOnlyVisible,
         // Chromium's own build, not its headless shell: headless, it still
         // keeps its tabs in one window, whose tab list puts the most
         // recently active first. The shell's list never changes order.

@@ -70,4 +70,12 @@ it("the start on a joined browser names the options of the Playwright config it 
   ).toBe(
     "A Session started on the browser at http://127.0.0.1:9222.\nayme does not apply your Playwright config's baseURL to a browser it attaches to.\nayme -s=default detach ends the Session and leaves the browser running."
   );
+  expect(
+    joinedAnswer("http://127.0.0.1:9222", "default", [
+      "baseURL",
+      "locateOnlyVisible",
+    ]).text
+  ).toContain(
+    "\nayme does not apply your Playwright config's baseURL and locateOnlyVisible to a browser it attaches to.\n"
+  );
 });

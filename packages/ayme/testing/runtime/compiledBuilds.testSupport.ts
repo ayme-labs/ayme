@@ -40,7 +40,7 @@ export let internal: typeof Internal;
 export function useBuilds(): void {
   vi.setConfig({ testTimeout: 60_000 });
   beforeAll(async () => {
-    // The Node lane loads what ships, by path, as builtEntries.test.ts reads it.
+    // The runtime Lane loads what ships, by path, as builtEntries.check.test.ts reads it.
     // eslint-disable-next-line no-restricted-syntax
     compiler = (await import(dist("compiler.mjs"))) as typeof Compiler;
     // eslint-disable-next-line no-restricted-syntax

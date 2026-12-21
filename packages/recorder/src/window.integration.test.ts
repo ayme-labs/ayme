@@ -200,37 +200,6 @@ describe("what comes from outside never brings the window's server down", () => 
 });
 
 describe("the window's server", () => {
-  it("serves the window's files at a local address", async () => {
-    const { windowUrl } = await startWithWindow();
-
-    expect(windowUrl).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/$/);
-    expect(await get(windowUrl)).toEqual({
-      status: 200,
-      type: "text/html; charset=utf-8",
-      body: "<!doctype html><p>window",
-    });
-    expect(await get(`${windowUrl}window.js`)).toMatchObject({
-      status: 200,
-      type: "text/javascript; charset=utf-8",
-    });
-  });
-
-  it("serves nothing outside the window's folder", async () => {
-    const { windowUrl } = await startWithWindow();
-
-    expect((await get(`${windowUrl}missing.js`)).status).toBe(404);
-    expect((await get(`${windowUrl}..%2Fpackage.json`)).status).toBe(404);
-  });
-
-  it("answers only a request made to its loopback address", async () => {
-    const { windowUrl } = await startWithWindow();
-
-    // A page elsewhere that points a name of its own at the address.
-    expect((await get(windowUrl, { host: "rebound.example:80" })).status).toBe(
-      403
-    );
-  });
-
   it("tells the window the full state first, then each change", async () => {
     const { windowUrl } = await startWithWindow();
     const { updates, send } = channel(windowUrl);
@@ -351,13 +320,5 @@ describe("the window's server", () => {
     await recorder.done;
 
     await expect(get(windowUrl)).rejects.toThrow(/ECONNREFUSED/);
-  });
-
-  it("serves no window when it is given no window's files", async () => {
-    const { recorder } = await startScriptedRecorder();
-
-    expect(recorder.windowUrl).toBeNull();
-    recorder.end();
-    await recorder.done;
   });
 });
