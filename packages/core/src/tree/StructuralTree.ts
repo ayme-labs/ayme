@@ -106,7 +106,6 @@ type TreeNavigation = {
   ordered: StructuralNode[];
   byRef: Map<AriaRef, StructuralNode>;
   parentByRef: Map<AriaRef, StructuralNode | null>;
-  depthByRef: Map<AriaRef, number>;
   roots: StructuralNode[];
 };
 
@@ -197,11 +196,6 @@ export class StructuralTree {
     return [...this._nav().roots];
   }
 
-  /** Returns the direct parent of a node, or null for a root or unknown ref. */
-  getParentOf(ref: AriaRef): StructuralNode | null {
-    return this._nav().parentByRef.get(ref) ?? null;
-  }
-
   /** Returns ancestors nearest-first (direct parent up to the root); empty for a root or unknown ref. */
   getAncestorsOf(ref: AriaRef): StructuralNode[] {
     const nav = this._nav();
@@ -218,11 +212,6 @@ export class StructuralTree {
       parent = nav.parentByRef.get(parent.ref) ?? null;
     }
     return ancestors;
-  }
-
-  /** Returns the nesting depth (0 for roots), or null for an unknown ref. */
-  getDepthOf(ref: AriaRef): number | null {
-    return this._nav().depthByRef.get(ref) ?? null;
   }
 
   /** Returns a copy with `child` appended beneath the resolved parent. */
@@ -335,24 +324,18 @@ export class StructuralTree {
     const ordered: StructuralNode[] = [];
     const byRef = new Map<AriaRef, StructuralNode>();
     const parentByRef = new Map<AriaRef, StructuralNode | null>();
-    const depthByRef = new Map<AriaRef, number>();
 
-    const visit = (
-      node: StructuralNode,
-      parent: StructuralNode | null,
-      depth: number
-    ) => {
+    const visit = (node: StructuralNode, parent: StructuralNode | null) => {
       ordered.push(node);
       byRef.set(node.ref, node);
       parentByRef.set(node.ref, parent);
-      depthByRef.set(node.ref, depth);
       for (const child of node.children) {
-        if (typeof child !== "string") visit(child, node, depth + 1);
+        if (typeof child !== "string") visit(child, node);
       }
     };
-    for (const root of roots) visit(root, null, 0);
+    for (const root of roots) visit(root, null);
 
-    this._navigation = { ordered, byRef, parentByRef, depthByRef, roots };
+    this._navigation = { ordered, byRef, parentByRef, roots };
     return this._navigation;
   }
 

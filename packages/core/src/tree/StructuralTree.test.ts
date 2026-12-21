@@ -273,25 +273,6 @@ describe("StructuralTree navigation", () => {
   });
 
   describe("ancestry", () => {
-    it("returns the direct parent", () => {
-      const tree = parse(NESTED);
-
-      expect(tree.getParentOf(ref("e3"))?.ref).toBe(ref("e2"));
-    });
-
-    it("returns null parent for a semantic root", () => {
-      const tree = parse(NESTED);
-
-      expect(tree.getParentOf(ref("e1"))).toBeNull();
-    });
-
-    it("returns null parent for semantic roots under a synthetic fragment", () => {
-      const tree = parse(MULTI_ROOT);
-
-      expect(tree.getParentOf(ref("e1"))).toBeNull();
-      expect(tree.getParentOf(ref("e2"))).toBeNull();
-    });
-
     it("returns ancestors nearest-first up to the root", () => {
       const tree = parse(NESTED);
 
@@ -302,20 +283,6 @@ describe("StructuralTree navigation", () => {
       const tree = parse(NESTED);
 
       expect(tree.getAncestorsOf(ref("e1"))).toEqual([]);
-    });
-
-    it("reports depth starting at 0 for roots", () => {
-      const tree = parse(NESTED);
-
-      expect(tree.getDepthOf(ref("e1"))).toBe(0);
-      expect(tree.getDepthOf(ref("e2"))).toBe(1);
-      expect(tree.getDepthOf(ref("e3"))).toBe(2);
-    });
-
-    it("returns null depth for an unknown id", () => {
-      const tree = parse(NESTED);
-
-      expect(tree.getDepthOf(id("s_999"))).toBeNull();
     });
   });
 
@@ -386,9 +353,7 @@ describe("StructuralTree navigation", () => {
         "e5",
         "e6",
       ]);
-      expect(reconciled.getParentOf(ref("e6"))?.ref).toBe(ref("e4"));
       expect(ids(reconciled.getAncestorsOf(ref("e2")))).toEqual(["e4"]);
-      expect(reconciled.getDepthOf(ref("e6"))).toBe(1);
     });
   });
 });
