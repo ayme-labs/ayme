@@ -618,6 +618,13 @@ function createWatcher() {
 }
 
 /**
+ * How long an aborted navigation waits for a newer one before it counts as
+ * dropped: Chromium reports the abort of a replaced load about 1 ms before
+ * the request of the load that replaces it.
+ */
+const REPLACED_LOAD_MS = 50;
+
+/**
  * Whether the latest navigation of `page`'s main frame, heard from now until
  * `stop`, ends with its request aborted, as Chromium aborts it for a
  * download, a 204 or a `mailto:` link, none of which loads a document. A
@@ -644,7 +651,9 @@ function navigationEnds(page: Page) {
     )
       return;
     wasDropped = true;
-    heard();
+    setTimeout(() => {
+      if (wasDropped) heard();
+    }, REPLACED_LOAD_MS);
   };
   const loaded = () => {
     wasDropped = false;

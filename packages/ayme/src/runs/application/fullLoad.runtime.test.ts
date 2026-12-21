@@ -74,6 +74,9 @@ class Links {
   async saveTwice() {
     await this.page.getByRole("button", { name: "Save twice" }).click();
   }
+  async saveAgainLater() {
+    await this.page.getByRole("button", { name: "Save again later" }).click();
+  }
   async awayRefused() {
     await this.page.locator("#away").click();
     // A Page Object may throw a value that is not an Error.
@@ -92,6 +95,7 @@ compiled(Links, {
     "saveOffline",
     "saveHeld",
     "saveTwice",
+    "saveAgainLater",
   ].map((methodName) => ({
     methodName,
     toolName: `Links.${methodName}`,
@@ -121,6 +125,7 @@ describe("a tool call that starts a full page load", () => {
         <button id="save-offline" data-href="/offline">Save offline</button>
         <button id="save-held" data-href="/held">Save held</button>
         <button id="save-twice">Save twice</button>
+        <button id="save-again-later">Save again later</button>
         <iframe></iframe>
       </main>`,
       { url: "/start" }
@@ -153,13 +158,18 @@ describe("a tool call that starts a full page load", () => {
           }, 50)
         );
     });
-    // A second load that replaces the first, whose request Chromium aborts.
-    await page.evaluate(() =>
-      document.querySelector("#save-twice")!.addEventListener("click", () => {
-        setTimeout(() => location.assign("/first"), 50);
-        setTimeout(() => location.assign("/second"), 100);
-      })
-    );
+    // A second load that replaces the first, whose request Chromium aborts:
+    // before the page goes quiet, or long after.
+    await page.evaluate(() => {
+      for (const [id, secondAt] of [
+        ["#save-twice", 100],
+        ["#save-again-later", 1_000],
+      ] as const)
+        document.querySelector(id)!.addEventListener("click", () => {
+          setTimeout(() => location.assign("/first"), 50);
+          setTimeout(() => location.assign("/second"), secondAt);
+        });
+    });
     const late = (ms: number) =>
       new Promise((resolve) => setTimeout(resolve, ms));
     await page.route(SLOW, async (route) => {
@@ -178,7 +188,7 @@ describe("a tool call that starts a full page load", () => {
         .catch(() => {});
     });
     await page.route(SECOND, async (route) => {
-      await late(1_500);
+      await late(700);
       await route.fulfill({
         contentType: "text/html",
         body: "<h1>Second</h1>",
@@ -239,12 +249,20 @@ describe("a tool call that starts a full page load", () => {
     }
   });
 
-  it("answers a load that replaces an earlier one from the same click as a load", async () => {
-    await expect(call("Links.saveTwice")).resolves.toEqual({
-      settled: false,
-      url: FIRST,
-    });
-  });
+  it.each([
+    ["before the page went quiet", "Links.saveTwice"],
+    ["after the page went quiet", "Links.saveAgainLater"],
+  ])(
+    "answers a load that replaces an earlier one from the same click %s as a load",
+    async (_, tool) => {
+      await expect(call(tool)).resolves.toEqual({
+        settled: false,
+        url: FIRST,
+      });
+      // Once the second load commits, not when the first is aborted.
+      expect(page.url()).toBe(SECOND);
+    }
+  );
 
   it("stops listening for how the navigation ends once it answers", async () => {
     const listening = () =>
