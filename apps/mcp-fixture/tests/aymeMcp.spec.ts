@@ -17,7 +17,7 @@ import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { chromium, selectors, type Browser, type Page } from "@playwright/test";
 
-import { expect, test as base } from "./aymeCommand";
+import { expect, isAlive, test as base } from "./aymeCommand";
 
 // `ayme mcp` of `@ayme-dev/cli`, started as an Agent App starts it, as a
 // child process the test talks to through an MCP SDK client over stdio. It
@@ -114,6 +114,13 @@ async function startMcp(
       };
     },
     close: () => client.close(),
+    /** Kills it outright, as an Agent App that ends a turn may, and
+     * resolves once its process is gone. */
+    async kill() {
+      const pid = transport.pid!;
+      process.kill(pid, "SIGKILL");
+      await expect.poll(() => isAlive(pid)).toBe(false);
+    },
   };
 }
 
@@ -273,6 +280,8 @@ async function showInAgentApp(
     recorder: new Controls(
       frame.getByRole("toolbar", { name: "Recorder controls" })
     ),
+    /** What the window shows of what was recorded, once it tells it. */
+    shows: (text: string) => frame.getByText(text).first(),
     /** What the page says in place of the Recorder. */
     notice: frame.getByRole("status"),
     /** Everything the page shows. */
@@ -537,7 +546,7 @@ test("an Agent App shows the Recorder recording the browser a Session attached t
   // says where the Recorder is.
   const again = await agentApp.capture();
   expect(again).toEqual({
-    text: `Recording ${id} already runs, and ayme mcp records one at a time. Its Recorder shows earlier in this chat; if the developer does not see it, they can open ${window} in a browser.`,
+    text: `Recording ${id} already runs, and a Session records one at a time. Its Recorder shows in the chat that started it; if the developer does not see it, they can open ${window} in a browser.`,
     isError: false,
   });
   const second = await showInAgentApp(
@@ -606,27 +615,204 @@ test("ayme_capture refuses a Session on a headless browser, one ayme opened and 
   });
 });
 
-test("a second ayme mcp is refused a recording while the first records the Session's browser, and gets one once the first stopped", async ({
+/** A Session joined to a browser that shows the shop, and an `ayme mcp`
+ * whose recording runs there, with its window in the chat, recording. */
+async function recordingShop({
   ayme,
   mcp,
   baseURL,
+  browser,
+}: {
+  ayme: (...args: string[]) => Promise<{ stdout: string }>;
+  mcp: () => Promise<Mcp>;
+  baseURL: string | undefined;
+  browser: Browser;
+}) {
+  const shop = await automationAt(`${baseURL}/shop.html`, { shown: true });
+  await ayme("attach", `--cdp=${shop.address}`);
+  const agentApp = await mcp();
+  const { text } = await agentApp.capture();
+  const id = /^Recording (\w+) started\./.exec(text)?.[1];
+  expect(id, text).toBeDefined();
+  const chat = await showInAgentApp(
+    browser,
+    baseURL!,
+    await agentApp.page(CAPTURE),
+    text
+  );
+  await chat.recorder.recordButton.click();
+  await expect(chat.recorder.stopButton).toBeVisible();
+  return { shop: shop.page, agentApp, text, id: id!, chat };
+}
+
+test("a recording outlives the ayme mcp that started it: once that one is killed, another tells that it runs and draws its window again, whose Finish saves what was recorded under both and tells the chat", async ({
+  ayme,
+  mcp,
+  project,
+  baseURL,
+  browser,
 }) => {
-  const { address } = await automationAt(`${baseURL}/shop.html`, {
-    shown: true,
+  const { shop, agentApp, text, id, chat } = await recordingShop({
+    ayme,
+    mcp,
+    baseURL,
+    browser,
   });
-  await ayme("attach", `--cdp=${address}`);
-  const first = await mcp();
-  const second = await mcp();
-  expect((await first.capture()).isError).toBe(false);
+  await shop.getByLabel("Item").fill("Milk");
 
-  expect(await second.capture()).toEqual({
-    text: "Another recording runs on this Session's browser, and it records one at a time. That one ends when the developer presses Finish in its Recorder, or when the ayme mcp that started it stops.",
-    isError: true,
+  await agentApp.kill();
+  // The browser is still recorded, with no ayme mcp at all.
+  await shop.getByLabel("Item").press("Enter");
+
+  const next = await mcp();
+  expect(await next.status()).toBe(
+    `Recording ${id} runs: the developer has not finished it.`
+  );
+  // Asked for again, it starts no second one.
+  expect((await next.capture()).text).toContain(`Recording ${id} already runs`);
+  const redrawn = await showInAgentApp(
+    browser,
+    baseURL!,
+    await next.page(CAPTURE),
+    text
+  );
+  await expect(redrawn.recorder.stopButton).toBeVisible();
+  await shop.getByLabel("Item").fill("Bread");
+  await redrawn.recorder.finishButton.click();
+
+  await expect.poll(redrawn.messages, { timeout: 30_000 }).toHaveLength(1);
+  const pkg = packageIn((await redrawn.messages())[0]!, project);
+  const recorded = readFileSync(pkg, "utf8");
+  expect(recorded).toContain("Milk");
+  expect(recorded).toContain("Bread");
+  // The window drawn before the kill never lost its Recorder either.
+  await expect.poll(chat.messages).toHaveLength(1);
+  const ended = `Recording ${id} ended. Recording package: ${pkg}`;
+  await expect.poll(next.status).toBe(ended);
+  // A third ayme mcp, started after it all, still knows.
+  await next.kill();
+  const last = await mcp();
+  expect(await last.status()).toBe(ended);
+  const after = await showInAgentApp(
+    browser,
+    baseURL!,
+    await last.page(CAPTURE),
+    text
+  );
+  await expect(after.notice).toHaveText(ended);
+});
+
+for (const word of ["close", "detach"] as const)
+  test(`ayme ${word} while a recording runs saves it first and says where, and an ayme mcp asked after the Session still knows`, async ({
+    ayme,
+    mcp,
+    project,
+    baseURL,
+    browser,
+  }) => {
+    const { shop, agentApp, id, chat } = await recordingShop({
+      ayme,
+      mcp,
+      baseURL,
+      browser,
+    });
+    await agentApp.kill();
+    await shop.getByLabel("Item").fill("Milk");
+    await expect(shop.getByLabel("Item")).toHaveValue("Milk");
+
+    const { stdout } = await ayme(word);
+
+    expect(stdout).toContain("The Session ended. Its browser keeps running.");
+    const pkg = packageIn(stdout.trim(), project);
+    expect(readFileSync(pkg, "utf8")).toContain("Milk");
+    await expect.poll(chat.messages).toHaveLength(1);
+    expect(await (await mcp()).status()).toBe(
+      `Recording ${id} ended. Recording package: ${pkg}`
+    );
+    // The joined browser is put back: its page takes input as before.
+    await shop.getByLabel("Item").fill("Bread");
+    await expect(shop.getByLabel("Item")).toHaveValue("Bread");
   });
 
-  await first.close();
+test("a developer who closes the browser while it is recorded ends the Session, which saves the recording first", async ({
+  ayme,
+  mcp,
+  project,
+  baseURL,
+  browser,
+  sessionProcess,
+}) => {
+  const { shop, agentApp, id, chat } = await recordingShop({
+    ayme,
+    mcp,
+    baseURL,
+    browser,
+  });
+  await agentApp.kill();
+  const session = sessionProcess()!;
+  await shop.getByLabel("Item").fill("Milk");
+  // Heard by the Recorder: input the browser closes on at once is lost, as
+  // with ayme capture.
+  await expect(chat.shows("Milk")).toBeVisible();
 
-  await expect
-    .poll(async () => (await second.capture()).isError, { timeout: 30_000 })
-    .toBe(false);
+  await shop.context().close();
+
+  await expect.poll(chat.messages, { timeout: 30_000 }).toHaveLength(1);
+  const pkg = packageIn((await chat.messages())[0]!, project);
+  expect(readFileSync(pkg, "utf8")).toContain("Milk");
+  await expect.poll(() => isAlive(session)).toBe(false);
+  expect(await (await mcp()).status()).toBe(
+    `Recording ${id} ended. Recording package: ${pkg}`
+  );
+});
+
+test("a Session killed outright takes its recording with it: nothing is saved, and the window and the status say so", async ({
+  ayme,
+  mcp,
+  project,
+  baseURL,
+  browser,
+  sessionProcess,
+}) => {
+  const { shop, agentApp, chat } = await recordingShop({
+    ayme,
+    mcp,
+    baseURL,
+    browser,
+  });
+  await shop.getByLabel("Item").fill("Milk");
+
+  process.kill(sessionProcess()!, "SIGKILL");
+
+  await expect(chat.notice).toContainText("The Recorder is gone");
+  expect(existsSync(join(project, "ayme", "recordings"))).toBe(false);
+  expect(await agentApp.status()).toMatch(/^No recording ran /);
+});
+
+test("the Session's own Page Object Tools and listings go on while its browser is recorded, and are recorded too", async ({
+  ayme,
+  mcp,
+  project,
+  baseURL,
+  browser,
+}) => {
+  const { shop, chat } = await recordingShop({ ayme, mcp, baseURL, browser });
+
+  const listed = await ayme("page-objects");
+  const po = /\bpo\d+\b/.exec(listed.stdout)?.[0];
+  const add = (item: string) =>
+    ayme(
+      "call",
+      "Basket.add",
+      `--params=${JSON.stringify({ id: po, args: { item } })}`
+    );
+  const during = await add("Milk");
+  expect(during.stdout).toContain("listitem: Milk");
+  await chat.recorder.finishButton.click();
+  await expect.poll(chat.messages, { timeout: 30_000 }).toHaveLength(1);
+  const pkg = packageIn((await chat.messages())[0]!, project);
+  // A Run is recorded as the developer's own input: nothing tells them apart.
+  expect(readFileSync(pkg, "utf8")).toContain("text: Milk");
+  await add("Bread");
+  await expect(shop.getByRole("listitem")).toHaveText(["Milk", "Bread"]);
 });

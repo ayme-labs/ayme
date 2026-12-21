@@ -1,7 +1,6 @@
 // The commands' side of a Session's process: each command finds the
 // process of its folder, sends one request and returns its answer.
 import { spawn, type ChildProcess } from "node:child_process";
-import { randomUUID } from "node:crypto";
 import {
   closeSync,
   constants,
@@ -20,6 +19,7 @@ import {
   paramsNotJson,
   paramsTooLarge,
   paramsUnreadable,
+  type RunningRecording,
   type SessionAnswer,
   type SessionRequest,
 } from "../../session/domain";
@@ -30,6 +30,7 @@ import {
   cannotTell,
   claimRecord,
   endedBeforeAnswer,
+  keptRecordings,
   liveRecord,
   liveRecords,
   nameOf,
@@ -43,7 +44,7 @@ import {
   type SessionPlace,
   type SessionRecord,
 } from "./record";
-import { hold, send } from "./wire";
+import { send } from "./wire";
 
 /** Whether `error` says nobody listens on the socket yet. */
 const notListening = (error: unknown) =>
@@ -124,52 +125,38 @@ async function reachAt(
   }
 }
 
-/** What a command that asked to record `place`'s Session's browser got:
- * the browser's address, for as long as the recording runs, or why not. */
-export type SessionRecording =
-  | {
-      /** No Session is open to record. */
-      readonly kind: "no session";
-      readonly text: string;
-    }
-  | { readonly kind: "refused"; readonly text: string }
-  | {
-      readonly kind: "recording";
-      /** The address of the browser's DevTools protocol. */
-      readonly address: string;
-      /** Says the recording ended, so the Session takes another. */
-      readonly ended: () => void;
-      /** Resolves once the Session let go of the recording: it ended. */
-      readonly sessionEnded: Promise<void>;
-    };
+/** What `ayme mcp` hears of a recording it asks `place`'s Session for:
+ * its answer, or that no Session is open. */
+export type RecordingAnswer = SessionAnswer & { readonly noSession?: true };
 
-/** Asks `place`'s Session for a recording on its browser, which the
- * Session counts as running until `ended`, or until this process ends. */
-export async function recordSession(
+/** Asks `place`'s Session to record its browser. The recording is the
+ * Session's: it goes on when this process ends. */
+export async function startRecording(
   place: SessionPlace
-): Promise<SessionRecording> {
-  const unusable = unusableName(place);
-  if (unusable) return { kind: "refused", text: unusable };
+): Promise<RecordingAnswer> {
+  const answer = await askSession(place, { recording: { start: {} } });
+  if (answer.ok || unusableName(place)) return answer;
   try {
-    const record = liveRecord(place);
-    if (!record) return { kind: "no session", text: noSession(place) };
-    let held: Awaited<ReturnType<typeof hold>> | undefined;
-    const answer = await reachAt(
-      place,
-      record,
-      { record: { by: randomUUID() } },
-      async (socket, request) => (held = await hold(socket, request)).answer
-    );
-    if (!answer.ok || !held) return { kind: "refused", text: answer.text };
-    return {
-      kind: "recording",
-      address: (answer.data as { readonly address: string }).address,
-      ended: held.letGo,
-      sessionEnded: held.lost,
-    };
-  } catch (error) {
-    return { kind: "refused", text: unsure(place, error).text };
+    return liveRecord(place) ? answer : { ...answer, noSession: true };
+  } catch {
+    return answer;
   }
+}
+
+/** The recording that runs on `place`'s Session's browser, if one does, and
+ * how the last ones ended, the last one last, also those of Sessions that
+ * ended. */
+export async function recordingsOf(place: SessionPlace): Promise<{
+  readonly running?: RunningRecording;
+  readonly ended: readonly (readonly [id: string, how: string])[];
+}> {
+  const answer = await askSession(place, { recording: { status: {} } });
+  const { running } = ((answer.ok && answer.data) || {}) as {
+    readonly running?: RunningRecording;
+  };
+  // Read after the answer: one that ended meanwhile is kept before the
+  // Session says that none runs.
+  return { ...(running ? { running } : {}), ended: keptRecordings(place) };
 }
 
 const messageOf = (error: unknown) =>

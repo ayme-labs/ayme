@@ -11,6 +11,7 @@ import {
 
 import { version } from "../package.json";
 import { answerReport } from "./answer";
+import { toolbarScript, windowFolder } from "./files";
 import type { Plan } from "./plan";
 import { SESSION_PROCESS } from "./readCommand";
 
@@ -48,7 +49,14 @@ export async function session(plan: SessionPlan): Promise<number> {
     return runSessionProcess(
       JSON.parse(plan.options),
       version,
-      inspectorScript(import.meta.url)
+      inspectorScript(import.meta.url),
+      async (address) => {
+        const { startSessionRecorder } = await import("./sessionRecorder");
+        return startSessionRecorder(address, {
+          window: windowFolder(import.meta.url),
+          toolbar: toolbarScript(import.meta.url),
+        });
+      }
     );
   const { stream, text, exitCode } = answerReport(
     await answerOf(plan),

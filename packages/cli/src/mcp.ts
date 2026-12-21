@@ -10,8 +10,7 @@ import {
 } from "@modelcontextprotocol/server/stdio";
 
 import { version } from "../package.json";
-import { ENDING_SIGNALS, UNCAUGHT, shown } from "./capture";
-import { recorderApp, type RecorderFiles } from "./recorderApp";
+import { recorderApp } from "./recorderApp";
 
 const INSPECTOR_URI = "ui://ayme/inspector.html";
 
@@ -84,52 +83,22 @@ export function inspectorServer(
 
 /**
  * Serves {@link inspectorServer} over stdio, under revision 2026-07-28 and
- * the older ones that open with `initialize`, with the Recorder's built
- * `recorderFiles`, and resolves once the connection to the Agent App closed,
- * a signal stopped it or an error nothing caught broke it, and a recording
- * under way ended: with 1 when an error broke it or that recording could not
- * be saved, else 0.
+ * the older ones that open with `initialize`, with the recorder window's
+ * script for a chat, `agentApp`, and resolves once the connection to the
+ * Agent App closes. A recording it started goes on in its Session.
  */
 export function serveMcp(
   place: Place,
   script: string,
-  recorderFiles: RecorderFiles
-): Promise<number> {
-  const recorder = recorderApp(place, recorderFiles);
+  agentApp: string
+): Promise<void> {
+  const recorder = recorderApp(place, agentApp);
   return new Promise((resolve) => {
-    let broke = false;
-    // What the developer recorded so far is saved, not lost, however `ayme mcp` stops; a second stop waits for the first.
-    let ending: Promise<void> | undefined;
-    const end = () =>
-      (ending ??= recorder.end().then(
-        (outcome) => {
-          if (outcome?.kind === "failed")
-            process.stderr.write(
-              `ayme mcp could not save the recording: ${outcome.reason}\n`
-            );
-          resolve(broke || outcome?.kind === "failed" ? 1 : 0);
-        },
-        (cause: unknown) => {
-          process.stderr.write(
-            `ayme mcp could not end the recording: ${shown(cause)}\n`
-          );
-          resolve(1);
-        }
-      ));
-    for (const signal of ENDING_SIGNALS) process.on(signal, end);
-    for (const event of UNCAUGHT)
-      process.on(event, (cause) => {
-        process.stderr.write(
-          `ayme mcp hit an error it did not expect, and stops after saving a recording under way: ${shown(cause)}\n`
-        );
-        broke = true;
-        void end();
-      });
     const transport = new StdioServerTransport();
     const close = transport.close.bind(transport);
     transport.close = async () => {
       await close();
-      await end();
+      resolve();
     };
     serveStdio(() => inspectorServer(place, script, recorder), { transport });
   });

@@ -5,6 +5,7 @@ export {
   askSession,
   listSessions,
   openSession,
-  recordSession,
-  type SessionRecording,
+  recordingsOf,
+  startRecording,
+  type RecordingAnswer,
 } from "./commands";

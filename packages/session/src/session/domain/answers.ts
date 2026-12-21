@@ -171,14 +171,6 @@ export const openedAnswer = (address: string, name: string): SessionAnswer => ({
   data: { address },
 });
 
-/** The answer to a recording, whose Recorder joins the Session's browser
- * at its `address`. */
-export const recordAnswer = (address: string): SessionAnswer => ({
-  ok: true,
-  text: `The Session's browser is at ${address}.`,
-  data: { address },
-});
-
 /** Why the Session named `name` refuses a recording on its headless
  * browser, which ayme `opened` or joined. */
 export const recordRefusedHeadless = (
@@ -192,20 +184,6 @@ export const recordRefusedHeadless = (
       : `${commandLine(name, "detach")} ends the Session and leaves the browser running.`
   }`,
 });
-
-/** The answer to the Session's process, which nobody reads, once a
- * recording ended. */
-export const RECORDED: SessionAnswer = {
-  ok: true,
-  text: "The recording ended.",
-};
-
-/** Why a Session refuses a recording while another runs on its browser:
- * each Recorder's cleanup would switch off what the other relies on. */
-export const ALREADY_RECORDING: SessionAnswer = {
-  ok: false,
-  text: "Another recording runs on this Session's browser, and it records one at a time. That one ends when the developer presses Finish in its Recorder, or when the ayme mcp that started it stops.",
-};
 
 /** The answer to the command that started the Session named `name` on a
  * browser it joined, which does not get the `unapplied` options of the
