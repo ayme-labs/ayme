@@ -38,9 +38,27 @@ const channel = openRecorderChannel(socket, {
     showRecorderLost(root);
   },
 });
+/** Whether this window is the one to tell the chat: the first of its
+ * recording to ask `ayme mcp`, or any, when the Agent App passes no call. */
+const first = () =>
+  app
+    .callServerTool({
+      name: "ayme_capture_tell",
+      arguments: { token: new URL(socket).searchParams.get("token") },
+    })
+    .then(
+      (answer) =>
+        (answer.structuredContent as { tell?: boolean } | undefined)?.tell !==
+        false,
+      () => true
+    );
+
 unmount = mountAgentAppWindow(root, channel, (text) => {
-  void connected.then((inChat) => {
-    if (inChat)
-      void app.sendMessage({ role: "user", content: [{ type: "text", text }] });
-  });
+  void (async () => {
+    if ((await connected) && (await first()))
+      await app.sendMessage({
+        role: "user",
+        content: [{ type: "text", text }],
+      });
+  })();
 });

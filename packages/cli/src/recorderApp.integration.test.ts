@@ -1,0 +1,97 @@
+import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { McpServer } from "@modelcontextprotocol/server";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { recorderApp } from "./recorderApp";
+
+// Integration tests: what `ayme_capture` answers in a project folder where no
+// Session is open. The command file a Session's background process runs is
+// a stub that prints what it was started with and exits, so no Session
+// starts: the end-to-end test in `apps/mcp-fixture` records in a real one.
+
+type Handler = (input: Record<string, unknown>) => Promise<unknown>;
+
+let folder: string;
+const commandFile = process.argv[1];
+
+beforeEach(() => {
+  folder = realpathSync(mkdtempSync(join(tmpdir(), "ayme-cli-capture-")));
+  vi.stubEnv("AYME_CACHE_DIR", join(folder, "cache"));
+  const stub = join(folder, "command.mjs");
+  writeFileSync(
+    stub,
+    "console.error(JSON.stringify(process.argv.slice(2))); process.exit(1);\n"
+  );
+  process.argv[1] = stub;
+});
+afterEach(() => {
+  process.argv[1] = commandFile;
+  vi.unstubAllEnvs();
+  rmSync(folder, { recursive: true, force: true });
+});
+
+/** `ayme_capture` and the Recorder's page, as `ayme mcp` in `folder` has them. */
+function recorder() {
+  const tools = new Map<string, Handler>();
+  let page: (() => Promise<unknown>) | undefined;
+  const server = {
+    registerTool: (name: string, _config: unknown, handler: Handler) =>
+      void tools.set(name, handler),
+    registerResource: (
+      _name: string,
+      _uri: string,
+      _meta: unknown,
+      read: () => Promise<unknown>
+    ) => void (page = read),
+  };
+  recorderApp(
+    { projectDir: folder },
+    { window: "", toolbar: "", agentApp: "" }
+  ).register(server as unknown as McpServer);
+  return { capture: tools.get("ayme_capture")!, page: page! };
+}
+
+describe("ayme_capture with no Session open", () => {
+  it("says there is no Session and how to open one, and its page says no recording runs", async () => {
+    const { capture, page } = recorder();
+    expect(await capture({})).toEqual({
+      content: [
+        {
+          type: "text",
+          text: expect.stringMatching(
+            new RegExp(
+              `^No Session is open in ${folder}\\..*\nCall ayme_capture with a url to open a Session there\\.$`
+            )
+          ),
+        },
+      ],
+      isError: true,
+    });
+    expect(await page()).toMatchObject({
+      contents: [
+        {
+          text: expect.stringContaining("No recording is running."),
+          _meta: { ui: { csp: { connectDomains: [] } } },
+        },
+      ],
+    });
+  });
+
+  it("with a url, starts a Session there on a browser the developer sees, by running this same command as its background process", async () => {
+    const { capture } = recorder();
+    const answer = (await capture({ url: "http://localhost:5173/" })) as {
+      content: { text: string }[];
+      isError: boolean;
+    };
+    expect(answer.isError).toBe(true);
+    // The stub's line: the word that makes a Session's process, and its options.
+    const [word, options] = JSON.parse(answer.content[0]!.text) as string[];
+    expect(word).toBe("__session");
+    expect(JSON.parse(options!)).toMatchObject({
+      projectDir: folder,
+      request: { open: { url: "http://localhost:5173/", headed: true } },
+    });
+  });
+});

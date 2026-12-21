@@ -28,7 +28,7 @@ export function endMessage(outcome: RecordingOutcome): string {
 /** What the window says once it lost its recorder, which ended with the
  * `ayme mcp` that ran it. */
 export const RECORDER_LOST =
-  "This recording ended with the ayme mcp that ran it. Ask your agent to start a recording again.";
+  "The Recorder is gone: the recording ended, or the ayme mcp that ran it stopped. Ask your agent to start a recording again.";
 
 /**
  * Mounts the window into `root`, as tall as it asks the Agent App to be,

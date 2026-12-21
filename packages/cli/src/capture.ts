@@ -219,15 +219,15 @@ async function start(
 
 /** The signals that end a run with a save: Ctrl+C, a kill, and the terminal
  * closing, as a window, a tab or an SSH session does. */
-const ENDING_SIGNALS = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
+export const ENDING_SIGNALS = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
 
 /** The errors nothing caught, which would otherwise end the process at once,
  * with nothing saved. */
-const UNCAUGHT = ["uncaughtException", "unhandledRejection"] as const;
+export const UNCAUGHT = ["uncaughtException", "unhandledRejection"] as const;
 
 /** What an error nothing caught is, as a line can show it. Anything can be
  * thrown, also a value no text can be made of. */
-function shown(cause: unknown): string {
+export function shown(cause: unknown): string {
   try {
     // Made text here, where a throw is caught: a stack can be any value.
     return `${cause instanceof Error ? (cause.stack ?? cause.message) : cause}`;

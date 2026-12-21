@@ -10,6 +10,7 @@ import {
 } from "@modelcontextprotocol/server/stdio";
 
 import { version } from "../package.json";
+import { ENDING_SIGNALS, UNCAUGHT, shown } from "./capture";
 import { recorderApp, type RecorderFiles } from "./recorderApp";
 
 const INSPECTOR_URI = "ui://ayme/inspector.html";
@@ -84,8 +85,9 @@ export function inspectorServer(
 /**
  * Serves {@link inspectorServer} over stdio, under revision 2026-07-28 and
  * the older ones that open with `initialize`, with the Recorder's built
- * `recorderFiles`, and resolves once the connection to the Agent App closed
- * and a recording under way ended.
+ * `recorderFiles`, and resolves once the connection to the Agent App closed,
+ * a signal stopped it or an error nothing caught broke it, and a recording
+ * under way ended.
  */
 export function serveMcp(
   place: Place,
@@ -94,13 +96,26 @@ export function serveMcp(
 ): Promise<void> {
   const recorder = recorderApp(place, recorderFiles);
   return new Promise((resolve) => {
+    // What the developer recorded so far is saved, not lost, however `ayme mcp` stops; a second stop waits for the first.
+    let ending: Promise<void> | undefined;
+    const end = () =>
+      (ending ??= recorder
+        .end()
+        .catch(() => {})
+        .finally(resolve));
+    for (const signal of ENDING_SIGNALS) process.on(signal, end);
+    for (const event of UNCAUGHT)
+      process.on(event, (cause) => {
+        process.stderr.write(
+          `ayme mcp hit an error it did not expect, and stops after saving a recording under way: ${shown(cause)}\n`
+        );
+        void end();
+      });
     const transport = new StdioServerTransport();
     const close = transport.close.bind(transport);
     transport.close = async () => {
       await close();
-      // What the developer recorded so far is saved, not lost.
-      await recorder.end();
-      resolve();
+      await end();
     };
     serveStdio(() => inspectorServer(place, script, recorder), { transport });
   });

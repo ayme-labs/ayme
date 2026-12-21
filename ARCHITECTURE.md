@@ -174,7 +174,9 @@ call on the running page.
       listing headed by a line that names the Tab; a Run's short answer, or why it was
       refused or failed; the folder's Sessions by name
     - → `ayme mcp`, which the agent's Agent App starts: `ayme_inspect` and `ayme_capture` over
-      stdio, and the read of the page each points to
+      stdio, and the read of the page each points to; from the Recorder's window, through the
+      Agent App, whether it is the first window of its recording to ask, and so the one to
+      tell the chat that the recording ended
     - ← the Inspector's page, with the Inspector's script, the address of the Session's
       Inspector WebSocket and the token that admits it inside; the Recorder's page, with the
       recorder window's script, the address of the Recorder's channel and the token of that

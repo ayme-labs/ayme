@@ -27,6 +27,10 @@ const CONFIG_ID = "ayme-recorder-app";
  */
 const ayme_capture = "ayme_capture";
 
+/** The tool the Recorder's window calls, through the Agent App, before it
+ * tells the chat how the recording ended. */
+const TELL = "ayme_capture_tell";
+
 /** Where the Recorder's built files are, beside the command's file. */
 export type RecorderFiles = {
   /** The window's folder, which the Recorder serves. */
@@ -132,8 +136,8 @@ async function sessionBrowser(
 }
 
 /**
- * The Recorder of one `ayme mcp`: `register` adds `ayme_capture` to a
- * server, which starts a Recorder on the browser of `place`'s Session,
+ * The Recorder of one `ayme mcp`: `register` adds `ayme_capture`, and the
+ * tool its window calls, to a server; `ayme_capture` which starts a Recorder on the browser of `place`'s Session,
  * unless one runs, and the Agent App shows its window, from `files`, in the
  * chat. One recording at a time: the Agent App keeps one `ayme mcp` for the
  * conversation. `end` ends a recording under way, as `ayme mcp` stops, and
@@ -146,14 +150,17 @@ export function recorderApp(place: Place, files: RecorderFiles) {
   /** Whether the browser recorded is headless. */
   let headless = false;
 
+  /** The tokens of the recordings whose end a window has told the chat. */
+  const told = new Set<string>();
+
   /** Starts a recording; resolves with why none started, if none did. */
   async function start(url: string | undefined): Promise<string | undefined> {
-    const browser = await sessionBrowser(place, url);
-    if (typeof browser === "string") return browser;
-    headless = browser.headless === true;
     const token = randomBytes(24).toString("base64url");
     let recorder: Recorder;
     try {
+      const browser = await sessionBrowser(place, url);
+      if (typeof browser === "string") return browser;
+      headless = browser.headless === true;
       recorder = await startRecorder({
         projectDir: place.projectDir,
         browser: { attach: { cdpEndpoint: browser.address } },
@@ -212,6 +219,30 @@ export function recorderApp(place: Place, files: RecorderFiles) {
               text: `The Recorder shows in this chat, recording the Session's browser. When the developer presses Finish, the window sends a message here with the Recording Package's path; nothing to wait for until then.${headless ? HEADLESS : ""}`,
             },
           ],
+        };
+      }
+    );
+
+    server.registerTool(
+      TELL,
+      {
+        description:
+          "For the Recorder's window in the chat, not the agent: whether the window that asks is the first of its recording to ask, and so the one to tell the chat how the recording ended.",
+        inputSchema: fromJsonSchema<{ token: string }>({
+          type: "object",
+          properties: { token: { type: "string" } },
+          required: ["token"],
+        }),
+        annotations: { openWorldHint: false },
+        // Hidden from the agent: MCP Apps lets only the server's own page call it.
+        _meta: { ui: { visibility: ["app"] } },
+      },
+      ({ token }) => {
+        const first = !told.has(token);
+        told.add(token);
+        return {
+          content: [{ type: "text", text: first ? "Tell." : "Told already." }],
+          structuredContent: { tell: first },
         };
       }
     );
