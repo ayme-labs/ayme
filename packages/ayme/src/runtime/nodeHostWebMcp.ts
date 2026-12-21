@@ -257,7 +257,6 @@ export function pageWebMcpToolsOf(page: Page, runLog: RunLog): PageWebMcpTools {
             invoking.delete(invoked);
           }
           own.add(invocationId);
-          awaited.add(invocationId);
           return await awaitAnswer(invocationId);
         },
         { inPage: true }
