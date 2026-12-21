@@ -452,7 +452,7 @@ function LastResult({
           {run.error}
         </p>
       )}
-      {run.status === "failed" && <RunNote note={run.note} className="m-0" />}
+      <RunNote note={run.note} className="m-0" />
     </div>
   );
 }

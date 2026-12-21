@@ -20,6 +20,7 @@ export function RunNote({
       role="note"
       aria-label="Note"
       className={cn(
+        // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
         "flex gap-2 border-t pt-2 text-xs text-muted-foreground",
         className
       )}

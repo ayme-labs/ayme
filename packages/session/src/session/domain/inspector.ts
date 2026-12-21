@@ -126,16 +126,15 @@ function endedHow(end: SessionEnd, name: string): string {
 type Data = Readonly<Record<string, unknown>>;
 
 const isData = (value: unknown): value is Data =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
+  typeof value === "object" && value !== null;
 
-/** `run` with the note `noteOf` gives its error, when it failed with one
- * and has none yet; else `run` itself. */
+/** `run` with the note `noteOf` gives its error, when it failed with one;
+ * else `run` itself. */
 const notedRun = (
   run: unknown,
   noteOf: (error: string) => string | undefined
 ): unknown => {
-  if (!isData(run) || run.status !== "failed" || run.note !== undefined)
-    return run;
+  if (!isData(run) || run.status !== "failed") return run;
   const note = typeof run.error === "string" ? noteOf(run.error) : undefined;
   return note === undefined ? run : { ...run, note };
 };
@@ -158,8 +157,7 @@ const notedState = (
  * What the contract answered or told, `data`, with a note under the error
  * of each failed Run that `noteOf` gives one, for the Inspector to show:
  * the state that `getState` answers, and the one each command's answer and
- * each event carries. Anything else, and a Run that has a note, stays as it
- * is. The runtime's Run log keeps no note: the Session adds what only it
+ * each event carries. Anything else stays as it is. The runtime's Run log keeps no note: the Session adds what only it
  * knows, such as an option its browser does not get.
  */
 export function notedRuns(
