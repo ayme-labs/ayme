@@ -173,16 +173,13 @@ describe("StructuralObservationSession identity ledger", () => {
     const session = new StructuralObservationSession({
       clock: { now: () => ++now },
     });
-    const at = () => MonotonicTimeMsSchema.parse(++now);
     const observe = (yaml: string, resolve?: () => Promise<StructuralTree>) => {
-      const observedAt = at();
       const observed = StructuralTree.fromAriaSnapshotYaml(
         yaml,
         new SyntheticAriaRefFactory()
       );
       return session.recordObservation({
         kind: "observation",
-        at: observedAt,
         pageId: PAGE,
         tree: { resolve: resolve ?? (async () => observed) },
       });
@@ -280,16 +277,13 @@ describe("StructuralObservationSession readChange", () => {
     const session = new StructuralObservationSession({
       clock: { now: () => ++now },
     });
-    const at = () => MonotonicTimeMsSchema.parse(++now);
     const observe = (yaml: string, pageId = PAGE) => {
-      const observedAt = at();
       const observed = StructuralTree.fromAriaSnapshotYaml(
         yaml,
         new SyntheticAriaRefFactory()
       );
       return session.recordObservation({
         kind: "observation",
-        at: observedAt,
         pageId,
         tree: { resolve: async () => observed },
       });

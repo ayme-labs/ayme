@@ -1,6 +1,5 @@
 import {
   isSyntheticRef,
-  MonotonicTimeMsSchema,
   PageIdSchema,
   StructuralObservationSession,
   StructuralTree,
@@ -1022,11 +1021,9 @@ export class Timeline {
     this.latestAt = Math.max(this.latestAt, snapshot.at);
     const pageId = PageIdSchema.parse(snapshot.page);
     const tree = StructuralTree.fromAriaSnapshotYaml(snapshot.tree, this.refs);
-    const at = MonotonicTimeMsSchema.parse(snapshot.at);
     const observation = this.session.recordObservation({
       // Stryker disable next-line StringLiteral: equivalent, since core never reads an observation's kind
       kind: "observation",
-      at,
       pageId,
       tree: { resolve: () => Promise.resolve(tree) },
     });

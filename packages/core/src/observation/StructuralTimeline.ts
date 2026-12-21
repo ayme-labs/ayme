@@ -116,7 +116,6 @@ export function startsNewVisit(
 
 export type StructuralObservationEntry = {
   readonly kind: "observation";
-  readonly at: MonotonicTimeMs;
   readonly pageId: PageId;
   /**
    * Lazy handle to the observation's structural tree, resolved only when the identity ledger or
