@@ -2,10 +2,10 @@ import type { StructuralChild, StructuralNode } from "./StructuralNode";
 
 /**
  * One way a node changed itself between two captures: its role, its name,
- * its own `text`, one of its states, its `cursor`, one of its props under
- * its name with a slash, such as `/url`, or an enrichment under its kind's
- * key. A value is written as the snapshot writes it, such as "true",
- * "mixed" or "2"; one that was absent, empty or false is left out.
+ * its own `text`, one of its states, its `cursor`, or one of its props
+ * under its name with a slash, such as `/url`. A value is written as the
+ * snapshot writes it, such as "true", "mixed" or "2"; one that was absent,
+ * empty or false is left out.
  */
 export type StructuralPropertyChange = {
   readonly property: string;
@@ -90,7 +90,6 @@ export function selfChanges(
     ...Object.keys(after.props),
   ]))
     compare(`/${key}`, before.props[key], after.props[key]);
-  changes.push(...before.enrichmentChanges(after));
   return changes;
 }
 
