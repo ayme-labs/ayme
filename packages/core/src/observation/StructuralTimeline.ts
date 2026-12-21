@@ -1,7 +1,6 @@
 import type { MonotonicTimeMs } from "../capture/MonotonicTimeMs";
 import type { StructuralTreeEvidence } from "../capture/StructuralTreeEvidence";
 import type { PageId } from "../capture/PageId";
-import type { StructuralActionId } from "./StructuralAction";
 import type { VisitId, VisitStartedCause } from "./Visit";
 
 export type StructuralNavigationEntry = {
@@ -126,30 +125,11 @@ export type StructuralObservationEntry = {
   readonly tree: StructuralTreeEvidence;
 };
 
-export type StructuralActionStartedEntry = {
-  readonly kind: "action-started";
-  readonly at: MonotonicTimeMs;
-  readonly pageId: PageId;
-  readonly actionId: StructuralActionId;
-};
-
-export type StructuralActionCompletedEntry = {
-  readonly kind: "action-completed";
-  readonly at: MonotonicTimeMs;
-  readonly pageId: PageId;
-  readonly actionId: StructuralActionId;
-};
-
-export type StructuralTimelineEntry =
-  | StructuralNavigationEntry
-  | StructuralActionStartedEntry
-  | StructuralActionCompletedEntry;
+export type StructuralTimelineEntry = StructuralNavigationEntry;
 
 /**
- * A session-wide, time-ordered event store. It records navigations, visit starts among them, and
- * action start/completion signals as entries ordered by their monotonic `at` timestamp (recording
- * order is not event-time order: a delayed action completion can arrive after later events, so
- * entries are inserted in order rather than appended). Observations go to the identity ledger only.
+ * A session-wide store of navigations, visit starts among them, kept in the order of their
+ * monotonic `at` timestamp. Observations go to the identity ledger only.
  */
 export class StructuralTimeline {
   private readonly _entries: StructuralTimelineEntry[] = [];
@@ -168,20 +148,6 @@ export class StructuralTimeline {
   }
 
   recordNavigation<T extends StructuralNavigationEntry>(entry: T): T {
-    this._insert(entry);
-    return entry;
-  }
-
-  recordActionStarted(
-    entry: StructuralActionStartedEntry
-  ): StructuralActionStartedEntry {
-    this._insert(entry);
-    return entry;
-  }
-
-  recordActionCompleted(
-    entry: StructuralActionCompletedEntry
-  ): StructuralActionCompletedEntry {
     this._insert(entry);
     return entry;
   }

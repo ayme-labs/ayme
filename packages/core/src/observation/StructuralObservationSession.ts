@@ -10,8 +10,6 @@ import {
   normalizeNavigationUrl,
   startsNewVisit,
   type StructuralVisitSnapshot,
-  type StructuralActionCompletedEntry,
-  type StructuralActionStartedEntry,
   type StructuralNavigationEntry,
   type StructuralObservationEntry,
   type StructuralVisitOpeningNavigationEntry,
@@ -116,12 +114,6 @@ export class StructuralObservationSession {
     return entry;
   }
 
-  recordActionStarted(
-    entry: StructuralActionStartedEntry
-  ): StructuralActionStartedEntry {
-    return this._timeline.recordActionStarted(entry);
-  }
-
   /**
    * Read the page's identity ledger once every observation recorded so far is
    * reconciled into it, in recording order. Continuity runs through every
@@ -160,12 +152,6 @@ export class StructuralObservationSession {
       });
     page.drained = result;
     return result;
-  }
-
-  recordActionCompleted(
-    entry: StructuralActionCompletedEntry
-  ): StructuralActionCompletedEntry {
-    return this._timeline.recordActionCompleted(entry);
   }
 
   /**
