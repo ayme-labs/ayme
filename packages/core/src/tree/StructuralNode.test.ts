@@ -320,6 +320,32 @@ describe("StructuralNode", () => {
     });
   });
 
+  describe("descendant changes", () => {
+    it("marks every structural descendant unchanged when nothing changed", () => {
+      const [before, after] = parsePair(
+        '- generic [ref=e1]:\n  - button "Save" [ref=e2]',
+        '- generic [ref=e1]:\n  - button "Save" [ref=e2]'
+      );
+      const reconciled = StructuralTree.reconcile(before, after);
+
+      expect(reconciled.getNodesByStatus("added")).toEqual([]);
+      expect(reconciled.getNodesByStatus("removed")).toEqual([]);
+      expect(reconciled.getNodesByStatus("updated")).toEqual([]);
+    });
+
+    it("marks a changed descendant at any depth", () => {
+      const [before, after] = parsePair(
+        '- generic [ref=e1]:\n  - generic [ref=e2]:\n    - button "Save" [ref=e3]',
+        '- generic [ref=e1]:\n  - generic [ref=e2]:\n    - button "Save" [disabled] [ref=e3]'
+      );
+      const reconciled = StructuralTree.reconcile(before, after);
+
+      expect(
+        reconciled.getNodesByStatus("updated").map((node) => String(node.ref))
+      ).toEqual(["e3"]);
+    });
+  });
+
   describe("reconcile", () => {
     it("preserves ids and marks deep-equal nodes unchanged", () => {
       const before = parse('- button "Create" [ref=e1]');

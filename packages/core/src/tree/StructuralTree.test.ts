@@ -284,6 +284,13 @@ describe("StructuralTree navigation", () => {
 
       expect(tree.getAncestorsOf(ref("e1"))).toEqual([]);
     });
+
+    it("returns no ancestors for semantic roots under a synthetic fragment", () => {
+      const tree = parse(MULTI_ROOT);
+
+      expect(tree.getAncestorsOf(ref("e1"))).toEqual([]);
+      expect(tree.getAncestorsOf(ref("e2"))).toEqual([]);
+    });
   });
 
   describe("reconciled trees", () => {
@@ -353,6 +360,7 @@ describe("StructuralTree navigation", () => {
         "e5",
         "e6",
       ]);
+      expect(ids(reconciled.getAncestorsOf(ref("e6")))).toEqual(["e4"]);
       expect(ids(reconciled.getAncestorsOf(ref("e2")))).toEqual(["e4"]);
     });
   });
@@ -624,6 +632,31 @@ describe("StructuralTree status queries", () => {
     expect(tree.getNodesByStatus("added")).toEqual([]);
     expect(tree.getNodesByStatus("removed")).toEqual([]);
     expect(tree.getNodesByStatus("updated")).toEqual([]);
+  });
+
+  it("marks top-level semantic roots by status", () => {
+    const beforeRoots = parse(
+      `
+- button "A" [ref=e1]
+- button "B" [ref=e2]
+`.trim()
+    );
+    const afterRoots = parse(
+      `
+- button "A" [ref=e1]
+- button "B" [ref=e2]
+- button "New" [ref=e11]
+`.trim()
+    );
+    const reconciled = StructuralTree.reconcile(beforeRoots, afterRoots);
+
+    expect(
+      reconciled.getNodesByStatus("added").map((node) => node.name)
+    ).toEqual(["New"]);
+    expect(
+      reconciled.getNodesByStatus("unchanged").map((node) => node.name)
+    ).toEqual(["A", "B"]);
+    expect(reconciled.getNodesByStatus("removed")).toEqual([]);
   });
 
   it("marks every node of an added subtree as added", () => {
