@@ -18,10 +18,11 @@ import type {
 // state events that carry a revision.
 
 /**
- * Where a tool comes from: a Page Object (Page Object Tool), or the agent's own
- * tool (`page_objects`).
+ * Where a tool comes from: a Page Object (Page Object Tool), the agent's own
+ * tool (`page_objects`), or, in a Session's Inspector, the page's own WebMCP
+ * registrations (`webmcp`).
  */
-export type PublishedToolGroup = "pageObject" | "agent";
+export type PublishedToolGroup = "pageObject" | "agent" | "webmcp";
 
 /**
  * A published tool, for reading only, with two descriptions: what its

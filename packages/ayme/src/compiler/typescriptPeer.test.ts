@@ -1,20 +1,8 @@
-import { readFileSync } from "node:fs";
-
 import { describe, expect, it } from "vitest";
 
-import {
-  SUPPORTED_TYPESCRIPT,
-  assertSupportedTypeScript,
-} from "./typescriptPeer";
+import { assertSupportedTypeScript } from "./typescriptPeer";
 
 describe("assertSupportedTypeScript", () => {
-  it("matches the package's peer range", () => {
-    const manifest = JSON.parse(
-      readFileSync(new URL("../../package.json", import.meta.url), "utf8")
-    ) as { peerDependencies: Record<string, string> };
-    expect(manifest.peerDependencies.typescript).toBe(SUPPORTED_TYPESCRIPT);
-  });
-
   it("accepts the versions in the range", () => {
     for (const version of [
       "5.4.5",

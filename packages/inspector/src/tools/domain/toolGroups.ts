@@ -1,7 +1,7 @@
 import { pageObjectsToolName } from "../../runs/domain";
 
 /** Where a tool comes from, as the runtime groups it. */
-export type ToolGroup = "pageObject" | "agent";
+export type ToolGroup = "pageObject" | "agent" | "webmcp";
 
 /**
  * A live tool: one the panel can run now, because its Page Object is on the
@@ -33,6 +33,7 @@ export function listedGroup(tool: Pick<LiveTool, "name" | "group">) {
 /** The Inspector's label for each group. They are UI labels, not glossary terms. */
 export const toolGroupLabels: Record<ListedGroup, string> = {
   pageObject: "Page Object Tools",
+  webmcp: "WebMCP Tools",
   agent: "Agent Tools",
 };
 
@@ -40,11 +41,12 @@ export const toolGroupLabels: Record<ListedGroup, string> = {
 /** What one tool of each group is called on its page. */
 export const toolKindLabels: Record<ListedGroup, string> = {
   pageObject: "Page Object Tool",
+  webmcp: "WebMCP Tool",
   agent: "Agent Tool",
 };
 // Stryker restore StringLiteral
 
-const groupOrder: readonly ListedGroup[] = ["pageObject", "agent"];
+const groupOrder: readonly ListedGroup[] = ["pageObject", "webmcp", "agent"];
 
 /** One group of the Tools lens. */
 export type ToolGroupListing = {
