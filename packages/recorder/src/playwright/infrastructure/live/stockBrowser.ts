@@ -82,6 +82,7 @@ import {
 } from "../pageRules";
 import {
   ancestorRefs,
+  awaitItsClientIn,
   followPickingIn,
   highlightIn,
   installGate,
@@ -920,6 +921,17 @@ async function openPage(
       .then(make)
       .then(tell, (cause: unknown) => tell(reportLost(cause, page)));
   };
+  // Before anything in a page waits for an answer, in the documents open now
+  // too: the first wrong one would stand.
+  await context.addInitScript(awaitItsClientIn, PLAYWRIGHT_ANSWERS);
+  await Promise.all(
+    context
+      .pages()
+      .flatMap((page) => page.frames())
+      .map((frame) =>
+        frame.evaluate(awaitItsClientIn, PLAYWRIGHT_ANSWERS).catch(() => {})
+      )
+  );
   await context.addInitScript(installTargetWatch, chainBinding);
   // Every document gets the gate and the activity watch, both switched off,
   // before its own scripts run.
@@ -1595,6 +1607,9 @@ function reportOf(action: PlaywrightAction): InteractionReport {
   };
 }
 
+/** Playwright's object in a page that takes the answers to the page's calls,
+ * a private part of Playwright (`awaitItsClient`). */
+const PLAYWRIGHT_ANSWERS = "__playwright__binding__controller__";
 /** The page function the toolbar calls (the contract's `ToolbarBinding`). */
 const TOOLBAR_BINDING: ToolbarBinding = "__aymeRecorderToolbar";
 /** The event on the toolbar's host that takes it out of the page. */

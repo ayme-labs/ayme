@@ -6,7 +6,7 @@ import {
   type HighlightBox,
   type PickingStart,
 } from "../in-page/drawing";
-import { pickWithGate } from "../in-page/calls";
+import { awaitItsClient, pickWithGate } from "../in-page/calls";
 import { gateIn } from "../in-page/gate";
 import {
   actedOn,
@@ -35,6 +35,7 @@ import {
   modifiersOf,
   mouseRoute,
   namedByContent,
+  notExposedThere,
   ownNameOf,
   pressedElements,
   reachesPlaywright,
@@ -92,6 +93,11 @@ export const installGate: (held: string) => void = withRules(
     namedByContent,
     actedOnIndex,
   ]
+);
+
+export const awaitItsClientIn: (controller: string) => void = withRules(
+  awaitItsClient,
+  { notExposedThere }
 );
 
 const ancestorRules = { ancestorChain, elementAbove, ariaRefOf };
