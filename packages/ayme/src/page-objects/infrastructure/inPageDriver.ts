@@ -68,23 +68,25 @@ function readingDriver(driver: PageDriver, inPageOf: () => InPage): PageDriver {
     const items = itemsOf(target);
     if (!items) return { locator: target };
     const { frame, splits } = items;
-    // The innermost collection, so one inside another's item is pinned too.
+    // Every collection, as a read may reach rows only through their cells.
     // A lone `first()`, or one item read again, is not worth pinning.
-    const innermost = splits.at(-1)!;
-    const first = firstRead.get(innermost.prefix);
-    if (first === undefined) firstRead.set(innermost.prefix, innermost.index);
-    else if (first !== innermost.index && !pinned.has(innermost.prefix))
-      pinned.set(
-        innermost.prefix,
-        pin(frame, innermost.prefix).catch(() => [])
-      );
+    for (const { prefix, index } of splits) {
+      const first = firstRead.get(prefix);
+      if (first === undefined) firstRead.set(prefix, index);
+      else if (first !== index && !pinned.has(prefix))
+        pinned.set(
+          prefix,
+          pin(frame, prefix).catch(() => [])
+        );
+    }
     for (const { prefix, index, rest } of [...splits].reverse()) {
-      const refs = pinned.get(prefix);
-      if (!refs) continue;
-      const ref = (await refs)[index];
-      return ref === undefined
-        ? { locator: target }
-        : { locator: frame.locator(`${selectorForRef(ref)}${rest}`), prefix };
+      const ref = (await pinned.get(prefix))?.[index];
+      // An item its collection's pin has no ref for reads through an outer pin.
+      if (ref !== undefined)
+        return {
+          locator: frame.locator(`${selectorForRef(ref)}${rest}`),
+          prefix,
+        };
     }
     return { locator: target };
   }

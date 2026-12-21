@@ -56,6 +56,8 @@ it("finds where a Locator reads an item of a collection, and only outside quotes
   // like it: Playwright finds no element for `nth=1abc`.
   expect(splitsOf(rows.locator("text=nth=2"))).toBeUndefined();
   expect(splitsOf(page.locator("li >> nth=1abc"))).toBeUndefined();
+  // A selector that starts with the part names no collection before it.
+  expect(splitsOf(page.locator("nth=1"))).toBeUndefined();
   // `last()` counts from the end: no ref list says which element that is.
   expect(splitsOf(rows.last())).toBeUndefined();
   // An `ayme-ref` names only elements of the page's own document.
