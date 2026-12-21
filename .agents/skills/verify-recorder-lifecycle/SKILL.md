@@ -67,7 +67,7 @@ each function named in a comment beside the operator that models it (search
   for a read that runs out of its time (`ReadsTimeOut`; `moved` on the
   page's gate), to `shown` and `offered`.
 - `packages/recorder/src/playwright/infrastructure/live/stockBrowser.ts`:
-  `passOnHeld`, `heldInput`, `passOn`, `holdInputs`, `letInputsThrough`, `reportInteractions`,
+  `passOnHeld`, `passOnInTurn`, `heldInput`, `passOn`, `holdInputs`, `letInputsThrough`, `reportInteractions`,
   `pressOnly` and the `pressed` press it keeps, the `request` and
   `framenavigated` handlers (`leaving`),
   `everyReportDelivered`, `saveStorage`, `pick` (Playwright's mode first,
