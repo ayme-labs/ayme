@@ -227,6 +227,8 @@ describe("who the window's server answers", () => {
       ["/channel?token=", { Host: host, Origin: "null" }],
       [channel, { Host: "localhost.rebound.example", Origin: "null" }],
       [`/other?token=${token}`, { Host: host, Origin: "null" }],
+      // A URL that does not parse brings no token, and ends nothing.
+      ["//[", { Host: host, Origin: "null" }],
     ] as const)
       expect(await upgrade(port, path, headers), path).toBe(
         "HTTP/1.1 403 Forbidden"

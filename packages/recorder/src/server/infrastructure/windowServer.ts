@@ -58,13 +58,20 @@ function isLoopback(request: IncomingMessage): boolean {
   return origin === undefined || origin === `http://${host}`;
 }
 
-/** Whether a request brings `token` in its URL's `token` parameter. */
+/** Whether a request brings `token` in its URL's `token` parameter. A URL
+ * that does not parse brings none: whatever a request says is untrusted,
+ * and this never throws. */
 function bringsToken(request: IncomingMessage, token: string): boolean {
-  const given = new URL(
-    // Stryker disable next-line StringLiteral: a server's request always has its URL; the fallback is never taken
-    request.url ?? "/",
-    "http://window"
-  ).searchParams.get("token");
+  let given: string | null;
+  try {
+    given = new URL(
+      // Stryker disable next-line StringLiteral: a server's request always has its URL; the fallback is never taken
+      request.url ?? "/",
+      "http://window"
+    ).searchParams.get("token");
+  } catch {
+    return false;
+  }
   if (given === null) return false;
   const [a, b] = [Buffer.from(given), Buffer.from(token)];
   return a.length === b.length && timingSafeEqual(a, b);
