@@ -7,6 +7,7 @@ export {
   ChangeRow,
   Entry,
   type EntryLook,
+  RecordingGap,
   Timeline,
   Visit,
   type WhatChanged,

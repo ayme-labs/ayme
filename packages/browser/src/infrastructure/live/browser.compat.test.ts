@@ -154,11 +154,20 @@ it("closes a browser it started when it releases it", async () => {
   expect(started.playwrightBrowser.isConnected()).toBe(false);
 });
 
-it("starts Chromium on a profile of its own, whose one context a client that joins it shares, and closes it when it releases it", async () => {
+it("starts Chromium on a profile of its own, with a base URL and locateOnlyVisible, whose one context a client that joins it shares, and closes it when it releases it", async () => {
   const debugPort = await freePort();
   const profile = mkdtempSync(join(tmpdir(), "ayme-profile-"));
   ends.push(async () => rmSync(profile, { recursive: true, force: true }));
-  const started = await got({ open: { headed: false, debugPort, profile } });
+  // Playwright before 1.66 starts with locateOnlyVisible too, and ignores it.
+  const started = await got({
+    open: {
+      headed: false,
+      debugPort,
+      profile,
+      baseURL: "http://127.0.0.1:1",
+      locateOnlyVisible: true,
+    },
+  });
   await started.playwrightBrowser
     .contexts()[0]!
     .pages()[0]!

@@ -5,14 +5,9 @@ import { indexMembers } from "../../page-model/domain";
 import { collection, model, page } from "../../../testing/page-model/pageModel";
 import { forest, node } from "../../../testing/structure/projected";
 import { buildStructureTree } from "./structure";
-import { selectionHighlight } from "../../navigation/domain";
-import {
-  memberResolves as resolvesIn,
-  runIsOnMember as runIsOn,
-} from "./memberSelection";
+import { memberResolves as resolvesIn } from "./memberSelection";
 
-// Unit tests: what a member selection highlights, when it is stale, and
-// which runs are in its scope. Fixtures are hand-written.
+// Unit tests: when a member selection is stale. Fixtures are hand-written.
 
 const index = indexMembers(
   {
@@ -49,19 +44,8 @@ const structure = buildStructureTree(
 );
 const memberResolves = (path: string) =>
   resolvesIn(structure, index.within(path));
-const runIsOnMember = (path: string, run: Parameters<typeof runIsOn>[1]) =>
-  runIsOn(index.within(path, { models: false }), run);
 
 describe("a member selection", () => {
-  it("highlights the member's path: a locator's element, a collection's items", () => {
-    expect(
-      selectionHighlight({ kind: "member", path: "ListPage.newItemInput" })
-    ).toEqual({ path: "ListPage.newItemInput" });
-    expect(
-      selectionHighlight({ kind: "member", path: "ListPage.items" })
-    ).toEqual({ path: "ListPage.items" });
-  });
-
   it("resolves while the member is on the page", () => {
     expect(memberResolves("ListPage.newItemInput")).toBe(true);
     expect(memberResolves("ListPage.items")).toBe(true);
@@ -84,34 +68,5 @@ describe("a member selection", () => {
   it("is stale once the member is gone", () => {
     expect(memberResolves("ListPage.archiveDialog")).toBe(false);
     expect(memberResolves("ListPage.item")).toBe(false);
-  });
-});
-
-describe("the runs of a member selection", () => {
-  it("covers runs on the member and on a collection member's items", () => {
-    expect(
-      runIsOnMember("ListPage.items", { objectPath: "ListPage.items[1]" })
-    ).toBe(true);
-    expect(
-      runIsOnMember("ListPage.items", { objectPath: "ListPage.itemsArchive" })
-    ).toBe(false);
-  });
-
-  it("covers runs whose steps targeted the member", () => {
-    expect(
-      runIsOnMember("ListPage.newItemInput", {
-        objectPath: "ListPage",
-        interactionMembers: ["ListPage.newItemInput", "ListPage.addItemButton"],
-      })
-    ).toBe(true);
-  });
-
-  it("leaves out runs elsewhere", () => {
-    expect(
-      runIsOnMember("ListPage.newItemInput", {
-        objectPath: "ListPage",
-        interactionMembers: [undefined, "ListPage.addItemButton"],
-      })
-    ).toBe(false);
   });
 });

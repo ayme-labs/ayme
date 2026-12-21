@@ -436,11 +436,14 @@ async logIn(email: string, password: string): Promise<ProjectsPage | this> {
 
 ## Navigate to full URLs in ayme Page Objects
 
-A Session runs an action without the Playwright Test config's `baseURL`,
-fixtures or login, so `page.goto("/projects")` works in a test and fails in a
-Session. In an ayme Page Object, an action that navigates goes to a full URL,
-such as `new URL("/projects", this.page.url())`, and a login the action needs
-is set up with your browser automation before the call.
+A Session started with `ayme open` resolves a relative URL against the
+Playwright Test config's `baseURL`, but one started with `ayme attach` cannot,
+and no Session runs an action with the config's fixtures or login. So
+`page.goto("/projects")` works in a test and fails in a Session on an attached
+browser. In an ayme Page Object, an action that navigates goes to a full URL,
+such as `new URL("/projects", this.page.url())`, so that it works in both, and
+a login the action needs is set up with your browser automation before the
+call.
 
 ## Return where the user continues
 
@@ -529,3 +532,30 @@ async createProject(name: string) {
   return dialog.create();
 }
 ```
+
+An action makes only the decisions its name and parameters state. When the
+app asks for a decision the caller has not stated, such as a confirmation, an
+offer that follows a save, or a prompt to discard changes, the action stops at
+that boundary and returns it. Answering is the caller's next action, on the
+component the action returned.
+
+```ts
+// On ProjectPage:
+// ❌ Answers a question its caller never answered.
+async deleteProject() {
+  await this.deleteButton.click();
+  await this.confirmDialog.confirm();
+  return this;
+}
+
+// ✅ Stops where the app asks, and returns the dialog.
+async deleteProject() {
+  await this.deleteButton.click();
+  await this.confirmDialog.root.waitFor();
+  return this.confirmDialog;
+}
+```
+
+When the question may not come, return the union of the dialog and where the
+action otherwise leads, as
+[Return where the user continues](#return-where-the-user-continues) describes.

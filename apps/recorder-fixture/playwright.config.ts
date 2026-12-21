@@ -1,7 +1,12 @@
+import { laneFiles } from "@ayme-dev/test-config/lanes";
 import { defineConfig } from "@playwright/test";
+
+const tests = laneFiles("e2e", "scripted-recorder");
 
 export default defineConfig<{ recordedBrowser: "launch" | "attach" }>({
   testDir: "./tests",
+  testMatch: tests.include,
+  testIgnore: tests.exclude,
   reporter: "list",
   projects: [
     { name: "launch" },
