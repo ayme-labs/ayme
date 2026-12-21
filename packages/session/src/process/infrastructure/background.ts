@@ -212,13 +212,7 @@ export async function serveProcess(
       // whose command went away before its answer. Until the rest of its end
       // is done, a signal sent again, as by a second ayme close, is the same
       // stop, where Node's default would cut that end short.
-      const served = yield* Deferred.make<Session>();
-      const stop = () =>
-        void Effect.runPromise(
-          Deferred.await(served).pipe(
-            Effect.flatMap((session) => session.ask({ stop: {} }))
-          )
-        );
+      let stop = () => {};
       yield* Effect.addFinalizer(() =>
         Effect.sync(() => {
           for (const signal of SIGNALS) process.off(signal, stop);
@@ -232,7 +226,7 @@ export async function serveProcess(
         name: nameOf(options),
         onEnd: release,
       });
-      yield* Deferred.succeed(served, session);
+      stop = () => void Effect.runPromise(session.ask({ stop: {} }));
       for (const signal of SIGNALS) process.on(signal, stop);
       opener.once("disconnect", stop);
       // An opener gone before that has no disconnect left to tell.

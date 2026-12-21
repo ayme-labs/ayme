@@ -1111,6 +1111,7 @@ it("ayme open right after ayme close is answered starts, while the closed Sessio
 
   expect(await askSession(place, { stop: {} })).toMatchObject({ ok: true });
   expect(listSessions(projectDir)).toMatchObject({ data: { sessions: [] } });
+  expect(await pendingAfter(exitCode, 0)).toBe(true);
   expect(
     await openSession({
       projectDir,
@@ -1122,7 +1123,6 @@ it("ayme open right after ayme close is answered starts, while the closed Sessio
       ],
     })
   ).toEqual({ ok: true, text: "started" });
-  expect(await pendingAfter(exitCode, 0)).toBe(true);
 
   expect(await exitCode).toBe(0);
   const newer = liveRecord(place);
