@@ -39,8 +39,8 @@ vi.mock("node:child_process", async (actual) => {
 
 // A hook a test runs once a start's claim is written, before the claim is
 // sent to the process: to choose what the process does in between.
-const claimed = vi.hoisted(() => ({
-  then: undefined as ((pid: number) => void) | undefined,
+const afterClaim = vi.hoisted(() => ({
+  run: undefined as ((pid: number) => void) | undefined,
 }));
 vi.mock("./record", async (actual) => {
   const real = await actual<typeof import("./record")>();
@@ -48,7 +48,7 @@ vi.mock("./record", async (actual) => {
     ...real,
     claimRecord: ((...args: Parameters<typeof real.claimRecord>) => {
       const claim = real.claimRecord(...args);
-      claimed.then?.(args[1].pid);
+      afterClaim.run?.(args[1].pid);
       return claim;
     }) as typeof real.claimRecord,
   };
@@ -540,18 +540,19 @@ it("a process that ends before it answers is answered with what it printed", asy
 });
 
 /** Holds each start, once its claim is written and before the claim is sent
- * to its process, until `holds` of that process's pid is false, as a
- * parent that stalls there does. */
-function holdOnceClaimed(holds: (pid: number) => boolean) {
-  claimed.then = (pid) => {
-    while (holds(pid))
+ * to its process, until its process is gone or `released` says so, as a
+ * parent that stalls there does. The hold blocks the thread, so ending with
+ * the process keeps a broken one from hanging the test past its timeout. */
+function holdOnceClaimed(released: () => boolean = () => false) {
+  afterClaim.run = (pid) => {
+    while (processStart(pid) !== undefined && !released())
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10);
   };
-  onTestFinished(() => void (claimed.then = undefined));
+  onTestFinished(() => void (afterClaim.run = undefined));
 }
 
 it("a process that ends after its claim is written, before it is sent the claim, is answered by its end", async () => {
-  holdOnceClaimed((pid) => processStart(pid) !== undefined);
+  holdOnceClaimed();
   // Waits so that the process still runs when its start is read.
   const ends = "setTimeout(() => process.exit(1), 300)";
 
@@ -582,7 +583,7 @@ it("a process that ends after its claim is written, before it is sent the claim,
 
 it("a process that closes its IPC channel after its claim is written, and goes on, is ended and answered so", async () => {
   const closed = join(folder("closed"), "closed");
-  holdOnceClaimed(() => !existsSync(closed));
+  holdOnceClaimed(() => existsSync(closed));
 
   const answer = await openSession({
     projectDir,
