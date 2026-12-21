@@ -2,7 +2,7 @@
 
 Gets ayme a browser: finds the project's installed Playwright, holds the supported Playwright range, starts Chromium or joins a running one over the DevTools protocol without Playwright's defaults, and releases it. A headless join still sets Playwright's font families on its pages; ayme cannot stop that. Private: the recorder bundles it, so `@ayme-dev/cli` carries it. Why it has no Playwright of its own: [ADR-0077](../../docs/adr/0077-the-recorder-runs-on-stock-playwright-and-records-itself-only-the-presses-playwright-gets-wrong.md).
 
-`src/index.ts` is the front door. Getting and releasing a browser drives a real one, so it sits in [`infrastructure/live/`](src/infrastructure/live/browser.ts), which the [compatibility suite measures](../../docs/testing.md#code-a-real-browser-runs); integration tests measure the plain logic.
+`src/index.ts` is the front door. Getting and releasing a browser drives a real one, so it sits in [`infrastructure/live/`](src/infrastructure/live/browser.ts), which the [compatibility suite measures](../../docs/testing.md#code-a-real-browser-runs).
 
 The checks:
 
@@ -27,5 +27,5 @@ To verify a new Playwright minor, run this package's compatibility suite, the re
 
 How to run tests here, and what each lane measures: [docs/testing.md](../../docs/testing.md#local-runs-and-ci).
 
-- Integration tests drive the front door on a stand-in for the project's Playwright: a folder with its own `node_modules`, as in the recorder's start tests. [Unit tests](src/compatRunCheck.test.ts) check the verdict line.
+- Integration tests drive the front door on a stand-in for the project's Playwright: [a folder with its own `node_modules`](src/projectPlaywright.integration.test.ts) or [an in-memory Chromium](src/browser.integration.test.ts). Unit tests check the plain logic: [range placement](src/placeInRange.test.ts), [unavailable browsers](src/browserRequest.test.ts), [the verdict line](src/compatRunCheck.test.ts).
 - [The compatibility suite](src/infrastructure/live/browser.compat.test.ts) runs real Chromium, with `pnpm test:compat` ([`vitest.compat.config.ts`](vitest.compat.config.ts)), not `pnpm test`, on the Playwright in the folder `AYME_PLAYWRIGHT_PROJECT` names, else this package's own. A run counts only with the verdict line [`compatRunCheck.js`](../test-config/compatRunCheck.js) prints, which says why.
