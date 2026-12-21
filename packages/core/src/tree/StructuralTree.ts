@@ -14,7 +14,6 @@ import {
   type StructuralNodeStatus,
   type StructuralNodeStatusKind,
   type StructuralRole,
-  type VisibilityChangeStatus,
 } from "./StructuralNode";
 
 type NodeMatch = {
@@ -106,7 +105,6 @@ type TreeNavigation = {
   ordered: StructuralNode[];
   byRef: Map<AriaRef, StructuralNode>;
   parentByRef: Map<AriaRef, StructuralNode | null>;
-  depthByRef: Map<AriaRef, number>;
   roots: StructuralNode[];
 };
 
@@ -197,11 +195,6 @@ export class StructuralTree {
     return [...this._nav().roots];
   }
 
-  /** Returns the direct parent of a node, or null for a root or unknown ref. */
-  getParentOf(ref: AriaRef): StructuralNode | null {
-    return this._nav().parentByRef.get(ref) ?? null;
-  }
-
   /** Returns ancestors nearest-first (direct parent up to the root); empty for a root or unknown ref. */
   getAncestorsOf(ref: AriaRef): StructuralNode[] {
     const nav = this._nav();
@@ -220,71 +213,9 @@ export class StructuralTree {
     return ancestors;
   }
 
-  /** Returns the nesting depth (0 for roots), or null for an unknown ref. */
-  getDepthOf(ref: AriaRef): number | null {
-    return this._nav().depthByRef.get(ref) ?? null;
-  }
-
-  /** Returns a copy with `child` appended beneath the resolved parent. */
-  appendChild(parentRef: AriaRef, child: StructuralNode): StructuralTree {
-    if (!this.hasNode(parentRef) || this.hasNode(child.ref)) return this;
-    return new StructuralTree(
-      StructuralTree._appendChild(this.root, parentRef, child),
-      this._refFactory,
-      this._reconciliation
-    );
-  }
-
   /** Returns all nodes carrying the given reconciliation status, in preorder. */
   getNodesByStatus(status: StructuralNodeStatusKind): StructuralNode[] {
     return this._nav().ordered.filter((node) => node.status?.kind === status);
-  }
-
-  /** Returns the semantic top-level (page/document) roots carrying the given reconciliation status. */
-  getTopLevelRootsByStatus(status: StructuralNodeStatusKind): StructuralNode[] {
-    return this._nav().roots.filter((node) => node.status?.kind === status);
-  }
-
-  /**
-   * Returns the outermost changed nodes carrying the given reconciliation
-   * status: every node whose status matches and that has no ancestor with the
-   * same status.
-   *
-   * When a whole subtree is added or removed, reconciliation marks every node in
-   * that subtree with the status, so the visible change is the topmost node of
-   * each such subtree. Unlike {@link getTopLevelRootsByStatus}, this also
-   * surfaces added/removed subtrees nested under unchanged or updated ancestors,
-   * which is what preserves nested visibility effects rather than only top-level
-   * ones.
-   *
-   * Restricted to {@link VisibilityChangeStatus} because only added/removed
-   * carry visibility meaning; `unchanged`/`updated` subtree roots are not a
-   * coherent concept here.
-   */
-  getChangeRootsByStatus(status: VisibilityChangeStatus): StructuralNode[] {
-    const nav = this._nav();
-    return nav.ordered.filter((node) => {
-      if (node.status?.kind !== status) return false;
-      let parent = nav.parentByRef.get(node.ref) ?? null;
-      while (parent !== null) {
-        if (parent.status?.kind === status) return false;
-        parent = nav.parentByRef.get(parent.ref) ?? null;
-      }
-      return true;
-    });
-  }
-
-  /**
-   * Reports whether reconciliation marked any node as added, removed, or changed.
-   * A freshly parsed (unreconciled) tree carries no statuses and returns false.
-   */
-  hasAnyChanges(): boolean {
-    return this._nav().ordered.some(
-      (node) =>
-        node.status?.kind === "added" ||
-        node.status?.kind === "removed" ||
-        node.status?.kind === "updated"
-    );
   }
 
   /**
@@ -335,52 +266,19 @@ export class StructuralTree {
     const ordered: StructuralNode[] = [];
     const byRef = new Map<AriaRef, StructuralNode>();
     const parentByRef = new Map<AriaRef, StructuralNode | null>();
-    const depthByRef = new Map<AriaRef, number>();
 
-    const visit = (
-      node: StructuralNode,
-      parent: StructuralNode | null,
-      depth: number
-    ) => {
+    const visit = (node: StructuralNode, parent: StructuralNode | null) => {
       ordered.push(node);
       byRef.set(node.ref, node);
       parentByRef.set(node.ref, parent);
-      depthByRef.set(node.ref, depth);
       for (const child of node.children) {
-        if (typeof child !== "string") visit(child, node, depth + 1);
+        if (typeof child !== "string") visit(child, node);
       }
     };
-    for (const root of roots) visit(root, null, 0);
+    for (const root of roots) visit(root, null);
 
-    this._navigation = { ordered, byRef, parentByRef, depthByRef, roots };
+    this._navigation = { ordered, byRef, parentByRef, roots };
     return this._navigation;
-  }
-
-  private static _rebuildWithChildren(
-    node: StructuralNode,
-    children: StructuralChild[]
-  ): StructuralNode {
-    return node.copy({ children });
-  }
-
-  private static _appendChild(
-    node: StructuralNode,
-    parentRef: AriaRef,
-    child: StructuralNode
-  ): StructuralNode {
-    if (node.ref === parentRef) {
-      return StructuralTree._rebuildWithChildren(node, [
-        ...node.children,
-        child,
-      ]);
-    }
-
-    const children = node.children.map((candidate) =>
-      typeof candidate === "string"
-        ? candidate
-        : StructuralTree._appendChild(candidate, parentRef, child)
-    );
-    return StructuralTree._rebuildWithChildren(node, children);
   }
 
   static fromAriaSnapshotYaml(
