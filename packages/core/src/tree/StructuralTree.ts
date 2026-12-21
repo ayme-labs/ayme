@@ -14,7 +14,6 @@ import {
   type StructuralNodeStatus,
   type StructuralNodeStatusKind,
   type StructuralRole,
-  type VisibilityChangeStatus,
 } from "./StructuralNode";
 
 type NodeMatch = {
@@ -227,53 +226,6 @@ export class StructuralTree {
   /** Returns all nodes carrying the given reconciliation status, in preorder. */
   getNodesByStatus(status: StructuralNodeStatusKind): StructuralNode[] {
     return this._nav().ordered.filter((node) => node.status?.kind === status);
-  }
-
-  /** Returns the semantic top-level (page/document) roots carrying the given reconciliation status. */
-  getTopLevelRootsByStatus(status: StructuralNodeStatusKind): StructuralNode[] {
-    return this._nav().roots.filter((node) => node.status?.kind === status);
-  }
-
-  /**
-   * Returns the outermost changed nodes carrying the given reconciliation
-   * status: every node whose status matches and that has no ancestor with the
-   * same status.
-   *
-   * When a whole subtree is added or removed, reconciliation marks every node in
-   * that subtree with the status, so the visible change is the topmost node of
-   * each such subtree. Unlike {@link getTopLevelRootsByStatus}, this also
-   * surfaces added/removed subtrees nested under unchanged or updated ancestors,
-   * which is what preserves nested visibility effects rather than only top-level
-   * ones.
-   *
-   * Restricted to {@link VisibilityChangeStatus} because only added/removed
-   * carry visibility meaning; `unchanged`/`updated` subtree roots are not a
-   * coherent concept here.
-   */
-  getChangeRootsByStatus(status: VisibilityChangeStatus): StructuralNode[] {
-    const nav = this._nav();
-    return nav.ordered.filter((node) => {
-      if (node.status?.kind !== status) return false;
-      let parent = nav.parentByRef.get(node.ref) ?? null;
-      while (parent !== null) {
-        if (parent.status?.kind === status) return false;
-        parent = nav.parentByRef.get(parent.ref) ?? null;
-      }
-      return true;
-    });
-  }
-
-  /**
-   * Reports whether reconciliation marked any node as added, removed, or changed.
-   * A freshly parsed (unreconciled) tree carries no statuses and returns false.
-   */
-  hasAnyChanges(): boolean {
-    return this._nav().ordered.some(
-      (node) =>
-        node.status?.kind === "added" ||
-        node.status?.kind === "removed" ||
-        node.status?.kind === "updated"
-    );
   }
 
   /**

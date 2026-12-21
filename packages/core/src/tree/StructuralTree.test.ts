@@ -626,58 +626,7 @@ describe("StructuralTree status queries", () => {
     expect(tree.getNodesByStatus("updated")).toEqual([]);
   });
 
-  it("filters only top-level semantic roots by status", () => {
-    const beforeRoots = parse(
-      `
-- button "A" [ref=e1]
-- button "B" [ref=e2]
-`.trim()
-    );
-    const afterRoots = parse(
-      `
-- button "A" [ref=e1]
-- button "B" [ref=e2]
-- button "New" [ref=e11]
-`.trim()
-    );
-    const reconciled = StructuralTree.reconcile(beforeRoots, afterRoots);
-
-    expect(
-      reconciled.getTopLevelRootsByStatus("added").map((node) => node.name)
-    ).toEqual(["New"]);
-    expect(
-      reconciled.getTopLevelRootsByStatus("unchanged").map((node) => node.name)
-    ).toEqual(["A", "B"]);
-    expect(reconciled.getTopLevelRootsByStatus("removed")).toEqual([]);
-  });
-
-  it("returns the outermost added/removed nodes, including ones nested under unchanged ancestors", () => {
-    const [beforeNested, afterNested] = parsePair(
-      `
-- region "Body" [ref=e1]:
-  - button "Stay" [ref=e2]
-  - button "Old" [ref=e3]
-`.trim(),
-      `
-- region "Body" [ref=e1]:
-  - button "Stay" [ref=e2]
-  - button "New" [ref=e4]
-`.trim()
-    );
-    const reconciled = StructuralTree.reconcile(beforeNested, afterNested);
-
-    // The region itself is only `updated`, so top-level-root filtering would miss
-    // these nested changes; change roots surface them.
-    expect(reconciled.getTopLevelRootsByStatus("added")).toEqual([]);
-    expect(
-      reconciled.getChangeRootsByStatus("added").map((node) => node.name)
-    ).toEqual(["New"]);
-    expect(
-      reconciled.getChangeRootsByStatus("removed").map((node) => node.name)
-    ).toEqual(["Old"]);
-  });
-
-  it("collapses an added/removed subtree to its topmost node", () => {
+  it("marks every node of an added subtree as added", () => {
     const beforeSubtree = parse(
       `
 - region "Body" [ref=e1]
@@ -695,31 +644,9 @@ describe("StructuralTree status queries", () => {
     );
     const reconciled = StructuralTree.reconcile(beforeSubtree, afterSubtree);
 
-    // Every node in the added dialog subtree is marked `added`, but only the
-    // dialog (the topmost) is a change root.
     expect(
       reconciled.getNodesByStatus("added").map((node) => node.name)
     ).toEqual(["Modal", "Title", "Close"]);
-    expect(
-      reconciled.getChangeRootsByStatus("added").map((node) => node.name)
-    ).toEqual(["Modal"]);
-  });
-
-  it("reports whether a reconciled tree carries any change", () => {
-    const changed = StructuralTree.reconcile(before, after);
-    const unchanged = StructuralTree.reconcile(
-      parse('- button "Create" [ref=e1]'),
-      parse('- button "Create" [ref=e1]')
-    );
-
-    expect(changed.hasAnyChanges()).toBe(true);
-    expect(unchanged.hasAnyChanges()).toBe(false);
-  });
-
-  it("reports no changes on a freshly parsed (unreconciled) tree", () => {
-    const tree = parse('- button "Create" [ref=e1]');
-
-    expect(tree.hasAnyChanges()).toBe(false);
   });
 });
 
@@ -844,7 +771,6 @@ describe("StructuralTree.toCurrentTree", () => {
   it("clears all reconciliation statuses", () => {
     const current = StructuralTree.reconcile(before, after).toCurrentTree();
 
-    expect(current.hasAnyChanges()).toBe(false);
     expect(current.getNodesByStatus("added")).toEqual([]);
     expect(current.getNodesByStatus("updated")).toEqual([]);
     expect(current.getNodesByStatus("removed")).toEqual([]);
@@ -913,7 +839,6 @@ describe("StructuralTree.toCurrentTree", () => {
     const current = tree.toCurrentTree();
 
     expect(ids(current.getAllNodes())).toEqual(ids(tree.getAllNodes()));
-    expect(current.hasAnyChanges()).toBe(false);
   });
 });
 

@@ -53,14 +53,6 @@ export type StructuralNodeStatus =
 
 export type StructuralNodeStatusKind = StructuralNodeStatus["kind"];
 
-/**
- * The subset of reconciliation statuses that represent a node entering or
- * leaving the tree, i.e. the only statuses that carry visibility meaning.
- */
-export type VisibilityChangeStatus = Extract<
-  StructuralNodeStatus,
-  { kind: "added" | "removed" }
->["kind"];
 export type StructuralRole = AriaRole | "fragment" | "iframe";
 
 // Stryker disable all: a table of ARIA roles; a missing entry is a table
@@ -379,15 +371,6 @@ export class StructuralNode {
     return (
       this._attributesEqual(other) &&
       StructuralNode._directText(this) === StructuralNode._directText(other)
-    );
-  }
-
-  hasChangedDescendant(): boolean {
-    return this.children.some(
-      (child) =>
-        typeof child !== "string" &&
-        ((child.status !== undefined && child.status.kind !== "unchanged") ||
-          child.hasChangedDescendant())
     );
   }
 

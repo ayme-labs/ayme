@@ -320,32 +320,6 @@ describe("StructuralNode", () => {
     });
   });
 
-  describe("descendant changes", () => {
-    it("returns false when every structural descendant is unchanged", () => {
-      const [before, after] = parsePair(
-        '- generic [ref=e1]:\n  - button "Save" [ref=e2]',
-        '- generic [ref=e1]:\n  - button "Save" [ref=e2]'
-      );
-      expect(
-        expectNode(
-          StructuralTree.reconcile(before, after).root
-        ).hasChangedDescendant()
-      ).toBe(false);
-    });
-
-    it("finds a changed descendant at any depth", () => {
-      const [before, after] = parsePair(
-        '- generic [ref=e1]:\n  - generic [ref=e2]:\n    - button "Save" [ref=e3]',
-        '- generic [ref=e1]:\n  - generic [ref=e2]:\n    - button "Save" [disabled] [ref=e3]'
-      );
-      expect(
-        expectNode(
-          StructuralTree.reconcile(before, after).root
-        ).hasChangedDescendant()
-      ).toBe(true);
-    });
-  });
-
   describe("reconcile", () => {
     it("preserves ids and marks deep-equal nodes unchanged", () => {
       const before = parse('- button "Create" [ref=e1]');
