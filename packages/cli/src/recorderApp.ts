@@ -43,9 +43,14 @@ export type RecorderFiles = {
 
 type Place = { readonly projectDir: string; readonly name?: string };
 
+/** The command that closes the Session `ayme mcp` reaches, by the name -s
+ * or AYME_SESSION gave it: the agent's own shell may not have that name. */
+const closeCommand = (place: Place): string =>
+  place.name === undefined ? "ayme close" : `ayme -s=${place.name} close`;
+
 /** What the agent is told of a recording on a headless browser. */
-const HEADLESS =
-  "\nThe Session's browser is headless, so the developer sees no browser to record in. To give them one, close the Session with ayme close, then call ayme_capture with a url.";
+const headlessText = (place: Place): string =>
+  `\nThe Session's browser is headless, so the developer sees no browser to record in. To give them one, close the Session with ${closeCommand(place)}, then call ayme_capture with a url.`;
 
 type Running = { readonly recorder: Recorder; readonly socket: string };
 
@@ -186,8 +191,7 @@ export function recorderApp(place: Place, files: RecorderFiles) {
     server.registerTool(
       ayme_capture,
       {
-        description:
-          "Experimental: shows the developer the Recorder in this chat, when the Agent App shows MCP Apps, recording what they do in the browser of this folder's Session. With no Session open, give `url`: it opens one there on a browser the developer sees, which stays open after the recording until ayme close. It returns at once. When the developer presses Finish, the window sends a message to this chat with the Recording Package's path. Calling it while a recording runs shows that recording again.",
+        description: `Experimental: shows the developer the Recorder in this chat, when the Agent App shows MCP Apps, recording what they do in the browser of this folder's Session. With no Session open, give \`url\`: it opens one there on a browser the developer sees, which stays open after the recording until ${closeCommand(place)}. It returns at once. When the developer presses Finish, the window sends a message to this chat with the Recording Package's path. Calling it while a recording runs shows that recording again.`,
         inputSchema: fromJsonSchema<{ url?: string }>({
           type: "object",
           properties: {
@@ -216,7 +220,7 @@ export function recorderApp(place: Place, files: RecorderFiles) {
           content: [
             {
               type: "text",
-              text: `The Recorder shows in this chat, recording the Session's browser. When the developer presses Finish, the window sends a message here with the Recording Package's path; nothing to wait for until then.${headless ? HEADLESS : ""}`,
+              text: `The Recorder shows in this chat, recording the Session's browser. When the developer presses Finish, the window sends a message here with the Recording Package's path; nothing to wait for until then.${headless ? headlessText(place) : ""}`,
             },
           ],
         };
@@ -276,11 +280,13 @@ export function recorderApp(place: Place, files: RecorderFiles) {
 
   return {
     register,
-    async end() {
+    /** Ends the recording under way, and resolves with how it ended, or
+     * with nothing when none was under way. */
+    async end(): Promise<RecordingOutcome | undefined> {
       await starting;
       const now = running;
       now?.recorder.end();
-      await now?.recorder.done;
+      return now?.recorder.done;
     },
   };
 }

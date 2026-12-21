@@ -32,13 +32,21 @@ afterEach(() => {
   rmSync(folder, { recursive: true, force: true });
 });
 
-/** `ayme_capture` and the Recorder's page, as `ayme mcp` in `folder` has them. */
-function recorder() {
+/** `ayme_capture`, what it says it does, and the Recorder's page, as `ayme
+ * mcp` in `folder` has them, for the Session `name` names. */
+function recorder(name?: string) {
   const tools = new Map<string, Handler>();
+  const descriptions = new Map<string, string>();
   let page: (() => Promise<unknown>) | undefined;
   const server = {
-    registerTool: (name: string, _config: unknown, handler: Handler) =>
-      void tools.set(name, handler),
+    registerTool: (
+      tool: string,
+      config: { description: string },
+      handler: Handler
+    ) => {
+      tools.set(tool, handler);
+      descriptions.set(tool, config.description);
+    },
     registerResource: (
       _name: string,
       _uri: string,
@@ -47,11 +55,20 @@ function recorder() {
     ) => void (page = read),
   };
   recorderApp(
-    { projectDir: folder },
+    { projectDir: folder, name },
     { window: "", toolbar: "", agentApp: "" }
   ).register(server as unknown as McpServer);
-  return { capture: tools.get("ayme_capture")!, page: page! };
+  return {
+    capture: tools.get("ayme_capture")!,
+    description: descriptions.get("ayme_capture")!,
+    page: page!,
+  };
 }
+
+it("tells the agent to close the Session by the name -s or AYME_SESSION gave it", () => {
+  expect(recorder().description).toContain("until ayme close.");
+  expect(recorder("shop").description).toContain("until ayme -s=shop close.");
+});
 
 describe("ayme_capture with no Session open", () => {
   it("says there is no Session and how to open one, and its page says no recording runs", async () => {
@@ -62,7 +79,8 @@ describe("ayme_capture with no Session open", () => {
           type: "text",
           text: expect.stringMatching(
             new RegExp(
-              `^No Session is open in ${folder}\\..*\nCall ayme_capture with a url to open a Session there\\.$`
+              // The folder is a path, read literally.
+              `^No Session is open in ${folder.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\..*\nCall ayme_capture with a url to open a Session there\\.$`
             )
           ),
         },

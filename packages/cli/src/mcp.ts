@@ -87,28 +87,42 @@ export function inspectorServer(
  * the older ones that open with `initialize`, with the Recorder's built
  * `recorderFiles`, and resolves once the connection to the Agent App closed,
  * a signal stopped it or an error nothing caught broke it, and a recording
- * under way ended.
+ * under way ended: with 1 when an error broke it or that recording could not
+ * be saved, else 0.
  */
 export function serveMcp(
   place: Place,
   script: string,
   recorderFiles: RecorderFiles
-): Promise<void> {
+): Promise<number> {
   const recorder = recorderApp(place, recorderFiles);
   return new Promise((resolve) => {
+    let broke = false;
     // What the developer recorded so far is saved, not lost, however `ayme mcp` stops; a second stop waits for the first.
     let ending: Promise<void> | undefined;
     const end = () =>
-      (ending ??= recorder
-        .end()
-        .catch(() => {})
-        .finally(resolve));
+      (ending ??= recorder.end().then(
+        (outcome) => {
+          if (outcome?.kind === "failed")
+            process.stderr.write(
+              `ayme mcp could not save the recording: ${outcome.reason}\n`
+            );
+          resolve(broke || outcome?.kind === "failed" ? 1 : 0);
+        },
+        (cause: unknown) => {
+          process.stderr.write(
+            `ayme mcp could not end the recording: ${shown(cause)}\n`
+          );
+          resolve(1);
+        }
+      ));
     for (const signal of ENDING_SIGNALS) process.on(signal, end);
     for (const event of UNCAUGHT)
       process.on(event, (cause) => {
         process.stderr.write(
           `ayme mcp hit an error it did not expect, and stops after saving a recording under way: ${shown(cause)}\n`
         );
+        broke = true;
         void end();
       });
     const transport = new StdioServerTransport();
