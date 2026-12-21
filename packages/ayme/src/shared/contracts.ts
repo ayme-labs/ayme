@@ -153,27 +153,59 @@ export type PomDefinitionsResult = {
   definitions: readonly PomDefinition[];
 };
 
-export function isJsonValue(
+/**
+ * What keeps `value` from being written as JSON, and the path it is at, `""`
+ * for `value` itself. An undefined field or item keeps nothing from it, since
+ * JSON leaves such a field out and writes such an item as null. A page
+ * element or class instance does, since what JSON would write of its insides
+ * means nothing to a reader.
+ */
+export function notJson(
   value: unknown,
-  ancestors: WeakSet<object> = new WeakSet()
-): value is JsonValue {
-  if (isJsonPrimitive(value)) return true;
-  if (typeof value !== "object" || value === null) return false;
-  if (ancestors.has(value)) return false;
-  ancestors.add(value);
-  let valid: boolean;
-  if (Array.isArray(value)) {
-    valid = value.every((v) => isJsonValue(v, ancestors));
-  } else {
-    // Reject non-plain objects (DOM nodes, class instances, etc.)
-    const proto = Object.getPrototypeOf(value);
-    valid =
-      (proto === Object.prototype || proto === null) &&
-      Object.values(value).every((v) => isJsonValue(v, ancestors));
+  path = "",
+  ancestors: ReadonlySet<object> = new Set()
+): { path: string; what: string } | undefined {
+  const at = (what: string) => ({ path, what });
+  if (value === undefined || isJsonPrimitive(value)) return undefined;
+  if (typeof value === "number") return at(String(value));
+  if (typeof value !== "object" || value === null)
+    return at(`a ${typeof value}`);
+  if (ancestors.has(value)) return at("an object that contains itself");
+  const proto = Object.getPrototypeOf(value) as object | null;
+  const isArray = Array.isArray(value);
+  if (!isArray && proto !== Object.prototype && proto !== null)
+    return at(instanceText(proto));
+  const inside: [string, unknown][] = isArray
+    ? Array.from(value, (item, index) => [`${path}[${index}]`, item])
+    : Object.entries(value).map(([key, field]) => [
+        fieldPath(path, key),
+        field,
+      ]);
+  const within = new Set([...ancestors, value]);
+  for (const [where, item] of inside) {
+    const found = notJson(item, where, within);
+    if (found) return found;
   }
-  ancestors.delete(value);
-  return valid;
+  return undefined;
 }
+
+// A key can be text of the page, so one that is no plain name is quoted.
+function fieldPath(path: string, key: string): string {
+  if (!/^[\w$]+$/.test(key)) return `${path}[${JSON.stringify(key)}]`;
+  return path ? `${path}.${key}` : key;
+}
+
+function instanceText(proto: object): string {
+  const name: unknown = (proto as { constructor?: { name?: unknown } })
+    .constructor?.name;
+  if (typeof name !== "string" || !name) return "a class instance";
+  // esbuild, which bundles Playwright, renames its Locator to _Locator.
+  return `an instance of ${name.replace(/^_/, "")}`;
+}
+
+/** Whether `value` can be written as JSON; see {@link notJson}. */
+export const isJsonValue = (value: unknown): value is JsonValue =>
+  value !== undefined && notJson(value) === undefined;
 
 /** A tool as an agent reads it, apart from its input schema. */
 export type ToolDescriptor = {

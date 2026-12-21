@@ -18,7 +18,8 @@ import {
 import { assertReachable } from "../../page-state/application";
 import {
   asSentence,
-  isJsonValue,
+  notJson,
+  type JsonValue,
   RefResolutionError,
   refuseViolations,
   RuntimeStateError,
@@ -975,7 +976,7 @@ async function performPageObjectAction(
     returned = Promise.resolve(value);
     return value;
   });
-  // Stryker disable next-line ConditionalExpression: equivalent, without a load runAction has already thrown what the action threw and carries its JSON result.
+  // Stryker disable next-line ConditionalExpression: equivalent, without a load runAction has already thrown what the action threw.
   const loaded = result.loading !== undefined;
   // The Run lasts until the action returns, past a load it started, with
   // what it returns or throws, so the next Run on the page cannot act beside
@@ -984,9 +985,25 @@ async function performPageObjectAction(
   const value = await returned.catch((error: unknown) => {
     throw loaded ? markFailedAfterFullLoad(error) : error;
   });
-  if (loaded && value !== undefined && isJsonValue(value))
-    result.result = value;
-  return result;
+  return { ...result, ...shownResult(value, tool) };
+}
+
+/** What `value`, which `tool`'s action returned, puts in its answer: the
+ * value as JSON, or why it is not there. */
+function shownResult(
+  value: unknown,
+  { returnPoms }: ToolManifest
+): Pick<ActionResult, "result" | "resultNotShown"> {
+  if (value === undefined) return {};
+  const found = notJson(value);
+  if (!found) return { result: JSON.parse(JSON.stringify(value)) as JsonValue };
+  // The tool's description names the Page Objects the action may return, and
+  // the Page Object Tree shows them, so a reason would tell the agent nothing.
+  if (returnPoms?.length && found.path === "") return {};
+  const where = found.path && `a value whose ${found.path} is `;
+  return {
+    resultNotShown: `The action returned ${where}${found.what}, which is not a JSON value.`,
+  };
 }
 
 function isCallable(value: unknown): value is (...args: unknown[]) => unknown {

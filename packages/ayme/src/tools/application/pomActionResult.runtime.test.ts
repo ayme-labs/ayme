@@ -55,15 +55,57 @@ describe("Page Object Action results", () => {
     ).toEqual({ settled: true, result: { total: 42 } });
   });
 
-  it("drops a non-JSON return value from a Page Object Action", async () => {
+  it("leaves out the undefined fields of a returned value, as JSON does", async () => {
     expect(
       await answerOf(
-        returning("LocatorPage", (page) => ({ nested: page.locator("div") }))
+        returning("ContactPage", () => ({
+          name: "Ada",
+          address: { city: "London", zip: undefined },
+          tags: undefined,
+        }))
       )
-    ).toEqual({ settled: true });
+    ).toStrictEqual({
+      settled: true,
+      result: { name: "Ada", address: { city: "London" } },
+    });
   });
 
-  it("drops a returned Page Object class instance from a Page Object Action", async () => {
+  it("says why a returned value that holds a page element is not shown", async () => {
+    expect(
+      await answerOf(
+        returning("LocatorPage", (page) => ({
+          name: "Ada",
+          rows: [{ nested: page.locator("div") }],
+        }))
+      )
+    ).toEqual({
+      settled: true,
+      resultNotShown:
+        "The action returned a value whose rows[0].nested is an instance of Locator, which is not a JSON value.",
+    });
+  });
+
+  it("says why a returned value that is not JSON itself is not shown", async () => {
+    expect(await answerOf(returning("MapPage", () => new Map()))).toEqual({
+      settled: true,
+      resultNotShown:
+        "The action returned an instance of Map, which is not a JSON value.",
+    });
+  });
+
+  it("says what is not JSON in a value an action that may return a Page Object returned instead", async () => {
+    expect(
+      await answerOf(
+        returning("SignInPage", () => ({ at: new Date() }), ["AccountPage"])
+      )
+    ).toEqual({
+      settled: true,
+      resultNotShown:
+        "The action returned a value whose at is an instance of Date, which is not a JSON value.",
+    });
+  });
+
+  it("leaves out, without a word, a Page Object the action is declared to return", async () => {
     class ChildComponent {
       constructor(readonly name: string) {}
     }

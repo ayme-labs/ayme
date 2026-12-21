@@ -428,6 +428,31 @@ it("a Run that returned nothing and changed nothing answers only whether the pag
   ).toEqual({ ok: true, text: "settled: true", data: { settled: true } });
 });
 
+it("a Run whose returned value cannot be shown answers why, in place of the result", async () => {
+  const { session, browser } = await startScriptedSession(opening);
+  const answer = {
+    settled: true,
+    resultNotShown:
+      "The action returned an instance of Map, which is not a JSON value.",
+    changes: 'Basket po1\n  items: [] → ["Milk"]',
+  };
+  browser.answerRuns(async () => answer);
+
+  expect(
+    await session.ask({ call: { tool: "Basket.add", input: {} } })
+  ).toEqual({
+    ok: true,
+    text: [
+      "settled: true",
+      "result not shown: The action returned an instance of Map, which is not a JSON value.",
+      "changes:",
+      "Basket po1",
+      '  items: [] → ["Milk"]',
+    ].join("\n"),
+    data: answer,
+  });
+});
+
 it("a failed Run is answered with why and how the Page Object Tree changed while it ran, and the Session goes on", async () => {
   const { session, browser } = await startScriptedSession(opening);
   browser.answerRuns(async () => {

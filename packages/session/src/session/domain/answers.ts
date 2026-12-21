@@ -287,6 +287,9 @@ export const callAnswer = (answer: RunAnswer): SessionAnswer => ({
     ...(answer.result === undefined
       ? []
       : [`result: ${JSON.stringify(answer.result)}`]),
+    ...(answer.resultNotShown === undefined
+      ? []
+      : [`result not shown: ${answer.resultNotShown}`]),
     ...(answer.url === undefined ? [] : [`url: ${answer.url}`]),
     ...(answer.changes === undefined ? [] : changesLines(answer.changes)),
   ].join("\n"),

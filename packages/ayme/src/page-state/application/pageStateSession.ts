@@ -1,4 +1,4 @@
-import { isJsonValue, type ActionOutcome, type Capture } from "../../shared";
+import type { ActionOutcome, Capture } from "../../shared";
 import type { ActionResult } from "../domain/actionResult";
 import { structureCapture, treeRefAllocator } from "../domain/capturedPage";
 import {
@@ -84,8 +84,8 @@ export class PageStateSession {
 
   /**
    * Run `perform` as an action: wait for a Settled Page after it and answer
-   * with what it returned, when that is JSON, and whether the page settled
-   * before the deadline. What `perform` throws travels on once the page
+   * with whether the page settled before the deadline. What `perform` returned
+   * is its caller's to keep. What `perform` throws travels on once the page
    * settled.
    *
    * An action that starts a full page load answers at once when the page
@@ -101,11 +101,6 @@ export class PageStateSession {
     if (outcome.kind === "loading")
       return { settled: false, loading: outcome.url };
     if (outcome.kind === "threw") throw outcome.error;
-    return {
-      settled: outcome.stable,
-      ...(outcome.result !== undefined && isJsonValue(outcome.result)
-        ? { result: outcome.result }
-        : {}),
-    };
+    return { settled: outcome.stable };
   }
 }

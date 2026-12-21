@@ -7,6 +7,8 @@ export type RunAnswer = {
   readonly settled: boolean;
   /** What the action returned, when it returned something. */
   readonly result?: unknown;
+  /** Why there is no `result`, when what the action returned cannot be shown. */
+  readonly resultNotShown?: string;
   /** The URL, when the action changed it. */
   readonly url?: string;
   /** How the Page Object Tree changed, as a tree. */
