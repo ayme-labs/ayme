@@ -17,10 +17,7 @@ import {
   type StructuralVisitOpeningNavigationEntry,
 } from "./StructuralTimeline";
 import { VisitIdFactory } from "./VisitIdFactory";
-import {
-  StructuralIdentityLedger,
-  type StructuralLifecycleMoment,
-} from "./StructuralIdentityLedger";
+import { StructuralIdentityLedger } from "./StructuralIdentityLedger";
 
 export type { StructuralVisitSnapshot } from "./StructuralTimeline";
 
@@ -32,10 +29,7 @@ export type { StructuralVisitSnapshot } from "./StructuralTimeline";
  */
 type PageIdentities = {
   readonly ledger: StructuralIdentityLedger;
-  readonly pending: {
-    entry: StructuralObservationEntry;
-    moment: StructuralLifecycleMoment;
-  }[];
+  readonly pending: StructuralObservationEntry[];
   /** The observation the ledger last reconciled. */
   through: StructuralObservationEntry | null;
   drained: Promise<unknown>;
@@ -118,22 +112,7 @@ export class StructuralObservationSession {
   recordObservation(
     entry: StructuralObservationEntry
   ): StructuralObservationEntry {
-    this._pageIdentities(entry.pageId).pending.push({
-      entry,
-      moment: {
-        visitId:
-          entry.capturedForVisitId ??
-          this._timeline.currentVisitIdForPage(entry.pageId),
-        afterActionId:
-          entry.relation !== "before" && entry.capturedForActionId
-            ? entry.capturedForActionId
-            : this._timeline.latestActionStartedForPage(
-                entry.pageId,
-                entry.at,
-                entry.capturedForActionId
-              ),
-      },
-    });
+    this._pageIdentities(entry.pageId).pending.push(entry);
     return entry;
   }
 
@@ -146,8 +125,7 @@ export class StructuralObservationSession {
   /**
    * Read the page's identity ledger once every observation recorded so far is
    * reconciled into it, in recording order. Continuity runs through every
-   * observation of the page, across its Visits; each appearance and
-   * disappearance names its Visit and the action it followed.
+   * observation of the page, across its Visits.
    *
    * `read` runs in the same step as the last reconcile and receives the
    * observation the ledger now stands at, so a caller can pair the ledger's
@@ -172,10 +150,10 @@ export class StructuralObservationSession {
       .catch(() => {})
       .then(async () => {
         while (page.pending.length > 0) {
-          const { entry, moment } = page.pending[0]!;
+          const entry = page.pending[0]!;
           const tree = await entry.tree.resolve();
           page.pending.shift();
-          page.ledger.advance(tree, moment);
+          page.ledger.advance(tree);
           page.through = entry;
         }
         return read(page.ledger, page.through);

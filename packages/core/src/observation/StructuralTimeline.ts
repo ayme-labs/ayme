@@ -124,23 +124,6 @@ export type StructuralObservationEntry = {
    * `readChange` reads the observation.
    */
   readonly tree: StructuralTreeEvidence;
-  /**
-   * Set when this observation was captured for a specific action. With no `relation`, or `"after"`,
-   * the identity ledger attributes what it shows to that action.
-   */
-  readonly capturedForActionId?: StructuralActionId;
-  /**
-   * How this observation relates to `capturedForActionId`: `"before"` when the host captured it right
-   * before the action started, `"after"` (the default) when it is the action's post-action capture.
-   * The identity ledger attributes a `"before"` observation to the action started before that one.
-   */
-  readonly relation?: "before" | "after";
-  /**
-   * Set when this observation is a visit's start capture. The identity ledger attributes what it
-   * shows to that visit rather than to the page's current one, since a capture can finish after the
-   * page has opened another visit.
-   */
-  readonly capturedForVisitId?: VisitId;
 };
 
 export type StructuralActionStartedEntry = {
@@ -173,40 +156,6 @@ export class StructuralTimeline {
 
   visits(): ReadonlyArray<StructuralVisitSnapshot> {
     return deriveVisitsFromEntries(this._entries);
-  }
-
-  currentVisitIdForPage(pageId: PageId): VisitId | null {
-    let current: VisitId | null = null;
-    for (const entry of this._entries) {
-      if (
-        entry.kind !== "navigation" ||
-        entry.startedVisitId === undefined ||
-        entry.pageId !== pageId
-      )
-        continue;
-      current = entry.startedVisitId;
-    }
-    return current;
-  }
-
-  /**
-   * The action most recently started on the page, in timeline order, at or
-   * before `at`; with `startedBefore`, the latest one started before that
-   * action. Null before any.
-   */
-  latestActionStartedForPage(
-    pageId: PageId,
-    at: MonotonicTimeMs,
-    startedBefore?: StructuralActionId
-  ): StructuralActionId | null {
-    let latest: StructuralActionId | null = null;
-    for (const entry of this._entries) {
-      if (entry.at > at) break;
-      if (entry.kind !== "action-started" || entry.pageId !== pageId) continue;
-      if (entry.actionId === startedBefore) break;
-      latest = entry.actionId;
-    }
-    return latest;
   }
 
   latestNavigationUrlForPage(pageId: PageId): string | null {

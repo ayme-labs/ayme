@@ -4,12 +4,7 @@ import { PageIdSchema } from "../capture/PageId";
 import { StructuralTree } from "../tree/StructuralTree";
 import { SyntheticAriaRefFactory } from "../tree/SyntheticAriaRefFactory";
 import { AriaRefSchema } from "../tree/StructuralTypes";
-import {
-  StructuralActionIdSchema,
-  type StructuralActionId,
-} from "./StructuralAction";
 import { StructuralObservationSession } from "./StructuralObservationSession";
-import type { StructuralObservationEntry } from "./StructuralTimeline";
 import { VisitIdSchema } from "./Visit";
 
 const PAGE = PageIdSchema.parse("page@test");
@@ -179,11 +174,7 @@ describe("StructuralObservationSession identity ledger", () => {
       clock: { now: () => ++now },
     });
     const at = () => MonotonicTimeMsSchema.parse(++now);
-    const observe = (
-      yaml: string,
-      capturedForActionId?: StructuralActionId,
-      resolve?: () => Promise<StructuralTree>
-    ) => {
+    const observe = (yaml: string, resolve?: () => Promise<StructuralTree>) => {
       const observedAt = at();
       const observed = StructuralTree.fromAriaSnapshotYaml(
         yaml,
@@ -198,53 +189,32 @@ describe("StructuralObservationSession identity ledger", () => {
           capturedAt: observedAt,
           resolve: resolve ?? (async () => observed),
         },
-        ...(capturedForActionId ? { capturedForActionId } : {}),
       });
-    };
-    const startAction = (id: string) => {
-      const actionId = StructuralActionIdSchema.parse(id);
-      session.recordActionStarted({
-        kind: "action-started",
-        at: at(),
-        pageId: PAGE,
-        actionId,
-      });
-      return actionId;
     };
     const navigate = (url: string, cause: "initial" | "navigate") =>
       session.recordNavigation({ pageId: PAGE, url, cause });
     const ledger = () => session.readIdentityLedger(PAGE, (read) => read);
-    return { session, observe, startAction, navigate, ledger };
+    return { session, observe, navigate, ledger };
   }
 
-  it("reconciles observations in recording order and attributes each to its Visit and action", async () => {
-    const { observe, startAction, navigate, ledger } = recordingSession();
+  it("reconciles observations in recording order", async () => {
+    const { observe, navigate, ledger } = recordingSession();
     navigate("https://example.test/", "initial");
     observe('- button "Save" [ref=e1]');
-    const actionId = startAction("interaction_1");
-    observe('- button "Save" [ref=e4]\n- status "Saved" [ref=e5]', actionId);
+    observe('- button "Save" [ref=e4]\n- status "Saved" [ref=e5]');
 
     const read = await ledger();
 
     expect(read.resolve(ref("e1"))).toMatchObject({ currentRef: "e4" });
-    expect(read.lifecycle(ref("e5"))?.appeared).toEqual({
-      visitId: "visit_1",
-      afterActionId: actionId,
-    });
-    expect(read.lifecycle(ref("e1"))?.appeared).toEqual({
-      visitId: "visit_1",
-      afterActionId: null,
-    });
   });
 
-  it("keeps continuity across a same-document route change and attributes a removal to the action and Visit it happened in", async () => {
-    const { observe, startAction, navigate, ledger } = recordingSession();
+  it("keeps continuity across a same-document route change", async () => {
+    const { observe, navigate, ledger } = recordingSession();
     navigate("https://example.test/", "initial");
     observe('- button "Save" [ref=e1]\n- status "Draft" [ref=e2]');
     navigate("https://example.test/orders", "navigate");
     observe('- button "Save" [ref=e3]\n- status "Draft" [ref=e4]');
-    const clear = startAction("interaction_1");
-    observe('- button "Save" [ref=e5]', clear);
+    observe('- button "Save" [ref=e5]');
 
     const read = await ledger();
 
@@ -255,108 +225,6 @@ describe("StructuralObservationSession identity ledger", () => {
     expect(read.resolve(ref("e2"))).toMatchObject({
       status: "unresolved",
       reason: "removed",
-    });
-    expect(read.lifecycle(ref("e2"))).toEqual({
-      appeared: { visitId: "visit_1", afterActionId: null },
-      disappeared: { visitId: "visit_2", afterActionId: clear },
-    });
-  });
-
-  it("attributes an action's before observation, recorded once the action started, to the action before it", async () => {
-    const { session, observe, startAction, navigate, ledger } =
-      recordingSession();
-    navigate("https://example.test/", "initial");
-    observe('- button "Save" [ref=e1]');
-    const first = startAction("interaction_1");
-    observe('- button "Save" [ref=e2]', first);
-    const second = startAction("interaction_2");
-    const observedAt = MonotonicTimeMsSchema.parse(100);
-    const before = StructuralTree.fromAriaSnapshotYaml(
-      '- button "Save" [ref=e3]\n- status "Draft" [ref=e4]',
-      new SyntheticAriaRefFactory()
-    );
-    session.recordObservation({
-      kind: "observation",
-      at: observedAt,
-      pageId: PAGE,
-      tree: {
-        pageId: PAGE,
-        capturedAt: observedAt,
-        resolve: async () => before,
-      },
-      capturedForActionId: second,
-      relation: "before",
-    });
-
-    expect((await ledger()).lifecycle(ref("e4"))?.appeared).toEqual({
-      visitId: "visit_1",
-      afterActionId: first,
-    });
-  });
-
-  it("attributes an observation to the latest action started by its time, not by when it was recorded", async () => {
-    const { session, observe, startAction, navigate, ledger } =
-      recordingSession();
-    navigate("https://example.test/", "initial");
-    const observedAt = MonotonicTimeMsSchema.parse(
-      observe('- button "Save" [ref=e1]').at + 0.5
-    );
-    startAction("interaction_1");
-    const late = StructuralTree.fromAriaSnapshotYaml(
-      '- button "Save" [ref=e2]\n- status "Draft" [ref=e3]',
-      new SyntheticAriaRefFactory()
-    );
-    session.recordObservation({
-      kind: "observation",
-      at: observedAt,
-      pageId: PAGE,
-      tree: { pageId: PAGE, capturedAt: observedAt, resolve: async () => late },
-    });
-
-    expect((await ledger()).lifecycle(ref("e3"))?.appeared).toEqual({
-      visitId: "visit_1",
-      afterActionId: null,
-    });
-  });
-
-  it("attributes an observation stamped at an action's start to that action, and ignores other pages' actions", async () => {
-    const { session, navigate, ledger } = recordingSession();
-    navigate("https://example.test/", "initial");
-    const record = (at: number, yaml: string) => {
-      const observedAt = MonotonicTimeMsSchema.parse(at);
-      const tree = StructuralTree.fromAriaSnapshotYaml(
-        yaml,
-        new SyntheticAriaRefFactory()
-      );
-      session.recordObservation({
-        kind: "observation",
-        at: observedAt,
-        pageId: PAGE,
-        tree: {
-          pageId: PAGE,
-          capturedAt: observedAt,
-          resolve: async () => tree,
-        },
-      });
-    };
-    const start = (at: number, id: string, pageId = PAGE) => {
-      const actionId = StructuralActionIdSchema.parse(id);
-      session.recordActionStarted({
-        kind: "action-started",
-        at: MonotonicTimeMsSchema.parse(at),
-        pageId,
-        actionId,
-      });
-      return actionId;
-    };
-    record(10, '- button "Save" [ref=e1]');
-    const onPage = start(20, "interaction_1");
-    start(20, "interaction_2", PageIdSchema.parse("page@other"));
-    record(20, '- button "Save" [ref=e2]\n- status "Draft" [ref=e3]');
-
-    expect((await ledger()).lifecycle(ref("e3"))?.appeared).toEqual({
-      visitId: "visit_1",
-      afterActionId: onPage,
     });
   });
 
@@ -374,7 +242,7 @@ describe("StructuralObservationSession identity ledger", () => {
     const { observe, ledger } = recordingSession();
     observe('- button "Save" [ref=e1]');
     let broken = true;
-    observe('- button "Save" [ref=e2]', undefined, async () => {
+    observe('- button "Save" [ref=e2]', async () => {
       if (broken) throw new Error("unresolvable");
       return StructuralTree.fromAriaSnapshotYaml(
         '- button "Save" [ref=e2]',
@@ -417,14 +285,7 @@ describe("StructuralObservationSession readChange", () => {
       clock: { now: () => ++now },
     });
     const at = () => MonotonicTimeMsSchema.parse(++now);
-    const observe = (
-      yaml: string,
-      action?: {
-        capturedForActionId: StructuralActionId;
-        relation?: "before" | "after";
-      },
-      pageId = PAGE
-    ) => {
+    const observe = (yaml: string, pageId = PAGE) => {
       const observedAt = at();
       const observed = StructuralTree.fromAriaSnapshotYaml(
         yaml,
@@ -435,29 +296,11 @@ describe("StructuralObservationSession readChange", () => {
         at: observedAt,
         pageId,
         tree: { pageId, capturedAt: observedAt, resolve: async () => observed },
-        ...action,
       });
     };
-    const startAction = (id: string) => {
-      const actionId = StructuralActionIdSchema.parse(id);
-      session.recordActionStarted({
-        kind: "action-started",
-        at: at(),
-        pageId: PAGE,
-        actionId,
-      });
-      return actionId;
-    };
-    const completeAction = (actionId: StructuralActionId) =>
-      session.recordActionCompleted({
-        kind: "action-completed",
-        at: at(),
-        pageId: PAGE,
-        actionId,
-      });
     const navigate = (url: string, cause: "initial" | "navigate") =>
       session.recordNavigation({ pageId: PAGE, url, cause });
-    return { session, observe, startAction, completeAction, navigate };
+    return { session, observe, navigate };
   }
 
   it("reads what changed between two observations, keeping the identity of the nodes present in both", async () => {
@@ -532,85 +375,11 @@ describe("StructuralObservationSession readChange", () => {
     const from = observe('- button "Save" [ref=e1]');
     const other = observe(
       '- button "Save" [ref=e1]',
-      undefined,
       PageIdSchema.parse("page@other")
     );
 
     await expect(session.readChange(PAGE, from, other)).rejects.toThrow(
       "page@other"
     );
-  });
-});
-
-describe("StructuralObservationSession visit-start capture that completes after the next navigation", () => {
-  const ref = AriaRefSchema.parse;
-
-  /**
-   * Visit A opens at 100 and is captured at 150. Visit B opens at 200, but the
-   * page navigates again at 210, opening C, before B's start capture returns
-   * at 260. C's own start capture returns at 300.
-   */
-  function racedSession() {
-    let now = 0;
-    const session = new StructuralObservationSession({
-      clock: { now: () => now },
-    });
-    const navigate = (at: number, url: string) => {
-      now = at;
-      const registration = session.recordNavigation({
-        pageId: PAGE,
-        url,
-        cause: "navigate",
-      });
-      if (registration.kind !== "visit-started")
-        throw new Error("Expected the navigation to start a visit.");
-      return registration.visit.id;
-    };
-    const observe = (
-      at: number,
-      yaml: string,
-      extra: Partial<StructuralObservationEntry> = {}
-    ) => {
-      const observedAt = MonotonicTimeMsSchema.parse(at);
-      const tree = StructuralTree.fromAriaSnapshotYaml(
-        yaml,
-        new SyntheticAriaRefFactory()
-      );
-      return session.recordObservation({
-        kind: "observation",
-        at: observedAt,
-        pageId: PAGE,
-        tree: {
-          pageId: PAGE,
-          capturedAt: observedAt,
-          resolve: async () => tree,
-        },
-        ...extra,
-      });
-    };
-    const a = navigate(100, "https://app.test/");
-    observe(150, '- heading "A" [ref=e1]', { capturedForVisitId: a });
-    const b = navigate(200, "https://app.test/step-1");
-    const c = navigate(210, "https://app.test/step-2");
-    const lateB = () =>
-      observe(260, '- heading "B" [ref=e2]\n- button "Only in B" [ref=e4]', {
-        capturedForVisitId: b,
-      });
-    const startC = () =>
-      observe(300, '- heading "C" [ref=e3]\n- link "Only in C" [ref=e5]', {
-        capturedForVisitId: c,
-      });
-    return { session, b, c, lateB, startC, ref };
-  }
-
-  it("records the nodes a visit's late start capture shows as appearing in that visit", async () => {
-    const { session, b, c, lateB, startC, ref } = racedSession();
-    lateB();
-    startC();
-
-    const ledger = await session.readIdentityLedger(PAGE, (read) => read);
-
-    expect(ledger.lifecycle(ref("e4"))?.appeared.visitId).toBe(b);
-    expect(ledger.lifecycle(ref("e5"))?.appeared.visitId).toBe(c);
   });
 });
