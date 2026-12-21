@@ -1172,11 +1172,13 @@ export class StructuralTree {
     };
   }
 
+  // The line patterns below match content with [^\r\n], not ".": YAML breaks
+  // lines only at \n and \r, and "." would also refuse U+2028 and U+2029.
   private static _parsePropertyLine(trimmedLine: string): {
     name: string;
     value: string;
   } {
-    const match = /^- \/([^:]+):(?:\s(.*))?$/.exec(trimmedLine);
+    const match = /^- \/([^:]+):(?:\s([^\r\n]*))?$/.exec(trimmedLine);
     if (!match) throw new Error(`Invalid property line: ${trimmedLine}`);
     return {
       name: match[1]!,
@@ -1185,7 +1187,7 @@ export class StructuralTree {
   }
 
   private static _parseTextLine(trimmedLine: string): string {
-    const match = /^- text:(?:\s(.*))?$/.exec(trimmedLine);
+    const match = /^- text:(?:\s([^\r\n]*))?$/.exec(trimmedLine);
     if (!match) throw new Error(`Invalid text line: ${trimmedLine}`);
     return StructuralTree._parseScalar(match[1] ?? "");
   }
@@ -1193,13 +1195,13 @@ export class StructuralTree {
   private static _parseNodeLine(trimmedLine: string): ParsedNodeLine {
     // Playwright single-quotes a whole YAML key that contains ` #`, `: `,
     // braces or backticks, e.g. - 'button "Fix #1" [ref=e2]':
-    const quotedKey = /^- '((?:[^']|'')*)'(:.*)?$/.exec(trimmedLine);
+    const quotedKey = /^- '((?:[^']|'')*)'(:[^\r\n]*)?$/.exec(trimmedLine);
     if (quotedKey)
       trimmedLine = `- ${quotedKey[1]!.replace(/''/g, "'")}${quotedKey[2] ?? ""}`;
     // Playwright prints a name unquoted when it starts and ends with "/",
     // e.g. - link / [ref=e3] or - link /docs/
     const match =
-      /^- ([^"[\]:/]+?)(?: "((?:[^"\\]|\\.)*)"| (\/(?:.*?\/)?(?= \[|:|$)))?((?: \[[^\]]+\])*)(?::(?:\s(.*))?)?$/.exec(
+      /^- ([^"[\]:/]+?)(?: "((?:[^"\\]|\\.)*)"| (\/(?:[^\r\n]*?\/)?(?= \[|:|$)))?((?: \[[^\]]+\])*)(?::(?:\s([^\r\n]*))?)?$/.exec(
         trimmedLine
       );
     if (!match) throw new Error(`Invalid aria node line: ${trimmedLine}`);
