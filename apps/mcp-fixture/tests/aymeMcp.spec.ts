@@ -1,7 +1,9 @@
 import { randomBytes } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { aymeCommand, runAyme } from "@ayme-dev/cli/testing";
@@ -36,9 +38,21 @@ const REVISIONS = ["2025-11-25", "2026-07-28"] as const;
 /** The tools `ayme mcp` offers. */
 const INSPECT = "ayme_inspect";
 const CAPTURE = "ayme_capture";
-const TELL = "ayme_capture_tell";
+const STATUS = "ayme_capture_status";
 
 type Mcp = Awaited<ReturnType<typeof startMcp>>;
+
+/** What a tool call's result says, and whether it is an error. */
+async function said(
+  calling: Promise<unknown>
+): Promise<{ text: string; isError: boolean }> {
+  const { content, isError } = (await calling) as {
+    content: { type: string; text: string }[];
+    isError?: boolean;
+  };
+  expect(content).toHaveLength(1);
+  return { text: content[0]!.text, isError: isError === true };
+}
 
 /** Starts `ayme mcp` with `args` in `cwd`, with `env`, and opens an MCP
  * conversation with it under `revision`. */
@@ -75,11 +89,12 @@ async function startMcp(
     stderr: () => stderr,
     /** Calls `ayme_inspect`, and resolves with its whole result. */
     inspect: () => client.callTool({ name: INSPECT, arguments: {} }),
-    /** Calls `ayme_capture`, and resolves with its whole result. */
-    capture: () => client.callTool({ name: CAPTURE, arguments: {} }),
-    /** Calls a tool as the Agent App does for the page it shows. */
-    call: (params: { name: string; arguments?: Record<string, unknown> }) =>
-      client.callTool(params),
+    /** Calls `ayme_capture`, and resolves with what its result says and
+     * whether it is an error. */
+    capture: () => said(client.callTool({ name: CAPTURE, arguments: {} })),
+    /** Calls `ayme_capture_status`, and resolves with what it says. */
+    status: async () =>
+      (await said(client.callTool({ name: STATUS, arguments: {} }))).text,
     /** The page `tool` points an Agent App to, as the Agent App reads it. */
     async page(tool = INSPECT) {
       const { tools } = await client.listTools();
@@ -158,22 +173,49 @@ async function automatedTab(opened: string): Promise<Page> {
 }
 
 /**
+ * A Chromium the browser automation started at `url`, for `ayme attach`,
+ * with the address of its DevTools protocol. With `shown` it does not say
+ * it is headless: where the tests run there may be no screen to show a
+ * window on, so it runs headless under a user agent of its own, which is
+ * all a Session reads of whether a browser it joined shows one.
+ */
+async function automationAt(
+  url: string,
+  { shown }: { shown: boolean }
+): Promise<{ address: string; page: Page }> {
+  const profile = await mkdtemp(join(tmpdir(), "ayme-automation-"));
+  cleanups.push(() => rm(profile, { recursive: true, force: true }));
+  // Port 0: Chromium picks a free one and writes it into the profile.
+  const context = await chromium.launchPersistentContext(profile, {
+    args: [
+      "--remote-debugging-port=0",
+      ...(shown ? ["--user-agent=Mozilla/5.0 Chrome/999.0.0.0"] : []),
+    ],
+  });
+  cleanups.push(() => context.close());
+  const page = context.pages()[0] ?? (await context.newPage());
+  await page.goto(url);
+  const port = (
+    await readFile(join(profile, "DevToolsActivePort"), "utf8")
+  ).split("\n")[0]!;
+  return { address: `http://127.0.0.1:${port}`, page };
+}
+
+/**
  * Shows `app` in a stand-in Agent App, in a browser context of its own,
  * under the policy T3 Code was measured to apply, the strictest of the
  * Agent Apps measured: inline scripts and styles only, and connections only
  * to the origins the page declares. From a loopback server of its own: a
  * document Playwright fulfils has no address, so Chrome would take it for a
- * public one and block its connection to the loopback server.
+ * public one and block its connection to the loopback server. With `result`,
+ * the Agent App hands the page that text as the result of the tool call the
+ * page belongs to.
  */
 async function showInAgentApp(
   browser: Browser,
   baseURL: string,
   app: { html: string; connectDomains: string[] },
-  /** Answers the page's calls of the server's tools, when given. */
-  server?: (params: {
-    name: string;
-    arguments?: Record<string, unknown>;
-  }) => Promise<unknown>
+  result?: string
 ) {
   // The page holds the Session's token: it goes to the frame at an address
   // no other local client can guess, and is kept nowhere.
@@ -212,9 +254,8 @@ async function showInAgentApp(
     await closeServer(frameServer);
   });
   const page = await context.newPage();
-  if (server) await page.exposeFunction("aymeServer", server);
   await page.goto(
-    `${baseURL}/agent-app.html?modes=inline&announce=1&resize=1&frame=${encodeURIComponent(frameAddress)}`
+    `${baseURL}/agent-app.html?modes=inline&announce=1&resize=1&frame=${encodeURIComponent(frameAddress)}${result === undefined ? "" : `&result=${encodeURIComponent(result)}`}`
   );
   const frame = page.frameLocator("#app");
   const inspector = new Inspector(
@@ -226,6 +267,8 @@ async function showInAgentApp(
     recorder: new Controls(
       frame.getByRole("toolbar", { name: "Recorder controls" })
     ),
+    /** What the page says in place of the Recorder. */
+    notice: frame.getByRole("status"),
     /** The text of each message the page sent to the chat. */
     messages: () =>
       page.evaluate(
@@ -250,18 +293,21 @@ function sessionLogs(folder: string): string {
 }
 
 for (const revision of REVISIONS)
-  test(`under MCP revision ${revision}, ayme mcp lists the tools that show the Recorder and the Inspector, and one only the Recorder's window may call, and only the Inspector's reads nothing, with no Session open yet`, async ({
+  test(`under MCP revision ${revision}, ayme mcp lists the tools that show the Recorder and the Inspector, and the one that tells how a recording stands, and only the Recorder's acts, with no Session open yet`, async ({
     mcp,
   }) => {
     const { client } = await mcp([], { revision });
 
     const { tools } = await client.listTools();
 
-    expect(tools.map(({ name }) => name)).toEqual([CAPTURE, TELL, INSPECT]);
+    expect(tools.map(({ name }) => name)).toEqual([CAPTURE, STATUS, INSPECT]);
     expect(tools[2]!.annotations).toMatchObject({ readOnlyHint: true });
+    expect(tools[1]!.annotations).toMatchObject({ readOnlyHint: true });
     expect(tools[0]!.annotations).not.toHaveProperty("readOnlyHint");
     expect(tools[0]!.description).toMatch(/^Experimental: /);
-    expect(tools[1]!._meta).toEqual({ ui: { visibility: ["app"] } });
+    expect(tools[1]!.description).toMatch(/^Experimental: /);
+    // Only the Recorder's and the Inspector's tools show a page.
+    expect(tools[1]!._meta).toBeUndefined();
     const { resources } = await client.listResources();
     expect(resources.map(({ uri }) => uri)).toEqual([
       "ui://ayme/recorder.html",
@@ -434,72 +480,132 @@ test("a window at the address ayme inspect prints connects, and again after a re
   expect(sessionLogs(temporary)).not.toContain(token);
 });
 
-test("an Agent App shows the Recorder recording the Session's browser: the developer records in the chat, and on Finish one window of the recording, of the two the agent showed, tells the agent where the Recording Package is", async ({
+/** The Recording Package a message, or a status, names: it is in
+ * `project` and holds what was recorded. */
+function packageIn(told: string, project: string): string {
+  const pkg = /Recording package: (\/.+\/package\.yaml)$/.exec(told)?.[1];
+  expect(pkg, told).toBeDefined();
+  expect(pkg!.startsWith(join(project, "ayme", "recordings"))).toBe(true);
+  expect(existsSync(pkg!)).toBe(true);
+  return pkg!;
+}
+
+test("an Agent App shows the Recorder recording the browser a Session attached to: the developer records in the chat, on Finish the window tells the agent where the Recording Package is, and each call's window shows its own recording only", async ({
   ayme,
   mcp,
   project,
   baseURL,
   browser,
 }) => {
-  const shop = await automatedTab(
-    (await ayme("open", `${baseURL}/shop.html`)).stdout
-  );
+  const shop = await automationAt(`${baseURL}/shop.html`, { shown: true });
+  await ayme("attach", `--cdp=${shop.address}`);
   const agentApp = await mcp();
 
-  expect(await agentApp.capture()).toEqual({
-    content: [
-      {
-        type: "text",
-        text: "The Recorder shows in this chat, recording the Session's browser. When the developer presses Finish, the window sends a message here with the Recording Package's path; nothing to wait for until then.\nThe Session's browser is headless, so the developer sees no browser to record in. To give them one, close the Session with ayme -s=default close, then call ayme_capture with a url.",
-      },
-    ],
-  });
-  const asked: string[] = [];
-  const server = async (params: {
-    name: string;
-    arguments?: Record<string, unknown>;
-  }) => {
-    asked.push(params.name);
-    return agentApp.call(params);
-  };
+  const first = await agentApp.capture();
+
+  const [, id, window] =
+    /^Recording (\w+) started\. Its Recorder shows in this chat when the Agent App shows MCP Apps; if the developer sees none, they can open (http:\/\/127\.0\.0\.1:\d+\/) in a browser\. /.exec(
+      first.text
+    ) ?? [];
+  expect(id, first.text).toBeDefined();
+  expect(first.isError).toBe(false);
+  expect(first.text).toContain("ayme_capture_status tells how");
   const { recorder, messages } = await showInAgentApp(
     browser,
     baseURL!,
     await agentApp.page(CAPTURE),
-    server
+    first.text
   );
-  // Called again while it records, it shows the same recording once more.
-  expect(await agentApp.capture()).not.toHaveProperty("isError");
-  const again = await showInAgentApp(
+  // Called again while it records, it starts no recording, and its window
+  // says where the Recorder is.
+  const again = await agentApp.capture();
+  expect(again).toEqual({
+    text: `Recording ${id} already runs, and ayme mcp records one at a time. Its Recorder shows earlier in this chat; if the developer does not see it, they can open ${window} in a browser.`,
+    isError: false,
+  });
+  const second = await showInAgentApp(
     browser,
     baseURL!,
     await agentApp.page(CAPTURE),
-    server
+    again.text
+  );
+  await expect(second.notice).toHaveText(again.text);
+  expect(await agentApp.status()).toBe(
+    `Recording ${id} runs: the developer has not finished it.`
   );
   await recorder.recordButton.click();
-  await expect(again.recorder.stopButton).toBeVisible();
+  await expect(recorder.stopButton).toBeVisible();
   // The developer's input, played by the test's own connection.
-  await shop.getByLabel("Item").fill("Milk");
+  await shop.page.getByLabel("Item").fill("Milk");
   await recorder.finishButton.click();
 
-  await expect.poll(() => asked, { timeout: 30_000 }).toEqual([TELL, TELL]);
-  // Whichever window asked first tells; the other stays silent.
-  const told = async () => [...(await messages()), ...(await again.messages())];
-  await expect.poll(told).toHaveLength(1);
-  const [message] = await told();
-  const pkg =
-    /^The recording ended\. Recording package: (\/.+\/package\.yaml)$/.exec(
-      message!
-    )?.[1];
-  expect(pkg, message).toBeDefined();
-  expect(pkg!.startsWith(join(project, "ayme", "recordings"))).toBe(true);
-  expect(existsSync(pkg!)).toBe(true);
-  expect(readFileSync(pkg!, "utf8")).toContain("Milk");
-  // Read again, as an Agent App reloading the chat, the page says how the
-  // recording ended and connects nowhere.
-  const after = await agentApp.page(CAPTURE);
-  expect(after.html).toContain(
-    `The last recording ended. Recording package: ${pkg}`
-  );
-  expect(after.connectDomains).toEqual([]);
+  await expect.poll(messages, { timeout: 30_000 }).toHaveLength(1);
+  const [message] = await messages();
+  const pkg = packageIn(message!, project);
+  expect(message).toBe(`The recording ended. Recording package: ${pkg}`);
+  expect(readFileSync(pkg, "utf8")).toContain("Milk");
+  expect(await second.messages()).toEqual([]);
+  // What the agent asks when no message came.
+  const ended = `Recording ${id} ended. Recording package: ${pkg}`;
+  expect(await agentApp.status()).toBe(ended);
+
+  // The Session takes the next recording once the first ended.
+  const next = await agentApp.capture();
+  expect(next.text).toMatch(/^Recording \w+ started\. /);
+  expect(next.text).not.toContain(`Recording ${id} `);
+  // Drawn again, as an Agent App reloading the chat does, the first call's
+  // window says how its recording ended, and only the last call's shows
+  // the recording that runs now.
+  const page = await agentApp.page(CAPTURE);
+  expect(page.connectDomains).toHaveLength(1);
+  const redrawn = await showInAgentApp(browser, baseURL!, page, first.text);
+  await expect(redrawn.notice).toHaveText(ended);
+  const latest = await showInAgentApp(browser, baseURL!, page, next.text);
+  await expect(latest.recorder.recordButton).toBeVisible();
+});
+
+test("ayme_capture refuses a Session on a headless browser, one ayme opened and one it attached to, and says how to end each", async ({
+  ayme,
+  mcp,
+  baseURL,
+}) => {
+  await ayme("open", `${baseURL}/shop.html`);
+  const { address } = await automationAt(`${baseURL}/shop.html`, {
+    shown: false,
+  });
+  await ayme("attach", "-s=joined", `--cdp=${address}`);
+
+  expect(await (await mcp()).capture()).toEqual({
+    text: "The Session's browser is headless, so the developer sees no browser to record in. ayme -s=default close ends the Session and closes the browser.",
+    isError: true,
+  });
+  expect(await (await mcp(["-s=joined"])).capture()).toEqual({
+    text: "The Session's browser is headless, so the developer sees no browser to record in. ayme -s=joined detach ends the Session and leaves the browser running.",
+    isError: true,
+  });
+});
+
+test("a second ayme mcp is refused a recording while the first records the Session's browser, and gets one once the first stopped", async ({
+  ayme,
+  mcp,
+  baseURL,
+}) => {
+  const { address } = await automationAt(`${baseURL}/shop.html`, {
+    shown: true,
+  });
+  await ayme("attach", `--cdp=${address}`);
+  const first = await mcp();
+  const second = await mcp();
+  expect((await first.capture()).isError).toBe(false);
+
+  expect(await second.capture()).toEqual({
+    text: "Another recording runs on this Session's browser, and it records one at a time. That one ends when the developer presses Finish in its Recorder, or when the ayme mcp that started it stops.",
+    isError: true,
+  });
+
+  await first.close();
+
+  await expect
+    .poll(async () => (await second.capture()).isError, { timeout: 30_000 })
+    .toBe(false);
 });

@@ -293,6 +293,9 @@ export type ScriptedOptions = {
   readonly held?: true;
   /** The build waits for the test: `finishBuild` or `failBuild`. */
   readonly heldBuild?: true;
+  /** A browser the Session joins shows no window. One ayme opens shows
+   * one when the Session asks for it `headed`. */
+  readonly headless?: true;
 };
 
 export type ScriptedSessionOptions = SessionBrowserRequest &
@@ -537,7 +540,11 @@ function scriptedTab(
 
 /** A scripted browser and build, as the layer a Session gets them from,
  * and their remote control. */
-export function scriptedBrowser({ held, heldBuild }: ScriptedOptions = {}): {
+export function scriptedBrowser({
+  held,
+  heldBuild,
+  headless,
+}: ScriptedOptions = {}): {
   layer: Layer.Layer<SessionBrowser | PageObjectsBuild>;
   browser: ScriptedBrowser;
   /** Tells what waits in `browser.until` that something changed. */
@@ -641,6 +648,7 @@ export function scriptedBrowser({ held, heldBuild }: ScriptedOptions = {}): {
         Effect.andThen(Deferred.await(opened)),
         Effect.as({
           address: "join" in asking ? asking.join.cdp : SCRIPTED_ADDRESS,
+          headless: "join" in asking ? headless === true : !asking.open.headed,
           unapplied: [],
           gone: Deferred.await(gone),
           host: (pageObjects: BuiltPageObjects) =>
@@ -727,6 +735,7 @@ export async function startScriptedSession(
   const {
     held,
     heldBuild,
+    headless,
     name = "default",
     inspector,
     agentApp,
@@ -735,6 +744,7 @@ export async function startScriptedSession(
   const { layer, browser, changed } = scriptedBrowser({
     ...(held ? { held } : {}),
     ...(heldBuild ? { heldBuild } : {}),
+    ...(headless ? { headless } : {}),
   });
   const scope = Effect.runSync(Scope.make());
   onTestFinished(() => Effect.runPromise(Scope.close(scope, Exit.void)));

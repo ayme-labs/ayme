@@ -122,6 +122,8 @@ export interface HeldBrowser {
   /** The address of its DevTools protocol, which a browser automation
    * connects to: for a joined browser, the one it was joined at. */
   readonly address: string;
+  /** Whether it shows no window, so that nobody can record in it. */
+  readonly headless: boolean;
   /** The options the project's Playwright config sets that this browser
    * does not get, which the start's answer names. */
   readonly unapplied: readonly string[];

@@ -20,17 +20,15 @@ function toolsOf(): Map<string, Handler> {
   return tools;
 }
 
-describe("the tool the Recorder's window calls before it tells the chat", () => {
-  it("lets the first window of a recording tell, and no other of that recording", () => {
-    const tell = toolsOf().get("ayme_capture_tell")!;
-    expect(tell({ token: "a" })).toMatchObject({
-      structuredContent: { tell: true },
-    });
-    expect(tell({ token: "a" })).toMatchObject({
-      structuredContent: { tell: false },
-    });
-    expect(tell({ token: "b" })).toMatchObject({
-      structuredContent: { tell: true },
+describe("ayme_capture_status", () => {
+  it("says that no recording ran, and which tool starts one, before any did", () => {
+    expect(toolsOf().get("ayme_capture_status")!({})).toEqual({
+      content: [
+        {
+          type: "text",
+          text: "No recording ran in this conversation. ayme_capture starts one.",
+        },
+      ],
     });
   });
 });

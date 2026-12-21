@@ -18,27 +18,75 @@ it("a Session opens the browser it is asked for and answers its start with the b
   ]);
 });
 
-it("a Session answers ayme mcp's Recorder with its browser's address, as its start did", async () => {
+it("a Session answers a recording with its browser's address, as its start did", async () => {
   const { session } = await startScriptedSession({
     open: { url: "http://127.0.0.1:5173/", headed: true },
   });
 
-  expect(await session.ask({ address: {} })).toEqual({
+  expect(await session.ask({ record: { by: "first" } })).toEqual({
     ok: true,
     text: "The Session's browser is at http://127.0.0.1:9222.",
     data: { address: "http://127.0.0.1:9222" },
   });
 });
 
-it("a Session on a headless browser says so with its address, as nobody can record in it", async () => {
+it("a Session refuses a recording while another runs on its browser, until that one ended", async () => {
   const { session } = await startScriptedSession({
-    open: { url: "http://127.0.0.1:5173/", headed: false },
+    open: { headed: true },
+    name: "shop",
+  });
+  await session.ask({ record: { by: "first" } });
+
+  expect(await session.ask({ record: { by: "second" } })).toEqual({
+    ok: false,
+    text: "Another recording runs on this Session's browser, and it records one at a time. That one ends when the developer presses Finish in its Recorder, or when the ayme mcp that started it stops.",
+  });
+  // Only the recording that runs ends it.
+  await session.ask({ recorded: { by: "second" } });
+  expect(await session.ask({ record: { by: "second" } })).toMatchObject({
+    ok: false,
   });
 
-  expect(await session.ask({ address: {} })).toEqual({
+  await session.ask({ recorded: { by: "first" } });
+
+  expect(await session.ask({ record: { by: "second" } })).toMatchObject({
     ok: true,
-    text: "The Session's headless browser is at http://127.0.0.1:9222.",
-    data: { address: "http://127.0.0.1:9222", headless: true },
+  });
+});
+
+it("a Session refuses a recording on a headless browser ayme opened, as the developer sees no browser to record in", async () => {
+  const { session } = await startScriptedSession({
+    open: { headed: false },
+    name: "shop",
+  });
+
+  expect(await session.ask({ record: { by: "first" } })).toEqual({
+    ok: false,
+    text: "The Session's browser is headless, so the developer sees no browser to record in. ayme -s=shop close ends the Session and closes the browser.",
+  });
+});
+
+it("a Session refuses a recording on a headless browser it joined, which ayme detach leaves running", async () => {
+  const { session } = await startScriptedSession({
+    join: { cdp: "http://127.0.0.1:9333" },
+    name: "shop",
+    headless: true,
+  });
+
+  expect(await session.ask({ record: { by: "first" } })).toEqual({
+    ok: false,
+    text: "The Session's browser is headless, so the developer sees no browser to record in. ayme -s=shop detach ends the Session and leaves the browser running.",
+  });
+});
+
+it("a Session records a browser it joined that shows its window", async () => {
+  const { session } = await startScriptedSession({
+    join: { cdp: "http://127.0.0.1:9333" },
+  });
+
+  expect(await session.ask({ record: { by: "first" } })).toMatchObject({
+    ok: true,
+    data: { address: "http://127.0.0.1:9333" },
   });
 });
 

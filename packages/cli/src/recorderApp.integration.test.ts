@@ -54,9 +54,11 @@ function recorder(name?: string) {
       read: () => Promise<unknown>
     ) => void (page = read),
   };
+  const agentApp = join(folder, "agentApp.js");
+  writeFileSync(agentApp, "/* the window's script */");
   recorderApp(
     { projectDir: folder, name },
-    { window: "", toolbar: "", agentApp: "" }
+    { window: "", toolbar: "", agentApp }
   ).register(server as unknown as McpServer);
   return {
     capture: tools.get("ayme_capture")!,
@@ -71,7 +73,7 @@ it("tells the agent to close the Session by its name, the default one too", () =
 });
 
 describe("ayme_capture with no Session open", () => {
-  it("says there is no Session and how to open one, and its page says no recording runs", async () => {
+  it("says there is no Session and how to open one, and its page has the window's script with no recording to connect to", async () => {
     const { capture, page } = recorder();
     expect(await capture({})).toEqual({
       content: [
@@ -90,7 +92,9 @@ describe("ayme_capture with no Session open", () => {
     expect(await page()).toMatchObject({
       contents: [
         {
-          text: expect.stringContaining("No recording is running."),
+          text: expect.stringMatching(
+            /<script type="application\/json" id="ayme-recorder-app">\{"ended":\{\}\}<\/script>\s*<script type="module">\/\* the window's script \*\/<\/script>/
+          ),
           _meta: { ui: { csp: { connectDomains: [] } } },
         },
       ],

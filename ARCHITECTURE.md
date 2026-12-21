@@ -86,9 +86,7 @@ call on the running page.
   hovered; when it launched the browser, it opens the window there as a second window,
   apart from what it records. Every recorded page also gets an in-page toolbar with
   Record, Stop and Continue in one control, and Assert visibility, kept out of the page's
-  structure. Started by `ayme mcp`'s `ayme_capture`, it runs in that process, attaches to
-  the Session's browser, and its window shows in the Agent App's chat, which tells the
-  agent once the recording ends. It ends when Finish is
+  structure. Started by `ayme mcp`'s `ayme_capture`, it runs in that process and attaches to the Session's browser, which the Session lets one recording at a time have, and none while it is headless. Its window shows in the Agent App's chat, in the window of the call that started it, which tells the agent once the recording ends; `ayme_capture_status` tells the agent the same when asked. It ends when Finish is
   pressed, the last page is closed, it is stopped from the terminal or `ayme mcp` stops. A recording that
   was started ends by writing a Recording Package, with its trace beside it, into the
   project's `ayme/recordings`; without one it ends with "empty"
@@ -157,7 +155,7 @@ call on the running page.
   Objects with esbuild and the project's own Page Object compiler,
   `@ayme-dev/ayme/compiler`, and leaves every package they import to the project's install,
   so the compiled classes and the Node host runtime share the project's one copy of
-  `@ayme-dev/ayme`. The background process also serves the Inspector window on a port of the loopback address: its page, the Inspector's external build, which the command ships beside itself, and a WebSocket per window, which admits only a request to the port's own host that comes from the window's own origin or brings the Session's token. `ayme mcp` is an MCP server over stdio that an Agent App starts: its tool `ayme_inspect` points the Agent App to a page that holds the Inspector's external build and that WebSocket's address with the token, and its experimental tool `ayme_capture` runs the Recorder in `ayme mcp`'s own process on the Session's browser, at the DevTools address the Session answers over the commands' socket alone
+  `@ayme-dev/ayme`. The background process also serves the Inspector window on a port of the loopback address: its page, the Inspector's external build, which the command ships beside itself, and a WebSocket per window, which admits only a request to the port's own host that comes from the window's own origin or brings the Session's token. `ayme mcp` is an MCP server over stdio that an Agent App starts: its tool `ayme_inspect` points the Agent App to a page that holds the Inspector's external build and that WebSocket's address with the token, and its experimental tool `ayme_capture` runs the Recorder in `ayme mcp`'s own process on the Session's browser, at the DevTools address the Session answers over the commands' socket alone, to one recording at a time, for as long as that `ayme mcp` keeps its connection, and to none on a headless browser
 - Evidence: verified: [packages/cli/src/session.ts](packages/cli/src/session.ts), [packages/session/src/session/application/session.ts](packages/session/src/session/application/session.ts), [packages/session/src/process/infrastructure/background.ts](packages/session/src/process/infrastructure/background.ts), [packages/session/src/process/infrastructure/commands.ts](packages/session/src/process/infrastructure/commands.ts), [packages/session/src/process/infrastructure/record.ts](packages/session/src/process/infrastructure/record.ts), [packages/session/src/playwright/infrastructure/live/stockBrowser.ts](packages/session/src/playwright/infrastructure/live/stockBrowser.ts), [packages/session/src/page-objects/infrastructure/nodeBuild.ts](packages/session/src/page-objects/infrastructure/nodeBuild.ts), [packages/session/src/playwright/infrastructure/live/tabHost.ts](packages/session/src/playwright/infrastructure/live/tabHost.ts), [packages/session/src/process/infrastructure/inspectorWindow.ts](packages/session/src/process/infrastructure/inspectorWindow.ts), [docs/adr/0069-a-projects-page-objects-run-in-node-in-a-session-beside-the-developers-browser-automation.md](docs/adr/0069-a-projects-page-objects-run-in-node-in-a-session-beside-the-developers-browser-automation.md)
 
 ## Communication
@@ -173,10 +171,8 @@ call on the running page.
       `ayme attach` joined; the Page Object Tree and the Page Object Tools of the Tab, each
       listing headed by a line that names the Tab; a Run's short answer, or why it was
       refused or failed; the folder's Sessions by name
-    - → `ayme mcp`, which the agent's Agent App starts: `ayme_inspect` and `ayme_capture` over
-      stdio, and the read of the page each points to; from the Recorder's window, through the
-      Agent App, whether it is the first window of its recording to ask, and so the one to
-      tell the chat that the recording ended
+    - → `ayme mcp`, which the agent's Agent App starts: `ayme_inspect`, `ayme_capture` and
+      `ayme_capture_status` over stdio, and the read of the page each of the first two points to
     - ← the Inspector's page, with the Inspector's script, the address of the Session's
       Inspector WebSocket and the token that admits it inside; the Recorder's page, with the
       recorder window's script, the address of the Recorder's channel and the token of that

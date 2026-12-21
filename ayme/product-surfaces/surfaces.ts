@@ -56,7 +56,7 @@ export const surfaces = {
   },
   aymeCommand: {
     name: "`ayme` command's Sessions",
-    what: "The Session commands of the `ayme` command of @ayme-dev/cli: `ayme open` and `ayme attach` start a Session on a browser the agent's automation drives; `ayme page-objects`, `ayme tools` and `ayme call` read the screen and run the project's Page Object Tools, on the Tab `--tab` names or the active one, and answer that a dialog is open when one is; `ayme detach` and `ayme close` end a Session and `ayme list` lists a folder's Sessions, each named with `-s=<name>` or `AYME_SESSION`; `--json` prints a Session's answers as JSON; `ayme inspect` prints the address of the Session's Inspector, to open in a browser, and `ayme mcp` shows it in an Agent App's chat, where its experimental `ayme_capture` also records a flow with the Recorder; @ayme-dev/mcp installs the same command",
+    what: "The Session commands of the `ayme` command of @ayme-dev/cli: `ayme open` and `ayme attach` start a Session on a browser the agent's automation drives; `ayme page-objects`, `ayme tools` and `ayme call` read the screen and run the project's Page Object Tools, on the Tab `--tab` names or the active one, and answer that a dialog is open when one is; `ayme detach` and `ayme close` end a Session and `ayme list` lists a folder's Sessions, each named with `-s=<name>` or `AYME_SESSION`; `--json` prints a Session's answers as JSON; `ayme inspect` prints the address of the Session's Inspector, to open in a browser, and `ayme mcp` shows it in an Agent App's chat, where its experimental `ayme_capture` also starts a recording with the Recorder and `ayme_capture_status` tells the agent how it ended; @ayme-dev/mcp installs the same command",
     consumers: {
       appDeveloper:
         "Starts and ends a Session beside their own browser, opens its Inspector, and registers `ayme mcp` in their Agent App",
@@ -121,6 +121,8 @@ export const surfaces = {
         "Records a flow, marks what must be visible, discards wrong steps and finishes the recording",
       appDeveloper:
         "Records a flow in their Agent App's chat, and their agent hears where the recording is when they finish",
+      codingAgent:
+        "Is told in the chat where the Recording Package is when the developer finishes",
     },
     sources: ["packages/recorder-window", "packages/cli/README.md"],
   },

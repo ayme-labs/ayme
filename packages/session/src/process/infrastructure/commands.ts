@@ -1,6 +1,7 @@
 // The commands' side of a Session's process: each command finds the
 // process of its folder, sends one request and returns its answer.
 import { spawn, type ChildProcess } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import {
   closeSync,
   constants,
@@ -42,7 +43,7 @@ import {
   type SessionPlace,
   type SessionRecord,
 } from "./record";
-import { send } from "./wire";
+import { hold, send } from "./wire";
 
 /** Whether `error` says nobody listens on the socket yet. */
 const notListening = (error: unknown) =>
@@ -76,18 +77,30 @@ export async function askSession(
   }
 }
 
+/** Why a command reaches no Session of `place`. */
+const noSession = (place: SessionPlace): string =>
+  notOpen(
+    place,
+    liveRecords(place.projectDir).map(({ name }) => name)
+  );
+
 async function reach(
   place: SessionPlace,
   request: SessionRequest
 ): Promise<SessionAnswer> {
   const record = liveRecord(place);
-  if (!record)
-    return failed(
-      notOpen(
-        place,
-        liveRecords(place.projectDir).map(({ name }) => name)
-      )
-    );
+  if (!record) return failed(noSession(place));
+  return reachAt(place, record, request, send);
+}
+
+/** Sends `request` with `send` to the Session of `record`, the live claim
+ * of `place`. */
+async function reachAt(
+  place: SessionPlace,
+  record: NonNullable<ReturnType<typeof liveRecord>>,
+  request: SessionRequest,
+  send: (socket: string, request: SessionRequest) => Promise<SessionAnswer>
+): Promise<SessionAnswer> {
   // A Session listens before its claim is marked started, so one retry
   // covers a start that listened while the command looked.
   for (let retried = false; ;) {
@@ -108,6 +121,54 @@ async function reach(
         ? endProcess(record)
         : failed(unreachable(place, record));
     retried ||= now.started;
+  }
+}
+
+/** What a command that asked to record `place`'s Session's browser got:
+ * the browser's address, for as long as the recording runs, or why not. */
+export type SessionRecording =
+  | {
+      /** No Session is open to record. */
+      readonly kind: "no session";
+      readonly text: string;
+    }
+  | { readonly kind: "refused"; readonly text: string }
+  | {
+      readonly kind: "recording";
+      /** The address of the browser's DevTools protocol. */
+      readonly address: string;
+      /** Says the recording ended, so the Session takes another. */
+      readonly ended: () => void;
+      /** Resolves once the Session let go of the recording: it ended. */
+      readonly sessionEnded: Promise<void>;
+    };
+
+/** Asks `place`'s Session for a recording on its browser, which the
+ * Session counts as running until `ended`, or until this process ends. */
+export async function recordSession(
+  place: SessionPlace
+): Promise<SessionRecording> {
+  const unusable = unusableName(place);
+  if (unusable) return { kind: "refused", text: unusable };
+  try {
+    const record = liveRecord(place);
+    if (!record) return { kind: "no session", text: noSession(place) };
+    let held: Awaited<ReturnType<typeof hold>> | undefined;
+    const answer = await reachAt(
+      place,
+      record,
+      { record: { by: randomUUID() } },
+      async (socket, request) => (held = await hold(socket, request)).answer
+    );
+    if (!answer.ok || !held) return { kind: "refused", text: answer.text };
+    return {
+      kind: "recording",
+      address: (answer.data as { readonly address: string }).address,
+      ended: held.letGo,
+      sessionEnded: held.lost,
+    };
+  } catch (error) {
+    return { kind: "refused", text: unsure(place, error).text };
   }
 }
 

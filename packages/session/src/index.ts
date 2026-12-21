@@ -6,7 +6,8 @@ export {
   askSession,
   listSessions,
   openSession,
+  recordSession,
   runSessionProcess,
 } from "./process/infrastructure";
-export type { AgentAppPage } from "./process/infrastructure";
+export type { AgentAppPage, SessionRecording } from "./process/infrastructure";
 export type { SessionAnswer, SessionRequest } from "./session/domain";

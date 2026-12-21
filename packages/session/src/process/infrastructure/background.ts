@@ -83,12 +83,19 @@ export const serveSession = ({
     yield* Effect.acquireRelease(
       Effect.tryPromise({
         try: () =>
-          listen(socket, (asked) =>
-            Effect.runPromise(
-              Deferred.await(served).pipe(
-                Effect.flatMap((session) => session.ask(asked))
-              )
-            )
+          listen(
+            socket,
+            (asked) =>
+              Effect.runPromise(
+                Deferred.await(served).pipe(
+                  Effect.flatMap((session) => session.ask(asked))
+                )
+              ),
+            // A recording runs for as long as its command keeps its
+            // connection: one that ended without a word frees the browser
+            // for the next.
+            (asked) =>
+              "record" in asked ? { recorded: asked.record } : undefined
           ),
         catch: (cause) =>
           new SessionStartError(

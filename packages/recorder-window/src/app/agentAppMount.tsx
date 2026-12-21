@@ -33,6 +33,45 @@ export function endMessage(outcome: RecordingOutcome): string {
 export const RECORDER_LOST =
   "The Recorder is gone: the recording ended, or the ayme mcp that ran it stopped. Ask your agent to start a recording again.";
 
+/** What the window says until the Agent App hands it its tool call's
+ * result. */
+export const STARTING = "Starting the Recorder…";
+
+/** What `ayme mcp` puts in the page of the recordings it ran (`PageConfig`
+ * in the CLI's recorderApp.ts). */
+export type AgentAppPage = {
+  /** The recording that runs, and its window's channel. */
+  readonly recording?: { readonly id: string; readonly socket: string };
+  /** What to say of each recording that ended, by its id. */
+  readonly ended: Readonly<Record<string, string>>;
+};
+
+/** The result of the tool call a window belongs to, as the Agent App hands
+ * it on. */
+type ToolResult = {
+  readonly content?: readonly { readonly type: string; text?: string }[];
+};
+
+/**
+ * What a window in the chat shows: the Recorder of the recording its own
+ * tool call started, at `socket`, while that recording runs, and otherwise a
+ * `notice`. An Agent App reads the page again whenever it draws a call's
+ * window, also long after, when another recording may run: that one is not
+ * this window's. A call's result names the recording it started, in the
+ * words of `startedText` in the CLI's recorderApp.ts: change both together.
+ * One that started none says why.
+ */
+export function windowFor(
+  page: AgentAppPage,
+  result: ToolResult
+): { readonly socket: string } | { readonly notice: string } {
+  const text = result.content?.find(({ type }) => type === "text")?.text ?? "";
+  const id = /\bRecording (\S+) started\./.exec(text)?.[1];
+  if (id === undefined) return { notice: text || RECORDER_LOST };
+  if (page.recording?.id === id) return { socket: page.recording.socket };
+  return { notice: page.ended[id] ?? RECORDER_LOST };
+}
+
 /**
  * Mounts the window into `root`, as tall as it asks the Agent App to be,
  * showing what `channel` tells, and calls `tell` once with
@@ -82,12 +121,12 @@ export function mountAgentAppWindow(
   };
 }
 
-/** Says {@link RECORDER_LOST} in place of the window. In the system's
- * colours: the Agent App's frame may be light or dark. */
-export function showRecorderLost(root: HTMLElement) {
+/** Says `text` in place of the window. In the system's colours: the Agent
+ * App's frame may be light or dark. */
+export function showNotice(root: HTMLElement, text: string) {
   const notice = document.createElement("p");
   notice.setAttribute("role", "status");
-  notice.textContent = RECORDER_LOST;
+  notice.textContent = text;
   notice.style.cssText =
     "margin:0;padding:16px;font:14px system-ui,sans-serif;color-scheme:light dark;background:Canvas;color:CanvasText";
   root.replaceChildren(notice);

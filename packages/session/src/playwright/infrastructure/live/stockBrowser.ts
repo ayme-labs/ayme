@@ -90,8 +90,26 @@ const opened = (
     return {
       playwrightBrowser,
       address: yield* addressOf(profile),
+      headless: !headed,
       unapplied: [],
     };
+  });
+
+/** Whether a joined browser says it is headless: Chromium puts
+ * "HeadlessChrome" in the user agent it reports for itself, as the headless
+ * shell and as the full build run headless, unless it was started with a
+ * user agent of its own. One that does not answer is taken to show a
+ * window. */
+const saysHeadless = (playwrightBrowser: Browser) =>
+  Effect.promise(async () => {
+    try {
+      const devTools = await playwrightBrowser.newBrowserCDPSession();
+      const { userAgent } = await devTools.send("Browser.getVersion");
+      await devTools.detach();
+      return userAgent.includes("HeadlessChrome");
+    } catch {
+      return false;
+    }
   });
 
 /** A running browser ayme joins at `cdp`, without Playwright's defaults,
@@ -109,6 +127,7 @@ const joined = (
     return {
       playwrightBrowser,
       address: cdp,
+      headless: yield* saysHeadless(playwrightBrowser),
       unapplied: unappliedOnJoin(settings),
     };
   });
@@ -144,7 +163,7 @@ export const stockBrowser = (projectDir: string): Layer.Layer<SessionBrowser> =>
           found.playwright.selectors.setTestIdAttribute(
             settings.testIdAttribute
           );
-        const { playwrightBrowser, address, unapplied } =
+        const { playwrightBrowser, address, headless, unapplied } =
           "open" in request
             ? yield* opened(found, request.open, settings)
             : yield* joined(found, request.join.cdp, settings);
@@ -152,6 +171,7 @@ export const stockBrowser = (projectDir: string): Layer.Layer<SessionBrowser> =>
         limitWaits(playwrightBrowser, settings);
         return {
           address,
+          headless,
           unapplied,
           gone: goneFrom(playwrightBrowser),
           // The Session hands its Tabs the Page Objects the project's build

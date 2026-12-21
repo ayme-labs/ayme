@@ -6,7 +6,13 @@ import type {
 import { afterEach, expect, it } from "vitest";
 
 import type { RecorderChannel } from "../channel";
-import { endMessage, mountAgentAppWindow } from "./agentAppMount";
+import {
+  type AgentAppPage,
+  endMessage,
+  mountAgentAppWindow,
+  RECORDER_LOST,
+  windowFor,
+} from "./agentAppMount";
 
 // The window as an Agent App shows it in its chat: what it tells the agent
 // when the recording ends, on a channel the test plays.
@@ -110,4 +116,70 @@ it("says why the recorder failed", () => {
   expect(endMessage({ kind: "failed", reason: "The disk is full." })).toBe(
     "The recorder failed: The disk is full."
   );
+});
+
+/** The result of an `ayme_capture` call that says `text`. */
+const resultOf = (text: string) => ({ content: [{ type: "text", text }] });
+
+it.each<{
+  name: string;
+  page: AgentAppPage;
+  result: Parameters<typeof windowFor>[1];
+  shows: ReturnType<typeof windowFor>;
+}>([
+  {
+    name: "the Recorder of the recording its own call started, while that one runs",
+    page: {
+      recording: { id: "a1", socket: "ws://127.0.0.1:1/channel" },
+      ended: {},
+    },
+    result: resultOf("Recording a1 started. Its Recorder shows in this chat."),
+    shows: { socket: "ws://127.0.0.1:1/channel" },
+  },
+  {
+    name: "how its own recording ended, though another runs now",
+    page: {
+      recording: { id: "b2", socket: "ws://127.0.0.1:2/channel" },
+      ended: {
+        a1: "Recording a1 ended empty; no recording package was created.",
+      },
+    },
+    result: resultOf("Recording a1 started. Its Recorder shows in this chat."),
+    shows: {
+      notice: "Recording a1 ended empty; no recording package was created.",
+    },
+  },
+  {
+    name: "that the Recorder is gone, for a recording this ayme mcp never ran",
+    page: {
+      recording: { id: "b2", socket: "ws://127.0.0.1:2/channel" },
+      ended: {},
+    },
+    result: resultOf("Recording a1 started. Its Recorder shows in this chat."),
+    shows: { notice: RECORDER_LOST },
+  },
+  {
+    name: "what its call said, when the call started no recording",
+    page: {
+      recording: { id: "a1", socket: "ws://127.0.0.1:1/channel" },
+      ended: {},
+    },
+    result: resultOf(
+      "Recording a1 already runs, and ayme mcp records one at a time."
+    ),
+    shows: {
+      notice: "Recording a1 already runs, and ayme mcp records one at a time.",
+    },
+  },
+  {
+    name: "that the Recorder is gone, when its call's result says nothing",
+    page: {
+      recording: { id: "a1", socket: "ws://127.0.0.1:1/channel" },
+      ended: {},
+    },
+    result: {},
+    shows: { notice: RECORDER_LOST },
+  },
+])("a window in the chat shows $name", ({ page, result, shows }) => {
+  expect(windowFor(page, result)).toEqual(shows);
 });

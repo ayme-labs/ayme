@@ -1,5 +1,5 @@
 export {
-  addressAnswer,
+  ALREADY_RECORDING,
   callAnswer,
   commandLine,
   detachRefused,
@@ -30,6 +30,9 @@ export {
   unanswerable,
   unknownRequest,
   rebuildFailedLine,
+  RECORDED,
+  recordAnswer,
+  recordRefusedHeadless,
   swapRefusedLine,
   unwatchedLine,
   withBuildLine,

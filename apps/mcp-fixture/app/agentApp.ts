@@ -9,12 +9,10 @@ import {
  * frame of `agent-app.html`, in the agent's turn of a generic chat, through
  * the ext-apps SDK's own host side. `?modes=` lists the display modes it
  * offers, `inline` by default, and `?result=` is the tool's result the chat
- * shows above the frame. It sizes the frame as the page asks, grants any
+ * shows above the frame, and hands the page once the page is ready. It sizes the frame as the page asks, grants any
  * display mode it offers, covering its window with the frame in fullscreen,
  * and keeps what the page asked for, and the text of each message it sent
- * to the chat, in `window.agentAppSaw`. It passes a call of the server's
- * tools to `window.aymeServer`, which the test exposes when it has the
- * server answer. With
+ * to the chat, in `window.agentAppSaw`. With
  * `?announce=0` it grants a display mode in its answer only, and sends no
  * context change after it, which the MCP Apps specification allows. With
  * `?resize=0` it leaves the frame at the height it has, whatever the page
@@ -60,16 +58,10 @@ bridge.onrequestdisplaymode = async ({ mode }) => {
   if (announces) bridge.setHostContext({ ...context, displayMode: granted });
   return { mode: granted };
 };
-bridge.oncalltool = async (params) => {
-  const server = (
-    window as unknown as {
-      aymeServer?: (
-        call: typeof params
-      ) => ReturnType<NonNullable<typeof bridge.oncalltool>>;
-    }
-  ).aymeServer;
-  if (!server) throw new Error("This Agent App passes no call to a server.");
-  return server(params);
+const result = query.get("result");
+bridge.oninitialized = () => {
+  if (result !== null)
+    void bridge.sendToolResult({ content: [{ type: "text", text: result }] });
 };
 bridge.onmessage = async ({ content }) => {
   for (const block of content)

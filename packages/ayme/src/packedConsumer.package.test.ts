@@ -1316,7 +1316,7 @@ export class ShopPage {
           cwd: project,
           env: { ...process.env, NODE_PATH: "" },
         })
-      ).toEqual(["ayme_capture", "ayme_capture_tell", "ayme_inspect"]);
+      ).toEqual(["ayme_capture", "ayme_capture_status", "ayme_inspect"]);
     } catch (error) {
       // What the command printed is the first thing to look at.
       throw new Error(
@@ -1364,7 +1364,7 @@ it(
     ).toBe(readManifest(packed[CLI]!.dir).version);
     expect(await mcpTools(process.execPath, [ayme, "mcp"], options)).toEqual([
       "ayme_capture",
-      "ayme_capture_tell",
+      "ayme_capture_status",
       "ayme_inspect",
     ]);
   }

@@ -12,8 +12,8 @@ import {
 } from "effect";
 
 import {
-  addressAnswer,
   ActionNotStarted,
+  ALREADY_RECORDING,
   brokenStart,
   callAnswer,
   detachRefused,
@@ -36,6 +36,9 @@ import {
   pageLoading,
   pageLoadingInListing,
   pageObjectsAnswer,
+  RECORDED,
+  recordAnswer,
+  recordRefusedHeadless,
   RunError,
   runFailed,
   TAB_CLOSED,
@@ -132,7 +135,8 @@ export const openSession = (
     const pageObjects = yield* PageObjectsBuild;
     // Only a browser ayme opened is closed when the Session ends.
     const opened = "open" in request;
-    const headless = "open" in request && !request.open.headed;
+    // The recording that runs on the browser, as its request named it.
+    let recording: string | undefined;
     const start = yield* Deferred.make<Started, SessionStartError>();
     const ending = yield* Deferred.make<SessionEnd>();
     const ended = yield* Deferred.make<SessionEnd>();
@@ -298,8 +302,18 @@ export const openSession = (
           Effect.catch((error) => Effect.succeed(failed(error.message)))
         );
       }
-      if ("address" in request)
-        return Effect.succeed(addressAnswer(started.held.address, headless));
+      if ("record" in request)
+        return Effect.sync(() => {
+          if (started.held.headless) return recordRefusedHeadless(name, opened);
+          if (recording !== undefined) return ALREADY_RECORDING;
+          recording = request.record.by;
+          return recordAnswer(started.held.address);
+        });
+      if ("recorded" in request)
+        return Effect.sync(() => {
+          if (recording === request.recorded.by) recording = undefined;
+          return RECORDED;
+        });
       if ("inspector" in request)
         return answerInspector(request.inspector, {
           window: inspector,

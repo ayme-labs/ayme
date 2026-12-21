@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { expect, it, onTestFinished, vi } from "vitest";
 
 import type { SessionAnswer } from "../../session/domain";
-import { listen, send } from "./wire";
+import { hold, listen, send } from "./wire";
 
 /** A socket path in a folder of the test's own. */
 function socketPath(): string {
@@ -109,4 +109,83 @@ it("closing the socket closes the connections that never sent a request", async 
   await listening.close();
 
   await closed;
+});
+
+/** A request whose command holds what it asked for, and what is asked once
+ * it let go. */
+const holding = (request: object) =>
+  "record" in request ? ({ recorded: { by: "one" } } as const) : undefined;
+
+it("a command that holds what it asked for keeps its connection, and the process hears when it lets go", async () => {
+  const socket = socketPath();
+  const answer = vi.fn(() => Promise.resolve(answered));
+  const listening = await listen(socket, answer, holding);
+  onTestFinished(() => listening.close());
+
+  const held = await hold(socket, { record: { by: "one" } });
+
+  expect(held.answer).toEqual(answered);
+  expect(answer.mock.calls).toEqual([[{ record: { by: "one" } }]]);
+  held.letGo();
+  await held.lost;
+  await vi.waitFor(() =>
+    expect(answer.mock.calls).toEqual([
+      [{ record: { by: "one" } }],
+      [{ recorded: { by: "one" } }],
+    ])
+  );
+});
+
+it("a command refused what it asked to hold holds nothing: its connection closes with the answer", async () => {
+  const socket = socketPath();
+  const refused: SessionAnswer = { ok: false, text: "No." };
+  const answer = vi.fn(() => Promise.resolve(refused));
+  const listening = await listen(socket, answer, holding);
+  onTestFinished(() => listening.close());
+
+  const held = await hold(socket, { record: { by: "one" } });
+
+  expect(held.answer).toEqual(refused);
+  await held.lost;
+  expect(answer).toHaveBeenCalledTimes(1);
+});
+
+it("a command that went away before its answer holds nothing either: the process hears it let go", async () => {
+  const socket = socketPath();
+  let answerNow = () => {};
+  const answer = vi.fn((request: object) =>
+    "record" in request
+      ? new Promise<SessionAnswer>(
+          (resolve) => (answerNow = () => resolve(answered))
+        )
+      : Promise.resolve(answered)
+  );
+  const listening = await listen(socket, answer, holding);
+  onTestFinished(() => listening.close());
+  const connection = createConnection(socket);
+  connection.on("error", () => {});
+  await new Promise((resolve) => connection.once("connect", resolve));
+  connection.write('{"record":{"by":"one"}}\n');
+  await vi.waitFor(() => expect(answer).toHaveBeenCalledTimes(1));
+
+  connection.destroy();
+  answerNow();
+
+  await vi.waitFor(() =>
+    expect(answer.mock.calls[1]).toEqual([{ recorded: { by: "one" } }])
+  );
+});
+
+it("closing the socket closes the connections that hold something, which their commands hear", async () => {
+  const socket = socketPath();
+  const listening = await listen(
+    socket,
+    () => Promise.resolve(answered),
+    holding
+  );
+  const held = await hold(socket, { record: { by: "one" } });
+
+  await listening.close();
+
+  await held.lost;
 });

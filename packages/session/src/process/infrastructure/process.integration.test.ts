@@ -45,6 +45,7 @@ import {
   listSessions,
   openSession,
   PARAMS_FILE_LIMIT_BYTES,
+  recordSession,
 } from "./commands";
 import {
   claimAfter,
@@ -96,14 +97,14 @@ function sessionFolder() {
 /** Serves a Session on a scripted browser in this process, as the
  * background process does, on a socket the folder's claim names, until the
  * test ends. */
-async function serve({ socket = sessionFolder().socket } = {}) {
+async function serve({ socket = sessionFolder().socket, headed = false } = {}) {
   const { layer, browser } = scriptedBrowser();
   const scope = Effect.runSync(Scope.make());
   onTestFinished(() => Effect.runPromise(Scope.close(scope, Exit.void)));
   const served = await Effect.runPromise(
     serveSession({
       socket,
-      request: { open: { headed: false } },
+      request: { open: { headed } },
       name: "default",
     }).pipe(Effect.provide(layer), Scope.provide(scope), Effect.result)
   );
@@ -116,11 +117,14 @@ async function serve({ socket = sessionFolder().socket } = {}) {
 
 /** Claims the folder for this process and serves its Session there; the
  * claim's Session ends with the scope. */
-async function claimAndServe(claimed: SessionPlace = place) {
+async function claimAndServe(
+  claimed: SessionPlace = place,
+  { headed = false } = {}
+) {
   const { socket } = sessionFolder();
   const claim = claimRecord(claimed, { ...thisProcess(), socket });
   if (!("generation" in claim)) throw new Error("the folder has a Session");
-  const serving = await serve({ socket });
+  const serving = await serve({ socket, headed });
   return {
     ...serving,
     close: async () => {
@@ -238,6 +242,53 @@ it("a command reaches the Session of its folder, and once the Session ends its f
     ok: false,
     text: expect.stringContaining("No Session is open"),
   });
+});
+
+it("a recording in a folder with no Session is told so, apart from one a Session refuses", async () => {
+  expect(await recordSession(place)).toEqual({
+    kind: "no session",
+    text: expect.stringContaining("No Session is open"),
+  });
+
+  await claimAndServe();
+
+  expect(await recordSession(place)).toEqual({
+    kind: "refused",
+    text: expect.stringContaining("The Session's browser is headless"),
+  });
+});
+
+it("a Session's browser is recorded by one command at a time, until that command says its recording ended", async () => {
+  await claimAndServe(place, { headed: true });
+
+  const first = await recordSession(place);
+
+  expect(first).toMatchObject({
+    kind: "recording",
+    address: "http://127.0.0.1:9222",
+  });
+  expect(await recordSession(place)).toEqual({
+    kind: "refused",
+    text: expect.stringContaining("Another recording runs"),
+  });
+  if (first.kind !== "recording") throw new Error(first.text);
+  first.ended();
+  await first.sessionEnded;
+
+  await vi.waitFor(async () =>
+    expect(await recordSession(place)).toMatchObject({ kind: "recording" })
+  );
+});
+
+it("a Session that ends lets go of its recording, which the recording's command hears", async () => {
+  const { close } = await claimAndServe(place, { headed: true });
+  const recording = await recordSession(place);
+  if (recording.kind !== "recording") throw new Error(recording.text);
+  expect(await pendingAfter(recording.sessionEnded, 50)).toBe(true);
+
+  await close();
+
+  await recording.sessionEnded;
 });
 
 it("a start in a folder whose Session runs is refused, also when another process holds it", async () => {
