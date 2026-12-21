@@ -1,4 +1,7 @@
-import type { RecordingOutcome } from "@ayme-dev/recorder/contract";
+import type {
+  RecorderUpdate,
+  RecordingOutcome,
+} from "@ayme-dev/recorder/contract";
 
 import type { RecorderChannel } from "../channel";
 import { mountWindow } from "./mountWindow";
@@ -46,18 +49,33 @@ export function mountAgentAppWindow(
   // does, and the window fills its root.
   document.body.style.minHeight = `${INLINE_HEIGHT}px`;
   root.style.height = `${INLINE_HEIGHT}px`;
-  const unmount = mountWindow(root, channel);
+  // One subscription feeds the window and the end both: the channel is
+  // closed at the end, and a socket that closed drops what it had not
+  // handed on yet, so a second subscription would miss the end.
+  const listeners = new Set<(update: RecorderUpdate) => void>();
+  let latest: RecorderUpdate | undefined;
   let told = false;
   // A channel may tell the full state before it hands out "unsubscribe".
   let stop = () => {};
-  stop = channel.subscribe(({ state }) => {
-    if (state.phase !== "ended" || told) return;
+  stop = channel.subscribe((update) => {
+    if (told) return;
+    latest = update;
+    for (const listener of [...listeners]) listener(update);
+    if (update.state.phase !== "ended") return;
     told = true;
     stop();
     channel.close();
-    tell(endMessage(state.outcome));
+    tell(endMessage(update.state.outcome));
   });
   if (told) stop();
+  const unmount = mountWindow(root, {
+    send: (command) => channel.send(command),
+    subscribe(listener) {
+      listeners.add(listener);
+      if (latest) listener(latest);
+      return () => listeners.delete(listener);
+    },
+  });
   return () => {
     stop();
     unmount();

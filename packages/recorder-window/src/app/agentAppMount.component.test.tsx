@@ -16,7 +16,8 @@ afterEach(() => {
   for (const unmount of unmounts.splice(0)) unmount();
 });
 
-/** A channel the test plays: it tells states, and counts its closes. */
+/** A channel the test plays: it tells states, and counts its closes. Once
+ * closed it hands on nothing more, as a socket that closed. */
 function scriptedChannel() {
   const listeners = new Set<(update: RecorderUpdate) => void>();
   let revision = 0;
@@ -26,7 +27,7 @@ function scriptedChannel() {
     send: async () => "applied",
     subscribe(listener) {
       listeners.add(listener);
-      if (latest) listener(latest);
+      if (latest && seen.closes === 0) listener(latest);
       return () => listeners.delete(listener);
     },
     close: () => void seen.closes++,
@@ -40,7 +41,10 @@ function scriptedChannel() {
         revision: ++revision,
         state: { visits: [], commands: [], url: null, ...state },
       } as unknown as RecorderUpdate;
-      for (const listener of [...listeners]) listener(latest);
+      for (const listener of [...listeners]) {
+        if (seen.closes > 0) return;
+        listener(latest);
+      }
     },
   };
 }
@@ -78,23 +82,28 @@ it("tells the agent once where the Recording Package is when the recording ends,
   ]);
   expect(seen.closes).toBe(1);
   expect(root.style.height).toBe("600px");
+  // The window shows the end too, though the channel closed on it.
+  await expect
+    .poll(() => root.textContent)
+    .toContain("Saved /project/ayme/recordings/rec_1/package.yaml");
 });
 
 it("tells the agent once also when the channel tells the end before it hands out unsubscribe", async () => {
-  const { channel, seen, tell, listeners } = scriptedChannel();
+  const { channel, seen, tell } = scriptedChannel();
   tell({
     phase: "ended",
     outcome: { kind: "empty" },
   } as Partial<RecorderState>);
 
-  const { told } = mount(channel);
+  const { root, told } = mount(channel);
 
   expect(told).toEqual([
     "The recording ended empty; no recording package was created.",
   ]);
   expect(seen.closes).toBe(1);
-  // The window's own subscription stays: it shows the end.
-  await expect.poll(() => listeners.size).toBe(1);
+  await expect
+    .poll(() => root.textContent)
+    .toContain("Ended: nothing was recorded");
 });
 
 it("says why the recorder failed", () => {
