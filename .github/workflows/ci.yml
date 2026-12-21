@@ -198,7 +198,7 @@ jobs:
       # Docs and workflows state the supported Playwright range outside any
       # package, so --affected and Turbo's cache would miss a change to them.
       - name: Check the supported Playwright range
-        run: pnpm --filter @ayme-dev/browser exec vitest run src/playwrightRange.test.ts
+        run: pnpm --filter @ayme-dev/browser run test:range
       - run: pnpm exec turbo run lint typecheck ${{ needs.changes.outputs.affected }} --continue=dependencies-successful
       - run: pnpm run format:check
 
@@ -378,7 +378,7 @@ jobs:
           (cd packages/cli && node_modules/.bin/vitest run)
           (cd packages/session && node_modules/.bin/vitest run)
           # The packed-consumer test packs with pnpm, which cannot run here.
-          (cd packages/ayme && node_modules/.bin/vitest run --exclude src/packedConsumer.test.ts)
+          (cd packages/ayme && node_modules/.bin/vitest run --exclude 'src/**/*.package.test.ts')
           (cd packages/recorder && node_modules/.bin/vitest run)
           (cd packages/browser && node_modules/.bin/vitest run)
           # The file a consumer runs: loading the built command loads the
