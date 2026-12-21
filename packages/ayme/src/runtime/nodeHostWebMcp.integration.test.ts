@@ -36,9 +36,10 @@ function standIn(
         throw new Error("'WebMCP.enable' wasn't found");
       if (method === "WebMCP.invokeTool") {
         const invocationId = `call-${++calls}`;
-        // The browser's word of the call comes after its id, in a later
-        // message.
+        // The browser sends the id first, but Playwright hands it on through
+        // a few promises, so its word of the call can reach a listener first.
         queueMicrotask(() => options.afterInvoke?.(invocationId));
+        for (let hop = 0; hop < 3; hop++) await Promise.resolve();
         return { invocationId };
       }
       return {};
@@ -91,7 +92,6 @@ const listStops = {
   toolId: "tool-2",
   name: "list_stops",
   description: "Lists the trip's stops.",
-  annotations: { consequential: false },
   frameId: "main",
 };
 
@@ -178,9 +178,10 @@ it("runs a tool on the main frame by its id, and records the call once, as its C
   await settled();
   emit("WebMCP.toolsAdded", { tools: [addStop] });
 
-  await expect(
-    reader.run("add_stop", { city: "Lisbon" }, "inspector")
-  ).resolves.toEqual({ stops: ["Lisbon"] });
+  const answer = reader.run("add_stop", { city: "Lisbon" }, "inspector");
+  // Its code runs in the page: a click through this Host is not its.
+  log.interact({ operation: "click", locator: "button" });
+  await expect(answer).resolves.toEqual({ stops: ["Lisbon"] });
   await settled();
 
   expect(sent.find(([method]) => method === "WebMCP.invokeTool")).toEqual([
@@ -194,6 +195,7 @@ it("runs a tool on the main frame by its id, and records the call once, as its C
       input: { city: "Lisbon" },
       status: "succeeded",
       result: { stops: ["Lisbon"] },
+      interactions: [],
     }),
   ]);
 });
@@ -201,7 +203,7 @@ it("runs a tool on the main frame by its id, and records the call once, as its C
 it("runs a tool with no input as one with empty input, and gives an answer that is not JSON as it came", async () => {
   const { reader, sent, emit } = standIn();
   await settled();
-  emit("WebMCP.toolsAdded", { tools: [listStops] });
+  emit("WebMCP.toolsAdded", { tools: [addStop, listStops] });
 
   const answer = reader.run("list_stops", undefined, "inspector");
   await settled();
@@ -229,7 +231,6 @@ it("fails a call with the reason the tool threw", async () => {
     invocationId: "call-1",
     status: "Error",
     exception: {
-      className: "Error",
       description: "Error: The trip has no stops to remove.\n    at execute",
     },
   });
@@ -264,8 +265,15 @@ it("records another agent's call in the main frame as a Run by an agent through 
     input: '{"day":2}',
   });
   await settled();
+  log.interact({ operation: "click", locator: "button" });
   expect(log.list()).toMatchObject([
-    { tool: "list_stops", by: "webmcp", input: { day: 2 }, status: "running" },
+    {
+      tool: "list_stops",
+      by: "webmcp",
+      input: { day: 2 },
+      status: "running",
+      interactions: [],
+    },
   ]);
 
   emit("WebMCP.toolResponded", {
@@ -280,7 +288,7 @@ it("records another agent's call in the main frame as a Run by an agent through 
 });
 
 it("records no call in another frame or of no tool, and drops an answer nothing awaits", async () => {
-  const { log, emit } = standIn();
+  const { reader, log, emit } = standIn();
   await settled();
 
   emit("WebMCP.toolInvoked", {
@@ -296,9 +304,23 @@ it("records no call in another frame or of no tool, and drops an answer nothing 
     input: "{}",
   });
   emit("WebMCP.toolResponded", { invocationId: "ad-1", status: "Completed" });
+  emit("WebMCP.toolResponded", {
+    invocationId: "call-1",
+    status: "Completed",
+    output: "stale",
+  });
   await settled();
-
   expect(log.list()).toEqual([]);
+
+  emit("WebMCP.toolsAdded", { tools: [listStops] });
+  const answer = reader.run("list_stops", {}, "inspector");
+  await settled();
+  emit("WebMCP.toolResponded", {
+    invocationId: "call-1",
+    status: "Completed",
+    output: "fresh",
+  });
+  await expect(answer).resolves.toBe("fresh");
 });
 
 it("ends a call under way when the main frame navigates, and lists the new document's tools afresh", async () => {

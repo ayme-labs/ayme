@@ -24,7 +24,7 @@ type Response = {
   status: "Completed" | "Canceled" | "Error";
   output?: unknown;
   errorText?: string;
-  exception?: { className?: string; description?: string };
+  exception?: { description?: string };
 };
 
 /** A call under way, settled when the page answers it. */
@@ -33,29 +33,25 @@ type Pending = {
   reject(error: Error): void;
 };
 
-/** What the page answered, as a Run's result: JSON when it reads as JSON. */
+/** What the page answered, as a Run's result: JSON when it reads as JSON.
+ * The browser gives it as text, or not at all. */
 const parsed = (output: unknown): unknown => {
-  if (typeof output !== "string") return output;
   try {
-    return JSON.parse(output) as unknown;
+    return JSON.parse(output as string) as unknown;
   } catch {
     return output;
   }
 };
 
 /** The tool's own reason a call failed, as the page threw it: the first line
- * of the exception, without the "Error: " a plain `Error` puts before it. */
+ * of the exception, without the "Error: " a plain `Error` puts before it,
+ * which a subclass's own name, such as "TypeError: ", does not match. */
 export function failureOf(response: Response): string {
   if (response.status === "Canceled") return "The call was canceled.";
   const thrown = response.exception?.description?.split("\n")[0];
-  if (thrown)
-    return response.exception?.className === "Error"
-      ? thrown.replace(/^Error: /, "")
-      : thrown;
+  if (thrown) return thrown.replace(/^Error: /, "");
   return response.errorText || "The tool failed.";
 }
-
-const NO_TOOLS: readonly ToolInfo[] = Object.freeze([]);
 
 /** A page's own WebMCP tools, as a Session's Inspector lists and runs them. */
 export type PageWebMcpTools = {
@@ -82,7 +78,7 @@ export function pageWebMcpToolsOf(page: Page, runLog: RunLog): PageWebMcpTools {
   // document; by id, since a tool registered again gets a new one.
   const registered = new Map<string, DomainTool>();
   let mainFrame: string | undefined;
-  let tools = NO_TOOLS;
+  let tools: readonly ToolInfo[] = Object.freeze([]);
   const listeners = new Set<() => void>();
   /** Calls under way, by invocation id: the Inspector's and others'. */
   const pending = new Map<string, Pending>();
@@ -193,8 +189,7 @@ export function pageWebMcpToolsOf(page: Page, runLog: RunLog): PageWebMcpTools {
         ({ frameId, invocationId, toolName, input }) => {
           if (frameId !== mainFrame || !toolName) return;
           awaited.add(invocationId);
-          if (!own.has(invocationId))
-            void recordOther(invocationId, toolName, input);
+          void recordOther(invocationId, toolName, input);
         }
       );
       session.on("WebMCP.toolResponded", (response) =>
@@ -245,12 +240,12 @@ export function pageWebMcpToolsOf(page: Page, runLog: RunLog): PageWebMcpTools {
           const tool = [...registered.values()].find(
             (candidate) => candidate.name === name
           );
-          if (!tool || mainFrame === undefined)
+          if (!tool)
             throw new Error(
               `The page no longer registers a WebMCP tool "${name}".`
             );
           const invoked = session.send("WebMCP.invokeTool", {
-            frameId: mainFrame,
+            frameId: tool.frameId,
             toolId: tool.toolId,
             input: (input ?? {}) as Record<string, string>,
           });

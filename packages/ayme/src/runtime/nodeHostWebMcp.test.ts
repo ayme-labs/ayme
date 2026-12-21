@@ -15,7 +15,6 @@ it("gives a thrown Error's own message, without its stack", () => {
       status: "Error",
       errorText: "",
       exception: {
-        className: "Error",
         description:
           "Error: The trip has no stops to remove.\n    at execute (http://localhost/:6:27)",
       },
@@ -29,7 +28,6 @@ it("keeps the name of any other error class, which says what went wrong", () => 
       invocationId: "1",
       status: "Error",
       exception: {
-        className: "TypeError",
         description: "TypeError: stops.push is not a function\n    at execute",
       },
     })
@@ -37,6 +35,14 @@ it("keeps the name of any other error class, which says what went wrong", () => 
 });
 
 it("falls back to the browser's error text, then to a reason of its own", () => {
+  expect(
+    failureOf({
+      invocationId: "1",
+      status: "Error",
+      exception: {},
+      errorText: "Invalid input",
+    })
+  ).toBe("Invalid input");
   expect(
     failureOf({
       invocationId: "1",
