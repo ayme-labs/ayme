@@ -1,7 +1,10 @@
 import { fileURLToPath, URL } from "node:url";
 
+import { laneFiles } from "@ayme-dev/test-config/lanes";
 import vue from "@vitejs/plugin-vue";
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
+
+const lanes = laneFiles("unit", "integration");
 
 export default defineConfig({
   plugins: [vue()],
@@ -12,6 +15,7 @@ export default defineConfig({
   },
   test: {
     environment: "jsdom",
-    include: ["src/**/*.test.ts"],
+    include: lanes.include,
+    exclude: [...configDefaults.exclude, ...lanes.exclude],
   },
 });
