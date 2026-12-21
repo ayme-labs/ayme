@@ -44,15 +44,22 @@ export const toolbarScript = windowPackage.resolve(
   "@ayme-dev/recorder-window/toolbar.js"
 );
 
-// The port is released before the browser binds it, so another process could
-// take it in between; the browser then fails to launch and so does the test.
-const freePort = () =>
-  new Promise<number>((resolve) => {
-    const server = createNetServer().listen(0, "127.0.0.1", () => {
-      const { port } = server.address() as AddressInfo;
-      server.close(() => resolve(port));
-    });
+// A browser's debugging port. It is free when drawn but the browser binds it
+// later, so it comes from below 32768: Linux hands out port 0 from 32768 and
+// macOS from 49152, so no server that asks for port 0 can take it in between.
+// Random, because agents share developers' machines and two runs of the suite
+// rarely draw the same port at once. Another program that picks a fixed port in
+// the range can still take it: the browser then starts anyway, and the test's
+// connection reaches that program instead.
+const pickDebugPort = async (): Promise<number> => {
+  const port = 20000 + Math.floor(Math.random() * (32768 - 20000));
+  const free = await new Promise<boolean>((resolve) => {
+    const server = createNetServer()
+      .once("error", () => resolve(false))
+      .listen(port, "127.0.0.1", () => server.close(() => resolve(true)));
   });
+  return free ? port : pickDebugPort();
+};
 
 /** The fixture pages, served for one test. */
 export type FixturePages = {
@@ -290,7 +297,7 @@ export const test = base.extend<{
   runningBrowser: async ({}, use) => {
     const closes: (() => Promise<unknown>)[] = [];
     await use(async (url) => {
-      const debugPort = await freePort();
+      const debugPort = await pickDebugPort();
       const cdpEndpoint = `http://127.0.0.1:${debugPort}`;
       const launched = await chromiumUnderTest.launchPersistentContext("", {
         headless: true,
@@ -355,7 +362,7 @@ export const test = base.extend<{
           windowUrl: recorder.windowUrl,
         };
       }
-      const debugPort = await freePort();
+      const debugPort = await pickDebugPort();
       const recorder = await startRecorder({
         projectDir,
         browser: { launch: { url, headless: true, debugPort } },
@@ -422,7 +429,7 @@ export const test = base.extend<{
   runRecorder: async ({}, use) => {
     const children: ReturnType<typeof spawn>[] = [];
     await use(async (args, { cwd = fixtureProject, env = {} } = {}) => {
-      const debugPort = await freePort();
+      const debugPort = await pickDebugPort();
       const child = spawn(process.execPath, [cliCommand, ...args], {
         cwd,
         env: {
