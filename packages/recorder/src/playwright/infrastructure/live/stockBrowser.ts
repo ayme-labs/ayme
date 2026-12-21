@@ -503,6 +503,28 @@ async function openPage(
   /** The held input each page is being passed on, with the first dialog
    * the page opened meanwhile. */
   const passing = new Map<Page, Passing>();
+  /** The latest pass-on asked for on each page, resolved once it is over. */
+  const passedOn = new Map<Page, Promise<unknown>>();
+  /** The pages put back behind a dialog as it lets go. */
+  const releasedBehindDialog = new Set<Page>();
+
+  /** Passes an input on to `page` once every one before it is over: a gate
+   * takes one at a time, and would hold a second one again, with every input
+   * after it, and a page and its frames share one mouse. What waits for its
+   * turn on a page put back behind a dialog is dropped, as `letGo` says. */
+  function passOnInTurn(
+    page: Page,
+    pass: () => Promise<boolean>
+  ): Promise<boolean> {
+    const turn = (passedOn.get(page) ?? Promise.resolve()).then(() =>
+      releasedBehindDialog.has(page) ? false : pass()
+    );
+    passedOn.set(
+      page,
+      turn.catch(() => {})
+    );
+    return turn;
+  }
 
   /** Hears the page's dialogs on its own DevTools session, which answers
    * none: Playwright's own connection leaves them to the person
@@ -1185,11 +1207,14 @@ async function openPage(
     held.delete(id);
     if (!input) return;
     const page = input.frame.page();
-    const click = awaitReport(page, input.input);
     const pass: Passing = { id };
-    passing.set(page, pass);
-    const reached = await passOn(input.frame, input.input).finally(() => {
-      if (passing.get(page) === pass) passing.delete(page);
+    let click: AwaitedClick | undefined;
+    const reached = await passOnInTurn(page, () => {
+      click = awaitReport(page, input.input);
+      passing.set(page, pass);
+      return passOn(input.frame, input.input).finally(() =>
+        passing.delete(page)
+      );
     });
     if (!reached) {
       reportNotAwaited(page, click);
@@ -1492,10 +1517,11 @@ async function openPage(
    * stays open: nothing held back or watched any more, and Playwright's
    * recorder switched off in every document, since its in-page part keeps
    * the last mode it heard of once the connection is gone. A click still
-   * held is passed on, except on a page whose dialog is open, or opens
-   * meanwhile: such a page carries out nothing until the person answers,
-   * which may be after the connection closed, so it is not waited for, and
-   * a click held there is dropped, as nothing could pass it on then
+   * held, or waiting for its turn, is passed on, except on a page whose
+   * dialog is open, or opens meanwhile: such a page carries out nothing
+   * until the person answers, which may be after the connection closed, so
+   * it is not waited for, and a click held there is dropped, as nothing
+   * could pass it on then
    * (`putBackBehindDialog`).
    */
   async function letGo(): Promise<void> {
@@ -1506,6 +1532,11 @@ async function openPage(
     const opened = (page: Page) =>
       void behindDialogs.push(putBackBehindDialog(page));
     dialogWaits.add(opened);
+    for (const { frame, input } of held.values())
+      void passOnInTurn(frame.page(), () => passOn(frame, input)).catch(
+        () => {}
+      );
+    held.clear();
     const putBack = Promise.all([
       ...frames.map((frame) =>
         unlessDialog(
@@ -1514,10 +1545,9 @@ async function openPage(
         )
       ),
       ...[...dialogsOpen].map(putBackBehindDialog),
-      ...passOnInOrder(),
+      ...[...passedOn].map(([page, last]) => unlessDialog(page, last)),
       switchPlaywrightRecorderOff(frames),
     ]).then(() => Promise.all(behindDialogs));
-    held.clear();
     let timer: ReturnType<typeof setTimeout> | undefined;
     await Promise.race([
       putBack,
@@ -1525,27 +1555,6 @@ async function openPage(
     ]);
     clearTimeout(timer);
     dialogWaits.delete(opened);
-  }
-
-  /**
-   * Passes on what is still held, each document's inputs one after another
-   * in the order they were held, as its gate takes one at a time: sent at
-   * once, one would be held again, and the gate would hold every input
-   * after it. On a page whose dialog opens, the rest is dropped.
-   */
-  function passOnInOrder(): Promise<unknown>[] {
-    const inDocument = new Map<string, Promise<unknown>>();
-    for (const { frame, input } of held.values()) {
-      const page = frame.page();
-      const before = inDocument.get(input.document) ?? Promise.resolve();
-      const next = before.then(() =>
-        dialogsOpen.has(page)
-          ? undefined
-          : unlessDialog(page, passOn(frame, input)).catch(() => {})
-      );
-      inDocument.set(input.document, next);
-    }
-    return [...inDocument.values()];
   }
 
   /**
@@ -1559,6 +1568,7 @@ async function openPage(
    * on after the connection closes (`releaseGates`).
    */
   async function putBackBehindDialog(page: Page): Promise<void> {
+    releasedBehindDialog.add(page);
     const session = await sessions.get(page)?.catch(() => undefined);
     if (!session) return;
     const expression = putBackCalls(`(${releaseGates.toString()})()`);

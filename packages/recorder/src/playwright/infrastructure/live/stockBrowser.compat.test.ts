@@ -419,6 +419,20 @@ async function heldClickOn(browser: Harness, target: string) {
   return input;
 }
 
+/** A person's double click whose two clicks the page holds, not passed on. */
+async function heldDoubleClickOn(browser: Harness, target: string) {
+  await holding(browser);
+  const held = () =>
+    browser.told.flatMap((signal) =>
+      signal.kind === "inputHeld" ? [signal.input] : []
+    );
+  await browser.click(browser.page.locator(target));
+  await browser.click(browser.page.locator(target), "left", 2);
+  await expect.poll(held).toHaveLength(2);
+  const [first, second] = held();
+  return [first!, second!] as const;
+}
+
 it("tells of the dialog a held click opened, leaves it to the person, and answers the passing on with their answer once they gave it", async () => {
   const browser = await onStockPlaywright(DIALOGS);
   const dialogs = dialogsOf(browser.page);
@@ -448,6 +462,26 @@ it("tells of the dialog a held click opened, leaves it to the person, and answer
   await expect
     .poll(() => browser.page.locator("#name").textContent())
     .toBe("Groceries");
+});
+
+// The engine asks for every input still held at once when a wrap-up's time
+// is up.
+it("tells of each dialog as the one of the held click that opened it, when both clicks were asked for at once", async () => {
+  const browser = await onStockPlaywright(DIALOGS);
+  const dialogs = dialogsOf(browser.page);
+  const inputs = await heldDoubleClickOn(browser, "#delete");
+
+  for (const input of inputs) await browser.ask({ kind: "passOn", input });
+
+  for (const input of inputs) {
+    await (await dialogs.next()).dismiss();
+    await browser.toldOf("inputPassedOn", (told) => told.input === input);
+  }
+  expect(
+    browser.told.flatMap((signal) =>
+      signal.kind === "dialogOpened" ? [signal.input] : []
+    )
+  ).toEqual(inputs);
 });
 
 it("tells of Cancel as the answer to a confirm dialog", async () => {
@@ -1379,14 +1413,7 @@ it.runIf(attaching)(
       fullBuild: true,
     });
     const dialogs = dialogsOf(browser.page);
-    await holding(browser);
-    const button = browser.page.locator("#delete");
-    await browser.click(button);
-    await browser.click(button, "left", 2);
-    await expect
-      .poll(() => browser.told.filter(({ kind }) => kind === "inputHeld"))
-      .toHaveLength(2);
-    const { input } = await browser.toldOf("inputHeld");
+    const [input] = await heldDoubleClickOn(browser, "#delete");
     await browser.ask({ kind: "passOn", input });
 
     await letGoBehind(browser, await dialogs.next());
@@ -1408,13 +1435,7 @@ it.runIf(attaching)(
   { meta: { compatProjects: ["attach"] } },
   async () => {
     const browser = await onStockPlaywright(COUNTING);
-    await holding(browser);
-    const button = browser.page.locator("#third");
-    await browser.click(button);
-    await browser.click(button, "left", 2);
-    await expect
-      .poll(() => browser.told.filter(({ kind }) => kind === "inputHeld"))
-      .toHaveLength(2);
+    await heldDoubleClickOn(browser, "#third");
 
     await browser.letGo();
 
@@ -1424,6 +1445,64 @@ it.runIf(attaching)(
       "dblclick 2",
     ]);
     await clicksReach(browser, browser.page.mainFrame());
+  }
+);
+
+// As the engine does when a wrap-up's time is up: it asks for every input
+// still held at once, and waits for none before it lets go.
+it.runIf(attaching)(
+  "passes on both held clicks of a double click in order when both were asked for at once and it lets go meanwhile, so that the page gets the double click and takes clicks again",
+  { meta: { compatProjects: ["attach"] } },
+  async () => {
+    const browser = await onStockPlaywright(COUNTING);
+    const [first, second] = await heldDoubleClickOn(browser, "#third");
+    await browser.ask({ kind: "holdInputs", on: false });
+    await browser.toldOf("inputsHeld", ({ on }) => !on);
+    await browser.ask({ kind: "passOn", input: first });
+    await browser.ask({ kind: "passOn", input: second });
+
+    await browser.letGo();
+
+    expect(await browser.page.evaluate("window.clicks")).toEqual([
+      "click 1",
+      "click 2",
+      "dblclick 2",
+    ]);
+    await clicksReach(browser, browser.page.mainFrame());
+  }
+);
+
+// The page and its frames share one mouse.
+it.runIf(attaching)(
+  "passes on a click held in the page and one held in its frame one after the other when it lets go, so that each gets its click",
+  { meta: { compatProjects: ["attach"] } },
+  async () => {
+    const browser = await onStockPlaywright(`${NOTING}
+      <script>
+        if (location.search !== "?frame")
+          document.write('<iframe src="?frame"></iframe>');
+      </script>`);
+    const documents = () => [
+      browser.page.mainFrame(),
+      browser.page.frames()[1]!,
+    ];
+    await expect.poll(() => browser.page.frames().length).toBe(2);
+    await holding(browser);
+    for (const document of documents())
+      await browser.click(document.locator("#third"));
+    await expect
+      .poll(() => browser.told.filter(({ kind }) => kind === "inputHeld"))
+      .toHaveLength(2);
+
+    await browser.letGo();
+
+    for (const document of documents())
+      expect(
+        (await document.evaluate<string[]>("window.events")).filter((event) =>
+          event.startsWith("click")
+        )
+      ).toEqual(["click third"]);
+    for (const document of documents()) await clicksReach(browser, document);
   }
 );
 
@@ -1439,15 +1518,41 @@ it.runIf(attaching)(
       fullBuild: true,
     });
     const dialogs = dialogsOf(browser.page);
-    await holding(browser);
-    const button = browser.page.locator("#delete");
-    await browser.click(button);
-    await browser.click(button, "left", 2);
-    await expect
-      .poll(() => browser.told.filter(({ kind }) => kind === "inputHeld"))
-      .toHaveLength(2);
+    await heldDoubleClickOn(browser, "#delete");
 
     await letGoBehind(browser, dialogs.next);
+  }
+);
+
+// Another page that is busy keeps it from ending before the person answers.
+it.runIf(attaching)(
+  "drops a click held behind a dialog that opens as it lets go also when the dialog is answered before it is done, so that the page takes clicks again",
+  { meta: { compatProjects: ["attach"] } },
+  async () => {
+    const browser = await onStockPlaywright(`${DIALOGS}${NOTING}`, {
+      fullBuild: true,
+    });
+    const dialogs = dialogsOf(browser.page);
+    const busy = await browser.page.context().newPage();
+    await busy.goto(browser.url);
+    await browser.page.bringToFront();
+    await heldDoubleClickOn(browser, "#delete");
+    await busy.evaluate(() => {
+      setTimeout(() => {
+        for (const end = Date.now() + 3_000; Date.now() < end;);
+      });
+    });
+
+    const letGo = browser.letGo();
+    await (await dialogs.next()).dismiss();
+    await letGo;
+
+    expect(
+      (await browser.page.evaluate<string[]>("window.events")).filter((event) =>
+        event.startsWith("click")
+      )
+    ).toEqual(["click delete"]);
+    await clicksReach(browser, browser.page.mainFrame());
   }
 );
 

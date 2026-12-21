@@ -115,10 +115,6 @@ export function releaseGates(): void {
     gate.set(false);
     gate.letThrough(Infinity);
     gate.close();
-    // A release the page took before this call holds what follows from its
-    // next task, as a press no click came of (`onRelease` in gate.ts), and
-    // timers of the same delay run in the order they were set.
-    at.setTimeout(() => gate.letThrough(Infinity));
   };
   const release = (at: Window): void => {
     try {
