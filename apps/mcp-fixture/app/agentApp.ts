@@ -8,8 +8,10 @@ import {
  * it shows the page at `?frame=` (which the test serves) in the sandboxed
  * frame of `agent-app.html`, in the agent's turn of a generic chat, through
  * the ext-apps SDK's own host side. `?modes=` lists the display modes it
- * offers, `inline` by default, and `?result=` is the tool's result the chat
- * shows above the frame, and hands the page once the page is ready. It sizes the frame as the page asks, grants any
+ * offers, `inline` by default. `?tool=` names the tool the chat says the agent
+ * called, `ayme_inspect` by default, with what the developer asked for it, and
+ * `?result=` is that call's result, which the chat shows above the frame and
+ * hands the page once the page is ready. It sizes the frame as the page asks, grants any
  * display mode it offers, covering its window with the frame in fullscreen,
  * and keeps what the page asked for, and the text of each message it sent
  * to the chat, in `window.agentAppSaw`. With
@@ -26,6 +28,13 @@ const offered = (query.get("modes") ?? "inline").split(",") as (
   "inline" | "fullscreen" | "pip"
 )[];
 document.querySelector("#result")!.textContent = query.get("result") ?? "";
+// A screenshot of this chat is read as what happened: it names the tool
+// whose page the frame shows.
+if (query.get("tool") === "ayme_capture") {
+  document.querySelector("#tool")!.textContent = "ayme_capture";
+  document.querySelector("#asked")!.textContent =
+    "Let me record a flow on this page.";
+}
 const context = {
   theme: "light" as const,
   displayMode: "inline" as const,

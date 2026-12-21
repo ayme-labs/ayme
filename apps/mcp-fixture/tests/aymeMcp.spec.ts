@@ -207,15 +207,16 @@ async function automationAt(
  * Agent Apps measured: inline scripts and styles only, and connections only
  * to the origins the page declares. From a loopback server of its own: a
  * document Playwright fulfils has no address, so Chrome would take it for a
- * public one and block its connection to the loopback server. With `result`,
- * the Agent App hands the page that text as the result of the tool call the
- * page belongs to.
+ * public one and block its connection to the loopback server. With
+ * `captured`, what an `ayme_capture` call answered, the chat shows that call,
+ * and the Agent App hands the page that text as the result of the tool call
+ * the page belongs to.
  */
 async function showInAgentApp(
   browser: Browser,
   baseURL: string,
   app: { html: string; connectDomains: string[] },
-  result?: string
+  captured?: string
 ) {
   // The page holds the Session's token: it goes to the frame at an address
   // no other local client can guess, and is kept nowhere.
@@ -255,7 +256,12 @@ async function showInAgentApp(
   });
   const page = await context.newPage();
   await page.goto(
-    `${baseURL}/agent-app.html?modes=inline&announce=1&resize=1&frame=${encodeURIComponent(frameAddress)}${result === undefined ? "" : `&result=${encodeURIComponent(result)}`}`
+    `${baseURL}/agent-app.html?modes=inline&announce=1&resize=1&frame=${encodeURIComponent(frameAddress)}${captured === undefined ? "" : `&tool=${CAPTURE}&result=${encodeURIComponent(captured)}`}`
+  );
+  // The chat names the tool whose page it shows: a screenshot of it is
+  // read as what happened.
+  await expect(page.locator("#tool")).toHaveText(
+    captured === undefined ? INSPECT : CAPTURE
   );
   const frame = page.frameLocator("#app");
   const inspector = new Inspector(
