@@ -691,7 +691,7 @@ describe("the note under a failed Run's error, in a Session on a browser it join
     inspector: WINDOW,
     unapplied: ["baseURL"],
     // The scripted browser's say: the stock one's is Chromium's words.
-    refusedUrl: (error: string) => error === refused,
+    refusedUrlIn: (error: string) => error === refused,
   } as const;
   const run = (by: string, fields: Record<string, unknown>) => ({
     id: "1",

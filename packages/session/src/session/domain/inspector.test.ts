@@ -42,20 +42,6 @@ describe("notedRuns", () => {
     expect(notedRuns({ runs }, noteOf)).toEqual({ runs });
   });
 
-  it("gives back the very data it was handed when no Run gained a note", () => {
-    const state = {
-      revision: 1,
-      runs: [
-        { id: "1", status: "succeeded" },
-        { id: "2", status: "failed", error: "Timeout 1000ms exceeded." },
-      ],
-    };
-    const answer = { state };
-
-    expect(notedRuns(state, noteOf)).toBe(state);
-    expect(notedRuns(answer, noteOf)).toBe(answer);
-  });
-
   it.each([
     ["nothing", undefined],
     ["null", null],
@@ -64,6 +50,6 @@ describe("notedRuns", () => {
     ["an answer whose state is not data", { state: null }],
     ["a state without Runs", { state: { revision: 1 } }],
   ])("leaves %s as it is", (_, data) => {
-    expect(notedRuns(data, noteOf)).toBe(data);
+    expect(notedRuns(data, noteOf)).toEqual(data);
   });
 });

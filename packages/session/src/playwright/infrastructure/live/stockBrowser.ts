@@ -154,7 +154,7 @@ export const stockBrowser = (projectDir: string): Layer.Layer<SessionBrowser> =>
         return {
           address,
           unapplied,
-          refusedUrl: navigatedToInvalidUrl,
+          refusedUrlIn: navigatedToInvalidUrl,
           gone: goneFrom(playwrightBrowser),
           // The Session hands its Tabs the Page Objects the project's build
           // gave.

@@ -1,3 +1,10 @@
+import type {
+  InspectorCommandResult,
+  InspectorEvent as ContractEvent,
+  InspectorRun,
+  InspectorState,
+} from "@ayme-dev/ayme/inspector";
+
 import { commandLine } from "./answers";
 import type { SessionAnswer, SessionEnd } from "./requests";
 
@@ -128,45 +135,53 @@ type Data = Readonly<Record<string, unknown>>;
 const isData = (value: unknown): value is Data =>
   typeof value === "object" && value !== null;
 
+// The contract's names the Session reads, tied to its types so that a
+// rename there fails to compile here instead of silently dropping the note.
+const RUNS = "runs" satisfies keyof InspectorState;
+const STATE = "state" satisfies keyof ContractEvent &
+  keyof InspectorCommandResult;
+const STATUS = "status" satisfies keyof InspectorRun;
+const FAILED = "failed" satisfies InspectorRun["status"];
+const ERROR = "error" satisfies keyof InspectorRun;
+const NOTE = "note" satisfies keyof InspectorRun;
+
 /** `run` with the note `noteOf` gives its error, when it failed with one;
  * else `run` itself. */
 const notedRun = (
   run: unknown,
   noteOf: (error: string) => string | undefined
 ): unknown => {
-  if (!isData(run) || run.status !== "failed") return run;
-  const note = typeof run.error === "string" ? noteOf(run.error) : undefined;
-  return note === undefined ? run : { ...run, note };
+  if (!isData(run) || run[STATUS] !== FAILED) return run;
+  const error = run[ERROR];
+  const note = typeof error === "string" ? noteOf(error) : undefined;
+  return note === undefined ? run : { ...run, [NOTE]: note };
 };
 
-/** The contract's state `state` with its Runs noted; `state` itself when
- * no Run gained a note. */
+/** The contract's state `state` with its Runs noted. */
 const notedState = (
   state: Data,
   noteOf: (error: string) => string | undefined
 ): Data => {
-  const was: unknown = state.runs;
-  if (!Array.isArray(was)) return state;
-  const runs = was.map((run: unknown) => notedRun(run, noteOf));
-  return runs.every((run, index) => run === was[index])
-    ? state
-    : { ...state, runs };
+  const runs: unknown = state[RUNS];
+  return Array.isArray(runs)
+    ? { ...state, [RUNS]: runs.map((run: unknown) => notedRun(run, noteOf)) }
+    : state;
 };
 
 /**
  * What the contract answered or told, `data`, with a note under the error
  * of each failed Run that `noteOf` gives one, for the Inspector to show:
  * the state that `getState` answers, and the one each command's answer and
- * each event carries. Anything else stays as it is. The runtime's Run log keeps no note: the Session adds what only it
- * knows, such as an option its browser does not get.
+ * each event carries. Anything else stays as it is. The runtime's Run log
+ * keeps no note: the Session adds what only it knows, such as an option its
+ * browser does not get.
  */
 export function notedRuns(
   data: unknown,
   noteOf: (error: string) => string | undefined
 ): unknown {
   if (!isData(data)) return data;
-  if (Array.isArray(data.runs)) return notedState(data, noteOf);
-  if (!isData(data.state)) return data;
-  const state = notedState(data.state, noteOf);
-  return state === data.state ? data : { ...data, state };
+  if (Array.isArray(data[RUNS])) return notedState(data, noteOf);
+  const state = data[STATE];
+  return isData(state) ? { ...data, [STATE]: notedState(state, noteOf) } : data;
 }

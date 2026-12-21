@@ -631,7 +631,7 @@ const runNoteOf = (held: HeldBrowser): RunNoteOf | undefined => {
   const note = refusedUrlNote(held.unapplied);
   return note === undefined
     ? undefined
-    : (error) => (held.refusedUrl(error) ? note : undefined);
+    : (error) => (held.refusedUrlIn(error) ? note : undefined);
 };
 
 /** `hosted`, whose Inspector contract answers and tells its Runs with the
