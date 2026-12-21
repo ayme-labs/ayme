@@ -68,6 +68,20 @@ export function withBuildLine(
     : { ...answer, text };
 }
 
+/** `answer`, given although the build of the last edit had not finished
+ * after `waited` ms, saying so after its Tab line, or first. It says "can
+ * be", since that build may finish while the command waits for its Tab. */
+export const withUnbuiltEdit = (
+  answer: SessionAnswer,
+  waited: number
+): SessionAnswer => ({
+  ...answer,
+  text: afterTabLine(
+    answer.text,
+    `The last edit of the Page Objects' source is still being built after ${waited / 1000} seconds, so this answer can be from the Page Objects before it.`
+  ),
+});
+
 /** The ids of two Tabs or more, in a sentence. */
 const idList = (ids: readonly string[]) =>
   `${ids.slice(0, -1).join(", ")} and ${ids.at(-1)!}`;

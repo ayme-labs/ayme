@@ -1,3 +1,4 @@
+import { writeFileSync } from "node:fs";
 import {
   chmod,
   mkdir,
@@ -239,6 +240,50 @@ it("a burst of writes, as a save and a formatter's write after it, is one edit, 
 
   vi.advanceTimersByTime(10 * QUIET);
   expect(checks).toEqual([false, true]);
+});
+
+it("says at once that the source changed, before it heard of the write, and tells of that edit once the source was quiet, however often it is asked", async () => {
+  fakeQuietClock();
+  const dir = await folder({ "Basket.ts": "export class Basket {}\n" });
+  const basket = join(dir, "Basket.ts");
+  const { watch, checks } = checkedWatch([basket]);
+  vi.advanceTimersByTime(QUIET);
+  expect(watch.changed()).toBe(false);
+
+  // No turn of the event loop passes from here on, so the watch hears of no
+  // write, as in a folder it cannot watch.
+  writeFileSync(basket, "export class Basket { a = 1 }\n");
+  expect(watch.changed()).toBe(true);
+  vi.advanceTimersByTime(QUIET - 50);
+  expect(watch.changed()).toBe(true);
+  vi.advanceTimersByTime(50);
+  expect(checks).toEqual([false, true]);
+
+  // Told, and then being built, it is not told again.
+  expect(watch.changed()).toBe(true);
+  vi.advanceTimersByTime(QUIET);
+  watch.began();
+  watch.reads(basket);
+  expect(watch.changed()).toBe(true);
+  vi.advanceTimersByTime(QUIET);
+  expect(checks).toEqual([false, true]);
+});
+
+it("no longer says the source changed once an edit is built or taken back", async () => {
+  const dir = await folder({ "Basket.ts": "export class Basket {}\n" });
+  const basket = join(dir, "Basket.ts");
+  const watch = watching([basket, join(dir, "Cart.ts")]);
+  writeFileSync(join(dir, "Cart.ts"), "export class Cart {}\n");
+  expect(watch.changed()).toBe(true);
+  await rm(join(dir, "Cart.ts"));
+  expect(watch.changed()).toBe(false);
+
+  writeFileSync(basket, "export class Basket { a = 1 }\n");
+  await after(5);
+  watch.began();
+  watch.reads(basket);
+  watch.finished(false);
+  expect(watch.changed()).toBe(false);
 });
 
 it("a write that leaves every input as the build read it is no edit, also after a failed build", async ({

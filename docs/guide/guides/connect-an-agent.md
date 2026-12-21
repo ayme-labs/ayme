@@ -53,7 +53,7 @@ It answers with whether the page settled, what the action returned, the URL when
 ## Sessions
 
 - **Names.** Each Session has a name: `default`, unless the agent passes `-s=<name>`. Two agents in one project folder each use a name of their own. `ayme list` lists the Sessions of the folder.
-- **Edits.** A Session builds your Page Objects when it starts, and again a moment after you save an edit, so it never needs a restart. When a rebuild fails, it keeps the Page Objects it has, and `ayme page-objects` and `ayme tools` print the error until a build succeeds.
+- **Edits.** A Session builds your Page Objects when it starts, and again after each edit you save, so it never needs a restart. `ayme page-objects`, `ayme tools` and `ayme call` wait until your last edit is built, so a command run right after an edit answers from it. After 10 seconds they answer from the Page Objects the Session has, and [say so](../reference/errors.md#while-a-session-runs). When a rebuild fails, it keeps the Page Objects it has, and `ayme page-objects` and `ayme tools` print the error until a build succeeds.
 - **Tabs.** ayme works on the browser tab your agent's automation last made active, and names it on the first line of what it prints, such as `Tab t1`.
 - **The end.** `ayme close` ends a Session, and closes the browser when `ayme open` opened it. `ayme detach` ends a Session started with `ayme attach` and leaves the browser running.
 

@@ -33,6 +33,7 @@ export {
   unwatchedLine,
   withBuildLine,
   withTabsAlike,
+  withUnbuiltEdit,
 } from "./answers";
 export {
   TabReadError,

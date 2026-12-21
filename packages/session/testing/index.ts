@@ -88,6 +88,10 @@ export interface ScriptedBrowser extends ScriptedTab {
    * scripted browser and build are asked to do, so a test waits for the
    * Session's work and not for time. */
   until(holds: () => boolean): Promise<void>;
+  /** An edit is saved that `edits` has not told yet, as before the watch
+   * hears of it; the function it returns ends that, as when its build
+   * finishes, or when the edit is taken back. */
+  editUnheard(): () => void;
   /** The source can no longer be watched, for `reason`; it can again once
    * it is undefined. */
   loseWatch(reason: string | undefined): void;
@@ -582,6 +586,7 @@ export function scriptedBrowser({ held, heldBuild }: ScriptedOptions = {}): {
   // How many edits the Session took.
   let taken = 0;
   let unwatched: string | undefined;
+  let unheard = false;
   const gone = Deferred.makeUnsafe<void>();
   if (!held) Deferred.doneUnsafe(opened, Exit.void);
   if (!heldBuild)
@@ -628,6 +633,7 @@ export function scriptedBrowser({ held, heldBuild }: ScriptedOptions = {}): {
         })
       )
     ),
+    changed: () => unheard,
     unwatched: () => unwatched,
   });
   const browsers = Layer.succeed(SessionBrowser, {
@@ -687,6 +693,10 @@ export function scriptedBrowser({ held, heldBuild }: ScriptedOptions = {}): {
       },
       until,
       loseWatch: (reason) => (unwatched = reason),
+      editUnheard: () => {
+        unheard = true;
+        return () => (unheard = false);
+      },
       goAway: () => Deferred.doneUnsafe(gone, Exit.void),
       openTab: (url) => openTab(url).control,
       failTabList: (reason) => {
