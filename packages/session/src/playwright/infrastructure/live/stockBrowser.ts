@@ -44,11 +44,6 @@ const goneFrom = (playwrightBrowser: Browser) =>
     if (!playwrightBrowser.isConnected()) resume(Effect.void);
   });
 
-/** The address of the browser's DevTools protocol, on the port Chromium
- * picked and wrote into its profile. */
-const addressOf = (profile: string, playwrightBrowser: Browser) =>
-  devToolsAddress(profile, goneFrom(playwrightBrowser));
-
 /** A browser ayme opens, at `url` when given, whose pages get the
  * project's `baseURL` and `locateOnlyVisible` on ayme's own connection. */
 const opened = (
@@ -90,7 +85,7 @@ const opened = (
       });
     return {
       playwrightBrowser,
-      address: yield* addressOf(profile, playwrightBrowser),
+      address: yield* devToolsAddress(profile, goneFrom(playwrightBrowser)),
       unapplied: [],
     };
   });

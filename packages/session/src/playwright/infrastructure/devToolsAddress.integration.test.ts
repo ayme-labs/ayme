@@ -1,4 +1,4 @@
-import { mkdtemp, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Effect, Exit, Fiber } from "effect";
@@ -51,6 +51,16 @@ it("fails with what happened when Chromium never writes it", async () => {
     new SessionStartError(
       "Chromium opened, but did not write the address of its DevTools protocol into its profile within 0.2 seconds."
     )
+  );
+});
+
+it("fails with the read's own error when the file cannot be read", async () => {
+  await mkdir(join(profile, "DevToolsActivePort"));
+
+  await expect(
+    Effect.runPromise(devToolsAddress(profile, Effect.never, 0.2))
+  ).rejects.toThrow(
+    /^Chromium opened, but ayme could not read the address of its DevTools protocol from its profile within 0\.2 seconds\. EISDIR: /
   );
 });
 
