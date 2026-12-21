@@ -110,3 +110,35 @@ it("keeps the newest 200 Runs", async () => {
   expect(runs[0]).toMatchObject({ tool: "Tool.1" });
   expect(runs.at(-1)).toMatchObject({ tool: "Tool.200" });
 });
+
+it("gives a Run whose code runs in the page no Interaction, and leaves those of a Run it overlaps to that Run", async () => {
+  const log = runLogOf({} as Page);
+  let answer: (value: string) => void = () => {};
+  const answered = new Promise<string>((resolve) => (answer = resolve));
+  let act: () => void = () => {};
+  const acting = new Promise<void>((resolve) => (act = resolve));
+
+  const pageObjectRun = log.record("Cart.add", {}, { by }, async () => {
+    await acting;
+    log.interact({ operation: "click", locator: "button" });
+  });
+  const inPageRun = log.record(
+    "add_stop",
+    {},
+    { by: "webmcp" as Caller },
+    () => answered,
+    { inPage: true }
+  );
+  act();
+  await pageObjectRun;
+  log.interact({ operation: "click", locator: "a" });
+  answer("Added.");
+  await inPageRun;
+
+  expect(
+    log.list().map(({ tool, interactions }) => [tool, interactions.length])
+  ).toEqual([
+    ["Cart.add", 1],
+    ["add_stop", 0],
+  ]);
+});

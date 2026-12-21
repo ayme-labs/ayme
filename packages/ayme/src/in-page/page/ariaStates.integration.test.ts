@@ -1,6 +1,6 @@
 // The guard for moving the pinned capture to another Playwright commit
 // (scripts/syncInjectedScript.mjs): every state the capture writes on a node,
-// core's tree writes on that node too. Core's playwrightAriaStates.node.test.ts
+// core's tree writes on that node too. Core's playwrightAriaStates.integration.test.ts
 // holds the installed Playwright to the same contract.
 import { ariaStatesBody, statesCoreDrops } from "@ayme-dev/core/testing";
 import { expect, it } from "vitest";

@@ -15,7 +15,7 @@
 - Before a pull request goes ready, follow the [change-analysis guidance](docs/testing.md#change-analysis), and review it with the [product-surfaces skill](skills/product-surfaces/SKILL.md), with evidence, and post the review on it: a reviewer sees what each consumer will notice without reading the code.
 - [docs/releasing.md](docs/releasing.md): how the published packages are versioned and released.
 - Before marking an API experimental or graduating one, read [check-docs.mjs](scripts/check-docs.mjs): it names the page that lists them.
-- To move the supported `@playwright/test` range, edit [playwright-range.json](playwright-range.json) and run [playwrightRange.test.ts](packages/browser/src/playwrightRange.test.ts): it names every place that still states the old range.
+- To move the supported `@playwright/test` range, edit [playwright-range.json](playwright-range.json) and run `pnpm --filter @ayme-dev/browser run test:range`: it names every place still stating the old range.
 
 ## Agent skills
 

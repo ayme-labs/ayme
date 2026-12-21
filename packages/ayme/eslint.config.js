@@ -15,7 +15,7 @@ import {
 const packageRoot = import.meta.dirname;
 
 // The slices of src/, and the slices each may use: only those listed before it
-// here. Every folder of src/ is a slice, which src/layout.test.ts checks.
+// here. Every folder of src/ is a slice, which src/layout.check.test.ts checks.
 // runtime is the composition root: only the entries use it.
 const allowedSlices = {
   // The JSON contracts, tool descriptors, errors, Caller names and small
@@ -52,7 +52,7 @@ const sourceFiles = "src/**/*.ts";
 const inPageHost = "src/in-page/host/**/*.ts";
 // Host files that still read the document's slot through the browser's
 // globals: none does, so none is listed. A file listed here needs the issue
-// that lets it go. src/layout.test.ts fails while the list is not empty.
+// that lets it go. src/layout.check.test.ts fails while the list is not empty.
 const inPageHostGlobalsExceptions = [];
 // Test code may use any slice, so a test stays beside the module it is
 // about even when it starts a whole runtime. Test support lives in testing/
@@ -203,7 +203,7 @@ function restrictedImports(files, ownPatterns, ignored = [], values = []) {
 // horizontal-boundaries.js says why), so a layer
 // reaches another slice only through the front doors of the layers it may
 // use. A file listed here still breaks it: it may use one layer's front
-// door, until the work named with it is done. src/layout.test.ts fails when one no
+// door, until the work named with it is done. src/layout.check.test.ts fails when one no
 // longer needs to, so it leaves the list then. New code that needs an
 // exception adds one naming the work that removes it.
 // A named list, not ESLint's bulk suppressions, which count violations per
@@ -214,7 +214,7 @@ const layerOrderExceptions = [];
 // no other file reaches rawPageObjectCode.ts, where the decorators keep it,
 // by any kind of import, but to read whether a class declares a root, which
 // runs nothing. Each other file listed here takes only the names given,
-// for the reason given. src/layout.test.ts fails when one no longer needs
+// for the reason given. src/layout.check.test.ts fails when one no longer needs
 // to, so it leaves the list then.
 const rawPageObjectCode = "src/page-objects/domain/rawPageObjectCode.ts";
 const rawAccessors = [
@@ -271,7 +271,7 @@ export default [
   // The packed-consumer test reads the repository's and the browser package's
   // playwright-range.json: data in no package ayme depends on.
   {
-    files: ["src/packedConsumer.test.ts"],
+    files: ["src/packedConsumer.package.test.ts"],
     rules: { "package-folder/imports": "off" },
   },
   // The compiler's fixtures are Page Object Models as a project writes them,
