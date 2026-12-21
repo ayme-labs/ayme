@@ -453,20 +453,16 @@ describe("CompactStructuralTreeRenderer", () => {
     );
   });
 
-  it("keeps adjacent text children and roots left by an exploded node separate", () => {
-    const tree = parse(
-      "- paragraph [ref=e1]:\n" +
-        "  - generic [ref=e2]: a\n" +
-        "  - generic [ref=e3]: b\n" +
-        '  - button "Go" [ref=e4]\n' +
-        "  - generic [ref=e5]: c\n" +
-        "  - text: d\n" +
-        "- generic [ref=e6]: e\n" +
-        "- generic [ref=e7]: f"
-    );
-    const forest = structuralNodeForest(tree.getRootNodes()).explode(
-      (_entry, node) => node.role === "generic"
-    );
+  it("keeps adjacent text children and adjacent text roots separate", () => {
+    const paragraph = parse(
+      '- paragraph [ref=e1]:\n  - button "Go" [ref=e4]'
+    ).root;
+    const [go] = paragraph.children;
+    const forest = structuralNodeForest([
+      paragraph.copy({ children: ["a", "b", go!, "c", "d"] }),
+      "e",
+      "f",
+    ]);
 
     expect(
       renderCompactStructuralNodeForest(projectStructuralNodeForest(forest))
@@ -483,11 +479,10 @@ describe("CompactStructuralTreeRenderer", () => {
   });
 
   it("renders a run of text children in block form, one entry each", () => {
-    const forest = structuralNodeForest(
-      parse(
-        '- button "Go" [ref=e1]:\n  - generic [ref=e2]: G\n  - generic [ref=e3]: o'
-      ).getRootNodes()
-    ).explode((_entry, node) => node.role === "generic");
+    const button = parse('- button "Go" [ref=e1]').root;
+    const forest = structuralNodeForest([
+      button.copy({ children: ["G", "o"] }),
+    ]);
 
     expect(
       renderCompactStructuralNodeForest(projectStructuralNodeForest(forest))

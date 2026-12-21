@@ -173,8 +173,8 @@ describe("StructuralNodeForest", () => {
     const [root] = original.roots as StructuralNode[];
     const [save] = root!.children as StructuralNode[];
 
-    const exploded = original.explode(isList);
-    const [newRoot] = exploded.roots as StructuralNode[];
+    const filtered = original.filter((_entry, node) => node.role !== "list");
+    const [newRoot] = filtered.roots as StructuralNode[];
 
     expect(newRoot).not.toBe(root);
     expect(newRoot!.children[0]).toBe(save);
@@ -186,13 +186,14 @@ describe("StructuralNodeForest", () => {
       PAGE,
       new SyntheticAriaRefFactory()
     );
+    const [page] = tree.getRootNodes() as StructuralNode[];
     const forest = new StructuralNodeForest<StructuralNode>({
-      roots: tree.getRootNodes(),
+      roots: page!.children,
       children: (node) => node.children,
       structuralNode: (node) => node,
       withChildren: (node, children) => node.copy({ children: [...children] }),
       compact: (node) => node.role === "list",
-    }).explode(isGeneric);
+    }).filter((_entry, node) => node.role !== "listitem");
 
     expect(
       renderCompactStructuralNodeForest(projectStructuralNodeForest(forest))
@@ -263,7 +264,7 @@ describe("StructuralNodeForest", () => {
     expect(
       renderCompactStructuralNodeForest(
         projectStructuralNodeForest(
-          forest.explode((_entry, node) => node.role === "list"),
+          forest.filter((_entry, node) => node.role !== "link"),
           { includeIdentity: false, prefixes: (entry) => [entry.id] }
         )
       )
