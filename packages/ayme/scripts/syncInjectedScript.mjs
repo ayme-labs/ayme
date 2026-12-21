@@ -9,7 +9,7 @@
 // expectedBytes and expectedSha256 in build/pinnedAriaSnapshot.ts to the
 // printed values. The build refuses an artifact whose values differ, so those
 // two values say that someone read it. Then run
-// src/in-page/page/ariaStates.node.test.ts: it fails when the new capture
+// src/in-page/page/ariaStates.integration.test.ts: it fails when the new capture
 // writes a state core's tree drops.
 import { createHash } from "node:crypto";
 import { writeFileSync } from "node:fs";

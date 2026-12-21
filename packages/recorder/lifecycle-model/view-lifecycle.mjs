@@ -59,7 +59,7 @@ export const step = (action, from, to) => {
   if (from.phase === "saving" && to.phase !== "saving")
     return "the package is written, or there was nothing to write";
   if (action === "StorageLands")
-    return "the storage state is saved, or a warning says it could not be";
+    return "the storage state is saved, or the outcome says it could not be";
   switch (action) {
     case "YouPressRecord":
       return "you press Record";
