@@ -98,7 +98,7 @@ describe("StructuralNodeForest", () => {
     );
   });
 
-  it("runs every operation over a node type of its own through its adapter", () => {
+  it("filters a node type of its own through its adapter", () => {
     type Entry = { id: string; node: StructuralNode; kids: (Entry | string)[] };
     const tree = StructuralTree.fromAriaSnapshotYaml(
       PAGE,

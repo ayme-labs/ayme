@@ -29,7 +29,7 @@ export type StructuralNodePredicate<TNode> = (
  * the `StructuralTree` stays the complete reconciled fact, and `filter` returns
  * a new forest of the same node type, which feeds `projectStructuralNodeForest`
  * unchanged. `filter` is its only operation because the recorder's Change Tree
- * text is its only reader and needs no other.
+ * text is the only code that narrows a forest.
  */
 export class StructuralNodeForest<
   TNode,
