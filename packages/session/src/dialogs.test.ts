@@ -417,6 +417,24 @@ it("commands and a window that reach a Tab not hosted yet while its dialog opens
   expect(window.heard).toEqual([{ tab: 1 }]);
 });
 
+it("a window that closes while it is the one hosting a Tab whose dialog opens leaves the Tab to the next command", async () => {
+  const { session, browser } = await startScriptedSession({
+    ...opening,
+    inspector: WINDOW,
+  });
+  browser.show(shop);
+  await session.started;
+  browser.openDialog(confirm);
+  const window = session.listen();
+  await expect.poll(() => browser.tabListReads).toBe(1);
+  expect(await pending(window.done)).toBe(true);
+
+  await window.stop();
+  browser.closeDialog();
+
+  expect(await session.ask(readHeading)).toMatchObject({ ok: true });
+});
+
 it("commands that reach a Tab not hosted yet while its dialog opens are each answered with the dialog once it counts, and the Tab is hosted once it closes", async () => {
   const { session, browser } = await startScriptedSession(opening);
   browser.show(shop);
