@@ -1262,6 +1262,98 @@ it.runIf(attaching)(
   }
 );
 
+/** A page that notes each press and click it gets, by its target's id. */
+const NOTING = `${BUTTONS}
+  <script>
+    window.events = [];
+    for (const type of ["mousedown", "click"])
+      document.addEventListener(type, (event) =>
+        window.events.push(type + " " + event.target.id));
+  </script>`;
+
+/** Lets go, and resolves with how long that took. */
+async function timedLetGo(browser: Harness) {
+  const start = Date.now();
+  await browser.letGo();
+  return Date.now() - start;
+}
+
+/** Well under the 5 seconds letting go waited for a page whose dialog was
+ * open. */
+const AT_ONCE_MS = 2_500;
+
+/** The person answers Cancel. The headless shell this suite runs answers
+ * it by itself as the recorder's connection closes; a person's browser
+ * leaves it to them. */
+const answerCancel = (dialog: Dialog) => dialog.dismiss().catch(() => {});
+
+/** A person's click and another client's Playwright click each reach the
+ * page once: a gate left on lets the press through and swallows the click,
+ * while Playwright's `click()` still succeeds. */
+async function clicksReach(browser: Harness) {
+  await browser.page.evaluate("window.events = []");
+  await browser.click(browser.page.locator("#first"));
+  await browser.page.locator("#second").click();
+  await expect
+    .poll(() => browser.page.evaluate("window.events"))
+    .toEqual([
+      "mousedown first",
+      "click first",
+      "mousedown second",
+      "click second",
+    ]);
+}
+
+it.runIf(attaching)(
+  "lets go at once of a page whose dialog a held click opened, which takes clicks again once the dialog is answered",
+  { meta: { compatProjects: ["attach"] } },
+  async () => {
+    const browser = await onStockPlaywright(`${DIALOGS}${NOTING}`);
+    const dialogs = dialogsOf(browser.page);
+    await reporting(browser);
+    await heldClickOn(browser, "#delete");
+    const dialog = await dialogs.next();
+
+    expect(await timedLetGo(browser)).toBeLessThan(AT_ONCE_MS);
+
+    await answerCancel(dialog);
+    await expect
+      .poll(() => browser.page.locator("#delete").textContent())
+      .toBe("Kept");
+    await clicksReach(browser);
+  }
+);
+
+// Such a document has had no call of Playwright's yet, whose first call
+// there waits for an answer from the page before it is sent.
+it.runIf(attaching)(
+  "lets go at once of a page whose dialog opened as its document loaded, which takes clicks again once the dialog is answered",
+  { meta: { compatProjects: ["attach"] } },
+  async () => {
+    const browser = await onStockPlaywright(`${NOTING}
+      <script>if (location.search === "?dialog") confirm("Leave?")</script>`);
+    const dialogs = dialogsOf(browser.page);
+    await reporting(browser);
+    await browser.ask({ kind: "holdInputs", on: true });
+    await browser.toldOf("inputsHeld");
+    await browser.page.goto(`${browser.url}?dialog`, { waitUntil: "commit" });
+    const dialog = await dialogs.next();
+    // The recorder knows of the dialog: a read of its page fails at once.
+    await browser.ask({
+      kind: "takeSnapshot",
+      snapshot: "snapshot_1",
+      page: "page_1",
+    });
+    await browser.toldOf("requestFailed");
+
+    expect(await timedLetGo(browser)).toBeLessThan(AT_ONCE_MS);
+
+    await answerCancel(dialog);
+    await browser.page.waitForLoadState();
+    await clicksReach(browser);
+  }
+);
+
 it.runIf(attaching)(
   "reports a click another automation client gives in the browser, held back and passed on like a person's",
   { meta: { compatProjects: ["attach"] } },

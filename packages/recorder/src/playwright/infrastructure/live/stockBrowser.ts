@@ -1491,20 +1491,24 @@ async function openPage(
    * stays open: nothing held back or watched any more, a click still held
    * passed on, and Playwright's recorder switched off in every document,
    * since its in-page part keeps the last mode it heard of once the
-   * connection is gone. What does not answer in time is left as it is.
+   * connection is gone. A page whose dialog is open carries out nothing
+   * until the person answers it, so it is not waited for: what the browser
+   * has by the time the connection closes is still carried out then.
    */
   async function letGo(): Promise<void> {
     const frames = everyFrame();
     const putBack = Promise.all([
       ...frames.map((frame) =>
-        frame.evaluate(stopGateAndWatch).catch(() => {})
+        unlessDialog(
+          frame.page(),
+          Promise.all([
+            frame.evaluate(stopGateAndWatch).catch(() => {}),
+            frame.evaluate(removeOwnElements, TOOLBAR_REMOVE).catch(() => {}),
+            frame.evaluate(followPickingIn, false).catch(() => {}),
+          ])
+        )
       ),
-      ...frames.map((frame) =>
-        frame.evaluate(removeOwnElements, TOOLBAR_REMOVE).catch(() => {})
-      ),
-      ...frames.map((frame) =>
-        frame.evaluate(followPickingIn, false).catch(() => {})
-      ),
+      ...[...dialogsOpen].map(putBackBehindDialog),
       ...[...held.values()].map(({ frame, input }) =>
         passOn(frame, input).catch(() => {})
       ),
@@ -1519,11 +1523,35 @@ async function openPage(
     clearTimeout(timer);
   }
 
+  /**
+   * Sends the calls that put back the main frame of a page whose dialog is
+   * open on the page's own DevTools session, and resolves once the browser
+   * has them: one message, where a call of Playwright's may first wait for
+   * an answer the dialog holds. The browser reads a connection's messages
+   * in order, and answers `Target.getTargetInfo` while the dialog is open.
+   */
+  async function putBackBehindDialog(page: Page): Promise<void> {
+    const session = await sessions.get(page)?.catch(() => undefined);
+    if (!session) return;
+    const expression = [
+      `(${stopGateAndWatch.toString()})()`,
+      `(${removeOwnElements.toString()})(${JSON.stringify(TOOLBAR_REMOVE)})`,
+      `(${followPickingIn.toString()})(false)`,
+    ].join(";");
+    void session.send("Runtime.evaluate", { expression }).catch(() => {});
+    await session.send("Target.getTargetInfo").catch(() => {});
+  }
+
   async function switchPlaywrightRecorderOff(frames: readonly Frame[]) {
     if (!recorderMode) return;
     await recorderMode.setMode("none").catch(() => {});
     await Promise.all(
-      frames.map((frame) => frame.evaluate(noLongerRecording).catch(() => {}))
+      frames.map((frame) =>
+        unlessDialog(
+          frame.page(),
+          frame.evaluate(noLongerRecording).catch(() => {})
+        )
+      )
     );
   }
 
