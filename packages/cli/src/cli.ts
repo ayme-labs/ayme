@@ -10,25 +10,27 @@ import { readCommand } from "./readCommand";
 import { inspectorScript, session } from "./session";
 
 const plan = planOf(readCommand(process.argv.slice(2), process.env));
+// Found from this file: the build puts them beside it, and a module bundled
+// into a chunk would look in the chunk's folder.
+const files = {
+  window: windowFolder(import.meta.url),
+  toolbar: toolbarScript(import.meta.url),
+};
 if (plan.kind === "print") {
   process[plan.stream].write(plan.text);
   process.exitCode = plan.exitCode;
 } else if (plan.kind === "capture") {
-  process.exitCode = await capture(plan.target);
+  process.exitCode = await capture(plan.target, files);
 } else if (plan.kind === "mcp") {
   // Loaded here alone, so no other command loads the MCP server.
   const { serveMcp } = await import("./mcp");
-  await serveMcp(
+  const code = await serveMcp(
     { projectDir: process.cwd(), name: plan.session },
     inspectorScript(import.meta.url),
-    {
-      window: windowFolder(import.meta.url),
-      toolbar: toolbarScript(import.meta.url),
-      agentApp: agentAppScript(import.meta.url),
-    }
+    { ...files, agentApp: agentAppScript(import.meta.url) }
   );
   // Once the Agent App closed the connection, nothing may keep it alive.
-  process.exit(0);
+  process.exit(code);
 } else if (plan.kind === "session process") {
   // Once its Session ended, nothing may keep the process alive: a handle
   // left open would leave a background process behind.

@@ -197,17 +197,26 @@ export function startFailure(
   return `${error.message}\n${install}`;
 }
 
+/** Where the recorder window's folder and the toolbar's script are. The
+ * command's own file finds them: this module may be bundled into a chunk in
+ * another folder, as `ayme mcp` shares it. */
+export type CaptureFiles = {
+  readonly window: string;
+  readonly toolbar: string;
+};
+
 /** Starts the recorder in the project the command was started in. A start
  * error is printed and gives no recorder. */
 async function start(
-  browser: RecorderOptions["browser"]
+  browser: RecorderOptions["browser"],
+  files: CaptureFiles
 ): Promise<Recorder | undefined> {
   try {
     return await startRecorder({
       projectDir: process.cwd(),
       browser,
-      window: { folder: windowFolder(import.meta.url) },
-      toolbar: { script: toolbarScript(import.meta.url) },
+      window: { folder: files.window },
+      toolbar: { script: files.toolbar },
     });
   } catch (error) {
     const told = startFailure(error, browser);
@@ -302,9 +311,12 @@ export async function runUntilEnd(
  * running browser's address, to its end. Resolves with the process's
  * exit code.
  */
-export async function capture(target: CaptureTarget): Promise<number> {
+export async function capture(
+  target: CaptureTarget,
+  files: CaptureFiles
+): Promise<number> {
   const browser = browserOf(target, process.env);
-  const recorder = await start(browser);
+  const recorder = await start(browser, files);
   if (!recorder) return 1;
   return runUntilEnd(recorder, browser, process);
 }
