@@ -14,8 +14,8 @@ import {
 const packageRoot = import.meta.dirname;
 
 // The slices of src/, and the slices each may use: only those listed before it
-// here. Every folder of src/ is a slice, which src/layout.test.ts checks. app
-// composes them, and nothing uses app.
+// here. Every folder of src/ is a slice, which src/layout.check.test.ts
+// checks. app composes them, and nothing uses app.
 const allowedSlices = {
   // The contract client and its two transports, rendering into the shadow
   // root, and shared UI bits.

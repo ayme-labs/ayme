@@ -119,4 +119,4 @@ Change the commands in your scripts and notes:
 
 ### 4. What works differently
 
-- **A Session runs your Page Object Actions on your project's Playwright**, not on a copy of it inside your page. From your Playwright Test config, it uses only `testIdAttribute`, `actionTimeout` and `navigationTimeout`, and none of your fixtures: see [Limits](guides/connect-an-agent.md#limits). Without an `actionTimeout` there, a Playwright call that names no timeout gives up after 5 seconds, where 0.3 gave up after 1 second.
+- **A Session runs your Page Object Actions on your project's Playwright**, not on a copy of it inside your page. From your Playwright Test config, it uses only the options [Limits](guides/connect-an-agent.md#limits) names, and none of your fixtures. Without an `actionTimeout` there, a Playwright call that names no timeout gives up after 5 seconds, where 0.3 gave up after 1 second.

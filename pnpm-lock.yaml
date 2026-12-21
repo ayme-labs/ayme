@@ -327,6 +327,9 @@ importers:
       "@ayme-dev/recorder-window":
         specifier: workspace:*
         version: link:../../packages/recorder-window
+      "@ayme-dev/test-config":
+        specifier: workspace:*
+        version: link:../../packages/test-config
       "@ayme-dev/typescript-config":
         specifier: workspace:*
         version: link:../../packages/typescript-config
