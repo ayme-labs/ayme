@@ -20,7 +20,7 @@ function visit(n: number): VisitId {
 }
 
 describe("StructuralTimeline", () => {
-  describe("derived visits (Milestone 4A)", () => {
+  describe("derived visits", () => {
     it("opening navigation yields one visit read model with the opening URL", () => {
       const timeline = new StructuralTimeline();
       timeline.recordNavigation({
