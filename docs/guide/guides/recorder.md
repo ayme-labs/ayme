@@ -32,11 +32,11 @@ An Agent App that shows MCP Apps, such as Cursor, Claude Desktop or T3 Code, sho
 
 > Let me record the checkout flow from http://localhost:3000.
 
-- The Recorder records the browser of the folder's [Session](connect-an-agent.md#sessions), as [`ayme capture --cdp`](#ayme-capture---cdpurl) records a browser. With no Session open, the agent opens one at that address, in a browser you see, which stays open after the recording until `ayme close`.
-- Press **Record**, click through the flow in that browser, and press **Finish**. The Recorder then sends the chat a message with the Recording Package's path, as if you had typed it, and the agent takes it from there.
+- The Recorder records the browser of the folder's [Session](connect-an-agent.md#sessions), as [`ayme capture --cdp`](#ayme-capture---cdpurl) records a browser. With no Session open, the agent opens one at that address, in a browser you see, which stays open after the recording until `ayme close`. A Session opened with `ayme open` and no `--headed` has no browser you see: the agent is told to close it and open one you see.
+- Press **Record**, click through the flow in that browser, and press **Finish**. The Recorder then sends the chat a message with the Recording Package's path, as if you had typed it, and the agent takes it from there. The Agent App may ask you first to allow that message, and the Recorder's call to `ayme mcp` before it: T3 Code asks for both.
 - The recording ends with `ayme mcp`: if the Agent App stops it, what was recorded is saved.
 - The page the Agent App shows holds the key to that recording's Recorder, so whoever can read that page can use the Recorder until the recording ends.
-- An Agent App that does not show MCP Apps gets only a sentence. Run `ayme capture` instead.
+- An Agent App that does not show MCP Apps gets only a sentence, and the Recorder runs unseen until `ayme mcp` stops. Run `ayme capture` instead.
 
 ## Commands
 
