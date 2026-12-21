@@ -269,6 +269,8 @@ it.each([
     await browser.edit();
     const answer = session.ask(request);
     await browser.until(() => browser.builds === 2);
+    // Long enough for a command that does not wait to read the page.
+    await new Promise((resolve) => setTimeout(resolve, 20));
     expect(read()).toBe(before);
     browser.finishBuild(EDITED);
 
@@ -371,6 +373,7 @@ it("a command with no edit to wait for is answered with the clock stopped, also 
   stoppedClock();
 
   expect(await session.ask(readHeading)).toMatchObject({ ok: true });
+  expect(await session.ask({ pageObjects: {} })).toMatchObject({ ok: true });
   expect(await session.ask({ tools: {} })).toMatchObject({ ok: true });
 });
 
