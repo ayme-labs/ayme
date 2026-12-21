@@ -1,6 +1,6 @@
 // The guard for a Playwright upgrade: every state Playwright's own aria
 // snapshot writes on a node, core's tree writes on that node too. ayme's
-// ariaStates.node.test.ts holds the pinned capture to the same contract.
+// ariaStates.integration.test.ts holds the pinned capture to the same contract.
 import { chromium, type Browser } from "@playwright/test";
 import { afterAll, beforeAll, expect, it } from "vitest";
 

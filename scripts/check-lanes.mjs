@@ -25,9 +25,6 @@ import {
  * sorts it, and #1880 deletes the list.
  */
 const NOT_SORTED = {
-  "packages/ayme/": 1879,
-  "packages/core/": 1879,
-  "packages/browser/": 1879,
   "packages/design-system/": 1880,
   "apps/playground/": 1880,
 };
