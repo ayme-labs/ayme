@@ -90,6 +90,6 @@ To release a held-back package, change each of these in one pull request:
 5. `packages/cli/README.md`: the docs check starts to apply to it, since it is the package's page on npm.
 6. `ARCHITECTURE.md` and `ARCHITECTURE.html`: where they call the CLI private, say it is published, in the same pull request.
 
-`packages/ayme/src/packedConsumer.test.ts` needs no change: it lists `cli` in `PACKED_PACKAGES` and treats a private package in that list as held back, so the CLI's tarball then goes into `AYME_PACKED_DIR` with the rest.
+`packages/ayme/src/packedConsumer.package.test.ts` needs no change: it lists `cli` in `PACKED_PACKAGES` and treats a private package in that list as held back, so the CLI's tarball then goes into `AYME_PACKED_DIR` with the rest.
 
 `@ayme-dev/cli` is already on npm, so the [first publish](#first-publish) bootstrap does not apply, but its package settings on npmjs.com still need a trusted publisher for `release.yml`, added before the change reaches `dev`, whose next nightly run, or a manual publish, publishes it under `next`. The publish script skips a version the registry already has, so a first version that npm holds is skipped without an error.
