@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -12,6 +12,7 @@ import type { Browser, BrowserContext } from "playwright-core";
 import { SessionBrowser } from "../../../session/application";
 import { SessionStartError } from "../../../session/domain";
 import type { NodePageObjects } from "../../../page-objects/infrastructure";
+import { devToolsAddress } from "../devToolsAddress";
 import {
   projectSettings,
   type SessionPlaywrightSettings,
@@ -37,19 +38,16 @@ const profileFolder = Effect.acquireRelease(
     )
 );
 
-/** The address of the browser's DevTools protocol, on the port Chromium
- * picked and wrote into its profile. */
-const addressOf = (profile: string) =>
-  Effect.tryPromise({
-    try: () => readFile(join(profile, "DevToolsActivePort"), "utf8"),
-    catch: startFailed("Chromium opened, but its address could not be read."),
-  }).pipe(Effect.map((file) => `http://127.0.0.1:${file.split("\n")[0]}`));
-
 const goneFrom = (playwrightBrowser: Browser) =>
   Effect.callback<void>((resume) => {
     playwrightBrowser.once("disconnected", () => resume(Effect.void));
     if (!playwrightBrowser.isConnected()) resume(Effect.void);
   });
+
+/** The address of the browser's DevTools protocol, on the port Chromium
+ * picked and wrote into its profile. */
+const addressOf = (profile: string, playwrightBrowser: Browser) =>
+  devToolsAddress(profile, goneFrom(playwrightBrowser));
 
 /** A browser ayme opens, at `url` when given, whose pages get the
  * project's `baseURL` and `locateOnlyVisible` on ayme's own connection. */
@@ -89,7 +87,7 @@ const opened = (
       });
     return {
       playwrightBrowser,
-      address: yield* addressOf(profile),
+      address: yield* addressOf(profile, playwrightBrowser),
       unapplied: [],
     };
   });
