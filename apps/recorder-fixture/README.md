@@ -24,7 +24,10 @@ none of its own.
 
 Each test serves the fixture pages on a free port (`fixturePages`), so it can
 see which requests the recorder's browser made. Add a spec file for a new
-concern and reuse `fixtures.ts`.
+concern and reuse `fixtures.ts`. A spec whose every test plays the recorded
+browser by hand through `startScriptedRecorder` is named `*.scripted.spec.ts`,
+after its [Lane](../../docs/testing.md#test-lanes); a spec with a test that
+records a real browser is not.
 
 - `capture.spec.ts` runs the command with `runRecorder`. Assertions go through
   what the command prints, its exit code and those requests, and through the
@@ -59,7 +62,7 @@ concern and reuse `fixtures.ts`.
 
 - `trace.spec.ts` opens a recording's trace with the stock `playwright trace`
   of the project's own Playwright (`stockTrace.ts`), as a reader does: by the
-  position numbers the package gives. `stockTrace.ts` names the flag that picks
+  call ids the package gives. `stockTrace.ts` names the flag that picks
   a snapshot's phase by the installed version: `--name` on Playwright 1.62,
   `--phase` from 1.63.
 
@@ -83,15 +86,26 @@ concern and reuse `fixtures.ts`.
 - `toolbar.spec.ts` drives the in-page toolbar through its page object
   (`@ayme-dev/recorder-window/testing`), with a person's input, in pages a
   real recorder records, beside the window when `startRecording` is asked to
-  serve it; and once on the engine's scripted browser, to hold a wrap-up for
-  as long as the test likes. Every recording `startRecording` starts has the
-  toolbar, as the CLI gives it.
+  serve it. Every recording `startRecording` starts has the toolbar, as the
+  CLI gives it.
 
-- `window.spec.ts` drives the recorder window through its page objects
+- `toolbar.scripted.spec.ts` drives the toolbar on the engine's scripted
+  browser, to hold a wrap-up for as long as the test likes.
+
+- `window.scripted.spec.ts` drives the recorder window through its page objects
   (`@ayme-dev/recorder-window/testing`), served by the real server of a
   recorder on the engine's scripted browser (`@ayme-dev/recorder/testing`):
   the test plays the browser by hand, and opens the window's address in its
   own page.
+
+- `pressActs.spec.ts` records presses `app/press-acts.html` acts on with no
+  click after them, on a launched and an attached browser, and the presses
+  that are no step: a drag that changes nothing, text selected across two
+  paragraphs.
+
+- `pageFunctions.spec.ts` records `app/cart.html` while the page hands the
+  recorder's target watch a note of nothing on each click: each click is
+  still a step of the package.
 
 - `assert.spec.ts` uses Assert visibility from the toolbar and the window,
   also on a page that loads while it is on (`departing.html`, which goes on
@@ -108,16 +122,25 @@ concern and reuse `fixtures.ts`.
   inside it is asserted.
 
 - `dialogs.spec.ts` clicks Delete on `app/list.html`, whose confirm the
-  person answers OK, on a browser the recorder launches and on one it
-  attaches to: the recorder leaves every dialog to the person, and the
-  recording holds what the answer did. The person sees and answers the
-  dialog over the test's own connection, as no Page Object can reach a
-  native dialog.
+  person answers over the test's own connection, as no Page Object can reach
+  a native dialog. Its first test has the person answer OK: the recorder
+  leaves every dialog to the person, and the recording holds the answer and
+  what it did. Its second presses Finish while the confirm is open: the
+  package is saved at once, with the click and its dialog unanswered.
+
+- `pageBreaksReports.spec.ts` records on `app/legacy.html`, which writes
+  arrays as Prototype.js 1.6 does and so breaks every report Playwright
+  sends from it, through the recorder window: the page's banner, under its
+  heading, and its Visit in the package read from disk.
 
 - `review.spec.ts` discards and restores entries while recording and while paused, through the
   engine's handle on real Chromium, and reads the package from disk.
-  `windowReview.spec.ts` does it in the recorder window, through its page
+  `windowReview.scripted.spec.ts` does it in the recorder window, through its page
   objects, on the scripted browser.
+
+- `recordingGap.scripted.spec.ts` leaves out a click whose report never comes, on the
+  engine's scripted browser as `window.scripted.spec.ts` does, and reads its
+  Recording Gap in the window and in the package saved to disk.
 
 - `storage.spec.ts` runs the command with `--load-storage` and
   `--save-storage` on `app/login.html`, a stand-in for a login whose "Log
@@ -139,7 +162,7 @@ Two environment variables exist for these tests, and `runRecorder` sets both:
   page through it.
 
 The Playwright project `attach` runs the first test of `recording.spec.ts`,
-the position-number test of `trace.spec.ts` and `dialogs.spec.ts` again on a running browser
+the call-id test of `trace.spec.ts` and the first test of `dialogs.spec.ts` again on a running browser
 the recorder attaches to; the project `launch` runs every test.
 
 `recording.spec.ts` runs on another Playwright version when

@@ -5,7 +5,7 @@ import type {
   PageId,
   SnapshotId,
   SnapshotRef,
-  TracePosition,
+  TraceCallId,
 } from "../src/timeline/domain";
 
 // Ids and refs as tests write them by hand, for every slice's tests.
@@ -19,5 +19,5 @@ export const arrivalId = (id: string) => id as ArrivalId;
 export const entryId = (id: string) => id as EntryId;
 export const snapshotRefOf = (ref: string) => ref as SnapshotRef;
 /** Where a trace holds each snapshot, by the snapshot's id. */
-export const tracePositions = (positions: Record<string, string>) =>
-  positions as Record<SnapshotId, TracePosition>;
+export const traceCallIds = (callIds: Record<string, string>) =>
+  callIds as Record<SnapshotId, TraceCallId>;

@@ -1,14 +1,23 @@
 name: Release
 
 on:
+  # `main` releases.
   push:
-    # `main` releases; `dev` publishes a `next` build (docs/releasing.md).
-    branches: [main, dev]
-  # A dry run: builds and checks the tarballs of any branch, publishes nothing.
+    branches: [main]
+  # A nightly `next` build of `dev`, the default branch (docs/releasing.md).
+  # Off the hour, when GitHub delays fewer scheduled runs.
+  schedule:
+    - cron: "17 2 * * *"
+  # A dry run: builds and checks the tarballs of any branch, publishes nothing,
+  # unless `publish` asks for a `next` build of `dev` now.
   workflow_dispatch:
     inputs:
       next:
-        description: Stamp a next version, as a push to dev does
+        description: Stamp a next version, as the nightly run does
+        type: boolean
+        default: false
+      publish:
+        description: On dev, publish a next build now, as the nightly run does
         type: boolean
         default: false
 
@@ -55,7 +64,7 @@ jobs:
       !cancelled()
       && (github.event_name == 'workflow_dispatch'
         || needs.release-please.outputs.releases_created == 'true'
-        || (github.repository == 'ayme-labs/ayme' && github.event_name == 'push' && github.ref == 'refs/heads/dev'))
+        || (github.repository == 'ayme-labs/ayme' && github.event_name == 'schedule' && github.ref == 'refs/heads/dev'))
     runs-on: ubuntu-latest
     outputs:
       next-version: ${{ steps.next.outputs.version }}
@@ -74,8 +83,8 @@ jobs:
       - name: Stamp the next version
         id: next
         if: >-
-          (github.event_name == 'push' && github.ref == 'refs/heads/dev')
-          || inputs.next
+          (github.event_name == 'schedule' && github.ref == 'refs/heads/dev')
+          || inputs.next || inputs.publish
         # An assignment, so a failing script fails the step.
         run: |
           version=$(node scripts/next-version.mjs "$GITHUB_RUN_NUMBER")
@@ -98,11 +107,14 @@ jobs:
   publish:
     name: Publish to npm
     needs: [release-please, pack]
-    # A dry run stamped with a next version publishes nothing either.
+    # A dry run stamped with a next version publishes nothing either; one that
+    # asks to publish does so only from `dev`.
     if: >-
       !cancelled() && needs.pack.result == 'success'
       && ((needs.release-please.result == 'success' && needs.release-please.outputs.releases_created == 'true')
-        || (github.event_name == 'push' && needs.pack.outputs.next-version != ''))
+        || (github.repository == 'ayme-labs/ayme' && github.ref == 'refs/heads/dev'
+          && (github.event_name == 'schedule' || inputs.publish)
+          && needs.pack.outputs.next-version != ''))
     runs-on: ubuntu-latest
     permissions:
       contents: read

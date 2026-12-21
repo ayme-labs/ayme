@@ -15,7 +15,6 @@ const state = (
 ) =>
   ({
     visits: [],
-    warnings: [],
     url: null,
     ...phase,
     commands,

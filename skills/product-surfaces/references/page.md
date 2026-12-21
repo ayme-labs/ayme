@@ -17,8 +17,11 @@ folder, since a [review](review.md) changes nothing in the repository.
 
 1. Save the review's markdown to a file.
 2. Put each capture the report shows in the folder, as a file: the page carries its images inside.
-   Give the files as you took them: the script makes each image small with `cwebp` or `ffmpeg`, when
-   either is installed. When a capture is only at an address on the host, download it.
+   Give the files as you took them, images and recordings alike: the script makes each image small
+   with `cwebp` or `ffmpeg` when either is installed, and turns each recording into an animated
+   image with `ffmpeg` and `img2webp`, or its last frame with `ffmpeg` alone, since a host may show
+   the page in a frame that plays no video. When a capture is only at an address on the host,
+   download it.
 3. Write `page.json` from the report and the ledger. Its shape is `PageData` at the top of
    [page.mjs](../assets/page.mjs). Take each part from here:
    - `title`: the change's title, such as the pull request's.
@@ -35,10 +38,12 @@ folder, since a [review](review.md) changes nothing in the repository.
      first shows it. Give it a title in the consumer's words, the sentences the report says about
      it, or one sentence from its ledger rows when the report says none, its surfaces, the one whose
      heading it sits under first, and its part of the report's views: the lines of a `diff` block,
-     or a before and an after block as one diff, and the captures with their alt text. When the
-     report or the ledger says why it was not shown running, give that line too.
+     or a before and an after block as one diff, and the captures with their alt text. Give a
+     recording the address where the review shows it as its `link`, so a reader can play it. When
+     the report or the ledger says why it was not shown running, give that line too.
 4. Run `node <this skill>/assets/page.mjs <review.md> <page.json> <review.html>`. When it lists
-   problems, fix `page.json` and run it again, until it writes the page.
+   problems, fix `page.json` and run it again, until it writes the page. When it says a recording
+   shows as its last frame, tell the user why, as it says.
 5. When you can open a browser, look at the page in a light and a dark color scheme, since a host
    can show either, and compare each card with the report.
 
@@ -48,7 +53,8 @@ says about its change.
 ## Example
 
 `page.json` for the report in [Report](report.md#example), written from the ledger in
-[Changes](changes.md#the-change-ledger), with captures of the checkout:
+[Changes](changes.md#the-change-ledger), with captures of the checkout, which take the place of its
+view:
 
 ```json
 {
@@ -88,13 +94,6 @@ says about its change.
           "title": "The checkout asks for a delivery date",
           "surfaces": ["Storefront"],
           "notice": "The shopper now picks a delivery date before placing the order.",
-          "diff": [
-            " Checkout",
-            "   Shipping address",
-            "+  Delivery date",
-            "   Payment",
-            "   [Place order]"
-          ],
           "captures": [
             {
               "before": {

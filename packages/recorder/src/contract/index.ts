@@ -2,16 +2,39 @@
 // the CLI, the window and the toolbar. Types only, no code: nothing here may
 // need Node, Effect or Playwright.
 
+/** How a recorder ended, and what its save left out. */
+export type RecordingOutcome = RecordingEnd & {
+  /** The storage state was asked for (`--save-storage`) and could not be
+   * saved, or not in time: why, for a person. Absent when it was saved, or
+   * not asked for. */
+  readonly storageNotSaved?: string;
+};
+
 /** How a recorder ended. */
-export type RecordingOutcome =
+type RecordingEnd =
   /** Nothing was recorded: no package was written. */
   | { readonly kind: "empty" }
   /** A Recording Package was written. `folder` is its folder, as an absolute
    * path: `package.yaml` is in it. */
-  | { readonly kind: "saved"; readonly folder: string }
+  | ({ readonly kind: "saved"; readonly folder: string } & PackageCount & {
+        /** The package carries its trace, but not the call ids that open
+         * each step in it: they could not be read. Absent when it has them,
+         * or has no trace. */
+        readonly traceWithoutCallIds?: true;
+      })
   /** The recorder broke down after it had started, as when the package
    * could not be written. `reason` says what went wrong, for a person. */
   | { readonly kind: "failed"; readonly reason: string };
+
+/** What a saved package lists, counted for whoever tells of the save. */
+export type PackageCount = {
+  /** Its Interactions and Recorded Assertions that are not discarded. */
+  readonly steps: number;
+  /** Of those, the ones recorded with less: with parts `incomplete`. */
+  readonly recordedWithLess: number;
+  /** Its Recording Gaps that are not discarded. */
+  readonly gaps: number;
+};
 
 /** What the recorder is doing now. */
 export type RecorderPhase =
@@ -34,7 +57,7 @@ export type RecorderPhase =
   | { readonly phase: "paused" };
 
 /**
- * An entry's identity, such as "interaction_3" or "change_1": the engine
+ * An entry's identity, such as "interaction_3", "change_1" or "gap_2": the engine
  * makes it, a window or the toolbar sends it back in a command, and the
  * engine checks it there as it arrives.
  */
@@ -65,8 +88,24 @@ export type InteractionDetails = {
    * alike. With no selector either, it is how a reader finds the element.
    * Absent for any other. */
   readonly pressedElement?: string;
+  /** The dialog the page opened as it reached the page, with the person's
+   * answer. Absent when it opened none. */
+  readonly dialog?: RecordedDialog;
   /** Whatever else Playwright said of it: the button, the modifiers and so on. */
   readonly [value: string]: unknown;
+};
+
+/** A dialog a page opened, in the words of Playwright's `Dialog`, which a
+ * test answers it with: its `type()`, its `message()`, and `accept()` or
+ * `dismiss()`. */
+export type RecordedDialog = {
+  readonly type: "alert" | "confirm" | "prompt" | "beforeunload";
+  readonly message: string;
+  /** OK is "accept" and Cancel is "dismiss". "unanswered": it was still
+   * open when the recording ended or stopped, or when its page closed. */
+  readonly answer: "accept" | "dismiss" | "unanswered";
+  /** The text a prompt was accepted with. Absent for any other answer. */
+  readonly promptText?: string;
 };
 
 /**
@@ -135,11 +174,20 @@ export type TimelineEntry = (
        * gone before that could be seen. */
       readonly changes: readonly ChangeRow[] | null;
     }
-  /** What changed on the page with no Interaction to explain it. */
+  /** What changed on the page with no Interaction to explain it. Where
+   * the page may have changed so and that could not be read or worked out,
+   * it has no rows, and its `incomplete` lists its changeTree. */
   | {
       readonly kind: "change";
       readonly timestamp: number;
       readonly changes: readonly ChangeRow[];
+    }
+  /** A Recording Gap: the person did something here, or may have, that the
+   * Recorder has no Interaction for. What it missed is the package's alone:
+   * the window says the same of each. */
+  | {
+      readonly kind: "gap";
+      readonly timestamp: number;
     }
 ) & {
   /**
@@ -152,7 +200,26 @@ export type TimelineEntry = (
    * changed is still here, and the package writes it as a stub. Absent when
    * it is kept. */
   readonly discarded?: true;
+  /** Its parts the recorder could not read or work out, by the name the
+   * Recording Package gives them, in the order `EntryPart` lists them: one
+   * that is there may be wrong, and one that is not is missing. Absent when
+   * none is. */
+  readonly incomplete?: readonly EntryPart[];
+  /** The Recording Package has what it changed, but its rows could not be
+   * made: `changes` is empty. Absent when they could, or when it has no
+   * Change Tree. */
+  readonly changesNotListed?: true;
 };
+
+/**
+ * A part of an entry the recorder can fall short on, by its name in the
+ * Recording Package:
+ * - targetRef: the Interaction's target in the page's structure.
+ * - files: the names of the files an upload chose.
+ * - changeTree: what the entry changed.
+ * - text: typing's text, which may be missing its latest keys.
+ */
+export type EntryPart = "targetRef" | "files" | "changeTree" | "text";
 
 /** One Visit of the recording, with the entries recorded in it so far. */
 export type RecordedVisit = {
@@ -160,6 +227,10 @@ export type RecordedVisit = {
   readonly url: string;
   /** Why it started. The first Visit of a recording is "initial". */
   readonly cause: "initial" | "navigate" | "openPage";
+  /** A document of this Visit broke Playwright's reports, as a page that
+   * replaces JSON.stringify does: what the person did here may be missing
+   * from the recording. Absent when none did. */
+  readonly inputsNotRecorded?: true;
   /**
    * In the order they happened. An Interaction's entry joins when the
    * Interaction is complete; a change that belongs to no Interaction joins
@@ -173,52 +244,24 @@ export type RecorderState = RecorderPhase & {
   readonly visits: readonly RecordedVisit[];
   /** The commands that apply now: any other would be answered "ignored". */
   readonly commands: readonly RecorderCommandType[];
-  /** What a person should know about how this recording is made, oldest
-   * first. Each is told once. */
-  readonly warnings: readonly RecorderWarning[];
+  /** The project's Playwright, when it is newer than the versions the
+   * recorder is verified on: it is known from the start, and holds for
+   * every recording, after Clear too. Absent when it is within them. */
+  readonly playwright?: UnverifiedPlaywright;
   /** The address of the page that is open: the one that opened last of
    * those still open, as it is now, whether recording or not. Null while
    * no page is open. */
   readonly url: string | null;
 };
 
-/** Something a person should know about how a recording is made. */
-export type RecorderWarning = {
-  /**
-   * What it is about, stable for code to tell warnings apart:
-   * - reportShape: typing, a choice or an upload is recorded with what it
-   *   changed up to its "after" only, as Playwright's report of it was not
-   *   of the shape of a snapshot, or as its page could not be read when it
-   *   was reported.
-   * - playwrightUnverified: the project's Playwright is newer than the
-   *   versions the recorder is verified on.
-   * - traceWithoutPositions: the package carries its trace, but not the
-   *   position numbers that open its snapshots.
-   * - uploadNamesUnknown: an upload is recorded with its first file's name
-   *   only, as the names of the others could not be read.
-   * - notRecorded: something is left out of the recording: an assertion,
-   *   typing, a choice or an upload whose page could not be read, or a step
-   *   or another part that the recorder itself failed to keep, which the
-   *   message names.
-   * - storageNotSaved: the storage state could not be saved to the file the
-   *   recorder was asked to save it to; the recording is saved all the same.
-   * - pageNotRead: a read of the page could not be kept, so what the
-   *   message names is missing what that read would have shown.
-   * - changesNotWorkedOut: what a step changed, or a Visit's first tree,
-   *   could not be worked out in full, or at all; the message names it and
-   *   says which.
-   */
-  readonly kind:
-    | "reportShape"
-    | "playwrightUnverified"
-    | "traceWithoutPositions"
-    | "uploadNamesUnknown"
-    | "notRecorded"
-    | "storageNotSaved"
-    | "pageNotRead"
-    | "changesNotWorkedOut";
-  /** A sentence for a person. */
-  readonly message: string;
+/** A Playwright newer than the recorder is verified on: the recorder
+ * records on it all the same, and may miss or misread a step. */
+export type UnverifiedPlaywright = {
+  /** As the project's Playwright states it, such as "1.99.0". */
+  readonly version: string;
+  /** The newest Playwright minor the recorder is verified on, such as
+   * "1.66". */
+  readonly supportedUpTo: string;
 };
 
 /** A full picture of the recorder. `revision` grows with every change: a

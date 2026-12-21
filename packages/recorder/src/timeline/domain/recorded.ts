@@ -3,22 +3,34 @@
 
 import type { PageId } from "@ayme-dev/core/structural-observation";
 
-import type { EntryId, RecordedVisit } from "../../contract";
+import type {
+  EntryId,
+  EntryPart,
+  RecordedDialog,
+  RecordedVisit,
+} from "../../contract";
 import type { PictureRef, SnapshotRef } from "./refs";
 
 export type { PageId } from "@ayme-dev/core/structural-observation";
+
+/** What a Recording Gap missed: Playwright's name for the input, and its
+ * selector when Playwright reported one. */
+export type MissedInput = {
+  readonly type: string;
+  readonly targetSelector?: string;
+};
 
 /** A snapshot's identity, such as "snapshot_3": the lifecycle makes it when
  * it asks for the snapshot. */
 export type SnapshotId = string & { readonly __brand: "SnapshotId" };
 
 /**
- * Where the recording's trace holds a snapshot: the number the stock
- * `playwright trace` tool takes to open its page, kept as the text it is
- * printed as. The package's `beforeSnapshotId` and `afterSnapshotId` hold
- * one, by their released names.
+ * Where the recording's trace holds a snapshot: the id Playwright gave the
+ * call in the snapshot's marker, which the stock `playwright trace` tool
+ * takes to open its page. The package's `beforeSnapshotId` and
+ * `afterSnapshotId` hold one, by their released names.
  */
-export type TracePosition = string & { readonly __brand: "TracePosition" };
+export type TraceCallId = string & { readonly __brand: "TraceCallId" };
 
 /** Why a Visit started. The first Visit of a recording is "initial". */
 export type VisitCause = RecordedVisit["cause"];
@@ -91,6 +103,13 @@ export type InteractionReport = {
   };
   /** Everything else Playwright said: the button, the modifiers and so on. */
   readonly values: Readonly<Record<string, unknown>>;
+  /** The parts of its entry the adapter could not read for it, as an
+   * upload's file names: its entry lists them as `incomplete`. Absent when
+   * it read all it set out to. */
+  readonly incomplete?: readonly EntryPart[];
+  /** The text of the adapter's own error that left it so, as its entry's
+   * `detail`. */
+  readonly detail?: string;
 };
 
 /**
@@ -123,6 +142,9 @@ export type RecordedInteraction = {
    * stood at the moment of the input.
    */
   readonly beforeFromReport?: boolean;
+  /** Known from its report, whose page could not be read when it was
+   * reported: it starts at its "after" too, so what it changed is missing. */
+  readonly afterOnly?: true;
   /**
    * Its `before` was read before its press, so the timeline gives it no
    * focus change against the read before (`pressedAfter`): that change is
@@ -138,6 +160,12 @@ export type RecordedInteraction = {
    * be one only its own read has.
    */
   readonly targetRead?: SnapshotId;
+  /** The dialog the page opened as the input reached it. */
+  readonly dialog?: RecordedDialog;
+  /** For typing: the Recorder's error that kept it from reading a revision
+   * of the text, which may so be missing its latest keys. Absent when every
+   * revision since the last one read was read. */
+  readonly textLost?: string;
 };
 
 /** One thing added to the timeline, in the order it happened. */
@@ -179,6 +207,46 @@ export type TimelineAddition =
        */
       readonly key?: string;
     }
+  /** An input the recording leaves out, as a Recording Gap at its place:
+   * after every entry of its Visit added before it. */
+  | {
+      readonly kind: "gap";
+      readonly page: PageId;
+      /** The read just before the input, when it had one: the gap is in
+       * that read's Visit. Without one, it is in the Visit its page is in. */
+      readonly before?: SnapshotId;
+      /** When the input reached its page, or when the page was last read
+       * before it: milliseconds on the Recorder process's monotonic clock.
+       * Absent when neither is known: the gap is then in the Visit its page
+       * is in, after its entries, at the latest moment the timeline knows. */
+      readonly at?: number;
+      /** Absent when nothing is known of the input. */
+      readonly missed?: MissedInput;
+    }
+  /** A Recording Gap with no known place, as a report the adapter could
+   * not read or an addition the timeline could not take: after the last
+   * entry listed in the Visit of `page`, the page that is open, at the
+   * latest moment the timeline knows. With no such Visit, or no page open,
+   * it is after the last entry of the last Visit, or, before any Visit,
+   * joins the first Visit that comes. */
+  | {
+      readonly kind: "gapNoticed";
+      readonly page: PageId | null;
+      /** The Recorder's own error, for a bug report: the package has it,
+       * and whoever shows the entry is not told it. */
+      readonly detail: string;
+      /** Absent when nothing is known of the input. */
+      readonly missed?: MissedInput;
+    }
+  /** A revision of the text of the Interaction added under `key`, after it
+   * could change no more, could not be read: its text may be missing its
+   * latest keys, for this error of the Recorder's. A revision read later
+   * holds the whole text again. */
+  | {
+      readonly kind: "textLost";
+      readonly key: string;
+      readonly detail: string;
+    }
   /** Playwright revised the report of the Interaction added under `key`
    * after it could change no more: only its text is replaced. */
   | {
@@ -190,6 +258,10 @@ export type TimelineAddition =
    * left, unless only the query or the hash changed, and an element of it
    * is no longer looked for by a ref of that Visit. */
   | { readonly kind: "elsewhere"; readonly page: PageId; readonly url: string }
+  /** A document of the page broke Playwright's reports, as Prototype.js 1.6
+   * does: what the person does there may be missing. The page's Visit says
+   * so; a page with no Visit has nothing to say it on. */
+  | { readonly kind: "inputsNotRecorded"; readonly page: PageId }
   /** The person leaves an entry out of the recording, by its `id`. An entry
    * the timeline does not have is left alone. */
   | { readonly kind: "discard"; readonly entry: EntryId }
@@ -201,6 +273,9 @@ export type TimelineAddition =
 export type RecordingTrace = {
   /** An absolute path. The file is the recording's to keep or remove. */
   readonly file: string;
-  /** From a snapshot's id to its position in the trace. */
-  readonly positions: Readonly<Record<SnapshotId, TracePosition>>;
+  /** From a snapshot's id to the call that marks it in the trace. */
+  readonly callIds: Readonly<Record<SnapshotId, TraceCallId>>;
+  /** Some snapshots marked in it have no call id here: they could not be
+   * read from the trace. Absent when every one could. */
+  readonly withoutCallIds?: true;
 };

@@ -16,11 +16,11 @@ async function finish({ recorder }: Recording) {
   };
 }
 
-/** The positions a package gives for each Interaction. */
-function positionsIn(text: string) {
+/** The call ids a package gives for each Interaction. */
+function callIdsIn(text: string) {
   return [
     ...text.matchAll(
-      /- interactionId: (\w+)\n\s+pageId: \w+\n\s+beforeSnapshotId: "(\d+)"\n\s+afterSnapshotId: "(\d+)"/g
+      /- interactionId: (\w+)\n\s+pageId: \w+\n\s+beforeSnapshotId: ([a-z]+@\d+)\n\s+afterSnapshotId: ([a-z]+@\d+)/g
     ),
   ].map(([, id, before, after]) => ({
     id: id!,
@@ -30,7 +30,7 @@ function positionsIn(text: string) {
 }
 
 test.describe("the trace of a recording", () => {
-  test("opens an Interaction's before and after with the stock trace tool, by the package's own position numbers", async ({
+  test("opens an Interaction's before and after with the stock trace tool, by the package's own call ids", async ({
     startRecording,
   }) => {
     // Opening a snapshot is honest work: the stock tool launches a browser to
@@ -49,7 +49,7 @@ test.describe("the trace of a recording", () => {
 
     const { folder, text } = await finish(recording);
 
-    const points = positionsIn(text);
+    const points = callIdsIn(text);
     expect(points.map(({ id }) => id)).toEqual([
       "interaction_1",
       "interaction_2",
@@ -61,9 +61,9 @@ test.describe("the trace of a recording", () => {
       await stock.open(join(folder, "trace.zip"));
       // The expected element is the page's count: what the second click
       // started from, and what it ended at. The second, not the first, so that
-      // numbers that only fit the first Interaction would be found out: the
-      // first click's "after" shows the same count as this "before", at
-      // another position.
+      // ids that only fit the first Interaction would be found out: the
+      // first click's "after" shows the same count as this "before", under
+      // another id.
       const count = "document.getElementById('count').textContent";
       const second = points[1]!;
       expect(second.before).not.toBe(points[0]!.after);

@@ -16,7 +16,7 @@ The layers inside a slice: `domain` (pure rules and types), `application` (the f
 
 The checks:
 
-- [`eslint.config.js`](eslint.config.js), which [`src/layout.test.ts`](src/layout.test.ts) checks, in static and dynamic imports and a type written as `import("…")`:
+- [`eslint.config.js`](eslint.config.js), which [`src/layout.check.test.ts`](src/layout.check.test.ts) checks, in static and dynamic imports and a type written as `import("…")`:
   - which slices each slice may use, in every file of `src/`, tests included;
   - the layer order across slices ([horizontal-boundaries.js](../eslint-config/horizontal-boundaries.js)), in production files only;
   - no import of a slice's own front doors from inside it, tests and its folder of `testing/` included;
@@ -25,16 +25,16 @@ The checks:
   - code in `in-page/` imports types only, so no dynamic `import()`;
   - no file of `src/` or `testing/` imports the window by its package name;
   - no relative import leaves the package.
-- [`src/layout.test.ts`](src/layout.test.ts) also checks that every folder of `src/` is a listed slice, and every file of a layered slice sits in one of its listed layer folders, so the slice has no `index.ts` of its own.
-- [`src/publicTypes.test.ts`](src/publicTypes.test.ts): no type of another package is reachable from the built entry's declarations, and the built engine imports only the packages it lists.
-- [`src/outsideEnd.test.ts`](src/outsideEnd.test.ts): an end from outside finishes from every state it lists, on a browser gone silent.
+- [`src/layout.check.test.ts`](src/layout.check.test.ts) also checks that every folder of `src/` is a listed slice, and every file of a layered slice sits in one of its listed layer folders, so the slice has no `index.ts` of its own.
+- [`src/publicTypes.check.test.ts`](src/publicTypes.check.test.ts): no type of another package is reachable from the built entry's declarations, and the built engine imports only the packages it lists.
+- [`src/outsideEnd.integration.test.ts`](src/outsideEnd.integration.test.ts): an end from outside finishes from every state it lists, on a browser gone silent.
 
 Nothing checks the rules below, nor those under "Changing the lifecycle":
 
 - Write a path with no spare `./`, trailing slash or detour, since the slice checks read the string, not where it leads.
 - Hand an application module what it needs done on the disk or in the browser from the composition root, as the session is handed the function that saves a package and the recorded browser as a layer, since lint keeps it from importing another slice's infrastructure.
 - Let nothing but promises, callbacks and plain data leave `src/index.ts`, and turn Effect into promises only in `startRecorderOn`, so callers need neither Effect's nor Playwright's types; the public type test sees another package's type, not an object that is not plain data.
-- Give each id or ref that could be taken for another a type of its own, under a name no other type in the repository has, as `EntryId`, core's `PageId`, `InputId`, `SnapshotId`, `TracePosition` and the refs in [`refs.ts`](src/timeline/domain/refs.ts) are, so the compiler tells them apart.
+- Give each id or ref that could be taken for another a type of its own, under a name no other type in the repository has, as `EntryId`, core's `PageId`, `InputId`, `SnapshotId`, `TraceCallId` and the refs in [`refs.ts`](src/timeline/domain/refs.ts) are, so the compiler tells them apart.
 - Give a value its id type only where it is made or where it arrives, never by a cast on its way, so the type says where the value came from. In tests, write ids with the builders in [`testing/ids.ts`](testing/ids.ts), which serves every slice's tests since lint keeps a slice's tests out of another slice's `src/` folders; the scripted browser and the compatibility suite's harness take them as plain strings (`Written`).
 
 ## Changing the lifecycle
@@ -50,7 +50,7 @@ Nothing checks the rules below, nor those under "Changing the lifecycle":
 - Answer a command in the step that handles it. When its answer depends on the browser, keep it with `deferReply` and give it with `replyDeferred` on every path out of that state; when one such command can follow another, as highlights do, keep each under a key of its own (`keepReply`, `replyKept`). So no caller waits for an answer that never comes.
 - End a stretch of recording through the one wrap-up, which carries what it leads to (`then`): a new way to end is a new value there, not a second wrap-up, so every end treats inputs still under way alike.
 - Keep a wrap-up's time limit that wrap-up's: [the worker](src/session/application/recorderSession.ts) ends it once the lifecycle has left the wrap-up, so it cannot pass for a later one.
-- Give every wait on the browser a time over it, as the wrap-up's limit, `within` and `limitAnswer` do, except a held input's pass-on while recording, since giving it up would drop an input its page may still act on, and the wrap-up's limit covers it once one starts; and give a new wait that an end from outside must pass through a state in [`outsideEnd.test.ts`](src/outsideEnd.test.ts), so that an end from outside finishes (X4 and L2 in [`Recorder.tla`](lifecycle-model/Recorder.tla)).
+- Give every wait on the browser a time over it, as the wrap-up's limit, `within` and `limitAnswer` do, except a held input's pass-on while recording, since giving it up would drop an input its page may still act on, and the wrap-up's limit covers it once one starts; and give a new wait that an end from outside must pass through a state in [`outsideEnd.integration.test.ts`](src/outsideEnd.integration.test.ts), so that an end from outside finishes (X4 and L2 in [`Recorder.tla`](lifecycle-model/Recorder.tla)).
 - Add a new thing the timeline keeps as a member of `TimelineAddition`, which the lifecycle lists like any other thing to do, so the worker tells subscribers after it, when the timeline's list changed, as after any other.
 - Keep entries out of the lifecycle: it asks the timeline to keep a decision (`discard`, `restore`) and knows no entry, and the timeline leaves an id it does not have alone.
 - Leave whether a recording is empty to the timeline's `package`, since the released recorder writes no package then; rule 9 in [`Recorder.tla`](lifecycle-model/Recorder.tla) says what an end leaves.
@@ -59,7 +59,7 @@ Nothing checks the rules below, nor those under "Changing the lifecycle":
 - Put no quiet window, deadline or retry in the adapter or in a page, since core decides what a Settled Page is ([`waitForSettled`](../core/src/observation/waitForSettled.ts) says why): the adapter hands core's `waitForSettled` the page's activity, a clock and core's timings.
 - Keep launching and attaching different only in how the adapter gets its browser and lets go of it, so the compatibility suite's `launch` and `attach` projects test one adapter.
 - Put how each supported Playwright version starts Playwright's own recorder and shapes its reports in [`playwrightRecorder.ts`](src/playwright/infrastructure/playwrightRecorder.ts) alone, so a version's change to Playwright's recorder touches one file.
-- Take the package's trace positions from the stock trace tool's own numbers for the adapter's snapshot marks, never by counting the archive, since a reader opens a snapshot by the tool's number ([`traceTool.ts`](src/playwright/infrastructure/traceTool.ts)).
+- Take the package's trace call ids from the trace file's own events for the adapter's snapshot marks, never from the stock trace tool's list, since the tool opens a snapshot by its call id too, and running it would put a second program in the save ([`traceCallIds.ts`](src/playwright/infrastructure/traceCallIds.ts)).
 - Reach the recorder from `server` only through the handle every caller gets, attached by the composition root, so `server` needs no Effect.
 
 ## Effect
@@ -79,11 +79,11 @@ A private part of Playwright that the adapter uses gets a test in the compatibil
 
 ## Testing
 
-How to run tests here, and what each lane measures: [docs/testing.md](../../docs/testing.md#local-runs-and-ci). `pnpm test` needs the build, since [`src/publicTypes.test.ts`](src/publicTypes.test.ts) reads it; Turbo's `test` task builds first.
+How to run tests here, and what each lane measures: [docs/testing.md](../../docs/testing.md#local-runs-and-ci). `pnpm test` needs the build, since [`src/publicTypes.check.test.ts`](src/publicTypes.check.test.ts) reads it; Turbo's `test` task builds first.
 
 - Add each bug path the lifecycle model finds as a row of [`lifecycle.test.ts`](src/session/domain/lifecycle.test.ts), and, when a row keeps one of the spec's rules, say which, so the table and the model stay matched.
 - Take the expected package text of [`timeline.test.ts`](src/timeline/domain/timeline.test.ts) from [its fixtures](src/timeline/domain/fixtures/README.md), whose README says where each file is from, or write it out in the test, never from the code under test, since text the code made proves nothing about it.
-- In [`outsideEnd.test.ts`](src/outsideEnd.test.ts), end a fixture's recorder with `endWithin`, which moves its clock, since the scripted recorder's clock stands still.
+- In [`outsideEnd.integration.test.ts`](src/outsideEnd.integration.test.ts), end a fixture's recorder with `endWithin`, which moves its clock, since the scripted recorder's clock stands still.
 - Write [the compatibility suite](src/playwright/infrastructure/live/stockBrowser.compat.test.ts) in the words of the recorded browser's seam only: one test per private part of Playwright the adapter uses, and per behaviour of Playwright's recorder the engine relies on. It launches Chromium, so it runs with `pnpm test:compat` ([`vitest.compat.config.ts`](vitest.compat.config.ts)), not in `pnpm test`; [`compatRunCheck.js`](../test-config/compatRunCheck.js) checks each run.
 - The end-to-end tests, which run the built command on real Chromium, live in [`apps/recorder-fixture`](../../apps/recorder-fixture/README.md).
 

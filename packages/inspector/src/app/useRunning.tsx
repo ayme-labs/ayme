@@ -71,6 +71,7 @@ export function useRunning(
     <RunsRegion collapsed={!open}>
       <Runs
         runs={shownRuns}
+        unscopedRuns={runs}
         scopeLabel={scope.label}
         allRuns={allRuns}
         onAllRunsChange={setAllRuns}

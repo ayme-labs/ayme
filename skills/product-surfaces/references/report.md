@@ -46,9 +46,9 @@ Use one `diff` block when the surrounding shape stays and a part of it changes. 
 and an after block when most of it is new. One or two sentences beside the view say what the
 consumer will notice.
 
-Captures from the ledger replace a change's view, unless they are hard to read alone, such as a
-full-page screenshot or a full JSON payload: then show both. A change not shown running keeps its
-view, with one line saying why.
+Show each surface of a change once, in whichever of its view and its captures shows the difference
+most plainly. Show both only when one is hard to read alone, such as a full-page screenshot or a
+full JSON payload. A change not shown running keeps its view, with one line saying why.
 
 Around the views, each change group says:
 

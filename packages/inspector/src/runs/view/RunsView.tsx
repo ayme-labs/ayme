@@ -1,4 +1,4 @@
-import type { RefObject } from "react";
+import { useId, type ReactNode, type RefObject } from "react";
 import type { BuiltInCaller, Caller } from "@ayme-dev/ayme/inspector";
 import {
   AppWindowIcon,
@@ -36,10 +36,16 @@ import { formatDuration } from "../domain/duration";
 import { readableResult } from "../domain/readableResult";
 import type { ChildRun, Run, RunInteraction } from "../domain/run";
 import { runPresentation } from "../domain/runPresentation";
+import { timelineRows } from "../domain/timelineRows";
 
 export type RunsViewProps = {
   /** The runs to show, newest first. */
   runs: readonly Run[];
+  /**
+   * Every run, newest first, when `runs` are the scope's: a call the scope
+   * leaves out still ends a fold of reads.
+   */
+  unscopedRuns?: readonly Run[];
   /** What the selection scope is called, e.g. "This object". */
   scopeLabel: string;
   /** Whether every run shows, rather than the selection's. */
@@ -56,11 +62,14 @@ export type RunsViewProps = {
   timeline: RefObject<HTMLOListElement | null>;
   /** The runs whose details are closed. */
   closedRuns: ReadonlySet<string>;
+  /** The folds of reads that show their reads, by their oldest read's id. */
+  openFolds: ReadonlySet<string>;
   /** The runs whose Result shows its value. */
   openResults: ReadonlySet<string>;
   /** The run that flashes, having just been brought into view. */
   flashing: string | undefined;
   toggleRun: (id: string) => void;
+  toggleFold: (id: string) => void;
   toggleResult: (id: string) => void;
   copyResult: (id: string, text: string) => void;
   /** The run whose result was just copied, whose Copy says so. */
@@ -169,11 +178,17 @@ type RowProps = Pick<
  */
 function Timeline({
   runs,
+  unscopedRuns = runs,
   empty,
   timeline,
   shownAt,
+  openFolds,
+  toggleFold,
   ...row
-}: Pick<RunsViewProps, "runs" | "timeline" | "shownAt"> &
+}: Pick<
+  RunsViewProps,
+  "runs" | "unscopedRuns" | "timeline" | "shownAt" | "openFolds" | "toggleFold"
+> &
   RowProps & {
     /** What it says when there are no runs. */
     empty: string;
@@ -182,14 +197,23 @@ function Timeline({
     <div className="min-h-0 flex-1 overflow-auto px-3.5 pt-2.5 pb-3">
       {runs.length ? (
         <ol ref={timeline} aria-label="Runs timeline" className="m-0 p-0">
-          {runs.map((run) => (
-            <RunRow
-              key={run.id}
-              run={run}
-              entering={run.startedAt > shownAt}
-              {...row}
-            />
-          ))}
+          {timelineRows(unscopedRuns, runs).map((entry) => {
+            // A fold's oldest read, which stays as later reads join it.
+            const id = entry.at(-1)!.id;
+            const entering = entry[0]!.startedAt > shownAt;
+            return entry.length === 1 ? (
+              <RunRow key={id} run={entry[0]!} entering={entering} {...row} />
+            ) : (
+              <ReadFold
+                key={`reads:${id}`}
+                reads={entry}
+                open={openFolds.has(id)}
+                onToggle={() => toggleFold(id)}
+                entering={entering}
+                {...row}
+              />
+            );
+          })}
         </ol>
       ) : (
         <p className="m-0 p-3.5 text-center text-xs text-muted-foreground">
@@ -209,6 +233,136 @@ const statusIcon = {
   succeeded: { Icon: CheckIcon, label: "Succeeded", className: "text-success" },
   failed: { Icon: XIcon, label: "Failed", className: "text-destructive" },
 } as const;
+
+/** A row of the timeline, which slides in when `entering`. */
+function timelineItem(entering: boolean) {
+  return cn(
+    // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
+    "flex list-none gap-2.5",
+    entering &&
+      "transition-[opacity,translate] duration-(--duration-normal) ease-(--ease-out) starting:opacity-0 motion-safe:starting:-translate-y-1"
+  );
+}
+
+const cardToggle = cn(
+  // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
+  "flex min-h-8 w-full cursor-pointer flex-wrap items-center gap-x-2 gap-y-0.5 px-2.5 py-1.5 text-left hover:bg-muted/60",
+  rowFocusRing,
+  rowPress
+);
+
+/** A row's status icon, and the line down to the next row. */
+function RunStatus({ status }: { status: ChildRun["status"] }) {
+  const { Icon, label, className } = statusIcon[status];
+  return (
+    <div className="flex w-6.5 flex-none flex-col items-center">
+      <span
+        role="img"
+        aria-label={label}
+        className={cn(
+          // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
+          "mt-1 grid size-6.5 flex-none place-items-center rounded-full border bg-card",
+          className
+        )}
+      >
+        <Icon className="size-3.5" aria-hidden />
+      </span>
+      {/* The last Run of a list has nothing below it to join. */}
+      <span className="my-0.75 w-px flex-1 bg-border [li:last-child>div>&]:hidden" />
+    </div>
+  );
+}
+
+/**
+ * Consecutive reads of the Page Object Tree, newest first, as one row that
+ * says how many there were and when the newest ran; open, a line per read
+ * in the same card, with its time and Result. Its reads share their Caller
+ * and tool, so a line repeats neither.
+ */
+function ReadFold({
+  reads,
+  open,
+  onToggle,
+  entering,
+  openResults,
+  toggleResult,
+  copyResult,
+  copiedResult,
+}: Pick<
+  RowProps,
+  "openResults" | "toggleResult" | "copyResult" | "copiedResult"
+> & {
+  reads: readonly Run[];
+  open: boolean;
+  onToggle: () => void;
+  entering: boolean;
+}) {
+  const newest = reads[0]!;
+  return (
+    <li
+      aria-label={newest.toolName}
+      // By its oldest read: a lone read that newer reads fold hands it focus.
+      data-fold-id={reads.at(-1)!.id}
+      className={timelineItem(entering)}
+    >
+      <RunStatus status={newest.status} />
+      <div className="mb-2 flex min-w-0 flex-1 flex-col gap-2">
+        <div
+          data-run-card=""
+          className="overflow-hidden rounded-lg border bg-card"
+        >
+          <button
+            type="button"
+            aria-expanded={open}
+            data-control="card"
+            className={cardToggle}
+            onClick={onToggle}
+          >
+            <CallerMark by={newest.by} />
+            <QualifiedName
+              name={newest.toolName}
+              className="font-mono text-xs font-semibold"
+            />
+            <span className="rounded-md border px-1.5 text-xs whitespace-nowrap text-muted-foreground">
+              {reads.length} reads
+            </span>
+            <span className="flex-1" />
+            {newest.earlierDocument && <EarlierPage />}
+            <span className="ml-auto flex-none text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+              {clockTime(newest.startedAt)}
+            </span>
+          </button>
+          {open && (
+            <ol aria-label="Reads" className="m-0 p-0">
+              {reads.map((read) => (
+                <li
+                  key={read.id}
+                  data-run-id={read.id}
+                  className="list-none border-t pt-2"
+                >
+                  {read.status !== "running" && read.result !== undefined ? (
+                    <RunResult
+                      text={read.result}
+                      open={openResults.has(read.id)}
+                      onToggle={() => toggleResult(read.id)}
+                      onCopy={(text) => copyResult(read.id, text)}
+                      copied={read.id === copiedResult}
+                      aside={<RunTime run={read} />}
+                    />
+                  ) : (
+                    <div className="mx-2.5 mb-2 flex">
+                      <RunTime run={read} />
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
+      </div>
+    </li>
+  );
+}
 
 /**
  * A run: its card, and under it, while it's open, the runs it started, each
@@ -238,34 +392,14 @@ function RunRow({
   /** Whether it slides in as it appears. */
   entering?: boolean;
 }) {
-  const status = statusIcon[run.status];
   const open = !closedRuns.has(run.id);
   return (
     <li
       aria-label={run.toolName}
       data-run-id={run.id}
-      className={cn(
-        // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
-        "flex list-none gap-2.5",
-        entering &&
-          "transition-[opacity,translate] duration-(--duration-normal) ease-(--ease-out) starting:opacity-0 motion-safe:starting:-translate-y-1"
-      )}
+      className={timelineItem(entering)}
     >
-      <div className="flex w-6.5 flex-none flex-col items-center">
-        <span
-          role="img"
-          aria-label={status.label}
-          className={cn(
-            // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
-            "mt-1 grid size-6.5 flex-none place-items-center rounded-full border bg-card",
-            status.className
-          )}
-        >
-          <status.Icon className="size-3.5" aria-hidden />
-        </span>
-        {/* The last Run of a list has nothing below it to join. */}
-        <span className="my-0.75 w-px flex-1 bg-border [li:last-child>div>&]:hidden" />
-      </div>
+      <RunStatus status={run.status} />
       <div
         className={cn("flex min-w-0 flex-1 flex-col gap-2", !nested && "mb-2")}
       >
@@ -347,12 +481,8 @@ function RunEntryCard({
       <button
         type="button"
         aria-expanded={open}
-        className={cn(
-          // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
-          "flex min-h-8 w-full cursor-pointer flex-wrap items-center gap-x-2 gap-y-0.5 px-2.5 py-1.5 text-left hover:bg-muted/60",
-          rowFocusRing,
-          rowPress
-        )}
+        data-control="card"
+        className={cardToggle}
         onClick={onToggle}
       >
         {run.by !== undefined && <CallerMark by={run.by} />}
@@ -369,14 +499,7 @@ function RunEntryCard({
           </span>
         )}
         <span className="flex-1" />
-        {run.earlierDocument && (
-          <span
-            title="Run before the page last loaded"
-            className="rounded-md border px-1.5 text-xs whitespace-nowrap text-muted-foreground"
-          >
-            Earlier page
-          </span>
-        )}
+        {run.earlierDocument && <EarlierPage />}
         <RunTime run={run} />
       </button>
       {open && (
@@ -442,7 +565,26 @@ function RunTime({ run }: { run: ChildRun }) {
     <span className="ml-auto flex-none text-xs whitespace-nowrap text-muted-foreground tabular-nums">
       {run.status === "running"
         ? "Running…"
-        : `${run.durationMs === undefined ? "" : `${formatDuration(run.durationMs)} · `}${new Date(run.startedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`}
+        : `${run.durationMs === undefined ? "" : `${formatDuration(run.durationMs)} · `}${clockTime(run.startedAt)}`}
+    </span>
+  );
+}
+
+function clockTime(at: number) {
+  return new Date(at).toLocaleTimeString([], {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  });
+}
+
+function EarlierPage() {
+  return (
+    <span
+      title="Run before the page last loaded"
+      className="rounded-md border px-1.5 text-xs whitespace-nowrap text-muted-foreground"
+    >
+      Earlier page
     </span>
   );
 }
@@ -487,6 +629,7 @@ function RunResult({
   onToggle,
   onCopy,
   copied,
+  aside,
 }: {
   text: string;
   open: boolean;
@@ -494,13 +637,19 @@ function RunResult({
   onCopy: (text: string) => void;
   /** Whether it was just copied, which its Copy says. */
   copied: boolean;
+  /** What shows before its Copy, such as a read's time in a fold. */
+  aside?: ReactNode;
 }) {
+  // Describes its controls, so a screen reader tells a fold's lines apart.
+  const asideId = useId();
   return (
     <div className="mx-2.5 mb-2 flex flex-col gap-1">
       <div className="flex items-center gap-1.5">
         <button
           type="button"
           aria-expanded={open}
+          aria-describedby={asideId}
+          data-control="result"
           className={cn(
             // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
             "inline-flex cursor-pointer items-center gap-1 rounded-md px-1 py-px text-xs font-semibold hover:bg-muted",
@@ -517,12 +666,17 @@ function RunResult({
           Result
         </button>
         <span className="flex-1" />
+        <span id={asideId} className="flex-none">
+          {aside}
+        </span>
         <span role="status" className="sr-only">
           {copied ? "Copied" : ""}
         </span>
         <Button
           variant="ghost"
           size="xs"
+          data-control="copy"
+          aria-describedby={asideId}
           // eslint-disable-next-line shadcn/no-restyle -- the only ghost Button that is muted until hovered; a variant waits for a second one.
           className="text-muted-foreground"
           onClick={() => onCopy(text)}
@@ -545,6 +699,7 @@ function RunResult({
           <pre
             // Focusable, so a keyboard can scroll a long result.
             tabIndex={0}
+            data-control="result-value"
             className="m-0 max-h-55 overflow-auto rounded-md bg-muted px-2.5 py-2 font-mono text-xs leading-normal focus-visible:outline-2 focus-visible:outline-ring"
           >
             {readableResult(text)}

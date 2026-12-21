@@ -36,6 +36,16 @@ skill's defaults. Read its opening part, which holds for every skill, and its
    perform the flow and press Finish. The command then prints
    `Recording package: <path>`, and `ayme/recordings/latest.yaml` is a copy
    of the newest package.
+   - Its exit code says what was saved, as
+     [End a recording](https://github.com/ayme-labs/ayme/blob/main/docs/guide/guides/recorder.md#end-a-recording)
+     lists. On 1, tell the user why from the line it printed. On 2, tell the
+     user the login is not saved, as its `Not saved:` line says, and do not
+     go on as if it were.
+   - The lines after the package's path count its steps recorded with less
+     and its Recording Gaps, and say when the trace lacks its call ids. Read
+     what they count from the package itself, as
+     [Incomplete entries](#incomplete-entries) and
+     [Recording Gaps](#recording-gaps) describe, not from the lines.
    - The Recorder uses the project's own Playwright and records in its
      Chromium. When the command says Playwright could not open Chromium, run
      `npx playwright install chromium`, then the command again.
@@ -55,7 +65,10 @@ skill's defaults. Read its opening part, which holds for every skill, and its
 3. **Read** the package, as [Read the package](#read-the-package) describes.
    Leave every discarded entry out of the page objects and the test. A package
    with no kept entry has no flow to implement: tell the user whether it
-   captured nothing or every entry is a stub, and stop.
+   captured nothing or every entry is a stub, and stop. First, for each visit
+   with `inputsNotRecorded: true`, ask the user what they did on that page,
+   as [Read the package](#read-the-package) says: such a page can leave no
+   entry.
 4. **Follow** the playbook the user's request calls for, and ask when it is
    unclear:
    - [Mirroring test](playbooks/mirroring-test.md): a test that replays the
@@ -74,18 +87,36 @@ mode: structural
 createdAt: 2026-…               # when the recording was stored
 url: https://…                  # where the recording started
 tracePath: ayme/recordings/rec_…/trace.zip   # relative to where ayme capture ran
+playwright:                     # only when the project's Playwright is newer than ayme supports
+  version: 1.99.0
+  verified: false
 visits:                         # one per page: where recording started, a tab that opened, or a navigation to another site or path
   - visitId, url, cause
+    inputsNotRecorded: true     # only when the page broke Playwright's reports: see below
+    incomplete: [baselineTree]  # only when the baselineTree is missing or may be wrong: see Incomplete entries
     baselineTree:               # the page just before the first `interaction` entry; with none, the last read
     timelineEntries:            # in order
-      - kind: interaction       # or `change`
+      - kind: interaction       # or `change`, or `gap` (see Recording Gaps)
         timestamp               # see Timestamps below
         discarded: true         # a stub only; absent on a kept entry
-        interaction:            # stub: id, type. Kept adds targetRef, values
+        interaction:            # stub: id, type. Kept adds targetRef, values, dialog
+        incomplete: [changeTree]   # a kept entry, only when a part is missing or may be wrong
+        detail:                 # a kept entry, only with the Recorder's own error: for a bug report
         changeTree:             # a kept entry, only when something changed
 traceActionPoints:              # where the trace holds each `interaction` entry
   - interactionId, pageId, beforeSnapshotId, afterSnapshotId, startedAt, endedAt   # either snapshot id can be absent
 ```
+
+When the header has `playwright`, the project's Playwright was newer than
+the versions the Recorder is verified on. It recorded all the same, but any
+step may be missing or misread: check each step against the trace, as
+[Use the trace](#use-the-trace) describes, before you rely on it.
+
+A visit with `inputsNotRecorded: true` is of a page that broke Playwright's
+reports, as a page that replaces `JSON.stringify` does: what the user did
+there may be missing from its `timelineEntries`, and its `baselineTree` can
+be empty. Ask the user what they did on that page, by its URL, before you
+write its steps.
 
 Timestamps are milliseconds on the monotonic clock of the Recorder's Node
 process, counted from when that process started; compare them only with each
@@ -153,10 +184,9 @@ would show `<changed> [ref=e4] button "Cart, 2 items"` instead.
 An interaction names its target by `targetRef`, a node in the visit's baseline
 tree or one `<added>` earlier in the same visit, or a node a discarded change
 added; [Discarded entries](#discarded-entries) says how to read that one.
-After a read the Recorder could not keep, which a warning says, a `targetRef`
-can name a node none of these lists: find the element by `targetSelector`
-then, as [Steps a warning names](#steps-a-warning-names) describes. Its
-other fields, such as a fill's `text`, are the values the user entered. A
+After a read the Recorder could not keep, which an `incomplete` on that entry
+or on an earlier one of the visit says, a `targetRef` can name a node none of
+these lists: find the element by `targetSelector` then. Its other fields, such as a fill's `text`, are the values the user entered. A
 click's `button` says which mouse button it was: `left`; `right` for a
 right-click, which the user made to open a menu; or `middle` for a middle
 click, as on a link to open it in a new tab. A middle click on a checkbox or
@@ -188,8 +218,8 @@ two elements there fit it alike, or it has neither field, read its
 left the page on the press, and the next visit's baseline shows where it
 led; or it was pressed while the page was being read for the step before,
 and what it changed is listed under that step or in a `kind: change` entry
-after it; or its page could not be read, and its warning says so
-([Steps a warning names](#steps-a-warning-names)). When its `changeTree`
+after it; or its page could not be read, and its `incomplete` lists its
+`changeTree` ([Incomplete entries](#incomplete-entries)). When its `changeTree`
 shows something moved, such as an item at another place in a list, the user
 dragged it: ask the user rather than replay it as a click.
 
@@ -201,6 +231,39 @@ interaction:
   targetSelector: '[data-test="username"]'
   text: standard_user
 ```
+
+A step that made the page open an `alert`, `confirm`, `prompt` or
+`beforeunload` dialog carries it as `dialog`: its `type`, its `message`, and
+the user's `answer`, `accept` for OK or `dismiss` for Cancel, with the
+`promptText` a prompt was accepted with. Its `changeTree` shows what the page
+did after that answer. Only the first dialog a step opened is recorded: one
+the page opened after it, as the alert a confirmed delete shows, is not in
+the package. Playwright dismisses a dialog nothing handles, so register the
+handler before the step, with the recorded answer:
+
+```text
+interaction:
+  id: interaction_4
+  type: click
+  targetRef: e7
+  targetSelector: internal:role=button[name="Delete"i]
+  button: left
+  dialog:
+    type: confirm
+    message: Delete Milk?
+    answer: accept
+```
+
+```ts
+page.once("dialog", (dialog) => dialog.accept()); // `dismiss` for Cancel
+await page.getByRole("button", { name: "Delete" }).click();
+```
+
+With `answer: unanswered`, the dialog was still open when the recording
+ended or stopped, or when its page closed, and the step has no `changeTree`:
+ask the user which answer the flow needs. A dialog that opened with no step
+held back by the Recorder, such as on a timer or after typing, is not in the
+package.
 
 `targetRef` and `targetSelector` name the element the user acted on: for a
 click on the text or an icon inside a link or a button, the link or the
@@ -235,8 +298,9 @@ step's `beforeSnapshotId`.
 
 ## Discarded entries
 
-The user can discard a whole interaction or unassigned change. It stays in the
-timeline, in order, as a stub:
+The user can discard a whole interaction, unassigned change or
+[Recording Gap](#recording-gaps). It stays in the timeline, in order, as a
+stub:
 
 ```text
 - kind: interaction
@@ -248,73 +312,123 @@ timeline, in order, as a stub:
 - kind: change
   timestamp: 150
   discarded: true
+- kind: gap
+  timestamp: 3340.088
+  discarded: true
 ```
 
-A stub has no target, entered value or `changeTree`. When a kept step depends
-on one, ask the user how the flow should reach it.
+A stub has no target, entered value or `changeTree`, and a gap's stub has no
+`missed`. When a kept step depends on one, ask the user how the flow should
+reach it. A discarded gap means the user saw it and dismissed it: it did not
+matter, or they did the action again, which is then a kept step after it.
 
 A kept `targetRef` can name an element a discarded entry added. The trace
 still has the page around a discarded interaction: find its `interactionId`
-in `traceActionPoints` and open the position numbers it has, as
+in `traceActionPoints` and open the call ids it has, as
 [Use the trace](#use-the-trace) describes. A discarded `kind: change` has no
 entry there: open the `afterSnapshotId` of the interaction before it, or the
 `beforeSnapshotId` of the one after it.
 
-## Steps a warning names
+## Recording Gaps
 
-While it runs, the command may print lines that start with `Warning:` on
-its error output. One that names a step, such as `interaction_4`, says the
-Recorder could not work that step out in full; the package does not mark the
-step. What to distrust depends on the warning:
+A `kind: gap` entry is a Recording Gap: a place where the user did
+something, or may have, that the Recorder has no interaction for. It stands
+in order among the entries of the visit it happened in:
 
-- `cannot be listed in the recorder window`: nothing. The step's
-  `changeTree` is as good as any other.
-- `could not be read before`, `after` or `where … picked its element`: the
-  Recorder had no read of the page there. The step has no `changeTree`, or,
-  for typing, one that stops at an earlier read. Without the read before it,
-  or the one its element was picked in, its `targetRef` is `null`. No later
-  entry lists what the step changed, and a missing `changeTree` does not
-  mean it changed nothing.
-- `led to … could not be read at first`: the step is whole. What the page
-  it led to showed right then is not in the package: the next visit's
-  `baselineTree` is a later read of that page, or empty.
-- `could not be fully worked out`: the `changeTree` is there, but an element
-  can be under another ref than in the rest of the package, or show as
-  `<removed>` and `<added>` though the page kept it.
-- `could not be worked out, so it has no change list`: the step has no
-  `changeTree`, and its `targetRef` can be `null`.
+```text
+- kind: gap
+  timestamp: 3340.088
+  missed:
+    type: fill
+    targetSelector: internal:role=textbox[name="Email"i]
+```
 
-For all but the first, read the page before and after the step from the
-trace, by its entry in `traceActionPoints`, as
-[Use the trace](#use-the-trace) describes. That takes a `tracePath` and the
-entry's position numbers; when the package lacks either, ask the user what
-the step did. A step that `picked its element` in a read that failed has the
-positions of the read it was placed at, not of that one: open the position a
-`could not be kept` warning gives for the failed read, when one does. In
-every case the step's `type`, its `targetSelector` and the values the user
-entered are as Playwright reported them.
+`missed` says what the Recorder knows of the input: Playwright's `type` and
+`targetSelector` when Playwright reported it, and the `type` alone, such as
+`click`, when it did not. With nothing known, the entry has no `missed`.
+Its `timestamp` is when the input reached the page, or else when the
+Recorder last read the page before it. With neither known, it comes after
+the entries of its page's last visit, and its `timestamp` is the later of
+the Recorder's last read of a page and the entry before it: where it stands,
+not a moment the page was read.
 
-A warning can also name what is no step:
+A Recording Gap also stands where the Recorder lost something it cannot
+place: a report of Playwright's it could not read, a step it could not keep,
+or a part of its own work that failed. It comes after the last entry listed
+when that happened, in the visit of the page that was open, or else of the
+last visit, or first in the first visit when there was none yet, and its
+`timestamp` is again the later of the Recorder's last read of a page and the
+entry before it. It has `missed` only for a step it could not keep, and the
+Recorder's own error as `detail`:
 
-- A change the page made by itself, by its `timestamp` and the interaction
-  before it, or its visit. Treat its `changeTree` as a named step's. It has
-  no entry in `traceActionPoints`: open the snapshots of the interactions
-  around it, as [Discarded entries](#discarded-entries) says for a discarded
-  one.
-- A visit's `baselineTree`: an element can be under another ref there, or
-  the tree is empty because the page could not be read where the visit
-  starts. With an empty one, a ref of that visit first shows in a
-  `changeTree`, or as a `targetRef` alone.
-- A read of the page that could not be kept, by its time and, when the
-  package has position numbers, its position in the trace. The page may have
-  changed by itself around it without an entry for it. When recording
-  resumed at that read after a pause, the page may have loaded again: the
-  same element can have another ref after it than before.
-- A page, by its URL, whose inputs `are not recorded`: what the user did
-  there may be missing from the package. Ask the user what they did on that
-  page. The
-  [Recorder guide](https://github.com/ayme-labs/ayme/blob/main/docs/guide/guides/recorder.md#warnings)
-  says what the warning means.
+```text
+- kind: gap
+  timestamp: 4100.5
+  detail: Cannot read properties of undefined (reading 'name')
+```
+
+`detail` says nothing about the user's flow: it is for a bug report to ayme.
+
+A Recording Gap has no target, value or `changeTree`, and no entry in
+`traceActionPoints`. The trace still has the input: open the snapshots of
+the interactions around it, as [Discarded entries](#discarded-entries) says
+for a discarded change, and its actions near its `timestamp`, as
+[Use the trace](#use-the-trace) describes. When the trace and `missed` do
+not tell you what the step was, ask the user. The user may have done the
+action again after it: that is recorded as any step, where it was done.
+
+## Incomplete entries
+
+An entry's `incomplete` lists the parts of it the Recorder could not read
+or work out, by their field names. A part that is listed and absent is
+missing; one that is listed and present may be wrong. The rest of the entry
+is as sound as any other, and an entry with no `incomplete` was recorded in
+full.
+
+- `changeTree` absent: what the step changed is missing. No later entry
+  lists it, and it does not mean the step changed nothing.
+- `changeTree` present: an element can be under another ref than in the
+  rest of the package, or show as `<removed>` and `<added>` though the page
+  kept it. For typing, a choice or an upload, it can stop at an earlier read
+  of the page, or hold what the page changed just before the step.
+- `targetRef` `null`: the step's element is known by its `targetSelector`
+  only, or, with no `targetSelector` either, not at all: find it in the
+  trace.
+- `targetRef` with a ref: it can name an element near the one the user
+  acted on.
+- `files`: the user chose more files than the upload's `files` names. It
+  names the first; ask the user which files the others were.
+- `text`: typing's `text` may be missing its latest keys, as the Recorder
+  could not read Playwright's last report of them. Read what was typed from
+  the trace, or ask the user.
+
+An entry with `detail` was left short by the Recorder's own error, which
+`detail` holds: it says nothing about the user's flow, and is for a bug
+report to ayme.
+
+On a `kind: change` entry, `incomplete: [changeTree]` with a `changeTree`
+means the same as on a step: it may be wrong. With no `changeTree`, the page
+may have changed by itself there, and the Recorder could not read it or work
+it out: what it changed, if anything, is missing. When recording resumed
+there after a pause, the page may have loaded again: the same element can
+have another ref after it than before. Such an entry has no entry in
+`traceActionPoints`: open the snapshots of the interactions around it, as
+[Discarded entries](#discarded-entries) says for a discarded one.
+
+Read the page before and after such a step from the trace, by its entry in
+`traceActionPoints`, as [Use the trace](#use-the-trace) describes. That
+takes a `tracePath` and the entry's call ids; when the package lacks either,
+ask the user what the step did. An assertion whose element was picked in a
+read that failed has the call ids of the read it was placed at, not of that
+one. In every case the step's `type`, its `targetSelector`
+and the values the user entered are as Playwright reported them.
+
+A visit's `incomplete: [baselineTree]` says its `baselineTree` falls short:
+it is empty, as the page could not be read where the visit starts; or an
+element can be under another ref there than in the rest of the package; or
+the page a step led to could not be read at first, so what it showed right
+then is missing, and the tree is a later read. With an empty one, a ref of
+that visit first shows in a `changeTree`, or as a `targetRef` alone.
 
 ## Write page objects from the recording
 
@@ -391,24 +505,28 @@ read. The list names a request by the last part of its path; `trace request`
 shows its full URL.
 
 `traceActionPoints` says where each interaction is in the trace. Its
-`beforeSnapshotId` and `afterSnapshotId` are position numbers, the numbers the
-tool's `trace actions` list prints. Pass them to `trace snapshot`. Open each
-one the entry has with the `after` phase: each number points at a small step the Recorder made
+`beforeSnapshotId` and `afterSnapshotId` are call ids, the trace's own names
+for its calls, such as `mukz@44`. Pass them to `trace snapshot` as they are.
+The `trace actions` list prints numbers, not these ids: `trace action <id>`
+shows the call an id names.
+A package from a Recorder before call ids has a number from the tool's
+`trace actions` list there: pass it the same way. Open each
+one the entry has with the `after` phase: each id names a small step the Recorder made
 just after reading the page, so its `after` is the page at that moment. The
 flag that picks the phase is `--phase` from Playwright 1.63 and `--name`
 on 1.62; check the version with `npx playwright --version`.
 
 Do not look for the user's steps by name in `trace actions`. The list shows
 the Recorder's own calls: its reads of the page (`Aria snapshot`, then a
-`snapshot_<n>` group whose one call inside has the number the package
-gives), and the mouse moves, presses and releases of the clicks it held
+`snapshot_<n>` group whose one call inside is the one the package's id
+names), and the mouse moves, presses and releases of the clicks it held
 back and sent on. Keys the Recorder held back show as key presses; text the
 user typed or pasted otherwise is not an action there. Go to a step by the
-package's position numbers.
+package's call ids.
 
 ```sh
 npx playwright trace open ayme/recordings/rec_…/trace.zip   # the package's tracePath
-npx playwright trace snapshot 44 --phase after \
+npx playwright trace snapshot mukz@44 --phase after \
   eval "Object.fromEntries(['#count', 'button#add', 'main [data-test=\"cart\"]'].map(selector => [selector, document.querySelector(selector)?.cloneNode(false).outerHTML ?? null]))" \
   | sed -n '/^### Result/,/^### Ran/{//!p;}'
 npx playwright trace close
@@ -440,7 +558,7 @@ Playwright's own `x-pw-glass` and `template` elements, whose styles fill the
 output.
 
 ```sh
-npx playwright trace snapshot 44 --phase after \
+npx playwright trace snapshot mukz@44 --phase after \
   eval "(() => { const body = document.body.cloneNode(true); body.querySelectorAll('ayme-recorder-toolbar, ayme-recorder-highlight, x-pw-glass, template, script, style').forEach((element) => element.remove()); return body.outerHTML; })()" \
   | sed -n '/^### Result/,/^### Ran/{//!p;}'
 ```

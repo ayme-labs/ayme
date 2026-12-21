@@ -1,5 +1,5 @@
 // The engine's front door. Promises, callbacks and plain data only: no Effect
-// type and no Playwright type is reachable from here (src/publicTypes.test.ts).
+// type and no Playwright type is reachable from here (src/publicTypes.check.test.ts).
 export type {
   CommandResult,
   InteractionDetails,
@@ -8,9 +8,9 @@ export type {
   RecorderPhase,
   RecorderState,
   RecorderUpdate,
-  RecorderWarning,
   RecordingOutcome,
   TimelineEntry,
+  UnverifiedPlaywright,
 } from "./contract";
 export { startRecorder, type Recorder, type RecorderOptions } from "./engine";
 export { RecorderStartError, type RecorderStartReason } from "./session/domain";
