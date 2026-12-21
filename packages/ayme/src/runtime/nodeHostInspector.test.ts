@@ -1,5 +1,5 @@
 // The rest of a Node Host's Inspector contract needs a real Page: the
-// built package's nodeHostInspector.node.test.ts and apps/mcp-fixture's
+// built package's nodeHostInspector.runtime.test.ts and apps/mcp-fixture's
 // inspectSession.spec.ts prove it.
 import { expect, it } from "vitest";
 
