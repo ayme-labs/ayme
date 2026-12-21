@@ -31,7 +31,6 @@ export default [
     ignores: [
       "**/*.test.ts",
       "**/*.test.tsx",
-      "**/*.browser.test.ts",
       "**/tests/**",
       // Test support itself, which may use its own parts and another
       // package's test support.
