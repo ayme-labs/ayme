@@ -78,9 +78,14 @@ export const SETTINGS_UNAPPLIED_ON_JOIN = SUPPORTED_SETTING_KEYS.filter(
 /** Whether `message` is the error of a navigation the browser refused for
  * a URL that is not a whole one, as a relative URL is without a baseURL.
  * Playwright passes the refusal on as text alone, under a name that tells
- * the call it was made through, so only Chromium's words are matched. */
+ * the call it was made through, so only Chromium's words are matched, and
+ * the URL in Playwright's call log: Chromium says the same of a full URL it
+ * cannot parse, such as `http://localhost:undefined/`, which a baseURL
+ * would not mend. */
 export const navigatedToInvalidUrl = (message: string): boolean =>
-  message.includes("Cannot navigate to invalid URL");
+  /Cannot navigate to invalid URL[^]*navigating to "(?![a-z][a-z\d+.-]*:)/i.test(
+    message
+  );
 
 type PlaywrightLoaderModule = {
   configLoader?: { loadConfigFromFile(configFile: string): Promise<unknown> };
