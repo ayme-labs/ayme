@@ -13,7 +13,6 @@ import {
 
 import {
   ActionNotStarted,
-  ALREADY_RECORDING,
   brokenStart,
   callAnswer,
   detachRefused,
@@ -36,8 +35,6 @@ import {
   pageLoading,
   pageLoadingInListing,
   pageObjectsAnswer,
-  RECORDED,
-  recordAnswer,
   recordRefusedHeadless,
   RunError,
   runFailed,
@@ -65,6 +62,7 @@ import {
   type ShowableTab,
 } from "./inspector";
 import { PageObjectsBuild } from "./pageObjectsBuild";
+import { sessionRecording, type Recording } from "./recording";
 import { tellingItsRun } from "./runTold";
 import {
   rebuilding,
@@ -111,7 +109,8 @@ export interface Session {
  * when the scope closes. Its answers name it in the commands they tell the
  * user to run. `inspector` is where its process serves its Inspector
  * window, when it serves one, and `agentApp` is the socket of that window
- * an Agent App's view connects to.
+ * an Agent App's view connects to. `recording` is what it records with,
+ * when it can.
  */
 export const openSession = (
   request: SessionBrowserRequest,
@@ -119,9 +118,11 @@ export const openSession = (
   {
     inspector,
     agentApp,
+    recording,
   }: {
     readonly inspector?: string;
     readonly agentApp?: string;
+    readonly recording?: Recording;
   } = {}
 ): Effect.Effect<
   Session,
@@ -135,8 +136,9 @@ export const openSession = (
     const pageObjects = yield* PageObjectsBuild;
     // Only a browser ayme opened is closed when the Session ends.
     const opened = "open" in request;
-    // The recording that runs on the browser, as its request named it.
-    let recording: string | undefined;
+    const records = recording && sessionRecording(recording);
+    // How the recording that the Session's end ended did.
+    let recorded: string | undefined;
     const start = yield* Deferred.make<Started, SessionStartError>();
     const ending = yield* Deferred.make<SessionEnd>();
     const ended = yield* Deferred.make<SessionEnd>();
@@ -176,6 +178,9 @@ export const openSession = (
         if (yield* Deferred.succeed(ending, how)) {
           yield* Fiber.interrupt(starting);
           yield* Deferred.fail(start, new SessionStartError(endedAtStart(how)));
+          // Before its browser goes: the Recorder still reads the page and
+          // its trace as it saves, and puts a joined browser back.
+          recorded = yield* Effect.promise(async () => records?.end());
           yield* Scope.close(browserScope, Exit.void);
           yield* Deferred.succeed(ended, how);
         }
@@ -302,17 +307,10 @@ export const openSession = (
           Effect.catch((error) => Effect.succeed(failed(error.message)))
         );
       }
-      if ("record" in request)
-        return Effect.sync(() => {
+      if ("recording" in request)
+        return Effect.promise(async () => {
           if (started.held.headless) return recordRefusedHeadless(name, opened);
-          if (recording !== undefined) return ALREADY_RECORDING;
-          recording = request.record.by;
-          return recordAnswer(started.held.address);
-        });
-      if ("recorded" in request)
-        return Effect.sync(() => {
-          if (recording === request.recorded.by) recording = undefined;
-          return RECORDED;
+          return records?.start(started.held.address) ?? unknownRequest;
         });
       if ("inspector" in request)
         return answerInspector(request.inspector, {
@@ -358,15 +356,30 @@ export const openSession = (
             Effect.flatMap((how) =>
               how === "start failed"
                 ? afterStart(() => Effect.succeed(endAnswer(how, opened)))
-                : Effect.succeed(endAnswer(how, opened))
+                : Effect.succeed(
+                    withRecording(endAnswer(how, opened), recorded)
+                  )
             )
           );
+        // Answered while the Session ends too, as it saves the recording.
+        if (records && "recording" in request && "status" in request.recording)
+          return afterStart(() => Effect.sync(records.status));
         return afterStart((started) => untilEnd(answerTo(request, started)));
       },
       events: shownTabs.events,
       ended: Deferred.await(ended),
     };
   });
+
+/** `answer`, to what ended the Session, with how the recording it ended
+ * did. */
+const withRecording = (
+  answer: SessionAnswer,
+  recorded: string | undefined
+): SessionAnswer =>
+  recorded === undefined
+    ? answer
+    : { ...answer, text: `${answer.text}\n${recorded}` };
 
 /** The `id` a tool's input gives, when it gives a string. */
 const idIn = (input: unknown): string | undefined => {

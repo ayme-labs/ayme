@@ -56,12 +56,12 @@ function recorder(name?: string) {
   };
   const agentApp = join(folder, "agentApp.js");
   writeFileSync(agentApp, "/* the window's script */");
-  recorderApp(
-    { projectDir: folder, name },
-    { window: "", toolbar: "", agentApp }
-  ).register(server as unknown as McpServer);
+  recorderApp({ projectDir: folder, name }, agentApp).register(
+    server as unknown as McpServer
+  );
   return {
     capture: tools.get("ayme_capture")!,
+    status: tools.get("ayme_capture_status")!,
     description: descriptions.get("ayme_capture")!,
     page: page!,
   };
@@ -115,5 +115,16 @@ describe("ayme_capture with no Session open", () => {
       projectDir: folder,
       request: { open: { url: "http://localhost:5173/", headed: true } },
     });
+  });
+});
+
+it("ayme_capture_status says that no recording ran, and which tool starts one, before any did", async () => {
+  expect(await recorder().status({})).toEqual({
+    content: [
+      {
+        type: "text",
+        text: "No recording ran on this folder's Session. ayme_capture starts one.",
+      },
+    ],
   });
 });

@@ -15,6 +15,7 @@ import { onTestFinished, vi } from "vitest";
 
 import {
   openSession,
+  type Recording,
   RunTold,
   PageObjectsBuild,
   SessionBrowser,
@@ -307,6 +308,8 @@ export type ScriptedSessionOptions = SessionBrowserRequest &
     readonly inspector?: string;
     /** The socket of that window an Agent App's view connects to. */
     readonly agentApp?: string;
+    /** What it records with. */
+    readonly recording?: Recording;
   };
 
 /** A Tab of the scripted browser, as the Session reaches it and as a test
@@ -739,6 +742,7 @@ export async function startScriptedSession(
     name = "default",
     inspector,
     agentApp,
+    recording,
     ...request
   } = options;
   const { layer, browser, changed } = scriptedBrowser({
@@ -752,6 +756,7 @@ export async function startScriptedSession(
     openSession(request, name, {
       ...(inspector === undefined ? {} : { inspector }),
       ...(agentApp === undefined ? {} : { agentApp }),
+      ...(recording === undefined ? {} : { recording }),
     }).pipe(Effect.provide(layer), Scope.provide(scope))
   );
   const run = <A>(effect: Effect.Effect<A>) => Effect.runPromise(effect);

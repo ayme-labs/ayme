@@ -1,5 +1,6 @@
 import type { InspectorRequest } from "./inspector";
 import type { PageObjectCodeFailure } from "./listing";
+import type { RecordingRequest } from "./recording";
 
 type Nothing = Readonly<Record<never, never>>;
 
@@ -25,16 +26,8 @@ export type SessionRequest =
     }
   /** `ayme inspect` and the Inspector window. */
   | { readonly inspector: InspectorRequest }
-  /** `ayme mcp`'s Recorder, before it joins the browser to record what the
-   * developer does there, one recording at a time: `by` names this one.
-   * Its answer has the address of the browser's DevTools protocol, which
-   * the start already answered. Only the commands' socket carries it: the
-   * Inspector's socket forwards the Inspector's own requests alone, so a
-   * page in a chat cannot ask. */
-  | { readonly record: { readonly by: string } }
-  /** The recording `by` ended. The Session's process asks it, once the
-   * command that recorded let go of its connection. */
-  | { readonly recorded: { readonly by: string } };
+  /** `ayme mcp`'s Recorder, which the Session's process runs. */
+  | { readonly recording: RecordingRequest };
 
 /** The Tab a request names by its id or the URL its page shows, as a
  * listing's first line prints them; without one, the most recently active
