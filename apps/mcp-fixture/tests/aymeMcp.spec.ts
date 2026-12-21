@@ -275,6 +275,8 @@ async function showInAgentApp(
     ),
     /** What the page says in place of the Recorder. */
     notice: frame.getByRole("status"),
+    /** Everything the page shows. */
+    shown: frame.locator("#root"),
     /** The text of each message the page sent to the chat. */
     messages: () =>
       page.evaluate(
@@ -496,7 +498,7 @@ function packageIn(told: string, project: string): string {
   return pkg!;
 }
 
-test("an Agent App shows the Recorder recording the browser a Session attached to: the developer records in the chat, on Finish the window tells the agent where the Recording Package is, and each call's window shows its own recording only", async ({
+test("an Agent App shows the Recorder recording the browser a Session attached to: the developer records in the chat, on Finish the window they pressed it in tells the agent where the Recording Package is, and each call's window shows its own recording only", async ({
   ayme,
   mcp,
   project,
@@ -516,6 +518,15 @@ test("an Agent App shows the Recorder recording the browser a Session attached t
   expect(id, first.text).toBeDefined();
   expect(first.isError).toBe(false);
   expect(first.text).toContain("ayme_capture_status tells how");
+  // The same call's window, as a second window of the Agent App on this
+  // chat draws it.
+  const twin = await showInAgentApp(
+    browser,
+    baseURL!,
+    await agentApp.page(CAPTURE),
+    first.text
+  );
+  await expect(twin.recorder.recordButton).toBeVisible();
   const { recorder, messages } = await showInAgentApp(
     browser,
     baseURL!,
@@ -551,6 +562,10 @@ test("an Agent App shows the Recorder recording the browser a Session attached t
   expect(message).toBe(`The recording ended. Recording package: ${pkg}`);
   expect(readFileSync(pkg, "utf8")).toContain("Milk");
   expect(await second.messages()).toEqual([]);
+  // The twin shows the end, and leaves telling the agent to the window
+  // Finish was pressed in: the agent is told once.
+  await expect(twin.shown).toContainText(`Saved ${pkg}`);
+  expect(await twin.messages()).toEqual([]);
   // What the agent asks when no message came.
   const ended = `Recording ${id} ended. Recording package: ${pkg}`;
   expect(await agentApp.status()).toBe(ended);

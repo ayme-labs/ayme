@@ -41,6 +41,7 @@ app.addEventListener("toolresult", (result) => {
   }
   let unmount = () => {};
   const channel = openRecorderChannel(show.socket, {
+    reportsEnd: true,
     onLost: () => {
       unmount();
       showNotice(root, RECORDER_LOST);

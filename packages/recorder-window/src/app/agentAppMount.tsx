@@ -74,10 +74,12 @@ export function windowFor(
 
 /**
  * Mounts the window into `root`, as tall as it asks the Agent App to be,
- * showing what `channel` tells, and calls `tell` once with
- * {@link endMessage} when the recording ends. The channel is closed then:
- * nothing more comes, and its server is gone. Returns what takes the window
- * out again.
+ * showing what `channel` tells. When the recording ends it calls `tell`
+ * once with {@link endMessage}, if the recorder has this window report the
+ * end: an Agent App may show one recording's window more than once, as two
+ * of its own windows on one chat do, and the agent is told once. The
+ * channel is closed then: nothing more comes, and its server is gone.
+ * Returns what takes the window out again.
  */
 export function mountAgentAppWindow(
   root: HTMLElement,
@@ -93,20 +95,20 @@ export function mountAgentAppWindow(
   // handed on yet, so a second subscription would miss the end.
   const listeners = new Set<(update: RecorderUpdate) => void>();
   let latest: RecorderUpdate | undefined;
-  let told = false;
+  let ended = false;
   // A channel may tell the full state before it hands out "unsubscribe".
   let stop = () => {};
   stop = channel.subscribe((update) => {
-    if (told) return;
+    if (ended) return;
     latest = update;
     for (const listener of [...listeners]) listener(update);
     if (update.state.phase !== "ended") return;
-    told = true;
+    ended = true;
     stop();
     channel.close();
-    tell(endMessage(update.state.outcome));
+    if (update.reportsEnd) tell(endMessage(update.state.outcome));
   });
-  if (told) stop();
+  if (ended) stop();
   const unmount = mountWindow(root, {
     send: (command) => channel.send(command),
     subscribe(listener) {

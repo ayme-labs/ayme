@@ -23,7 +23,8 @@ afterEach(() => {
 });
 
 /** A channel the test plays: it tells states, and counts its closes. Once
- * closed it hands on nothing more, as a socket that closed. */
+ * closed it hands on nothing more, as a socket that closed. It tells the
+ * end as to the window that reports it, unless `tell` is told otherwise. */
 function scriptedChannel() {
   const listeners = new Set<(update: RecorderUpdate) => void>();
   let revision = 0;
@@ -42,10 +43,11 @@ function scriptedChannel() {
     channel,
     seen,
     listeners,
-    tell(state: Partial<RecorderState>) {
+    tell(state: Partial<RecorderState>, reportsEnd = state.phase === "ended") {
       latest = {
         revision: ++revision,
         state: { visits: [], commands: [], url: null, ...state },
+        ...(reportsEnd ? { reportsEnd } : {}),
       } as unknown as RecorderUpdate;
       for (const listener of [...listeners]) {
         if (seen.closes > 0) return;
@@ -110,6 +112,20 @@ it("tells the agent once also when the channel tells the end before it hands out
   await expect
     .poll(() => root.textContent)
     .toContain("Ended: nothing was recorded");
+});
+
+it("tells the agent nothing when another window reports the end, and shows the end all the same", async () => {
+  const { channel, seen, tell } = scriptedChannel();
+  const { root, told } = mount(channel);
+  tell({ phase: "recording" } as Partial<RecorderState>);
+
+  tell({ phase: "ended", outcome: saved } as Partial<RecorderState>, false);
+
+  expect(told).toEqual([]);
+  expect(seen.closes).toBe(1);
+  await expect
+    .poll(() => root.textContent)
+    .toContain("Saved /project/ayme/recordings/rec_1/package.yaml");
 });
 
 it("says why the recorder failed", () => {

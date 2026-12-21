@@ -18,11 +18,16 @@ const LOST_AFTER = 3;
  * full state again. With `onLost`, it gives up once {@link LOST_AFTER}
  * tries in a row failed, and calls it: a window in an Agent App's chat
  * reaches a recorder that ended with the `ayme mcp` that served it, and a
- * later one is at another address. `close` closes it for good.
+ * later one is at another address. With `reportsEnd`, it asks to report the
+ * end, which the recorder has one such window do (`reportsEnd` in the
+ * contract). `close` closes it for good.
  */
 export function openRecorderChannel(
   url: string,
-  { onLost }: { readonly onLost?: () => void } = {}
+  {
+    onLost,
+    reportsEnd,
+  }: { readonly onLost?: () => void; readonly reportsEnd?: true } = {}
 ): RecorderChannel & { readonly close: () => void } {
   let lost = false;
   const socket = createWSClient({
@@ -44,9 +49,13 @@ export function openRecorderChannel(
     send: (command) =>
       client.mutation("send", command) as Promise<CommandResult>,
     subscribe(listener) {
-      const subscription = client.subscription("updates", undefined, {
-        onData: (update) => listener(update as RecorderUpdate),
-      });
+      const subscription = client.subscription(
+        "updates",
+        reportsEnd && { reportsEnd },
+        {
+          onData: (update) => listener(update as RecorderUpdate),
+        }
+      );
       return () => subscription.unsubscribe();
     },
     close: () => void socket.close(),

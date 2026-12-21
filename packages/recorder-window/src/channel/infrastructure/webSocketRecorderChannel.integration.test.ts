@@ -27,10 +27,11 @@ afterEach(async () => {
 });
 
 /** A stand-in server: it answers every command "applied", keeps what it was
- * sent, and tells each subscriber the newest update and then each one it
- * is given. */
+ * sent and what each subscriber asked for, and tells each subscriber the
+ * newest update and then each one it is given. */
 async function standInServer() {
   const sent: RecorderCommand[] = [];
+  const asked: unknown[] = [];
   let newest = update(1);
   const listeners = new Set<(update: RecorderUpdate) => void>();
   const t = initTRPC.create();
@@ -41,25 +42,28 @@ async function standInServer() {
         sent.push(input);
         return "applied" as const;
       }),
-    updates: t.procedure.subscription(async function* ({ signal }) {
-      const heard: RecorderUpdate[] = [newest];
-      let wake: (() => void) | undefined;
-      const listener = (next: RecorderUpdate) => {
-        heard.push(next);
-        wake?.();
-      };
-      listeners.add(listener);
-      signal?.addEventListener("abort", () => wake?.());
-      try {
-        while (!signal?.aborted) {
-          const next = heard.shift();
-          if (next) yield next;
-          else await new Promise<void>((resolve) => (wake = resolve));
+    updates: t.procedure
+      .input((input) => input)
+      .subscription(async function* ({ signal, input }) {
+        asked.push(input);
+        const heard: RecorderUpdate[] = [newest];
+        let wake: (() => void) | undefined;
+        const listener = (next: RecorderUpdate) => {
+          heard.push(next);
+          wake?.();
+        };
+        listeners.add(listener);
+        signal?.addEventListener("abort", () => wake?.());
+        try {
+          while (!signal?.aborted) {
+            const next = heard.shift();
+            if (next) yield next;
+            else await new Promise<void>((resolve) => (wake = resolve));
+          }
+        } finally {
+          listeners.delete(listener);
         }
-      } finally {
-        listeners.delete(listener);
-      }
-    }),
+      }),
   });
   const server = createServer();
   const sockets = new WebSocketServer({ server });
@@ -78,6 +82,7 @@ async function standInServer() {
   return {
     url: `ws://127.0.0.1:${port}/channel`,
     sent,
+    asked,
     listeners,
     publish(revision: number) {
       newest = update(revision);
@@ -97,6 +102,18 @@ describe("the window's channel to the recorder", () => {
 
     await expect(channel.send({ type: "record" })).resolves.toBe("applied");
     expect(server.sent).toEqual([{ type: "record" }]);
+  });
+
+  it("asks to report the end only with reportsEnd", async () => {
+    const server = await standInServer();
+
+    openRecorderChannel(server.url).subscribe(() => {});
+    await expect.poll(() => server.asked).toEqual([undefined]);
+    openRecorderChannel(server.url, { reportsEnd: true }).subscribe(() => {});
+
+    await expect
+      .poll(() => server.asked)
+      .toEqual([undefined, { reportsEnd: true }]);
   });
 
   it("tells a subscriber the full state first, then each change, until it unsubscribes", async () => {

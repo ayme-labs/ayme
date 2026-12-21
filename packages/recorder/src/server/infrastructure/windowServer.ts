@@ -120,6 +120,7 @@ export async function serveWindow(
   const subscriptions: Subscriptions = {
     closing: new Promise((resolve) => (close = resolve)),
     open: new Set(),
+    reporters: new Set(),
   };
 
   const server = createServer((request, response) => {
@@ -153,7 +154,8 @@ export async function serveWindow(
   const handleConnection = getWSConnectionHandler({
     wss: sockets,
     router: windowChannelRouter,
-    createContext: () => ({ target, subscriptions }),
+    // Called once for each connection: the object is that window.
+    createContext: () => ({ target, subscriptions, window: {} }),
   });
   server.on("upgrade", (request, socket, head) => {
     // The socket is ours from here: a program that is gone before it is

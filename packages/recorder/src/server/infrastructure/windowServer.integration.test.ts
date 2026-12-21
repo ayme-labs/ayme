@@ -17,10 +17,10 @@ import {
 // The window's server on its own, with a stand-in for the recorder: who may
 // talk to it, what it answers, and how it closes.
 
-const update = (revision: number) =>
+const update = (revision: number, phase = "notRecording") =>
   ({
     revision,
-    state: { phase: "notRecording", visits: [], commands: ["record"] },
+    state: { phase, visits: [], commands: ["record"] },
   }) as unknown as RecorderUpdate;
 
 /** A stand-in for the recorder's handle, which says who listens to it. */
@@ -38,8 +38,8 @@ function standIn() {
   return {
     target,
     listeners,
-    publish(revision: number) {
-      newest = update(revision);
+    publish(revision: number, phase?: string) {
+      newest = update(revision, phase);
       for (const listener of listeners) listener(newest);
     },
   };
@@ -110,7 +110,9 @@ function upgrade(port: number, path: string, headers: Record<string, string>) {
   });
 }
 
-function subscribe(port: number) {
+/** A window on the channel. With `reportsEnd`, one that asks to report the
+ * end. */
+function subscribe(port: number, input?: { reportsEnd: true }) {
   const socket = createWSClient({
     url: `ws://127.0.0.1:${port}/channel`,
     WebSocket: WebSocket as unknown as typeof globalThis.WebSocket,
@@ -118,12 +120,20 @@ function subscribe(port: number) {
   const client = createTRPCUntypedClient({
     links: [wsLink({ client: socket })],
   });
-  const seen = { updates: [] as number[] };
-  const subscription = client.subscription("updates", undefined, {
-    onData: (data) => seen.updates.push((data as RecorderUpdate).revision),
+  const seen = { updates: [] as number[], reportsEnd: [] as number[] };
+  const subscription = client.subscription("updates", input, {
+    onData: (data) => {
+      const { revision, reportsEnd } = data as RecorderUpdate;
+      seen.updates.push(revision);
+      if (reportsEnd) seen.reportsEnd.push(revision);
+    },
   });
   ends.push(() => socket.close());
-  return { seen, unsubscribe: () => subscription.unsubscribe() };
+  return {
+    seen,
+    unsubscribe: () => subscription.unsubscribe(),
+    finish: () => client.mutation("send", { type: "finish" }),
+  };
 }
 
 describe("who the window's server answers", () => {
@@ -378,6 +388,67 @@ describe("how the window's server closes", () => {
         ),
       ])
     ).toBe("closed");
+  });
+});
+
+describe("which window reports the end", () => {
+  it("has one of the windows that asked to report it do so, and no other", async () => {
+    const server = await serve();
+    const recorder = standIn();
+    server.attach(recorder.target);
+    const silent = subscribe(server.port);
+    const windows = [
+      subscribe(server.port, { reportsEnd: true }),
+      subscribe(server.port, { reportsEnd: true }),
+    ];
+    await expect.poll(() => recorder.listeners.size).toBe(3);
+
+    recorder.publish(2, "ended");
+    await server.close();
+
+    expect(silent.seen).toEqual({ updates: [1, 2], reportsEnd: [] });
+    expect(windows.map(({ seen }) => seen.updates)).toEqual([
+      [1, 2],
+      [1, 2],
+    ]);
+    expect(windows.flatMap(({ seen }) => seen.reportsEnd)).toEqual([2]);
+  });
+
+  it("has the window that sent Finish report it, whichever came first", async () => {
+    const server = await serve();
+    const recorder = standIn();
+    server.attach(recorder.target);
+    const first = subscribe(server.port, { reportsEnd: true });
+    await expect.poll(() => recorder.listeners.size).toBe(1);
+    const pressed = subscribe(server.port, { reportsEnd: true });
+    await expect.poll(() => recorder.listeners.size).toBe(2);
+
+    await pressed.finish();
+    recorder.publish(2, "ended");
+    await server.close();
+
+    expect(first.seen.reportsEnd).toEqual([]);
+    expect(pressed.seen.reportsEnd).toEqual([2]);
+  });
+
+  it("has another window report it when the one that sent Finish left, or never asked to", async () => {
+    const server = await serve();
+    const recorder = standIn();
+    server.attach(recorder.target);
+    const left = subscribe(server.port, { reportsEnd: true });
+    const silent = subscribe(server.port);
+    const stays = subscribe(server.port, { reportsEnd: true });
+    await expect.poll(() => recorder.listeners.size).toBe(3);
+
+    await left.finish();
+    left.unsubscribe();
+    await silent.finish();
+    await expect.poll(() => recorder.listeners.size).toBe(2);
+    recorder.publish(2, "ended");
+    await server.close();
+
+    expect(silent.seen.reportsEnd).toEqual([]);
+    expect(stays.seen.reportsEnd).toEqual([2]);
   });
 });
 
