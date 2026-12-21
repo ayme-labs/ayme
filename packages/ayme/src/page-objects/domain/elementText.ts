@@ -65,11 +65,14 @@ function indent(lines: readonly string[], depth: number): string[] {
 // 200-character line, which would otherwise cut off the new value or `(removed)`.
 const MAX_SIDE_LENGTH = 90;
 
-/** `text` cut to {@link MAX_SIDE_LENGTH}, ending in `…` when it was longer. */
+/** `text` cut to {@link MAX_SIDE_LENGTH}, with `…` for its middle when it was
+ * longer: a state such as `[checked]` stands at the end, so an end cut would
+ * hide the change. */
 function side(text: string): string {
+  const half = MAX_SIDE_LENGTH / 2;
   return text.length <= MAX_SIDE_LENGTH
     ? text
-    : `${text.slice(0, MAX_SIDE_LENGTH - 1)}…`;
+    : `${text.slice(0, half - 1)}…${text.slice(-half)}`;
 }
 
 /** Lines that were added: `+ ` on the first, the rest kept aligned under it. */

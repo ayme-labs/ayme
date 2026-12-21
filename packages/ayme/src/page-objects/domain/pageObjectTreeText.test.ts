@@ -1494,7 +1494,7 @@ describe("renderPageObjectTreeChanges", () => {
       expect(line!.length).toBeLessThanOrEqual(
         "  body: ".length + MAX_LINE_LENGTH
       );
-      expect(line).toMatch(/^ {2}body: paragraph: a+… → b+…$/);
+      expect(line).toMatch(/^ {2}body: paragraph: a+…a+ → b+…b+$/);
     });
 
     it("keeps both sides of a long changed property", () => {
@@ -1508,7 +1508,7 @@ describe("renderPageObjectTreeChanges", () => {
       const [, , line] = lines(
         renderPageObjectTreeChanges(link("a"), link("b"))
       );
-      expect(line).toMatch(/^ {4}- \/url: \/a+… → \/b+…$/);
+      expect(line).toMatch(/^ {4}- \/url: \/a+…a+ → \/b+…b+$/);
     });
 
     it("keeps a side of 90 characters whole and cuts a longer one to 90", () => {
@@ -1520,7 +1520,25 @@ describe("renderPageObjectTreeChanges", () => {
       const [, , line] = lines(
         renderPageObjectTreeChanges(link("a".repeat(83)), link("b".repeat(90)))
       );
-      expect(line).toBe(`    - /url: /${"a".repeat(83)} → /${"b".repeat(88)}…`);
+      expect(line).toBe(
+        `    - /url: /${"a".repeat(83)} → /${"b".repeat(43)}…${"b".repeat(45)}`
+      );
+    });
+
+    it("shows the state that changed on an element with a long name", () => {
+      const consent = (state: string) =>
+        treeRead(
+          `- checkbox "I accept ${"the terms ".repeat(10)}of sale"${state} [ref=e1]`,
+          (elements) => [
+            { className: "Order", children: [elements("consent", "e1")] },
+          ]
+        );
+      const [, line] = lines(
+        renderPageObjectTreeChanges(consent(""), consent(" [checked]"))
+      );
+      expect(line).toMatch(
+        /^ {2}consent: checkbox "I accept .+….+of sale" → checkbox "I accept .+….+of sale" \[checked\]$/
+      );
     });
 
     it("keeps (removed) on an element with a long line that left", () => {
@@ -1534,7 +1552,7 @@ describe("renderPageObjectTreeChanges", () => {
       const [, , line] = lines(
         renderPageObjectTreeChanges(rows(["e1", "e2"]), rows(["e2"]))
       );
-      expect(line).toMatch(/^ {4}- row "x+… \(removed\)$/);
+      expect(line).toMatch(/^ {4}- row "x+…x+" \(removed\)$/);
     });
 
     it("cuts each declared child of a Page Object shown after +", () => {
