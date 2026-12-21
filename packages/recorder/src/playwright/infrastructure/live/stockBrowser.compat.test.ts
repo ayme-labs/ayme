@@ -10,7 +10,11 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { createServer } from "node:http";
-import { createServer as createNetServer, type AddressInfo } from "node:net";
+import {
+  connect,
+  createServer as createNetServer,
+  type AddressInfo,
+} from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -43,6 +47,7 @@ import {
   Timeline,
   type ElementLookup,
 } from "../../../timeline/domain";
+import { askRecorderStateIfHeard } from "../in-page/calls";
 import { startGate } from "../in-page/gate";
 import { installGate, startPickingIn } from "./pageFunctions";
 import { stockBrowser } from "./stockBrowser";
@@ -118,17 +123,41 @@ const freePort = () =>
     });
   });
 
+/** A port that passes on to `port` what it is sent, 20 ms late: of two
+ * Playwright clients that answer the same call of a page, the one behind it
+ * answers last in every run. */
+async function lateRelay(port: number) {
+  const server = createNetServer((near) => {
+    const far = connect(port, "127.0.0.1");
+    near.on("data", (data) => setTimeout(() => far.write(data), 20));
+    far.pipe(near);
+    near.on("close", () => far.destroy());
+    far.on("close", () => near.destroy());
+    near.on("error", () => far.destroy());
+    far.on("error", () => near.destroy());
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  ends.push(() => new Promise((resolve) => server.close(resolve)));
+  return (server.address() as AddressInfo).port;
+}
+
 /** Serves one page of HTML, and opens the recorded browser on it, or, to
  * start recording, on a blank page that goes there once Record holds
  * inputs back. `storage` gives the storage state files of a launch, once
- * the page's address is known. */
+ * the page's address is known. `beforeAttach` is what the running browser's
+ * own client does on its page before the recorder comes, and `answersLast`
+ * has a recorder that attaches reach the browser later than that client. */
 async function onStockPlaywright(
   html: string,
   {
     startRecording = false,
     storage,
+    beforeAttach,
+    answersLast = false,
   }: {
     startRecording?: boolean;
+    beforeAttach?: (page: Page) => Promise<unknown>;
+    answersLast?: boolean;
     storage?: (
       url: string
     ) => Promise<{ loadStorage?: string; saveStorage?: string }>;
@@ -160,12 +189,13 @@ async function onStockPlaywright(
     const open = running;
     ends.push(() => open.close());
     await open.pages()[0]!.goto(url);
+    await beforeAttach?.(open.pages()[0]!);
   }
   const runtime = ManagedRuntime.make(
     attaching
       ? stockBrowser({
           projectDir,
-          cdpEndpoint: `http://127.0.0.1:${debugPort}`,
+          cdpEndpoint: `http://127.0.0.1:${answersLast ? await lateRelay(debugPort) : debugPort}`,
         })
       : stockBrowser({
           projectDir,
@@ -1282,6 +1312,75 @@ it.runIf(attaching)(
       selector: expect.stringContaining("Second"),
       target: { tree: expect.stringContaining(`button "Second"`) },
     });
+  }
+);
+
+// Ticket #1933: Playwright's clients in one browser all hear each call a page
+// makes to a function one of them exposed, and one that did not expose it
+// answers that it is not exposed.
+const exposeTheirs = (page: Page) =>
+  page.exposeFunction("theirs", () => "their answer");
+
+it.runIf(attaching).each([
+  { when: "before the recorder attached", beforeAttach: exposeTheirs },
+  { when: "while the recorder reports", whileReporting: exposeTheirs },
+])(
+  "reports clicks and typing beside another Playwright client that exposed a function $when, also in a document the page goes to",
+  { meta: { compatProjects: ["attach"] } },
+  async ({ beforeAttach, whileReporting }) => {
+    const browser = await onStockPlaywright(
+      `${BUTTONS}<label>Item <input id="item" /></label>`,
+      { beforeAttach, answersLast: true }
+    );
+    await reporting(browser);
+    await whileReporting?.(browser.page);
+
+    const clickAndType = async (button: string, text: string) => {
+      await browser.click(browser.page.getByRole("button", { name: button }));
+      await browser.toldOf("interactionReported", ({ report }) =>
+        Boolean(report.selector?.includes(button))
+      );
+      await browser.page.locator("#item").focus();
+      await browser.page.keyboard.type(text);
+      await browser.toldOf(
+        "interactionRevised",
+        ({ report }) => report.values["text"] === text
+      );
+    };
+
+    await clickAndType("First", "milk");
+    await browser.page.reload();
+    // Playwright's recorder reports in a document only once its part there,
+    // which draws the overlay, heard that it records: it asked before this
+    // does.
+    await browser.page.locator("x-pw-glass").waitFor({ state: "attached" });
+    await browser.page.evaluate(askRecorderStateIfHeard);
+    await clickAndType("Second", "bread");
+  }
+);
+
+it.runIf(attaching)(
+  "gives the page the answer of the Playwright client that exposed a function, an error included, however late it comes",
+  { meta: { compatProjects: ["attach"] } },
+  async () => {
+    const browser = await onStockPlaywright(BUTTONS);
+    const later = () => new Promise((resolve) => setTimeout(resolve, 500));
+    await browser.page.exposeFunction("theirs", async (fails: boolean) => {
+      await later();
+      if (fails) throw new Error("Their error");
+      return "Their answer";
+    });
+    const answer = (fails: boolean) =>
+      browser.page.evaluate(
+        (given) =>
+          (
+            window as unknown as { theirs(fails: boolean): Promise<string> }
+          ).theirs(given),
+        fails
+      );
+
+    expect(await answer(false)).toBe("Their answer");
+    await expect(answer(true)).rejects.toThrow("Their error");
   }
 );
 

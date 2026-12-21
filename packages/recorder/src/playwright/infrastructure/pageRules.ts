@@ -197,6 +197,24 @@ export function innermost<N>(
   return at;
 }
 
+/** An answer to a page's call of an exposed function, as Playwright hands it
+ * to its object in the page. */
+export type BindingAnswer = {
+  readonly name: string;
+  readonly error?: unknown;
+};
+
+/**
+ * Whether an answer comes from a Playwright client that did not expose the
+ * function: every client in the browser that exposed any function hears each
+ * call, and answers one it does not know with this error, which it words
+ * itself (`PageBinding.dispatch`, a private part of Playwright).
+ */
+export function notExposedThere(answer: BindingAnswer): boolean {
+  const error = answer.error as { readonly message?: unknown } | null;
+  return error?.message === `Function "${answer.name}" is not exposed`;
+}
+
 /**
  * Whether a call from a page can reach Node through a Playwright binding.
  * Playwright writes every binding call with the page's own `JSON.stringify`,
