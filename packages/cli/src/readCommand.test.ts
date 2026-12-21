@@ -433,10 +433,6 @@ describe("readCommand for a Session", () => {
     );
   });
 
-  it("refuses an empty -s", () => {
-    expect(readCommand(["-s=", "close"]).kind).toBe("error");
-  });
-
   it.each([
     {
       args: ["-s=", "close"],
@@ -562,13 +558,9 @@ describe("readCommand for a Session", () => {
     [["close", "--tab=about:blank"]],
     [["open", "--tab=about:blank"]],
     [["attach", "--cdp=http://a", "--tab=about:blank"]],
-    [["tools", "--tab="]],
-  ])(
-    "refuses --tab beside a command that works on no Tab, and an empty one: `%s`",
-    (args) => {
-      expect(readCommand(args).kind).toBe("error");
-    }
-  );
+  ])("refuses --tab beside a command that works on no Tab: `%s`", (args) => {
+    expect(readCommand(args).kind).toBe("error");
+  });
 
   it("lists --tab in its usage text", () => {
     expect(USAGE).toContain("ayme page-objects [--tab=<id> | --tab=<url>]");

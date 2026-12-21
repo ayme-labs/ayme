@@ -212,7 +212,7 @@ function LayoutMenu({
                 <DropdownMenu.RadioItem
                   key={option}
                   value={option}
-                  className="flex h-7.5 cursor-pointer items-center gap-2 rounded-sm px-2 text-xs outline-none data-highlighted:bg-muted"
+                  className="flex h-7.5 cursor-pointer items-center gap-2 rounded-sm px-2 text-xs focus-visible:outline-hidden data-highlighted:bg-muted"
                 >
                   <OptionIcon className="size-3.5 text-muted-foreground in-data-[state=checked]:text-primary" />
                   <span className="flex-1">{layoutNames[option]}</span>

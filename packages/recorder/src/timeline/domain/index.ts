@@ -2,6 +2,7 @@ export type {
   ClickDocumentId,
   ElementLookup,
   InteractionReport,
+  MissedInput,
   PressedElement,
   PageId,
   PageSnapshot,
@@ -20,4 +21,9 @@ export {
   type PictureRef,
   type SnapshotRef,
 } from "./refs";
-export { sameDocument, Timeline, type PackageHeader } from "./timeline";
+export {
+  missedOf,
+  sameDocument,
+  Timeline,
+  type PackageHeader,
+} from "./timeline";

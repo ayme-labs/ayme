@@ -5,6 +5,7 @@ import type {
   RecorderCommand,
   RecorderUpdate,
   RecordingOutcome,
+  UnverifiedPlaywright,
 } from "../contract";
 import type { ToolbarBridge, WindowServer } from "../server/infrastructure";
 import { RecorderSession, type RecordedBrowser } from "../session/application";
@@ -15,6 +16,10 @@ import { saveRecording } from "../timeline/infrastructure";
 export interface Recorder {
   /** The local address of the recorder window; null while none is served. */
   readonly windowUrl: string | null;
+  /** The project's Playwright, when it is newer than the versions the
+   * recorder is verified on, as the state says it. Absent when it is
+   * within them. */
+  readonly playwright?: UnverifiedPlaywright;
   /** Asks something of the recorder. One that does not apply now is answered
    * "ignored" and changes nothing. */
   send(command: RecorderCommand): Promise<CommandResult>;
@@ -51,11 +56,12 @@ export async function startRecorderOn(
     RecorderSession.layer({
       // The composition root says where a package is kept: on the disk, in
       // the project.
-      save: (timeline, createdAt, trace) =>
+      save: (timeline, createdAt, trace, playwright) =>
         saveRecording(timeline, {
           projectDir: options.projectDir,
           createdAt,
           trace,
+          playwright,
         }),
     }).pipe(Layer.provide(browser))
   );
@@ -88,6 +94,7 @@ export async function startRecorderOn(
   options.toolbar?.attach({ send, subscribe: session.subscribe });
   return {
     windowUrl: options.window?.url ?? null,
+    ...(session.playwright ? { playwright: session.playwright } : {}),
     send,
     subscribe: session.subscribe,
     end: () => void run(session.end, undefined),

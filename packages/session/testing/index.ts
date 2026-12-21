@@ -641,6 +641,7 @@ export function scriptedBrowser({ held, heldBuild }: ScriptedOptions = {}): {
         Effect.andThen(Deferred.await(opened)),
         Effect.as({
           address: "join" in asking ? asking.join.cdp : SCRIPTED_ADDRESS,
+          unapplied: [],
           gone: Deferred.await(gone),
           host: (pageObjects: BuiltPageObjects) =>
             Effect.sync(() => {

@@ -4,7 +4,7 @@ import type {
 } from "@ayme-dev/recorder/contract";
 import { describe, expect, it } from "vitest";
 
-import { entryCardOf, entryShows } from "./entryCard";
+import { entryCardOf, entryShows, type CardEntry } from "./entryCard";
 import { entryId } from "../../../testing/ids";
 
 // How one entry of a Visit shows in the window: read from the entry, from
@@ -110,7 +110,7 @@ describe("an entry's card", () => {
         targetSelector: 'internal:role=button[name="Add to cart"i]',
       },
       targetLocator: "getByRole('button', { name: 'Add to cart' })",
-    } as TimelineEntry;
+    } as CardEntry;
     expect(entryCardOf(worded, recording).target).toEqual({
       text: "button “Add to cart”",
       hint: "getByRole('button', { name: 'Add to cart' })",
@@ -142,14 +142,14 @@ describe("an entry's card", () => {
       ...click,
       targetElement: undefined,
       interaction: { id: click.id, type: "press", targetRef: "e9" },
-    } as TimelineEntry;
+    } as CardEntry;
     expect(entryCardOf(bare, recording).target?.text).toBe("[ref=e9]");
     expect(
       entryCardOf(
         {
           ...bare,
           interaction: { id: click.id, type: "press", targetRef: null },
-        } as TimelineEntry,
+        } as CardEntry,
         recording
       ).target
     ).toBeNull();
@@ -282,6 +282,53 @@ describe("an entry's card", () => {
     expect(entryShows({ ...change, changes: pointed })).toBe(false);
     expect(entryShows({ ...click, changes: pointed })).toBe(true);
     expect(entryShows({ ...click, changes: null })).toBe(true);
+  });
+
+  it("shows nothing of a change of the page's own that could not be read or worked out: that is for the agent that reads the package", () => {
+    expect(
+      entryShows({ ...change, changes: [], incomplete: ["changeTree"] })
+    ).toBe(false);
+  });
+
+  it("says in place of its rows that a step's changes cannot be shown, when the package has them and the window cannot list them, asking nothing of the person", () => {
+    const unlisted = { ...click, changes: [], changesNotListed: true } as const;
+
+    expect(entryCardOf(unlisted, recording)).toMatchObject({
+      note: {
+        text: "These changes cannot be shown here. The Recording Package has them.",
+        asks: false,
+      },
+      changes: [],
+    });
+    expect(
+      entryCardOf({ ...unlisted, discarded: true }, paused)
+    ).not.toHaveProperty("note");
+  });
+
+  it("asks the person to act on a step whose changes are missing", () => {
+    expect(
+      entryCardOf(
+        { ...click, changes: null, incomplete: ["changeTree"] },
+        recording
+      ).note
+    ).toEqual({
+      text: "What changed after this step is missing. If it matters, discard the step and do it again.",
+      asks: true,
+    });
+  });
+
+  it("shows a change of the page's own whose changes cannot be listed, saying so in the words a step's note uses, which name no step", () => {
+    const unlisted = {
+      ...change,
+      changes: [],
+      changesNotListed: true,
+    } as const;
+
+    expect(entryShows(unlisted)).toBe(true);
+    expect(entryCardOf(unlisted, recording).note).toEqual({
+      text: "These changes cannot be shown here. The Recording Package has them.",
+      asks: false,
+    });
   });
 
   // Ticket #1765.

@@ -1,3 +1,4 @@
+import { laneFiles } from "@ayme-dev/test-config/lanes";
 import { playwright } from "@vitest/browser-playwright";
 import { defineConfig } from "vitest/config";
 
@@ -19,7 +20,7 @@ export default defineConfig({
             instances: [{ browser: "chromium" }],
             provider: playwright(),
           },
-          include: ["src/**/*.browser.test.ts"],
+          include: laneFiles("component").include,
         },
       },
     ],

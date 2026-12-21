@@ -1,6 +1,6 @@
 # Inspector source layout and testing
 
-[`eslint.config.js`](eslint.config.js) says what each slice of `src/` holds and which slices each may use. It defines the [front doors](eslint.config.js) and applies the [horizontal layer rule](../eslint-config/horizontal-boundaries.js) within and across slices. [`src/layout.test.ts`](src/layout.test.ts) checks the import rules and the layer folders.
+[`eslint.config.js`](eslint.config.js) says what each slice of `src/` holds and which slices each may use. It defines the [front doors](eslint.config.js) and applies the [horizontal layer rule](../eslint-config/horizontal-boundaries.js) within and across slices. [`src/layout.check.test.ts`](src/layout.check.test.ts) checks the import rules and the layer folders.
 
 Lint cannot see the rules below:
 

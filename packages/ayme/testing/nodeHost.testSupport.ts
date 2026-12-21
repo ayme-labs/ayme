@@ -4,7 +4,7 @@
  * `pageObjects` option with the manifests a compiled Page Object carries, and
  * gets back the started engine at the internal entry, the Session's front
  * door. One browser per test file; each test's pages and hosts end with it.
- * It imports source, not `dist` as `playwright.node.test.ts` does, so the
+ * It imports source, not `dist` as `playwright.runtime.test.ts` does, so the
  * fast lane's coverage and Stryker reach the code these tests run.
  */
 import { renderCompactStructuralNodeForest } from "@ayme-dev/core/structural-observation";

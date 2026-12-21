@@ -14,8 +14,14 @@ import type {
   RecordedDialog,
   RecordedVisit,
   TimelineEntry,
+  UnverifiedPlaywright,
 } from "../../contract";
-import type { InteractionReport, PageId, TraceCallId } from "./recorded";
+import type {
+  InteractionReport,
+  MissedInput,
+  PageId,
+  TraceCallId,
+} from "./recorded";
 import { roleWords } from "./elementNames";
 import type { FirstRef } from "./refs";
 
@@ -30,6 +36,10 @@ export type PackageHeader = {
   readonly createdAt: string;
   /** Relative to the project folder; null when the recording has no trace. */
   readonly tracePath: string | null;
+  /** The project's Playwright, when it is newer than the versions the
+   * recorder is verified on. Absent when it is within them, and so is the
+   * package's `playwright`. */
+  readonly playwright?: UnverifiedPlaywright;
 };
 
 /**
@@ -41,12 +51,21 @@ export type PackageHeader = {
 export type KeptEntry = {
   readonly entry: TimelineEntry;
   readonly change: StructuralTree | null;
+  /** The Recorder's own error that left the entry short, for a bug report:
+   * written in the package only. Absent when there is none. */
+  readonly detail?: string;
+  /** What a Recording Gap missed, as far as the Recorder knows it: written
+   * in the package only. Absent when it knows nothing of it. */
+  readonly missed?: MissedInput;
 };
 
 /** A Visit as the package shows it: with its starting picture, and its
  * entries with their Change Trees. */
 export type PackageVisit = Omit<RecordedVisit, "entries"> & {
   readonly baselineTree: string;
+  /** Its parts the recorder could not read or work out, by their name in
+   * the package. Absent when none is. */
+  readonly incomplete?: readonly "baselineTree"[];
   readonly entries: readonly KeptEntry[];
 };
 
@@ -187,8 +206,8 @@ export function changeText(change: StructuralTree): string {
   );
 }
 
-const entryLines = ({ entry, change }: KeptEntry) =>
-  entry.discarded ? stubLines(entry) : keptLines(entry, change);
+const entryLines = ({ entry, change, detail, missed }: KeptEntry) =>
+  entry.discarded ? stubLines(entry) : keptLines(entry, change, detail, missed);
 
 /** What the released recorder keeps of an entry the person left out: where
  * it was, and for an Interaction or a Recorded Assertion its id and type.
@@ -208,12 +227,29 @@ const stubLines = (entry: TimelineEntry) =>
       : { kind: entry.kind, timestamp: entry.timestamp, discarded: true }
   );
 
-const keptLines = (entry: TimelineEntry, change: StructuralTree | null) => {
-  // A change of its own has no Interaction, and a field with no value is
-  // left out.
+const keptLines = (
+  entry: TimelineEntry,
+  change: StructuralTree | null,
+  detail: string | undefined,
+  missed: MissedInput | undefined
+) => {
+  // A field with no value is left out.
+  if (entry.kind === "gap")
+    return fields({
+      kind: entry.kind,
+      timestamp: entry.timestamp,
+      missed,
+      detail,
+    });
+  // A change of its own has no Interaction.
   const { kind, timestamp, interaction } = { interaction: undefined, ...entry };
   return [
     ...fields({ kind, timestamp, interaction }),
+    // On one line, as a reader takes in the list at a glance.
+    ...(entry.incomplete
+      ? [`incomplete: [${entry.incomplete.join(", ")}]`]
+      : []),
+    ...(detail === undefined ? [] : fields({ detail })),
     ...(change === null ? [] : tree("changeTree", changeText(change))),
   ];
 };
@@ -232,6 +268,14 @@ export function renderPackage(
       createdAt: header.createdAt,
       url: visits[0]!.url,
       tracePath: header.tracePath,
+      ...(header.playwright
+        ? {
+            playwright: {
+              version: header.playwright.version,
+              verified: false,
+            },
+          }
+        : {}),
     }),
     ...list(
       "visits",
@@ -240,7 +284,12 @@ export function renderPackage(
           visitId: visit.visitId,
           url: visit.url,
           cause: visit.cause,
+          ...(visit.inputsNotRecorded ? { inputsNotRecorded: true } : {}),
         }),
+        // On one line, as an entry's.
+        ...(visit.incomplete
+          ? [`incomplete: [${visit.incomplete.join(", ")}]`]
+          : []),
         ...tree("baselineTree", visit.baselineTree),
         ...list("timelineEntries", visit.entries.map(entryLines)),
       ])
