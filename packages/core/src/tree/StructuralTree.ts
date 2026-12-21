@@ -213,16 +213,6 @@ export class StructuralTree {
     return ancestors;
   }
 
-  /** Returns a copy with `child` appended beneath the resolved parent. */
-  appendChild(parentRef: AriaRef, child: StructuralNode): StructuralTree {
-    if (!this.hasNode(parentRef) || this.hasNode(child.ref)) return this;
-    return new StructuralTree(
-      StructuralTree._appendChild(this.root, parentRef, child),
-      this._refFactory,
-      this._reconciliation
-    );
-  }
-
   /** Returns all nodes carrying the given reconciliation status, in preorder. */
   getNodesByStatus(status: StructuralNodeStatusKind): StructuralNode[] {
     return this._nav().ordered.filter((node) => node.status?.kind === status);
@@ -289,33 +279,6 @@ export class StructuralTree {
 
     this._navigation = { ordered, byRef, parentByRef, roots };
     return this._navigation;
-  }
-
-  private static _rebuildWithChildren(
-    node: StructuralNode,
-    children: StructuralChild[]
-  ): StructuralNode {
-    return node.copy({ children });
-  }
-
-  private static _appendChild(
-    node: StructuralNode,
-    parentRef: AriaRef,
-    child: StructuralNode
-  ): StructuralNode {
-    if (node.ref === parentRef) {
-      return StructuralTree._rebuildWithChildren(node, [
-        ...node.children,
-        child,
-      ]);
-    }
-
-    const children = node.children.map((candidate) =>
-      typeof candidate === "string"
-        ? candidate
-        : StructuralTree._appendChild(candidate, parentRef, child)
-    );
-    return StructuralTree._rebuildWithChildren(node, children);
   }
 
   static fromAriaSnapshotYaml(

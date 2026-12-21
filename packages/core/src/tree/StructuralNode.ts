@@ -212,35 +212,6 @@ export class StructuralNode {
     this._ariaNode = StructuralNode._toAriaNode(this);
   }
 
-  /** Creates a structural node from ARIA-shaped evidence with an allocated structural ref. */
-  static fromAriaNode(
-    ariaNode: AriaNode,
-    syntheticRef: AriaRef
-  ): StructuralNode {
-    return new StructuralNode({
-      ref:
-        ariaNode.ref === undefined
-          ? syntheticRef
-          : AriaRefSchema.parse(ariaNode.ref),
-      role: ariaNode.role,
-      name: ariaNode.name,
-      state: {
-        checked: ariaNode.checked,
-        disabled: ariaNode.disabled,
-        expanded: ariaNode.expanded,
-        active: ariaNode.active,
-        invalid: ariaNode.invalid,
-        selected: ariaNode.selected,
-        pressed: ariaNode.pressed,
-        required: ariaNode.required,
-        level: ariaNode.level,
-      },
-      cursorPointer: ariaNode.box.cursor === "pointer",
-      props: ariaNode.props,
-      children: [],
-    });
-  }
-
   attachEnrichment<T extends JsonValue>(
     kind: StructuralEnrichmentKind<T>,
     value: T
