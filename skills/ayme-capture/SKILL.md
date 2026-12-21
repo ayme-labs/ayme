@@ -81,8 +81,8 @@ skill's defaults. Read its opening part, which holds for every skill, and its
 
 The package is YAML-style text, not YAML: read it as text and don't run a
 YAML parser on it. A parser can succeed and still read it wrongly: it takes
-`- [ref=e1]:` as a key that is the list `ref=e1`, not as the node `e1`. Its
-outline:
+`- [ref=e1]:` as a key that is the list `ref=e1`, not as the node `e1`. The
+package's outline:
 
 ```text
 recordingId: rec_…
