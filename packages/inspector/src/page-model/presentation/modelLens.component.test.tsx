@@ -619,13 +619,44 @@ it("shows why a child's read failed under its name, in place of its state", asyn
   expect(await detail.memberThrew("items").count()).toBe(0);
 });
 
+it("says why a Page Object whose code threw is not on the page, in its detail's head", async () => {
+  const { changePage } = renderLens({
+    selection: { kind: "object", path: "TodoPage.archiveDialog" },
+  });
+  await expect.poll(() => detail.notPresentMark.count()).toBe(1);
+  // One that is simply absent says nothing more.
+  expect(await detail.headThrew.count()).toBe(0);
+
+  changePage({ ...pageModel, objects: pageModel.objects.map(withFailures) });
+
+  await expect.poll(() => detail.headThrew.count()).toBe(1);
+  expect(await detail.headThrew.textContent()).toBe(dialogThrew);
+});
+
+it("says why a page whose code threw is not present, in its row in the page's detail", async () => {
+  const pageThrew = "TodoPage: its root predicate threw boom.";
+  renderLens({
+    selection: { kind: "page" },
+    pageModel: {
+      ...pageModel,
+      objects: [{ ...todoPage, live: false, threw: pageThrew }],
+    },
+  });
+
+  await expect
+    .poll(() => detail.instance("TodoPage").getAttribute("aria-description"))
+    .toBe(`page · Not present. ${pageThrew}`);
+});
+
+const itemsThrew = "TodoPage.items: its getter threw boom.";
+
 /** The page model with the items' getter throwing: no items, and why. */
 function withItemsThrew(node: PageObjectNode): PageObjectNode {
   return node.path === "TodoPage.items"
     ? {
         ...node,
         live: false,
-        threw: "TodoPage.items: its getter threw boom.",
+        threw: itemsThrew,
         itemCount: 0,
         members: [],
         children: [],
@@ -633,7 +664,7 @@ function withItemsThrew(node: PageObjectNode): PageObjectNode {
     : { ...node, children: node.children.map(withItemsThrew) };
 }
 
-it("gives a collection whose getter threw no item count in its detail's head", async () => {
+it("gives a collection whose getter threw why in place of its item count, in its detail's head", async () => {
   const headCount = (count: string) =>
     page
       .locator("[data-ayme-inspector-root]")
@@ -648,6 +679,7 @@ it("gives a collection whose getter threw no item count in its detail's head", a
 
   await expect.poll(() => headCount("2 items")).toBe(0);
   expect(await headCount("0 items")).toBe(0);
+  expect(await detail.headThrew.allTextContents()).toEqual([itemsThrew]);
 });
 
 // A strict-mode violation with Playwright's call log: one unbroken line past

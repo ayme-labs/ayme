@@ -565,7 +565,6 @@ function locatorState(observation: PomMemberObservation | undefined): {
   state?: string;
 } {
   if (!observation) return { state: "pending" };
-  if (observation.error) return {};
   if (observation.count === 0) return {};
   return { state: plural(observation.count, "match", "matches") };
 }

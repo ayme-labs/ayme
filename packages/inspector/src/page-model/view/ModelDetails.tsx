@@ -69,6 +69,7 @@ export function PageDetail({
             name={page.path}
             kind="page"
             live={page.live}
+            threw={page.threw}
             onClick={() => onOpenObject(page)}
             {...hoverHandlers(
               onHover,
@@ -133,6 +134,7 @@ export function ObjectDetail({
             : undefined
         }
         missing={!node.live}
+        threw={node.threw}
       />
       {owner !== undefined && (
         <p className="-mt-2 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
@@ -327,7 +329,7 @@ export function ModelDetail({
 /**
  * A detail's head: its title, which links its class name to the model, such
  * as `ListPage.items[0]: ListItem`, then its kind. Only something not on the
- * page is marked, once, as not present.
+ * page is marked, once, as not present, and says why when its code threw.
  */
 function DetailHead({
   title,
@@ -336,6 +338,7 @@ function DetailHead({
   collection = false,
   onOpenModel,
   missing = false,
+  threw,
 }: {
   title: string;
   kind?: string;
@@ -345,6 +348,8 @@ function DetailHead({
   collection?: boolean;
   onOpenModel?: (className: string) => void;
   missing?: boolean;
+  /** Why it is not on the page, when Page Object Code threw. */
+  threw?: string;
 }) {
   return (
     <div className="flex items-start gap-2.5">
@@ -368,6 +373,18 @@ function DetailHead({
           >
             {kind}
           </span>
+        )}
+        {threw && (
+          <p
+            data-head-threw
+            className={cn(
+              // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
+              "text-xs leading-normal text-muted-foreground",
+              clampedError
+            )}
+          >
+            {threw}
+          </p>
         )}
       </div>
       {missing && (

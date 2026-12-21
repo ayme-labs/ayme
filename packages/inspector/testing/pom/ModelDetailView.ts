@@ -71,6 +71,12 @@ export class ModelDetailView extends PanelPart {
     return this.root.getByText("Not present", { exact: true });
   }
 
+  /** Why a Page Object is not on the page when its code threw, under the title. */
+  @ayme.child
+  get headThrew(): Locator {
+    return this.root.locator("[data-head-threw]");
+  }
+
   /** A Page Object's "Part of" link to the Page Object it belongs to. */
   @ayme.child
   get ownerLink(): Locator {
