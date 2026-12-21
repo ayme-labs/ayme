@@ -3488,13 +3488,15 @@ it("passes a held key on as the person's keyboard gave it, and holds it no secon
   await browser.page.locator("#item").focus();
   const session = await browser.page.context().newCDPSession(browser.page);
   // Each key as Chromium has it: a Hungarian é and z, a Russian п, a Shift
-  // with a Hungarian ', the keypad's 5, and a Hungarian Control+Z.
+  // with a Hungarian ', the keypad's 5, an ő with no place, as some
+  // automation gives one, and a Hungarian Control+Z.
   const given = [
     { key: "é", code: "Semicolon", windowsVirtualKeyCode: 186 },
     { key: "z", code: "KeyY", windowsVirtualKeyCode: 90 },
     { key: "п", code: "KeyG", windowsVirtualKeyCode: 71 },
     { key: "'", code: "Digit1", windowsVirtualKeyCode: 49, modifiers: 8 },
     { key: "5", code: "Numpad5", windowsVirtualKeyCode: 101, isKeypad: true },
+    { key: "ő", code: "", windowsVirtualKeyCode: 0 },
     { key: "z", code: "KeyY", windowsVirtualKeyCode: 90, modifiers: 2 },
   ];
   for (const key of given) {
@@ -3521,6 +3523,7 @@ it("passes a held key on as the person's keyboard gave it, and holds it no secon
     "п KeyG 71 0",
     "' Digit1 49 0",
     "5 Numpad5 101 3",
+    "ő  0 0",
     // Playwright presses a shortcut, at its place on a US keyboard.
     "Control ControlLeft 17 1",
     "z KeyZ 90 0",
