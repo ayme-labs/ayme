@@ -69,6 +69,7 @@ function nodeOf(
     ...resultOf(run),
     ...(run.error === undefined ? {} : { error: run.error }),
     ...(run.cause === undefined ? {} : { cause: run.cause }),
+    ...(run.note === undefined ? {} : { note: run.note }),
     startedAt: run.startedAt,
     ...(run.durationMs === undefined
       ? {}

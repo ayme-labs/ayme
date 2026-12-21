@@ -125,6 +125,9 @@ export interface HeldBrowser {
   /** The options the project's Playwright config sets that this browser
    * does not get, which the start's answer names. */
   readonly unapplied: readonly string[];
+  /** Whether a Run's `error` is this browser refusing to go to a URL that
+   * is not a whole one, as a relative URL is without a baseURL. */
+  readonly refusedUrl: (error: string) => boolean;
   /** Completes when the browser goes away. */
   readonly gone: Effect.Effect<void>;
   /**

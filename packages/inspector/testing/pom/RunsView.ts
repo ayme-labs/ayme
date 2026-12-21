@@ -94,6 +94,12 @@ export class RunEntry extends PanelPart {
     return this.card.getByRole("note", { name: "Error" });
   }
 
+  /** What ayme says under its error of why it failed. */
+  @ayme.child
+  get note(): Locator {
+    return this.card.getByRole("note", { name: "Note" });
+  }
+
   /** The error its action failed with, when its Caller was told another. */
   @ayme.child
   get cause(): Locator {

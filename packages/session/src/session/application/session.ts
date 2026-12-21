@@ -31,10 +31,12 @@ import {
   type Listing,
   NO_TAB_OPEN,
   noTabShows,
+  notedRuns,
   openedAnswer,
   pageLoading,
   pageLoadingInListing,
   pageObjectsAnswer,
+  refusedUrlNote,
   RunError,
   runFailed,
   TAB_CLOSED,
@@ -154,7 +156,8 @@ export const openSession = (
               name,
               browserScope,
               Deferred.isDone(ending),
-              rebuilds
+              rebuilds,
+              runNoteOf(held)
             ),
           }))
         )
@@ -404,7 +407,8 @@ function sessionTabs(
   name: string,
   scope: Scope.Scope,
   ending: Effect.Effect<boolean>,
-  rebuilds: Rebuilds
+  rebuilds: Rebuilds,
+  noteOf: RunNoteOf | undefined
 ): SessionTabs {
   const hosts = new Map<BrowserTab, Effect.Effect<SwappingTab, TabReadError>>();
   // Never given again, as a Page Object Id is not, so an id names one Tab.
@@ -471,10 +475,14 @@ function sessionTabs(
           Effect.flatMap((hosted) => {
             const turn = turns(ending);
             return rebuilds
-              .swapping(atLoads(hosted, tab, idOf(tab)), startedWith, {
-                inTurn: turn.inTurn,
-                closed: tab.closed,
-              })
+              .swapping(
+                atLoads(notingRuns(hosted, noteOf), tab, idOf(tab)),
+                startedWith,
+                {
+                  inTurn: turn.inTurn,
+                  closed: tab.closed,
+                }
+              )
               .pipe(
                 Effect.map((swapping) =>
                   atDialogs(
@@ -612,6 +620,41 @@ function untilClosed(
     buildLine: hosted.buildLine,
   };
 }
+
+/** The note the Session adds under a Run's error, by the error. */
+type RunNoteOf = (error: string) => string | undefined;
+
+/** The note under the error of a Run on `held`: why the browser refused a
+ * relative URL, when it does not get the config's baseURL. None when no
+ * Run on it can have one. */
+const runNoteOf = (held: HeldBrowser): RunNoteOf | undefined => {
+  const note = refusedUrlNote(held.unapplied);
+  return note === undefined
+    ? undefined
+    : (error) => (held.refusedUrl(error) ? note : undefined);
+};
+
+/** `hosted`, whose Inspector contract answers and tells its Runs with the
+ * note `noteOf` gives each failed one, as the Inspector window reads them:
+ * a Run from the window and one from a command alike. */
+const notingRuns = (
+  hosted: HostedTab,
+  noteOf: RunNoteOf | undefined
+): HostedTab =>
+  noteOf === undefined
+    ? hosted
+    : {
+        ...hosted,
+        inspector: {
+          request: (method, params) =>
+            hosted.inspector
+              .request(method, params)
+              .pipe(Effect.map((answer) => notedRuns(answer, noteOf))),
+          events: hosted.inspector.events.pipe(
+            Stream.map((event) => notedRuns(event, noteOf))
+          ),
+        },
+      };
 
 /**
  * `hosted`, the Host of `tab`, whose id is `id`: its listing, and its Run

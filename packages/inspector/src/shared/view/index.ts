@@ -11,4 +11,5 @@ export {
 } from "./controls";
 export { ModelLink } from "./ModelLink";
 export { QualifiedName } from "./QualifiedName";
+export { RunNote } from "./RunNote";
 export { Tip } from "./Tip";

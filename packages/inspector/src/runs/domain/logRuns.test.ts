@@ -77,6 +77,29 @@ it("shows what a Run's Caller received besides an error: a succeeded Run's resul
   );
 });
 
+it("keeps what the Session says under a failed Run's error", () => {
+  const note = "Use a full URL.";
+  const [shown] = shownRuns({
+    log: [
+      {
+        id: "1",
+        tool: "ListPage.openShop",
+        by: "inspector",
+        status: "failed",
+        error: "Cannot navigate to invalid URL",
+        note,
+        startedAt: 1000,
+        interactions: [],
+      } as LogRun,
+    ],
+    earlier: [],
+    notes: new Map(),
+    clearedAt: 0,
+  });
+
+  expect(shown).toMatchObject({ note });
+});
+
 it("keeps the error a failed Run's action failed with, when its Caller was told another", () => {
   const [shown] = shownRuns({
     log: [

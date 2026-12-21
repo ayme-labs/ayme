@@ -915,6 +915,34 @@ describe("the last result", () => {
     ).toContain(error);
   });
 
+  it("shows ayme's note under a failure's error, and none without one", async () => {
+    const note =
+      "ayme does not apply your Playwright config's baseURL to a browser it attaches to. Use a full URL, or start the Session with ayme open.";
+    const { card } = renderCard({
+      tool: addItem,
+      runs: [
+        aRun({
+          status: "failed",
+          durationMs: 12,
+          error: "page.goto: Cannot navigate to invalid URL",
+          note,
+        }),
+      ],
+    });
+
+    await expect.poll(() => card.lastResultNote.textContent()).toBe(note);
+  });
+
+  it("shows no note under a failure's error that has none", async () => {
+    const { card } = renderCard({
+      tool: addItem,
+      runs: [aRun({ status: "failed", durationMs: 12, error: "No." })],
+    });
+
+    await expect.poll(() => card.lastResult.textContent()).toContain("No.");
+    expect(await card.lastResultNote.count()).toBe(0);
+  });
+
   it("shows no duration for a run a reload cut short", async () => {
     const reloaded = aRun({
       status: "failed",

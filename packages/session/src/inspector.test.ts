@@ -680,3 +680,92 @@ it("a Session served without a window says so to ayme inspect", async () => {
     text: "This Session serves no Inspector window.",
   });
 });
+
+describe("the note under a failed Run's error, in a Session on a browser it joined that does not get the config's baseURL", () => {
+  const refused =
+    'page.apply: Protocol error (Page.navigate): Cannot navigate to invalid URL\nCall log:\n  - navigating to "/shop.html", waiting until "load"';
+  const note =
+    "ayme does not apply your Playwright config's baseURL to a browser it attaches to. Use a full URL, or start the Session with ayme open.";
+  const attached = {
+    join: { cdp: "http://127.0.0.1:9333" },
+    inspector: WINDOW,
+    unapplied: ["baseURL"],
+    // The scripted browser's say: the stock one's is Chromium's words.
+    refusedUrl: (error: string) => error === refused,
+  } as const;
+  const run = (by: string, fields: Record<string, unknown>) => ({
+    id: "1",
+    tool: "ListPage.openShop",
+    by,
+    startedAt: 1000,
+    interactions: [],
+    ...fields,
+  });
+  const failed = (by: string, error = refused) =>
+    run(by, { status: "failed", error });
+
+  it("a Run from the window, failed as the browser refused a URL, is answered with why as its note", async () => {
+    const { session, browser } = await startScriptedSession(attached);
+    browser.answerInspector(async () => ({
+      state: { revision: 2, runs: [failed("inspector")] },
+      error: refused,
+    }));
+    const window = await windowOn(session);
+
+    expect(
+      await window.ask("runTool", { name: "ListPage.openShop", input: {} })
+    ).toEqual({
+      ok: true,
+      text: "",
+      data: {
+        state: { revision: 2, runs: [{ ...failed("inspector"), note }] },
+        error: refused,
+      },
+    });
+  });
+
+  it("a Run of ayme call, failed as the browser refused a URL, reaches the window with why as its note, in the state it reads and the events it hears", async () => {
+    const { session, browser } = await startScriptedSession(attached);
+    const runs = [
+      run("ayme-command", { status: "succeeded" }),
+      failed("ayme-command"),
+    ];
+    browser.answerInspector(async () => ({ revision: 3, runs }));
+    const window = await windowOn(session);
+    await expect.poll(() => browser.inspectorListeners).toBe(1);
+    const noted = [runs[0], { ...failed("ayme-command"), note }];
+
+    expect(await window.ask("getState")).toMatchObject({
+      data: { revision: 3, runs: noted },
+    });
+    browser.tellInspector({ type: "state", state: { revision: 3, runs } });
+    await expect
+      .poll(() => window.heard.at(-1))
+      .toEqual({
+        contract: { type: "state", state: { revision: 3, runs: noted } },
+      });
+  });
+
+  // A Session that opened its browser has the baseURL applied: its
+  // browser leaves nothing unapplied, as one whose config sets none.
+  it.each([
+    ["a Run that failed otherwise", attached, "Timeout 1000ms exceeded."],
+    [
+      "a Session whose browser gets every option, as one ayme opened",
+      { ...attached, unapplied: [] },
+      refused,
+    ],
+  ] as const)("%s has no note", async (_, options, error) => {
+    const { session, browser } = await startScriptedSession(options);
+    const answer = {
+      state: { revision: 2, runs: [failed("inspector", error)] },
+      error,
+    };
+    browser.answerInspector(async () => answer);
+    const window = await windowOn(session);
+
+    expect(
+      await window.ask("runTool", { name: "ListPage.openShop", input: {} })
+    ).toEqual({ ok: true, text: "", data: answer });
+  });
+});
