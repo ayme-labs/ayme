@@ -71,6 +71,12 @@ describe("Page Object Action results", () => {
     });
   });
 
+  it("shows an undefined item of a returned array as null, as JSON does, so the others keep their places", async () => {
+    expect(
+      await answerOf(returning("ScoresPage", () => [1, undefined, 3]))
+    ).toEqual({ settled: true, result: [1, null, 3] });
+  });
+
   it("says why a returned value that holds a page element is not shown", async () => {
     expect(
       await answerOf(
