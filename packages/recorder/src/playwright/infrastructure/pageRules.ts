@@ -67,7 +67,7 @@ export function typingKey(key: KeyFacts): boolean {
  */
 export function givesCharacter(key: KeyFacts): boolean {
   if (key.ctrl || key.meta || (key.alt && !key.mac)) return false;
-  return !/^\w{2,}$/.test(key.key);
+  return !/\w\w/.test(key.key);
 }
 
 export function keyTarget(
