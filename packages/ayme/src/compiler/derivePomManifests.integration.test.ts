@@ -177,6 +177,13 @@ describe("derivePomManifests", () => {
     ]);
   });
 
+  it("leaves out a private, protected or static action not named by an identifier, and the build succeeds", () => {
+    const manifest = manifestFor(
+      "nonIdentifierActions/nonPublicMisnamedActionsPom"
+    );
+    expect(manifest?.tools.map((tool) => tool.methodName)).toEqual(["save"]);
+  });
+
   describe("the destructive option", () => {
     it("marks the actions whose @ayme.action sets destructive: true, and an inherited one in the subclass", () => {
       const manifests = manifestsOf("destructiveActionsPom");
