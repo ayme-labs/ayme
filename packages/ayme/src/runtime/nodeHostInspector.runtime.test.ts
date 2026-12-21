@@ -97,7 +97,14 @@ type State = {
   revision: number;
   tools: { name: string; group: string }[];
   pageObjects: { manifest: { className: string } }[];
-  runs: { tool: string; by: string; status: string; error?: string }[];
+  runs: {
+    tool: string;
+    by: string;
+    status: string;
+    input?: unknown;
+    result?: unknown;
+    error?: string;
+  }[];
 };
 
 it("offers only the Page Object Tools: page_objects is not listed, and a call of it is refused in a failed Run", async () => {
@@ -246,4 +253,269 @@ it("names nothing in a look after a navigation for the element a call acted on b
 
   expect(now[before!.elementKey!]).toBeUndefined();
   expect(await textOf(now[after!.elementKey!])).toBe("Rice");
+});
+
+/** A Chromium with WebMCP on, as a Session starts it. */
+let webMcpBrowser: Browser | undefined;
+const withWebMcp = async () =>
+  (webMcpBrowser ??= await chromium.launch({
+    args: ["--enable-blink-features=WebMCP"],
+  }));
+afterAll(async () => {
+  await webMcpBrowser?.close();
+});
+
+/** A trip planner, beside the counter, that registers its own WebMCP tools
+ * as it loads, before any Inspector opens: `add_stop`, which an agent should
+ * confirm, and `clear_trip`, which throws on an empty trip. */
+const tripPlanner = `<!doctype html><title>Trip</title><section id="counter"><output>0</output><button>Add</button></section><script>
+  const stops = [];
+  document.modelContext.registerTool({
+    name: "add_stop", description: "Add a stop to the trip.",
+    inputSchema: { type: "object", properties: { city: { type: "string" } }, required: ["city"] },
+    annotations: { consequentialHint: true },
+    async execute({ city }) { stops.push(city); return JSON.stringify({ stops }); },
+  });
+  document.modelContext.registerTool({
+    name: "clear_trip", description: "Remove every stop.",
+    inputSchema: { type: "object", properties: {} },
+    async execute() { if (!stops.length) throw new Error("The trip has no stops to remove."); stops.length = 0; return "Cleared."; },
+  });
+</script>`;
+
+/** A started Node Host with the counter on the trip planner, and its
+ * Inspector contract. The page is served on localhost: WebMCP is only in a
+ * secure context. */
+async function tripHost() {
+  const page = await (await withWebMcp()).newPage();
+  onTestFinished(() => page.close());
+  await page.route("http://localhost:9/**", (route) =>
+    route.fulfill({
+      contentType: "text/html",
+      body: route.request().url().endsWith("/other")
+        ? "<!doctype html><title>Other</title>"
+        : tripPlanner,
+    })
+  );
+  await page.goto("http://localhost:9/");
+  const ayme = internal.createNodeHost(
+    { page, pageObjects: [counterModel()] },
+    selectors
+  );
+  onTestFinished(await ayme.start());
+  await internal.pageObjectCallerOf(ayme, "ayme-command").listing();
+  const port = internal.inspectorPortOf(ayme);
+  const state = () => port.request("getState", undefined) as Promise<State>;
+  /** The state once `holds` holds, read again on each state event. */
+  const once = (holds: (state: State) => boolean) =>
+    vi.waitUntil(
+      async () => {
+        const now = await state();
+        return holds(now) && now;
+      },
+      { timeout: 5000 }
+    );
+  const webMcpTools = (now: State) =>
+    now.tools.filter(({ group }) => group === "webmcp").map(({ name }) => name);
+  return { page, port, state, once, webMcpTools };
+}
+
+it("lists the tools the page registered before the Inspector opened, after the Page Object Tools, and follows the page as it registers, unregisters and navigates", async () => {
+  const { page, once, webMcpTools } = await tripHost();
+
+  const opened = await once((now) => webMcpTools(now).length === 2);
+  expect(opened.tools.map(({ name, group }) => [name, group])).toEqual([
+    ["Counter.add", "pageObject"],
+    ["add_stop", "webmcp"],
+    ["clear_trip", "webmcp"],
+  ]);
+  expect(opened.tools.find(({ name }) => name === "add_stop")).toMatchObject({
+    agentDescription: "Add a stop to the trip.",
+    inputSchema: { required: ["city"] },
+    destructive: true,
+  });
+
+  await page.evaluate(() => {
+    const signal = ((window as { hotel?: AbortController }).hotel =
+      new AbortController()).signal;
+    return (
+      document as unknown as {
+        modelContext: {
+          registerTool(tool: object, options: object): Promise<void>;
+        };
+      }
+    ).modelContext.registerTool(
+      { name: "book_hotel", description: "Book.", execute: () => "ok" },
+      { signal }
+    );
+  });
+  await once((now) => webMcpTools(now).includes("book_hotel"));
+  await page.evaluate(() =>
+    (window as { hotel?: AbortController }).hotel!.abort()
+  );
+  await once((now) => !webMcpTools(now).includes("book_hotel"));
+
+  await page.goto("http://localhost:9/other");
+  await once((now) => webMcpTools(now).length === 0);
+  await page.goto("http://localhost:9/");
+  await once((now) => webMcpTools(now).length === 2);
+});
+
+it("runs a WebMCP tool on the page as a Run of its Caller, with the tool's own answer, and its own reason when it throws", async () => {
+  const { port, once, webMcpTools } = await tripHost();
+  await once((now) => webMcpTools(now).length === 2);
+  const run = (name: string, input: object) =>
+    port.request("runTool", { name, input, by: "inspector" }) as Promise<{
+      error?: string;
+      state: State;
+    }>;
+
+  await run("add_stop", { city: "Lisbon" });
+  await run("clear_trip", {});
+  const failed = await run("clear_trip", {});
+
+  expect(failed.error).toBe("The trip has no stops to remove.");
+  // The browser tells of the Inspector's own calls too: none is taken for
+  // another agent's.
+  expect(failed.state.runs.filter(({ by }) => by === "webmcp")).toEqual([]);
+  expect(
+    failed.state.runs
+      .filter(({ by }) => by === "inspector")
+      .map(({ tool, status, result, error }) => ({
+        tool,
+        status,
+        result,
+        error,
+      }))
+  ).toEqual([
+    {
+      tool: "add_stop",
+      status: "succeeded",
+      result: { stops: ["Lisbon"] },
+      error: undefined,
+    },
+    {
+      tool: "clear_trip",
+      status: "succeeded",
+      result: "Cleared.",
+      error: undefined,
+    },
+    {
+      tool: "clear_trip",
+      status: "failed",
+      result: undefined,
+      error: "The trip has no stops to remove.",
+    },
+  ]);
+});
+
+it("records a call another agent makes on the page as a Run of the Caller webmcp, with its input and the tool's answer", async () => {
+  const { page, once, webMcpTools } = await tripHost();
+  await once((now) => webMcpTools(now).length === 2);
+
+  await page.evaluate(async () => {
+    const { modelContext } = document as unknown as {
+      modelContext: {
+        getTools(): Promise<{ name: string }[]>;
+        executeTool(tool: object, input: object): Promise<unknown>;
+      };
+    };
+    const tool = (await modelContext.getTools()).find(
+      ({ name }) => name === "add_stop"
+    )!;
+    return modelContext.executeTool(tool, { city: "Porto" });
+  });
+
+  const after = await once((now) =>
+    now.runs.some(({ by, status }) => by === "webmcp" && status === "succeeded")
+  );
+  expect(after.runs.filter(({ by }) => by === "webmcp")).toMatchObject([
+    {
+      tool: "add_stop",
+      by: "webmcp",
+      input: { city: "Porto" },
+      status: "succeeded",
+      result: { stops: ["Porto"] },
+    },
+  ]);
+});
+
+it("ends a Run of a WebMCP tool failed when the page navigates before the tool answers", async () => {
+  const { page, port, once, webMcpTools } = await tripHost();
+  await page.evaluate(() =>
+    (
+      document as unknown as {
+        modelContext: { registerTool(tool: object): Promise<void> };
+      }
+    ).modelContext.registerTool({
+      name: "wait_forever",
+      description: "Never answers.",
+      execute: () => new Promise(() => {}),
+    })
+  );
+  await once((now) => webMcpTools(now).includes("wait_forever"));
+
+  const running = port.request("runTool", {
+    name: "wait_forever",
+    input: {},
+    by: "inspector",
+  }) as Promise<{ error?: string }>;
+  await once((now) =>
+    now.runs.some(
+      ({ tool, status }) => tool === "wait_forever" && status === "running"
+    )
+  );
+  await page.reload();
+
+  expect((await running).error).toBe(
+    "The page navigated before the tool answered."
+  );
+  await once((now) => webMcpTools(now).length === 2);
+});
+
+it("lists a WebMCP tool named like a Page Object Tool only as the Page Object Tool, which a run of that name reaches", async () => {
+  const { page, port, once } = await tripHost();
+  await page.evaluate(() =>
+    (
+      document as unknown as {
+        modelContext: { registerTool(tool: object): Promise<void> };
+      }
+    ).modelContext.registerTool({
+      name: "Counter.add",
+      description: "The page's own.",
+      execute: () => "the page's own",
+    })
+  );
+  // The page's tool has come once add_stop and clear_trip are joined by it
+  // in the browser's own list.
+  await vi.waitUntil(
+    () =>
+      page.evaluate(
+        async () =>
+          (
+            await (
+              document as unknown as {
+                modelContext: { getTools(): Promise<unknown[]> };
+              }
+            ).modelContext.getTools()
+          ).length === 3
+      ),
+    { timeout: 5000 }
+  );
+
+  const now = await once(() => true);
+  const ran = (await port.request("runTool", {
+    name: "Counter.add",
+    input: {},
+    by: "inspector",
+  })) as { error?: string };
+  // The Page Object Tool's own check answers: the page's tool, which takes
+  // no id, would have run.
+  expect(ran.error).toBe("Input property id is required.");
+
+  expect(
+    now.tools
+      .filter(({ name }) => name === "Counter.add")
+      .map(({ group }) => group)
+  ).toEqual(["pageObject"]);
 });

@@ -261,6 +261,9 @@ importers:
       "@ayme-dev/eslint-config":
         specifier: workspace:*
         version: link:../../packages/eslint-config
+      "@ayme-dev/test-config":
+        specifier: workspace:*
+        version: link:../../packages/test-config
       "@ayme-dev/typescript-config":
         specifier: workspace:*
         version: link:../../packages/typescript-config

@@ -20,7 +20,7 @@ function visit(n: number): VisitId {
 }
 
 describe("StructuralTimeline", () => {
-  describe("derived visits (Milestone 4A)", () => {
+  describe("derived visits", () => {
     it("opening navigation yields one visit read model with the opening URL", () => {
       const timeline = new StructuralTimeline();
       timeline.recordNavigation({
@@ -141,40 +141,6 @@ describe("StructuralTimeline", () => {
       expect(timeline.latestNavigationUrlForPage(PAGE)).toBe(
         "https://example.test/#section"
       );
-    });
-
-    it("preserves unique URL behavior within a visit window", () => {
-      const timeline = new StructuralTimeline();
-      timeline.recordNavigation({
-        kind: "navigation",
-        at: at(0),
-        pageId: PAGE,
-        fromUrl: null,
-        toUrl: "https://example.test/",
-        cause: "initial",
-        startedVisitId: visit(1),
-      });
-      timeline.recordNavigation({
-        kind: "navigation",
-        at: at(5),
-        pageId: PAGE,
-        fromUrl: "https://example.test/",
-        toUrl: "https://example.test/#section",
-        cause: "navigate",
-      });
-      timeline.recordNavigation({
-        kind: "navigation",
-        at: at(6),
-        pageId: PAGE,
-        fromUrl: "https://example.test/#section",
-        toUrl: "https://example.test/#section",
-        cause: "navigate",
-      });
-
-      expect(timeline.visits()[0]?.urls).toEqual([
-        "https://example.test/",
-        "https://example.test/#section",
-      ]);
     });
 
     it("normalized duplicate navigation is absent from visit URLs and does not open a new visit", () => {
