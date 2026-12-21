@@ -33,10 +33,14 @@ function stampOf(path: string): Stamp {
 /** The stamp of `path` for a build that began at `began`: one changed since
  * then may not be what the build read, so it never matches. A file's time
  * and the clock's are a millisecond apart at most, so a file written just
- * before the build is not taken for one written during it. */
+ * before the build is not taken for one written during it. One dated ahead of
+ * the clock, as an archive or a copy can leave it, was not written during the
+ * build either, or every build of it would count as overtaken. */
 function stampSince(path: string, began: number): Stamp {
   try {
-    if (statSync(path).mtimeMs > began + 1) return `changed ${Math.random()}`;
+    const { mtimeMs } = statSync(path);
+    if (mtimeMs > began + 1 && mtimeMs <= Date.now() + 1)
+      return `changed ${Math.random()}`;
   } catch {
     return MISSING;
   }

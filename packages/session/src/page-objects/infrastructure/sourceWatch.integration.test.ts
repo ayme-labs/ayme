@@ -6,6 +6,7 @@ import {
   realpath,
   rename,
   rm,
+  utimes,
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -269,6 +270,20 @@ it("says at once that the source changed, before it heard of the write, and tell
   expect(watch.changed()).toBe(true);
   vi.advanceTimersByTime(QUIET);
   expect(checks).toEqual([false, true]);
+});
+
+it("takes a file dated ahead of the clock for one the build read, and still says when it is edited", async () => {
+  const dir = await folder({ "Basket.ts": "export class Basket {}\n" });
+  const basket = join(dir, "Basket.ts");
+  const ahead = new Date(Date.now() + 3_600_000);
+  await utimes(basket, ahead, ahead);
+
+  const watch = watching([basket]);
+  expect(watch.changed()).toBe(false);
+
+  await writeFile(basket, "export class Basket { a = 1 }\n");
+  await utimes(basket, ahead, ahead);
+  expect(watch.changed()).toBe(true);
 });
 
 it("no longer says the source changed once an edit is built or taken back", async () => {
