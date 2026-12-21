@@ -1310,13 +1310,13 @@ export class ShopPage {
         )
       );
 
-      // `ayme mcp`, which the command loads apart, lists its one tool.
+      // `ayme mcp`, which the command loads apart, lists its tools.
       expect(
         await mcpTools(process.execPath, [path.join(installed, ayme!), "mcp"], {
           cwd: project,
           env: { ...process.env, NODE_PATH: "" },
         })
-      ).toEqual(["ayme_inspect"]);
+      ).toEqual(["ayme_capture", "ayme_capture_tell", "ayme_inspect"]);
     } catch (error) {
       // What the command printed is the first thing to look at.
       throw new Error(
