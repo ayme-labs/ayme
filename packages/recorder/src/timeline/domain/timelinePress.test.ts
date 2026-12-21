@@ -1,4 +1,7 @@
-import { StructuralTree } from "@ayme-dev/core/structural-observation";
+import {
+  StructuralTree,
+  SyntheticAriaRefFactory,
+} from "@ayme-dev/core/structural-observation";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type {
@@ -584,6 +587,17 @@ describe("a press no click followed, when what the page changed cannot be told",
     `  - sectionheader [ref=e3]: Notes`,
     `  - button "Save" [ref=e4]`
   );
+
+  // The cases below pass whether or not core keeps a read, so they need
+  // core to refuse this one.
+  it("uses a read core refuses", () => {
+    expect(() =>
+      StructuralTree.fromAriaSnapshotYaml(
+        unreadable,
+        new SyntheticAriaRefFactory()
+      )
+    ).toThrow(/Unknown aria role/);
+  });
 
   it.each([
     { name: "the read before it", before: unreadable, after: picked },
