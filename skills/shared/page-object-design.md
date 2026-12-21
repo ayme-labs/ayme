@@ -261,10 +261,10 @@ this.root.getByTestId("project-name");
 ```
 
 Role locators skip content hidden with `aria-hidden`. Radix and reka-ui modal
-menus and dialogs set `aria-hidden` on the rest of the page while they are
-open, so a Page Object Root found by role behind one stops matching: its Page
-Objects leave the Page Object Tree instead of turning unavailable. Root those
-Page Objects at a test id or CSS.
+menus, selects and dialogs set `aria-hidden` on the rest of the page while
+they are open, so a Page Object Root found by role behind one stops matching:
+its Page Objects leave the Page Object Tree instead of turning unavailable.
+Root those Page Objects at a test id or CSS.
 
 ```ts
 // On InboxPage, the message list behind a reka-ui menu:
