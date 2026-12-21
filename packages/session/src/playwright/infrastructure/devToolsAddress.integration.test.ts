@@ -33,7 +33,7 @@ it("answers with the address once Chromium writes it after the first read", asyn
 });
 
 it.each([
-  ["empty", ""],
+  ["empty", "\n40999\n"],
   ["half-written", "401"],
 ])("reads on while the first line is %s", async (_, firstWrite) => {
   await write(firstWrite);
