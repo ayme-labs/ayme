@@ -83,9 +83,6 @@ export function listen(
     connection.on("close", () => idle.delete(connection));
     firstLine(connection, (line) => {
       idle.delete(connection);
-      // Read on, since a connection not read never says that its command
-      // went away.
-      connection.resume();
       const request = objectIn(line) as SessionRequest | undefined;
       void answerLine(
         request
