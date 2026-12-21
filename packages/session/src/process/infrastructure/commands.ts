@@ -19,11 +19,14 @@ import {
   paramsNotJson,
   paramsTooLarge,
   paramsUnreadable,
+  commandLine,
   recordingsTold,
+  recordingUnknown,
   type Recordings,
   type RunningRecording,
   type SessionAnswer,
   type SessionRequest,
+  unknownRequest,
 } from "../../session/domain";
 import type { FromOpener } from "./background";
 import {
@@ -138,6 +141,9 @@ export async function startRecording(
 ): Promise<RecordingAnswer> {
   const answer = await askSession(place, { recording: { start: {} } });
   if (answer.ok || unusableName(place)) return answer;
+  // By its sentence: an answer of an older ayme has nothing else to tell it by.
+  if (answer.text === unknownRequest.text)
+    return recordingUnknown(commandLine(nameOf(place), "close"));
   try {
     return liveRecord(place) ? answer : { ...answer, noSession: true };
   } catch {

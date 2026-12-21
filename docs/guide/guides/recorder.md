@@ -41,6 +41,7 @@ An Agent App that shows MCP Apps, such as Cursor, Claude Desktop or T3 Code, sho
 - The recording is the Session's, not `ayme mcp`'s. It goes on when the Agent App stops `ayme mcp`, as T3 Code does after each turn of the agent, and the Recorder in the chat keeps working.
 - The recording ends with its Session: `ayme close` and `ayme detach` save it first and print the Recording Package's path, and so does closing the browser. If the Session's process is killed, the recording is lost, and the agent is told so when it asks.
 - A Session that was open while you upgraded ayme cannot start a recording. The agent is told to close it; the next Session records.
+- With a Session open, the address you give is not used: the Recorder records the page that Session shows.
 - The page the Agent App shows holds the key to that recording's Recorder, so whoever can read that page can use the Recorder until the recording ends.
 - In an Agent App that does not show MCP Apps the recording still starts, and the agent is given the Recorder's own address to pass on: open it in any browser to control the recording. `ayme capture` does the same without an agent.
 

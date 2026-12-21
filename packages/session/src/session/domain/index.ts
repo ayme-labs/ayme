@@ -67,6 +67,7 @@ export {
   recordingRuns,
   recordingStarted,
   recordingStatus,
+  recordingUnknown,
   recordingsTold,
   type RecordingOutcome,
   type RecordingRequest,

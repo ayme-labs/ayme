@@ -29,9 +29,9 @@ export function endMessage(outcome: RecordingOutcome): string {
 }
 
 /** What the window says once it lost its recorder, which ended with the
- * `ayme mcp` that ran it. */
+ * Session that ran it. */
 export const RECORDER_LOST =
-  "The Recorder is gone: the recording ended, or the ayme mcp that ran it stopped. Ask your agent to start a recording again.";
+  "The Recorder is gone: the recording ended, or its Session did. Ask your agent to start a recording again.";
 
 /** What the window says until the Agent App hands it its tool call's
  * result. */
@@ -58,7 +58,8 @@ type ToolResult = {
  * `notice`. An Agent App reads the page again whenever it draws a call's
  * window, also long after, when another recording may run: that one is not
  * this window's. A call's result names the recording it started, in the
- * words of `startedText` in the CLI's recorderApp.ts: change both together.
+ * words of `recordingStarted` in the session package's domain/recording.ts:
+ * change both together.
  * One that started none says why.
  */
 export function windowFor(

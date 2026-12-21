@@ -132,7 +132,7 @@ export function recorderApp(place: Place, agentApp: string) {
     server.registerTool(
       ayme_capture,
       {
-        description: `Experimental: starts a recording of what the developer does in the browser of this folder's Session, and shows them the Recorder in this chat, when the Agent App shows MCP Apps. With no Session open, give \`url\`: it opens one there on a browser the developer sees, which stays open after the recording until ${closeCommand(place)}. A Session on a headless browser is refused. It returns at once. When the developer presses Finish, the window sends a message to this chat with the Recording Package's path; ${ayme_capture_status} tells the same when no message came. One recording runs at a time.`,
+        description: `Experimental: starts a recording of what the developer does in the browser of this folder's Session, and shows them the Recorder in this chat, when the Agent App shows MCP Apps. With no Session open, give \`url\`: it opens one there on a browser the developer sees, which stays open after the recording until ${closeCommand(place)}. With one open, \`url\` is not used: it records the page that Session shows. A Session on a headless browser is refused. It returns at once. When the developer presses Finish, the window sends a message to this chat with the Recording Package's path; ${ayme_capture_status} tells the same when no message came. One recording runs at a time.`,
         inputSchema: fromJsonSchema<{ url?: string }>({
           type: "object",
           properties: {

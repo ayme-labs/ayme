@@ -166,7 +166,7 @@ it.each<{
     },
   },
   {
-    name: "that the Recorder is gone, for a recording this ayme mcp never ran",
+    name: "that the Recorder is gone, for a recording that neither runs nor is kept",
     page: {
       recording: { id: "b2", socket: "ws://127.0.0.1:2/channel" },
       ended: {},

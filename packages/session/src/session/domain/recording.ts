@@ -44,6 +44,14 @@ export function recordingEnded(id: string, outcome: RecordingOutcome): string {
 export const recordingLost = (id: string): string =>
   `Recording ${id} was lost: its Session's process was stopped before it could save it.`;
 
+/** Why a Session that an ayme from before recordings started cannot record,
+ * with the command that `ends` it: its process runs that ayme until it
+ * ends. */
+export const recordingUnknown = (ends: string): SessionAnswer => ({
+  ok: false,
+  text: `This Session was started by an older ayme, which cannot record. ${ends} ends it; the next one records.`,
+});
+
 /** The answer to the start of the recording `id`. The window's script knows
  * its own recording by this text's first sentence (`windowFor` in the
  * recorder window's agentAppMount.tsx): change both together. An Agent App

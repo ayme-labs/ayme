@@ -62,8 +62,8 @@ import {
   type SessionPlace,
   type SessionRecord,
 } from "./record";
-import type { SessionAnswer } from "../../session/domain";
-import { send } from "./wire";
+import { unknownRequest, type SessionAnswer } from "../../session/domain";
+import { listen, send } from "./wire";
 
 /** A folder of the test's own, removed when it ends. */
 function folder(name: string): string {
@@ -255,6 +255,19 @@ it("a recording in a folder with no Session is told so, apart from one a Session
   expect(await startRecording(place)).toEqual({
     ok: false,
     text: expect.stringContaining("The Session's browser is headless"),
+  });
+});
+
+it("a recording asked of a Session that an older ayme started is told how to end that Session", async () => {
+  const shop = { projectDir, name: "shop" };
+  const { socket } = sessionFolder();
+  claimRecord(shop, { ...thisProcess(), socket });
+  const listening = await listen(socket, () => Promise.resolve(unknownRequest));
+  onTestFinished(() => listening.close());
+
+  expect(await startRecording(shop)).toEqual({
+    ok: false,
+    text: "This Session was started by an older ayme, which cannot record. ayme -s=shop close ends it; the next one records.",
   });
 });
 
