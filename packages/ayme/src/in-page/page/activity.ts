@@ -65,11 +65,14 @@ export function watchActivity(target: Document): PageActivitySource {
   const prototype = target.defaultView?.Element.prototype;
   if (prototype) {
     const attachShadow = prototype.attachShadow;
-    prototype.attachShadow = function (this: Element, init) {
+    const attach: typeof attachShadow = function (this: Element, init) {
       const root = attachShadow.call(this, init);
       if (observed.has(this.getRootNode())) observeShadowRootOf(this);
       return root;
     };
+    // An assignment would throw, and the install with it, on a page that
+    // froze the prototype; `Reflect.set` leaves such a page without this.
+    Reflect.set(prototype, "attachShadow", attach);
   }
   for (const type of activityEvents)
     for (const eventTarget of [target, target.defaultView])
