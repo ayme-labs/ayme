@@ -249,6 +249,8 @@ it("says at once that the source changed, before it heard of the write, and tell
   const { watch, checks } = checkedWatch([basket]);
   vi.advanceTimersByTime(QUIET);
   expect(watch.changed()).toBe(false);
+  vi.advanceTimersByTime(QUIET);
+  expect(checks).toEqual([false]);
 
   // No turn of the event loop passes from here on, so the watch hears of no
   // write, as in a folder it cannot watch.

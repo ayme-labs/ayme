@@ -330,6 +330,22 @@ it("commands that wait over several edits in a row are answered from the build o
   expect(browser.swappedIn).toEqual([LATER]);
 });
 
+it("a command sent once the build is done does not overtake one that waited for it", async () => {
+  const { session, browser } = await startScriptedSession(opening);
+  await session.ask({ tools: {} });
+  stoppedClock();
+  await browser.edit();
+  const first = session.ask(remove);
+  await browser.until(() => browser.builds === 2);
+  browser.finishBuild(EDITED);
+  await browser.until(() => browser.swappedIn.length > 0);
+
+  const second = session.ask(readHeading);
+  await afterTheWait(Promise.all([first, second]));
+
+  expect(browser.runs).toEqual([remove.call, readHeading.call]);
+});
+
 it("a command whose build takes too long is answered from the Page Objects there are, and says so", async () => {
   const { session, browser } = await startScriptedSession(opening);
   browser.show(shop);
