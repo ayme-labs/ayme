@@ -126,4 +126,34 @@ describe("the window's channel to the recorder", () => {
 
     await expect.poll(() => heard, { timeout: 3_000 }).toEqual([1, 3]);
   });
+
+  it("opens no socket again once closed", async () => {
+    const server = await standInServer();
+    const channel = openRecorderChannel(server.url);
+    const heard: number[] = [];
+    channel.subscribe((next) => heard.push(next.revision));
+    await expect.poll(() => heard).toEqual([1]);
+
+    channel.close();
+    await expect.poll(() => server.listeners.size).toBe(0);
+    server.publish(2);
+    await new Promise((resolve) => setTimeout(resolve, 1_000));
+
+    expect(server.listeners.size).toBe(0);
+    expect(heard).toEqual([1]);
+  });
+
+  it("with onLost, gives up on a server that is gone after three tries in a row, and says so once", async () => {
+    const server = await standInServer();
+    const gone = server.url;
+    await ends.pop()!();
+    let lost = 0;
+
+    const channel = openRecorderChannel(gone, { onLost: () => lost++ });
+    channel.subscribe(() => {});
+
+    await expect.poll(() => lost, { timeout: 5_000 }).toBe(1);
+    await new Promise((resolve) => setTimeout(resolve, 1_000));
+    expect(lost).toBe(1);
+  });
 });

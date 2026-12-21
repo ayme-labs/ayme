@@ -50,13 +50,14 @@ afterEach(async () => {
   for (const end of ends.splice(0).reverse()) await end();
 });
 
-/** A server for a folder of stand-in window files. */
-async function serve(): Promise<WindowServer & { port: number }> {
+/** A server for a folder of stand-in window files, which admits a window
+ * that brings `token`, when given. */
+async function serve(token?: string): Promise<WindowServer & { port: number }> {
   const folder = await mkdtemp(join(tmpdir(), "ayme-recorder-window-"));
   await writeFile(join(folder, "index.html"), "<!doctype html><p>window");
   await writeFile(join(folder, "window.js"), "console.log('window');");
   await writeFile(join(folder, "data.bin"), "bytes");
-  const server = await serveWindow(folder);
+  const server = await serveWindow(folder, token);
   ends.push(() => server.close());
   return { ...server, port: Number(new URL(server.url).port) };
 }
@@ -208,6 +209,47 @@ describe("who the window's server answers", () => {
     expect(await upgrade(port, "/other", { Host: host })).toBe(
       "HTTP/1.1 403 Forbidden"
     );
+  });
+
+  it("takes a window's channel from any origin that brings its token, still only at its loopback address and path", async () => {
+    const token = "a-recordings-token";
+    const { port } = await serve(token);
+    const host = `127.0.0.1:${port}`;
+    const channel = `/channel?token=${token}`;
+
+    for (const origin of ["null", "https://agent-app.example"])
+      expect(
+        await upgrade(port, channel, { Host: host, Origin: origin }),
+        origin
+      ).toBe("HTTP/1.1 101 Switching Protocols");
+    for (const [path, headers] of [
+      ["/channel?token=another", { Host: host, Origin: "null" }],
+      ["/channel?token=", { Host: host, Origin: "null" }],
+      [channel, { Host: "localhost.rebound.example", Origin: "null" }],
+      [`/other?token=${token}`, { Host: host, Origin: "null" }],
+    ] as const)
+      expect(await upgrade(port, path, headers), path).toBe(
+        "HTTP/1.1 403 Forbidden"
+      );
+    expect(
+      (
+        await get(port, {
+          path: `/?token=${token}`,
+          headers: { origin: "null" },
+        })
+      ).status
+    ).toBe(403);
+  });
+
+  it("admits no token when it was given none", async () => {
+    const { port } = await serve();
+
+    expect(
+      await upgrade(port, "/channel?token=undefined", {
+        Host: `127.0.0.1:${port}`,
+        Origin: "null",
+      })
+    ).toBe("HTTP/1.1 403 Forbidden");
   });
 
   const elsewhere = Object.values(networkInterfaces())

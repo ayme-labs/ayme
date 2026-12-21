@@ -105,6 +105,11 @@ export const windowFolder = (commandFile: string): string =>
 export const toolbarScript = (commandFile: string): string =>
   join(dirname(fileURLToPath(commandFile)), "toolbar", "toolbar.js");
 
+/** The window's script for an Agent App's chat, which the build puts in an
+ * `agent-app` folder beside the command's own file, as it does the window. */
+export const agentAppScript = (commandFile: string): string =>
+  join(dirname(fileURLToPath(commandFile)), "agent-app", "agentApp.js");
+
 /** The package's line, or why there is none. */
 function outcomeLine(outcome: RecordingOutcome): string {
   switch (outcome.kind) {

@@ -171,6 +171,17 @@ export const openedAnswer = (address: string, name: string): SessionAnswer => ({
   data: { address },
 });
 
+/** The answer to `ayme mcp`'s Recorder, which joins the Session's browser
+ * at its `address`: a `headless` one shows no window to record in. */
+export const addressAnswer = (
+  address: string,
+  headless: boolean
+): SessionAnswer => ({
+  ok: true,
+  text: `The Session's ${headless ? "headless " : ""}browser is at ${address}.`,
+  data: headless ? { address, headless } : { address },
+});
+
 /** The answer to the command that started the Session named `name` on a
  * browser it joined, which does not get the `unapplied` options of the
  * project's Playwright config. */

@@ -1,5 +1,10 @@
 #!/usr/bin/env node
-import { capture } from "./capture";
+import {
+  agentAppScript,
+  capture,
+  toolbarScript,
+  windowFolder,
+} from "./capture";
 import { planOf } from "./plan";
 import { readCommand } from "./readCommand";
 import { inspectorScript, session } from "./session";
@@ -15,7 +20,12 @@ if (plan.kind === "print") {
   const { serveMcp } = await import("./mcp");
   await serveMcp(
     { projectDir: process.cwd(), name: plan.session },
-    inspectorScript(import.meta.url)
+    inspectorScript(import.meta.url),
+    {
+      window: windowFolder(import.meta.url),
+      toolbar: toolbarScript(import.meta.url),
+      agentApp: agentAppScript(import.meta.url),
+    }
   );
   // Once the Agent App closed the connection, nothing may keep it alive.
   process.exit(0);

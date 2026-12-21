@@ -51,8 +51,10 @@ export type RecorderOptions = {
         };
       };
   /** Serve the recorder window, whose built files are in `folder`. The
-   * engine knows nothing else of the window: the caller says where it is. */
-  readonly window?: { readonly folder: string };
+   * engine knows nothing else of the window: the caller says where it is.
+   * With `token`, a window of any origin that brings it in its channel's
+   * address is admitted too, as an Agent App's chat shows one. */
+  readonly window?: { readonly folder: string; readonly token?: string };
   /** Put the in-page toolbar in every recorded page: `script` is the path
    * of its built script. The engine knows nothing else of the toolbar. */
   readonly toolbar?: { readonly script: string };
@@ -124,7 +126,7 @@ export async function startRecorder(
 ): Promise<Recorder> {
   const toolbar = await toolbarFor(options);
   const window = options.window
-    ? await serveWindow(options.window.folder)
+    ? await serveWindow(options.window.folder, options.window.token)
     : undefined;
   const recorder = await startRecorderOn(
     stockBrowser(stockOptionsOf(options, window?.url, toolbar)),

@@ -44,11 +44,12 @@ function licenceOf(pkg: BundledPackage): string {
 
 /**
  * Writes `THIRD_PARTY_NOTICES.txt`: each third-party package whose code the
- * command's file, the window's script or the toolbar's holds, with the
+ * command's file, the window's scripts or the toolbar's holds, with the
  * licence it ships, and the notices of the Inspector's build. The window's and the toolbar's packages come from the
  * lists their builds write, which the window package exports as
- * `@ayme-dev/recorder-window/bundled-packages.json` and
- * `@ayme-dev/recorder-window/toolbar-bundled-packages.json`. ayme's own packages are
+ * `@ayme-dev/recorder-window/bundled-packages.json`,
+ * `@ayme-dev/recorder-window/toolbar-bundled-packages.json` and
+ * `@ayme-dev/recorder-window/agent-app-bundled-packages.json`. ayme's own packages are
  * under the package's LICENSE.
  */
 export function thirdPartyNotices(): Rolldown.Plugin {
@@ -60,6 +61,7 @@ export function thirdPartyNotices(): Rolldown.Plugin {
       const lists = [
         "@ayme-dev/recorder-window/bundled-packages.json",
         "@ayme-dev/recorder-window/toolbar-bundled-packages.json",
+        "@ayme-dev/recorder-window/agent-app-bundled-packages.json",
       ].map((list) => createRequire(import.meta.url).resolve(list));
       const packages = new Map<string, BundledPackage>();
       const add = (pkg: BundledPackage) => {

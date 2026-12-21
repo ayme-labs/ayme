@@ -45,6 +45,27 @@ export default defineConfig([
     minify: true,
   },
   {
+    // The window as an Agent App shows it in its chat (MCP Apps): one
+    // module, which `ayme mcp` puts inside the page it hands the Agent App,
+    // since an Agent App loads no script from elsewhere. It carries the MCP
+    // Apps SDK beside what the window's script carries.
+    clean: false,
+    inputOptions,
+    dts: false,
+    entry: { agentApp: "src/app/agentApp.tsx" },
+    outDir: "dist/agent-app",
+    format: ["esm"],
+    platform: "browser",
+    outExtensions: () => ({ js: ".js" }),
+    define: { "process.env.NODE_ENV": JSON.stringify("production") },
+    suppressWarnings: [/module level directive "use client"/],
+    // Its own list: the builds run side by side.
+    plugins: [windowCss(), bundledPackages("agent-app-bundled-packages.json")],
+    alias: { "lucide-react": "lucide-react/dist/esm/lucide-react.mjs" },
+    deps: { alwaysBundle: [/.*/] },
+    minify: true,
+  },
+  {
     // The in-page toolbar: one classic script, which the engine runs in
     // every recorded document before the page's own. The CLI hands the
     // engine its path. React, the design system and the stylesheet are

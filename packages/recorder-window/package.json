@@ -10,7 +10,8 @@
     "./window/index.html": "./dist/window/index.html",
     "./toolbar.js": "./dist/toolbar/toolbar.js",
     "./bundled-packages.json": "./dist/bundled-packages.json",
-    "./toolbar-bundled-packages.json": "./dist/toolbar-bundled-packages.json"
+    "./toolbar-bundled-packages.json": "./dist/toolbar-bundled-packages.json",
+    "./agent-app-bundled-packages.json": "./dist/agent-app-bundled-packages.json"
   },
   "scripts": {
     "build": "tsdown",
@@ -28,6 +29,7 @@
     "@ayme-dev/recorder": "workspace:*",
     "@ayme-dev/test-config": "workspace:*",
     "@ayme-dev/typescript-config": "workspace:*",
+    "@modelcontextprotocol/ext-apps": "^2.0.4",
     "@playwright/test": "^1.66.0",
     "@stryker-mutator/core": "^10.1.1",
     "@stryker-mutator/vitest-runner": "^10.1.1",

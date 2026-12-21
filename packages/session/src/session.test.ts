@@ -18,6 +18,30 @@ it("a Session opens the browser it is asked for and answers its start with the b
   ]);
 });
 
+it("a Session answers ayme mcp's Recorder with its browser's address, as its start did", async () => {
+  const { session } = await startScriptedSession({
+    open: { url: "http://127.0.0.1:5173/", headed: true },
+  });
+
+  expect(await session.ask({ address: {} })).toEqual({
+    ok: true,
+    text: "The Session's browser is at http://127.0.0.1:9222.",
+    data: { address: "http://127.0.0.1:9222" },
+  });
+});
+
+it("a Session on a headless browser says so with its address, as nobody can record in it", async () => {
+  const { session } = await startScriptedSession({
+    open: { url: "http://127.0.0.1:5173/", headed: false },
+  });
+
+  expect(await session.ask({ address: {} })).toEqual({
+    ok: true,
+    text: "The Session's headless browser is at http://127.0.0.1:9222.",
+    data: { address: "http://127.0.0.1:9222", headless: true },
+  });
+});
+
 const opening = { open: { headed: false } } as const;
 
 /** Gives the Session a turn to hear what the browser told it, as a

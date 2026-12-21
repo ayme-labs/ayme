@@ -86,12 +86,14 @@ call on the running page.
   hovered; when it launched the browser, it opens the window there as a second window,
   apart from what it records. Every recorded page also gets an in-page toolbar with
   Record, Stop and Continue in one control, and Assert visibility, kept out of the page's
-  structure. It ends when Finish is
-  pressed, the last page is closed or it is stopped from the terminal. A recording that
+  structure. Started by `ayme mcp`'s `ayme_capture`, it runs in that process, attaches to
+  the Session's browser, and its window shows in the Agent App's chat, which tells the
+  agent once the recording ends. It ends when Finish is
+  pressed, the last page is closed, it is stopped from the terminal or `ayme mcp` stops. A recording that
   was started ends by writing a Recording Package, with its trace beside it, into the
   project's `ayme/recordings`; without one it ends with "empty"
-- Technology: Node CLI (`ayme capture <url>` and `ayme capture --cdp=<url>`, of the `ayme`
-  command from `@ayme-dev/cli`), over the engine `@ayme-dev/recorder`, whose
+- Technology: Node CLI (`ayme capture <url>` and `ayme capture --cdp=<url>`, and `ayme mcp`'s
+  `ayme_capture`, of the `ayme` command from `@ayme-dev/cli`), over the engine `@ayme-dev/recorder`, whose
   flows are written with Effect; `@ayme-dev/cli` is published and bundles the engine and
   `@ayme-dev/recorder-window`, which stay private. The engine gets its browser through the private
   `@ayme-dev/browser`, bundled into it, which loads Playwright from the project's folder and bundles
@@ -99,7 +101,8 @@ call on the running page.
   Visits and element identity and compares page structures with `@ayme-dev/core`, which
   also runs its wait for a Settled Page. `@ayme-dev/recorder-window` is the window, React
   with the design system, built to one page and one script that the engine serves on plain
-  Node `http` and `ws`; the window talks to the engine over tRPC on a WebSocket, and knows
+  Node `http` and `ws`, and to one module that `ayme mcp` puts inside the page an Agent App
+  shows, with the MCP Apps SDK; the window talks to the engine over tRPC on a WebSocket, and knows
   it only through the engine's plain-data contract. The same package builds the toolbar,
   one script with React and the design system in a closed shadow root, which the engine
   runs in every recorded document; the toolbar sends commands and pulls the state through
@@ -154,7 +157,7 @@ call on the running page.
   Objects with esbuild and the project's own Page Object compiler,
   `@ayme-dev/ayme/compiler`, and leaves every package they import to the project's install,
   so the compiled classes and the Node host runtime share the project's one copy of
-  `@ayme-dev/ayme`. The background process also serves the Inspector window on a port of the loopback address: its page, the Inspector's external build, which the command ships beside itself, and a WebSocket per window, which admits only a request to the port's own host that comes from the window's own origin or brings the Session's token. `ayme mcp` is an MCP server over stdio that an Agent App starts: its one tool, `ayme_inspect`, points the Agent App to a page that holds the Inspector's external build and that WebSocket's address with the token
+  `@ayme-dev/ayme`. The background process also serves the Inspector window on a port of the loopback address: its page, the Inspector's external build, which the command ships beside itself, and a WebSocket per window, which admits only a request to the port's own host that comes from the window's own origin or brings the Session's token. `ayme mcp` is an MCP server over stdio that an Agent App starts: its tool `ayme_inspect` points the Agent App to a page that holds the Inspector's external build and that WebSocket's address with the token, and its experimental tool `ayme_capture` runs the Recorder in `ayme mcp`'s own process on the Session's browser, at the DevTools address the Session answers over the commands' socket alone
 - Evidence: verified: [packages/cli/src/session.ts](packages/cli/src/session.ts), [packages/session/src/session/application/session.ts](packages/session/src/session/application/session.ts), [packages/session/src/process/infrastructure/background.ts](packages/session/src/process/infrastructure/background.ts), [packages/session/src/process/infrastructure/commands.ts](packages/session/src/process/infrastructure/commands.ts), [packages/session/src/process/infrastructure/record.ts](packages/session/src/process/infrastructure/record.ts), [packages/session/src/playwright/infrastructure/live/stockBrowser.ts](packages/session/src/playwright/infrastructure/live/stockBrowser.ts), [packages/session/src/page-objects/infrastructure/nodeBuild.ts](packages/session/src/page-objects/infrastructure/nodeBuild.ts), [packages/session/src/playwright/infrastructure/live/tabHost.ts](packages/session/src/playwright/infrastructure/live/tabHost.ts), [packages/session/src/process/infrastructure/inspectorWindow.ts](packages/session/src/process/infrastructure/inspectorWindow.ts), [docs/adr/0069-a-projects-page-objects-run-in-node-in-a-session-beside-the-developers-browser-automation.md](docs/adr/0069-a-projects-page-objects-run-in-node-in-a-session-beside-the-developers-browser-automation.md)
 
 ## Communication
@@ -170,11 +173,13 @@ call on the running page.
       `ayme attach` joined; the Page Object Tree and the Page Object Tools of the Tab, each
       listing headed by a line that names the Tab; a Run's short answer, or why it was
       refused or failed; the folder's Sessions by name
-    - → `ayme mcp`, which the agent's Agent App starts: `ayme_inspect` over stdio, and the
-      read of the Inspector's page it points to
+    - → `ayme mcp`, which the agent's Agent App starts: `ayme_inspect` and `ayme_capture` over
+      stdio, and the read of the page each points to
     - ← the Inspector's page, with the Inspector's script, the address of the Session's
-      Inspector WebSocket and the token that admits it inside
-  - Evidence: verified: [packages/cli/src/readCommand.ts](packages/cli/src/readCommand.ts), [packages/cli/src/answer.ts](packages/cli/src/answer.ts), [packages/session/src/process/infrastructure/wire.ts](packages/session/src/process/infrastructure/wire.ts), [packages/cli/src/mcp.ts](packages/cli/src/mcp.ts), [packages/session/src/process/infrastructure/agentAppPage.ts](packages/session/src/process/infrastructure/agentAppPage.ts)
+      Inspector WebSocket and the token that admits it inside; the Recorder's page, with the
+      recorder window's script, the address of the Recorder's channel and the token of that
+      recording inside
+  - Evidence: verified: [packages/cli/src/readCommand.ts](packages/cli/src/readCommand.ts), [packages/cli/src/answer.ts](packages/cli/src/answer.ts), [packages/session/src/process/infrastructure/wire.ts](packages/session/src/process/infrastructure/wire.ts), [packages/cli/src/mcp.ts](packages/cli/src/mcp.ts), [packages/cli/src/recorderApp.ts](packages/cli/src/recorderApp.ts), [packages/session/src/process/infrastructure/agentAppPage.ts](packages/session/src/process/infrastructure/agentAppPage.ts)
 - **App developers → Session**
   - Flows:
     - → `ayme inspect`, run in the project's folder, which prints the Inspector window's address; then the window's requests over a WebSocket at `/inspector/ws`, admitted by the window's own origin; from the Inspector an Agent App shows in its chat, the same requests over the same WebSocket, admitted by the Session's token from the Agent App's origin
@@ -194,14 +199,17 @@ call on the running page.
       discard and restore of an entry, and the highlight of a hovered entry's or change
       row's element, sent over tRPC on a WebSocket at `/channel`; Record, Stop, Continue
       and Assert visibility in the in-page toolbar, sent through the page function the
-      engine exposes there
+      engine exposes there; from the recorder window an Agent App shows in its chat, the
+      same commands over the same WebSocket, admitted by the recording's token from the
+      Agent App's origin
     - ← the window's address, where the Recording Package was saved, that nothing was
-      recorded, or the reason the recorder could not start or failed
+      recorded, or the reason the recorder could not start or failed; from the window in an
+      Agent App's chat, the same as a message to the chat
     - ← in the recorder window and the toolbar, the recorder's state as it changes: its
       phase, the commands that apply now, the address of the page that is open, and the
       Visits with their entries
   - Evidence: verified: [packages/cli/src/readCommand.ts](packages/cli/src/readCommand.ts), [packages/cli/src/capture.ts](packages/cli/src/capture.ts), [packages/recorder/src/server/infrastructure/windowChannelRouter.ts](packages/recorder/src/server/infrastructure/windowChannelRouter.ts),
-    [packages/recorder-window/src/channel/infrastructure/webSocketRecorderChannel.ts](packages/recorder-window/src/channel/infrastructure/webSocketRecorderChannel.ts), [packages/recorder/src/server/infrastructure/toolbarBridge.ts](packages/recorder/src/server/infrastructure/toolbarBridge.ts)
+    [packages/recorder-window/src/channel/infrastructure/webSocketRecorderChannel.ts](packages/recorder-window/src/channel/infrastructure/webSocketRecorderChannel.ts), [packages/recorder/src/server/infrastructure/toolbarBridge.ts](packages/recorder/src/server/infrastructure/toolbarBridge.ts), [packages/recorder-window/src/app/agentAppMount.tsx](packages/recorder-window/src/app/agentAppMount.tsx)
 - **Browser automation → Host application**
   - Flows:
     - → the coding agent's navigation, clicks outside Page Objects and answers to dialogs,

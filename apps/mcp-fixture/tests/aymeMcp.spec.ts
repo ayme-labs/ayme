@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
@@ -10,6 +10,7 @@ import {
   INSPECTOR_SELECTOR_ENGINE,
   registerInspectorSelectors,
 } from "@ayme-dev/inspector/testing";
+import { Controls } from "@ayme-dev/recorder-window/testing";
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { chromium, selectors, type Browser, type Page } from "@playwright/test";
@@ -18,7 +19,8 @@ import { expect, test as base } from "./aymeCommand";
 
 // `ayme mcp` of `@ayme-dev/cli`, started as an Agent App starts it, as a
 // child process the test talks to through an MCP SDK client over stdio. It
-// has one job: it shows the Inspector of a Session in the Agent App's chat.
+// has one job: it shows the developer the Inspector of a Session, and the
+// Recorder recording its browser, in the Agent App's chat.
 // These tests stand in for an Agent App that shows MCP Apps: they read the
 // page the tool points to over MCP, as the Agent App does, and show it in a
 // frame sandboxed without `allow-same-origin`, under the Content Security
@@ -31,8 +33,9 @@ import { expect, test as base } from "./aymeCommand";
 /** The MCP revisions an Agent App may open with. */
 const REVISIONS = ["2025-11-25", "2026-07-28"] as const;
 
-/** The one tool `ayme mcp` offers. */
+/** The tools `ayme mcp` offers. */
 const INSPECT = "ayme_inspect";
+const CAPTURE = "ayme_capture";
 
 type Mcp = Awaited<ReturnType<typeof startMcp>>;
 
@@ -71,12 +74,13 @@ async function startMcp(
     stderr: () => stderr,
     /** Calls `ayme_inspect`, and resolves with its whole result. */
     inspect: () => client.callTool({ name: INSPECT, arguments: {} }),
-    /** The page `ayme_inspect` points an Agent App to, as the Agent App
-     * reads it. */
-    async page() {
+    /** Calls `ayme_capture`, and resolves with its whole result. */
+    capture: () => client.callTool({ name: CAPTURE, arguments: {} }),
+    /** The page `tool` points an Agent App to, as the Agent App reads it. */
+    async page(tool = INSPECT) {
       const { tools } = await client.listTools();
       const uri = (
-        tools.find((tool) => tool.name === INSPECT)?._meta?.ui as
+        tools.find(({ name }) => name === tool)?._meta?.ui as
           { resourceUri?: string } | undefined
       )?.resourceUri;
       expect(uri).toMatch(/^ui:\/\//);
@@ -207,7 +211,19 @@ async function showInAgentApp(
     page,
     frame.locator(`${INSPECTOR_SELECTOR_ENGINE}=[data-ayme-inspector-root]`)
   );
-  return { inspector };
+  return {
+    inspector,
+    recorder: new Controls(
+      frame.getByRole("toolbar", { name: "Recorder controls" })
+    ),
+    /** The text of each message the page sent to the chat. */
+    messages: () =>
+      page.evaluate(
+        () =>
+          (window as unknown as { agentAppSaw: { messages: string[] } })
+            .agentAppSaw.messages
+      ),
+  };
 }
 
 function closeServer(server: Server) {
@@ -224,17 +240,20 @@ function sessionLogs(folder: string): string {
 }
 
 for (const revision of REVISIONS)
-  test(`under MCP revision ${revision}, ayme mcp lists one tool, which shows the Inspector and reads or acts on nothing on the page, with no Session open yet`, async ({
+  test(`under MCP revision ${revision}, ayme mcp lists two tools, which show the Inspector and the Recorder, and only the Inspector's reads nothing, with no Session open yet`, async ({
     mcp,
   }) => {
     const { client } = await mcp([], { revision });
 
     const { tools } = await client.listTools();
 
-    expect(tools.map(({ name }) => name)).toEqual([INSPECT]);
-    expect(tools[0]!.annotations).toMatchObject({ readOnlyHint: true });
+    expect(tools.map(({ name }) => name)).toEqual([CAPTURE, INSPECT]);
+    expect(tools[1]!.annotations).toMatchObject({ readOnlyHint: true });
+    expect(tools[0]!.annotations).not.toHaveProperty("readOnlyHint");
+    expect(tools[0]!.description).toMatch(/^Experimental: /);
     const { resources } = await client.listResources();
     expect(resources.map(({ uri }) => uri)).toEqual([
+      "ui://ayme/recorder.html",
       "ui://ayme/inspector.html",
     ]);
     // No other route reaches the Session: no prompts, completions or
@@ -402,4 +421,54 @@ test("a window at the address ayme inspect prints connects, and again after a re
   expect(`${inspected.stdout}${inspected.stderr}`).not.toContain(token);
   expect(window.url()).toBe(address);
   expect(sessionLogs(temporary)).not.toContain(token);
+});
+
+test("an Agent App shows the Recorder recording the Session's browser: the developer records in the chat, and on Finish the window tells the agent once where the Recording Package is", async ({
+  ayme,
+  mcp,
+  project,
+  baseURL,
+  browser,
+}) => {
+  const shop = await automatedTab(
+    (await ayme("open", `${baseURL}/shop.html`)).stdout
+  );
+  const agentApp = await mcp();
+
+  expect(await agentApp.capture()).toEqual({
+    content: [
+      {
+        type: "text",
+        text: "The Recorder shows in this chat, recording the Session's browser. When the developer presses Finish, the window sends a message here with the Recording Package's path; nothing to wait for until then.\nThe Session's browser is headless, so the developer sees no browser to record in. To give them one, close the Session with ayme close, then call ayme_capture with a url.",
+      },
+    ],
+  });
+  const { recorder, messages } = await showInAgentApp(
+    browser,
+    baseURL!,
+    await agentApp.page(CAPTURE)
+  );
+  await recorder.recordButton.click();
+  await expect(recorder.stopButton).toBeVisible();
+  // The developer's input, played by the test's own connection.
+  await shop.getByLabel("Item").fill("Milk");
+  await recorder.finishButton.click();
+
+  await expect.poll(messages, { timeout: 30_000 }).toHaveLength(1);
+  const [told] = await messages();
+  const pkg =
+    /^The recording ended\. Recording package: (\/.+\/package\.yaml)$/.exec(
+      told!
+    )?.[1];
+  expect(pkg, told).toBeDefined();
+  expect(pkg!.startsWith(join(project, "ayme", "recordings"))).toBe(true);
+  expect(existsSync(pkg!)).toBe(true);
+  expect(readFileSync(pkg!, "utf8")).toContain("Milk");
+  // Read again, as an Agent App reloading the chat, the page says how the
+  // recording ended and connects nowhere.
+  const after = await agentApp.page(CAPTURE);
+  expect(after.html).toContain(
+    `The last recording ended. Recording package: ${pkg}`
+  );
+  expect(after.connectDomains).toEqual([]);
 });

@@ -1,6 +1,7 @@
 // `ayme mcp`: MCP over stdio for an Agent App, with one job, showing the
-// Inspector of a Session in the Agent App's chat (MCP Apps). An agent reads
-// and acts on the page through the `ayme` commands, never through it.
+// developer a Session's Inspector and the Recorder in the Agent App's chat
+// (MCP Apps). An agent reads and acts on the page through the `ayme`
+// commands, never through it.
 import { agentAppPage, askSession } from "@ayme-dev/session";
 import { McpServer } from "@modelcontextprotocol/server";
 import {
@@ -9,6 +10,7 @@ import {
 } from "@modelcontextprotocol/server/stdio";
 
 import { version } from "../package.json";
+import { recorderApp, type RecorderFiles } from "./recorderApp";
 
 const INSPECTOR_URI = "ui://ayme/inspector.html";
 
@@ -20,15 +22,21 @@ const MCP_APP_MIME_TYPE = "text/html;profile=mcp-app";
 type Place = { readonly projectDir: string; readonly name?: string };
 
 /**
- * One server object an Agent App talks to: one tool, `ayme_inspect`, which
- * reads nothing from the page and acts on nothing, and whose page is the
- * Inspector of `place`'s Session with the Inspector's built `script` in
- * it. An Agent App needs the tool to show the page: it shows a tool's page
- * when the tool is called. Each asks the Session afresh, so it follows a
- * Session started after `ayme mcp`.
+ * One server object an Agent App talks to, with a tool for each window it
+ * shows the developer in its chat (ADR-0081). `ayme_inspect` reads nothing
+ * from the page and acts on nothing; its page is the Inspector of `place`'s
+ * Session with the Inspector's built `script` in it. `recorder` adds
+ * `ayme_capture`. An Agent App needs a tool to show a page: it shows a
+ * tool's page when the tool is called. Each asks the Session afresh, so it
+ * follows a Session started after `ayme mcp`.
  */
-export function inspectorServer(place: Place, script: string): McpServer {
+export function inspectorServer(
+  place: Place,
+  script: string,
+  recorder?: { readonly register: (server: McpServer) => void }
+): McpServer {
   const server = new McpServer({ name: "ayme", version });
+  recorder?.register(server);
   server.registerTool(
     "ayme_inspect",
     {
@@ -75,17 +83,25 @@ export function inspectorServer(place: Place, script: string): McpServer {
 
 /**
  * Serves {@link inspectorServer} over stdio, under revision 2026-07-28 and
- * the older ones that open with `initialize`, and resolves once the
- * connection to the Agent App closes.
+ * the older ones that open with `initialize`, with the Recorder's built
+ * `recorderFiles`, and resolves once the connection to the Agent App closed
+ * and a recording under way ended.
  */
-export function serveMcp(place: Place, script: string): Promise<void> {
+export function serveMcp(
+  place: Place,
+  script: string,
+  recorderFiles: RecorderFiles
+): Promise<void> {
+  const recorder = recorderApp(place, recorderFiles);
   return new Promise((resolve) => {
     const transport = new StdioServerTransport();
     const close = transport.close.bind(transport);
     transport.close = async () => {
       await close();
+      // What the developer recorded so far is saved, not lost.
+      await recorder.end();
       resolve();
     };
-    serveStdio(() => inspectorServer(place, script), { transport });
+    serveStdio(() => inspectorServer(place, script, recorder), { transport });
   });
 }

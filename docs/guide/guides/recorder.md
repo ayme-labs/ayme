@@ -24,6 +24,20 @@ The agent starts the Recorder at that address. Press **Record**, click through t
 
 You can also record first and hand the recording over afterwards. Run `ayme capture` yourself, then ask the agent to turn the recording into a test, and give it the path the terminal printed as `Recording package:`. Do not point it at `ayme/recordings/latest.yaml` instead: that file is a copy of the latest recording that was saved, so after a run that recorded nothing it still holds the one before.
 
+### In your Agent App's chat: `ayme mcp`
+
+Experimental: what the agent is told and the message the Recorder sends may change in any release.
+
+An Agent App that shows MCP Apps, such as Cursor, Claude Desktop or T3 Code, shows the Recorder in its chat. Register `ayme mcp` as [ayme inspect's guide](inspector.md#in-your-agent-apps-chat-ayme-mcp) shows, then ask the agent to let you record, with the address to start from:
+
+> Let me record the checkout flow from http://localhost:3000.
+
+- The Recorder records the browser of the folder's [Session](connect-an-agent.md#sessions), as [`ayme capture --cdp`](#ayme-capture---cdpurl) records a browser. With no Session open, the agent opens one at that address, in a browser you see, which stays open after the recording until `ayme close`.
+- Press **Record**, click through the flow in that browser, and press **Finish**. The Recorder then sends the chat a message with the Recording Package's path, as if you had typed it, and the agent takes it from there.
+- The recording ends with `ayme mcp`: if the Agent App stops it, what was recorded is saved.
+- The page the Agent App shows holds the key to that recording's Recorder, so whoever can read that page can use the Recorder until the recording ends.
+- An Agent App that does not show MCP Apps gets only a sentence. Run `ayme capture` instead.
+
 ## Commands
 
 `npx ayme --help` lists every command and flag.

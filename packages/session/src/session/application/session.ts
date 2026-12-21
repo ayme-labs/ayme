@@ -12,6 +12,7 @@ import {
 } from "effect";
 
 import {
+  addressAnswer,
   ActionNotStarted,
   brokenStart,
   callAnswer,
@@ -131,6 +132,7 @@ export const openSession = (
     const pageObjects = yield* PageObjectsBuild;
     // Only a browser ayme opened is closed when the Session ends.
     const opened = "open" in request;
+    const headless = "open" in request && !request.open.headed;
     const start = yield* Deferred.make<Started, SessionStartError>();
     const ending = yield* Deferred.make<SessionEnd>();
     const ended = yield* Deferred.make<SessionEnd>();
@@ -296,6 +298,8 @@ export const openSession = (
           Effect.catch((error) => Effect.succeed(failed(error.message)))
         );
       }
+      if ("address" in request)
+        return Effect.succeed(addressAnswer(started.held.address, headless));
       if ("inspector" in request)
         return answerInspector(request.inspector, {
           window: inspector,
