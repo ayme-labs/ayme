@@ -14,7 +14,7 @@ With a Session running, `ayme inspect` prints the address of its Inspector. Open
 npx ayme inspect
 ```
 
-- It shows the Page Objects and the Page Object Tools of the tab the Session works on, and follows the browser to another tab.
+- It shows the Page Objects and the Page Object Tools of the tab the Session works on, and the [WebMCP tools](#the-three-lenses) its page registers itself, and follows the browser to another tab.
 - Closing the window leaves the Session as it was. When the Session ends, the window says so; start a new one and run `ayme inspect` again.
 
 ### In your Agent App's chat: `ayme mcp`
@@ -60,7 +60,7 @@ Then ask the agent to show you the Inspector. The Agent App shows it in the chat
 
   ![The Model lens: the page's models, with ListItem selected, its two Page Objects on the page and its action mark](../images/inspector-model.png)
 
-- **Tools**: the Page Object Tools of the page. A tool that cannot run now shows dimmed, with its reason under its name; Run stays enabled, so you can check the refusal. A tool's detail shows its run card and, under **What the model sees**, what your agent gets of it.
+- **Tools**: the Page Object Tools of the page, and the WebMCP Tools the page registers itself, below. A tool that cannot run now shows dimmed, with its reason under its name; Run stays enabled, so you can check the refusal. A tool's detail shows its run card and, under **What the model sees**, what your agent gets of it.
 
   ![The Tools lens: the page's Page Object Tools, with ListItem.mark selected, its run card with the instance picker and the state to set, and what the model sees](../images/inspector-tools.png)
 
