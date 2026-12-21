@@ -3,8 +3,8 @@
 The end-to-end tests of the `ayme` command's Sessions, and the fixture app
 they run against. It is private and never published. Its name is older than
 its job: it held the tests of `@ayme-dev/mcp` when that package provided
-`ayme mcp`, before 0.4; it now only installs the `ayme` command of
-`@ayme-dev/cli`.
+`ayme mcp`, before 0.4. That package now only installs the `ayme` command
+of `@ayme-dev/cli`.
 
 ```
 app/         the fixture pages, the stand-in Agent App and the Vite config
