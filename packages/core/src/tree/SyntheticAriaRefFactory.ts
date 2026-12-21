@@ -13,8 +13,4 @@ export class SyntheticAriaRefFactory {
     this._counter += 1;
     return syntheticRef(this._counter);
   }
-
-  reset(): void {
-    this._counter = 0;
-  }
 }

@@ -166,31 +166,55 @@ test.describe("ayme capture <url> --save-storage <file>", () => {
     expect(await readState(file)).toEqual(loggedIn(new URL(url).origin));
   });
 
-  test("prints one warning when the file cannot be written, and ends as it would", async ({
+  test("saves the recording when the file cannot be written, says why the storage state is not saved, and exits with 2", async ({
     fixturePages,
     runRecorder,
   }, testInfo) => {
+    test.setTimeout(60_000);
+    const project = testInfo.outputPath("project");
+    await mkdir(project, { recursive: true });
     // A file where the storage file's folder would be.
     const notAFolder = testInfo.outputPath("not-a-folder");
     await writeFile(notAFolder, "");
+    const file = join(notAFolder, "state.json");
     const url = fixturePages.url("/login.html");
-    const run = await runRecorder([
-      "capture",
-      url,
-      "--save-storage",
-      join(notAFolder, "state.json"),
-    ]);
-    await run.waitForStdout(`Opened ${url}`);
-
-    run.interrupt();
-
-    expect(await run.exit).toEqual({ code: 0, signal: null });
-    expect(run.stdout()).toContain(
-      "Recording was empty; no recording package was created."
+    const run = await runRecorder(
+      ["capture", url, "--start-recording", "--save-storage", file],
+      { cwd: project }
     );
-    expect(run.stderr()).toMatch(
-      /^Warning: The storage state could not be saved\. [^\n]+\n$/
-    );
+    await run.waitForStdout("Recorder UI: ");
+    const browser = await chromium.connectOverCDP(run.debugEndpoint);
+    let started: string;
+    try {
+      const window = new RecorderWindow(
+        await pageAt(browser, windowUrlOf(run.stdout())!)
+      );
+      const page = await pageAt(browser, url);
+      const login = new LoginPage(page);
+      const person = personAt(await page.context().newCDPSession(page));
+      await person.click(login.logInButton);
+      await expect(login.who).toHaveText("Logged in as ada");
+      await person.pause();
+      started = run.stdout();
+
+      await window.controls.finishButton.click();
+      expect(await run.exit).toEqual({ code: 2, signal: null });
+    } finally {
+      await browser.close();
+    }
+
+    const [packageLine, storageLine, ...after] = run
+      .stdout()
+      .slice(started.length)
+      .split("\n");
+    expect(packageLine).toMatch(/^Recording package: .*package\.yaml$/);
+    // Then why, in the system's words, as one sentence.
+    expect(storageLine).toMatch(/^Not saved: the storage state, .+\. \S.*\.$/);
+    expect(storageLine).toContain(`Not saved: the storage state, ${file}. `);
+    expect(after).toEqual([""]);
+    expect(run.stderr()).toBe("");
+    const saved = /^Recording package: (.*)$/m.exec(run.stdout())?.[1];
+    expect(await readFile(saved!, "utf8")).toMatch(/kind: interaction$/m);
   });
 });
 
