@@ -17,6 +17,11 @@ describe("isJsonValue", () => {
     expect(isJsonValue(undefined)).toBe(false);
   });
 
+  it("accepts an object without a prototype", () => {
+    const bare = Object.assign(Object.create(null) as object, { a: 1 });
+    expect(isJsonValue(bare)).toBe(true);
+  });
+
   it("rejects cyclic objects", () => {
     const a: Record<string, unknown> = {};
     a.self = a;
@@ -37,13 +42,20 @@ describe("isJsonValue", () => {
 
 describe("notJson", () => {
   class Row {}
+  class Due_Date {}
   const nameless = Object.create(Object.create(null) as object) as object;
   const loop: Record<string, unknown> = {};
   loop.next = [loop];
 
   it.each([
     [new Row(), { path: "", what: "an instance of Row" }],
+    [new Due_Date(), { path: "", what: "an instance of Due_Date" }],
     [nameless, { path: "", what: "a class instance" }],
+    [new (class {})(), { path: "", what: "a class instance" }],
+    [
+      Object.create({ constructor: { name: 5 } }) as object,
+      { path: "", what: "a class instance" },
+    ],
     [() => {}, { path: "", what: "a function" }],
     [{ id: 1n }, { path: "id", what: "a bigint" }],
     [{ total: NaN }, { path: "total", what: "NaN" }],

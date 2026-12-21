@@ -204,8 +204,9 @@ function instanceText(proto: object): string {
 }
 
 /** Whether `value` can be written as JSON; see {@link notJson}. */
-export const isJsonValue = (value: unknown): value is JsonValue =>
-  value !== undefined && notJson(value) === undefined;
+export function isJsonValue(value: unknown): value is JsonValue {
+  return value !== undefined && notJson(value) === undefined;
+}
 
 /** A tool as an agent reads it, apart from its input schema. */
 export type ToolDescriptor = {

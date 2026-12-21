@@ -15,7 +15,7 @@ useChromium();
 function returning(
   className: string,
   act: (page: Page) => unknown,
-  returnPoms: string[] = []
+  returnPoms?: string[]
 ) {
   const Model = class {
     constructor(readonly page: Page) {}
@@ -34,7 +34,8 @@ function returning(
         toolName: `${className}.act`,
         description: "Act.",
         parameters: [],
-        returnPoms,
+        // The compiler writes it only for an action that may return one.
+        ...(returnPoms && { returnPoms }),
       },
     ],
   });
