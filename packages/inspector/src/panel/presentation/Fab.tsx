@@ -54,7 +54,7 @@ export function Fab({
           type="button"
           aria-label="Open ayme"
           aria-expanded={false}
-          className="pointer-events-auto flex size-full cursor-grab touch-none items-center justify-center rounded-full bg-primary p-2.5 shadow-lg inset-ring inset-ring-white/15 shadow-primary/40 transition-transform duration-(--duration-fast) ease-(--ease-out) outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background active:cursor-grabbing motion-safe:active:scale-[0.97]"
+          className="pointer-events-auto flex size-full cursor-grab touch-none items-center justify-center rounded-full bg-primary p-2.5 shadow-lg inset-ring inset-ring-white/15 shadow-primary/40 transition-transform duration-(--duration-fast) ease-(--ease-out) focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background active:cursor-grabbing motion-safe:active:scale-[0.97]"
           onPointerDown={(event) => {
             dragged.current = false;
             drag(event, {

@@ -1,4 +1,4 @@
-// The page's own runtime in a frame of the browser lane: this document's
+// The page's own runtime in a frame of the component Lane: this document's
 // Playwright Lite page and the in-page module's hosts, built from source.
 // Each frame is a fresh document with a realm of its own, as a Lite host
 // must share its document's realm.
