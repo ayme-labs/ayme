@@ -65,8 +65,8 @@ function recorder(name?: string) {
   };
 }
 
-it("tells the agent to close the Session by the name -s or AYME_SESSION gave it", () => {
-  expect(recorder().description).toContain("until ayme close.");
+it("tells the agent to close the Session by its name, the default one too", () => {
+  expect(recorder().description).toContain("until ayme -s=default close.");
   expect(recorder("shop").description).toContain("until ayme -s=shop close.");
 });
 

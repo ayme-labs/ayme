@@ -450,7 +450,7 @@ test("an Agent App shows the Recorder recording the Session's browser: the devel
     content: [
       {
         type: "text",
-        text: "The Recorder shows in this chat, recording the Session's browser. When the developer presses Finish, the window sends a message here with the Recording Package's path; nothing to wait for until then.\nThe Session's browser is headless, so the developer sees no browser to record in. To give them one, close the Session with ayme close, then call ayme_capture with a url.",
+        text: "The Recorder shows in this chat, recording the Session's browser. When the developer presses Finish, the window sends a message here with the Recording Package's path; nothing to wait for until then.\nThe Session's browser is headless, so the developer sees no browser to record in. To give them one, close the Session with ayme -s=default close, then call ayme_capture with a url.",
       },
     ],
   });

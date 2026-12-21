@@ -43,10 +43,11 @@ export type RecorderFiles = {
 
 type Place = { readonly projectDir: string; readonly name?: string };
 
-/** The command that closes the Session `ayme mcp` reaches, by the name -s
- * or AYME_SESSION gave it: the agent's own shell may not have that name. */
+/** The command that closes the Session `ayme mcp` reaches, always by its
+ * name: the agent's shell may have an AYME_SESSION of its own. With no
+ * name it is the one @ayme-dev/session's `nameOf` gives. */
 const closeCommand = (place: Place): string =>
-  place.name === undefined ? "ayme close" : `ayme -s=${place.name} close`;
+  `ayme -s=${place.name ?? "default"} close`;
 
 /** What the agent is told of a recording on a headless browser. */
 const headlessText = (place: Place): string =>
