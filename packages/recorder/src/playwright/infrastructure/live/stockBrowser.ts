@@ -1492,13 +1492,20 @@ async function openPage(
    * stays open: nothing held back or watched any more, and Playwright's
    * recorder switched off in every document, since its in-page part keeps
    * the last mode it heard of once the connection is gone. A click still
-   * held is passed on, except on a page whose dialog is open: such a page
-   * carries out nothing until the person answers, which may be after the
-   * connection closed, so it is not waited for, and a click held there is
-   * dropped, as nothing could pass it on then (`putBackBehindDialog`).
+   * held is passed on, except on a page whose dialog is open, or opens
+   * meanwhile: such a page carries out nothing until the person answers,
+   * which may be after the connection closed, so it is not waited for, and
+   * a click held there is dropped, as nothing could pass it on then
+   * (`putBackBehindDialog`).
    */
   async function letGo(): Promise<void> {
     const frames = everyFrame();
+    // A dialog can open while it lets go, as one a click passed on here
+    // opens: the calls already sent to its page wait behind it.
+    const behindDialogs: Promise<void>[] = [];
+    const opened = (page: Page) =>
+      void behindDialogs.push(putBackBehindDialog(page));
+    dialogWaits.add(opened);
     const putBack = Promise.all([
       ...frames.map((frame) =>
         unlessDialog(
@@ -1511,7 +1518,7 @@ async function openPage(
         unlessDialog(frame.page(), passOn(frame, input)).catch(() => {})
       ),
       switchPlaywrightRecorderOff(frames),
-    ]);
+    ]).then(() => Promise.all(behindDialogs));
     held.clear();
     let timer: ReturnType<typeof setTimeout> | undefined;
     await Promise.race([
@@ -1519,6 +1526,7 @@ async function openPage(
       new Promise((resolve) => (timer = setTimeout(resolve, LET_GO_LIMIT_MS))),
     ]);
     clearTimeout(timer);
+    dialogWaits.delete(opened);
   }
 
   /**
@@ -1527,8 +1535,9 @@ async function openPage(
    * message, where a call of Playwright's may first wait for an answer the
    * dialog holds. The browser reads a connection's messages in order, and
    * answers `Target.getTargetInfo` while the dialog is open. They also
-   * release the gates of the page's same-origin frames, and let through
-   * what each held, which nothing passes on after the connection closes.
+   * switch off the gates of the page's same-origin frames: each stops
+   * holding what follows, and what it held is dropped, as nothing passes it
+   * on after the connection closes (`releaseGates`).
    */
   async function putBackBehindDialog(page: Page): Promise<void> {
     const session = await sessions.get(page)?.catch(() => undefined);

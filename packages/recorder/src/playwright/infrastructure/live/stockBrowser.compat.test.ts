@@ -1279,12 +1279,18 @@ const NOTING = `${BUTTONS}
   </script>`;
 
 /** A document of the served page that calls `confirm()` as it loads: the
- * one at `?dialog`, or at `?frame` inside the one at `?framed`. */
+ * one at `?dialog`, or at `?frame` inside the one at `?framed` or
+ * `?masked`. The one at `?masked` replaces `Array.from` as Prototype.js 1.6
+ * and 1.7 do, whose `$A` takes no mapping function, and `window.frames`. */
 const CONFIRMS_AS_IT_LOADS = `${NOTING}
   <script>
     if (location.search === "?dialog" || location.search === "?frame")
       confirm("Leave?");
-    if (location.search === "?framed")
+    if (location.search === "?masked") {
+      Array.from = (items) => Array.prototype.slice.call(items);
+      window.frames = [];
+    }
+    if (location.search === "?framed" || location.search === "?masked")
       document.write('<iframe src="?frame"></iframe>');
   </script>`;
 
@@ -1309,19 +1315,19 @@ async function clicksReach(browser: Harness, frame: Frame) {
     ]);
 }
 
-/** Lets go while `dialog` is open, then the person answers Cancel: the page
- * takes clicks again, in each of `frames`, and letting go waited for none
- * of it. */
+/** Lets go while `dialog` is open, or one that opens as it lets go, then
+ * the person answers Cancel: the page takes clicks again, in each of
+ * `frames`, and letting go waited for none of it. */
 async function letGoBehind(
   browser: Harness,
-  dialog: Dialog,
+  dialog: Dialog | (() => Promise<Dialog>),
   frames: () => Frame[] = () => [browser.page.mainFrame()]
 ) {
   const start = Date.now();
   await browser.letGo();
   const took = Date.now() - start;
 
-  await dialog.dismiss();
+  await (typeof dialog === "function" ? await dialog() : dialog).dismiss();
   await browser.page.waitForLoadState();
   for (const frame of frames()) await clicksReach(browser, frame);
   expect(took).toBeLessThan(AT_ONCE_MS);
@@ -1387,6 +1393,29 @@ it.runIf(attaching)(
   }
 );
 
+// Both clicks of a double click are still held when it lets go, as after
+// the engine gave up on them: the first, passed on as it lets go, opens the
+// dialog, which then holds the calls already sent to the page.
+it.runIf(attaching)(
+  "drops a click held behind a dialog that opens as it lets go, so that the page takes clicks again once the dialog is answered",
+  { meta: { compatProjects: ["attach"] } },
+  async () => {
+    const browser = await onStockPlaywright(`${DIALOGS}${NOTING}`, {
+      fullBuild: true,
+    });
+    const dialogs = dialogsOf(browser.page);
+    await holding(browser);
+    const button = browser.page.locator("#delete");
+    await browser.click(button);
+    await browser.click(button, "left", 2);
+    await expect
+      .poll(() => browser.told.filter(({ kind }) => kind === "inputHeld"))
+      .toHaveLength(2);
+
+    await letGoBehind(browser, dialogs.next);
+  }
+);
+
 // As the engine passes on a held click whose read failed: the page's own
 // dialog keeps the click from reaching it.
 it.runIf(attaching)(
@@ -1444,6 +1473,24 @@ it.runIf(attaching)(
     await letGoBehind(
       browser,
       await toDialogAsItLoads(browser, dialogs, "?framed"),
+      () => browser.page.frames()
+    );
+  }
+);
+
+it.runIf(attaching)(
+  "lets go of a same-origin frame behind a dialog on a page that replaced Array.from and window.frames, and both take clicks again once the dialog is answered",
+  { meta: { compatProjects: ["attach"] } },
+  async () => {
+    const browser = await onStockPlaywright(CONFIRMS_AS_IT_LOADS, {
+      fullBuild: true,
+    });
+    const dialogs = dialogsOf(browser.page);
+    await holding(browser);
+
+    await letGoBehind(
+      browser,
+      await toDialogAsItLoads(browser, dialogs, "?masked"),
       () => browser.page.frames()
     );
   }
