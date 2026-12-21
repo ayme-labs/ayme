@@ -1533,7 +1533,8 @@ YouRestore(e) ==
 
 \* While the document's gate leaves inputs to picking, Playwright's picker
 \* takes the click and reports an assertion; it goes back to recording (in a
-\* frame, the adapter switches it back: SB actionAdded, stopPicking).
+\* frame, once the report reaches the adapter, which switches it back: SB
+\* actionAdded, stopPicking).
 \* (PR mouseRoute: while picking, the gate leaves only the left button's
 \* click to Playwright, and stops leaving clicks to it after that click.)
 ClickPicked(i) ==
