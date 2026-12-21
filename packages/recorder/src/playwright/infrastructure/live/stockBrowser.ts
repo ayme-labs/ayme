@@ -60,6 +60,7 @@ import {
   pickedAmong,
   boxesIn,
   pickWithGate,
+  releaseGates,
   removeOwnElements,
   setGate,
   stopGateAndWatch,
@@ -1488,12 +1489,13 @@ async function openPage(
 
   /**
    * Puts the pages back as the recorder found them, for a browser that
-   * stays open: nothing held back or watched any more, a click still held
-   * passed on, and Playwright's recorder switched off in every document,
-   * since its in-page part keeps the last mode it heard of once the
-   * connection is gone. A page whose dialog is open carries out nothing
-   * until the person answers it, so it is not waited for: what the browser
-   * has by the time the connection closes is still carried out then.
+   * stays open: nothing held back or watched any more, and Playwright's
+   * recorder switched off in every document, since its in-page part keeps
+   * the last mode it heard of once the connection is gone. A click still
+   * held is passed on, except on a page whose dialog is open: such a page
+   * carries out nothing until the person answers, which may be after the
+   * connection closed, so it is not waited for, and a click held there is
+   * dropped, as nothing could pass it on then (`putBackBehindDialog`).
    */
   async function letGo(): Promise<void> {
     const frames = everyFrame();
@@ -1501,16 +1503,12 @@ async function openPage(
       ...frames.map((frame) =>
         unlessDialog(
           frame.page(),
-          Promise.all([
-            frame.evaluate(stopGateAndWatch).catch(() => {}),
-            frame.evaluate(removeOwnElements, TOOLBAR_REMOVE).catch(() => {}),
-            frame.evaluate(followPickingIn, false).catch(() => {}),
-          ])
+          frame.evaluate(putBackCalls()).catch(() => {})
         )
       ),
       ...[...dialogsOpen].map(putBackBehindDialog),
       ...[...held.values()].map(({ frame, input }) =>
-        passOn(frame, input).catch(() => {})
+        unlessDialog(frame.page(), passOn(frame, input)).catch(() => {})
       ),
       switchPlaywrightRecorderOff(frames),
     ]);
@@ -1524,20 +1522,18 @@ async function openPage(
   }
 
   /**
-   * Sends the calls that put back the main frame of a page whose dialog is
-   * open on the page's own DevTools session, and resolves once the browser
-   * has them: one message, where a call of Playwright's may first wait for
-   * an answer the dialog holds. The browser reads a connection's messages
-   * in order, and answers `Target.getTargetInfo` while the dialog is open.
+   * Sends the calls that put back a page whose dialog is open on the page's
+   * own DevTools session, and resolves once the browser has them: one
+   * message, where a call of Playwright's may first wait for an answer the
+   * dialog holds. The browser reads a connection's messages in order, and
+   * answers `Target.getTargetInfo` while the dialog is open. They also
+   * release the gates of the page's same-origin frames, and let through
+   * what each held, which nothing passes on after the connection closes.
    */
   async function putBackBehindDialog(page: Page): Promise<void> {
     const session = await sessions.get(page)?.catch(() => undefined);
     if (!session) return;
-    const expression = [
-      `(${stopGateAndWatch.toString()})()`,
-      `(${removeOwnElements.toString()})(${JSON.stringify(TOOLBAR_REMOVE)})`,
-      `(${followPickingIn.toString()})(false)`,
-    ].join(";");
+    const expression = putBackCalls(`(${releaseGates.toString()})()`);
     void session.send("Runtime.evaluate", { expression }).catch(() => {});
     await session.send("Target.getTargetInfo").catch(() => {});
   }
@@ -1627,6 +1623,19 @@ function reportOf(action: PlaywrightAction): InteractionReport {
 const TOOLBAR_BINDING: ToolbarBinding = "__aymeRecorderToolbar";
 /** The event on the toolbar's host that takes it out of the page. */
 const TOOLBAR_REMOVE = "ayme-recorder-toolbar:remove";
+
+/** The calls that put a document back as the recorder found it, and
+ * `more` after them, as one expression for either way of sending them:
+ * each runs whether the one before it threw. */
+const putBackCalls = (...more: string[]) =>
+  `(() => {${[
+    `(${stopGateAndWatch.toString()})()`,
+    `(${removeOwnElements.toString()})(${JSON.stringify(TOOLBAR_REMOVE)})`,
+    `(${followPickingIn.toString()})(false)`,
+    ...more,
+  ]
+    .map((call) => `try { ${call} } catch {}`)
+    .join("\n")}})()`;
 
 /** Playwright's recorder's mode in which it picks the element whose
  * visibility is asserted. */

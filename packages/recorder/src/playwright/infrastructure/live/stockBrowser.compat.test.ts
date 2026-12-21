@@ -25,6 +25,7 @@ import {
   chromium,
   type BrowserContext,
   type Dialog,
+  type Frame,
   type Locator,
   type Page,
 } from "playwright-core";
@@ -127,8 +128,13 @@ async function onStockPlaywright(
   {
     startRecording = false,
     storage,
+    fullBuild = false,
   }: {
     startRecording?: boolean;
+    /** Attaches to Chromium's own build, as a person's browser is, not its
+     * headless shell, which answers a dialog with Cancel as soon as the
+     * recorder's connection closes. */
+    fullBuild?: boolean;
     storage?: (
       url: string
     ) => Promise<{ loadStorage?: string; saveStorage?: string }>;
@@ -155,6 +161,7 @@ async function onStockPlaywright(
     // Someone else's browser, open on the page before the recorder comes.
     running = await projectChromium.launchPersistentContext("", {
       headless: true,
+      ...(fullBuild ? { channel: "chromium" } : {}),
       args: [`--remote-debugging-port=${debugPort}`],
     });
     const open = running;
@@ -1271,31 +1278,29 @@ const NOTING = `${BUTTONS}
         window.events.push(type + " " + event.target.id));
   </script>`;
 
-/** Lets go, and resolves with how long that took. */
-async function timedLetGo(browser: Harness) {
-  const start = Date.now();
-  await browser.letGo();
-  return Date.now() - start;
-}
+/** A document of the served page that calls `confirm()` as it loads: the
+ * one at `?dialog`, or at `?frame` inside the one at `?framed`. */
+const CONFIRMS_AS_IT_LOADS = `${NOTING}
+  <script>
+    if (location.search === "?dialog" || location.search === "?frame")
+      confirm("Leave?");
+    if (location.search === "?framed")
+      document.write('<iframe src="?frame"></iframe>');
+  </script>`;
 
 /** Well under the 5 seconds letting go waited for a page whose dialog was
  * open. */
 const AT_ONCE_MS = 2_500;
 
-/** The person answers Cancel. The headless shell this suite runs answers
- * it by itself as the recorder's connection closes; a person's browser
- * leaves it to them. */
-const answerCancel = (dialog: Dialog) => dialog.dismiss().catch(() => {});
-
 /** A person's click and another client's Playwright click each reach the
- * page once: a gate left on lets the press through and swallows the click,
- * while Playwright's `click()` still succeeds. */
-async function clicksReach(browser: Harness) {
-  await browser.page.evaluate("window.events = []");
-  await browser.click(browser.page.locator("#first"));
-  await browser.page.locator("#second").click();
+ * document once: a gate left on lets the press through and swallows the
+ * click, while Playwright's `click()` still succeeds. */
+async function clicksReach(browser: Harness, frame: Frame) {
+  await frame.evaluate("window.events = []");
+  await browser.click(frame.locator("#first"));
+  await frame.locator("#second").click();
   await expect
-    .poll(() => browser.page.evaluate("window.events"))
+    .poll(() => frame.evaluate("window.events"))
     .toEqual([
       "mousedown first",
       "click first",
@@ -1304,23 +1309,106 @@ async function clicksReach(browser: Harness) {
     ]);
 }
 
+/** Lets go while `dialog` is open, then the person answers Cancel: the page
+ * takes clicks again, in each of `frames`, and letting go waited for none
+ * of it. */
+async function letGoBehind(
+  browser: Harness,
+  dialog: Dialog,
+  frames: () => Frame[] = () => [browser.page.mainFrame()]
+) {
+  const start = Date.now();
+  await browser.letGo();
+  const took = Date.now() - start;
+
+  await dialog.dismiss();
+  await browser.page.waitForLoadState();
+  for (const frame of frames()) await clicksReach(browser, frame);
+  expect(took).toBeLessThan(AT_ONCE_MS);
+}
+
+/** Goes to a document of the served page that opens a dialog as it loads,
+ * and resolves with the dialog once the recorder knows of it: a read of
+ * its page fails at once. */
+async function toDialogAsItLoads(
+  browser: Harness,
+  dialogs: ReturnType<typeof dialogsOf>,
+  search: string
+) {
+  await browser.page.goto(`${browser.url}${search}`, { waitUntil: "commit" });
+  const dialog = await dialogs.next();
+  await browser.ask({
+    kind: "takeSnapshot",
+    snapshot: "snapshot_1",
+    page: "page_1",
+  });
+  await browser.toldOf("requestFailed");
+  return dialog;
+}
+
 it.runIf(attaching)(
   "lets go at once of a page whose dialog a held click opened, which takes clicks again once the dialog is answered",
   { meta: { compatProjects: ["attach"] } },
   async () => {
-    const browser = await onStockPlaywright(`${DIALOGS}${NOTING}`);
+    const browser = await onStockPlaywright(`${DIALOGS}${NOTING}`, {
+      fullBuild: true,
+    });
     const dialogs = dialogsOf(browser.page);
     await reporting(browser);
     await heldClickOn(browser, "#delete");
-    const dialog = await dialogs.next();
 
-    expect(await timedLetGo(browser)).toBeLessThan(AT_ONCE_MS);
+    await letGoBehind(browser, await dialogs.next());
 
-    await answerCancel(dialog);
+    expect(await browser.page.locator("#delete").textContent()).toBe("Kept");
+  }
+);
+
+// The second click of a double click is held while the first is passed on,
+// and opens the dialog.
+it.runIf(attaching)(
+  "drops a click held behind the dialog when it lets go, so that the page takes clicks again once the dialog is answered",
+  { meta: { compatProjects: ["attach"] } },
+  async () => {
+    const browser = await onStockPlaywright(`${DIALOGS}${NOTING}`, {
+      fullBuild: true,
+    });
+    const dialogs = dialogsOf(browser.page);
+    await holding(browser);
+    const button = browser.page.locator("#delete");
+    await browser.click(button);
+    await browser.click(button, "left", 2);
     await expect
-      .poll(() => browser.page.locator("#delete").textContent())
-      .toBe("Kept");
-    await clicksReach(browser);
+      .poll(() => browser.told.filter(({ kind }) => kind === "inputHeld"))
+      .toHaveLength(2);
+    const { input } = await browser.toldOf("inputHeld");
+    await browser.ask({ kind: "passOn", input });
+
+    await letGoBehind(browser, await dialogs.next());
+  }
+);
+
+// As the engine passes on a held click whose read failed: the page's own
+// dialog keeps the click from reaching it.
+it.runIf(attaching)(
+  "drops a held click still being passed on when it lets go of a page whose dialog is open, so that the page takes clicks again once the dialog is answered",
+  { meta: { compatProjects: ["attach"] } },
+  async () => {
+    const browser = await onStockPlaywright(NOTING, { fullBuild: true });
+    const dialogs = dialogsOf(browser.page);
+    await holding(browser);
+    await browser.click(browser.page.locator("#third"));
+    const { input } = await browser.toldOf("inputHeld");
+    await browser.page.evaluate(() => setTimeout(() => confirm("Leave?")));
+    const dialog = await dialogs.next();
+    await browser.ask({
+      kind: "takeSnapshot",
+      snapshot: "snapshot_1",
+      page: "page_1",
+    });
+    await browser.toldOf("requestFailed");
+    await browser.ask({ kind: "passOn", input });
+
+    await letGoBehind(browser, dialog);
   }
 );
 
@@ -1330,27 +1418,34 @@ it.runIf(attaching)(
   "lets go at once of a page whose dialog opened as its document loaded, which takes clicks again once the dialog is answered",
   { meta: { compatProjects: ["attach"] } },
   async () => {
-    const browser = await onStockPlaywright(`${NOTING}
-      <script>if (location.search === "?dialog") confirm("Leave?")</script>`);
-    const dialogs = dialogsOf(browser.page);
-    await reporting(browser);
-    await browser.ask({ kind: "holdInputs", on: true });
-    await browser.toldOf("inputsHeld");
-    await browser.page.goto(`${browser.url}?dialog`, { waitUntil: "commit" });
-    const dialog = await dialogs.next();
-    // The recorder knows of the dialog: a read of its page fails at once.
-    await browser.ask({
-      kind: "takeSnapshot",
-      snapshot: "snapshot_1",
-      page: "page_1",
+    const browser = await onStockPlaywright(CONFIRMS_AS_IT_LOADS, {
+      fullBuild: true,
     });
-    await browser.toldOf("requestFailed");
+    const dialogs = dialogsOf(browser.page);
+    await holding(browser);
 
-    expect(await timedLetGo(browser)).toBeLessThan(AT_ONCE_MS);
+    await letGoBehind(
+      browser,
+      await toDialogAsItLoads(browser, dialogs, "?dialog")
+    );
+  }
+);
 
-    await answerCancel(dialog);
-    await browser.page.waitForLoadState();
-    await clicksReach(browser);
+it.runIf(attaching)(
+  "lets go at once of a page whose same-origin frame opened a dialog as it loaded, and both take clicks again once the dialog is answered",
+  { meta: { compatProjects: ["attach"] } },
+  async () => {
+    const browser = await onStockPlaywright(CONFIRMS_AS_IT_LOADS, {
+      fullBuild: true,
+    });
+    const dialogs = dialogsOf(browser.page);
+    await holding(browser);
+
+    await letGoBehind(
+      browser,
+      await toDialogAsItLoads(browser, dialogs, "?framed"),
+      () => browser.page.frames()
+    );
   }
 );
 

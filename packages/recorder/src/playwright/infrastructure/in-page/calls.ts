@@ -101,6 +101,28 @@ export function stopGateAndWatch(): void {
   window.__aymeRecorderTargetWatch?.stop();
 }
 
+/** Switches off the gate of the document and of each same-origin frame
+ * inside it, and lets through what each held: for a page whose held inputs
+ * nothing will pass on any more, as the connection is closed, so that a
+ * gate still waiting for one holds nothing after it. A frame of another
+ * origin cannot be reached from here. */
+export function releaseGates(): void {
+  const release = (at: Window): void => {
+    try {
+      const gate = at.__aymeRecorderGate;
+      gate?.set(false);
+      gate?.letThrough(Infinity);
+    } catch {
+      // Another origin's.
+    }
+    Array.from(
+      { length: at.frames.length },
+      (_, index) => at.frames[index]!
+    ).forEach(release);
+  };
+  release(window);
+}
+
 /** Takes the recorder's own highlight away, and tells its toolbar, by the
  * event named `remove`, to take itself away. */
 export function removeOwnElements(remove: string): void {
