@@ -106,8 +106,9 @@ export type Person = {
     target: Locator,
     firstClickReached: () => Promise<void>
   ): Promise<void>;
-  /** Types text key by key, with a short gap between keys. */
-  type(text: string): Promise<void>;
+  /** Types text key by key, with a short gap between keys, on a US
+   * keyboard when no other is named. */
+  type(text: string, keyboard?: keyof typeof KEYBOARDS): Promise<void>;
   /** Presses and releases one named key, such as "Enter". */
   press(key: "Enter" | "Escape" | "ArrowDown"): Promise<void>;
 };
@@ -119,6 +120,50 @@ const NAMED_KEYS = {
   Escape: { code: "Escape", windowsVirtualKeyCode: 27 },
   ArrowDown: { code: "ArrowDown", windowsVirtualKeyCode: 40 },
 } as const;
+
+type Key = {
+  code: string;
+  windowsVirtualKeyCode: number;
+  isKeypad?: boolean;
+};
+const keyAt = (code: string, windowsVirtualKeyCode: number): Key => ({
+  code,
+  windowsVirtualKeyCode,
+});
+
+/** Where each keyboard has the keys typed here that a US keyboard has
+ * elsewhere or not at all, as Chromium gives them. */
+const KEYBOARDS = {
+  us: {},
+  french: {
+    a: keyAt("KeyQ", 65),
+    m: keyAt("Semicolon", 77),
+  },
+  german: {
+    ü: keyAt("BracketLeft", 186),
+    z: keyAt("KeyY", 90),
+  },
+  hungarian: {
+    é: keyAt("Semicolon", 186),
+    á: keyAt("Quote", 222),
+    y: keyAt("KeyZ", 89),
+    z: keyAt("KeyY", 90),
+  },
+  russian: {
+    п: keyAt("KeyG", 71),
+    р: keyAt("KeyH", 72),
+    и: keyAt("KeyB", 66),
+    в: keyAt("KeyD", 68),
+    е: keyAt("KeyT", 84),
+    т: keyAt("KeyN", 78),
+  },
+  keypad: Object.fromEntries(
+    [..."0123456789"].map((digit) => [
+      digit,
+      { ...keyAt(`Numpad${digit}`, 96 + Number(digit)), isKeypad: true },
+    ])
+  ),
+} satisfies Record<string, Record<string, Key>>;
 
 /** A recorder started in this process, on a fixture page. */
 export type Recording = {
@@ -196,12 +241,13 @@ export function personAt(session: CDPSession): Person {
       await wait(40);
       await mouse("mouseReleased", at, { ...released, clickCount: 2 });
     },
-    async type(text) {
+    async type(text, keyboard = "us") {
+      const places: Record<string, Key> = KEYBOARDS[keyboard];
       for (const character of text) {
+        const letter = character.toUpperCase();
         const key = {
           key: character,
-          code: `Key${character.toUpperCase()}`,
-          windowsVirtualKeyCode: character.toUpperCase().charCodeAt(0),
+          ...(places[character] ?? keyAt(`Key${letter}`, letter.charCodeAt(0))),
         };
         await session.send("Input.dispatchKeyEvent", {
           type: "keyDown",

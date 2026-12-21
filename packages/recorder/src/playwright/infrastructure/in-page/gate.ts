@@ -7,6 +7,7 @@ import type {
   HeldClick,
   KeyRoute,
   MouseRoute,
+  PassingKey,
   PressByPage,
 } from "../pageRules";
 import type { elementAbove, pathFacts } from "./watches";
@@ -33,8 +34,8 @@ export type Gate = {
   set(on: boolean): boolean;
   /** A held input is on its way: the click of this count to this point of
    * the viewport, with the number the gate gave it, or the key with this
-   * code. Lets a key through, and a click once `press` says it may be
-   * pressed; the gate closes again by itself when it has arrived. Resolves
+   * name and code. Lets a key through, and a click once `press` says it may
+   * be pressed; the gate closes again by itself when it has arrived. Resolves
    * to false, letting nothing through, when the input was held in another
    * document: that one is gone. */
   open(
@@ -46,7 +47,7 @@ export type Gate = {
           button?: "right" | "middle";
           seq: number;
         }
-      | { code: string },
+      | { key: string; code: string },
     document: string
   ): Promise<boolean>;
   /** The click the gate opened for is pressed now: resolves once the
@@ -173,7 +174,7 @@ export function gateIn(held: string, rules: GateWith): void {
         done?: boolean;
       }
     | undefined;
-  let passingKey: string | undefined;
+  let passingKey: PassingKey | undefined;
   let swallowDoubleClick = false;
   /** Whether the person holds a mouse button down, and who waits for its
    * release. */
@@ -229,7 +230,7 @@ export function gateIn(held: string, rules: GateWith): void {
     open: async (input, heldIn) => {
       if (heldIn !== thisDocument) return false;
       if ("code" in input) {
-        passingKey = input.code;
+        passingKey = input;
         return true;
       }
       passingOn = {
@@ -569,9 +570,9 @@ export function gateIn(held: string, rules: GateWith): void {
   ] as const)
     window.addEventListener(type, onMouse as EventListener, true);
 
-  const pressOf = (event: KeyboardEvent) => {
+  const keyFacts = (event: KeyboardEvent) => {
     const target = elementOf(event);
-    return rules.recordedAsPress({
+    return {
       key: event.key,
       code: event.code,
       ctrl: event.ctrlKey,
@@ -586,14 +587,16 @@ export function gateIn(held: string, rules: GateWith): void {
         }
       ),
       mac: navigator.platform.includes("Mac"),
-    });
+    };
   };
   const nothingFocused = (event: KeyboardEvent) => {
     const target = event.composedPath()[0];
     return target === document.body || target === document.documentElement;
   };
   const holdKey = (event: KeyboardEvent) => {
-    const decided = rules.keyHeld({ on, press: pressOf(event), holding });
+    const facts = keyFacts(event);
+    const press = rules.recordedAsPress(facts);
+    const decided = rules.keyHeld({ on, press, holding });
     if (!decided.held) return;
     if (!heard()) return unheard();
     hold(event);
@@ -605,6 +608,8 @@ export function gateIn(held: string, rules: GateWith): void {
       nothingFocused: nothingFocused(event),
       key: event.key,
       code: event.code,
+      keyCode: event.keyCode,
+      character: rules.givesCharacter(facts),
       modifiers: rules.modifiersOf(event),
       document: thisDocument,
     });

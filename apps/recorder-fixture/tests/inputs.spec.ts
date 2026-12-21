@@ -73,6 +73,49 @@ test.describe("every kind of input", () => {
     expect(interactions[2]!.block).toContain("listitem");
   });
 
+  for (const [size, address] of [
+    ["small", "/inputs.html?small"],
+    ["big", "/inputs.html"],
+  ] as const)
+    test(`text typed right after a click on any keyboard reaches a ${size} page as it was typed, and is recorded so`, async ({
+      startRecording,
+    }) => {
+      const recording = await startRecording(address);
+      const { recorder, page, person } = recording;
+      const inputs = new InputsPage(page);
+      expect(await recorder.send({ type: "record" })).toBe("applied");
+
+      const typed = [
+        ["us", "zoltan"],
+        ["french", "maxime"],
+        ["german", "über"],
+        ["german", "zelt"],
+        ["hungarian", "éva"],
+        ["hungarian", "zizi"],
+        ["russian", "привет"],
+        ["keypad", "2025"],
+      ] as const;
+      const words = typed.map(([, word]) => word);
+      for (const [keyboard, word] of typed) {
+        await person.click(inputs.itemInput);
+        await person.type(word, keyboard);
+        await person.press("Enter");
+        await expect(inputs.listItems).toHaveCount(words.indexOf(word) + 1);
+      }
+
+      await expect(inputs.listItems).toHaveText(words);
+      expect(await inputs.keys()).toEqual(
+        words.flatMap((word) => [...word, "Enter"])
+      );
+      await person.pause();
+      const fills = interactionsOf(await finish(recording)).filter(
+        (entry) => entry.field("type") === "fill"
+      );
+      expect(fills.map((entry) => entry.field("text"))).toEqual(
+        words.map((word) => (word === "2025" ? '"2025"' : word))
+      );
+    });
+
   test("a choice, an upload, a double click, a click on an unlisted element, inside a frame and a shadow root, and a key with nothing focused are recorded", async ({
     startRecording,
   }) => {

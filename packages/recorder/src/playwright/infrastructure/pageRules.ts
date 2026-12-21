@@ -59,6 +59,17 @@ export function typingKey(key: KeyFacts): boolean {
   return key.key === "Insert" && key.shift && !key.mac;
 }
 
+/**
+ * Whether a key gives a character, as opposed to a named key, such as "Tab",
+ * or a shortcut. Told by its shape, not its length: one key of an Arabic
+ * keyboard gives two letters. Option gives characters on a Mac, as the @ of
+ * many keyboards; elsewhere Alt makes a shortcut.
+ */
+export function givesCharacter(key: KeyFacts): boolean {
+  if (key.ctrl || key.meta || (key.alt && !key.mac)) return false;
+  return !/^\w{2,}$/.test(key.key);
+}
+
 export function keyTarget(
   target: {
     readonly nodeName: string;
@@ -619,6 +630,9 @@ export function modifierMask(modifiers: readonly Modifier[]): number {
  * notes that the key it sent on arrived, or considers holding it. */
 export type KeyRoute = "ignore" | "keyUp" | "arrived" | "consider";
 
+/** The key the gate sends on, as it was held. */
+export type PassingKey = { readonly key: string; readonly code: string };
+
 /** The route of a key event. A modifier on its own, and a key that composes
  * text, change nothing on the page. */
 export function keyRoute(
@@ -631,13 +645,21 @@ export function keyRoute(
   },
   gate: {
     readonly picking: boolean;
-    /** The code of the key the gate sends on, if one is on its way. */
-    readonly passingKey: string | undefined;
+    /** The key the gate sends on, if one is on its way. */
+    readonly passingKey: PassingKey | undefined;
   }
 ): KeyRoute {
   if (!event.trusted || gate.picking) return "ignore";
   if (event.type === "keyup") return "keyUp";
-  if (event.code === gate.passingKey) return "arrived";
+  // Playwright presses a shortcut at its place on a US keyboard, with Shift
+  // as a capital, and a key it has no name for by its place: only one of the
+  // two is then as it was held.
+  if (
+    gate.passingKey &&
+    (event.code === gate.passingKey.code ||
+      event.key.toLowerCase() === gate.passingKey.key.toLowerCase())
+  )
+    return "arrived";
   if (event.composing) return "ignore";
   return ["Shift", "Control", "Meta", "Alt", "Process"].includes(event.key)
     ? "ignore"
@@ -727,6 +749,7 @@ export function letThroughUpTo<
 }
 
 export type GateRules = {
+  readonly givesCharacter: typeof givesCharacter;
   readonly recordedAsPress: typeof recordedAsPress;
   readonly keyTarget: typeof keyTarget;
   readonly clickHeld: typeof clickHeld;

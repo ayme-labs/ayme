@@ -67,7 +67,8 @@ records a real browser is not.
   `--phase` from 1.63.
 
 - `inputs.spec.ts` records every kind of input on `app/inputs.html` the same
-  way: typing, key presses, a native select, a file upload, a double click,
+  way: typing, on a small page (`?small`) and a big one on keyboards of several
+  languages too, key presses, a native select, a file upload, a double click,
   and clicks inside a frame, an open shadow root and on an element the page
   structure does not list.
 

@@ -3474,6 +3474,60 @@ it("holds every key while a held input waits, and lets keys reach the page again
   expect(held()).toHaveLength(3);
 });
 
+it("passes a held key on as the person's keyboard gave it, and holds it no second time: a character with its own place, and a shortcut whose key is elsewhere on a US keyboard", async () => {
+  const browser = await onStockPlaywright(
+    `<label>Item <input id="item" /></label>
+    <script>
+      window.keys = [];
+      document.addEventListener("keydown", (event) =>
+        keys.push([event.key, event.code, event.keyCode, event.location].join(" "))
+      );
+    </script>`
+  );
+  await holding(browser);
+  await browser.page.locator("#item").focus();
+  const session = await browser.page.context().newCDPSession(browser.page);
+  // Each key as Chromium has it: a Hungarian é and z, a Russian п, a Shift
+  // with a Hungarian ', the keypad's 5, and a Hungarian Control+Z.
+  const given = [
+    { key: "é", code: "Semicolon", windowsVirtualKeyCode: 186 },
+    { key: "z", code: "KeyY", windowsVirtualKeyCode: 90 },
+    { key: "п", code: "KeyG", windowsVirtualKeyCode: 71 },
+    { key: "'", code: "Digit1", windowsVirtualKeyCode: 49, modifiers: 8 },
+    { key: "5", code: "Numpad5", windowsVirtualKeyCode: 101, isKeypad: true },
+    { key: "z", code: "KeyY", windowsVirtualKeyCode: 90, modifiers: 2 },
+  ];
+  for (const key of given) {
+    const text = key.modifiers === 2 ? {} : { text: key.key };
+    await session.send("Input.dispatchKeyEvent", {
+      type: "text" in text ? "keyDown" : "rawKeyDown",
+      ...key,
+      ...text,
+    });
+    await session.send("Input.dispatchKeyEvent", { type: "keyUp", ...key });
+  }
+  const held = () =>
+    browser.told.filter((signal) => signal.kind === "inputHeld");
+  await expect.poll(() => held().length).toBe(given.length);
+
+  for (const { input } of held()) {
+    await browser.ask({ kind: "passOn", input });
+    await browser.toldOf("inputPassedOn", (signal) => signal.input === input);
+  }
+
+  expect(await browser.page.evaluate("keys")).toEqual([
+    "é Semicolon 186 0",
+    "z KeyY 90 0",
+    "п KeyG 71 0",
+    "' Digit1 49 0",
+    "5 Numpad5 101 3",
+    // Playwright presses a shortcut, at its place on a US keyboard.
+    "Control ControlLeft 17 1",
+    "z KeyZ 90 0",
+  ]);
+  expect(held()).toHaveLength(given.length);
+});
+
 /** The page a document left an input to because Playwright would not hear
  * of it, as the adapter tells of it. */
 const notRecorded = (browser: Harness) =>
