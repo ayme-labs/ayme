@@ -17,8 +17,6 @@ import {
 import { VisitIdFactory } from "./VisitIdFactory";
 import { StructuralIdentityLedger } from "./StructuralIdentityLedger";
 
-export type { StructuralVisitSnapshot } from "./StructuralTimeline";
-
 /**
  * A page's identity ledger and the observations it has not reconciled yet.
  * One per page across its same-document Visits, not one per Visit, so an
