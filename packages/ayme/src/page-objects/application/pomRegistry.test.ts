@@ -359,6 +359,55 @@ describe("Page Object registry", () => {
     logged.mockRestore();
   });
 
+  it.each([
+    [
+      "loads",
+      "locator.evaluateAll: Execution context was destroyed, most likely because of a navigation",
+    ],
+    [
+      "closes",
+      "locator.evaluateAll: Target page, context or browser has been closed",
+    ],
+  ])(
+    "fails the read when the page %s under it, and calls no Page Object broken",
+    async (_, message) => {
+      const { registry, register } = onePage();
+      let pageWentAway = false;
+      class Shell {
+        readonly root = locator({
+          count: async () => {
+            if (pageWentAway) throw new Error(message);
+            return 1;
+          },
+        });
+      }
+      ayme({ root: rootOf })(Shell);
+      registerCompiled(Shell, {
+        ...emptyManifest("Shell"),
+        members: [{ memberName: "root", kind: "locator", access: "field" }],
+      });
+      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+      register(Shell);
+      await registry.probeRegisteredPomMembers();
+      pageWentAway = true;
+
+      await expect(
+        registry.readPageObjectTree(async () => ({
+          tree: StructuralTree.fromAriaSnapshotYaml(
+            "",
+            new SyntheticAriaRefFactory()
+          ),
+        }))
+      ).rejects.toThrow(message);
+
+      expect(registry.listRegisteredPoms()).toMatchObject([
+        { presentPaths: new Set([""]) },
+      ]);
+      expect(logged).not.toHaveBeenCalled();
+      logged.mockRestore();
+    }
+  );
+
   it("rejects a Page Object reaching a different class with a reached name", async () => {
     const { registry, register, unregister } = onePage();
 

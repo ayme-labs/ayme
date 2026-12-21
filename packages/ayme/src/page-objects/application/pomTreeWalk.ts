@@ -12,7 +12,7 @@ import {
   pageObjectCodeSentence,
   type PageObjectCodeFailure,
 } from "../domain/pageObjectCodeFailure";
-import { RuntimeStateError } from "../../shared";
+import { pageWentAway, RuntimeStateError } from "../../shared";
 import { noteMemberRead, noteRegisteredPageObject } from "../../runs/domain";
 import {
   absentPomRoot,
@@ -77,7 +77,9 @@ export async function resolveTargets(
  * members, and the elements they hold. It reads the page and the Page
  * Objects only; what to log is the caller's. A read that fails leaves the
  * Page Object absent, with a diagnostic that names it and the error, so it
- * fails no other Page Object's read.
+ * fails no other Page Object's read. One the page went away under rejects:
+ * it says nothing about the Page Object, and the Session names the load only
+ * for a listing that fails.
  */
 export async function observePageObject(
   driver: PageDriver,
@@ -88,6 +90,7 @@ export async function observePageObject(
   try {
     return await walkPageObject(driver, instance, manifest, projectDir);
   } catch (error) {
+    if (pageWentAway(error)) throw error;
     return {
       instances: [],
       memberObservations: [

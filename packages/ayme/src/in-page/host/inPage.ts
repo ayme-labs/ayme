@@ -10,6 +10,7 @@ import { selectorForRef } from "@ayme-dev/core/structural-observation";
 import { version as packageVersion } from "../../../package.json";
 import {
   AymeError,
+  contextDestroyed,
   RuntimeStateError,
   type ActionOutcome,
   type Capture,
@@ -621,14 +622,6 @@ function alreadyRegistered(error: unknown, binding: string): boolean {
   return (
     error instanceof Error &&
     error.message.includes(`Function "${binding}" has been already registered`)
-  );
-}
-
-/** Whether `error` is Playwright's for a call whose context a navigation destroyed. */
-function contextDestroyed(error: unknown): boolean {
-  return (
-    error instanceof Error &&
-    error.message.includes("Execution context was destroyed")
   );
 }
 
