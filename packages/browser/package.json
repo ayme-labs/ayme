@@ -19,6 +19,8 @@
     "lint": "eslint src --max-warnings 0",
     "test": "vitest run",
     "test:compat": "vitest run --config vitest.compat.config.ts",
+    "test:range": "vitest run src/playwrightRange.check.test.ts",
+    "test:config-loader": "vitest run src/playwrightConfig.integration.test.ts",
     "typecheck": "tsc --noEmit",
     "test:crap": "vitest run --config vitest.crap.config.ts --coverage",
     "test:mutation": "stryker run"

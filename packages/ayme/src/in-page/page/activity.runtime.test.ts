@@ -4,7 +4,7 @@ import { useChromium } from "../../../testing/nodeHost.testSupport";
 import { savePageProbes } from "../../../testing/savePageProbes.testSupport";
 
 // Playwright's highlight adds an overlay host under <html>; that it is no
-// page activity is checked in inPageDriver.node.test.ts.
+// page activity is checked in inPageDriver.runtime.test.ts.
 
 useChromium();
 

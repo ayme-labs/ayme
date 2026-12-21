@@ -1,5 +1,4 @@
-import type { StructuralActionId } from "./StructuralAction";
-import type { VisitId, VisitStartedCause } from "./Visit";
+import type { VisitStartedCause } from "./Visit";
 import {
   MonotonicTimeMsSchema,
   type MonotonicTimeMs,
@@ -13,12 +12,9 @@ import {
   type StructuralVisitSnapshot,
   type StructuralActionCompletedEntry,
   type StructuralActionStartedEntry,
-  type StructuralActionTimelineEvidence,
-  type StructuralTreeEvidenceResolver,
   type StructuralNavigationEntry,
   type StructuralObservationEntry,
   type StructuralVisitOpeningNavigationEntry,
-  type StructuralVisitTimelineEvidence,
 } from "./StructuralTimeline";
 import { VisitIdFactory } from "./VisitIdFactory";
 import {
@@ -67,8 +63,8 @@ export type NavigationRegistration =
 export class StructuralObservationSession {
   private readonly _visitIdSource = new VisitIdFactory();
   private readonly _clock: { now(): number };
-  private _timeline: StructuralTimeline;
-  private _identities = new Map<PageId, PageIdentities>();
+  private readonly _timeline: StructuralTimeline;
+  private readonly _identities = new Map<PageId, PageIdentities>();
 
   constructor(options: StructuralObservationSessionOptions) {
     this._clock = options.clock;
@@ -122,7 +118,6 @@ export class StructuralObservationSession {
   recordObservation(
     entry: StructuralObservationEntry
   ): StructuralObservationEntry {
-    this._timeline.recordObservation(entry);
     this._pageIdentities(entry.pageId).pending.push({
       entry,
       moment: {
@@ -230,50 +225,8 @@ export class StructuralObservationSession {
     );
   }
 
-  currentVisitIdForPage(pageId: PageId): VisitId | null {
-    return this._timeline.currentVisitIdForPage(pageId);
-  }
-
-  async getVisitEvidence(
-    visitId: VisitId,
-    resolveTree?: StructuralTreeEvidenceResolver
-  ): Promise<StructuralVisitTimelineEvidence> {
-    return this._timeline.getVisitEvidence(visitId, resolveTree);
-  }
-
-  async getActionEvidence(
-    actionId: StructuralActionId,
-    resolveTree?: StructuralTreeEvidenceResolver
-  ): Promise<StructuralActionTimelineEvidence> {
-    return this._timeline.getActionEvidence(actionId, resolveTree);
-  }
-
-  actionCrossedVisitBoundary(actionId: StructuralActionId): boolean {
-    return this._timeline.actionCrossedVisitBoundary(actionId);
-  }
-
-  actionOwningVisitId(actionId: StructuralActionId): VisitId {
-    return this._timeline.actionOwningVisitId(actionId);
-  }
-
-  actionOwningVisitHasEnded(actionId: StructuralActionId): boolean {
-    return this._timeline.actionOwningVisitHasEnded(actionId);
-  }
-
-  getNavigationSignalForAction(
-    actionId: StructuralActionId
-  ): { toUrl: string } | null {
-    return this._timeline.getNavigationSignalForAction(actionId);
-  }
-
   getVisits(): StructuralVisitSnapshot[] {
     return [...this._timeline.visits()];
-  }
-
-  reset(): void {
-    this._timeline = new StructuralTimeline();
-    this._visitIdSource.reset();
-    this._identities = new Map();
   }
 
   private _pageIdentities(pageId: PageId): PageIdentities {
