@@ -1,5 +1,4 @@
 export {
-  ALREADY_RECORDING,
   callAnswer,
   commandLine,
   detachRefused,
@@ -30,8 +29,6 @@ export {
   unanswerable,
   unknownRequest,
   rebuildFailedLine,
-  RECORDED,
-  recordAnswer,
   recordRefusedHeadless,
   swapRefusedLine,
   unwatchedLine,
@@ -64,4 +61,16 @@ export { TabDialogOpen, type Dialog, type TabDialog } from "./dialog";
 export { ActionNotStarted, RunError, type RunAnswer } from "./run";
 export { TabLoading, type TabDocument } from "./loading";
 export type { SessionAnswer, SessionEnd, SessionRequest } from "./requests";
+export {
+  recordingEnded,
+  recordingLost,
+  recordingRuns,
+  recordingStarted,
+  recordingStatus,
+  recordingsTold,
+  type RecordingOutcome,
+  type RecordingRequest,
+  type Recordings,
+  type RunningRecording,
+} from "./recording";
 export { brokenRebuild, brokenStart, SessionStartError } from "./startError";
