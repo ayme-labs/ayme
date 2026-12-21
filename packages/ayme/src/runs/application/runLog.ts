@@ -49,12 +49,6 @@ type RunFields = {
    * told its Caller another one, such as that the page started loading.
    */
   cause?: string;
-  /**
-   * Failed Runs only: why it failed beyond what its error says, which a
-   * Session adds as it passes the Run on to its Inspector window. The log
-   * itself never records one.
-   */
-  note?: string;
   /** When it started, in epoch milliseconds. */
   startedAt: number;
   /** How long it took; absent while it runs. */

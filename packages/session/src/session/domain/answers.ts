@@ -307,13 +307,12 @@ export const callAnswer = (answer: RunAnswer): SessionAnswer => ({
 
 /** The answer to `ayme call` when its Run was refused or failed, followed
  * by the tree of its changes. A refusal also carries, as data, the Page
- * Object Code that threw on its page. When the browser refused a URL and
- * the Session's browser does not get the `unapplied` baseURL, it says why. */
+ * Object Code that threw on its page. The `note` the Session has on why it
+ * failed, such as `refusedUrlNote`, follows the error. */
 export function runFailed(
-  { message, changes, failures, invalidUrl }: RunError,
-  unapplied: readonly string[]
+  { message, changes, failures }: RunError,
+  note: string | undefined
 ): SessionAnswer {
-  const note = invalidUrl ? refusedUrlNote(unapplied) : undefined;
   const why = note === undefined ? message : `${message.trimEnd()}\n${note}`;
   const text =
     changes === undefined

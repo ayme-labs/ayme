@@ -1,8 +1,7 @@
 import { expect, it } from "vitest";
-import type { Run as LogRun } from "@ayme-dev/ayme";
 
 import { anInteraction, aRun } from "../../../testing/runs/runs";
-import { shownRuns } from "./logRuns";
+import { type LogRun, shownRuns } from "./logRuns";
 
 it("shows the Interactions as the log recorded them, members included, also for a kept row the log still lists", () => {
   const named = anInteraction({ member: "Editor.saveButton" });

@@ -289,7 +289,9 @@ export const openSession = (
             Effect.flatMap((hosted) => tellingItsRun(hosted.call(tool, input))),
             Effect.map(callAnswer),
             Effect.catch((error) =>
-              Effect.succeed(runFailed(error, started.held.unapplied))
+              Effect.succeed(
+                runFailed(error, runNoteOf(started.held)?.(error.message))
+              )
             )
           );
         return started.tabs.chosen(tab, { tool, input }).pipe(
@@ -621,10 +623,11 @@ function untilClosed(
   };
 }
 
-/** The note the Session adds under a Run's error, by the error. */
+/** The note the Session adds to a failed Run, by its error: after the error
+ * in the answer to `ayme call`, and under it in the Inspector. */
 type RunNoteOf = (error: string) => string | undefined;
 
-/** The note under the error of a Run on `held`: why the browser refused a
+/** The note on a failed Run on `held`: why the browser refused a
  * relative URL, when it does not get the config's baseURL. None when no
  * Run on it can have one. */
 const runNoteOf = (held: HeldBrowser): RunNoteOf | undefined => {
