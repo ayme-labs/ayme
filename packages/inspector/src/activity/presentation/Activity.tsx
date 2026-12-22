@@ -7,12 +7,16 @@ import { useCopy } from "../../shared/presentation";
 import { timelineRows } from "../../runs/domain";
 import { type RunsProps, useRunsTimeline } from "../../runs/presentation";
 import {
-  activityRows,
-  happened,
+  activityBlocks,
   namedClasses,
+  removalCauses,
+  rowsOf,
+  tally,
+  type ActivitySettings,
   type ActivityShow,
 } from "../domain";
 import { ActivityView } from "../view";
+import { Pulse } from "./Pulse";
 import type { Recording } from "./useRecording";
 
 export type ActivityProps = Pick<
@@ -33,19 +37,25 @@ export type ActivityProps = Pick<
   recording: Recording;
   maximized: boolean;
   onMaximizedChange: (maximized: boolean) => void;
+  settings: ActivitySettings;
+  onSettingsChange: (settings: ActivitySettings) => void;
+  hasPageObjects: boolean;
   /** The classes of the Page Objects the selection names; none for a
    * selection that names the whole page, which every step belongs to. */
   scopeClasses?: ReadonlySet<string> | undefined;
   onPickClass?: ((className: string) => void) | undefined;
 };
 
-/** How near the end the list is still "at the end", in pixels. */
+/** How near its newest end the list is still "at" it, in pixels. */
 const NEAR_END = 48;
+/** How long after a press what grows in the list counts as the person's
+ * doing, in milliseconds: a card opens within a frame or two. */
+const TOUCH_MS = 400;
 
 /**
- * Concept B's region: the Session's Runs and the recording's steps as one
- * list, oldest first, which follows its newest row while the person is at
- * the end of it.
+ * The region below the page: the Session's Runs and the recordings' steps
+ * as one list, which follows its newest row while the person is at that
+ * end of it, and counts what came while they read further back.
  */
 export function Activity({
   runs,
@@ -63,16 +73,27 @@ export function Activity({
   recording,
   maximized,
   onMaximizedChange,
+  settings,
+  onSettingsChange,
+  hasPageObjects,
   scopeClasses,
   onPickClass,
 }: ActivityProps) {
   const [show, setShow] = useState<ActivityShow>("all");
+  const [failedOnly, setFailedOnly] = useState(false);
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
+  const [chapters, setChapters] = useState<ReadonlyMap<number, boolean>>(
+    new Map()
+  );
+  // What the person saw last before they left the list's newest end.
+  const [since, setSince] = useState<number | null>(null);
   const timeline = useRunsTimeline(focus, open, onFocusShown);
   const { copied, copy } = useCopy();
   const { state, recordings } = recording;
   const { commands, setup } = timelineOf(state);
+  const { order } = settings;
 
-  const rows = useMemo(() => {
+  const blocks = useMemo(() => {
     const inScope = (entry: TimelineEntry) => {
       if (allRuns || !scopeClasses) return true;
       const changes = entry.pageObjectChanges;
@@ -80,54 +101,159 @@ export function Activity({
       const named = namedClasses(changes);
       return [...scopeClasses].some((name) => named.has(name));
     };
-    return activityRows(timelineRows(unscopedRuns, runs), recordings, {
+    return activityBlocks(timelineRows(unscopedRuns, runs), recordings, {
       show,
+      order,
+      failedOnly,
+      stepsApart: settings.runSteps === "apart",
       inScope,
     });
-  }, [unscopedRuns, runs, recordings, show, allRuns, scopeClasses]);
-  const total = useMemo(
-    () => happened(activityRows(timelineRows(unscopedRuns), recordings)),
+  }, [
+    unscopedRuns,
+    runs,
+    recordings,
+    show,
+    order,
+    failedOnly,
+    settings.runSteps,
+    allRuns,
+    scopeClasses,
+  ]);
+  const everything = useMemo(
+    () => activityBlocks(timelineRows(unscopedRuns), recordings),
     [unscopedRuns, recordings]
   );
+  const total = useMemo(() => tally(everything), [everything]);
+  const causes = useMemo(() => removalCauses(everything), [everything]);
+  const rows = useMemo(() => rowsOf(blocks), [blocks]);
+  const newest = rows.reduce((at, row) => Math.max(at, row.at), 0);
+  const fresh =
+    since === null
+      ? 0
+      : rows.filter((row) => row.kind !== "visit" && row.at > since).length;
+  const running = unscopedRuns.find((run) => run.status === "running");
 
-  // The list follows its end while the person is there: a step or a Run
-  // that arrives stays in view. One who scrolled up is left where they are.
+  // The list follows its newest end while the person is there: a step or a
+  // Run that arrives stays in view. One who scrolled away is left where
+  // they are, and told how much came since.
   const scroller = useRef<HTMLDivElement>(null);
   const atEnd = useRef(true);
-  const empty = rows.length === 0;
+  const seen = useRef(0);
+  const empty = blocks.length === 0;
+  const toEnd = (element: HTMLElement) => {
+    element.scrollTop = order === "oldest" ? element.scrollHeight : 0;
+  };
+  useEffect(() => {
+    seen.current = newest;
+  }, [newest]);
+  // When the person last pressed or typed in the list: what grows right
+  // after is theirs, a card they opened, and does not move the list.
+  const touched = useRef(0);
   useEffect(() => {
     const element = scroller.current;
     if (!element) return;
+    let lastTop = element.scrollTop;
     const note = () => {
-      atEnd.current =
-        element.scrollHeight - element.clientHeight - element.scrollTop <
-        NEAR_END;
+      const top = element.scrollTop;
+      // A person leaves the newest end by scrolling away from it. A scroll
+      // the other way is the list's own: it grew, or it was moved here.
+      const away = order === "oldest" ? top < lastTop : top > lastTop;
+      lastTop = top;
+      const at =
+        order === "oldest"
+          ? element.scrollHeight - element.clientHeight - top < NEAR_END
+          : top < NEAR_END;
+      if (at === atEnd.current) return;
+      if (!at && !away) {
+        toEnd(element);
+        return;
+      }
+      atEnd.current = at;
+      setSince(at ? null : seen.current);
+    };
+    const touch = () => {
+      touched.current = performance.now();
     };
     element.addEventListener("scroll", note, { passive: true });
-    return () => element.removeEventListener("scroll", note);
-    // The scroller is another element once the list has rows.
-  }, [open, empty]);
+    element.addEventListener("pointerdown", touch, { passive: true });
+    element.addEventListener("keydown", touch, { passive: true });
+    // A window made smaller or larger keeps the newest row in view, and so
+    // does a row that grows after it arrived, as a step does when its
+    // changes are read.
+    // Where no ResizeObserver is, as in jsdom, the list follows new rows
+    // alone.
+    const resized =
+      typeof ResizeObserver === "undefined"
+        ? undefined
+        : new ResizeObserver(() => {
+            if (!atEnd.current) return;
+            if (performance.now() - touched.current < TOUCH_MS) note();
+            else toEnd(element);
+          });
+    resized?.observe(element);
+    if (element.firstElementChild) resized?.observe(element.firstElementChild);
+    return () => {
+      element.removeEventListener("scroll", note);
+      element.removeEventListener("pointerdown", touch);
+      element.removeEventListener("keydown", touch);
+      resized?.disconnect();
+    };
+    // The scroller is another element once the list has rows, and when
+    // the region takes the window or gives it back.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- toEnd reads the order alone, which is listed
+  }, [open, empty, order, maximized]);
+  // What the list gained moves it to its newest end.
   useLayoutEffect(() => {
     const element = scroller.current;
-    if (element && atEnd.current) element.scrollTop = element.scrollHeight;
-  });
+    if (element && atEnd.current) toEnd(element);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- toEnd reads the order alone, which is listed
+  }, [rows.length, newest, order, open, maximized]);
 
   const arriving = useArriving(state);
+
+  const giveRoom = (next: boolean) => {
+    if (next) onOpenChange(true);
+    onMaximizedChange(next);
+  };
+  // E gives Activity the window or takes it back, while no text field has
+  // the key. A folded region opens first: the window would show nothing.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.composedPath()[0];
+      if (
+        event.key.toLowerCase() !== "e" ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.altKey ||
+        (target instanceof HTMLElement &&
+          (target.isContentEditable ||
+            ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)))
+      )
+        return;
+      event.preventDefault();
+      giveRoom(!open || !maximized);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- giveRoom calls the two handlers the Inspector hands down, which it makes anew each render
+  }, [open, maximized]);
 
   return (
     <ActivityView
       arriving={arriving}
-      rows={rows}
+      blocks={blocks}
       total={total}
+      settings={settings}
+      onSettingsChange={onSettingsChange}
+      hasPageObjects={hasPageObjects}
       open={open}
       onOpenChange={onOpenChange}
       maximized={maximized}
-      onMaximizedChange={(next) => {
-        if (next) onOpenChange(true);
-        onMaximizedChange(next);
-      }}
+      onMaximizedChange={giveRoom}
       show={show}
       onShowChange={setShow}
+      failedOnly={failedOnly}
+      onFailedOnlyChange={setFailedOnly}
       scopeLabel={scopeLabel}
       allRuns={allRuns}
       onAllRunsChange={onAllRunsChange}
@@ -136,7 +262,7 @@ export function Activity({
       primary={recording.primary}
       live={recording.live}
       status={recording.status}
-      failed={recording.failed}
+      problem={recording.problem}
       commands={commands}
       {...(setup === undefined ? {} : { setup })}
       onCommand={recording.send}
@@ -155,6 +281,39 @@ export function Activity({
       scroller={scroller}
       copied={copied}
       onCopy={(id, text) => copy(text, id)}
+      expanded={expanded}
+      onExpandedChange={(id, opened) =>
+        setExpanded((known) => {
+          const next = new Set(known);
+          if (opened) next.add(id);
+          else next.delete(id);
+          return next;
+        })
+      }
+      chapters={chapters}
+      onChapterChange={(number, opened) =>
+        setChapters((known) => new Map(known).set(number, opened))
+      }
+      since={since}
+      fresh={fresh}
+      onShowNewest={() => {
+        const element = scroller.current;
+        if (!element) return;
+        atEnd.current = true;
+        setSince(null);
+        toEnd(element);
+      }}
+      causes={causes}
+      pulse={
+        <Pulse
+          lastAt={newest > 0 ? newest : null}
+          running={
+            running
+              ? { name: running.toolName, since: running.startedAt }
+              : null
+          }
+        />
+      }
       timeline={timeline.timeline}
       closedRuns={timeline.closedRuns}
       openFolds={timeline.openFolds}

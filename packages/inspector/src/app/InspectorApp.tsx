@@ -184,16 +184,23 @@ export function InspectorApp({
       lens: object ? "page" : "model",
     }));
   };
+  // Until the page is read, it counts as having Page Objects: Activity
+  // would take the window for a moment and give it back.
+  const hasPageObjects =
+    !pageStateRead || [...walk(runtime.pageModel.objects)].length > 0;
+  const activityOnly =
+    oneWindow?.maximized(hasPageObjects) === true && viewState.runs.open;
   const region = oneWindow ? (
     <RunsRegion
       label="Activity"
       collapsed={!viewState.runs.open}
-      maximized={oneWindow.maximized}
+      maximized={activityOnly}
     >
       {oneWindow.region({
         ...runsInput,
         scopeClasses,
         onPickClass: pickClass,
+        hasPageObjects,
       })}
     </RunsRegion>
   ) : (
@@ -226,7 +233,7 @@ export function InspectorApp({
       }
       detail={<DetailPane>{detail}</DetailPane>}
       runs={region}
-      runsOnly={oneWindow?.maximized === true}
+      runsOnly={activityOnly}
       regions={preferences.regions}
       onRegionsChange={(regions) => updatePreferences({ regions })}
     />

@@ -1,1 +1,1 @@
-export { ActivityView, type ActivityViewProps } from "./ActivityView";
+export { ActivityView, PulseView } from "./ActivityView";

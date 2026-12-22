@@ -27,13 +27,16 @@ export type RegionInput = Pick<
   scopeClasses?: ReadonlySet<string> | undefined;
   /** Selects the Page Objects of a class in the tree. */
   onPickClass: (className: string) => void;
+  /** The page has Page Objects for the lenses above to show. */
+  hasPageObjects: boolean;
 };
 
 export type OneWindow = {
   /** What the region below the page shows in place of Runs. */
   readonly region: (input: RegionInput) => ReactNode;
-  /** The region fills the window. */
-  readonly maximized: boolean;
+  /** Whether the region fills the window: by the person's choice, else
+   * while a recording runs or the page has no Page Objects to show. */
+  readonly maximized: (hasPageObjects: boolean) => boolean;
 };
 
 export const OneWindowContext = createContext<OneWindow | null>(null);

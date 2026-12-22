@@ -14,7 +14,8 @@
 //
 // Scenarios: record-only (a project without Page Objects), agent (an agent
 // works, nothing is recorded), long (a long session: recordings, failed
-// Runs, two Tabs), plain (the inbox, nothing prepared).
+// Runs, two Tabs), worst (worst-case content: long, unbreakable, mixed
+// scripts, many rows), plain (the inbox, nothing prepared).
 import { spawn } from "node:child_process";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
@@ -132,6 +133,8 @@ async function start(scenario) {
   const context = await chromium.launchPersistentContext(profile, {
     args: [`--remote-debugging-port=${windowPort}`],
     viewport: { width: 1180, height: 820 },
+    // So "Copy" works as it does for a person.
+    permissions: ["clipboard-read", "clipboard-write"],
   });
   // The window mounts in a closed shadow root, which a reviewer's locators
   // cannot reach: open it, as the Inspector's own dogfooding does.
@@ -147,7 +150,20 @@ async function start(scenario) {
   const win = context.pages()[0] ?? (await context.newPage());
   await win.goto(windowUrl);
 
+  // The window's size is this process's to set: another connection's
+  // size ends with that connection.
+  const control = createServer(async (request, response) => {
+    const asked = new URL(request.url, "http://x").searchParams;
+    await win.setViewportSize({
+      width: Number(asked.get("w")),
+      height: Number(asked.get("h")),
+    });
+    response.end("ok");
+  });
+  await new Promise((resolve) => control.listen(0, "127.0.0.1", resolve));
+
   const state = {
+    control: `http://127.0.0.1:${control.address().port}`,
     scenario,
     session,
     project,
@@ -166,6 +182,7 @@ async function start(scenario) {
     await context.close().catch(() => {});
     await run(session, project, ["close"]);
     server.close();
+    control.close();
     await rm(stateFile, { force: true });
     await rm(profile, { recursive: true, force: true });
     if (project !== fixture)
@@ -174,6 +191,12 @@ async function start(scenario) {
   };
   process.on("SIGINT", stop);
   process.on("SIGTERM", stop);
+  // A scenario that fails takes its Session and its browsers with it: on a
+  // machine other agents share, a leftover browser is theirs to pay for.
+  process.on("unhandledRejection", (reason) => {
+    console.error(reason);
+    void stop();
+  });
 
   const app = await chromium.connectOverCDP(appCdp);
   const pageAt = (path) =>
@@ -194,11 +217,18 @@ async function start(scenario) {
   /** One thing an agent does on the inbox: mostly a tool, sometimes a read,
    * sometimes a call that fails. */
   let turn = 0;
+  // The inbox's address as its Tab shows it: `--tab` takes it exactly.
+  let inbox = `${origin}/inbox.html`;
   const agentTurn = async () => {
     turn += 1;
-    const inbox = `${origin}/inbox.html`;
     if (turn % 9 === 0)
       return call("InboxMessage.toggleStar", { id: "po999" }, inbox);
+    if (turn % 11 === 0) {
+      // The agent archives a message, then asks for it again.
+      const id = await anId();
+      await call("InboxMessage.archive", { id }, inbox);
+      return call("InboxMessage.toggleStar", { id }, inbox);
+    }
     if (turn % 7 === 0) return run(session, project, ["page-objects"]);
     if (turn % 5 === 0)
       return call("InboxMessage.archive", { id: await anId() }, inbox);
@@ -209,7 +239,7 @@ async function start(scenario) {
   const anId = async () => {
     const read = await run(session, project, [
       "page-objects",
-      `--tab=${origin}/inbox.html`,
+      `--tab=${inbox}`,
     ]);
     return /InboxMessage (po\d+)/.exec(read.out)?.[1] ?? "po1";
   };
@@ -248,7 +278,8 @@ async function start(scenario) {
 
   if (scenario === "agent" || scenario === "long") {
     // The inbox starts with more rows, so tools have something to work on.
-    await pageAt("inbox.html").goto(`${origin}/inbox.html?rows=8`);
+    inbox = `${origin}/inbox.html?rows=8`;
+    await pageAt("inbox.html").goto(inbox);
     await pause(1500);
   }
   if (scenario === "long") {
@@ -259,22 +290,61 @@ async function start(scenario) {
     await personSteps(8);
     await finish();
     for (let n = 0; n < 40; n += 1) await agentTurn();
-    // A second Tab, which the person works in for a while.
-    const list = await app.contexts()[0].newPage();
-    await list.goto(`${origin}/list.html`);
-    await pause(1500);
+    // The second recording goes to another page and comes back, in the one
+    // Tab the Recorder allows.
     await record();
-    for (let n = 0; n < 6; n += 1) {
-      await press(list, list.getByRole("button", { name: "Delete" }));
+    const page = pageAt("inbox.html");
+    await personSteps(6);
+    await page.goto(`${origin}/list.html`);
+    await pause(1500);
+    for (let n = 0; n < 4; n += 1) {
+      await press(page, page.getByRole("button", { name: "Delete" }).first());
       await pause(1100);
     }
-    await pageAt("inbox.html").bringToFront();
-    await personSteps(14);
+    await page.goto(inbox);
+    await pause(1500);
+    await personSteps(8);
     for (let n = 0; n < 8; n += 1) await agentTurn();
     await finish();
     for (let n = 0; n < 30; n += 1) await agentTurn();
     await record();
     await personSteps(9);
+    // A second Tab, opened while the third recording runs.
+    const list = await app.contexts()[0].newPage();
+    await list.goto(`${origin}/list.html`);
+    await pause(1500);
+    await pageAt("inbox.html").bringToFront();
+    for (let n = 0; n < 4; n += 1) await agentTurn();
+  }
+  if (scenario === "worst") {
+    const long = "Quarterly".repeat(40);
+    const page = pageAt("inbox.html");
+    inbox = `${origin}/inbox.html?rows=40&campaign=${"x".repeat(260)}&lang=ar`;
+    await page.goto(inbox);
+    await pause(1500);
+    const subjects = [
+      long,
+      "a",
+      "مرحبا بالعالم, שלום עולם, 你好世界 👩‍👩‍👧‍👦🏳️‍🌈",
+      "<script>alert('x')</script> & \"quotes\" \\ backslash",
+      "line one\nline two\tand a tab",
+      "https://example.com/a/very/long/path/that/does/not/break/" +
+        "segment/".repeat(30),
+    ];
+    for (const subject of subjects)
+      await call("InboxPage.addMessage", { subject }, inbox);
+    await call("InboxMessage.toggleStar", { id: `po${"9".repeat(60)}` }, inbox);
+    await call("NoSuchPage.noSuchTool".repeat(8), {
+      some: { deep: [1, 2, { value: long }] },
+    });
+    await record();
+    await personSteps(7);
+    for (const subject of subjects.slice(0, 3))
+      await call("InboxPage.addMessage", { subject }, inbox);
+    await finish();
+    await record();
+    await personSteps(4);
+    await call("InboxPage.addMessage", { subject: long }, inbox);
   }
   console.log(`READY ${stateFile}`);
 
@@ -295,6 +365,10 @@ async function command(scenario, [target, verb, ...args]) {
   );
   if (target === "stop") {
     process.kill(state.pid, "SIGTERM");
+    return;
+  }
+  if (target === "win" && verb === "size") {
+    await globalThis.fetch(`${state.control}/?w=${args[0]}&h=${args[1]}`);
     return;
   }
   if (target === "ayme") {
@@ -352,12 +426,6 @@ async function command(scenario, [target, verb, ...args]) {
         await pause(300);
         break;
       }
-      case "size":
-        await page.setViewportSize({
-          width: Number(args[0]),
-          height: Number(args[1]),
-        });
-        break;
       case "reload":
         await page.reload();
         await pause(1000);

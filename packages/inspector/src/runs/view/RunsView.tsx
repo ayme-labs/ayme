@@ -374,6 +374,7 @@ export function RunRow({
   nested = false,
   entering = false,
   after,
+  inside,
   closedRuns,
   openResults,
   flashing,
@@ -395,6 +396,9 @@ export function RunRow({
   /** SPIKE (one window): what the row says under its card, such as the
    * steps a recording took of it. */
   after?: ReactNode;
+  /** SPIKE (one window): what its open card says before its Result, such
+   * as how the Page Objects changed. */
+  inside?: ReactNode;
 }) {
   const open = !closedRuns.has(run.id);
   return (
@@ -410,6 +414,7 @@ export function RunRow({
         <RunEntryCard
           run={run}
           open={open}
+          inside={inside}
           resultOpen={openResults.has(run.id)}
           flashing={flashing === run.id}
           onToggle={() => toggleRun(run.id)}
@@ -450,6 +455,7 @@ export function RunRow({
 function RunEntryCard({
   run,
   open,
+  inside,
   resultOpen,
   flashing,
   onToggle,
@@ -461,6 +467,7 @@ function RunEntryCard({
 }: {
   run: ChildRun & Partial<Pick<Run, "by" | "earlierDocument">>;
   open: boolean;
+  inside?: ReactNode;
   /** Whether its Result shows its value, rather than only its label. */
   resultOpen: boolean;
   flashing: boolean;
@@ -512,7 +519,11 @@ function RunEntryCard({
           {Object.keys(args).length > 0 && (
             <figure
               aria-label="Arguments"
-              className="mx-2.5 mt-0 mb-1.5 rounded-md bg-muted px-2 py-1.25 font-mono text-xs wrap-anywhere"
+              // SPIKE (one window): capped, since one long argument took the
+              // whole region from the Run's own name.
+              // Focusable, so a keyboard can scroll it.
+              tabIndex={0}
+              className="mx-2.5 mt-0 mb-1.5 max-h-16 overflow-auto rounded-md bg-muted px-2 py-1.25 font-mono text-xs wrap-anywhere focus-visible:outline-2 focus-visible:outline-ring"
             >
               {JSON.stringify(args)}
             </figure>
@@ -550,6 +561,7 @@ function RunEntryCard({
               ))}
             </ol>
           )}
+          {inside}
           {run.status !== "running" && run.result !== undefined && (
             <RunResult
               text={run.result}
@@ -575,7 +587,7 @@ function RunTime({ run }: { run: ChildRun }) {
   );
 }
 
-function clockTime(at: number) {
+export function clockTime(at: number) {
   return new Date(at).toLocaleTimeString([], {
     hour: "2-digit",
     minute: "2-digit",
@@ -602,7 +614,7 @@ const callerIcons = {
 } satisfies Record<BuiltInCaller, { Icon: typeof UserIcon; label: string }>;
 
 /** Who started a run: an icon for ayme's own Callers, the name for another. */
-function CallerMark({ by }: { by: Caller }) {
+export function CallerMark({ by }: { by: Caller }) {
   const builtIn = Object.hasOwn(callerIcons, by)
     ? callerIcons[by as BuiltInCaller]
     : undefined;

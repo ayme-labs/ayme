@@ -1,59 +1,37 @@
-// SPIKE (one window), do not merge: concept B, "One timeline". The region
-// below the page lists what happened to it, oldest first: the steps a
-// person records and the Runs of every Caller, with a recording as a marked
-// stretch of the list.
-import { useId, type ReactNode, type RefObject } from "react";
-import type {
-  CommandResult,
-  RecorderCommand,
-  RecorderCommandType,
-  RecordingOutcome,
-} from "@ayme-dev/recorder/contract";
+// SPIKE (one window), do not merge: "One timeline", second concept. The
+// region below the page lists what happened to it: a line per Run of every
+// Caller, and each recording as a chapter that holds its steps.
+import { type ReactNode, type RefObject } from "react";
+import { DropdownMenu } from "radix-ui";
+import { PRIMARY_ICONS } from "@ayme-dev/recorder-window/parts";
 import {
-  Banner,
-  EntryCard,
-  EntryFrame,
-  entryCardOf,
-  GapRow,
-  INPUTS_NOT_RECORDED,
-  PRIMARY_ICONS,
-  reviewOf,
-  type Controls,
-} from "@ayme-dev/recorder-window/parts";
-import {
-  BoxIcon,
+  ArrowDownIcon,
+  ArrowUpIcon,
   CheckIcon,
   ChevronRightIcon,
-  CopyIcon,
+  CircleIcon,
   EyeIcon,
-  GlobeIcon,
   HistoryIcon,
   Maximize2Icon,
   Minimize2Icon,
+  SlidersHorizontalIcon,
 } from "lucide-react";
 
-import { Button } from "@ayme-dev/design-system/components/button";
-import { SegmentedControl } from "@ayme-dev/design-system/components/segmented-control";
+import {
+  Button,
+  buttonVariants,
+} from "@ayme-dev/design-system/components/button";
+import { Tip } from "@ayme-dev/design-system/components/tip";
+import { usePortalContainer } from "@ayme-dev/design-system/lib/portal-container";
 import { cn } from "@ayme-dev/design-system/lib/utils";
 
-import { focusRing, pressableIcon } from "../../shared/view";
-import { ReadFold, RunRow, type RowProps } from "../../runs/view";
-import {
-  changeLines,
-  happened,
-  type ActivityRow,
-  type ActivityShow,
-  type RecordedStep,
-  savedFile,
-} from "../domain";
+import { focusRing } from "../../shared/view";
+import type { ActivitySettings, ActivityShow } from "../domain";
+import { ActivityList, type ActivityListProps } from "./ActivityList";
 
-type Ask = (command: RecorderCommand) => Promise<CommandResult | null>;
-
-export type ActivityViewProps = RowProps & {
-  /** The rows to list, oldest first. */
-  rows: readonly ActivityRow[];
-  /** How many things happened at all, whatever the filters show. */
-  total: number;
+export type ActivityViewProps = ActivityListProps & {
+  /** What happened at all, whatever the filters show. */
+  total: { runs: number; failed: number; steps: number; recordings: number };
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** Whether Activity fills the window, with the page's lenses put away. */
@@ -61,56 +39,37 @@ export type ActivityViewProps = RowProps & {
   onMaximizedChange: (maximized: boolean) => void;
   show: ActivityShow;
   onShowChange: (show: ActivityShow) => void;
+  onFailedOnlyChange: (failedOnly: boolean) => void;
   scopeLabel: string;
   allRuns: boolean;
   onAllRunsChange: (all: boolean) => void;
-  /** Empties the list of Runs: the recording's steps are the Recorder's. */
+  /** Empties the list of Runs: the recordings' steps stay. */
   onClearRuns: () => void;
-  /** The Recorder's own controls, and the one that records. */
-  controls: Controls;
+  onSettingsChange: (settings: ActivitySettings) => void;
   primary: {
     label: string;
     type: "record" | "stop" | "continue";
     enabled: boolean;
     press: () => void;
   };
-  /** A Recorder runs: its controls show in place of Clear. */
+  /** A Recorder runs: its controls show. */
   live: boolean;
   status: string | null;
-  failed: boolean;
-  /** What the engine says applies now, for each step's own controls. */
-  commands: readonly RecorderCommandType[];
-  /** What the list adds now arrives while the person watches, so it moves
-   * in; what was there when the window opened does not. */
-  arriving: boolean;
-  /** What the Recorder says of its setup, above the recording's first page. */
-  setup?: string;
-  onCommand: (command: RecorderCommand) => void;
-  onAsk: Ask;
-  /** Leaves the Run's steps out of the recording, or puts them back. */
-  onReviewRun: (steps: readonly RecordedStep[], discard: boolean) => void;
-  /** Selects the Page Objects of a class in the tree above. */
-  onPickClass?: (className: string) => void;
-  openFolds: ReadonlySet<string>;
-  toggleFold: (id: string) => void;
-  shownAt: number;
-  /** The list, which a focused Run scrolls into view in. */
-  timeline: RefObject<HTMLOListElement | null>;
+  /** Why the Recorder could not do what was asked, in whole sentences. */
+  problem: string | null;
+  /** The project has Page Objects: the page's lenses have something to
+   * show beside Activity. */
+  hasPageObjects: boolean;
   /** The scroller, which follows the newest row. */
   scroller: RefObject<HTMLDivElement | null>;
-  copied: string | undefined;
-  onCopy: (id: string, text: string) => void;
+  /** How many rows came while the person read further back. */
+  fresh: number;
+  onShowNewest: () => void;
+  /** When something last happened, as the list's last line. */
+  pulse: ReactNode;
 };
 
-/** A header button with an icon alone, at the header's own size. */
-const iconButton = cn(
-  "grid size-6.5 flex-none cursor-pointer place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-50 aria-pressed:bg-primary/10 aria-pressed:text-primary",
-  focusRing,
-  pressableIcon
-);
-
 export function ActivityView({
-  rows,
   total,
   open,
   onOpenChange,
@@ -118,27 +77,36 @@ export function ActivityView({
   onMaximizedChange,
   show,
   onShowChange,
+  onFailedOnlyChange,
   scopeLabel,
   allRuns,
   onAllRunsChange,
   onClearRuns,
-  controls,
+  onSettingsChange,
   primary,
   live,
   status,
-  failed,
+  problem,
+  hasPageObjects,
+  scroller,
+  fresh,
+  onShowNewest,
+  pulse,
   ...list
 }: ActivityViewProps) {
+  const { controls, settings, failedOnly, blocks } = list;
   const PrimaryIcon = PRIMARY_ICONS[primary.type];
-  const recording = live && primary.type === "stop";
   const expand = maximized ? "Show the page" : "Give Activity the whole window";
+  const happened = total.runs + total.steps + total.recordings > 0;
+  const newestFirst = settings.order === "newest";
+  const record = primary.type === "record";
   return (
     <>
       <div
         role="toolbar"
         aria-label="Activity"
         className={cn(
-          "flex min-h-region-header flex-none flex-wrap items-center gap-x-2 gap-y-1 py-1 pr-2.5 pl-3.5 text-xs font-semibold text-muted-foreground",
+          "flex min-h-region-header flex-none flex-wrap items-center gap-x-1.5 gap-y-1 py-1 pr-2.5 pl-3.5 text-xs text-muted-foreground",
           open && "border-b"
         )}
       >
@@ -146,7 +114,7 @@ export function ActivityView({
           type="button"
           aria-expanded={open}
           className={cn(
-            "inline-flex cursor-pointer items-center gap-1.5 rounded-sm tracking-wider uppercase",
+            "inline-flex cursor-pointer items-center gap-1.5 rounded-sm font-semibold tracking-wider uppercase",
             focusRing
           )}
           onClick={() => onOpenChange(!open)}
@@ -155,594 +123,427 @@ export function ActivityView({
             className={cn("size-3", open && "rotate-90")}
             aria-hidden
           />
-          {recording ? (
-            <span
-              aria-label="Recording"
-              role="img"
-              className="size-2 rounded-full bg-destructive motion-safe:animate-pulse"
-            />
-          ) : (
-            <HistoryIcon className="size-3.5" aria-hidden />
-          )}
-          Activity · {total}
+          <HistoryIcon className="size-3.5" aria-hidden />
+          Activity
         </button>
-        <Button
-          variant="secondary"
-          size="xs"
-          disabled={!primary.enabled}
-          onClick={primary.press}
-        >
-          <PrimaryIcon className="fill-current" />
-          {primary.label === "Continue recording" ? "Continue" : primary.label}
-        </Button>
-        {controls.assert && (
-          <button
-            type="button"
-            className={iconButton}
-            aria-label={controls.assert.label}
-            title={controls.assert.label}
-            aria-pressed={controls.assert.pressed}
-            disabled={!controls.assert.enabled}
-            onClick={() => list.onCommand(controls.assert!.command)}
+        {total.failed > 0 && (
+          <Tip
+            label={
+              failedOnly ? "Show everything again" : "Show only what failed"
+            }
           >
-            <EyeIcon className="size-3.5" aria-hidden />
-          </button>
+            <button
+              type="button"
+              aria-pressed={failedOnly}
+              className={cn(
+                "inline-flex h-5.5 flex-none cursor-pointer items-center rounded-full border border-destructive/40 px-2 font-semibold text-destructive hover:bg-destructive/10 aria-pressed:bg-destructive aria-pressed:text-white",
+                focusRing
+              )}
+              onClick={() => {
+                if (!open) onOpenChange(true);
+                onFailedOnlyChange(!failedOnly);
+              }}
+            >
+              {total.failed} failed
+            </button>
+          </Tip>
         )}
-        {(status ?? (live && primary.type === "continue")) && (
-          <p
-            role="status"
-            className={cn(
-              "m-0 min-w-0 flex-1 truncate font-normal",
-              failed && "text-destructive"
-            )}
-            title={status ?? undefined}
+        {(happened || live) && (
+          <Tip
+            label={
+              record
+                ? "Record what you do in the app, for your agent to read · R"
+                : primary.type === "stop"
+                  ? "Pause: what you do in the app is not recorded until you continue · R"
+                  : "Go on recording · R"
+            }
           >
-            {status ?? "Paused"}
+            <Button
+              variant="outline"
+              size="xs"
+              aria-keyshortcuts="R"
+              disabled={!primary.enabled}
+              onClick={primary.press}
+            >
+              {record ? (
+                <CircleIcon className="size-2.5 fill-destructive text-destructive" />
+              ) : (
+                <PrimaryIcon className="fill-current" />
+              )}
+              {primary.label === "Continue recording"
+                ? "Continue"
+                : primary.label}
+            </Button>
+          </Tip>
+        )}
+        {controls.assert && (
+          <Tip label="Check that something is visible: turn this on, then click it in the app · A">
+            <Button
+              variant="quiet"
+              size="icon-xs"
+              aria-label={controls.assert.label}
+              aria-keyshortcuts="A"
+              aria-pressed={controls.assert.pressed}
+              disabled={!controls.assert.enabled}
+              onClick={() => list.onCommand(controls.assert!.command)}
+            >
+              <EyeIcon />
+            </Button>
+          </Tip>
+        )}
+        {status && (
+          <p role="status" className="m-0 min-w-0 flex-1 truncate">
+            {status}
           </p>
         )}
         <span className="flex-1" />
         {open && (
-          <>
-            <SegmentedControl
-              aria-label="Show"
-              value={show}
-              onValueChange={onShowChange}
-              options={[
-                { value: "all", label: "All" },
-                { value: "steps", label: "Steps" },
-                { value: "runs", label: "Runs" },
-              ]}
-            />
-            <SegmentedControl
-              aria-label="Activity scope"
-              value={allRuns ? "all" : "selection"}
-              onValueChange={(scope) => onAllRunsChange(scope === "all")}
-              options={[
-                { value: "selection", label: scopeLabel },
-                { value: "all", label: "All" },
-              ]}
-            />
-          </>
+          <OptionsMenu
+            show={show}
+            onShowChange={onShowChange}
+            scopeLabel={scopeLabel}
+            allRuns={allRuns}
+            onAllRunsChange={onAllRunsChange}
+            canClear={total.runs > 0}
+            onClearRuns={onClearRuns}
+            settings={settings}
+            onSettingsChange={onSettingsChange}
+            filtered={
+              show !== "all" || (!allRuns && scopeLabel !== "This page")
+            }
+          />
         )}
-        <button
-          type="button"
-          className={iconButton}
-          aria-label={expand}
-          title={expand}
-          aria-pressed={maximized}
-          onClick={() => onMaximizedChange(!maximized)}
-        >
-          {maximized ? (
-            <Minimize2Icon className="size-3.5" aria-hidden />
-          ) : (
-            <Maximize2Icon className="size-3.5" aria-hidden />
-          )}
-        </button>
-        {live && controls.finish ? (
+        <Tip label={`${expand} · E`}>
           <Button
-            size="xs"
-            disabled={!controls.finish.enabled}
-            onClick={() => list.onCommand(controls.finish!.command)}
+            variant="quiet"
+            size="icon-xs"
+            aria-label={expand}
+            aria-keyshortcuts="E"
+            aria-pressed={maximized}
+            onClick={() => onMaximizedChange(!maximized)}
           >
-            {controls.finish.label}
+            {maximized ? <Minimize2Icon /> : <Maximize2Icon />}
           </Button>
-        ) : (
-          <Button
-            variant="ghost"
-            size="xs"
-            disabled={!rows.some((row) => row.kind === "runs")}
-            onClick={onClearRuns}
-          >
-            Clear
-          </Button>
+        </Tip>
+        {live && controls.finish && (
+          <Tip label="End the recording and save it for your agent · Ctrl or ⌘ with Enter">
+            <Button
+              size="xs"
+              disabled={!controls.finish.enabled}
+              onClick={() => list.onCommand(controls.finish!.command)}
+            >
+              {controls.finish.label}
+            </Button>
+          </Tip>
         )}
       </div>
+      {open && problem && (
+        <p
+          role="alert"
+          className="m-0 flex-none border-b border-destructive/40 bg-destructive/10 px-3.5 py-2 text-xs wrap-anywhere text-destructive"
+        >
+          {problem}
+        </p>
+      )}
       {open && (
-        <ActivityList
-          rows={rows}
-          controls={controls}
-          empty={
-            total > 0 ? (
-              allRuns ? (
-                "Nothing to show with this filter."
+        <div className="relative flex min-h-0 flex-1 flex-col">
+          <div
+            ref={scroller}
+            className="min-h-0 flex-1 overflow-auto px-3.5 pt-2 pb-3"
+          >
+            <div
+              className={cn(
+                "flex flex-col gap-2",
+                // Lines the width of a wide window are too long to read.
+                maximized && "mx-auto max-w-4xl"
+              )}
+            >
+              {blocks.length === 0 ? (
+                <Empty
+                  happened={happened}
+                  filtered={failedOnly || show !== "all" || !allRuns}
+                  hasPageObjects={hasPageObjects}
+                  primary={primary}
+                />
               ) : (
-                "Nothing touched this selection yet. Switch to All to see everything."
-              )
-            ) : (
-              <>
-                <b className="mb-1 block text-sm text-foreground">
-                  Nothing has happened yet.
-                </b>
-                Runs from this window and from your agent show here, and so does
-                what you record.
-              </>
-            )
-          }
-          {...list}
-        />
+                <>
+                  {newestFirst && pulse}
+                  <ActivityList {...list} />
+                  {!newestFirst && pulse}
+                </>
+              )}
+            </div>
+          </div>
+          {fresh > 0 && (
+            <div
+              className={cn(
+                "absolute left-1/2 -translate-x-1/2 rounded-md shadow-md transition-[opacity,translate] duration-(--duration-normal) ease-(--ease-out) starting:opacity-0",
+                newestFirst
+                  ? "top-2 motion-safe:starting:-translate-y-1"
+                  : "bottom-2 motion-safe:starting:translate-y-1"
+              )}
+            >
+              <Button size="xs" onClick={onShowNewest}>
+                {newestFirst ? <ArrowUpIcon /> : <ArrowDownIcon />}
+                {fresh} new
+              </Button>
+            </div>
+          )}
+        </div>
       )}
     </>
   );
 }
 
-function ActivityList({
-  rows,
-  empty,
-  controls,
-  commands,
-  arriving,
-  setup,
-  onCommand,
-  onAsk,
-  onReviewRun,
-  onPickClass,
-  openFolds,
-  toggleFold,
-  shownAt,
-  timeline,
-  scroller,
-  copied,
-  onCopy,
-  ...row
-}: Omit<
+/** What the list says while it has no rows: why, and what to do next. */
+function Empty({
+  happened,
+  filtered,
+  hasPageObjects,
+  primary,
+}: {
+  happened: boolean;
+  filtered: boolean;
+  hasPageObjects: boolean;
+  primary: ActivityViewProps["primary"];
+}) {
+  if (happened && filtered)
+    return (
+      <p className="m-0 py-7 text-center text-xs text-muted-foreground">
+        Nothing to show with these filters. The menu on the right changes them.
+      </p>
+    );
+  return (
+    <div className="flex flex-col items-center gap-3 px-3 py-7 text-center text-xs text-muted-foreground">
+      <p className="m-0 max-w-sm">
+        <b className="mb-1 block text-sm text-foreground">
+          Nothing has happened yet.
+        </b>
+        {hasPageObjects
+          ? "What your agent and this window run in the app shows here, one line each. So does what you record."
+          : "This project has no Page Objects yet. Record what you do in the app, and your agent can read it to write them."}
+      </p>
+      {primary.type === "record" && (
+        <Button
+          size="sm"
+          aria-keyshortcuts="R"
+          disabled={!primary.enabled}
+          onClick={primary.press}
+        >
+          <CircleIcon className="size-2.5 fill-current" />
+          Record
+        </Button>
+      )}
+    </div>
+  );
+}
+
+const menuItem =
+  "flex min-h-7 cursor-pointer items-center gap-2 rounded-sm px-2 py-1 text-xs focus-visible:outline-hidden data-disabled:cursor-default data-disabled:opacity-50 data-highlighted:bg-muted";
+const menuLabel =
+  "px-2 pt-2 pb-1 text-xs font-semibold tracking-wider text-muted-foreground uppercase";
+
+/** One choice of the menu, with the names of its options. */
+function Choice<Value extends string>({
+  label,
+  value,
+  onChange,
+  options,
+}: {
+  label: string;
+  value: Value;
+  onChange: (value: Value) => void;
+  options: readonly (readonly [Value, string])[];
+}) {
+  return (
+    <>
+      <DropdownMenu.Label className={menuLabel}>{label}</DropdownMenu.Label>
+      <DropdownMenu.RadioGroup
+        value={value}
+        onValueChange={(next) => onChange(next as Value)}
+      >
+        {options.map(([option, name]) => (
+          <DropdownMenu.RadioItem
+            key={option}
+            value={option}
+            className={menuItem}
+            // The menu stays open, so the list behind it shows the change.
+            onSelect={(event) => event.preventDefault()}
+          >
+            <span className="flex-1">{name}</span>
+            <DropdownMenu.ItemIndicator>
+              <CheckIcon className="size-3.5" />
+            </DropdownMenu.ItemIndicator>
+          </DropdownMenu.RadioItem>
+        ))}
+      </DropdownMenu.RadioGroup>
+    </>
+  );
+}
+
+/** What the list shows and how, in one menu: the header keeps its room for
+ * the controls a person presses while they work. */
+function OptionsMenu({
+  show,
+  onShowChange,
+  scopeLabel,
+  allRuns,
+  onAllRunsChange,
+  canClear,
+  onClearRuns,
+  settings,
+  onSettingsChange,
+  filtered,
+}: Pick<
   ActivityViewProps,
-  | "total"
-  | "open"
-  | "onOpenChange"
-  | "maximized"
-  | "onMaximizedChange"
   | "show"
   | "onShowChange"
   | "scopeLabel"
   | "allRuns"
   | "onAllRunsChange"
   | "onClearRuns"
-  | "primary"
-  | "live"
-  | "status"
-  | "failed"
-> & { empty: ReactNode }) {
-  if (happened(rows) === 0 && !rows.some((item) => item.kind === "recording"))
-    return (
-      <div ref={scroller} className="min-h-0 flex-1 overflow-auto">
-        <p className="m-0 px-3.5 py-7 text-center text-xs text-muted-foreground">
-          {empty}
-        </p>
-      </div>
-    );
+  | "settings"
+  | "onSettingsChange"
+> & { canClear: boolean; filtered: boolean }) {
+  const container = usePortalContainer();
+  const set = <Key extends keyof ActivitySettings>(
+    key: Key,
+    value: ActivitySettings[Key]
+  ) => onSettingsChange({ ...settings, [key]: value });
   return (
-    <div
-      ref={scroller}
-      className="min-h-0 flex-1 overflow-auto px-3.5 pt-2.5 pb-3"
-    >
-      <ol
-        ref={timeline}
-        aria-label="Activity"
-        className="m-0 flex flex-col gap-2.5 p-0"
-      >
-        {rows.map((item, index) => {
-          // The line down from a step's icon reaches the next row of the
-          // recording, and stops where the list or the page ends.
-          const next = rows[index + 1];
-          const line =
-            next !== undefined &&
-            next.kind !== "visit" &&
-            next.kind !== "recording";
-          switch (item.kind) {
-            case "recording":
-              return (
-                <li key={item.key} className="list-none">
-                  <RecordingMark
-                    at={item.at}
-                    live={item.live}
-                    number={item.recording}
-                    clear={item.live ? controls.clear : null}
-                    onCommand={onCommand}
-                  />
-                  {item.live && setup && (
-                    <div className="mt-2.5">
-                      <Banner note={setup} />
-                    </div>
-                  )}
-                </li>
-              );
-            case "visit":
-              return (
-                <li key={item.key} className="flex list-none flex-col gap-2.5">
-                  <h3 className="sticky top-0 z-1 m-0 flex items-center gap-3 bg-background py-0.5 text-xs font-semibold tracking-wider text-muted-foreground uppercase after:h-px after:flex-1 after:bg-border">
-                    Page {item.number}
-                  </h3>
-                  {item.visit.inputsNotRecorded && (
-                    <Banner note={INPUTS_NOT_RECORDED} />
-                  )}
-                  <EntryFrame Icon={GlobeIcon} line={line} arriving={arriving}>
-                    <p className="m-0 text-xs break-all text-muted-foreground">
-                      {item.visit.cause === "openPage"
-                        ? "Opened"
-                        : "Navigated to"}{" "}
-                      {item.visit.url}
-                    </p>
-                  </EntryFrame>
-                </li>
-              );
-            case "entry": {
-              const { entry } = item;
-              if (entry.kind === "gap")
-                return (
-                  <li key={item.key} className="list-none">
-                    <GapRow
-                      arriving={arriving}
-                      id={entry.id}
-                      line={line}
-                      review={reviewOf(entry, item.live ? commands : [])}
-                      onCommand={onAsk}
-                    />
-                  </li>
-                );
-              const changes = entry.discarded
-                ? undefined
-                : entry.pageObjectChanges;
-              return (
-                <li key={item.key} className="list-none">
-                  <EntryCard
-                    arriving={arriving}
-                    entry={entry}
-                    line={line}
-                    card={entryCardOf(entry, item.live ? commands : [])}
-                    onCommand={onAsk}
-                    foldChanges={Boolean(changes)}
-                    before={
-                      <>
-                        {item.by && (
-                          <p className="m-0 mt-1 text-xs text-muted-foreground">
-                            Made by the Run{" "}
-                            <code className="font-mono">
-                              {item.by.toolName}
-                            </code>
-                            .
-                          </p>
-                        )}
-                        <PageObjectChanges
-                          changes={changes}
-                          onPickClass={onPickClass}
-                        />
-                      </>
-                    }
-                  />
-                </li>
-              );
-            }
-            case "runs": {
-              const { runs, steps } = item;
-              // A fold's oldest read, which stays as later reads join it.
-              const id = runs.at(-1)!.id;
-              const entering = runs[0]!.startedAt > shownAt;
-              return runs.length === 1 ? (
-                <RunRow
-                  key={item.key}
-                  run={runs[0]!}
-                  entering={entering}
-                  after={
-                    <RecordedSteps
-                      steps={steps}
-                      commands={commands}
-                      onReviewRun={onReviewRun}
-                    />
-                  }
-                  {...row}
-                />
-              ) : (
-                <ReadFold
-                  key={item.key}
-                  reads={runs}
-                  open={openFolds.has(id)}
-                  onToggle={() => toggleFold(id)}
-                  entering={entering}
-                  {...row}
-                />
-              );
-            }
-            case "ended":
-              return (
-                <li key={item.key} className="list-none">
-                  <Ended
-                    outcome={item.outcome}
-                    copied={copied === "package"}
-                    onCopy={(text) => onCopy("package", text)}
-                  />
-                </li>
-              );
-          }
-        })}
-      </ol>
-    </div>
-  );
-}
-
-/** Where a recording starts in the list: the rows below it, down to where
- * it ends, are its stretch. While it runs it offers the Recorder's Clear,
- * which throws away the steps and keeps the Runs. */
-function RecordingMark({
-  number,
-  at,
-  live,
-  clear,
-  onCommand,
-}: {
-  number: number;
-  at: number;
-  live: boolean;
-  clear: Controls["clear"];
-  onCommand: (command: RecorderCommand) => void;
-}) {
-  return (
-    <div className="flex items-center gap-2 text-xs font-semibold text-foreground after:h-px after:flex-1 after:bg-border">
-      <span
-        aria-hidden
-        className={cn(
-          "size-2 flex-none rounded-full",
-          live ? "bg-destructive" : "bg-muted-foreground"
-        )}
-      />
-      Recording {number}
-      {at < Number.MAX_SAFE_INTEGER && (
-        <span className="font-normal text-muted-foreground tabular-nums">
-          {clockTime(at)}
-        </span>
-      )}
-      {clear && (
-        <Button
-          variant="ghost"
-          size="xs"
-          disabled={!clear.enabled}
-          title="Throw away the steps recorded so far"
-          onClick={() => onCommand(clear.command)}
-        >
-          Clear steps
-        </Button>
-      )}
-    </div>
-  );
-}
-
-/** How the project's Page Objects changed with a step, in the notation of a
- * Page Object Tool's `changes`: what came is green, what went is struck
- * through. A Page Object's class selects its objects in the tree above. */
-function PageObjectChanges({
-  changes,
-  onPickClass,
-}: {
-  changes: string | null | undefined;
-  onPickClass?: ((className: string) => void) | undefined;
-}) {
-  const heading = useId();
-  if (changes === undefined || changes === "") return null;
-  return (
-    <section aria-labelledby={heading} className="mt-2 border-t pt-2">
-      <h4
-        id={heading}
-        className="m-0 flex items-center gap-1.5 text-xs font-semibold tracking-wider text-muted-foreground uppercase"
-      >
-        <BoxIcon className="size-3" aria-hidden />
-        Page Objects
-      </h4>
-      {changes === null ? (
-        <p className="m-0 mt-1 text-xs text-muted-foreground">
-          How they changed with this step could not be read.
-        </p>
-      ) : (
-        <div className="mt-1.5 overflow-hidden rounded-md font-mono text-xs leading-relaxed">
-          {changeLines(changes).map((line, index) => (
-            <div
-              key={index}
-              data-mark={line.mark ?? undefined}
-              className="flex px-1.5 wrap-anywhere data-[mark=added]:bg-success/12 data-[mark=removed]:bg-destructive/10"
-            >
-              <span
-                aria-hidden
-                className={cn(
-                  "w-3.5 flex-none text-muted-foreground",
-                  line.mark === "added" && "text-success",
-                  line.mark === "removed" && "text-destructive",
-                  line.mark === "changed" && "text-warning"
-                )}
-              >
-                {line.mark === "added"
-                  ? "+"
-                  : line.mark === "removed"
-                    ? "−"
-                    : line.mark === "changed"
-                      ? "~"
-                      : ""}
-              </span>
-              {/* The notation's own indent, a space a level, in the list's
-                  monospace font. */}
-              <span aria-hidden className="flex-none whitespace-pre">
-                {" ".repeat(line.indent)}
-              </span>
-              <span
-                dir="auto"
-                className={cn(
-                  line.mark === "removed" &&
-                    "line-through decoration-destructive/60"
-                )}
-              >
-                <ChangeText text={line.text} onPickClass={onPickClass} />
-                {line.mark && <span className="sr-only"> ({line.mark})</span>}
-              </span>
-            </div>
-          ))}
-        </div>
-      )}
-    </section>
-  );
-}
-
-/** A line's text, with the class of the Page Object it names as a link to
- * that class in the tree. */
-function ChangeText({
-  text,
-  onPickClass,
-}: {
-  text: string;
-  onPickClass?: ((className: string) => void) | undefined;
-}) {
-  const named = /^([A-Z][\w$]*)(\s+\w+)?$/.exec(text);
-  if (!named || !onPickClass) return <>{text}</>;
-  return (
-    <>
-      <button
-        type="button"
-        title={`Show ${named[1]} above`}
-        className={cn(
-          "cursor-pointer rounded-xs font-mono underline decoration-dotted underline-offset-3 hover:text-primary",
-          focusRing
-        )}
-        onClick={() => onPickClass(named[1]!)}
-      >
-        {named[1]}
-      </button>
-      {named[2]}
-    </>
-  );
-}
-
-/** Under a Run's card: the steps the recording took of the Run's own
- * Interactions, with one Discard for them all. */
-function RecordedSteps({
-  steps,
-  commands,
-  onReviewRun,
-}: {
-  steps: readonly RecordedStep[];
-  commands: readonly RecorderCommandType[];
-  onReviewRun: (steps: readonly RecordedStep[], discard: boolean) => void;
-}) {
-  if (steps.length === 0) return null;
-  const left = steps.every((step) => step.discarded);
-  const count = `${steps.length} ${steps.length === 1 ? "step" : "steps"}`;
-  const can = commands.includes(left ? "restore" : "discard");
-  return (
-    <p className="m-0 -mt-1 flex flex-wrap items-center gap-2 pl-0.5 text-xs text-muted-foreground">
-      <span
-        aria-hidden
-        className={cn(
-          "size-2 flex-none rounded-full",
-          left ? "border border-muted-foreground" : "bg-destructive"
-        )}
-      />
-      {left ? (
-        <span>
-          <s>Recorded as {count}</s> Left out of the recording.
-        </span>
-      ) : (
-        <span>Recorded as {count}</span>
-      )}
-      {can && (
-        <button
-          type="button"
+    <DropdownMenu.Root modal={false}>
+      <Tip label="What Activity shows">
+        <DropdownMenu.Trigger
+          aria-label="What Activity shows"
           className={cn(
-            "ml-auto cursor-pointer rounded px-1 hover:text-foreground",
-            focusRing
+            buttonVariants({ variant: "quiet", size: "icon-xs" }),
+            "relative aria-expanded:bg-muted aria-expanded:text-foreground"
           )}
-          onClick={() => onReviewRun(steps, !left)}
         >
-          {left ? "Restore" : "Discard"}
-        </button>
+          <SlidersHorizontalIcon />
+          {filtered && (
+            <span
+              role="img"
+              aria-label="Filtered"
+              className="absolute top-0.5 right-0.5 size-1.5 rounded-full bg-primary"
+            />
+          )}
+        </DropdownMenu.Trigger>
+      </Tip>
+      <DropdownMenu.Portal container={container}>
+        <DropdownMenu.Content
+          aria-label="What Activity shows"
+          align="end"
+          sideOffset={4}
+          collisionPadding={8}
+          className="z-50 flex max-h-(--radix-dropdown-menu-content-available-height) min-w-56 origin-(--radix-dropdown-menu-content-transform-origin) flex-col overflow-auto rounded-lg border bg-popover p-1 text-popover-foreground shadow-lg transition-[opacity,scale] duration-(--duration-fast) ease-(--ease-out) starting:opacity-0 motion-safe:starting:scale-[0.97]"
+        >
+          <Choice
+            label="Show"
+            value={show}
+            onChange={onShowChange}
+            options={[
+              ["all", "Everything"],
+              ["steps", "Recorded steps only"],
+              ["runs", "Runs only"],
+            ]}
+          />
+          <DropdownMenu.CheckboxItem
+            className={menuItem}
+            checked={!allRuns}
+            onCheckedChange={(only) => onAllRunsChange(!only)}
+            onSelect={(event) => event.preventDefault()}
+          >
+            <span className="flex-1">
+              Only what touched {scopeLabel.toLowerCase()}
+            </span>
+            <DropdownMenu.ItemIndicator>
+              <CheckIcon className="size-3.5" />
+            </DropdownMenu.ItemIndicator>
+          </DropdownMenu.CheckboxItem>
+          <DropdownMenu.Separator className="my-1 h-px bg-border" />
+          <DropdownMenu.Item
+            className={menuItem}
+            disabled={!canClear}
+            onSelect={onClearRuns}
+          >
+            Clear the Runs
+          </DropdownMenu.Item>
+          <DropdownMenu.Separator className="my-1 h-px bg-border" />
+          <DropdownMenu.Label className="px-2 pt-1 text-xs text-muted-foreground">
+            Spike: variations to try
+          </DropdownMenu.Label>
+          <Choice
+            label="Order"
+            value={settings.order}
+            onChange={(value) => set("order", value)}
+            options={[
+              ["oldest", "Newest at the bottom"],
+              ["newest", "Newest at the top"],
+            ]}
+          />
+          <Choice
+            label="A recording is"
+            value={settings.shape}
+            onChange={(value) => set("shape", value)}
+            options={[
+              ["chapter", "A chapter that folds"],
+              ["stretch", "A stretch of the list"],
+            ]}
+          />
+          <Choice
+            label="Room"
+            value={settings.room}
+            onChange={(value) => set("room", value)}
+            options={[
+              ["auto", "Takes the window while recording"],
+              ["manual", "Only when I ask"],
+            ]}
+          />
+          <Choice
+            label="A Run reads as"
+            value={settings.density}
+            onChange={(value) => set("density", value)}
+            options={[
+              ["auto", "A line, a card while recording"],
+              ["lines", "Always a line"],
+              ["cards", "Always a card"],
+            ]}
+          />
+          <Choice
+            label="Steps a Run made"
+            value={settings.runSteps}
+            onChange={(value) => set("runSteps", value)}
+            options={[
+              ["listed", "Listed under the Run"],
+              ["count", "Counted under the Run"],
+              ["apart", "Cards of their own"],
+            ]}
+          />
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
+  );
+}
+
+/** When something last happened: the list's last line, which tells a
+ * person who watches an agent a quiet one from a stuck one. */
+export function PulseView({ text, busy }: { text: string; busy: boolean }) {
+  return (
+    <p
+      className={cn(
+        "m-0 flex items-center gap-2 px-1.5 text-xs text-muted-foreground tabular-nums",
+        busy && "text-primary"
       )}
+    >
+      <span
+        aria-hidden
+        className={cn(
+          "size-1.5 flex-none rounded-full bg-border",
+          busy && "bg-primary motion-safe:animate-pulse"
+        )}
+      />
+      {text}
     </p>
   );
-}
-
-/** Where a recording ends: what it saved and where, or why it saved
- * nothing. Runs made after it follow it in the list. */
-function Ended({
-  outcome,
-  copied,
-  onCopy,
-}: {
-  outcome: RecordingOutcome;
-  copied: boolean;
-  onCopy: (text: string) => void;
-}) {
-  if (outcome.kind === "saved") {
-    const { file, short } = savedFile(outcome.folder);
-    const less = [
-      outcome.recordedWithLess > 0
-        ? `${outcome.recordedWithLess} recorded with less`
-        : "",
-      outcome.gaps > 0 ? `${outcome.gaps} may be missing something` : "",
-    ].filter(Boolean);
-    return (
-      <div
-        role="status"
-        className="flex flex-wrap items-center gap-x-2.5 gap-y-1 rounded-lg border border-success/45 bg-success/10 px-3 py-2 text-xs"
-      >
-        <CheckIcon className="size-3.5 flex-none text-success" aria-hidden />
-        <b>Saved</b>
-        <span title={file} className="min-w-0 font-mono wrap-anywhere">
-          {short}
-        </span>
-        <Button
-          variant="ghost"
-          size="xs"
-          className="ml-auto"
-          onClick={() => onCopy(file)}
-        >
-          <CopyIcon />
-          {copied ? "Copied" : "Copy path"}
-        </Button>
-        <span className="basis-full text-muted-foreground">
-          {outcome.steps} {outcome.steps === 1 ? "step" : "steps"}
-          {less.length > 0 ? `: ${less.join(", ")}` : ""}. Your agent can read
-          it now.
-          {outcome.storageNotSaved === undefined
-            ? ""
-            : ` The storage state was not saved: ${outcome.storageNotSaved}`}
-        </span>
-      </div>
-    );
-  }
-  return (
-    <div
-      role="status"
-      className={cn(
-        "rounded-lg border px-3 py-2 text-xs",
-        outcome.kind === "failed" &&
-          "border-destructive/50 bg-destructive/10 text-destructive"
-      )}
-    >
-      {outcome.kind === "failed"
-        ? `The recording failed: ${outcome.reason}`
-        : "The recording ended with nothing recorded, so no package was saved."}
-    </div>
-  );
-}
-
-function clockTime(at: number) {
-  return new Date(at).toLocaleTimeString([], {
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-  });
 }
