@@ -55,7 +55,7 @@ Then ask the agent to show you the Inspector. The Agent App shows it in the chat
 
 ## The three lenses
 
-- **Page**: the Page Objects on the page, as a tree under the page itself, as in the picture above. Inside a Page Object, what is not on the page shows muted and says "Not present" when you point at it. Where [Page Object Code threw](../reference/errors.md#a-page-object-has-no-tools), the Inspector shows the sentence `ayme page-objects` prints for it: after a Page Object's "Not present", under a child's name in place of its state, and under an action's name as why it won't run.
+- **Page**: the Page Objects on the page, as a tree under the page itself, as in the picture above. Inside a Page Object, what is not on the page shows muted and says "Not present" when you point at it. Where [Page Object Code threw](../reference/errors.md#a-page-object-has-no-tools), the Inspector shows the sentence `ayme page-objects` prints for it: after the "Not present" of a Page Object inside a page, under a child's name in place of its state, and on an action's run card as why it won't run. A page whose own `present` or `root` predicate threw is left out of the tree, so read its sentence in `ayme page-objects`.
 - **Model**: every Page Object Model the page knows, those with a Page Object on the page first. A model's detail lists its Page Objects on the page, its actions and its declared Page Object Children, each with its state on the page.
 
   ![The Model lens: the page's models, with ListItem selected, its two Page Objects on the page and its action mark](../images/inspector-model.png)
