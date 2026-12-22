@@ -62,7 +62,7 @@ type NameOptions = {
 
 /**
  * The registry's target path of a Page Object's root, from the Page
- * Object's path: the runtime's own rule, handed in by the infrastructure.
+ * Object's path: the runtime's own rule, handed in by the app.
  */
 export type RootTargetPath = (objectPath: string) => string;
 
