@@ -324,6 +324,7 @@ it("starts Playwright's recorder, which reports a person's click with its target
 
 it.skipIf(attaching)(
   "opens the recorder window beside the page, and tells once it is closed, while the page stays open",
+  { meta: { compatProjects: ["launch"] } },
   async () => {
     const browser = await onStockPlaywright(BUTTONS, { window: true });
     const recorderWindow = () =>

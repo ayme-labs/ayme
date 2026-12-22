@@ -21,10 +21,14 @@ afterEach(() => rm(folder, { recursive: true }));
 
 /** A recorder with one click recorded, in a project it cannot save to, or
  * in one it can. */
-async function recorded({ windowSeen = true, saves = false } = {}) {
+async function recorded({
+  windowSeen = true,
+  saves = false,
+  window = true,
+} = {}) {
   const scripted = await startScriptedRecorder({
     projectDir: saves ? folder : join(folder, "a-file"),
-    window: { folder },
+    ...(window ? { window: { folder } } : {}),
     windowSeen,
   });
   const { recorder, browser } = scripted;
@@ -75,6 +79,15 @@ describe("a recording that cannot be saved", () => {
 
   it("ends at once when nobody sees the window", async () => {
     const { recorder } = await recorded({ windowSeen: false });
+
+    await recorder.send({ type: "finish" });
+
+    expect(await recorder.windowStays).toBeNull();
+    expect(await recorder.done).toEqual(failed);
+  });
+
+  it("ends at once when the browser opened no window", async () => {
+    const { recorder } = await recorded({ window: false });
 
     await recorder.send({ type: "finish" });
 

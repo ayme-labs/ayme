@@ -162,8 +162,7 @@ export async function startScriptedRecorder(
     /** The project's Playwright is this one, newer than the versions the
      * recorder is verified on. Within them unless set. */
     readonly playwright?: UnverifiedPlaywright;
-    /** The browser opened the recorder window, where a person sees it.
-     * Off unless set. */
+    /** A person sees the window the browser opened. Off unless set. */
     readonly windowSeen?: boolean;
   } = {}
 ): Promise<{
@@ -372,7 +371,7 @@ export async function startScriptedRecorder(
         return RecordedBrowser.of({
           signals: queue,
           savesStorage: options.saveStorage === true,
-          ...(options.windowSeen ? { windowClosed } : {}),
+          ...(options.window ? { windowClosed } : {}),
           ...(options.playwright ? { playwright: options.playwright } : {}),
           ask: (request) =>
             Effect.sync(() => {

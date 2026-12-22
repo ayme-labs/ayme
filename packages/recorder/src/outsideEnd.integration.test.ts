@@ -33,7 +33,7 @@ const click = {
 const start = async (saveStorage = false, windowSeen = false) => {
   const scripted = await startScriptedRecorder({
     projectDir,
-    windowSeen,
+    ...(windowSeen ? { window: { folder: projectDir }, windowSeen } : {}),
     url: "http://shop.test/",
     saveStorage,
   });
