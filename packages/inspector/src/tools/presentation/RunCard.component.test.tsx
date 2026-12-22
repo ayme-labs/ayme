@@ -1034,7 +1034,51 @@ describe("a rooted action's picker", () => {
     expect(await press("Control+ArrowRight")).toEqual(["[0]Milk", true]);
     expect(await press("Meta+ArrowRight")).toEqual(["[0]Milk", true]);
     expect(await press("Shift+ArrowRight")).toEqual(["[0]Milk", true]);
-    expect(await press("a")).toEqual(["[0]Milk", true]);
+    await press("End");
+    expect(await press("a")).toEqual(["[2]Jam", true]);
+  });
+
+  it("keeps the arrow keys from scrolling, and leaves other keys to the browser", async () => {
+    const { card } = renderCard({
+      tool: rename,
+      items: [milk, eggs],
+      head: false,
+    });
+    const kept: string[] = [];
+    const listen = ({ key, defaultPrevented }: KeyboardEvent) => {
+      if (defaultPrevented) kept.push(key);
+    };
+    window.addEventListener("keydown", listen);
+    unmounts.push(() => window.removeEventListener("keydown", listen));
+
+    for (const key of ["ArrowDown", "a", "Shift+ArrowDown"])
+      await card.pickedItem.press(key);
+
+    expect(kept).toEqual(["ArrowDown"]);
+  });
+
+  it("highlights the item under the pointer, on a card that is told how", async () => {
+    const onHover = vi.fn();
+    const errors: string[] = [];
+    const listen = ({ message }: ErrorEvent) => errors.push(message);
+    window.addEventListener("error", listen);
+    unmounts.push(() => window.removeEventListener("error", listen));
+    const { card, change } = renderCard({
+      tool: rename,
+      items: [milk, eggs],
+      head: false,
+    });
+    await card.items.first().hover();
+    await card.runButton.hover();
+    expect(errors).toEqual([]);
+
+    change({ onHover });
+    await card.items.nth(1).hover();
+    await expect
+      .poll(() => onHover.mock.calls)
+      .toEqual([[{ path: "ListPage.items[1]" }]]);
+    await card.runButton.hover();
+    await expect.poll(() => onHover.mock.lastCall).toEqual([undefined]);
   });
 
   it("is a Tab stop on its first item once the picked one is gone", async () => {
