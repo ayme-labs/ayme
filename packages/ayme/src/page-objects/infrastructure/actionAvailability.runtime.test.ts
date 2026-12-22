@@ -1014,14 +1014,14 @@ describe("Action Availability on a Node Host", () => {
     expect(probes).toBe(settled);
   });
 
-  it("refuses a call on a below-fold root covered where the scroll lands, naming the cover", async () => {
+  it("refuses a call on a below-fold root covered wherever a scroll lands, naming the cover", async () => {
     const acted = vi.fn();
     const { page, host } = await observedPanel(
       `
       <div style="height:3000px"></div>
       <section id="panel" aria-label="Panel" style="height:40px"><button>Act</button></section>
       <div style="height:3000px"></div>
-      <div role="dialog" aria-label="Saving" style="position:fixed;left:0;right:0;top:30%;height:40%"></div>`,
+      <div role="dialog" aria-label="Saving" style="position:fixed;inset:0"></div>`,
       acted
     );
 
@@ -1031,6 +1031,24 @@ describe("Action Availability on a Node Host", () => {
       `Panel "${id}" is unavailable: a click would not reach it; dialog "Saving" is in the way.`
     );
     expect(acted).not.toHaveBeenCalled();
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  });
+
+  it("runs a call on a root under a fixed bar, which the call scrolls it out from under", async () => {
+    const acted = vi.fn();
+    const { page, host } = await observedPanel(
+      `
+      <div style="height:200px"></div>
+      <section id="panel" aria-label="Panel" style="height:40px"><button>Act</button></section>
+      <div style="height:3000px"></div>
+      <div role="region" aria-label="Bar" style="position:fixed;left:0;right:0;top:180px;height:80px"></div>`,
+      acted
+    );
+
+    expect(listed(host, "Panel.act")).toMatchObject({ available: true });
+    const id = await idInTree(host, "Panel");
+    await host.tools.run("Panel.act", { id } as never);
+    expect(acted).toHaveBeenCalledOnce();
     expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
   });
 });
