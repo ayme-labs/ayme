@@ -3,7 +3,9 @@
 // command use: the compiled Page Object registration and manifest the compiler
 // writes and the runtime reads (both ship together, so it is no public
 // contract), and the registration of one build, which the Session gives each
-// bundle it loads so a rebuild's classes reach only each other. The Inspector
+// bundle it loads so a rebuild's classes reach only each other, with the
+// actions of a loaded bundle that return a class it does not reach, for which
+// the Session refuses the build. The Inspector
 // does not come through here: it reads ./inspector. Its tests do, for the
 // runtime side of the Inspector contract they stand a session in with, which
 // must be the built one the Inspector under test talks to. The playground hosts
@@ -21,6 +23,7 @@ export {
   buildRegistration,
   createPageObjectIdSource,
   registerCompiledPom,
+  unreachedReturns,
 } from "./page-objects/application";
 export type {
   PageObjectConstructor,

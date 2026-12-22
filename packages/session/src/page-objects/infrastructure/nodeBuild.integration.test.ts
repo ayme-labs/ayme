@@ -35,7 +35,8 @@ async function folder(name: string): Promise<string> {
  * compiled module imports, as the real compiler's output does, and every
  * other module is left to esbuild. A module that says `// types from
  * <file>` reads the types of its tools from that file, which esbuild never
- * loads, as an `import type` does. A module that says `// broken`, or
+ * loads, as an `import type` does. Its internal entry finds the unreached
+ * returns a class names in its static `unreached`. A module that says `// broken`, or
  * whose types file does, does not compile.
  */
 async function installAyme(root: string): Promise<string> {
@@ -65,6 +66,8 @@ export const buildRegistration = () => {
   return (pom) => (registered.push(pom), build.push(pom));
 };
 export const entryName = "the installed internal entry";
+export const unreachedReturns = (classes) =>
+  classes.flatMap((pom) => pom.unreached ?? []);
 `,
     "compiler.mjs": `
 import { readFileSync } from "node:fs";
@@ -372,6 +375,21 @@ it("a model that does not compile fails the build with the compiler's diagnostic
   expect(error.first).toBe(
     "ayme/pom/Basket.ts: This Page Object does not compile."
   );
+});
+
+it("an action that returns a Page Object no listed class reaches fails the build, naming the action and the class", async () => {
+  const { dir } = await project({
+    "ayme/page-objects.ts":
+      'import { Basket } from "./pom/Basket";\nexport default [Basket];\n',
+    "ayme/pom/Basket.ts":
+      '@pom\nexport class Basket {\n  static unreached = [{ action: "Basket.pay", className: "Checkout" }];\n}\n',
+  });
+
+  expect(await refused(dir)).toMatchObject({
+    message: `The Page Objects of ${join(dir, "ayme", "page-objects.ts")} did not build:\nPage Object Action Basket.pay returns Checkout, which is not listed in ayme/page-objects.ts, and no class listed there reaches it.`,
+    first:
+      "Page Object Action Basket.pay returns Checkout, which is not listed in ayme/page-objects.ts, and no class listed there reaches it.",
+  });
 });
 
 it("a project without TypeScript fails the start, saying to install it, since the compiler runs on the project's own TypeScript", async () => {

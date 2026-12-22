@@ -37,6 +37,28 @@ const rootsRead = new WeakMap<object, Map<string, boolean>>();
 const declarationKey = (manifest: PomComponentManifest) =>
   JSON.stringify([manifest.file, manifest.className]);
 
+/** Whether `PomClass` was compiled, as a class without `@ayme` is not. */
+export const isCompiledPom = (PomClass: object): boolean =>
+  compiledPoms.has(PomClass);
+
+/** The names of the compiled classes that `manifest`'s class, as `PomClass`
+ * reaches it, is or extends. */
+export function compiledAncestry(
+  PomClass: object,
+  manifest: PomComponentManifest
+): string[] {
+  const key = declarationKey(manifest);
+  const names = [manifest.className];
+  let declared: object | null | undefined =
+    declarationsOf.get(PomClass)?.get(key) ?? sharedDeclarations.get(key);
+  while (declared) {
+    const compiled = compiledPoms.get(declared);
+    if (compiled) names.push(compiled.className);
+    declared = Object.getPrototypeOf(declared) as object | null;
+  }
+  return names;
+}
+
 /** Whether `manifest`'s class, as `PomClass` reaches it, declares a root: the
  * class of that file and name in `PomClass`'s build, or else among the
  * shared classes, read on the class as it runs. Undefined when neither has
