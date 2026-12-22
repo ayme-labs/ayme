@@ -65,7 +65,7 @@ The Recorder window has every control, and lists what you record as you go. The 
 1. **Record** starts recording. Wait until the button reads **Stop** before your first step: what you do before that is not recorded. **Stop** pauses: while paused you can use the page freely, and nothing you do is recorded, nor anything the page changes. Wait until the button reads **Continue recording**, which resumes the same recording.
 2. **Assert visibility** records that an element must be visible. Press it, then click the element. An outline shows which element a click would pick, and the click does not reach your app. Press the button again to leave without picking.
 3. **Clear** throws away the steps recorded so far, so you can start over.
-4. **Theme** switches the window between your system's theme, light and dark.
+4. **Theme** switches the window and the toolbar between your system's theme, light and dark.
 5. **Finish** saves the recording, including your last step. You do not need to press **Stop** first.
 6. **Pages.** A heading starts each page you visit: when you press **Record**, when a new tab or window opens, and when a page goes to another site or another path. A reload, or a change of only the address's query or hash, stays under the same heading.
 7. **Steps.** Each click, typed text, key press, dropdown choice and upload, with the element it acted on. A step named **Pressed** is a press your app acted on with no click after it, as when a menu opens on the press and you let go on one of its items.

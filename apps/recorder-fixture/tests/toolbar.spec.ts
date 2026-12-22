@@ -128,6 +128,36 @@ test.describe("the in-page toolbar", () => {
     expect(await toolbar.offered()).toEqual(["Stop"]);
   });
 
+  test("shows the theme chosen in the window, at once, on the pages that open after and once the page reloads", async ({
+    startRecording,
+    page: windowPage,
+  }) => {
+    const recording = await startRecording("/shop.html", { window: true });
+    const { page, person } = recording;
+    const shop = new ShopPage(page);
+    const toolbar = await RecorderToolbar.on(page, selectors);
+    const window = new RecorderWindow(windowPage);
+    await window.open(recording.windowUrl!);
+    await expect(toolbar.recordButton).toBeEnabled();
+    expect(await toolbar.isDark()).toBe(false);
+    const updates: number[] = [];
+    recording.recorder.subscribe(({ revision }) => updates.push(revision));
+
+    await window.controls.chooseTheme("Dark");
+    await expect.poll(() => toolbar.isDark()).toBe(true);
+    // It is no command and no change: the recorder heard nothing of it.
+    expect(updates).toHaveLength(1);
+
+    await person.click(shop.checkoutLink);
+    await page.waitForURL(/checkout\.html$/);
+    await expect.poll(() => toolbar.isDark()).toBe(true);
+    await page.reload();
+    await expect.poll(() => toolbar.isDark()).toBe(true);
+
+    await window.controls.chooseTheme("System");
+    await expect.poll(() => toolbar.isDark()).toBe(false);
+  });
+
   test("ignores a frame's own call: through it, a frame can neither read the recording nor Clear it", async ({
     startRecording,
   }) => {

@@ -3,6 +3,7 @@ import type { AddressInfo } from "node:net";
 import type {
   RecorderCommand,
   RecorderUpdate,
+  ThemePreference,
 } from "@ayme-dev/recorder/contract";
 import { initTRPC } from "@trpc/server";
 import { getWSConnectionHandler } from "@trpc/server/adapters/ws";
@@ -12,7 +13,7 @@ import { WebSocketServer } from "ws";
 import { openRecorderChannel } from "./webSocketRecorderChannel";
 
 // The window's channel against a stand-in for the recorder's server: tRPC
-// over a WebSocket, with the contract's two procedures, `send` and
+// over a WebSocket, with the contract's procedures, `send`, `showTheme` and
 // `updates`.
 
 const update = (revision: number) =>
@@ -31,6 +32,7 @@ afterEach(async () => {
  * is given. */
 async function standInServer() {
   const sent: RecorderCommand[] = [];
+  const themes: ThemePreference[] = [];
   let newest = update(1);
   const listeners = new Set<(update: RecorderUpdate) => void>();
   const t = initTRPC.create();
@@ -41,6 +43,9 @@ async function standInServer() {
         sent.push(input);
         return "applied" as const;
       }),
+    showTheme: t.procedure
+      .input((input) => input as ThemePreference)
+      .mutation(({ input }) => void themes.push(input)),
     updates: t.procedure.subscription(async function* ({ signal }) {
       const heard: RecorderUpdate[] = [newest];
       let wake: (() => void) | undefined;
@@ -78,6 +83,7 @@ async function standInServer() {
   return {
     url: `ws://127.0.0.1:${port}/channel`,
     sent,
+    themes,
     listeners,
     publish(revision: number) {
       newest = update(revision);
@@ -97,6 +103,14 @@ describe("the window's channel to the recorder", () => {
 
     await expect(channel.send({ type: "record" })).resolves.toBe("applied");
     expect(server.sent).toEqual([{ type: "record" }]);
+  });
+
+  it("sends the theme the window is on", async () => {
+    const server = await standInServer();
+
+    openRecorderChannel(server.url).showTheme("dark");
+
+    await expect.poll(() => server.themes).toEqual(["dark"]);
   });
 
   it("tells a subscriber the full state first, then each change, until it unsubscribes", async () => {
