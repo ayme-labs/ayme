@@ -40,6 +40,7 @@ export type FieldControls = {
   json: ComponentType<{
     id?: string;
     "aria-label": string;
+    "aria-describedby"?: string;
     className: string;
     value: JsonValue | undefined;
     onChange: (value: JsonValue | undefined) => void;
@@ -103,6 +104,15 @@ export function ArgumentsFormView({
 /** Whether a field holds the default its schema states. */
 const holdsDefault = (field: Field, value: JsonValue | undefined) =>
   value !== undefined && value === field.default;
+
+/**
+ * What an empty optional field says of the default its schema states: it is
+ * left out, so the tool uses that.
+ */
+const leftOutNote = (field: Field) =>
+  field.optional && field.default !== undefined && field.default !== ""
+    ? `Default: ${field.default}`
+    : undefined;
 
 function FieldLabel({
   field,
@@ -174,16 +184,18 @@ function FieldRow({
   );
 
   if (field.kind === "boolean") {
-    // A box has no look for a value left out, so it shows what the tool then uses.
-    const shown = value ?? field.default;
-    const atDefault = holdsDefault(field, shown);
+    // A box looks the same unticked and left out, so its note tells them apart.
+    const note =
+      value === undefined
+        ? leftOutNote(field)
+        : holdsDefault(field, value) && "default";
     return (
       <label className="flex min-w-0 items-baseline gap-2 text-xs font-semibold">
         <input
           type="checkbox"
           aria-label={name}
-          aria-describedby={atDefault ? noteId : undefined}
-          checked={shown === true}
+          aria-describedby={note ? noteId : undefined}
+          checked={value === true}
           onChange={(event) =>
             set(
               event.target.checked ||
@@ -200,12 +212,12 @@ function FieldRow({
           <span className="font-mono text-xs font-medium text-muted-foreground">
             boolean
           </span>
-          {atDefault && (
+          {note && (
             <span
               id={noteId}
               className="text-xs font-medium text-muted-foreground"
             >
-              default
+              {note}
             </span>
           )}
         </span>
@@ -380,11 +392,7 @@ function ScalarControl({
     "aria-describedby": describedBy,
     className: inputClass,
   };
-  // What the tool uses while the field is empty, and so left out.
-  const placeholder =
-    field.optional && field.default !== undefined
-      ? `Default: ${field.default}`
-      : undefined;
+  const placeholder = leftOutNote(field);
   switch (field.kind) {
     case "text":
       return (
@@ -434,7 +442,12 @@ function ScalarControl({
           }
         >
           {(field.optional || index === -1) && (
-            <option value="">Not set</option>
+            <option value="">
+              {/* The JSON editor can hold a value that is no option, and Run sends it. */}
+              {index === -1 && value !== undefined
+                ? `Not an option: ${JSON.stringify(value)}`
+                : "Not set"}
+            </option>
           )}
           {field.options.map((option, at) => (
             <option key={at} value={String(at)}>

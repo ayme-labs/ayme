@@ -232,8 +232,8 @@ function statedDefault(
 
 /**
  * The arguments a form starts from, each field's {@link startValue}. A
- * defaulted pattern with a required field starts empty, defaults included:
- * giving any of its fields would ask for the required ones too.
+ * defaulted pattern starts empty, its fields' defaults included: giving any
+ * of them would replace the whole object the action falls back to.
  */
 export function initialValues(
   fields: readonly (Field | FieldGroup)[]
@@ -241,7 +241,7 @@ export function initialValues(
   return Object.fromEntries(
     fields.flatMap((entry): [string, JsonValue][] => {
       if (entry.kind === "group")
-        return entry.optional && entry.fields.some(({ optional }) => !optional)
+        return entry.optional
           ? []
           : Object.entries(initialValues(entry.fields));
       const value = startValue(entry);

@@ -648,6 +648,55 @@ describe("choices and defaults", () => {
     expect(await description(card.field("note"))).toBe("default");
   });
 
+  it("shows what the JSON editor left out or got wrong as it will be sent", async () => {
+    const { card, onRun } = renderCard({ tool: order, head: false });
+
+    await card.fillJson('{ "crust": "Stuffed" }');
+    await card.formSwitch.click();
+
+    await expect
+      .poll(() => chosen(card.field("crust")))
+      .toBe('Not an option: "Stuffed"');
+    expect(await card.field("sliced").isChecked()).toBe(false);
+    expect(await description(card.field("sliced"))).toBe("Default: true");
+    expect(onRun).not.toHaveBeenCalled();
+  });
+
+  it("starts a defaulted pattern's fields empty, naming their defaults", async () => {
+    const limit = { type: "number", default: 10 } as const;
+    const exact = { type: "boolean", default: false } as const;
+    const sort = { type: "string", default: "" } as const;
+    const { card, onRun } = renderCard({
+      tool: {
+        ...order,
+        argumentsSchema: { type: "object", properties: { limit, exact, sort } },
+        // `search({ limit = 10, exact = false, sort = "" }: Options = saved)`
+        parameters: [
+          {
+            destructured: "object",
+            optional: true,
+            fields: [
+              { name: "limit", optional: true, schema: limit },
+              { name: "exact", optional: true, schema: exact },
+              { name: "sort", optional: true, schema: sort },
+            ],
+          },
+        ],
+      },
+      head: false,
+    });
+
+    await expect
+      .poll(() => card.field("limit").getAttribute("placeholder"))
+      .toBe("Default: 10");
+    expect(await description(card.field("exact"))).toBe("Default: false");
+    // Nothing to name in an empty text.
+    expect(await card.field("sort").getAttribute("placeholder")).toBeNull();
+    await card.runButton.click();
+
+    expect(onRun).toHaveBeenCalledExactlyOnceWith({});
+  });
+
   it("lists a list's choices in its label until a row's dropdown does", async () => {
     const { card } = renderCard({ tool: order, head: false });
 

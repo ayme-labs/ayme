@@ -263,7 +263,7 @@ describe("a stated default", () => {
     ).toEqual({ needed: { size: "M" } });
   });
 
-  it("starts in a defaulted pattern only when giving it asks for no other field", () => {
+  it("leaves a defaulted pattern to the object its action falls back to", () => {
     const limit = {
       name: "limit",
       optional: true,
@@ -292,10 +292,8 @@ describe("a stated default", () => {
         )
       );
 
-    // `{ limit = 10 }: { limit?: number } = {}`
-    expect(start(true, [limit])).toEqual({ limit: 10 });
-    // `{ limit = 10, query }: Options = defaults`: `limit` alone would ask for `query`.
-    expect(start(true, [limit, query])).toEqual({});
+    // `{ limit = 10 }: { limit?: number } = { limit: 20 }`
+    expect(start(true, [limit])).toEqual({});
     // `{ limit = 10, query }: Options`
     expect(start(false, [limit, query])).toEqual({ limit: 10 });
   });
