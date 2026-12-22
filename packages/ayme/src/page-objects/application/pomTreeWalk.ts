@@ -21,6 +21,7 @@ import {
 } from "../domain/pomInstance";
 import {
   askAvailability,
+  askClassAvailability,
   askMember,
   askPresent,
   askRoot,
@@ -201,10 +202,21 @@ async function observeInstance(
   observed.present = root
     ? root.root.present
     : (presence.value ?? place.present);
-  // A root a click would not reach decides availability before any
-  // predicate does, so its predicates are not asked: behind a layer each read
-  // can wait out the action timeout, for an answer nobody uses (#962).
-  if (observed.present && observed.root?.available !== false)
+  if (observed.present)
+    observed.classAnswer = await askClassAvailability(
+      instance,
+      label,
+      walk.projectDir
+    );
+  // The class's own answer, then a root a click would not reach, decide
+  // availability before any action's predicate does, so those are not asked:
+  // behind a layer each read can wait out the action timeout, for an answer
+  // nobody uses (#962).
+  if (
+    observed.present &&
+    observed.classAnswer?.available !== false &&
+    observed.root?.available !== false
+  )
     observed.predicates = await askAvailability(
       instance,
       at,

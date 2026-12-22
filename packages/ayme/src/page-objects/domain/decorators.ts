@@ -54,6 +54,13 @@ export type AymeModelOptions<Self = unknown> = {
    * declare its own.
    */
   present?: PresencePredicate<Self>;
+  /**
+   * When the Page Object's actions can run, such as only while no dialog is
+   * open over the page. Asked before each action's own `available`, which is
+   * not asked when this one says no. A subclass inherits it and may declare
+   * its own.
+   */
+  available?: AvailabilityPredicate<Self>;
 };
 
 /**

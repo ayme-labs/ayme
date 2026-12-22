@@ -144,6 +144,27 @@ export async function askMember(
   return { value: read.value.result };
 }
 
+/**
+ * What the class availability predicate `instance`'s class declares or
+ * inherits answers; undefined without one. `where` names the instance.
+ */
+export async function askClassAvailability(
+  instance: object,
+  where: string,
+  projectDir?: string
+): Promise<PredicateAnswer | undefined> {
+  const predicate = modelOption(instance.constructor, "available");
+  if (!predicate) return undefined;
+  return answerOf(
+    await run(
+      where,
+      "available",
+      () => predicate(instance as never),
+      projectDir
+    )
+  );
+}
+
 export async function askAvailability(
   instance: object,
   where: string,

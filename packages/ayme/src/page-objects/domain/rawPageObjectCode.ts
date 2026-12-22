@@ -24,12 +24,13 @@ export function keepAvailabilityPredicate(
 
 export function keepModelOptions(
   PomClass: object,
-  { root, present }: AymeModelOptions<never>
+  { root, present, available }: AymeModelOptions<never>
 ): void {
   modelOptions.set(PomClass, {
     ...modelOptions.get(PomClass),
     ...(root && { root }),
     ...(present && { present }),
+    ...(available && { available }),
   });
 }
 
@@ -42,10 +43,10 @@ export function availabilityPredicateOf(
 }
 
 /**
- * The `root` or `present` predicate `@ayme` kept for `PomClass` or, when it
+ * The `root`, `present` or `available` predicate `@ayme` kept for `PomClass` or, when it
  * declares none, for the nearest base class that does.
  */
-export function modelOption<Key extends "root" | "present">(
+export function modelOption<Key extends "root" | "present" | "available">(
   PomClass: unknown,
   key: Key
 ): AymeModelOptions<never>[Key] {

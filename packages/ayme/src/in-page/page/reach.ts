@@ -33,6 +33,20 @@ type Rect = { left: number; right: number; top: number; bottom: number };
 /** Where the scroll containers stand: as now, or scrolled to centre the element. */
 type ScrollAlignment = "current" | "center";
 
+/**
+ * SPIKE: how much of reach to measure. `marks` skips the hit test and keeps
+ * the page's own marks: a native modal, `inert`, a layer that hid the page.
+ * `none` skips those too, leaving presence alone. Anything else is today's
+ * full measurement. A Session's Host sends its AYME_REACH; a Host in the page
+ * has no environment, so the page's global of that name stands in.
+ */
+export type ReachMode = string | undefined;
+const partial = (mode: ReachMode) => {
+  const asked =
+    mode ?? (globalThis as unknown as { AYME_REACH?: string }).AYME_REACH;
+  return asked === "marks" || asked === "none" ? asked : undefined;
+};
+
 const styleOf = (element: Element) =>
   element.ownerDocument.defaultView!.getComputedStyle(element);
 
@@ -196,8 +210,12 @@ export function createReach() {
      * Measures `element` for offering it, see `ReachMeasurement`: the hit
      * test is at the point a click on it would use.
      */
-    measure(element: Element): ReachMeasurement {
-      return named(measureCurrent(element), element);
+    measure(element: Element, mode?: ReachMode): ReachMeasurement {
+      const part = partial(mode);
+      return named(
+        part ? measurePart(element, part) : measureCurrent(element),
+        element
+      );
     },
     /**
      * The first part of measuring `element` for a call that clicks it: what
@@ -206,7 +224,12 @@ export function createReach() {
      * moves an element only partly shown, too, until its nearest edge shows,
      * and the click's point moves with it.
      */
-    measureBeforeScroll(element: Element): ReachMeasurement | "scroll" {
+    measureBeforeScroll(
+      element: Element,
+      mode?: ReachMode
+    ): ReachMeasurement | "scroll" {
+      const part = partial(mode);
+      if (part) return named(measurePart(element, part), element);
       const shown = shownParts(element, "current");
       if (!isPresent(element, shown)) return named(absent, element);
       const blocker =
@@ -225,6 +248,15 @@ export function createReach() {
       return named(inTheWay(element, hitTargetOf(element)), element);
     },
   };
+}
+
+function measurePart(element: Element, part: "marks" | "none"): Measured {
+  if (!isPresent(element, shownParts(element, "current"))) return absent;
+  const blocker =
+    part === "marks"
+      ? (blockingAncestor(element) ?? hiddenBehindLayer(element))
+      : undefined;
+  return blocker ? { present: true, available: false, blocker } : reached;
 }
 
 function measureCurrent(element: Element): Measured {

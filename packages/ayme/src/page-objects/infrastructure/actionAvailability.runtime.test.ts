@@ -109,6 +109,40 @@ describe("Action Availability on a Node Host", () => {
     }
   );
 
+  it("answers with the class's own predicate, inherited, before the root's reach and the action's predicate, which it does not ask", async () => {
+    abstract class Base {
+      constructor(readonly root: Locator) {}
+    }
+    ayme({ root: rootOf, available: () => "A dialog is open" })(Base);
+    const asked = vi.fn(() => "The app's own reason");
+    class Panel extends Base {
+      constructor(page: Page) {
+        super(page.locator("#panel"));
+      }
+      remove() {}
+    }
+    withAvailability(Panel, "remove", asked);
+    compiled(Panel, {
+      className: "Panel",
+      members: [root],
+      tools: [action("Panel.remove", "Panel.remove")],
+      components: [],
+    });
+    const page = await pageShowing('<section id="panel" inert>Panel</section>');
+    const host = await hostOn(page, [Panel]);
+    await observePageObjects(host);
+
+    expect(listed(host, "Panel.remove")).toMatchObject({
+      available: false,
+      reason: "A dialog is open",
+    });
+    const id = await idInTree(host, "Panel");
+    await expect(
+      host.tools.run("Panel.remove", { id } as never)
+    ).rejects.toThrow(`Panel "${id}" is unavailable: A dialog is open.`);
+    expect(asked).not.toHaveBeenCalled();
+  });
+
   it("judges each action by its own predicate, and refuses by the Page Object the tool belongs to", async () => {
     class Toolbar {
       readonly root: Locator;

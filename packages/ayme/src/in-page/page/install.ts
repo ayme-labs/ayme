@@ -24,7 +24,7 @@ import { createElementKeys } from "./elementKeys";
 import { createRefWorld, type CaptureAsk, type ElementInputs } from "./capture";
 import { createMatches } from "./filter";
 import { watchFullLoads, watchSameDocumentNavigations } from "./navigation";
-import { createReach } from "./reach";
+import { createReach, type ReachMode } from "./reach";
 import { createRoots, type ProbeRequest, type RootState } from "./roots";
 
 export type { Capture, DocumentToken, ReachMeasurement };
@@ -73,6 +73,7 @@ export type ReachRequest = {
    * that clicks it, around the call's own scroll.
    */
   stage: "current" | "before-scroll" | "after-scroll";
+  mode?: ReachMode;
 };
 
 /** The module's answer to a `ReachRequest`; `gone` when the ref names no connected element. */
@@ -301,16 +302,19 @@ function createSlot(version: string, installedBy: HostKey): Slot {
       return stateOf();
     },
     changes: stateOf,
-    measure: (_host: HostKey, { ref, stage }: ReachRequest): ReachAnswer => {
+    measure: (
+      _host: HostKey,
+      { ref, stage, mode }: ReachRequest
+    ): ReachAnswer => {
       const element = refs.elementOf(ref);
       if (!element?.isConnected) return { kind: "gone" };
       return {
         kind: "measured",
         measurement:
           stage === "current"
-            ? reach.measure(element)
+            ? reach.measure(element, mode)
             : stage === "before-scroll"
-              ? reach.measureBeforeScroll(element)
+              ? reach.measureBeforeScroll(element, mode)
               : reach.measureAfterScroll(element),
       };
     },

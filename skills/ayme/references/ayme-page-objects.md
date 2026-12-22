@@ -91,9 +91,35 @@ export class NewProjectDialog extends AppComponent {
 The root decides two things:
 
 - **Present:** while its root matches exactly one element on the page, the component's tools are listed.
-- **Available:** while a click would reach the root, its tools can run on it. When something covers the root, such as an open dialog, the tools stay listed. A call on that component is refused with a reason that names what is in the way.
+- **Available:** while the page itself does not block the root, its tools can run on it. An open native modal, `inert`, or a dialog library that hides the rest of the page blocks it: the tools stay listed, and a call on that component is refused with a reason that names what is in the way. ayme does not work out what else covers the root. Say that yourself with `available`, below.
 
-Availability is measured at the root, so a component's root should contain everything its actions touch.
+**`available`** says when the model's actions can run: a function that gets the live Page Object and answers `true`, or a string that says why not. Declare it where your app opens a layer over the page, such as a dialog, a menu or a loading mask. Without it, a click behind a layer the page does not mark waits until it times out, and text typed before that click stays in its field.
+
+Write it once, on the base classes. A page without a `root` needs it too, since nothing else is checked there:
+
+```ts
+const noLayer = async (page: Page) =>
+  (await page.getByRole("dialog").or(page.getByRole("menu")).count()) === 0 ||
+  "A dialog or menu is open over the page";
+
+const rootOf = (self: AppComponent) => self.root;
+const clear = (self: AppComponent) => noLayer(self.root.page());
+
+@ayme({ root: rootOf, available: clear })
+export abstract class AppComponent {
+  readonly root: Locator;
+
+  constructor(root: Locator) {
+    this.root = root;
+  }
+}
+
+// A component inside the layer must not be blocked by it.
+@ayme({ available: () => true })
+export class NewProjectDialog extends AppComponent {}
+```
+
+Name the layers your app has. One without a role needs a locator of its own, such as a test id.
 
 A model without `present` or `root` follows something else:
 
@@ -272,11 +298,11 @@ async projects(): Promise<ProjectRow[]> {
 
 ## Inheritance
 
-A class that extends an `@ayme` class is a Page Object Model too, without a decorator of its own; its actions still need `@ayme.action`. It inherits `present`, `root` and `description`, each from the nearest base class that declares it, and every child its base classes declare.
+A class that extends an `@ayme` class is a Page Object Model too, without a decorator of its own; its actions still need `@ayme.action`. It inherits `present`, `root`, `available` and `description`, each from the nearest base class that declares it, and every child its base classes declare.
 
 The build finds the base class's `@ayme` in its source. When the base class comes from a declaration file, such as one in an installed package, the build cannot see the decorator: give the subclass its own `@ayme`. ayme still reads the `root` it inherits from the class as it runs.
 
-A subclass that declares its own `present`, `root` or `description` overrides the inherited one and keeps the others. This drawer keeps `AppComponent`'s `root` and adds a `present`:
+A subclass that declares its own `present`, `root`, `available` or `description` overrides the inherited one and keeps the others. This drawer keeps `AppComponent`'s `root` and adds a `present`:
 
 ```ts
 const isOpen = async (self: FiltersDrawer) =>

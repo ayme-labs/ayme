@@ -31,11 +31,12 @@ export abstract class AppPage { … }
 export class ProjectsPage extends AppPage { … }
 ```
 
-| Option        | Type                                                         | What it is                                                                                     |
-| ------------- | ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
-| `description` | `string`                                                     | What the model stands for in the product. Agents read it with the model.                       |
-| `present`     | `PresencePredicate`: `(self) => boolean \| Promise<boolean>` | Whether the Page Object is on the page now. See [Page Object presence](#page-object-presence). |
-| `root`        | `RootPredicate`: `(self) => Locator \| Promise<Locator>`     | The element the Page Object lives in. See [Page Object root](#page-object-root).               |
+| Option        | Type                                                                                 | What it is                                                                                                                                               |
+| ------------- | ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `description` | `string`                                                                             | What the model stands for in the product. Agents read it with the model.                                                                                 |
+| `present`     | `PresencePredicate`: `(self) => boolean \| Promise<boolean>`                         | Whether the Page Object is on the page now. See [Page Object presence](#page-object-presence).                                                           |
+| `root`        | `RootPredicate`: `(self) => Locator \| Promise<Locator>`                             | The element the Page Object lives in. See [Page Object root](#page-object-root).                                                                         |
+| `available`   | `AvailabilityPredicate`: `(self) => boolean \| string \| Promise<boolean \| string>` | Whether any of the model's actions can run now, and if not, why, such as while a dialog is open over the page. Asked before an action's own `available`. |
 
 ### `@ayme.action`
 
@@ -122,14 +123,14 @@ export class ProjectRow extends AppComponent { … }
 The root decides three things:
 
 - **Presence:** the Page Object is on the page while its root matches one element.
-- **Availability:** its tools can run while a click would reach the root. When something covers the root, such as an open dialog, a call is refused with a reason that names what is in the way.
+- **Availability:** its tools can run while the page does not block the root. An open native modal, `inert`, or a dialog library that hides the rest of the page blocks it, and a call is refused with a reason that names what is in the way. For any other layer, declare the class's `available`.
 - **Identity:** each instance gets a Page Object id, such as `po3`, which its tools take as `id`; see [Tool input](#tool-input). An instance keeps its id while its root stays on the page, and no other Page Object ever gets it.
 
 #### Root-less models
 
 A model with no `root` option, declared or inherited, is root-less, even when it has a field named `root`. A root-less model has no id, so ayme must reach it through exactly one marked member. Give a class a `root` when two pages both mark it, or when it is a collection item or a child below one. [Errors](errors.md#a-page-object-has-no-tools) shows the error you get otherwise.
 
-Nothing that covers a root-less model makes its tools unavailable.
+Nothing that covers a root-less model makes its tools unavailable, except its class's own `available`.
 
 ### Action availability
 
@@ -152,7 +153,7 @@ ayme asks it for each instance on the page, and the tool stays listed either way
   RuntimeStateError: ProjectRow "po2" is unavailable: Only admins can remove projects.
   ```
 
-Without `available`, an action can run while its Page Object can: its root is on the page and a click would reach it.
+Without `available`, an action can run while its Page Object can: its root is on the page, the page does not block it, and its class's own `available`, if it has one, holds.
 
 ### Action descriptions
 
