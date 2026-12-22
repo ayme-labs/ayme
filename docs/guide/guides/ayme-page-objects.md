@@ -138,6 +138,34 @@ await dialog.fillProjectForm({ name: "Q3 launch", owner: "Ada" });
 
 An object parameter with a default, such as `{ name, owner }: ProjectForm = blankForm`, is all or nothing: an agent may leave it out, but a call that gives `name` alone is refused with `Input property args.owner is required when name is given.`, or `owner` in place of `args.owner` for a page's action.
 
+Say in JSDoc what a parameter's name and type cannot, such as its unit or its format. The text becomes the parameter's description in the tool's input schema, which an agent reads in `ayme tools`. Write it as `@param` for a parameter with a name, and as a comment on the property of its type for a destructured one:
+
+```ts
+type Invitation = {
+  /** Where the invitation goes; it need not be a member yet. */
+  email: string;
+  role: "viewer" | "editor";
+};
+
+export class InviteDialog extends AppComponent {
+  @ayme.action
+  async send({ email, role }: Invitation) {
+    await this.root.getByLabel("Email").fill(email);
+    await this.root.getByLabel("Role").selectOption(role);
+    return this;
+  }
+
+  /** @param days How long the invitation stays valid, in days. */
+  @ayme.action
+  async expireAfter(days: number) {
+    await this.root.getByLabel("Expires after").fill(String(days));
+    return this;
+  }
+}
+```
+
+A `@param` for a destructured parameter as a whole reaches no agent, and an array pattern's elements have no description.
+
 **`description`** tells an agent what its name and parameters cannot: what the action causes and who may do it. It states facts about the action and leaves the next step to the agent. An action whose description would only restate its name needs none.
 
 ```ts

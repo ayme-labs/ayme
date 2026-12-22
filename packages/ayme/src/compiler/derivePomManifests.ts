@@ -1348,7 +1348,10 @@ function toolParameter(
       ...rest,
     };
 
-  const schema = schemaForType(context, type, parameter.name.text);
+  const schema = described(
+    schemaForType(context, type, parameter.name.text),
+    parameterComment(parameter)
+  );
   const defaultValue =
     parameter.initializer && literalDefault(parameter.initializer);
   return {
@@ -1358,6 +1361,20 @@ function toolParameter(
     ...rest,
     ...(defaultValue === undefined ? {} : { default: defaultValue }),
   };
+}
+
+/** The text of a parameter's `@param` tag, without the hyphen TSDoc puts before it. */
+function parameterComment(parameter: TypeScript.ParameterDeclaration) {
+  const [tag] = ts.getJSDocParameterTags(parameter);
+  return ts.getTextOfJSDocComment(tag?.comment)?.replace(/^-\s+/, "");
+}
+
+/** `schema` with a JSDoc comment's text as its description, if it has any. */
+function described(
+  schema: JsonSchema,
+  description: string | undefined
+): JsonSchema {
+  return description ? { ...schema, description } : schema;
 }
 
 /** The property names an object pattern binds, a rest binding aside. */
@@ -1654,10 +1671,9 @@ function objectSchemaForType(
       property,
       declaration
     );
-    schemaProperties[property.name] = schemaForType(
-      context,
-      propertyType,
-      property.name
+    schemaProperties[property.name] = described(
+      schemaForType(context, propertyType, property.name),
+      ts.displayPartsToString(property.getDocumentationComment(checker))
     );
     if (
       !(property.flags & ts.SymbolFlags.Optional) &&
