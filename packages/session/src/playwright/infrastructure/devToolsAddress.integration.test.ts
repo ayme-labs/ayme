@@ -49,7 +49,7 @@ it("fails with what happened when Chromium never writes it", async () => {
     Effect.runPromise(devToolsAddress(profile, Effect.never, 0.2))
   ).rejects.toEqual(
     new SessionStartError(
-      "Chromium opened, but did not write the address of its DevTools protocol into its profile within 0.2 seconds."
+      "Chromium opened, but did not write the address of its DevTools protocol into its profile within 0.2 seconds. Run ayme open again."
     )
   );
 });
@@ -70,7 +70,9 @@ it("fails once, at once, when Chromium closes during the wait", async () => {
   await expect(
     Effect.runPromise(devToolsAddress(profile, gone))
   ).rejects.toEqual(
-    new SessionStartError("Chromium closed before ayme could read its address.")
+    new SessionStartError(
+      "Chromium closed before ayme could read its address. Run ayme open again."
+    )
   );
 });
 

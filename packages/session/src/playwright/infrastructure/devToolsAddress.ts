@@ -39,7 +39,7 @@ export const devToolsAddress = (
             Effect.fail(
               new SessionStartError(
                 unreadable === undefined
-                  ? `Chromium opened, but did not write the address of its DevTools protocol into its profile within ${seconds} seconds.`
+                  ? `Chromium opened, but did not write the address of its DevTools protocol into its profile within ${seconds} seconds. Run ayme open again.`
                   : `Chromium opened, but ayme could not read the address of its DevTools protocol from its profile within ${seconds} seconds. ${unreadable.message}`
               )
             ),
@@ -50,7 +50,7 @@ export const devToolsAddress = (
         Effect.andThen(
           Effect.fail(
             new SessionStartError(
-              "Chromium closed before ayme could read its address."
+              "Chromium closed before ayme could read its address. Run ayme open again."
             )
           )
         )
