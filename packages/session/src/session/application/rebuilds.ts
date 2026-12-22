@@ -18,7 +18,8 @@ import type { HostedTab } from "./sessionBrowser";
 export type SwappingTab = Omit<HostedTab, "swap" | "observe" | "document"> & {
   /** The build line its listings show after their Tab line, while the
    * last finished build failed, or else the Tab could not register the last
-   * good build it tried, or else the source cannot be watched (rule 7). */
+   * good build it tried, or else the project has no entry, or else the
+   * source cannot be watched (rule 7). */
   readonly buildLine: () => string | undefined;
 };
 
@@ -28,8 +29,12 @@ export type InTurn = <A, E>(work: Effect.Effect<A, E>) => Effect.Effect<A, E>;
 /** The Session's Page Objects as its builds leave them. */
 export interface Rebuilds {
   /** The build line of a Tab not hosted yet: while the last finished build
-   * failed, or else the source cannot be watched (rule 7). */
+   * failed, or else the project has no entry, or else the source cannot be
+   * watched (rule 7). */
   readonly buildLine: () => string | undefined;
+  /** Why the newest good build has no Page Objects, when the project has no
+   * entry. */
+  readonly noEntry: () => string | undefined;
   /** The newest good build, which a Tab hosted now starts with. */
   readonly newest: () => BuiltPageObjects;
   /**
@@ -101,14 +106,18 @@ export const rebuilding = (
     });
     yield* rebuild.pipe(Effect.forever, Effect.forkIn(scope));
 
+    const noEntry = () => builds.noEntry(newest);
     const buildLine = () => {
       const unwatched = builds.unwatched();
       if (failing) return rebuildFailedLine(failing);
+      const missing = noEntry();
+      if (missing !== undefined) return missing;
       return unwatched === undefined ? undefined : unwatchedLine(unwatched);
     };
 
     return {
       buildLine,
+      noEntry,
       newest: () => newest,
       swapping: (hosted, startedWith, { inTurn, closed }) =>
         Effect.gen(function* () {

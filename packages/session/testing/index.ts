@@ -48,6 +48,11 @@ export const SCRIPTED_PAGE_OBJECTS: BuiltPageObjects = Object.freeze({
   built: "the scripted Page Objects",
 });
 
+/** What the scripted build gives for a project without a Page Objects
+ * entry, for the reason a person reads. */
+export const noEntryBuilt = (noEntry: string): BuiltPageObjects =>
+  Object.freeze({ built: "no Page Objects", noEntry });
+
 /**
  * The remote control of a scripted browser and of the scripted build of
  * the project's Page Objects. Each finishes at once, unless the Session was
@@ -631,6 +636,7 @@ export function scriptedBrowser({ held, heldBuild }: ScriptedOptions = {}): {
       )
     ),
     unwatched: () => unwatched,
+    noEntry: (built) => (built as { noEntry?: string }).noEntry,
   });
   const browsers = Layer.succeed(SessionBrowser, {
     get: (asking) =>

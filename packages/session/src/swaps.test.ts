@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 
 import { RunError, type RunAnswer } from "./session/domain";
 import {
+  noEntryBuilt,
   SCRIPTED_PAGE_OBJECTS,
   startScriptedSession,
   type ScriptedBrowser,
@@ -642,4 +643,62 @@ it("a listing answered that a dialog is open leaves the Tab's turn, so a Swap co
 
   await browser.until(() => browser.swappedIn.length === 1);
   expect(browser.swappedIn).toEqual([EDITED]);
+});
+
+const NO_ENTRY = "/app has no ayme/page-objects.ts, so this Session has none.";
+
+/** A Session of a project without a Page Objects entry. */
+async function withoutEntry(
+  request: Parameters<typeof startScriptedSession>[0]
+) {
+  const scripted = await startScriptedSession({ ...request, heldBuild: true });
+  scripted.browser.finishBuild(noEntryBuilt(NO_ENTRY));
+  return scripted;
+}
+
+it.each([opening, { join: { cdp: "http://127.0.0.1:9333" } }])(
+  "a project without an entry gets a Session, and the answer to its start ends with why it has no Page Objects (%j)",
+  async (request) => {
+    const { session } = await withoutEntry(request);
+
+    const { ok, text } = await session.started;
+
+    expect(ok).toBe(true);
+    expect(text).toMatch(/^A Session started on /);
+    expect(text.split("\n").at(-1)).toBe(NO_ENTRY);
+  }
+);
+
+it("without an entry, each listing says why there are no Page Objects after its Tab line, and a call is refused with it and starts no Run", async () => {
+  const { session, browser } = await withoutEntry(opening);
+  browser.show(shop);
+
+  for (const listing of [{ tools: {} }, { pageObjects: {} }])
+    expect((await session.ask(listing)).text.split("\n")[1]).toBe(NO_ENTRY);
+  expect(await session.ask(readHeading)).toEqual({ ok: false, text: NO_ENTRY });
+  expect(browser.runs).toEqual([]);
+});
+
+it("an entry added while the Session runs is told as the build it failed until it builds, and its Page Objects then run with nothing more said", async () => {
+  const { session, browser } = await withoutEntry(opening);
+  browser.show(shop);
+  await session.ask({ tools: {} });
+
+  await browser.edit();
+  await browser.until(() => browser.builds === 2);
+  browser.failBuild(BUILD_ERRORS, FIRST_ERROR);
+  expect((await session.ask({ tools: {} })).text.split("\n")[1]).toBe(
+    BUILD_LINE
+  );
+  expect(await session.ask(readHeading)).toEqual({
+    ok: false,
+    text: BUILD_LINE,
+  });
+
+  await rebuilt(browser, EDITED);
+  await browser.until(() => browser.swappedIn.length === 1);
+  expect((await session.ask({ tools: {} })).text).toBe(
+    "Tab t1: Shop (http://127.0.0.1:5173/shop.html)\nThis screen has no Page Object Tools."
+  );
+  expect(await session.ask(readHeading)).toMatchObject({ ok: true });
 });

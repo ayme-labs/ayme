@@ -385,9 +385,33 @@ it("a project without TypeScript fails the start, saying to install it, since th
   );
 
   expect(await refusal(dir)).toMatch(
-    /^The Page Object compiler of the project's @ayme-dev\/ayme, .+, did not load: Cannot find package 'typescript' .+\. The compiler runs on the project's own TypeScript: install it, for example with "npm install -D typescript"\.$/
+    /^The Page Object compiler of the project's @ayme-dev\/ayme, .+, did not load: Cannot find package 'typescript' .+\. The compiler runs on the project's own TypeScript: install it, for example with "npm install -D typescript", then start the Session again\.$/
   );
 });
+
+it("a Session told to install TypeScript still says to start again once it is installed, as Node goes on not finding it", async () => {
+  const { dir, installed } = await project({});
+  await writeFile(
+    join(installed, "compiler.mjs"),
+    'import ts from "typescript";\nexport const createPomCompiler = ts;\n'
+  );
+
+  const outcomes = await buildsAcross(dir, [
+    () => write(dir, { "ayme/page-objects.ts": "export default [];\n" }),
+    () =>
+      write(dir, {
+        "node_modules/typescript/package.json":
+          '{ "name": "typescript", "main": "./lib/typescript.js" }',
+        "node_modules/typescript/lib/typescript.js": "module.exports = {};",
+        "ayme/page-objects.ts": "export default []; // saved again\n",
+      }),
+  ]);
+
+  expect(outcomes.slice(1)).toEqual([
+    expect.stringMatching(/, then start the Session again\.$/),
+    expect.stringMatching(/, then start the Session again\.$/),
+  ]);
+}, 15_000);
 
 it("a compiler that does not load for another reason fails the start with that reason alone", async () => {
   const { dir, installed } = await project({
@@ -596,6 +620,48 @@ async function buildsAcross(
     )
   );
 }
+
+it("a project without an entry builds to no classes and says why, on the project's @ayme-dev/ayme, whose compiler it does not load", async () => {
+  const { dir, installed } = await project({});
+  await writeFile(
+    join(installed, "compiler.mjs"),
+    `throw new Error("Cannot find package 'typescript'");\n`
+  );
+
+  const { built, why } = await Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const { build, noEntry } = yield* PageObjectsBuild;
+        const built = yield* build;
+        return { built: built as NodePageObjects, why: noEntry(built) };
+      }).pipe(Effect.provide(projectPageObjects(dir, "0.3.0")))
+    )
+  );
+
+  expect(built.classes).toEqual([]);
+  expect(built.nodeHost).toBe(join(installed, "internal.mjs"));
+  expect(why).toBe(
+    `${dir} has no ayme/page-objects.ts, the file that lists a project's Page Objects, so this Session has none. If you expected some, check that this is the project's folder and that the file is there.`
+  );
+});
+
+it("an entry added to a project that had none, with its folder, is an edit, and one that goes away after it was built fails the build", async () => {
+  const { dir } = await project({});
+
+  const outcomes = await buildsAcross(dir, [
+    () =>
+      write(dir, {
+        "ayme/page-objects.ts": "export default [class Basket {}];\n",
+      }),
+    () => rm(join(dir, "ayme", "page-objects.ts")),
+  ]);
+
+  expect(outcomes).toEqual([
+    [],
+    [expect.any(Function)],
+    `${dir} has no ayme/page-objects.ts. A Session runs the Page Objects that file lists: its default export is an array of the project's Page Object classes.`,
+  ]);
+}, 15_000);
 
 it("an entry that goes away for a moment, as on a branch switch, is still watched, and its return is an edit", async () => {
   const { dir } = await project({

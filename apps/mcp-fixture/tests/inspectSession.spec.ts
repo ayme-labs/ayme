@@ -1,4 +1,4 @@
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
   Inspector,
@@ -191,6 +191,32 @@ test("the window lists the WebMCP tools the page registers itself, runs one as a
   expect(await theirs.resultText()).toContain("Lisbon");
   // ayme call reaches Page Object Tools alone (ADR-0074).
   expect((await ayme("tools")).stdout).not.toContain("add_stop");
+});
+
+test("a project without ayme/page-objects.ts gets a Session that says so, whose window runs the page's own WebMCP tools", async ({
+  ayme,
+  baseURL,
+  browser,
+  project,
+}) => {
+  await rm(join(project, "ayme"), { recursive: true });
+
+  const opened = await ayme("open", `${baseURL}/trip.html`);
+
+  expect(opened).toMatchObject({ code: 0 });
+  expect(opened.stdout).toContain(`${project} has no ayme/page-objects.ts`);
+  const { inspector } = await openWindow(
+    browser,
+    windowIn((await ayme("inspect")).stdout)!
+  );
+  await inspector.navigator.showLens("Tools");
+  await expect
+    .poll(() => inspector.navigator.tools.listed())
+    .toEqual({ "WebMCP Tools": ["add_stop", "list_stops"] });
+  await (await inspector.tool("add_stop")).run({ city: "Lisbon" });
+  await expect
+    .poll(() => runOf(inspector, "add_stop").status())
+    .toBe("Succeeded");
 });
 
 test("when the last Tab closes, the window clears what it showed and says the Session has no Tab, and shows the next Tab that opens", async ({
