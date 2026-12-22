@@ -310,8 +310,7 @@ const KEPT_READS = 12;
 // about each one (0.2 s for 45 and 2.3 s for 125 on the spike's fixture), and a read that
 // began cannot be stopped: past this, it would still be loading the page
 // when the person makes their next steps.
-// This file loads in a page too, where there is no `process`: the
-// Inspector's component tests failed to load on it.
+// Read through `globalThis`: this module also loads in a page, which has no `process`.
 const RECORDER_READ_LIMIT = Number(
   globalThis.process?.env["AYME_SPIKE_PAGE_OBJECT_LIMIT"] ?? 80
 );
