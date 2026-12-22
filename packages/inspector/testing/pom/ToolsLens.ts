@@ -33,6 +33,11 @@ export class ToolsLens extends LensPart {
     });
   }
 
+  /** Whether a tool's entry carries the mark of one that can't run. */
+  async isMarked(name: string): Promise<boolean> {
+    return (await this.tool(name).locator("svg").count()) > 0;
+  }
+
   /**
    * The listed tools' names, by group, for the groups that list any, in the
    * order the lens lists the groups.
@@ -43,7 +48,11 @@ export class ToolsLens extends LensPart {
       const name = await list.getAttribute("aria-label");
       const label = groupLabels.find((candidate) => candidate === name);
       if (!label) continue;
-      const names = await list.getByRole("button").allTextContents();
+      const names = await list
+        .getByRole("button")
+        .evaluateAll((tools) =>
+          tools.map((tool) => tool.getAttribute("aria-label")!)
+        );
       if (names.length > 0) listed[label] = names;
     }
     return listed;
