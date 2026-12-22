@@ -1,3 +1,5 @@
+import { useLayoutEffect, useRef } from "react";
+
 import { cn } from "@ayme-dev/design-system/lib/utils";
 
 import type { OnHover } from "../../navigation/domain";
@@ -23,8 +25,18 @@ export function ItemPicker({
 }) {
   // Where Tab enters: the picked item, or the first while none is.
   const tabStop = (target ?? items[0])?.path;
+  // An item that leaves the page takes its chip away; focus on it moves to
+  // the Tab stop.
+  const picker = useRef<HTMLDivElement>(null);
+  const hadFocus = hasFocus(picker.current);
+  useLayoutEffect(() => {
+    if (hadFocus && !hasFocus(picker.current))
+      picker.current
+        ?.querySelector<HTMLElement>('[role="radio"][tabindex="0"]')
+        ?.focus();
+  });
   return (
-    <div className="flex flex-col gap-1">
+    <div ref={picker} className="flex flex-col gap-1">
       <span className="text-xs font-semibold">Instance</span>
       {items.length ? (
         <div
@@ -52,6 +64,12 @@ export function ItemPicker({
       <GoneItem item={goneItem} items={items} />
     </div>
   );
+}
+
+/** Whether `element` or something in it has focus. */
+function hasFocus(element: HTMLElement | null) {
+  const root = element?.getRootNode() as Document | ShadowRoot | undefined;
+  return !!element?.contains(root?.activeElement ?? null);
 }
 
 function ItemChip({

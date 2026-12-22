@@ -1071,6 +1071,52 @@ describe("a rooted action's picker", () => {
     ).toBe(true);
   });
 
+  it("moves the focus to its Tab stop when the focused item leaves the page, and picks nothing", async () => {
+    const { card, change } = renderCard({
+      tool: rename,
+      items: [milk, eggs, jam],
+      head: false,
+    });
+    const focused = () =>
+      card.root.evaluate(
+        (root) => (root.getRootNode() as Document).activeElement?.textContent
+      );
+    await card.pickedItem.press("ArrowRight");
+    expect(await focused()).toBe("[1]Eggs");
+
+    change({ items: [milk, jam] });
+
+    await expect.poll(() => card.goneItem.count()).toBe(1);
+    expect(await focused()).toBe("[0]Milk");
+    expect(await card.pickedItem.count()).toBe(0);
+  });
+
+  it("leaves the focus where it is when an item leaves that did not have it", async () => {
+    const { card, change } = renderCard({
+      tool: rename,
+      items: [milk, eggs, jam],
+      head: false,
+    });
+    await card.pickItem("Eggs");
+    const hasFocus = (locator: typeof card.runButton) =>
+      locator.evaluate(
+        (element) =>
+          (element.getRootNode() as Document).activeElement === element
+      );
+    await card.field("text").focus();
+
+    change({ items: [milk, jam] });
+
+    await expect.poll(() => card.goneItem.count()).toBe(1);
+    expect(await hasFocus(card.field("text"))).toBe(true);
+
+    // On an item that is not the Tab stop, too.
+    await card.items.nth(1).focus();
+    change({ items: [milk, jam, eggs] });
+    await expect.poll(() => card.goneItem.count()).toBe(0);
+    expect(await hasFocus(card.items.nth(1))).toBe(true);
+  });
+
   it("keeps the arrow keys from scrolling, and leaves other keys to the browser", async () => {
     const { card } = renderCard({
       tool: rename,
