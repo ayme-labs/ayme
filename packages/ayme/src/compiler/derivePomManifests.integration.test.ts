@@ -1886,6 +1886,10 @@ describe("derivePomManifests", () => {
           "Page Object Action WrappedIndexSignaturePom.createProject destructures { projectTitle, ...customFields }: { projectTitle: string; [customField: string]: string; }, whose type has an index signature; a destructured parameter's type must list its properties.",
         ],
         [
+          "wrappedSpacedDefaultPom",
+          'Page Object Action WrappedSpacedDefaultPom.createProject destructures { projectTitle = "two  spaces", ...customFields }: { projectTitle?: string; [customField: string]: string | undefined; }, whose type has an index signature; a destructured parameter\'s type must list its properties.',
+        ],
+        [
           "wrappedArrayPropertyPatternPom",
           "Unsupported Page Object Tool input type for WrappedArrayPropertyPatternPom.countProjects({ length: numberOfProjects, at: projectAtThatPosition, }): string[].",
         ],

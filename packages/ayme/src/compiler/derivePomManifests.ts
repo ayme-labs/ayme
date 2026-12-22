@@ -1528,9 +1528,11 @@ function patternLabel(parameter: TypeScript.ParameterDeclaration) {
   return `${oneLine(parameter.name)}${parameter.type ? `: ${oneLine(parameter.type)}` : ""}`;
 }
 
-/** A node's source on one line, since a Session shows a failed rebuild on one. */
+/** A node's source on one line, since a `PomCompileError`'s message has one
+ * line per diagnostic. Only its line breaks go: a default such as `"a  b"`
+ * keeps its spaces. */
 function oneLine(node: TypeScript.Node) {
-  return node.getText().replace(/\s+/g, " ");
+  return node.getText().replace(/\s*\n\s*/g, " ");
 }
 
 /** The value of a literal default (`"a"`, `3`, `-1`, `true`), if it is one. */
