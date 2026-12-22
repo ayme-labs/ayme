@@ -3,6 +3,7 @@
 //
 //   node spike/record.mjs                 a scripted flow, then the package's path
 //   node spike/record.mjs --manual        opens a visible browser: you click, then Finish
+//   node spike/record.mjs --headed        the scripted flow in a visible browser
 //   node spike/record.mjs --rows=5000     a large page
 //   node spike/record.mjs --no-page-objects   the same recording without them
 //   node spike/record.mjs --flow=navigate|redraw|measure
@@ -26,6 +27,7 @@ const args = new Map(
 const rows = Number(args.get("rows") ?? 4);
 const flow = args.get("flow") ?? "demo";
 const manual = args.has("manual");
+const headed = args.has("headed");
 const withPageObjects = !args.has("no-page-objects");
 const out = args.get("out");
 const quiet = args.has("quiet");
@@ -85,7 +87,7 @@ process.on("SIGINT", () => void cleanUp().then(() => process.exit(130)));
 try {
   // 1. The Session: it builds the project's Page Objects and opens the page.
   const opened = JSON.parse(
-    await run("open", url, ...(manual ? ["--headed"] : []), "--json")
+    await run("open", url, ...(manual || headed ? ["--headed"] : []), "--json")
   );
   const address = /https?:\/\/[\w.]+:\d+/.exec(JSON.stringify(opened))[0];
   log(`Session "${session}" on ${address}`);
