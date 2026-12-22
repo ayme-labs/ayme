@@ -1,9 +1,10 @@
-import type {
-  JsonPrimitive,
-  JsonSchema,
-  JsonValue,
+import {
+  typeRequires,
+  type JsonPrimitive,
+  type JsonSchema,
+  type JsonValue,
+  type ToolParameter,
 } from "@ayme-dev/ayme/inspector";
-import type { ToolParameter } from "@ayme-dev/ayme/inspector";
 
 import type { ToolArguments } from "../../runs/domain";
 import { jsonSyntaxError } from "./jsonSyntax";
@@ -108,13 +109,8 @@ export function groupFields(
     if (!("destructured" in parameter)) return fieldsNamed([parameter]);
     if (!parameter.optional)
       return [{ kind: "group", fields: fieldsNamed(parameter.fields) }];
-    // What the type requires: a rest element with no minimum may be empty.
     const required = new Set(
-      parameter.fields
-        .filter(
-          (field) => !field.optional && !(field.rest && !field.schema.minItems)
-        )
-        .map(({ name }) => name)
+      parameter.fields.filter(typeRequires).map(({ name }) => name)
     );
     return [
       {

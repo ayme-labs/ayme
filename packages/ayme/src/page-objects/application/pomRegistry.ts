@@ -7,7 +7,7 @@ import type {
   RegisteredPomTool,
 } from "../../shared";
 import { declaresRoot } from "../domain/rawPageObjectCode";
-import { methodArguments, patternViolations } from "../domain/actionTool";
+import { actionInputViolations, methodArguments } from "../domain/actionTool";
 import {
   assertAvailable,
   unavailableError,
@@ -744,15 +744,17 @@ function createTool(
   async function judge(input: unknown, context: RunContext) {
     let args = input;
     let targetName = tool.name;
-    // The rule a defaulted pattern keeps beside the input schema.
+    // The session refused what breaks the schema before it asked whether the
+    // tool is available, so this refuses what only the action can tell.
     refuseViolations(
-      tool.rooted
-        ? patternViolations(
-            action.parameters,
-            (input as { args?: Record<string, unknown> }).args ?? {},
-            "args"
-          )
-        : patternViolations(action.parameters, input as Record<string, unknown>)
+      actionInputViolations(
+        {
+          inputSchema: tool.inputSchema,
+          parameters: action.parameters,
+          rooted: tool.rooted,
+        },
+        input
+      )
     );
     const instances = observedBefore ?? instancesOf(tool);
     let observed: PomInstanceObservation | undefined = instances[0];
