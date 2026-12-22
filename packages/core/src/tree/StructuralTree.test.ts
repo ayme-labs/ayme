@@ -144,6 +144,60 @@ describe("StructuralTree YAML lines", () => {
     expect(tree.wasBeforeRefAmbiguous(id("e1"))).toBe(false);
   });
 
+  it("keeps a line separator in a property value, as Playwright 1.64 printed it", () => {
+    const tree = parse(
+      '- main [ref=e2]:\n  - text: Note\n  - textbox "Note" [ref=e3]:\n    - /placeholder: First line\u2028second line\n  - button "Save" [ref=e4]'
+    );
+    expect(tree.getNode(id("e3"))!.props).toEqual({
+      placeholder: "First line\u2028second line",
+    });
+    expect(tree.getNode(id("e4"))!.name).toBe("Save");
+  });
+
+  it.each([
+    ["line separator", "\u2028"],
+    ["paragraph separator", "\u2029"],
+  ])("keeps a %s in a name, text and a quoted key", (_label, separator) => {
+    const tree = parse(
+      [
+        `- list [ref=e1]:`,
+        `  - button "a${separator}b" [ref=e2]: c${separator}d`,
+        `  - link /x${separator}y/ [ref=e3]`,
+        `  - text: e${separator}f`,
+        `  - 'button "#${separator}1" [ref=e4]': g${separator}h`,
+      ].join("\n")
+    );
+    const button = tree.getNode(id("e2"))!;
+    expect(button.name).toBe(`a${separator}b`);
+    expect(button.children).toEqual([`c${separator}d`]);
+    expect(tree.getNode(id("e3"))!.name).toBe(`/x${separator}y/`);
+    expect(tree.getNode(id("e1"))!.children[2]).toBe(`e${separator}f`);
+    const quoted = tree.getNode(id("e4"))!;
+    expect(quoted.name).toBe(`#${separator}1`);
+    expect(quoted.children).toEqual([`g${separator}h`]);
+  });
+
+  it("reads a property or text line with nothing after its colon as empty", () => {
+    const tree = parse("- main [ref=e1]:\n  - /url:\n  - text:");
+    const main = tree.getNode(id("e1"))!;
+    expect(main.props).toEqual({ url: "" });
+    expect(main.children).toEqual([""]);
+  });
+
+  it.each([
+    [
+      "property",
+      "- main [ref=e1]:\n  - /placeholder: a\rb",
+      /Invalid property line/,
+    ],
+    ["text", "- main [ref=e1]:\n  - text: a\rb", /Invalid text line/],
+  ])(
+    "still rejects a carriage return inside a %s line",
+    (_label, yaml, error) => {
+      expect(() => parse(yaml)).toThrow(error);
+    }
+  );
+
   it.each([
     ["a quoted role", '- "x" - button'],
     ["text after a single-quoted key", "- 'button' x"],
