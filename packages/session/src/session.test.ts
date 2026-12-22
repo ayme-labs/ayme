@@ -536,6 +536,25 @@ it("a Session joins the browser it is asked to and answers its start with that b
   expect(browser.asked).toEqual([joining]);
 });
 
+it("a Run on a joined browser that does not get the config's baseURL, failed as the browser refused a URL, is answered with why after the error", async () => {
+  const { session, browser } = await startScriptedSession({
+    ...joining,
+    unapplied: ["baseURL"],
+  });
+  const refused =
+    "page.apply: Protocol error (Page.navigate): Cannot navigate to invalid URL";
+  browser.answerRuns(async () => {
+    throw new RunError(refused, undefined, undefined, undefined, true);
+  });
+
+  expect(
+    await session.ask({ call: { tool: "Account.openShop", input: {} } })
+  ).toEqual({
+    ok: false,
+    text: `${refused}\nayme does not apply your Playwright config's baseURL to a browser it attaches to. Use a full URL, or start the Session with ayme open.`,
+  });
+});
+
 it.each([["stop" as const], ["detach" as const]])(
   "%s on a joined browser ends the Session and leaves the browser running",
   async (word) => {

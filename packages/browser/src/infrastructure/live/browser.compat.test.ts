@@ -9,7 +9,12 @@ import { Effect, Exit, Scope } from "effect";
 import { chromium, type BrowserContext, type Dialog } from "playwright-core";
 import { afterEach, expect, it } from "vitest";
 
-import { browser, projectPlaywright, type BrowserRequest } from "../../index";
+import {
+  browser,
+  navigatedToInvalidUrl,
+  projectPlaywright,
+  type BrowserRequest,
+} from "../../index";
 
 // The compatibility suite: this package on each supported Playwright, on
 // real Chromium, starting a browser and joining one. CI runs it once per
@@ -210,6 +215,21 @@ it("joins without Playwright's defaults: the page keeps the browser's own colour
     .flatMap((each) => each.pages());
   expect(await prefersDark(page!)).toBe(true);
   expect(await prefersDark(context.pages()[0]!)).toBe(true);
+});
+
+// The Session tells why a call failed this way from the text alone, so the
+// text is pinned here on each supported version.
+it("refuses a navigation to a relative URL on a browser it joined, with an error navigatedToInvalidUrl tells", async () => {
+  const { address } = await running();
+  const joined = await got({ join: { cdp: address } });
+  const [page] = joined.playwrightBrowser
+    .contexts()
+    .flatMap((each) => each.pages());
+
+  const refused = await page!.goto("/shop.html").catch((error: Error) => error);
+
+  expect(refused).toBeInstanceOf(Error);
+  expect(navigatedToInvalidUrl((refused as Error).message)).toBe(true);
 });
 
 // A record of a limit, not a promise: before 1.65 a join without defaults
