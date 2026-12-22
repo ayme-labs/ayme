@@ -130,5 +130,6 @@ it("finds each target the runtime resolved, by the paths ayme writes", () => {
   expect(index.member("Shop/links<1>")?.locator?.name).toBe("links");
   const item = index.member("Shop/rows<0>/TARGET")!.owner;
   expect(item.kind).toBe("item");
+  expect(item.name).toBe("<0>");
   expect(pathBelowPage(item, index)).toBe("rows<0>");
 });

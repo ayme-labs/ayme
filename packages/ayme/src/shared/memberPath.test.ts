@@ -50,6 +50,7 @@ describe("reading a path", () => {
 
   it("gives the paths above it, closest first", () => {
     expect(parentPaths("A.items[1].b")).toEqual(["A.items[1]", "A.items", "A"]);
+    expect(parentPaths("A.items[12]")).toEqual(["A.items", "A"]);
     expect(parentPaths("A")).toEqual([]);
   });
 
