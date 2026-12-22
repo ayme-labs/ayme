@@ -5,12 +5,11 @@ import {
   type AriaRef,
 } from "@ayme-dev/core/structural-observation";
 import { treeRead } from "../../../testing/pageObjectTree.testSupport";
-import { elementText } from "./elementText";
+import { elementText, MAX_LINE_LENGTH } from "./elementText";
 import { pageObjectIdOf } from "./pageObjectId";
 import {
   elementLines,
   MAX_CHILD_LINES,
-  MAX_LINE_LENGTH,
   renderPageObjectTree,
   renderPageObjectTreeChanges,
 } from "./pageObjectTreeText";
@@ -1539,6 +1538,99 @@ describe("renderPageObjectTreeChanges", () => {
       expect(line).toMatch(
         /^ {2}consent: checkbox "I accept .+….+of sale" → checkbox "I accept .+….+of sale" \[checked\]$/
       );
+    });
+
+    /** The change of a long-named checkbox that gets checked, inside `depth` nested groups. */
+    const checkedAt = (depth: number) => {
+      const form = (state: string) =>
+        treeRead(
+          [
+            "- form [ref=e1]:",
+            ...Array.from(
+              { length: depth },
+              (_, n) => `${"  ".repeat(n + 1)}- group "g" [ref=e${10 + n}]:`
+            ),
+            `${"  ".repeat(depth + 1)}- checkbox "${"x".repeat(120)}"${state} [ref=e2]`,
+          ].join("\n"),
+          (elements) => [
+            { className: "Order", children: [elements("form", "e1")] },
+          ]
+        );
+      return lines(
+        renderPageObjectTreeChanges(form(""), form(" [checked]"))
+      ).at(-1)!;
+    };
+
+    it.each([7, 8, 35])(
+      "shows the state that changed %i levels deep in an element, within the length of a line",
+      (depth) => {
+        const line = checkedAt(depth);
+        expect(line).toMatch(
+          /^ +- checkbox "x+…x+" → checkbox "x+…x+" \[checked\]$/
+        );
+        // The child's content stands four spaces in, which the limit leaves out.
+        expect(line.length).toBeLessThanOrEqual(4 + MAX_LINE_LENGTH);
+      }
+    );
+
+    it("cuts away a change too deep for the lines a child shows", () => {
+      expect(checkedAt(150)).toBe("    - (112 more lines not shown)");
+    });
+
+    it("cuts a change inside a moved element for the depth it sits at", () => {
+      const form = (moved: boolean) => {
+        const link = (indent: string) => [
+          `${indent}- link "Docs" [ref=e3]:`,
+          `${indent}  - /url: /${(moved ? "b" : "a").repeat(150)}`,
+        ];
+        const groups = Array.from(
+          { length: 12 },
+          (_, n) => `${"  ".repeat(n + 1)}- group "g" [ref=e${10 + n}]:`
+        );
+        const deep = "  ".repeat(13);
+        return treeRead(
+          [
+            "- form [ref=e1]:",
+            ...groups,
+            ...(moved
+              ? [`${deep}- region "New" [ref=e4]:`, ...link(`${deep}  `)]
+              : link(deep)),
+          ].join("\n"),
+          (elements) => [
+            { className: "Order", children: [elements("form", "e1")] },
+          ]
+        );
+      };
+      expect(
+        lines(renderPageObjectTreeChanges(form(false), form(true))).at(-1)
+      ).toMatch(/^ +- \/url: \/a+…a+ → \/b+…b+$/);
+    });
+
+    it.each([
+      ["an emoji of two code units", "😀"],
+      ["a family joined of several emoji", "👩‍👩‍👧"],
+      ["a flag", "🇭🇺"],
+      ["an accent of its own", "e\u0301"],
+    ])("cuts on whole characters: %s", (_, character) => {
+      const button = (state: string) =>
+        treeRead(
+          `- button "x${character.repeat(100)}"${state} [ref=e1]`,
+          (elements) => [
+            { className: "Card", children: [elements("mood", "e1")] },
+          ]
+        );
+      const whole = `(?:${character})+`;
+      expect(
+        lines(renderPageObjectTreeChanges(button(""), button(" [pressed]")))[1]
+      ).toMatch(
+        new RegExp(
+          `^  mood: button "x${whole}…${whole}" → button "x${whole}…${whole}" \\[pressed\\]$`
+        )
+      );
+      for (const shift of ["", "x", "xx", "xxx"])
+        expect(
+          elementLines([`- text: ${shift}${character.repeat(200)}`], false)
+        ).toEqual([expect.stringMatching(new RegExp(`^text: x*${whole}…$`))]);
     });
 
     it("keeps (removed) on an element with a long line that left", () => {

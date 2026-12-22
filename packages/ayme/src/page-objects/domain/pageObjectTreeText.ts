@@ -5,7 +5,7 @@
 // an agent carries it. Text only: no Structural Ref, tool name or schema
 // appears.
 import { StructuralTree } from "@ayme-dev/core/structural-observation";
-import { elementChanges, type ChildElement } from "./elementText";
+import { elementChanges, shortLine, type ChildElement } from "./elementText";
 import type { PageObjectId } from "./pageObjectId";
 import type { PageObjectCodeEntry } from "./pageObjectCodeFailure";
 
@@ -58,7 +58,6 @@ function withError(error: string): string {
 }
 
 export const MAX_CHILD_LINES = 40;
-export const MAX_LINE_LENGTH = 200;
 
 /**
  * The lines of a declared child that holds elements, from each element's
@@ -84,9 +83,8 @@ export function elementLines(
   return cut(lines);
 }
 
-/** A declared child's lines, its first one included, each shortened to
- * `MAX_LINE_LENGTH` and cut after `MAX_CHILD_LINES`, saying how much was
- * left out. */
+/** A declared child's lines, its first one included, each a `shortLine`, cut
+ * after `MAX_CHILD_LINES`, saying how much was left out. */
 function cut(lines: readonly string[]): string[] {
   const short = lines.map(shortLine);
   if (short.length <= MAX_CHILD_LINES) return short;
@@ -96,11 +94,6 @@ function cut(lines: readonly string[]): string[] {
     `- (${left} more line${left === 1 ? "" : "s"} not shown)`,
   ];
 }
-
-const shortLine = (line: string) =>
-  line.length <= MAX_LINE_LENGTH
-    ? line
-    : `${line.slice(0, MAX_LINE_LENGTH - 1)}…`;
 
 const indent = (lines: readonly string[], by: number) =>
   lines.map((line) => " ".repeat(by) + line);
