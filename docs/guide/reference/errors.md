@@ -13,6 +13,7 @@ Most messages say what is wrong and what to do. This page lists the ones whose c
 - **`<folder> has no ayme/page-objects.ts.`**: ayme is not set up in that folder, or the file that lists the classes the `ayme` command runs is gone. Set the project up as [Connect an agent](../guides/connect-an-agent.md#set-up-your-project) shows.
 - **`The Page Objects of … did not build:`**: the build error follows, and no Session started. [The Page Object compiler](#the-page-object-compiler) lists its errors. Fix it, then start the Session again.
 - **`ayme open` cannot start Chromium**: install it for the project's Playwright with `npx playwright install chromium`.
+- **`Chromium opened, but did not write the address of its DevTools protocol into its profile within 10 seconds.`**, **`Chromium opened, but ayme could not read the address of its DevTools protocol from its profile within 10 seconds. …`** or **`Chromium closed before ayme could read its address.`**: ayme could not learn the port Chromium listens on, as on a machine too busy for Chromium to write it in time. Run `ayme open` again. If the message ends with a reason, fix that first.
 - **`ayme attach` fails with `Timeout 30000ms exceeded`**: check that the browser runs and that the address is its DevTools address. An open dialog also blocks the connection, since Chrome accepts no new connection while a dialog is open in one of its pages. Answer the dialog with the browser automation, then run `ayme attach` again.
 - **`No tab is open in the Session's browser.`**: open one with the browser automation.
 
