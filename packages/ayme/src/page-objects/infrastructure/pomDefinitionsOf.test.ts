@@ -76,7 +76,12 @@ describe("POM definition catalog", () => {
             collection: false,
           },
         ],
-        tools: [action("open", "Open a dialog.", ["HiddenDialog"])],
+        tools: [
+          {
+            ...action("open", "Open a dialog.", ["HiddenDialog"]),
+            returnPomLists: ["HiddenDialog"],
+          },
+        ],
         components: [
           {
             className: "Sidebar",
@@ -126,6 +131,7 @@ describe("POM definition catalog", () => {
                 { name: "value", optional: false, schema: { type: "string" } },
               ],
               returnPoms: ["HiddenDialog"],
+              returnPomLists: ["HiddenDialog"],
             },
           ],
         },

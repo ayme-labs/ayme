@@ -43,6 +43,16 @@ export class ReturningContainersPom {
   }
 
   @ayme.action
+  async listOrDialog(): Promise<RowPom[] | DialogPom> {
+    return [];
+  }
+
+  @ayme.action
+  async oneOrList(): Promise<RowPom | RowPom[]> {
+    return [];
+  }
+
+  @ayme.action
   async names(): Promise<string[]> {
     return [];
   }
