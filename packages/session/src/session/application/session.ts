@@ -485,12 +485,14 @@ function sessionTabs(
         )
       );
     }).pipe(
-      // Here, once for every request that waits, so that none of them drops
-      // the entry of a later try.
+      // Here, in the hosting the requests share, so it runs once however many
+      // wait: a request that did it itself could drop the entry of a later try.
       Effect.tapError(() => Effect.sync(() => hosts.delete(tab)))
     );
   const hostOf = (tab: BrowserTab) =>
     Effect.gen(function* () {
+      // Made before the entry is read, because a fiber can yield at a `yield*`:
+      // one between the read and the write lets two requests both host the Tab.
       const fresh = yield* Effect.cached(becomeHost(tab));
       // Written before the hosting's first wait, so requests that arrive
       // together host the Tab once, also while a dialog is opening; a failed
