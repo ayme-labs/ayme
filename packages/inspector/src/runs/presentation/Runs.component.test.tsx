@@ -528,6 +528,32 @@ describe("Runs", () => {
     );
   });
 
+  it("shows a failed run's error and the error its action failed with as Playwright wrote them, a line each", async () => {
+    const callLog =
+      'Call log:\n  - navigating to "/shop.html", waiting until "load"';
+    renderRuns({
+      runs: [
+        aRun({
+          toolName: "ListPage.openShop",
+          status: "failed",
+          error: `page.goto: Cannot navigate to invalid URL\n${callLog}`,
+          cause: `page.goto: net::ERR_ABORTED\n${callLog}`,
+        }),
+      ],
+    });
+    const run = runsView.latest("ListPage.openShop");
+    await expect.poll(() => run.status()).toBe("Failed");
+
+    // What shows, not what the element holds: innerText follows the CSS
+    // that would otherwise join the lines into one.
+    expect(await run.error.evaluate((p) => (p as HTMLElement).innerText)).toBe(
+      `page.goto: Cannot navigate to invalid URL\n${callLog}`
+    );
+    expect(await run.cause.evaluate((p) => (p as HTMLElement).innerText)).toBe(
+      `Its action failed with: page.goto: net::ERR_ABORTED\n${callLog}`
+    );
+  });
+
   it("highlights an Interaction's element while it's hovered", async () => {
     const { onHover } = renderRuns();
 
