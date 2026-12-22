@@ -141,6 +141,13 @@ function VisitSection({
         >
           {visit.cause === "openPage" ? "Opened" : "Navigated to"} {visit.url}
         </p>
+        {visit.pageObjects !== undefined && (
+          <PageObjectsText
+            testId="visit-page-objects"
+            summary="Page Objects on this page"
+            text={visit.pageObjects}
+          />
+        )}
       </EntryFrame>
       {entries.map((entry, index) =>
         entry.kind === "gap" ? (
@@ -218,6 +225,7 @@ function EntryCard({
         )}
         {card.note && <EntryNote note={card.note} />}
         <Changes card={card} onCommand={onCommand} />
+        <PageObjects changed={card.pageObjects} />
       </article>
     </EntryFrame>
   );
@@ -372,6 +380,55 @@ function EntryNote({ note: { text, asks } }: { note: Note }) {
       )}
       {text}
     </p>
+  );
+}
+
+/** SPIKE (recorder Page Objects): how the project's Page Objects changed
+ * with the entry, under its change rows. It says the same change a second
+ * time, in the project's own words, so it stays one line until it is
+ * opened. */
+function PageObjects({ changed }: { changed: Card["pageObjects"] }) {
+  if (changed === undefined) return null;
+  if (changed === null)
+    return (
+      <p
+        data-testid="entry-page-objects"
+        className="mt-2 border-t pt-2 text-xs text-muted-foreground"
+      >
+        Page Objects: not read for this step.
+      </p>
+    );
+  return (
+    <div className="mt-2 border-t pt-2">
+      <PageObjectsText
+        testId="entry-page-objects"
+        summary={`Page Objects: ${changed.summary}`}
+        text={changed.text}
+      />
+    </div>
+  );
+}
+
+/** Text in the notation of a Page Object Tool's answer, folded under one
+ * line. */
+function PageObjectsText({
+  testId,
+  summary,
+  text,
+}: {
+  testId: string;
+  summary: string;
+  text: string;
+}) {
+  return (
+    <details data-testid={testId} className="text-xs">
+      <summary className="cursor-pointer text-muted-foreground">
+        {summary}
+      </summary>
+      <pre className="mt-1 overflow-x-auto rounded bg-muted p-2 font-mono text-2xs leading-snug">
+        {text}
+      </pre>
+    </details>
   );
 }
 

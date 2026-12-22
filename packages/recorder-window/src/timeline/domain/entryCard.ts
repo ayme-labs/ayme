@@ -71,6 +71,39 @@ export type EntryCard = {
   /** The dialog the Interaction opened and the person's answer, in words
    * (`dialogText`). Absent when it opened none. */
   readonly dialog?: string;
+  /** SPIKE (recorder Page Objects): how the project's Page Objects changed
+   * with the entry: the ones it names, for a line that stays short, and the
+   * changes in full, in the notation of a Page Object Tool's answer. Null
+   * when they could not be read. Absent when none changed, in a recording
+   * without Page Objects, and while the entry is discarded. */
+  readonly pageObjects?: PageObjectsChanged | null;
+};
+
+export type PageObjectsChanged = {
+  readonly summary: string;
+  readonly text: string;
+};
+
+/** The Page Objects a text of changes names, each once, in its order: a
+ * class with its id, or the class of the page when it names no other. */
+export function pageObjectsNamed(text: string): string {
+  const named = [...text.matchAll(/\b[A-Z]\w* po\d+\b/g)].map(([name]) => name);
+  const first = /^[+-]? ?([A-Z]\w*)/.exec(text)?.[1];
+  const names = [...new Set(named.length > 0 ? named : first ? [first] : [])];
+  return names.length > 3
+    ? `${names.slice(0, 3).join(", ")} and ${names.length - 3} more`
+    : names.join(", ");
+}
+
+const pageObjectsOf = (
+  entry: TimelineEntry
+): { pageObjects?: PageObjectsChanged | null } => {
+  const { pageObjectChanges: text } = entry;
+  if (text === undefined || text === "" || entry.discarded) return {};
+  return {
+    pageObjects:
+      text === null ? null : { summary: pageObjectsNamed(text), text },
+  };
 };
 
 const ICONS: Partial<Record<string, EntryIcon>> = {
@@ -201,6 +234,7 @@ export function entryCardOf(
     leave: applies("clearHighlight") ? { type: "clearHighlight" } : null,
     ...review,
     ...(note && !review.discarded ? { note } : {}),
+    ...pageObjectsOf(entry),
     changes: review.discarded
       ? []
       : shownRows(entry.changes ?? []).map((shown) =>
