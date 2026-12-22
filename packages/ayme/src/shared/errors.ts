@@ -43,6 +43,25 @@ export class RuntimeStateError extends AymeError {
   }
 }
 
+/** Whether `error` is Playwright's for a call whose context a navigation destroyed. */
+export function contextDestroyed(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    error.message.includes("Execution context was destroyed")
+  );
+}
+
+/** Whether `error` is Playwright's for a call whose page loaded or closed under it. */
+export function pageWentAway(error: unknown): boolean {
+  return (
+    contextDestroyed(error) ||
+    (error instanceof Error &&
+      // Not Playwright's whole sentence: builtEntries.check.test.ts takes a
+      // built entry that holds it for one that bundles Playwright Lite.
+      error.message.includes("browser has been closed"))
+  );
+}
+
 /**
  * A thrown error as text: its full message, prefixed with its name unless
  * that is plain "Error".
