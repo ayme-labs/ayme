@@ -1,6 +1,6 @@
 import type { ReactElement } from "react";
 
-import { Tip } from "../../shared/view";
+import { Tip } from "@ayme-dev/design-system/components/tip";
 
 /**
  * A row's presence: one that is not on the page says so when hovered. One

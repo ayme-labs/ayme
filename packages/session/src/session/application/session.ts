@@ -95,8 +95,12 @@ export interface Session {
   readonly started: Effect.Effect<SessionAnswer>;
   /** Answers one request. One that arrives while the Session starts waits
    * for the start, except a stop, and a detach from a joined browser, which
-   * end the start at once. Always answers. */
-  readonly ask: (request: SessionRequest) => Effect.Effect<SessionAnswer>;
+   * end the start at once. Always answers, except a Caller that is `gone`:
+   * its Run or listing still waiting for the Tab's turn never starts. */
+  readonly ask: (
+    request: SessionRequest,
+    gone?: () => boolean
+  ) => Effect.Effect<SessionAnswer>;
   /** What it tells its Inspector windows, for one window from when it
    * starts listening. */
   readonly events: Stream.Stream<InspectorEvent>;
@@ -371,7 +375,7 @@ export const openSession = (
       // A stop, or a detach from a joined browser, ends a start under way
       // at once; any other request waits for the start. Detaching from a
       // browser ayme opened would leave it without an owner (rule 11).
-      ask: (request) => {
+      ask: (request, gone = () => false) => {
         if ("detach" in request && opened)
           return Effect.succeed(detachRefused(name));
         if ("stop" in request || "detach" in request)
@@ -382,7 +386,9 @@ export const openSession = (
                 : Effect.succeed(endAnswer(how, opened))
             )
           );
-        return afterStart((started) => untilEnd(answerTo(request, started)));
+        return afterStart((started) =>
+          untilEnd(answerTo(request, started))
+        ).pipe(Effect.provideService(CallerGone, gone));
       },
       events: shownTabs.events,
       ended: Deferred.await(ended),
@@ -471,10 +477,8 @@ function sessionTabs(
       hostedNow.delete(tab);
       for (const [id, owner] of owners) if (owner === tab) owners.delete(id);
     });
-  const hostOf = (tab: BrowserTab) =>
+  const becomeHost = (tab: BrowserTab) =>
     Effect.gen(function* () {
-      const known = hosts.get(tab);
-      if (known) return yield* known;
       // Hosting starts JavaScript that an interrupt cannot stop.
       if (yield* ending) return yield* Effect.never;
       // Hosting a Tab waits on its page, which a dialog holds: a Tab whose
@@ -491,48 +495,56 @@ function sessionTabs(
         return yield* Effect.fail(
           new TabDialogOpen(idOf(tab), tab.url(), now.value.open)
         );
-      // Cached at once, so two requests that arrive together host the Tab
-      // once; a failed hosting is tried again by the next request.
       const startedWith = rebuilds.newest();
-      const hosting = yield* Effect.cached(
-        Effect.raceFirst(
-          tab.host(
-            {
-              given: (id) => owners.set(id, tab),
-              released: (id) => owners.delete(id),
-            },
-            startedWith
-          ),
-          dialogCounts(tab, idOf(tab))
-        ).pipe(
-          Effect.flatMap((hosted) => {
-            const turn = turns(ending);
-            return rebuilds
-              .swapping(atLoads(hosted, tab, idOf(tab)), startedWith, {
-                inTurn: turn.inTurn,
-                closed: tab.closed,
-              })
-              .pipe(
-                Effect.map((swapping) =>
-                  atDialogs(
-                    untilClosed(inTurns(swapping, turn, scope), tab.closed),
-                    tab,
-                    idOf(tab),
-                    scope
-                  )
+      return yield* Effect.raceFirst(
+        tab.host(
+          {
+            given: (id) => owners.set(id, tab),
+            released: (id) => owners.delete(id),
+          },
+          startedWith
+        ),
+        dialogCounts(tab, idOf(tab))
+      ).pipe(
+        Effect.flatMap((hosted) => {
+          const turn = turns(ending);
+          return rebuilds
+            .swapping(atLoads(hosted, tab, idOf(tab)), startedWith, {
+              inTurn: turn.inTurn,
+              closed: tab.closed,
+            })
+            .pipe(
+              Effect.map((swapping) =>
+                atDialogs(
+                  untilClosed(inTurns(swapping, turn, scope), tab.closed),
+                  tab,
+                  idOf(tab),
+                  scope
                 )
-              );
-          }),
-          Effect.tap((hosted) => Effect.sync(() => hostedNow.set(tab, hosted))),
-          Effect.tap(() =>
-            tab.closed.pipe(Effect.andThen(retire(tab)), Effect.forkIn(scope))
-          )
+              )
+            );
+        }),
+        Effect.tap((hosted) => Effect.sync(() => hostedNow.set(tab, hosted))),
+        Effect.tap(() =>
+          tab.closed.pipe(Effect.andThen(retire(tab)), Effect.forkIn(scope))
         )
       );
+    }).pipe(
+      // Here, in the hosting the requests share, so it runs once however many
+      // wait: a request that did it itself could drop the entry of a later try.
+      Effect.tapError(() => Effect.sync(() => hosts.delete(tab)))
+    );
+  const hostOf = (tab: BrowserTab) =>
+    Effect.gen(function* () {
+      // Made before the entry is read, because a fiber can yield at a `yield*`:
+      // one between the read and the write lets two requests both host the Tab.
+      const fresh = yield* Effect.cached(becomeHost(tab));
+      // Written before the hosting's first wait, so requests that arrive
+      // together host the Tab once, also while a dialog is opening; a failed
+      // hosting is tried again by the next request.
+      const hosting = hosts.get(tab) ?? fresh;
       hosts.set(tab, hosting);
-      return yield* hosting.pipe(
-        Effect.tapError(() => Effect.sync(() => hosts.delete(tab)))
-      );
+      return yield* hosting;
     });
   const choice = (tab: BrowserTab) => ({ id: idOf(tab), hosted: hostOf(tab) });
   /** The Tab whose id is `named`, or the most recently active Tab whose URL
@@ -724,7 +736,8 @@ function turns(ending: Effect.Effect<boolean>): Turns {
         unlessEnding(
           Effect.gen(function* () {
             const request = yield* Answered;
-            if (request.answered) return yield* Effect.interrupt;
+            if (request.answered || request.callerGone())
+              return yield* Effect.interrupt;
             request.started = true;
             return yield* work;
           })
@@ -786,13 +799,27 @@ function inTurns(
   };
 }
 
-/** Whether the Session already answered the request whose work this is,
- * and whether that work had the Tab's turn: work still waiting for it then
- * never starts, since its Caller may have run the command again meanwhile. */
-const Answered = Context.Reference<{ answered: boolean; started: boolean }>(
-  "@ayme-dev/session/session/Answered",
-  { defaultValue: () => ({ answered: false, started: false }) }
+/** Whether the Caller of the request being answered went away. */
+const CallerGone = Context.Reference<() => boolean>(
+  "@ayme-dev/session/session/CallerGone",
+  { defaultValue: () => () => false }
 );
+
+/** Whether the Session already answered the request whose work this is, or
+ * its Caller went away, and whether that work had the Tab's turn: work still
+ * waiting for it then never starts, since its Caller may have run the
+ * command again meanwhile. */
+const Answered = Context.Reference<{
+  answered: boolean;
+  started: boolean;
+  readonly callerGone: () => boolean;
+}>("@ayme-dev/session/session/Answered", {
+  defaultValue: () => ({
+    answered: false,
+    started: false,
+    callerGone: () => false,
+  }),
+});
 
 // The window's requests its Tab's Host answers from what it already holds,
 // without the page a dialog holds: the Runs and the Page Objects'
@@ -844,7 +871,8 @@ function atDialogs(
       );
       if (Option.isSome(now) && isOpen(now.value))
         return yield* Effect.fail(refused(now.value.open, false));
-      const request = { answered: false, started: false };
+      const callerGone = yield* CallerGone;
+      const request = { answered: false, started: false, callerGone };
       const working = yield* Effect.forkIn(
         Effect.provideService(work, Answered, request),
         scope
@@ -862,10 +890,11 @@ function atDialogs(
             : Effect.never
         )
       );
-      // Work the Session's end interrupted is answered by that end.
+      // Work the Session's end interrupted is answered by that end, and a
+      // Caller that went away needs no answer.
       const answer = Fiber.join(working).pipe(
         Effect.catchCause((cause) =>
-          Cause.hasInterruptsOnly(cause)
+          Cause.hasInterruptsOnly(cause) && !callerGone()
             ? Effect.never
             : Effect.failCause(cause)
         )

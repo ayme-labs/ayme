@@ -6,29 +6,25 @@ import {
   Maximize2Icon,
   Minimize2Icon,
   MinusIcon,
-  MonitorIcon,
-  MoonIcon,
   PanelBottomIcon,
   PanelLeftIcon,
   PanelRightIcon,
   PictureInPicture2Icon,
-  SunIcon,
   type LucideIcon,
 } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 
+import { AymeMark } from "@ayme-dev/design-system/components/ayme-mark";
+import {
+  Button,
+  buttonVariants,
+} from "@ayme-dev/design-system/components/button";
+import { ThemeSwitch } from "@ayme-dev/design-system/components/theme-switch";
+import { Tip } from "@ayme-dev/design-system/components/tip";
 import { usePortalContainer } from "@ayme-dev/design-system/lib/portal-container";
 import { cn } from "@ayme-dev/design-system/lib/utils";
 
-import { AymeMark, focusRing, pressableIcon, Tip } from "../../shared/view";
 import type { Layout, ThemePreference } from "../domain/preferences";
-
-const iconButton = cn(
-  // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
-  "inline-grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground",
-  focusRing,
-  pressableIcon
-);
 
 /**
  * The panel's header: the ayme title, the theme switch, the layout menu,
@@ -80,7 +76,7 @@ export function Header({
           aria-hidden
         />
       )}
-      <AymeMark className="h-4.5 w-5.5 flex-none dark:fill-foreground" />
+      <AymeMark className="h-4.5 w-5.5 flex-none" />
       <h2 className="text-sm font-semibold">ayme</h2>
       <span className="flex-1" />
       <ThemeSwitch theme={theme} onChange={onThemeChange} />
@@ -89,68 +85,33 @@ export function Header({
       )}
       {onCollapse && (
         <Tip label="Collapse inspector">
-          <button
+          <Button
             ref={collapseRef}
             type="button"
+            variant="quiet"
+            size="icon-sm"
             aria-label="Collapse inspector"
             aria-expanded
-            className={iconButton}
             onClick={onCollapse}
           >
-            <MinusIcon className="size-3.5" />
-          </button>
+            <MinusIcon />
+          </Button>
         </Tip>
       )}
       {fullscreen && (
         <Tip label={fullscreen.active ? "Exit fullscreen" : "Fullscreen"}>
-          <button
+          <Button
             type="button"
+            variant="quiet"
+            size="icon-sm"
             aria-label={fullscreen.active ? "Exit fullscreen" : "Fullscreen"}
-            className={iconButton}
             onClick={fullscreen.onToggle}
           >
-            {fullscreen.active ? (
-              <Minimize2Icon className="size-3.5" />
-            ) : (
-              <Maximize2Icon className="size-3.5" />
-            )}
-          </button>
+            {fullscreen.active ? <Minimize2Icon /> : <Maximize2Icon />}
+          </Button>
         </Tip>
       )}
     </header>
-  );
-}
-
-const themes: Record<
-  ThemePreference,
-  { label: string; next: ThemePreference; Icon: LucideIcon }
-> = {
-  system: { label: "System", next: "light", Icon: MonitorIcon },
-  light: { label: "Light", next: "dark", Icon: SunIcon },
-  dark: { label: "Dark", next: "system", Icon: MoonIcon },
-};
-
-/** The System / Light / Dark switch: each press moves to the next one. */
-function ThemeSwitch({
-  theme,
-  onChange,
-}: {
-  theme: ThemePreference;
-  onChange: (theme: ThemePreference) => void;
-}) {
-  const { label, next, Icon } = themes[theme];
-  const name = `Theme: ${label}. Switch to ${themes[next].label}.`;
-  return (
-    <Tip label={name}>
-      <button
-        type="button"
-        aria-label={name}
-        className={iconButton}
-        onClick={() => onChange(next)}
-      >
-        <Icon className="size-3.5" />
-      </button>
-    </Tip>
   );
 }
 
@@ -187,11 +148,11 @@ function LayoutMenu({
         <DropdownMenu.Trigger
           aria-label={name}
           className={cn(
-            iconButton,
-            "flex w-auto gap-0.5 pr-1 pl-1.5 aria-expanded:bg-muted aria-expanded:text-foreground"
+            buttonVariants({ variant: "quiet", size: "icon-sm" }),
+            "w-auto gap-0.5 pr-1 pl-1.5 aria-expanded:bg-muted aria-expanded:text-foreground"
           )}
         >
-          <Icon className="size-3.5" />
+          <Icon />
           <ChevronDownIcon className="size-3" />
         </DropdownMenu.Trigger>
       </Tip>
