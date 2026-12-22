@@ -88,6 +88,20 @@ describe("renderPomDefinitions", () => {
     ).toBe(["ShapesPage", `  ${shapesLine}`].join("\n"));
   });
 
+  it("renders every other Page Object an action may return", () => {
+    expect(
+      renderPomDefinitions([
+        {
+          name: "LoginPage",
+          children: [],
+          actions: [
+            { ...action("signIn", []), returnPoms: ["HomePage", "CodePage"] },
+          ],
+        },
+      ])
+    ).toBe(["LoginPage", "  signIn(): HomePage | CodePage"].join("\n"));
+  });
+
   it("renders a destructured parameter in the shape of its pattern", () => {
     const text = renderPomDefinitions([
       {
