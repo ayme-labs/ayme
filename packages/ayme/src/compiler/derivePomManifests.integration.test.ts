@@ -229,6 +229,11 @@ describe("derivePomManifests", () => {
     expect(manifest?.tools.map((tool) => tool.methodName)).toEqual(["save"]);
   });
 
+  it("builds an action whose method an interface merged into the class declares again, which is no overload", () => {
+    const manifest = manifestFor("overloadedActions/mergedInterfaceActionPom");
+    expect(manifest?.tools.map((tool) => tool.methodName)).toEqual(["save"]);
+  });
+
   describe("the destructive option", () => {
     it("marks the actions whose @ayme.action sets destructive: true, and an inherited one in the subclass", () => {
       const manifests = manifestsOf("destructiveActionsPom");
