@@ -359,7 +359,12 @@ export function createInPageHost(version = packageVersion): InPageHost {
             } catch (error) {
               done = { kind: "threw", error };
             }
-            const settled = await settle(document, action);
+            // Playwright holds a call to the page back while its navigation
+            // waits for a response, so the settle may never answer.
+            const settled = await Promise.race([
+              settle(document, action),
+              ends.overdue(SETTLED_PAGE_DEADLINE_MS),
+            ]);
             if ("loading" in settled)
               return loading(told ?? { url: settled.loading });
             // The old page goes on while its navigation is under way, so it
@@ -637,11 +642,15 @@ function navigationEnds(page: Page) {
   /** Unset while the latest navigation is under way. */
   let wasDropped: boolean | undefined;
   let heard = () => {};
+  let overdueTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Counts the time a navigation may stay under way, once `overdue` asks. */
+  let count = () => {};
   const started = (request: Request) => {
     if (!request.isNavigationRequest() || request.frame() !== page.mainFrame())
       return;
     latest = request;
     wasDropped = undefined;
+    count();
   };
   const failed = (request: Request) => {
     // `requestfailed` comes only with a failure.
@@ -663,6 +672,22 @@ function navigationEnds(page: Page) {
   page.on("requestfailed", failed);
   page.on("domcontentloaded", loaded);
   return {
+    /**
+     * The load of a navigation still under way `ms` from now, or from its
+     * start when that comes later: the browser can start one before Node
+     * hears of it. Never resolves when none is.
+     */
+    overdue(ms: number) {
+      return new Promise<{ loading: string }>((resolve) => {
+        count = () => {
+          overdueTimer ??= setTimeout(() => {
+            overdueTimer = undefined;
+            if (wasDropped === undefined) resolve({ loading: latest!.url() });
+          }, ms);
+        };
+        if (latest && wasDropped === undefined) count();
+      });
+    },
     /** Whether it was dropped within `ms`: no when it committed or is still under way. */
     async dropped(ms: number) {
       if (wasDropped === undefined) {
@@ -677,6 +702,7 @@ function navigationEnds(page: Page) {
       return wasDropped === true;
     },
     stop() {
+      clearTimeout(overdueTimer);
       page.off("request", started);
       page.off("requestfailed", failed);
       page.off("domcontentloaded", loaded);

@@ -31,6 +31,20 @@ class Leaver {
   async leave() {
     await this.page.evaluate(() => location.assign("/next"));
   }
+  /**
+   * Returns once the browser has started the load but before Node hears of
+   * it: Node reads nothing the browser sends while the loop runs.
+   */
+  async leaveForHeld() {
+    void this.page
+      .evaluate(() => location.assign("/held"))
+      .catch(() => undefined);
+    // Playwright sends the call in a later task of Node's.
+    for (let task = 0; task < 5; task += 1)
+      await new Promise((resolve) => setImmediate(resolve));
+    const until = Date.now() + 200;
+    while (Date.now() < until);
+  }
 }
 compiled(Leaver, {
   className: "Leaver",
@@ -40,6 +54,12 @@ compiled(Leaver, {
       methodName: "leave",
       toolName: "Leaver.leave",
       description: "Leave the page.",
+      parameters: [],
+    },
+    {
+      methodName: "leaveForHeld",
+      toolName: "Leaver.leaveForHeld",
+      description: "Leave for a page that never comes.",
       parameters: [],
     },
   ],
@@ -71,6 +91,14 @@ class Links {
   async saveHeld() {
     await this.page.getByRole("button", { name: "Save held" }).click();
   }
+  /** Goes on after its click, so it returns while the load is under way. */
+  async saveHeldThenWait() {
+    await this.saveHeld();
+    await new Promise((resolve) => setTimeout(resolve, 300));
+  }
+  async followHeld() {
+    await this.page.locator("#held").click({ timeout: 500 });
+  }
   async saveTwice() {
     await this.page.getByRole("button", { name: "Save twice" }).click();
   }
@@ -94,6 +122,8 @@ compiled(Links, {
     "save",
     "saveOffline",
     "saveHeld",
+    "saveHeldThenWait",
+    "followHeld",
     "saveTwice",
     "saveAgainLater",
   ].map((methodName) => ({
@@ -117,6 +147,7 @@ describe("a tool call that starts a full page load", () => {
       <main>
         <p id="toast" role="status">Saved</p>
         <a id="away" href="/next">Away</a>
+        <a id="held" href="/held">Held</a>
         <a id="section-link" href="#section">Section</a>
             <form method="post" action="/next">
           <button>Sign in</button>
@@ -244,6 +275,38 @@ describe("a tool call that starts a full page load", () => {
         settled: false,
         url: HELD,
       });
+    } finally {
+      releaseHeld();
+    }
+  });
+
+  it("answers a load that never ends and was under way when the action returned with the URL it loads", async () => {
+    try {
+      await expect(call("Links.saveHeldThenWait")).resolves.toEqual({
+        settled: false,
+        url: HELD,
+      });
+    } finally {
+      releaseHeld();
+    }
+  });
+
+  it("answers a load that never ends and starts as the action returns with the URL it loads", async () => {
+    try {
+      await expect(call("Leaver.leaveForHeld")).resolves.toEqual({
+        settled: false,
+        url: HELD,
+      });
+    } finally {
+      releaseHeld();
+    }
+  });
+
+  it("fails with the click's own error when the load it waits for never ends", async () => {
+    try {
+      await expect(call("Links.followHeld")).rejects.toThrow(
+        "Timeout 500ms exceeded"
+      );
     } finally {
       releaseHeld();
     }
@@ -528,6 +591,11 @@ class Report {
   exportLater() {
     return this.page.locator("#export-later").click();
   }
+  /** Goes on after its click, so it returns while the download is under way. */
+  async exportThenWait() {
+    await this.exportLater();
+    await new Promise((resolve) => setTimeout(resolve, 300));
+  }
   pingLater() {
     return this.page.locator("#ping-later").click();
   }
@@ -535,14 +603,19 @@ class Report {
 compiled(Report, {
   className: "Report",
   members: [{ memberName: "toast", kind: "locator", access: "getter" }],
-  tools: ["exportCsv", "ping", "mail", "exportLater", "pingLater"].map(
-    (methodName) => ({
-      methodName,
-      toolName: `Report.${methodName}`,
-      description: `Follow ${methodName}.`,
-      parameters: [],
-    })
-  ),
+  tools: [
+    "exportCsv",
+    "ping",
+    "mail",
+    "exportLater",
+    "exportThenWait",
+    "pingLater",
+  ].map((methodName) => ({
+    methodName,
+    toolName: `Report.${methodName}`,
+    description: `Follow ${methodName}.`,
+    parameters: [],
+  })),
   components: [],
 });
 
@@ -595,6 +668,7 @@ describe("a tool call whose navigation loads no new document", () => {
     ["a 204", "Report.ping"],
     ["a mailto: link", "Report.mail"],
     ["a download that starts after the page went quiet", "Report.exportLater"],
+    ["a download under way when the action returned", "Report.exportThenWait"],
     ["a 204 that comes after the page went quiet", "Report.pingLater"],
   ])(
     "answers %s as the page it stays on, with its changes",
