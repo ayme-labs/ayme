@@ -1,9 +1,12 @@
 // The Inspector's look at a Host's page as plain data, over the stores it
 // is handed: the Page-keyed twin of inspectorLook.ts, which reads the
 // browser's own document, so that the ./playwright entry needs no document.
+import type {
+  AriaRef,
+  ProjectedStructuralNode,
+} from "@ayme-dev/core/structural-observation";
 import type { PomRegistry } from "../page-objects/application";
 import { getPomDefinitionsOf } from "../page-objects/infrastructure";
-import type { PageStateLook } from "../page-state/domain";
 import type {
   InspectorLook,
   InspectorPageObject,
@@ -14,8 +17,8 @@ import type {
 
 /** What a look reads of a Host's page. */
 export type LookSources = {
-  /** One capture of the page. */
-  look(): Promise<PageStateLook>;
+  /** The label of the element each of `refs` names; none for one the page does not show an agent. */
+  labels(refs: readonly string[]): Promise<(string | undefined)[]>;
   readonly registry: Pick<
     PomRegistry,
     "listRegisteredPomTargets" | "listRootedToolInstances"
@@ -24,20 +27,30 @@ export type LookSources = {
 
 /**
  * One look at a Host's page, as plain data for the Inspector contract: the
- * projected Structural Page State with its refs, each registered target
- * named by the ref of its element, and each rooted tool's item by its Page
- * Object id and that ref.
+ * elements the registered Page Objects hold, each with its label, each
+ * registered target named by the ref of its element, and each rooted tool's
+ * item by its Page Object id and that ref.
  */
 export async function lookAtInspectorStateOf({
-  look,
+  labels,
   registry,
 }: LookSources): Promise<Omit<InspectorLook, "interactionRefs">> {
-  const state = await look();
   const [targets, rooted] = await Promise.all([
     registry.listRegisteredPomTargets(),
     registry.listRootedToolInstances(),
   ]);
-  const refs = [...state.tree.getAllRefs()];
+  const held = [
+    ...new Set([
+      ...targets.map(({ ref }) => ref),
+      ...[...rooted.values()].flat().map(({ ref }) => ref),
+    ]),
+  ];
+  const labelled = await labels(held);
+  const shown = held.flatMap((ref, index) => {
+    const label = labelled[index];
+    return label === undefined ? [] : [{ ref, label }];
+  });
+  const refs = shown.map(({ ref }) => ref);
   // A target or instance names its element by a ref of the look, or by none.
   const inLook = new Set<string>(refs);
   const refOf = (ref: string): string | undefined =>
@@ -74,13 +87,29 @@ export async function lookAtInspectorStateOf({
     });
 
   return {
-    projected: JSON.parse(JSON.stringify(state.projected)),
+    projected: { roots: shown.map(elementNode) },
     refs,
     targets: plainTargets,
     targetsByRef,
     rootedInstances,
   };
 }
+
+/** An element of a look, in the shape the Inspector reads. */
+const elementNode = ({ ref, label }: { ref: string; label: string }) =>
+  ({
+    ref: ref as AriaRef,
+    identityToken: undefined,
+    status: undefined,
+    prefixes: [],
+    role: "generic",
+    name: label,
+    state: {},
+    cursorPointer: false,
+    properties: [],
+    children: [],
+    compact: false,
+  }) satisfies ProjectedStructuralNode;
 
 /** The Page Objects registered in `registry` as plain data: no instance, and sets as lists. */
 export function registeredPageObjects(

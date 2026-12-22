@@ -131,6 +131,14 @@ export type InPage = {
    */
   snapshots(target: Locator, ignored?: Locator): Promise<ElementSnapshot[]>;
   /**
+   * The label of the element each of `refs` names, for the Inspector: none
+   * for one the page does not render, or that an agent does not see.
+   */
+  labels(
+    refs: readonly string[],
+    ignored?: Locator
+  ): Promise<(string | undefined)[]>;
+  /**
    * The ref each of `refs` names its element by now, in the order given: one
    * a probe or a reach gave before a capture marked the element gives way to
    * the capture's. Undefined for a ref whose element left the document.
@@ -400,6 +408,14 @@ export function createInPageHost(version = packageVersion): InPageHost {
         inFrame
       );
 
+    /** The filter of the elements `ignored` matches now, handed to the module. */
+    async function leavingOut(ignored: Locator | undefined) {
+      if (!ignored) return [];
+      const key = "ignored";
+      await inPage.match(ignored, key);
+      return [{ matches: key }];
+    }
+
     const inPage: InPage = {
       bound,
       capture: ({ elements, keep } = {}) =>
@@ -453,12 +469,11 @@ export function createInPageHost(version = packageVersion): InPageHost {
       },
       mint: (target) => callOn<string[]>(target, "mint"),
       async snapshots(target, ignored) {
-        const ignoredKey = "ignored";
-        if (ignored) await inPage.match(ignored, ignoredKey);
+        const leaveOut = await leavingOut(ignored);
         const seen = await callOn<{ ref: string; leftOut: string[] }[]>(
           target,
           "seen",
-          ignored ? [{ matches: ignoredKey }] : []
+          leaveOut
         );
         const snapshot = async (ref: string) => {
           const element = page.locator(selectorForRef(ref));
@@ -480,6 +495,13 @@ export function createInPageHost(version = packageVersion): InPageHost {
             leftOut: await Promise.all(leftOut.map(snapshot)),
           }))
         );
+      },
+      async labels(refs, ignored) {
+        if (refs.length === 0) return [];
+        return call<(string | undefined)[]>("labels", [
+          refs,
+          await leavingOut(ignored),
+        ]);
       },
       async currentRefs(refs) {
         if (refs.length === 0) return [];

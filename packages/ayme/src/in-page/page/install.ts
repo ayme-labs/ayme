@@ -31,6 +31,7 @@ import {
 import { createMatches, filterOf } from "./filter";
 import { watchFullLoads, watchSameDocumentNavigations } from "./navigation";
 import { createReach } from "./reach";
+import { isRendered, labelOf } from "./visibility";
 import { createRoots, type ProbeRequest, type RootState } from "./roots";
 
 export type { Capture, DocumentToken, ReachMeasurement };
@@ -130,6 +131,16 @@ export type Slot = {
     elements: readonly Element[],
     leaveOut: readonly FilterData[]
   ): { ref: string; leftOut: string[] }[];
+  /**
+   * What the page renders of the element each of `refs` names, for the
+   * Inspector: its label; none for one that is gone, not rendered, or that an
+   * agent does not see.
+   */
+  labels(
+    host: HostKey,
+    refs: readonly string[],
+    leaveOut: readonly FilterData[]
+  ): (string | undefined)[];
   /** Whether `ref`, now or before, names the one element given. */
   names(host: HostKey, elements: readonly Element[], ref: string): boolean;
   /** `host`'s probe run `round` completed: its roots are the ones captures place now. */
@@ -229,6 +240,14 @@ function createSlot(version: string, installedBy: HostKey): Slot {
     ),
   });
 
+  /** What an agent of `host` does not see: an excluded subtree's root, or an element one of `filters` keeps. */
+  function leavingOut(host: HostKey, filters: readonly FilterData[]) {
+    const kept = filters.map((data) => filterOf(data, matches.of(host)));
+    return (element: Element) =>
+      element.matches(EXCLUDED_SUBTREE_SELECTOR) ||
+      kept.some((keeps) => keeps(element));
+  }
+
   /** Tells `host` of `message`, if it is still bound and listening; answers when it has heard. */
   async function tell(host: HostKey, message: HostMessage): Promise<void> {
     const binding = bindings.get(host);
@@ -292,15 +311,27 @@ function createSlot(version: string, installedBy: HostKey): Slot {
     ) => roots.probe(host, elements, request),
     mint: (_host: HostKey, elements: readonly Element[]) =>
       elements.map(refs.nameOf),
+    labels(
+      host: HostKey,
+      asked: readonly string[],
+      leaveOut: readonly FilterData[]
+    ) {
+      const left = leavingOut(host, leaveOut);
+      return asked.map((ref) => {
+        const element = refs.elementOf(ref);
+        return element?.isConnected &&
+          isRendered(element) &&
+          !ancestry(element).some(left)
+          ? labelOf(element)
+          : undefined;
+      });
+    },
     seen(
       host: HostKey,
       elements: readonly Element[],
       leaveOut: readonly FilterData[]
     ) {
-      const filters = leaveOut.map((data) => filterOf(data, matches.of(host)));
-      const left = (element: Element) =>
-        element.matches(EXCLUDED_SUBTREE_SELECTOR) ||
-        filters.some((keeps) => keeps(element));
+      const left = leavingOut(host, leaveOut);
       return elements
         .filter((element) => !ancestry(element).some(left))
         .map((element) => ({
