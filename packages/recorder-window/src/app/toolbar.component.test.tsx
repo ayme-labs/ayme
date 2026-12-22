@@ -489,6 +489,30 @@ describe("a person's input on the toolbar", () => {
     ]);
     expect(sent).toEqual([]);
   });
+
+  it("stops a press whole while the page dispatches a pointerdown of its own", async () => {
+    const { call, sent, tell } = scriptedPage();
+    // On the window before the toolbar, as only that hears the press: the
+    // page's own pointerdown then comes between the press and its release.
+    const dispatchOwn = () =>
+      document.body.dispatchEvent(
+        new PointerEvent("pointerdown", { bubbles: true })
+      );
+    window.addEventListener("mousedown", dispatchOwn, true);
+    removals.push(() =>
+      window.removeEventListener("mousedown", dispatchOwn, true)
+    );
+    const host = mount(call);
+    tell({ phase: "notRecording", commands: ["record"] });
+    await expect.poll(() => toolbar.offered()).toEqual(["Record"]);
+    const heard = pageListens();
+
+    await personClicks(host, toolbar.recordButton);
+
+    // Its own only.
+    expect(heard).toEqual(["pointerdown"]);
+    expect(sent).toEqual([{ type: "record" }]);
+  });
 });
 
 describe("a press on the toolbar, with the page's popovers open", () => {
