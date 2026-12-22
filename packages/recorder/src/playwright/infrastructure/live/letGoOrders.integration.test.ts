@@ -60,8 +60,14 @@ afterEach(() => {
 });
 
 /** Takes the steps of one order until nothing is left to do, then clicks as
- * the person does once the recorder is gone. */
-async function playOut(situation: Situation, choose: Choose) {
+ * the person does once the recorder is gone. `from`: the step at which it
+ * lets go, and the first at which what else happens may, both sooner when
+ * nothing else is left; without them, `choose` says. */
+async function playOut(
+  situation: Situation,
+  choose: Choose,
+  from?: { letGo: number; also: number }
+) {
   const { also = [], stays = false } = situation;
   const chromium = new SteppedChromium(situation.frame);
   attached.to = chromium.browser;
@@ -101,6 +107,7 @@ async function playOut(situation: Situation, choose: Choose) {
   let recording: "on" | "ending" | "over" = "on";
   const letGo = () => {
     recording = "ending";
+    chromium.letGo();
     void recorder.dispose().then(() => {
       recording = "over";
       chromium.disconnect();
@@ -111,7 +118,20 @@ async function playOut(situation: Situation, choose: Choose) {
     left.has(name)
       ? [{ name, run: () => void (left.delete(name), run()) }]
       : [];
-  const steps = (): Step[] => [
+  let taken = 0;
+  const steps = (): Step[] => {
+    const open = openSteps();
+    if (!from) return open;
+    const at = taken++;
+    const now = open.filter(
+      ({ name }) => name !== LET_GO && (at >= from.also || !left.has(name))
+    );
+    const letsGo = open.filter(({ name }) => name === LET_GO);
+    if (letsGo.length > 0 && (at >= from.letGo || now.length === 0))
+      return letsGo;
+    return now.length > 0 ? now : open;
+  };
+  const openSteps = (): Step[] => [
     ...chromium.steps(),
     ...(inputs[0]
       ? chromium.person(inputs[0]).map(({ name, run }) => ({
@@ -119,7 +139,7 @@ async function playOut(situation: Situation, choose: Choose) {
           run: () => void (inputs.shift(), run()),
         }))
       : []),
-    ...once(ELSEWHERE, () => chromium.navigate()),
+    ...once(ELSEWHERE, () => chromium.page.navigate()),
     ...(recording === "on"
       ? [
           ...(toAsk.length
@@ -141,15 +161,22 @@ async function playOut(situation: Situation, choose: Choose) {
       : []),
   ];
   const order = await takeAll(steps, choose);
+  // A known limit: a tab that loads in the last moment before the connection
+  // closes, which a browser gives about a millisecond for.
+  const reached = chromium.documents.filter(({ page }) => !page.neverTold);
   const wrong = [
     ...(recording === (stays ? "on" : "over") ? [] : [`it is ${recording}`]),
-    ...clicksWrong(situation, chromium, order.includes(LIMIT)),
+    ...reached.flatMap((document) =>
+      clicksWrong(chromium, document, order.includes(LIMIT))
+    ),
+    ...pressesWrong(situation, chromium, order.includes(LIMIT)),
+    ...landedElsewhere(chromium),
   ];
 
-  for (const document of chromium.documents.filter(({ gone }) => !gone))
+  for (const document of reached.filter(({ gone }) => !gone))
     for (const id of ["after", "a", "b", "after", "a", "b"]) {
       const seen = document.seen.length;
-      const at = chromium.idIn(document, id);
+      const at = chromium.nameOf(document, id);
       for (const input of click(at)) {
         for (const { run } of chromium.person(input)) run();
         await settle();
@@ -180,44 +207,98 @@ async function takeAll(steps: () => Step[], choose: Choose = () => 0) {
   return taken;
 }
 
-/** The person's clicks the page got more often than they were made, or
- * never. One may stay away, and its press come alone or in the next
- * document, where something cut in on it: a dialog, a document that loaded,
- * the 5 seconds, or a press of the person's while one passed on was down. */
+const count = (list: readonly string[], what: string) =>
+  list.filter((one) => one === what).length;
+/** Without those on the body: the browser makes one of a press and a release
+ * on two buttons, so of two clicks that met, and the person gave none there. */
+const clicksOn = ({ seen }: SteppedChromium["documents"][number]) =>
+  seen.flatMap((event) =>
+    event.startsWith("click ") && event !== "click body" ? [event.slice(6)] : []
+  );
+
+/** The person's clicks on a document that never came, or came in another
+ * order than they were given. One may stay away for what cut in on it: its
+ * document is gone, the 5 seconds were over, a dialog of its page was open as
+ * it let go, or a press of the person's met one passed on, one click each. */
 function clicksWrong(
-  { person }: Situation,
-  chromium: SteppedChromium,
+  { nameOf }: SteppedChromium,
+  document: SteppedChromium["documents"][number],
   limited: boolean
 ): string[] {
-  const got = chromium.documents.flatMap((document) =>
+  const { made, page } = document;
+  const came = clicksOn(document);
+  const ids = made.map(({ id }) => id);
+  const missing = [...new Set(ids)].flatMap((id) =>
+    Array<string>(Math.max(0, count(ids, id) - count(came, id))).fill(id)
+  );
+  const mayMiss =
+    document.gone || limited || page.dialogCutIn ? Infinity : page.overlaps;
+  // One the gate let through may come before those it held.
+  const held = made.flatMap(({ id, taken }) => (taken ? [id] : []));
+  const places = came.map((id) => held.indexOf(id)).filter((at) => at >= 0);
+  const inOrder = places.every(
+    (at, nth) => nth === 0 || places[nth - 1]! <= at
+  );
+  return [
+    ...(missing.length > mayMiss
+      ? [`never came: ${missing.map((id) => nameOf(document, id)).join(", ")}`]
+      : []),
+    ...(inOrder || page.overlaps > 0
+      ? []
+      : [`held as ${held.join(", ")}, came as ${came.join(", ")}`]),
+  ];
+}
+
+/** The elements pressed or clicked more often than the person did. A press
+ * can come alone, or in the next document, where a dialog, a document that
+ * loaded, the 5 seconds or a press of the person's cut in on its click. */
+function pressesWrong(
+  { person }: Situation,
+  { documents, dialogsOpened, navigations, nameOf }: SteppedChromium,
+  limited: boolean
+): string[] {
+  const got = documents.flatMap((document) =>
     document.seen.map((event) => {
       const [type, id] = event.split(" ") as [string, string];
-      return `${type} ${chromium.idIn(document, id)}`;
+      return `${type} ${nameOf(document, id)}`;
     })
   );
-  const count = (list: string[], what: string) =>
-    list.filter((one) => one === what).length;
   const cutIn =
     limited ||
-    chromium.dialogsOpened > 0 ||
-    chromium.navigations > 0 ||
-    chromium.pressesOverlapped;
-  const pressed = person.flatMap((input) =>
+    dialogsOpened > 0 ||
+    navigations > 0 ||
+    documents.some(({ page }) => page.overlaps > 0);
+  const given = person.flatMap((input) =>
     "press" in input ? [input.press] : []
   );
-  return [...new Set(pressed)].flatMap((id) => {
-    const asked = count(pressed, id);
-    const made = count(chromium.clicksMade, id);
+  return [...new Set(given)].flatMap((id) => {
     const clicks = count(got, `click ${id}`);
     const presses = count(got, `mousedown ${id}`);
-    const wrong =
-      clicks > asked || (!cutIn && (clicks < made || presses > asked));
-    return wrong
+    const most = count(given, id);
+    return clicks > most || (!cutIn && presses > most)
       ? [
-          `${id}: ${made} clicks made, ${presses} presses and ${clicks} clicks came`,
+          `${id}: given ${most} times, ${presses} presses and ${clicks} clicks came`,
         ]
       : [];
   });
+}
+
+/** The clicks a document got that the person gave another: only one whose
+ * document went just before its press came may (`clicksOvertaken`). */
+function landedElsewhere({
+  documents,
+  clicksOvertaken,
+}: SteppedChromium): string[] {
+  const strays = documents.flatMap((document) => {
+    const made = document.made.map(({ id }) => id);
+    const came = clicksOn(document);
+    return [...new Set(came)].flatMap((id) =>
+      count(came, id) > count(made, id) ? [`${id} in ${document.name}`] : []
+    );
+  });
+  return strays.length > clicksOvertaken
+    ? [`came to a document it was not given to: ${strays.join(", ")}`]
+    : [];
 }
 
 const situations: Record<string, Situation> = {
@@ -272,6 +353,24 @@ const situations: Record<string, Situation> = {
     person: [...click("a"), ...click("b")],
     also: [ELSEWHERE, HOLD_NO_MORE],
   },
+  "a dialog on a page with a frame": {
+    person: [...click("asks"), ...click("frame.a")],
+    frame: "same process",
+  },
+  "a tab that opens": { person: click("opens") },
+  "a tab that opens with clicks still held": {
+    person: [...click("opens"), ...click("a"), ...click("b")],
+  },
+  "a tab that opens, and clicks on it": {
+    person: [...click("opens"), ...click("tab.a"), ...click("tab.b")],
+  },
+  "a tab that opens, and a press on it no click follows": {
+    person: [...click("opens"), ...click("tab.leaves"), ...click("a")],
+  },
+  "a tab that opens once the pages were asked to hold no more": {
+    person: [...click("opens"), ...click("a")],
+    also: [HOLD_NO_MORE],
+  },
   "a page too slow for the limit": {
     person: [...click("a"), ...click("b")],
     also: [LIMIT],
@@ -285,13 +384,13 @@ const situations: Record<string, Situation> = {
     also: [LIMIT],
   },
   "a frame that hangs": {
-    person: [...click("frame.a"), ...click("a"), ...click("b")],
+    person: [...click("a"), ...click("b"), ...click("frame.a")],
     frame: "own process",
     frameHangs: true,
     also: [LIMIT],
   },
   "a frame that hangs with a press no click follows": {
-    person: [...click("frame.leaves"), ...click("a")],
+    person: [...click("a"), ...click("frame.leaves")],
     frame: "own process",
     frameHangs: true,
     also: [LIMIT],
@@ -340,6 +439,27 @@ const known: Record<string, { situation: Situation; order: string[] }> = {
     situation: { person: click("a") },
     order: ["press a", "release", ...PUTS_BACK, "told press", "told click"],
   },
+  "a tab that loads after the pages were put back": {
+    situation: { person: [...click("opens"), ...click("a")] },
+    order: [
+      "press opens",
+      "told press",
+      "release",
+      "told click",
+      ...PASSES_ON,
+      "pressGate main",
+      "answer pressGate main",
+      "sent press",
+      "answer sent press",
+      "sent release",
+      "answer sent release",
+      "closeGate main",
+      "answer closeGate main",
+      ...HOLDS_A,
+      ...PUTS_BACK,
+      "tab loads",
+    ],
+  },
   "a document that loads right after the last one was put back": {
     situation: { person: [], also: [ELSEWHERE] },
     order: [...PUTS_BACK, ELSEWHERE],
@@ -376,18 +496,21 @@ describe("letting go, in any order", { timeout: 60_000 }, () => {
   /** Which step comes next, for as many as an order takes: past the last,
    * the first one open does. */
   const choices = fc.noBias(
-    fc.array(fc.nat({ max: 5_039 }), { minLength: 80, maxLength: 80 })
+    fc.array(fc.nat({ max: 5_039 }), { minLength: 100, maxLength: 100 })
   );
+  /** Late enough for a click to be on its way in many of the orders. */
+  const step = fc.noBias(fc.nat({ max: 30 }));
 
   it.each(Object.entries(situations))(
     "gives the page every click once and holds none after: %s",
     (_, situation) =>
       fc.assert(
-        fc.asyncProperty(choices, async (chosen) => {
+        fc.asyncProperty(choices, step, step, async (chosen, letGo, also) => {
           const next = chosen.values();
           const { wrong, order } = await playOut(
             situation,
-            (open) => (next.next().value ?? 0) % open.length
+            (open) => (next.next().value ?? 0) % open.length,
+            { letGo, also }
           );
           expect(wrong, order.join(" | ")).toEqual([]);
         }),

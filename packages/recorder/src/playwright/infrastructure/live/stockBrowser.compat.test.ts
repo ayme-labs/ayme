@@ -1589,6 +1589,113 @@ it.runIf(attaching)(
   }
 );
 
+/** Opens another page behind the recorded one, busy for `ms` from when the
+ * result is called: letting go waits for it. */
+async function busyPage(browser: Harness, ms: number) {
+  const busy = await browser.page.context().newPage();
+  await busy.goto(browser.url);
+  await browser.page.bringToFront();
+  return () =>
+    busy.evaluate((ms) => {
+      setTimeout(() => {
+        for (const end = Date.now() + ms; Date.now() < end;);
+      });
+    }, ms);
+}
+
+/** Opens a tab from the recorded page whose address answers only once
+ * `answers` is called, which resolves with the tab once it has loaded. */
+async function tabThatLoadsLater(browser: Harness) {
+  let answer: () => void;
+  const asked = new Promise<void>((resolve) => {
+    const server = createServer((_, response) => {
+      answer = () => {
+        response.setHeader("content-type", "text/html; charset=utf-8");
+        response.end(`<!doctype html><html><body>${NOTING}</body></html>`);
+      };
+      resolve();
+    }).listen(0, "127.0.0.1", () => {
+      const { port } = server.address() as AddressInfo;
+      void browser.page.evaluate(
+        (url) => void window.open(url),
+        `http://127.0.0.1:${port}/`
+      );
+    });
+    ends.push(
+      () =>
+        new Promise((closed) => {
+          server.closeAllConnections();
+          server.close(closed);
+        })
+    );
+  });
+  const opened = browser.page.context().waitForEvent("page");
+  await asked;
+  return async () => {
+    answer();
+    const tab = await opened;
+    await tab.waitForLoadState();
+    return tab;
+  };
+}
+
+/** A person's click on a tab reaches it, as `clicksReach` has it. */
+async function clicksReachTab(tab: Page) {
+  await tab.locator("#first").click();
+  await expect
+    .poll(() => tab.evaluate("window.events"))
+    .toEqual(["mousedown first", "click first"]);
+}
+
+// Playwright tells of a tab once its address answers.
+it.runIf(attaching)(
+  "leaves a tab that loads while clicks are passed on as it lets go taking clicks",
+  { meta: { compatProjects: ["attach"] } },
+  async () => {
+    const browser = await onStockPlaywright(BUSY_ON_CLICK);
+    await holding(browser);
+    const loads = await tabThatLoadsLater(browser);
+    for (const id of ["#first", "#second", "#first", "#second"])
+      await browser.click(browser.page.locator(id));
+    await expect
+      .poll(() => browser.told.filter(({ kind }) => kind === "inputHeld"))
+      .toHaveLength(4);
+
+    const firstClick = browser.page.waitForEvent("console");
+    const letGo = browser.letGo();
+    await firstClick;
+    const tab = await loads();
+    await letGo;
+
+    await clicksReachTab(tab);
+  }
+);
+
+// Playwright's own part of a document takes the click while it picks, and
+// goes on doing so once the connection is gone. Another page that is busy
+// keeps it from ending before the tab loads.
+it.runIf(attaching)(
+  "leaves a page, and a tab that loads as it lets go, taking clicks when it lets go while it picks",
+  { meta: { compatProjects: ["attach"] } },
+  async () => {
+    const browser = await onStockPlaywright(NOTING);
+    await reporting(browser);
+    await holding(browser);
+    const loads = await tabThatLoadsLater(browser);
+    const busy = await busyPage(browser, 2_000);
+    await browser.ask({ kind: "pick", on: true });
+    await browser.toldOf("picking", ({ on }) => on);
+    await busy();
+
+    const letGo = browser.letGo();
+    const tab = await loads();
+    await letGo;
+
+    await clicksReachTab(tab);
+    await clicksReach(browser, browser.page.mainFrame());
+  }
+);
+
 // Letting go opens the gate for good (`stopGateAndWatch`), here after the
 // person let go and before the next task, in which the gate acts on a press
 // no click followed: what it held then, nothing would pass on.
@@ -1652,6 +1759,21 @@ it.runIf(attaching)(
   }
 );
 
+/** One that takes itself out as the real one does. */
+const TOOLBAR = {
+  script: `(() => {
+    const host = document.createElement("ayme-recorder-toolbar");
+    host.addEventListener("ayme-recorder-toolbar:remove", () => host.remove());
+    const place = () => document.documentElement?.append(host);
+    place();
+    if (!host.isConnected) new MutationObserver((_, seen) => {
+      seen.disconnect();
+      place();
+    }).observe(document, { childList: true });
+  })()`,
+  answer: async () => {},
+};
+
 // The document starts with the recorder's scripts, as the first ones were
 // taken out before the click was passed on.
 it.runIf(attaching)(
@@ -1661,19 +1783,7 @@ it.runIf(attaching)(
     const browser = await onStockPlaywright(
       `${BUTTONS}<a id="next" href="?next">Next</a>`,
       {
-        toolbar: {
-          script: `(() => {
-            const host = document.createElement("ayme-recorder-toolbar");
-            host.addEventListener("ayme-recorder-toolbar:remove", () => host.remove());
-            const place = () => document.documentElement?.append(host);
-            place();
-            if (!host.isConnected) new MutationObserver((_, seen) => {
-              seen.disconnect();
-              place();
-            }).observe(document, { childList: true });
-          })()`,
-          answer: async () => {},
-        },
+        toolbar: TOOLBAR,
       }
     );
     const toolbar = browser.page.locator("ayme-recorder-toolbar");
@@ -1688,6 +1798,26 @@ it.runIf(attaching)(
     await browser.letGo();
 
     await browser.page.waitForURL("**/?next");
+    expect(await toolbar.count()).toBe(0);
+  }
+);
+
+// Another page that is busy keeps it from ending before the document loads.
+it.runIf(attaching)(
+  "takes its toolbar out of a page that goes elsewhere as it lets go",
+  { meta: { compatProjects: ["attach"] } },
+  async () => {
+    const browser = await onStockPlaywright(BUTTONS, { toolbar: TOOLBAR });
+    const toolbar = browser.page.locator("ayme-recorder-toolbar");
+    await expect.poll(() => toolbar.count()).toBe(1);
+    const busy = await busyPage(browser, 2_000);
+    await busy();
+
+    const letGo = browser.letGo();
+    await expect.poll(() => toolbar.count()).toBe(0);
+    await browser.page.goto(`${browser.url}?next`);
+    await letGo;
+
     expect(await toolbar.count()).toBe(0);
   }
 );
@@ -1719,15 +1849,9 @@ it.runIf(attaching)(
       fullBuild: true,
     });
     const dialogs = dialogsOf(browser.page);
-    const busy = await browser.page.context().newPage();
-    await busy.goto(browser.url);
-    await browser.page.bringToFront();
+    const busy = await busyPage(browser, 3_000);
     await heldDoubleClickOn(browser, "#delete");
-    await busy.evaluate(() => {
-      setTimeout(() => {
-        for (const end = Date.now() + 3_000; Date.now() < end;);
-      });
-    });
+    await busy();
 
     const letGo = browser.letGo();
     await (await dialogs.next()).dismiss();
