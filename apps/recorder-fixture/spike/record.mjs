@@ -6,7 +6,7 @@
 //   node spike/record.mjs --headed        the scripted flow in a visible browser
 //   node spike/record.mjs --rows=5000     a large page
 //   node spike/record.mjs --no-page-objects   the same recording without them
-//   node spike/record.mjs --flow=navigate|redraw|measure
+//   node spike/record.mjs --flow=navigate|redraw|measure|half
 //
 // Run it from apps/recorder-fixture, after `pnpm turbo build --filter=@ayme-dev/cli...`.
 import { spawn } from "node:child_process";
@@ -274,6 +274,27 @@ async function scripted(address) {
     );
     await type("Dentist on Monday");
     await click("add", button("Add"));
+  } else if (flow === "half") {
+    // Half of these steps touch an element no Page Object declares.
+    await click(
+      "star the second message",
+      messages.nth(1).getByRole("button", { name: "Star" })
+    );
+    await click(
+      "snooze the third message",
+      messages.nth(2).getByRole("button", { name: "Snooze" })
+    );
+    await click(
+      "focus Subject",
+      page.getByRole("textbox", { name: "Subject" })
+    );
+    await type("Dentist on Monday");
+    await click("add", button("Add"));
+    await click(
+      "starred only",
+      page.getByRole("checkbox", { name: "Starred only" })
+    );
+    await click("mark all read", button("Mark all read"));
   } else if (flow === "measure") {
     // Each round archives a message, so a small page gives fewer rounds.
     const rounds = Number(args.get("rounds") ?? Math.min(5, rows - 1));

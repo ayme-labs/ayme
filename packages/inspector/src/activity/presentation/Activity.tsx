@@ -11,6 +11,7 @@ import {
   namedClasses,
   removalCauses,
   rowsOf,
+  RUNS_KEPT,
   tally,
   type ActivitySettings,
   type ActivityShow,
@@ -211,6 +212,22 @@ export function Activity({
 
   const arriving = useArriving(state);
 
+  // The failed Run to show where it happened, once the list holds
+  // everything again.
+  const [revealed, setRevealed] = useState<string | null>(null);
+  useEffect(() => {
+    if (revealed === null) return;
+    const row = scroller.current?.querySelector(
+      `[data-run-id="${CSS.escape(revealed)}"]`
+    );
+    if (!row) return;
+    atEnd.current = false;
+    setSince(seen.current);
+    row.scrollIntoView({ block: "center" });
+    const done = setTimeout(() => setRevealed(null), 1600);
+    return () => clearTimeout(done);
+  }, [revealed, blocks]);
+
   const giveRoom = (next: boolean) => {
     if (next) onOpenChange(true);
     onMaximizedChange(next);
@@ -304,6 +321,22 @@ export function Activity({
         toEnd(element);
       }}
       causes={causes}
+      runsDropped={unscopedRuns.length >= RUNS_KEPT}
+      onReveal={(runId) => {
+        setFailedOnly(false);
+        setShow("all");
+        const chapter = everything.find(
+          (block) =>
+            block.kind === "chapter" &&
+            block.rows.some(
+              (row) =>
+                row.kind === "runs" && row.runs.some((run) => run.id === runId)
+            )
+        );
+        if (chapter?.kind === "chapter")
+          setChapters((known) => new Map(known).set(chapter.recording, true));
+        setRevealed(runId);
+      }}
       pulse={
         <Pulse
           lastAt={newest > 0 ? newest : null}
@@ -318,7 +351,7 @@ export function Activity({
       closedRuns={timeline.closedRuns}
       openFolds={timeline.openFolds}
       openResults={timeline.openResults}
-      flashing={timeline.flashing}
+      flashing={revealed ?? timeline.flashing}
       toggleRun={timeline.toggleRun}
       toggleFold={timeline.toggleFold}
       toggleResult={timeline.toggleResult}

@@ -498,6 +498,10 @@ export const pageObjectReadAnswer = (
     readonly id: string;
     readonly tree: string;
     readonly actions: Readonly<Record<string, readonly string[]>>;
+    readonly targets?: {
+      readonly owners: readonly string[];
+      readonly nodes: readonly (readonly [string, string, number])[];
+    };
   }
 ): SessionAnswer => ({
   ok: true,

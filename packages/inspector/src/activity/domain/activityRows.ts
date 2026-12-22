@@ -127,6 +127,11 @@ const AFTER_MS = 400;
 
 const LAST = Number.MAX_SAFE_INTEGER;
 
+/** How many Runs the run log keeps (`KEPT_RUNS` in ayme's `runLog.ts`,
+ * which this package cannot import): a list that holds as many has lost
+ * older ones. */
+export const RUNS_KEPT = 200;
+
 /** Whether the entry is listed: a change no Interaction made that has no
  * row to show is not, as in the Recorder's own window. */
 const shows = (entry: TimelineEntry) =>
@@ -143,12 +148,31 @@ function madeBy(run: Run, at: number): boolean {
   return at >= run.startedAt - BEFORE_MS && at <= end + AFTER_MS;
 }
 
+/** What a Run's operation and a Recorder's step type are both called:
+ * the two name the same press differently. */
+function kindOf(name: string): string {
+  if (/^(fill|clear|type)$/.test(name)) return "fill";
+  if (/^(click|dblclick|tap|check|uncheck|setChecked)$/.test(name))
+    return "click";
+  if (/^select/.test(name)) return "select";
+  return name;
+}
+
+/** Every operation a Run performed, its child Runs' too. */
+const operationsOf = (
+  run: Pick<Run, "interactions" | "children">
+): string[] => [
+  ...run.interactions.map(({ operation }) => operation),
+  ...run.children.flatMap(operationsOf),
+];
+
 /**
- * The Run that made each step, by the step's id. A step stamped while a Run
- * ran is that Run's. The Recorder stamps typed text with the read of the
- * page before it, which can be seconds before the Run, so the steps right
- * before a Run's first one are its too while they are the Run's earlier
- * Interactions, the same operations in the same order.
+ * The Run that made each step, by the step's id. A Run owns a step stamped
+ * while it ran, and never more steps of a kind than it performed. The
+ * Recorder stamps typed text with the read of the page before it, which can
+ * be long before the Run and inside an earlier Run's time, so the steps
+ * right before a Run's first one are its too while it has performed that
+ * kind of operation and no step for it is found yet.
  */
 function makersOf(
   steps: readonly RecordedStep[],
@@ -156,28 +180,25 @@ function makersOf(
   timeOf: (entry: TimelineEntry) => number
 ): Map<string, Run> {
   const makers = new Map<string, Run>();
-  steps.forEach((step) => {
-    const run = runs.find((candidate) => madeBy(candidate, timeOf(step)));
-    if (run) makers.set(step.id, run);
-  });
-  for (const run of runs) {
-    const first = steps.findIndex((step) => makers.get(step.id) === run);
-    if (first === -1) continue;
-    const stamped = steps.filter((step) => makers.get(step.id) === run).length;
-    let before = first - 1;
-    for (
-      let index = run.interactions.length - stamped - 1;
-      index >= 0 && before >= 0;
-      index -= 1, before -= 1
-    ) {
-      const step = steps[before]!;
-      if (
-        makers.has(step.id) ||
-        step.interaction.type !== run.interactions[index]!.operation
-      )
-        break;
+  const oldestFirst = [...runs].sort((a, b) => a.startedAt - b.startedAt);
+  for (const run of oldestFirst) {
+    const left = new Map<string, number>();
+    for (const operation of operationsOf(run))
+      left.set(kindOf(operation), (left.get(kindOf(operation)) ?? 0) + 1);
+    const take = (step: RecordedStep) => {
+      const kind = kindOf(step.interaction.type);
+      const count = left.get(kind) ?? 0;
+      if (makers.has(step.id) || count === 0) return false;
+      left.set(kind, count - 1);
       makers.set(step.id, run);
-    }
+      return true;
+    };
+    const stamped = steps.filter(
+      (step) => madeBy(run, timeOf(step)) && take(step)
+    );
+    if (stamped.length === 0) continue;
+    for (let before = steps.indexOf(stamped[0]!) - 1; before >= 0; before -= 1)
+      if (!take(steps[before]!)) break;
   }
   return makers;
 }

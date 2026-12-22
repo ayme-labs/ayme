@@ -68,6 +68,11 @@ export type KeptEntry = {
    * nothing, null when it is not known. Absent in a recording without Page
    * Objects, and for an entry between no two reads of its Visit. */
   readonly pageObjectChanges?: string | null;
+  /** SPIKE: who holds the entry's target: `Class.member (po1)`, the same
+   * after `inside` for an element under it, a Page Object Root alone, or
+   * nobody. Null when it is not known. Absent in a recording without Page
+   * Objects and for an entry without a target. */
+  readonly pageObjectTarget?: string | null;
 };
 
 /** A Visit as the package shows it: with its starting picture, and its
@@ -236,17 +241,29 @@ const pageObjectChangeLines = (changes: string | null | undefined) =>
       ? ["pageObjectChanges: not read"]
       : block("pageObjectChanges", changes);
 
+/** SPIKE: who holds an entry's target, when the recording has Page Objects. */
+const pageObjectTargetLines = (target: string | null | undefined) =>
+  target === undefined
+    ? []
+    : [`pageObjectTarget: ${target === null ? "not known" : quoted(target)}`];
+
+// Quoted unless it is plain words: a comma would end it in a YAML flow.
+const quoted = (text: string) =>
+  /^[\w. ()]+$/.test(text) ? text : JSON.stringify(text);
+
 const entryLines = ({
   entry,
   change,
   detail,
   missed,
   pageObjectChanges,
+  pageObjectTarget,
 }: KeptEntry) =>
   entry.discarded
     ? stubLines(entry)
     : [
         ...keptLines(entry, change, detail, missed),
+        ...pageObjectTargetLines(pageObjectTarget),
         ...pageObjectChangeLines(pageObjectChanges),
       ];
 

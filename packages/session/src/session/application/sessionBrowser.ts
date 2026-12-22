@@ -84,6 +84,13 @@ export type TabRead = {
   readonly id: string;
   readonly tree: string;
   readonly actions: Readonly<Record<string, readonly string[]>>;
+  /** Who holds each element of the page, for a Recorder's step targets. */
+  readonly targets?: TabReadTargets;
+};
+
+export type TabReadTargets = {
+  readonly owners: readonly string[];
+  readonly nodes: readonly (readonly [string, string, number])[];
 };
 
 /** A Tab's Inspector contract, in the plain data a window sends and

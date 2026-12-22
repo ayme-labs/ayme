@@ -2,6 +2,7 @@ export {
   activityBlocks,
   DEFAULT_SETTINGS,
   isFailed,
+  RUNS_KEPT,
   rowsOf,
   tally,
   type ActivityBlock,

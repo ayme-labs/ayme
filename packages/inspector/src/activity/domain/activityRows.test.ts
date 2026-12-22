@@ -77,6 +77,26 @@ it("keeps a person's step that only looks like a Run's earlier one", () => {
   expect(rowsOf(blocks).map((row) => row.key)).toContain("rec1:entry:mine");
 });
 
+it("gives typed text stamped in an earlier Run's time to the Run that typed it", () => {
+  // The fill carries the time of the page read after the star Run, long
+  // before the Run that typed it.
+  const state = recording(
+    step("starred", "click", 1_100),
+    step("typed", "fill", 1_300),
+    step("added", "click", 60_200)
+  );
+  const star = run("star", 1_000, ["click"]);
+  const add = run("add", 60_000, ["fill", "click"]);
+
+  const blocks = activityBlocks([[add], [star]], state);
+
+  expect(
+    rowsOf(blocks).flatMap((row) =>
+      row.kind === "runs" ? [row.steps.map((made) => made.id)] : []
+    )
+  ).toEqual([["starred"], ["typed", "added"]]);
+});
+
 it("lists the newest first when asked, inside a chapter too", () => {
   const state = recording(
     step("one", "click", 1_000),

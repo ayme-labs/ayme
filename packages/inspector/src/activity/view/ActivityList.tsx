@@ -105,6 +105,8 @@ export type ActivityListProps = RowProps & {
   causes: ReadonlyMap<string, Cause>;
   /** Only failed Runs show: every chapter that holds one is open. */
   failedOnly: boolean;
+  /** Shows a failed Run among everything else, where it happened. */
+  onReveal: (runId: string) => void;
 };
 
 type Shared = Omit<
@@ -431,6 +433,8 @@ function Row({
     expanded,
     onExpandedChange,
     causes,
+    failedOnly,
+    onReveal,
     closedRuns,
     openResults,
     flashing,
@@ -520,14 +524,18 @@ function Row({
       // A fold's oldest read, which stays as later reads join it.
       const id = runs.at(-1)!.id;
       const entering = runs[0]!.startedAt > shownAt;
-      const open = !lines || expanded.has(id);
+      // In the recording that runs, a card is for a Run the recording took
+      // steps of: the others are history there too.
+      const asLine =
+        lines || (settings.density === "auto" && steps.length === 0);
+      const open = !asLine || expanded.has(id);
       if (runs.length > 1)
         return open ? (
           <ReadFold
             reads={runs}
-            open={lines || openFolds.has(id)}
+            open={asLine || openFolds.has(id)}
             onToggle={() =>
-              lines ? onExpandedChange(id, false) : toggleFold(id)
+              asLine ? onExpandedChange(id, false) : toggleFold(id)
             }
             entering={entering}
             {...row}
@@ -552,6 +560,7 @@ function Row({
             cause={cause}
             flashing={row.flashing === run.id}
             onOpen={() => onExpandedChange(id, true)}
+            {...(failedOnly ? { onReveal: () => onReveal(run.id) } : {})}
           />
         );
       return (
@@ -575,7 +584,7 @@ function Row({
           }
           {...row}
           // A line's card folds back into its line.
-          {...(lines
+          {...(asLine
             ? {
                 closedRuns: withoutId(row.closedRuns, run.id),
                 toggleRun: (toggled: string) =>
@@ -623,6 +632,7 @@ function RunLine({
   cause,
   flashing,
   onOpen,
+  onReveal,
 }: {
   run: Run;
   /** For consecutive reads: their oldest read's id. */
@@ -632,6 +642,8 @@ function RunLine({
   cause?: Cause | undefined;
   flashing: boolean;
   onOpen: () => void;
+  /** Leaves the filter and shows the Run where it happened. */
+  onReveal?: () => void;
 }) {
   const { Icon, label, className } = statusGlyph[run.status];
   const failed = run.status === "failed";
@@ -729,7 +741,25 @@ function RunLine({
           {run.status === "running" ? "Running…" : clockTime(run.startedAt)}
         </span>
       </button>
-      {cause && <CauseNote run={run} cause={cause} indented />}
+      {(cause ?? onReveal) && (
+        <div className="flex items-start gap-2 pb-1">
+          <span className="min-w-0 flex-1">
+            {cause && <CauseNote run={run} cause={cause} indented />}
+          </span>
+          {onReveal && (
+            <button
+              type="button"
+              className={cn(
+                "flex-none cursor-pointer rounded px-1 text-xs text-muted-foreground hover:text-foreground",
+                focusRing
+              )}
+              onClick={onReveal}
+            >
+              Show what happened before
+            </button>
+          )}
+        </div>
+      )}
     </li>
   );
 }
@@ -799,12 +829,15 @@ function CauseNote({
       role="note"
       className={cn(
         "m-0 text-xs text-muted-foreground",
-        indented ? "pb-1 pl-8" : "-mt-1 pl-0.5"
+        indented ? "pl-8" : "-mt-1 pl-0.5"
       )}
     >
       <code className="font-mono">{cause.id}</code> was gone:{" "}
       <code className="font-mono">{cause.by}</code> removed it{" "}
-      {howLong(run.startedAt - cause.at)} earlier.
+      {run.startedAt - cause.at < 1000
+        ? "just before"
+        : `${howLong(run.startedAt - cause.at)} earlier`}
+      .
     </p>
   );
 }

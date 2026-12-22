@@ -16,8 +16,10 @@ import {
   failuresIn,
   pageObjectCodeBlock,
   pageObjectCodeSentence,
+  pageObjectTargets,
   renderPageObjectTree,
   renderPageObjectTreeChanges,
+  type PageObjectTargets,
   type PageObjectTreeRead,
 } from "../page-objects/domain";
 import { pageObjectsTool } from "../tools/application";
@@ -287,6 +289,9 @@ export type PageObjectReads = {
     readonly id: string;
     readonly tree: string;
     readonly actions: Readonly<Record<string, readonly string[]>>;
+    /** Who holds each element of the page: a Page Object member, a Page
+     * Object Root, or nobody. A Recorder finds a step's target in it. */
+    readonly targets: PageObjectTargets;
     /** How long each part of the read took: the spike's measurements. */
     readonly phases?: Readonly<Record<string, number>>;
   }>;
@@ -463,6 +468,7 @@ export function createAymeOn(
           id,
           tree: renderPageObjectTree(read.objects),
           actions,
+          targets: pageObjectTargets(read),
           phases: { ...lastReadPhases },
         };
       },

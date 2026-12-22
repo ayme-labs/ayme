@@ -49,7 +49,13 @@ import {
 } from "./refs";
 import { pictureBefore, type PictureBefore } from "./reportPicture";
 import { locateTarget } from "./target";
-import { shortTree, type PageObjectsLog } from "./pageObjects";
+import {
+  pageObjectTargetAt,
+  shortTree,
+  targetPlace,
+  type PageObjectsLog,
+  type TargetPlace,
+} from "./pageObjects";
 
 export type { PackageHeader } from "./packageText";
 
@@ -162,6 +168,9 @@ const measurable = (written: Written): written is Measurable =>
 type Measured = {
   readonly target: FirstRef | undefined;
   readonly named: NamedElement | null;
+  /** SPIKE (recorder Page Objects): where its target is in the read it was
+   * found in, for a Session to say which Page Object member holds it. */
+  readonly targetAt?: TargetAt | undefined;
   readonly change: StructuralTree | null;
   /** What measuring it could not work out. Absent when it worked out all it
    * set out to. */
@@ -295,10 +304,16 @@ type Entry = KeptEntry & {
   /** SPIKE (recorder Page Objects): the reads its changes are between, when
    * both are of its Visit. */
   readonly span?: Span;
+  /** SPIKE: where its target is, for the Page Object member that holds it. */
+  readonly targetAt?: TargetAt;
   /** Its target ref is the nearest ancestor the report's picture lists:
    * the picture does not list the element itself. */
   readonly byAncestor?: true;
 };
+
+/** SPIKE (recorder Page Objects): an entry's target by its place in the
+ * Recorder's read `at`. */
+type TargetAt = { readonly at: SnapshotId; readonly place: TargetPlace };
 
 /** SPIKE (recorder Page Objects): the Recorder's own reads an entry's
  * changes are between. */
@@ -307,6 +322,16 @@ type Span = { readonly from: SnapshotId; readonly to: SnapshotId };
 /** A read's text with the focus left out: a click's press moves the focus
  * before the click's own read, and that is the click's change. */
 const focusAside = (tree: string) => tree.replaceAll(" [active]", "");
+
+/** SPIKE: a target's place in the read `at`, whose tree is `tree`. */
+const targetAtOf = (
+  at: SnapshotId,
+  tree: StructuralTree,
+  ref: AriaRef | undefined
+): TargetAt | undefined => {
+  const place = targetPlace(tree, ref);
+  return place && { at, place };
+};
 
 /** A target in its tree, named; null when the tree does not know it. */
 const namedTarget = (tree: StructuralTree, ref: AriaRef | undefined) => {
@@ -624,12 +649,31 @@ export class Timeline {
   }
 
   /** SPIKE: an entry as it is told, with how the Page Objects changed. */
-  private withPageObjects(visit: Visit, { entry, span }: Entry) {
+  private withPageObjects(visit: Visit, { entry, span, targetAt }: Entry) {
     if (entry.kind === "gap" || entry.discarded) return entry;
     const pageObjectChanges = this.pageObjectChanges(visit, span);
-    return pageObjectChanges === undefined
-      ? entry
-      : { ...entry, pageObjectChanges };
+    const pageObjectTarget = this.pageObjectTarget(visit, targetAt);
+    return {
+      ...entry,
+      ...(pageObjectChanges === undefined ? {} : { pageObjectChanges }),
+      ...(pageObjectTarget === undefined ? {} : { pageObjectTarget }),
+    };
+  }
+
+  /**
+   * SPIKE: who holds an entry's target: a Page Object member, a Page Object
+   * Root, or nobody, in the Session's words. Null when it is not known, as
+   * when the Session's read does not show the page the Recorder's does, and
+   * undefined when the recording has no Page Objects, the entry has no
+   * target, or the Session is still asked.
+   */
+  private pageObjectTarget(visit: Visit, targetAt: TargetAt | undefined) {
+    const log = this.pageObjects;
+    if (!log?.any() || !targetAt) return undefined;
+    const near = this.pageObjectsNear(visit, placeIn(visit, targetAt.at));
+    const targets = near && log.at(near)?.targets;
+    if (!targets) return log.pending(targetAt.at) ? undefined : null;
+    return pageObjectTargetAt(targets, targetAt.place);
   }
 
   async add(addition: TimelineAddition): Promise<void> {
@@ -1642,6 +1686,7 @@ export class Timeline {
     const measured = {
       target: targetRef && firstOf(targetRef),
       named: namedTarget(tree, targetRef),
+      targetAt: targetAtOf(from.snapshot.id, tree, targetRef),
     };
     if (!to) return { ...measured, change: null };
     return {
@@ -1677,6 +1722,9 @@ export class Timeline {
       // Every ref of a kept snapshot has its first ref.
       target: located && comparable(read)!.firstRefs.get(located),
       named: isKept(read) ? namedTarget(read.tree, located) : null,
+      targetAt: isKept(read)
+        ? targetAtOf(read.snapshot.id, read.tree, located)
+        : undefined,
       ...(to
         ? await this.changeOf(
             this.change(from, to, pressed ?? from.tree, toTree)
@@ -1688,7 +1736,7 @@ export class Timeline {
   private entryOf(
     written: Written,
     interaction: RecordedInteraction,
-    { target, named, change, lacks = [], detail }: Measured,
+    { target, named, targetAt, change, lacks = [], detail }: Measured,
     discarded?: true
   ): Entry {
     written.target = target;
@@ -1725,6 +1773,7 @@ export class Timeline {
       change: changed,
       rows: told ? told.rows : [],
       ...this.spanOf(written),
+      ...(targetAt ? { targetAt } : {}),
       ...detailOf(
         interaction.textLost,
         ...reports.map((report) => report.detail),
@@ -2143,13 +2192,14 @@ export class Timeline {
       ...packed,
       ...this.startingPageObjects(visit),
       entries: (packed.entries as readonly Entry[]).map((kept) => {
-        const pageObjectChanges =
-          kept.entry.kind === "gap" || kept.entry.discarded
-            ? undefined
-            : this.pageObjectChanges(visit, kept.span);
-        return pageObjectChanges === undefined
-          ? kept
-          : { ...kept, pageObjectChanges };
+        if (kept.entry.kind === "gap" || kept.entry.discarded) return kept;
+        const pageObjectChanges = this.pageObjectChanges(visit, kept.span);
+        const pageObjectTarget = this.pageObjectTarget(visit, kept.targetAt);
+        return {
+          ...kept,
+          ...(pageObjectChanges === undefined ? {} : { pageObjectChanges }),
+          ...(pageObjectTarget === undefined ? {} : { pageObjectTarget }),
+        };
       }),
     };
   }

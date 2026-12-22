@@ -5,7 +5,70 @@
 // on the page while it was under way, since it may show the page before or
 // after that. Nothing here is on the path of a click.
 
+import type {
+  AriaRef,
+  StructuralTree,
+} from "@ayme-dev/core/structural-observation";
 import type { PageId, SnapshotId } from "./recorded";
+
+/** Who holds each element of a page, as a Session lists them in the page's
+ * order: its role, its name, and the index in `owners` of the Page Object
+ * member or Page Object Root that holds it; -1 when none does. */
+export type PageObjectTargets = {
+  readonly owners: readonly string[];
+  readonly nodes: readonly (readonly [string, string, number])[];
+};
+
+/** An element by what both a Recorder's read and a Session's read say of
+ * it: its role, its name, and its place among the `of` elements with that
+ * role and name, in the page's order. The two give it different refs
+ * (#1517), so this is all they share. */
+export type TargetPlace = {
+  readonly role: string;
+  readonly name: string;
+  readonly index: number;
+  readonly of: number;
+};
+
+/** A step's target that no Page Object member or Page Object Root holds. */
+export const OUTSIDE_PAGE_OBJECTS = "outside every Page Object";
+
+/** Where the element `ref` names is in `tree`; undefined when it is not there. */
+export function targetPlace(
+  tree: StructuralTree,
+  ref: AriaRef | undefined
+): TargetPlace | undefined {
+  const target = ref && tree.getNode(ref);
+  if (!target) return undefined;
+  let of = 0;
+  let index = -1;
+  tree.walk((node) => {
+    if (node.role !== target.role || node.name !== target.name) return;
+    if (node.ref === target.ref) index = of;
+    of += 1;
+  });
+  return index < 0
+    ? undefined
+    : { role: target.role, name: target.name, index, of };
+}
+
+/**
+ * Who holds the element at `place`, in the words of `targets`' owners, or
+ * `OUTSIDE_PAGE_OBJECTS`. Null when the Session's read lists another number
+ * of elements with that role and name than the Recorder's: the two reads do
+ * not show the same page, so the place may be another element's.
+ */
+export function pageObjectTargetAt(
+  targets: PageObjectTargets,
+  place: TargetPlace
+): string | null {
+  const same = targets.nodes.filter(
+    ([role, name]) => role === place.role && name === place.name
+  );
+  if (same.length !== place.of) return null;
+  const owner = same[place.index]![2];
+  return owner < 0 ? OUTSIDE_PAGE_OBJECTS : (targets.owners[owner] ?? null);
+}
 
 /** One read of a page's Page Object Tree, as a Session answered it. */
 export type PageObjectsRead = {
@@ -17,6 +80,9 @@ export type PageObjectsRead = {
   readonly tree: string;
   /** Each class's Page Object Actions on the page, by class name. */
   readonly actions: Readonly<Record<string, readonly string[]>>;
+  /** Who holds each element of the page. Absent from a Session too old to
+   * say. */
+  readonly targets?: PageObjectTargets;
   /** How long each part of the read took: the spike's measurements. */
   readonly phases?: Readonly<Record<string, number>>;
 };

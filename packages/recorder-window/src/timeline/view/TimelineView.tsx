@@ -257,6 +257,7 @@ export function EntryCard({
           </p>
         )}
         {card.note && <EntryNote note={card.note} />}
+        <PageObjectTarget target={card.pageObjectTarget} />
         {before}
         {foldChanges && card.changes.length > 0 ? (
           <details className="group/fold mt-2 border-t pt-2">
@@ -417,6 +418,21 @@ function EntryNote({ note: { text, asks } }: { note: Note }) {
         <Info aria-hidden className="mt-px size-3.5 shrink-0" />
       )}
       {text}
+    </p>
+  );
+}
+
+/** SPIKE (recorder Page Objects): the Page Object member that holds the
+ * entry's target, or that none does: the plainest line, for the window's
+ * owners to place. */
+function PageObjectTarget({ target }: { target: Card["pageObjectTarget"] }) {
+  if (target === undefined) return null;
+  return (
+    <p
+      data-testid="entry-page-object-target"
+      className="mt-2 border-t pt-2 text-xs text-muted-foreground"
+    >
+      Target: {target}
     </p>
   );
 }

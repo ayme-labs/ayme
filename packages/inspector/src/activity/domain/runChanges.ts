@@ -1,13 +1,17 @@
 // SPIKE (one window), do not merge: what a Run changed, read from what its
 // Caller received, and why a later Run could not find its Page Object.
-import type { Run } from "../../runs/domain";
+import { pageObjectsToolName, type Run } from "../../runs/domain";
 import { rowsOf, type ActivityBlock } from "./activityRows";
 import { removedIds } from "./pageObjectChanges";
 
 /** How the Page Objects changed with the Run, in the notation of a Page
  * Object Tool's `changes`; undefined when its result names none. */
-export function runChanges(run: Pick<Run, "result">): string | undefined {
-  if (run.result === undefined) return undefined;
+export function runChanges(
+  run: Pick<Run, "result" | "toolName">
+): string | undefined {
+  // A read of the page answers with the whole tree, which is no change.
+  if (run.result === undefined || run.toolName === pageObjectsToolName)
+    return undefined;
   try {
     const told = JSON.parse(run.result) as unknown;
     const changes =

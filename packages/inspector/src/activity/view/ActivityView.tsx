@@ -26,7 +26,7 @@ import { usePortalContainer } from "@ayme-dev/design-system/lib/portal-container
 import { cn } from "@ayme-dev/design-system/lib/utils";
 
 import { focusRing } from "../../shared/view";
-import type { ActivitySettings, ActivityShow } from "../domain";
+import { RUNS_KEPT, type ActivitySettings, type ActivityShow } from "../domain";
 import { ActivityList, type ActivityListProps } from "./ActivityList";
 
 export type ActivityViewProps = ActivityListProps & {
@@ -67,6 +67,8 @@ export type ActivityViewProps = ActivityListProps & {
   onShowNewest: () => void;
   /** When something last happened, as the list's last line. */
   pulse: ReactNode;
+  /** The run log is full: Runs older than the list's oldest are gone. */
+  runsDropped: boolean;
 };
 
 export function ActivityView({
@@ -92,6 +94,7 @@ export function ActivityView({
   fresh,
   onShowNewest,
   pulse,
+  runsDropped,
   ...list
 }: ActivityViewProps) {
   const { controls, settings, failedOnly, blocks } = list;
@@ -267,9 +270,9 @@ export function ActivityView({
                 />
               ) : (
                 <>
-                  {newestFirst && pulse}
+                  {newestFirst ? pulse : runsDropped && <Dropped />}
                   <ActivityList {...list} />
-                  {!newestFirst && pulse}
+                  {newestFirst ? runsDropped && <Dropped /> : pulse}
                 </>
               )}
             </div>
@@ -292,6 +295,17 @@ export function ActivityView({
         </div>
       )}
     </>
+  );
+}
+
+/** At the list's oldest end, once the run log is full: a count that stays
+ * the same while Runs arrive reads as a list that lost nothing. */
+function Dropped() {
+  return (
+    <p className="m-0 px-1.5 text-xs text-muted-foreground">
+      Older Runs are no longer listed: ayme keeps the newest {RUNS_KEPT}. Every
+      recording stays.
+    </p>
   );
 }
 
@@ -321,7 +335,7 @@ function Empty({
         </b>
         {hasPageObjects
           ? "What your agent and this window run in the app shows here, one line each. So does what you record."
-          : "This project has no Page Objects yet. Record what you do in the app, and your agent can read it to write them."}
+          : "No Page Objects describe this page yet. Record what you do in the app, and your agent can read it to write them."}
       </p>
       {primary.type === "record" && (
         <Button

@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import {
   RecorderStartError,
   startRecorder,
+  type PageObjectsRead,
   type PageObjectsReader,
   type Recorder,
   type RecorderOptions,
@@ -228,19 +229,28 @@ export function sessionPageObjects(
         none = / is open in /.test(answer.text);
         return null;
       }
-      const { address, id, tab, tree, actions, phases } = answer.data as {
-        address: string;
-        id: string;
-        tab: string;
-        tree: string;
-        actions: Record<string, readonly string[]>;
-        phases?: Record<string, number>;
-      };
+      const { address, id, tab, tree, actions, targets, phases } =
+        answer.data as {
+          address: string;
+          id: string;
+          tab: string;
+          tree: string;
+          actions: Record<string, readonly string[]>;
+          targets?: PageObjectsRead["targets"];
+          phases?: Record<string, number>;
+        };
       if (!sameBrowser(address, cdp)) {
         none = true;
         return null;
       }
-      return { id, tab, tree, actions, ...(phases ? { phases } : {}) };
+      return {
+        id,
+        tab,
+        tree,
+        actions,
+        ...(targets ? { targets } : {}),
+        ...(phases ? { phases } : {}),
+      };
     },
     async changes(tab, before, after) {
       const answer = await ask({ pageObjectChanges: { tab, before, after } });

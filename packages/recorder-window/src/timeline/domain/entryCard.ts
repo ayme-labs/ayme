@@ -77,6 +77,11 @@ export type EntryCard = {
    * when they could not be read. Absent when none changed, in a recording
    * without Page Objects, and while the entry is discarded. */
   readonly pageObjects?: PageObjectsChanged | null;
+  /** SPIKE (recorder Page Objects): who holds the entry's target, in the
+   * Session's words: a Page Object member, a Page Object Root, or nobody.
+   * Absent when it is not known, in a recording without Page Objects, and
+   * while the entry is discarded. */
+  readonly pageObjectTarget?: string;
 };
 
 export type PageObjectsChanged = {
@@ -97,12 +102,17 @@ export function pageObjectsNamed(text: string): string {
 
 const pageObjectsOf = (
   entry: TimelineEntry
-): { pageObjects?: PageObjectsChanged | null } => {
-  const { pageObjectChanges: text } = entry;
-  if (text === undefined || text === "" || entry.discarded) return {};
+): Pick<EntryCard, "pageObjects" | "pageObjectTarget"> => {
+  const { pageObjectChanges: text, pageObjectTarget: target } = entry;
+  if (entry.discarded) return {};
   return {
-    pageObjects:
-      text === null ? null : { summary: pageObjectsNamed(text), text },
+    ...(target ? { pageObjectTarget: target } : {}),
+    ...(text === undefined || text === ""
+      ? {}
+      : {
+          pageObjects:
+            text === null ? null : { summary: pageObjectsNamed(text), text },
+        }),
   };
 };
 
