@@ -76,6 +76,10 @@ type NodeHostEntry = {
       id: string;
       tree: string;
       actions: Readonly<Record<string, readonly string[]>>;
+      targets?: {
+        readonly owners: readonly string[];
+        readonly nodes: readonly (readonly [string, string, number])[];
+      };
     }>;
     changes(before: string, after: string): string | null;
   };

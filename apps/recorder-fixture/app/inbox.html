@@ -16,7 +16,9 @@
   <body>
     <!-- SPIKE (recorder Page Objects): a small inbox whose Page Objects have
          actions, a collection and a dialog. `?rows=<n>` sets how many
-         messages it starts with, 4 without it. -->
+         messages it starts with, 4 without it. Snooze, "Starred only" and
+         "Mark all read" are in no Page Object, so a recording has steps
+         that none covers. -->
     <h1>Inbox</h1>
     <p id="count"></p>
     <form id="add" aria-label="Add a message">
@@ -24,6 +26,9 @@
       <button type="submit">Add</button>
     </form>
     <button id="redraw">Redraw</button>
+    <p id="unread"></p>
+    <button id="mark-read">Mark all read</button>
+    <label><input type="checkbox" id="starred-only" /> Starred only</label>
     <ul id="messages" aria-label="Messages"></ul>
     <h2>Archived</h2>
     <ul id="archived" aria-label="Archived messages"></ul>
@@ -46,10 +51,14 @@
         messages.push({
           subject: n < 4 ? subjects[n] : `Message ${n + 1}`,
           starred: false,
+          snoozed: false,
+          unread: true,
         });
       const list = document.getElementById("messages");
       const archived = document.getElementById("archived");
       const count = document.getElementById("count");
+      const unread = document.getElementById("unread");
+      const starredOnly = document.getElementById("starred-only");
       const confirmDialog = document.getElementById("confirm");
       let asking = null;
 
@@ -64,6 +73,18 @@
         star.addEventListener("click", () => {
           message.starred = !message.starred;
           star.setAttribute("aria-pressed", String(message.starred));
+          row.hidden = starredOnly.checked && !message.starred;
+        });
+        const snooze = document.createElement("button");
+        snooze.textContent = "Snooze";
+        snooze.setAttribute("aria-pressed", String(message.snoozed));
+        const later = document.createElement("em");
+        later.textContent = "Snoozed until tomorrow";
+        later.hidden = !message.snoozed;
+        snooze.addEventListener("click", () => {
+          message.snoozed = !message.snoozed;
+          snooze.setAttribute("aria-pressed", String(message.snoozed));
+          later.hidden = !message.snoozed;
         });
         const archive = document.createElement("button");
         archive.textContent = "Archive";
@@ -73,12 +94,14 @@
             `Archive "${message.subject}"?`;
           confirmDialog.showModal();
         });
-        row.append(subject, " ", star, " ", archive);
+        row.append(subject, " ", star, " ", snooze, " ", archive, " ", later);
+        row.hidden = starredOnly.checked && !message.starred;
         return row;
       };
       const say = () => {
         count.textContent =
           messages.length === 1 ? "1 message" : `${messages.length} messages`;
+        unread.textContent = `${messages.filter((each) => each.unread).length} unread`;
       };
       const draw = () => {
         list.replaceChildren(...messages.map(rowOf));
@@ -105,7 +128,12 @@
         event.preventDefault();
         const input = document.getElementById("subject");
         if (!input.value.trim()) return;
-        const message = { subject: input.value.trim(), starred: false };
+        const message = {
+          subject: input.value.trim(),
+          starred: false,
+          snoozed: false,
+          unread: true,
+        };
         messages.push(message);
         list.append(rowOf(message));
         input.value = "";
@@ -114,6 +142,11 @@
       // Redraw replaces every row with a new element that looks the same,
       // as a framework re-render does.
       document.getElementById("redraw").addEventListener("click", draw);
+      document.getElementById("mark-read").addEventListener("click", () => {
+        for (const message of messages) message.unread = false;
+        say();
+      });
+      starredOnly.addEventListener("change", draw);
     </script>
   </body>
 </html>

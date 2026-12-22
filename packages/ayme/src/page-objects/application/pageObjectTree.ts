@@ -122,7 +122,18 @@ export async function readPageObjectTree(
   phase("ids");
   lastReadPhases.pageObjects = found;
   lastReadPhases.elements = refs.flat().length;
-  return { objects: tree, tree: captured.tree, threw };
+  return {
+    objects: tree,
+    tree: captured.tree,
+    threw,
+    // SPIKE: where each root is in the capture, for a Recorder's targets.
+    roots: new Map(
+      roots.flatMap(({ node, ref }) => {
+        const named = capturedRef(captured, ref);
+        return named === undefined ? [] : [[node, named] as const];
+      })
+    ),
+  };
 }
 
 /** SPIKE (recorder Page Objects): a page with more Page Objects than a read

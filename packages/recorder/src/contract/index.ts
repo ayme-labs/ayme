@@ -215,6 +215,13 @@ export type TimelineEntry = (
    * without Page Objects, while it is still read, and for an entry that
    * left its page. */
   readonly pageObjectChanges?: string | null;
+  /** SPIKE (recorder Page Objects): who holds the entry's target:
+   * `Class.member (po1)` for a Page Object member's element, the same after
+   * `inside` for an element under it, `inside Class (po1), under no member`
+   * under a Page Object Root alone, or `outside every Page Object`. Null
+   * when it is not known. Absent in a recording without Page Objects, while
+   * it is still read, and for an entry without a target. */
+  readonly pageObjectTarget?: string | null;
 };
 
 /**

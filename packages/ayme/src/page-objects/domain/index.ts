@@ -19,6 +19,7 @@ export {
   renderPageObjectTree,
   renderPageObjectTreeChanges,
 } from "./pageObjectTreeText";
+export { pageObjectTargets, type PageObjectTargets } from "./pageObjectTargets";
 export { elementText } from "./elementText";
 export {
   failuresIn,
