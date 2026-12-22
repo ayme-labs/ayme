@@ -314,6 +314,27 @@ describe("StructuralTree navigation", () => {
       }
     );
 
+    it("says of no node that came, went or stayed the same, nor of one of a snapshot, that its children changed order", () => {
+      const [beforeTree, afterTree] = parsePair(
+        '- generic [ref=e1]:\n  - list "Same" [ref=e2]:\n    - listitem [ref=e3]\n  - list "Old" [ref=e4]:\n    - listitem [ref=e5]',
+        '- generic [ref=e1]:\n  - list "Same" [ref=e2]:\n    - listitem [ref=e3]\n  - list "New" [ref=e6]:\n    - listitem [ref=e7]'
+      );
+
+      const nodes = StructuralTree.reconcile(
+        beforeTree,
+        afterTree
+      ).getAllNodes();
+
+      expect(new Set(nodes.map(({ status }) => status?.kind))).toEqual(
+        new Set(["updated", "unchanged", "added", "removed"])
+      );
+      expect(
+        [...nodes, ...beforeTree.getAllNodes()].filter(
+          (node) => node.childrenReordered
+        )
+      ).toEqual([]);
+    });
+
     it("exposes navigation over the reconciled structure", () => {
       const reconciled = StructuralTree.reconcile(before, after);
 

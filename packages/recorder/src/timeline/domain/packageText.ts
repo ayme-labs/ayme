@@ -206,7 +206,9 @@ export function changeText(change: StructuralTree): string {
   const placed = new Set<StructuralNode["ref"]>();
   change.walk((node) => {
     if (!node.childrenReordered) return;
-    for (const child of node.children) if (isNode(child)) placed.add(child.ref);
+    for (const child of node.children)
+      // Stryker disable next-line ConditionalExpression: narrowing only; a text has no ref
+      if (isNode(child)) placed.add(child.ref);
   });
   const forest = new StructuralNodeForest<StructuralNode>({
     roots: change.getRootNodes(),
