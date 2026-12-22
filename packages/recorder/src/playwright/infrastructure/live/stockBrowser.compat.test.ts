@@ -1858,7 +1858,8 @@ it.runIf(attaching).each([
     await other.goto(browser.url);
     await browser.page.bringToFront();
     await holding(browser);
-    const loads = await tabThatLoadsLater(browser);
+    const loads =
+      which === "tab" ? await tabThatLoadsLater(browser) : async () => other;
     for (const id of ["#first", "#second", "#first", "#second", "#first"])
       await browser.click(browser.page.locator(id));
     await expect
@@ -1868,7 +1869,7 @@ it.runIf(attaching).each([
     const firstClick = browser.page.waitForEvent("console");
     const letGo = browser.letGo();
     await firstClick;
-    const page = which === "tab" ? await loads() : other;
+    const page = await loads();
     const toolbar = page.locator("ayme-recorder-toolbar");
     await expect.poll(() => toolbar.count()).toBe(0);
     const document = await changes(page);
