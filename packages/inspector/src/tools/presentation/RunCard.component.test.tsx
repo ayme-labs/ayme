@@ -118,6 +118,15 @@ function renderCard(props: Partial<RunCardProps> & Pick<RunCardProps, "tool">) {
   };
 }
 
+/** The errors event handlers throw from here on, which fail no test alone. */
+function thrownErrors() {
+  const errors: string[] = [];
+  const listen = ({ message }: ErrorEvent) => errors.push(message);
+  window.addEventListener("error", listen);
+  unmounts.push(() => window.removeEventListener("error", listen));
+  return errors;
+}
+
 /** How a field's outline is drawn: on focus it stands in for the field's border. */
 function outlineStyle(field: ReturnType<RunCardPart["field"]>) {
   return field.evaluate((element) => getComputedStyle(element).outlineStyle);
@@ -1044,6 +1053,7 @@ describe("a rooted action's picker", () => {
       items: [milk, eggs],
       head: false,
     });
+    const errors = thrownErrors();
     const kept: string[] = [];
     const listen = ({ key, defaultPrevented }: KeyboardEvent) => {
       if (defaultPrevented) kept.push(key);
@@ -1055,14 +1065,12 @@ describe("a rooted action's picker", () => {
       await card.pickedItem.press(key);
 
     expect(kept).toEqual(["ArrowDown"]);
+    expect(errors).toEqual([]);
   });
 
   it("highlights the item under the pointer, on a card that is told how", async () => {
     const onHover = vi.fn();
-    const errors: string[] = [];
-    const listen = ({ message }: ErrorEvent) => errors.push(message);
-    window.addEventListener("error", listen);
-    unmounts.push(() => window.removeEventListener("error", listen));
+    const errors = thrownErrors();
     const { card, change } = renderCard({
       tool: rename,
       items: [milk, eggs],
