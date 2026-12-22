@@ -368,6 +368,14 @@ describe("Page Object registry", () => {
       "closes",
       "locator.evaluateAll: Target page, context or browser has been closed",
     ],
+    [
+      "closes, as Playwright before 1.40 words it,",
+      "locator.evaluateAll: Target closed",
+    ],
+    [
+      "closes with its killed browser, as Playwright before 1.40 words it,",
+      "locator.evaluateAll: Browser closed.\n==================== Browser output: ====================",
+    ],
   ])(
     "fails the read when the page %s under it, and calls no Page Object broken",
     async (_, message) => {
